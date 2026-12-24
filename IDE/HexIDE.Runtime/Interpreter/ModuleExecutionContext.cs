@@ -78,7 +78,9 @@ public class ModuleExecutionContext
                 "textbox" => value.Value is BuiltinControls.VBTextBox,
                 "control" => value.Value is Avalonia.Controls.Control,
                 "form" => value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form },
-                _ => true,
+                // A control class, or one of the project's forms. The object's own class is checked below (#7624).
+                _ => ControlObjectType.IsIntrinsic(declaredClass)
+                    ? value.Value is Avalonia.Controls.Control : value.Value is VbObject,
             };
             if (!accepted) throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         }
@@ -216,8 +218,10 @@ public class ModuleExecutionContext
     internal void AllocNamedControl(ExecutionEnvironment env, string name, Vb6Value value)
     {
         AllocVariable(env, name, value);
-        if (env.TryGetOwnVariableLocation(name, out var loc))
-            state.MarkSpecificReadView(loc);
+        if (!env.TryGetOwnVariableLocation(name, out var loc))
+            return;
+        state.MarkSpecificReadView(loc);
+        state.MarkValue(loc);
     }
 
     internal void SetReceiverReadView(ExecutionEnvironment env, string name, string? view)

@@ -1609,6 +1609,44 @@ public class PropertyAssignmentTests
             "Click|1", "first assignment returned", "second assignment returned");
     }
 
+    // VB6 SP6, native and p-code, 2026-12-23 (#8237): the value it has, the one it's given, and the state it's in.
+    [AvaloniaTheory]
+    [InlineData(0, 1, "", "Click|1")]
+    [InlineData(1, 0, "", "Click|0")]
+    [InlineData(0, 2, "", "Click|2")]
+    [InlineData(2, 1, "", "Click|1")]
+    [InlineData(1, 2, "", "Click|2")]
+    [InlineData(2, 0, "", "Click|0")]
+    [InlineData(0, 0, "", null)]
+    [InlineData(1, 1, "", null)]
+    [InlineData(2, 2, "", null)]
+    [InlineData(0, 1, "Form1.Check1.Enabled = False", "Click|1")]
+    [InlineData(1, 0, "Form1.Check1.Visible = False", "Click|0")]
+    public void Every_change_of_a_CheckBoxs_Value_from_code_raises_one_Click(int from, int to, string state, string? click)
+    {
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            Form1.Check1.Value = {from}
+            {state}
+            Debug.Print "from here"
+            Form1.Check1.Value = {to}
+            Debug.Print "returned"
+            DoEvents
+            """, ordinaryForm: true, designerLines: """
+               Begin VB.CheckBox Check1
+                  TabIndex = 0
+               End
+            """, form1Events: """
+            Private Sub Check1_Click()
+                Debug.Print "Click|" & Check1.Value
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "from here").Skip(1).Should().Equal(click is null ? ["returned"] : new[] { click, "returned" });
+    }
+
     [AvaloniaTheory]
     [InlineData("\"2\"", "2", 0)]
     [InlineData("1", "1", 0)]

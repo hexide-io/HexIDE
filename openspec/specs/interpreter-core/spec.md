@@ -190,6 +190,31 @@ The interpreter SHALL treat the results of `Round`, `CDec`, `DateDiff`, `DatePar
 - **WHEN** `Round(10.2)` is the selector of `Case Is > "-1"`
 - **THEN** the Case matches, as text
 
+### Requirement: Select Case and arithmetic retain measured result types
+
+The interpreter SHALL read early-bound `Collection.Count` as a fixed Long. For measured arithmetic, scalar
+comparisons and String `+`, results SHALL be fixed when both operands are typed and a Variant's when either
+is a Variant. A Variant selector SHALL use the operators' numeric pair domains when both values are numeric
+and the Case value is typed or a Variant. [VB6 SP6 measurements in #7946](https://github.com/hexide-io/HexIDE/issues/7946).
+
+#### Scenario: Fixed results used by a Case test or multiplication
+- **WHEN** a five-item Collection's `Count` is the selector of `Case Is < 5.4`
+- **THEN** the Case does not match
+- **WHEN** that Count is multiplied by a Long holding 500000000
+- **THEN** the multiplication raises error 6
+- **WHEN** `n` is an Integer holding 10 and `n / 2` is the selector of `Case Is < "10"`
+- **THEN** the Case matches
+- **WHEN** `(n = 10) * 20000 * 2` is evaluated
+- **THEN** the multiplication raises error 6
+
+#### Scenario: A Variant selector preserves its subtype
+- **WHEN** `Chr(49) + "0"` is the selector of `Case Is > 9`
+- **THEN** the Case matches
+- **WHEN** `CVar(c)` is the selector of `Case Is < 5.00004` and `c` is Currency 5
+- **THEN** the Case does not match
+- **WHEN** a Variant holding `CSng(0.1)` is the selector of `Case 0.1`
+- **THEN** the Case matches
+
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
 The interpreter SHALL execute GoSub, Return, On selector GoTo and On selector GoSub using nested passes of the procedure's top-level statement driver, following [#4726's measured rows G1–G35 and G41–G42](https://github.com/hexide-io/HexIDE/issues/4726). It SHALL preserve the existing label lookup and debugger gates.
@@ -581,6 +606,27 @@ SHALL keep the object itself. Measurements are recorded in
 - **WHEN** a scalar default is a Sub, requires arguments but is given none, returns an object, a typed Function default reaches Format or Abs, or a default reaches a later Format argument
 - **THEN** execution refuses untrappably naming #174
 - **AND** default writes without arguments, array bounds, control-array indexes and synchronous helper reads retain their refusals
+
+### Requirement: An omitted object argument is Nothing
+
+An optional parameter declared As Object, As Form, As Control or As Collection, or as a class or form of the project's, SHALL hold Nothing
+when the caller leaves it out, and `IsMissing` of it SHALL be False. It SHALL then behave as any object variable holding Nothing does: it can
+be Set, passed on and tested. A library's other object types, such as `As TextBox`, are the same in VB6 and are still missing here (#8198).
+The rows are measured in [an omitted argument declared as an object type](../../../docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md#an-omitted-argument-declared-as-an-object-type-2026-12-23-8198-make-native-and-p-code-sp6).
+
+#### Scenario: A parent that wasn't given
+- **GIVEN** `Sub Init(Optional ByVal Parent As Form)`, called as `Init`
+- **WHEN** it runs `Set mParent = Parent`
+- **THEN** no error is raised, and `mParent Is Nothing` is True
+
+#### Scenario: A class that shares a library's name
+- **GIVEN** a project with a class called `VbMsgBoxResult`
+- **WHEN** an omitted parameter is declared `As VbMsgBoxResult`, and another `As VBA.VbMsgBoxResult`
+- **THEN** the first is Nothing, and the second isn't an object
+
+#### Scenario: A Variant left out
+- **WHEN** an Optional parameter with no type, or declared As Variant, is left out
+- **THEN** `IsMissing` of it is True
 
 ### Requirement: Parameterized source-class default members
 
@@ -1522,6 +1568,19 @@ program that compiles and runs.
 - **WHEN** `Class_Initialize` makes a bare `Reset` call and its class defines a private Sub named `Reset`
 - **THEN** the interpreter SHALL call that Sub on the current instance
 
+### Requirement: A bare procedure read takes precedence over a library constant
+When a bare name in an executable expression reaches procedure lookup, the interpreter SHALL call a
+visible project Function or Property Get ahead of a library constant of the same name if the procedure
+has no parameters or every parameter is Optional.
+A parameterless Declare Function SHALL also take precedence and use the existing Declare call handling.
+The current module's procedures are visible at any visibility, and other standard modules contribute
+their Public procedures. This order follows the [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/7925).
+
+#### Scenario: A class reads its own Color getter
+- **GIVEN** a class defines `Property Get Color() As Long`
+- **WHEN** code in the class reads `Color` as a bare name in an expression
+- **THEN** the interpreter SHALL run the getter on the current instance and return its value
+
 ### Requirement: CallByName SHALL dispatch class and implemented in-box members
 `CallByName` SHALL support Collection `Count` without arguments, `Add` with one to three arguments,
 `Remove` and `Item` with one index through VbMethod (#4688, measured native and p-code; oracle PR #4690),
@@ -1580,6 +1639,42 @@ check visibility as the statement executes. The rules follow the [SP6 native and
 - **WHEN** a call or read from another module uses a reference declared as the class's own type, or the class uses `Me`
 - **THEN** a Private member raises the compile error "Method or data member not found" as the statement executes
 - **AND** a Friend member is accessible within the same project through the class's own type
+
+### Requirement: A ByRef parameter SHALL share a variable and copy a value
+A ByRef parameter given a variable SHALL share it. One given a control by its name on its form, or `Me`, SHALL hold a copy, since
+neither is a variable (measured, native and p-code, #8106). So SHALL an element of a ParamArray. A member set through the parameter SHALL still reach
+the control or the form. The copy SHALL be of the parameter's own type, so a parameter of a class refuses an object of another with 13, and an object the
+procedure puts in it SHALL be released when the call ends, by an error too.
+
+#### Scenario: A procedure that sets a parameter given a control
+- **WHEN** `P Text1` calls a Sub whose untyped or typed ByRef parameter `a` runs `Set a = Nothing`
+- **THEN** `a` is Nothing in the Sub, and `Text1` is unchanged on the caller's form
+
+#### Scenario: A procedure that sets a parameter given a variable that holds a control
+- **WHEN** `Set v = Text1` runs before `P v`, and the Sub runs `Set a = Nothing`
+- **THEN** `v` is Nothing, and `Text1` is unchanged
+
+#### Scenario: An object put in a parameter given a control
+- **WHEN** `P Text1` calls a Sub that runs `Set a = New D` and ends
+- **THEN** D's Class_Terminate runs before the caller's next statement
+
+### Requirement: An object in parentheses SHALL be given as its default member
+An argument that is an object in parentheses SHALL be the value of its default member, whatever the parameter is. A class with none SHALL raise 438 at the call,
+and Nothing 91 (measured, native and p-code, #8106).
+
+#### Scenario: A class with no default member
+- **WHEN** `P (c)` runs, and c's class has no default member
+- **THEN** it raises 438, and P doesn't run
+
+### Requirement: ReDim SHALL release what the variable held
+A ReDim that replaces a variable's value SHALL release the object it held, or each object its array held in the order it holds them, before it puts the new
+array in place. One that fails and leaves the
+variable as it was SHALL release nothing (measured, native and p-code, #8106).
+
+#### Scenario: ReDim over an object
+- **WHEN** a Variant holds the only reference to an object and `ReDim v(2)` runs
+- **THEN** the object's Class_Terminate runs before the next statement
+- **AND** `ReDim v(-1)`, which raises 9, leaves the object in `v`
 
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
@@ -1887,6 +1982,28 @@ its line, a continued line counting as one. Anywhere else it SHALL be the statem
 #### Scenario: A jump to a name that isn't a label
 - **WHEN** a procedure has `GoTo Foo`, and `Foo:` stands only after a colon
 - **THEN** it raises "Label not defined"
+
+### Requirement: A jump SHALL reach a label in a block that is running
+GoTo, and On selector GoTo, SHALL go to a label or line number on any statement of the block they run in, or of one round it, as
+[vb6.exe does](../../../docs/vb6-fidelity-oracle/a-label-on-a-closing-or-middle-line-of-a-block.md) (#8047). The blocks inside the
+label's own end. Resume with a label SHALL do the same from the statement that raised the error.
+
+#### Scenario: On to the next item
+- **WHEN** a loop's body runs `If i = 2 Then GoTo NextOne`, and `NextOne:` stands on a later statement of the body
+- **THEN** execution goes on from that statement, and the loop carries on
+
+#### Scenario: Out of an inner loop
+- **WHEN** a `GoTo` in an inner loop names a label in the outer loop's body
+- **THEN** the inner loop ends, and the outer one carries on from the label
+
+#### Scenario: Resume into the loop that raised the error
+- **WHEN** a statement in a loop raises an error, and the procedure's handler runs `Resume NextOne`, with `NextOne:` in that loop's body
+- **THEN** the loop carries on from the label, with its counter, enumerator or With object as they were
+
+#### Scenario: Into a block that isn't running
+- **WHEN** a jump names a label inside a block it is outside, or a GoSub or On Error GoTo names one inside any block
+- **THEN** it SHALL be refused as not supported, naming the label and saying that it is inside a block (#8062)
+- **AND** a label that is nowhere in the procedure is "Label not defined"
 
 ### Requirement: One Next SHALL close every loop it lists
 A Next that lists several counters, `Next j, i`, SHALL close one loop per name, innermost first, exactly as
@@ -3348,6 +3465,24 @@ NotImplementedException naming #4598. These are #4598's measured VB6 SP6 rows, n
 - **WHEN** an instance created by New is loaded, unloaded and then used through a built-in member
 - **THEN** Load runs again without Initialize, and the instance rejoins Forms
 
+### Requirement: With New holds an ordinary form through the block
+
+`With New Form1` SHALL create a separate instance through the `New` expression path. The With statement
+SHALL release its reference when the block ends and use the same error unwinding as `With New` of a class.
+MDI forms and MDI children SHALL refuse with #7121 pending measurement. The ordinary form's lifetime was
+measured in VB6 SP6, native and p-code ([oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716)).
+
+#### Scenario: The body uses only a Public field
+
+- **WHEN** the body assigns only a Public field of the form
+- **THEN** Initialize runs at entry, Forms.Count stays unchanged, and Terminate runs at End With
+
+#### Scenario: The body loads or shows the form
+
+- **WHEN** the body sets the form's Tag or calls Show
+- **THEN** Load runs, and Forms holds the form after End With
+- **AND** the form remains hidden after the Tag write or visible after Show
+
 ### Requirement: As New on a form creates a separate instance on first use
 
 A local or standard-module variable declared `As New Form2` SHALL create nothing at declaration and
@@ -3433,6 +3568,32 @@ Focus on a menu item SHALL preserve that value.
 Measured focus on ordinary forms in [oracle PR #7396](https://github.com/hexide-io/HexIDE/pull/7396),
 cases kmt and kmn. The form's own `ActiveControl` follows by inference.
 
+### Requirement: Access keys on a running form
+Alt and a letter that a control's caption marks SHALL answer on every running form, for each letter the caption marks and
+whether or not it's underlined, as measured in [#7908](https://github.com/hexide-io/HexIDE/issues/7908). A disabled or hidden control, and a
+Label whose UseMnemonic is False, SHALL have none.
+
+#### Scenario: A Label or a Frame
+- **WHEN** the letter belongs to one Label or Frame
+- **THEN** the focus SHALL move to the next control in tab order that the Tab key would stop at, wrapping to the first
+- **AND** a CommandButton or a CheckBox there SHALL be clicked, its Click before its GotFocus
+
+#### Scenario: A letter that two controls share
+- **WHEN** two or more enabled, visible controls mark the letter
+- **THEN** each press SHALL go to the next of them after the focus in tab order, round and round, and click nothing
+- **AND** an OptionButton SHALL be selected as it gets the focus, as the Tab key selects it. One that shares a letter wasn't
+  measured in VB6
+
+#### Scenario: The control being left has a Validate
+- **WHEN** the letter would take a person from a control whose Validate sets Cancel
+- **THEN** nothing SHALL be clicked, ticked or selected, and the focus SHALL stay, as measured in
+  [#7947](https://github.com/hexide-io/HexIDE/issues/7947)
+- **AND** when Validate allows it, it SHALL be raised once, before the Click
+
+#### Scenario: The KeyDown of the letter
+- **WHEN** a control answers to the letter
+- **THEN** the control that had the focus SHALL get no KeyDown for it
+
 ### Requirement: App logging SHALL implement the measured file modes
 App.StartLogging and App.LogEvent SHALL implement the file output and mode/path values measured in
 [#2552](https://github.com/hexide-io/HexIDE/issues/2552). App.LogMode SHALL be a Long and App.LogPath a String;
@@ -3497,7 +3658,7 @@ Form_Deactivate (#2579; [measured activation rows](../../../docs/vb6-fidelity-or
 Switching between forms by Show, SetFocus, Hide of the active form or a window-system activation SHALL
 raise the old control's LostFocus, the old form's Deactivate, the new form's Activate, then the new
 control's GotFocus (#3932, the same measured rows). These events SHALL wait until the running handler
-returns, except for Show inside Form_Load's measured inline activation and initial focus (#2436).
+returns, Form_Load included (#8066).
 Unload SHALL discard the window's posted Form_LostFocus and Form_Deactivate, even if the form
 loads again before the queue is drained ([#7748, measured on ordinary forms and MDI children](https://github.com/hexide-io/HexIDE/issues/7748)).
 
@@ -3732,6 +3893,33 @@ These outcomes are measured on vb6.exe SP6, native and p-code ([#2623](https://g
 - **WHEN** `v` holds Null and `Mid$(v, 1, 1) = "9"` runs
 - **THEN** error 94 is raised and `v` remains Null
 
+### Requirement: A startup form hidden before its start ends stays hidden
+
+A startup form SHALL NOT be shown when its Load ends if code last hid it, by `Hide` or `Visible = False`, in Load or in
+Initialize. It SHALL stay loaded, the program SHALL run on, and the first `Show` SHALL raise its Resize and Activate. A form
+that `Show` or `Visible = True` loads SHALL be shown whatever its Load did. A Timer SHALL tick on a loaded form whether or not
+it has been shown, from its Load until it unloads. A form shown inside its own Load SHALL raise its Resize there, and its
+Activate and its controls' GotFocus once Load has ended, or at a `DoEvents` in it. The measurements are #8066's.
+
+#### Scenario: A program that starts in the background
+- **GIVEN** a startup form whose Load runs `Me.Hide`
+- **WHEN** the program starts
+- **THEN** the form isn't on the screen, `Visible` is False, and no Resize or Activate is raised
+- **AND** its Timers run, and `Form1.Show` from one raises Resize and then Activate
+
+#### Scenario: A splash form in place of the startup form
+- **WHEN** the startup form's Load runs `Form2.Show` and `Me.Hide`, in either order
+- **THEN** only Form2 is on the screen
+
+#### Scenario: Me.Show in Load
+- **WHEN** a startup form's Load runs `Me.Show` and then `Text2.SetFocus`
+- **THEN** `Me.ActiveControl` is Text2 at once
+- **AND** Activate, Text1's GotFocus and LostFocus and Text2's GotFocus come after Load, in that order
+
+#### Scenario: A second form that hides itself in its Load
+- **WHEN** `Form2.Show` loads a form whose Load runs `Me.Hide`
+- **THEN** Form2 is shown, with its Resize inside the `Show`
+
 ### Requirement: A shown form focuses its first eligible tab stop
 
 On showing a startup form or a form through `Show vbModal` from Sub Main, the runtime SHALL focus
@@ -3747,7 +3935,7 @@ SHALL follow Form_Activate (#2436, measured on vb6.exe, native and p-code agreei
 - **WHEN** Form_Load calls Text2.SetFocus before showing the form
 - **THEN** it raises error 5 and showing the form subsequently focuses its first eligible control
 - **WHEN** Form_Load instead calls Me.Show then Text2.SetFocus
-- **THEN** Form_Activate, the first control's GotFocus and Text2_GotFocus occur inside Form_Load in that order
+- **THEN** Form_Activate, the first control's GotFocus and Text2_GotFocus occur in that order once Form_Load has ended
 
 ### Requirement: Project library order determines measured bare common-control class binding
 The runtime SHALL resolve the measured MSComctlLib and ComctlLib class names using the first library declaring
@@ -3895,6 +4083,11 @@ Enter and Esc on a form holding controls SHALL follow the CommandButton Default 
 - **THEN** each form key event precedes its control event, before the character effect
 - **AND** a form KeyAscii replacement is the value received by the control
 
+#### Scenario: A list or a combo is one tab stop
+- **WHEN** Tab or Shift+Tab is pressed in or beside a ListBox or ComboBox of any style, with items or without
+- **THEN** the control is one stop, and the next press leaves it for the control before or after it
+- **AND** with `TabStop` False, saved or set in code, Tab and Shift+Tab pass it, while a click and `SetFocus` still focus it
+
 #### Scenario: Tab and button arrows navigate
 - **WHEN** Tab moves focus or an unmodified button arrow navigates
 - **THEN** neither raises key events on the button
@@ -3988,6 +4181,22 @@ buttons SHALL take Enter/Esc before the control. Child controls SHALL retain the
 #### Scenario: PictureBox remains usable outside the tab order
 - **WHEN** a PictureBox has TabStop False
 - **THEN** Tab passes it by, but clicking it gives it focus and subsequent key events
+
+### Requirement: Intrinsic scroll-bar thumb events
+
+HScrollBar and VScrollBar SHALL offer Scroll and keep Change as the designer's default event.
+The vertical bar follows the horizontal bar's measured input rule by decision in [#8082](https://github.com/hexide-io/HexIDE/issues/8082).
+
+#### Scenario: Dragging the thumb reports each new Integer Value before a final Change
+- **WHEN** the user presses and drags the thumb of an intrinsic scroll bar
+- **THEN** pressing alone raises neither Scroll nor Change
+- **AND** a thumb move raises Scroll after each change to the Integer Value, with no repeat for moves within the same Integer
+- **AND** release raises Change once if the thumb changed the Value and the final Value differs from the starting Value
+- **AND** the handlers read the current Value and receive Index when the control belongs to an array
+- **AND** a program assignment to Value, an arrow or track click, or a navigation key keeps its usual Change path
+- **AND** loss of capture, disabling, hiding or removal ends the drag
+
+[VB6 SP6 horizontal scroll-bar measurements](../../../docs/vb6-fidelity-oracle/in-box-controls-the-flatscrollbar.md#events-with-real-input).
 
 ### Requirement: Runtime parsing has a sized synchronous stack
 
@@ -4772,6 +4981,30 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **AND** with AutoRedraw True no Paint SHALL run
 - **AND** Refresh used as a value and CallByName Refresh SHALL refuse explicitly with #991, pending measurement of their results
 
+#### Scenario: Point and drawing follow the kept picture's bounds
+
+- **WHEN** an ordinary form draws with AutoRedraw True
+- **THEN** it SHALL keep pixels up to the screen size in VB pixels or the current client size where larger, and display the part within the client
+- **AND** a shrink SHALL preserve kept marks for later growth
+- **WHEN** a PictureBox draws with AutoRedraw True
+- **THEN** it SHALL keep its largest client width and height since the picture was first kept, and discard marks past that extent
+- **AND** Cls and Picture assignment SHALL preserve that extent
+- **WHEN** Point reads either kept picture
+- **THEN** it SHALL round to the nearest pixel, half to even, and return Long -1 outside that extent
+- **WHEN** Cls runs or BackColor changes while either picture is kept
+- **THEN** it SHALL paint the whole kept surface with the background colour, including the part outside the client
+- **AND** a PictureBox's BackColor SHALL do so at every assignment, the colour it already has included, with AutoRedraw on or off
+- **AND** an ordinary form's BackColor SHALL wipe its drawing when the colour changes, with AutoRedraw on or off, and keep it when it doesn't
+- **AND** a PictureBox's Picture SHALL show again where Cls or BackColor wiped the drawing over it
+- **AND** neither SHALL raise Paint, and BackColor SHALL leave the current position as it was
+- **AND** drawing beyond the client SHALL keep the current hDC valid until the client changes size or another existing retirement rule applies
+
+The [drawing oracle](../../../docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md#where-point-reads--1)
+and [#7862](https://github.com/hexide-io/HexIDE/issues/7862) record the edge and resize measurements. The clear
+outside the client is inferred from the points measured after growth. BackColor over existing marks was
+measured on 2026-12-23, on a form and a PictureBox, each with AutoRedraw on and off.
+The effect of Cls or Picture assignment on the retained extent of a shrunken PictureBox was also unmeasured.
+
 #### Scenario: Paint follows measured visibility and growth changes
 - **WHEN** a form first shows
 - **THEN** Resize SHALL run once synchronously, followed by posted Activate, form Paint and visible PictureBox Paint
@@ -4826,7 +5059,6 @@ The conflicting AutoRedraw-toggle Paint sequences and Cls's effect on each layer
 - **WHEN** PSet or Line receives a coordinate that overflows a Long in twips
 - **THEN** error 6 is raised without changing either current coordinate
 - **AND** Point returns Long -1 at the two measured outside points, but raises 6 for Point(1E+30, 0)
-- **AND** no additional VB6 backing-store boundary is asserted beyond the measured row outside the client area
 
 ### Requirement: Date and Time statements convert before denying clock changes
 
@@ -5224,8 +5456,25 @@ and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show
 The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
-`Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
+Initialize. Maximizing or showing a child modally, calling `Arrange`, and a child's cancellation of a parent unload
+SHALL refuse with #5313.
+
+#### Scenario: Set the bounds of an MDI child
+
+- **WHEN** a program assigns an MDI child's `Left`, `Top`, `Width` or `Height`, or calls `Move`
+- **THEN** the bounds SHALL use whole twips relative to the workspace, with a minimum outer size of 2040 by 585 twips for a sizable child, 630 by 585 for a sizable tool window and none for the other border styles
+- **AND** the outer bounds SHALL read back in twips, with `ScaleWidth` and `ScaleHeight` derived from the whole-pixel extent less the frame
+- **AND** a size that changes in whole pixels SHALL raise one child Resize within the statement, including while hidden or in Load, while a smaller change or a position change alone raises none
+- **AND** a shown child outside the workspace by a whole pixel, counted from half of one, SHALL update its scroll bars without raising the parent's Resize or changing activation or stacking
+- **AND** a minimized child SHALL retain its normal bounds and raise error 384 after `Move` checks argument types or a property assignment converts its value
+- **AND** `Move` SHALL validate all arguments before applying any bounds and follow the ordinary form's named-argument rules
+
+#### Scenario: Open an MDI child of each BorderStyle
+
+- **WHEN** an MDI child is shown with a fixed border, or with none
+- **THEN** it SHALL open at its saved client size with a frame of 90 by 435 twips, or of nothing, where a sizable child opens at the size the workspace gives it with a frame of 240 by 585 twips
+
+The bounds, event order and errors come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md#a-childs-place-size-and-state-2026-12-22-make-native-and-p-code-sp6) and [#7839](https://github.com/hexide-io/HexIDE/issues/7839).
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 

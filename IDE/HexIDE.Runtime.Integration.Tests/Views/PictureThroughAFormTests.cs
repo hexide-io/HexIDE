@@ -50,11 +50,11 @@ public class PictureThroughAFormTests
         End
         """;
 
-    private static string File(string name) => $"LoadPicture({LoadPictureFileTests.Literal(Path.Join(RepoTree.Root(), "IDE",
+    internal static string PictureFile(string name) => $"LoadPicture({LoadPictureFileTests.Literal(Path.Join(RepoTree.Root(), "IDE",
         "HexIDE.Runtime.Integration.Tests", "TestData", "SavePicture", name))})";
 
     // Main runs the statements, or the form does.
-    private static MDIChildRuntimeTests.Result Run(string statements, bool inForm = false, string form = "", string more = "", bool load = true)
+    internal static MDIChildRuntimeTests.Result Run(string statements, bool inForm = false, string form = "", string more = "", bool load = true)
     {
         var main = inForm ? "Form1.Go" : statements;
         var events = form + (inForm ? $"\nPublic Sub Go()\n{statements}\nEnd Sub\n" : "");
@@ -62,7 +62,7 @@ public class PictureThroughAFormTests
             ordinaryForm: true, form1Events: events);
     }
 
-    private static IEnumerable<string> Printed(MDIChildRuntimeTests.Result run) => run.Log.Where(line => line.StartsWith('>'));
+    internal static IEnumerable<string> Printed(MDIChildRuntimeTests.Result run) => run.Log.Where(line => line.StartsWith('>'));
 
     public static TheoryData<string> FromAModule => ["Form1.", "f.", "Forms(0).", "Form1.Controls(\"Label1\").Parent."];
 
@@ -75,9 +75,9 @@ public class PictureThroughAFormTests
             Form1.Text1.Font.Bold = True
             Form1.Text1.Font.Size = 9
             Debug.Print ">" & Form1.Label1.Font.Bold & Form1.Label1.Font.Size
-            Set {form}Picture1.Picture = {File("x24.bmp")}
-            Set {form}Image1.Picture = {File("x.ico")}
-            Set {form}Picture1.DragIcon = {File("x.ico")}
+            Set {form}Picture1.Picture = {PictureFile("x24.bmp")}
+            Set {form}Image1.Picture = {PictureFile("x.ico")}
+            Set {form}Picture1.DragIcon = {PictureFile("x.ico")}
             Debug.Print ">" & Form1.Picture1.Picture.Type & Form1.Image1.Picture.Type & Form1.Picture1.DragIcon.Type
             """);
 
@@ -165,7 +165,7 @@ public class PictureThroughAFormTests
             Set c = Form1.Controls.Add("VB.PictureBox", "Extra")
             Form1.Controls.Remove "Extra"
             On Error Resume Next
-            {statement.Replace("B$", File("x24.bmp")).Replace("I$", File("x.ico"))}
+            {statement.Replace("B$", PictureFile("x24.bmp")).Replace("I$", PictureFile("x.ico"))}
             Debug.Print ">" & Err.Number
             """);
 
@@ -181,7 +181,7 @@ public class PictureThroughAFormTests
     public void An_SSTab_copies_a_controls_picture(string statement)
     {
         var run = Run($"""
-            Set Picture1.Picture = {File("x24.bmp")}
+            Set Picture1.Picture = {PictureFile("x24.bmp")}
             {statement}
             Debug.Print ">" & SSTab1.Picture.Type & (SSTab1.TabPicture(0) Is Picture1.Picture)
             """, inForm: true, more: """
@@ -253,7 +253,7 @@ public class PictureThroughAFormTests
     public void Something_else_is_13_and_the_picture_stays(string control, string form)
     {
         var run = Run($"""
-            Set Form1.{control}.Picture = {File("x24.bmp")}
+            Set Form1.{control}.Picture = {PictureFile("x24.bmp")}
             On Error Resume Next
             Set {form}{control}.Picture = Form1.Label1.Font
             Debug.Print ">" & Err.Number & "|" & Form1.{control}.Picture.Type
@@ -311,7 +311,7 @@ public class PictureThroughAFormTests
     public void A_picture_is_set(string control, string statement)
     {
         var run = Run($"""
-            {statement.Replace("P$", File("x24.bmp"))}
+            {statement.Replace("P$", PictureFile("x24.bmp"))}
             Debug.Print ">" & {control}.Picture.Type & "|" & {control}.Picture.Width
             """, inForm: true);
 
@@ -321,7 +321,7 @@ public class PictureThroughAFormTests
 
     private static string Width(string file)
     {
-        var run = Run($"Dim p As Object\nSet p = {File(file)}\nDebug.Print \">\" & p.Width");
+        var run = Run($"Dim p As Object\nSet p = {PictureFile(file)}\nDebug.Print \">\" & p.Width");
         return Printed(run).Single()[1..];
     }
 
@@ -337,7 +337,7 @@ public class PictureThroughAFormTests
     [InlineData("Set Form1.MouseIcon = I$", "Me.MouseIcon.Type", ">3")]
     public void Whatever_the_picture_comes_from(string statements, string read, string expected)
     {
-        var run = Run($"{statements.Replace("B$", File("x24.bmp")).Replace("I$", File("x.ico"))}\nDebug.Print \">\" & ({read})", inForm: true);
+        var run = Run($"{statements.Replace("B$", PictureFile("x24.bmp")).Replace("I$", PictureFile("x.ico"))}\nDebug.Print \">\" & ({read})", inForm: true);
 
         run.Errors.Should().BeEmpty();
         Printed(run).Should().Equal(expected);
@@ -360,8 +360,8 @@ public class PictureThroughAFormTests
     {
         var run = Run($"""
             Dim v As Variant, s As String, q As Object
-            Set Picture1.Picture = {File("x24.bmp")}
-            Set Image1.Picture = {File("x24.bmp")}
+            Set Picture1.Picture = {PictureFile("x24.bmp")}
+            Set Image1.Picture = {PictureFile("x24.bmp")}
             Set Picture1.Picture = {call}
             Set Image1.Picture = {call}
             Set q = {call}
@@ -380,7 +380,7 @@ public class PictureThroughAFormTests
     {
         var run = Run($"""
             On Error Resume Next
-            Set Picture1.Picture = {File("x24.bmp")}
+            Set Picture1.Picture = {PictureFile("x24.bmp")}
             Set Picture1.Picture = {call}
             Debug.Print ">" & Err.Number & "|" & Picture1.Picture.Type
             """, inForm: true);
@@ -393,7 +393,7 @@ public class PictureThroughAFormTests
     [AvaloniaFact]
     public void LoadPicture_of_a_name_with_a_null_character_in_it_is_refused()
     {
-        var run = Run($"On Error Resume Next\nSet Picture1.Picture = {File("x24.bmp")[..^1]} & vbNullChar & \".bogus\")\nDebug.Print \">after\"", inForm: true);
+        var run = Run($"On Error Resume Next\nSet Picture1.Picture = {PictureFile("x24.bmp")[..^1]} & vbNullChar & \".bogus\")\nDebug.Print \">after\"", inForm: true);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("null character");
         Printed(run).Should().BeEmpty();
@@ -415,7 +415,7 @@ public class PictureThroughAFormTests
     [InlineData("Me.Label1.Caption = B$")]
     public void Anywhere_else_it_is_still_refused(string statement)
     {
-        var run = Run($"On Error Resume Next\n{statement.Replace("B$", File("x24.bmp"))}\nDebug.Print \">after\"", inForm: true);
+        var run = Run($"On Error Resume Next\n{statement.Replace("B$", PictureFile("x24.bmp"))}\nDebug.Print \">after\"", inForm: true);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("Handle");
         Printed(run).Should().BeEmpty();
@@ -442,7 +442,7 @@ public class PictureThroughAFormTests
     [InlineData("Set Me.Picture = B$", "form's own Picture")]
     public void A_property_that_isnt_there_is_refused(string statement, string reason)
     {
-        var run = Run($"On Error Resume Next\n{statement.Replace("B$", File("x24.bmp")).Replace("I$", File("x.ico"))}\nDebug.Print \">after\"", inForm: true);
+        var run = Run($"On Error Resume Next\n{statement.Replace("B$", PictureFile("x24.bmp")).Replace("I$", PictureFile("x.ico"))}\nDebug.Print \">after\"", inForm: true);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain(reason);
         Printed(run).Should().BeEmpty();

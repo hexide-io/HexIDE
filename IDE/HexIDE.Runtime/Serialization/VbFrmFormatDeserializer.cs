@@ -5,7 +5,6 @@ using System.IO;
 using System.Text;
 using HexIDE.Language;
 using HexIDE.Runtime.BuiltinTypes;
-using HexIDE.Runtime.Components.InBox;
 
 namespace HexIDE.Runtime.Serialization;
 
@@ -27,16 +26,15 @@ public class VbFrmFormatDeserializer
     /// The verbatim lines of the outermost open block, which every block inside it adds to. Only the outermost's are kept, and
     /// copying each block's into the one around it made a deeply nested form slow to open (#7933).
     /// </param>
-    private sealed record OpenBlock(string PropertyName, List<string> Lines, Dictionary<string, object> Fields, string? ParentName);
+    private sealed record OpenBlock(string PropertyName, List<string> Lines, Dictionary<string, object> Fields)
+    {
+        internal bool IsFont => PropertyName.EndsWith("Font", StringComparison.OrdinalIgnoreCase);
+    }
 
     private readonly Stack<OpenBlock> _openBlocks = new();
 
-    // Marks a Font block that keeps its metrics while its open Name falls back to the default face (#7916).
-    internal static readonly object UnreadableFontName = new();
-
+    /// <summary>The texts left open inside a property bag, which are lost (measured, #7916).</summary>
     internal List<(string Property, string Block)> RecoveredBagTexts { get; } = [];
-    internal List<(string Type, string Property, string Control, int Line, string? AfterText)> ProjectControlTexts { get; } = [];
-    internal IReadOnlyDictionary<string, ComponentBaseClass>? ProjectControls { private get; init; }
 
     /// <summary>
     /// The code body: everything after the root <c>End</c>, <b>sliced from the input</b> rather than
@@ -121,8 +119,8 @@ public class VbFrmFormatDeserializer
                     // `size = 12` loads as Arial 12 (measured, #819).
                     _openBlocks.TryPeek(out var outer);
                     var block = new OpenBlock(property, outer?.Lines ?? [],
-                        new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase), outer?.PropertyName);
-                    block.Lines.Add(rawLine);
+                        new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase));
+                    block.Lines.Add(BeforeComment(rawLine));
 
                     // Nest into the enclosing bag when there is one, so an inner block does not overwrite
                     // its parent's entry on the component.
@@ -143,7 +141,7 @@ public class VbFrmFormatDeserializer
                         throw MissingEquals(line, _openBlocks.TryPeek(out var owner) ? owner.PropertyName : componentStack.Peek().Name, lineNumber);
 
                     var block = _openBlocks.Pop();
-                    block.Lines.Add(rawLine);
+                    block.Lines.Add(BeforeComment(rawLine));
 
                     // Verbatim text belongs to the enclosing block if there is one, so the parent's
                     // round-trip capture includes its children.
@@ -154,17 +152,19 @@ public class VbFrmFormatDeserializer
                 {
                     // Inside a BeginProperty block — accumulate raw line and parse into the innermost bag
                     var current = _openBlocks.Peek();
-                    current.Lines.Add(rawLine);
                     var component = componentStack.Peek();
-                    var owner = IsTabBag(component.Type, current) ? current.PropertyName : component.Name;
-                    if (ReadProperty(line, owner, lineNumber) is { } property && property.Text.Length > 0)
+                    if (ReadProperty(line, current.IsFont ? component.Name : current.PropertyName, lineNumber) is not { } property)
                     {
-                        var value = ParseValue(property.Text, component, property.Name, lineNumber, current);
-                        if (value is null)
-                            current.Fields.Remove(property.Name);
-                        else
-                            current.Fields[property.Name] = value;
+                        // VB6 drops a comment as it saves, and a reader of these lines takes each for a field.
+                        if (line.Length == 0)
+                            current.Lines.Add(rawLine);
+                        continue;
                     }
+                    var kept = rawLine;
+                    var text = property.Text;
+                    if (text.Length > 0)
+                        current.Fields[property.Name] = ParseValue(ref text, ref kept, component, property.Name, lineNumber, current);
+                    current.Lines.Add(kept);
                 }
                 else if (begin)
                 {
@@ -289,12 +289,14 @@ public class VbFrmFormatDeserializer
             return;
 
         var (propertyName, valueText) = property;
-        // Scalar property — record raw line before parsing
-        serializedComponent.OrderedRawProperties.Add((propertyName, new List<string> { rawLine }));
         if (valueText.Length == 0)
+        {
+            serializedComponent.OrderedRawProperties.Add((propertyName, new List<string> { rawLine }));
             return;
+        }
 
-        var value = ParseValue(valueText, serializedComponent, propertyName, lineNumber)!;
+        var value = ParseValue(ref valueText, ref rawLine, serializedComponent, propertyName, lineNumber);
+        serializedComponent.OrderedRawProperties.Add((propertyName, new List<string> { rawLine }));
         serializedComponent.Properties[propertyName] = value;
         serializedComponent.PropertyAssignments.Add(new(propertyName, value));
         serializedComponent.PropertyValueTexts.Add((valueText, rawLine));
@@ -317,8 +319,11 @@ public class VbFrmFormatDeserializer
     {
         if (!line.Contains('\''))
             return line;
-        if (line.AsSpan().TrimStart().StartsWith("'"))
+        var trimmed = line.TrimStart();
+        if (trimmed.StartsWith('\''))
             return "";
+        if (HasKeyword(trimmed, "Begin") || HasKeyword(trimmed, "BeginProperty") || HasKeyword(trimmed, "End") || HasKeyword(trimmed, "EndProperty"))
+            return BeforeComment(line);
         var start = line.IndexOf('=') + 1;
         if (start == 0)
             return line;
@@ -361,113 +366,67 @@ public class VbFrmFormatDeserializer
         return valueText;
     }
 
-    private static PropertyClass? SavedProperty(string type, string name) =>
-        FormDeserializer.TryGetComponentClass(type, out var component)
-            ? component.PropertiesByName.GetValueOrDefault(name)
-                ?? (component is MDIFormRootClass ? MDIFormRootClass.RuntimeProperties.GetValueOrDefault(name) : null)
-            : null;
+    // VB's own properties, on any control: its own kinds', and the Extender's texts on a library's or the project's.
+    private static bool IsVbsOwn(string type, string property) => type.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)
+        || property.Equals("Tag", StringComparison.OrdinalIgnoreCase) || property.Equals("ToolTipText", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsNumberedName(ReadOnlySpan<char> name, string prefix) =>
-        name.Length > prefix.Length && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-        && name[prefix.Length..].IndexOfAnyExceptInRange('0', '9') < 0;
-
-    private static bool IsItemBag(OpenBlock block, string parent, string prefix) =>
-        block.ParentName?.Equals(parent, StringComparison.OrdinalIgnoreCase) == true
-        && IsNumberedName(block.PropertyName, prefix);
-
-    private static bool IsTabBag(string type, OpenBlock block) => IsItemBag(block, "Tabs", "Tab")
-        && IsControl(type, TabStripComponentClass.Instance);
-
-    private static bool IsControl(string type, InBoxComponentClass control) => control.Libraries.Any(library =>
-        library.TypeName(control.ControlClassName).Equals(type, StringComparison.OrdinalIgnoreCase));
-
-    // Apply the tab recovery to the other fields with text readers, as requested in #7916.
-    private static bool IsBagText(string type, OpenBlock block, string property)
+    private static string WithValue(string rawLine, string value)
     {
-        var name = property.ToUpperInvariant();
-        if (IsTabBag(type, block))
-            return name is "CAPTION" or "KEY" or "OBJECT.TAG" or "OBJECT.TOOLTIPTEXT" or "IMAGEKEY";
-        if (IsItemBag(block, "Images", "ListImage") && IsControl(type, ImageListComponentClass.Instance))
-            return name is "KEY" or "OBJECT.TAG";
-        if (IsItemBag(block, "Panels", "Panel") && IsControl(type, StatusBarComponentClass.Instance))
-            return name is "TEXT" or "OBJECT.TEXT" or "KEY" or "OBJECT.KEY" or "TAG" or "OBJECT.TAG" or "TOOLTIPTEXT" or "OBJECT.TOOLTIPTEXT";
-        if (block.ParentName is null && block.PropertyName.EndsWith(')')
-            && IsNumberedName(block.PropertyName.AsSpan(0, block.PropertyName.Length - 1), "ColumnHeader(")
-            && IsControl(type, ListViewComponentClass.Instance))
-            return name is "KEY" or "TEXT" or "TAG" or "OBJECT.TAG";
-        var button = IsItemBag(block, "Buttons", "Button");
-        if ((button || IsItemBag(block, "ButtonMenus", "ButtonMenu")) && IsControl(type, ToolbarComponentClass.Instance))
-            return (button ? name == "CAPTION" : name == "TEXT")
-                || name is "KEY" or "DESCRIPTION" or "OBJECT.DESCRIPTION" or "TOOLTIPTEXT" or "OBJECT.TOOLTIPTEXT" or "TAG" or "OBJECT.TAG";
-        return false;
+        var start = rawLine.IndexOf('=') + 1;
+        while (start < rawLine.Length && char.IsWhiteSpace(rawLine[start]))
+            start++;
+        return rawLine[..start] + value;
     }
 
-    internal static FormatException? ProjectControlTextError(IReadOnlyDictionary<string, ComponentBaseClass>? controls,
-        (string Type, string Property, string Control, int Line, string? AfterText) text)
-    {
-        if (controls?.GetValueOrDefault(text.Type) is not UserControlComponentClass control)
-            return null;
-        if (text.AfterText is null)
-            return CouldNotLoad(text.Property, text.Control, text.Line);
-        return IsTextProperty(control.PropertiesByName.GetValueOrDefault(text.Property))
-            || text.Property.Equals("ToolTipText", StringComparison.OrdinalIgnoreCase)
-            ? MissingEquals(text.AfterText.AsSpan(), text.Control, text.Line) : null;
-    }
-
-    private static bool IsTextProperty(PropertyClass? property) => property?.PropertyType == typeof(string) || property == VBProperties.TagProperty;
-
-    private object? ParseValue(string valueText, VBSerializedComponent component, string propertyName, int lineNumber,
+    /// <summary>
+    /// The value a line gives. A text must end on its line, and only a comment may follow it (measured, #7916). One left open
+    /// refuses the form, or is lost inside a property bag. What follows one refuses the form too, except that a library
+    /// control's or a UserControl's own property ignores it.
+    /// </summary>
+    /// <param name="rawLine">The line as it's kept, cut back to the text and what VB6 reads of it.</param>
+    private object ParseValue(ref string valueText, ref string rawLine, VBSerializedComponent component, string propertyName, int lineNumber,
         OpenBlock? block = null)
     {
         // Strip VB6 inline comments (e.g. "0  'Flat") — but not inside strings.
-        var quoted = valueText.StartsWith('"');
-        valueText = StripValueComment(valueText, out var textEnd, out var citation);
-        // Accept older files with embedded quotes written singly. A text with both delimiters
-        // still loads as before, and saving it doubles the embedded quotes (#7916).
-        var hasQuotes = valueText.Length > 1 && valueText.StartsWith('"') && valueText.EndsWith('"');
-        if ((quoted || citation) && (!hasQuotes || citation) && FormDeserializer.WholeCompanionCitation(valueText) is null)
+        var written = valueText;
+        var stripped = StripValueComment(written, out var textEnd, out var citation);
+        if (written.StartsWith('"') || written.StartsWith("$\"", StringComparison.Ordinal))
         {
-            var afterText = textEnd < 0 ? null : valueText[textEnd..].TrimStart();
-            if (block is null)
+            // Accept older files with embedded quotes written singly. A text with both delimiters
+            // still loads as before, and saving it doubles the embedded quotes (#7916).
+            var delimited = !citation && stripped.Length > 1 && stripped[0] == '"' && stripped[^1] == '"';
+            var after = textEnd < 0 || delimited ? "" : stripped[textEnd..].TrimStart();
+            if (textEnd < 0 && !delimited)
             {
-                if (IsTextProperty(SavedProperty(component.Type, propertyName)))
-                    throw afterText is null ? CouldNotLoad(propertyName, component.Name, lineNumber)
-                        : MissingEquals(afterText.AsSpan(), component.Name, lineNumber);
-                if (!FormDeserializer.TryGetComponentClass(component.Type, out _))
-                {
-                    var text = (component.Type, propertyName, component.Name, lineNumber, afterText);
-                    if (ProjectControls is null)
-                        ProjectControlTexts.Add(text);
-                    else if (ProjectControlTextError(ProjectControls, text) is { } error)
-                        throw error;
-                }
+                if (block is null)
+                    throw CouldNotLoad(propertyName, component.Name, lineNumber);
+                RecoveredBagTexts.Add((propertyName, block.PropertyName));
+                // A font with no name has VB's own default on VB's own controls, and Windows' on a library's (measured).
+                stripped = block.IsFont && propertyName.Equals("Name", StringComparison.OrdinalIgnoreCase)
+                    ? component.Type.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? "\"MS Sans Serif\"" : "\"Arial\"" : "\"\"";
             }
-            else
+            else if (after.StartsWith(':'))
+                throw new FormatException($"Line {lineNumber}: Property {propertyName} in {component.Name} must be a quoted string");
+            else if (after.Length > 0)
             {
-                var isRootName = block.ParentName is null && propertyName.Equals("Name", StringComparison.OrdinalIgnoreCase);
-                var fontName = isRootName && SavedProperty(component.Type, block.PropertyName)?.PropertyType == typeof(VBFont);
-                var runtimeFontName = isRootName && block.PropertyName.Equals("Font", StringComparison.OrdinalIgnoreCase)
-                    && (IsControl(component.Type, ListViewComponentClass.Instance)
-                        || component.Type.Equals("MSComctlLib.ImageCombo", StringComparison.OrdinalIgnoreCase));
-                if (fontName || runtimeFontName || IsBagText(component.Type, block, propertyName))
-                {
-                    if (afterText is not null)
-                        throw MissingEquals(afterText.AsSpan(), block.PropertyName, lineNumber);
-                    if (fontName)
-                        return UnreadableFontName;
-                    RecoveredBagTexts.Add((propertyName, block.PropertyName));
-                    if (runtimeFontName)
-                        return VBFont.Default.FontFamilyName;
-                    return propertyName.Equals("ImageKey", StringComparison.OrdinalIgnoreCase) ? "" : null;
-                }
+                if (block is not null || IsVbsOwn(component.Type, propertyName))
+                    throw MissingEquals(after, block?.PropertyName ?? component.Name, lineNumber);
+                stripped = stripped[..textEnd];
             }
+            valueText = stripped;
+            if (stripped != written)
+                rawLine = WithValue(rawLine, stripped);
         }
+        return ReadValue(stripped, component, propertyName, block);
+    }
 
+    private static object ReadValue(string valueText, VBSerializedComponent component, string propertyName, OpenBlock? block)
+    {
         if (VBColor.TryParse(valueText, out var vbColor))
         {
             return vbColor;
         }
-        else if (hasQuotes)
+        else if (valueText.Length > 1 && valueText[0] == '"' && valueText[^1] == '"')
         {
             // VB6 writes a quote inside a string doubled, and reads "" back as one (#218, measured): the caption
             // "He said ""hi""" is He said "hi". Every string property comes through here, a font's name included.

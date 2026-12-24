@@ -71,5 +71,5 @@ probe would have "confirmed" the wrong rule.
 
 This also exposed a **separate defect**: HexIDE raises Type mismatch for `"1" = 1`, because
 `ExpressionExecutor.GetTwoValuesSameTypesOrNull` has no String/numeric path and falls through to its throw.
-VB6 says True. Filed separately — it is not a `Select Case` bug and must not be fixed by the same code.
+VB6 says True. Filed separately — it is not a `Select Case` bug and must not be fixed by the same code. **Fixed since, by #211:** `"1" = 1` is True.
 

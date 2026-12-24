@@ -5,7 +5,7 @@ using Antlr4.Runtime;
 namespace HexIDE.Runtime.Interpreter;
 
 /// <summary>One field of a user-defined <c>Type</c>. A scalar field carries a <see cref="Vb6Value.ValueType"/>;
-/// a nested-UDT field carries the referenced type's name (resolved against the program's type table at
+/// a nested-UDT field carries the referenced type's name (resolved from the declaring module at
 /// instantiation). Array fields carry their bounds and String fields their declared width.</summary>
 public sealed record UdtField(string Name, Vb6Value.ValueType? ScalarType, string? UdtTypeName, string? AutoNewClass = null,
     bool IsArray = false, IReadOnlyList<(int, int)>? Bounds = null, VB6Parser.FieldLengthContext? FixedLength = null)
@@ -27,6 +27,7 @@ public sealed class UdtTypeDef
 {
     public string Name { get; }
     public IReadOnlyList<UdtField> Fields { get; }
+    internal ModuleInfo DeclaringModule { get; set; } = null!;
 
     /// <summary>Declared <c>Private</c>, so invisible outside its declaring module — even when qualified.</summary>
     public bool IsPrivate { get; }
@@ -108,7 +109,12 @@ public sealed class VbUdt
                 value = value.ViewedFromSlot(declaredClass);
             else
             {
-                if ((BuiltinObjectFields?.Contains(field) != true || ControlObjectType.IsIntrinsic(declaredClass))
+                // The three built-in classes of #3924 that aren't a control's: Form reads late, and a font or picture has its own types.
+                var otherBuiltin = BuiltinObjectFields?.Contains(field) == true
+                    && (declaredClass.Equals("Form", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdFont", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdPicture", StringComparison.OrdinalIgnoreCase));
+                if (!otherBuiltin
                     && !declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase)
                     && !ExpressionExecutor.IsCollectionType(declaredClass))
                     value = value.AsVariantSubtype();

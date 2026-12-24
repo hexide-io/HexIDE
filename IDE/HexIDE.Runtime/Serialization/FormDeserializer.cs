@@ -32,8 +32,11 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
         new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
-    internal static readonly PropertyClass<int?> RefusedStartUpPositionProperty =
-        new("(RefusedStartUpPosition)", "The saved startup position refused at load.", PropertyCategory.Internal);
+    private static string? WithoutComment(string? text) => text is null ? null
+        : text.StartsWith('"') ? text[..(text.LastIndexOf('"') + 1)] : text.Split('\'')[0].TrimEnd();
+
+    internal static readonly PropertyClass<string?> RefusedStartUpPositionProperty =
+        new("(RefusedStartUpPosition)", "The text of the saved startup position refused at load.", PropertyCategory.Internal);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
@@ -215,22 +218,21 @@ public class FormDeserializer
         IReadOnlyDictionary<int, byte[]>? frxBlobs,
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents, bool normalizeTabIndexes,
         Vb6TextEncoding? companionEncoding = null)
-        => Parse(source, errorSink, extraComponents) is { } parsed
+        => Parse(source, errorSink) is { } parsed
             ? Deserialize(owner, parsed, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes,
                 companionEncoding: companionEncoding)
             : null;
 
     internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText,
-        List<(string Type, string Property, string Control, int Line, string? AfterText)> ProjectControlTexts);
+        bool LostText);
 
-    internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink,
-        IReadOnlyDictionary<string, ComponentBaseClass>? projectControls = null)
+    internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink)
     {
         VBSerializedComponent rootComponent;
         string code;
         List<string> headerLines;
         string designerText;
-        var vb = new VbFrmFormatDeserializer { ProjectControls = projectControls };
+        var vb = new VbFrmFormatDeserializer();
         try
         {
             (rootComponent, code) = vb.Deserialize(source);
@@ -253,7 +255,7 @@ public class FormDeserializer
         }
         foreach (var (property, block) in vb.RecoveredBagTexts)
             errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", property, block);
-        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText, vb.ProjectControlTexts);
+        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText, vb.RecoveredBagTexts.Count > 0);
     }
 
     internal FormDefinition? Deserialize(ProjectDefinition owner, ParsedForm parsed, string source, IDeserializeErrorSink errorSink,
@@ -261,15 +263,7 @@ public class FormDeserializer
         bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null,
         Vb6TextEncoding? companionEncoding = null)
     {
-        var (rootComponent, rootType, code, headerLines, designerText, projectControlTexts) = parsed;
-
-        // A .ctl is parsed for its dependencies before the existing load order builds their classes.
-        foreach (var text in projectControlTexts)
-            if (VbFrmFormatDeserializer.ProjectControlTextError(extraComponents, text) is { } error)
-            {
-                errorSink.LogError("Str.ProjectLoad.ParseFailed", "Failed to parse form file: {0}", error.Message);
-                return null;
-            }
+        var (rootComponent, rootType, code, headerLines, designerText, lostText) = parsed;
 
         // VB6's 4.00 form upgrade preserves UseZOrder (#5274; file-format fidelity oracle, Q11).
         using var sourceLines = new System.IO.StringReader(source);
@@ -328,7 +322,7 @@ public class FormDeserializer
         }
 
         dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
-        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 };
+        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 || lostText };
         foreach (var control in dropped)
             errorSink.LogError("Str.ProjectLoad.NestingLimit", "Line {0}: Maximum nesting level for controls exceeded with {1}.",
                 control.PropertiesEndLine, control.Name);
@@ -776,16 +770,12 @@ public class FormDeserializer
                 var refusedWord = isDuplicate && propertyType != typeof(string) && propertyType != typeof(bool)
                     && IsRefusedDuplicateWord(rawText);
                 var readSuccessfully = true;
-                void LogInvalidValue(string? member, string? block)
-                {
-                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
-                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
-                        member ?? serializedProperty.Key, block ?? serializedComponent.Name);
-                }
                 void InvalidValue(string? member = null, string? block = null)
                 {
                     readSuccessfully = false;
-                    LogInvalidValue(member, block);
+                    RecordPropertyDiagnostic(serializedComponent.BeginLine, serializedProperty.Key);
+                    errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.",
+                        member ?? serializedProperty.Key, block ?? serializedComponent.Name);
                     // #4317 / oracle PR #4987 scopes the refused texts. Oracle PRs #6135 and #6145
                     // cover failed lines in either order, duplicates with no readable line, and the four words.
                     if (isDuplicate && !string.IsNullOrEmpty(rawText) && propertyType != typeof(string)
@@ -1009,7 +999,7 @@ public class FormDeserializer
                             }
                             else
                                 InvalidValue();
-                            instance.SetProperty(RefusedStartUpPositionProperty, i);
+                            instance.SetProperty(RefusedStartUpPositionProperty, i.ToString(CultureInfo.InvariantCulture));
                             continue;
                         }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
@@ -1020,6 +1010,9 @@ public class FormDeserializer
                     else
                     {
                         InvalidValue();
+                        // #7645: 99.0 and 2.0 aren't whole numbers to VB6 either, which refuses the file.
+                        if (propertyClass == VBProperties.StartUpPositionProperty)
+                            instance.SetProperty(RefusedStartUpPositionProperty, WithoutComment(rawText));
                         continue;
                     }
                 }
@@ -1121,8 +1114,6 @@ public class FormDeserializer
                         InvalidValue("Size", propertyName);
                         continue;
                     }
-                    if (ReferenceEquals(fontName, VbFrmFormatDeserializer.UnreadableFontName))
-                        LogInvalidValue("Name", propertyName);
                     var fontNameStr = fontName as string ?? "MS Sans Serif";
                     var font = new VBFont(
                         fontNameStr,
@@ -1668,16 +1659,10 @@ public class FormDeserializer
         return filtered?.Append(header, retainedStart, header.Length - retainedStart).ToString() ?? header;
     }
 
-    internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text)
-    {
-        if (text is null)
-            return null;
-        if (text.Contains('\''))
-            text = VbFrmFormatDeserializer.StripValueComment(text, out _, out _);
-        return FrxDeserializer.Citation(text) is { } citation
-            && citation.Start == (text.StartsWith('$') ? 1 : 0)
-            && citation.Start + citation.Length == text.Length ? citation : null;
-    }
+    internal static (int Start, int Length, int Offset)? WholeCompanionCitation(string? text) =>
+        text is not null && FrxDeserializer.Citation(text) is { } citation
+        && citation.Start == (text.StartsWith('$') ? 1 : 0)
+        && citation.Start + citation.Length == text.Length ? citation : null;
 
     // VB6 SP6 keeps the longest whole-character prefix that fits in 235 ANSI bytes (#7021, oracle PR #7018).
     internal static string LimitMenuCaption(string caption, Vb6TextEncoding? encoding)

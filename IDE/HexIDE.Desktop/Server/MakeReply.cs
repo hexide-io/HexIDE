@@ -36,7 +36,7 @@ internal static class MakeReply
     /// </summary>
     internal static string AskingTrust(IReadOnlyList<HexIDE.IDE.UntrustedFile> files) =>
         "No program has been made: a security prompt is open, asking the person whether to build code that came from outside this "
-        + "computer, since the build may run it (" + string.Join(", ", files.Select(HexIdeTools.NamedWithOrigin))
+        + "computer, since the build may run it (" + HexIdeTools.NamedWithOrigins(files)
         + "). Whether to build it is their security decision. Make goes on by itself if they allow it, after this reply; if "
         + "they decline, nothing is built, and the next Make asks again.";
 

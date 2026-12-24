@@ -75,6 +75,18 @@ public class TabStripRuntimeTests
     }
 
     [AvaloniaFact]
+    public void A_saved_control_tip_still_refuses_at_run_time()
+    {
+        var source = Form.Replace("   End", "      _ExtentX = 8820\n      _ExtentY = 5292\n      ToolTipText = \"saved\"\n   End", StringComparison.Ordinal);
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, source, new Sink())!;
+        Action run = () => ContainerRuntimeHarness.Spawn(source);
+
+        form.CanSaveFaithfully.Should().BeFalse();
+        run.Should().Throw<NotImplementedException>().WithMessage("Loading TabStrip ToolTipText is not implemented (#1089)");
+    }
+
+    [AvaloniaFact]
     public async Task A_form_runs_and_can_add_and_select_tabs_from_code()
     {
         var printed = await Run("""

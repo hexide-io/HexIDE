@@ -66,7 +66,7 @@ caller's slot sees it. The elements dropped by a shrink are released after the r
 on to a plain ReDim.
 
 Run through HexIDE, the probes gave VB6's answer on every row above except the array of a Type, whose elements HexIDE
-does not reach yet (#178). The `For Each` row is now pinned by #1460 (see its entry beside #1455). `RedimPreserveTests`
+does not reach yet (#178). **It gives VB6's answer there too since #178.** The `For Each` row is now pinned by #1460 (see its entry beside #1455). `RedimPreserveTests`
 pins the rows its three programs cover, and the compile errors. One row is worth noting: `GVV(x As Variant)` gives VB6's answer although a plain ReDim through
 a `v As Variant` parameter resizes only the parameter (#970), because Preserve resizes the shared array in place.
 
@@ -89,5 +89,5 @@ code and as p-code.
 
 **What it shows.** A plain `ReDim` is held to the same rule as `ReDim Preserve`: an array declared with `()` keeps its
 element type, which for `Dim Arr()` is Variant. Only a variable declared as a scalar Variant may take a new element type.
-RDCore's refusal is VB6's. HexIDE running it is #2938.
+RDCore's refusal is VB6's. HexIDE running it was #2938, and **HexIDE refuses it since.**
 

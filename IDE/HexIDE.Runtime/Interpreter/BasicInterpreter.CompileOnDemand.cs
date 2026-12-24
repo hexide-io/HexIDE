@@ -287,7 +287,7 @@ public partial class BasicInterpreter
         }
         catch (VBCompileErrorException error)
         {
-            ErrorLocation.Note(error, module.Name, error.Line ?? declaration.Start.Line);
+            ErrorPlace.Note(error, module.Name, error.Line ?? declaration.Start.Line, procedure.ContextName);
             deferred.Error = error;
             return (null, error.Message);
         }

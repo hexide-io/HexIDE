@@ -1938,10 +1938,11 @@ designer block, including inside property blocks and carried controls. Blank lin
 and block delimiters remain valid. A comment line SHALL be ignored even if it contains `=`. A block
 keyword must end at a space, a comment, or the end of the line. `End` and `EndProperty` SHALL accept
 only whitespace and a comment after the word. The reader SHALL strip a comment after a closing quote,
-skipping doubled quotes inside the text. An opening quote without a closing quote on the same line,
-or unquoted text following the closing quote, SHALL refuse load for a modelled text property.
-A companion citation is exempt only if it takes up the whole value before any comment. Comments
-SHALL contribute no companion offsets.
+skipping doubled quotes inside the text. An opening quote without a closing quote on the same line SHALL
+refuse load, on any property of any control. Text following the closing quote SHALL refuse load on one of
+VB's own properties, a library control's `Tag` and `ToolTipText` included, and SHALL be ignored on a library
+control's or a UserControl's own. A companion citation is exempt only if it takes up the whole value before any
+comment. Comments SHALL contribute no companion offsets.
 
 The first such error SHALL report the line number and property diagnostic. Save Project SHALL
 keep the refused form's project entry and leave its files untouched. A member that did not load
@@ -1953,22 +1954,19 @@ SHALL keep any existing project encoding record.
 - **THEN** HexIDE SHALL read the text and write its embedded quotes doubled on save
 - **AND** an empty assignment, a carried name and a companion citation retain their existing handling
 
-#### Scenario: A Font block has an open Name value
+#### Scenario: A property block has an open text
 
-- **WHEN** a modelled Font block has a Name value with an opening quote and no closing quote
-- **THEN** the reader SHALL log the invalid Name and use MS Sans Serif at the saved size
-
-#### Scenario: A TabStrip tab has an open Caption value
-
-- **WHEN** a TabStrip tab caption has an opening quote and no closing quote
-- **THEN** the reader SHALL log the invalid Caption and load the tab with an empty caption
-- **AND** a stray word after a closed caption or a line with a missing assignment SHALL refuse the form and name the tab
+- **WHEN** a text inside a property block, such as a tab's Caption, has an opening quote and no closing quote
+- **THEN** the reader SHALL log it, and load the property empty
+- **AND** a Font's Name SHALL load as MS Sans Serif on VB's own controls and as Arial on any other, at the saved size
+- **AND** the form SHALL count as loaded with errors, so a save asks before it writes over the file
+- **AND** a stray word after a closed text or a line with a missing assignment SHALL refuse the form and name the block
 
 #### Scenario: A placed project UserControl has malformed text
 
 - **WHEN** a project's own UserControl has an open quoted text on its placement
 - **THEN** the reader SHALL refuse the form and name the property and instance
-- **AND** text after a closing quote SHALL refuse the form for a modelled extender text but the UserControl's own saved text ends at the closing quote
+- **AND** text after a closing quote SHALL refuse the form for its `Tag` or `ToolTipText`, but the UserControl's own saved text ends at the closing quote
 
 [VB6 SP6 measurements and compatibility decisions](https://github.com/hexide-io/HexIDE/issues/7916).
 
