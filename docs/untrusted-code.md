@@ -16,7 +16,8 @@ it runs code that came from outside your computer (#1121).
 - **Every way of running the code asks:** F5, F8, Run To Cursor, Start With Full Compile, Restart, an add-in's launch,
   and Run with VB6. Starting an external debug session asks too. A launch file names the program it starts, and that
   program usually runs your loaded project's code, so the question covers the launch file you pick, when it's marked
-  as downloaded, and the loaded projects' files from outside this computer, in one question (#6987).
+  as downloaded, and the loaded projects' files from outside this computer, in one question (#6987). It also covers the
+  command the launch file starts, when you haven't agreed to it (#1209): see [external debug sessions](debug-launch.md).
 - **A Make asks when its build may run the code,** as VB6's compiler may. It asks whether to build, not whether to run,
   and says that a Yes also lets the code run for the rest of the session (#7413).
 - **Files HexIDE doesn't open are asked about too, before anything that does open them** (#7964). A project's file can
@@ -38,7 +39,8 @@ it runs code that came from outside your computer (#1121).
   someone else's gate, or HexIDE has no copy to compare. So a designer's mark is asked about again in the next session,
   until you unblock the file yourself.
 - **A No starts nothing,** leaves every mark, and the next start asks again.
-- **Nothing else is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the file.
+- **Nothing else about code is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the
+  file. The command a launch file starts is another matter, and a Yes to that is kept.
 - **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
   given `--allow-downloaded`. A project packed as a `.dll` is asked about by that file's own mark, before it's unpacked

@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Reactive;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using HexIDE.Controls;
 using HexIDE.Forms.ViewModels;
@@ -22,7 +23,9 @@ public partial class ArchiveDocumentView : UserControl
     public ArchiveDocumentView()
     {
         AvaloniaXamlLoader.Load(this);
-        DataContextChanged += (_, _) => BindModel();
+        // Only while it's on screen. The dock gives a kept view its context back before the editor's own Document
+        // binding has run, and attaching binds it again once that has (#8151).
+        DataContextChanged += (_, _) => { if (this.IsAttachedToVisualTree()) BindModel(); };
         var editor = this.FindControl<TextEditor>("Editor")!;
         editor.TextArea.Caret.PositionChanged += (_, _) =>
         {

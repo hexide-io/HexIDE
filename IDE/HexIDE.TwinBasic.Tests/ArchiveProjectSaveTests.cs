@@ -90,7 +90,7 @@ public sealed class ArchiveProjectSaveTests : IDisposable
         var path = Path.Combine(directory, "project.twinproj");
         var content = Encoding.UTF8.GetBytes("original\r\n");
         var container = new TwinBasicContainer(1, new TwinBasicDirectory("Project", 12, 0, 0,
-            [new TwinBasicFile("Main.twin", revision, 8, 4, bom ? [0xEF, 0xBB, 0xBF, .. content] : [.. content], [3, 7])]));
+            [new TwinBasicFile("Main.twin", revision, 1, 4, bom ? [0xEF, 0xBB, 0xBF, .. content] : [.. content], [3, 7])]));
         using (var output = File.Create(path)) TwinBasicContainerWriter.Write(container, output);
         return Read(path);
     }

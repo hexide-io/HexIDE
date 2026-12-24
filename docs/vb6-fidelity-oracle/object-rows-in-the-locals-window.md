@@ -70,3 +70,80 @@ So:
 - **A procedure's own locals keep their declaration order**: `objC` to `colO` above are not sorted, unlike the members
   under `Me`. The procedure's module comes first, typed `Module1/Module1`, and with no variables it holds the single row
   `<No Variables>`.
+
+## A Font in the Locals and Watches windows (2026-12-22, #7571, IDE, SP6)
+
+**The question.** `Me`'s `Font` row has an expander and the Type `Font/Font` ([Me in the Locals window](me-in-the-locals-window.md)).
+Which rows does a Font open to, with what Value and Type, and in what order? Does a `New StdFont` open the same way?
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in a logged-on console session.
+- **The program:** a Standard EXE whose form holds Label1, saved with Arial 12, Weight 700 and Italic, so that its rows
+  can't be a default font's. `Form_Load`:
+  ```vb
+  Dim oFont As Object
+  Dim sFont As StdFont
+  Dim gFont As Font
+  Dim vFont As Variant
+  Dim nFont As StdFont
+  Dim zFont As StdFont
+  Dim lbl As Label
+  Set oFont = Label1.Font
+  Set sFont = Label1.Font
+  Set gFont = Label1.Font
+  Set vFont = Label1.Font
+  Set nFont = New StdFont
+  nFont.Name = "Courier New"
+  nFont.Size = 9.75
+  nFont.Underline = True
+  Set lbl = Label1
+  Stop
+  ```
+- **What was read** at the `Stop`: Locals with every Font open, and with `lbl` and its `Font` open; then watches on
+  `Label1.Font`, `nFont` and `oFont`, all open. Rows were copied with Ctrl+C and checked against screenshots.
+
+**Every Font opened to the same eight rows, in this order,** in both windows, with no `[_Default]` row:
+
+| Expression | Type | `Label1.Font`, through any variable | `nFont` |
+|---|---|---|---|
+| `Bold` | `Boolean` | `True` | `False` |
+| `Charset` | `Integer` | `0` | `0` |
+| `Italic` | `Boolean` | `True` | `False` |
+| `Name` | `String` | `"Arial"` | `"Courier New"` |
+| `Size` | `Currency` | `12` | `9.75` |
+| `Strikethrough` | `Boolean` | `False` | `False` |
+| `Underline` | `Boolean` | `False` | `True` |
+| `Weight` | `Integer` | `700` | `400` |
+
+**The Font's own row.** A node with an expander is marked "+". A dash is a row that wasn't read.
+
+| Expression | Type | Value in Locals | Value in Watches |
+|---|---|---|---|
+| `oFont` + | `Object/Font` | | `"Arial"` |
+| `sFont` + | `StdFont/Font` | | – |
+| `gFont` + | `Font/Font` | | – |
+| `vFont` + | `Variant/Object/Font` | | – |
+| `nFont` + | `StdFont/Font` | | `"Courier New"` |
+| `zFont` | `StdFont` | `Nothing` | – |
+| `Font` +, under `lbl` | `Font/Font` | | – |
+| `Label1.Font` +, a watch | `Object/Font` | not a local | `"Arial"` |
+
+After `Font`, `lbl` went on with `FontBold` (`True`, `Boolean`), `FontItalic` (`True`, `Boolean`) and `FontName`
+(`"Arial"`, `String`). The rows after that weren't read.
+
+**Readings:**
+- **A Font lists its members sorted by name,** as `Me` and a class instance do, not in the order its interface declares
+  them (Name, Size, Bold and on).
+- **The Type column follows the rule above:** the declared type, a slash, then the class, which is `Font` for a
+  `New StdFont` too. `Nothing` reads as the declared type alone.
+- **A watch's row takes its declared type as well.** `nFont` read `StdFont/Font` and `oFont` read `Object/Font`. The
+  expression `Label1.Font` read `Object/Font`, where the same member under `lbl` in Locals read `Font/Font`.
+- **Watches gives an open Font a Value, its name,** where Locals leaves the cell empty. The name is a Font's
+  [default member](a-controls-font-object.md). It was drawn in grey in the one screenshot read, with the rows open.
+
+**In HexIDE,** run with the same program on 2026-12-22, every Font in Locals is a row with no expander, its Value reads `Font`, and
+`sFont`, `gFont` and `nFont` have the Type `Font`, without what they were declared as. `zFont`'s Type is `Nothing` (#7571, D7 in
+`docs/debugger-vb6-divergences.md`).
+
+**Not measured:** a watch on any other kind of object; the `Font` rows of a control other than a Label; the `Printer`'s
+Font; and a Font as a class's or a Type's member.

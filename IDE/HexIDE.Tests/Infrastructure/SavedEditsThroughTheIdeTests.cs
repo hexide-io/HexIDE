@@ -59,7 +59,7 @@ public class SavedEditsThroughTheIdeTests : CompositionTestBase
             var code = CodeWindow(module);
             code.TakesEditsAtCurrentStop.Should().BeFalse("nothing is running");
 
-            run = external.StartAsync(launch);
+            run = external.StartUnaskedAsync(launch);
             await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
             code.TakesEditsAtCurrentStop.Should().BeTrue("the launch applies saved edits and the program is stopped");
             var line = code.Document.Text.IndexOf("Debug.Print 1", StringComparison.Ordinal) + "Debug.Print 1".Length;
@@ -103,7 +103,7 @@ public class SavedEditsThroughTheIdeTests : CompositionTestBase
         {
             await composition.ProjectService.OpenProject(projectFile);
             var project = composition.ProjectManager.LoadedProjects.Single();
-            run = external.StartAsync(launch);
+            run = external.StartUnaskedAsync(launch);
             await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
             // A module added at the stop, with no file yet: its save would need the picker, which a resume never opens.
             var scratch = new ModuleDefinition(project, "Scratch", ModuleKind.StandardModule);

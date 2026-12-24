@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using HexIDE.Forms.ViewModels;
 
@@ -21,7 +22,9 @@ public partial class ProjectFileDocumentView : UserControl
         Redo = new DelegateCommand(() => this.FindControl<TextEditor>("Editor")!.Redo(),
             () => this.FindControl<TextEditor>("Editor") is { IsReadOnly: false, CanRedo: true });
         AvaloniaXamlLoader.Load(this);
-        DataContextChanged += (_, _) => BindModel();
+        // Only while it's on screen. The dock gives a kept view its context back before the editor's own Document
+        // binding has run, and attaching binds it again once that has (#8151).
+        DataContextChanged += (_, _) => { if (this.IsAttachedToVisualTree()) BindModel(); };
         var editor = this.FindControl<TextEditor>("Editor")!;
         editor.TextArea.Caret.PositionChanged += (_, _) =>
         {

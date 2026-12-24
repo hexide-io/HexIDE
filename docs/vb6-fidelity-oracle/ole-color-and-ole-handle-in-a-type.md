@@ -90,3 +90,10 @@ failed with "User-defined type not defined".** `/make` named the Type's line for
 variable.
 
 So a Type's field is no exception: stdole's names all go with the reference.
+
+### stdole's names in a parameter and a Function's result (2026-12-22, #7583, `/make`, native and p-code, and IDE, SP6)
+
+`Sub S(c As OLE_COLOR)`, `Function F() As OLE_COLOR`, `Sub S(c As StdFont)`, `Function F() As StdFont` and
+`Sub S(ByVal c As Picture)`, each in its own project with no OLE Automation reference, all failed with **"User-defined
+type not defined"** at that line (hexide-docs, on the Win10 guest). So the names go with the reference in every
+position, as a Type's field and a `Dim` do above.

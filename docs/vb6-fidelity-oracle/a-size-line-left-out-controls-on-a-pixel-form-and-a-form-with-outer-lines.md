@@ -554,7 +554,91 @@ every other scale.
 - **In the IDE, one with `ClientWidth = -100` and `ClientHeight = 3000` got a window 0 wide.** Measured, but no rule I
   would defend.
 
-**Not measured:** a designer save of the shapes here; the forms' place with the taskbar elsewhere; another DPI.
+**Not measured:** the forms' place with the taskbar elsewhere; another DPI. What a designer save writes for these shapes is
+in [the section below](#what-the-designer-saves-for-the-other-outer-line-frames-and-which-way-a-saved-client-size-rounds-2026-12-22-6736-7815-ide-and-make-sp6).
 
 **For HexIDE:** a run here follows the IDE's run, so the IDE's columns are the ones to match. What a program *made* by
 HexIDE should do is a separate question.
+
+## What the designer saves for the other outer-line frames, and which way a saved client size rounds (2026-12-22, #6736, #7815, IDE and `/make`, SP6)
+
+**The question.** The sections above ran forms with outer size lines in every frame, and left a designer save of them.
+And a client size that isn't a whole number of pixels: which way does it go?
+
+**The probe** (hexide-docs, on the Win10 guest). Each file was opened in VB6's IDE and saved. `z7` is `Left = 1200`,
+`Top = 1200`, `Width = 8000`, `Height = 5000`, `ClientLeft = 60`, `ClientTop = 345`, sizable, with a caption. The rows
+from `ClientWidth = -100` down have no outer lines and `ClientLeft = 9000`, `ClientTop = 6000`.
+
+| The file | Saved `ClientLeft`, `ClientTop`, `ClientWidth`, `ClientHeight` | Also |
+|---|---|---|
+| z7, no caption, `ControlBox = 0`, `BorderStyle = 1` | 1215, 1215, 7965, 4965 |  |
+| z7, no caption, `ControlBox = 0`, `BorderStyle = 3` | 1245, 1245, 7905, 4905 |  |
+| z7, no caption, `ControlBox = 0`, `BorderStyle = 4` | 1215, 1215, 7965, 4965 |  |
+| z7, no caption, `ControlBox = 0`, `BorderStyle = 5` | 1320, 1320, 7755, 4755 |  |
+| z7, no caption, `ControlBox = 0`, `BorderStyle = 0` | 1200, 1200, 7995, 4995 |  |
+| z7, caption, `ControlBox = 0`, `BorderStyle = 1` | 1245, 1590, 7905, 4560 |  |
+| z7, a menu, `BorderStyle = 2` | 1320, 1665, 7755, 4410 |  |
+| z7, a menu, `BorderStyle = 1` | 1245, 1590, 7905, 4560 |  |
+| z7, a menu, `BorderStyle = 0` | 1200, 1200, 7995, 4995 |  |
+| z7, a menu, `StartUpPosition = 3` | 225, 870, 7755, 4410 |  |
+| z7, `ScaleMode = 3` | 1320, 1665, 7755, 4410 | `ScaleWidth` 517, `ScaleHeight` 294 |
+| z7, `ScaleMode = 0`, `ScaleWidth = 100`, `ScaleHeight = 50` | 1320, 1665, 7755, 4410 | `ScaleWidth` 100, `ScaleHeight` 50 |
+| z7 without `Left` and `Top` | 120, 465, 7755, 4410 |  |
+| z7 without `Width` and `Height` | 120, 465, 4560, 3015 |  |
+| z7 with `ClientHeight = 3000` | 1320, 1665, 7755, 4410 |  |
+| z7, `Width = 0` | 120, 465, 4560, 3015 |  |
+| z7, `Left = -600` | -480, 1665, 7755, 4410 |  |
+| z7, `Width = 8007.5` | 1320, 1665, 7770, 4410 |  |
+| z7, `Width = 1000`, `Height = 600` | 1320, 1665, 1800, 15 |  |
+| z7, `Width = 30000` | 1320, 1665, 15120, 4410 |  |
+| z7, `MDIChild`, `BorderStyle = 1` | 1245, 1590, 7905, 4560 |  |
+| z7, `MDIChild`, `BorderStyle = 2` | 1320, 1665, 7755, 4410 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, `BorderStyle = 0` | 0, 0, 4800, 3600 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, `BorderStyle = 1` | 45, 390, 4710, 3165 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, `BorderStyle = 3` | 45, 390, 4710, 3165 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, `BorderStyle = 5` | 120, 465, 4560, 3015 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, a menu | 120, 465, 4560, 3015 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, no caption, `ControlBox = 0` | 120, 120, 4560, 3360 |  |
+| `ClientWidth = -100`, `ClientHeight = 3000`, an MDIForm | 120, 465, 4560, 3015 |  |
+| `ClientWidth = 7`, `ClientHeight = 3000` | 120, 465, 4560, 3015 |  |
+| `ClientWidth = 8`, `ClientHeight = 3000` | 9000, 6000, 1800, 3000 |  |
+
+- **The outer lines go, and four client lines take their place.** 29 of these files also have a run in the IDE above,
+  and 26 saves hold the client that run gave.
+- **The three that differ:** the MDI child with `BorderStyle = 1`, which had no client area in the IDE's run, is saved
+  with a form's; `StartUpPosition = 3`, where Windows picks the place; and `Width = 30000`, a client of 15420 in the run
+  and 15120 here.
+- **A menu's bar comes off neither `ClientHeight` nor `ClientTop`,** and `BorderStyle = 0` with a menu saves the whole
+  window.
+- **A client size that rounds to no pixels is saved as the default form,** 4800 by 3600 less the frame. The line falls
+  between 7 and 8 twips here too.
+- **Windows' limits are saved as if they were yours:** `Width = 1000` became a client of 1800, on this 1024 by 768
+  screen.
+
+**Whole pixels.** Eleven sizes at 96 dpi, with `BorderStyle` 2 and 0, run on the Win10 guest's console on 2026-12-22
+(hexide-docs), as native code, as p-code and in the VB6 IDE. Both frames and all three gave the same. The rest of each
+form was at 3000, 3000 and 4500 by 3000:
+
+| Saved | The client: left, top, width, height |
+|---|---|
+| 3000, 3000, 4500 by 3000 | 3000, 3000, 4500, 3000 |
+| `ClientWidth = 4000` | 3000, 3000, 4005, 3000 |
+| `ClientWidth = 4005` | 3000, 3000, 4005, 3000 |
+| `ClientWidth = 4007` | 3000, 3000, 4005, 3000 |
+| `ClientWidth = 4008` | 3000, 3000, 4005, 3000 |
+| `ClientWidth = 4012.5` | 3000, 3000, 4005, 3000 |
+| `ClientHeight = 3005` | 3000, 3000, 4500, 3000 |
+| `ClientHeight = 3010` | 3000, 3000, 4500, 3015 |
+| `ClientLeft = 9000`, `ClientTop = 9000`, `ClientWidth = 3000`, `ClientHeight = 1500` | 9000, 9000, 3000, 1500 |
+| `ClientLeft = 9007`, `ClientTop = 9007`, `ClientWidth = 3000`, `ClientHeight = 1500` | 9000, 9000, 3000, 1500 |
+| `ClientLeft = 9008`, `ClientTop = 9008`, `ClientWidth = 3000`, `ClientHeight = 1500` | 9015, 9015, 3000, 1500 |
+| `ClientLeft = 9014`, `ClientTop = 9014`, `ClientWidth = 3000`, `ClientHeight = 1500` | 9015, 9015, 3000, 1500 |
+| `ClientLeft = 9007`, `ClientTop = 6007`, `ClientWidth = 4007`, `ClientHeight = 3007` | 9000, 6000, 4020, 3015 |
+| `ClientLeft = 9008`, `ClientTop = 6008`, `ClientWidth = 4004`, `ClientHeight = 2999` | 9015, 6015, 3990, 2985 |
+
+**Each edge rounds to the nearest pixel, and the size is what's left between them.** `ClientWidth = 4007` is 267.1
+pixels. At `ClientLeft = 3000` it gave 4005, and at 9007 it gave 4020, because its right edge, 13014, rounds up while
+its left rounds down (discriminating: the two rows; rules out rounding the width on its own).
+
+**`4012.5` gave 4005.** With the half, its right edge would be exactly half a pixel, 467.5. So VB6 either makes the
+number whole first, 4012, or rounds that half down. This row can't tell them apart.

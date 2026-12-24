@@ -180,6 +180,8 @@ public class PrePass : VB6BaseVisitor<object?>
         deferredCompileErrors ??= new(StringComparer.OrdinalIgnoreCase);
         if (!deferredCompileErrors.TryGetValue(name, out var accessors))
             deferredCompileErrors.Add(name, accessors = new(StringComparer.OrdinalIgnoreCase));
+        // Its line was noted as the text was parsed, before anything knew whose it is.
+        ErrorPlace.NameProcedure(error, ProcedureInfo.ContextNameOf(name, accessor));
         return accessors.TryAdd(accessor ?? "", error);
     }
 

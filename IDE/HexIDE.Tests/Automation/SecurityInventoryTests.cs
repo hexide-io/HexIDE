@@ -80,6 +80,7 @@ public class SecurityInventoryTests
     [InlineData(typeof(HexIDE.AIChat.Views.ChatMessageViewModel))]
     [InlineData(typeof(HexIDE.Forms.ViewModels.LanguageServerLaunchViewModel))]
     [InlineData(typeof(HexIDE.Forms.ViewModels.ProgramPlacesViewModel))]
+    [InlineData(typeof(HexIDE.Forms.ViewModels.AdapterLaunchViewModel))]
     public void The_consents_are_marked(Type prompt) =>
         typeof(ISecurityPrompt).IsAssignableFrom(prompt).Should().BeTrue();
 

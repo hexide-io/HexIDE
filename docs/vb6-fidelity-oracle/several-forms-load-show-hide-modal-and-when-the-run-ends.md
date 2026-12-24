@@ -522,7 +522,8 @@ highlight:
 
 These come from the screens the driver took at each Ctrl+Break, in the second three-form run. F5 then resumed the wait,
 with Form2 still modal and in front (section 4's table). Rows a and b had Form1's Timer ticking throughout, so they don't
-show this case. Not measured: what F8 does from that stop.
+show this case. What F8, Shift+F8 and Ctrl+Shift+F8 do from that stop, and where a nested wait breaks, were
+[measured on 2026-12-22](break-on-an-idle-program-and-a-step-off-an-event-handler.md#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6).
 
 **What was overturned.** The obvious guess, and #4618's own wording, was "the form beneath the modal one", which reads
 as the active form. Rows d and e pull the active form and the owner apart, and the owner follows the code that ran

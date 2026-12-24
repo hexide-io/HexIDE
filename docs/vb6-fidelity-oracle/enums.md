@@ -141,7 +141,8 @@ ceiling.
 | bare `shared_` | **illegal** — *Ambiguous name detected* |
 
 The declaration is fine and the *use* is the error, which is a shape worth remembering: the collision is
-diagnosed where it is unresolvable, not where it is created. HexIDE silently returns the last one loaded.
+diagnosed where it is unresolvable, not where it is created. HexIDE returned the last one loaded then, and raises
+the same error now.
 
 ### Which keywords may name a label — measured word by word, because it is not derivable
 
@@ -305,7 +306,73 @@ Every row built, and native and p-code agreed on each.
 - **An element is passed shared** to a `Long` parameter and to a parameter of its own enum type, so the callee's store
   reaches it.
 
-**Not measured:** a module-level or `Public` array, a `Static` one, an array field of a `Type`, and `ReDim` with
-`As MyEnum`.
+**Not measured here:** a module-level or `Public` array, a `Static` one, and an array field of a `Type`. `ReDim` with
+`As MyEnum` is on [its own page](redim-with-an-enum-type.md).
 
 **In HexIDE.** #6400.
+
+### Two modules' Private Enums, library Enums as parameters, and what a bare name reads (2026-12-23, #7981, #7994, #8011, `/make`, native and p-code, SP6)
+
+**Two modules each have `Private Enum State`,** with `Idle = 1` in Module1 and `Idle = 2` in Module2, and Module2 has its own
+`Private Enum VbMsgBoxResult` with `vbCancel = 42`. Both builds logged the same.
+
+| Read | In Module1 | In Module2 |
+|---|---|---|
+| `State.Idle`, and bare `Idle` | 1 | 2 |
+| `VbMsgBoxResult.vbCancel` | 2, the library's | 42 |
+
+**A parameter or a result declared as a library's Enum, or as `OLE_COLOR`, is a Long,** as one of the project's own is:
+
+| Declaration | Given | Holds |
+|---|---|---|
+| `Optional ByVal c As VbCompareMethod` | nothing | the Long 0. `IsMissing(c)` is False |
+| the same | 2.6 | the Long 3 |
+| `Optional ByVal c As VbCompareMethod = vbTextCompare` | nothing | the Long 1 |
+| `ByVal c As OLE_COLOR` | 2.6 | the Long 3 |
+| `Optional ByVal c As OLE_COLOR` | nothing | the Long 0. `IsMissing(c)` is False |
+| `Function F() As VbMsgBoxResult`, never assigned | | the Long 0 |
+| the same, `As OLE_COLOR` too, assigned 2.6 | | the Long 3 |
+
+**`Probe.Mode`, the project's own Enum behind the project's name, is that Enum.** A `Dim`, a ByVal parameter and a Function's result declared
+as it each turn 2.6 into the Long 3, whether the Enum is in the same module or another.
+
+**What was overturned, ours:** the first probe said VB6 refuses it, with "User-defined type not defined". Its Enum was below a procedure,
+where VB6 allows only comments, and there plain `As Mode` gets the same error. A module with an Enum there and no such parameter is
+"Only comments may appear after End Sub, End Function, or End Property".
+
+**What a bare name reads:**
+
+| The program | It reads |
+|---|---|
+| a class with `Property Get Mode`, read inside it, beside a module's `Public Enum Mode` | the property |
+| a procedure's `Dim None As Long`, where two Enums of the module have a member `None` | the local |
+
+**A member's value may use these operators too:** `Not 0` is -1, `5 Xor 1` is 4, `5 Eqv 5` is -1, `5 Imp 1` is -5, `1 < 2` is -1 and
+`(3 = 3)` is -1.
+
+HexIDE gave Module1 the values 2 and 42 in the first table ([#7981](https://github.com/hexide-io/HexIDE/issues/7981)), left the parameters and results untyped
+([#7994](https://github.com/hexide-io/HexIDE/issues/7994)), and stopped for both bare names and for every operator here but `Xor` ([#8011](https://github.com/hexide-io/HexIDE/issues/8011)).
+
+### The member after the largest Long, and a few programs VB6 won't compile (2026-12-23, #8033, `/make`, native and p-code, SP6)
+
+**The question.** Reading HexIDE's code against these pages turned up programs it runs that VB6 was thought to refuse. Does VB6?
+
+**The probe.** One project for each, `/make`, native and p-code, SP6. Both builds logged the same.
+
+| Program | VB6 |
+|---|---|
+| an Enum member with no value after one that is `&H7FFFFFFF` | compiles: **-2147483648** |
+| an Enum value naming a member two other Enums share, `C = Same` | "Ambiguous name detected: Same" |
+| `Private WithEvents W As Src` in a standard module | "Only valid in object module" |
+| `Public WithEvents B As Long` in a class | "Expected: identifier" |
+| a `Dim` or a `DefInt` line after a procedure | "Only comments may appear after End Sub, End Function, or End Property" |
+| a Variant passed to `Sub Bump(n As Long)` | "ByRef argument type mismatch" |
+| `x = Date(1)` | "Syntax error" |
+| `x = Timer(1)`, `x = DoEvents(1)` | "Wrong number of arguments or invalid property assignment" |
+| `x = Now(1)`, `x = Time(1)` | compiles, and raises **13** as it runs |
+
+- **`Now(1)` and `Time(1)` weren't expected to compile.** Their result is a Variant, so the `(1)` looks to be an index into
+  what the function returned, which isn't an array (reasoned). `Date` and `Timer` don't allow it.
+- **The value after the largest Long goes round to the smallest,** with no overflow.
+
+HexIDE ran all of them ([#8033](https://github.com/hexide-io/HexIDE/issues/8033)).
