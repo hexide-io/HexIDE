@@ -2140,6 +2140,46 @@ nested Type or fixed-length String fields as counters SHALL raise the not-implem
 - **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next` or matching `Next t.n`
 - **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
 
+### Requirement: An array element or a field reached through one as a For counter
+
+Both grammars SHALL accept counted `For` loops over an array element or an indexed Type-field path, with
+a bare or named `Next`, including a matching type character on a plain array. The interpreter SHALL
+step the storage selected by the `For` target. [VB6 SP6 measurements (#7884)](https://github.com/hexide-io/HexIDE/issues/7884)
+
+#### Scenario: A loop counts in an array element or a Type field
+- **WHEN** a loop from 1 to 3 counts in `k(1)`, `k(1, 2)`, `c.K(1)`, `a(1).N` or `a(1).K(2)`
+- **THEN** the selected storage reads 1, 2 and 3 in the body and 4 after the loop
+- **AND** an Integer array may be declared locally or at module scope, dimensioned with `ReDim`, or received `ByRef`
+- **AND** a Double element can count 1, 1.5 and 2 with `Step 0.5`, leaving 2.5, and a Variant element counts as a Variant
+
+#### Scenario: The header and Next each resolve the counter once
+- **WHEN** the index expression in `For k(i)` changes during the body
+- **THEN** `Next` reads, steps, stores and tests the element selected by the current value of `i`
+- **AND** p-code evaluates the index once in the header and once at each `Next`, regardless of the index written after `Next`
+
+#### Scenario: An invalid indexed For counter or a different array named by Next
+- **WHEN** the interpreter reaches an indexed `For` whose counter is an element of a variable-length String array or an array held in a Variant
+- **THEN** it raises “Type mismatch” or “Variable required - can't assign to this expression”, respectively
+- **AND** the String array reports “Type mismatch” before checking the subscript, even under `On Error Resume Next`
+- **AND** a nested `For` over the same plain array raises “For control variable already in use”
+- **AND** a named `Next` that specifies another plain array raises “Invalid Next control variable reference”
+
+#### Scenario: The header or Next selects an out-of-range element
+- **WHEN** the header selects an out-of-range subscript
+- **THEN** the interpreter raises error 9, and under `On Error GoTo` the handler takes control before the loop body
+- **AND** under `On Error Resume Next` the body runs once, and a subscript still out of range at `Next` raises 9 again and exits the loop
+- **AND** `Resume` after a fault at `Next` retries `Next` with the handler's changes
+
+#### Scenario: Next retries after an index fault in the header
+- **WHEN** an Integer array counter's header faults under `On Error Resume Next` and the body repairs the index
+- **THEN** the body runs once, `Next` steps the repaired element, and `Err.Number` stays 9
+- **AND** if the body installs a handler and the index faults again at `Next`, the handler can repair the index and `Resume` retries `Next` with the state left by the failed header
+
+#### Scenario: A single Next closes nested loops with array counters
+- **WHEN** a `Next` lists the counters of nested counted loops, including elements of plain arrays
+- **THEN** it closes each loop in order from inner to outer, checking only the array's name for an indexed counter
+- **AND** a comma within a subscript list belongs to that counter
+
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
 `@` or `$` after its name SHALL declare Integer, Long, Single, Double, Currency or String, as the As clause the
