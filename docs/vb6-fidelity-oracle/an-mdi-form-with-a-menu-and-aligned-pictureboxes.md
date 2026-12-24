@@ -668,6 +668,46 @@ window states, and hiding the box and the menu's only item, then showing them ag
 
 **Not measured:** an enabled Timer; these controls beside boxes on the other edges; the controls' own `Left` and `Top`.
 
+### Window states at the same size, sizes below zero, `AutoSize` and `ZOrder` with a box on a side (2026-12-24, #7725, `/make`, native and p-code, SP6)
+
+**The questions.** Does an MDI form raise Resize when its state changes and its size doesn't? What does a side box do with a size below
+zero, with `AutoSize` when it has no picture, and with `ZOrder`?
+
+**The probe.** 16 projects, each EXE run unelevated on a Win10 guest's console on 2026-12-24 (hexide-int). The two builds logged the same
+lines in every project. On that guest a maximized MDI form reads `-120, -120, 29040, 17640`. A person's change is the system menu's command, posted: `PostMessage MDIForm1.hWnd, &H112, &HF030&, 0`.
+
+**Each new state raises the form's Resize once, whatever happens to the size:**
+
+| Step, with one box on the right or the left | Form's Resize | Box's Resize | When |
+|---|---|---|---|
+| `Move -120, -120, 29040, 17640`, the maximized size | once | once | inside the statement |
+| then `WindowState = 2`, at that size | once | none | inside |
+| `WindowState = 0`, at that size | once | none | inside |
+| `WindowState = 1`, then `= 2` | once each | none | inside |
+| a person restores, then maximizes, at that size | once each | none | after the statement that posted it |
+| `WindowState = 2` from a smaller size, and `= 0` back | once each | once each | inside |
+| `WindowState = 2: WindowState = 0` on one line | twice | twice | inside, each with its own size |
+| a person maximizes a smaller form, and restores it | once each | once each | after |
+| a person minimizes it, and restores it | once each | none | after |
+
+A form saved with `WindowState` 2 whose saved size is already the maximized one raises what any form does when it's first shown: Load,
+Resize, the box's Resize, and Activate after `Show` has returned.
+
+**Sizes below zero,** on a lone right or left box, on a right box with a top and a bottom one, and on one box on each side:
+
+| Statement | Result |
+|---|---|
+| `Width = -10`, `Width = -1` on a side box | error 380 "Invalid property value", and nothing changes |
+| `Height = -10` on a lone side box, or on the top or bottom box | the same |
+| `Width = -0.5`, `Width = -0.4` on a side box | no error: the box is 15 twips wide, and raises its Resize |
+| `Height = -0.5` on the top box, or on the bottom one | no error: 15 twips high. The side box's Resize comes first, then its own |
+| `Move 0, 0, -10` on a lone side box | error 5 "Invalid procedure call or argument", and nothing changes |
+
+So these boxes follow the rule for any PictureBox: the size is rounded to whole twips first, and only one still below zero is refused.
+
+**`AutoSize = True`, `ZOrder 1` and `ZOrder 0`** raised no error and no event, and moved nothing, on a side box or the top one, in each of
+the four layouts. No box had a picture, so `AutoSize` with one isn't settled here.
+
 ## A Toolbar on an MDI form's left or right edge (2026-12-22, #7432, `/make`, native and p-code, SP6)
 
 **The probe.** As above, on an MDI form of 9240 by 6585 with no menu. The bar is an `MSComctlLib.Toolbar` saved with
