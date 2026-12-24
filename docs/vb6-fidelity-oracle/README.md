@@ -1466,6 +1466,7 @@ added afterwards.
 - [Object rows in the Locals window (2026-10-28, #2700)](object-rows-in-the-locals-window.md#object-rows-in-the-locals-window-2026-10-28-2700)
 - [A Font in the Locals and Watches windows (2026-12-22, #7571, IDE, SP6)](object-rows-in-the-locals-window.md#a-font-in-the-locals-and-watches-windows-2026-12-22-7571-ide-sp6)
 - [List Members and Complete Word: Enter, Tab and Space (2026-11-04, #3056)](list-members-and-complete-word-enter-tab-and-space.md#list-members-and-complete-word-enter-tab-and-space-2026-11-04-3056)
+- [Home, End and the page keys in VB6's list (2026-12-24, #8290, design-time, IDE, SP6)](list-members-and-complete-word-enter-tab-and-space.md#home-end-and-the-page-keys-in-vb6s-list-2026-12-24-8290-design-time-ide-sp6)
 - [Find Next: where the next search starts (2026-11-21, #704, design-time, IDE, SP6)](find-next-where-the-next-search-starts.md#find-next-where-the-next-search-starts-2026-11-21-704-design-time-ide-sp6)
 - [Direction Down, and Use Pattern Matching (2026-11-21, #704, SP6)](find-next-where-the-next-search-starts.md#direction-down-and-use-pattern-matching-2026-11-21-704-sp6)
 - [Direction Up (2026-11-22, #704, SP6)](find-next-where-the-next-search-starts.md#direction-up-2026-11-22-704-sp6)
