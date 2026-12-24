@@ -3615,6 +3615,62 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: A UserControl raises its own mouse events
+
+A press on a UserControl's own area SHALL raise UserControl_MouseDown, MouseUp and Click, or DblClick for the second press of a double click, in the
+control's own ScaleMode, for the left, right and middle buttons. A Click SHALL need the press and the release on that area, with nothing over it by then.
+The MouseMove after a release SHALL go to whatever is under the pointer once the handlers have run: any control that has a MouseMove, a UserControl or the
+form. A control whose Enabled is False, or whose BackStyle is 0, SHALL leave a press on its own area to the form,
+and one that is windowless with BackStyle 0 SHALL leave it a press on a Label in it too. In one that has a window, a disabled Label SHALL count as the
+control's own area whatever its BackStyle. Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-mouse-events.md`
+(#7936).
+
+#### Scenario: A control that passes its click on
+
+- **WHEN** `UserControl_Click` runs `RaiseEvent Click` and a person clicks the control
+- **THEN** UserControl_MouseDown, UserControl_MouseUp, UserControl_Click, then the form's handler for its Click run, in that order
+
+#### Scenario: A transparent control
+
+- **WHEN** a person clicks a BackStyle 0 control where there's nothing in it
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run in the form's coordinates, and nothing runs in the control
+
+### Requirement: A UserControl's own members answer to their bare names
+
+In a UserControl's own code a name that is one of its own members SHALL mean that member, with or without `UserControl.` in front, unless a local
+variable, a control or a procedure of the module has the name. A member HexIDE doesn't have SHALL be refused by name, never taken as a new
+variable. Its own Width and Height SHALL be in twips whatever the form's ScaleMode, and whole pixels, while the form and the Extender keep the twips
+they gave. Placed or moved, each of its edges SHALL go to a whole pixel, and given a Width or a Height alone, its size SHALL be rounded instead. A changed
+size in pixels, by `Size` or `Move` too, SHALL raise UserControl_Resize once, before the next statement, and UserControl_Paint later if the control grew
+and AutoRedraw is False. A new size of less than a pixel SHALL raise neither.
+Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207).
+
+#### Scenario: A colour with nothing in front
+
+- **WHEN** a UserControl's code runs `BackColor = vbRed` and declares no BackColor
+- **THEN** the control turns red, and `UserControl.BackColor` reads 255
+
+#### Scenario: A control that keeps its height
+
+- **WHEN** UserControl_Resize sets `Height = 600` and the form sets the control's Height to 2000
+- **THEN** Resize runs twice, the second time inside the first, and the form reads 600
+
+#### Scenario: A width that isn't whole pixels
+
+- **WHEN** the form sets the control's Width to 1111, then to 1112
+- **THEN** Resize runs once, `UserControl.Width` and `ScaleWidth` read 1110, and the form reads 1112
+
+### Requirement: A Shape takes no mouse events
+
+A press, a release or a move over a Shape SHALL raise the events of what is under it: the form, a Frame, a PictureBox or a Label, whichever is drawn on
+top. On a UserControl with BackStyle 0 that has a window a Shape's painted part SHALL be the control's own area. Measured: `docs/vb6-fidelity-oracle/a-click-on-a-shape-or-a-line.md`
+(#7979).
+
+#### Scenario: A board drawn with Shapes
+
+- **WHEN** a person clicks a filled Shape on a form
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run, with X and Y on the form
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
@@ -4700,7 +4756,7 @@ SHALL use one twip per unit and zero origins. Scale members through an Object ho
 or its placed extender SHALL raise 438 without changing the scale. Set of the bare UserControl base-class name SHALL raise
 "Invalid use of base class name" as the statement runs; other uses of that name as a value retain their behaviour.
 A PictureBox resize SHALL retain origins and units per twip on each axis; an unchanged dimension SHALL retain
-its extent (oracle PR #5212). UserControl drawing remains unmeasured (#5515).
+its extent (oracle PR #5212). A UserControl SHALL draw on itself as a borderless PictureBox of its size does (#5515, measured).
 
 The interpreter and bundled LSP grammars SHALL parse the bare and qualified Scale statement with either
 two points or no arguments. ScaleX and ScaleY SHALL default from HiMetric to the current scale, returning

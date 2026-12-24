@@ -102,6 +102,7 @@ internal sealed class RuntimeDrawing
         if (Of(owner) is not { } drawing) return false;
         switch (name.ToUpperInvariant())
         {
+            case "HDC" when owner is VBUserControl: return false;
             case "HDC": throw new NotImplementedException("Assigning PictureBox.hDC is unmeasured and not implemented (#4915)");
             case "AUTOREDRAW":
                 var enabled = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
@@ -142,8 +143,7 @@ internal sealed class RuntimeDrawing
         {
             drawing.EnsureSurface();
             drawing.RenewRedrawHandle();
-            Array.Fill(drawing.pixels, drawing.Background());
-            if (drawing.autoRedraw) Array.Copy(drawing.pixels, drawing.keptPixels, drawing.pixels.Length);
+            drawing.Blank();
             drawing.state.CurrentX = drawing.state.CurrentY = 0;
             drawing.Changed();
             return Vb6Value.Nothing;
@@ -157,6 +157,21 @@ internal sealed class RuntimeDrawing
                 ? -1 : ToOle(drawing.ReadPixel(y * drawing.width + x))));
         }
         throw Refused(name + " with this argument count");
+    }
+
+    /// <summary>Takes away what was drawn, as a new BackColor does on a UserControl (measured, #7123).</summary>
+    internal void Clear()
+    {
+        if (pixels.Length == 0) return;
+        Blank();
+        Changed();
+    }
+
+    // A UserControl's own colour is behind its drawing, so nothing covers what a transparent one shows through.
+    private void Blank()
+    {
+        Array.Fill(pixels, owner is VBUserControl ? 0 : Background());
+        if (autoRedraw) Array.Copy(pixels, keptPixels, pixels.Length);
     }
 
     private int PointPixel(Vb6Value value, bool vertical)
@@ -411,6 +426,7 @@ internal sealed class RuntimeDrawing
     private int Foreground() => PropertyColor(VBProperties.ForeColorProperty);
     private int PropertyColor(PropertyClass property)
     {
+        if (owner is VBUserControl control) return MethodColor(control.ReadOwn(property.Name));
         if (!AvaloniaInteroperability.TryGet(owner, property, out var value)) throw Refused(property.Name);
         return MethodColor(value);
     }
@@ -491,6 +507,7 @@ internal sealed class RuntimeDrawing
         {
             VBPictureBox box => (box.Width - box.ClientInset.Left - box.ClientInset.Right,
                 box.Height - box.ClientInset.Top - box.ClientInset.Bottom),
+            VBUserControl control => (Math.Max(0, control.OwnSize.Width - 2 * control.ClientInset), Math.Max(0, control.OwnSize.Height - 2 * control.ClientInset)),
             Window window => (ControlPositions.ClientPixels(window, false), ControlPositions.ClientPixels(window, true)),
             MdiChildFrame { DrawingClientSize: var client } => (Math.Floor(client.Width), Math.Floor(client.Height)),
             _ => throw new InvalidOperationException($"Unsupported owner type {owner.GetType().FullName} for a drawing surface."),

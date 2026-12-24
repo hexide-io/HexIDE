@@ -12,13 +12,20 @@ using HexIDE.Runtime.ProjectElements;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // A placed control's code has its own instance and uses its program's interpreter and event queue (#1631).
-internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
+internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
 {
     internal VBWindowContext? Context { get; private set; }
     // Clipped at the UserControl's edge, as Windows clips a window's children (measured, #7790).
     internal Canvas ContainerHost { get; } = new() { ClipToBounds = true };
     private BackStyles backStyle;
-    private readonly VBColor backColor;
+    private VBColor backColor;
+    private VBColor foreColor;
+    private int borderStyle;
+    private int appearance;
+    // The border, and in it the control's own contents under what its container puts on it.
+    private readonly Classic.Avalonia.Theme.ClassicBorderDecorator frame = new() { BorderStyle = Classic.Avalonia.Theme.ClassicBorderStyle.None };
+    private Grid area = new();
+    private Canvas? client;
     internal string AccessKeys { get; private set; } = "";
     internal bool DisplayAsDefault { get; private set; }
     internal VBUserControl? SavedAmbientContainer { get; set; }
@@ -38,14 +45,21 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     {
         this.definition = definition;
         SavedProperties = savedProperties;
-        Child = new Grid { Children = { contents, ContainerHost } };
+        area.Children.AddRange([contents, ContainerHost]);
+        frame.Child = area;
+        Child = frame;
         var root = definition.Components.First(c => c.BaseClass is Components.FormComponentClass);
         backColor = root.GetPropertyOrDefault(VBProperties.BackColorProperty);
         SetValue(AttachedProperties.BackColorProperty, backColor);
-        SetValue(AttachedProperties.ForeColorProperty, root.GetPropertyOrDefault(VBProperties.ForeColorProperty));
+        foreColor = root.GetPropertyOrDefault(VBProperties.ForeColorProperty);
+        SetValue(AttachedProperties.ForeColorProperty, foreColor);
+        borderStyle = VBLoader.RawNumber(root, "BorderStyle") == 1 ? 1 : 0;
+        appearance = VBLoader.RawNumber(root, "Appearance") == 0 ? 0 : 1;
+        ApplyBorder();
         SetValue(AttachedProperties.FontProperty, root.GetPropertyOrDefault(VBProperties.FontProperty));
         backStyle = VBLoader.RawNumber(root, "BackStyle") == 0 ? BackStyles.Transparent : BackStyles.Opaque;
         AccessKeys = accessKeys;
+        ColourEdge();
         ambient = new Ambient(this);
         extender = new Extender(this);
     }
@@ -67,14 +81,17 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         ambientRightToLeft = rightToLeft;
         Context = new VBWindowContext(program.StandardLibrary);
         Context.AttachControl(program, module);
-        if (Child is Panel old)
-            old.Children.Remove(ContainerHost);
+        area.Children.Clear();
         var contents = VBLoader.SpawnComponents(definition, Context.ExecutionContext, Context.InstanceEnv, program.StandardLibrary,
             Context.FormInstance, program);
         var canvas = contents is Canvas direct ? direct : ((Panel)contents).Children.OfType<Canvas>().Single();
+        client = canvas;
+        // A Shape made by Load, too, is the control's to click when it's transparent.
+        canvas.Children.CollectionChanged += (_, _) => ApplyBackground();
         RuntimeScale.Initialize(this, canvas, definition);
+        RuntimeDrawing.Initialize(this, canvas, VBLoader.FormComponentOf(definition), Context.ExecutionContext.State.DrawingHandles);
         Context.FormInstance!.UserControlHost = this;
-        Child = new Grid { Children = { contents, ContainerHost } };
+        area.Children.AddRange([contents, ContainerHost]);
         ApplyBackground();
         var value = new Vb6Value(new RootObject(this));
         Context.ExecutionContext.AllocVariable(Context.InstanceEnv, "UserControl", value);
@@ -92,6 +109,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         var state = context.ExecutionContext.State;
         state.RefuseUntilAssigned(extenderSlot, Extender.BeforeSiting);
         await context.ControlEvent("UserControl_Initialize");
+        sited = true;
         state[extenderSlot] = new Vb6Value(extender);
     }
 
@@ -131,7 +149,9 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         {
             await InitializeInstance(context);
             await context.StartControls();
+            loadedLike = template;
             await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(bag)]);
+            loadedLike = null;
         }
 
         // #6800: ReadProperties sees zero geometry, then Resize sees the template's live position and size.
@@ -139,6 +159,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         Canvas.SetTop(this, Canvas.GetTop(template));
         Width = template.Width;
         Height = template.Height;
+        RuntimeScale.Refit(this, definition);
         if (Context is { } initialized)
             await ResizeAtCreation(initialized);
     }
@@ -161,19 +182,10 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     // #6584: a Width change raises Resize inside the assignment once the nested control has loaded.
-    internal void SetRuntimeWidth(double width)
-    {
-        var previous = Width;
-        Width = width;
-        ResizeAfterAssignment(previous, Width);
-    }
+    // From the form, or through the Extender (#6701, #7123). The control's own Width and Height are SetSize's.
+    internal void SetRuntimeWidth(double width) => SetFormSize(width, Height);
 
-    private void ResizeAfterAssignment(double previous, double current)
-    {
-        // #6701 measured this on form-hosted controls too, including size assignments through Extender in Show.
-        if (containerEventsConnected && !current.Equals(previous))
-            ExecuteSub("UserControl_Resize");
-    }
+    internal void SetRuntimeHeight(double height) => SetFormSize(Width, height);
 
     private bool watchLoadedVisibility;
     internal bool LoadedAtRunTime => watchLoadedVisibility;
@@ -198,8 +210,22 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
 
     private void ApplyBackground()
     {
-        if (Child is Panel panel)
-            panel.Background = backStyle == BackStyles.Transparent ? Brushes.Transparent : backColor.ToBrush();
+        // A click on a transparent control's empty area is the form's, and one on a Label or a filled Shape in it is the
+        // control's (measured, #7936). A windowless one takes no clicks at all, on its Label neither, unless its HitTest says so,
+        // which isn't read here: with a handler for it, the control takes every click, as it did. In one with a window HitTest never runs.
+        var clear = backStyle == BackStyles.Transparent;
+        var hitTested = UserControlMembers.Windowless(this) && Context?.Handles("UserControl_HitTest") == true;
+        area.Background = clear && !hitTested ? null : clear ? Brushes.Transparent : backColor.ToBrush();
+        if (client is not null)
+        {
+            if (client is UserControlClient own)
+                own.TakesClicks = !clear || hitTested;
+            if (client.Background is null)
+                client.Background = Brushes.Transparent;
+            foreach (var shape in client.Children.OfType<VBShape>())
+                shape.IsHitTestVisible = clear;
+        }
+        IsHitTestVisible = !clear || hitTested || !UserControlMembers.Windowless(this) || UserControlMembers.IsContainer(this);
     }
 
     internal void AccessKey(int ascii) => ExecuteSub("UserControl_AccessKeyPress", [new Vb6Value(ascii)]);
@@ -213,6 +239,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteSub(name, args);
+    public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context?.ExecuteSubIf(name, args, when);
+    public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
+        Context?.ExecuteEvent(name, args, coalescing, when);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>
+        Context?.ExecuteEventByRef(name, args, byRefIndex, completed);
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context?.ExecuteControlEventAsync(name, args) ?? Task.CompletedTask;
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context?.ExecuteTimer(name, args);
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed)
     {
         if (Context is { } context)
@@ -226,47 +259,24 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal sealed class RootObject(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
     {
         internal VBUserControl Owner => owner;
+
         public void Call(string method, List<Vb6Value> args)
         {
-            if (method.Equals("Extender", StringComparison.OrdinalIgnoreCase))
-                throw Extender.Refused("Extender as a method");
-            // #6555 applies the measured bare PropertyChanged no-op (#4741) to the qualified call.
-            if (!method.Equals("PropertyChanged", StringComparison.OrdinalIgnoreCase) || args.Count > 1)
-                throw new NotImplementedException($"UserControl.{method} is not implemented (#7123)");
+            CheckOwn(method);
+            owner.CallOwn(method, args);
         }
+
         public bool TryGetProperty(string name, out Vb6Value value)
         {
-            if (RuntimeScale.TryGet(owner, name, out value))
-                return true;
-            value = name.ToLowerInvariant() switch
-            {
-                "containedcontrols" => new Vb6Value(new ContainedControls(owner)),
-                "accesskeys" => new Vb6Value(owner.AccessKeys),
-                "ambient" => new Vb6Value(owner.ambient),
-                "extender" => owner.Context!.ExecutionContext.State[owner.extenderSlot],
-                "font" => new Vb6Value(ControlFont.Get(owner)),
-                _ => throw new NotImplementedException($"UserControl.{name} is not implemented (#7123)"),
-            };
+            CheckOwn(name);
+            value = owner.ReadOwn(name);
             return true;
         }
+
         public bool TrySetProperty(string name, Vb6Value value)
         {
-            if (RuntimeScale.TrySet(owner, name, value))
-                return true;
-            if (name.Equals("Extender", StringComparison.OrdinalIgnoreCase))
-                throw Extender.Refused("Assignment to Extender");
-            if (name.Equals("BackStyle", StringComparison.OrdinalIgnoreCase))
-            {
-                var style = Convert.ToInt16(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
-                if (style is not (0 or 1))
-                    throw new NotImplementedException("UserControl.BackStyle outside 0 and 1 is unmeasured (#7123)");
-                owner.backStyle = (BackStyles)style;
-                owner.ApplyBackground();
-                return true;
-            }
-            if (!name.Equals("AccessKeys", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"UserControl.{name} is not implemented (#7123)");
-            owner.AccessKeys = value.WithoutOddBytes("VBUserControl text use").Type == Vb6Value.ValueType.String ? (string)value.Value! : throw new NotImplementedException("UserControl.AccessKeys conversion is not measured (#7123)");
+            CheckOwn(name);
+            owner.WriteOwn(name, value);
             return true;
         }
     }
@@ -362,13 +372,13 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             var member = name.ToLowerInvariant();
             if (member == "enabled" && PlacedUserControlMembers.IsUnexposed(new Vb6Value(owner), name))
                 throw MissingMember();
-            var height = owner.Height;
+            // Measured in the control's own Click and MouseDown (#7936), not while it's being made.
+            if (member == "visible" && owner.containerEventsConnected)
+                return AvaloniaInteroperability.TrySet(owner, VBProperties.VisibleProperty, value);
             if (PlacementProperty(member) is not { } property
                 || member == "tag" && value.Type != Vb6Value.ValueType.String
                 || !AvaloniaInteroperability.TrySet(owner, property, value))
                 throw Refused($"Assignment to Extender.{name}");
-            if (member == "height")
-                owner.ResizeAfterAssignment(height, owner.Height);
             return true;
         }
 

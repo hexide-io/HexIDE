@@ -41,7 +41,7 @@
   Font assignments (including unchanged values and shared Font mutations) raise "Font", in file order, during
   Form_Load too, without Paint. PictureBox- and Frame-hosted UserControls read the form's ambients and are notified with the rest (both measured)
   ([#4448 measured table](https://github.com/hexide-io/HexIDE/issues/4448), oracle PR #4630).
-  The remaining UserControl surface and designer/file editing are later work. Part C supplies Container assignment and Count, bottom Align, transparent BackStyle, and measured focus/lifecycle ordering. Align assignments other than 2, BackStyle reads (whose return subtype is unmeasured here), ContainedControls operations other than Count, and UserControl property saving are still refused. Unmeasured conversions of
+  A UserControl's own members, bare and behind `UserControl.`, are measured ([members page](vb6-fidelity-oracle/a-usercontrols-own-members.md)); the rest of VB6's list is refused by name. Part C supplies Container assignment and Count, bottom Align, transparent BackStyle, and measured focus/lifecycle ordering. Align assignments other than 2, ContainedControls operations other than Count, and UserControl property saving are still refused. Unmeasured conversions of
   AccessKeys are explicitly refused, rather than assigned invented VB6 semantics. [#7123](https://github.com/hexide-io/HexIDE/issues/7123)
   tracks the runtime refusals for UserControl members and the unsupported Container and Align assignments.
   [#4337](https://github.com/hexide-io/HexIDE/issues/4337) attaches runtime-loaded array elements, defers
@@ -73,7 +73,7 @@
   early-bound and 450 late-bound. Form and PictureBox Line ends follow the current container scale and origin
   ([#5530](https://github.com/hexide-io/HexIDE/issues/5530)).
   Loading Lines saved in User-scale PictureBoxes or other unmeasured modes, and positions in containers
-  without a runtime scale mapping, remain refused ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)). Drawing on a UserControl is [#5515](https://github.com/hexide-io/HexIDE/issues/5515).
+  without a runtime scale mapping, remain refused ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)).
 
 - **Clipboard text is partial (#1156):** Clear, SetText, GetText and GetFormat(vbCFText) use the host clipboard.
   RTF text, the measured `vbCFLink` results and queries over the formats supplied by text and RTF are implemented

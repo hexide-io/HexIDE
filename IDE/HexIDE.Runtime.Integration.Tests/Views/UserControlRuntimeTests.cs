@@ -71,7 +71,11 @@ public class UserControlRuntimeTests
         var uc = (VBUserControl)run.Named("uc1");
         if (settings.Length == 0)
             uc.AccessKey(113);
-        ((Panel)uc.Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(transparent ? (byte)0 : (byte)255);
+        // A transparent one has none, so that a click on it is the form's (#7936).
+        if (transparent)
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeNull();
+        else
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(255);
     }
 
     // #1631 part C: vb6.exe SP6 native/p-code, issuecomment-6425849231.
