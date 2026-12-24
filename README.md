@@ -213,6 +213,9 @@ cd ../LspServer && dotnet test --project HexIDE.VbLspServer.Tests/HexIDE.VbLspSe
 HexIDE's standalone runner, one self-contained file, renamed and placed beside your project's archive. Make needs that
 runner.
 
+**Copy the two files together.** Making `Book.exe` writes `Book.exe` and `Book.dll`, side by side, and the program won't
+start with only the `.exe`. In VB6 the `.exe` was enough. A program made with VB6's own compiler is still a single `.exe`.
+
 - **A download from Releases** already has it, in the `standalone` folder beside the IDE.
 - **A build from source** doesn't. Publish the runner into a `standalone` folder beside the IDE you run. For the IDE
   that `dotnet run --project HexIDE.Desktop/` starts, from `IDE/`:
