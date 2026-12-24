@@ -96,9 +96,9 @@ public class TextBoxLimitsTests
         using var probe = new Probe("""
             Text1.Text = String(70000, "x")
             Text1.SelStart = Len(Text1.Text)
-            Debug.Print Text1.SelStart
+            Debug.Print CStr(Text1.SelStart)
             Text1.SelStart = 0 : Text1.SelLength = Len(Text1.Text)
-            Debug.Print Text1.SelLength
+            Debug.Print CStr(Text1.SelLength)
             """);
         probe.Printed.Should().Equal("70000", "70000");
     }
