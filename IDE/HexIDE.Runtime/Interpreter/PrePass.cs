@@ -336,27 +336,77 @@ public class PrePass : VB6BaseVisitor<object?>
     /// </summary>
     public bool DeclaresDefaultMember => DefaultMember is not null;
 
-    private void NoteDefaultMember(Antlr4.Runtime.Tree.IParseTree? body, DefaultMemberKind kind, bool enumeration = false)
+    /// <summary>
+    /// Notes a procedure's <c>VB_UserMemId</c>. VB6 takes the attribute only in the unbroken run of <c>Attribute</c> lines right
+    /// under the declaration, and gives it to that procedure whatever name the line is written with (measured, #8029).
+    /// </summary>
+    private void NoteDefaultMember(VB6Parser.BlockSepContext declarationEnd, string procedure, VB6Parser.BlockContext? body,
+        DefaultMemberKind kind, bool enumeration = false)
     {
-        if (body is null || body is VB6Parser.ValueStmtContext)
-            return;
-        if (body is VB6Parser.AttributeStmtContext attribute
-            && attribute.implicitCallStmt_InStmt().GetText() is var name
-            && (name.EndsWith(".VB_UserMemId", StringComparison.OrdinalIgnoreCase)
-                || name.EndsWith(".VB_VarUserMemId", StringComparison.OrdinalIgnoreCase))
-            && attribute.signedLiteral().Length == 1)
+        if (body is null) return;
+        var after = declarationEnd.Start.StartIndex;
+        foreach (var statement in body.blockStmt())
         {
-            var member = new DefaultMemberInfo(name[..name.LastIndexOf('.')], kind);
+            var ends = LineEndsBetween(statement, after);
+            if (ends == 0 && statement.attributeStmt() is null) continue; // on the declaration's own line, after a colon
+            if (ends != 1 || statement.attributeStmt() is not { } attribute) return;
+            after = attribute.Stop.StopIndex + 1;
+            if (AttributeName(attribute) is not "VB_USERMEMID" || attribute.signedLiteral().Length != 1) continue;
             if (attribute.signedLiteral(0).GetText() == "0")
-                DefaultMember ??= member;
-            else if (attribute.signedLiteral(0).GetText() == "-4"
-                     && enumeration
-                     && name.EndsWith(".VB_UserMemId", StringComparison.OrdinalIgnoreCase))
-                EnumerationMember ??= member;
-            return;
+                DefaultMember ??= new DefaultMemberInfo(procedure, kind);
+            else if (attribute.signedLiteral(0).GetText() == "-4" && enumeration)
+                EnumerationMember ??= new DefaultMemberInfo(procedure, kind);
         }
-        for (var i = 0; i < body.ChildCount; i++)
-            NoteDefaultMember(body.GetChild(i), kind, enumeration);
+    }
+
+    /// <summary>
+    /// Notes a module-level variable's <c>VB_VarUserMemId</c>, which VB6 gives by name to the declaration right above it. Which
+    /// that is, a name left behind by a rename included, is the rule the code window reads with (#8029).
+    /// </summary>
+    private void NoteDefaultVariable(VB6Parser.BlockContext block)
+    {
+        if (DefaultMember is not null || !block.blockStmt().Any(statement => statement.attributeStmt() is { } attribute
+                && AttributeName(attribute) is "VB_VARUSERMEMID" && attribute.signedLiteral().Length == 1
+                && attribute.signedLiteral(0).GetText() == "0"))
+            return;
+        var stream = block.Start.InputStream;
+        var text = stream.GetText(new Antlr4.Runtime.Misc.Interval(0, stream.Size - 1));
+        foreach (var run in HexIDE.Language.ReadOnlyRegions.MemberRuns(text, 0))
+        {
+            if (run.Kind is not (HexIDE.Language.MemberRunKind.Variable or HexIDE.Language.MemberRunKind.RenamedVariable)) continue;
+            foreach (var line in run.Lines)
+                if (NamesTheDefault(text[line.Start..line.End]))
+                {
+                    var name = run.Kind == HexIDE.Language.MemberRunKind.RenamedVariable ? run.Member?.Name : line.Qualifier;
+                    if (name is not null) DefaultMember = new DefaultMemberInfo(name, DefaultMemberKind.Variable);
+                    return;
+                }
+        }
+    }
+
+    private static bool NamesTheDefault(string line) =>
+        line.IndexOf('=') is > 0 and var equals && line[(equals + 1)..].Trim() == "0"
+        && line[..equals].TrimEnd().EndsWith(".VB_VarUserMemId", StringComparison.OrdinalIgnoreCase);
+
+    // What follows the first dot, as VB6 reads the name.
+    private static string? AttributeName(VB6Parser.AttributeStmtContext attribute) =>
+        attribute.implicitCallStmt_InStmt().GetText() is var name && name.IndexOf('.') is >= 0 and var dot
+            ? name[(dot + 1)..].ToUpperInvariant() : null;
+
+    // How many logical lines end between `from` and the statement: a line that goes on with ` _` hasn't ended.
+    private static int LineEndsBetween(Antlr4.Runtime.ParserRuleContext statement, int from)
+    {
+        var to = statement.Start.StartIndex - 1;
+        if (to < from) return 0;
+        var between = statement.Start.InputStream.GetText(new Antlr4.Runtime.Misc.Interval(from, to));
+        var ends = 0;
+        for (var i = 0; i < between.Length; i++)
+        {
+            if (between[i] is not ('\r' or '\n')) continue;
+            if (!between.AsSpan(0, i).EndsWith(" _")) ends++;
+            if (between[i] == '\r' && i + 1 < between.Length && between[i + 1] == '\n') i++;
+        }
+        return ends;
     }
 
     public PrePass(ExecutionEnvironment rootEnv, ExecutionState state, bool allowIndexedLet = false, bool allowIndexedSet = false)
@@ -394,7 +444,7 @@ public class PrePass : VB6BaseVisitor<object?>
         topLevelBlocks.Add(context.block());
         DeclarationItems.Add(context.block());
         Visit(context.block());
-        NoteDefaultMember(context.block(), DefaultMemberKind.Variable);   // a Public variable's VB_VarUserMemId follows it here
+        NoteDefaultVariable(context.block());
         return default;
     }
 
@@ -1017,7 +1067,7 @@ public class PrePass : VB6BaseVisitor<object?>
             returnUdt != null && !returnType.IsArray ? Vb6Value.ValueType.UserDefinedType : returnType,
             context.block(), IsPrivate(context.visibility()), returnUdt, CheckedArrayReturnOf(context.asTypeClause()),
             returnsVariant, returnsObject) { Declaration = context, Accessor = "Get", IsFriend = context.visibility()?.FRIEND() != null });
-        NoteDefaultMember(context.block(), DefaultMemberKind.Property, enumeration: true);
+        NoteDefaultMember(context.blockSep(0), name, context.block(), DefaultMemberKind.Property, enumeration: true);
         return default;
     }
 
@@ -1027,7 +1077,7 @@ public class PrePass : VB6BaseVisitor<object?>
         DeclareModuleName(name, accessor: "Let", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Let", name, context.argList(), context.block(), context.visibility());
         GetOrAddProperty(name).Let = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
-        NoteDefaultMember(context.block(), DefaultMemberKind.Property);
+        NoteDefaultMember(context.blockSep(0), name, context.block(), DefaultMemberKind.Property);
         return default;
     }
 
@@ -1037,7 +1087,7 @@ public class PrePass : VB6BaseVisitor<object?>
         DeclareModuleName(name, accessor: "Set", exported: !IsPrivate(context.visibility()));
         var procedure = ParsePropertyMutator("Set", name, context.argList(), context.block(), context.visibility());
         GetOrAddProperty(name).Set = procedure.DeferredCompile is null ? procedure : procedure with { Declaration = context };
-        NoteDefaultMember(context.block(), DefaultMemberKind.Property);
+        NoteDefaultMember(context.blockSep(0), name, context.block(), DefaultMemberKind.Property);
         return default;
     }
 
@@ -1153,7 +1203,7 @@ public class PrePass : VB6BaseVisitor<object?>
             returnUdt != null && !returnType.IsArray ? Vb6Value.ValueType.UserDefinedType : returnType,
             context.block(), IsPrivate(context.visibility()), returnUdt, CheckedArrayReturnOf(context.asTypeClause()),
             returnsVariant, returnsObject) { Declaration = context, IsFriend = context.visibility()?.FRIEND() != null });
-        NoteDefaultMember(context.block(), DefaultMemberKind.Function, enumeration: true);
+        NoteDefaultMember(context.blockSep(0), name, context.block(), DefaultMemberKind.Function, enumeration: true);
         return default;
     }
 
@@ -1173,7 +1223,7 @@ public class PrePass : VB6BaseVisitor<object?>
         Procedures[name] = CheckedLocals(new ProcedureInfo(name, false, ParseParams(context.argList()),
             Vb6Value.ValueType.EmptyVariant, context.block(), IsPrivate(context.visibility()))
             { Declaration = context, IsFriend = context.visibility()?.FRIEND() != null });
-        NoteDefaultMember(context.block(), DefaultMemberKind.Sub);
+        NoteDefaultMember(context.blockSep(0), name, context.block(), DefaultMemberKind.Sub);
         return default;
     }
 
