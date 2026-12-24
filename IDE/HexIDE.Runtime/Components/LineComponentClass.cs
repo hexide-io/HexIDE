@@ -111,6 +111,9 @@ public class LineComponentClass : ComponentBaseClass
         {
             if (width is 0 || height is 0)
                 throw new NotImplementedException("A Line in a saved User scale with a zero ScaleWidth or ScaleHeight is not implemented (#7556)");
+            // A border can leave no client area, which would be no twips to a unit.
+            if (width is not null && clientWidth <= 0 || height is not null && clientHeight <= 0)
+                throw new NotImplementedException("A Line in a saved User scale with no client area is not implemented (#7556)");
             return (Unit(clientWidth, width), Unit(clientHeight, height));
         }
 

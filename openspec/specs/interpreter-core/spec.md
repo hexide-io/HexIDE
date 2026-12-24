@@ -4871,9 +4871,9 @@ store whole twips. The saved scale SHALL be used to convert the saved ends to tw
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
 When loading a Line saved on a User-scale form or PictureBox, the runtime SHALL subtract the saved origin and
 multiply each endpoint coordinate by the client twips per unit on its axis, including on an axis with a negative
-extent. It SHALL divide the client size by the extent in Single precision, use one twip per unit on an axis with
-no saved extent, and round the result to whole twips, half to even. Explicitly saved zero extents and other
-unmeasured Line modes SHALL remain refused.
+extent. It SHALL work the quotient and the product in Single precision, use one twip per unit on an axis with
+no saved extent, and round the result to whole twips, half to even. Explicitly saved zero extents, a container
+with no client area and other unmeasured Line modes SHALL remain refused.
 [SP6 measurements for #7556](../../../docs/vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
 
 #### Scenario: A pixel-saved UserControl

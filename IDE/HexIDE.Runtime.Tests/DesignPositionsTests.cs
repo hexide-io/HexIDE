@@ -211,6 +211,22 @@ public class DesignPositionsTests
         rules.LineTwipsPerUnit(picture, Named(picture, "Ln")).Should().Be(pictureAcross is { } px ? (px, down ?? px) : null);
     }
 
+    // IDesignPositions' units are positive, and a mirrored axis has none to give.
+    [Theory]
+    [InlineData(100, 100, true)]
+    [InlineData(-100, 100, false)]
+    [InlineData(100, -100, false)]
+    public void A_mirrored_User_scale_has_no_answer_for_the_designer(int width, int height, bool answers)
+    {
+        var scale = $"ScaleMode = 0\r\n      ScaleWidth = {width}\r\n      ScaleHeight = {height}\r\n";
+        var form = Load(Form(controls: Line, scale: "   " + scale));
+        var picture = Load(Form(controls: "   Begin VB.PictureBox Picture1\r\n      Width = 3000\r\n      Height = 3000\r\n      " + scale + Line + "   End\r\n"));
+        var rules = new ProviderDesignPositions();
+
+        rules.LineTwipsPerUnit(form, Named(form, "Ln")).HasValue.Should().Be(answers);
+        rules.LineTwipsPerUnit(picture, Named(picture, "Ln")).HasValue.Should().Be(answers);
+    }
+
     [Fact]
     public void A_Line_in_a_Frame_uses_twips_on_a_User_scale_form()
     {

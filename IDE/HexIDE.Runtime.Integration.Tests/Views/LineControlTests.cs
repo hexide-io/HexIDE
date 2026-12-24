@@ -170,6 +170,47 @@ public class LineControlTests : WindowTestFixture
         (await Run(frm, $"{print}\r\nPicture1.ScaleMode = 1\r\n{print}")).Should().Equal(loaded, twips);
     }
 
+    // the-coordinate-system-scalemode-scale-scalex-and-scaley.md, "On Form1 and its controls" (#4693). In Double three of the
+    // four ends come out a twip short.
+    [AvaloniaFact]
+    public async Task Saved_User_scale_ends_are_worked_out_in_Single()
+    {
+        var frm = Form(Twips, "   Begin VB.PictureBox Picture1\r\n      Width = 2355\r\n      Height = 1755\r\n      BorderStyle = 0\r\n"
+            + "      ScaleMode = 0\r\n      ScaleWidth = 100\r\n      ScaleHeight = 100\r\n   "
+            + Line("Ln", At(10, 10, 90, 90)).TrimEnd().Replace("\r\n", "\r\n   ") + "\r\n   End\r\n");
+        var print = PrintEnds("Ln");
+
+        (await Run(frm, $"{print}\r\nPicture1.ScaleMode = 1\r\n{print}"))
+            .Should().Equal("10.02123 10.02849 90.02123 89.97151", "236 176 2120 1579");
+    }
+
+    [AvaloniaFact]
+    public void A_saved_User_scale_in_a_PictureBox_that_is_all_border_refuses_a_Line()
+    {
+        var frm = Form(Twips, Picture("ScaleMode = 0|ScaleWidth = 100|ScaleHeight = 100", Line("Ln", At(10, 10, 90, 90)), bordered: true)
+            .Replace("Width = 3060", "Width = 60"));
+
+        var act = () => ContainerRuntimeHarness.Spawn(frm);
+
+        act.Should().Throw<NotImplementedException>();
+    }
+
+    // A Line in a UserControl is in twips, whatever scale it came from: the-line-control.md, "Controls placed in a ControlContainer
+    // UserControl are in twips". A move there out of a User scale follows from it, and wasn't run by itself.
+    [AvaloniaFact]
+    public void A_Line_moved_into_a_UserControl_reads_in_twips()
+    {
+        var line = new VBLine(20, 25, 90, 65);
+        line.Resolve((30, 60), (10, 20));
+        line.Read(0).Should().Be(20);
+
+        line.UseTwips();
+
+        new[] { line.Read(0), line.Read(1), line.Read(2), line.Read(3) }.Should().Equal(300, 300, 2400, 2700);
+        line.Write(0, 600);
+        line.Read(0).Should().Be(600);
+    }
+
     [AvaloniaTheory]
     [InlineData(ShiftedScale, 20, 25, 90, 65, "20 25 90 65", "300 300 2400 2700")]
     [InlineData(UpwardScale, 10, 90, 60, 20, "10 90 60 20", "300 300 1800 2400")]

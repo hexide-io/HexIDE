@@ -101,8 +101,17 @@ public class VBLine : Control
         TwipsPerUnit = twipsPerUnit;
         SavedOrigin = origin;
         for (var i = 0; i < 4; i++)
-            twips[i] = WholeTwips((declared[i] - SavedOriginAt(i)) * SavedFactor(i));
+            // VB6 works a User scale in Single throughout: 90 at 23.55 twips a unit is 2120, and 2119 in Double (#4693, #7556).
+            twips[i] = WholeTwips(origin is null ? declared[i] * SavedFactor(i)
+                : (float)((float)(declared[i] - SavedOriginAt(i)) * (float)SavedFactor(i)));
         Place();
+    }
+
+    /// <summary>Forgets the scale it was saved in, for a move into a UserControl, where a Line's ends are twips (measured).</summary>
+    internal void UseTwips()
+    {
+        TwipsPerUnit = (1, 1);
+        SavedOrigin = null;
     }
 
     /// <summary>An endpoint coordinate as a program reads it: a Single, in the container's scale.</summary>
