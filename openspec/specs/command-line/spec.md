@@ -124,7 +124,8 @@ order and each at most once, and run the project on Avalonia's headless platform
 
 ### Requirement: Standalone headless console output and exit status
 Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
-SHALL write one line to stderr for a failure and no stderr for success.
+SHALL write one line to stderr for a failure and no stderr for success. Where an error stopped the program, it SHALL
+write a second line saying where, and what isn't known SHALL be said rather than guessed (#6609).
 
 #### Scenario: The program finishes
 - **WHEN** `Sub Main` returns or the program executes `End`
@@ -135,6 +136,13 @@ SHALL write one line to stderr for a failure and no stderr for success.
 - **THEN** the runner reports `load: <reason>` and exits 3, `compile: <message>` and exits 2,
   `run-time <n>: <description>` and exits 1, or `internal: <exception type>: <message>` and exits 5, respectively
 - **AND** the run-time error's number is the number exposed by `Err.Number`
+
+#### Scenario: The place an error stopped the program
+- **WHEN** the runner exits 1, 2 or 5
+- **THEN** the second line is `at: module <module>, procedure <procedure>, line <n>`, with the line counted from the top of the
+  module's file and an accessor named as `Total(Get)`
+- **AND** it has `procedure not known` or `outside any procedure` in place of the procedure where that is so, and is
+  `at: not known` where the error has no known place
 
 ### Requirement: A made program's arguments are its own
 

@@ -525,8 +525,8 @@ current tab's picture. Shrinking Tabs SHALL discard pictures beyond the new coun
 - **THEN** Picture and TabPicture(2) return that same object
 - **AND** reducing Tabs to 2 and increasing it to 3 leaves TabPicture(2) empty
 
-Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#7566) remain outside
-this requirement.
+Native handles (#2626) and live PictureBox.Image references remain outside this requirement.
+Saved `.frx` pictures follow the saved bitmap requirement ([#7566](https://github.com/hexide-io/HexIDE/issues/7566)).
 
 ### Requirement: SSTab accepts measured assignments to tab pictures
 Set and Let SHALL accept a Picture by reference; Nothing SHALL clear to an empty Picture.
@@ -549,10 +549,38 @@ a tab without a picture SHALL retain its existing rendering.
 - **WHEN** the runtime SSTab draws a tab with a picture
 - **THEN** the picture draws at its own pixel size left of its caption, with both centred together
 
+### Requirement: SSTab loads saved tab bitmaps
+As measured in [#7566](https://github.com/hexide-io/HexIDE/issues/7566), a Style 0 SSTab SHALL bind each
+saved `TabPicture(n)` bitmap from its StdPicture companion record. The strip SHALL use the picture
+limit inherited from its host when it decodes a saved bitmap for drawing. A missing or empty record
+SHALL leave an empty picture, and a cut-short record SHALL be treated as missing for drawing. An
+undecodable bitmap in a complete record or a saved cursor SHALL carry its existing refusal on the
+picture object and report it only when drawn.
+
+#### Scenario: A saved picture appears beside its tab caption
+- **GIVEN** an SSTab with 16 × 16 and 24 × 24 saved tab bitmaps
+- **WHEN** the form runs or the designer draws its preview
+- **THEN** the bitmaps draw as assigned ones do, and the runtime reads them as Type 1, with Long
+  HIMETRIC dimensions of 423 and 635 respectively
+- **AND** a tab with no saved picture reads as Type 0, with Handle, Width and Height of zero
+- **AND** clearing one picture with Nothing leaves the other tab's picture
+- **AND** saving without edits preserves the tab picture lines and companion bytes
+
+#### Scenario: Preview a saved tab picture
+- **WHEN** the designer, a hosted UserControl in the designer, or Preview Form draws the tab picture
+- **THEN** the decoder uses the preview limit
+- **AND** Preview Form reports a drawing refusal in its error dialog once per picture
+
+#### Scenario: Reassign a saved picture that cannot be drawn
+- **WHEN** a running program assigns the picture back to its own tab or copies it to another tab
+- **THEN** drawing the assigned picture reports the refusal
+- **AND** replacing it with a drawable picture or Nothing clears the refusal from that tab
+
 ### Requirement: SSTab previews its saved strip in the designer
 The designer SHALL apply the implemented saved strip properties and select the saved Tab, without
 running the runtime-only ControlEnabled tab-zero load quirk. The initial preview SHALL leave saved child
-positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#7566).
+positions and page metadata unchanged. It SHALL draw saved tab bitmaps as specified in
+[#7566](https://github.com/hexide-io/HexIDE/issues/7566).
 
 #### Scenario: Preview a saved nonzero page
 - **GIVEN** an SSTab saved with tab one showing and custom captions

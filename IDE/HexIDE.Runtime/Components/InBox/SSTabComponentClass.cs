@@ -36,7 +36,7 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages, I
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
         var tab = new VBSSTab(CreateChildHost());
-        instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Apply(tab);
+        instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Apply(tab, instance);
         return tab;
     }
 
@@ -89,7 +89,7 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages, I
     public override Control InstantiateForDesigner(ComponentInstance instance)
     {
         var tab = new VBSSTab(CreateChildHost());
-        instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Apply(tab, forDesigner: true);
+        instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Apply(tab, instance, forDesigner: true);
         return tab;
     }
 
