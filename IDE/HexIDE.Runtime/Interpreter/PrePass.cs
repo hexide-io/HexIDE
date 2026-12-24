@@ -763,10 +763,12 @@ public class PrePass : VB6BaseVisitor<object?>
             if (text.Contains('(')) return false;
             var parts = text.Split('.');
             if (parts.Length == 1)
-                return ModuleConsts.ContainsKey(text) || !rootEnv.TryGetVariableLocation(text, out _)
-                    && !VB6InBoxLibraries.TryBare(text, out _);
+                // A member of an earlier Enum whose own value waits for a Const waits with it (measured, #8398).
+                return ModuleConsts.ContainsKey(text) || HasPendingEnumMember(text)
+                    || !rootEnv.TryGetVariableLocation(text, out _) && !VB6InBoxLibraries.TryBare(text, out _);
             var lead = parts[0];
-            return !VB6InBoxLibraries.IsLibrary(lead) && !VB6InBoxLibraries.IsContainer(lead)
+            return DeferredEnums.ContainsKey(lead)
+                || !VB6InBoxLibraries.IsLibrary(lead) && !VB6InBoxLibraries.IsContainer(lead)
                 && !Enums.ContainsKey(lead) && !lead.Equals(enumName, StringComparison.OrdinalIgnoreCase);
         }
         for (var i = 0; i < node.ChildCount; i++)

@@ -1662,6 +1662,7 @@ added afterwards.
 - [An array with a gap in it (2026-12-23, #1480, design-time, IDE, SP6)](the-tabindex-a-new-or-pasted-control-takes.md#an-array-with-a-gap-in-it-2026-12-23-1480-design-time-ide-sp6)
 - [What VB6's designer selects after a cut or a Delete (2026-12-01, #6059, design-time, IDE, SP6)](what-vb6s-designer-selects-after-a-cut-or-a-delete.md#what-vb6s-designer-selects-after-a-cut-or-a-delete-2026-12-01-6059-design-time-ide-sp6)
 - [A Public Type, and a variable in another module (2026-11-20, #4907)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-public-type-and-a-variable-in-another-module-2026-11-20-4907)
+- [A member of an earlier Enum whose own value names a Const (2026-12-24, #8398, `/make`, native and p-code, SP6)](what-an-enum-members-value-and-a-types-bounds-may-name.md#a-member-of-an-earlier-enum-whose-own-value-names-a-const-2026-12-24-8398-make-native-and-p-code-sp6)
 - [Format presence and RTF text (2026-11-20, #4955, SP6)](text-clipboard.md#format-presence-and-rtf-text-2026-11-20-4955-sp6)
 - [Clipboard: another application's data, by GetFormat, GetText and GetData (2026-11-21, #5075, SP6)](text-clipboard.md#another-applications-data-getformat-gettext-and-getdata-2026-11-21-5075-sp6)
 - [Five constructs VB6 builds that HexIDE's grammars refused (2026-11-28, #5831 to #5835, SP6)](five-constructs-vb6-builds-that-hexides-grammars-refused.md#five-constructs-vb6-builds-that-hexides-grammars-refused-2026-11-28-5831-to-5835-sp6)
