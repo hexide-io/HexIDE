@@ -437,6 +437,8 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 - **Not a VB6 limitation — an INTERPRETER one.** Making any line a jump target needs a linearized control-flow graph /
   bytecode instead of tree-walking — a large rewrite that edges into compiler territory (the CST-not-AST /
   approximation-only boundary). Parked as the "CFG-rewrite wall."
+- **From a `Stop` or a failed `Debug.Assert`** the move takes effect at once, on the procedure's last line too, as VB6's does
+  (`Stop` measured, [#8468](https://github.com/hexide-io/HexIDE/issues/8468)).
 - **Status:** **by design** (a real tree-walker limit, not an artificial cap). Run To Cursor (P7a) has no such limit —
   it's a one-shot breakpoint, matched by line at any depth.
 
