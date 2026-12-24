@@ -43,6 +43,41 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(0, "");
     }
 
+    // VB6's figures (#8123): docs/vb6-fidelity-oracle/an-images-size-when-its-picture-is-set.md. The 40 x 30 picture's own size is by the same
+    // rule, 2540 to the inch of 96 pixels, and not measured.
+    [Theory]
+    [InlineData(14, 10, "370,265,210,150")]
+    [InlineData(40, 30, "1058,794,600,450")]
+    public async Task A_loaded_picture_has_its_size(int width, int height, string expected)
+    {
+        WriteProject("""
+            Dim p As Object
+            Set p = LoadPicture("s.bmp")
+            Load Form1
+            Set Form1.Image1.Picture = p
+            Open "result.txt" For Output As #1
+            Print #1, p.Width & "," & p.Height & "," & Form1.Image1.Width & "," & Form1.Image1.Height;
+            Close #1
+            """, formCode: "", controls: "   Begin VB.Image Image1\r\n      Height = 1500\r\n      Width = 1500\r\n   End\r\n");
+        File.WriteAllBytes(Path.Combine(directory, "s.bmp"), Bitmap(width, height));
+
+        await CheckExit(0, "");
+        File.ReadAllText(Path.Combine(directory, "result.txt")).Should().Be(expected);
+    }
+
+    // A 24-bit BMP, all one colour.
+    private static byte[] Bitmap(int width, int height)
+    {
+        var pixels = (width * 3 + 3) / 4 * 4 * height;
+        var file = new byte[54 + pixels];
+        void Write(int at, int value) => BitConverter.TryWriteBytes(file.AsSpan(at), value);
+        "BM"u8.CopyTo(file);
+        (int, int)[] header = [(2, file.Length), (10, 54), (14, 40), (18, width), (22, height), (26, 1 | 24 << 16), (34, pixels)];
+        foreach (var (at, value) in header)
+            Write(at, value);
+        return file;
+    }
+
     // Error 11: docs/vb6-fidelity-oracle/infinity-nan-and-division-by-zero.md.
     [Theory]
     [InlineData("Err.Raise 1234, , \"boom\"", "run-time 1234: boom")]
@@ -52,7 +87,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject(code);
 
-        await CheckExit(1, diagnostic);
+        await CheckStop(1, diagnostic, "module Module1, procedure Main, line 4");
     }
 
     [Fact]
@@ -60,7 +95,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("x = MissingProcedure()");
 
-        await CheckExit(2, "compile: Sub or Function not defined (MissingProcedure)");
+        await CheckStop(2, "compile: Sub or Function not defined (MissingProcedure)", "module Module1, procedure Main, line 4");
     }
 
     [Fact]
@@ -69,7 +104,29 @@ public sealed class HeadlessRunTests : IDisposable
         // A host-library Declare reaches the same refusal on Linux as on Windows (#7132).
         WriteProject("x = NativeCall()", declarations: "Private Declare Function NativeCall Lib \"native.so\" () As Long");
 
-        await CheckExit(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
+        await CheckStop(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)",
+            "module Module1, procedure Main, line 4");
+    }
+
+    // The place's own line comes after what stopped the program, and says what isn't known (#6609).
+    [Theory]
+    [InlineData("Broken", "End Sub\r\nSub Broken()\r\nIf True Then", "compile: Block If without End If", "module Module1, procedure not known, line 8")]
+    [InlineData("x = = 1", "", "compile: Syntax error", "module Module1, procedure not known, line 4")]
+    [InlineData("Dim a\r\nDim a", "", "compile: Duplicate declaration in current scope", "not known")]
+    public async Task A_compile_error_says_where_it_is_or_that_it_isnt_known(string main, string more, string diagnostic, string place)
+    {
+        WriteProject(main + "\r\n" + more);
+
+        await CheckStop(2, diagnostic, place);
+    }
+
+    [Fact]
+    public async Task A_project_with_nothing_to_start_has_no_place()
+    {
+        WriteProject("", startup: "(None)", formCode: null);
+        File.WriteAllText(Path.Combine(directory, "Source", "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nSub Other()\r\nEnd Sub\r\n");
+
+        await CheckStop(2, "compile: Must have startup form or Sub Main()", "not known");
     }
 
     [Fact]
@@ -131,7 +188,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("AppActivate \"x\"");
 
-        await CheckExit(5, "internal: NotImplementedException: AppActivate not implemented");
+        await CheckStop(5, "internal: NotImplementedException: AppActivate not implemented", "module Module1, procedure Main, line 4");
     }
 
     [Theory]
@@ -142,7 +199,8 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("Load Form1", formCode: $"Private Sub Form_Load()\r\n{code}\r\nEnd Sub");
 
-        await CheckExit(exitCode, diagnostic);
+        // The line is the .frm file's own, its designer block counted.
+        await CheckStop(exitCode, diagnostic, "module Form1, procedure Form_Load, line 7");
     }
 
     public static bool OnWindows => OperatingSystem.IsWindows();
@@ -223,7 +281,7 @@ public sealed class HeadlessRunTests : IDisposable
 
     private string ProjectPath => Path.Combine(directory, "Test.vbp");
 
-    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null)
+    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null, string controls = "")
     {
         Directory.CreateDirectory(Path.Combine(directory, "Source"));
         File.WriteAllText(ProjectPath, "Type=Exe\r\nModule=Module1; Source\\Module1.bas\r\n" +
@@ -233,9 +291,12 @@ public sealed class HeadlessRunTests : IDisposable
             $"Attribute VB_Name = \"Module1\"\r\n{declarations}\r\nSub Main()\r\n{main.ReplaceLineEndings("\r\n")}\r\nEnd Sub\r\n");
         if (formCode is not null)
             File.WriteAllText(Path.Combine(directory, "Source", "Form1.frm"),
-                "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n" +
+                "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\n" + controls + "End\r\nAttribute VB_Name = \"Form1\"\r\n" +
                 formCode.ReplaceLineEndings("\r\n") + "\r\n");
     }
+
+    // A program that an error stopped: what it was, then where, each on its own line.
+    private Task CheckStop(int code, string diagnostic, string place) => CheckExit(code, diagnostic + Environment.NewLine + "at: " + place);
 
     private async Task CheckExit(int code, string diagnostic, string? command = null, params string[] extra)
     {

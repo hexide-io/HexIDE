@@ -149,6 +149,10 @@ public sealed class ProgramHost(IWindowManager windowManager, ILocalizationServi
 
     public string NotRunByDesign => localization.GetString("Str.ProjectRunner.NotRunByDesign");
 
+    public Task PreviewDrawingRefused(string reason) =>
+        windowManager.MessageBox(reason, localization.GetString("Str.Designer.PreviewForm"),
+            MessageBoxButtons.Ok, MessageBoxIcon.Error);
+
     public string? PrintedDocumentsFolder() => printedDocuments?.FolderForRun();
 
     public void DocumentPrinted(PrintedDocumentReport report) => printedDocuments?.Printed(report);

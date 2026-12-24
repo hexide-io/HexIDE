@@ -186,3 +186,64 @@ readable ones give the second.
 - **A position it read only the start of is saved as the number read, with no message.** `Left = 1.5.2` was saved as `2`, `--5` as `0` and `5-` as `5`,
   and `Top` the same.
 - **An unquoted `Tag` is a load error,** with a `.log` file, and Ctrl+S then opens Save File As.
+
+## A line that isn't a property, and a text whose quotes don't pair (2026-12-23, #7916, `/make`, p-code, SP6)
+
+**The question.** [A TextBox's text broken over two lines](a-textboxs-multiline-and-scrollbars.md) stops the form from loading. What other
+lines does VB6 refuse: one with no `=`, one with something after the closing quote, one with a single quote inside the text?
+
+**The probe.** 34 projects, each a form with a Label and a TextBox: one as it should be, and 33 with a line changed or added. Each was built with `/make`. Where that
+made an EXE, it wrote back the form's `Tag`, the Label's `Caption`, `Tag`, `ToolTipText`, `Width` and `Font`, and the TextBox's `Text` and
+`Tag`. Where it didn't, the form's own log says why. p-code alone, since nothing here depends on how the code is compiled.
+
+**The answer: every one refuses the form but those in the last table.** `/make` says "Errors during load", and no EXE is made.
+
+| Line in the Label's block | What the log says |
+|---|---|
+| `Caption = "abc` | Property Caption in Label1 could not be loaded. |
+| `Caption = "`, `Caption = """`, `Caption = "a""` | the same |
+| `Caption =`, with nothing after it | the same |
+| `Tag = "abc`, `ToolTipText = "abc` | the same, with their own names |
+| `Caption = abc"` | Property Caption in Label1 must be a quoted string |
+| `Caption = "abc" def` | Syntax error: property def in Label1 was missing an '='. |
+| `Caption = "a "b" c"` | Syntax error: property b" in Label1 was missing an '='. |
+| `Caption = "He said "hi""` | Syntax error: property hi"" in Label1 was missing an '='. |
+| `garbage`; `two words`; `Second line"` | Syntax error: property garbage, two or Second in Label1 was missing an '='. |
+| `= 5` | Property 5 in Label1 could not be loaded. |
+| `Nonsense = 5` | The property name Nonsense in Label1 is invalid. |
+| `Width = abc` | Property Width in Label1 had an invalid value. |
+| `Width = "900` | Property Width in Label1 could not be loaded. |
+
+**A text over two lines is two errors,** one for each line:
+
+| The second line | Its error |
+|---|---|
+| `Second line"` | Syntax error: property Second in Text1 was missing an '='. |
+| `a = b"` | The property name a in Text1 is invalid. |
+| `Tag = b"` | Property Tag in Text1 must be a quoted string |
+
+**On the form itself it's the same,** for `Tag = "abc`, for that over two lines, and for `garbage` among the form's own lines. `garbage`
+between two controls stops the whole project: the log says the file could not be loaded.
+
+**So after a closing quote only a comment may follow,** and what follows is otherwise read as the start of the next property.
+
+**What loads:**
+
+| Line | Read back |
+|---|---|
+| `Caption = "abc"  'note`, and `'a "note"` | `abc` |
+| a blank line, and a line that is only `' a note` | nothing changes |
+| in a `Font` block, `Name = "Arial` | MS Sans Serif at the block's size of 12, and nothing in the log |
+
+The last is the odd one: the font's name is lost and nobody is told. A `garbage` line in the same block is a syntax error, "in Font".
+
+**HexIDE,** run on main at 7877d6ab3:
+- **A text left open** loads with its opening quote, `"abc`, for `Caption`, `Text`, `Tag` and `ToolTipText`, on a control and on the form.
+- **`Caption = "abc"  'note`** shows `"abc"  'note`.
+- **`Caption = "abc" def`** shows `"abc" def`.
+- **`Caption =` and `Nonsense = 5`** load, and so do the two with quotes inside. Those read as somebody meant them: `He said "hi"`.
+- **A line with no `=`** is passed over by the designer. The program doesn't run: "Syntax error".
+
+**Not measured:** a `MultiLine` box's text; a third-party control's properties; what the IDE does with such a form, where the page on
+[a form that loaded with errors](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6-does-when-you-save-a-form-that-loaded-with-errors)
+says what a save keeps.

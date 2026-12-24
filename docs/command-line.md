@@ -321,9 +321,20 @@ returns that argument verbatim, including spaces or an empty value. With the opt
 reads the project's `Command32`, as it does when the windowed runner is given a project.
 [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
 
+**Pictures and `libfontconfig1`** (#8123). HexIDE reads pictures with SkiaSharp, which on Linux needs `libfontconfig1`. A desktop has it,
+and a bare container may not. Without it the program still runs, and one that loads a picture stops there with exit 5 and a line
+that names the library.
+
 Read the program's results from the files it writes. Stdout stays empty, and `Debug.Print` produces no
 output, as in a [made VB6 program](vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
-Each failure writes one English line to stderr, with line breaks in the description replaced by spaces.
+Each failure writes one English line to stderr, with line breaks in the description replaced by spaces. Where an error
+stopped the program (exits 1, 2 and 5), a second line says where, as `at: module Module1, procedure Main, line 4`
+([#6609](https://github.com/hexide-io/HexIDE/issues/6609)):
+
+- **The line** is counted from the top of the module's file, a form's designer block included.
+- **A property's accessor** is named as `Total(Get)`.
+- **What HexIDE doesn't know, it says:** `procedure not known` for a module it couldn't read past that line, `outside any
+  procedure` for a module's declarations, and `at: not known` for an error it can't place, as when nothing says where to start.
 
 | Exit | Outcome | Stderr |
 |---|---|---|
