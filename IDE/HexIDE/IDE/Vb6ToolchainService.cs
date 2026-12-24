@@ -475,7 +475,6 @@ public class Vb6ToolchainService : IVb6ToolchainService
         return ReportThrownAsync(ex, project);
     }
 
-    // A maker that throws is a failed build: the IDE says so and stays usable, and nothing is started (#5621).
     // The project's own file was read before the questions. So where the copy is refused, that file was mended after it was opened,
     // and the refusal is about a line that's no longer in it.
     private static IReadOnlyList<string> SwitchesOfCopy(IProjectToolchain toolchain, ProjectDefinition project, string copy)
@@ -492,6 +491,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
         }
     }
 
+    // A maker that throws is a failed build: the IDE says so and stays usable, and nothing is started (#5621).
     private async Task<bool> ReportThrownAsync(Exception ex, ProjectDefinition project)
     {
         Log.Warning(ex, "Vb6ToolchainService: the toolchain for {Type} projects threw while building {Project}",
