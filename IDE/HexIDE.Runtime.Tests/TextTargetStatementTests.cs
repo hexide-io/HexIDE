@@ -1,3 +1,4 @@
+using System.Globalization;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -264,6 +265,8 @@ k.F = "abcdef": col.Add "abcdef": G = "abcdef": GA(1) = "abcdef": e = Empty: dv(
     [InlineData("LSet sa(1) = Mid$(sa(1), 3)", "sa(1)", 0, "cdef  ")]
     public async Task The_target_is_written_as_VB6_writes_it(string statement, string shown, int error, string text)
     {
+        // VB6 was measured on an en-GB machine, and some rows write a date.
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         await RunRow("On Error Resume Next\n" + statement,
             $"er = Err.Number\nOn Error GoTo 0\nIf IsNull({shown}) Then Debug.Print er & \" Null\" Else Debug.Print er & \" \" & {shown}");
 
