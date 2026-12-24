@@ -26,7 +26,8 @@ public sealed class ConflictGate
     private readonly Func<IReadOnlyList<WatchedFileTarget>, Task> onKeepAll;
     private readonly Func<Window?> mainWindow;
 
-    private readonly Dictionary<string, WatchedFileTarget> pending = new(StringComparer.OrdinalIgnoreCase);
+    // One project can carry a file that another compiles, and each has its own edit.
+    private readonly Dictionary<(string Path, bool Carried), WatchedFileTarget> pending = [];
     private bool showing;
     private bool subscribedToActivated;
 
@@ -54,7 +55,7 @@ public sealed class ConflictGate
     public void Enqueue(IReadOnlyList<WatchedFileTarget> conflicts)
     {
         foreach (var c in conflicts)
-            pending[c.SourcePath] = c; // coalesce by path; newest target wins
+            pending[(c.SourcePath.ToUpperInvariant(), c.Carried)] = c; // coalesce by path; newest target wins
         TryShow();
     }
 

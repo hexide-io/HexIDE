@@ -24,6 +24,38 @@ Restricting detection to open tabs would leave the dangerous case uncovered. A b
 the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
 until a save destroys the change.
 
+### Requirement: A carried file SHALL be followed while it is open
+The IDE SHALL detect a change made outside it to a file the project carries, such as a `README.md` or a `.py`, from when
+the file is opened in an editor, wherever the project keeps it. With nothing unsaved in it, its editor SHALL take the new
+text by itself, replacing only what differs. With an unsaved edit, it SHALL be asked about with the other conflicts.
+
+A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file.
+
+#### Scenario: git changes an open README
+- **WHEN** an open carried file with nothing unsaved in it changes on disk
+- **THEN** its editor shows the new text, without a question, and the caret stays with the text it was in
+
+#### Scenario: An edited carried file changes
+- **WHEN** an open carried file with an unsaved edit changes on disk
+- **THEN** the developer chooses between the file and the edit, and the file isn't written until a save
+
+#### Scenario: A file one project compiles and another carries
+- **WHEN** both hold an unsaved edit of it and it changes on disk
+- **THEN** neither edit is discarded until the developer chooses
+
+### Requirement: Saving a carried file SHALL ask before it replaces an outside change
+Where a carried file is not as its editor last read or wrote it, saving SHALL ask first: Reload from Disk, Keep My Changes,
+or Cancel, which leaves the file and the edit as they are. It SHALL ask whether or not changes are being watched, since a
+save is where one would be lost. A file that is gone SHALL be written without a question.
+
+#### Scenario: A save finds the file changed
+- **WHEN** a carried file is saved after another program changed it
+- **THEN** nothing is written until the developer chooses Keep My Changes
+
+#### Scenario: The file changes again while the question is up
+- **WHEN** the developer keeps their edit and the file has changed once more
+- **THEN** the save asks about that change too
+
 ### Requirement: Reloading a file includes its binary companion
 A companion binary SHALL be re-read with the file that owns it, since the two are one unit and reconciling
 either alone leaves them disagreeing.
@@ -183,4 +215,5 @@ read.
 #### Scenario: Turning watching off
 - **WHEN** the developer disables external-change watching
 - **THEN** no reloads or prompts occur
+- **AND** saving a file that changed outside the IDE still asks first, where its save asks at all
 

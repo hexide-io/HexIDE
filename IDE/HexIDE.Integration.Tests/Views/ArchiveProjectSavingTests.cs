@@ -100,7 +100,10 @@ public sealed class ArchiveProjectSavingTests : IDisposable
         archives.OpenDocument(archives.Projects.Single().Root.Children.Single());
         var tab = (ArchiveDocumentViewModel)tabs.Single();
         tab.IsReadOnlyDocument.Should().BeFalse();
+        c.ProjectService.FirstUnsavedProjectName().Should().BeNull();
         tab.Document.Insert(0, "edited");
+        // What a sign-out of Windows is held for (#8286).
+        c.ProjectService.FirstUnsavedProjectName().Should().Be(Path.GetFileNameWithoutExtension(path));
         var asked = false;
         windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
         {

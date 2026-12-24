@@ -3418,6 +3418,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 foreach (var module in project.Modules)
                     if (ctx.ProjectService.HasUnsavedChanges(module))
                         documents.Add($"{project.Name}/{module.Name}");
+                // The text of the project's own file, edited as text, is asked about by name too (#8286).
+                foreach (var file in ctx.DocumentDockService.OpenDocuments.OfType<ProjectFileDocumentViewModel>())
+                    if (file.IsModified && file.Source.Owner == project)
+                        documents.Add($"{project.Name}/{file.Title}");
                 // A carried file's edit is only in its editor (#8285).
                 foreach (var carried in ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>())
                     if (carried is { IsDirty: true, RelatedDocument: { } document } && document.Owner == project)

@@ -45,7 +45,7 @@ companion content clears the old citation ownership, so a later ordinary Save st
 | MCP `export_lsp_conversation` | Fixed temp filenames silently destroy the previous export. `HexIdeTools.ExportLspConversationAsync`. | **Fixed in this slice:** fresh private temporary directory per call; earlier exports survive. Tool accepts no destination path. |
 | Export picture property | Picker followed by an explicit Yes/No question naming an existing destination, including scripted picker answers. Only Yes replaces it, through `AtomicFileWriter`; a new destination is created exclusively. `PropertiesToolViewModel.ExportPicture`. | **Fixed:** No/cancel preserves the file (`PictureExportTests.ExistingDestinationRequiresExplicitConsent`). |
 | Close a carried document's tab, its project or HexIDE | The editor holds the only copy of an unsaved edit, so each asks: Save Changes for the tab, and the same list as forms and modules for the project and exit. Cancel, and a save that fails, keep the tab and its text. `RelatedDocumentEditorViewModel.ConfirmCloseAsync`, `ProjectService.UnsavedCarried`. | **Fixed:** the edit was thrown away without a question (#8285); regression: `CarriedFileCloseTests`. |
-| Save carried document | Atomic replacement of original; each save now retains the previous disk bytes in a unique recovery sibling. Unique, exclusively created staging names preserve a user file at the former `.hexide-tmp` name. `RelatedDocumentEditorViewModel.SaveAsync`. | **Recovery fixed:** `CarriedFileSaveTests.SavingRetainsPreviousDiskBytesForRecovery`; **staging collision fixed** (regression: `CarriedFileSaveTests.SavingPreservesFileAtOldStagingName`). |
+| Save carried document | Atomic replacement of original; each save now retains the previous disk bytes in a unique recovery sibling. Unique, exclusively created staging names preserve a user file at the former `.hexide-tmp` name. A file that changed outside HexIDE since its editor read or wrote it asks first: Reload, Keep My Changes or Cancel. `RelatedDocumentEditorViewModel.SaveAsync`. | **Fixed:** the save wrote over an outside change without a question (#8288), regression `CarriedFileOutsideChangeTests`; **recovery fixed:** `CarriedFileSaveTests.SavingRetainsPreviousDiskBytesForRecovery`; **staging collision fixed** (regression: `CarriedFileSaveTests.SavingPreservesFileAtOldStagingName`). |
 | Workspace artefact generation/removal | Consent before first write; confines paths including links, refuses foreign/edited files using ownership hashes. Deletes only owned unchanged output. `WorkspaceArtifactService`, `WorkspaceArtifactConsent`. | HexIDE addition: ownership guards exist; removing an owned generated output is regenerable. |
 | Archive source-folder synchronization | Refuses unrelated/edited destinations; retains previous trees for recovery and uses a journal. `ArchiveSourceFolder.Synchronize`. Compiler preparation uses `CreateNew` in staging. | HexIDE addition: recovery uses a journal. After a changing sync commits, under its lease, only directories named as the sync names a transaction (a lower-case GUID in `N` format) in that file’s `.sync` control folder are eligible for pruning: keep the ten newest by `new.json` UTC last-write time and everything at most seven days old (#5580). Never prune the just-completed transaction, anything while `pending.json` exists, linked paths or contents, trees whose `previous/` or `next/` differ from their own manifests, or transactions with missing/unreadable `new.json`. No-change, recovery and failed sync paths do not prune; A pruned transaction is first renamed to `<id>.pruning`, so a rename Windows refuses changes nothing and a deletion that stops part-way is finished by the next prune; it is then deleted bottom-up, one entry at a time, stopping at any link, never with a recursive `Directory.Delete`. I/O/access failures leave the affected folder, do not fail sync, and are logged by the IDE as warnings. Legacy state and unrelated entries are untouched. Archive inputs are read-only; no compiler binaries inspected. |
 | Project user sidecar writes (`.user.hexproj`) | Merges known fields, preserves unknown ones, handles changed/unrelated sidecars, then stages and flushes through `AtomicFileWriter` with unique names. `UserSidecarService.SaveAsync`. | **Recovery fixed:** previous sidecar bytes are retained (`UserSidecarSaveTests.SavingRetainsPreviousSidecarBytesForRecovery`); **staging collision fixed** (regression: `UserSidecarSaveTests.SavingPreservesFileAtOldStagingName`). |
@@ -82,8 +82,8 @@ bytes for chosen files and working copies. `ProjectWriteSafetyTests` checks bina
 (`.frx`, `.ctx`, `.pgx`), including refusing linked and dangling companion paths before any backup is made.
 Links are conservatively refused even when they lead inside the project. The boundary is the owning
 project file's directory, or its working directory when no project file exists; another loaded project's
-folder does not grant permission. Recovery files remain beside the original and are never automatically
-pruned. This is a preflight guard: concurrent filesystem changes and overlapping scripted picker calls
+folder does not grant permission. Recovery files remain beside the original, the newest five for each file.
+This is a preflight guard: concurrent filesystem changes and overlapping scripted picker calls
 between checking and saving remain unaudited (source review, not a concurrency probe).
 No VB6 prompt or overwrite behavior was inferred or changed.
 
@@ -93,15 +93,14 @@ Carried-document Save, settings Save, layout persistence/reset, named-layout edi
 add/remove/clear/startup preference, project sidecars, add-in consent/state, chat history, document
 sessions, keymap overrides/export, and translation edits/clear/reset retain the previous file as
 `<original-name>.<unique-id>.recovery` beside the original. Recovery files are created exclusively,
-flushed before replacement, and never automatically pruned. Reset moves the original to a unique
+flushed before replacement, and pruned to the newest five for each file after a write. Reset moves the original to a unique
 recovery sibling without replacing an existing file. To restore, close the IDE, choose the recovery
 version wanted, and copy it back to the original name. Translation loaders only enumerate `*.json`,
 so recovery siblings are not loaded as languages. No prompt wording or VB6 behavior was inferred.
 
 The synchronous writers do not provide a transaction against another process changing the file
 between recovery and replacement. A failed recovery copy refuses the write; a failed staged write
-keeps the original and any completed recovery. Retaining versions can consume disk space; cleanup is
-manual so earlier user bytes are not silently removed. Packer output replacement is now guarded as described below. Revocation caches and application logs keep their existing refresh/retention
+keeps the original and any completed recovery. Packer output replacement is now guarded as described below. Revocation caches and application logs keep their existing refresh/retention
 policy; neither is a user-edit command.
 
 

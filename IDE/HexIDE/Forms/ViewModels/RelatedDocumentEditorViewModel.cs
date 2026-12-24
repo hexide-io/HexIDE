@@ -170,6 +170,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     private Vb6TextEncoding encoding = Vb6TextEncoding.Utf8;
     private string savedText = string.Empty;
 
+    // The file's bytes as this editor last read or wrote them, so a save can tell a change made outside HexIDE (#8288).
+    private string? diskHash;
+    private bool askingAboutDisk;
+
     /// <summary>
     /// This document's conversation with the language layer, once it has one.
     ///
@@ -229,34 +233,38 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     protected override string ComputeTitle() =>
         document is null ? "" : $"{document.Owner.Name} - {document.Name}";
 
+    /// <summary>A carried file's text, and the encoding a save writes it back in.</summary>
+    internal static (string Text, Vb6TextEncoding Encoding) Read(byte[] bytes)
+    {
+        var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
+        try
+        {
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+        catch (DecoderFallbackException)
+        {
+            // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
+            encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+    }
+
     public RelatedDocumentEditorViewModel Initialize(RelatedDocumentDefinition relatedDocument)
     {
         AutoDispose(links);
         document = relatedDocument;
-        // As a code window and a designer: closing a floated document's window took its tab, and the text in it, away.
-        CanFloat = false;
 
         // Judged before it's asked about: the document's folder can have become a link to another computer since the
         // project loaded, and File.Exists goes through it (#7147). Only restoring a session's tabs judged it before.
-        var folder = relatedDocument.Owner.AbsolutePath is { } projectFile
-            ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
+        var folder = ProjectFolder(relatedDocument);
         if (relatedDocument.AbsolutePath is { } path && ProjectPathReach.Exists(path, folder))
         {
             try
             {
                 var bytes = RegularFile.ReadAllBytes(path);
-                var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-                encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
-                try
-                {
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
-                catch (DecoderFallbackException)
-                {
-                    // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
-                    encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
+                (savedText, encoding) = Read(bytes);
+                diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
             }
             catch (Exception ex)
             {
@@ -404,6 +412,8 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
             throw;
         }
 
+        if (!await MayReplaceAsync(path)) return;
+
         // After the encoding, so nothing is asked about a write that couldn't happen. With no gate, nothing has judged
         // where the file leads, so it isn't written (#6015).
         if (WriteGate is not { } gate)
@@ -421,13 +431,101 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         AtomicFileWriter.WriteRecoverableBytes(path, bytes);
 
         savedText = text;
-        IsDirty = false;
+        diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
+        // Against the text as it is now, which a question on the way here can have left time to change.
+        IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
         Log.Debug("Saved related document {Path}", path);
 
         // After the bytes are on disk, not before: a server that re-reads the file on being told must find
         // what was written, and one that is handed the text should be handed what was written too.
         if (session is { } open) await open.NotifySavedAsync();
     }
+
+    private static string? ProjectFolder(RelatedDocumentDefinition carried) =>
+        carried.Owner.AbsolutePath is { } projectFile ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
+
+    /// <summary>
+    /// Whether a save may replace the file as it is now: at once where it's as this editor last read or wrote it, and
+    /// otherwise as the developer answers, as a project file's save asks (#8288). Reload takes the file's text in place of
+    /// the edit, and Cancel changes nothing, so neither is a save.
+    /// </summary>
+    private async Task<bool> MayReplaceAsync(string path)
+    {
+        // Judged before it's read, as when it was opened (#7147). One that isn't there, or that leads to another computer,
+        // has nothing here to compare, and the write gate judges where the save goes.
+        while (document is { } carried && ProjectPathReach.Exists(path, ProjectFolder(carried)))
+        {
+            var found = RegularFile.ReadAllBytes(path);
+            if (HexIDE.IDE.FileHasher.Hash(found) == diskHash) return true;
+
+            var conflict = new FileConflictViewModel { CanCancel = true };
+            conflict.Add(carried.Name);
+            askingAboutDisk = true;
+            try
+            {
+                if (!await windowManager.ShowDialog(conflict)) return false;
+            }
+            finally
+            {
+                askingAboutDisk = false;
+            }
+            if (conflict.ReloadChosen)
+            {
+                TakeFromDisk(RegularFile.ReadAllBytes(path));
+                return false;
+            }
+            // Round again: the file can have changed once more while the question was up.
+            KeepOver(found);
+        }
+        return true;
+    }
+
+    /// <summary>What a change made to this editor's file outside HexIDE needs.</summary>
+    internal enum OutsideChange
+    {
+        /// <summary>Nothing: the bytes are the ones this editor last read or wrote.</summary>
+        None,
+
+        /// <summary>The new text is shown.</summary>
+        Taken,
+
+        /// <summary>There's an unsaved edit, so the developer chooses.</summary>
+        Conflict,
+    }
+
+    /// <summary>Takes the file's new bytes, unless that would lose an edit (#8288).</summary>
+    internal OutsideChange TryTakeFromDisk(byte[] bytes)
+    {
+        if (LoadError is not null || HexIDE.IDE.FileHasher.Hash(bytes) == diskHash) return OutsideChange.None;
+        if (IsDirty && !string.Equals(Read(bytes).Text, Document.Text, StringComparison.Ordinal))
+            return askingAboutDisk ? OutsideChange.None : OutsideChange.Conflict;
+        TakeFromDisk(bytes);
+        return OutsideChange.Taken;
+    }
+
+    /// <summary>Shows the file's text in place of what's here, whether or not that was saved.</summary>
+    internal void TakeFromDisk(byte[] bytes)
+    {
+        (savedText, encoding) = Read(bytes);
+        diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
+
+        // Only what differs is replaced, so the caret and the folds elsewhere stay where they were.
+        var old = Document.Text;
+        var start = 0;
+        while (start < old.Length && start < savedText.Length && old[start] == savedText[start]) start++;
+        var end = 0;
+        while (end < old.Length - start && end < savedText.Length - start && old[^(end + 1)] == savedText[^(end + 1)]) end++;
+        if (start + end < old.Length || start + end < savedText.Length)
+        {
+            Document.Replace(start, old.Length - start - end, savedText.Substring(start, savedText.Length - start - end));
+            // As a module's reload: undoing back across it would bring back text the file no longer has (#673).
+            Document.UndoStack.ClearAll();
+        }
+        IsDirty = false;
+    }
+
+    /// <summary>Keeps the edit over the file as it now is, so the same change isn't asked about again.</summary>
+    internal void KeepOver(byte[] bytes) => diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
 
     /// <summary>
     /// Whether this tab may close: at once with nothing unsaved, else as the save prompt is answered. False keeps the tab

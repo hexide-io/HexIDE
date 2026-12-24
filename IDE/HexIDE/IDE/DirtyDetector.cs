@@ -35,6 +35,9 @@ public sealed record WatchedFileTarget(
 {
     public bool IsOpen => CodeEditor is not null || Designer is not null;
 
+    /// <summary>Whether this is a carried file, which has no model: its open editors hold its text (#8288).</summary>
+    public bool Carried { get; init; }
+
     /// <summary>
     /// <paramref name="form"/> or <paramref name="module"/> with whichever code window and designer
     /// <paramref name="openDocuments"/> holds for it.
