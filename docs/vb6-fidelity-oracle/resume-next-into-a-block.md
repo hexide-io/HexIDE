@@ -158,6 +158,8 @@ counter is left as it was, in all builds: `For vi = 1 To Boom()` with `vi` 7 giv
 matches the model above, and holds in both builds. HexIDE reads an integral numeric counter back at `Next` since #841:
 - `For i = 1 To 10` with `i = i + 1` in the body runs 5 passes: 1 3 5 7 9, ending at 11.
   This was measured for both a Long and a Variant counter (#839, fifth probe, counter rows M1–M3; also recorded in #841).
+  The other six types were measured on 2026-12-22 and do the same: see [A counter the body
+  changes](#a-counter-the-body-changes-for-every-counter-type-and-a-variant-left-holding-something-else-2026-12-22-7845-make-native-and-p-code-sp6).
 - `If i = 3 Then i = 0` in `For i = 1 To 3` starts the loop again, for ever.
 
 **For Each.** In each case `x` started as `"pre"`, and the errors were logged in the order raised, under an
@@ -656,3 +658,79 @@ as above, and the visits and the final 92 are the same. The cap is a recorded di
 
 **Not measured:** a UserControl, a class or form with its own `NewEnum`, and an `Exit For` inside a loop nested in the
 one pass.
+
+### A counter the body changes, for every counter type, and a Variant left holding something else (2026-12-22, #7845, `/make`, native and p-code, SP6)
+
+**The question.** "Measured with it", above, found that `Next` reads a Long or a Variant counter back (#841). Do the other
+types do the same? And what does `Next` add its step to when the body has left a Variant counter holding text, Null or an
+object?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). 53 loops, each in its own Sub under `On Error GoTo`. Each pass counted itself in `p`, logged the
+counter's `TypeName` and value, and then ran the body statement. A Date is shown as its serial number. **The two builds
+logged the same lines but for one row, marked below.**
+
+| Loop | Body | The counter at each pass | After | Counter types |
+|---|---|---|---|---|
+| `For x = 1 To 10` | `x = x + 1` | 1, 3, 5, 7, 9 | 11 | all eight |
+| `For x = 1 To 4` | `If p = 3 Then x = 1` | 1, 2, 3, 2, 3, 4 | 5 | all eight |
+| `For x = 1 To 10` | `If p = 2 Then x = 50` | 1, 2 | 51 | all eight |
+| `For x = 1 To 3 Step 0.5` | `x = x + 0.25` | 1, 1.75, 2.5 | 3.25 | Single, Double, Currency, Variant |
+| `For x = 10 To 1 Step -1` | `x = x - 1` | 10, 8, 6, 4, 2 | 0 | Single, Double, Currency, Variant |
+| `For x = 0 To 1 Step 0.1` | `x = x + 0.1` | 0, 0.2, 0.4, 0.6, 0.8, 1 | 1.2 | Double |
+
+"All eight" is Integer, Long, Single, Double, Currency, Date, Byte and Variant, as a local. The first loop was run with a
+module-level counter of each type too, and gave the same. The Variant counted in Integers, and with `Step 0.5` in Doubles.
+
+**The one row where the builds part.** `Dim x As Single`, `For x = 0 To 0.5 Step 0.1`, with `If p = 1 Then x = 0.1` in the
+body:
+
+| Build | The counter at each pass | After |
+|---|---|---|
+| native code | 0, 0.2, 0.3, 0.4, 0.5 | 0.6 |
+| p-code | 0, 0.2, 0.3, 0.4 | 0.5 |
+
+That is the difference [#983 found for a Single counter](a-for-loop-with-a-fraction.md#a-for-loop-with-a-fraction-2026-10-24-983)
+the body leaves alone: p-code tests the sum before it is rounded into the Single.
+
+**A Variant counter left holding something else.** Each is `For x = 1 To 6`, with the body's `If p = 2 Then` running the
+statement below. Passes 1 and 2 were Integer 1 and 2 in every row.
+
+| The body's statement at pass 2 | Pass 3 on | `Err` | After |
+|---|---|---|---|
+| `x = 2.5` | Double 3.5, then 4.5, 5.5 | 0 | Double 6.5 |
+| `x = "3"` | Double 4, then 5, 6 | 0 | Double 7 |
+| `x = #1/2/1900#` | Date 4, then 5, 6 | 0 | Date 7 |
+| `x = CDec(4)` | Decimal 5, then 6 | 0 | Decimal 7 |
+| `x = True` | Integer 0, then 1, 2, 3, 4, 5, 6 | 0 | Integer 7 |
+| `x = Empty` | Integer 1, then 2, 3, 4, 5, 6 | 0 | Integer 7 |
+| `x = "a"` | the loop stops | **13** | as the body left it |
+| `x = Null` | the loop stops | **94** | as the body left it |
+| `Set x = Nothing` | the loop stops | **13** | as the body left it |
+| `x = Array(1)` | the loop stops | **13** | as the body left it |
+| `x = CVErr(5)` | the loop stops | **13** | as the body left it |
+
+**What the rows show:**
+- **`Next` adds the step to whatever the counter holds, for all eight types.** A counter put back repeats passes, and one
+  put past the limit ends the loop.
+- **A Variant counter then goes on in the type of the sum:** a Double, a Date or a Decimal stays one. The String `"3"`
+  is read as a Double. True counts as -1 and Empty as 0, both as Integers.
+- **Null is 94. Nothing, any other object, an array, an Error value and text that isn't a number are 13.** Nothing might have been
+  expected to be 91. Each is raised at `Next`, after the body has run, and the counter keeps what the body gave it.
+
+**What these rows can't tell:** whether the limit and step are still in the type the loop started with after the counter
+changes type, since 6 and 1 are exact in every type here.
+
+**Five more loops,** from a second run the same day, with the same lines from both builds:
+
+| Loop | What happened |
+|---|---|
+| a Variant, `For x = 1 To 6`, the body setting it to a class object at pass 2, whose default property is 3 | **13** at `Next`, after 2 passes. The default property isn't read, and `x` still holds the object |
+| `With q`, `For .D = 1 To 10`, `.D` a Type's Double, the body adding 1 | 1, 3, 5, 7, 9, then 11 |
+| the same with `.E(1)`, an element of a Type's Double array | the same |
+| `With q`, `For .V = 1 To 6`, `.V` a Type's Variant, the body leaving `"3"` in it at pass 2 | Integer 1, 2, then Double 4, 5, 6, then 7: as a plain Variant |
+| a Variant, `For x = 1 To 6` under `On Error Resume Next`, the body leaving `"a"` in it at pass 2 | `Next` raised 13, and the program went on after the loop: 2 passes, `x` still `"a"` |
+
+[A With-relative For counter](a-with-relative-for-counter.md) has more of those fields.
+
+**Not measured:** a String with a number too big for a Double; a sum that overflows; `Resume Next` with a counter that isn't a
+Variant.

@@ -23,8 +23,8 @@ result **`0;N;`**. So during the reassign, the release-triggered `Class_Terminat
 `g` pointing at the *new* instance (whose `Id` is still 0), and the final `Set g = Nothing`'s terminate sees `g` as
 Nothing. Consequence for the interpreter: `Set` must write the slot/field/element **then** `ReleaseRef` the old
 occupant (not the reverse) — otherwise a terminate reads the dying object, and a reassignment made inside that
-terminate is clobbered by a late slot-write. (In the current interpreter this is defense-in-depth: a `Class_Terminate`
-can't yet read an outer-scope slot, so the scenario isn't reachable — but the ordering is now correct.)
+terminate is clobbered by a late slot-write. (When this was written it was defense-in-depth, because a `Class_Terminate`
+couldn't read an outer-scope slot. It can now read a module's Public variables, so the ordering is reachable.)
 
 **Design consequence:** VB6 events are **multicast** with deterministic attach-order dispatch and shared ByRef
 args. A "single-sink" MVP would visibly diverge whenever ≥2 listeners bind one source (only one would fire). The
@@ -57,3 +57,23 @@ interpreter records and seeds only marked names as sinks (#1021). Both compile e
 here explains. The non-object-type refusals (N1/N2) remain unimplemented; no new type validation is added here.
 Whether VB6 accepts a variable named `WithEvents` is unmeasured; HexIDE's existing parse is preserved.
 
+### Connecting from outside the class, and what a listener hears as it goes (2026-12-23, #8018, `/make`, native and p-code, SP6)
+
+**The probe.** `Listener` has `Public WithEvents A As Source` and `Holder` has a Private one. `Source` raises `Ev`, and
+`Tick(ByRef Cancel As Boolean)`. Both builds logged the same.
+
+| What the program does | What happens |
+|---|---|
+| `Set L.A = s` from outside the class | connected: `L` hears `s` |
+| `Set L.A = Nothing` from outside, after the class itself connected it | disconnected |
+| `Set Me.A = s` inside the class | connected |
+| `Set src = o`, `o` an `Object` holding another class with the same events | **13** |
+| `SetIt src, s`, whose `t As Source` is ByRef and is `Set` in the callee | no error, and **not** connected |
+| `RaiseEvent Tick(False)`, two listeners that each read `Cancel` and then set it True | the second reads True |
+| the first listener's handler releases the second listener | the second doesn't hear that event |
+| a listener whose `Class_Terminate` makes its source raise | it **hears** the event |
+
+**The last one is the surprise.** A source that raises from its own `Class_Terminate` isn't heard, as measured above, because the
+listener lets go first. A listener on its way out hasn't let go yet.
+
+HexIDE differed in rows 1, 2, 4, 6 and 8 ([#8018](https://github.com/hexide-io/HexIDE/issues/8018)).

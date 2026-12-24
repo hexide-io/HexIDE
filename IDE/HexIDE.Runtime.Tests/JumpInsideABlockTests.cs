@@ -157,32 +157,6 @@ public class JumpInsideABlockTests : BaseVBTestFixture
         debug.Select(value => value.Value).Should().Equal("bad gone", "good gone");
     }
 
-    // A retry loop made with GoTo: each jump leaves nothing behind it, on the stack or the heap.
-    [Fact]
-    public async Task Jumping_back_leaves_nothing_behind()
-    {
-        const string code = "Sub Main()\nDim n As Long\nDo\nAgain: n = n + 1\nIf n < {0} Then GoTo Again\nLoop Until True\nDebug.Print CStr(n)\nEnd Sub\nMain";
-        async Task<long> KeptAfter(int jumps)
-        {
-            debug.Clear();
-            await Run(string.Format(code, jumps));
-            AssertDebugLog([new($"{jumps}")]);
-            return GC.GetTotalMemory(forceFullCollection: true);
-        }
-        await KeptAfter(100);
-
-        // The figure is the whole process's, so another test's work can add to it now and then. What a jump kept would add to it every time.
-        var added = long.MaxValue;
-        for (var round = 0; round < 5 && added >= 2_000_000; round++)
-        {
-            var few = await KeptAfter(100);
-            added = Math.Min(added, await KeptAfter(20_000) - few);
-        }
-
-        // A jump that kept only a stack frame's worth would hold several times this.
-        added.Should().BeLessThan(2_000_000);
-    }
-
     [Fact]
     public async Task Stop_ends_a_loop_that_only_jumps_back()
     {

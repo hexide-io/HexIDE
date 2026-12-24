@@ -826,11 +826,12 @@ forEachStmt
     ;
 
 forNextStmt
-    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter)
+    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter | indexedCounter=indexedForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null}? WS ambiguousIdentifier typeHint?
+        NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null && $indexedCounter.ctx == null}? WS ambiguousIdentifier typeHint?
             | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
-            | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter)?
+            | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter
+            | WS {$indexedCounter.ctx != null}? indexedNext=indexedForCounter)?
     ;
 
 withForCounter
@@ -1716,4 +1717,16 @@ doubleLiteral
 // the language reference + the local corpus; not derived from any other grammar.
 lineNumber
     : INTEGERLITERAL
+    ;
+
+indexedForCounter
+    : owner=ambiguousIdentifier (typeHint? | (DOT ambiguousIdentifier)+) forCounterIndex forCounterMember*
+    ;
+
+forCounterIndex
+    : WS? LPAREN WS? argsCall WS? RPAREN
+    ;
+
+forCounterMember
+    : DOT ambiguousIdentifier forCounterIndex?
     ;
