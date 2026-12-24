@@ -72,7 +72,7 @@ public interface IModuleExecutionRoot
     /// A Timer control's tick. While that Timer's own handler runs the tick is dropped, and while another handler runs
     /// at most one waits (measured, #766). A root with no queue of its own runs it as any event.
     /// </summary>
-    void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => ExecuteSub(name, args);
+    void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => ExecuteSubIf(name, args, when ?? (() => true));
 
     /// <summary>
     /// Unload the form, as VB6's <c>Unload</c> statement does (#973): QueryUnload, then Unload, either of which may cancel.

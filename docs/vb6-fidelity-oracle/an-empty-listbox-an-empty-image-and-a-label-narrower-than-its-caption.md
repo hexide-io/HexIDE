@@ -40,3 +40,33 @@ WordWrap False and with True, and
 - **A single word wider than the Label:** whether it breaks inside the word or is cut off.
 - **A Label too short for the lines it wraps to.**
 - **A DPI other than 96.**
+
+## Where a Label of fixed size breaks its lines (2026-12-22, #5017, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** The section above showed that a fixed-size Label wraps whatever its `WordWrap`. What does it do with a
+word too long for the line, a hyphen, or a line that only just fits?
+
+**The probe.** Twelve captions in MS Sans Serif 8.25, each in a Label with `WordWrap` False and one with it True, both
+with no border and no AutoSize, run on the Win10 guest's console on 2026-12-22 (hexide-docs), as native code, as p-code
+and in the VB6 IDE. The program counted the rows and columns each Label had drawn in, with `GetPixel`. "Hello" is 24
+pixels wide in that font, and the long sentence 211.
+
+| Caption | Label, in pixels | Lines drawn | Ink |
+|---|---|---|---|
+| `Antidisestablishmentarianism` | 40 by 52 | 1 | to the edge |
+| `a Antidisestablishmentarianism b` | 40 by 78 | 3 | to the edge |
+| `Hello` | 24 by 26 | 1 | to the edge |
+| `Hello` | 23 by 26 | 1 | to the edge |
+| `Hello` | 22 by 26 | 1 | to the edge |
+| `Hello Hello` | 24 by 52 | 2 | to the edge |
+| `Hello-Hello` | 24 by 52 | 1 | to the edge |
+| `The quick brown fox jumps over the lazy dog` | 211 by 26 | 1 | to the edge |
+| `The quick brown fox jumps over the lazy dog` | 210 by 26 | 2 | to column 189 |
+| `The quick brown fox jumps over the lazy dog` | 66 by 52 | 4 | to column 56 |
+| `The quick  brown` | 46 by 52 | 3 | to column 28 |
+| `ab/cd\ef.gh,ij;kl` | 24 by 78 | 1 | to column 22 |
+
+- **A word is never split.** One too long for the line has a line to itself and is cut off at the Label's edge.
+- **Only a space breaks a line.** A hyphen, a slash, a backslash, a comma, a full stop and a semicolon don't.
+- **The widths are GDI's whole pixels:** the sentence fits in 211 pixels and not in 210.
+- **`WordWrap` changed nothing** in any row, and the three builds drew the same.

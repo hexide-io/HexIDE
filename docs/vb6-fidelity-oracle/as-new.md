@@ -204,3 +204,25 @@ An element the source never set also read `Is Nothing` False.
 
 **So `As New` belongs to the field, not to the array put in it** (discriminating:
 `a Variant holding a plain Collection array`; rules out the copy bringing the source's plain declaration with it).
+
+### `As New` on a variable's array after a whole-array copy (2026-12-22, #7697, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured a Type's field. Does a variable's array behave the same, and does a plain
+array take `As New` from the array it's given?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on
+2026-12-22 (hexide-docs). The two builds logged the same lines. The arrays are module variables: `c() As Collection`,
+with element 0 set and element 1 not; `n()` and `n2()`, both `As New Collection`; and `vz`, a Variant.
+
+| Assigned | The target is | elements 0 and 1 `Is Nothing` | after `Set (0) = Nothing` | then `(0).Count` |
+|---|---|---|---|---|
+| `n = c` | `As New` | False, False | False, False | 0 |
+| `vz = c`, `n = vz` | `As New` | False, False | False, False | 0 |
+| `n = n2` | `As New` | False, False | False, False | 0 |
+| `c = n2` | plain | False, True | True, True | error 91 |
+| `vz = n2`, `c = vz` | plain | False, True | True, True | error 91 |
+
+- **`As New` belongs to the variable, as it does to a field.** An `As New` array creates its elements whatever array was
+  put in it, and a plain one never does (discriminating: `c = n2`; rules out the copy bringing `As New` with it).
+- **A local `ln() As New Collection` given a plain local array** answered as `n` did.
+- **So did an element added afterwards:** `n = c`, then `ReDim Preserve n(2)`, and `n(2) Is Nothing` is False.

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -91,9 +93,27 @@ internal static class TextBoxKeyEvents
         };
     }
 
-    internal static void Deliver(Control box, EventClass ev, int code, int? shift, Action<int> completed)
+    // The module that declares the control, whose handlers and KeyPreview hear its keys. One placed in a UserControl belongs to the
+    // form, or the UserControl, that UserControl is on (#7939). Where none declares it, the nearest.
+    private static (IModuleExecutionRoot? Root, bool Declares) ModuleOf(Control box)
     {
-        var root = box.FindLogicalAncestorOfType<IModuleExecutionRoot>();
+        var name = VBProps.GetName(box) ?? "";
+        IModuleExecutionRoot? nearest = null;
+        foreach (var root in box.GetLogicalAncestors().OfType<IModuleExecutionRoot>())
+        {
+            nearest ??= root;
+            var context = root is VBUserControl control ? control.Context : (root as IFormView)?.Context;
+            if (context is not null && context.ExecutionContext.TryInspectVariable(context.InstanceEnv, name, out var declared)
+                && (ReferenceEquals(declared.Value, box) || declared.Value is ControlArrayGroup group && group.Elements.Values.Contains(box)))
+                return (root, true);
+        }
+        return (nearest, false);
+    }
+
+    /// <param name="changed">Called when a handler gives the code back as another, even if a later one changes it back.</param>
+    internal static void Deliver(Control box, EventClass ev, int code, int? shift, Action<int> completed, Action? changed = null)
+    {
+        var (root, declares) = ModuleOf(box);
         void Control(int value)
         {
             if (value == 0)
@@ -122,19 +142,123 @@ internal static class TextBoxKeyEvents
                 args.Add(new Vb6Value(current));
                 if (shift is { } mask)
                     args.Add(new Vb6Value(mask));
-                handler.Root.ExecuteKeyboardEvent(handler.Name, args, writable, result => Next(i + 1, result));
+                // Which module a control made at run time belongs to isn't certain in a UserControl: its handler runs, unheeded.
+                if (!declares && handler.Root is VBUserControl)
+                {
+                    handler.Root.ExecuteSub(handler.Name, args);
+                    Next(i + 1, current);
+                    return;
+                }
+                handler.Root.ExecuteKeyboardEvent(handler.Name, args, writable, result =>
+                {
+                    if (result != current)
+                        changed?.Invoke();
+                    Next(i + 1, result);
+                });
             }
             Next(0, value);
         }
-        if (root is AvaloniaObject form && AttachedProperties.GetKeyPreview(form))
+        if (root is AvaloniaObject previewing && AttachedProperties.GetKeyPreview(previewing))
         {
             IReadOnlyList<Vb6Value> args = shift is { } mask
                 ? [new Vb6Value(code), new Vb6Value(mask)] : [new Vb6Value(code)];
             root.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0,
-                result => Control(ev == ComponentBaseClass.KeyPressEvent || ev == ComponentBaseClass.KeyDownEvent && result == 0
-                    ? result : code));
+                result =>
+                {
+                    var next = ev == ComponentBaseClass.KeyPressEvent || ev == ComponentBaseClass.KeyDownEvent && result == 0 ? result : code;
+                    if (next != code)
+                        changed?.Invoke();
+                    Control(next);
+                });
         }
         else
             Control(code);
+    }
+
+    internal static bool HasNonAscii(string text) => text.Any(character => character > 127);
+
+    // The first half of an emoji, until the second arrives: Windows sends each as input of its own. No handler runs between them.
+    private static (Control Target, char High)? firstHalf;
+
+    /// <summary>
+    /// Raises KeyPress for each character of the input, with its code in the program's ANSI code page, and types what comes of it
+    /// (#7939): nothing for 0, the character of a code a handler chose, and otherwise what was typed, whatever its code reads as.
+    /// Each half of an emoji raises a KeyPress, as in VB6. The emoji, which VB6 can't type, goes in whole unless either is set to 0.
+    /// </summary>
+    /// <param name="deliver">Raises one KeyPress: the code, what to call when a handler changes it, and what to call with the result.</param>
+    /// <param name="type">Types text into the control, or null for a form with no control to type into.</param>
+    internal static void DeliverText(Control target, TextInputEventArgs e, Action<int, Action, Action<int>> deliver, Action<string>? type)
+    {
+        if (e.Text is not { Length: > 0 } text)
+            return;
+        var ansi = VB6BuiltIns.AnsiText();
+        var held = firstHalf;
+        firstHalf = null;
+        if (type is not null)
+        {
+            // #1509: multibyte KeyAscii is unmeasured. Leave the entire input to the host as before.
+            if (!ansi.IsSingleByte && HasNonAscii(text))
+                return;
+            e.Handled = true;
+        }
+        if (text is [var half] && char.IsSurrogate(half))
+        {
+            if (char.IsHighSurrogate(half))
+            {
+                firstHalf = (target, half);
+                return;
+            }
+            if (held is not { } first || !ReferenceEquals(first.Target, target))
+                return;
+            text = new string([first.High, half]);
+        }
+        for (var i = 0; i < text.Length; i++)
+        {
+            var unit = text[i];
+            if (type is null)
+            {
+                // A form with no focused control has no text effect and still leaves control characters to its key route.
+                if (unit >= ' ' && (ansi.IsSingleByte || unit <= 127))
+                    deliver(VB6BuiltIns.AscInCodePage(unit, ansi), () => { }, _ => { });
+            }
+            else if (char.IsSurrogatePair(text, i))
+            {
+                var pair = text.Substring(i++, 2);
+                var (left, refused) = (2, false);
+                foreach (var one in pair)
+                    deliver(VB6BuiltIns.AscInCodePage(one, ansi), () => { }, result =>
+                    {
+                        refused |= result == 0;
+                        if (--left == 0 && !refused)
+                            type(pair);
+                    });
+            }
+            else
+            {
+                var changed = false;
+                deliver(VB6BuiltIns.AscInCodePage(unit, ansi), () => changed = true, result =>
+                {
+                    if ((changed ? ReplacementText(result, ansi) : unit.ToString()) is { } typed)
+                        type(typed);
+                });
+            }
+        }
+    }
+
+    internal static string? ReplacementText(int ascii, Encoding? ansi = null)
+    {
+        if (ascii == 0)
+            return null;
+        ansi ??= VB6BuiltIns.AnsiText();
+        if (ascii is < 0 or > 127)
+        {
+            // #1509: multibyte KeyAscii replacements keep their existing refusal.
+            if (!ansi.IsSingleByte)
+                throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
+            ascii &= 0xff;
+            if (ascii < 32)
+                return null;
+        }
+        return VB6BuiltIns.ChrInCodePage(ascii, ansi);
     }
 }

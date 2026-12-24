@@ -15,6 +15,8 @@ using HexIDE.Addins;
 using HexIDE.AIChat.Views;
 using HexIDE.Automation;
 using HexIDE.Automation.Pipe;
+using HexIDE.Dap;
+using HexIDE.Debugging;
 using HexIDE.Dialogs;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
@@ -85,6 +87,13 @@ public sealed class TrustColourTests : IDisposable
                 };
             case "message box":
                 return new MessageBox { Text = "Run code from another computer?", Buttons = MessageBoxButtons.YesNo, Icon = MessageBoxIcon.Warning, IsSecurityPrompt = true };
+            // Too long for the window, so it's drawn with a scroll bar (#7962).
+            case "long message box":
+                return new MessageBox
+                {
+                    Text = string.Join("\n", Enumerable.Range(1, 100).Select(i => $"Module{i}.bas")),
+                    Buttons = MessageBoxButtons.YesNo, Icon = MessageBoxIcon.Warning, IsSecurityPrompt = true,
+                };
             case "chat approval":
                 var chat = new ChatView(Substitute.For<IHexIdeHost>(), directory);
                 ((ChatViewModel)chat.DataContext!).Messages.Add(new ChatMessageViewModel("assistant", "Allow apply_edit on Form1.frm?", isApproval: true));
@@ -110,6 +119,20 @@ public sealed class TrustColourTests : IDisposable
             // With their questions, since a button with no command is disabled and can't take the focus.
             case nameof(LanguageServerLaunchView):
                 return new LanguageServerLaunchView { DataContext = new LanguageServerLaunchViewModel("probe", "Probe", "probe.exe --stdio", new LocalizationService()) };
+            case nameof(AdapterLaunchView):
+                // Long enough to scroll, so its scroll bar is in the picture.
+                return new AdapterLaunchView
+                {
+                    DataContext = new AdapterLaunchViewModel(AdapterCommand.Of("C:\\Project\\launch.json", new DapLaunchConfiguration
+                    {
+                        Executable = "C:\\Tools\\adapter.exe",
+                        Arguments = [.. Enumerable.Range(1, 40).Select(i => $"--option-{i}")],
+                        WorkingDirectory = "C:\\Project",
+                        Environment = new() { ["NAME"] = "value" },
+                        AdapterId = "probe",
+                        Launch = JsonSerializer.SerializeToElement(new { }),
+                    }), changed: false, new CodeTrustQuestion("  • Module1.bas, marked as downloaded", true), new LocalizationService()),
+                };
             case nameof(AddinRevokedNotice):
                 return new AddinRevokedNotice { DataContext = new AddinRevokedNoticeViewModel(["Probe"], new LocalizationService()) };
             case nameof(WorkspaceArtifactConsentView):
@@ -165,11 +188,11 @@ public sealed class TrustColourTests : IDisposable
 
     public static TheoryData<string> Surfaces =>
     [
-        "consent", "message box", "chat approval", "automation", "stop automation",
+        "consent", "message box", "long message box", "chat approval", "automation", "stop automation",
         nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
         nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
-        nameof(ProgramPlacesView),
+        nameof(ProgramPlacesView), nameof(AdapterLaunchView),
     ];
 
     // The list above is kept by hand, and TrustSurfaceLookTests finds the views from the code and has each one pinned.
@@ -179,6 +202,21 @@ public sealed class TrustColourTests : IDisposable
             // Drawn as the chat approval, which is what it holds.
             .Except([nameof(AddinToolWindowView)])
             .Should().NotBeEmpty().And.BeSubsetOf(Surfaces.Select(row => row.Data));
+
+    // Or its row here would compare the same picture as the short one.
+    [AvaloniaFact]
+    public void The_long_message_box_is_drawn_with_a_scroll_bar()
+    {
+        var window = new Window { Width = 620, Height = 700, Content = Surface("long message box") };
+        window.Show();
+        try
+        {
+            LoudLook.Settle(window);
+            window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>()
+                .Should().ContainSingle(bar => bar.IsEffectivelyVisible && bar.Bounds.Width > 0 && bar.Bounds.Height > 300);
+        }
+        finally { window.Close(); }
+    }
 
     [AvaloniaTheory, MemberData(nameof(Surfaces))]
     public void No_theme_from_anyone_else_changes_a_pixel_of_a_trust_surface(string surface)
@@ -205,8 +243,10 @@ public sealed class TrustColourTests : IDisposable
     [AvaloniaTheory]
     [InlineData("consent")]
     [InlineData("message box")]
+    [InlineData("long message box")]
     [InlineData(nameof(ProgramPlacesView))]
     [InlineData(nameof(LanguageServerLaunchView))]
+    [InlineData(nameof(AdapterLaunchView))]
     [InlineData(nameof(AddinRevokedNotice))]
     [InlineData(nameof(WorkspaceArtifactConsentView))]
     public void No_theme_hides_which_button_of_a_question_has_the_focus(string surface)
@@ -370,7 +410,7 @@ public sealed class TrustColourTests : IDisposable
         // A file can't take a shipped theme's name.
         File.WriteAllText(Path.Combine(directory, "Dark.json"), """{"themeVariant":"Dark","colors":{"ThemeForegroundBrush":"#252526"}}""");
         var service = new ThemeService(directory);
-        foreach (var shipped in new[] { "Classic", "Dark", "Abyss", "HighContrastLight", "HighContrastDark" })
+        foreach (var shipped in new[] { "Classic", "Classic 2000", "Classic 95", "Dark", "Abyss", "HighContrastLight", "HighContrastDark" })
         {
             service.Apply(shipped);
             Own().Should().BeNull(shipped);

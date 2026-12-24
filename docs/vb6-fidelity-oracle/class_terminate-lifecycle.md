@@ -30,3 +30,23 @@ a false-fire (running `Terminate` then continuing to use the object) is worse th
 needs the last-reference test — either a persistent refcount or a point-in-time reference scan. (Cycles leak in
 VB6 too — never collecting them is itself faithful.)
 
+## When a `With`'s own object goes, if the `With` is left early (2026-12-23, #8047, SP6)
+
+**The question.** `With New C` holds the only reference to its object. `End With` lets it go, as measured above. What if `GoTo`, `Exit For` or an
+error's handler leaves the `With` before `End With`?
+
+**The object stays until that same `With` runs again, or the procedure ends.** Each `With` in the source has a place of its own for it. Native
+code and p-code printed the same. `C` has only a `Class_Terminate`, which prints "gone":
+
+| Written | VB6 prints |
+|---|---|
+| `With New C` ⏎ `Out "in"` ⏎ `End With` ⏎ `Out "after"` | in, gone, after |
+| `With New C` ⏎ `Out "in"` ⏎ `GoTo H` ⏎ `End With` ⏎ `H: Out "h"` ⏎ `Out "end"`, and then `Main` ends | in, h, end, gone |
+| the same inside `For i = 1 To 2` | in, h1, gone, in, h2, end, gone |
+| `For i = 1 To 2` ⏎ `With New C` ⏎ `Out "in"` ⏎ `Exit For` ⏎ `End With` ⏎ `Next` ⏎ `Out "after"` ⏎ `Out "end"` | in, after, end, gone |
+| that `For` run twice by an outer loop | in, after1, gone, in, after2, end, gone |
+| `With New C` ⏎ `Err.Raise 5` ⏎ `End With` ⏎ `H: Out "h"` ⏎ `Out "end"` ⏎ `Exit Sub`, with `E: Out "e"` ⏎ `Resume H` | e, h, end, gone |
+| the same inside `For i = 1 To 2` | e, h1, gone, e, h2, end, gone |
+| `With New C` left by `GoTo H`, then at H another `With New C` that reaches its `End With` | h, in2, gone, end, gone |
+
+**In HexIDE** the object goes as the `With` is left, whichever way that is: in, gone, h, end.

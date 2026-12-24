@@ -25,7 +25,7 @@ public sealed class ArchiveProjectFolder : ArchiveProjectEntry
     public ImmutableArray<ArchiveProjectEntry> Children { get; }
 }
 
-public enum ArchiveTextStatus { Available, UnsupportedType, InvalidUtf8, TooLarge }
+public enum ArchiveTextStatus { Available, UnsupportedType, InvalidUtf8, TooLarge, Linked, UnknownFlags }
 
 /// <summary>Only Available has Text. A failed preview never substitutes empty text for the content.</summary>
 public sealed record ArchiveText(ArchiveTextStatus Status, string? Text);
@@ -40,6 +40,23 @@ public sealed class ArchiveProjectDocument : ArchiveProjectEntry
     public bool IsReadOnly => true;
 
     /// <summary>
+    /// The path a linked entry holds, or null for any other. The project's author wrote it, so it's only ever text to
+    /// show: nothing resolves it, opens it or asks whether it exists, which for a network path would contact that computer.
+    /// </summary>
+    internal string? LinkedPath
+    {
+        get
+        {
+            if (!File.IsLinked) return null;
+            var bytes = File.Content.AsSpan();
+            return bytes.Length <= LongestPathShown ? Encoding.UTF8.GetString(bytes)
+                : Encoding.UTF8.GetString(bytes[..LongestPathShown]) + "…";
+        }
+    }
+
+    private const int LongestPathShown = 1024;
+
+    /// <summary>
     /// A bounded text preview, preserving line endings. Raw bytes (including any BOM) remain in File.
     /// Known text types only; designer files and resources are never guessed to be text from their bytes.
     /// No JSON parsing, VB6 header removal, rewriting or language-service attachment takes place here.
@@ -47,6 +64,9 @@ public sealed class ArchiveProjectDocument : ArchiveProjectEntry
     public ArchiveText ReadText(int maxBytes = 4 * 1024 * 1024)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxBytes);
+        // Before anything reads the content: a linked file's is a path, and an unknown flag's could be anything.
+        if (File.HasUnknownFlags) return new(ArchiveTextStatus.UnknownFlags, null);
+        if (File.IsLinked) return new(ArchiveTextStatus.Linked, null);
         // Use the archive name, never System.IO.Path: a backslash is an ordinary archive character.
         var dot = Name.LastIndexOf('.');
         var extension = dot < 0 ? "" : Name[dot..].ToLowerInvariant();

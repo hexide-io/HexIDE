@@ -90,20 +90,19 @@ public class VBTextBox : TextBox
     {
         if (e.Handled || string.IsNullOrEmpty(e.Text))
             return;
-        if (e.Text.Any(character => character > 127))
-        {
+        TextBoxKeyEvents.DeliverText(this, e, (code, changed, completed) =>
+            TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, code, null, completed, changed), TypeKeyText);
+        if (!e.Handled)
             base.OnTextInput(e);
+    }
+
+    private void TypeKeyText(string text)
+    {
+        // Avalonia truncates input at MaxLength in UTF-16 units. A preserved pair must fit as a whole (#7939).
+        if (text.Length == 2 && char.IsSurrogatePair(text, 0) && MaxLength > 0
+            && (Text?.Length ?? 0) - Math.Abs(SelectionEnd - SelectionStart) > MaxLength - text.Length)
             return;
-        }
-        e.Handled = true;
-        foreach (var character in e.Text)
-            TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, character, null, ascii =>
-            {
-                if (ascii is < 0 or > 127)
-                    throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
-                if (ascii != 0)
-                    base.OnTextInput(new TextInputEventArgs { Text = ((char)ascii).ToString() });
-            });
+        base.OnTextInput(new TextInputEventArgs { Text = text });
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -129,15 +128,13 @@ public class VBTextBox : TextBox
             e.Handled = true;
             TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, dialogAscii, null, ascii =>
             {
-                if (ascii is < 0 or > 127)
-                    throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
                 if (ascii == 13 || ascii == 10 && dialogAscii == 10)
                 {
                     if (MultiLine)
                         base.OnKeyDown(new KeyEventArgs { Key = Key.Enter, RoutedEvent = KeyDownEvent });
                 }
-                else if (ascii is not (0 or 27))
-                    base.OnTextInput(new TextInputEventArgs { Text = ((char)ascii).ToString() });
+                else if (ascii != 27 && TextBoxKeyEvents.ReplacementText(ascii) is { } text)
+                    TypeKeyText(text);
             });
             return;
         }
@@ -173,8 +170,6 @@ public class VBTextBox : TextBox
             e.Handled = true;
             TextBoxKeyEvents.Deliver(this, ComponentBaseClass.KeyPressEvent, keyAscii, null, ascii =>
             {
-                if (ascii is < 0 or > 127)
-                    throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
                 if (ascii == 0)
                     return;
                 if (ascii == 8 || ascii == 1 || ascii == keyAscii)
@@ -182,8 +177,8 @@ public class VBTextBox : TextBox
                     e.Handled = false;
                     base.OnKeyDown(e);
                 }
-                else
-                    base.OnTextInput(new TextInputEventArgs { Text = ((char)ascii).ToString() });
+                else if (TextBoxKeyEvents.ReplacementText(ascii) is { } text)
+                    TypeKeyText(text);
             });
             return;
         }

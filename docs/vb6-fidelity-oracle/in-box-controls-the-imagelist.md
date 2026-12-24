@@ -434,6 +434,9 @@ isn't one of them are errors.
 | `Form1` | 13 | 13 | 13 | 13 |
 | an Object variable holding Nothing | 438 | 438 | 438 | 438 |
 
+**Every value here went through an Object variable.** Early-bound differs: `Form1.ImageList1.MaskColor = True` reads -1, in
+the section on #7588's conversions above. (Added 2026-12-22 from the probe's source.)
+
 **`ListImages.Add`'s picture:**
 
 | Given | Result |

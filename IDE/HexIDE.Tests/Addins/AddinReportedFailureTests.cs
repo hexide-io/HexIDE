@@ -2,6 +2,7 @@ using System.Reflection;
 using HexIDE.Addins;
 using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
+using HexIDE.Infrastructure;
 using HexIDE.Localization;
 using Serilog;
 using Serilog.Core;
@@ -200,7 +201,12 @@ public sealed class AddinReportedFailureTests : IDisposable
         private readonly ILogger previous = Log.Logger;
         public List<LogEvent> Events { get; } = [];
         public FailureLog() => Log.Logger = new LoggerConfiguration().WriteTo.Sink(this).CreateLogger();
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (logEvent.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
+            Events.Add(logEvent);
+        }
         public void Dispose() => Log.Logger = previous;
     }
 }

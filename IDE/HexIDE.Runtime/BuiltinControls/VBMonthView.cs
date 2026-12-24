@@ -46,7 +46,7 @@ public sealed class VBMonthView : Control, ICSharpPropertyBag, ICSharpProxy
 
     private void RootPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!ReferenceEquals(e.Source, this)) return;
+        if (!ReferenceEquals(e.Source, this) || !AvaloniaInterop.FocusMoves.MayPress(this, e)) return;
         try { Press(e); }
         catch (NotImplementedException error) when (this.FindLogicalAncestorOfType<VBFormRuntime>() is { } form)
         {

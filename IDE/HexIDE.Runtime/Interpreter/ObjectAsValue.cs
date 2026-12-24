@@ -31,7 +31,10 @@ namespace HexIDE.Runtime.Interpreter;
 /// <para>The in-box objects, measured the same way: Err stands for its Number; App, Screen and Clipboard have no default
 /// member, so 438; <c>Debug</c> used as a value and a control array without an index are compile errors (read from
 /// <c>/make</c>, since a project that does not compile leaves no log in an IDE run).</para>
-/// <para>Controls stand for their default property too, and are #790's. <c>Nothing</c> is left to each caller.</para>
+/// <para>An intrinsic control stands for its default property, measured for the same uses
+/// (docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md). One whose default HexIDE doesn't have is
+/// refused, untrappably as a class's is (#790).</para>
+/// <para><c>Nothing</c> has no value to give: 91 in each of these, in every operator but <c>Is</c>, and as a subscript (measured, #8112).</para>
 /// </remarks>
 internal static class ObjectAsValue
 {
@@ -39,11 +42,17 @@ internal static class ObjectAsValue
     /// as it is.</summary>
     public static Vb6Value Scalar(Vb6Value value, ParserRuleContext? context) => value.Value switch
     {
+        null when value.Type == Vb6Value.ValueType.Object =>
+            throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
         VbCollectionEnumerator => throw new VBRunTimeException(context, VBStandardError.TypeMismatch),
         VbObject obj when obj.ClassDef.PrePass.DeclaresDefaultMember => throw DefaultMemberRefused(obj),
+        // A form is 450, not a class's 438 (measured, #8112).
+        VbObject { ClassDef.Kind: InterpreterModuleKind.Form } =>
+            throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment),
         VbObject => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         VBAnimation => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         VBFlatScrollBar bar => new Vb6Value(bar.Value),
+        VBSlider slider => new Vb6Value(slider.Value),
         VBDTPicker picker => PickerValue(picker),
         VBUpDown upDown => new Vb6Value((long)upDown.Value),
         Components.InBox.TabStripTab tab => new Vb6Value(tab.Tab.Caption),
@@ -76,6 +85,7 @@ internal static class ObjectAsValue
         PanelPicture { AmbientPalette: true } => new Vb6Value(0L),
         PanelPicture => throw new NotImplementedException("Picture default Handle is not implemented (#2626)"),
         ICSharpProxy => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
+        Avalonia.Controls.Control => ControlMembers.Default(value),
         _ => value,
     };
 
@@ -88,6 +98,7 @@ internal static class ObjectAsValue
     {
         VbObject obj when obj.ClassDef.PrePass.DeclaresDefaultMember => throw DefaultMemberRefused(obj),
         VBFlatScrollBar bar => new Vb6Value(bar.Value),
+        VBSlider slider => new Vb6Value(slider.Value),
         VBDTPicker picker => PickerValue(picker),
         VBUpDown upDown => new Vb6Value((long)upDown.Value),
         ToolbarItem item => item.DefaultValue,
@@ -105,6 +116,7 @@ internal static class ObjectAsValue
         ImageComboItems => throw ImageComboItems.Unmeasured(),
         // It reads as its zero handle: VarType is 3 and IsNumeric True (measured, #7699, oracle PR #7721).
         PanelPicture { AmbientPalette: true } => new Vb6Value(0L),
+        Avalonia.Controls.Control => ControlMembers.DefaultIfAny(value),
         _ => value,
     };
 

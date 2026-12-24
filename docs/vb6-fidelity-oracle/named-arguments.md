@@ -147,7 +147,7 @@ Their required counts, and thirteen more intrinsics', are measured below (#1475)
   refuse every name give "Syntax error", Array and Choose give the ParamArray error, and any other intrinsic stopped the
   run naming #1475, until #1475 measured them all (below). A name that is no procedure and no intrinsic is "Sub or Function not defined", as before.
 - **RaiseEvent** gives "Syntax error" for any named argument.
-- **A control's, a form's or an object's method** stops the run naming #1474.
+- **A control's, a form's or an object's method** stops the run naming #1474. **Since #1474 the methods it measured bind their names,** a Collection's included. The rest are #7584.
 
 **The two tables.** The editor's signature help and the runtime keep separate tables. The runtime's is the one that runs.
 `NamedParameterParityTests` reads `VbSignatures.cs` as text and fails closed:

@@ -125,8 +125,16 @@ internal sealed class RevocationStore
             // list. A clock known to be wrong can't show that, or a reset clock would trade a newer list for an older one
             // (#315). What is left: a clock that is slow, yet later than the built-in list, can still make that trade.
             var heldIsAhead = !clockIsWrong && active.IsDatedAhead(now);
-            if (_fetch(url, timeout, heldIsAhead ? null : _validator) is not { } response)
+            var asked = heldIsAhead ? null : _validator;
+            if (_fetch(url, timeout, asked) is not { } response)
             {
+                // "Not modified" compares nothing when the request named no list, as a session's first never does (#7905).
+                if (asked is null)
+                {
+                    Log.Warning("RevocationStore: the server said the list hasn't changed, but it was asked for the whole list. "
+                        + "The one in use stays");
+                    return RevocationRefresh.Failed;
+                }
                 Log.Debug("RevocationStore: revocation list not modified since the last check");
                 return RevocationRefresh.Unchanged;
             }

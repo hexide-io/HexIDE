@@ -161,7 +161,16 @@ public static class AvaloniaInteroperability
         // A disabled container masks the read, but the setter keeps the control's own value (#2245, measured).
         Register<Control, bool>(VBProperties.EnabledProperty, VBEnabled.Get, (c, value) => c.IsEnabled = value);
         Register<Control, object?>(VBProperties.TagProperty, Control.TagProperty);
-        // ToolTipText, on the ten controls HexIDE runs that VB6 gives it, and on no other: a scroll bar, Shape, Line,
+        // The controls the VB6 type library has it on, OLE apart (OleMembers): not a Label, a Frame, an Image or a Timer (#7947).
+        RegisterCausesValidation<VBTextBox>();
+        RegisterCausesValidation<VBCommandButton>();
+        RegisterCausesValidation<VBCheckBox>();
+        RegisterCausesValidation<VBOptionButton>();
+        RegisterCausesValidation<VBListBox>();
+        RegisterCausesValidation<VBComboBox>();
+        RegisterCausesValidation<VBScrollBar>();
+        RegisterCausesValidation<VBPictureBox>();
+        // ToolTipText, on the twenty controls registered here (#1403, #8034), and on no other: an intrinsic scroll bar, Shape, Line,
         // Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where none was given.
         RegisterToolTipText<VBCommandButton>();
         RegisterToolTipText<VBTextBox>();
@@ -176,6 +185,13 @@ public static class AvaloniaInteroperability
         RegisterToolTipText<VBStatusBar>();
         RegisterToolTipText<VBAnimation>();
         RegisterToolTipText<VBFlatScrollBar>();
+        RegisterToolTipText<VBProgressBar>();
+        RegisterToolTipText<VBSlider>();
+        RegisterToolTipText<VBListView>();
+        RegisterToolTipText<VBTreeView>();
+        RegisterToolTipText<VBTabStrip>();
+        RegisterToolTipText<VBToolbar>();
+        RegisterToolTipText<VBUserControl>();
         // TabIndex and TabStop, on the controls VB6 gives them (measured, #1974). A TabIndex set renumbers the form.
         RegisterTabOrder<VBCommandButton>(tabStop: true);
         RegisterTabOrder<VBTextBox>(tabStop: true);
@@ -296,9 +312,21 @@ public static class AvaloniaInteroperability
             Register<TControl, bool>(VBProperties.TabStopProperty, c => TabOrder.GetTabStop(c), (c, stop) => TabOrder.SetTabStop(c, stop));
     }
 
+    // Kept on every control, and a property of those VB6 gives it to.
+    private static void RegisterCausesValidation<TControl>() where TControl : Control =>
+        Register<TControl, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation);
+
     private static void RegisterToolTipText<TControl>() where TControl : Control =>
-        Register<TControl, string?>(VBProperties.ToolTipTextProperty, c => ToolTip.GetTip(c) as string ?? "",
-            (c, tip) => ToolTip.SetTip(c, string.IsNullOrEmpty(tip) ? null : tip));
+        Register<TControl, string?>(VBProperties.ToolTipTextProperty,
+            c => (c is VBSlider slider ? slider.HoverTip : ToolTip.GetTip(c) as string) ?? "",
+            (c, tip) =>
+            {
+                var text = string.IsNullOrEmpty(tip) ? null : tip;
+                if (c is VBSlider slider)
+                    slider.HoverTip = text;
+                else
+                    ToolTip.SetTip(c, text);
+            });
 
     private static void Register<TControl, TProperty>(PropertyClass<TProperty> property,
         Func<TControl, TProperty> getter,
@@ -346,6 +374,8 @@ public static class AvaloniaInteroperability
     private static bool TrySet(Control control, PropertyClass property, Vb6Value value, bool byReference, bool fromMove)
     {
         VBProps.RefuseIfRemoved(control);
+        if (control is VBToolbar toolbar && ControlPositions.IsPosition(property))
+            toolbar.RefuseUnmeasuredLayoutChange();
         if (ReferenceEquals(property, VBProperties.AlignProperty))
             MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
@@ -460,6 +490,9 @@ public static class AvaloniaInteroperability
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
                     ControlPositions.EnforceOtherDimension(control, property);
+                    if (!fromMove && (ReferenceEquals(property, VBProperties.LeftProperty)
+                        || ReferenceEquals(property, VBProperties.TopProperty)))
+                        ControlPositions.EnforceMinimumAfterMove(control);
                 }
                 if (ambientChanged)
                     FormAmbients.Changed(control, ambient!);

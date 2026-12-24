@@ -369,5 +369,6 @@ same values both times.
 Nothing, `Type` 0 and `Handle` 0. `TypeOf p Is` was True for `Picture`, `StdPicture`, `IPictureDisp` and `Object`.
 
 **So the ambient values are the form's, not the nearest container's** (discriminating:
-`a ControlContainer UserControl on Form1`; rules out the holder supplying its own). The holder's own colours and font
-were left at their defaults.
+`a ControlContainer UserControl on Form1`; rules out the holder supplying its own). The holder's own BackColor was &HFF00FF,
+its ForeColor &HFF0000 and its font Courier New 12, and none of them showed. (Corrected 2026-12-22 from the probe's
+`Holder.ctl`: this said they were left at their defaults.)

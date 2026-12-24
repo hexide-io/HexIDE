@@ -31,7 +31,10 @@ public static class AvaloniaMethodsInteroperability
         }),
         ["Clear"] = new(0, 0, (c, _) =>
         {
-            ((ItemsControl)c).Items.Clear();
+            if (c is VBComboBox combo)
+                combo.ClearFromCode();
+            else
+                ((ItemsControl)c).Items.Clear();
             return Vb6Value.Nothing;
         }),
     };
@@ -211,8 +214,7 @@ public static class AvaloniaMethodsInteroperability
     /// <item>on a disabled or invisible control it is 5, and nothing changes;</item>
     /// <item>otherwise the control has the focus at once, and its form is activated if another one had it. The old
     /// control's LostFocus and the new one's GotFocus come after the handler that called SetFocus has returned, as
-    /// messages Windows posts;</item>
-    /// <item>after Me.Show in Form_Load, the focus events run inside Load instead (#2436, measured);</item>
+    /// messages Windows posts, or after Form_Load where Load called Me.Show first (#8066);</item>
     /// <item>it raises no Validate, and on the control that already has the focus it raises nothing.</item>
     /// </list>
     /// A control that can't take the focus, such as a Label, has no SetFocus in VB6. Parsed Label calls get the
@@ -228,7 +230,7 @@ public static class AvaloniaMethodsInteroperability
         view.ActivateForm();
         if (form is null || form is MdiChildFrame { IsActive: true })
         {
-            using var posting = view.Context.Loading ? null : view.Context.Events.Posting();
+            using var posting = view.Context.Events.Posting();
             if (form is MdiChildFrame child)
                 child.RestoreControlFocus();
             else
@@ -280,6 +282,7 @@ public static class AvaloniaMethodsInteroperability
             if (!AvaloniaInteroperability.TrySetFromMove(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
         }
+        ControlPositions.EnforceMinimumAfterMove(c);
         return Vb6Value.Nothing;
     }
 
@@ -398,6 +401,14 @@ public static class AvaloniaMethodsInteroperability
             var owner = args.Count > 1 && !args[1].IsMissing ? args[1].Value as VbObject : callingForm;
             await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: IRuntimeFormView { NativeWindow: { IsVisible: true } window } }
                 ? window : null);
+            return Vb6Value.Nothing;
+        }
+        // Early-bound, late-bound and as a statement alike. A Validate that cancels is 380 (measured, #7947).
+        if (FormRoot.View(c) is { } validated && args.Count == 0
+            && method.Equals("ValidateControls", StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FocusMoves.Refuses(validated.Context))
+                throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             return Vb6Value.Nothing;
         }
         return Call(c, method, args, receiver);

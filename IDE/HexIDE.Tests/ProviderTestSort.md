@@ -105,6 +105,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/GroupSaveOutsideFolderTests.cs` | split |
 | `Projects/HeldOuterLineFormSaveTests.cs` | split |
 | `Projects/JudgedWhereUsedTests.cs` | split |
+| `Projects/KeptLineTrustTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
 | `Projects/LanguageServerReachTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
@@ -150,6 +151,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/UnsavedChangesPromptTests.cs` | split |
 | `Projects/UnsavedMemberRefusalTests.cs` | split |
 | `Projects/UserControlSaveRoundTripTests.cs` | split |
+| `Projects/Vb6BuildCopyTests.cs` | split |
 | `Projects/Vb6ProjectTemplatesTests.cs` | split |
 | `Projects/Vb6ProjectTypeRegistrationTests.cs` | split |
 | `Projects/Vb6ProjectTypeTests.cs` | split |
