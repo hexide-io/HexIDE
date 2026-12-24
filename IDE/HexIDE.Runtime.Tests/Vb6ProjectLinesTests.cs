@@ -151,10 +151,26 @@ public sealed class Vb6ProjectLinesTests : IDisposable
         }
     }
 
-    [Fact]
-    public void Lines_for_the_program_in_a_section_are_not_read()
+    // VB6 writes both before any heading, so one after it is refused whatever the heading, and whatever its value.
+    [Theory]
+    [InlineData("[Other]", "ExeName32=\"Prog.exe\"", "an ExeName32")]
+    [InlineData("[Other]", "exename32=Prog.exe", "an exename32")]
+    [InlineData("[VBCompiler]", "  ExeName32 = \"a\"b\"", "an ExeName32")]
+    [InlineData("[MS Transaction Server]", "ExeName32", "an ExeName32")]
+    [InlineData("  [Other]", "Path32=\"bin\"", "a Path32")]
+    [InlineData("[Other]", "\tPath32=", "a Path32")]
+    public void A_line_for_the_program_after_a_heading_is_refused(string heading, string line, string which)
     {
-        Read(Named + "[Other]\r\nExeName32=other.exe\r\nPath32=\"x\"\r\nPath32=\"y\"\r\n").Should().Be(new Vb6ProjectLines.Program("Prog.exe", null));
+        var why = $" of the project file is {which} line after a section heading, where VB6 doesn't write one, so nothing was built.";
+        Refusal(Named + heading + "\r\n" + line + "\r\n").Should().Be("line 6" + why);
+        Refusal(Head + heading + "\r\n\r\nAutoRefresh=1\r\n" + line + "\r\n").Should().Be("line 7" + why);
+    }
+
+    [Fact]
+    public void Any_other_line_after_a_heading_is_read_past()
+    {
+        Read(Named + "[Other]\r\nExeName=\"x\"\r\nPath=\"y\"\r\nExeName321=1\r\nTitle=\"ExeName32=z\"\r\n").Should()
+            .Be(new Vb6ProjectLines.Program("Prog.exe", null));
     }
 
     private string InFolder(params string[] parts) => Path.Join([folder, .. parts]);

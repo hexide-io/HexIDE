@@ -59,11 +59,14 @@ internal static class Vb6ProjectLines
             var key = equals < 0 ? content : content[..equals].TrimEnd(' ', '\t');
             if (!IsPlain(key))
                 throw Refused(number, $"has a character{(equals < 0 ? "" : " before the =")} that isn't plain ASCII, or that can't be seen");
-            if (inSection)
+            var isName = key.Equals("ExeName32", StringComparison.OrdinalIgnoreCase);
+            if (!isName && !key.Equals(Vb6ProjectPaths.MakePathKey, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (key.Equals("ExeName32", StringComparison.OrdinalIgnoreCase))
+            if (inSection)
+                throw Refused(number, $"is {(isName ? "an" : "a")} {key} line after a section heading, where VB6 doesn't write one");
+            if (isName)
                 name = Only(name, line, key, number, bare: true);
-            else if (key.Equals(Vb6ProjectPaths.MakePathKey, StringComparison.OrdinalIgnoreCase))
+            else
             {
                 folder = Only(folder, line, key, number, bare: false);
                 if (folder.Length > 0 && !IsPlainFolder(folder))

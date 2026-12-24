@@ -247,6 +247,23 @@ public sealed class Vb6BuildCopyTests : IDisposable
             .And.NotContain(line => line.StartsWith("Path32", StringComparison.OrdinalIgnoreCase));
     }
 
+    // The line goes before the first section, where a build reads it, however the heading is written.
+    [Theory]
+    [InlineData("[Other]")]
+    [InlineData("  [Other]")]
+    [InlineData("\t[Other]")]
+    public async Task The_copys_program_line_goes_before_the_first_section(string heading)
+    {
+        File.AppendAllText(ProjectFile, heading + "\r\nAutoRefresh=1\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project));
+
+        using var source = await Prepare(service, project);
+
+        var lines = Lines(source!.ProjectFile).Select(line => line.Trim()).ToList();
+        lines.Should().ContainInOrder("ExeName32=\"P.exe\"", "[Other]", "AutoRefresh=1");
+    }
+
     // Two lines would stop the build (#8426).
     [Fact]
     public async Task An_empty_ExeName32_is_replaced_in_the_copy_not_joined_by_a_second()
