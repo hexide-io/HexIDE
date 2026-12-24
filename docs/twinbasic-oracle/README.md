@@ -27,3 +27,5 @@ not yet explained marked as unexplained, and never tidy an odd result into a rul
   BETA 1044, what an unchanged save rewrites, and what is still unexplained.
 - [A container HexIDE wrote, opened in the twinBASIC IDE](a-container-hexide-wrote.md) (#5143). HexIDE's write
   matches the IDE's own save, the IDE reads it, and a file replaced while the IDE has it open is lost.
+- [A linked file in a `.twinproj`](a-linked-file.md) (#8157). A file BETA 1064 keeps outside the project: flag 8, with
+  the path as the entry's content.

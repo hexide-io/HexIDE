@@ -1,9 +1,14 @@
+using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
+using HexIDE.Integration.Tests.Views;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.BuiltinControls;
 
@@ -11,6 +16,57 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 
 public class ToolbarDrawingTests
 {
+    [AvaloniaFact]
+    public async Task The_button_tip_wins_on_hover_and_the_control_tip_shows_beside_it()
+    {
+        // #8034: a bar's new tip must leave the existing button hover route intact.
+        const string form = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 6000
+               ClientHeight = 4000
+               Begin MSComctlLib.Toolbar Toolbar1
+                  Height = 660
+                  Width = 6000
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var (canvas, window, ctx, env) = ContainerRuntimeHarness.Laid(form);
+        try
+        {
+            await ContainerRuntimeHarness.Run(ctx, env, """
+                Toolbar1.Buttons.Add , "one", "Alpha"
+                Toolbar1.Buttons(1).ToolTipText = "button tip"
+                Toolbar1.ToolTipText = "bar tip"
+                """);
+            window.UpdateLayout();
+            var bar = (VBToolbar)ContainerRuntimeHarness.Child(canvas, "Toolbar1");
+            var button = bar.GetVisualDescendants().OfType<Button>().Single();
+            ToolTip.SetShowDelay(button, 0);
+            ToolTip.SetShowDelay(bar, 0);
+
+            window.MouseMove(button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value);
+            await WaitForTip(button);
+            ToolTip.GetTip(button).Should().Be("button tip");
+            ToolTip.GetIsOpen(bar).Should().BeFalse();
+
+            window.MouseMove(bar.TranslatePoint(new Point(bar.Bounds.Width - 10, bar.Bounds.Height / 2), window)!.Value);
+            await WaitForTip(bar);
+            ToolTip.GetTip(bar).Should().Be("bar tip");
+            ToolTip.GetIsOpen(button).Should().BeFalse();
+        }
+        finally { window.Close(); }
+
+        static async Task WaitForTip(Control control)
+        {
+            var deadline = Stopwatch.StartNew();
+            while (!ToolTip.GetIsOpen(control) && deadline.Elapsed < TimeSpan.FromSeconds(2))
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            ToolTip.GetIsOpen(control).Should().BeTrue();
+        }
+    }
+
     [AvaloniaFact]
     public async Task All_styles_have_distinct_visuals_and_follow_model_changes()
     {

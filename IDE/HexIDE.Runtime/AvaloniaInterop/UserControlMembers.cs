@@ -28,6 +28,7 @@ internal static class UserControlMembers
     internal static bool ForwardFocus(Control c) => Controls.TryGetValue(c, out var s) && s.ForwardFocus;
     internal static bool CanGetFocus(Control c) => Controls.TryGetValue(c, out var s) && s.CanGetFocus;
     internal static bool IsContainer(Control c) => Controls.TryGetValue(c, out var s) && s.Container && !s.Invisible;
+    internal static bool IsAlignable(Control c) => Controls.TryGetValue(c, out var s) && s.Alignable;
     internal static bool Windowless(Control c) => Controls.TryGetValue(c, out var s) && s.Windowless;
     internal static bool Invisible(Control c) => Controls.TryGetValue(c, out var s) && s.Invisible;
     internal static bool HasDefaultCancel(Control c) => Controls.TryGetValue(c, out var s) && s.DefaultCancel;

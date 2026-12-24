@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} je možda oštećen. Prethodna verzija je sačuvana kao {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE nije pronađen. Instalirajte VB6 na podrazumevanu lokaciju ili podesite promenljivu okruženja VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Izrada nije uspela",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} povećava broj verzije pri svakoj izradi, pa ga VB6 izrađuje iz sačuvanih datoteka, bez ovih nesačuvanih promena: {1}\n\nIzraditi iz sačuvanih datoteka?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekat mora biti sačuvan na disku pre prevođenja pomoću VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 prevođenje nije uspelo i nije dalo izlaz. Proverite ispravnost datoteke projekta.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE je zaustavio VB6 prevođenje nakon 180 sekundi. vb6.exe je možda čekao dijalog.",
@@ -149,6 +150,7 @@
     "Str.PropDesc.UseMaskColor": "Da li se koristi boja maske.",
     "Str.PropDesc.Index": "Indeks elementa niza kontrola ili prazno za samostalnu kontrolu.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland zahteva izvorni Wayland, ali nije moguće pristupiti Wayland ekranu: {0}. Postavite HEXIDE_PLATFORM na x11 ili auto, ili uklonite promenljivu.",
-    "Str.Standalone.DownloadedCodeRefused": "Kod ovog projekta potiče izvan ovog računara, pa se ovde ne pokreće: {0}. Da biste ga ipak pokrenuli, pokrenite HexIDE.Standalone sa --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Kod ovog projekta potiče izvan ovog računara, pa se ovde ne pokreće: {0}. Da biste ga ipak pokrenuli, pokrenite HexIDE.Standalone sa --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

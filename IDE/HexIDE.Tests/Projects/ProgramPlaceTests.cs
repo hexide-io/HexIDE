@@ -696,7 +696,8 @@ public sealed class ProgramPlaceTests : IDisposable
     private sealed class Vb6(ProgramPlaceTests test, ContributedProjects? types = null) : Vb6ToolchainService(
         Substitute.For<ILspClient>(), test.events, test.windows, test.strings,
         new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.Profile, "records")),
-        types ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), test.compiler), test.Consent(), new BuildGuard(), test.manager)
+        types ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), test.compiler), test.Consent(), new BuildGuard(), test.manager,
+        TestMakers.OwnFiles)
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }

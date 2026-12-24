@@ -40,22 +40,33 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
 
     internal ControlFont CopyForUserControlLoad() => new(font) { standalone = true, requested = null };
 
-    private ControlFont(VBFont font) => this.font = font;
+    private ControlFont(VBFont font, bool intrinsic = false)
+    {
+        this.font = font;
+        IsIntrinsicFont = intrinsic;
+    }
+
+    internal bool IsIntrinsicFont { get; }
 
     // Initial values measured on VB6 SP6, native and p-code (#4781).
     internal static ControlFont CreateStandalone() => new(FontMembers.Snapped(
         new VBFont("MS Sans Serif", 8.25, charset: 0, weight: VBFont.NormalWeight))) { standalone = true };
 
-    internal static bool AppliesTo(Control control) => FormRoot.View(control) is not null || control is VBLabel or VBTextBox
-        or VBCommandButton or VBCheckBox or VBOptionButton or VBComboBox or VBListBox or VBFrame or VBPictureBox
-        or VBScrollBar or VBTimer or VBShape or VBLine or VBImage || control.GetValue(NotImplementedProperty);
+    internal static bool AppliesTo(Control control) => IsIntrinsicOwner(control)
+        || IsAbsent(control) || control.GetValue(NotImplementedProperty);
+
+    private static bool IsIntrinsicOwner(Control control) => FormRoot.View(control) is not null
+        || control is VBLabel or VBTextBox or VBCommandButton or VBCheckBox or VBOptionButton
+            or VBComboBox or VBListBox or VBFrame or VBPictureBox;
 
     internal static ControlFont Get(Control control)
     {
         RefuseAbsent(control);
         if (fonts.TryGetValue(control, out var existing))
             return existing;
-        var result = new ControlFont(FontMembers.Snapped(AttachedProperties.GetFont(control) ?? VBFont.Default))
+        // Filesystem lists derive from ComboBox and ListBox. Keep their earlier Font member support (#7585).
+        var result = new ControlFont(FontMembers.Snapped(AttachedProperties.GetFont(control) ?? VBFont.Default),
+            intrinsic: IsIntrinsicOwner(control) && !FileSystemListMembers.IsFileSystemList(control))
         {
             standalone = control is VBUserControl,
         };
@@ -69,12 +80,15 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     private static void RefuseAbsent(Control control)
     {
         if (control.GetValue(NotImplementedProperty))
-            throw new NotImplementedException("Font on this placeholder control is not implemented (#934)");
+            throw new NotImplementedException("Font on this placeholder control is not implemented (#7585)");
         if (IsAbsent(control))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (AttachedProperties.GetFont(control) is null)
-            throw new NotImplementedException("Font on this control is not implemented (#934)");
+            throw new NotImplementedException("Font on this control is not implemented (#7585)");
     }
+
+    internal static bool HandlesFormSet(Vb6Value value) => value.Value is ControlFont
+        or VbObject { ClassDef.Kind: InterpreterModuleKind.Form } || value == Vb6Value.Nothing;
 
     internal static void Set(Control control, Vb6Value value)
     {
@@ -82,8 +96,10 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
         RefuseAbsent(control);
         if (value.Type == Vb6Value.ValueType.Object && value.Value is null)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        if (FormRoot.View(control) is not null && value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (value.Value is not ControlFont shared)
-            throw new NotImplementedException("Set Font from this object is not implemented (#934)");
+            throw new NotImplementedException("Set Font from this object is not implemented (#7585)");
         shared.Attach(control);
     }
 
@@ -178,9 +194,9 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             "weight" => new Vb6Value(hasRealizedWeight || standalone && font.Weight is 350 or 500
                 ? font.Weight : font.Weight > 550 ? 700 : 400),
             "charset" => new Vb6Value(font.Charset),
-            "underline" when standalone || HasListViewOwner => new Vb6Value(font.Underline),
-            "strikethrough" when standalone || HasListViewOwner => new Vb6Value(font.Strikethrough),
-            _ => throw new NotImplementedException($"Font.{name} is not implemented (#934)"),
+            "underline" when standalone || IsIntrinsicFont || HasListViewOwner => new Vb6Value(font.Underline),
+            "strikethrough" when standalone || IsIntrinsicFont || HasListViewOwner => new Vb6Value(font.Strikethrough),
+            _ => throw new NotImplementedException($"Font.{name} is not implemented (#7585)"),
         };
         return true;
     }
@@ -190,7 +206,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     public bool TrySetProperty(string name, Vb6Value value)
     {
         // A ListView's Name and Size, the two values measured in #2895 (oracle PR #5240, Times New Roman 18). Others stay
-        // refused, as for the intrinsic controls' Font below (#934): a size VB6 would snap isn't guessed.
+        // refused beyond the existing fallback below (#7585): a size VB6 would snap isn't guessed.
         if (HasListViewOwner)
         {
             if (name.Equals("Name", StringComparison.OrdinalIgnoreCase)
@@ -254,19 +270,95 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             Publish();
             return true;
         }
-        // Only the issue's measured Size assignments; other object-member coercions and writes remain unmeasured.
+        // Three sizes that every control's Font takes, a filesystem list's included. Each is rounded to a size the font has, as
+        // FontSize rounds it: 9 was measured on Arial only, and MS Sans Serif, which has no 9, reads 8.25 (#7585).
         if (name.Equals("Size", StringComparison.OrdinalIgnoreCase)
             && value.Type == Vb6Value.ValueType.Integer && value.Value is int size
             && (size is 9 or 12 || size == 14 && font.FontFamilyName == "Arial"))
         {
-            font = new VBFont(font.FontFamilyName, size == 14 ? 14.25 : size, italic: font.Italic, charset: font.Charset,
-                underline: font.Underline, strikethrough: font.Strikethrough, weight: font.Weight);
+            font = FontMembers.Snapped(FontMembers.With(font, size: size));
+            Publish();
+            return true;
+        }
+        if (IsIntrinsicFont && !HasListViewOwner && IntrinsicAssignment(name.ToLowerInvariant(), value) is { } assigned)
+        {
+            font = assigned;
             Publish();
             return true;
         }
         throw new NotImplementedException(standalone
             ? $"Assigning this value to StdFont.{name} is not implemented (#4926)"
-            : $"Assigning this value to Font.{name} is not implemented (#934)");
+            : $"Assigning this value to Font.{name} is not implemented (#7585)");
+    }
+
+    // #7585, a-controls-font-object.md, "Every member written": the control object shares the scalar rounding and
+    // Boolean conversion. Its Null, extended Size, Weight and Charset follow the object's own measured rows.
+    private VBFont? IntrinsicAssignment(string member, Vb6Value value)
+    {
+        if (member is not ("size" or "bold" or "italic" or "underline" or "strikethrough" or "weight" or "charset"))
+            return null;
+        var type = value.Type;
+        if (value.IsNull || member is "size" or "bold" && (type.IsArray || type == Vb6Value.ValueType.Error
+                || value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form }))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+
+        var common = type == Vb6Value.ValueType.EmptyVariant || type == Vb6Value.ValueType.Boolean
+            || type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Long
+            || type == Vb6Value.ValueType.Double || type == Vb6Value.ValueType.String;
+        return member switch
+        {
+            "size" when common || type == Vb6Value.ValueType.Currency || type == Vb6Value.ValueType.Date => IntrinsicSize(value),
+            "bold" when common => FontMembers.With(font, weight: FontMembers.Flag(value) ? VBFont.BoldWeight : VBFont.NormalWeight),
+            "italic" when common => FontMembers.With(font, italic: FontMembers.Flag(value)),
+            "underline" when common => FontMembers.With(font, underline: FontMembers.Flag(value)),
+            "strikethrough" when common => FontMembers.With(font, strikethrough: FontMembers.Flag(value)),
+            "weight" when common => IntrinsicWeight(value),
+            "charset" when common => IntrinsicCharset(value),
+            _ => null,
+        };
+    }
+
+    private VBFont? IntrinsicSize(Vb6Value value)
+    {
+        var numeric = value.Value is VbDate date ? new Vb6Value(date.Serial) : value;
+        var size = (decimal)VbNumeric.CoerceOnStore(numeric, Vb6Value.ValueType.Currency, null).Value!;
+        if (size <= 0)
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        if (size == 70000)
+            throw new VBRunTimeException(VBStandardError.Overflow);
+        if (size > (decimal)VbFontSizes.Largest && !(size == 3000 && font.FontFamilyName == "Arial"))
+            return null;
+        return FontMembers.Snapped(FontMembers.With(font, size: (double)size));
+    }
+
+    private VBFont? IntrinsicWeight(Vb6Value value)
+    {
+        if (font.FontFamilyName != "Arial" && !(font.FontFamilyName == "MS Sans Serif"
+                && value.Type == Vb6Value.ValueType.Integer && value.Value is 400 or 700))
+            return null;
+        var weight = (int)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value!;
+        if (weight is < 0 or > 1000)
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        return FontMembers.With(font, weight: weight > 550 ? VBFont.BoldWeight : VBFont.NormalWeight);
+    }
+
+    private VBFont? IntrinsicCharset(Vb6Value value)
+    {
+        if (font.FontFamilyName != "Arial" && !(font.FontFamilyName == "MS Sans Serif"
+                && value.Type == Vb6Value.ValueType.Integer && value.Value is 161))
+            return null;
+        var charset = (int)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value!;
+        if (charset is -1 or 256)
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        var family = charset switch
+        {
+            2 => "Wingdings",
+            128 => "MS PGothic",
+            0 or 1 or 161 or 204 or 238 or 255 => "Arial",
+            _ => null,
+        };
+        return family is null ? null : new VBFont(family, font.Size, italic: font.Italic, charset: charset == 1 ? 0 : charset,
+            underline: font.Underline, strikethrough: font.Strikethrough, weight: font.Weight);
     }
 
     private static NotImplementedException UnimplementedName() =>
@@ -530,5 +622,5 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
     };
 
     public void Call(string method, List<Vb6Value> args) =>
-        throw new NotImplementedException($"Font.{method} is not implemented (#934)");
+        throw new NotImplementedException($"Font.{method} is not implemented (#7585)");
 }
