@@ -526,6 +526,11 @@ the caret keep the existing rule and stay on the declaration's row. Comment boun
 lexer that reads declarations, so an apostrophe inside a string does not qualify. VB6's gesture and save
 after it remain unmeasured; this is the editor's placement contract.
 
+#### Scenario: Clearing a module and starting again
+- **GIVEN** everything in a code window selected, its protected header included
+- **WHEN** the developer deletes or cuts it, and types
+- **THEN** the header stays, the caret is below it, and the typing goes in there ([#8291](https://github.com/hexide-io/HexIDE/issues/8291))
+
 #### Scenario: Deleting a described procedure
 - **WHEN** the developer selects a procedure including its declaration line and deletes it
 - **THEN** its attribute lines go with it, and none is left behind
