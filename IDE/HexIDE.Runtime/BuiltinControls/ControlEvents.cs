@@ -31,6 +31,8 @@ internal static class ControlEvents
     internal static void RegisterDeclaringRoot(Control control, IModuleExecutionRoot root) =>
         declaringRoots.AddOrUpdate(control, root);
 
+    internal static void UnregisterDeclaringRoot(Control control) => declaringRoots.Remove(control);
+
     internal static IModuleExecutionRoot? DeclaringRoot(Control control) =>
         declaringRoots.TryGetValue(control, out var root) ? root : null;
 

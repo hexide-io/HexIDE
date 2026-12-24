@@ -376,3 +376,83 @@ HexIDE gave Module1 the values 2 and 42 in the first table ([#7981](https://gith
 - **The value after the largest Long goes round to the smallest,** with no overflow.
 
 HexIDE ran all of them ([#8033](https://github.com/hexide-io/HexIDE/issues/8033)).
+
+### A Function's result declared as an Enum, and names a procedure shares with one (2026-12-23, #7927, #8011, `/make`, native and p-code, SP6)
+
+**The question.** A variable declared as an Enum is a Long. Is a Function's result, and when is what the body assigned converted?
+And which wins when a procedure or a variable has an Enum's name?
+
+**The probe.** `Colour` is a Public Enum in a standard module, and each body below is the whole Function. Both builds logged the same.
+
+| Body | Result |
+|---|---|
+| nothing assigned, or an Empty Variant | the Long 0 |
+| `= 2.6`, `= 2.5`, `= -2.6` | the Long 3, 2, -3 |
+| `= 5`, `= "7"`, `= Green` | the Long 5, 7, 2 |
+| `= Null` | error 94 |
+| `= "abc"` | error 13 |
+| `= 40000`, read as `F() * 70000` | error 6, as two Longs overflow |
+
+- **The value is converted as it's assigned, inside the body.** Under `On Error Resume Next` there, `= "abc"` leaves `Err.Number` 13
+  for the next line to read, and `= 3000000000#` leaves 6.
+- **A class's `Property Get P() As Colour` and its Functions are the same,** read as `c.P` or through an Object.
+
+**A name shared with a `Public Enum Mode` of another module:**
+
+| In the reading module | `Mode * 2` reads |
+|---|---|
+| `Function Mode()`, or `Property Get Mode` | the procedure |
+| `Private Mode As Long`, or a local | the variable |
+| a class's Property Get, or its Public variable | the class's own |
+| nothing of that name | "Expected variable or procedure, not enum type" |
+
+- **A Function in the Enum's own module wins too.**
+- **It takes the name whole:** beside a `Function Mode`, `Mode.One` is "Invalid qualifier".
+
+**A member that two Enums of the module share,** `None`: a local, a Static and a parameter of that name are each read, and `A1.None` and
+`A2.None` still work beside them. With no such variable, or with one in another procedure only, a bare `None` is "Ambiguous name
+detected: None".
+
+**More of what a member's value may use.** Each is a Long:
+
+| Value | Is | Value | Is |
+|---|---|---|---|
+| `Not 5`, `Not -1`, `Not 2.6` | -6, 0, -4 | `(1 < 2) + 5`, `-(1 < 2)` | 4, 1 |
+| `5 Eqv 3` | -7 | `Not (1 = 1)`, `Not True` | 0 |
+| `7 And Not 2` | 5 | `1 Xor True` | -2 |
+| `2 ^ 3`, `7 \ 2`, `7 Mod 4`, `7 / 2` | 8, 3, 3, 4 | `"a" = "a"`, `"a" < "b"`, `"a" Like "a*"` | -1 |
+| `"5"` | 5 | `Nothing Is Nothing` | -1 |
+
+`"a" & "b"` is "Type mismatch", and `Null` is "Invalid use of Null".
+
+### An Enum behind the project's name, and another module's Private one (2026-12-23, #7927, #7981, `/make`, native and p-code, SP6)
+
+**The probe.** `Colour` is a Public Enum of the module, in a project named `Probe`. Module2 has a `Private Enum State` with `Idle`, and a
+`Private Enum VbMsgBoxResult` with `vbCancel = 42`. Both builds logged the same.
+
+| In Module1 | VB6 |
+|---|---|
+| `Function F() As Probe.Colour`, never assigned; `F = 2.6`; `F = "abc"` | the Long 0; the Long 3; error 13 |
+| `Property Get G() As Probe.Colour`, `G = 2.6` | the Long 3 |
+| `Function F() As Colour()`, an element assigned 2.6 | the Long 3 |
+| `Const C1 = VbMsgBoxResult.vbCancel` | 2, the library's |
+| `Enum Mine`, with `M = VbMsgBoxResult.vbCancel` | 2 |
+| `Module2.State.Idle`, and `Probe.Module2.State.Idle` | compile error, "Method or data member not found" |
+
+Module2 itself reads `VbMsgBoxResult.vbCancel` as 42. The order of the modules in the project makes no difference.
+
+### A class or a form with the name of a library's Enum (2026-12-24, #7994, #8266, `/make`, native and p-code, SP6)
+
+**The question.** A project has a class `VbMsgBoxResult`, a form `VbCompareMethod` and a class `OLE_COLOR`. What is something declared
+`As VbMsgBoxResult`?
+
+**The probe.** `IsObject` and `TypeName` of each, as a Function's result, a left-out Optional parameter, a variable, an array's element and
+a Type's field. The project is `Probe`, and `Colours` is its own Enum. Both builds logged the same, and the five places always agree.
+
+| Declared as | What it is |
+|---|---|
+| `VbMsgBoxResult`, `Probe.VbMsgBoxResult`, `VbCompareMethod`, `Probe.VbCompareMethod`, `OLE_COLOR`, `Probe.OLE_COLOR` | an object, Nothing |
+| `VBA.VbMsgBoxResult`, `VBA.VbCompareMethod`, `stdole.OLE_COLOR`, `Colours`, `Probe.Colours`, `VbDayOfWeek` | a Long, 0 |
+
+So the project's own name comes first, and the library's is still there behind `VBA.` or `stdole.`. HexIDE made the variable a Long
+([#8266](https://github.com/hexide-io/HexIDE/issues/8266)).

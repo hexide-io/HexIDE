@@ -788,6 +788,19 @@ vb6.exe raised 59 with the bounds installed for a Long array in
 [#7047](https://github.com/hexide-io/HexIDE/issues/7047), and for a Type array in #4925. Other element
 types are reasoned from those two.
 
+### Requirement: A name after `!` SHALL be looked up where it stands
+A name after `!` SHALL be looked up in the value before it, wherever that value is in a chain of members: a form's control by its
+name, or a Collection's item by its key. What it finds SHALL be read, assigned to, called and passed as it would be by its own name
+([VB6 SP6, #8075](../../../docs/vb6-fidelity-oracle/a-control-reached-through-a-form-and-a-bang.md)).
+
+#### Scenario: A control of a form that an object holds
+- **WHEN** `k.F!Command1.Caption` is read or assigned, with `F` a class's `Public F As Form`
+- **THEN** it is the button's caption, and the form's own is unchanged
+
+#### Scenario: A name the form has no control for
+- **WHEN** `f!Nope` is read or assigned, or the name is one of the form's own properties or variables
+- **THEN** it raises 730
+
 ### Requirement: Bracketed Collection keys in bang reads
 
 Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in
@@ -1376,6 +1389,15 @@ different result rather than reporting a problem.
 #### Scenario: Storing a value too large for its declared type
 - **WHEN** a value outside a declared numeric type's range is assigned to a variable of that type
 - **THEN** an overflow error is raised
+
+#### Scenario: A String is stored in a Currency
+- **WHEN** a plain decimal String is assigned to a Currency target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
+- **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
+
+#### Scenario: A hexadecimal or octal String is stored in an Integer
+- **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
+- **THEN** the store reads it as a signed 16-bit Integer, so `"&HFFFF"` and `"&O177777"` both store -1
 
 #### Scenario: Arithmetic at the edge of the Date range
 - **WHEN** addition involving a Date held in a Variant, or subtraction of a number from such a Date, produces a finite serial outside the Date range
@@ -2140,6 +2162,46 @@ nested Type or fixed-length String fields as counters SHALL raise the not-implem
 - **WHEN** the loop runs with `t.n` declared as a Long field and counts from 1 to 3 with a bare `Next` or matching `Next t.n`
 - **THEN** the body reads 1, 2 and 3 from `t.n` and the field reads 4 after the loop
 
+### Requirement: An array element or a field reached through one as a For counter
+
+Both grammars SHALL accept counted `For` loops over an array element or an indexed Type-field path, with
+a bare or named `Next`, including a matching type character on a plain array. The interpreter SHALL
+step the storage selected by the `For` target. [VB6 SP6 measurements (#7884)](https://github.com/hexide-io/HexIDE/issues/7884)
+
+#### Scenario: A loop counts in an array element or a Type field
+- **WHEN** a loop from 1 to 3 counts in `k(1)`, `k(1, 2)`, `c.K(1)`, `a(1).N` or `a(1).K(2)`
+- **THEN** the selected storage reads 1, 2 and 3 in the body and 4 after the loop
+- **AND** an Integer array may be declared locally or at module scope, dimensioned with `ReDim`, or received `ByRef`
+- **AND** a Double element can count 1, 1.5 and 2 with `Step 0.5`, leaving 2.5, and a Variant element counts as a Variant
+
+#### Scenario: The header and Next each resolve the counter once
+- **WHEN** the index expression in `For k(i)` changes during the body
+- **THEN** `Next` reads, steps, stores and tests the element selected by the current value of `i`
+- **AND** p-code evaluates the index once in the header and once at each `Next`, regardless of the index written after `Next`
+
+#### Scenario: An invalid indexed For counter or a different array named by Next
+- **WHEN** the interpreter reaches an indexed `For` whose counter is an element of a variable-length String array or an array held in a Variant
+- **THEN** it raises “Type mismatch” or “Variable required - can't assign to this expression”, respectively
+- **AND** the String array reports “Type mismatch” before checking the subscript, even under `On Error Resume Next`
+- **AND** a nested `For` over the same plain array raises “For control variable already in use”
+- **AND** a named `Next` that specifies another plain array raises “Invalid Next control variable reference”
+
+#### Scenario: The header or Next selects an out-of-range element
+- **WHEN** the header selects an out-of-range subscript
+- **THEN** the interpreter raises error 9, and under `On Error GoTo` the handler takes control before the loop body
+- **AND** under `On Error Resume Next` the body runs once, and a subscript still out of range at `Next` raises 9 again and exits the loop
+- **AND** `Resume` after a fault at `Next` retries `Next` with the handler's changes
+
+#### Scenario: Next retries after an index fault in the header
+- **WHEN** an Integer array counter's header faults under `On Error Resume Next` and the body repairs the index
+- **THEN** the body runs once, `Next` steps the repaired element, and `Err.Number` stays 9
+- **AND** if the body installs a handler and the index faults again at `Next`, the handler can repair the index and `Resume` retries `Next` with the state left by the failed header
+
+#### Scenario: A single Next closes nested loops with array counters
+- **WHEN** a `Next` lists the counters of nested counted loops, including elements of plain arrays
+- **THEN** it closes each loop in order from inner to outer, checking only the array's name for an indexed counter
+- **AND** a comma within a subscript list belongs to that counter
+
 ### Requirement: A declaration's type character SHALL be its As clause
 A `Dim`, `Private`, `Public` or `Static` declaration, a parameter, or a Property Get written with `%`, `&`, `!`, `#`,
 `@` or `$` after its name SHALL declare Integer, Long, Single, Double, Currency or String, as the As clause the
@@ -2775,6 +2837,28 @@ file paths SHALL use the selected drive's folder. A drive argument to `CurDir` S
 - **WHEN** it runs `ChDrive "Q"`
 - **THEN** a relative path resolves from `Q:\sub`, as measured in [#6424](https://github.com/hexide-io/HexIDE/issues/6424) (`chdrive-chdir-and-curdir-on-two-drives.md` in the fidelity oracle)
 
+### Requirement: File copies, Null paths and folder paths ending in a backslash
+
+The interpreter SHALL apply the filesystem behavior measured in [#8005](https://github.com/hexide-io/HexIDE/issues/8005).
+`FileCopy` SHALL preserve the source file's last-write time. `Kill`, `MkDir`, `RmDir`, `ChDir`,
+`ChDrive`, `SetAttr`, `FileCopy`, `Name` and `FileDateTime` SHALL raise error 94 for Null in a path
+argument. `Kill` SHALL raise error 13 when its argument is Empty.
+
+#### Scenario: A copy preserves its date
+
+- **WHEN** `FileCopy` copies a file to a new or existing file, including a copy from a read-only source
+- **THEN** `FileDateTime` of the destination equals `FileDateTime` of the source
+
+#### Scenario: A folder path ends in a backslash
+
+- **GIVEN** an existing folder `u`
+- **WHEN** `FileCopy` receives `"u\"` as either path
+- **THEN** it raises error 76
+- **WHEN** `FileLen` or `FileDateTime` receives `"u\"`
+- **THEN** it raises error 53
+- **WHEN** `Name` renames a folder and its new name ends in a backslash
+- **THEN** the folder is renamed to that name
+
 ### Requirement: Placed filesystem list controls
 
 A running form SHALL create the placed filesystem list controls before Form_Load. DirListBox and FileListBox
@@ -3325,15 +3409,26 @@ A converted ReturnType other than 1 SHALL raise error 5, including the legacy ha
 
 The runtime SHALL reproduce Error Variant construction, inspection, conversions, comparisons,
 display and refusals measured in [#2520](https://github.com/hexide-io/HexIDE/issues/2520)
-and [#2613](https://github.com/hexide-io/HexIDE/pull/2613). It SHALL report VarType 10
+and [#2613](https://github.com/hexide-io/HexIDE/pull/2613), and the stores and CVDate conversion
+measured for [#7827](https://github.com/hexide-io/HexIDE/pull/7811). It SHALL report VarType 10
 and TypeName "Error". Missing SHALL remain a separate omitted-argument sentinel with its
-existing measured behaviour. Unmeasured Error conversions and declared stores SHALL refuse
-as not implemented.
+existing measured behaviour.
 
 #### Scenario: Explicit conversion differs from an implicit store
 - **WHEN** a Variant holds CVErr(5)
 - **THEN** CLng returns Long 5 and CStr returns "Error 5"
-- **AND** assigning it to a Long or String raises error 13 without changing the destination
+- **AND** storing it in a declared scalar variable, array element, Type field, ByVal parameter or function result raises error 13 before the store takes effect
+- **AND** a Variant variable, array element or ByVal parameter keeps the Error value
+
+#### Scenario: An Error value given to a control or a form
+- **WHEN** a program assigns CVErr(5) to a property that holds a number, text, a Boolean, a colour or a choice, early or late bound, or passes it to Move
+- **THEN** it raises error 13, and the property, position and size stay as they were (#7827)
+- **AND** a picture property given one refuses as not implemented
+
+#### Scenario: Move checks every argument first
+- **WHEN** a control's Move is given an Error value or text that isn't a number in any place, or Null as Top, Width or Height
+- **THEN** it raises error 13 and nothing moves (#7827)
+- **AND** a value past a Long in twips raises 6, and a negative width or height 5, with nothing moved
 
 #### Scenario: Constructing an Error value
 - **WHEN** CVErr receives 1.5 or 2.5
@@ -3343,7 +3438,7 @@ as not implemented.
 #### Scenario: The follow-up explicit conversions
 - **WHEN** a Variant holds CVErr(5)
 - **THEN** CBool, CByte, CSng and CCur return True, Byte 5, Single 5 and Currency 5
-- **AND** CDec and CDate raise error 13
+- **AND** CDec, CDate and CVDate raise error 13
 
 #### Scenario: An Error selector compared with a number
 - **WHEN** a Variant holding CVErr(5) reaches Case 5 under On Error Resume Next
@@ -3996,8 +4091,16 @@ keys mapped by #2325's [keyboard sweep](https://github.com/hexide-io/HexIDE/issu
 using its measured KeyCode and held-modifier Shift mask. KeyPreview SHALL retain
 the existing form-first delivery. Host-translated keypad navigation SHALL use
 the navigation key received from the host. Plain Enter/Esc SHALL deliver 13/27
-when no eligible Default/Cancel receiver takes them (#4371). Tab arbitration, punctuation
-and unmeasured combinations remain outside this additional code-mapping slice.
+when no eligible Default/Cancel receiver takes them (#4371). The TextBox SHALL also report
+the [measured punctuation codes](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#the-whole-keyboard-on-a-textbox-2026-10-27)
+186–192 and 219–223 with no modifier or with Shift, Ctrl or Alt. The host supplies the layout's key
+and typed character. Ctrl with bracket keys 219 and 221 SHALL deliver KeyAscii 27 and 29, and
+Ctrl with punctuation key 220 or 222 SHALL deliver 28.
+
+For Ctrl+letters without a menu shortcut, KeyPress SHALL deliver the measured KeyAscii 1–26
+with the same writable argument as Ctrl+A. Ctrl+C, V, X, Y, Z, H, I, J and M retain their
+previous handling because the effect of swallowing those characters was unmeasured. Menu
+shortcuts retain their existing KeyPress routing.
 
 #### Scenario: Home reaches a handler before TextBox navigation
 - **WHEN** Home is pressed and released in a TextBox with no modifier
@@ -4014,6 +4117,11 @@ and unmeasured combinations remain outside this additional code-mapping slice.
 - **AND** KeyUp still receives KeyCode 8 with Shift 2
 - **AND** the default editing action remains the host's behavior pending measurement
 
+#### Scenario: Ctrl+Tab stays in the TextBox
+- **WHEN** a focused TextBox receives Ctrl+Tab
+- **THEN** KeyDown and KeyUp receive KeyCode 9 and Shift 2, with no KeyPress and no focus move
+- **AND** if the [TextBox is on an SSTab page](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#events-with-real-input), the SSTab SHALL leave its page selected and let the TextBox handle the chord
+
 ### Requirement: CommandButton Default and Cancel
 
 CommandButton SHALL expose saved and runtime Boolean Default and Cancel properties, initially False.
@@ -4025,6 +4133,9 @@ both keys, and so SHALL an open menu (#8065, [measured](../../../docs/vb6-fideli
 TextBox SHALL raise KeyDown, KeyPress and KeyUp with 13 or 27, leaving single-line text unchanged;
 Enter in a multi-line box SHALL insert its CRLF. These are [#4371's measured rows](https://github.com/hexide-io/HexIDE/issues/4371),
 including oracle PR #4376, and the [key-event oracle](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
+In a TextBox, Ctrl+Enter SHALL raise KeyDown/KeyUp 13 with Shift 2 and KeyPress 10. In a multi-line
+box, it SHALL insert CRLF even if a Default button exists. Shift+Enter and Shift+Esc SHALL raise
+KeyDown, KeyPress and KeyUp with 13 and 27 respectively, and Shift 1 on KeyDown and KeyUp.
 Nested-container roles, focus-time role changes and Properties-grid exclusivity remain outside this slice.
 The focused CommandButton SHALL display the default frame; otherwise only the eligible Enter receiver,
 if it is a CommandButton, SHALL display it. Changing Default in code SHALL refresh the frame.
@@ -4449,8 +4560,12 @@ The runtime SHALL decode List and ItemData records using
 [#5106 / #5114's measurements](https://github.com/hexide-io/HexIDE/issues/5106): counted ANSI
 strings and decimal Long data. The ANSI code page for these records SHALL be the
 [VB6 source code page](../serialization-round-trip/spec.md#requirement-on-windows-set-to-utf-8-sources-shall-use-the-user-locales-ansi-code-page).
-Loading SHALL retain saved order, including on Sorted controls,
-and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
+At runtime, unsorted controls SHALL retain saved order and Sorted controls SHALL sort their items
+stably in the program culture ([#5132 load measurements](../../../docs/vb6-fidelity-oracle/a-lists-saved-items-in-the-designer-and-at-load.md#the-order-and-itemdata-a-list-loads-with)).
+The load comparison SHALL use Windows' CompareStringEx with no flags, or the program culture's
+CompareInfo with CompareOptions.None off Windows. ItemData SHALL follow its item in a ListBox and
+stay at its saved index in a ComboBox. Loading SHALL set NewIndex/ListIndex to -1.
+Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
 ignoring extras. ItemData SHALL skip spaces, tabs, CRs, LFs, vertical tabs and form feeds
@@ -4494,17 +4609,25 @@ unchanged. Styles 0 and 2 ComboBox drawing is unchanged.
 - **AND** the running control remains empty
 
 #### Scenario: Counted records load with no initial selection
-- **WHEN** a ListBox loads s2, s1, s3 with ItemData 20, 10, 30
+- **WHEN** an unsorted ListBox loads s2, s1, s3 with ItemData 20, 10, 30
 - **THEN** those items and values remain in saved order, with NewIndex and ListIndex both -1
 - **AND** an unsorted AddItem "n" gives NewIndex 3 with ItemData 0
 - **AND** nonempty records use a two-byte count, ignored two-byte field and strings with two-byte lengths;
   an empty record is a zero count alone
 
+#### Scenario: A sorted ListBox loads its data with its items
+- **WHEN** a sorted ListBox of Style 0 or 1 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 2, 1, 3 and NewIndex and ListIndex both -1
+
+#### Scenario: A sorted ComboBox loads its data at its saved indexes
+- **WHEN** a sorted ComboBox of Style 0, 1 or 2 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 1, 2, 3 and NewIndex and ListIndex both -1
+
 #### Scenario: An end-of-file cut in a form's saved list records
 - **WHEN** a ListBox or Style 2 ComboBox in a VB.Form has a final .frx record that ends between entries,
   or a final List record that ends in an item's text
 - **THEN** loading SHALL log the failing property at the control's Begin line and mark the form loaded with errors
-- **AND** the run and designer SHALL use the complete List entries in order and positional ItemData, with zero for missing values
+- **AND** the complete List entries and positional ItemData, with zero for missing values, SHALL supply the run and designer
 - **AND** Save As SHALL write the recovered records, with the longest retained List entry's byte length in the second field
   of each rewritten nonempty record, and omit any ItemData entries beyond the recovered list
   ([#5147](https://github.com/hexide-io/HexIDE/issues/5147), oracle PR #5314; [List field measurement](../../../docs/vb6-fidelity-oracle/vb6-on-windows-set-to-code-page-65001.md))
@@ -4902,6 +5025,44 @@ The interpreter SHALL refuse a call to a Sub, Function or Property whose non-Opt
 - **WHEN** a module declares a procedure that takes a UDT ByVal, and nothing calls it
 - **THEN** the module SHALL load and run, unlike in VB6
 - **AND** the difference SHALL be recorded as a missing error on a path never taken
+
+### Requirement: Procedure slots use the resolved library scalar type
+
+A scalar parameter, Function result or Property Get result declared as an in-box Enum or stdole scalar
+alias SHALL use the same library type resolution as `Dim`. Project Enums take precedence. The slot
+SHALL start at its type's default and use ordinary scalar conversion. See the VB6 SP6 native and p-code
+measurements in [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Omitted typed argument
+
+- **WHEN** an Optional parameter declared `As VbCompareMethod` is omitted
+- **THEN** the parameter SHALL be Long 0 and `IsMissing` SHALL be False
+- **AND** an explicit default of `vbTextCompare` SHALL supply Long 1
+
+#### Scenario: Values convert to the type named in the signature
+
+- **WHEN** 2.6 is passed ByVal or assigned to the return name
+- **THEN** the value SHALL convert at the call or at the assignment, respectively
+- **AND** the measured declarations `OLE_COLOR`, `OLE_XPOS_CONTAINER`, `FONTBOLD`, `FONTSIZE` and `FONTNAME` SHALL give Long 3, Single 2.6, Boolean True, Currency 2.6 and String "2.6" in the measured locale
+- **AND** "abc" SHALL raise 13 for those numeric and Boolean declarations and remain "abc" for `FONTNAME`
+
+#### Scenario: A project lacks the OLE Automation reference
+
+- **WHEN** a procedure's scalar declaration names a stdole type in a project without that reference
+- **THEN** the interpreter SHALL apply the same reference check as `Dim` when the procedure is called
+- **AND** the existing `Dim` reference check SHALL refuse `OLE_COLOR` and `OLE_HANDLE` and accept
+  `OLE_XPOS_PIXELS`. VB6 refuses all three names without the reference.
+
+### Requirement: DefObj variables read members late-bound
+
+An object variable typed by `DefObj` SHALL use the `As Object` member-read view, whether it is
+declared with `Dim` or created on first use. See [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Arithmetic on an Integer member
+
+- **GIVEN** a `DefObj` variable holds a class instance whose Integer member `P` is 5
+- **WHEN** the interpreter evaluates `o.P * 7000`
+- **THEN** the result SHALL be Long 35000
 
 ### Requirement: Graphics keywords as scalar Type member names
 
@@ -5757,16 +5918,52 @@ as one control in the form's Controls collection. [#7310](https://github.com/hex
 - **WHEN** array elements on the same edge have tied saved positions, or an ordinary form has an aligned PictureBox or a control outside the array on the array's edge
 - **THEN** the runtime SHALL refuse before Initialize and name the unsupported configuration
 
-#### Scenario: Refuse a Toolbar array re-show on a shared edge
+#### Scenario: Refuse an MDI Toolbar array re-show on a shared edge
 
-- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an ordinary form
+- **WHEN** the program re-shows a hidden element that shares its edge with a visible bar on an MDI form
 - **THEN** the runtime SHALL refuse at the assignment and name the shape
-- **AND** the existing MDI shared-edge re-show refusal SHALL apply to Toolbar arrays on MDI forms
 
-#### Scenario: Refuse dynamic loading of a Toolbar array element
+### Requirement: Load SHALL add an element to a Toolbar array on an ordinary form
 
-- **WHEN** the program uses Load to add a Toolbar array element at a new index
-- **THEN** the runtime SHALL refuse before creating it, naming [#7400](https://github.com/hexide-io/HexIDE/issues/7400)
+On an ordinary form's top or bottom edge, each newly loaded Toolbar array element SHALL go outside the elements already on
+that edge ([#7400](https://github.com/hexide-io/HexIDE/issues/7400)). Separate Toolbars on one edge aren't stacked yet
+([#7402](https://github.com/hexide-io/HexIDE/issues/7402)).
+
+#### Scenario: Hide and re-show an element of the stack
+
+- **WHEN** the program hides or re-shows an element
+- **THEN** the stack SHALL keep its order, with only visible elements taking space
+- **AND** the form's ScaleHeight SHALL stay the same
+- **AND** an all-visible bottom stack SHALL start at its saved Top positions and reflow as measured on visibility changes and client-height changes
+- **AND** a bottom stack with an element saved hidden SHALL close up at load
+
+#### Scenario: An element wraps its buttons
+
+- **WHEN** an element draws more than one row of buttons
+- **THEN** the elements SHALL stack using their drawing heights and refuse to re-show an element beside a visible one, until [#7817](https://github.com/hexide-io/HexIDE/issues/7817) applies VB6's rule
+
+#### Scenario: Two elements of an edge were hidden at once
+
+- **WHEN** the program has had two elements of one edge hidden at the same time, both shown before
+- **THEN** re-showing an element beside a visible one on that edge SHALL refuse, since VB6 can change the order there ([#7402](https://github.com/hexide-io/HexIDE/issues/7402))
+
+#### Scenario: Load and unload an aligned Toolbar array element
+
+- **WHEN** the program uses Load to add an element to a supported ordinary-form Toolbar array
+- **THEN** the new element SHALL start hidden with the template's size and saved buttons, at the end of the Controls collection
+- **AND** every other control's TabIndex SHALL be what it is without the Toolbar, until [#7880](https://github.com/hexide-io/HexIDE/issues/7880) gives a Toolbar its place in the tab order
+- **AND** Unload SHALL remove a loaded element and close the stack, or raise 362 if the element is saved in the .frm
+- **AND** unloading a loaded element SHALL release its ImageList bindings and declaring form event registration, including when its Click handler unloads it
+
+[VB6 SP6 Toolbar array Load](../../../docs/vb6-fidelity-oracle/in-box-controls-the-toolbar.md#load-of-new-elements-into-a-toolbar-array-on-an-ordinary-form-2026-12-22-7400-make-native-and-p-code-sp6).
+
+#### Scenario: Refuse to load a Toolbar element in an unmeasured configuration
+
+- **WHEN** the program uses Load to add an element to a Toolbar array outside an ordinary form or a supported top or bottom stack
+- **OR** the lowest saved element holds controls, has wrapped buttons or names an ImageList, HotImageList or DisabledImageList
+- **OR** the program has changed that element's properties, size or buttons, or moved a bar on its edge
+- **OR** a button of the template has a saved or assigned image, or its saved ImageList name did not resolve
+- **THEN** the runtime SHALL refuse before creating an element or moving any bars, citing #7400
 
 ### Requirement: A saved MDI WindowList menu lists shown children
 
