@@ -499,6 +499,18 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal Task<List<Vb6Value>> EvaluateIndexArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null) =>
         EvaluateCallArgs(context, beforeLast, preserveOmissions: true);
 
+    /// <summary>
+    /// The indexes of what may be an object, each with the variable it names: a default member takes its index <c>ByRef</c>
+    /// unless it says otherwise, so <c>MakeBag()(v)</c> can write to <c>v</c>, as <c>b.Item(v)</c> does (#8357, measured).
+    /// </summary>
+    internal async Task<List<Vb6Value>> EvaluateDefaultMemberArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
+    {
+        foreach (var slot in ArgSlots(context))
+            if (slot?.valueStmt() is VB6Parser.VsAssignContext || slot?.BYREF() is not null || slot?.PARAMARRAY() is not null)
+                return await EvaluateIndexArgs(context, beforeLast);
+        return CallArgumentValues.FromCallArgs(await ResolveCallArgs(context, beforeLast));
+    }
+
     private async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast,
         bool preserveOmissions)
     {
@@ -1899,7 +1911,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         foreach (var bang in tail.dictionaryCallStmt())
             value = await Bang(value, bang);
         if (tail.argsCall() is { } args)
-            value = await IndexResult(value, await EvaluateIndexArgs(args), tail);
+            value = await IndexResult(value, await EvaluateDefaultMemberArgs(args), tail);
         return value;
     }
 
@@ -2187,7 +2199,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var evaluated = new List<Vb6Value>[groups.Count - 1];
             for (var g = groups.Count - 1; g >= 1; g--)
                 evaluated[g - 1] = groups[g] is { } group
-                    ? await executor.EvaluateIndexArgs(group)
+                    ? await executor.EvaluateDefaultMemberArgs(group)
                     : throw new NotImplementedException($"an empty index group, as in {ctx.GetText()}, is not implemented (#1476)");
             values = evaluated;
         }
@@ -2482,7 +2494,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 RefuseMismatchedCharacter(procedure, ownHint);
             if (IndexesItsResult(procedure, argsCtx))
             {
-                var index = await EvaluateIndexArgs(argsCtx, beforeLast);
+                var index = await EvaluateDefaultMemberArgs(argsCtx, beforeLast);
                 var whole = await interpreter.RunNamed(owner, procedure, [], env, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
                 return await IndexResult(AsDirectFunctionIndex(procedure, whole), index, procOrArrayCall);
@@ -2545,7 +2557,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         if (field.Value is not ControlArrayGroup group)
             throw new NotImplementedException(
-                $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#1435)");
+                $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#8369)");
         if (indexes.Count != 1)
             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
         var element = ReadControlArrayElement(group, indexes[0], ctx);
@@ -2702,7 +2714,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(method, MemberArgs(member)))
                 {
-                    var index = await EvaluateIndexArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateDefaultMemberArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, method, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(AsDirectFunctionIndex(method, whole), index, ctx);
@@ -2719,7 +2731,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(getter, MemberArgs(member)))
                 {
-                    var index = await EvaluateIndexArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateDefaultMemberArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, getter, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(whole, index, ctx);
@@ -3125,7 +3137,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 captureReference = null;
                 if (MemberArgs(m) is { } first)
                 {
-                    var args = await EvaluateIndexArgs(first);
+                    var args = current.Value is VBArray ? await EvaluateIndexArgs(first) : await EvaluateDefaultMemberArgs(first);
                     if (bag.DeclaredTypeOf(fieldName) == Vb6Value.ValueType.Long)
                         throw new VBCompileErrorException("Expected array");
                     current = await IndexUdtField(current, args, ctx);
@@ -3133,7 +3145,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 // Empty groups have no new measurement here; retain the existing first-group read for them.
                 if (groups.All(group => group is not null))
                     foreach (var args in groups.Skip(1))
-                        current = await IndexUdtField(current, await EvaluateIndexArgs(args), ctx);
+                        current = await IndexUdtField(current, await EvaluateDefaultMemberArgs(args), ctx);
             }
             if (BangOf(m) is not null)
             {

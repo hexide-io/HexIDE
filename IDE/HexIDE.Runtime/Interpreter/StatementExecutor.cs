@@ -4462,7 +4462,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (procedureOrArrayCall.typeHint() != null)
                 throw new NotImplementedException();
 
-            var indexes = await expressionExecutor.EvaluateIndexArgs(procedureOrArrayCall.argsCall(0));
+            // `b(v) = 5` can write to `v` as well, where b's default member takes it ByRef (#8357). An array's subscripts can't.
+            var intoArray = interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out var holding)
+                && holding.Value is VBArray;
+            var indexes = intoArray ? await expressionExecutor.EvaluateIndexArgs(procedureOrArrayCall.argsCall(0))
+                : await expressionExecutor.EvaluateDefaultMemberArgs(procedureOrArrayCall.argsCall(0));
             // A Collection's item is read-only: `c(1) = x` is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, indexes, VbCollection.ItemAssignment.Index);
@@ -4550,7 +4554,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         VB6Parser.ICS_S_ProcedureOrArrayCallContext call, IReadOnlyList<VB6Parser.ArgsCallContext?> groups)
     {
         async Task<List<Vb6Value>> Subscripted(VB6Parser.ArgsCallContext? group) => group is not null
-            ? await expressionExecutor.EvaluateIndexArgs(group)
+            ? await expressionExecutor.EvaluateDefaultMemberArgs(group)
             : throw new NotImplementedException($"an empty index group, as in {call.GetText()}, is not implemented (#1476)");
 
         var last = await Subscripted(groups[^1]);
@@ -5934,7 +5938,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         && !indexedSetter.SupportsSingleOptionalPropertyIndex(targetObj.ClassDef))
                     || setMember.iCS_S_ProcedureOrArrayCall() is not { } propertyCall
                     || propertyCall.argsCall().Length != 1)
-                    throw new NotImplementedException("This indexed Property Set assignment is not implemented (#177)");
+                    throw new NotImplementedException("This indexed Property Set assignment is not implemented (#8369)");
                 var args = await expressionExecutor.ResolveCallArgs(propertyCall.argsCall(0));
                 args.Add(new CallArg(value, null));
                 await interpreter.RunProcedure(targetObj.ClassDef, indexedSetter, args, targetObj.InstanceEnv, target, stmtFrames);
