@@ -218,6 +218,65 @@ public class ListBoxPartRowsTests : WindowTestFixture
         return run;
     }
 
+    // Every font whose rows have VB6's own height. The one drawn for it can have a taller line, whose bottom was cut off (#8332).
+    [AvaloniaTheory]
+    [InlineData("", "")]
+    [InlineData("Style = 1\n", "")]
+    [InlineData("Enabled = 0\n", "")]
+    [InlineData("", "List1.FontSize = 9.75")]
+    [InlineData("", "List1.FontName = \"Segoe UI\"\nList1.FontSize = 9")]
+    [InlineData("", "List1.FontName = \"Tahoma\"")]
+    [InlineData("", "List1.FontName = \"Arial\"")]
+    [InlineData("", "List1.FontName = \"Courier New\"\nList1.FontSize = 9.75")]
+    public void A_row_shows_the_whole_of_its_letters(string settings, string code)
+    {
+        using var run = Start(settings, 2205, "For i = 0 To 59\nList1.AddItem \"gypsy \" & i\nNext\n", code);
+        run.Call("Code");
+        run.Call("Top36");
+        var texts = List(run).GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text?.StartsWith("gypsy") == true).ToList();
+        texts.Should().NotBeEmpty();
+        foreach (var text in texts)
+        {
+            var row = text.FindAncestorOfType<ListBoxItem>()!;
+            var bottom = text.TranslatePoint(new Point(0, text.TextLayout.Height), row)!.Value.Y;
+            bottom.Should().BeLessThanOrEqualTo(row.Bounds.Height + 0.01);
+            (bottom - text.TextLayout.Height).Should().BeGreaterThan(-4, "only the line's spare room goes above the row");
+        }
+    }
+
+    // Only the letters moved for #8332. The heights are VB6's: 2205 twips hold eleven rows of 13 pixels, or nine of 16.
+    [AvaloniaTheory]
+    [InlineData("List1.FontSize = 8.25", 13, 11)]
+    [InlineData("List1.FontSize = 9.75", 16, 9)]
+    public void A_row_stays_where_it_was(string code, int height, int shown)
+    {
+        using var run = Start(Part, 2205, "For i = 0 To 59\nList1.AddItem \"gypsy \" & i\nNext\n", code);
+        run.Call("Code");
+        run.Call("Focus1");
+        run.Call("At0");
+        var list = List(run);
+        var rows = list.GetVisualDescendants().OfType<ListBoxItem>().OrderBy(row => list.IndexFromContainer(row)).Take(shown).ToList();
+        var top = rows[0].TranslatePoint(default, list)!.Value.Y;
+        for (var i = 0; i < shown; i++)
+        {
+            rows[i].TranslatePoint(default, list)!.Value.Y.Should().BeApproximately(top + i * height, 0.01);
+            rows[i].Bounds.Height.Should().Be(height);
+            // The selected row's colour and the dotted line fill the row.
+            foreach (var part in rows[i].GetVisualChildren().Single().GetVisualChildren())
+                part.Bounds.Height.Should().BeApproximately(height, 0.01);
+            foreach (var y in new[] { 0.5, height - 0.5 })
+            {
+                var at = list.TranslatePoint(new Point(20, top + i * height + y), run.Window)!.Value;
+                run.Window.MouseDown(at, MouseButton.Left);
+                run.Window.MouseUp(at, MouseButton.Left);
+                list.ListIndex.Should().Be(i);
+            }
+        }
+        list.TopIndex.Should().Be(0);
+        run.Call("Top59");
+        list.TopIndex.Should().Be(60 - shown);
+    }
+
     private static OptionTabStopTests.Run Start(string settings, int height, string load, string code = "") => OptionTabStopTests.Start($"""
         VERSION 5.00
         Begin VB.Form Form1
@@ -255,7 +314,7 @@ public class ListBoxPartRowsTests : WindowTestFixture
         Jump = False
         End Sub
         {string.Concat(new[] { 0, 7, 40 }.Select(i => $"Public Sub At{i}()\nList1.ListIndex = {i}\nEnd Sub\n"))}
-        {string.Concat(new[] { 0, 5, 27, 36 }.Select(i => $"Public Sub Top{i}()\nList1.TopIndex = {i}\nEnd Sub\n"))}
+        {string.Concat(new[] { 0, 5, 27, 36, 59 }.Select(i => $"Public Sub Top{i}()\nList1.TopIndex = {i}\nEnd Sub\n"))}
         """);
 
     private static VBListBox List(OptionTabStopTests.Run run) => run.Window.GetVisualDescendants().OfType<VBListBox>().Single();
