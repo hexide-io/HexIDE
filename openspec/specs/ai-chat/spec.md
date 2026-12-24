@@ -149,6 +149,10 @@ require a non-whitespace effective API key unless the configured endpoint URL's 
 path. A blocked send SHALL display a localized explanation naming the `HEXIDE_AI_API_KEY` environment
 variable before `apiKey` in `chat-settings.json`, retain the input, and send no request.
 
+#### Scenario: The settings were written after the panel opened
+- **WHEN** `chat-settings.json` is created or changed while the panel is open, and a message is sent
+- **THEN** that message uses the settings as they are now
+
 #### Scenario: No key for the default endpoint
 - **WHEN** Send is invoked without a key in settings or any supported environment variable
 - **THEN** no request is made, no active-file context is read, and the chat explains how to set a key
@@ -239,6 +243,10 @@ act on, saying what happened converts a dead panel into a fixable problem.
 - **THEN** the failure and its reason appear in the transcript
 - **AND** the panel accepts a new message
 
+#### Scenario: A message that got no answer
+- **WHEN** a request fails before the assistant has answered or used a tool
+- **THEN** the message goes back in the box, and sending it again says it once
+
 ### Requirement: Conversation history SHALL persist and SHALL be bounded
 The assistant SHALL persist its conversation across restarts, and SHALL bound what it sends by summarizing
 older turns rather than sending an unbounded history.
@@ -250,6 +258,12 @@ older part keeps the recent exchange exact, which is the part that is actually b
 #### Scenario: Restarting the IDE
 - **WHEN** the IDE restarts
 - **THEN** the previous conversation is still there
+
+#### Scenario: Starting a new conversation
+- **WHEN** the developer chooses New
+- **THEN** nothing of the conversation before it is sent or shown again: no message, no summary, no note from the IDE
+- **AND** a response or a summary still on its way is stopped first, and nothing of it lands in the new conversation
+- **AND** the old conversation is kept in a file of its own beside the history file, which the assistant never reads back
 
 #### Scenario: A long conversation
 - **WHEN** the conversation grows past the configured bound

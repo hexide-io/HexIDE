@@ -46,7 +46,7 @@ public partial class ChatView : UserControl, IToolWindowMinimumWidth
     private void OnStopClicked(object? sender, RoutedEventArgs e) => _vm?.Stop();
 
     private void OnNewChatClicked(object? sender, RoutedEventArgs e) =>
-        _vm?.NewChat();
+        _vm?.NewChatAsync().ConfigureAwait(false);
 
     private void OnApplyClicked(object? sender, RoutedEventArgs e)
     {

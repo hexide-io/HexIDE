@@ -167,4 +167,142 @@ public sealed class ChatApplyAndNewTests : IDisposable
         await apply.WaitAsync(TimeSpan.FromSeconds(30), Token);
         _ = _editor.Received(1).TrySetContent("Form1", Block, "Orders");
     }
+
+    // ── New ──────────────────────────────────────────────────────────────────
+
+    [AvaloniaFact]
+    public async Task New_SendsNothingOfTheOldConversation_AndKeepsItInAFileOfItsOwn()
+    {
+        var chat = Chat();
+        await Say(chat, "remember swordfish");
+
+        await chat.NewChatAsync();
+        chat.Messages.Should().BeEmpty();
+        chat.SessionLog.Should().BeEmpty();
+        await Say(chat, "hello");
+
+        _service.Said().Should().Equal("hello");
+        File.ReadAllText(KeptFiles().Should().ContainSingle().Subject).Should().Contain("swordfish");
+    }
+
+    [AvaloniaFact]
+    public async Task New_LeavesTheOldConversationOutOfTheNextStart()
+    {
+        var chat = Chat();
+        await Say(chat, "remember swordfish");
+        await chat.NewChatAsync();
+
+        Chat().Messages.Should().BeEmpty("nothing was said since");
+
+        await Say(chat, "hello");
+        var next = Chat();
+        next.SessionLog.Should().NotContain(m => m.Content.Contains("swordfish"));
+        await Say(next, "again");
+        _service.Said().Should().Equal("hello", "answer", "again");
+    }
+
+    [AvaloniaFact]
+    public async Task New_ForgetsTheSummaryOfEarlierConversation()
+    {
+        File.WriteAllText(Path.Combine(_directory, "chat-history.json"),
+            """{"compactionSummary":"we spoke of swordfish","log":[{"role":"user","content":"earlier"}]}""");
+        var chat = Chat();
+        await Say(chat, "first");
+        _service.Bodies[^1].ToJsonString().Should().Contain("swordfish", "the summary goes with the conversation it's of");
+
+        await chat.NewChatAsync();
+        await Say(chat, "hello");
+
+        _service.Bodies[^1].ToJsonString().Should().NotContain("swordfish");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task New_StopsAReplyOrASummaryOnItsWay_AndNothingOfItLandsInTheNewConversation(bool summary, bool breaks)
+    {
+        _service.BreakWhenStopped = breaks;
+        if (summary)
+        {
+            WriteSettings("""{"baseUrl":"http://localhost/v1","maxTurnsBeforeCompaction":2}""");
+            var session = new ChatSession();
+            for (var i = 0; i < 6; i++) session.Add(new ConversationMessage("user", "earlier"));
+            session.SaveTo(Path.Combine(_directory, "chat-history.json"));
+        }
+        _service.Hold = new TaskCompletionSource();
+        var chat = Chat();
+        chat.InputText = "remember swordfish";
+        var send = chat.SendAsync();
+        await _service.Asked.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        await chat.NewChatAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        send.IsCompleted.Should().BeTrue("New waits for the reply it stopped");
+        chat.IsResponding.Should().BeFalse();
+        chat.Messages.Should().BeEmpty();
+        chat.SessionLog.Should().BeEmpty();
+        chat.InputText.Should().BeEmpty("the old question isn't put back for the new conversation");
+        File.ReadAllText(KeptFiles().Should().ContainSingle().Subject).Should().Contain("swordfish");
+
+        _service.Hold = null;
+        await Say(chat, "hello");
+        _service.Said().Should().Equal("hello");
+    }
+
+    [AvaloniaFact]
+    public async Task New_WhileApplyAsks_WritesNothing_AndSaysNothingInTheNewConversation()
+    {
+        var chat = Chat();
+        await Say(chat, "first");
+        var apply = chat.ApplyToActiveFileAsync(Block);
+
+        await chat.NewChatAsync();
+        await apply.WaitAsync(TimeSpan.FromSeconds(30), Token);
+
+        _ = _editor.DidNotReceiveWithAnyArgs().TrySetContent(default!, default!, default);
+        chat.Messages.Should().BeEmpty();
+        chat.SessionLog.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task New_InAnEmptyConversation_LeavesNoFileBehind()
+    {
+        var chat = Chat();
+        await chat.NewChatAsync();
+        KeptFiles().Should().BeEmpty();
+    }
+
+    // ── settings, and a message that wasn't answered ─────────────────────────
+
+    [AvaloniaFact]
+    public async Task Send_ReadsTheSettingsWrittenSinceThePanelOpened()
+    {
+        WriteSettings("""{"baseUrl":"http://localhost/v1","modelId":"before"}""");
+        var chat = Chat();
+        WriteSettings("""{"baseUrl":"http://localhost/v1","modelId":"after"}""");
+
+        await Say(chat, "hello");
+
+        _service.Bodies[^1]["model"]!.GetValue<string>().Should().Be("after");
+    }
+
+    [AvaloniaFact]
+    public async Task AFailedSend_PutsTheMessageBackInTheBox_AndSendingItAgainSaysItOnce()
+    {
+        _service.Fail = true;
+        var chat = Chat();
+
+        await Say(chat, "why does it stop?");
+
+        chat.InputText.Should().Be("why does it stop?");
+        chat.Messages.Last().IsError.Should().BeTrue();
+        chat.Messages.Should().NotContain(m => m.IsUser);
+        chat.SessionLog.Should().BeEmpty();
+
+        _service.Fail = false;
+        await chat.SendAsync().WaitAsync(TimeSpan.FromSeconds(30), Token);
+        _service.Said().Should().Equal("why does it stop?");
+        chat.InputText.Should().BeEmpty();
+    }
 }

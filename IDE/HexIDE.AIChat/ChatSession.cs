@@ -23,6 +23,18 @@ public sealed class ChatSession
         _window.Add(message);
     }
 
+    /// <summary>
+    /// Takes back <paramref name="message"/> if it's still the last one, so that sending it again doesn't say it twice.
+    /// </summary>
+    public bool TakeBack(ConversationMessage message)
+    {
+        if (_log.Count == 0 || !ReferenceEquals(_log[^1], message) || _window.Count == 0 || !ReferenceEquals(_window[^1], message))
+            return false;
+        _log.RemoveAt(_log.Count - 1);
+        _window.RemoveAt(_window.Count - 1);
+        return true;
+    }
+
     public bool NeedsCompaction(int threshold) =>
         _window.Count(m => m.Role is "user" or "assistant") >= threshold;
 

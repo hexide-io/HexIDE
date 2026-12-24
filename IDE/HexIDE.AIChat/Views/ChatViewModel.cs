@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -20,7 +21,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     internal const string EgressNoticeVersion = "server-chat-tools";
 
     private readonly IHexIdeHost _host;
-    private readonly ChatSession _session;
+    private ChatSession _session;
     private ChatSettings _settings;
     private readonly ChatClient _client;
     private readonly IdeToolExecutor _tools;
@@ -30,6 +31,9 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     private string _inputText = string.Empty;
     private bool _isResponding;
     private CancellationTokenSource? _responseCancellation;
+
+    /// <summary>Completes when the response under way has ended, whatever way it did. Null while there's none.</summary>
+    private TaskCompletionSource? _responseEnded;
     private bool _reloadSettingsPending;
     private bool _egressNoticeShown;
     /// <summary>The notice version and host the person chose Send for this session (#4230), as <see cref="EgressKey"/>.</summary>
@@ -115,6 +119,9 @@ public sealed class ChatViewModel : INotifyPropertyChanged
         var text = InputText.Trim();
         if (string.IsNullOrEmpty(text) || IsResponding) return;
 
+        // The person may have just written the file, as the refusal below asks them to (#8344).
+        ReloadSettings();
+
         // Loopback as the URI resolves it (localhost and all of 127.0.0.0/8 and ::1), as OpenAiClient already decides.
         var localEndpoint = Uri.TryCreate(_settings.BaseUrl, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback;
         if (!localEndpoint && string.IsNullOrWhiteSpace(_settings.ResolveApiKey()))
@@ -144,6 +151,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
 
         using var cancellation = new CancellationTokenSource();
         _responseCancellation = cancellation;
+        var ended = _responseEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         InputText   = string.Empty;
         IsResponding = true;
 
@@ -151,7 +159,8 @@ public sealed class ChatViewModel : INotifyPropertyChanged
 
         var userMsg = new ConversationMessage("user", text);
         _session.Add(userMsg);
-        Messages.Add(new ChatMessageViewModel("user", text));
+        var userBubble = new ChatMessageViewModel("user", text);
+        Messages.Add(userBubble);
 
         try
         {
@@ -169,14 +178,24 @@ public sealed class ChatViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            var partial = _activeStream is { RawContent.Length: > 0 };
             ShowError(ex);
+            // Unanswered, so the message goes back in the box, to send again or to change (#8344). It stays in the
+            // transcript too when part of a reply stands under it.
+            if (!cancellation.IsCancellationRequested && _session.TakeBack(userMsg))
+            {
+                if (!partial) Messages.Remove(userBubble);
+                if (InputText.Length == 0) InputText = text;
+            }
         }
         finally
         {
             FlushHeldNotes();
             _session.SaveTo(_historyPath);
             _responseCancellation = null;
+            _responseEnded = null;
             IsResponding = false;
+            ended.SetResult();
         }
     }
 
@@ -208,12 +227,44 @@ public sealed class ChatViewModel : INotifyPropertyChanged
 
     public void Stop() => _responseCancellation?.Cancel();
 
-    public void NewChat()
+    /// <summary>
+    /// Starts a new conversation. Nothing of the one before it is sent or shown again: a reply or a summary on its way
+    /// is stopped first, and what it had come to is kept with the old conversation, in a file of its own (#8343).
+    /// </summary>
+    public async Task NewChatAsync()
     {
-        _session.SaveTo(_historyPath);
+        while (_responseEnded is { } ended)
+        {
+            Stop();
+            await ended.Task;
+        }
+
+        FlushHeldNotes();
+        if (_session.Log.Count > 0) KeepConversation();
+        _session = new ChatSession();
+        // After the switch, so an Apply left unanswered finds its conversation gone and says nothing in this one.
+        foreach (var question in Messages.Where(m => m.IsApproval).ToList()) question.Reject();
         Messages.Clear();
         _pendingEgress = null;
         _pendingEgressFor = null;
+    }
+
+    /// <summary>
+    /// Moves the conversation to a file of its own beside the history file, which nothing reads back. With the history
+    /// file gone, the next start finds none to load.
+    /// </summary>
+    private void KeepConversation()
+    {
+        _session.SaveTo(_historyPath);
+        var kept = Path.Combine(_settingsDir,
+            string.Create(CultureInfo.InvariantCulture, $"chat-history-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.json"));
+        try { File.Move(_historyPath, kept); }
+        catch
+        {
+            // The file can't be moved, so it's copied, and an empty one takes its place.
+            _session.SaveTo(kept);
+            new ChatSession().SaveTo(_historyPath);
+        }
     }
 
     /// <summary>
@@ -241,6 +292,8 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     /// </remarks>
     public async Task ApplyToActiveFileAsync(string code)
     {
+        // New may start another conversation while the question waits. This block and what comes of it belong to this one.
+        var session = _session;
         AddinDocument? doc = null;
         (string, string, string?)? asking = null;
         try
@@ -262,7 +315,9 @@ public sealed class ChatViewModel : INotifyPropertyChanged
                 var question = new ChatMessageViewModel("assistant",
                     ChatStrings.Format("Str.AIChat.AllowReplace", doc.FileName), isApproval: true);
                 Messages.Add(question);
-                if (!await question.Decision)
+                var yes = await question.Decision;
+                if (!ReferenceEquals(session, _session)) return;
+                if (!yes)
                 {
                     TellAssistant($"The developer was asked whether to apply a code block from this chat to {Describe(doc)}, "
                                   + "and said no, so nothing was written.");
@@ -270,6 +325,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
                 }
 
                 var now = await _host.Editor.TryGetDocument(doc.FileName, doc.Project);
+                if (!ReferenceEquals(session, _session)) return;
                 if (now.Document is not { } current)
                 {
                     Messages.Add(new ChatMessageViewModel("assistant",
@@ -283,6 +339,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
             }
 
             var result = await _host.Editor.TrySetContent(doc.FileName, code, doc.Project);
+            if (!ReferenceEquals(session, _session)) return;
             Messages.Add(result.Succeeded
                 ? new ChatMessageViewModel("assistant", ChatStrings.Format("Str.AIChat.Applied", doc.FileName), isStatusLine: true)
                 : new ChatMessageViewModel("assistant", ChatStrings.Format("Str.AIChat.NotAppliedTo", doc.FileName, result.Reason ?? string.Empty), isError: true));
@@ -294,6 +351,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
+            if (!ReferenceEquals(session, _session)) return;
             Messages.Add(new ChatMessageViewModel("assistant", ChatStrings.Format("Str.AIChat.NotApplied", ex.Message), isError: true));
             if (doc is not null)
                 TellAssistant($"The developer applied a code block from this chat to {Describe(doc)}, and it failed, "
