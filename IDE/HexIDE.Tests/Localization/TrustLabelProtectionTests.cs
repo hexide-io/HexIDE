@@ -97,9 +97,9 @@ public sealed class TrustLabelProtectionTests : IDisposable
     [Fact]
     public void A_profile_override_of_any_other_key_still_applies()
     {
-        var service = new LocalizationService(Profile(new() { ["de"] = new() { ["Str.Dialog.TrustChain.Publisher"] = "Herausgeberin" } }));
+        var service = new LocalizationService(Profile(new() { ["de"] = new() { ["Str.Menu.File"] = "Akte" } }));
 
-        service.GetStringFrom("de", "Str.Dialog.TrustChain.Publisher").Should().Be("Herausgeberin");
+        service.GetStringFrom("de", "Str.Menu.File").Should().Be("Akte");
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class TrustLabelProtectionTests : IDisposable
             row.IsProtectedFromProfiles.Should().BeTrue(key);
         }
 
-        new TranslationRowViewModel("Str.Options.Addin.Activate").IsProtectedFromProfiles.Should().BeFalse();
+        new TranslationRowViewModel("Str.Menu.File.Open").IsProtectedFromProfiles.Should().BeFalse();
     }
 
     [Fact]

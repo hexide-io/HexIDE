@@ -349,31 +349,29 @@ public sealed class LocalizationService : ILocalizationService
             map[key] = shipped;
         }
 
-        // A profile may not change what tells a person whether to trust an add-in; the user's own translation may (#4121).
-        foreach (var key in BrandText.TrustVerdictKeys)
+        // What a profile may not change, MergeProfileOverrides left out. Said here, for each text that reads differently for it.
+        foreach (var layer in new[] { language, NeutralLanguageOf(language) }.Distinct())
         {
-            if (OverrideSources(key, language, includeUser: false) is not { Count: > 0 } sources)
-                continue;
-
-            var expected = UserOverride(key, language) ?? Shipped(key, language);
-            if (map.TryGetValue(key, out var current) && current == expected)
-                continue;
-
-            Log.Warning("LocalizationService: An override of {Key} for '{Language}' from {Sources} was ignored: {Reason}",
-                key, language, string.Join(", ", sources), "a profile can't change what says whether to trust an add-in");
-            map[key] = expected;
+            foreach (var (key, text) in _profileStrings.GetValueOrDefault(layer) ?? [])
+            {
+                if (BrandText.KeptFromProfiles(key) && UserOverride(key, language) is null
+                    && map.TryGetValue(key, out var current) && current != text)
+                    Log.Warning("LocalizationService: An override of {Key} for '{Language}' from {Sources} was ignored: {Reason}",
+                        key, language, $"profile '{_profileId}' ({layer})",
+                        "a profile can't change HexIDE's own questions, or what says whether to trust an add-in");
+            }
         }
     }
 
     /// <summary>Each override tier that supplies <paramref name="key"/> for <paramref name="language"/>, by name.</summary>
-    private List<string>? OverrideSources(string key, string language, bool includeUser = true)
+    private List<string>? OverrideSources(string key, string language)
     {
         List<string>? sources = null;
         foreach (var layer in new[] { language, NeutralLanguageOf(language) }.Distinct())
         {
             if (_profileStrings.TryGetValue(layer, out var profile) && profile.ContainsKey(key))
                 (sources ??= []).Add($"profile '{_profileId}' ({layer})");
-            if (includeUser && _userTranslations?.GetOverrides(layer)?.ContainsKey(key) == true)
+            if (_userTranslations?.GetOverrides(layer)?.ContainsKey(key) == true)
                 (sources ??= []).Add($"the user's translations ({layer})");
         }
 
@@ -501,7 +499,8 @@ public sealed class LocalizationService : ILocalizationService
             return false;
         var english = English;
         foreach (var (key, value) in strings)
-            if (english.ContainsKey(key) && UserTranslationsService.PreservesPlaceholders(english, key, value))
+            if (english.ContainsKey(key) && !BrandText.KeptFromProfiles(key)
+                && UserTranslationsService.PreservesPlaceholders(english, key, value))
                 into[key] = value;
         return true;
     }
