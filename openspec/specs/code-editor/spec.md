@@ -394,6 +394,15 @@ the procedure list, SHALL still win.
 - **WHEN** the code window of a standard module whose header is its `Attribute VB_Name` line alone opens
 - **THEN** that line is shown greyed out and cannot be edited, and is not folded
 
+#### Scenario: Typing or pasting over a selection of the header alone
+- **GIVEN** a module with no code yet, or a selection from inside the header to its end
+- **WHEN** the developer selects everything and types or pastes
+- **THEN** the header is unchanged and the text goes in after it, with the caret at its end
+
+#### Scenario: Typing straight after redoing a deletion
+- **WHEN** the developer cuts or deletes a selection, undoes that, redoes it, and then types, pastes, or presses Delete or Backspace
+- **THEN** the edit is made where the caret is, as it would be with nothing selected
+
 #### Scenario: Reformatting after expanding the header
 - **GIVEN** a developer who has expanded a class's header
 - **WHEN** the document is formatted
