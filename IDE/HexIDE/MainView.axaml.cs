@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using TextEditor = AvaloniaEdit.TextEditor;
 using Dock.Model.Core;
 using Dock.Model.Controls;
+using Dock.Model.Mvvm.Controls;
 using HexIDE.Forms.Views;
 using HexIDE.Forms.ViewModels;
 using HexIDE.VisualDesigner;
@@ -84,6 +85,7 @@ public partial class MainView : UserControl
             if (_focusOwner != null)
             {
                 _focusOwner.KeyboardFocusRequested -= FocusDockable;
+                _focusOwner.RunFocusReturning -= ReturnFocusWhenActive;
                 _focusOwner.PauseFocusRequested -= FocusPausedIde;
                 _focusOwner.DesignersSuspending -= FocusBeforeDesignerSuspension;
             }
@@ -91,11 +93,20 @@ public partial class MainView : UserControl
             if (_focusOwner != null)
             {
                 _focusOwner.KeyboardFocusRequested += FocusDockable;
+                _focusOwner.RunFocusReturning += ReturnFocusWhenActive;
                 _focusOwner.PauseFocusRequested += FocusPausedIde;
                 _focusOwner.DesignersSuspending += FocusBeforeDesignerSuspension;
             }
         };
         LayoutUpdated += (_, _) => TryFocusDockable();
+        AddHandler(GotFocusEvent, RememberWhoHasTheKeyboard, handledEventsToo: true);
+        // A run that ends from its error box ends while the box still holds this window, which can't take the keyboard until it's
+        // let go, and no layout follows that (#8308).
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsEffectivelyEnabledProperty && IsEffectivelyEnabled)
+                Dispatcher.UIThread.Post(TryFocusDockable, DispatcherPriority.Background);
+        };
         // The presenter is created before Opening; keep its source live while the handler fills it.
         ((MenuFlyout)AddProjectButton.Flyout!).ItemsSource = _projectItems;
         // The automation pipe's section (#6844), in every build, hidden unless the launch opted in with --automation.
@@ -137,7 +148,10 @@ public partial class MainView : UserControl
     {
         if (TopLevel.GetTopLevel(this) is not Window window) return;
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Activate();
+        // A box over the IDE comes forward in its place. Windows brings a disabled window to the front but gives it no keyboard,
+        // so the box lost Esc and Enter to a window that couldn't have them (#8308).
+        var front = WindowManager.TopDialogOver(window);
+        if (front.IsEnabled) front.Activate();
     }
 
     private void PresentRestoredWindows()
@@ -154,6 +168,16 @@ public partial class MainView : UserControl
     private MainViewViewModel? _focusOwner;
     private IDockable? _pendingFocus;
     private int _focusRequest;
+    private bool _pendingOnlyIfLost;
+    private Tool? _keyboardTool;
+
+    // VB6 gives the keyboard back to the Immediate or the Project window after a run, and from any other tool to the window in
+    // front (measured, #8308).
+    private void RememberWhoHasTheKeyboard(object? sender, FocusChangedEventArgs e)
+    {
+        var pane = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<UserControl>().FirstOrDefault(c => c.DataContext is IDockable);
+        if (pane is not null) _keyboardTool = pane.DataContext is ImmediateToolViewModel or ProjectToolViewModel ? (Tool)pane.DataContext : null;
+    }
 
     private void FocusBeforeDesignerSuspension()
     {
@@ -207,10 +231,41 @@ public partial class MainView : UserControl
             ? dockable : null);
     }
 
+    /// <summary>
+    /// Gives the keyboard back after a run, unless something in this window has it (#8308). This view holding it for the run
+    /// (<see cref="HoldFocus"/>) counts as nothing having it. Only once this window is the active one, since until then nothing
+    /// is reported to have it.
+    /// </summary>
+    private void ReturnFocusWhenActive()
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window) return;
+        if (window.IsActive) ReturnFocus(window, EventArgs.Empty);
+        else
+        {
+            window.Activated -= ReturnFocus;
+            window.Activated += ReturnFocus;
+        }
+    }
+
+    private void ReturnFocus(object? sender, EventArgs e)
+    {
+        if (sender is Window window) window.Activated -= ReturnFocus;
+        var request = ++_focusRequest;
+        // Dock settles which tab is in front once the designers are back, so it's asked after that.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (request != _focusRequest) return;
+            _pendingFocus = _keyboardTool is { } tool && _focusOwner?.IsToolInLayout(tool) == true ? tool : _focusOwner?.FrontTab;
+            _pendingOnlyIfLost = true;
+            TryFocusDockable();
+        }, DispatcherPriority.Background);
+    }
+
     private void QueueDockableFocus(IDockable? dockable)
     {
         var request = ++_focusRequest;
         _pendingFocus = dockable;
+        _pendingOnlyIfLost = false;
         // Existing panes need no layout; new content is picked up by LayoutUpdated when Dock creates it.
         Dispatcher.UIThread.Post(() =>
         {
@@ -221,6 +276,20 @@ public partial class MainView : UserControl
     private void TryFocusDockable()
     {
         if (_pendingFocus is not { } dockable) return;
+        if (_pendingOnlyIfLost && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
+            && !ReferenceEquals(focused, this))
+        {
+            // The request outlives a menu, which gives the focus back when it closes, to nothing if there was nothing, and
+            // another window: what's reported here can be the button of an error box that opened as the run ended.
+            if (ReferenceEquals(TopLevel.GetTopLevel(focused), TopLevel.GetTopLevel(this))
+                && !focused.GetSelfAndVisualAncestors().Any(v => v is MenuItem or MenuBase))
+            {
+                _pendingFocus = null;
+                ShowAsActive(focused.GetSelfAndVisualAncestors().OfType<UserControl>().Select(v => v.DataContext)
+                    .OfType<IDockable>().FirstOrDefault());
+            }
+            return;
+        }
         var view = this.GetVisualDescendants().OfType<UserControl>()
             .FirstOrDefault(c => ReferenceEquals(c.DataContext, dockable) && c.IsEffectivelyVisible);
         if (view == null) return;
@@ -228,6 +297,7 @@ public partial class MainView : UserControl
         Control? input = view switch
         {
             CodeEditorView code => code.ActiveTextArea,
+            FormEditView designer when _pendingOnlyIfLost => designer.FormContainer,
             ImmediateToolView => children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
             ProjectToolView => children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
                 ?? children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsEffectivelyVisible),
@@ -239,7 +309,15 @@ public partial class MainView : UserControl
         };
         // Reactivation focuses the content itself; fresh opens retain their existing focus policy (#3393).
         if (ReferenceEquals(input, view)) view.Focusable = true;
-        if (input?.Focus() == true) _pendingFocus = null;
+        if (input?.Focus() != true) return;
+        _pendingFocus = null;
+        if (_pendingOnlyIfLost) ShowAsActive(dockable);
+
+        // After a run, the pane that shows as the active one is the one with the keyboard, not the last tool put back.
+        static void ShowAsActive(IDockable? pane)
+        {
+            if (pane?.Owner is IDock owner) pane.Factory?.SetFocusedDockable(owner, pane);
+        }
     }
 
     private void ProjectFlyoutOpening(object? sender, EventArgs e)
