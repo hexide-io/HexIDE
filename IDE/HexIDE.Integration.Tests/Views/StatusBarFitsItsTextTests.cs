@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -14,6 +15,8 @@ using AwesomeAssertions.Execution;
 using HexIDE.Automation;
 using HexIDE.Integration.Tests.Automation;
 using HexIDE.Keymaps;
+using HexIDE.Addins;
+using HexIDE.Automation.Pipe;
 using HexIDE.Localization;
 
 namespace HexIDE.Integration.Tests.Views;
@@ -135,6 +138,95 @@ public class StatusBarFitsItsTextTests
             if (showAutomation) AutomationServerStatus.Current.Reset();
 #endif
             window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, AutomationEndpoint.DefaultSession)]
+    [InlineData(false, "run-notices")]
+    public void Each_F5_notice_fits_at_800_DIPs_in_every_shipped_pack(bool debugIndicator, string? pipeSession)
+    {
+        var window = new Window { Width = 800, Height = 600 };
+        window.SetRenderScaling(1.5);
+        var automation = AutomationServerStatus.Current;
+        try
+        {
+            ToolbarAutomationNameTests.ShowMainView(window);
+            // Without the dock's view model, the main panel sizes to the toolbars. Give the status bar the full client width.
+            ((Panel)((MainView)window.Content!).Content!).HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            if (debugIndicator)
+                automation.Listening(5140, "run-notices", "");
+
+            var statusBar = window.GetVisualDescendants().OfType<Control>()
+                .Single(c => Avalonia.Automation.AutomationProperties.GetAutomationId(c) == "StatusBar");
+            var panel = (DockPanel)statusBar.GetVisualChildren().Single();
+            var pipe = panel.Children.OfType<AutomationPipeSection>().Single();
+            if (pipeSession is not null)
+            {
+                // Measure the real section with a listening launch's state, without claiming a shared pipe name.
+                var launch = new AutomationLaunch(new AutomationGrants(RegistrationGrants.All, _ => { }));
+                const BindingFlags properties = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(AutomationLaunch).GetProperty(nameof(AutomationLaunch.State), properties)!
+                    .SetValue(launch, AutomationLaunchState.Listening);
+                typeof(AutomationLaunch).GetProperty(nameof(AutomationLaunch.Session), properties)!
+                    .SetValue(launch, pipeSession);
+                var section = new AutomationPipeSection(launch);
+                DockPanel.SetDock(section, DockPanel.GetDock(pipe));
+                panel.Children[panel.Children.IndexOf(pipe)] = section;
+                pipe = section;
+            }
+            Dispatcher.UIThread.RunJobs();
+
+            window.ClientSize.Width.Should().Be(800);
+            window.RenderScaling.Should().Be(1.5);
+            statusBar.Bounds.Width.Should().BeApproximately(800, 1);
+            statusBar.GetVisualDescendants().OfType<AutomationStatusSection>().Single()
+                .IsEffectivelyVisible.Should().Be(debugIndicator);
+            pipe.IsEffectivelyVisible.Should().Be(pipeSession is not null);
+            var message = panel.Children[^1].GetVisualDescendants().OfType<TextBlock>().Single();
+            var insert = panel.Children[0].GetVisualDescendants().OfType<TextBlock>().Single();
+            var position = panel.Children[1].GetVisualDescendants().OfType<TextBlock>().Single();
+            var localization = new LocalizationService();
+            var clipped = new List<string>();
+            var ids = LanguageManifest.Packs.Select(p => p.Id)
+                .Concat(LanguageManifest.Regions.Values.SelectMany(regions => regions.Select(r => r.Id)));
+            foreach (var id in ids)
+            {
+                localization.TryResolveMap(id, out var strings, out var direction).Should().BeTrue(id);
+                window.FlowDirection = direction == "rtl" ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                insert.Text = strings["Str.StatusBar.Insert"];
+                position.Text = string.Format(strings["Str.StatusBar.LineColumn"], 999, 99);
+                window.Resources["Str.StatusBar.Automation.TextSession"] = strings["Str.StatusBar.Automation.TextSession"];
+                if (pipeSession is not null)
+                {
+                    var caption = strings["Str.StatusBar.Automation.PipeText"];
+                    window.Resources["Str.StatusBar.Automation.PipeText"] = caption;
+                    pipe.Shown.Should().Be(string.Format(caption, pipeSession), id);
+                }
+                foreach (var (key, argument) in new[] { ("ProfileRunnerUnavailable", "probe.missing/Gone"), ("Default", "Debug") })
+                {
+                    message.Text = string.Format(strings["Str.Debug.RunWith." + key], argument);
+                    message.Text.Should().Contain(argument);
+                    Dispatcher.UIThread.RunJobs();
+                    var probe = new TextBlock
+                    {
+                        Text = message.Text, FontSize = message.FontSize, FontFamily = message.FontFamily,
+                        FlowDirection = message.FlowDirection,
+                    };
+                    probe.Measure(Size.Infinity);
+                    if (message.Bounds.Width < probe.DesiredSize.Width - 0.5)
+                        clipped.Add($"{id} {key}: {probe.DesiredSize.Width:0.0} DIPs in {message.Bounds.Width:0.0} DIPs");
+                }
+            }
+
+            string.Join(Environment.NewLine, clipped).Should().BeEmpty("each F5 notice must fit on its own (#7706)");
+        }
+        finally
+        {
+            window.Close();
+            automation.Reset();
         }
     }
 }
