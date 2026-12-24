@@ -2348,7 +2348,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             if (subName is null || objectName is null || eventName is null)
                 eventBus.Publish(new NavigateToDeclarationsEvent(formDefinition!));
             else
-                eventBus.Publish(new CreateOrNavigateToSubEvent(formDefinition!, subName, objectName, eventName));
+                eventBus.Publish(new CreateOrNavigateToSubEvent(formDefinition!, subName, objectName, eventName, firstThereIs: true));
         }), TimeSpan.FromMilliseconds(16));
     }
 }

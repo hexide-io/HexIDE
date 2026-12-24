@@ -45,6 +45,7 @@ public partial class FormEditView : UserControl
             Avalonia.Interactivity.RoutingStrategies.Tunnel);
         FormContainer.AddHandler(PointerMovedEvent, OnFormPointerMoved);
         FormContainer.AddHandler(PointerReleasedEvent, OnFormPointerReleased);
+        FormContainer.AddHandler(DoubleTappedEvent, OnFrameDoubleTapped);
     }
 
     // A control's context menu is IDE chrome, but it opens from inside the ThemeVariantScope that keeps the form's canvas
@@ -373,6 +374,14 @@ public partial class FormEditView : UserControl
 
         rootVm.RequestControlDoubleClickCode(vm);
         e.Handled = true;
+    }
+
+    // OnFormPressed captures the pointer to the frame, and a double tap is raised on whatever holds the pointer, so the one a
+    // person makes on the form's face starts here, outside it (#8356). The caption is the frame's too, and opens nothing in VB6.
+    private void OnFrameDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (new Rect(GridPatternBorder.Bounds.Size).Contains(e.GetPosition(GridPatternBorder)))
+            OnFormDoubleTapped(sender, e);
     }
 
     private void OnFormDoubleTapped(object? sender, TappedEventArgs e)
