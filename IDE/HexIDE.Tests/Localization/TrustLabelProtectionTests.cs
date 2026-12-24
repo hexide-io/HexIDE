@@ -229,6 +229,28 @@ public sealed class TrustLabelProtectionTests : IDisposable
             && m.Contains("whether to trust an add-in", StringComparison.Ordinal));
     }
 
+    // The Translation Editor asks for every text by language as the IDE starts, and each time all of them are worked out.
+    [Fact]
+    public void What_a_profile_may_not_change_is_logged_once_for_each_language_however_often_texts_are_read()
+    {
+        string[] kept = [.. BrandText.TrustVerdictKeys.Take(8)];
+        var texts = kept.Append("Str.Menu.File").ToDictionary(key => key, RelabelFor);
+        using var log = new CapturedLog();
+
+        var service = new LocalizationService(Profile(new() { ["en"] = texts, ["fr"] = texts }));
+        for (var i = 0; i < 200; i++)
+        {
+            service.GetStringFrom("en", "Str.Menu.File").Should().Be(texts["Str.Menu.File"]);
+            service.GetStringFrom("fr-CA", kept[i % kept.Length]).Should().NotBe(texts[kept[i % kept.Length]]);
+        }
+
+        var said = log.Messages.Where(message => message.Contains("whether to trust an add-in", StringComparison.Ordinal)).ToList();
+        said.Should().HaveCount(2).And.AllSatisfy(message => message.Should().Contain("8 text(s)").And.Contain(kept[0]).And.NotContain(kept[7]));
+        said.Should().ContainSingle(message => message.Contains("profile 'custom' (en)", StringComparison.Ordinal))
+            .And.ContainSingle(message => message.Contains("profile 'custom' (fr)", StringComparison.Ordinal));
+        log.Messages.Should().HaveCountLessThan(10);
+    }
+
     [Fact]
     public void Nothing_is_refused_or_logged_when_the_users_translation_wins_anyway()
     {

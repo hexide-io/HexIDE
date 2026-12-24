@@ -62,7 +62,9 @@ public sealed class LocalizationService : ILocalizationService
     // tests still construct without it; when present, an override change live-re-applies the active language.
     private readonly IUserTranslationsService? _userTranslations;
     private readonly DistributionIdentity _identity;
+    // Only what a profile may change: the constructor leaves out the rest.
     private readonly Dictionary<string, Dictionary<string, string>> _profileStrings = new(StringComparer.Ordinal);
+    private const int MostKeysNamed = 5;
     private string? _profileId;
 
     // The active pack's effective map, including profile and user overrides.
@@ -139,11 +141,22 @@ public sealed class LocalizationService : ILocalizationService
         {
             var pack = payload.Content.Deserialize(LocalizationJsonContext.Default.LanguagePackRecord)!;
             var strings = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (pack.Strings != null)
-                foreach (var (key, value) in pack.Strings)
-                    if (!string.IsNullOrWhiteSpace(value))
-                        strings[key] = value;
+            var kept = new List<string>();
+            foreach (var (key, value) in pack.Strings ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+                // Sorted here, once: every text is worked out again each time one is asked for by language.
+                if (!BrandText.KeptFromProfiles(key))
+                    strings[key] = value;
+                else if (UserOverride(key, id) is null)
+                    kept.Add(key);
+            }
             _profileStrings[id] = strings;
+            if (kept.Count > 0)
+                Log.Warning("LocalizationService: {Count} text(s) from {Source} were ignored: {Reason}. {Keys}", kept.Count,
+                    $"profile '{_profileId}' ({id})", "a profile can't change HexIDE's own questions, or what says whether to trust an add-in",
+                    string.Join(", ", kept.Take(MostKeysNamed)) + (kept.Count > MostKeysNamed ? ", …" : ""));
         }
     }
 
@@ -347,19 +360,6 @@ public sealed class LocalizationService : ILocalizationService
                     ? "HexIDE's credits can be added to, not replaced"
                     : "the lines naming HexIDE's signing keys can't be relabeled");
             map[key] = shipped;
-        }
-
-        // What a profile may not change, MergeProfileOverrides left out. Said here, for each text that reads differently for it.
-        foreach (var layer in new[] { language, NeutralLanguageOf(language) }.Distinct())
-        {
-            foreach (var (key, text) in _profileStrings.GetValueOrDefault(layer) ?? [])
-            {
-                if (BrandText.KeptFromProfiles(key) && UserOverride(key, language) is null
-                    && map.TryGetValue(key, out var current) && current != text)
-                    Log.Warning("LocalizationService: An override of {Key} for '{Language}' from {Sources} was ignored: {Reason}",
-                        key, language, $"profile '{_profileId}' ({layer})",
-                        "a profile can't change HexIDE's own questions, or what says whether to trust an add-in");
-            }
         }
     }
 
