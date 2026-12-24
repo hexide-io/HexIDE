@@ -609,6 +609,7 @@ added afterwards.
 - [Two controls of one name (2026-10-12, #854)](two-controls-of-one-name.md#two-controls-of-one-name-2026-10-12-854)
 - [A form-based game's runtime surface (2026-10-12)](a-form-based-games-runtime-surface.md#a-form-based-games-runtime-surface-2026-10-12)
 - [A form as an object: its names, its lifecycle and its predeclared instance (2026-10-14, #822)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance-2026-10-14-822)
+- [A form that goes while its variable holds one of its own controls (2026-12-24, #8378, `/make`, native and p-code, SP6)](a-form-as-an-object-its-names-its-lifecycle-and-its-predeclared-instance.md#a-form-that-goes-while-its-variable-holds-one-of-its-own-controls-2026-12-24-8378-make-native-and-p-code-sp6)
 - [Assigning to a control property (2026-10-12, #768)](assigning-to-a-control-property.md#assigning-to-a-control-property-2026-10-12-768)
 - [What a palette colour paints as (2026-11-21, #786, SP6)](assigning-to-a-control-property.md#what-a-palette-colour-paints-as-2026-11-21-786-sp6)
 - [Reading `Tag` back: a typed String early-bound, a Variant late-bound (2026-12-21, #7539, SP6)](assigning-to-a-control-property.md#reading-tag-back-a-typed-string-early-bound-a-variant-late-bound-2026-12-21-7539-sp6)
