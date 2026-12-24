@@ -2930,7 +2930,7 @@ its Drive SHALL read an empty string, and setting Drive SHALL raise 68. The meas
 
 - **WHEN** FileName assigns a valid folder and a different wildcard or semicolon pattern
 - **THEN** a relative folder resolves from the FileListBox's Path
-- **AND** PathChange runs before PatternChange, and the list holds filenames matching the new pattern
+- **AND** the folder, the pattern, the list and any selection are in place before PathChange runs, and PatternChange follows it
 
 #### Scenario: A program assigns a folder to FileName
 

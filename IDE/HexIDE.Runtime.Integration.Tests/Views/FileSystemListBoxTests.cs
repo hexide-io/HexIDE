@@ -355,6 +355,34 @@ public sealed class FileSystemListBoxTests : IDisposable
         printed.Should().Equal(expected);
     }
 
+    // What each handler finds, and what's left after them. VB6's answers, native code and p-code (SP6, 2026-12-24, #8002).
+    [AvaloniaTheory]
+    [InlineData("a.txt", "pattern a.txt|1|-1|; end a.txt|1|0|a.txt")]
+    [InlineData("a.txt;b.txt", "pattern a.txt;b.txt|2|-1|; end a.txt;b.txt|2|-1|")]
+    [InlineData("sub\\s.txt", "path s.txt|1|0|s.txt; pattern s.txt|1|0|s.txt; end s.txt|1|0|s.txt")]
+    [InlineData("sub\\*.txt", "path *.txt|1|-1|; pattern *.txt|1|-1|; end *.txt|1|-1|")]
+    [InlineData("sub", "path *.*|1|-1|; end *.*|1|-1|")]
+    [InlineData("sub;alt", "path *.*|2|-1|; end *.*|2|-1|")]
+    [InlineData("sub;alt\\z.txt", "path z.txt|1|-1|; pattern z.txt|1|-1|; end z.txt|1|-1|")]
+    [InlineData("sub;zzz", "pattern sub;zzz|0|-1|; end sub;zzz|0|-1|")]
+    public async Task A_FileName_is_in_place_before_the_handlers_run(string assigned, string expected)
+    {
+        var folder = Path.Combine(root, "d");
+        Directory.CreateDirectory(Path.Combine(folder, "sub;alt"));
+        File.WriteAllText(Path.Combine(folder, "sub;alt", "z.txt"), "");
+        File.WriteAllText(Path.Combine(folder, "sub;alt", "q.dat"), "");
+
+        var printed = await Run($"""
+            File1.Path = "{folder}"
+            Recording = True
+            File1.FileName = "{assigned}"
+            See "end"
+            Debug.Print Seen
+            """, recordLoad: false, beforeLoad: $"ChDir \"{root}\"");
+
+        printed[^1].Should().Be(expected + "; ");
+    }
+
     [AvaloniaTheory]
     [InlineData("Dir", "dir {caseOther}|-1")]
     [InlineData("File", "path {caseOther}")]
@@ -690,6 +718,10 @@ public sealed class FileSystemListBoxTests : IDisposable
             End
             Attribute VB_Name = "Form1"
             Dim Recording As Boolean
+            Dim Seen As String
+            Private Sub See(raised As String)
+                If Recording Then Seen = Seen & raised & " " & File1.Pattern & "|" & File1.ListCount & "|" & File1.ListIndex & "|" & File1.FileName & "; "
+            End Sub
             Private Sub Form_Load()
                 Recording = {{(recordLoad ? "True" : "False")}}
                 {{load}}
@@ -710,9 +742,11 @@ public sealed class FileSystemListBoxTests : IDisposable
             End Sub
             Private Sub File1_PathChange({{fileEventArgs}})
                 If Recording Then Debug.Print "path " & File1.Path
+                See "path"
             End Sub
             Private Sub File1_PatternChange({{fileEventArgs}})
                 If Recording Then Debug.Print "pattern " & File1.Pattern
+                See "pattern"
             End Sub
             Private Sub Drive1_Change()
                 If Recording Then Debug.Print "drive " & Drive1.Drive

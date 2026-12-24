@@ -201,9 +201,11 @@ internal sealed class VBFileListBox : VBFileSystemListBox
     internal void SetPattern(string value)
     {
         value = value.TrimEnd(' ');
-        if (value.Length == 0 || value == Pattern)
+        if (value.Length == 0)
             return;
         CheckPattern(value);
+        if (value == Pattern)
+            return;
         ChangePattern(value, ReadNames(DirectoryPath, value, Hidden, SystemFiles));
     }
 
@@ -239,7 +241,8 @@ internal sealed class VBFileListBox : VBFileSystemListBox
         hostPath = root + hostPath[root.Length..].TrimEnd(Path.DirectorySeparatorChar);
         var name = Path.GetFileName(hostPath);
         CheckPattern(name);
-        var isPattern = name.IndexOfAny(['*', '?', ';']) >= 0;
+        // Any of these makes the last part a filter, a `;` in the folder's name included, unless it names a folder itself (measured).
+        var isPattern = value.IndexOfAny(['*', '?', ';']) >= 0;
         // Leave trailing dots and device names to their existing filter behavior (#8002).
         var filterOnly = name is not ("" or "." or "..") && (name.EndsWith('.') || !ConfinedPath.IsFileName(name));
 
@@ -260,9 +263,9 @@ internal sealed class VBFileListBox : VBFileSystemListBox
             throw new VBRunTimeException(VBStandardError.DeviceUnavailable);
         if (!Directory.Exists(directory))
             throw new VBRunTimeException(VBStandardError.PathNotFound);
-        if (!isPattern && !filterOnly && (name.Length == 0 || Directory.Exists(target)))
+        if (!filterOnly && (name.Length == 0 || name.IndexOfAny(['*', '?']) < 0 && Directory.Exists(target)))
         {
-            ApplyFileName(target, null, selectFile: false);
+            ApplyFileName(target, Pattern, selectFile: false);
             return;
         }
         if (!isPattern && !filterOnly && !File.Exists(target) && (windows || !ReadEntries(() => Directory.EnumerateFiles(directory)
@@ -271,30 +274,32 @@ internal sealed class VBFileListBox : VBFileSystemListBox
         ApplyFileName(directory, name, selectFile: !isPattern);
     }
 
-    private void ApplyFileName(string directory, string? pattern, bool selectFile)
+    // The folder, the filter, the list and the selection are all in place before PathChange runs, and a file that its handler adds isn't
+    // listed. Where only the filter changes, the file is selected after PatternChange (measured, #8002). Neither raises Click (#164).
+    private void ApplyFileName(string directory, string pattern, bool selectFile)
     {
-        var hidden = Hidden;
-        var system = SystemFiles;
-        var names = pattern is not null && pattern != Pattern ? ReadNames(directory, pattern, hidden, system) : null;
+        var filters = pattern != Pattern;
         if (directory != CurrentPath)
         {
-            ReadDirectory(directory);
-            SetResolvedDirectory(directory);
+            var names = ReadNames(directory, pattern, Hidden, SystemFiles);
+            Pattern = pattern;
+            SetResolvedDirectory(directory, notify: false);
+            ReplaceNames(names);
+            if (selectFile)
+                SelectName(pattern);
+            this.ExecuteSub(PathChanged);
+            if (filters)
+                this.ExecuteSub(FileListBoxComponentClass.PatternChangeEvent);
+            return;
         }
-        if (pattern is not null && pattern != Pattern)
-        {
-            // A PathChange handler can change the folder or the attributes before we apply the pattern.
-            if (names is null || directory != DirectoryPath || hidden != Hidden || system != SystemFiles)
-                names = ReadNames(DirectoryPath, pattern, Hidden, SystemFiles);
-            ChangePattern(pattern, names);
-        }
+        if (filters)
+            ChangePattern(pattern, ReadNames(directory, pattern, Hidden, SystemFiles));
         if (selectFile)
-        {
-            // FileName filters the list and selects an exact match, without a Click (#164).
-            var items = (string[])ItemsSource!;
-            SelectFromCode(Array.FindIndex(items, name => name.Equals(pattern, StringComparison.OrdinalIgnoreCase)));
-        }
+            SelectName(pattern);
     }
+
+    private void SelectName(string name) =>
+        SelectFromCode(Array.FindIndex((string[])ItemsSource!, listed => listed.Equals(name, StringComparison.OrdinalIgnoreCase)));
 
     internal void SetAttributes(bool hidden, bool system)
     {

@@ -133,7 +133,7 @@ guest, a change of drive couldn't be made.
 
 ### What FileName and Pattern take, and where a relative one goes (2026-12-24, #8002, `/make`, native and p-code, SP6)
 
-117 assignments, each starting afresh from `File1.Path = <folder>`, the pattern named, and `File1.ListIndex = 1`, which is
+117 assignments, 112 in the tables and five in the text after them, each starting afresh from `File1.Path = <folder>`, the pattern named, and `File1.ListIndex = 1`, which is
 `b.txt`. The folder is `d`, and its parent is the program's own folder and `CurDir`. The probe logs `Err`, `Path`, `Pattern`,
 `ListCount`, `ListIndex` and `FileName` after each, and the events in order. **Native code and p-code gave the same lines.** An error
 left all of them as they were, and raised no event.
@@ -287,7 +287,35 @@ The value after `a.txt` shown as `a.txt\0z` was `"a.txt" & Chr$(0) & "z"`.
 5. A value that names a folder moves `Path` there and leaves `Pattern` alone. The folder it's already in changes nothing.
 6. Otherwise the last part is a pattern if it holds `*`, `?` or `;`, and is taken without looking for a file. If it holds none, the file must be there, or it's error 53. A hidden file counts as there, though it isn't listed.
 7. A folder that isn't there is 76, and a drive that isn't there is 68.
-8. All of that is settled before anything changes. Then `Path` moves, with its `PathChange`, then `Pattern`, with its `PatternChange`, then the file is selected.
+8. All of that is settled before anything changes.
+9. Where the folder changes, `Path`, `Pattern`, the list and the selection are all in place before `PathChange` runs, and `PatternChange` follows it. Where only the
+   filter changes, `PatternChange` runs with nothing selected, and the file is selected after it.
+
+#### What the handlers find (the same day, a second probe, native and p-code alike)
+
+`d` now also holds a file `x;y.txt` and a folder `sub;alt`, with `z.txt` and `q.dat`. The list starts at `*.*`, and each cell is `Pattern`, `ListCount`, `ListIndex`, and `FileName` where there is one.
+
+| `FileName =` | in `PathChange` | in `PatternChange` | after |
+|---|---|---|---|
+| `sub;alt` | `*.*`, 2, -1 | none | `*.*`, 2, -1 |
+| `sub;alt\` | `*.*`, 2, -1 | none | `*.*`, 2, -1 |
+| `sub;alt\z.txt` | `z.txt`, 1, -1 | `z.txt`, 1, -1 | `z.txt`, 1, -1 |
+| `sub;alt\*.txt` | `*.txt`, 1, -1 | `*.txt`, 1, -1 | `*.txt`, 1, -1 |
+| `<folder>\d\sub;alt` | `*.*`, 2, -1 | none | `*.*`, 2, -1 |
+| `x;y.txt` | none | `x;y.txt`, 0, -1 | `x;y.txt`, 0, -1 |
+| `a.txt;b.txt` | none | `a.txt;b.txt`, 2, -1 | `a.txt;b.txt`, 2, -1 |
+| `sub;zzz` | none | `sub;zzz`, 0, -1 | `sub;zzz`, 0, -1 |
+| `a.txt` | none | `a.txt`, 1, -1 | `a.txt`, 1, 0, `a.txt` |
+| `sub\s.txt` | `s.txt`, 1, 0, `s.txt` | `s.txt`, 1, 0, `s.txt` | `s.txt`, 1, 0, `s.txt` |
+| `sub\*.txt` | `*.txt`, 1, -1 | `*.txt`, 1, -1 | `*.txt`, 1, -1 |
+| `sub` | `*.*`, 1, -1 | none | `*.*`, 1, -1 |
+| `<folder>\d\sub\*.txt`, its handler adding `new.txt` | `*.txt`, 1, -1 | `*.txt`, 1, -1 | `*.txt`, 1, -1 |
+| `<folder>\d\sub`, its handler adding `new.txt` | `*.*`, 1, -1 | none | `*.*`, 1, -1 |
+| `<folder>\d\sub\s.txt`, its handler adding `new.txt` | `s.txt`, 1, 0, `s.txt` | `s.txt`, 1, 0, `s.txt` | `s.txt`, 1, 0, `s.txt` |
+
+A file that the `PathChange` handler adds isn't listed, though the filter fits it. A `;` anywhere makes the last part a filter, so `sub;alt\z.txt` moves there and
+selects nothing. A folder whose own name has one is still a folder. **Overturned:** rule 9 was first written down here, from the order of the events alone, as the filter
+and the selection following `PathChange`.
 
 **Not measured:** where between an ordinary name and 255 letters `FileName` starts to refuse. The folder's own path was 26
 characters long.
@@ -295,4 +323,4 @@ characters long.
 **Names ending in a dot:** `FileName = "b.txt."` gave `Pattern` `b.txt.` and selected `b.txt`. `"sub."` moved `Path` to `d\sub.`, with
 the dot. `"con"` was 53.
 
-**In HexIDE** (#8002): the same for all 117 on Windows. On Linux and macOS a drive has no meaning, and a file name keeps its case.
+**In HexIDE** (#8002): the same on Windows, but for names that end in a dot, device names, and `C:` alone or before a relative name with another folder current on that drive. On Linux and macOS a drive has no meaning, and a file name keeps its case.
