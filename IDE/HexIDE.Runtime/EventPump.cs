@@ -466,6 +466,9 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
         arrival?.TrySetResult();
     }
 
+    /// <summary>How many runs of the handler called <paramref name="name"/> are under way, one inside another.</summary>
+    internal int Depth(string name) => running.GetValueOrDefault(name);
+
     private bool IsRunning(string name, object? scope) =>
         live.Any(w => ReferenceEquals(w.Scope, scope) && string.Equals(w.Name, name, StringComparison.OrdinalIgnoreCase));
 
