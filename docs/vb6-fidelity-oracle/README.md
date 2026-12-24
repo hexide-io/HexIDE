@@ -892,6 +892,7 @@ added afterwards.
 - [A TextBox's MaxLength: its range (2026-11-22, #5300, SP6)](a-textboxs-maxlength-and-locked.md#maxlengths-range-2026-11-22-5300-sp6)
 - [The reset prompt: which edits raise it, and which windows it holds (2026-10-22, #1329)](the-reset-prompt-which-edits-raise-it-and-which-windows-it-holds.md#the-reset-prompt-which-edits-raise-it-and-which-windows-it-holds-2026-10-22-1329)
 - [A form whose two names disagree (2026-10-22, #473)](a-form-whose-two-names-disagree.md#a-form-whose-two-names-disagree-2026-10-22-473)
+- [A control block with no lines in it (2026-12-24, #8275)](a-control-block-with-no-lines.md#a-control-block-with-no-lines-in-it-2026-12-24-8275-make-native-and-p-code-sp6)
 - [A quote inside a .frm string (2026-10-22, #218)](a-quote-inside-a-frm-string.md#a-quote-inside-a-frm-string-2026-10-22-218)
 - [A property named twice, and a measurement VB6 can't set, in a .frm (2026-11-16, #4096, design-time, IDE, SP6)](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm-2026-11-16-4096-design-time-ide-sp6)
 - [More texts a .frm line can hold: the Single rule tested, TabIndex in hex and an unquoted Tag (2026-11-21, #4988, `/make`, SP6)](more-texts-a-frm-line-can-hold.md#more-texts-a-frm-line-can-hold-the-single-rule-tested-tabindex-in-hex-and-an-unquoted-tag-2026-11-21-4988-make-sp6)
