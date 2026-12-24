@@ -604,4 +604,30 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     // Background, below input: so input the platform has delivered reaches its handlers, and queues, first.
     private static async Task YieldToInput() =>
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+
+    // How long the debugger's time slice waits behind input that never lets up before the program goes on.
+    private static readonly TimeSpan LongestSlice = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// Gives the UI thread up in the middle of a program's code, so that the IDE can be used while a loop runs (#8263).
+    /// </summary>
+    /// <remarks>
+    /// Not a <c>DoEvents</c>: a handler is still running, so an event that comes in here waits for it, as any other does.
+    /// <c>Task.Yield</c> doesn't do. The dispatcher runs its continuation ahead of input, so a loop that yields again and
+    /// again keeps every click and key out, Ctrl+Break too. Waiting at a background priority puts the program behind them.
+    /// </remarks>
+    internal static async Task TimeSlice()
+    {
+        // Code that isn't on a UI thread, as a module test's is, has no input to let in.
+        if (SynchronizationContext.Current is not AvaloniaSynchronizationContext)
+        {
+            await Task.Yield();
+            return;
+        }
+        var behindInput = Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+        using var waited = new CancellationTokenSource();
+        await Task.WhenAny(behindInput.GetTask(), Task.Delay(LongestSlice, waited.Token));
+        await waited.CancelAsync();
+        behindInput.Abort();
+    }
 }

@@ -30,6 +30,7 @@ public sealed class DebugController : IDebugGate
     public bool CanBreak { get; init; } = true;
 
     private const long YieldIntervalMs = 15;   // time-slice: yield the UI thread at least this often so Ctrl+Break lands
+    private const long LongestRunMs = 250;   // and never longer than this between two yields, however slow the last one was
 
     private readonly Dictionary<string, HashSet<int>> _breakpoints = new(StringComparer.OrdinalIgnoreCase);
     private bool _anyBreakpoints;
@@ -75,6 +76,7 @@ public sealed class DebugController : IDebugGate
     private TaskCompletionSource? _resumeGate;  // newcomers freeze here while Paused
 
     private long _lastYieldTick = Environment.TickCount64;
+    private long _runBeforeYieldMs;   // how long the program runs before the next yield, when the last one was slow
     private int _session;   // run generation; a walk parked from a prior session is killed when it resumes
 
     public DebugState State => _state;
@@ -320,12 +322,18 @@ public sealed class DebugController : IDebugGate
             }
         }
 
-        // Running path: time-slice a real yield so a queued Ctrl+Break (dispatched on the same UI thread) can run.
+        // Running path: give the thread up now and then, so that Ctrl+Break, the IDE's buttons and a repaint get in. They
+        // are what a loop with no DoEvents in it leaves waiting.
         if (YieldDue())
         {
-            _lastYieldTick = Environment.TickCount64;
             var session = _session;
-            await Task.Yield();
+            var began = System.Diagnostics.Stopwatch.GetTimestamp();
+            await EventPump.TimeSlice();
+            // The program then runs for at least twenty times as long as that took, so that a form that is slow to redraw
+            // costs it about a twentieth of its time, and not most of it. Break still gets in four times a second.
+            var waited = System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds;
+            _runBeforeYieldMs = (long)Math.Min(waited * 20, LongestRunMs);
+            _lastYieldTick = Environment.TickCount64;
             if (_isAborting || _session != session)
                 throw new StopExecutionSignal();
         }
@@ -447,7 +455,8 @@ public sealed class DebugController : IDebugGate
     /// </remarks>
     internal long? TimeSliceMs { get; set; } = YieldIntervalMs;
 
-    private bool YieldDue() => TimeSliceMs is { } slice && Environment.TickCount64 - _lastYieldTick > slice;
+    private bool YieldDue() => TimeSliceMs is { } slice
+        && Environment.TickCount64 - _lastYieldTick > (slice < 0 ? slice : Math.Max(slice, _runBeforeYieldMs));
 
     private bool CanResume()
     {
