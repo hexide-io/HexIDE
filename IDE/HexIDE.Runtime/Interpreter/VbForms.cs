@@ -43,7 +43,7 @@ public sealed class VbForms(BasicInterpreter interpreter) : ICSharpAsyncProxy
         var position = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value);
         var loaded = Loaded;
         return position >= 0 && position < loaded.Count
-            ? Vb6Value.NewObject(loaded[position])
+            ? Vb6Value.NewObject(loaded[position]).AsVariant()
             : throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
     }
 

@@ -65,7 +65,7 @@ Given a variable that holds the control, the variable is set. **`Me` can't be gi
 
 **`ReDim a(3)` with `a` given a variable `As Control` or `As TextBox`** is 13, and the variable keeps its control.
 
-**In parentheses, an object is its default member.** `P (c)` never gives `c` itself, whatever the parameter is: `a`, `ByVal a`, `a As Variant`, `a As Object`,
+**In parentheses, an object is its default member** ([every shape, and where it isn't](what-parentheses-give-of-an-object.md)). `P (c)` never gives `c` itself, whatever the parameter is: `a`, `ByVal a`, `a As Variant`, `a As Object`,
 `a As Impl`, `a As IHas`, an Optional one or a `ParamArray`.
 
 | `P (x)`, and `Call P((x))` | |
@@ -86,7 +86,6 @@ Without them the object goes in: `T New Impl`, `T GetC()`, and `I GetC()`, whose
 **The rule.** ByRef shares a variable. A control's name on its form, and `Me`, are values, and VB6 passes a copy of a value.
 
 **In HexIDE** each of these does what VB6 does, except that:
-- a control in parentheses, a form's `(Me)`, and an object in parentheses given to `Collection.Add` or in `b((c)) = 1`, are given as they are (#8155);
 - `ReDim` of a parameter that stands for a typed variable replaces it (#7913);
 - a `ParamArray` given `Me` takes it;
 - an object that only the call holds, given to a parameter that's then set to something else, goes when the call ends. VB6 lets it go at the `Set`.

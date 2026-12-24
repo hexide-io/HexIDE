@@ -46,6 +46,16 @@ row above is pinned in `TypedParameterTests`, with a second probe, native and p-
 | `x = 5` in a `ByVal x As String` parameter / `x = "0.5"` in `ByVal x As Date` | String "5" / Date 00:05:00 |
 | `x = "abc"` in a `ByVal x As Boolean` parameter, under Resume Next | 13, and `x` keeps True |
 
+**A parameter declared as an object** (2026-12-24, #8155, native and p-code, SP6). 45 calls, with `v` a Variant, `FV` a Function that hands back the Variant it was given,
+and `c` a Collection holding 5. The parameter was `As Object` and `As Class1`, ByVal and ByRef:
+
+| `v` | `BO v`, `BK v` | `RO (v)`, `RK (v)` | `BO FV(v)`, `RO FV(v)`, `RK FV(v)` |
+|---|---|---|---|
+| 5, "x", Empty, Null, `Array(1)` | 424 | 424 | 424 |
+| Nothing | runs, and is given Nothing | 91 | not asked |
+
+`BO c(1)`, `RO c(1)` and `RK c(1)` are 424 too. The procedure never starts. HexIDE ran it with the value until #8155.
+
 A numeric parameter given a String was read as 0: `Narrow` takes a String's number as 0, and only `CoerceOnStore`
 parses it. So `NI "12"` was 0 here, a wrong value #874's own table did not reach.
 

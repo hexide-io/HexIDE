@@ -164,6 +164,13 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     /// <summary>This value as a Variant's (see <see cref="HeldAsVariant"/>).</summary>
     public Vb6Value AsVariant() => new Vb6Value(Type, Value, false, DeclaredAs, heldAsVariant: true, stringBuffer: StringBuffer);
 
+    /// <summary>Whether this is an object, a control or one of the runtime's own, <c>Nothing</c> included.</summary>
+    internal bool IsObject => Type == ValueType.Object || Type == ValueType.Control || Type == ValueType.CSharpProxyObject;
+
+    /// <summary>This value as a late-bound call hands it back: a Variant's, whatever type its procedure declares.</summary>
+    internal Vb6Value FromLateCall() => string.Equals(DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+        ? AsVariant().ViewedAs(null) : AsVariant();
+
     /// <summary>
     /// The class or interface name this reference was READ THROUGH, for an object read out of a slot
     /// declared <c>As SomeClass</c>. Null for a Variant slot, a literal, and every non-object value.

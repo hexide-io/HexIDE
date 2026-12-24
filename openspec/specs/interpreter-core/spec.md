@@ -1659,12 +1659,18 @@ procedure puts in it SHALL be released when the call ends, by an error too.
 - **THEN** D's Class_Terminate runs before the caller's next statement
 
 ### Requirement: An object in parentheses SHALL be given as its default member
-An argument that is an object in parentheses SHALL be the value of its default member, whatever the parameter is. A class with none SHALL raise 438 at the call,
-and Nothing 91 (measured, native and p-code, #8106).
+An object in parentheses SHALL be the value of its default member, in an argument, whatever the parameter is, and anywhere else. A class with
+none SHALL raise 438, Nothing SHALL raise 91, and a form SHALL be its Controls. An object that a call, a late-bound member or a
+Collection hands back in a Variant SHALL be given as it is, and so SHALL a Variant's object to Set and Is (measured, native and p-code,
+#8106, #8155).
 
 #### Scenario: A class with no default member
 - **WHEN** `P (c)` runs, and c's class has no default member
 - **THEN** it raises 438, and P doesn't run
+
+#### Scenario: A control named on its form, and one from a Collection
+- **WHEN** `P (Text1)` and `P (list(1))` run, and list holds Text1
+- **THEN** P is given the text by the first, and the TextBox by the second
 
 ### Requirement: ReDim SHALL release what the variable held
 A ReDim that replaces a variable's value SHALL release the object it held, or each object its array held in the order it holds them, before it puts the new

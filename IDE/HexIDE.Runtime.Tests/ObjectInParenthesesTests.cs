@@ -1,8 +1,9 @@
 namespace HexIDE.Runtime.Tests;
 
 /// <summary>
-/// An object in parentheses as an argument (#8106): VB6 reads its default member there, whatever the parameter is. Measured in
-/// VB6 SP6, native code and p-code alike; the rows are in <c>a-control-given-to-a-byref-parameter.md</c>.
+/// An object in parentheses (#8106, #8155): VB6 reads its default member there, whatever the parameter is, unless it's what a call
+/// hands back in a Variant. Measured in VB6 SP6, native code and p-code alike; the rows are in
+/// <c>a-control-given-to-a-byref-parameter.md</c> and <c>what-parentheses-give-of-an-object.md</c>.
 /// </summary>
 public class ObjectInParenthesesTests : BaseVBTestFixture
 {
@@ -46,15 +47,19 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
         Function F0(a)
         F0 = "F0 " & TypeName(a)
         End Function
+        Function FV()
+        Set FV = New Impl
+        End Function
         Sub Two(a, b)
         Debug.Print TypeName(a) & " " & TypeName(b)
         End Sub
         """;
 
     private Task Call(string call) => RunClasses($"""
+        Public mv
         {Procedures}
         Sub Main()
-        Dim c As New Impl, obj As Object, v, d As New Df, i1 As IHas, none As Object, late As Object, o1 As New DfO, r
+        Dim c As New Impl, obj As Object, v, d As New Df, i1 As IHas, none As Object, late As Object, o1 As New DfO, r, h As New Holder, col As New Collection, nested As New Collection
         Set late = c
         Set obj = c
         Set v = c
@@ -66,6 +71,7 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
         Main
         """,
         ("IHas", "Public Function Q() As String\nEnd Function\n"),
+        ("Holder", "Public V\nPublic Property Get P()\nSet P = V\nEnd Property\nPublic Property Get O() As Object\nSet O = V\nEnd Property\n"),
         ("Impl", "Implements IHas\nPublic Event E(ByVal a)\nPublic Sub M(a)\nDebug.Print TypeName(a)\nEnd Sub\nPublic Sub Fire(ByVal a As Object)\nRaiseEvent E((a))\nEnd Sub\nPublic Property Get P(a)\nP = \"P \" & TypeName(a)\nEnd Property\nPublic Property Let P(a, v)\nDebug.Print \"let \" & TypeName(a)\nEnd Property\nPrivate Function IHas_Q() As String\nIHas_Q = \" q\"\nEnd Function\n"),
         ("Df", "Public Property Get V() As String\nAttribute V.VB_UserMemId = 0\nV = \"dflt\"\nEnd Property\n"),
         ("DfO", "Public Property Get V() As Object\nAttribute V.VB_UserMemId = 0\nSet V = New Impl\nEnd Property\n"));
@@ -133,6 +139,40 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
         await Call(call);
 
         debug.Select(v => v.Value).Should().Equal(printed, 0L);
+    }
+
+    [Theory]
+    [InlineData("col.Add c\nU (col(1))", "Impl")]
+    [InlineData("col.Add d\nU (col(1))", "Df")]
+    [InlineData("col.Add c, \"k\"\nU (col!k)", "Impl")]
+    [InlineData("col.Add c\nDebug.Print TypeName((col(1)))", "Impl")]
+    [InlineData("col.Add c\nSet r = (col(1))\nU r", "Impl")]
+    [InlineData("U (FV())", "Impl")]
+    [InlineData("Set h.V = c\nU (h.V)", "Impl")]
+    [InlineData("Set h.V = c\nU (h.P)", "Impl")]
+    [InlineData("Set late = h\nSet h.V = c\nU (late.O)", "Impl")]
+    [InlineData("Set r = (v)\nU r", "Impl")]
+    public async Task What_a_call_hands_back_in_a_Variant_is_given(string call, string printed)
+    {
+        await Call(call);
+
+        debug.Select(value => value.Value).Should().Equal(printed, 0L);
+    }
+
+    [Theory]
+    [InlineData("Set h.V = c\nU (h.O)")]
+    [InlineData("nested.Add c\ncol.Add nested\nU (col(1)(1))")]
+    [InlineData("Set mv = c\nU (Module1.mv)")]
+    [InlineData("Debug.Print TypeName((c))")]
+    [InlineData("r = Array((c))")]
+    [InlineData("col.Add (c)")]
+    [InlineData("r = (v)")]
+    [InlineData("Debug.Print CStr((c))")]
+    public async Task Elsewhere_a_class_with_no_default_member_is_438(string call)
+    {
+        await Call(call);
+
+        debug.Select(value => value.Value).Should().Equal(438L);
     }
 
     // Without them the object goes in, and a Function's result has the parameter's class, or its interface.

@@ -155,7 +155,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal ValueTask<Vb6Value> ReadDefaultMemberOnce(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, "Date/Time assignment", callerFrames, allowObjectResult: true);
 
-    /// <summary>What an object in parentheses gives as an argument: its default member's value, an object too when that's what it is (#8106).</summary>
+    /// <summary>What an object in parentheses gives: its default member's value, an object too when that's what it is (#8106).</summary>
     internal ValueTask<Vb6Value> ReadDefaultMemberInParentheses(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, null, callerFrames, allowObjectResult: true);
 
@@ -2723,7 +2723,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
-                    : proc.ReturnsVariant ? returned.AsVariant()
+                    // Object is told from a Variant, which parentheses don't read (measured, #8155).
+                    : proc.ReturnsVariant ? proc.ReturnsObject && returned.IsObject ? returned.AsVariant().ViewedAs("Object") : returned.AsVariant()
                     // The generic Control return view binds list members late, as an Object result does (#5135).
                     : returned.Type == Vb6Value.ValueType.Control && GenericReceiverView(proc.ReturnUdtTypeName) == "Control"
                         ? returned.ViewedFromSlot("Control")
@@ -3305,6 +3306,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         ? ObjectAsValue.Scalar(await ResolveDefaultMember(arg.Value), proc.Body as Antlr4.Runtime.ParserRuleContext)
                         : arg.Value;
                     passed.RefuseOddBytes("Argument to " + proc.Name);
+                    if (HoldsNoObject(passed) && (p.DeclaredObject || NamesObjectType(p)))
+                        throw new VBRunTimeException(proc.Body as Antlr4.Runtime.ParserRuleContext, VBStandardError.ObjectRequired);
                     // Converted as a store into a variable of the type converts, before the procedure runs, so a value
                     // that will not convert raises in the caller (measured, #874: `B "abc"` with `ByVal x As Boolean` is
                     // 13 at the call, `S 5` with `ByVal x As String` is "5", `D "1/2/2000"` As Date is that date, and
@@ -3360,6 +3363,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
         }
     }
+
+    // A value, an array, Empty or Null, which a parameter declared as an object doesn't take: 424 (measured, #8155).
+    private static bool HoldsNoObject(Vb6Value value) =>
+        value.Type.IsArray || VbNumeric.IsDeclarableScalar(value.Type) || value.IsNull || value.Type == Vb6Value.ValueType.EmptyVariant
+        || value.Type == Vb6Value.ValueType.Error || value.Type == Vb6Value.ValueType.LongLong;
 
     // Whether a parameter is declared as a class or a form of the project's, by its name or as `Project1.Thing`, or As Form, As Control
     // or As Collection. A library's other types aren't covered yet, `As TextBox` included: left out, one is still missing (#8198).

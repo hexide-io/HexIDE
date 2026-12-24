@@ -28,7 +28,7 @@ internal static class ContainerMembers
             && control is not VBTimer && !MenuMembers.IsMenu(control)
             && control.Parent is Canvas host && Containers.TryGetValue(host, out var owner))
         {
-            value = owner.Value;
+            value = owner.Value.ViewedAs("Object");
             return true;
         }
         return false;

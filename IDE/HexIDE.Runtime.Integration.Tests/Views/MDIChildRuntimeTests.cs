@@ -1252,7 +1252,8 @@ public class MDIChildRuntimeTests
         int? clientWidth = null, string form1Load = "", string form2Blocks = "", int mdiClientWidth = 4560,
         int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false,
         string? userControlSource = null, bool thirdChild = false, bool logChildFocus = false, string form1Activate = "",
-        string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true, bool logQueuedActivation = false)
+        string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true, bool logQueuedActivation = false,
+        string form1Declarations = "")
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
@@ -1261,7 +1262,7 @@ public class MDIChildRuntimeTests
             userControlName: userControlName, userControlPlaceholder: userControlPlaceholder,
             userControlSource: userControlSource, thirdChild: thirdChild, logChildFocus: logChildFocus,
             form1Activate: form1Activate, form1Deactivate: form1Deactivate, form2Deactivate: form2Deactivate,
-            form1Deactivates: form1Deactivates, logQueuedActivation: logQueuedActivation);
+            form1Deactivates: form1Deactivates, logQueuedActivation: logQueuedActivation, form1Declarations: form1Declarations);
 
         var run = new Result([], []);
         var owner = new Window();
@@ -1329,7 +1330,7 @@ public class MDIChildRuntimeTests
         int mdiClientWidth = 4560, int mdiClientHeight = 3015, string? userControlName = null,
         bool userControlPlaceholder = false, string? userControlSource = null, bool thirdChild = false,
         bool logChildFocus = false, string form1Activate = "", string form1Deactivate = "", string form2Deactivate = "",
-        bool form1Deactivates = true, bool logQueuedActivation = false)
+        bool form1Deactivates = true, bool logQueuedActivation = false, string form1Declarations = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = main is not null };
         var components = new Dictionary<string, ComponentBaseClass>(StringComparer.OrdinalIgnoreCase);
@@ -1409,7 +1410,7 @@ public class MDIChildRuntimeTests
                     Debug.Print "{name} LostFocus"
                 End Sub
                 """ : "";
-            var source = header + "\r\n" + $"""
+            var source = header + "\r\n" + (name == "Form1" && form1Declarations.Length > 0 ? form1Declarations + "\r\n" : "") + $"""
                 Private Sub {prefix}_Initialize()
                     Debug.Print "{name} Initialize"
                 End Sub
