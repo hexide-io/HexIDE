@@ -100,4 +100,27 @@ public class RepeatedControlNameTests
 
         printed.Select(value => value.Value).Should().Equal("Empty", "424");
     }
+
+    // Its parameters don't fit a Click, which stops a form that has the control.
+    [AvaloniaTheory]
+    [InlineData(Keep + First + Second, "called 5")]
+    [InlineData(Keep, "called 5")]
+    public async Task An_event_procedure_of_the_omitted_name_is_an_ordinary_procedure(string controls, string expected)
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain(Source(controls, """
+            Private Sub Data1_Click(ByVal n As Long)
+                Debug.Print "called " & n
+            End Sub
+            Private Sub Form_Load()
+                Data1_Click 5
+            End Sub
+            """), """
+            Public Sub Main()
+                Load Form1
+                Unload Form1
+            End Sub
+            """);
+
+        printed.Select(value => value.Value).Should().Equal(expected);
+    }
 }

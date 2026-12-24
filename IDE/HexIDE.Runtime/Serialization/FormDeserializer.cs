@@ -1620,17 +1620,12 @@ public class FormDeserializer
             form.MarkUnfaithfulToSave(UnfaithfulSaveCause.MissingUserControlExtents,
                 "it contains an invisible UserControl without both recorded extents; saving its size is not implemented");
 
+        form.UpdateCode(Vb6LineEndings.ToCrLf(code));
+        if (runtimeOmissions is not null)
+            components[0].SetProperty(RepeatedControlNames.LoadedOmissions, runtimeOmissions);
         form.UpdateComponents(components);
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);
-        var preservesSource = false;
-        if (runtimeOmissions is not null)
-        {
-            components[0].SetProperty(RepeatedControlNames.LoadedOmissions, runtimeOmissions);
-            if (form.CanSaveFaithfully && !form.LoadedWithErrors)
-                preservesSource = new FormSerializer().RememberRepeatedNameSource(form, designerText, frxBlobs);
-        }
-        form.UpdateCode(preservesSource ? code : Vb6LineEndings.ToCrLf(code));
         return form;
     }
 

@@ -1,10 +1,8 @@
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
 using HexIDE.IDE;
-using HexIDE.Language;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
@@ -17,81 +15,19 @@ public class FormSerializer
     // Half of the third decimal, the last VB6 writes, and room for the division's own error.
     private const double ScaleTolerance = 0.0005 + 1e-9;
 
-    private sealed record RepeatedNameSource(string Designer, string RenderedDesigner,
-        byte[]? RenderedCompanion, string? CompanionName, IReadOnlyList<byte[]>? CompanionRecords);
-
-    private static readonly PropertyClass<RepeatedNameSource?> RepeatedNameSourceProperty =
-        new("(RepeatedNameSource)", "The unchanged source of a form that loaded with repeated control names.", PropertyCategory.Internal);
-
-    internal bool RememberRepeatedNameSource(FormDefinition form, string designer,
-        IReadOnlyDictionary<int, byte[]>? records)
-    {
-        var fileName = form.Name + ".frm";
-        string? companionName = null;
-        var offsets = FrxDeserializer.CitedOffsets(designer).Distinct().Order().ToArray();
-        List<byte[]>? companion = null;
-        if (offsets.Length > 0)
-        {
-            // Only carry the original citations if the retained records reproduce the whole companion.
-            if (records is null)
-                return false;
-            companion = [];
-            var end = 0L;
-            foreach (var offset in offsets)
-            {
-                if (offset != end || !records.TryGetValue(offset, out var record))
-                    return false;
-                companion.Add(record);
-                end += record.Length;
-            }
-            foreach (var line in SourceLines.Split(designer))
-                if (FrxDeserializer.Citation(line) is { } citation)
-                {
-                    var name = line[(citation.Start + 1)..line.IndexOf('"', citation.Start + 1)];
-                    if (companionName is not null && !name.Equals(companionName, StringComparison.OrdinalIgnoreCase))
-                        return false;
-                    companionName = name;
-                }
-            if (companionName is null || !companionName.EndsWith(".frx", StringComparison.OrdinalIgnoreCase)
-                || companionName.AsSpan().ContainsAny('/', '\\', ':'))
-                return false;
-            fileName = companionName[..^4] + ".frm";
-        }
-        // Compare future renders with the loaded model so a repair uses the normal writer (#8003).
-        var (rendered, renderedCompanion) = SerializeCore(form, "", fileName);
-        form.Components[0].SetProperty(RepeatedNameSourceProperty,
-            new RepeatedNameSource(designer, rendered, renderedCompanion, companionName, companion));
-        return true;
-    }
-
-    private (string frmText, byte[]? frxContent) SerializeWithLoadedSource(FormDefinition form, string code, string fileName)
-    {
-        var (text, companion) = SerializeCore(form, code, fileName);
-        if (form.Components[0].GetPropertyOrDefault(RepeatedNameSourceProperty) is not { } source
-            || (code.Length > 0 || form.Code.Length > 0) && !source.Designer.EndsWith('\r') && !source.Designer.EndsWith('\n')
-            || source.CompanionName is not null && !source.CompanionName.Equals(
-                System.IO.Path.ChangeExtension(fileName, ".frx"), StringComparison.OrdinalIgnoreCase)
-            || !text.AsSpan(0, text.Length - code.Length).SequenceEqual(source.RenderedDesigner)
-            || (companion is null) != (source.RenderedCompanion is null)
-            || !companion.AsSpan().SequenceEqual(source.RenderedCompanion))
-            return (text, companion);
-
-        return (source.Designer + code, source.CompanionRecords?.SelectMany(record => record).ToArray());
-    }
-
     /// <summary>
     /// Serializes a form to .frm text and optional .frx binary content.
     /// <paramref name="formFileName"/> is the base file name (e.g. "Form1.frm") used to build .frx references.
     /// </summary>
     public (string frmText, byte[]? frxContent) Serialize(FormDefinition element, string formFileName)
-        => SerializeWithLoadedSource(element, element.Code, formFileName);
+        => SerializeCore(element, element.Code, formFileName);
 
     /// <summary>
     /// Serializes a UserControl FormPart with explicit code (e.g. module.Code) to .ctl text.
     /// Use this overload when the code lives in a ModuleDefinition rather than the FormDefinition.
     /// </summary>
     public (string frmText, byte[]? frxContent) Serialize(FormDefinition element, string code, string formFileName)
-        => SerializeWithLoadedSource(element, code, formFileName);
+        => SerializeCore(element, code, formFileName);
 
     /// <summary>
     /// The designer half alone: the first line through the root <c>End</c> inclusive, and nothing after it.
@@ -111,7 +47,7 @@ public class FormSerializer
     /// </para>
     /// </remarks>
     public string SerializeDesignerText(FormDefinition element, string formFileName)
-        => SerializeWithLoadedSource(element, "", formFileName).frmText;
+        => SerializeCore(element, "", formFileName).frmText;
 
     internal IReadOnlyList<string> UnwritableQuotedProperties(FormDefinition element, string formFileName)
     {

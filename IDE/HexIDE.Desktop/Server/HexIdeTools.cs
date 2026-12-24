@@ -3418,6 +3418,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 foreach (var module in project.Modules)
                     if (ctx.ProjectService.HasUnsavedChanges(module))
                         documents.Add($"{project.Name}/{module.Name}");
+                // A carried file's edit is only in its editor (#8285).
+                foreach (var carried in ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>())
+                    if (carried is { IsDirty: true, RelatedDocument: { } document } && document.Owner == project)
+                        documents.Add($"{project.Name}/{document.Name}");
             }
             // A twinBASIC source edited in its container is a document too (#5143); the VB6 projects above don't hold it.
             foreach (var archive in ctx.DocumentDockService.OpenDocuments.OfType<ArchiveDocumentViewModel>())

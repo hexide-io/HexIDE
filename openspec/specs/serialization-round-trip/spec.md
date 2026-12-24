@@ -98,7 +98,8 @@ and [#8003](https://github.com/hexide-io/HexIDE/issues/8003).
 - **THEN** the diagnostic says that the running program omits all controls with that name
 - **AND** the running form leaves them out of its visual tree, its Controls collection and its named members
 - **AND** the surviving controls keep their positions, relative stacking and tab order
-- **AND** a save of the unchanged form to the same filename preserves the original text
+- **AND** an event procedure of that name is an ordinary procedure
+- **AND** a save writes every one of those controls back
 
 #### Scenario: A repeated name includes a menu, a container with children, or an Index
 
@@ -1096,9 +1097,7 @@ and the guard. A save SHALL write every line of code it read.
 The VB6 designer reader SHALL convert code line endings to CRLF when loading a `.frm`, `.ctl` or `.pag`.
 The designer writer SHALL append the model's code verbatim. The VB6 writer SHALL use CRLF in designer
 headers and `.vbp` output, including project extension sections. It SHALL retain quoted value contents
-and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6858) A saved form with
-repeated unindexed control names retains its original line endings when the source can be preserved
-as specified in [#8003](https://github.com/hexide-io/HexIDE/issues/8003).
+and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6858)
 
 #### Scenario: An LF-only designer or project file is opened and saved
 

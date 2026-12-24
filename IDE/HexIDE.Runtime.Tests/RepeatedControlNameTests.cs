@@ -78,17 +78,21 @@ public class RepeatedControlNameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void An_unchanged_save_writes_back_the_form_byte_for_byte(bool hasCompanion)
+    public void A_save_keeps_every_control_of_the_name(bool hasCompanion)
     {
         var record = hasCompanion ? new byte[] { 3, 0, 0, 0, 1, 10, 2 } : null;
         var citation = hasCompanion ? "      Payload = \"Form1.frx\":0000\n" : "";
-        var source = Source(Keep + "   Begin VB.Data Data1\n" + citation + "   End\n" + Second);
+        var source = Source(Keep + "   Begin VB.Data Data1\n" + citation + "   End\n" + Second).ReplaceLineEndings("\r\n");
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source,
             new Sink(), record is null ? null : new Dictionary<int, byte[]> { [0] = record })!;
 
         var saved = new Vb6ProjectFileFormat().RenderForm(form, "Form1.frm");
 
-        Vb6TextFile.Encode(saved.Text).Should().Equal(Vb6TextFile.Encode(source));
+        var sink = new Sink();
+        new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), saved.Text, sink);
+        sink.Errors.Should().ContainSingle(error => error.Arguments.Contains("Data1"));
+        saved.Text.Should().Contain("Begin VB.CommandButton Keep").And.Contain("Begin VB.Data Data1").And.Contain("Begin VB.TextBox Data1");
+        saved.Text.Contains("\"Form1.frx\":0000").Should().Be(hasCompanion);
         if (record is not null)
             saved.Companion.Should().Equal(record);
         else
