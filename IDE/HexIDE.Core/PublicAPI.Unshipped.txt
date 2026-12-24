@@ -178,6 +178,7 @@ HexIDE.IDE.IProgramHost.FontDialog(HexIDE.IDE.VbFontChoice! initial) -> System.T
 HexIDE.IDE.IProgramHost.MDIFormNotImplemented.get -> string!
 HexIDE.IDE.IProgramHost.NotImplementedYet.get -> string!
 HexIDE.IDE.IProgramHost.NotRunByDesign.get -> string?
+HexIDE.IDE.IProgramHost.PreviewDrawingRefused(string! reason) -> System.Threading.Tasks.Task!
 HexIDE.IDE.IProgramHost.PrintDialog() -> System.Threading.Tasks.Task<bool>!
 HexIDE.IDE.IProgramHost.PrintedDocumentsFolder() -> string?
 HexIDE.IDE.IProgramHost.StartupFormFailedToLoad(string! formName, string! description) -> string!

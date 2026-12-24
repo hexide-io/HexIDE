@@ -43,6 +43,25 @@ with saved IDE gutter marks and their conditions. A launch-file condition wins o
 same line for that session, including subsequent gutter condition edits (#4143).
 External breakpoint edits are session-only and never rewrite the launch file or saved IDE marks.
 
+**HexIDE asks before it starts a program you haven't agreed to (#1209).** The question shows the launch file, the program,
+every argument, the folder it runs in and every environment variable the file sets or removes, in full. It says so when
+the program or the folder leads to another computer, and nothing touches either path before you answer. **No** is the
+default button, and starts nothing. If any code from outside this computer needs asking about too, it's in the same
+question, so you answer once ([untrusted code](untrusted-code.md)).
+
+- **A Yes is kept for that launch file,** in `debug-adapter-consent.json` in your
+  [user data folder](command-line.md), never beside the launch file. HexIDE asks again when the program, an argument or
+  their order, the folder, or an environment variable's name or value changes, or when a link makes the program or the
+  folder lead somewhere else. One command is kept for each launch file, so going back to an earlier one asks again.
+  To be asked about all of them again, delete that file while HexIDE is closed.
+- **Environment values and arguments are never written there.** Only a hash of the whole command is. The automation tools'
+  replies name at most ten of the variables, and give neither their values nor the arguments, since either can hold a password. The log has
+  none of these. A screenshot of the question shows what you see.
+- **What it doesn't notice:** a different program put at the same path, or a change to the file's `adapterId`, `launch` or
+  `breakpoints`. `launch` can name the program the adapter debugs, so read it
+  in a launch file you didn't write ([#8170](https://github.com/hexide-io/HexIDE/issues/8170)).
+- **An add-in's launch doesn't ask.** Letting the add-in load is what agreed to what it starts.
+
 `appliesSavedEditsOnResume`, false when it is absent, says that the adapter applies the saved sources when the program
 resumes, as RDCore's does (#7616). It changes what an edit made while the program is stopped does: see **Edits reach the
 program only through the adapter** below. Only a launch sets it: the launch file you choose here, or an add-in's launch.
@@ -253,7 +272,7 @@ refused in the configuration.
 **What F5 runs.** An explicit user choice, including In the IDE, always wins. Otherwise, F5 uses the profile's
 `defaultRunner` when that launch is registered and claims the project. If the profile's launch is unavailable for
 the project, F5 follows the runner prompt and usual default rules, and the status bar reports the unavailable launch
-once per project in the session when F5 starts a runner. See the
+for 10 seconds, once per project in the session when F5 starts a runner. See the
 [white-label guide](white-label.md#your-default-profile).
 
 F5 defaults to the IDE's run engine when it can run the project and no add-in default applies. For a project
@@ -266,8 +285,11 @@ the project and at least two claim it, F5 lists those launches, selecting the pr
 launch when offered (#6238). The answer is kept as if it had been chosen under F5 Runs, so later F5s run it without
 asking. Cancel starts nothing and keeps nothing, so the next F5 asks again. A profile's `defaultRunner` that runs
 the project answers in the question's place.
-When F5 starts a default launch, the status bar names it and points to Run > F5 Runs once per project in a session.
-The notice stays visible as the adapter starts and also names the profile runner if F5 reports it as unavailable.
+When F5 starts a default launch, the status bar names it and points to Run > F5 Runs for 10 seconds, once per project
+in a session. If both notices are due, the unavailable profile runner appears first, followed by the default launch.
+Both notices stay visible through ordinary adapter startup. Replacing the profile notice with a newer message or
+closing the project cancels the pending default notice. The pending notice is also skipped if another project is
+now the startup project, the user has chosen what F5 runs for this project, or the launch has been withdrawn. It can still appear on the next eligible F5.
 **Run > F5 Runs** lists each contributed launch that runs the startup project, with the current choice checked.
 In the IDE appears if the IDE's own run engine can start the project or In the IDE is already its stored choice.
 The choice is per project and per user, kept in the user's profile by the project file's full path, as the add-in's id

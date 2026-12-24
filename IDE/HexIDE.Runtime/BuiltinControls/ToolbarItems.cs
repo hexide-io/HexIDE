@@ -85,6 +85,8 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
             throw Unmeasured();
         if (parent is null && toolbar.KeepsLoadedGeometry && name is "add" or "remove" or "clear")
             throw Unmeasured(7432);
+        if (parent is null && name == "add")
+            toolbar.RefuseUnmeasuredLayoutChange();
         Vb6Value? result = null;
         switch (name)
         {
@@ -177,6 +179,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float DropdownWidth => toolbar.DropdownWidth;
     internal float ButtonHeight => toolbar.ButtonHeight;
     internal bool KeepsLoadedGeometry => toolbar.KeepsLoadedGeometry;
+    internal void RefuseUnmeasuredLayoutChange() => toolbar.RefuseUnmeasuredLayoutChange();
 
     internal bool FitsOneRow(ToolbarItem? resized = null, float width = 0) =>
         Items.Where(button => button.IsVisible).Sum(button => (double)(button == resized ? width : button.LayoutWidth))
@@ -324,6 +327,8 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal float RowHeight => Position(null).Height;
 
     internal ToolbarItems Menus(ToolbarItem item) => new(toolbar, item);
+
+    internal IEnumerable<ToolbarItem.SavedState> SaveState() => Items.SelectMany(item => item.SaveState());
 }
 
 public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
@@ -338,6 +343,18 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
     private long style, value;
     private bool enabled = true, visible = true, mixedState;
     private float width;
+    internal readonly record struct SavedState(ToolbarItem Item, string Key, string Text, string Tag,
+        string Description, string ToolTip, long Style, long Value, bool Enabled, bool Visible, bool MixedState,
+        float Width, Vb6Value Image);
+
+    internal IEnumerable<SavedState> SaveState()
+    {
+        yield return new SavedState(this, Key, text, tag, description, toolTip, style, value, enabled, visible, mixedState, width, Image);
+        if (menus is not null)
+            foreach (var menu in menus.SaveState())
+                yield return menu;
+    }
+
     internal bool IsVisible => visible;
     internal bool IsPushButton => style == 0;
     internal bool IsSeparator => style == 3;
@@ -419,7 +436,10 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
                 owner.ValidateKey(key, this);
                 Key = key; return true;
             case "enabled": enabled = ToolbarItems.Boolean(next); return true;
-            case "visible": visible = ToolbarItems.Boolean(next); return true;
+            case "visible":
+                var show = ToolbarItems.Boolean(next);
+                if (parent is null && visible && !show) owner.RefuseUnmeasuredLayoutChange();
+                visible = show; return true;
             case "tag":
                 if (next.Value is VBToolbar && parent is null) throw ToolbarItems.Error(35700);
                 if (next.Type == Vb6Value.ValueType.Control || next.Type == Vb6Value.ValueType.Object || next.Value is ICSharpProxy)
@@ -454,6 +474,7 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
                 Image = owner.ValidateImage(next);
                 return true;
             case "width" when parent is null:
+                owner.RefuseUnmeasuredLayoutChange();
                 if (style != 4) throw ToolbarItems.Error(383);
                 var newWidth = (float)ToolbarItems.Number(next);
                 owner.CheckWidthChange(this, newWidth);

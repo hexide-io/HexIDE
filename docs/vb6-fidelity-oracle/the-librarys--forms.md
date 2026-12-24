@@ -50,3 +50,255 @@ Not probed: `Command$`, `Date$`, `Time$`, `Dir$`, `Input$` and `InputB$`. HexIDE
 - **any other `$`** stops the run naming #742: on an unmeasured library name, an array, a control array or a member of
   the form.
 
+### Null, Empty and text for a number, given to the other functions (2026-12-23, #8022, `/make`, native and p-code, SP6)
+
+**The question.** The rows above give a Null to the functions with a `$` form. What do the rest make of one, in each of their
+arguments, and what do they make of Empty?
+
+**The probe.** 348 expressions, each alone in a Sub under `On Error Resume Next`, its result shown with its TypeName. Both builds logged the same. The
+machine's regional settings are English (United Kingdom).
+
+**Given a Null Variant:**
+
+| Answer | Expressions |
+|---|---|
+| **error 94** | `Format("a",Null)`, `Format(5,Null)`, `Left("abc",Null)`, `Right("abc",Null)`, `Mid("abc",Null)`, `Mid("abc",1,Null)`, `Mid("abc",Null,1)`, `Left$(Null,1)`, `Right$(Null,1)`, `Mid$(Null,1)`, `Space(Null)`, `Space$(Null)`, `String$(3,Null)`, `String(Null,"a")`, `String$(Null,"a")`, `Chr(Null)`, `Chr$(Null)`, `Asc(Null)`, `Hex$(Null)`, `Oct$(Null)`, `Str$(Null)`, `Val(Null)`, `Sgn(Null)`, `Sqr(Null)`, `Exp(Null)`, `Sin(Null)`, `Cos(Null)`, `Tan(Null)`, `Atn(Null)`, `Log(Null)`, `Round(1.25,Null)`, `Rnd(Null)`, `LCase$(Null)`, `UCase$(Null)`, `Trim$(Null)`, `LTrim$(Null)`, `RTrim$(Null)`, `StrReverse(Null)`, `StrConv("a",Null)`, `InStr(Null,"abc","b")`, `InStrRev(Null,"b")`, `InStrRev("abc",Null)`, `InStrRev("abc","b",Null)`, `StrComp("a","b",Null)`, `Replace(Null,"a","b")`, `Replace("a",Null,"b")`, `Replace("a","a",Null)`, `UBound(Split(Null))`, `UBound(Split("a,b",Null))`, `Join(Array("a",Null),",")`, `Filter(Array("a"),Null)(0)`, `DateAdd("d",Null,#1/2/2003#)`, `DateAdd(Null,1,#1/2/2003#)`, `DateSerial(Null,1,1)`, `DateSerial(2003,Null,1)`, `TimeSerial(Null,1,1)`, `DateValue(Null)`, `TimeValue(Null)`, `MonthName(Null)`, `WeekdayName(Null)`, `FormatNumber(5,Null)`, `CStr(Null)`, `CLng(Null)`, `CInt(Null)`, `CDbl(Null)`, `CSng(Null)`, `CBool(Null)`, `CDate(Null)`, `CByte(Null)`, `CCur(Null)`, `CDec(Null)`, `CVErr(Null)`, `Choose(Null,1,2)`, `RGB(Null,0,0)`, `QBColor(Null)`, `Error(Null)`, `Error$(Null)`, `Environ(Null)`, `VBA.Left$(Null,1)`, `VBA.Hex$(Null)` |
+| Null | `Left(Null,1)`, `Right(Null,1)`, `Mid(Null,1)`, `String(3,Null)`, `Hex(Null)`, `Oct(Null)`, `Str(Null)`, `Int(Null)`, `Fix(Null)`, `Abs(Null)`, `Round(Null)`, `LCase(Null)`, `UCase(Null)`, `Trim(Null)`, `LTrim(Null)`, `RTrim(Null)`, `Len(Null)`, `LenB(Null)`, `StrConv(Null,1)`, `InStr(Null,"b")`, `InStr("abc",Null)`, `InStr(1,"abc",Null)`, `InStr(1,Null,"b")`, `StrComp(Null,"b")`, `StrComp("b",Null)`, `Year(Null)`, `Month(Null)`, `Day(Null)`, `Weekday(Null)`, `Hour(Null)`, `Minute(Null)`, `Second(Null)`, `DateAdd("d",1,Null)`, `DateDiff("d",Null,#1/2/2003#)`, `DateDiff("d",#1/2/2003#,Null)`, `DatePart("d",Null)`, `CVar(Null)`, `Switch(Null,1)`, `Partition(Null,0,10,5)`, `Null +1`, `- Null`, `Not(Null)`, `(Null=1)`, `VBA.Left(Null,1)`, `Null And True`, `Null Or False`, `Null & Null`, `Null Like "a"`, `"a" Like Null`, `Null Xor True`, `Null Mod 2`, `2 Mod Null`, `Null ^ 2` |
+| `String []` | `Format(Null)`, `Format$(Null)`, `Format(Null,"dd/mm/yyyy")`, `Format(Null,"0.00")`, `Format$(Null,"0.00")`, `Format(Null,"@@@")`, `Format(Null,"Currency")`, `FormatNumber(Null)`, `FormatCurrency(Null)`, `FormatPercent(Null)`, `FormatDateTime(Null)` |
+| `Boolean [False]` | `IsNumeric(Null)`, `IsDate(Null)`, `Null And False` |
+| **error 13** | `CurDir(Null)`, `Dir(Null)` |
+| `Boolean [True]` | `Null Or True`, `IsNull(Null)` |
+| `Integer [2]` | `IIf(Null,1,2)` |
+| `String [Null]` | `TypeName(Null)` |
+| `Long [1]` | `VarType(Null)` |
+| `String [x]` | `Null &"x"` |
+
+**Given an Empty one:**
+
+| Answer | Expressions |
+|---|---|
+| `String []` | `Format(Empty)`, `Format$(Empty)`, `Format(Empty,"dd/mm/yyyy")`, `Format(Empty,"0.00")`, `Format$(Empty,"0.00")`, `Format(Empty,"@@@")`, `Format(Empty,"Currency")`, `Left("abc",Empty)`, `Right("abc",Empty)`, `Mid("abc",1,Empty)`, `Left(Empty,1)`, `Right(Empty,1)`, `Mid(Empty,1)`, `Left$(Empty,1)`, `Right$(Empty,1)`, `Mid$(Empty,1)`, `Space(Empty)`, `Space$(Empty)`, `String(Empty,"a")`, `String$(Empty,"a")`, `LCase(Empty)`, `LCase$(Empty)`, `UCase(Empty)`, `UCase$(Empty)`, `Trim(Empty)`, `Trim$(Empty)`, `LTrim(Empty)`, `LTrim$(Empty)`, `RTrim(Empty)`, `RTrim$(Empty)`, `StrReverse(Empty)`, `StrConv(Empty,1)`, `Replace(Empty,"a","b")`, `Replace("a","a",Empty)`, `FormatNumber(Empty)`, `FormatCurrency(Empty)`, `FormatPercent(Empty)`, `CStr(Empty)`, `Error(Empty)`, `Error$(Empty)`, `Empty & Empty` |
+| `Integer [0]` | `Int(Empty)`, `Fix(Empty)`, `Abs(Empty)`, `Sgn(Empty)`, `Round(Empty)`, `Hour(Empty)`, `Minute(Empty)`, `Second(Empty)`, `CInt(Empty)`, `- Empty`, `Empty And True`, `Empty Mod 2` |
+| **error 5** | `Mid("abc",Empty)`, `Mid("abc",Empty,1)`, `Asc(Empty)`, `Log(Empty)`, `InStr(Empty,"abc","b")`, `InStrRev("abc","b",Empty)`, `DateAdd(Empty,1,#1/2/2003#)`, `MonthName(Empty)`, `WeekdayName(Empty)`, `Environ(Empty)` |
+| `Long [0]` | `Len(Empty)`, `LenB(Empty)`, `InStr(Empty,"b")`, `InStr(1,Empty,"b")`, `InStrRev(Empty,"b")`, `UBound(Split("a,b",Empty))`, `CLng(Empty)`, `RGB(Empty,0,0)`, `QBColor(Empty)`, `VarType(Empty)` |
+| `Double [0]` | `Val(Empty)`, `Sqr(Empty)`, `Sin(Empty)`, `Tan(Empty)`, `Atn(Empty)`, `CDbl(Empty)`, `Empty ^ 2` |
+| `String [a]` | `Format("a",Empty)`, `StrConv("a",Empty)`, `Replace("a",Empty,"b")`, `Filter(Array("a"),Empty)(0)` |
+| `String [0]` | `Hex(Empty)`, `Hex$(Empty)`, `Oct(Empty)`, `Oct$(Empty)` |
+| `Integer [-1]` | `StrComp(Empty,"b")`, `StrComp("a","b",Empty)`, `Not(Empty)`, `Empty Or True` |
+| **error 13** | `DateValue(Empty)`, `TimeValue(Empty)`, `CurDir(Empty)`, `Dir(Empty)` |
+| `Double [1]` | `Exp(Empty)`, `Cos(Empty)`, `Round(1.25,Empty)` |
+| `Boolean [False]` | `CBool(Empty)`, `IsDate(Empty)`, `(Empty=1)` |
+| `String [5]` | `Format(5,Empty)`, `FormatNumber(5,Empty)` |
+| `String [<Chr(0)><Chr(0)><Chr(0)>]` | `String(3,Empty)`, `String$(3,Empty)` |
+| `String [<Chr(0)>]` | `Chr(Empty)`, `Chr$(Empty)` |
+| `String [ 0]` | `Str(Empty)`, `Str$(Empty)` |
+| `Long [1]` | `InStr("abc",Empty)`, `InStr(1,"abc",Empty)` |
+| `Integer [1]` | `StrComp("b",Empty)`, `Empty +1` |
+| `Integer [30]` | `Day(Empty)`, `DatePart("d",Empty)` |
+| Null | `Choose(Empty,1,2)`, `Switch(Empty,1)` |
+| `Single [1.953125E-02]` | `Rnd(Empty)` |
+| `Long [3]` | `InStrRev("abc",Empty)` |
+| `Long [-1]` | `UBound(Split(Empty))` |
+| `String [a,]` | `Join(Array("a",Empty),",")` |
+| `Integer [1899]` | `Year(Empty)` |
+| `Integer [12]` | `Month(Empty)` |
+| `Integer [7]` | `Weekday(Empty)` |
+| `Date [02/01/2003]` | `DateAdd("d",Empty,#1/2/2003#)` |
+| `Date [31/12/1899]` | `DateAdd("d",1,Empty)` |
+| `Long [37623]` | `DateDiff("d",Empty,#1/2/2003#)` |
+| `Long [-37623]` | `DateDiff("d",#1/2/2003#,Empty)` |
+| `Date [01/01/2000]` | `DateSerial(Empty,1,1)` |
+| `Date [01/12/2002]` | `DateSerial(2003,Empty,1)` |
+| `Date [00:01:01]` | `TimeSerial(Empty,1,1)` |
+| `String [00:00:00]` | `FormatDateTime(Empty)` |
+| `Single [0]` | `CSng(Empty)` |
+| `Date [00:00:00]` | `CDate(Empty)` |
+| `Byte [0]` | `CByte(Empty)` |
+| `Currency [0]` | `CCur(Empty)` |
+| `Decimal [0]` | `CDec(Empty)` |
+| `Empty []` | `CVar(Empty)` |
+| `Error value` | `CVErr(Empty)` |
+| `Integer [2]` | `IIf(Empty,1,2)` |
+| `Boolean [True]` | `IsNumeric(Empty)` |
+| `String [ 0: 4]` | `Partition(Empty,0,10,5)` |
+| `String [Empty]` | `TypeName(Empty)` |
+| `String [x]` | `Empty &"x"` |
+
+**Text, and a few others:**
+
+| Expression | Answer |
+|---|---|
+| `VBA.Time$` | `String [the time]` |
+| `VBA.Date$` | `String [the date, as 12-23-2026]` |
+| `VBA.Left$("abc",1)` | `String [a]` |
+| `VBA.Mid$("abc",2)` | `String [bc]` |
+| `VBA.Chr$(65)` | `String [A]` |
+| `VBA.Strings.Left$("abc",1)` | `String [a]` |
+| `VBA.UCase$("a")` | `String [A]` |
+| `VBA.Format$(5,"0.0")` | `String [5.0]` |
+| `VBA.Hex$(255)` | `String [FF]` |
+| `VBA.Str$(5)` | `String [ 5]` |
+| `Format("1.5,2003","0.00")` | `String [1.52]` |
+| `Format("1,5","0.00")` | `String [15.00]` |
+| `Format("1,234.5","0.00")` | `String [1234.50]` |
+| `FormatNumber("1.5,2003")` | `String [1.52]` |
+| `FormatNumber("1,5")` | `String [15.00]` |
+| `Str("1,5")` | `String [ 15]` |
+| `Str("12")` | `String [ 12]` |
+| `Str(" 12 ")` | `String [ 12]` |
+| `Str("1.50")` | `String [ 1.5]` |
+| `Str("-3")` | `String [-3]` |
+| `Str("abc")` | **error 13** |
+| `Str("&H10")` | `String [ 16]` |
+| `Str("1e3")` | `String [ 1000]` |
+| `Str(True)` | `String [True]` |
+| `Str(#1/2/2003#)` | `String [02/01/2003]` |
+| `Str("")` | **error 13** |
+| `Hex("255")` | `String [FF]` |
+| `Hex("abc")` | **error 13** |
+| `Hex("")` | **error 13** |
+| `Oct("8")` | `String [10]` |
+| `Int("2.7")` | `Double [2]` |
+| `Fix("-2.7")` | `Double [-2]` |
+| `Abs("-3")` | `Double [3]` |
+| `Sgn("-3")` | `Integer [-1]` |
+| `Sqr("9")` | `Double [3]` |
+| `Round("2.567",1)` | `Double [2.6]` |
+| `Int("")` | **error 13** |
+| `Abs("")` | **error 13** |
+| `Space("2")&"|"` | `String [  |]` |
+| `String("3","a")` | `String [aaa]` |
+| `String(3,"97")` | `String [999]` |
+| `String(3,97)` | `String [aaa]` |
+| `String(3,"")` | **error 5** |
+| `Chr("65")` | `String [A]` |
+| `Left("abc","2")` | `String [ab]` |
+| `Left("abc",1.5)` | `String [ab]` |
+| `Left("abc",2.5)` | `String [ab]` |
+| `Left("abc",True)` | **error 5** |
+
+**What they show.**
+- **An argument declared as a number, a String or a Date is converted to it.** Null is 94. Empty is 0, "" or 30 December 1899. So
+  `Left("abc", Null)` is 94, and `Mid("abc", Empty)` and `Log(Empty)` are 5, as a 0 there is.
+- **A function whose value is a Variant passes a Null through:** `Int`, `Fix`, `Abs`, `Round`, the parts of a date and a time,
+  `DateAdd`, `DateDiff` and `String`'s character, beside those in the section above. **`Sgn` is the exception:** 94.
+- **`Int`, `Fix`, `Abs`, `Sgn` and `Round` of Empty are an Integer.**
+- **`DateValue`, `TimeValue`, `CurDir` and `Dir` raise 13 for Empty,** where the other functions convert it. No rule here explains
+  them.
+- **`Str` reads a String as a number first,** and writes that number.
+
+Leaving out the `Format` functions, HexIDE raised a wrong error for 98 of these, 13 nearly every time, and gave a wrong value with no error for 21 ([#8022](https://github.com/hexide-io/HexIDE/issues/8022)).
+
+### Null, Empty and True for the arguments the sections above leave out (2026-12-23, #8022, `/make`, native and p-code, SP6)
+
+**The question.** Which functions and arguments did the sections above not give a Null or an Empty? Do they follow the same rule?
+
+**The probe.** 146 more expressions, each alone in a Sub under `On Error Resume Next`. File number 1 is a file of one line, `hello`,
+open for Input. Both builds logged the same.
+
+**Given a Null Variant:**
+
+| Answer | Expressions |
+|---|---|
+| **error 94** | `LeftB("abc", Null)`, `RightB("abc", Null)`, `MidB("abc", Null)`, `MidB("abc", 1, Null)`, `InStrB(Null, "abc", "b")`, `InStr(1, "abc", "b", Null)`, `InStrRev("abcb", "b", Null)`, `InStrRev("abcb", "b", -1, Null)`, `Replace("aaa", "a", "b", Null)`, `Replace("aaa", "a", "b", 1, Null)`, `Replace("aaa", "a", "b", 1, 1, Null)`, `UBound(Split("a,b,c", ",", Null))`, `UBound(Split("a,b,c", ",", -1, Null))`, `MonthName(1, Null)`, `WeekdayName(1, Null)`, `WeekdayName(1, False, Null)`, `Weekday(#1/5/2000#, Null)`, `DatePart("ww", #1/5/2000#, Null)`, `DatePart("ww", #1/5/2000#, 1, Null)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, Null)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, Null)`, `StrComp("a", "A", Null)`, `StrConv("abc", Null)`, `FreeFile(Null)`, `EOF(Null)`, `LOF(Null)`, `Loc(Null)`, `Seek(Null)`, `Input(Null, 1)`, `Input(1, Null)`, `InputB(Null, 1)`, `AscB(Null)`, `AscW(Null)`, `ChrW(Null)`, `UBound(Filter(Array("a", "b"), "a", Null))`, `UBound(Filter(Array("a", "b"), "a", True, Null))`, `UBound(Array(1, 2), Null)`, `LBound(Array(1, 2), Null)`, `DateAdd("d", Null, #1/1/2000#)`, `DateSerial(2000, Null, 1)`, `RGB(Null, 1, 1)`, `GetAttr(Null)`, `FileLen(Null)` |
+| Null | `CVDate(Null)` |
+
+**Given an Empty one:**
+
+| Answer | Expressions |
+|---|---|
+| **error 5** | `MidB("abc", Empty)`, `InStrB(Empty, "abc", "b")`, `InStrRev("abcb", "b", Empty)`, `Replace("aaa", "a", "b", Empty)`, `AscB(Empty)`, `AscW(Empty)` |
+| `String []` | `LeftB("abc", Empty)`, `RightB("abc", Empty)`, `MidB("abc", 1, Empty)`, `Input(Empty, 1)`, `InputB(Empty, 1)` |
+| **error 52** | `EOF(Empty)`, `LOF(Empty)`, `Loc(Empty)`, `Seek(Empty)`, `Input(1, Empty)` |
+| `Long [4]` | `InStrRev("abcb", "b", -1, Empty)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, Empty)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, Empty)` |
+| `Long [2]` | `InStr(1, "abc", "b", Empty)`, `UBound(Split("a,b,c", ",", -1, Empty))` |
+| `String [Monday]` | `WeekdayName(1, Empty)`, `WeekdayName(1, False, Empty)` |
+| `Integer [2]` | `DatePart("ww", #1/5/2000#, Empty)`, `FreeFile(Empty)` |
+| `Integer [1]` | `DatePart("ww", #1/5/2000#, 1, Empty)`, `StrComp("a", "A", Empty)` |
+| `Long [0]` | `UBound(Filter(Array("a", "b"), "a", Empty))`, `UBound(Filter(Array("a", "b"), "a", True, Empty))` |
+| **error 9** | `UBound(Array(1, 2), Empty)`, `LBound(Array(1, 2), Empty)` |
+| **error 53** | `GetAttr(Empty)`, `FileLen(Empty)` |
+| `String [aaa]` | `Replace("aaa", "a", "b", 1, Empty)` |
+| `String [baa]` | `Replace("aaa", "a", "b", 1, 1, Empty)` |
+| `Long [-1]` | `UBound(Split("a,b,c", ",", Empty))` |
+| `String [January]` | `MonthName(1, Empty)` |
+| `Integer [3]` | `Weekday(#1/5/2000#, Empty)` |
+| `String [abc]` | `StrConv("abc", Empty)` |
+| `String [<0>]` | `ChrW(Empty)` |
+| `Date [01/01/2000]` | `DateAdd("d", Empty, #1/1/2000#)` |
+| `Date [01/12/1999]` | `DateSerial(2000, Empty, 1)` |
+| `Long [65792]` | `RGB(Empty, 1, 1)` |
+| `Date [00:00:00]` | `CVDate(Empty)` |
+
+**Given True:**
+
+| Answer | Expressions |
+|---|---|
+| **error 5** | `LeftB("abc", True)`, `RightB("abc", True)`, `MidB("abc", True)`, `MidB("abc", 1, True)`, `InStrB(True, "abc", "b")`, `InStr(True, "abc", "b")`, `InStr(1, "abc", "b", True)`, `InStrRev("abcb", "b", -1, True)`, `Replace("aaa", "a", "b", True)`, `Replace("aaa", "a", "b", 1, 1, True)`, `UBound(Split("a,b,c", ",", -1, True))`, `MonthName(True)`, `WeekdayName(1, False, True)`, `WeekdayName(True)`, `Weekday(#1/5/2000#, True)`, `DatePart("ww", #1/5/2000#, True)`, `DatePart("ww", #1/5/2000#, 1, True)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, True)`, `StrComp("a", "A", True)`, `StrConv("abc", True)`, `Input(True, 1)`, `InputB(True, 1)`, `UBound(Filter(Array("a", "b"), "a", True, True))`, `Mid("abc", True)`, `Space(True)`, `String(True, "a")`, `Round(1.25, True)`, `QBColor(True)`, `RGB(True, 1, 1)`, `Environ(True)` |
+| **error 52** | `EOF(True)`, `LOF(True)`, `Loc(True)`, `Seek(True)`, `Input(1, True)` |
+| `Long [4]` | `InStrRev("abcb", "b", True)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, True)` |
+| **error 9** | `UBound(Array(1, 2), True)`, `LBound(Array(1, 2), True)` |
+| **error 53** | `GetAttr(True)`, `FileLen(True)` |
+| `String [bbb]` | `Replace("aaa", "a", "b", 1, True)` |
+| `Long [2]` | `UBound(Split("a,b,c", ",", True))` |
+| `String [Jan]` | `MonthName(1, True)` |
+| `String [Mon]` | `WeekdayName(1, True)` |
+| `Integer [256]` | `FreeFile(True)` |
+| `Byte [84]` | `AscB(True)` |
+| `Integer [84]` | `AscW(True)` |
+| `String [<-1>]` | `ChrW(True)` |
+| `Long [0]` | `UBound(Filter(Array("a", "b"), "a", True))` |
+| Null | `Choose(True, 1, 2)` |
+| `Date [31/12/1999]` | `DateAdd("d", True, #1/1/2000#)` |
+| `Date [01/11/1999]` | `DateSerial(2000, True, 1)` |
+| `Date [00:58:59]` | `TimeSerial(True, 1, 1)` |
+| `String [  :-1]` | `Partition(True, 0, 10, 5)` |
+| `Integer [1]` | `IIf(True, 1, 2)` |
+| `String [Application-defined or object-defined error]` | `Error(True)` |
+| `Date [29/12/1899]` | `CVDate(True)` |
+
+- **They follow the rule above:** Null is 94, Empty is 0 or "", and True is -1.
+- **`CVDate` passes a Null through.**
+
+### Str of a Date and of a Boolean: a space for a variable, none for a value (2026-12-23, #8119, `/make`, native and p-code, SP6)
+
+**The question.** `Str` puts a space in front of a number that isn't negative. The rows above have `Str(#1/2/2003#)` with none, and
+[a Date's fraction of a second](a-dates-fraction-of-a-second.md) has `Str$(e)` with one. Which is it?
+
+**The probe.** 41 calls, each alone in a Sub, with the Date 2 January 2003, under English (United Kingdom) settings. `Str$`, `VBA.Str` and
+`VBA.Str$` answered as `Str` did wherever they were tried. Both builds logged the same.
+
+| `Str` of | Answer |
+|---|---|
+| a Date variable: a local, a Static, a module's, a ByVal or ByRef parameter, a Function's own name inside it | `" 02/01/2003"` |
+| a Type's Date field, `.D` in a `With` over the Type, an element of a Date array | `" 02/01/2003"` |
+| a ByRef `As Variant` parameter that was given a Date variable | `" 02/01/2003"` |
+| a Date variable holding -1.5 | `" 29/12/1899 12:00:00"` |
+| a literal, a `Const`, a function's result, `(d)`, `d + 0`, `CDate(d)`, `CVar(d)`, `IIf(True, d, d)` | `"02/01/2003"` |
+| a Variant holding a Date: a variable, a Type's field, an array's element | `"02/01/2003"` |
+| a class's Public variable or property, early- or late-bound, or in a `With` | `"02/01/2003"` |
+| a Boolean variable; `True`; `(b)` | `" True"`; `"True"`; `"True"` |
+| `CDbl(d)`; a Currency 5; an Integer 5 | `" 37623"`; `" 5"`; `" 5"` |
+
+**So both rows are right.** The space depends on whether `Str` was handed the variable itself or a value. That it's the variable's address
+that makes the difference is reasoned; the table is what was seen.
+
+HexIDE puts the space before every Date but a negative one ([#8119](https://github.com/hexide-io/HexIDE/issues/8119)).
+
+### The Mid statement, Dir's second argument, and Time$ and Date$ on their own (2026-12-23, #8022, `/make`, native and p-code, SP6)
+
+**The probe.** Each statement alone in a Sub under `On Error Resume Next`. `s` is "abcdef", and `P.vbp` is a file in the current folder.
+Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `Mid(s, Null) = "ZZ"`; `Mid(s, 2, Null) = "ZZ"` | 94 |
+| `Mid(s, Empty) = "ZZ"`; `Mid(s, True) = "ZZ"`; `Mid(s, 0) = "ZZ"`; `Mid(s, 2, True) = "ZZ"` | 5 |
+| `Mid(s, 2, Empty) = "ZZ"` | no error, and `s` is unchanged |
+| `Mid(s, 2) = "ZZ"`; `Mid(s, 2, 1) = "ZZ"` | `aZZdef`; `aZcdef` |
+| `Dir("P.vbp", Null)`; `Dir("P.vbp", Empty)`; `Dir("P.vbp", True)` | 94; "P.vbp"; 5 |
+
+- **`Mid$` does the same as `Mid`,** and `Dir` answers the same way for a file that isn't there, with "" for Empty.
+- **`Time$` and `Date$` need no `VBA.` in front:** each is a String, `12:15:05` and `12-23-2026`.
+- **`Replace$` compiles,** alone and as `VBA.Replace$`, and is a String. `VBA.Int$(2.5)` is "Type-declaration character does not match
+  declared data type".

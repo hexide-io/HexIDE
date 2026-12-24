@@ -114,6 +114,66 @@ The same family of errors as the ImageList's ListImages:
 - **Align 1 puts it at the top, Top 0.** Align 0 leaves it where it is.
 - **Height can be set:** Height 600 kept through Align 2 put it at Top 3900.
 
+### Where the bar goes when an ordinary form is resized (2026-12-22, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Five projects, each an ordinary form with a 6000 by 4005 twip client and one StatusBar, `Stb`,
+375 high with one panel. Each step read the client, the bar's properties and its window's rectangle (`GetWindowRect`),
+straight after the statement and again after `DoEvents`. A `Form_Resize` handler made the same reads.
+
+The bar saved at the bottom, `Align = 2`. Its `Left` was always 0:
+
+| Step | Client | `Top` | `Width` | `Height` |
+|---|---|---|---|---|
+| in `Form_Load` | 6000 by 4005 | 3630 | 6000 | 375 |
+| in `Form_Load`: `Me.Width = Me.Width + 300` | 6300 by 4005 | 3630 | 6300 | 375 |
+| in `Form_Load`: `Me.Height = Me.Height + 300` | 6300 by 4305 | 3930 | 6300 | 375 |
+| `Me.Show` | 6300 by 4305 | 3930 | 6300 | 375 |
+| `Me.Width = Me.Width + 1500` | 7800 by 4305 | 3930 | 7800 | 375 |
+| `Me.Height = Me.Height + 600` | 7800 by 4905 | 4530 | 7800 | 375 |
+| `Me.Move`, 3000 narrower and 900 shorter | 4800 by 4005 | 3630 | 4800 | 375 |
+| `MoveWindow`, 100 by 60 pixels larger | 6300 by 4905 | 4530 | 6300 | 375 |
+| `Stb.Visible = False` | 6300 by 4905 | 4530 | 6300 | 375 |
+| `Me.Move`, 600 wider and taller, the bar hidden | 6900 by 5505 | 4530 | 6900 | 375 |
+| `Stb.Visible = True` | 6900 by 5505 | 5130 | 6900 | 375 |
+| `Me.WindowState = 2` | 15360 by 10575 | 10200 | 15360 | 375 |
+| `Me.WindowState = 0` | 6900 by 5505 | 5130 | 6900 | 375 |
+| `Stb.Height = 600` | 6900 by 5505 | 4905 | 6900 | 600 |
+| `Stb.Width = 1000`: **387** | 6900 by 5505 | 4905 | 6900 | 600 |
+| `Stb.Top = 0` | 6900 by 5505 | 4905 | 6900 | 600 |
+| `Stb.Align = 1` | 6900 by 5505 | 0 | 6900 | 600 |
+| `Me.Height = Me.Height + 300` | 6900 by 5805 | 0 | 6900 | 600 |
+| `Stb.Align = 0` | 6900 by 5805 | 0 | 6900 | 600 |
+| `Me.Width = Me.Width + 300` | 7200 by 5805 | 0 | 6900 | 600 |
+| `Stb.Align = 2` | 7200 by 5805 | 5205 | 7200 | 600 |
+
+`Stb.Width = 1000` is "'Width' property can't be set on this control". `Stb.Top = 0` raised nothing, and did nothing.
+
+- **The bar has moved by the time the statement returns.** No read after `DoEvents` differed from the one before it, and the
+  window's rectangle matched the properties in every read.
+- **Inside `Form_Resize` it hasn't moved yet.** The client's size is the new one there, but the bar's `Top` and `Width` are
+  what they were before the resize, in every one of the handler's reads. So a handler that places a control above the bar with
+  `Stb.Top` uses the old `Top`.
+- **It's laid out before the form is shown too,** by a size set in `Form_Load`.
+- **A hidden bar follows the form's width but not its height.** Its `Top` was brought up to date when it was shown again.
+- **`Height` grows it upwards** at the bottom edge.
+- **`Align = 0` leaves the bar where it is,** and it stops following the form. `Align = 2` then puts it back, at the form's
+  full width.
+
+**The other four projects:**
+- **Saved somewhere else,** `Align = 2` with `Left` 300, `Top` 2055 and `Width` 3000: already at 0, 3630 and 6000 wide in
+  `Form_Load`, and the same as the table from there (4 steps).
+- **At the top,** `Align = 1`: `Top` 0 throughout, and the width follows the form as above (9 steps, to the maximize).
+- **On a form with a menu** (4 steps), **and with an `Align = 1` Toolbar** (8 steps): the same numbers as the table. The
+  Toolbar's width followed the form in the same way, and hiding the StatusBar did nothing to it. It was saved 420 high with
+  no buttons and no `Appearance` line, and read 630 in every step. With the line, such a bar reads 420 ([With the `Appearance`
+  line](in-box-controls-the-toolbar.md#with-the-appearance-line-vb6-always-writes)).
+
+**The panel** stayed at `Left` 14.74016 and `Width` 1440 in every read: it has a fixed width.
+
+**Not measured:** a person dragging the form's edge (`MoveWindow` stands in for it here); two bars on one edge; a
+minimized form; `Align` 3 or 4; an MDI form, whose rows are in [An MDI form with a menu and aligned
+PictureBoxes](an-mdi-form-with-a-menu-and-aligned-pictureboxes.md).
+
 ### AutoSize: how the width is shared
 
 Three panels of 1440 twips (96 px) on a bar 6000 twips (400 px) wide, read on the console:

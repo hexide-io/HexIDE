@@ -117,7 +117,7 @@ public partial class ProjectRunnerService
 
     /// <summary>
     /// The files of the loaded projects' code that came from outside this computer and haven't been allowed to run, read as
-    /// the external start reads them (<see cref="MayStartExternalSessionAsync"/>, through
+    /// the external start reads them (<see cref="DebugLaunchGate"/>, through
     /// <see cref="CodeTrust.Unapproved(ProjectDefinition)"/>), and the name the question gives: the first project holding one.
     /// </summary>
     /// <remarks>

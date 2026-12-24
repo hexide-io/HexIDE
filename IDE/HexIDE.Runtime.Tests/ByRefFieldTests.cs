@@ -52,6 +52,160 @@ public class ByRefFieldTests : BaseVBTestFixture
         AssertDebugLog([(short)7]);
     }
 
+    // #8197, VB6 SP6 native and p-code, "An element of an array inside a Variant" in the oracle's
+    // an-array-element-passed-byref.md. A Long array keeps its element's type.
+    [Theory]
+    [InlineData("x = Array(1, Array(2, 3)): PutS x(1)(0)", "x(1)(0)", "Integer 7")]
+    [InlineData("x = Array(1, Array(2, Array(3, 4))): PutS x(1)(1)(0)", "x(1)(1)(0)", "Integer 7")]
+    [InlineData("v(1) = Array(1, 2): PutS v(1)(0)", "v(1)(0)", "Integer 7")]
+    [InlineData("x = Array(1, l): PutS x(1)(0)", "x(1)(0)", "Long 7")]
+    [InlineData("x = Array(1, l): PutL x(1)(0)", "x(1)(0)", "Long 3")]
+    [InlineData("u.V = Array(1, 2): PutS u.V(1)", "u.V(1)", "Integer 7")]
+    [InlineData("au(1).V = Array(1, 2): PutS au(1).V(0)", "au(1).V(0)", "Integer 7")]
+    [InlineData("With u: .V = Array(1, 2): PutS .V(1): End With", "u.V(1)", "Integer 7")]
+    [InlineData("x = Array(1, Array(2, 3)): Swp x(0), x(1)(1)", "x(0)", "Integer 3")]
+    [InlineData("x = Array(1, Array(2, 3)): Swp x(0), x(1)(1)", "x(1)(1)", "Integer 1")]
+    public async Task An_element_of_an_array_inside_a_Variant_is_passed_by_reference(string call, string target, string expected)
+    {
+        await Run($"""
+            Private Type T1
+                V As Variant
+            End Type
+            Private Sub PutS(p)
+                p = 7
+            End Sub
+            Private Sub PutL(p)
+                p = 2.6
+            End Sub
+            Private Sub Swp(p, q)
+                Dim t
+                t = p: p = q: q = t
+            End Sub
+            Sub Main()
+                Dim x, v(2), l(2) As Long, u As T1, au(2) As T1
+                {call}
+                Debug.Print TypeName({target}) & " " & {target}
+            End Sub
+            Main
+
+            """);
+
+        AssertDebugLog([expected]);
+    }
+
+    // #8197, the same page, "What the call locks": what a procedure given the element can't replace until it returns, and what it
+    // can. Each gives the error number and what the element holds afterwards.
+    [Theory]
+    [InlineData("GV = 5", "Inside GV(1)(0)", "10 Integer 2")]
+    [InlineData("ReDim Preserve GV(3)", "Inside GV(1)(0)", "10 Integer 2")]
+    [InlineData("Erase GV", "Inside GV(1)(0)", "10 Integer 2")]
+    [InlineData("GV(1) = 5", "Inside GV(1)(0)", "10 Integer 2")]
+    [InlineData("Set GV(1) = New Collection", "Inside GV(1)(0)", "10 Integer 2")]
+    [InlineData("GV(0) = 8: GV(1)(1) = 9", "Inside GV(1)(0)", "0 Integer 7")]
+    [InlineData("Dim c: c = GV: c(1)(0) = 9", "Inside GV(1)(0)", "0 Integer 7")]
+    [InlineData("GV = 5", "Inside Module1.GV(1)(0)", "10 Integer 2")]
+    [InlineData("GU.V = 5", "Inside GU.V(1)(0)", "10 Integer 2")]
+    [InlineData("GU.V(1) = 5", "Inside GU.V(1)(0)", "10 Integer 2")]
+    [InlineData("Dim n As T1: GU = n", "Inside GU.V(1)(0)", "10 Integer 2")]
+    [InlineData("", "Inside GV(1)(9)", "9 Integer 2")]
+    [InlineData("", "Inside GV(0)(0)", "13 Integer 2")]
+    [InlineData("", "Inside (GV(1)(0))", "0 Integer 2")]
+    public async Task The_arrays_around_a_nested_element_are_locked_while_a_call_has_it(string during, string call, string expected)
+    {
+        await RunNested(during, $"""
+            On Error Resume Next
+            {call}
+            Dim e As Long
+            e = Err.Number
+            Debug.Print e & " " & TypeName({(call.Contains("GU") ? "GU.V" : "GV")}(1)(0)) & " " & {(call.Contains("GU") ? "GU.V" : "GV")}(1)(0)
+            """);
+
+        AssertDebugLog([expected]);
+    }
+
+    [Fact]
+    public async Task The_arrays_around_a_nested_element_can_be_replaced_once_the_call_returns()
+    {
+        await RunNested("", """
+            Inside GV(1)(0)
+            GV(1) = 5
+            Inside GU.V(1)(0)
+            GU.V = 6
+            Debug.Print GV(1) & " " & GU.V
+            """);
+
+        AssertDebugLog(["5 6"]);
+    }
+
+    [Fact]
+    public async Task A_nested_elements_last_subscript_is_worked_out_first()
+    {
+        await RunNested("", """
+            Inside GV(Od(1))(Od(0))
+            Inside GU.V(Od(1))(Od(0))
+            Debug.Print GV(1)(0) & " " & GU.V(1)(0)
+            """);
+
+        AssertDebugLog(["Od 0", "Od 1", "Od 0", "Od 1", "7 7"]);
+    }
+
+    // #8203, VB6 SP6 native and p-code, "Storing over an array that a Type's Variant field holds" in the oracle's
+    // an-array-element-passed-byref.md. Each gives the error number, then the field's type and value.
+    [Theory]
+    [InlineData("GU.V = 6", "0 Integer 6")]
+    [InlineData("With GU: .V = 6: End With", "0 Integer 6")]
+    [InlineData("GU.V = \"x\"", "0 String x")]
+    [InlineData("GU.V = Split(\"a b\"): GU.V = 6", "0 Integer 6")]
+    [InlineData("GU.V = Empty", "0 Empty ")]
+    [InlineData("GU.V = Null", "0 Null ")]
+    [InlineData("GU.V = CVErr(5)", "0 Error")]
+    [InlineData("Dim l(2) As Long: GU.V = l", "0 Long() 2")]
+    [InlineData("Dim l(2) As Long: GU.V = l: GU.V = 6", "0 Integer 6")]
+    [InlineData("GU.V = GU.V(0)", "0 Integer 1")]
+    [InlineData("GU.V = New Collection", "450 Variant() 1")]
+    [InlineData("Dim k As New K1: GU.V = k", "438 Variant() 1")]
+    public async Task A_Variant_field_takes_any_value_in_place_of_an_array(string store, string expected)
+    {
+        await RunNested("", $"""
+            On Error Resume Next
+            {store}
+            Dim e As Long, s
+            e = Err.Number
+            s = e & " " & TypeName(GU.V)
+            If IsArray(GU.V) Then
+                s = s & " " & UBound(GU.V)
+            ElseIf Not IsError(GU.V) Then
+                s = s & " " & GU.V
+            End If
+            Debug.Print s
+            """);
+
+        AssertDebugLog([expected]);
+    }
+
+    private Task RunNested(string during, string main) => RunClasses($"""
+        Private Type T1
+            V As Variant
+        End Type
+        Public GV
+        Private GU As T1
+        Private Function Od(ByVal i As Integer) As Integer
+            Debug.Print "Od " & i
+            Od = i
+        End Function
+        Private Sub Inside(p)
+            {during}
+            p = 7
+        End Sub
+        Sub Main()
+            GV = Array(1, Array(2, 3))
+            GU.V = Array(1, Array(2, 3))
+            {main}
+        End Sub
+        Main
+
+        """, ("K1", "Public S As String\n"));
+
     [Fact]
     public async Task A_store_through_a_ByRef_parameter_is_visible_in_its_array_field_during_the_call()
     {

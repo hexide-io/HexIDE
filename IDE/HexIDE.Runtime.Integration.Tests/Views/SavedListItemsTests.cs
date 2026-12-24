@@ -26,23 +26,25 @@ public class SavedListItemsTests
 
     private static byte[] Record(int field, params string[] items)
     {
+        var encoding = Vb6TextEncoding.Source.GetEncoding();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII);
         writer.Write((ushort)items.Length);
         if (items.Length > 0) writer.Write((ushort)field);
         foreach (var item in items)
         {
-            writer.Write((ushort)item.Length);
-            writer.Write(Encoding.ASCII.GetBytes(item));
+            var bytes = encoding.GetBytes(item);
+            writer.Write((ushort)bytes.Length);
+            writer.Write(bytes);
         }
         return stream.ToArray();
     }
 
     // A null data record leaves the ItemData line out, so the List record is cited alone.
     private static FormDefinition Load(string type, int field, bool sorted, byte[] list, byte[]? data, string code = "",
-        IDeserializeErrorSink? sink = null)
+        IDeserializeErrorSink? sink = null, int? style = null)
     {
-        var source = ListItemDataTests.Form(type, type == "ComboBox" ? 2 : 0, sorted, data is null
+        var source = ListItemDataTests.Form(type, style ?? (type == "ComboBox" ? 2 : 0), sorted, data is null
                 ? "List = \"Form1.frx\":0000"
                 : $"ItemData = \"Form1.frx\":0000\nList = \"Form1.frx\":{data.Length:X4}")
             + "\nPrivate Sub Form_Load()\n" + code + "\nEnd\nEnd Sub\n";
@@ -94,7 +96,7 @@ public class SavedListItemsTests
     [InlineData("ComboBox", 0, false)]
     [InlineData("ComboBox", 2, true)]
     [InlineData("ComboBox", 9, false)]
-    public async Task Saved_items_and_decimal_Longs_load_in_file_order_with_no_selection(string type, int field, bool sorted)
+    public async Task Saved_items_and_decimal_Longs_load_with_no_selection(string type, int field, bool sorted)
     {
         var items = type == "ListBox" ? new[] { "s2", "s1", "s3" } : new[] { "t1", "t2", "t3" };
         var values = type == "ListBox" ? new[] { "20", "10", "30" } : new[] { "7", "8", "9" };
@@ -109,10 +111,108 @@ public class SavedListItemsTests
             Items1.AddItem "n"
             Debug.Print Items1.NewIndex
             Debug.Print Items1.ItemData(Items1.NewIndex)
+            Items1.AddItem "[a"
+            Debug.Print Items1.NewIndex
             """);
         var newIndex = sorted ? "0" : "3";
-        (await Run(form)).Should().Equal(items.Zip(values, (item, value) => item + "=" + value)
-            .Concat(type == "ComboBox" ? new[] { "-1", "-1", "[]", newIndex, "0" } : new[] { "-1", "-1", newIndex, "0" }));
+        // AddItem puts a leading [ last, where a load would sort it first, so 4 is AddItem's own rule still at work.
+        // #5132's measured sorted ListBox row moves the values with their items.
+        var loaded = type == "ListBox" && sorted ? new[] { "s1=10", "s2=20", "s3=30" }
+            : items.Zip(values, (item, value) => item + "=" + value);
+        (await Run(form)).Should().Equal(loaded
+            .Concat(type == "ComboBox" ? new[] { "-1", "-1", "[]", newIndex, "0", "4" } : new[] { "-1", "-1", newIndex, "0", "4" }));
+    }
+
+    // #5132: a-lists-saved-items-in-the-designer-and-at-load.md, "The order and ItemData a list loads with".
+    [AvaloniaTheory]
+    [InlineData("ListBox", 0, true, true, "a=2|b=1|c=3")]
+    [InlineData("ListBox", 1, true, true, "a=2|b=1|c=3")]
+    [InlineData("ListBox", 0, true, false, "a=0|b=0|c=0")]
+    [InlineData("ListBox", 1, true, false, "a=0|b=0|c=0")]
+    [InlineData("ComboBox", 0, true, true, "a=1|b=2|c=3")]
+    [InlineData("ComboBox", 1, true, true, "a=1|b=2|c=3")]
+    [InlineData("ComboBox", 2, true, true, "a=1|b=2|c=3")]
+    [InlineData("ComboBox", 1, true, false, "a|b|c")]
+    [InlineData("ListBox", 0, false, true, "b=1|a=2|c=3")]
+    [InlineData("ComboBox", 0, false, true, "b=1|a=2|c=3")]
+    [InlineData("ComboBox", 2, false, true, "b=1|a=2|c=3")]
+    public async Task Saved_order_and_ItemData_load_as_measured(string type, int style, bool sorted, bool hasData, string expected)
+    {
+        var read = type == "ComboBox" && !hasData ? "Items1.List(i)" : "Items1.List(i) & \"=\" & Items1.ItemData(i)";
+        var form = Load(type, 3, sorted, Record(3, "b", "a", "c"), hasData ? Record(3, "1", "2", "3") : null, $"""
+            For i = 0 To Items1.ListCount - 1
+                Debug.Print {read}
+            Next
+            Debug.Print Items1.NewIndex
+            Debug.Print Items1.ListIndex
+            """, style: style);
+        (await Run(form)).Should().Equal(expected.Split('|').Concat(["-1", "-1"]));
+    }
+
+    // #5132 keeps identical items in saved order because VB6's tie handling is unmeasured.
+    [AvaloniaFact]
+    public async Task Sorted_Load_keeps_identical_items_in_saved_order()
+    {
+        var form = Load("ListBox", 3, true, Record(3, "b", "a", "b"), Record(3, "1", "2", "3"), """
+            For i = 0 To Items1.ListCount - 1
+                Debug.Print Items1.List(i) & "=" & Items1.ItemData(i)
+            Next
+            """);
+        (await Run(form)).Should().Equal("a=2", "b=1", "b=3");
+    }
+
+    // #5132 uses the program culture's case-sensitive comparison off Windows as host policy.
+    [AvaloniaFact]
+    public async Task Off_Windows_sorted_load_uses_the_program_culture()
+    {
+        if (OperatingSystem.IsWindows())
+            throw Xunit.Sdk.SkipException.ForSkip("#5132: host comparison is the non-Windows policy.");
+        var culture = CultureInfo.GetCultureInfo(CultureInfo.CurrentCulture.CompareInfo
+            .Compare("ä", "z", CompareOptions.None) < 0 ? "sv-SE" : "en-GB");
+        using var locale = VbLocale.Use(culture);
+        string[] items = ["z", "ä", "A", "a"];
+        var form = Load("ListBox", 3, true, Record(3, items), null, """
+            For i = 0 To Items1.ListCount - 1
+                Debug.Print Items1.List(i)
+            Next
+            """);
+        (await Run(form)).Should().Equal(items.Order(StringComparer.Create(culture, false)));
+    }
+
+    // #5132: a-lists-saved-items-in-the-designer-and-at-load.md, "The order a load sorts into isn't AddItem's".
+    [AvaloniaTheory]
+    [InlineData("ListBox")]
+    [InlineData("ComboBox")]
+    public async Task Windows_loads_the_41_measured_items_in_order(string type)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw Xunit.Sdk.SkipException.ForSkip("#5132: exact en-GB load order requires Windows NLS.");
+        var items = "b|B|a|A|10|9|1|2|a10|a2|a1|coop|co-op|co op|Co-op|_a|~a|'a|-a| a|é|e|f|E|x|x||Z|z|[a|{a|0|Æ|ß|ss|ae|ab|a-b|a b|AB|aB".Split('|');
+        var expected = "| a|[a|_a|{a|~a|0|1|10|2|9|a|'a|-a|A|a b|a1|a10|a2|ab|a-b|aB|AB|ae|Æ|b|B|co op|coop|co-op|Co-op|e|E|é|f|ß|ss|x|x|z|Z".Split('|');
+        var values = Enumerable.Range(1, items.Length).Select(i => i.ToString(CultureInfo.InvariantCulture)).ToArray();
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
+        try
+        {
+            Vb6TextEncoding.SimulateHostCodePage(1252);
+            var form = Load(type, 5, true, Record(5, items), Record(5, values), """
+                For i = 0 To Items1.ListCount - 1
+                    Debug.Print "[" & Items1.List(i) & "]"
+                    Debug.Print Items1.ItemData(i)
+                Next
+                """, style: 0);
+            var printed = await Run(form);
+            printed.Where((_, i) => i % 2 == 0).Should().Equal(expected.Select(item => $"[{item}]"));
+            var data = printed.Where((_, i) => i % 2 == 1).ToArray();
+            if (type == "ComboBox")
+                data.Should().Equal(values);
+            else
+                foreach (var (item, value) in new[] { ("a", "3"), ("A", "4"), ("b", "1"), ("B", "2") })
+                    data[Array.IndexOf(expected, item)].Should().Be(value);
+        }
+        finally
+        {
+            Vb6TextEncoding.ResetHostCodePage();
+        }
     }
 
     [AvaloniaTheory]
@@ -146,15 +246,20 @@ public class SavedListItemsTests
         (await Run(Load(type, 0, false, [0, 0], [0, 0], "Debug.Print Items1.ListCount"))).Should().Equal("0");
 
     [AvaloniaTheory]
-    [InlineData("ListBox")]
-    [InlineData("ComboBox")]
-    public async Task Loading_and_running_preserves_the_populated_companion_bytes_for_save(string type)
+    [InlineData("ListBox", false)]
+    [InlineData("ComboBox", false)]
+    [InlineData("ListBox", true)]
+    [InlineData("ComboBox", true)]
+    public async Task Loading_and_running_preserves_the_populated_companion_bytes_for_save(string type, bool sorted)
     {
-        var list = Record(9, "ab", "cde", "fghi");
+        var list = Record(9, "cde", "ab", "fghi");
         var data = Record(99, "5", "-7", "70000");
-        var form = Load(type, 9, false, list, data);
+        var form = Load(type, 9, sorted, list, data);
+        var serializer = new FormSerializer();
+        var (_, before) = serializer.Serialize(form, "Form1.frm");
         await Run(form);
-        var (source, companion) = new FormSerializer().Serialize(form, "Form1.frm");
+        var (source, companion) = serializer.Serialize(form, "Form1.frm");
+        companion.Should().Equal(before!);
         var records = FrxDeserializer.Read(companion!, source).Values;
         records.Should().HaveCount(2);
         records.Should().ContainSingle(record => record.SequenceEqual(list));
@@ -210,12 +315,14 @@ public class SavedListItemsTests
         }
     }
 
+    // #5132: the sorted row applies the load order to the deliberate first-item retention.
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Dropdown_list_without_ItemData_keeps_every_item_deliberately(bool sorted) =>
         (await Run(Load("ComboBox", 0, sorted, Record(0, "b", "a", "c"), null,
-            "For i = 0 To Items1.ListCount - 1\nDebug.Print Items1.List(i)\nNext"))).Should().Equal("b", "a", "c");
+            "For i = 0 To Items1.ListCount - 1\nDebug.Print Items1.List(i)\nNext")))
+            .Should().Equal(sorted ? ["a", "b", "c"] : ["b", "a", "c"]);
 
     private sealed class LoadLog : IDeserializeErrorSink
     {

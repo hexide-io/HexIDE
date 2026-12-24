@@ -455,12 +455,10 @@ public class ListBoxScrollTests : WindowTestFixture
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
-    public async Task Selection_in_Form_Load_is_in_view_unless_TopIndex_follows(bool assignTop, bool insert)
+    public void Selection_in_Form_Load_is_in_view_unless_TopIndex_follows(bool assignTop, bool insert)
     {
-        // #4229: item 50 has TopIndex 40 on the measured 11-row list. Fit the host font as in Loaded.
-        var (recorder, _, _) = await Loaded(SixtyItems);
-        var height = (recorder.List!.Height * 15).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var source = FormWithList.Replace("1200", height) + "\r\nPrivate Sub Form_Load()\r\n"
+        // #4229: item 50 has TopIndex 40 on the measured 11-row list, which is 2205 twips high.
+        var source = FormWithList.Replace("1200", "2205") + "\r\nPrivate Sub Form_Load()\r\n"
             + SixtyItems + "List1.ListIndex = 50\r\n"
             + (insert ? "List1.AddItem \"inserted\", 0\r\n" : "")
             + (assignTop ? "List1.TopIndex = 20\r\n" : "") + "End Sub\r\n";
