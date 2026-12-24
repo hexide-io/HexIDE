@@ -1,3 +1,4 @@
+using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
 using System.Linq;
 using Avalonia.Controls;
@@ -19,20 +20,27 @@ namespace HexIDE.Integration.Tests.Controls;
 
 public class DocumentFloatingTests
 {
-    private static BaseEditorWindowViewModel CreateDocument(bool designer) => designer
-        ? new FormEditViewModel()
-        : new CodeEditorViewModel(Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(),
+    // The project file's own text has only its tab: one closed with a floated window took the edit with it (#8286).
+    private static BaseEditorWindowViewModel CreateDocument(string kind) => kind switch
+    {
+        "designer" => new FormEditViewModel(),
+        "project text" => new ProjectFileDocumentViewModel(new ProjectFileSource(
+            new ProjectDefinition(VBProjectType.EXE, "Project1") { AbsolutePath = Path.Combine(Path.GetTempPath(), "Project1.vbp") }),
+            events: null) { IsModified = true },
+        _ => new CodeEditorViewModel(Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(),
             Substitute.For<IProjectService>(), Substitute.For<IEventBus>(), Substitute.For<ILspClient>(),
             Substitute.For<ISettingsService>(), Substitute.For<IStatusBarService>(), Substitute.For<IBookmarkService>(),
             Substitute.For<HexIDE.Debugging.IBreakpointService>(), Substitute.For<HexIDE.Runtime.Debugging.IDebugController>(),
-            Substitute.For<HexIDE.Debugging.IRunScope>(), Substitute.For<ILocalizationService>());
+            Substitute.For<HexIDE.Debugging.IRunScope>(), Substitute.For<ILocalizationService>()),
+    };
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Document_tab_menu_offers_no_float(bool designer)
+    [InlineData("code")]
+    [InlineData("designer")]
+    [InlineData("project text")]
+    public void Document_tab_menu_offers_no_float(string kind)
     {
-        using var document = CreateDocument(designer);
+        using var document = CreateDocument(kind);
         document.Title = "Document";
         var factory = new Factory();
         var documents = new DocumentDock
@@ -66,11 +74,12 @@ public class DocumentFloatingTests
     }
 
     [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Float_attempts_leave_document_in_tab_list(bool designer)
+    [InlineData("code")]
+    [InlineData("designer")]
+    [InlineData("project text")]
+    public void Float_attempts_leave_document_in_tab_list(string kind)
     {
-        using var document = CreateDocument(designer);
+        using var document = CreateDocument(kind);
         var factory = new Factory();
         var documents = new DocumentDock
         {
