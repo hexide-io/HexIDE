@@ -11,10 +11,10 @@ namespace HexIDE.Runtime.Interpreter;
 /// A form's <c>Controls</c> (#1060): <c>Count</c>, <c>Item</c> (its default member) and For Each. Measured with vb6.exe,
 /// native and p-code alike (the oracle's "A form's Controls collection"):
 /// <list type="bullet">
-/// <item>It holds every control on the form, in the order the file holds their blocks: a container before what it holds,
-/// each element of a control array where its own block is, a control HexIDE keeps as text where it was read, and the menus
-/// and their submenus. <c>ZOrder</c> doesn't change it. An element loaded at run time goes at the end, and one unloaded
-/// goes out.</item>
+/// <item>It holds every control on the form. In each container, windowed controls and their contents come first, then
+/// windowless controls, with each group in file order (#8004). Menus and their submenus follow. Each saved array element
+/// takes its own block's place in its group. <c>ZOrder</c> doesn't change it. An element loaded at run time goes at the
+/// end, and one unloaded goes out.</item>
 /// <item>An index is a position from 0, converted as CInt converts: 2.5 is 2 and 100000 is 6. A String is a position too
 /// when it starts with a digit (<c>"1e0"</c> is 1), and otherwise a name, found in any case: a control array's name gives
 /// the array. A position out of range is 9, a name not there 730, <c>""</c> 728 and Null 13.</item>
@@ -24,14 +24,22 @@ namespace HexIDE.Runtime.Interpreter;
 /// </summary>
 public sealed class FormControls : ICSharpAsyncProxy
 {
-    private readonly List<Control> controls = [];
+    private readonly List<Control> controls;
+    private readonly List<Control> fileOrder;
     private readonly IReadOnlyDictionary<string, ControlArrayGroup> arrays;
 
     /// <param name="inFileOrder">The form's controls, in the order its file holds their blocks.</param>
     /// <param name="arrays">The form's control arrays, by name.</param>
     public FormControls(IEnumerable<Control> inFileOrder, IReadOnlyDictionary<string, ControlArrayGroup> arrays)
+        : this(inFileOrder, arrays, null)
     {
-        controls.AddRange(inFileOrder);
+    }
+
+    internal FormControls(IEnumerable<Control> inFileOrder, IReadOnlyDictionary<string, ControlArrayGroup> arrays,
+        IEnumerable<Control>? inControlsOrder)
+    {
+        fileOrder = [.. inFileOrder];
+        controls = [.. (inControlsOrder ?? fileOrder)];
         this.arrays = arrays;
         foreach (var control in controls)
             Owners.AddOrUpdate(control, this);
@@ -48,8 +56,8 @@ public sealed class FormControls : ICSharpAsyncProxy
 
     public int Count => controls.Count;
 
-    /// <summary>The form's controls, in the order <c>Controls</c> holds them.</summary>
-    internal IReadOnlyList<Control> All => controls;
+    /// <summary>The loader's traversal order for tab order, ambient events and other runtime services.</summary>
+    internal IReadOnlyList<Control> All => fileOrder;
 
     /// <summary>
     /// An element loaded at run time, which goes at the end (measured, menus' and controls' alike), and at the end of the tab
@@ -57,7 +65,7 @@ public sealed class FormControls : ICSharpAsyncProxy
     /// </summary>
     internal void Loaded(Control control)
     {
-        controls.Add(control);
+        Append(control);
         Owners.AddOrUpdate(control, this);
         if (control is not BuiltinControls.VBUserControl && AvaloniaInterop.TabOrder.HasTabIndex(control))
             AvaloniaInterop.TabOrder.Append(control, this);
@@ -66,9 +74,21 @@ public sealed class FormControls : ICSharpAsyncProxy
     /// <summary>An element unloaded at run time, which goes out and closes its gap in the tab order.</summary>
     internal void Unloaded(Control control)
     {
-        controls.Remove(control);
+        RemoveFromOrders(control);
         Owners.Remove(control);
         CloseTabGap(control);
+    }
+
+    private void Append(Control control)
+    {
+        controls.Add(control);
+        fileOrder.Add(control);
+    }
+
+    private void RemoveFromOrders(Control control)
+    {
+        controls.Remove(control);
+        fileOrder.Remove(control);
     }
 
     /// <summary>The default member, <c>Controls(i)</c>, <c>Controls("Name")</c> and <c>Controls!Name</c>: Item.</summary>
@@ -95,7 +115,7 @@ public sealed class FormControls : ICSharpAsyncProxy
             throw new VBRunTimeException(VBStandardError.NotALegalControlName(name));
         if (arrays.TryGetValue(name, out var array))
             return new Vb6Value(array);
-        foreach (var control in controls)
+        foreach (var control in fileOrder)
             if (string.Equals(VBProps.GetName(control), name, StringComparison.OrdinalIgnoreCase))
                 return new Vb6Value(control);
         throw new VBRunTimeException(VBStandardError.ControlNotFound(name));
@@ -211,7 +231,7 @@ public sealed class FormControls : ICSharpAsyncProxy
         if (componentClass.Properties.Contains(VBProperties.TabIndexProperty))
             KeyboardNavigation.SetTabIndex(control,
                 controls.Where(HasTabIndex).Select(KeyboardNavigation.GetTabIndex).DefaultIfEmpty(-1).Max() + 1);
-        controls.Add(control);
+        Append(control);
         return new Vb6Value(control);
     }
 
@@ -269,9 +289,9 @@ public sealed class FormControls : ICSharpAsyncProxy
             throw new VBRunTimeException(VBStandardError.OnlyAddedControlsCanBeRemoved);
         (target.Parent as Panel)?.Children.Remove(target);
         // What it holds first, then itself.
-        foreach (var gone in controls.Where(c => !ReferenceEquals(c, target) && IsInside(c, target)).Append(target).ToList())
+        foreach (var gone in fileOrder.Where(c => !ReferenceEquals(c, target) && IsInside(c, target)).Append(target).ToList())
         {
-            controls.Remove(gone);
+            RemoveFromOrders(gone);
             containers.Remove(gone);
             VBProps.SetRemoved(gone, true);
             CloseTabGap(gone);
@@ -284,7 +304,7 @@ public sealed class FormControls : ICSharpAsyncProxy
         if (!HasTabIndex(gone))
             return;
         var tab = KeyboardNavigation.GetTabIndex(gone);
-        foreach (var other in controls.Where(c => HasTabIndex(c) && KeyboardNavigation.GetTabIndex(c) is var index
+        foreach (var other in fileOrder.Where(c => HasTabIndex(c) && KeyboardNavigation.GetTabIndex(c) is var index
                                                   && index > tab && index < int.MaxValue))
             KeyboardNavigation.SetTabIndex(other, KeyboardNavigation.GetTabIndex(other) - 1);
     }

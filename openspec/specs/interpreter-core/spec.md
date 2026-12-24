@@ -132,6 +132,24 @@ variable, following the [VB6 SP6 measurement in #6404](https://github.com/hexide
 - **AND** the function enumerates `target` with `For Each`
 - **THEN** the loop visits two controls
 
+### Requirement: A form's Controls collection has one order for enumeration and numeric indexing
+
+The interpreter SHALL give `For Each` and `Controls(i)` the same order. At the form level and within each
+container, it SHALL visit saved windowed controls in file order, with each container immediately followed by its
+contents, then saved Labels, Shapes, Lines, Images and OLE containers in file order. Timers count as windowed.
+It SHALL visit menus and their submenus after those controls. [VB6 SP6 measurements in #8004](https://github.com/hexide-io/HexIDE/issues/8004).
+
+#### Scenario: A hand-written form interleaves control kinds
+- **WHEN** a form file puts a Label before a Frame whose own Label precedes a CheckBox
+- **THEN** the order is Frame, CheckBox, the Frame's Label, then the form's Label
+- **AND** each saved array element takes its own block's place within its group
+
+#### Scenario: The running program changes the controls
+- **WHEN** the program loads an array element or adds a control
+- **THEN** it joins the end of the collection, even when added into a container
+- **AND** unloading an element removes it from the order
+- **AND** `ZOrder` leaves the collection order as it was
+
 ### Requirement: For Each reports a failed enumeration to On Error
 
 The interpreter SHALL raise run-time error 438, "Object doesn't support this property or method", when `For Each`
