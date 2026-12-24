@@ -651,6 +651,31 @@ read them again as the build starts, and SHALL build nothing if they aren't the 
 - **WHEN** the project file's switches are changed between the answer and the build
 - **THEN** nothing is built, and a message says so
 
+### Requirement: A VB6 build SHALL stop when its project file can't be read for certain
+HexIDE works out which program a VB6 build makes, and where, from the project file VB6 is given. Before any question about the build,
+and again as the build starts, it SHALL read that file strictly, and SHALL build nothing, saying which line stopped it (#8426), when:
+
+- a line has a line end in the middle of it, or a control character other than a tab, or a zero byte outside a value;
+- a key or a section heading holds anything but printable ASCII, or a heading isn't one pair of brackets on a line of its own;
+- `ExeName32` or `Path32`, before the first heading, is there twice or isn't written as VB6 writes it, the value in plain quotes;
+- `Path32` is a path that needs a current folder or drive.
+
+As the build starts it SHALL also build nothing when the program those lines name isn't the one that was judged and asked about. A file
+VB6 saved SHALL build, and so SHALL one with LF line ends, with no heading, or with values in the machine's own code page. Opening a
+project stays as forgiving as it was.
+
+#### Scenario: A line that isn't plain
+- **WHEN** a VB6 project whose file has a second `ExeName32` line is made or started with VB6
+- **THEN** nothing is built or started, and a message gives the line's number and what's wrong with it
+
+#### Scenario: The file names another program by the time it's built
+- **WHEN** `ExeName32` is changed in the file after the project was opened, and the project is made with VB6
+- **THEN** nothing is built, and a message says so
+
+#### Scenario: A file from a repository
+- **WHEN** a VB6 project file has LF line ends and an accented `Title`
+- **THEN** it builds as it did
+
 ### Requirement: Make Project Group SHALL ask before it replaces a file HexIDE didn't make there
 With its default options, Make Project Group SHALL ask once, before its first build, about every program and archive it would
 write over a file already there, giving each full path, in the same question as any program outside its project's folder. No

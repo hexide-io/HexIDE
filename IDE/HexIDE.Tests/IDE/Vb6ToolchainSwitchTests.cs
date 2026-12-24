@@ -56,18 +56,49 @@ public sealed partial class Vb6ToolchainReplacementTests
         File.Exists(ExePath).Should().BeFalse();
     }
 
-    // Spaces, and what can't be seen or reorders the text, change what the compiler is given.
+    // Spaces, and what can't be seen, change what the compiler is given.
     [Fact]
     public async Task A_switch_is_shown_as_it_is_written()
     {
         File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n\r\n[VBCompiler]\r\n"
-            + "LinkSwitches=/OUT:\"C:\\a  b\u202Eexe.txt\"\t/MAP\r\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            + "LinkSwitches=/OUT:\"C:\\a  b\u00ADexe.txt\"\t/MAP\r\n", System.Text.Encoding.Latin1);
         AnswerSwitches(false);
 
         await build.MakeWithVb6Async(project);
 
         switchQuestions.Should().ContainSingle().Which.Sections[0].Paths.Should()
-            .Equal("LinkSwitches=/OUT:\"C:\\a  b[U+202E]exe.txt\"[U+0009]/MAP");
+            .Equal("LinkSwitches=/OUT:\"C:\\a  b[U+00AD]exe.txt\"[U+0009]/MAP");
+    }
+
+    // Vb6ProjectLinesTests has the lines. One stops the build before any question about it.
+    [Theory]
+    [InlineData("ExeName32=\"other.exe\"", "line 3 of the project file is a second ExeName32 line")]
+    [InlineData("[x\r\ny=1", "line 3 of the project file isn't a plain section heading")]
+    public async Task A_project_file_that_can_not_be_read_for_certain_builds_nothing_and_says_which_line(string lines, string why)
+    {
+        strings.GetString("Str.Vb6Toolchain.CompilationFailed").Returns("{0}");
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n" + lines + "\r\n", System.Text.Encoding.Latin1);
+        AnswerSwitches(true);
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        switchQuestions.Should().BeEmpty();
+        build.Builds.Should().Be(0);
+        await windows.Received(1).MessageBox(why + ", so nothing was built.", Arg.Any<string?>(), MessageBoxButtons.Ok,
+            MessageBoxIcon.Error, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    // The program was judged and asked about by the name the project had as it opened.
+    [Fact]
+    public async Task A_program_renamed_in_the_file_while_the_build_was_prepared_builds_nothing()
+    {
+        events.When(bus => bus.Publish(Arg.Any<ApplyAllUnsavedChangesEvent>())).Do(_ =>
+            File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"other.exe\"\r\n"));
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        build.Builds.Should().Be(0);
+        (await MakeOutcomes.Latest!.Ended).BoxOpen.Should().BeTrue("a message says nothing was built");
     }
 
     [Fact]

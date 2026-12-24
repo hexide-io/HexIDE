@@ -85,6 +85,9 @@ before they:
 
 If the folder, what's in it or the switches change after you answer, HexIDE asks again, or stops without writing.
 
+Make with VB6 also stops when a line of the project file can't be read for certain, and says which line (#8426). A file VB6 saved
+never stops it.
+
 ## Language servers
 
 A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to
