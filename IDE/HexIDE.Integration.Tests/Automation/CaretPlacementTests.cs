@@ -440,6 +440,21 @@ public class CaretPlacementTests : IDisposable
         return vm;
     }
 
+    // #8521: Go to Definition in its menu works at the caret.
+    [AvaloniaFact]
+    public async Task A_right_click_in_a_carried_file_moves_the_caret_there()
+    {
+        var (_, editor) = ShowCarried();
+        editor.TextArea.TextView.EnsureVisualLines();
+        var text = editor.TextArea.TextView;
+        var at = text.GetVisualPosition(new AvaloniaEdit.TextViewPosition(4, 14), AvaloniaEdit.Rendering.VisualYPosition.TextMiddle);
+
+        await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(text, "click",
+            System.FormattableString.Invariant($"{at.X},{at.Y} right")));
+
+        (editor.TextArea.Caret.Line, editor.TextArea.Caret.Column).Should().Be((4, 14));
+    }
+
     [AvaloniaFact]
     public void A_carried_file_s_caret_goes_where_its_editor_numbers_the_line_and_column()
     {
