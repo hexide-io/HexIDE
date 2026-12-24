@@ -837,6 +837,412 @@ public class MDIChildRuntimeTests
         Printed(run, InitialShow);
     }
 
+    // #7839 and the SP6 oracle's "A child's place, size and state".
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("o")]
+    public void Code_places_and_sizes_a_child_in_workspace_twips(string child)
+    {
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            Dim o As Object
+            Set o = Form1
+            {Bounds(child)}
+            {child}.Left = 300
+            {child}.Top = 200
+            Debug.Print {child}.Left & "|" & {child}.Top
+            {child}.Left = 307
+            Debug.Print CStr({child}.Left)
+            {child}.Width = 3000
+            Debug.Print {child}.Width & "|" & {child}.ScaleWidth
+            {child}.Height = 2400
+            Debug.Print {child}.Height & "|" & {child}.ScaleHeight
+            {child}.Move 100, 150
+            Debug.Print {child}.Left & "|" & {child}.Top
+            {child}.Move 500
+            Debug.Print {child}.Left & "|" & {child}.Top
+            {child}.Move 60, 75, 2000, 1800
+            {Bounds(child)}
+            {child}.Move 0, 0, 2620, 1905
+            {Geometry(child)}
+            {child}.Width = 100
+            Debug.Print CStr({child}.Width)
+            {child}.Height = 100
+            Debug.Print {child}.Height & "|" & {child}.ScaleHeight
+            """, mdiClientWidth: 9000, mdiClientHeight: 6000);
+
+        Printed(run, [.. InitialShow, "0|0|6990|3990", "300|200", "307", "Form1 Resize", "3000|2760",
+            "Form1 Resize", "2400|1815", "100|150", "500|150", "Form1 Resize", "60|75|2040|1800",
+            "Form1 Resize", "0|0|2620|1905|2385|1320", "Form1 Resize", "2040", "Form1 Resize", "585|0"]);
+    }
+
+    // Every BorderStyle's frame and smallest size, "An MDI child of each BorderStyle" in the SP6 oracle. "R" is a Resize during the statement: a
+    // size that's the same in whole pixels raises none, as 2627 by 1907 after 2620 by 1905.
+    [AvaloniaTheory]
+    [InlineData(0, "R 0|0|3000|3000|3000|3000; R 0|0|3000|2400|3000|2400; R 0|0|100|2400|105|2400; R 0|0|100|100|105|105; R 0|0|3000|2400|3000|2400; R 0|0|100|100|105|105; R 0|0|0|0|0|0; R 0|0|2620|1905|2625|1905; 0|0|2627|1907|2625|1905")]
+    [InlineData(1, "R 0|0|3000|3435|2910|3000; R 0|0|3000|2400|2910|1965; R 0|0|100|2400|15|1965; R 0|0|100|100|15|0; R 0|0|3000|2400|2910|1965; R 0|0|100|100|15|0; R 0|0|0|0|0|0; R 0|0|2620|1905|2535|1470; 0|0|2627|1907|2535|1470")]
+    [InlineData(2, "R 0|0|3000|3990|2760|3405; R 0|0|3000|2400|2760|1815; R 0|0|2040|2400|1800|1815; R 0|0|2040|585|1800|0; R 0|0|3000|2400|2760|1815; R 0|0|2040|585|1800|0; 0|0|2040|585|1800|0; R 0|0|2620|1905|2385|1320; 0|0|2627|1907|2385|1320")]
+    [InlineData(3, "R 0|0|3000|3435|2910|3000; R 0|0|3000|2400|2910|1965; R 0|0|100|2400|15|1965; R 0|0|100|100|15|0; R 0|0|3000|2400|2910|1965; R 0|0|100|100|15|0; R 0|0|0|0|0|0; R 0|0|2620|1905|2535|1470; 0|0|2627|1907|2535|1470")]
+    [InlineData(4, "R 0|0|3000|3435|2910|3000; R 0|0|3000|2400|2910|1965; R 0|0|100|2400|15|1965; R 0|0|100|100|15|0; R 0|0|3000|2400|2910|1965; R 0|0|100|100|15|0; R 0|0|0|0|0|0; R 0|0|2620|1905|2535|1470; 0|0|2627|1907|2535|1470")]
+    [InlineData(5, "R 0|0|3000|3990|2760|3405; R 0|0|3000|2400|2760|1815; R 0|0|630|2400|390|1815; R 0|0|630|585|390|0; R 0|0|3000|2400|2760|1815; R 0|0|630|585|390|0; 0|0|630|585|390|0; R 0|0|2620|1905|2385|1320; 0|0|2627|1907|2385|1320")]
+    public void A_child_of_each_BorderStyle_is_sized_from_code(int style, string expected)
+    {
+        string[] statements = ["Width = 3000", "Height = 2400", "Width = 100", "Height = 100", "Move 0, 0, 3000, 2400", "Move 0, 0, 100, 100", "Move 0, 0, 0, 0", "Move 0, 0, 2620, 1905", "Move 0, 0, 2627, 1907"];
+        var run = Run("Form1.Show\nDoEvents\nForm1.Move 0, 0\nDebug.Print \"start\"\n" + string.Concat(statements.Select(s => $"Form1.{s}\n{Geometry("Form1")}\n")),
+            designerLines: $"   BorderStyle = {style}", mdiClientWidth: 9000, mdiClientHeight: 6000, clientWidth: 4500, clientHeight: 3000);
+
+        run.Errors.Should().BeEmpty();
+        string.Join("; ", run.Log.SkipWhile(line => line != "start").Skip(1)).Replace("Form1 Resize; ", "R ").Should().Be(expected);
+    }
+
+    // A sizable child opens at the workspace's size, and one with a fixed border, or none, at the size it was saved with.
+    [AvaloniaTheory]
+    [InlineData(0, "0|0|4500|3000|4500|3000")]
+    [InlineData(1, "0|0|4590|3435|4500|3000")]
+    [InlineData(2, "0|0|6990|3990|6750|3405")]
+    [InlineData(3, "0|0|4590|3435|4500|3000")]
+    [InlineData(4, "0|0|4590|3435|4500|3000")]
+    [InlineData(5, "0|0|6990|3990|6750|3405")]
+    public void A_child_of_each_BorderStyle_opens_at_its_own_size(int style, string expected)
+    {
+        var run = Run("Form1.Show\nDoEvents\n" + Geometry("Form1") + "\nForm1.Width = Form1.Width\nForm1.Height = Form1.Height\nForm1.Move Form1.Left, Form1.Top, Form1.Width, Form1.Height",
+            designerLines: $"   BorderStyle = {style}", mdiClientWidth: 9000, mdiClientHeight: 6000, clientWidth: 4500, clientHeight: 3000);
+
+        Printed(run, [.. InitialShow, expected]);
+    }
+
+    // A child as large as the workspace brings no scroll bars, nor does one that's less than half a pixel larger. VB6's workspace is always whole
+    // pixels. HexIDE's isn't when the MDI form was saved with an odd size, so the second row checks the exact fit alone.
+    [AvaloniaTheory]
+    [InlineData(9000, 6000, "0|0|6990|3990|6750|3405", "8940|5940", "8685|5685")]
+    [InlineData(9001, 6000, "", "", "")]
+    public void A_child_that_exactly_fits_brings_no_scroll_bars(int width, int height, string opens, string fits, string past)
+    {
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            {Geometry("Form1")}
+            Dim w As Single, h As Single
+            w = MDIForm1.ScaleWidth: h = MDIForm1.ScaleHeight
+            Form1.Move 0, 0, w, h
+            Debug.Print (MDIForm1.ScaleWidth = w) & "|" & (MDIForm1.ScaleHeight = h) & "|" & MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            Form1.Move 0, 0, w + 7, h
+            Debug.Print (MDIForm1.ScaleWidth = w) & "|" & (MDIForm1.ScaleHeight = h)
+            Form1.Move -7, 0, 3000, 2400
+            Debug.Print (MDIForm1.ScaleWidth = w) & "|" & (MDIForm1.ScaleHeight = h)
+            Form1.Move -8, 0
+            Debug.Print (MDIForm1.ScaleWidth = w) & "|" & (MDIForm1.ScaleHeight = h - 255)
+            Form1.Move 0, 0, w + 8, h
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            """, mdiClientWidth: width, mdiClientHeight: height);
+
+        run.Errors.Should().BeEmpty();
+        var printed = run.Log.Where(line => line.Contains('|') && !line.Contains("Load", StringComparison.Ordinal)).ToList();
+        printed[1].Should().StartWith("True|True|");
+        if (opens == "")
+            return;
+        printed[0].Should().Be(opens);
+        printed[1].Should().Be("True|True|" + fits);
+        printed.Skip(2).Take(3).Should().Equal("True|True", "True|True", "True|True");
+        printed[5].Should().Be(past);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("o")]
+    public void A_hidden_child_moves_and_resizes_before_Show(string child)
+    {
+        var run = Run($"""
+            MDIForm1.Show
+            Load Form1
+            DoEvents
+            Dim o As Object
+            Set o = Form1
+            Debug.Print {child}.Visible
+            {child}.Left = 300
+            Debug.Print CStr({child}.Left)
+            {child}.Width = 2500
+            Debug.Print CStr({child}.Width)
+            {child}.Show
+            Debug.Print "after Show"
+            DoEvents
+            """, mdiBlocks: "   AutoShowChildren = 0", mdiClientWidth: 9000, mdiClientHeight: 6000);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "False").Should().Equal("False", "300", "Form1 Resize", "2500",
+            "Form1 Resize", "after Show", "Form1 Activate");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Me")]
+    [InlineData("o")]
+    public void The_child_can_move_and_resize_in_its_own_Load(string child)
+    {
+        var run = Run("Form1.Show: Debug.Print \"after Show\": DoEvents", form1Load: $"""
+            Dim o As Object
+            Set o = Me
+            {child}.Left = 300
+            {child}.Top = 200
+            Debug.Print {child}.Left & "|" & {child}.Top
+            {child}.Move 60, 75, 3000, 1800
+            Debug.Print {child}.Width & "|" & {child}.Height
+            {child}.Width = 2500
+            Debug.Print CStr({child}.Width)
+            {child}.Height = 2400
+            Debug.Print CStr({child}.Height)
+            """, mdiClientWidth: 9000, mdiClientHeight: 6000);
+
+        Printed(run, [.. InitialShow[..4], "300|200", "Form1 Resize", "3000|1800", "Form1 Resize", "2500",
+            "Form1 Resize", "2400", .. InitialShow[4..6], "after Show", .. InitialShow[6..]]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("o")]
+    public void A_child_outside_the_workspace_adds_scroll_bars_without_raising_Resize(string child)
+    {
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            Dim o As Object
+            Set o = Form1
+            Debug.Print MDIForm1.ScaleWidth & "|" & MDIForm1.ScaleHeight
+            {child}.Left = 8000
+            Debug.Print CStr(MDIForm1.ScaleHeight)
+            {child}.Left = -500
+            Debug.Print CStr(MDIForm1.ScaleHeight)
+            {child}.Left = 0
+            {child}.Top = 5000
+            Debug.Print CStr(MDIForm1.ScaleWidth)
+            DoEvents
+            """, mdiClientWidth: 9000, mdiClientHeight: 6000);
+
+        Printed(run, [.. InitialShow, "8940|5940", "5685", "5685", "8685"]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("o")]
+    public void Fractional_pixel_Move_retains_outer_twips_at_high_scaling(string child)
+    {
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            Dim o As Object
+            Set o = Form1
+            Debug.Print "before Move"
+            {child}.Move 0, 0, 2620, 1905
+            Debug.Print {child}.Left & "|" & {child}.Top & "|" & {child}.Width & "|" & {child}.Height
+            Debug.Print {child}.ScaleWidth & "|" & {child}.ScaleHeight
+            """, scaling: 1.5, mdiClientWidth: 9000, mdiClientHeight: 6000);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.Take(run.Log.Count - 1).Should().Equal([.. InitialShow, "before Move", "Form1 Resize", "0|0|2620|1905"]);
+        TestContext.Current.TestOutputHelper?.WriteLine($"ScaleWidth|ScaleHeight at 1.5: {run.Log[^1]}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1")]
+    [InlineData("o")]
+    public void Moving_an_inactive_child_keeps_the_other_child_and_stacking(string child)
+    {
+        int[]? stacking = null;
+        var run = Run($"""
+            Form1.Show
+            DoEvents
+            Form2.Show
+            DoEvents
+            Dim o As Object
+            Set o = Form1
+            Dim oldLeft As Single, oldTop As Single
+            oldLeft = Form2.Left: oldTop = Form2.Top
+            Debug.Print "before Move"
+            {child}.Move 600, 900
+            Debug.Print {child}.Left & "|" & {child}.Top
+            Debug.Print (Form2.Left = oldLeft) & "|" & (Form2.Top = oldTop) & "|" & MDIForm1.ActiveForm.Name
+            DoEvents
+            """, mdiClientWidth: 9000, mdiClientHeight: 6000, onOutput: (window, line) =>
+        {
+            if (line is "before Move" or "True|True|Form2")
+            {
+                var indices = window.GetVisualDescendants().OfType<MdiChildFrame>()
+                    .OrderBy(frame => frame.Name).Select(frame => frame.ZIndex).ToArray();
+                indices.Should().HaveCount(2).And.BeInAscendingOrder();
+                if (line == "before Move")
+                    stacking = indices;
+                else
+                    indices.Should().Equal(stacking!);
+            }
+        });
+
+        Printed(run, [.. InitialShow, .. SecondShow, "before Move", "600|900", "True|True|Form2"]);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_caption_drag_starts_from_the_programmed_position(double scaling)
+    {
+        var run = Run("""
+            Form1.Show
+            DoEvents
+            Form1.Move 307, 200
+            """, scaling: scaling, mdiClientWidth: 9000, mdiClientHeight: 6000, input: window =>
+        {
+            var start = CaptionPoint(window, "Form1", "Title");
+            var end = start + new Vector(20, 15);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }, afterInput: program =>
+        {
+            var child = program.LoadedForms[1];
+            FormMembers.Read(child, "Left").Value.Should().Be(607f);
+            FormMembers.Read(child, "Top").Value.Should().Be(425f);
+        });
+
+        Printed(run, InitialShow);
+    }
+
+    private const string ProbeBounds = "300|300|4500|3000";
+    private const string MoveWhileMinimized = "384|A form can't be moved or sized while minimized or maximized";
+
+    public static TheoryData<string, bool, string, string, bool, int> ChildGeometryArguments()
+    {
+        var data = new TheoryData<string, bool, string, string, bool, int>();
+        foreach (var child in new[] { "Form1", "o" })
+        foreach (var hidden in new[] { false, true })
+        {
+            // #7839's odd and bad arguments probe. Through an Object VB6 gives 13 for the first
+            // argument's Null too, which HexIDE doesn't. It follows the #1474 named-argument rules (named-arguments.md).
+            data.Add(child, hidden, "Move 600, 900, -10, 2400", ProbeBounds, false, 5);
+            data.Add(child, hidden, "Move 600, 900, 3000, -10", ProbeBounds, false, 5);
+            data.Add(child, hidden, "Move 3E+9", ProbeBounds, false, 6);
+            data.Add(child, hidden, "Move 600, 900, 3E+9", ProbeBounds, false, 6);
+            data.Add(child, hidden, "Move \"x\"", ProbeBounds, false, 13);
+            data.Add(child, hidden, "Move 600, Null", ProbeBounds, false, 13);
+            data.Add(child, hidden, "Move 600, 600, Null", ProbeBounds, false, 13);
+            data.Add(child, hidden, "Move 600, 600, 3000, Null", ProbeBounds, false, 13);
+            data.Add(child, hidden, "Move Null", ProbeBounds, false, 94);
+            data.Add(child, hidden, "Move 600, , 3000", ProbeBounds, false, 448);
+            data.Add(child, hidden, "Move 600, 900, , 2400", ProbeBounds, false, 448);
+            data.Add(child, hidden, "Move 600.5, 900.5, 3000.5, 2400.5", "600|900|3000|2400", true, 0);
+            data.Add(child, hidden, "Move \"600\", \"900\"", "600|900|4500|3000", false, 0);
+            data.Add(child, hidden, "Move Left:=600, Top:=900", child == "o" ? ProbeBounds : "600|900|4500|3000",
+                false, child == "o" ? 448 : 0);
+            data.Add(child, hidden, "Move Empty", "0|300|4500|3000", false, 0);
+            data.Add(child, hidden, "Move True, 900", "-1|900|4500|3000", false, 0);
+            data.Add(child, hidden, "Move -600, -900", "-600|-900|4500|3000", false, 0);
+            data.Add(child, hidden, "Move 600, 900, 4500, 3000", "600|900|4500|3000", false, 0);
+            data.Add(child, hidden, "Left = Null", ProbeBounds, false, child == "o" ? 13 : 94);     // measured both ways (#7569)
+            data.Add(child, hidden, "Left = \"x\"", ProbeBounds, false, 13);
+            data.Add(child, hidden, "Left = 3E+9", ProbeBounds, false, 6);
+            data.Add(child, hidden, "Width = -10", ProbeBounds, false, 380);
+        }
+        return data;
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(ChildGeometryArguments))]
+    public void A_childs_geometry_checks_arguments_before_changing_anything(string child, bool hidden, string statement,
+        string bounds, bool resize, int error)
+    {
+        var run = RunGeometryProbe($"""
+            {child}.{statement}
+            Debug.Print CStr(Err.Number)
+            {Bounds(child)}
+            """, hidden);
+
+        run.Errors.Should().BeEmpty();
+        var log = run.Log.SkipWhile(line => line != "before statement");
+        if (resize)
+            log.Should().Equal("before statement", "Form1 Resize", error.ToString(), bounds);
+        else
+            log.Should().Equal("before statement", error.ToString(), bounds);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1.Move", "Argument not optional")]
+    [InlineData("Form1.Move , 900", "Argument not optional")]
+    [InlineData("Form1.Move Width:=3000", "Argument not optional")]
+    [InlineData("Form1.Move 1, 2, 3, 4, 5", "Wrong number of arguments or invalid property assignment")]
+    [InlineData("o.Move", "Argument not optional")]
+    [InlineData("o.Move 1, 2, 3, 4, 5", "Wrong number of arguments or invalid property assignment")]
+    public void Child_Move_shares_the_ordinary_forms_arity_errors(string statement, string description)
+    {
+        var run = RunGeometryProbe($"""
+            {statement}
+            Debug.Print "after statement"
+            """, hidden: false);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
+            .Which.Message.Should().Contain(description);
+        run.Log[^1].Should().Be("before statement");
+    }
+
+    public static TheoryData<string, bool> ChildVisibilityAndBinding() =>
+        new() { { "Form1", false }, { "o", false }, { "Form1", true }, { "o", true } };
+
+    [AvaloniaTheory]
+    [MemberData(nameof(ChildVisibilityAndBinding))]
+    public void A_minimized_child_checks_Move_types_before_384_and_keeps_its_normal_bounds(string child, bool hidden)
+    {
+        var statements = new (string Statement, string Error)[]
+        {
+            ("Left = 300", MoveWhileMinimized), ("Top = 200", MoveWhileMinimized),
+            ("Width = 3000", MoveWhileMinimized), ("Height = 2400", MoveWhileMinimized),
+            ("Move 100, 150", MoveWhileMinimized), ("Move 60, 75, 2000, 1800", MoveWhileMinimized),
+            ("Move \"x\"", "13"), ("Move Null", "94"), ("Move 600, Null", "13"),
+            ("Move 600, , 3000", "448|Named argument not found"),
+            ("Move 600, 900, , 2400", "448|Named argument not found"),
+            ("Move 600, 900, -10, 2400", MoveWhileMinimized), ("Move 3E+9", MoveWhileMinimized),
+            ("Left = 3E+9", "6")
+        };
+        var cases = string.Join('\n', statements.Select(row => $"""
+            {child}.{row.Statement}
+            Debug.Print CStr(Err.Number){(row.Error.Contains('|') ? " & \"|\" & Err.Description" : "")}
+            Err.Clear
+            """));
+        var run = RunGeometryProbe($"""
+            Dim oldLeft As Single, oldTop As Single, oldWidth As Single, oldHeight As Single
+            oldLeft = {child}.Left: oldTop = {child}.Top
+            oldWidth = {child}.Width: oldHeight = {child}.Height
+            {cases}
+            Debug.Print ({child}.Left = oldLeft) & "|" & ({child}.Top = oldTop) & "|" & ({child}.Width = oldWidth) & "|" & ({child}.Height = oldHeight) & "|" & {child}.WindowState
+            Debug.Print "before restore"
+            {child}.WindowState = vbNormal
+            {Bounds(child)}
+            """, hidden, minimized: true);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "before statement").Take(statements.Length + 3)
+            .Should().Equal(["before statement", .. statements.Select(row => row.Error), "True|True|True|True|1", "before restore"]);
+        run.Log.Should().ContainInOrder("before restore", ProbeBounds);
+    }
+
+    private static Result RunGeometryProbe(string code, bool hidden, bool minimized = false) => Run($"""
+        MDIForm1.Show
+        Load Form1
+        DoEvents
+        Dim o As Object
+        Set o = Form1
+        Debug.Print "set probe bounds"
+        {(minimized ? "Form1.WindowState = vbMinimized: DoEvents" : "")}
+        On Error Resume Next
+        Debug.Print "before statement"
+        {code}
+        """, mdiBlocks: hidden ? "   AutoShowChildren = 0" : "", mdiClientWidth: 9000, mdiClientHeight: 6000,
+        onOutput: (window, line) =>
+        {
+            if (line == "set probe bounds")
+            {
+                var child = window.GetVisualDescendants().OfType<MdiChildFrame>().Single();
+                child.Place(child.Workspace!, new Rect(20, 20, 300, 200));
+            }
+        });
+
     [AvaloniaFact]
     public void Unload_of_a_child_uses_mode_one_and_leaves_the_parent_loaded()
     {
@@ -870,8 +1276,6 @@ public class MDIChildRuntimeTests
     [AvaloniaTheory]
     [InlineData("Form1.WindowState = vbMaximized", "Form.WindowState (MDI child)")]
     [InlineData("Form1.Show vbModal", "Form.Show vbModal (MDI child)")]
-    [InlineData("Form1.Width = 1000", "Form.Width assignment (MDI child)")]
-    [InlineData("Form1.Move 100, 100", "Form.Move (MDI child)")]
     [InlineData("MDIForm1.Arrange 0", "MDIForm.Arrange")]
     public void Unimplemented_members_refuse_at_the_statement(string statement, string feature)
     {
@@ -1152,6 +1556,11 @@ public class MDIChildRuntimeTests
     private static string Geometry(string name) =>
         $"""
         Debug.Print {name}.Left & "|" & {name}.Top & "|" & {name}.Width & "|" & {name}.Height & "|" & {name}.ScaleWidth & "|" & {name}.ScaleHeight
+        """;
+
+    private static string Bounds(string name) =>
+        $"""
+        Debug.Print {name}.Left & "|" & {name}.Top & "|" & {name}.Width & "|" & {name}.Height
         """;
 
     private static void Printed(Result run, params string[] lines)

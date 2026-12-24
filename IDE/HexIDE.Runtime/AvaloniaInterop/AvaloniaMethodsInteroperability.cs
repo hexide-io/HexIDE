@@ -44,7 +44,7 @@ public static class AvaloniaMethodsInteroperability
         ["Move"] = new(1, 4, (c, args) => c switch
         {
             Window form => MoveForm(form, args),
-            MdiChildFrame => throw MDIFormRunRefusal.For("Form.Move (MDI child)"),
+            MdiChildFrame child => MoveChild(child, args),
             _ => Move(c, args)
         }),
         ["ZOrder"] = new(0, 1, ZOrder),
@@ -303,23 +303,16 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value MoveForm(Window form, IReadOnlyList<Vb6Value> args)
     {
-        if (args.Count == 0 || args[0].IsMissing)
-            throw new VBCompileErrorException("Argument not optional");
-        if (args.Count > 4)
-            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
-        if (args.Any(a => a.IsMissing))
-            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+        CheckFormMoveArguments(args);
         // #4793, docs/vb6-fidelity-oracle/a-forms-move.md: 384 only while shown; a never-shown form still moves.
         if (form.IsVisible && form.WindowState != WindowState.Normal)
-            throw new VBRunTimeException(new VBStandardError(384, "A form can't be moved or sized while minimized or maximized"));
+            throw new VBRunTimeException(VBStandardError.FormCantBeMovedOrSized);
         if (args.Count >= 3)
             FormRoot.View(form)?.Context.MdiLayout?.RefuseRightBoxChange(form, "Move");
         for (var i = 0; i < args.Count; i++)
         {
-            if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double twips)
-                throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            if (i >= 2 && twips < 0)
-                throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+            var twips = FormMoveTwips(i, args[i]);
+            CheckFormMoveSize(i, twips);
             ControlPositions.ToPixels(form, MoveOrder[i], twips);   // 6 past a Long, before anything moves
         }
         using ((form as IRuntimeFormView)?.ResizeOnce())
@@ -329,6 +322,49 @@ public static class AvaloniaMethodsInteroperability
                     throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(form) ?? form.GetType().Name}");
         }
         return Vb6Value.Nothing;
+    }
+
+    private static Vb6Value MoveChild(MdiChildFrame child, IReadOnlyList<Vb6Value> args)
+    {
+        CheckFormMoveArguments(args);
+        var minimized = child.State == WindowState.Minimized;
+        Span<double> twips = stackalloc double[4];
+        for (var i = 0; i < args.Count; i++)
+        {
+            // An optional Null is a type mismatch, where Left's is 94. Coercion precedes a minimized child's 384, but the negative-size and
+            // Long range checks follow it (each measured, #7839).
+            if (i > 0 && args[i].IsNull)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            twips[i] = FormMoveTwips(i, args[i]);
+            if (!minimized)
+            {
+                CheckFormMoveSize(i, twips[i]);
+                twips[i] = ControlPositions.RoundTwips(twips[i]);
+            }
+        }
+        child.SetGeometry(twips[0], args.Count > 1 ? twips[1] : null,
+            args.Count > 2 ? twips[2] : null, args.Count > 3 ? twips[3] : null);
+        return Vb6Value.Nothing;
+    }
+
+    private static void CheckFormMoveArguments(IReadOnlyList<Vb6Value> args)
+    {
+        if (args.Count == 0 || args[0].IsMissing)
+            throw new VBCompileErrorException("Argument not optional");
+        if (args.Count > 4)
+            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+        if (args.Any(a => a.IsMissing))
+            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+    }
+
+    private static double FormMoveTwips(int index, Vb6Value value) =>
+        AvaloniaInteroperability.ConvertForAssignment(MoveOrder[index], value) is double twips
+            ? twips : throw new VBRunTimeException(VBStandardError.TypeMismatch);
+
+    private static void CheckFormMoveSize(int index, double twips)
+    {
+        if (index >= 2 && twips < 0)
+            throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
     }
 
     /// <summary>

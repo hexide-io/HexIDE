@@ -4012,7 +4012,7 @@ public static partial class UiAutomationDriver
             static object Shown(Window dialog) => dialog.Content ?? dialog;
             var dialogsBefore = OpenDialogs.Among(OpenWindows()).Select(Shown).ToHashSet();
             var unanswered = 0;
-            var (sentText, tookText) = (0, 0);
+            var (sentText, tookText, keysHandled) = (0, 0, 0);
             Control at = start;
             for (var i = 0; i < keys.Count; i++)
             {
@@ -4031,12 +4031,14 @@ public static partial class UiAutomationDriver
                 var textBefore = area?.Document.Text;
                 var messageBefore = area is null ? 0 : CodeWindowOf(area)?.StatusBar.MessageVersion ?? 0;
                 var span = area is null ? null : EditSpan(area, key, mods) ?? TypingSpan(area, typed);
-                if (DeliverKey(at, key, mods, typed) is { } handled)
+                var delivery = DeliverKey(at, key, mods, typed);
+                if (delivery.TookText is { } handled)
                     (sentText, tookText) = (sentText + 1, tookText + (handled ? 1 : 0));
+                keysHandled += delivery.KeyHandled ? 1 : 0;
                 if (!await WaitForEditorAsync(top, ct))
                     unanswered++;
 
-                if (area is not null && span is not null && area.Document.Text == textBefore
+                if (area is not null && span is not null && !delivery.KeyHandled && area.Document.Text == textBefore
                     && AfterRefusedKey(area, span.Value, "type_text", KeyboardMechanism, messageBefore) is { } refused)
                     return refused with { Error = refused.Error
                         + $" Key {i + 1} of {keys.Count} was sent; the {i} before it went in, and nothing after it was sent." };
@@ -4077,6 +4079,9 @@ public static partial class UiAutomationDriver
                     + "anything those drive ran");
             var tookNote = textBox || tookText == sentText ? ""
                 : $"; it took the text of {tookText} of the {sentText} key(s) that type a character, handling no TextInput for the rest";
+            if (keysHandled > 0)
+                tookNote += $"; {keysHandled} of them typed no text, because the window handled their KeyDown itself, and no text "
+                    + "follows one on a person's keyboard";
             return new InteractOutcome(true, KeyboardMechanism,
                 $"typed {keys.Count} key(s) into {surface.GetType().Name}{address} as a person types them{caret}{shifted}{tookNote}{moved}{slow}{selectionNote}", null);
         }
@@ -4137,17 +4142,13 @@ public static partial class UiAutomationDriver
     /// Delivers a key to <paramref name="at"/> as Avalonia's keyboard device delivers a real one: the key bindings on it
     /// and its ancestors are tried first, nearest first, and KeyDown is raised only when none took it; then the text
     /// it types, and KeyUp. Raising KeyDown alone skipped the bindings, so an Enter bound to a search did not search
-    /// (#943 review). Returns whether the TextInput was handled, or null when the key types nothing (#2460).
+    /// (#943 review). The text isn't raised for a key whose KeyDown was handled, as Avalonia sends none for one (#8048).
     /// </summary>
-    private static bool? DeliverKey(Control at, Key key, KeyModifiers mods, string? typed)
+    private static KeyDelivery DeliverKey(Control at, Key key, KeyModifiers mods, string? typed)
     {
-        bool? took = null;
         if (key == Key.None)
-        {
-            if (typed is not null)
-                took = RaiseText(at, typed);
-            return took;
-        }
+            return new(false, typed is null ? null : RaiseText(at, typed));
+        var delivery = new KeyDelivery(false, null);
         // Each modifier's own key around it, as a person holds a chord (#2422).
         foreach (var (stroke, held, isDown) in Chord(key, mods))
         {
@@ -4166,9 +4167,9 @@ public static partial class UiAutomationDriver
                     }
             at.RaiseEvent(down);
             if (stroke == key && typed is not null)
-                took = RaiseText(at, typed);
+                delivery = down.Handled ? new(true, null) : new(false, RaiseText(at, typed));
         }
-        return took;
+        return delivery;
 
         static bool RaiseText(Control at, string typed)
         {
@@ -4177,6 +4178,12 @@ public static partial class UiAutomationDriver
             return input.Handled;
         }
     }
+
+    /// <summary>
+    /// What became of a key that types a character: whether something handled its KeyDown, so that no text followed it (#8048),
+    /// and whether its TextInput was handled, null when none was raised (#2460).
+    /// </summary>
+    private readonly record struct KeyDelivery(bool KeyHandled, bool? TookText);
 
     /// <summary>The keys a person holds for each modifier, in the order they press them; released in reverse.</summary>
     private static readonly (KeyModifiers Flag, Key Key)[] ModifierKeys =
@@ -4441,15 +4448,18 @@ public static partial class UiAutomationDriver
                 : string.Empty;
             mechanism = focused ? "window-input" : "routed-key";
             var messageBefore = deletionArea is null ? 0 : CodeWindowOf(deletionArea)?.StatusBar.MessageVersion ?? 0;
-            var throughWindow = focused && RawKeyboard.Press(target, parsedKey, mods);
+            var keyHandled = false;
+            var throughWindow = focused && RawKeyboard.Press(target, parsedKey, mods, out keyHandled);
             // Keep delivery to a target that cannot take focus, or whose platform input is unavailable.
             if (!throughWindow)
             {
                 mechanism = "routed-key";
-                DeliverKey(target, parsedKey, mods, typedText);
+                keyHandled = DeliverKey(target, parsedKey, mods, typedText).KeyHandled;
             }
+            // Nothing refused its text: none was sent.
+            var typedNothing = keyHandled && typedText is not null;
 
-            if (deletionArea is not null && span is not null && deletionArea.Document.Text == textBefore
+            if (deletionArea is not null && span is not null && !typedNothing && deletionArea.Document.Text == textBefore
                 && AfterRefusedKey(deletionArea, span.Value, "press_key", mechanism, messageBefore) is { } refused)
                 return selectionDelete && !deletionArea.Selection.IsEmpty
                     ? refused with { Error = refused.Error + SelectionState(deletionArea) } : refused;
@@ -4472,7 +4482,9 @@ public static partial class UiAutomationDriver
                     : string.Empty;
             return new InteractOutcome(true, mechanism,
                 $"{focusMove}pressed {chord}{parsedKey}{where}{HeldNote(parsedKey, mods)}"
-                + (typedText is null ? "" : $"; it typed \"{typedText}\", as the key does") + $"{changed}{chordRead}{windowNote}", null);
+                + (typedText is null ? ""
+                    : typedNothing ? "; it typed no text, because the window handled its KeyDown itself, and no text follows one on a person's keyboard"
+                    : $"; it typed \"{typedText}\", as the key does") + $"{changed}{chordRead}{windowNote}", null);
         }
         catch (Exception ex) { return new InteractOutcome(false, mechanism, null, $"press_key threw: {ex.Message}"); }
     }
@@ -5117,21 +5129,35 @@ public static partial class UiAutomationDriver
                 .GetConstructors().FirstOrDefault(c => c.GetParameters().Length == 9);
             public static readonly System.Reflection.ConstructorInfo? NewText = typeof(Avalonia.Input.Raw.RawTextInputEventArgs)
                 .GetConstructors().FirstOrDefault(c => c.GetParameters().Length == 4);
+            // Public, but the reference assembly leaves it out.
+            public static readonly System.Reflection.PropertyInfo? Handled =
+                typeof(Avalonia.Input.Raw.RawInputEventArgs).GetProperty("Handled");
             static Members() { }
         }
 
-        public static bool Press(Control target, Key key, KeyModifiers mods)
+        /// <summary>
+        /// Presses <paramref name="key"/>, with <paramref name="mods"/> held, through the window's own input. False when that
+        /// can't be reached, and nothing was sent. <paramref name="keyHandled"/> says whether the window handled the key's
+        /// KeyDown. Avalonia sends no text after one that was (its Windows window ignores the WM_CHAR), and nor does this.
+        /// </summary>
+        public static bool Press(Control target, Key key, KeyModifiers mods, out bool keyHandled)
         {
+            keyHandled = false;
             Action<Avalonia.Input.Raw.RawInputEventArgs> input;
             List<Avalonia.Input.Raw.RawInputEventArgs> strokes;
+            Avalonia.Input.Raw.RawInputEventArgs? textStroke = null;
+            System.Reflection.PropertyInfo handled;
+            var keyDown = Chord(key, mods).FindIndex(s => s.Key == key && s.Down);
             try
             {
                 if (TopLevel.GetTopLevel(target) is not { PlatformImpl: { } impl } topLevel
                     || Members.PlatformInput?.GetValue(impl) is not Action<Avalonia.Input.Raw.RawInputEventArgs> found
                     || Members.InputRoot?.GetValue(topLevel) is not IInputRoot root
                     || Members.Keyboard?.GetValue(null) is not IInputDevice keyboard
-                    || Members.NewEvent is not { } constructor)
+                    || Members.NewEvent is not { } constructor
+                    || Members.Handled is not { } readsHandled)
                     return false;
+                handled = readsHandled;
                 // press_key names logical keys, not a keyboard layout. Supply their QWERTY physical key and symbol:
                 // AccessKeyHandler needs KeySymbol, Alt without Control, and focus inside its owner on every OS.
                 var physical = Enum.GetValues<PhysicalKey>().FirstOrDefault(p => p.ToQwertyKey() == key);
@@ -5152,9 +5178,8 @@ public static partial class UiAutomationDriver
                 {
                     if (Members.NewText is not { } newText)
                         return false;
-                    var after = Chord(key, mods).FindIndex(s => s.Key == key && s.Down) + 1;
-                    strokes.Insert(after, (Avalonia.Input.Raw.RawInputEventArgs)newText.Invoke(
-                        [keyboard, (ulong)Environment.TickCount64, root, text]));
+                    textStroke = (Avalonia.Input.Raw.RawInputEventArgs)newText.Invoke(
+                        [keyboard, (ulong)Environment.TickCount64, root, text]);
                 }
                 input = found;
             }
@@ -5164,8 +5189,15 @@ public static partial class UiAutomationDriver
                 return false;
             }
             // A program exception must not cause a second delivery through the fallback.
-            foreach (var stroke in strokes)
-                input(stroke);
+            for (var i = 0; i < strokes.Count; i++)
+            {
+                input(strokes[i]);
+                if (i != keyDown)
+                    continue;
+                keyHandled = handled.GetValue(strokes[i]) is true;
+                if (textStroke is not null && !keyHandled)
+                    input(textStroke);
+            }
             return true;
         }
     }
