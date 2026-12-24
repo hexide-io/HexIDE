@@ -215,6 +215,15 @@ Stepping from that stop retains the ordinary gate rules; its VB6 behavior remain
 - **THEN** the suspended execution is unwound and the project is reset
 - **AND** no `Class_Terminate` handlers run, matching VB6's `End`
 
+### Requirement: A run SHALL end with its project
+The IDE SHALL end the run once the project it's running is unloaded. VB6 greys these commands instead while a program is stopped
+(measured, #8483).
+
+#### Scenario: Replacing or removing the project during a run
+- **WHEN** a program is running or paused, and the developer chooses New Project, Open Project, a recent project or Remove Project
+- **THEN** the run SHALL end after any question about saving is answered, as the project is unloaded
+- **AND** Cancel at that question SHALL leave the program as it was
+
 ### Requirement: A fresh run SHALL be isolated from prior execution
 A walk suspended at a time-slice yield SHALL abort before executing its statement if the run ended or the debug
 session changed. The runner SHALL accept static fault and `End` notifications only from interpreters tagged with
