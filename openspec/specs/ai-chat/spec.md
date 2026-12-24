@@ -262,9 +262,23 @@ Copying code out of a chat panel and pasting it into an editor that is six inche
 friction that makes a feature not get used. The apply action is subject to the same approval requirement as
 any other modification.
 
+Applying a block replaces the whole of the document's code, and a reply often shows only the procedure it is about. So
+the panel SHALL ask each time, naming the document, whatever the developer has allowed the assistant to do unasked. The
+answer SHALL be for the document the question named, whichever tab is active by then, and only for the text that document
+had when the question was shown.
+
 #### Scenario: A reply containing code
 - **WHEN** a reply contains a fenced code block
 - **THEN** that block is offered for direct application to the active document
+
+#### Scenario: Applying a block asks first
+- **WHEN** the developer applies a block
+- **THEN** the panel asks whether to replace the named document's contents, and writes nothing before a yes
+- **AND** after a no nothing is written, and the assistant is told
+
+#### Scenario: The document changed while the question waited
+- **WHEN** the developer says yes, and the document's text is no longer what it was when the question was shown
+- **THEN** nothing is written and the panel asks again
 
 #### Scenario: Applying a block preserves its ending
 - **WHEN** the developer applies a fenced code block

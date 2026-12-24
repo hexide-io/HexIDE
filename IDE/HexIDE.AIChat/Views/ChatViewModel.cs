@@ -42,6 +42,9 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     /// <summary>Notes for the assistant written while it was responding, held until a user message may come next.</summary>
     private readonly List<ConversationMessage> _heldNotes = [];
 
+    /// <summary>The code blocks whose Apply is under way, each with its document's name and project.</summary>
+    private readonly HashSet<(string Code, string FileName, string? Project)> _applyQuestions = [];
+
     public ObservableCollection<ChatMessageViewModel> Messages { get; } = [];
 
     /// <summary>What the assistant is sent: the conversation as the session holds it.</summary>
@@ -214,7 +217,7 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// The Apply button on a code block: replaces the active document's content with the block, says in the
+    /// The Apply button on a code block: asks, replaces the active document's content with the block, says in the
     /// transcript what came of it, and tells the assistant.
     /// </summary>
     /// <remarks>
@@ -229,10 +232,17 @@ public sealed class ChatViewModel : INotifyPropertyChanged
     /// were in the file (the ai-chat delta's requirement has both halves). No note is written when no code window
     /// was active, since no change was put to the IDE.
     /// </para>
+    /// <para>
+    /// It always asks first, whatever the person has allowed the assistant to do unasked (#8342): a reply often shows one
+    /// procedure, and applying that takes the place of everything else in the file. The answer is for the document
+    /// the question names, whichever tab is in front by then, and only for the text it had: if that has changed
+    /// since, it asks again.
+    /// </para>
     /// </remarks>
     public async Task ApplyToActiveFileAsync(string code)
     {
         AddinDocument? doc = null;
+        (string, string, string?)? asking = null;
         try
         {
             doc = _host.Editor.GetActiveDocument();
@@ -242,6 +252,34 @@ public sealed class ChatViewModel : INotifyPropertyChanged
                     ChatStrings.GetString("Str.AIChat.NoActiveCodeWindow"),
                     isError: true));
                 return;
+            }
+
+            // A second click on the same block, while its question waits, asks nothing new.
+            if (!_applyQuestions.Add((code, doc.FileName, doc.Project))) return;
+            asking = (code, doc.FileName, doc.Project);
+            while (true)
+            {
+                var question = new ChatMessageViewModel("assistant",
+                    ChatStrings.Format("Str.AIChat.AllowReplace", doc.FileName), isApproval: true);
+                Messages.Add(question);
+                if (!await question.Decision)
+                {
+                    TellAssistant($"The developer was asked whether to apply a code block from this chat to {Describe(doc)}, "
+                                  + "and said no, so nothing was written.");
+                    return;
+                }
+
+                var now = await _host.Editor.TryGetDocument(doc.FileName, doc.Project);
+                if (now.Document is not { } current)
+                {
+                    Messages.Add(new ChatMessageViewModel("assistant",
+                        ChatStrings.Format("Str.AIChat.NotAppliedTo", doc.FileName, now.Reason ?? string.Empty), isError: true));
+                    TellAssistant($"The developer applied a code block from this chat to {Describe(doc)}, and the IDE could "
+                                  + $"not find it, so nothing was written: {now.Reason}");
+                    return;
+                }
+                if (current.Content == doc.Content) break;
+                doc = current;
             }
 
             var result = await _host.Editor.TrySetContent(doc.FileName, code, doc.Project);
@@ -260,6 +298,10 @@ public sealed class ChatViewModel : INotifyPropertyChanged
             if (doc is not null)
                 TellAssistant($"The developer applied a code block from this chat to {Describe(doc)}, and it failed, "
                               + $"so nothing was written: {ex.Message}");
+        }
+        finally
+        {
+            if (asking is { } asked) _applyQuestions.Remove(asked);
         }
 
         static string Describe(AddinDocument doc) =>
