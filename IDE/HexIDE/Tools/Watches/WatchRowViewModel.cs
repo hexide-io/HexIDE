@@ -44,6 +44,14 @@ public partial class WatchRowViewModel
         }
     }
     public void RefreshContext() => PropertyChanged?.Invoke(this, new(nameof(Context)));
+
+    /// <summary>Edit Watch rewrote the definition in place: show its expression and context.</summary>
+    public void RefreshDefinition()
+    {
+        PropertyChanged?.Invoke(this, new(nameof(Expression)));
+        RefreshContext();
+    }
+
     public void SetExternalContext(string context)
     {
         externalContext = context;
@@ -66,7 +74,7 @@ public partial class WatchRowViewModel
     {
         Update(null);
         showingOutOfContext = false;
-        Value = variable.Value;
+        Value = ValueText.OneLine(variable.Value);
         TypeName = variable.Type;
         remoteRoot = new(variable, stop, debugger, _localization);
         remoteRoot.PropertyChanged += RemoteChanged;
@@ -98,7 +106,7 @@ public partial class WatchRowViewModel
             PropertyChanged?.Invoke(this, new(nameof(Children)));
             return;
         }
-        Value = result.Display;
+        Value = ValueText.OneLine(result.Display);
         TypeName = result.TypeName;
         _children = result.Node.Expand().Select(c => new LocalsVariableNode(c, _localization)).ToList();
         PropertyChanged?.Invoke(this, new(nameof(Children)));

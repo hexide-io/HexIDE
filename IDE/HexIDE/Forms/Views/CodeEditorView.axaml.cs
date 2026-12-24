@@ -22,6 +22,7 @@ using AvaloniaEdit.Folding;
 using AvaloniaEdit.Highlighting;
 using HexIDE.Bookmarks;
 using HexIDE.Controls;
+using HexIDE.Debugging;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Lsp.Messages;
 using HexIDE.Language;
@@ -1740,7 +1741,7 @@ public partial class CodeEditorView : UserControl
             var value = await debugger.EvaluateHoverAsync(word, token);
             if (token.IsCancellationRequested) return;
             if (value is null) { CloseTip(); return; }
-            ToolTip.SetTip(TextEditor, $"{word} = {value}");
+            ToolTip.SetTip(TextEditor, $"{word} = {ValueText.OneLine(value, ValueText.LongestTip)}");
             ToolTip.SetIsOpen(TextEditor, true);
         }
         catch (OperationCanceledException) { }
@@ -1784,7 +1785,8 @@ public partial class CodeEditorView : UserControl
     /// an out-of-scope name, or an evaluation error yields no tip rather than an error string in the editor. Pure +
     /// internal so the show/suppress decision is unit-testable without a live view.</summary>
     internal static string? DataTipText(string? word, HexIDE.Runtime.Debugging.DebugEvalResult? result)
-        => string.IsNullOrEmpty(word) || result is not { Ok: true } r ? null : $"{word} = {r.Display}";
+        => string.IsNullOrEmpty(word) || result is not { Ok: true } r ? null
+            : $"{word} = {ValueText.OneLine(r.Display, ValueText.LongestTip)}";
 
     /// <summary>Closes the editor's tip and clears its text.</summary>
     /// <remarks>
