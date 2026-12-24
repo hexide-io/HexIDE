@@ -752,6 +752,22 @@ declaration's full name matches `<object>_<event>` ignoring case. [VB6 SP6 measu
 - **WHEN** the developer chooses `Text1` in the Object box or double-clicks it in the designer
 - **THEN** the code window creates `Private Sub Text1_Change()` and puts the caret on its blank body line
 
+### Requirement: A designer double-click opens the object's first event procedure
+
+A double-click on a form's, UserControl's or PropertyPage's empty face, or on one of its VB-library controls, SHALL open the first
+existing handler by event name, ignoring case, and SHALL write the default event's stub only when the object has no handler, as
+choosing it in the Object box does. The caret SHALL go to the start of the procedure's first line. A double-click on the caption drawn
+in the designer SHALL open nothing. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#where-a-double-click-on-a-form-goes-when-it-has-code-already-2026-12-24-8356-design-time-ide-sp6) (#8356).
+
+#### Scenario: A new form
+- **WHEN** the developer double-clicks the face of a form that has no code
+- **THEN** its code window opens with a new `Private Sub Form_Load()` and the caret on its blank line
+
+#### Scenario: A form with another event procedure
+- **GIVEN** a form whose code has `Form_Unload` and no other event procedure
+- **WHEN** the developer double-clicks its face
+- **THEN** the caret goes to the first line of `Form_Unload`, nothing is written, and the form isn't marked as changed
+
 ### Requirement: The Object box lists designer roots by kind
 
 The Object box SHALL list VB6 designer roots as `Form`, `UserControl`, `PropertyPage` or `MDIForm`,

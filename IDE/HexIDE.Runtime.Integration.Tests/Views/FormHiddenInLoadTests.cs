@@ -197,6 +197,74 @@ public class FormHiddenInLoadTests
         run.Printed.Should().Equal("ticks 0");
     }
 
+    // VB6 SP6, native and p-code: Enabled = False drops a tick that waits, and a new Interval keeps it (#8328). The long Interval keeps the
+    // next tick away.
+    [AvaloniaTheory]
+    [InlineData("made.Enabled = False", 0)]
+    [InlineData("made.Enabled = False\nmade.Interval = 30000\nmade.Enabled = True", 0)]
+    [InlineData("made.Interval = 0\nmade.Enabled = False", 0)]
+    [InlineData("made.Interval = 0", 1)]
+    [InlineData("made.Interval = 30000", 1)]
+    [InlineData("made.Interval = 30000\nmade.Enabled = True", 1)]
+    public async Task A_tick_that_waited_isnt_raised_for_a_Timer_turned_off_since(string line, int ticks) =>
+        (await TicksThatWaited(run => run.Do(line))).Should().Be($"ticks {ticks}");
+
+    [AvaloniaFact]
+    public async Task A_Timer_turned_off_and_on_again_can_have_another_tick_waiting() =>
+        (await TicksThatWaited(async run =>
+        {
+            await run.Do("made.Enabled = False\nmade.Enabled = True");
+            await Task.Delay(150);
+            Pump();
+            await run.Do("made.Interval = 30000");
+        })).Should().Be("ticks 1");
+
+    // Form2's own handler runs first, and Form1's WithEvents variable gets the same tick, though that handler turned the Timer off. One that
+    // was dropped while it waited reaches neither (VB6 SP6, native and p-code, #8328).
+    [AvaloniaTheory]
+    [InlineData(false, "", 1)]
+    [InlineData(true, "", 1)]
+    [InlineData(true, "made.Enabled = False", 0)]
+    public async Task A_tick_reaches_every_listener_or_none(bool waits, string line, int ticks)
+    {
+        using var run = new Run("Me.Hide", "", "", "Load Form2\nSet made = Form2.Timer1\nForm2.OneShot = True\nmade.Enabled = True");
+        var handler = new TaskCompletionSource();
+        run.Window.Context.ExecuteSub("Later");
+        if (waits)
+            run.Window.Context.Events.Raise("Waits", () => handler.Task);
+        await Task.Delay(150);
+        Pump();
+        if (line != "")
+            await run.Do(line);
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        run.Window.Context.ExecuteSub("Ticks1");
+        run.Window.Context.ExecuteSub("Count2");
+        Pump();
+        run.Errors.Should().BeEmpty();
+        run.Printed.TakeLast(2).Should().Equal($"ticks {ticks}", $"since {ticks}");
+    }
+
+    private static async Task<string> TicksThatWaited(Func<Run, Task> meanwhile)
+    {
+        using var run = new Run("Me.Hide", "", "", "Set made = Controls.Add(\"VB.Timer\", \"Made\")\nmade.Interval = 20\nmade.Enabled = True");
+        var handler = new TaskCompletionSource();
+        run.Window.Context.ExecuteSub("Later");
+        run.Window.Context.Events.Raise("Waits", () => handler.Task);
+        await run.Do("removedTicks = 0");
+        await Task.Delay(150);
+        Pump();
+        await meanwhile(run);
+        run.Printed.Clear();
+        handler.SetResult();
+        Pump();
+        run.Window.Context.ExecuteSub("Ticks1");
+        Pump();
+        run.Errors.Should().BeEmpty();
+        return run.Printed.Should().ContainSingle().Which;
+    }
+
     [AvaloniaTheory]
     [InlineData("If passes = 1 Then Unload Me: Form1.Show")]
     [InlineData("If passes = 1 Then Unload Me: Load Form1: Form1.Show")]
@@ -340,7 +408,9 @@ public class FormHiddenInLoadTests
                 Private n As Integer
                 Private passes As Integer
                 Public Ticks As Integer
+                Public OneShot As Boolean
                 Private Sub Timer1_Timer()
+                If OneShot Then Timer1.Enabled = False
                 n = n + 1
                 Ticks = Ticks + 1
                 If n <= 3 Then Debug.Print "{name[^1]} tick " & n & ": " & Me.Visible

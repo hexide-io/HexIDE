@@ -284,7 +284,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         if (type == Vb6Value.ValueType.Decimal) return 14;
         if (type == Vb6Value.ValueType.Byte) return 17;
         if (value.Value is VbUdt { IsPrivate: true })
-            throw new VBCompileErrorException("Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions");
+            throw new VBCompileErrorException(VBCompileErrorException.UserDefinedTypeVariantCoercion);
         throw new NotImplementedException("PropertyBag value type is not implemented (#4741)");
     }
 

@@ -8,18 +8,15 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.AvaloniaInterop;
 
 /// <summary>
-/// <c>Refresh</c> on the intrinsic controls that only draw themselves (#8259). Every rule here is measured:
-/// docs/vb6-fidelity-oracle/refresh-on-each-control.md.
+/// <c>Refresh</c> on the intrinsic controls (#8259). Every rule here is measured: docs/vb6-fidelity-oracle/refresh-on-each-control.md,
+/// and the-filesystem-controls-at-run-time.md for the three that read the disk again.
 /// </summary>
-/// <remarks>
-/// A DriveListBox, a DirListBox and a FileListBox read the disk again as well, which isn't measured, so they go on refusing.
-/// </remarks>
 internal static class ControlRefresh
 {
     private static readonly HashSet<string> Kinds = new(System.StringComparer.OrdinalIgnoreCase)
     {
         "Label", "TextBox", "CommandButton", "CheckBox", "OptionButton", "Frame", "ListBox", "ComboBox", "HScrollBar", "VScrollBar",
-        "Image", "Shape", "Line",
+        "Image", "Shape", "Line", "DriveListBox", "DirListBox", "FileListBox",
     };
 
     // A Paint handler that calls Refresh goes this deep and no deeper. The Refresh in the last one raises nothing, and gives no
@@ -29,11 +26,16 @@ internal static class ControlRefresh
     internal static bool Takes(Control control) => Kinds.Contains(VB6BuiltIns.ControlTypeName(control));
 
     /// <summary>
-    /// Draws the control again. The control raises nothing. One with no window or background of its own is part of its
-    /// container's picture, so the container's Paint runs, to its end, before the next statement.
+    /// Draws the control again. The control raises nothing, but for a DriveListBox whose drive has gone. One with no window or
+    /// background of its own is part of its container's picture, so the container's Paint runs, to its end, before the next statement.
     /// </summary>
     internal static void Refresh(Control control)
     {
+        // These read the disk again whether they show or not.
+        if (control is VBFileSystemListBox list)
+            list.ReadAgain();
+        else if (control is VBDriveListBox drives)
+            drives.ReadAgain();
         if (!Shows(control))
             return;
         control.InvalidateVisual();

@@ -20,8 +20,12 @@ public class ChatCredentialTests
     [InlineData("http://127.0.0.2:1234/v1", "", null, true)]
     [InlineData("http://localhost.example.com/v1", "", null, false)]
     [InlineData(null, "", "HEXIDE_AI_API_KEY", true)]
+    // Each provider's own variable is for that provider, because the key in it is: it may be set for another program.
     [InlineData(null, "", "ANTHROPIC_API_KEY", true)]
-    [InlineData(null, "", "OPENAI_API_KEY", true)]
+    [InlineData(null, "", "OPENAI_API_KEY", false)]
+    [InlineData("https://api.openai.com/v1", "", "OPENAI_API_KEY", true)]
+    [InlineData("https://api.openai.com/v1", "", "ANTHROPIC_API_KEY", false)]
+    [InlineData("https://api.openai.com/v1", "", "HEXIDE_AI_API_KEY", true)]
     [InlineData(null, "file-key", null, true)]
     public async Task SendRequiresACredentialBeforeReadingContext(string? endpoint, string key, string? environmentKey, bool allowed)
     {
@@ -38,7 +42,7 @@ public class ChatCredentialTests
             File.WriteAllText(Path.Combine(directory, "chat-settings.json"), JsonSerializer.Serialize(settings));
             // The person already chose Send on the privacy notice (#4230), so this tests the credential gate alone.
             File.WriteAllText(Path.Combine(directory, ChatViewModel.EgressConfirmedFileName), ChatViewModel.EgressKeyFor(settings.BaseUrl));
-            var session = new ChatSession();
+            var session = new ChatSession { Service = ChatViewModel.ServiceOf(settings.BaseUrl) };
             for (var i = 0; i < 6; i++) session.Add(new ConversationMessage("user", "earlier"));
             session.SaveTo(Path.Combine(directory, "chat-history.json"));
             using var handler = new RecordingHandler();

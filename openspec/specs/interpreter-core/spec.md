@@ -2355,6 +2355,25 @@ syntax errors for modules and expressions, and returning null for unparseable st
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy
 
+### Requirement: Turning a Timer off SHALL drop its waiting tick
+A Timer that comes due while another handler runs SHALL wait for it, and SHALL NOT raise that `Timer` event if its `Enabled` has been set
+to False meanwhile ([#8328](https://github.com/hexide-io/HexIDE/issues/8328),
+[measured](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md#a-tick-that-waits-while-the-timer-is-turned-off-2026-12-24-8328-make-native-and-p-code-sp6)).
+
+#### Scenario: A handler turns off a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Enabled` to False
+- **THEN** no `Timer` event follows, in a later `DoEvents` or after the handler
+- **AND** if the handler sets `Enabled` to True again, the next one comes a whole Interval later
+
+#### Scenario: A one-shot Timer with more than one listener
+- **WHEN** a Timer's own handler sets its `Enabled` to False, and `WithEvents` variables hold the Timer
+- **THEN** each of them still gets that tick
+- **AND** a tick dropped while it waited reaches none of them
+
+#### Scenario: A handler changes the Interval of a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Interval`, to 0 or to another number
+- **THEN** the waiting `Timer` event is raised once the handler ends
+
 ### Requirement: Timer runtime member table
 
 The interpreter SHALL resolve Timer members through the measured table rather than shared visual-control
@@ -5292,7 +5311,8 @@ raising the measured conversion error or error 70. It SHALL never change the hos
 elevated (deliberate divergence from VB6, the maintainer's decision of 2026-11-24 on #4681: no opt-in without a
 serious use case). Measurements: #4681 and
 [#4733](https://github.com/hexide-io/HexIDE/issues/4733), SP6 native and p-code, measurement PR #4777,
-and [#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7682 and #7716.
+[#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7682 and #7716, and
+[#7696](https://github.com/hexide-io/HexIDE/issues/7696) with its [oracle rows](../../../docs/vb6-fidelity-oracle/the-date-and-time-statements.md).
 
 #### Scenario: Scalar conversion precedes permission
 - **WHEN** a clock statement receives Integer, Long, Byte, Single, Double, Currency, Decimal, Boolean, Empty, Error, Null, Missing, an unsigned Automation Long, a LongLong or an array
@@ -5316,20 +5336,24 @@ and [#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7
 - **THEN** it raises error 450
 
 #### Scenario: A control operand
-- **WHEN** a TextBox or Label is used early- or late-bound, or a ComboBox, Frame or ListBox is used late-bound
-- **THEN** the statement raises error 70 for convertible text, or error 13 for text that fails conversion
-- **WHEN** a Date is read from a DTPicker's Value, early- or late-bound, or from a late-bound MonthView's
-- **THEN** it raises error 70
-- **WHEN** the operand is a CheckBox, PictureBox or Timer, early- or late-bound, or a late-bound OptionButton, CommandButton, HScrollBar, Image or UpDown
-- **THEN** it raises error 13
-- **WHEN** the operand is one of these controls after `Controls.Remove`
+- **WHEN** the operand is a control, early- or late-bound
+- **THEN** it SHALL read the control's default member once and raise error 70 for a Date or convertible String, or error 13 otherwise
+- **WHEN** the control's default member read is unsupported
+- **THEN** it SHALL propagate that read's refusal
+- **WHEN** the operand is a control after `Controls.Remove`
 - **THEN** it raises error 735
-- **WHEN** the operand is a DriveListBox, DirListBox or FileListBox
-- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
 
-#### Scenario: A whole Type or a default requiring an argument
-- **WHEN** a clock statement receives a whole user-defined Type or a class default requiring an argument
-- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
+#### Scenario: A whole user-defined Type
+- **WHEN** a clock statement receives a whole user-defined Type
+- **THEN** it SHALL raise the compile error "Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions" as the statement runs, outside the program's `On Error` handler
+
+#### Scenario: A class default member with no supplied arguments
+- **WHEN** the default member requires an argument
+- **THEN** it SHALL raise error 449 before invoking the member
+- **WHEN** the default member takes only Optional arguments
+- **THEN** it SHALL invoke the member once with no arguments
+- **WHEN** the invoked default member is a Sub and completes
+- **THEN** the clock statement SHALL raise error 13
 
 ### Requirement: Running menu bars wrap in the host menu font
 A running form's in-window menu bar SHALL measure displayed captions in the host menu font, adding 14 pixels per item,
