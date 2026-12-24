@@ -134,6 +134,41 @@ Then a control was made with `Controls.Add`, numbered three times, and removed, 
 - **One added inside a Frame,** `VB.TextBox in Fra(0)`, was numbered 12, one past the highest, as well.
 - **`Text1.TabIndex = -1` is error 380,** and changes nothing.
 
+### A UserControl element loaded beside Toolbars, and a Toolbar saved with no TabIndex (2026-12-24, #7880, `/make`, native and p-code, SP6)
+
+**The question.** Does a loaded element of a UserControl array go last when the form has Toolbars, some of them loaded too? And where does a Toolbar go whose block has no `TabIndex` line? VB6 always writes one, so only a hand-written file lacks it.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-24 (hexide-int). The two builds logged the same lines. Each row started from the form freshly loaded. `Dial1` is a UserControl array with element 0 on the form.
+
+**With `TabIndex` saved:** `Toolbar1(0)` 0 and `Dial1(0)` 1.
+
+| Statements, in order | Toolbar1(0) | Toolbar1(1) | Dial1(0) | Dial1(1) |
+|---|---|---|---|---|
+| `Load Dial1(1)` | 0 |  | 1 | 2 |
+| then `Dial1(1).TabIndex = Dial1(1).TabIndex` | 0 |  | 1 | 2 |
+| `Load Toolbar1(1)`, `Load Dial1(1)` | 0 | 2 | 1 | 3 |
+| then `Unload Toolbar1(1)` | 0 |  | 1 | 2 |
+| then `Dial1(0).TabIndex = 0` | 1 |  | 0 | 2 |
+| `Load Dial1(1)`, `Load Toolbar1(1)` | 0 | 3 | 1 | 2 |
+
+With two separate Toolbars at 0 and 1 and `Dial1(0)` at 2, `Load Dial1(1)` gave 3.
+
+**With no `TabIndex` line on the Toolbar,** and `Dial1(0)` saved as 0:
+
+| Statements, in order | Toolbar1(0) | Toolbar1(1) | Dial1(0) | Dial1(1) |
+|---|---|---|---|---|
+| as loaded | 1 |  | 0 |  |
+| `Load Dial1(1)` | 1 |  | 0 | 2 |
+| `Load Toolbar1(1)`, `Load Dial1(1)` | 1 | 2 | 0 | 3 |
+| `Load Dial1(1)`, `Load Toolbar1(1)` | 1 | 3 | 0 | 2 |
+
+Two separate Toolbars with no line, before `Dial1(0)` in the file, took 1 and 2.
+
+- **A loaded element goes last,** whatever kinds of control are on the form, and an unload closes the gap.
+- **A Toolbar saved with no `TabIndex` still has a place,** after the control that saved one, though the Toolbars come first in the file. Two of them take theirs in the file's order.
+
+**Not measured:** a missing line on any other kind of control, and one where the saved numbers leave a gap.
+
 ### Where the Tab key stops, with TabStop True and with it False (2026-12-23, #8058, `/make`, native and p-code, SP6)
 
 **The question.** Does `TabStop = False`, set in code, keep the Tab key away from every kind of control?
