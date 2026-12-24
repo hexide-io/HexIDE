@@ -1902,7 +1902,14 @@ public partial class MainViewViewModel : ObservableObject
         // paints the amber current-statement bar and scrolls to it (it reads the controller's CurrentStop on open).
         debugController.Stopped += info =>
         {
-            if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
+            // What was typed during a loop with no DoEvents is still waiting, and goes to whichever window is in front: in the
+            // IDE's code window it would edit the program, or answer a box (#8263). So the program's form has it first.
+            if (info is { Reason: StopReason.Pause, HasStatement: true })
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (debugController.State == DebugState.Paused) PauseFocusRequested?.Invoke();
+                }, DispatcherPriority.Background);
+            else if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
             if (info.HasStatement) RevealBreak(info.Module);
         };
         StatusBar = statusBarService;
