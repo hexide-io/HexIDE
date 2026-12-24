@@ -101,3 +101,60 @@ in design mode.
 - `Dim x As New Class1`, and a `Dim` of a fixed-length string or an array with bounds;
 - F9 on a `Static` or a `Const` line;
 - Step Over (Shift+F8) and Step Out across these lines. Only F8 was pressed.
+
+## Step Into for every kind of procedure, in a form and a class (2026-12-24, #5295, IDE, SP6)
+
+**The question.** The section above measured `Private Sub`s in a standard module. Does F8 stop on the declaration line of the others too: a form's
+and a class's own procedures, a `Function` or `Property` called inside an expression, `Class_Initialize` and `Class_Terminate`?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) on a clone of the oracle guest, driven as above: 44 F8s from design mode, with the caret's line copied after
+each. A Standard EXE with `Form1` as its startup and one class. `Form_Load` held these lines, and each procedure had one statement:
+
+```vb
+Private Sub Form_Load() 'F1
+    Dim t As Long
+    Dim c As Class1
+    Own 'F2
+    t = Fn() 'F3
+    t = Pg 'F4
+    Pg = 2 'F5
+    Set c = New Class1 'F6
+    c.Go 'F7
+    t = c.Fn2() 'F8
+    t = c.Amount 'F9
+    c.Amount = 3 'F10
+    Set c = Nothing 'F11
+    t = 1 'F12
+End Sub 'F13
+```
+
+**Where each F8 stopped.** The first stop was `Private Sub Form_Load()`, and each line of it above but the two `Dim`s was a stop. Stepping into a call:
+
+| From | VB6's stops, in order |
+|---|---|
+| `Own`, the form's `Sub` | `Private Sub Own()`, `mP = 1`, `End Sub` |
+| `t = Fn()`, the form's `Function` | `Private Function Fn() As Long`, `Fn = 5`, `End Function` |
+| `t = Pg`, the form's `Property Get` | `Private Property Get Pg() As Long`, `Pg = mP`, `End Property` |
+| `Pg = 2`, the form's `Property Let` | `Private Property Let Pg(ByVal v As Long)`, `mP = v`, `End Property` |
+| `Set c = New Class1` | `Private Sub Class_Initialize()`, `mA = 7`, `End Sub` |
+| `c.Go`, the class's `Sub` | `Public Sub Go()`, `mA = mA + 1`, `End Sub` |
+| `t = c.Fn2()`, the class's `Function` | `Public Function Fn2() As Long`, `Fn2 = mA`, `End Function` |
+| `t = c.Amount`, the class's `Property Get` | `Public Property Get Amount() As Long`, `Amount = mA`, `End Property` |
+| `c.Amount = 3`, the class's `Property Let` | `Public Property Let Amount(ByVal v As Long)`, `mA = v`, `End Property` |
+| `Set c = Nothing` | `Private Sub Class_Terminate()`, `mA = 0`, `End Sub` |
+
+After each `End` line, F8 stopped on `Form_Load`'s next line. The 43rd stop was its own `End Sub`, and the 44th F8 let the program run.
+
+**So F8 stops on the declaration line and the `End` line of every procedure it enters,** whatever kind it is, wherever it lives, and whether the code
+calls it or an object's life does.
+
+### In HexIDE
+
+Step Into stops on the declaration line only for a `Sub` in a standard module (#5295), and doesn't stop on a `Property Get`'s `End` line. #8471 has
+the rest.
+
+### Not measured
+
+- `Property Set`, and a procedure in a UserControl;
+- an event raised with `RaiseEvent`, and an argument's own `Property Get` inside a call;
+- Step Over and Step Out at these lines.
