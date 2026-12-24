@@ -149,6 +149,22 @@ public sealed class ChatViewModel : INotifyPropertyChanged
             return;
         }
 
+        // An address that can't be used changes nothing: the message stays in the box, and the conversation as it was.
+        try { OpenAiClient.RequireSecureEndpoint(_settings.BaseUrl); }
+        catch (InvalidOperationException ex)
+        {
+            ShowError(ex);
+            return;
+        }
+
+        // A conversation belongs to the service it was held with (#8343). Going to another one starts a new conversation,
+        // as New does, before anything is put together to send. A model on this machine may join any of them, and the
+        // conversation is then this machine's.
+        FlushHeldNotes();
+        var service = ServiceOf(_settings.BaseUrl);
+        if (service != ThisMachine && service != _session.Service && !_session.IsEmpty) StartNewConversation();
+        _session.Service = service;
+
         using var cancellation = new CancellationTokenSource();
         _responseCancellation = cancellation;
         var ended = _responseEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -239,14 +255,35 @@ public sealed class ChatViewModel : INotifyPropertyChanged
             await ended.Task;
         }
 
+        StartNewConversation();
+    }
+
+    /// <summary>What New does once no response is under way.</summary>
+    private void StartNewConversation()
+    {
         FlushHeldNotes();
-        if (_session.Log.Count > 0) KeepConversation();
+        if (!_session.IsEmpty) KeepConversation();
         _session = new ChatSession();
         // After the switch, so an Apply left unanswered finds its conversation gone and says nothing in this one.
         foreach (var question in Messages.Where(m => m.IsApproval).ToList()) question.Reject();
         Messages.Clear();
         _pendingEgress = null;
         _pendingEgressFor = null;
+    }
+
+    /// <summary>What every service on this machine is called: they're one, whatever the port.</summary>
+    internal const string ThisMachine = "this machine";
+
+    /// <summary>
+    /// The service <paramref name="baseUrl"/> is an address of: its scheme, host and port, or <see cref="ThisMachine"/> for
+    /// a loopback address, as the URI resolves it. The model and the path don't make it another service.
+    /// </summary>
+    internal static string ServiceOf(string baseUrl)
+    {
+        var uri = new Uri(baseUrl, UriKind.Absolute);
+        return uri.IsLoopback
+            ? ThisMachine
+            : string.Create(CultureInfo.InvariantCulture, $"{uri.Scheme}://{uri.IdnHost.ToLowerInvariant()}:{uri.Port}");
     }
 
     /// <summary>

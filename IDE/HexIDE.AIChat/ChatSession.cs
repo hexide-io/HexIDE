@@ -17,6 +17,15 @@ public sealed class ChatSession
 
     public IReadOnlyList<ConversationMessage> Log => _log;
 
+    /// <summary>
+    /// The service the conversation was last held with, as <c>ChatViewModel.ServiceOf</c> names it. Null when that isn't
+    /// known: nothing was sent yet, or the history is from before this was kept.
+    /// </summary>
+    public string? Service { get; set; }
+
+    /// <summary>True when nothing was said, and there's no summary of anything said.</summary>
+    public bool IsEmpty => _log.Count == 0 && _compactionSummary is null;
+
     public void Add(ConversationMessage message)
     {
         _log.Add(message);
@@ -108,6 +117,7 @@ public sealed class ChatSession
             var payload = new PersistedSession
             {
                 CompactionSummary = _compactionSummary,
+                Service = Service,
                 Log = _log.Select(m => new PersistedMessage
                 {
                     NativeContent = m.NativeContent,
@@ -139,6 +149,7 @@ public sealed class ChatSession
             if (data is null) return session;
 
             session._compactionSummary = data.CompactionSummary;
+            session.Service = data.Service;
 
             foreach (var entry in data.Log)
             {
@@ -162,6 +173,7 @@ public sealed class ChatSession
     private sealed class PersistedSession
     {
         [JsonPropertyName("compactionSummary")] public string? CompactionSummary { get; set; }
+        [JsonPropertyName("service")] public string? Service { get; set; }
         [JsonPropertyName("log")] public List<PersistedMessage> Log { get; set; } = [];
     }
 

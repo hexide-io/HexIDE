@@ -269,6 +269,36 @@ older part keeps the recent exchange exact, which is the part that is actually b
 - **WHEN** the conversation grows past the configured bound
 - **THEN** older turns are replaced by a summary and the recent turns are sent unchanged
 
+### Requirement: A conversation SHALL belong to the service it was held with
+The assistant SHALL record which service a conversation was last held with, and SHALL keep the record with the history. When
+a message would go to another service, the assistant SHALL first start a new conversation, exactly as New does, before
+anything is assembled or summarized to send. The message itself goes into the new conversation.
+
+A service is the scheme, host and port of its address; the model and the path do not make it another. Every loopback
+address, as the parsed URI resolves it, is one service: this machine. A conversation held elsewhere SHALL go on with this
+machine, and is this machine's from then on. A history that names no service, or none the assistant can recognize, SHALL
+count as another service's.
+
+#### Scenario: Changing to another service
+- **WHEN** a message is sent after the settings came to name another service that is not on this machine
+- **THEN** that message starts a new conversation, and the old one is kept as New keeps it
+
+#### Scenario: Changing to a model on this machine and back
+- **WHEN** a conversation held with a remote service goes on with this machine, and then the remote service is set again
+- **THEN** the next message starts a new conversation
+
+#### Scenario: Changing the model
+- **WHEN** only the model changes
+- **THEN** the conversation goes on
+
+#### Scenario: The settings change while a response arrives
+- **WHEN** the settings come to name another service while a response is under way
+- **THEN** the response stays in the conversation, and with the service, it came from
+
+#### Scenario: An address that cannot be used
+- **WHEN** the configured address is refused, because it is malformed or its connection is not secure
+- **THEN** nothing is sent, the message stays in the box, and the conversation is as it was
+
 ### Requirement: Code the assistant produces SHALL be applicable in one step
 Where a reply contains a fenced code block, the panel SHALL offer to apply it to the active document.
 

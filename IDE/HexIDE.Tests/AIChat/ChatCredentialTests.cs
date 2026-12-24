@@ -38,7 +38,7 @@ public class ChatCredentialTests
             File.WriteAllText(Path.Combine(directory, "chat-settings.json"), JsonSerializer.Serialize(settings));
             // The person already chose Send on the privacy notice (#4230), so this tests the credential gate alone.
             File.WriteAllText(Path.Combine(directory, ChatViewModel.EgressConfirmedFileName), ChatViewModel.EgressKeyFor(settings.BaseUrl));
-            var session = new ChatSession();
+            var session = new ChatSession { Service = ChatViewModel.ServiceOf(settings.BaseUrl) };
             for (var i = 0; i < 6; i++) session.Add(new ConversationMessage("user", "earlier"));
             session.SaveTo(Path.Combine(directory, "chat-history.json"));
             using var handler = new RecordingHandler();
