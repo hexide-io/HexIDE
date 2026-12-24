@@ -13,13 +13,10 @@ public partial class BasicInterpreter
     {
         if (NamedArguments.Any(callArgs))
             await VB6BuiltIns.ArrangeIntrinsicArguments("CallByName", callArgs); // Measured compile error, #4145.
-        var classCall = callArgs.Count > 0
-            && callArgs[0].Value.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } };
-        for (var i = 0; i < callArgs.Count; i++)
+        foreach (var arg in callArgs)
         {
-            var arg = callArgs[i];
             arg.Value.RefuseOddBytes("CallByName");
-            if (arg.Omitted && (!classCall || i < 3))
+            if (arg.Omitted)
                 throw new NotImplementedException("CallByName omitted arguments are not implemented (#4520)");
         }
         if (callArgs.Count < 3)
@@ -101,7 +98,7 @@ public partial class BasicInterpreter
             {
                 var parameter = procedure.Parameters[i];
                 if (parameter.ParamArray) break;
-                if (!parameter.Optional && (i >= suppliedParameterCount || i < memberArgs.Count && memberArgs[i].Omitted))
+                if (i >= suppliedParameterCount && !parameter.Optional)
                     throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
             }
             if (memberArgs.Count > procedure.Parameters.Count && !procedure.Parameters.Any(p => p.ParamArray))

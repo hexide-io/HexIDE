@@ -48,7 +48,6 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
     }
 
     // #8186 and an-argument-left-out-is-an-error-value.md distinguish blanks from a supplied Missing.
-    // The CallByName blank rows apply that rule to its ParamArray (a-paramarray-parameter.md).
     [Theory]
     [InlineData("result = bag.Item({0})", 0)]
     [InlineData("result = bag.Item({0})", 1)]
@@ -62,9 +61,6 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
     [InlineData("MakeBag()({0}) = 9", 0)]
     [InlineData("MakeBag()({0}) = 9", 1)]
     [InlineData("MakeBag()({0}) = 9", 2)]
-    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 0)]
-    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 1)]
-    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 2)]
     public async Task An_index_uses_its_default_only_when_the_call_omits_it(string call, int position)
     {
         string[] omitted = [", 2, 3", "1, , 3", "1, 2"];
@@ -281,6 +277,26 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
             """, ("Recipient", "Public S As String"));
 
         AssertDebugLog([new Vb6Value(13L)]);
+    }
+
+    // What a blank does there isn't measured for every shape, such as a Property Let whose ParamArray would take the value.
+    [Fact]
+    public async Task A_blank_through_CallByName_is_refused_by_name()
+    {
+        Func<Task> run = () => RunClasses("""
+            Sub Test()
+                Dim obj As New Recipient
+                CallByName obj, "Inspect", VbMethod, , 2
+            End Sub
+            Test
+            """, ("Recipient", """
+            Public Sub Inspect(Optional a = 1, Optional b = 1)
+                Debug.Print a
+            End Sub
+            """));
+
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4520*");
+        AssertDebugLog([]);
     }
 
     [Theory]
