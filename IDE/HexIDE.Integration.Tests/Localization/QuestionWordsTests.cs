@@ -201,24 +201,30 @@ public sealed partial class QuestionWordsTests : IDisposable
         return view;
     }
 
-    /// <summary>Draws what <paramref name="make"/> makes with HexIDE's texts and again under the profile, and compares all it says.</summary>
+    /// <summary>
+    /// Draws what <paramref name="make"/> makes with HexIDE's texts and again under the profile, and compares all it says. Once with
+    /// room for it, and once in a window too low, where it scrolls whatever the machine's fonts.
+    /// </summary>
     private void SameWords(string language, Func<LocalizationService, IEnumerable<Control>> make, Func<Control, IEnumerable<StyledElement>>? part = null)
     {
-        var own = Read(new LocalizationService());
-        var under = Read(new LocalizationService(EveryTextChanged()));
-
-        own.Should().HaveCountGreaterThan(2, "there's something to read");
-        under.Should().Equal(own);
-
-        List<string> Read(LocalizationService words)
+        foreach (var height in new[] { 700, 120 })
         {
-            words.Apply(language);
-            return [.. make(words).ToList().SelectMany(Drawn)];
+            var own = Read(new LocalizationService(), height);
+            var under = Read(new LocalizationService(EveryTextChanged()), height);
+
+            own.Should().HaveCountGreaterThan(2, "there's something to read");
+            under.Should().Equal(own);
         }
 
-        List<string> Drawn(Control control)
+        List<string> Read(LocalizationService words, int height)
         {
-            var window = new Window { Width = 620, Height = 700, Content = control };
+            words.Apply(language);
+            return [.. make(words).ToList().SelectMany(control => Drawn(control, height))];
+        }
+
+        List<string> Drawn(Control control, int height)
+        {
+            var window = new Window { Width = 620, Height = height, Content = control };
             window.Show();
             try
             {
