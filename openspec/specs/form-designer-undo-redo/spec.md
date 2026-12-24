@@ -147,6 +147,12 @@ is both surprising and destructive.
 - **WHEN** the designer has focus and undo is invoked
 - **THEN** the last designer operation is reversed and the code is untouched
 
+#### Scenario: Undoing straight after deleting a control
+- **GIVEN** a control on the form has the keyboard focus
+- **WHEN** the developer deletes or cuts it, or undoes or redoes a step that takes it off the form
+- **THEN** the form takes the focus, so the next Undo, Redo, Paste or key press acts on the designer
+- **AND** focus that was elsewhere, such as in the Properties window or a code window, stays there
+
 #### Scenario: Undoing with the code editor focused
 - **WHEN** the code editor has focus and undo is invoked
 - **THEN** the last text edit is reversed and the layout is untouched
