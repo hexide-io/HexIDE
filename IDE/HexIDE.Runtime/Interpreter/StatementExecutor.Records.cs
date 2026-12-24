@@ -175,9 +175,12 @@ public partial class StatementExecutor
     /// HexIDE knows it has. Get needs something to store into, and a literal, a Const or a call is VB6's compile error
     /// "Variable required" (measured). An object variable is VB6's compile error for Get and Put alike (measured).
     /// </summary>
-    private async Task<(CallArg Arg, RecordOperand Operand)> RecordOperandOf(VB6Parser.ValueStmtContext target, bool forGet)
+    private async Task<(CallArg Arg, RecordOperand Operand)> RecordOperandOf(VB6Parser.ValueStmtContext target, bool forGet) =>
+        RecordOperandOf(target, await expressionExecutor.ResolveByRef(target), forGet, VbRecordFormat.ObjectRefused);
+
+    private (CallArg Arg, RecordOperand Operand) RecordOperandOf(VB6Parser.ValueStmtContext target, CallArg arg, bool forGet,
+        string objectRefused)
     {
-        var arg = await expressionExecutor.ResolveByRef(target);
         var state = interpreter.ExecutionContext.State;
         if (arg.Location is { } location)
         {
@@ -190,10 +193,10 @@ public partial class StatementExecutor
                 return (arg, new RecordOperand(RecordOperandKind.Array));
             // As Object and As Control among them, which DeclaredClassOf leaves out.
             if (state.DeclaredViewOf(location) is not null)
-                throw new VBCompileErrorException(VbRecordFormat.ObjectRefused);
+                throw new VBCompileErrorException(objectRefused);
             if (state.FixedStringWidthOf(location) is { } width)
                 return (arg, new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width));
-            return (arg, OperandOfType(state.DeclaredTypeOf(location)));
+            return (arg, OperandOfType(state.DeclaredTypeOf(location), objectRefused));
         }
         if (arg.Ref is { } reference)
         {
@@ -203,7 +206,7 @@ public partial class StatementExecutor
                 return (arg, new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width));
             if (reference.IsVariant)
                 return (arg, new RecordOperand(RecordOperandKind.Variant));
-            return (arg, OperandOfType(reference.DeclaredType ?? Vb6Value.ValueType.Object));
+            return (arg, OperandOfType(reference.DeclaredType ?? Vb6Value.ValueType.Object, objectRefused));
         }
         if (forGet)
             throw new VBCompileErrorException(VariableRequired);
@@ -219,13 +222,13 @@ public partial class StatementExecutor
             $"Put of {target.GetText()} is not implemented: whether VB6 writes it as a Variant or as its value was not measured (#1646)");
     }
 
-    private static RecordOperand OperandOfType(Vb6Value.ValueType? declared)
+    private static RecordOperand OperandOfType(Vb6Value.ValueType? declared, string objectRefused)
     {
         if (declared is null || declared == Vb6Value.ValueType.EmptyVariant)
             return new RecordOperand(RecordOperandKind.Variant);
         if (IsRecordScalar(declared))
             return new RecordOperand(RecordOperandKind.Typed, declared);
-        throw new VBCompileErrorException(VbRecordFormat.ObjectRefused);
+        throw new VBCompileErrorException(objectRefused);
     }
 
     private static bool IsRecordScalar(Vb6Value.ValueType type) =>

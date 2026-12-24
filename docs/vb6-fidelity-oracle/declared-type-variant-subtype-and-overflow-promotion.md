@@ -103,3 +103,45 @@ type checking needs a bound AST, which is the language engine's job, not HexIDE'
 - **`Abs` follows the widening table above:** a Variant widens, and a declared variable doesn't.
 
 HexIDE kept `.6719`, raised 6 for the next two, and had `Abs` wrong in its first and last rows ([#7985](https://github.com/hexide-io/HexIDE/issues/7985), [#7990](https://github.com/hexide-io/HexIDE/issues/7990)).
+
+### More Strings into a Currency and an Integer (2026-12-23, #7985, `/make`, native and p-code, SP6)
+
+**The question.** The section above has a long amount and `&HFFFF`. How does a store round a fifth decimal, where does it stop, and is
+it the same wherever the variable is?
+
+**The probe.** `c As Currency`, `i As Integer`, each store alone under `On Error Resume Next`. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `c = "0.12345"` | **0.1234** |
+| `c = "0.00005"`, `c = "0.00015"` | 0, 0.0002 |
+| `c = "-922337203685477.5808"` | the smallest Currency |
+| `c = "922337203685477.5808"`, `c = "1E+30"` | error 6 |
+| `c = "&HFFFF"`, `c = "1,234.5"`, `c = " 12.5 "` | 65535, 1234.5, 12.5 |
+| `c = ""` | error 13 |
+| `i = "&O177777"`, `i = "&H8000"` | -1, -32768 |
+| `i = "&H10000"`, `i = "40000"` | error 6 |
+| `i = "&HFFFF&"` | error 13 |
+| `l = "&HFFFFFFFF"`, `l As Long` | -1 |
+
+- **An exact half goes to the even digit,** as `CCur` of the same String does.
+- **It's the same everywhere a value is stored:** a Type's field, an array's element, a ByVal parameter, a Function's result, and from a
+  Variant holding the String.
+
+### The same Strings in a constant, a For and a Select Case (2026-12-23, #7985, `/make`, native and p-code, SP6)
+
+**The probe.** `i As Integer`, `l As Long`, `c As Currency`, each alone under `On Error Resume Next`, and a program for each constant. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `Const K1 As Currency = "0.12345"`; `= "123456789012345.6789"` | 0.1234; every digit |
+| `Const K1 As Integer = "&HFFFF"` | -1 |
+| `For i = "&HFFFF" To 0`; `For i = -1 To "&HFFFF"` | runs twice; runs once |
+| `i = -1`, then `Case "&HFFFF"` | matches |
+| `c = 0.1234@`, then `Case "0.12345"` | matches |
+| `i = "&H100000000"`; `CInt("&H100000000")` | **0** |
+| `i = "&HFFFFFFFF"`; `i = "&H1FFFF"` | -1; error 6 |
+| `l = "&H100000000"` | error 6 |
+
+**So a String is converted to the declared type everywhere,** and an Integer reads `&H100000000` as 0 where a Long overflows. No rule here
+explains that one.

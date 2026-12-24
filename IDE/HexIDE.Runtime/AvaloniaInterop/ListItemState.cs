@@ -2,13 +2,16 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using HexIDE.IDE;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
@@ -51,10 +54,22 @@ internal sealed class ListItemState
         for (var i = 0; i < Data.Count; i++) Data[i] = 0L;
     }
 
-    internal static void Load(SelectingItemsControl list, ComponentInstance instance)
+    internal static void Load(SelectingItemsControl list, ComponentInstance instance, bool forRun)
     {
         var (items, values) = ReadSavedItems(instance);
         // Validate both records before changing the control. The saved properties themselves stay verbatim for saving.
+        if (forRun && items is { Length: > 1 } savedItems && list is VBListBox { Sorted: true } or VBComboBox { Sorted: true })
+        {
+            // #5132, oracle: a-lists-saved-items-in-the-designer-and-at-load.md. Load uses the case-sensitive word sort.
+            var culture = VbLocale.Current;
+            var comparer = Comparer<string>.Create((first, second) => OperatingSystem.IsWindows()
+                ? WindowsLocaleCompare.Compare(first, second, culture.Name, 0)
+                : culture.CompareInfo.Compare(first, second, CompareOptions.None));
+            var order = Enumerable.Range(0, savedItems.Length).OrderBy(i => savedItems[i], comparer).ToArray();
+            items = order.Select(i => savedItems[i]).ToArray();
+            if (list is VBListBox)
+                values = order.Select(i => values[i]).ToArray();
+        }
         var state = For(list);
         if (items is not null)
             foreach (var text in items)

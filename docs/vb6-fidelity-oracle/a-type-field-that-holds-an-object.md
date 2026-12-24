@@ -136,3 +136,17 @@ field already gave the "Can't Get or Put…" compile error. The work is briefed 
 **`u.f.Tag` compiles, and is 438 when it runs.** I expected "Method or data member not found" at compile time.
 
 **Not measured:** `OLE` fields, and a field typed as a control from an .ocx.
+
+### A variable declared As StdFont, Font or IFontDisp (2026-12-23, #8120, `/make`, native and p-code, SP6)
+
+**The question.** The section above has a Type's `StdFont` field. Is a plain variable the same, and are the other two names?
+
+**The probe.** `Dim f As <name>`, one program for each statement, under `On Error Resume Next`. All three names gave the same. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `Set f = Form1.Label1`; `Set f = LoadPicture()`; `Set f = New Collection` | error 13 as it runs, and `f` stays Nothing |
+| `Set f = Form1.Label1.Font` | stored |
+| `f.Weight * 100`, with Weight 400 | error 6: read early |
+
+HexIDE stores all of them, and reads `Weight` late ([#8120](https://github.com/hexide-io/HexIDE/issues/8120)).

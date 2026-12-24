@@ -59,7 +59,7 @@ the control's font, not 75 and 195.
 - other controls' minimums;
 - other dpi settings;
 - whether a `.frm` value below the minimum is enforced when the form loads. #589's `Height = 0` read 0 after loading,
-  and only an assignment raised it.
+  and only an assignment raised it. (Measured on 2026-12-23, below.)
 
 The probe script is the harness above with these statements; the tables are its whole output.
 
@@ -103,3 +103,33 @@ taken, as 0, and -0.6, -1, -7, -8, -15 and -100 are 380. All 30 dimensions, the 
 
 - A size within a pixel of the smallest keeps its twips here too: 248 and 262 on a ListBox, 308 on a DirListBox.
 - **With `IntegralHeight = False`** a ListBox kept every height it was given from 307 up.
+
+### Moving a control applies its minimum too, and loading one doesn't (2026-12-23, #7911, `/make`, native and p-code, SP6)
+
+**The question.** #4071 left open whether a `.frm` value below the minimum is enforced. [A control's position at run
+time](a-controls-position-at-run-time.md) had a TextBox on a Pixel form go from 81 twips to 150 with no size assigned. Which statement did it?
+
+**The probe.** Each control is saved smaller than its minimum, then read, moved and read again. Both builds logged the same.
+
+| Control | Loaded | After `Left = Left`, and after `Left = 100` |
+|---|---|---|
+| TextBox | 81 x 60 | 150 x 285 |
+| CommandButton, CheckBox | 30 x 60 | 75 x 195 |
+| HScrollBar | 15 x 15 | 30 x 30 |
+| ComboBox | 60 x 315 | 390 x 315 |
+| ListBox, saved 60 x 60 | **135 x 255** | 135 x 255 |
+| Label, PictureBox, Frame | 8 x 8 | 8 x 8 |
+
+| One statement on a TextBox loaded 81 x 60 | Its size afterwards |
+|---|---|
+| `Left = 100`, `Top = 200`, `Move 100` | 150 x 285 |
+| `Height = 400` | 150 x 400 |
+| `Visible = False`, `Enabled = False`, `Text = "x"`, `FontSize = 8.25` | 81 x 60 |
+
+**On the Pixel form,** `Text1.Width` reads 5.4 as loaded and 10 straight after `Text1.Left = 10.5`. With only `ScaleMode = 1`
+assigned it reads 81, and 150 once `Top` is.
+
+- **Loading enforces nothing,** except on a ListBox, which is fitted as it loads.
+- **Any move or resize enforces both dimensions,** even one to where the control already is.
+
+HexIDE enforced it only when a size was assigned ([#7911](https://github.com/hexide-io/HexIDE/issues/7911)).

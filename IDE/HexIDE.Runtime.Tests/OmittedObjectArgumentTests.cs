@@ -138,10 +138,37 @@ public class OmittedObjectArgumentTests : BaseVBTestFixture
     [InlineData("Optional p As Variant", "0 Error True")]
     [InlineData("Optional p As Long", "0 Long False")]
     [InlineData("Optional p As Colours", "0 Long False")]
+    [InlineData("Optional p As Project1.Colours", "0 Long False")]
     public async Task Other_types_are_unchanged(string parameter, string expected)
     {
         await Omitting(parameter, "r = TypeName(p) & \" \" & IsMissing(p)");
         AssertDebugLog([new Vb6Value(expected)]);
+    }
+
+    // A library's Enum or alias left out beside an object: its zero, or its default, and Nothing (#7994, measured 2026-12-24).
+    [Theory]
+    [InlineData("OLE_COLOR")]
+    [InlineData("stdole.OLE_COLOR")]
+    [InlineData("OLE_HANDLE")]
+    [InlineData("OLE_TRISTATE")]
+    [InlineData("VbMsgBoxResult")]
+    [InlineData("VbCompareMethod")]
+    public async Task A_library_scalar_left_out_beside_an_object(string scalar)
+    {
+        foreach (var type in new[] { "Form", "Control", "Collection", "Object", "Thing", "MainForm" })
+            await Interpret($"""
+                Sub A(Optional c As {scalar}, Optional f As {type})
+                    Debug.Print TypeName(c) & " " & IsMissing(c) & " " & c & "; " & TypeName(f) & " " & IsMissing(f) & " " & (f Is Nothing)
+                End Sub
+                Sub B(Optional ByVal f As {type}, Optional ByVal c As {scalar} = 3)
+                    Debug.Print TypeName(c) & " " & IsMissing(c) & " " & c & "; " & TypeName(f) & " " & IsMissing(f) & " " & (f Is Nothing)
+                End Sub
+                A
+                B
+
+                """, false, "MainForm", ("Thing", "Public Name As String")).Execute();
+        debug.Select(line => line.Value).Should().Equal(Enumerable.Repeat(
+            new object[] { "Long False 0; Nothing False True", "Long False 3; Nothing False True" }, 6).SelectMany(lines => lines));
     }
 
     // The project's own class or form comes before a library's Enum of the same name, unless the library is named too. That's so
@@ -168,10 +195,13 @@ public class OmittedObjectArgumentTests : BaseVBTestFixture
                 Sub P1(Optional p As {type})
                     Debug.Print IsObject(p)
                 End Sub
+                Function F1() As {type}
+                End Function
                 P1
+                Debug.Print IsObject(F1())
 
                 """, otherLibrary, "VbCompareMethod", ("VbMsgBoxResult", "Public Name As String")).Execute();
-        AssertDebugLog([new Vb6Value(isObject), new Vb6Value(isObject)]);
+        AssertDebugLog([new Vb6Value(isObject), new Vb6Value(isObject), new Vb6Value(isObject), new Vb6Value(isObject)]);
     }
 
     private Task Omitting(string parameter, string use) => Interpret($"""

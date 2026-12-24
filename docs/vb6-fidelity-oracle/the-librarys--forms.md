@@ -188,3 +188,117 @@ machine's regional settings are English (United Kingdom).
 - **`Str` reads a String as a number first,** and writes that number.
 
 Leaving out the `Format` functions, HexIDE raised a wrong error for 98 of these, 13 nearly every time, and gave a wrong value with no error for 21 ([#8022](https://github.com/hexide-io/HexIDE/issues/8022)).
+
+### Null, Empty and True for the arguments the sections above leave out (2026-12-23, #8022, `/make`, native and p-code, SP6)
+
+**The question.** Which functions and arguments did the sections above not give a Null or an Empty? Do they follow the same rule?
+
+**The probe.** 146 more expressions, each alone in a Sub under `On Error Resume Next`. File number 1 is a file of one line, `hello`,
+open for Input. Both builds logged the same.
+
+**Given a Null Variant:**
+
+| Answer | Expressions |
+|---|---|
+| **error 94** | `LeftB("abc", Null)`, `RightB("abc", Null)`, `MidB("abc", Null)`, `MidB("abc", 1, Null)`, `InStrB(Null, "abc", "b")`, `InStr(1, "abc", "b", Null)`, `InStrRev("abcb", "b", Null)`, `InStrRev("abcb", "b", -1, Null)`, `Replace("aaa", "a", "b", Null)`, `Replace("aaa", "a", "b", 1, Null)`, `Replace("aaa", "a", "b", 1, 1, Null)`, `UBound(Split("a,b,c", ",", Null))`, `UBound(Split("a,b,c", ",", -1, Null))`, `MonthName(1, Null)`, `WeekdayName(1, Null)`, `WeekdayName(1, False, Null)`, `Weekday(#1/5/2000#, Null)`, `DatePart("ww", #1/5/2000#, Null)`, `DatePart("ww", #1/5/2000#, 1, Null)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, Null)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, Null)`, `StrComp("a", "A", Null)`, `StrConv("abc", Null)`, `FreeFile(Null)`, `EOF(Null)`, `LOF(Null)`, `Loc(Null)`, `Seek(Null)`, `Input(Null, 1)`, `Input(1, Null)`, `InputB(Null, 1)`, `AscB(Null)`, `AscW(Null)`, `ChrW(Null)`, `UBound(Filter(Array("a", "b"), "a", Null))`, `UBound(Filter(Array("a", "b"), "a", True, Null))`, `UBound(Array(1, 2), Null)`, `LBound(Array(1, 2), Null)`, `DateAdd("d", Null, #1/1/2000#)`, `DateSerial(2000, Null, 1)`, `RGB(Null, 1, 1)`, `GetAttr(Null)`, `FileLen(Null)` |
+| Null | `CVDate(Null)` |
+
+**Given an Empty one:**
+
+| Answer | Expressions |
+|---|---|
+| **error 5** | `MidB("abc", Empty)`, `InStrB(Empty, "abc", "b")`, `InStrRev("abcb", "b", Empty)`, `Replace("aaa", "a", "b", Empty)`, `AscB(Empty)`, `AscW(Empty)` |
+| `String []` | `LeftB("abc", Empty)`, `RightB("abc", Empty)`, `MidB("abc", 1, Empty)`, `Input(Empty, 1)`, `InputB(Empty, 1)` |
+| **error 52** | `EOF(Empty)`, `LOF(Empty)`, `Loc(Empty)`, `Seek(Empty)`, `Input(1, Empty)` |
+| `Long [4]` | `InStrRev("abcb", "b", -1, Empty)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, Empty)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, Empty)` |
+| `Long [2]` | `InStr(1, "abc", "b", Empty)`, `UBound(Split("a,b,c", ",", -1, Empty))` |
+| `String [Monday]` | `WeekdayName(1, Empty)`, `WeekdayName(1, False, Empty)` |
+| `Integer [2]` | `DatePart("ww", #1/5/2000#, Empty)`, `FreeFile(Empty)` |
+| `Integer [1]` | `DatePart("ww", #1/5/2000#, 1, Empty)`, `StrComp("a", "A", Empty)` |
+| `Long [0]` | `UBound(Filter(Array("a", "b"), "a", Empty))`, `UBound(Filter(Array("a", "b"), "a", True, Empty))` |
+| **error 9** | `UBound(Array(1, 2), Empty)`, `LBound(Array(1, 2), Empty)` |
+| **error 53** | `GetAttr(Empty)`, `FileLen(Empty)` |
+| `String [aaa]` | `Replace("aaa", "a", "b", 1, Empty)` |
+| `String [baa]` | `Replace("aaa", "a", "b", 1, 1, Empty)` |
+| `Long [-1]` | `UBound(Split("a,b,c", ",", Empty))` |
+| `String [January]` | `MonthName(1, Empty)` |
+| `Integer [3]` | `Weekday(#1/5/2000#, Empty)` |
+| `String [abc]` | `StrConv("abc", Empty)` |
+| `String [<0>]` | `ChrW(Empty)` |
+| `Date [01/01/2000]` | `DateAdd("d", Empty, #1/1/2000#)` |
+| `Date [01/12/1999]` | `DateSerial(2000, Empty, 1)` |
+| `Long [65792]` | `RGB(Empty, 1, 1)` |
+| `Date [00:00:00]` | `CVDate(Empty)` |
+
+**Given True:**
+
+| Answer | Expressions |
+|---|---|
+| **error 5** | `LeftB("abc", True)`, `RightB("abc", True)`, `MidB("abc", True)`, `MidB("abc", 1, True)`, `InStrB(True, "abc", "b")`, `InStr(True, "abc", "b")`, `InStr(1, "abc", "b", True)`, `InStrRev("abcb", "b", -1, True)`, `Replace("aaa", "a", "b", True)`, `Replace("aaa", "a", "b", 1, 1, True)`, `UBound(Split("a,b,c", ",", -1, True))`, `MonthName(True)`, `WeekdayName(1, False, True)`, `WeekdayName(True)`, `Weekday(#1/5/2000#, True)`, `DatePart("ww", #1/5/2000#, True)`, `DatePart("ww", #1/5/2000#, 1, True)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, True)`, `StrComp("a", "A", True)`, `StrConv("abc", True)`, `Input(True, 1)`, `InputB(True, 1)`, `UBound(Filter(Array("a", "b"), "a", True, True))`, `Mid("abc", True)`, `Space(True)`, `String(True, "a")`, `Round(1.25, True)`, `QBColor(True)`, `RGB(True, 1, 1)`, `Environ(True)` |
+| **error 52** | `EOF(True)`, `LOF(True)`, `Loc(True)`, `Seek(True)`, `Input(1, True)` |
+| `Long [4]` | `InStrRev("abcb", "b", True)`, `DateDiff("ww", #1/5/2000#, #2/5/2000#, 1, True)` |
+| **error 9** | `UBound(Array(1, 2), True)`, `LBound(Array(1, 2), True)` |
+| **error 53** | `GetAttr(True)`, `FileLen(True)` |
+| `String [bbb]` | `Replace("aaa", "a", "b", 1, True)` |
+| `Long [2]` | `UBound(Split("a,b,c", ",", True))` |
+| `String [Jan]` | `MonthName(1, True)` |
+| `String [Mon]` | `WeekdayName(1, True)` |
+| `Integer [256]` | `FreeFile(True)` |
+| `Byte [84]` | `AscB(True)` |
+| `Integer [84]` | `AscW(True)` |
+| `String [<-1>]` | `ChrW(True)` |
+| `Long [0]` | `UBound(Filter(Array("a", "b"), "a", True))` |
+| Null | `Choose(True, 1, 2)` |
+| `Date [31/12/1999]` | `DateAdd("d", True, #1/1/2000#)` |
+| `Date [01/11/1999]` | `DateSerial(2000, True, 1)` |
+| `Date [00:58:59]` | `TimeSerial(True, 1, 1)` |
+| `String [  :-1]` | `Partition(True, 0, 10, 5)` |
+| `Integer [1]` | `IIf(True, 1, 2)` |
+| `String [Application-defined or object-defined error]` | `Error(True)` |
+| `Date [29/12/1899]` | `CVDate(True)` |
+
+- **They follow the rule above:** Null is 94, Empty is 0 or "", and True is -1.
+- **`CVDate` passes a Null through.**
+
+### Str of a Date and of a Boolean: a space for a variable, none for a value (2026-12-23, #8119, `/make`, native and p-code, SP6)
+
+**The question.** `Str` puts a space in front of a number that isn't negative. The rows above have `Str(#1/2/2003#)` with none, and
+[a Date's fraction of a second](a-dates-fraction-of-a-second.md) has `Str$(e)` with one. Which is it?
+
+**The probe.** 41 calls, each alone in a Sub, with the Date 2 January 2003, under English (United Kingdom) settings. `Str$`, `VBA.Str` and
+`VBA.Str$` answered as `Str` did wherever they were tried. Both builds logged the same.
+
+| `Str` of | Answer |
+|---|---|
+| a Date variable: a local, a Static, a module's, a ByVal or ByRef parameter, a Function's own name inside it | `" 02/01/2003"` |
+| a Type's Date field, `.D` in a `With` over the Type, an element of a Date array | `" 02/01/2003"` |
+| a ByRef `As Variant` parameter that was given a Date variable | `" 02/01/2003"` |
+| a Date variable holding -1.5 | `" 29/12/1899 12:00:00"` |
+| a literal, a `Const`, a function's result, `(d)`, `d + 0`, `CDate(d)`, `CVar(d)`, `IIf(True, d, d)` | `"02/01/2003"` |
+| a Variant holding a Date: a variable, a Type's field, an array's element | `"02/01/2003"` |
+| a class's Public variable or property, early- or late-bound, or in a `With` | `"02/01/2003"` |
+| a Boolean variable; `True`; `(b)` | `" True"`; `"True"`; `"True"` |
+| `CDbl(d)`; a Currency 5; an Integer 5 | `" 37623"`; `" 5"`; `" 5"` |
+
+**So both rows are right.** The space depends on whether `Str` was handed the variable itself or a value. That it's the variable's address
+that makes the difference is reasoned; the table is what was seen.
+
+HexIDE puts the space before every Date but a negative one ([#8119](https://github.com/hexide-io/HexIDE/issues/8119)).
+
+### The Mid statement, Dir's second argument, and Time$ and Date$ on their own (2026-12-23, #8022, `/make`, native and p-code, SP6)
+
+**The probe.** Each statement alone in a Sub under `On Error Resume Next`. `s` is "abcdef", and `P.vbp` is a file in the current folder.
+Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `Mid(s, Null) = "ZZ"`; `Mid(s, 2, Null) = "ZZ"` | 94 |
+| `Mid(s, Empty) = "ZZ"`; `Mid(s, True) = "ZZ"`; `Mid(s, 0) = "ZZ"`; `Mid(s, 2, True) = "ZZ"` | 5 |
+| `Mid(s, 2, Empty) = "ZZ"` | no error, and `s` is unchanged |
+| `Mid(s, 2) = "ZZ"`; `Mid(s, 2, 1) = "ZZ"` | `aZZdef`; `aZcdef` |
+| `Dir("P.vbp", Null)`; `Dir("P.vbp", Empty)`; `Dir("P.vbp", True)` | 94; "P.vbp"; 5 |
+
+- **`Mid$` does the same as `Mid`,** and `Dir` answers the same way for a file that isn't there, with "" for Empty.
+- **`Time$` and `Date$` need no `VBA.` in front:** each is a String, `12:15:05` and `12-23-2026`.
+- **`Replace$` compiles,** alone and as `VBA.Replace$`, and is a String. `VBA.Int$(2.5)` is "Type-declaration character does not match
+  declared data type".
