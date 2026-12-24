@@ -3873,9 +3873,13 @@ public partial class ProjectService : IProjectService
         // The same check UnloadAllProjects makes before its save prompt.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var project in projectManager.LoadedProjects)
-            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any())
+            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any()
+                || ProjectFileTab(project) is { IsModified: true })
                 return project.Name;
-        return null;
+        // A twinBASIC source is in its container's project, which isn't among the loaded ones (#8286).
+        return documents?.OpenDocuments.OfType<ArchiveDocumentViewModel>()
+            .FirstOrDefault(source => source is { CanHoldUnsavedChanges: true, IsModified: true }) is { } unsaved
+            ? Path.GetFileNameWithoutExtension(unsaved.Entry.Identity.ContainerPath) : null;
     }
     public bool HasUnsavedChanges(FormDefinition form) => IsDirty(form);
     public bool HasUnsavedChanges(ModuleDefinition module) => IsDirty(module);
