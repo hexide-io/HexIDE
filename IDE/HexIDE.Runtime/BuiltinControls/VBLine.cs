@@ -91,12 +91,17 @@ public class VBLine : Control
     /// <summary>How many twips one of the container's units is, across and down, once the line is placed.</summary>
     public (double X, double Y)? TwipsPerUnit { get; private set; }
 
+    internal (double X, double Y)? SavedOrigin { get; private set; }
+
     /// <summary>Converts the declared endpoints with the container's scale, and lays the line out.</summary>
-    public void Resolve((double X, double Y) twipsPerUnit)
+    public void Resolve((double X, double Y) twipsPerUnit) => Resolve(twipsPerUnit, null);
+
+    internal void Resolve((double X, double Y) twipsPerUnit, (double X, double Y)? origin)
     {
         TwipsPerUnit = twipsPerUnit;
+        SavedOrigin = origin;
         for (var i = 0; i < 4; i++)
-            twips[i] = WholeTwips(declared[i] * SavedFactor(i));
+            twips[i] = WholeTwips((declared[i] - SavedOriginAt(i)) * SavedFactor(i));
         Place();
     }
 
@@ -142,11 +147,13 @@ public class VBLine : Control
     // A form or PictureBox Line's ends add the current ScaleLeft and ScaleTop, and a write takes them off
     // (#5530, oracle PR #5781: measured on Lines loaded in twips, pixels and inches, which once loaded are whole twips
     // as a centimetre Line is).
-    private static double Origin(int coordinate, RuntimeScale? scale) => scale?.Origin(coordinate % 2 != 0) ?? 0;
+    private double Origin(int coordinate, RuntimeScale? scale) => UsesSavedUserScale(scale)
+        ? SavedOriginAt(coordinate)
+        : scale?.Origin(coordinate % 2 != 0) ?? 0;
 
     private double Factor(int coordinate, RuntimeScale? scale)
     {
-        if (scale is { UsesSavedFormUserScale: false })
+        if (scale is { UsesSavedFormUserScale: false } && !UsesSavedUserScale(scale))
         {
             var factor = scale.TwipsPerUnit(coordinate % 2 != 0);
             // A Line divides by a Single user unit (#4693, oracle PR #5514).
@@ -155,6 +162,11 @@ public class VBLine : Control
         // The saved form User factor was divided in Single precision at load (#163, the About Dialog).
         return SavedFactor(coordinate);
     }
+
+    // #7556: a missing extent is one twip per unit for saved Lines. Use their mapping until the program changes scale.
+    private bool UsesSavedUserScale(RuntimeScale? scale) => SavedOrigin is not null && (scale is null || scale.UsesSavedUserScale);
+
+    private double SavedOriginAt(int coordinate) => (coordinate % 2 == 0 ? SavedOrigin?.X : SavedOrigin?.Y) ?? 0;
 
     private double SavedFactor(int coordinate) => coordinate % 2 == 0 ? TwipsPerUnit!.Value.X : TwipsPerUnit!.Value.Y;
 

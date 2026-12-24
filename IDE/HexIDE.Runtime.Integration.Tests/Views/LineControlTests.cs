@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -50,7 +51,37 @@ public class LineControlTests : WindowTestFixture
       + "   End\r\n";
 
     private static string At(double x1, double y1, double x2, double y2) =>
-        $"      X1              =   {x1}\r\n      X2              =   {x2}\r\n      Y1              =   {y1}\r\n      Y2              =   {y2}\r\n";
+        string.Create(CultureInfo.InvariantCulture,
+            $"      X1              =   {x1}\r\n      X2              =   {x2}\r\n      Y1              =   {y1}\r\n      Y2              =   {y2}\r\n");
+
+    private const string User3000 = "   ClientWidth = 3000\r\n   ClientHeight = 3000\r\n   ScaleMode = 0\r\n";
+    private const string ShiftedScale = "ScaleLeft = 10|ScaleTop = 20|ScaleWidth = 100|ScaleHeight = 50";
+    private const string UpwardScale = "ScaleTop = 100|ScaleWidth = 100|ScaleHeight = -100";
+
+    private static string ScaleLines(string scale, string indent) =>
+        scale.Length == 0 ? "" : indent + scale.Replace("|", "\r\n" + indent) + "\r\n";
+
+    private static string Picture(string scale, string line, bool bordered = false) =>
+        "   Begin VB.PictureBox Picture1\r\n"
+        + (bordered ? "      Width = 3060\r\n      Height = 3060\r\n" : "      Width = 3000\r\n      Height = 3000\r\n      BorderStyle = 0\r\n")
+        + ScaleLines(scale, "      ") + "   " + line.TrimEnd().Replace("\r\n", "\r\n   ") + "\r\n   End\r\n";
+
+    private static string PrintEnds(string name) =>
+        $"Debug.Print CStr({name}.X1) & \" \" & CStr({name}.Y1) & \" \" & CStr({name}.X2) & \" \" & CStr({name}.Y2)";
+
+    private static async Task<string[]> ReadFormEnds(string frm, string name)
+    {
+        var printed = await ContainerRuntimeHarness.RunSubMain(frm, $$"""
+            Sub Main()
+                Load Form1
+                {{PrintEnds("Form1." + name)}}
+                Form1.ScaleMode = 1
+                {{PrintEnds("Form1." + name)}}
+                Unload Form1
+            End Sub
+            """);
+        return printed.Select(value => (string)value.Value!).ToArray();
+    }
 
     private static async Task<List<string>> Run(string frm, string code)
     {
@@ -105,19 +136,78 @@ public class LineControlTests : WindowTestFixture
     }
 
     [AvaloniaTheory]
-    [InlineData("   ScaleLeft       =   0\r\n   ScaleTop        =   100\r\n")]
-    [InlineData("   ScaleLeft       =   -12.5\r\n")]
-    public void A_form_whose_scale_has_its_own_origin_is_refused_rather_than_drawn_off_it(string origin)
+    [InlineData("   ScaleLeft       =   0\r\n   ScaleTop        =   100\r\n", "0 3000 4000 3000")]
+    [InlineData("   ScaleLeft       =   -12.5\r\n", "500 0 4500 0")]
+    public async Task A_form_whose_scale_has_its_own_origin_loads_the_ends_relative_to_it(string origin, string twips)
     {
-        // A y-up graph: the origin at the bottom, and ScaleHeight negative. HexIDE applies no origin, so the endpoints
-        // would land in the wrong place, and what a program read back would be wrong too.
+        // #7556's 4000-by-3000 form cases, including a y-up graph whose origin is at the bottom.
         var frm = Form("   ClientHeight    =   3000\r\n   ClientWidth     =   4000\r\n   ScaleHeight     =   -100\r\n"
                        + origin + "   ScaleMode       =   0  'User\r\n   ScaleWidth      =   100\r\n",
             Line("Axis", At(0, 0, 100, 0)));
 
+        (await ReadFormEnds(frm, "Axis")).Should().Equal("0 0 100 0", twips);
+    }
+
+    // SP6 native and p-code, the-line-control.md, "A Line saved in a container with a User scale" (#7556).
+    [AvaloniaTheory]
+    [InlineData("ScaleWidth = 100|ScaleHeight = 50", 10, 5, 60, 45, "10 5 60 45", "300 300 1800 2700")]
+    [InlineData(ShiftedScale, 20, 25, 90, 65, "20 25 90 65", "300 300 2400 2700")]
+    [InlineData(UpwardScale, 10, 90, 60, 20, "10 90 60 20", "300 300 1800 2400")]
+    [InlineData("ScaleLeft = 100|ScaleWidth = -100|ScaleHeight = 100", 90, 10, 20, 60, "90 10 20 60", "300 300 2400 1800")]
+    [InlineData("", 300, 310, 1500, 1510, "300 310 1500 1510", "300 310 1500 1510")]
+    [InlineData("ScaleLeft = 10|ScaleTop = 20", 310, 330, 1510, 1530, "310 330 1510 1530", "300 310 1500 1510")]
+    [InlineData("ScaleWidth = 2000|ScaleHeight = 2000", 1, 3, 5, 7, "1.333333 2.666667 5.333333 6.666667", "2 4 8 10")]
+    [InlineData("ScaleWidth = 100", 10, 300, 60, 1500, "10 300 60 1500", "300 300 1800 1500")]
+    [InlineData("ScaleWidth = 12.5|ScaleHeight = 7.25", 1.25, 0.75, 10.5, 6.5, "1.25 0.7491667 10.5 6.500834", "300 310 2520 2690")]
+    [InlineData("ScaleWidth = 100|ScaleHeight = 50", 10, 5, 60, 45, "10 5 60 45", "300 300 1800 2700", true)]
+    public async Task Saved_User_scale_PictureBox_Line_ends_read_in_units_then_twips(string scale, double x1, double y1,
+        double x2, double y2, string loaded, string twips, bool bordered = false)
+    {
+        var frm = Form(Twips, Picture("ScaleMode = 0" + (scale.Length == 0 ? "" : "|" + scale),
+            Line("Ln", At(x1, y1, x2, y2)), bordered));
+        var print = PrintEnds("Ln");
+
+        (await Run(frm, $"{print}\r\nPicture1.ScaleMode = 1\r\n{print}")).Should().Equal(loaded, twips);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(ShiftedScale, 20, 25, 90, 65, "20 25 90 65", "300 300 2400 2700")]
+    [InlineData(UpwardScale, 10, 90, 60, 20, "10 90 60 20", "300 300 1800 2400")]
+    public async Task Saved_User_scale_form_Line_ends_read_in_units_then_twips(string scale, int x1, int y1, int x2, int y2,
+        string loaded, string twips)
+    {
+        var frm = Form(User3000 + ScaleLines(scale, "   "), Line("Ln", At(x1, y1, x2, y2)));
+
+        (await ReadFormEnds(frm, "Ln")).Should().Equal(loaded, twips);
+    }
+
+    // A loaded element takes the template's endpoints (#163), here using #7556's shifted-scale row.
+    [AvaloniaFact]
+    public async Task A_Line_array_element_loads_in_its_templates_saved_scale_and_origin()
+    {
+        var frm = Form(Twips, Picture("ScaleMode = 0|" + ShiftedScale, Line("Ln", At(20, 25, 90, 65), 0)));
+        var print = PrintEnds("Ln(1)");
+
+        var printed = await Run(frm, $"Load Ln(1)\r\n{print}\r\nPicture1.ScaleMode = 1\r\n{print}");
+
+        printed.Should().Equal("20 25 90 65", "300 300 2400 2700");
+    }
+
+    // One missing extent is measured in #7556. Explicit zero is still unmeasured.
+    [AvaloniaTheory]
+    [InlineData("ScaleWidth = 0|ScaleHeight = 50", false)]
+    [InlineData("ScaleWidth = 100|ScaleHeight = 0", false)]
+    [InlineData("ScaleWidth = 0|ScaleHeight = 50", true)]
+    [InlineData("ScaleWidth = 100|ScaleHeight = 0", true)]
+    public void A_saved_User_scale_with_an_explicit_zero_extent_refuses_a_Line(string scale, bool picture)
+    {
+        var line = Line("Ln", At(10, 5, 60, 45));
+        var frm = picture ? Form(Twips, Picture("ScaleMode = 0|" + scale, line))
+            : Form(User3000 + ScaleLines(scale, "   "), line);
+
         var act = () => ContainerRuntimeHarness.Spawn(frm);
 
-        act.Should().Throw<NotImplementedException>().Which.Message.Should().Contain("ScaleLeft or ScaleTop");
+        act.Should().Throw<NotImplementedException>();
     }
 
     [AvaloniaFact]
@@ -258,6 +348,21 @@ public class LineControlTests : WindowTestFixture
         Scan(window, canvas, Row(165, 4, 12)).Should().Be("bbbbbbbbb");
         Scan(window, canvas, Row(163, 372, 380)).Should().Be("ggggg.bbb");
         Scan(window, canvas, Row(164, 372, 380)).Should().Be("......bbb");
+    }
+
+    [AvaloniaFact]
+    public void A_Line_in_a_shifted_User_scale_PictureBox_draws_inside_its_client_area()
+    {
+        var (window, canvas) = Painted(Form(Twips, Picture("ScaleMode = 0|" + ShiftedScale,
+            Line("Ln", Black(1, 1) + At(20, 25, 90, 65)), bordered: true)));
+        var host = ContainerRuntimeHarness.HostOf(canvas, "Picture1");
+        host.Background = new SolidColorBrush(Backdrop);
+        Dispatcher.UIThread.RunJobs();
+
+        // #7556's (300, 300) to (2400, 2700) twips, or (20, 20) to (160, 180) client pixels.
+        Scan(window, host, Row(20, 19, 21)).Should().Be("b#b");
+        Scan(window, host, Row(179, 158, 160)).Should().Be("b#b");
+        Scan(window, host, Row(180, 159, 161)).Should().Be("bbb");
     }
 
     [AvaloniaTheory]

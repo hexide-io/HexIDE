@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
@@ -187,5 +188,55 @@ public class DesignPositionsTests
         DesignPositions.Unit(pixels, Named(pixels, "Text5"), VBProperties.LeftProperty).Should().Be("pixels");
         DesignPositions.Unit(pixels, Named(pixels, "Text6"), VBProperties.LeftProperty).Should().Be("twips");
         DesignPositions.Unit(pixels, Named(pixels, "Form1"), VBProperties.WidthProperty).Should().Be("twips");
+    }
+
+    private const string Line = "   Begin VB.Line Ln\r\n   End\r\n";
+
+    // #7556 guards the existing provider answers for the other saved modes.
+    [Theory]
+    [InlineData(1, 1d, 1d, 1d)]
+    [InlineData(2, 20d, 20d, 20d)]
+    [InlineData(3, 15d, 15d, 15d)]
+    [InlineData(4, 120d, 240d, 120d)]
+    [InlineData(5, 1440d, 1440d, 1440d)]
+    [InlineData(6, null, null, null)]
+    [InlineData(7, null, null, 566.928588867188)]
+    public void A_Lines_other_saved_ScaleModes_keep_their_units_or_refusal(int mode, double? across, double? down, double? pictureAcross)
+    {
+        var form = Load(Form(controls: Line, scale: $"   ScaleMode = {mode}\r\n"));
+        var picture = Load(Form(controls: $"   Begin VB.PictureBox Picture1\r\n      ScaleMode = {mode}\r\n" + Line + "   End\r\n"));
+        var rules = new ProviderDesignPositions();
+
+        rules.LineTwipsPerUnit(form, Named(form, "Ln")).Should().Be(across is { } x ? (x, down!.Value) : null);
+        rules.LineTwipsPerUnit(picture, Named(picture, "Ln")).Should().Be(pictureAcross is { } px ? (px, down ?? px) : null);
+    }
+
+    [Fact]
+    public void A_Line_in_a_Frame_uses_twips_on_a_User_scale_form()
+    {
+        var form = Load(Form(controls: "   Begin VB.Frame Frame1\r\n" + Line + "   End\r\n",
+            scale: "   ScaleMode = 0\r\n   ScaleLeft = 10\r\n   ScaleWidth = 100\r\n   ScaleHeight = 50\r\n"));
+
+        LineComponentClass.TwipsPerUnit(Named(form, "Ln"), form).Should().Be((1d, 1d));
+    }
+
+    [Fact]
+    public void A_Line_on_a_UserControls_own_designer_keeps_its_existing_units()
+    {
+        // #7556's main probe, with extents set and the origin at the client corner. VB6 designer behaviour is unmeasured.
+        var control = Load(Form(controls: Line, scale: "   ScaleMode = 0\r\n   ScaleWidth = 100\r\n   ScaleHeight = 50\r\n")
+            .Replace("Begin VB.Form", "Begin VB.UserControl", StringComparison.Ordinal));
+
+        LineComponentClass.TwipsPerUnit(Named(control, "Ln"), control).Should().Be(((double)46.8f, (double)61.8f));
+    }
+
+    [Fact]
+    public void A_Line_on_a_form_with_an_origin_is_still_refused_in_the_designer()
+    {
+        var form = Load(Form(controls: Line, scale: "   ScaleMode = 0\r\n   ScaleTop = 100\r\n   ScaleWidth = 100\r\n   ScaleHeight = -100\r\n"));
+
+        var units = () => LineComponentClass.TwipsPerUnit(Named(form, "Ln"), form);
+
+        units.Should().Throw<NotImplementedException>().WithMessage("*ScaleLeft or ScaleTop*");
     }
 }

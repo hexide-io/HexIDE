@@ -1213,7 +1213,7 @@ public class VBLoader
                 .SetProperty(VBProperties.HeightProperty, height / VBScaleModeExtensions.PixelToTwips);
 
         Control? made = null;
-        PlaceComponentTree(component, host, formCanvas, form, (_, control, _) => made = control);
+        PlaceComponentTree(component, host, formCanvas, form, (_, control, _) => made = control, fromFile: false);
         VBProps.SetRunTimeId(made!);
         return made!;
     }
@@ -1252,7 +1252,7 @@ public class VBLoader
     /// </param>
     private static void PlaceComponentTree(ComponentInstance component, Canvas host, Canvas formCanvas, FormDefinition form,
         Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null, VBProgram? program = null,
-        bool forRun = true)
+        bool forRun = true, bool fromFile = true)
     {
         var componentClass = (ComponentBaseClass)component.BaseClass;
         var control = componentClass switch
@@ -1292,7 +1292,15 @@ public class VBLoader
 
         // A Line lays itself out from its endpoints, which are in its container's scale (#163).
         if (control is VBLine line)
-            line.Resolve(LineComponentClass.TwipsPerUnit(component, form));
+        {
+            if (forRun && fromFile)
+            {
+                var (units, origin) = LineComponentClass.SavedScale(component, form);
+                line.Resolve(units, origin);
+            }
+            else
+                line.Resolve(LineComponentClass.TwipsPerUnit(component, form));
+        }
 
         // Under what its plane already holds there, so the first block in a container is drawn on top, and a windowless
         // control under every windowed one, as VB6 runs a form (measured, #1497).
@@ -1332,7 +1340,7 @@ public class VBLoader
         }
 
         foreach (var child in component.ContainedControls)
-            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program, forRun);
+            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program, forRun, fromFile);
         if (control is VBSSTab tab)
             component.GetPropertyOrDefault(Components.InBox.SSTabSavedState.Property)?.PlacePages(tab);
     }
