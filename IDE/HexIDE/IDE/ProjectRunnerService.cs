@@ -237,6 +237,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 }
                 RememberExternalStop();
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsRunning)));
+                // The toolbar's End is bound to its command, which asks again on this alone (#8330).
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CanEndProject)));
                 CommandManager.InvalidateRequerySuggested();
             };
         }

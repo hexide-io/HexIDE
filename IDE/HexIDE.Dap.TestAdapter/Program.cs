@@ -118,6 +118,9 @@ public static class Program
                 };
                 await Send(new { seq = 30, type = "response", request_seq = request.RootElement.GetProperty("seq").GetInt32(),
                     command, success = true, body = reply });
+                // As debugpy does, before the program has printed anything.
+                if (command == "initialize") await Send(new { seq = 34, type = "event", @event = "output",
+                    body = new { category = "telemetry", output = "adapter-telemetry" } });
                 if (command == "initialize") await Send(new { seq = 31, type = "event", @event = "initialized" });
                 if (command == "configurationDone")
                     await Send(new { seq = 32, type = "event", @event = "output", body = new { category = "stdout",

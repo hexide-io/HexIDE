@@ -601,7 +601,7 @@ evaluation, which can have side effects.
 #### Scenario: Inspection changes during evaluation
 - **WHEN** the selection, stop or external session changes before an evaluation completes
 - **THEN** the old response is replaced by an expired-context diagnostic
-- **AND** adapter output events remain visible independently
+- **AND** adapter output events remain visible independently, except those in the `telemetry` category
 
 #### Scenario: Output arrives during evaluation
 - **WHEN** the adapter emits output while an Immediate request is pending

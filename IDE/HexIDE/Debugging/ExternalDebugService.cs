@@ -354,7 +354,10 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
                     }
                     resumePending = update.Snapshot.ResumePending;
                     if (Stop?.ThreadId is { } thread) ThreadId = thread;
-                    if (update.Event?.Event == "output" && update.Event.Body is { } body && body.TryGetProperty("output", out var output))
+                    // The protocol's telemetry category is not for the user (#8330).
+                    if (update.Event?.Event == "output" && update.Event.Body is { } body && body.TryGetProperty("output", out var output)
+                        && !(body.TryGetProperty("category", out var category) && category.ValueKind == JsonValueKind.String
+                            && category.ValueEquals("telemetry")))
                     {
                         text.Append(output.GetString() ?? "");
                         hasOutput = true;
