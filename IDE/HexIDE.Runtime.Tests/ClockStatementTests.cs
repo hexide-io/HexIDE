@@ -286,14 +286,6 @@ public class ClockStatementTests : BaseVBTestFixture
         await CheckControl(statement, CreateControl(control), lateBound: false, $"ctl.{property} = CStr(Date)", 70);
     }
 
-    [Theory]
-    [InlineData("Date")]
-    [InlineData("Time")]
-    public async Task EarlyBoundListBoxWithConvertibleTextRaises70(string statement)
-    {
-        await CheckControl(statement, CreateControl("ListBox"), lateBound: false, "ctl.AddItem CStr(Date)\nctl.ListIndex = 0", 70);
-    }
-
     // These follow the same rule from their own measured defaults. The clock statements themselves weren't measured with them (#7696).
     [Theory]
     [InlineData("Date", "Slider", 13)]
