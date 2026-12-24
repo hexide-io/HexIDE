@@ -55,7 +55,8 @@ public sealed class ConflictGate
     public void Enqueue(IReadOnlyList<WatchedFileTarget> conflicts)
     {
         foreach (var c in conflicts)
-            pending[(c.SourcePath.ToUpperInvariant(), c.Carried)] = c; // coalesce by path; newest target wins
+            // Coalesced by path, the newest target winning. A carried file's goes by the host's rule for case, as its editors do.
+            pending[(c.Carried && !OperatingSystem.IsWindows() ? c.SourcePath : c.SourcePath.ToUpperInvariant(), c.Carried)] = c;
         TryShow();
     }
 
@@ -86,7 +87,7 @@ public sealed class ConflictGate
             foreach (var t in batch)
                 vm.Add(DisplayName(t));
 
-            await windowManager.ShowDialog(vm);
+            var answered = await windowManager.ShowDialog(vm);
 
             Log.Information("FileWatcher: conflict resolved — {Choice} for {Count} file(s)",
                 vm.ReloadChosen ? "reload-all" : "keep-all", batch.Count);
@@ -94,7 +95,9 @@ public sealed class ConflictGate
             if (vm.ReloadChosen)
                 await onReloadAll(batch);
             else
-                await onKeepAll(batch);
+                // Closed by its close box, it chose nothing, so a carried file's change is still to be asked about when it's
+                // saved. A form's or a module's is taken as kept, as before.
+                await onKeepAll(answered ? batch : [.. batch.Where(t => !t.Carried)]);
         }
         catch (Exception ex)
         {

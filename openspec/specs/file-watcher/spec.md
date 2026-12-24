@@ -39,6 +39,14 @@ A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening
 - **WHEN** an open carried file with an unsaved edit changes on disk
 - **THEN** the developer chooses between the file and the edit, and the file isn't written until a save
 
+#### Scenario: The answer covers what was asked
+- **WHEN** the file changes again while its question is up, or another project's editor of it holds an edit made since the change
+- **THEN** Keep My Changes accepts only the version the question was about, and neither answer touches the other editor
+
+#### Scenario: The question is closed without an answer
+- **WHEN** the developer closes it by its close box
+- **THEN** the edit stays, and the next save asks
+
 #### Scenario: A file one project compiles and another carries
 - **WHEN** both hold an unsaved edit of it and it changes on disk
 - **THEN** neither edit is discarded until the developer chooses

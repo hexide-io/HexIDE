@@ -43,9 +43,11 @@ public sealed class FileWatcherService : IFileWatcherService
     private readonly IFileBaselineStore baselineStore;
     private readonly IDisposable savedSubscription;
     private readonly IDisposable openedSubscription;
+    private readonly IDisposable closedSubscription;
 
-    // The carried files open in an editor, as the watchers name them. Replaced whole on the UI thread, and read on theirs.
-    private volatile HashSet<string> carriedPaths = new(StringComparer.OrdinalIgnoreCase);
+    // The carried files open in an editor, as the watchers name them. Replaced whole on the UI thread, and read on theirs. By
+    // the host's rule for case: on Linux README.md and readme.md are two files, each with its own edit to lose.
+    private volatile HashSet<string> carriedPaths = new(HostFilePath.Comparer);
 
     private readonly ChangeCoalescer coalescer;
 
@@ -110,6 +112,13 @@ public sealed class FileWatcherService : IFileWatcherService
         {
             if (dock.OpenDocuments.LastOrDefault() is RelatedDocumentEditorViewModel { RelatedDocument: { } carried })
                 AttachProject(carried.Owner);
+        });
+        // And until its last editor closes, when its folder may have nothing else to watch for.
+        closedSubscription = eventBus.Subscribe<FileClosedEvent>(_ =>
+        {
+            if (carriedPaths.Count > CarriedPathsNow().Count)
+                foreach (var project in projectManager.LoadedProjects.ToArray())
+                    AttachProject(project);
         });
 
         timer = new System.Timers.Timer(PollIntervalMs) { AutoReset = false };
@@ -224,8 +233,7 @@ public sealed class FileWatcherService : IFileWatcherService
         // contacted that host on the next save. A project opened from a share still watches folders on that share.
         var share = ShareOf(project);
         var projectFolder = DirectoryOf(project.AbsolutePath, share);
-        carriedPaths = CarriedEditors().Select(editor => FileOf(editor.RelatedDocument!)).OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        carriedPaths = CarriedPathsNow();
         var desired = project.Forms.Select(f => f.AbsolutePath)
             .Concat(project.Modules.Select(m => m.AbsolutePath))
             .Concat(CarriedEditors().Where(editor => editor.RelatedDocument!.Owner == project)
@@ -332,6 +340,9 @@ public sealed class FileWatcherService : IFileWatcherService
     private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditors() =>
         dock.OpenDocuments.OfType<RelatedDocumentEditorViewModel>().Where(editor => editor.RelatedDocument is not null);
 
+    private HashSet<string> CarriedPathsNow() =>
+        CarriedEditors().Select(editor => FileOf(editor.RelatedDocument!)).OfType<string>().ToHashSet(HostFilePath.Comparer);
+
     // As the watcher of its folder names it.
     private static string? FileOf(RelatedDocumentDefinition carried)
     {
@@ -423,7 +434,7 @@ public sealed class FileWatcherService : IFileWatcherService
     internal void ProcessBatch(IReadOnlyCollection<string> batch)
     {
         var changedOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var changedCarried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changedCarried = new HashSet<string>(HostFilePath.Comparer);
         foreach (var path in batch)
         {
             if (!TryReadAllBytes(path, out var bytes))
@@ -504,10 +515,9 @@ public sealed class FileWatcherService : IFileWatcherService
     }
 
     private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditorsOf(string path) =>
-        CarriedEditors().Where(editor => string.Equals(FileOf(editor.RelatedDocument!), path, StringComparison.OrdinalIgnoreCase));
+        CarriedEditors().Where(editor => HostFilePath.Comparer.Equals(FileOf(editor.RelatedDocument!), path));
 
-    // Each editor of the file takes its new text, and true says that one holds an edit instead. Each reads its own path:
-    // on Linux another file's can differ in case alone.
+    // Each editor of the file takes its new text, and true says that one holds an edit instead.
     private bool TakeCarried(string path)
     {
         var conflict = false;
@@ -538,7 +548,7 @@ public sealed class FileWatcherService : IFileWatcherService
             {
                 if (t.Carried)
                 {
-                    foreach (var editor in CarriedEditorsOf(t.SourcePath).ToArray())
+                    foreach (var editor in CarriedEditorsOf(t.SourcePath).Where(editor => editor.IsAskedAbout).ToArray())
                         if (TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
                         {
                             editor.TakeFromDisk(bytes);
@@ -564,8 +574,7 @@ public sealed class FileWatcherService : IFileWatcherService
             if (t.Carried)
             {
                 foreach (var editor in CarriedEditorsOf(t.SourcePath))
-                    if (TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
-                        editor.KeepOver(bytes);
+                    editor.KeepOverAsked();
                 continue;
             }
             RecordBaselineFromDisk(t.SourcePath);
@@ -686,6 +695,7 @@ public sealed class FileWatcherService : IFileWatcherService
         settings.PropertyChanged -= OnSettingsChanged;
         savedSubscription.Dispose();
         openedSubscription.Dispose();
+        closedSubscription.Dispose();
         try { timer.Stop(); timer.Dispose(); } catch { /* best-effort */ }
         foreach (var project in projectDirectories.Keys.ToArray())
             OnProjectUnloaded(project);

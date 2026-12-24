@@ -3395,7 +3395,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                  "Cancel keeps the IDE open. The reply says what was torn down and arrives before exit. " +
                  "Poll /health until it stops answering to confirm exit when no save prompt is waiting. " +
                  "The reply lists discardedDocuments " +
-                 "as project/document names (project-file edits use the project name), empty when none were discarded. " +
+                 "as project/document names (a project's settings use the project name), empty when none were discarded. " +
                  "With force=false and unsaved work, the note names it and directs you to dump_visual_tree then interact to answer the prompt.")]
     public async Task<ShutdownResult> ShutdownIdeAsync(bool force = true, CancellationToken ct = default)
     {

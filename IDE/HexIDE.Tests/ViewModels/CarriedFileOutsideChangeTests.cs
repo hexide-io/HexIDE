@@ -211,6 +211,12 @@ public class CarriedFileOutsideChangeTests : IDisposable
         asked.Should().BeEmpty();
         editor.Document.Text.Should().StartWith("more typed one");
         editor.IsDirty.Should().BeTrue();
+
+        // Another program's change after it is one.
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Keep);
+        Reported("README.md");
+        asked.Should().ContainSingle();
     }
 
     [AvaloniaFact]
@@ -297,6 +303,145 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
         asked.Should().BeEmpty();
         File.ReadAllText(At("README.md")).Should().StartWith("typed one");
+
+        // And it's followed again from there.
+        File.WriteAllText(At("README.md"), "theirs");
+        Reported("README.md");
+        editor.Document.Text.Should().Be("theirs");
+    }
+
+    // The question names a file, and each project's editor of it can hold another edit: B's was made to the new text.
+    [AvaloniaTheory]
+    [InlineData("Reload", "theirs")]
+    [InlineData("Keep", "A one\r\ntwo\r\nthree\r\n")]
+    public void An_answer_is_only_for_the_edit_it_was_asked_about(string choice, string mine)
+    {
+        var a = Open("README.md");
+        a.Document.Insert(0, "A ");
+        File.WriteAllText(At("README.md"), "theirs");
+        var b = Open("README.md", owner: AddProject("Other"));
+        b.Document.Insert(0, "B ");
+        Answers(Enum.Parse<Answer>(choice));
+
+        Reported("README.md");
+
+        asked.Should().ContainSingle();
+        a.Document.Text.Should().Be(mine);
+        b.Document.Text.Should().Be("B theirs");
+        b.IsDirty.Should().BeTrue();
+        b.Document.UndoStack.CanUndo.Should().BeTrue();
+    }
+
+    // On Linux these are two files. Windows has one, and macOS keeps one by default.
+    [AvaloniaFact]
+    public void Two_files_whose_names_differ_in_case_are_apart()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var upper = Open("README.md");
+        var lower = Open("readme.md", "mine");
+        upper.Document.Insert(0, "A ");
+        lower.Document.Insert(0, "B ");
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Reload);
+
+        Reported("README.md");
+
+        upper.Document.Text.Should().Be("theirs");
+        lower.Document.Text.Should().Be("B mine");
+        lower.IsDirty.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task Keep_accepts_the_version_that_was_asked_about_and_no_later_one()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        answers.Enqueue(() =>
+        {
+            File.WriteAllText(At("README.md"), "theirs again");
+            return Answer.Keep;
+        });
+        Answers(Answer.Cancel);
+
+        Reported("README.md");
+        await editor.SaveAsync();
+
+        asked.Should().HaveCount(2, "the save meets a version nobody was asked about");
+        File.ReadAllText(At("README.md")).Should().Be("theirs again");
+    }
+
+    [AvaloniaFact]
+    public async Task A_question_closed_without_an_answer_is_asked_again_by_the_save()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Cancel, Answer.Cancel);
+
+        Reported("README.md");
+        await editor.SaveAsync();
+
+        asked.Should().HaveCount(2);
+        File.ReadAllText(At("README.md")).Should().Be("theirs");
+        editor.IsDirty.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public async Task An_edit_kept_and_then_undone_is_still_unsaved()
+    {
+        var editor = Open("README.md", "original");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Keep);
+        Reported("README.md");
+
+        editor.Document.Text = "original";
+        editor.IsDirty.Should().BeTrue("the file holds the other program's text");
+        await editor.SaveAsync();
+
+        File.ReadAllText(At("README.md")).Should().Be("original");
+        editor.IsDirty.Should().BeFalse();
+    }
+
+    // A file outside its project's folder is asked about before it's written, and that can take as long as the developer likes.
+    [AvaloniaFact]
+    public async Task A_change_made_while_the_folder_is_asked_about_is_asked_about_too()
+    {
+        var editor = Open("README.md");
+        editor.Document.Insert(0, "typed ");
+        editor.WriteGate = (_, path) =>
+        {
+            File.WriteAllText(path, "theirs");
+            return Task.FromResult(true);
+        };
+        Answers(Answer.Cancel);
+
+        await editor.SaveAsync();
+
+        asked.Should().ContainSingle();
+        File.ReadAllText(At("README.md")).Should().Be("theirs");
+    }
+
+    [AvaloniaFact]
+    public void A_folder_is_let_go_with_the_last_editor_of_its_files()
+    {
+        var first = Open("src/app.py");
+        var second = Open("src/other.py");
+        var folder = Path.GetDirectoryName(Path.GetFullPath(At("src/app.py")));
+
+        Close(first);
+        watcher.WatchedDirectories.Should().Contain(folder);
+        Close(second);
+        watcher.WatchedDirectories.Should().NotContain(folder);
+
+        void Close(RelatedDocumentEditorViewModel editor)
+        {
+            open.Remove(editor);
+            events.Publish(new FileClosedEvent(editor.Title));
+            editor.Dispose();
+        }
     }
 
     // One project can compile a file that another carries, and each has its own edit to lose.
