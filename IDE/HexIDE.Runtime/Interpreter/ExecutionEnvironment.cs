@@ -91,6 +91,9 @@ public class ExecutionEnvironment
 
     internal string? ByRefReceiverView(string name) => byRefReceiverViews?.GetValueOrDefault(name);
 
+    /// <summary>Whether <paramref name="name"/> is a parameter declared as a class of the project, whose caller's variable isn't.</summary>
+    internal bool ReadsAsClass(string name) => ByRefReceiverView(name) is not (null or "Control" or "Form");
+
     // Per activation, never cloned: a Function's own name still resolves to a recursive call (#741).
     internal string? ReturnName { get; set; }
     internal bool ReturnsVariant { get; set; }

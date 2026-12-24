@@ -173,7 +173,7 @@ public class ModuleExecutionContext
                 && (value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control);
             value = env.VariantParameters.Contains(name) || variantObjectReturn ? value.AsVariant()
                 : state.DeclaredTypeOf(loc) != null ? value.AsFixedType()
-                : state.IsVariant(loc) ? value.AsVariant()
+                : state.IsVariant(loc) && !env.ReadsAsClass(name) ? value.AsVariant()
                 : state.IsConstant(loc) || state.IsReadOnly(loc) ? value.AsFixedType()
                 : value.AsVariantSubtype();
             // And the NAME the slot was declared with, for a class-typed or Object slot — set and cleared by the same
