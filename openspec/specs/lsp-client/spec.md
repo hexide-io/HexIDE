@@ -2370,6 +2370,11 @@ and release the listener on failure, cancellation or disposal.
 - **WHEN** the server opens a WebSocket to its endpoint while the client establishes the transport
 - **THEN** the client exchanges JSON-RPC messages over that incoming connection
 
+#### Scenario: Dialling a server on this computer, with a proxy set
+- **GIVEN** a proxy set for the computer, by a variable or by the system's own setting
+- **WHEN** the client dials a WebSocket endpoint at a loopback address
+- **THEN** it dials the server directly, and one at any other address through the proxy
+
 ### Requirement: A listening WebSocket accepts only a local, non-browser dial
 
 Because whatever dials a listening endpoint is taken as the language server, the client SHALL listen only

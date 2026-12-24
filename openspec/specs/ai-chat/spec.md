@@ -274,6 +274,11 @@ act on, saying what happened converts a dead panel into a fixable problem.
 - **WHEN** the configured service answers with a redirect
 - **THEN** it is shown as a failure, and nothing is sent to the address it names
 
+#### Scenario: A model on this computer, with a proxy set
+- **GIVEN** a proxy set for the computer, by a variable or by the system's own setting
+- **WHEN** the configured service is at a loopback address
+- **THEN** it is reached directly, and any other service is reached through the proxy
+
 #### Scenario: A message that got no answer
 - **WHEN** a request fails before the assistant has answered or used a tool
 - **THEN** the message goes back in the box, and sending it again says it once
