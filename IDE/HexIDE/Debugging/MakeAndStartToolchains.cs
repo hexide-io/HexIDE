@@ -27,11 +27,15 @@ internal static class MakeAndStartToolchains
     /// </summary>
     internal static (IProjectToolchain Toolchain, string Header)[] MenuEntries(
         IReadOnlyList<IProjectToolchain> registered, ILocalizationService localization,
-        IReadOnlyList<ContributedDebugLaunch> launches) =>
-        ToolchainMenuHeaders.Disambiguate(
+        IReadOnlyList<ContributedDebugLaunch> launches)
+    {
+        var names = new RunnerNames(launches, registered, localization);
+        return ToolchainMenuHeaders.Disambiguate(
             registered.Where(CanMakeAndStart).Select(toolchain => (toolchain, Header(localization, toolchain.CaptionKey))),
             localization, "Str.Menu.Run.RunWith.Unavailable",
-            launches.Select(launch => RunnerQuestion.NameOf(launch, localization)).Append(RunnerQuestion.NameOf(null, localization)));
+            launches.SelectMany(launch => new[] { RunnerQuestion.NameOf(launch, localization), names.HeaderOf(launch) })
+                .Append(RunnerQuestion.NameOf(null, localization)));
+    }
 
     internal static string Caption(ILocalizationService localization, IProjectToolchain? toolchain, string id) =>
         toolchain is null ? id : localization.GetString(toolchain.CaptionKey);

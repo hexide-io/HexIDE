@@ -224,6 +224,7 @@
     "Str.Menu.Run.RunWith": "F5 يشغّل",
     "Str.Menu.Run.RunWith.Interpreter": "في بيئة التطوير",
     "Str.Menu.Run.RunWith.Launch": "{0} (من {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (من {1}، {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "إنشاء وتشغيل باستخدام {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (غير متاح)",
     "Str.Menu.Run.StartWith": "البدء مرة واحدة مع",

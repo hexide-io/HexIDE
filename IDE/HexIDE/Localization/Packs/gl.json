@@ -230,6 +230,7 @@
     "Str.Menu.Run.RunWith": "F5 e_xecuta",
     "Str.Menu.Run.RunWith.Interpreter": "No IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (de {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (de {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Compilar e iniciar con {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (non dispoñible)",
     "Str.Menu.Run.StartWith": "Iniciar _unha vez con",

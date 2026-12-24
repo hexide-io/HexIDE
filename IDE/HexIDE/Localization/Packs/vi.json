@@ -186,6 +186,7 @@
     "Str.Menu.Run.RunWith": "F5 _chạy",
     "Str.Menu.Run.RunWith.Interpreter": "Trong IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (từ {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (từ {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Biên dịch và khởi chạy bằng {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (không khả dụng)",
     "Str.Menu.Run.StartWith": "Bắt đầu _một lần với",

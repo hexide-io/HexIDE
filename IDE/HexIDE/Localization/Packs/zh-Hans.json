@@ -219,6 +219,7 @@
     "Str.Menu.Run.RunWith": "F5 运行方式(_U)",
     "Str.Menu.Run.RunWith.Interpreter": "在 IDE 中",
     "Str.Menu.Run.RunWith.Launch": "{0}（来自 {1}）",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0}（来自 {1}，{2}）",
     "Str.Menu.Run.RunWith.MakeAndStart": "使用 {0} 生成并启动",
     "Str.Menu.Run.RunWith.Unavailable": "{0}（不可用）",
     "Str.Menu.Run.StartWith": "单次启动方式(_O)",

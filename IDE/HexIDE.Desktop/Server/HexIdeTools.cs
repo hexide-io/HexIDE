@@ -1377,7 +1377,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     [McpServerTool(Name = "run_project")]
     [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start: the note lists each such procedure, which raises its error when first called, in the error dialog, whose Debug pauses on its declaration line), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
     public Task<MutateResult> RunProjectAsync(CancellationToken ct,
-        [Description("Optional name from the reply's available runners, ignoring case unless two names differ only in case. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
+        [Description("Optional name from the reply's available runners, ignoring case unless that matches two, or the id a refusal gives. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
         Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));
 
     private async Task<MutateResult> RunProjectOnUiAsync(string? runner, CancellationToken ct)
@@ -1391,17 +1391,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         string? unavailableRunner = null;
         if (!string.IsNullOrWhiteSpace(runner))
         {
-            // The name as written wins; without regard to case only when that picks one. Two launches may differ only
-            // in case, or share a name outright, and a first match would then start another adapter than the one named.
-            var named = runners.Where(candidate => string.Equals(candidate.Name, runner, StringComparison.Ordinal)).ToArray();
+            // A launch's id, or a name as written; without regard to case only when neither fits. Two launches may differ only in
+            // case, or share a name outright, and a first match would then start another adapter than the one named.
+            var named = runners.Where(candidate => candidate.Name == runner || candidate.Launch?.Key == runner).ToArray();
             if (named.Length == 0)
                 named = runners.Where(candidate => string.Equals(candidate.Name, runner, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (named.Length == 0)
                 return RefuseRunner($"'{runner}' is not an offered runner for this project.");
             if (named.Length > 1)
-                return RefuseRunner(named.Select(candidate => candidate.Name).Distinct(StringComparer.Ordinal).Count() > 1
-                    ? $"'{runner}' matches {named.Length} offered runners without regard to case, so it doesn't say which. Pass one exactly as listed."
-                    : $"{named.Length} offered runners are named '{runner}', so 'runner' can't tell them apart.");
+                return new MutateResult(false, $"'{runner}' fits {named.Length} offered runners, so it doesn't say which. Pass one's id as 'runner': "
+                    + string.Join("; ", named.Select(candidate => $"'{candidate.Launch?.Key ?? candidate.Name}' for {candidate.Name}"))
+                    + ". Nothing was started.");
             launch = named[0].Launch;
         }
         else
@@ -1441,7 +1441,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         if (launch is not null)
         {
             ctx.RootViewModel.RuntimeErrors.Clear();
-            return await StartAndAwaitLaunchAsync(project, launch, unavailable, ct);
+            return await StartAndAwaitLaunchAsync(project, launch,
+                runners.FirstOrDefault(candidate => candidate.Launch?.Key == launch.Key).Name ?? RunnerQuestion.NameOf(launch, ctx.Localization), unavailable, ct);
         }
 
         var (refused, outcome) = await StartAndAwaitStopAsync(() =>
@@ -1500,9 +1501,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private const int MostDeferredListed = 10;
 
     private async Task<MutateResult> StartAndAwaitLaunchAsync(ProjectDefinition project, ContributedDebugLaunch launch,
-        string unavailable, CancellationToken ct)
+        string name, string unavailable, CancellationToken ct)
     {
-        var name = RunnerQuestion.NameOf(launch, ctx.Localization);
         var external = ctx.RootViewModel.ExternalDebugger;
         if (external is null)
             return new MutateResult(false, $"'{name}' could not start because external debugging is unavailable." + unavailable);

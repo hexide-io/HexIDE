@@ -192,6 +192,7 @@
     "Str.Menu.Run.RunWith": "F5 เรียกใช้",
     "Str.Menu.Run.RunWith.Interpreter": "ใน IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (จาก {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (จาก {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "สร้างและเริ่มด้วย {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (ไม่พร้อมใช้งาน)",
     "Str.Menu.Run.StartWith": "เริ่มหนึ่งครั้งด้วย",

@@ -197,6 +197,7 @@
     "Str.Menu.Run.RunWith": "F5 kä_ivitab",
     "Str.Menu.Run.RunWith.Interpreter": "IDE-s",
     "Str.Menu.Run.RunWith.Launch": "{0} (allikas: {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (allikas: {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Koosta ja käivita tööriistaga {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (pole saadaval)",
     "Str.Menu.Run.StartWith": "Käivita _üks kord",

@@ -231,6 +231,7 @@
     "Str.Menu.Run.RunWith": "F5 vy_kdo",
     "Str.Menu.Run.RunWith.Interpreter": "IDE aplinkoje",
     "Str.Menu.Run.RunWith.Launch": "{0} (iš {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (iš {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Kurti ir paleisti naudojant {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nepasiekiama)",
     "Str.Menu.Run.StartWith": "Pradėti _tik kartą su",

@@ -192,6 +192,7 @@
     "Str.Menu.Run.RunWith": "F_5 spúšťa",
     "Str.Menu.Run.RunWith.Interpreter": "V IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (z {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (z {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Zostaviť a spustiť pomocou {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nie je k dispozícii)",
     "Str.Menu.Run.StartWith": "Spustiť _jedenkrát s",

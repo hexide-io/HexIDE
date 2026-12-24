@@ -186,6 +186,7 @@
     "Str.Menu.Run.RunWith": "F5 запускає",
     "Str.Menu.Run.RunWith.Interpreter": "В IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (з {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (з {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Зібрати й запустити за допомогою {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (недоступно)",
     "Str.Menu.Run.StartWith": "Старт один раз із",

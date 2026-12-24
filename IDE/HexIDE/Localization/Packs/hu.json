@@ -231,6 +231,7 @@
     "Str.Menu.Run.RunWith": "F5 _futtatja",
     "Str.Menu.Run.RunWith.Interpreter": "Az IDE-ben",
     "Str.Menu.Run.RunWith.Launch": "{0} (forrás: {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (forrás: {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Összeállítás és indítás ezzel: {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nem érhető el)",
     "Str.Menu.Run.StartWith": "Indítás _egyszer ezzel",

@@ -69,9 +69,9 @@ Save Project Group header, and stop following a project or group when it is repl
 File > Make With, File > Make Uses, Run > Start Once With and Run > F5 Runs SHALL distinguish toolchain
 entries whose captions collide after any bitness labels are applied. The IDE SHALL suffix those entries
 with their toolchain ids for a single owner, or with the owners' Add-In Manager names for different
-owners. A suffixed header SHALL NOT match one already in the menu, a toolchain's or a launch's, or read as
-the entry for a choice that is gone: it SHALL take the next free number instead. Every other header SHALL stay
-as it is. The IDE SHALL preserve literal trailing underscores when adding a suffix.
+owners. A toolchain whose header looks like a launch's SHALL be suffixed too. A suffixed header SHALL NOT
+match one already in the menu, a toolchain's or a launch's, or read as the entry for a choice that is gone:
+it SHALL take the next free number instead. Every other header SHALL stay as it is. The IDE SHALL preserve literal trailing underscores when adding a suffix.
 
 #### Scenario: Two toolchains from one provider share a caption
 
@@ -83,6 +83,23 @@ as it is. The IDE SHALL preserve literal trailing underscores when adding a suff
 
 - **WHEN** a toolchain's suffixed header would match the header of a launch any add-in registered
 - **THEN** the toolchain's takes the next free number and the launch's stays as it is, so each can be started by its own path
+
+### Requirement: Launches that look alike show their add-ins' ids
+
+Run > Start Once With, Run > F5 Runs, the first F5's question and `run_project` SHALL add the add-in's id to the name of every
+launch whose name looks like another launch's, or like a toolchain's in those menus. Two names look alike when they differ
+only in case, in spaces, in characters that don't show, or in an access key. Every launch registered SHALL count, whether or
+not it runs the project. The id SHALL be shown on one line, without characters that don't show or that reorder text.
+
+#### Scenario: Two add-ins with one name contribute launches with one title
+
+- **WHEN** both launches run the startup project
+- **THEN** each shows its own add-in's id, and neither shows the plain name
+
+#### Scenario: One of the two declines the project
+
+- **WHEN** only one of them runs the startup project
+- **THEN** its name still holds the id
 
 #### Scenario: The chosen toolchain is unavailable
 

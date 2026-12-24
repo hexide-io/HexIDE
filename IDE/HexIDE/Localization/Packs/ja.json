@@ -258,6 +258,7 @@
     "Str.Menu.Run.RunWith": "F5 の実行先(_U)",
     "Str.Menu.Run.RunWith.Interpreter": "IDE 内",
     "Str.Menu.Run.RunWith.Launch": "{0} ({1} から)",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} ({1} から、{2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "{0} でビルドして起動",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (使用不可)",
     "Str.Menu.Run.StartWith": "一度だけ開始(_O)",

@@ -224,6 +224,7 @@
     "Str.Menu.Run.RunWith": "F5 e_jecuta",
     "Str.Menu.Run.RunWith.Interpreter": "En el IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (de {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (de {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Compilar e iniciar con {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (no disponible)",
     "Str.Menu.Run.StartWith": "Iniciar _una vez con",

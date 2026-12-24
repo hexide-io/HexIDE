@@ -197,6 +197,7 @@
     "Str.Menu.Run.RunWith": "F5-ek e_xekutatzen du",
     "Str.Menu.Run.RunWith.Interpreter": "IDEan",
     "Str.Menu.Run.RunWith.Launch": "{0} (iturria: {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (iturria: {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Eraiki eta abiarazi {0} erabiliz",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (ez dago erabilgarri)",
     "Str.Menu.Run.StartWith": "Hasi beh_in honekin",

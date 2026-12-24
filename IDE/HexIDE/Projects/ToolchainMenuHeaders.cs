@@ -1,4 +1,5 @@
 using HexIDE.Automation;
+using HexIDE.Debugging;
 using HexIDE.IDE;
 using HexIDE.Localization;
 
@@ -7,7 +8,8 @@ namespace HexIDE.Projects;
 internal static class ToolchainMenuHeaders
 {
     /// <summary>
-    /// Suffixes the toolchains whose header another toolchain has too. Every other header stays as it is, and no suffixed one
+    /// Suffixes the toolchains whose header another toolchain has too, or that looks like one of <paramref name="otherHeaders"/>
+    /// (#7720). Every other header stays as it is, and no suffixed one
     /// lands on another toolchain's header or on one of <paramref name="otherHeaders"/>: it takes the next free number instead
     /// (#7638). Nor does it read as the menu's entry for a choice that is gone, which <paramref name="unavailableKey"/> formats.
     /// </summary>
@@ -20,9 +22,10 @@ internal static class ToolchainMenuHeaders
         // Match what people see and what MenuPath compares, including captions with access keys.
         var groups = headers.Select((entry, index) => (Caption: MenuPath.StripAccessKey(entry.Header), Index: index))
             .GroupBy(entry => entry.Caption, StringComparer.OrdinalIgnoreCase).ToArray();
-        var used = groups.Select(group => group.Key).Concat((otherHeaders ?? []).Select(MenuPath.StripAccessKey))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in groups.Where(group => group.Count() > 1))
+        var others = (otherHeaders ?? []).Select(MenuPath.StripAccessKey).ToArray();
+        var used = groups.Select(group => group.Key).Concat(others).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var looks = others.Select(RunnerNames.Look).ToHashSet();
+        foreach (var group in groups.Where(group => group.Count() > 1 || looks.Contains(RunnerNames.Look(group.Key))))
         {
             var differentOwners = group.Select(entry => ProjectToolchains.OwnerOf(headers[entry.Index].Toolchain)?.Id)
                 .Distinct(StringComparer.Ordinal).Count() > 1;

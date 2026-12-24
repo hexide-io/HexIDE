@@ -186,6 +186,7 @@
     "Str.Menu.Run.RunWith": "F5 _kör",
     "Str.Menu.Run.RunWith.Interpreter": "I IDE:n",
     "Str.Menu.Run.RunWith.Launch": "{0} (från {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (från {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Bygg och starta med {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (inte tillgänglig)",
     "Str.Menu.Run.StartWith": "Starta en _gång med",
