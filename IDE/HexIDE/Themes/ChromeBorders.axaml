@@ -6,13 +6,15 @@
             <Rectangle AdornerLayer.IsClipEnabled="False" Margin="-2" StrokeThickness="{DynamicResource ChromeBorderStrokeThickness}"
                        Stroke="{DynamicResource ThemeForegroundBrush}" IsHitTestVisible="False" />
         </Template>
+        <!-- The same for a dialog's buttons, by a name of its own: TrustColours gives a trust question's each ring back. -->
+        <StaticResource x:Key="ChromeDialogFocusAdorner" ResourceKey="ChromeFocusAdorner" />
     </Styles.Resources>
     <!-- Keep inputs' own outlines; focus is drawn outside their layout bounds. -->
     <Style Selector="Button, ToggleButton, CheckBox, RadioButton, TextBox, ComboBox, ListBox">
         <Setter Property="FocusAdorner" Value="{DynamicResource ChromeFocusAdorner}" />
     </Style>
     <Style Selector=".ideDialog Button">
-        <Setter Property="FocusAdorner" Value="{DynamicResource ChromeFocusAdorner}" />
+        <Setter Property="FocusAdorner" Value="{DynamicResource ChromeDialogFocusAdorner}" />
     </Style>
     <!-- Only selection-only surfaces reserve a transparent outline. -->
     <Style Selector="ListBoxItem, ComboBoxItem, TreeViewItem, TabItem, MenuItem, dock|DocumentTabStripItem, dock|ToolTabStripItem">

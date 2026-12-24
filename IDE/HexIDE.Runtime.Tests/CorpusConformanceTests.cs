@@ -207,8 +207,8 @@ public class CorpusConformanceTests
         //   `GoTo End`, `GoTo Stop`, `GoTo Close`, `GoTo Return`, `GoTo Randomize`, `GoTo Resume` — every
         //   one is a syntax error in VB6, because those words are reserved and cannot name anything.
         //   HexIDE accepts them because `ambiguousKeyword` — the rule that lets a keyword stand in for an
-        //   identifier — contains all 145 keywords with no distinction between the ones VB6 really does
-        //   let you use as a name and the ones it does not.
+        //   identifier — contains every keyword but Else and ElseIf (#7969), with no distinction between the ones VB6
+        //   really does let you use as a name and the ones it does not.
         //
         //   That list is not derivable and has to be measured word by word. Thirty were measured for this
         //   change (the `labelName` work): NINE are usable as a name and twenty-one are not, and no

@@ -56,6 +56,8 @@
     <ProjectReference Include="..\HexIDE\HexIDE.csproj" />
     <!-- The Basic provider, named only by BasicProviderComposition.cs until phase 3 loads it as an add-in (#3411, #5396). -->
     <ProjectReference Include="..\HexIDE.Runtime\HexIDE.Runtime.csproj" />
+    <!-- The Basic provider's look for the IDE's chrome (#7491), composed in with it until both are a package. -->
+    <ProjectReference Include="..\HexIDE.Basic.Look\HexIDE.Basic.Look.csproj" />
     <!-- Signing tool that packages the first-party add-ins: built first so the pack targets below can run it from its
          own bin, never shipped. As an executable, it adds its deps.json, runtimeconfig and apphost to whatever references
          it; Private=false keeps those out of this build's output and publish, which carried them until #5571. -->

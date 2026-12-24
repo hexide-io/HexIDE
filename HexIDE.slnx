@@ -9,6 +9,7 @@
     <Project Path="IDE/HexIDE.TwinBasic.Tests/HexIDE.TwinBasic.Tests.csproj" />
     <Project Path="IDE/HexIDE/HexIDE.csproj" />
     <Project Path="IDE/HexIDE.AIChat/HexIDE.AIChat.csproj" />
+    <Project Path="IDE/HexIDE.Basic.Look/HexIDE.Basic.Look.csproj" />
     <Project Path="IDE/HexIDE.TestAddin/HexIDE.TestAddin.csproj" />
     <Project Path="IDE/HexIDE.Desktop/HexIDE.Desktop.csproj" />
     <Project Path="IDE/HexIDE.Lsp/HexIDE.Lsp.csproj" />

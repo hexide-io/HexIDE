@@ -377,6 +377,7 @@ VB	HScrollBar	Height	Property	Property Height	-
 VB	HScrollBar	Visible	Property	Property Visible	-
 VB	HScrollBar	Tag	Property	Property Tag	-
 VB	HScrollBar	Change	Event	Event Change	-
+VB	HScrollBar	Scroll	Event	Event Scroll	-
 VB	HScrollBar	GotFocus	Event	Event GotFocus	-
 VB	HScrollBar	LostFocus	Event	Event LostFocus	-
 VB	HScrollBar	KeyDown	Event	Event KeyDown	-
@@ -626,6 +627,7 @@ VB	VScrollBar	Height	Property	Property Height	-
 VB	VScrollBar	Visible	Property	Property Visible	-
 VB	VScrollBar	Tag	Property	Property Tag	-
 VB	VScrollBar	Change	Event	Event Change	-
+VB	VScrollBar	Scroll	Event	Event Scroll	-
 VB	VScrollBar	GotFocus	Event	Event GotFocus	-
 VB	VScrollBar	LostFocus	Event	Event LostFocus	-
 VB	VScrollBar	KeyDown	Event	Event KeyDown	-

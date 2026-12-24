@@ -14,7 +14,7 @@ internal static class ControlMembers
 {
     // Part of #790: oracle/a-control-where-a-value-is-wanted-is-its-default-member.md,
     // "Each intrinsic control's default member". Both Let paths use the named property's dispatch.
-    internal static string? DefaultMember(Vb6Value value, bool inLet) => value.Value switch
+    internal static string? DefaultMember(Vb6Value value) => value.Value switch
     {
         VBDriveListBox => "Drive",
         VBDirListBox => "Path",
@@ -23,34 +23,55 @@ internal static class ControlMembers
         VBLabel or VBFrame => "Caption",
         VBCommandButton or VBCheckBox or VBOptionButton or VBScrollBar => "Value",
         VBShape => "Shape",
-        VBTimer when inLet => "Enabled",
-        VBLine when inLet => "Visible",
+        VBTimer => "Enabled",
+        VBLine => "Visible",
         _ => null,
     };
 
-    // Every operator operand passes through here, so anything but a control returns at once, with no state machine.
-    internal static ValueTask<Vb6Value> ReadDefaultValue(Vb6Value value, string expression, bool intrinsicOnly = true,
-        bool inLet = false)
+    /// <summary>What an intrinsic control stands for where a value is wanted, or the control as it came where HexIDE doesn't have that.</summary>
+    internal static Vb6Value DefaultIfKnown(Vb6Value value)
+    {
+        if (value.Value is Control control) VBProps.RefuseIfRemoved(control);
+        // With no picture, a PictureBox's (#5549) and an Image's (#790) picture handle is a Long zero.
+        if (value.Value is VBPictureBox { PictureForProgram: not { Length: > 0 } } or VBImage { Picture: not { Length: > 0 } })
+            return WrapLateBoundDefault(value, new Vb6Value(0L));
+        if (DefaultMember(value) is not { } member)
+            return value;
+        // A control's own property is read at once. Only an index or a method waits, and a default has neither.
+        var read = Read(value, member, null);
+        return read.IsCompleted ? WrapLateBoundDefault(value, read.GetAwaiter().GetResult())
+            : throw new InvalidOperationException($"{member} wasn't read at once.");
+    }
+
+    /// <summary>
+    /// As <see cref="DefaultIfKnown"/>, for a caller that has to have the value. A control HexIDE has none for is refused, untrappably:
+    /// converted, it would be its .NET type's name (#8112).
+    /// </summary>
+    internal static Vb6Value Default(Vb6Value value) =>
+        DefaultIfKnown(value) is { Value: not Control } read ? read
+            : throw new NotImplementedException($"Using a {VB6BuiltIns.ControlTypeName((Control)value.Value!)} as a value reads its default "
+                + "member, which is not implemented for it yet (#790). Name the property, or use Set to keep the control.");
+
+    /// <summary>
+    /// For <c>VarType</c> and the Is functions, which answer about the control itself where it has no default. One that has been removed
+    /// does too, with no 735 (measured, #8112).
+    /// </summary>
+    internal static Vb6Value DefaultIfAny(Vb6Value value) => value.Value is Control control
+        && !VBProps.GetRemoved(control) && ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) ? Default(value) : value;
+
+    internal static ValueTask<Vb6Value> ReadDefaultValue(Vb6Value value, string expression)
     {
         if (value.Value is not Control control)
             return new(value);
-        // #5549: an empty PictureBox's default reads its picture handle as Long zero.
-        if (control is VBPictureBox { PictureData: not { Length: > 0 } })
-            return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
-        // #790 implements the empty Image's measured Long zero for Let.
-        if (inLet && control is VBImage { Picture: not { Length: > 0 } })
-            return new(WrapLateBoundDefault(value, new Vb6Value(0L)));
-        if (DefaultMember(value, inLet) is { } member)
-            return ReadDefaultMember(value, member);
+        var read = DefaultIfKnown(value);
+        if (read.Value is not Control)
+            return new(read);
         if (value.Type == Vb6Value.ValueType.Control
-            && (!intrinsicOnly || ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control))))
+            && ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)))
             throw new NotImplementedException($"`{expression}` reads a default member, which is not implemented (#790). "
                 + "Name the property, or use Set to keep the reference.");
         return new(value);
     }
-
-    private static async ValueTask<Vb6Value> ReadDefaultMember(Vb6Value value, string member) =>
-        WrapLateBoundDefault(value, await Read(value, member, null));
 
     // A late-bound default reads as a Variant (#5504, SP6 native and p-code).
     private static Vb6Value WrapLateBoundDefault(Vb6Value value, Vb6Value result) =>
@@ -78,7 +99,7 @@ internal static class ControlMembers
         if (variable.Value is VBMSFlexGrid grid)
         {
             VBProps.RefuseIfRemoved(grid);
-            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments());
+            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments(), RuntimeScale.IsLateBound(variable));
         }
 
         if (variable.Value is VBTreeView capacityTree && memberIdentifier.Equals("GetVisibleCount", StringComparison.OrdinalIgnoreCase))

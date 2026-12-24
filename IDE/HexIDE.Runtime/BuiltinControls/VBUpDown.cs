@@ -39,6 +39,12 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     public VBUpDown()
     {
         Focusable = true;
+        // Tab and SetFocus give an UpDown the focus, and a click doesn't (measured).
+        AddHandler(GettingFocusEvent, (_, e) =>
+        {
+            if (e.NavigationMethod == NavigationMethod.Pointer)
+                e.TryCancel();
+        });
         repeat.Tick += (_, _) =>
         {
             repeat.Interval = TimeSpan.FromSeconds(0.11);
@@ -50,7 +56,6 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     private void Press(PointerPressedEventArgs e)
     {
         if (!IsEffectivelyEnabled || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        Focus();
         var point = e.GetPosition(this);
         pressedUp = Horizontal ? point.X >= Bounds.Width / 2 : point.Y < Bounds.Height / 2;
         e.Pointer.Capture(this);
@@ -177,11 +182,11 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
                 default: throw Unimplemented(name);
             }
         // Missing Orig* lines restore the OCX's measured 30 by 30 twip rectangle.
-        double Twips(string name, int fallback = 0) => properties.FirstOrDefault(p => p.Property == name).Value is { Value: not null } v
+        double Twips(string name, int fallback = 0) => properties.FirstOrDefault(p => p.Property.Equals(name, StringComparison.OrdinalIgnoreCase)).Value is { Value: not null } v
             ? Long(v) / 15.0 : fallback / 15.0;
         var left = Twips("OrigLeft");
         var top = Twips("OrigTop");
-        if (properties.Any(p => p.Property == "BuddyControl"))
+        if (properties.Any(p => p.Property.Equals("BuddyControl", StringComparison.OrdinalIgnoreCase)))
             original = (left, top, Twips("OrigRight", 30) - left, Twips("OrigBottom", 30) - top);
         else RememberDesignBounds();
     }

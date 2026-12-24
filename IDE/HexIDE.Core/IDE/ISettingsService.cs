@@ -116,6 +116,12 @@ public interface ISettingsService : INotifyPropertyChanged
     string ActiveTheme { get; set; }
 
     /// <summary>
+    /// Id of the look the IDE's chrome starts with (e.g. <c>"hexide.basic/retro"</c>), or empty for the core look (#7491). Read
+    /// once, at start-up. An id nothing installed and trusted offers selects nothing, and the core look is used.
+    /// </summary>
+    string ActiveLook { get; set; }
+
+    /// <summary>
     /// Name of the active keyboard shortcut pack (e.g. "Default", "VB6").
     /// </summary>
     string ActiveKeymap { get; set; }

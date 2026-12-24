@@ -66,3 +66,9 @@ A body that wrote `li% = li% + 1` read 1, 3 and 5 and left the Integer 7, as a b
 
 So a String is never a counter, declared or not, and neither is a Boolean. Each project was its own build (hexide-docs,
 on the Win10 guest).
+
+### A Next that names an undeclared variable (2026-12-22, #7583, `/make`, native and p-code, and IDE, SP6)
+
+`For i = 1 To 3: Next k$` and `For i = 1 To 3: Next k`, with nothing declared and no Option Explicit, are both the
+compile error **"Invalid Next control variable reference"** (hexide-docs, on the Win10 guest). The type character makes
+no difference: the name isn't the loop's.

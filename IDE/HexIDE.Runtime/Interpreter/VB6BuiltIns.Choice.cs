@@ -19,10 +19,10 @@ public partial class VB6BuiltIns
                 throw new NotImplementedException("Partition: Null as Stop or Interval has not been measured (#2526)");
             if (a[0].IsNull || a[1].IsNull)
                 return Vb6Value.Null;
-            var number = (long)NarrowNum(a[0], Vb6Value.ValueType.Long).Value!;
-            var start = (long)NarrowNum(a[1], Vb6Value.ValueType.Long).Value!;
-            var stop = (long)NarrowNum(a[2], Vb6Value.ValueType.Long).Value!;
-            var interval = (long)NarrowNum(a[3], Vb6Value.ValueType.Long).Value!;
+            var number = (long)NumericArgument(a[0], Vb6Value.ValueType.Long).Value!;
+            var start = (long)NumericArgument(a[1], Vb6Value.ValueType.Long).Value!;
+            var stop = (long)NumericArgument(a[2], Vb6Value.ValueType.Long).Value!;
+            var interval = (long)NumericArgument(a[3], Vb6Value.ValueType.Long).Value!;
             if (start < 0 || stop <= start || interval < 1)
                 throw InvalidCall();
             var width = (stop + 1).ToString(CultureInfo.InvariantCulture).Length;

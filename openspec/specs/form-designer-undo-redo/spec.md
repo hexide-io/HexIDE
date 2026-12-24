@@ -16,11 +16,16 @@ generally: reproduce what VB6 intended, not what it got wrong.
 ### Requirement: Every designer mutation SHALL be undoable and redoable
 Adding, deleting, moving, resizing, pasting, reordering, locking, editing a property, changing which
 container holds a control, and every bulk arrangement command SHALL each be reversible, and reversing SHALL
-be repeatable in the forward direction.
+be repeatable in the forward direction. A save after an undo SHALL write the form as it was before the operation (#8009).
 
 #### Scenario: Undoing a deletion
 - **WHEN** a control is deleted and undo is invoked
 - **THEN** the control returns with its previous properties and position
+
+#### Scenario: Undoing a control drawn or pasted in a container
+- **WHEN** a control is drawn in a Frame, a PictureBox or an SSTab's page, or pasted there, and undo is invoked
+- **THEN** the control is gone from the container in the saved file as well as on the canvas, and its name is free
+- **AND** redo puts it back at its place among the container's others, holding what it held
 
 #### Scenario: Undoing a bulk arrangement
 - **WHEN** an alignment or spacing command is applied to several controls and undo is invoked

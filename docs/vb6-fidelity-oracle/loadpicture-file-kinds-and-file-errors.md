@@ -201,3 +201,30 @@ hidden one?
 **Not told apart:** whether that message names the path as given or as the full path. The program passed a full path.
 
 **Still not measured:** a destination that is a folder, one another program has open, and a system file.
+
+### Every way of naming no file (2026-12-23, #7942, SP6)
+
+**The question.** `LoadPicture("")` and `LoadPicture()` give an empty picture. What do `vbNullString`, an empty Variant and the rest give?
+
+**The probe.** `/make`, each row a project of its own, as native code and as p-code, with the same answers in both. Each ran
+`Set p = …` under `On Error Resume Next`, with `p As Object`, and wrote `Err.Number` and what `p` held.
+
+| Written | |
+|---|---|
+| `LoadPicture`, `LoadPicture()`, `LoadPicture("")`, `LoadPicture(vbNullString)` | an empty Picture, no error: `Type` 0, 0 × 0, `Handle` 0 |
+| a String variable never assigned; a Variant never assigned, or holding `""` or `vbNullString`; `LoadPicture(Empty)` | the same |
+| `LoadPicture("", 0)`, `LoadPicture("", 1, 2)`, `LoadPicture(, 0)` | the same |
+| `LoadPicture(vbNullChar)` | the same |
+| `LoadPicture(Null)`, `LoadPicture(Nothing)` | 13, "Type mismatch", and `p` stays `Nothing` |
+| `LoadPicture(" ")` | 76, "Path not found: ' '" |
+| `LoadPicture(0)` | 53, "File not found: '0'" |
+| `LoadPicture("C:\nothere.bmp")` | 53, "File not found: 'C:\nothere.bmp'" |
+
+**Read as a value,** `VarType(q)` is 3 and `IsNumeric(q)` is True for `q` holding the picture from `LoadPicture()`, `LoadPicture("")`,
+`LoadPicture(vbNullString)`, `LoadPicture(vbNullChar)`, an empty Variant and `LoadPicture(, vbLPLarge)`. Both read its `Handle`, 0. Passed
+straight in, as `VarType(LoadPicture(""))`, each is the same.
+
+**Not measured:** a null character after a file's name, as in `"x.bmp" & vbNullChar`. HexIDE refuses it.
+
+**In HexIDE** the empty rows give an empty picture, and `Null` and `Nothing` are 13. A number isn't taken as a name yet, and a size or
+a colour depth beside a real file name isn't either (#992).

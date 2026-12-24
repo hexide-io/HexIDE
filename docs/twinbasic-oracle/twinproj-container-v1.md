@@ -79,7 +79,8 @@ every file. Nothing else was seen.
 | Save after the compiler restarted from the file | +2 each, except `Form1.twin` +3 | unchanged | 10 |
 | An entry added through the tree | the new entry is 0 | the new folder is 0 | 05, 07, 08 |
 
-**flags.** 0 on every entry of every fixture. No save moved it.
+**flags.** 0 on every entry of every BETA 1044 fixture. No save moved it. From BETA 1064, 8 marks
+[a linked file](a-linked-file.md), whose content is its path.
 
 **category.**
 
@@ -182,7 +183,8 @@ therefore waits for it.
 - **Why Add Module writes CR CR LF,** where the template and Add Windows Form write CRLF.
 - **When `.meta` is rewritten.** Its content hasn't changed since a new project's first save, reopens included,
   though editor tabs opened and closed.
-- **Flags, the revision trailer and category 1.** Never seen other than 0, empty and absent.
+- **Flags other than 0 and 8, the revision trailer and category 1.** Never seen in a save. twinBASIC's own format page
+  names flags 1, 2 and 4, as [a linked file](a-linked-file.md) says.
 - **Non-ASCII names.**
 - **What the IDE does with a container HexIDE wrote.** #5143 measures it, once #5141's writer is in: the IDE
   reopens HexIDE's save and shows the edit.

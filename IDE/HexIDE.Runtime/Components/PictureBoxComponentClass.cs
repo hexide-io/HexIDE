@@ -45,6 +45,7 @@ public class PictureBoxComponentClass : ComponentBaseClass
             ChildHost = CreateChildHost(),
             ClientBorderStyle = borderStyle,
             ClientInset = inset,
+            IsSavedUnaligned = instance.GetPropertyOrDefault(AlignProperty) == VBAlign.vbNone,
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
             [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),

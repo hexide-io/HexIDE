@@ -114,6 +114,12 @@ public class ExecutionState
     internal void MarkSpecificReadView(int location) => specificReadLocations.Add(location);
     internal bool HasSpecificReadView(int location) => specificReadLocations.Contains(location);
 
+    // A control's own slot on its form, and Me's. Neither is a variable, so a procedure given one gets a copy, and what it does to its
+    // parameter stays with it (measured, #8106).
+    private readonly HashSet<int> valueLocations = new();
+    internal void MarkValue(int location) => valueLocations.Add(location);
+    internal bool IsValue(int location) => valueLocations.Contains(location);
+
     // A slot can carry a member-read view independently of its storage rules (#7539).
     private Dictionary<int, string>? receiverReadViews;
     internal void SetReceiverReadView(int location, string view) =>
@@ -290,6 +296,7 @@ public class ExecutionState
         fixedStringWidths.Remove(location);
         declaredClasses.Remove(location);
         specificReadLocations.Remove(location);
+        valueLocations.Remove(location);
         receiverReadViews?.Remove(location);
         variantLocations.Remove(location);
         declaredArrayLocations.Remove(location);

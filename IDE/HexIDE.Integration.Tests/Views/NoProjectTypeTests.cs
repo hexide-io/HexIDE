@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
 using HexIDE.IDE;
+using HexIDE.Infrastructure;
 using HexIDE.Projects;
 using HexIDE.Utils;
 using Serilog;
@@ -165,6 +166,8 @@ public class NoProjectTypeTests
         public CapturedErrors() => Log.Logger = new LoggerConfiguration().WriteTo.Sink(this).CreateLogger();
         public void Emit(LogEvent entry)
         {
+            // Another test's leaked task, whenever a GC collects it (#8135).
+            if (entry.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
             if (entry.Level >= LogEventLevel.Error) Errors.Add(entry);
         }
         public void Dispose() => Log.Logger = previous;

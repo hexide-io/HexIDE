@@ -325,7 +325,7 @@ public class IntrinsicDefaultMemberTests
         box.Picture.Should().NotBeNull();
         var library = Substitute.For<IBasicStandardLibrary>();
         var act = () => new BasicInterpreter(library, ctx, env, OperandResult("Picture1 + 2")).Execute();
-        (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*`+`*#790*");
+        (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*PictureBox*#790*");
         library.DidNotReceiveWithAnyArgs().DebugPrint(default);
     }
 
@@ -463,17 +463,35 @@ public class IntrinsicDefaultMemberTests
         value.HeldAsVariant.Should().Be(lateBound);
     }
 
+    // Measured in "A Timer, a Line, an Image and a Shape in operators" of the same page (#8112).
     [AvaloniaTheory]
-    [InlineData("Timer", "Debug.Print Ctl")]
-    [InlineData("Timer", "Debug.Print Ctl + 0")]
-    [InlineData("Line", "Debug.Print Ctl")]
-    [InlineData("Line", "Debug.Print Ctl + 0")]
-    [InlineData("Image", "Debug.Print Ctl")]
-    [InlineData("Image", "Debug.Print Ctl + 0")]
-    public async Task Output_and_operators_refuse_Let_only_defaults(string kind, string code)
+    [InlineData("Timer", "Ctl + 0", "Integer", "-1")]
+    [InlineData("Timer", "o + 0", "Integer", "-1")]
+    [InlineData("Timer", "Not Ctl", "Boolean", "False")]
+    [InlineData("Timer", "Not o", "Boolean", "False")]
+    [InlineData("Timer", "Ctl & \"x\"", "String", "Truex")]
+    [InlineData("Timer", "o & \"x\"", "String", "Truex")]
+    [InlineData("Line", "Ctl + 0", "Integer", "-1")]
+    [InlineData("Line", "o + 0", "Integer", "-1")]
+    [InlineData("Line", "-Ctl", "Integer", "1")]
+    [InlineData("Line", "-o", "Integer", "1")]
+    [InlineData("Line", "Ctl = True", "Boolean", "True")]
+    [InlineData("Line", "o = True", "Boolean", "True")]
+    [InlineData("Image", "Ctl + 0", "Long", "0")]
+    [InlineData("Image", "o + 0", "Long", "0")]
+    [InlineData("Image", "Not Ctl", "Long", "-1")]
+    [InlineData("Image", "Not o", "Long", "-1")]
+    [InlineData("Image", "Ctl & \"x\"", "String", "0x")]
+    [InlineData("Image", "o & \"x\"", "String", "0x")]
+    [InlineData("Timer", "Ctl", "String", "True")]
+    [InlineData("Line", "Ctl", "String", "True")]
+    [InlineData("Image", "Ctl", "String", "0")]
+    public async Task Operators_and_text_read_every_controls_default(string kind, string expression, string type, string text)
     {
-        var act = () => Run(kind, "", code);
-        (await act.Should().ThrowAsync<System.NotImplementedException>()).WithMessage("*#790*");
+        var value = expression == "Ctl" ? "CStr(Ctl)" : expression;
+        var values = await Run(kind, "", $"Dim o As Object\nSet o = Ctl\nDebug.Print TypeName({value})\nDebug.Print CStr({value})");
+
+        values.ConvertAll(v => v.Value).Should().Equal(type, text);
     }
 
     [AvaloniaFact]

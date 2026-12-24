@@ -76,7 +76,7 @@ internal sealed class ProfileManifest(string source)
                 if (!SuiteFields.Contains(property.Name))
                     throw Error(path + "." + property.Name, "UnknownField");
             var package = Text(Required(entry, "package", path), path + ".package");
-            if (!PackageNames.IsPackageId(package))
+            if (!HexIDE.PackageFormat.PackageId.IsValid(package))
                 throw Error(path + ".package", "InvalidId");
             var version = Text(Required(entry, "version", path), path + ".version");
             if (!PackageNames.IsExactVersion(version))

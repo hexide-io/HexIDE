@@ -35,6 +35,23 @@ public class ProjectPropertiesViewModelTests
     }
 
     [Fact]
+    public void Apply_ImpliedSubMain_ShowsItAndKeepsTheFilesLine()
+    {
+        // #8012: the file names a form the project doesn't have, so it starts at Sub Main, which nobody chose.
+        var project = StandInForms.CreateProjectWithForm("Proj", "MainForm");
+        project.StartupFormName = "Form9";
+        project.SubMainIsImplied = true;
+        var vm = new ProjectPropertiesViewModel(project, NoNameObjection);
+        vm.SelectedStartupObject.Should().Be(ProjectStartupObjectViewModel.SubMain);
+        vm.ProjectDescription = "Tide tables";
+
+        vm.Apply(project);
+
+        project.StartsAtSubMain.Should().BeTrue();
+        project.SubMainIsImplied.Should().BeTrue();
+    }
+
+    [Fact]
     public void Apply_NoSelectedRow_PreservesExistingStartup()
     {
         var project = StandInForms.CreateProjectWithForm("Proj", "MainForm");

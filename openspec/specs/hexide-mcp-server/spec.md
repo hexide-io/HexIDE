@@ -1453,7 +1453,7 @@ did, and a No SHALL be reported as declining to replace the archive, not as a ca
 A Make waiting on the question about code from outside this computer SHALL be reported by `invoke_menu_item` within about
 a second, naming each file and where it came from. One waiting on the question about a program folder on another computer
 SHALL be reported the same way, naming the folder, and so SHALL one waiting on the question about a program outside its
-project's folder, naming each file. The reply SHALL say that the decision is the person's, and SHALL NOT
+project's folder, naming each file, or on the one about a project file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
 say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
 open SHALL say that, and SHALL NOT say the person declined.
 
@@ -1892,6 +1892,11 @@ F5's choice, and an unknown name SHALL be refused with the available names.
 #### Scenario: F5 has no choice yet
 - **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`
 - **THEN** the reply lists the runners and explains how to pass one as `runner`, and nothing starts or is saved
+
+#### Scenario: F5 has no choice yet and no engine runs the project
+- **WHEN** F5 would ask which of two add-in launches to use, and no run engine runs the project
+- **THEN** the reply lists the launches once, in the chooser's order, and says once to pass one as `runner`
+- **AND** it says no run engine runs the project, and gives each launch's Run > Start Once With path in the same order
 
 #### Scenario: F5 makes and starts with an installed toolchain
 - **WHEN** `run_project` is called without `runner` and F5 is set to make and start with an installed toolchain

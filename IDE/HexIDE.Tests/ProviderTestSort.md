@@ -48,6 +48,7 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
+| `IDE/Vb6ToolchainSwitchTests.cs` | split |
 | `InBoxRegistry.cs` | split |
 | `Infrastructure/ArchiveFileToolsTests.cs` | split |
 | `Infrastructure/ControlArrayIndexTests.cs` | split |
@@ -103,6 +104,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/GroupProjectReachTests.cs` | split |
 | `Projects/GroupSaveOutsideFolderTests.cs` | split |
 | `Projects/HeldOuterLineFormSaveTests.cs` | split |
+| `Projects/JudgedWhereUsedTests.cs` | split |
+| `Projects/KeptLineTrustTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
 | `Projects/LanguageServerReachTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
@@ -148,6 +151,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/UnsavedChangesPromptTests.cs` | split |
 | `Projects/UnsavedMemberRefusalTests.cs` | split |
 | `Projects/UserControlSaveRoundTripTests.cs` | split |
+| `Projects/Vb6BuildCopyTests.cs` | split |
 | `Projects/Vb6ProjectTemplatesTests.cs` | split |
 | `Projects/Vb6ProjectTypeRegistrationTests.cs` | split |
 | `Projects/Vb6ProjectTypeTests.cs` | split |

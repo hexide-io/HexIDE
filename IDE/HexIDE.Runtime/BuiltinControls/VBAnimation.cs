@@ -46,7 +46,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         AttachedEvents.AttachFocusEvents<VBAnimation>();
         PointerPressedEvent.AddClassHandler<VBAnimation>((control, e) =>
         {
-            if (AttachedEvents.OwnsThePointerEvent(control, e.Source)
+            if (AttachedEvents.OwnsThePointerEvent(control, e.Source) && !AttachedEvents.IsPressHeld(control)
                 && e.GetCurrentPoint(control).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed)
                 control.Focus(NavigationMethod.Pointer, e.KeyModifiers);
         }, handledEventsToo: true);
@@ -115,7 +115,9 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
     private void BeforePointerFocus(object? sender, PointerPressedEventArgs e)
     {
         // FocusManager runs at the source during tunnelling. Defer its focus change until after MouseDown.
-        if (AttachedEvents.OwnsThePointerEvent(this, e.Source)) e.Handled = true;
+        if (!AttachedEvents.OwnsThePointerEvent(this, e.Source)) return;
+        AvaloniaInterop.FocusMoves.MayPress(this, e);
+        e.Handled = true;
     }
 
     public VBAnimation()

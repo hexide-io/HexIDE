@@ -26,8 +26,6 @@ public class FormNumericValueTests
     [InlineData("CommandButton", "Height", "1,5")]
     [InlineData("CommandButton", "TabIndex", "1.5")]
     [InlineData("Label", "Alignment", "1.5")]
-    // VB6 reads 5. Preserve the text until the Single prefix rule is implemented.
-    [InlineData("CommandButton", "Left", "5-")]
     [InlineData("CommandButton", "Left", "(5)")]
     [InlineData("CommandButton", "Left", "NaN")]
     [InlineData("CommandButton", "Left", "Infinity")]

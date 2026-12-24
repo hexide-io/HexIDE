@@ -37,6 +37,10 @@ public sealed record AddinManifest
     /// <summary>Every file in the package and its SHA-256 (lower-case hex). The signature over the
     /// manifest therefore transitively covers the whole payload.</summary>
     [JsonPropertyName("files")]            public AddinFileHash[] Files { get; init; } = [];
+
+    /// <summary>Whether it lists its files, each with a path and a hash. JSON can hold a null where these types say there is none
+    /// (#7904).</summary>
+    internal bool ListsItsFiles => Files is not null && Array.TrueForAll(Files, file => file is { Path: not null, Sha256: not null });
 }
 
 public sealed record AddinFileHash

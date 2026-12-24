@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -63,21 +64,46 @@ public class ReferencesViewModelTests
 
     [Theory]
     [InlineData(0x409, "English/United States")]
-    [InlineData(0x407, "English/Standard")] // Unmeasured: preserve today's text.
-    public void Available_library_language_uses_its_LCID(int lcid, string expected)
+    [InlineData(0x407, "German/Germany")]
+    [InlineData(0x411, "Japanese/Japan")]
+    [InlineData(7, "German/Standard")]
+    [InlineData(0x10407, "German/Germany")]
+    [InlineData(0x1234, "0x1234")]
+    [InlineData(0x1000, "0x1000")]
+    [InlineData(0x0C00, "0xC00")]
+    [InlineData(0x007F, "0x7F")]
+    [InlineData(0x10000, "0x10000")]
+    public void Available_library_language_uses_its_LCID(int lcid, string expected) =>
+        AvailableLibraryLanguage(lcid).Should().Be(expected);
+
+    [Theory]
+    [InlineData(0x809, "en", "GB")]
+    [InlineData(0x804, "zh", "CN")]
+    public void Available_library_language_uses_the_outermost_neutral_and_platform_region(
+        int lcid, string language, string region) =>
+        AvailableLibraryLanguage(lcid).Should().Be(
+            $"{CultureInfo.GetCultureInfo(language).EnglishName}/{new System.Globalization.RegionInfo(region).EnglishName}");
+
+    [Theory]
+    [InlineData(0x0004, "zh-Hans", "Simplified")]
+    [InlineData(0x7C04, "zh-Hant", "Traditional")]
+    public void Available_library_language_names_the_old_neutral_Chinese_ids(int lcid, string culture, string script) =>
+        AvailableLibraryLanguage(lcid).Should().Contain(script)
+            .And.Be($"{CultureInfo.GetCultureInfo(culture).EnglishName}/Standard");
+
+    private static string AvailableLibraryLanguage(int lcid)
     {
         var available = new AvailableReference("test-library", "1.0", "Test library", null) { Lcid = lcid };
 
-        Dialog(Project(), available).References.Single(r => r.Name == "Test library")
-            .Language.Should().Be(expected);
+        return Dialog(Project(), available).References.Single(r => r.Name == "Test library").Language;
     }
 
     [Theory]
-    [InlineData(0, "LanguageStandard")]
-    [InlineData(9, "LanguageEnglishStandard")]
-    [InlineData(0x409, "LanguageEnglishUnitedStates")]
-    [InlineData(0x407, "LanguageEnglishStandard")]
-    public void Row_languages_use_localized_text(int lcid, string key)
+    [InlineData(0, "localized:Str.Dialog.References.LanguageStandard")]
+    [InlineData(9, "localized:Str.Dialog.References.LanguageEnglishStandard")]
+    [InlineData(0x409, "localized:Str.Dialog.References.LanguageEnglishUnitedStates")]
+    [InlineData(0x407, "German/Germany")]
+    public void Row_languages_use_localized_text(int lcid, string expected)
     {
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => "localized:" + call.Arg<string>());
@@ -93,7 +119,7 @@ public class ReferencesViewModelTests
         dialog.References.Take(3).Should().AllSatisfy(row =>
             row.Language.Should().Be("localized:Str.Dialog.References.LanguageEnglishStandard"));
         dialog.References.Skip(3).Should().AllSatisfy(row =>
-            row.Language.Should().Be("localized:Str.Dialog.References." + key));
+            row.Language.Should().Be(expected));
     }
 
     [Theory]

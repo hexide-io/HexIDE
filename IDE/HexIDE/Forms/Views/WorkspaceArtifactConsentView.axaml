@@ -1,8 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              x:DataType="vm:WorkspaceArtifactConsentViewModel"
-             x:Class="HexIDE.Forms.Views.WorkspaceArtifactConsentView">
+             x:Class="HexIDE.Forms.Views.WorkspaceArtifactConsentView"
+             looks:CoreLook.Pinned="True">
     <StackPanel Margin="16" Spacing="12" MaxWidth="520">
         <StackPanel Spacing="4">
             <TextBlock Text="{CompiledBinding Message}" TextWrapping="Wrap" />
