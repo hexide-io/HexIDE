@@ -16,11 +16,8 @@ internal sealed class CarriedFileQuestion(RelatedDocumentEditorViewModel editor,
         Keep,
         Reload,
 
-        /// <summary>By the time it could be shown there was nothing to ask, or something else.</summary>
+        /// <summary>By the time it could be shown there was nothing to ask, or something else, or a save came to ask it.</summary>
         LookAgain,
-
-        /// <summary>A save took it over before it was shown.</summary>
-        TakenOver,
     }
 
     private readonly TaskCompletionSource<Answer> answer = new();

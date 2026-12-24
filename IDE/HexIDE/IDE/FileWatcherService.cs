@@ -49,6 +49,9 @@ public sealed class FileWatcherService : IFileWatcherService
     // the host's rule for case: on Linux README.md and readme.md are two files, each with its own edit to lose.
     private volatile HashSet<string> carriedPaths = new(HostFilePath.Comparer);
 
+    // The folders watched for one of those alone, with no file of a project's own in them. The same way.
+    private volatile HashSet<string> carriedOnlyFolders = new(HostFilePath.Comparer);
+
     private readonly ChangeCoalescer coalescer;
 
     /// <summary>
@@ -114,8 +117,11 @@ public sealed class FileWatcherService : IFileWatcherService
         // A carried file is followed from when it's opened: with no editor on it, HexIDE holds nothing of it to go stale.
         openedSubscription = eventBus.Subscribe<FileOpenedEvent>(_ =>
         {
-            if (dock.OpenDocuments.LastOrDefault() is RelatedDocumentEditorViewModel { RelatedDocument: { } carried })
-                AttachProject(carried.Owner);
+            if (dock.OpenDocuments.LastOrDefault() is not RelatedDocumentEditorViewModel { RelatedDocument: { } carried })
+                return;
+            carried.PropertyChanged -= OnPathChanged;   // it may have been open before
+            carried.PropertyChanged += OnPathChanged;
+            AttachProject(carried.Owner);
         });
         // And until its last editor closes, when its folder may have nothing else to watch for.
         closedSubscription = eventBus.Subscribe<FileClosedEvent>(_ =>
@@ -192,6 +198,7 @@ public sealed class FileWatcherService : IFileWatcherService
             ProjectDefinition p => p,
             FormDefinition f => f.Owner,
             ModuleDefinition m => m.Owner,
+            RelatedDocumentDefinition d => d.Owner,
             _ => null,
         };
         if (project is not null)
@@ -238,12 +245,11 @@ public sealed class FileWatcherService : IFileWatcherService
         var share = ShareOf(project);
         var projectFolder = DirectoryOf(project.AbsolutePath, share);
         carriedPaths = CarriedPathsNow();
-        var desired = project.Forms.Select(f => f.AbsolutePath)
-            .Concat(project.Modules.Select(m => m.AbsolutePath))
+        carriedOnlyFolders = carriedPaths.Select(Path.GetDirectoryName).OfType<string>()
+            .Except(projectManager.LoadedProjects.SelectMany(SourceFoldersOf), HostFilePath.Comparer).ToHashSet(HostFilePath.Comparer);
+        var desired = SourceFoldersOf(project)
             .Concat(CarriedEditors().Where(editor => editor.RelatedDocument!.Owner == project)
-                .Select(editor => editor.RelatedDocument!.AbsolutePath))
-            .Append(project.AbsolutePath)
-            .Select(path => DirectoryOf(path, share)).OfType<string>()
+                .Select(editor => DirectoryOf(editor.RelatedDocument!.AbsolutePath, share)).OfType<string>())
             .Where(dir => ProjectPathReach.MayRead(dir, projectFolder) && Directory.Exists(dir))
             .ToHashSet(HostFilePath.Comparer);
         lock (watchersLock)
@@ -275,6 +281,15 @@ public sealed class FileWatcherService : IFileWatcherService
                 attached.Add(dir);
             }
         }
+    }
+
+    private static IEnumerable<string> SourceFoldersOf(ProjectDefinition project)
+    {
+        var share = ShareOf(project);
+        return project.Forms.Select(f => f.AbsolutePath)
+            .Concat(project.Modules.Select(m => m.AbsolutePath))
+            .Append(project.AbsolutePath)
+            .Select(path => DirectoryOf(path, share)).OfType<string>();
     }
 
     private void ReleaseDirectory(string dir)
@@ -444,8 +459,8 @@ public sealed class FileWatcherService : IFileWatcherService
             // Its editor reads it, and knows the bytes it last read or wrote. One that's locked or gone is its to judge too.
             if (carriedPaths.Contains(path))
                 changedCarried.Add(path);
-            if (!IsSourceFile(path))
-                continue;
+            if (!IsSourceFile(path) || Path.GetDirectoryName(path) is { } folder && carriedOnlyFolders.Contains(folder))
+                continue;   // nothing else in such a folder is HexIDE's to read
             if (!TryReadAllBytes(path, out var bytes))
             {
                 // Only a path the watcher may read is asked whether it's still there. A watcher keeps the folder it

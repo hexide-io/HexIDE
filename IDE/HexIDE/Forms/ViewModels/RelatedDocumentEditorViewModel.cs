@@ -168,7 +168,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
     private RelatedDocumentDefinition? document;
     private Vb6TextEncoding encoding = Vb6TextEncoding.Utf8;
-    private string savedText = string.Empty;
+
+    // The text the file was last seen to hold, or was given by a save. Null once an edit was kept over another version of the file:
+    // nothing that's here is in it then.
+    private string? savedText = string.Empty;
 
     /// <summary>
     /// This document's conversation with the language layer, once it has one.
@@ -279,7 +282,11 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }
 
         Document.Text = savedText;
-        Document.TextChanged += (_, _) => IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
+        Document.TextChanged += (_, _) =>
+        {
+            givenUp = null;
+            CompareWithSaved();
+        };
         OpenToLanguageLayer();
         Title = ComputeTitle();
         return this;
@@ -422,6 +429,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
         savedText = text;
         diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
+        givenUp = null;
         IsDirty = false;
         Log.Debug("Saved related document {Path}", path);
 

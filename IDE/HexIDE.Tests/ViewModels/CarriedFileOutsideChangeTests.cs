@@ -761,7 +761,185 @@ public class CarriedFileOutsideChangeTests : IDisposable
         asked.Should().ContainSingle();
     }
 
+    // The text comes to be the version that's kept over, and by then the file is gone, or holds something nobody can read.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_edit_kept_over_a_version_that_has_gone_is_unsaved(bool deleted)
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "A";
+        editor.Document.Insert(1, "B");
+        File.WriteAllText(At("README.md"), "A");
+        FileStream? held = null;
+        answers.Enqueue(() =>
+        {
+            editor.Document.UndoStack.Undo();
+            File.Delete(At("README.md"));
+            if (!deleted)
+            {
+                File.WriteAllText(At("README.md"), "C");
+                held = new FileStream(At("README.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            return Answer.Keep;
+        });
+
+        Reported("README.md");
+
+        editor.Document.Text.Should().Be("A");
+        editor.IsDirty.Should().BeTrue();
+        (await editor.SaveBeforeClosingAsync()).Should().Be(deleted);
+        held?.Dispose();
+        if (!deleted) Answers(Answer.Keep);
+        await editor.SaveAsync();
+        File.ReadAllText(At("README.md")).Should().Be("A");
+        editor.IsDirty.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task An_edit_undone_to_the_version_that_was_kept_over_is_unsaved_after_a_cancel()
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "A";
+        editor.Document.Insert(1, "B");
+        File.WriteAllText(At("README.md"), "A");
+        answers.Enqueue(() => { File.WriteAllText(At("README.md"), "C"); return Answer.Keep; });
+        Answers(Answer.Cancel);
+        await editor.SaveAsync();
+
+        editor.Document.UndoStack.Undo();
+
+        editor.Document.Text.Should().Be("A");
+        editor.IsDirty.Should().BeTrue("the file holds C");
+        asked.Should().HaveCount(2);
+    }
+
+    [AvaloniaFact]
+    public async Task A_text_that_comes_to_be_the_files_takes_its_encoding()
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllBytes(At("README.md"), [0xE9]);
+        answers.Enqueue(() => { editor.Document.Text = "é"; return Answer.Keep; });
+        Reported("README.md");
+        editor.IsDirty.Should().BeFalse();
+
+        editor.Document.Insert(0, "X");
+        await editor.SaveAsync();
+
+        File.ReadAllBytes(At("README.md")).Should().Equal(0x58, 0xE9);
+    }
+
+    // It waits while HexIDE isn't the active window.
+    [AvaloniaFact]
+    public async Task An_edit_undone_while_its_question_waits_leaves_nothing_to_ask()
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        List<CarriedFileQuestion> waiting = [];
+        var watching = editor.AgreeWithDiskAsync(question => { waiting.Add(question); return question.Answered; });
+
+        editor.Document.Text = "base";
+        waiting[0].Show().Should().BeFalse();
+
+        (await watching).Should().Be(RelatedDocumentEditorViewModel.DiskAgreement.Taken);
+        waiting.Should().ContainSingle();
+        editor.Document.Text.Should().Be("theirs");
+        editor.IsDirty.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public async Task A_question_that_waited_is_about_the_file_and_the_text_as_they_are_when_its_shown()
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "first");
+        List<CarriedFileQuestion> waiting = [];
+        var watching = editor.AgreeWithDiskAsync(question => { waiting.Add(question); return question.Answered; });
+        File.WriteAllText(At("README.md"), "second");
+        editor.Document.Text = "mine too";
+
+        waiting[0].Show().Should().BeTrue();
+        waiting[0].Give(CarriedFileQuestion.Answer.Keep);
+
+        (await watching).Should().Be(RelatedDocumentEditorViewModel.DiskAgreement.AgreedAfterAsking);
+        waiting.Should().ContainSingle();
+        editor.Document.Text.Should().Be("mine too");
+    }
+
     // ── A file that can't be read just now ──
+
+    [AvaloniaTheory]
+    [InlineData(false, "theirs")]
+    [InlineData(true, "newer")]
+    public async Task A_reload_that_cant_read_the_file_is_done_later_without_another_question(bool changedSince, string expected)
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        FileStream? held = null;
+        var look = () => editor.AgreeWithDiskAsync(_ =>
+        {
+            asked.Add(["README.md"]);
+            held = new FileStream(At("README.md"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return Task.FromResult(CarriedFileQuestion.Answer.Reload);
+        });
+        await look.Should().ThrowAsync<IOException>();
+        editor.Document.Text.Should().Be("mine", "there's nothing to put in its place yet");
+        held!.Dispose();
+        if (changedSince) File.WriteAllText(At("README.md"), "newer");
+
+        (await look()).Should().Be(RelatedDocumentEditorViewModel.DiskAgreement.Taken);
+
+        asked.Should().ContainSingle();
+        editor.Document.Text.Should().Be(expected);
+        editor.IsDirty.Should().BeFalse();
+    }
+
+    // Some programs save by deleting the file first.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_reload_of_a_file_that_has_gone_keeps_the_text_until_theres_another(bool editedSince)
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        answers.Enqueue(() => { File.Delete(At("README.md")); return Answer.Reload; });
+        Reported("README.md");
+        editor.Document.Text.Should().Be("mine");
+        editor.IsDirty.Should().BeTrue();
+        if (editedSince)
+        {
+            editor.Document.Insert(4, " plus");
+            editor.Document.UndoStack.Undo();
+            Answers(Answer.Keep);
+        }
+
+        File.WriteAllText(At("README.md"), "theirs too");
+        Reported("README.md");
+
+        asked.Should().HaveCount(editedSince ? 2 : 1);
+        editor.Document.Text.Should().Be(editedSince ? "mine" : "theirs too");
+        await editor.SaveAsync();
+        File.ReadAllText(At("README.md")).Should().Be(editor.Document.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task A_save_writes_a_text_that_was_given_up_for_a_file_that_has_gone()
+    {
+        var editor = Open("README.md", "base");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        answers.Enqueue(() => { File.Delete(At("README.md")); return Answer.Reload; });
+        Reported("README.md");
+
+        await editor.SaveAsync();
+
+        File.ReadAllText(At("README.md")).Should().Be("mine");
+        editor.IsDirty.Should().BeFalse();
+    }
 
     [AvaloniaFact]
     public void A_locked_file_is_looked_at_again_once_its_let_go()
@@ -857,9 +1035,10 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
     // While HexIDE is minimised its question waits. A sign-out saves first, and can't wait for that.
     [AvaloniaTheory]
-    [InlineData("Keep", "mine", false)]
-    [InlineData("Cancel", "theirs", true)]
-    public async Task A_save_asks_a_question_that_was_still_waiting(string choice, string saved, bool unsaved)
+    [InlineData("Keep", "mine", "Agreed")]
+    [InlineData("Reload", "theirs", "Taken")]
+    [InlineData("Cancel", "theirs", "Unanswered")]
+    public async Task A_save_asks_a_question_that_was_still_waiting(string choice, string saved, string came)
     {
         var editor = Open("README.md");
         editor.Document.Text = "mine";
@@ -870,11 +1049,34 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
         await editor.SaveAsync();
 
-        (await watching).Should().Be(RelatedDocumentEditorViewModel.DiskAgreement.TakenOver);
+        (await watching).ToString().Should().StartWith(came);
         waiting.Should().ContainSingle().Which.Show().Should().BeFalse("it has been asked");
         asked.Should().ContainSingle();
         File.ReadAllText(At("README.md")).Should().Be(saved);
-        editor.IsDirty.Should().Be(unsaved);
+        editor.IsDirty.Should().Be(choice == "Cancel");
+    }
+
+    // The window is minimised between the two, so the second question would wait as well.
+    [AvaloniaFact]
+    public async Task A_save_asks_the_next_question_too()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "first");
+        List<CarriedFileQuestion> waiting = [];
+        var watching = editor.AgreeWithDiskAsync(question => { waiting.Add(question); return question.Answered; });
+        waiting[0].Show().Should().BeTrue();
+        var saving = editor.SaveAsync();
+        File.WriteAllText(At("README.md"), "second");
+        Answers(Answer.Keep);
+
+        waiting[0].Give(CarriedFileQuestion.Answer.Keep);
+        await saving.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        await watching;
+        waiting.Should().ContainSingle();
+        asked.Should().ContainSingle();
+        File.ReadAllText(At("README.md")).Should().Be("mine");
     }
 
     [AvaloniaFact]
@@ -893,6 +1095,11 @@ public class CarriedFileOutsideChangeTests : IDisposable
         asked.Should().BeEmpty();
         editor.Document.Text.Should().Be("third");
         editor.IsDirty.Should().BeTrue();
+
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Reload);
+        Reported("README.md");
+        editor.Document.Text.Should().Be("theirs");
     }
 
     // ── What a wait can outlive ──
@@ -930,6 +1137,120 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
         (await watching).Should().Be(RelatedDocumentEditorViewModel.DiskAgreement.Unanswered);
         editor.Document.Text.Should().Be("mine");
+    }
+
+    [AvaloniaFact]
+    public async Task Closing_the_tab_ends_a_saves_own_question()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(new TaskCompletionSource<bool>().Task);
+        var saving = editor.SaveAsync();
+        saving.IsCompleted.Should().BeFalse();
+
+        editor.Dispose();
+
+        await saving.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        File.ReadAllText(At("README.md")).Should().Be("theirs");
+    }
+
+    [AvaloniaFact]
+    public void A_file_that_moved_is_followed_where_it_is()
+    {
+        var editor = Open("README.md");
+        File.Move(At("README.md"), At("MOVED.md"));
+        editor.RelatedDocument!.AbsolutePath = At("MOVED.md");
+        File.WriteAllText(At("MOVED.md"), "theirs");
+
+        Reported("MOVED.md");
+
+        editor.Document.Text.Should().Be("theirs");
+    }
+
+    // docs is watched for README.md alone, so nothing else that changes there is HexIDE's to read.
+    [AvaloniaTheory]
+    [InlineData("docs/unrelated.bas", false)]
+    [InlineData("beside.bas", true)]
+    public void Only_a_folder_with_the_projects_own_files_has_its_other_files_read(string changed, bool read)
+    {
+        Open("docs/README.md");
+        File.WriteAllText(At(changed), "Option Explicit");
+        List<string> reads = [];
+        var readBytes = FileWatcherService.ReadBytes;
+        FileWatcherService.ReadBytes = path => { reads.Add(path); return readBytes(path); };
+        try { Reported(changed); }
+        finally { FileWatcherService.ReadBytes = readBytes; }
+
+        reads.Should().HaveCount(read ? 1 : 0);
+    }
+
+    // Edits, undos, saves, closings and another program's writes and deletions, in any order, some of them while a question is up. A tab
+    // that says nothing's unsaved must hold what the file has held, since the last Keep where there was one. And a save that worked must
+    // have written it.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task Nothing_typed_is_lost_whatever_the_order(int seed)
+    {
+        var random = new Random(seed);
+        string[] texts = ["base", "A", "AB", "C"];
+        for (var round = 0; round < 60; round++)
+        {
+            var name = $"r{round}.md";
+            var editor = Open(name, "base");
+            List<string> steps = [];
+            HashSet<string> held = ["base"];
+            void SeeFile() { if (File.Exists(At(name))) held.Add(File.ReadAllText(At(name))); }
+            var gaveUp = false;
+            void Outside()
+            {
+                switch (random.Next(4))
+                {
+                    case 0: File.Delete(At(name)); steps.Add("deleted"); break;
+                    case 1: editor.Document.Text = texts[random.Next(4)]; steps.Add("typed " + editor.Document.Text); break;
+                    case 2: if (editor.Document.UndoStack.CanUndo) editor.Document.UndoStack.Undo(); steps.Add("undone to " + editor.Document.Text); break;
+                    default:
+                        var text = texts[random.Next(4)];
+                        File.WriteAllText(At(name), text);
+                        held.Add(text);
+                        steps.Add("file is " + text);
+                        break;
+                }
+            }
+            for (var step = 0; step < 12; step++)
+            {
+                answers.Clear();
+                for (var i = 0; i < 20; i++)
+                    answers.Enqueue(() =>
+                    {
+                        for (var n = random.Next(3); n > 0; n--) Outside();
+                        var answer = (Answer)random.Next(3);
+                        gaveUp |= answer == Answer.Reload;
+                        if (answer == Answer.Keep) { held.Clear(); SeeFile(); }
+                        steps.Add("answered " + answer);
+                        return answer;
+                    });
+                switch (random.Next(5))
+                {
+                    case 0: Reported(name); steps.Add("looked"); break;
+                    case 1:
+                        var (before, unsaved) = (editor.Document.Text, editor.IsDirty);
+                        gaveUp = false;
+                        var closes = await editor.SaveBeforeClosingAsync();
+                        steps.Add($"saved {closes}");
+                        if (closes && unsaved && !gaveUp && editor.Document.Text == before)
+                            File.ReadAllText(At(name)).Should().Be(before, string.Join("; ", steps));
+                        break;
+                    default: Outside(); break;
+                }
+                SeeFile();
+                if (!editor.IsDirty)
+                    held.Should().Contain(editor.Document.Text, string.Join("; ", steps));
+            }
+        }
     }
 
     [AvaloniaFact]

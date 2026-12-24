@@ -29,7 +29,11 @@ The IDE SHALL detect a change made outside it to a file the project carries, suc
 the file is opened in an editor, wherever the project keeps it. With nothing unsaved in it, its editor SHALL take the new
 text by itself, replacing only what differs. With an unsaved edit, it SHALL be asked about with the other conflicts.
 
-A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file.
+A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file. A folder that's watched for a
+carried file alone SHALL have nothing else in it read.
+
+Once an edit is kept over a version of the file, nothing in the editor SHALL count as saved until the file is seen to hold it, or a
+save writes it. An edit undone to a text that was kept over is unsaved too, since the file can have changed again or gone.
 
 After every answer the editor SHALL look at the file again, until the text in it was made from what the file holds, or was kept over
 that. A version SHALL be told by what the file holds, so HexIDE's own writes need no other mark. A file that can't be read just now
@@ -51,6 +55,15 @@ SHALL count as unknown: the edit and the question it's owed stay, and the IDE lo
 #### Scenario: The edit grows while its question is up
 - **WHEN** the text in the editor has changed since the question was put, and the answer is Reload from Disk
 - **THEN** nothing is discarded, and the developer is asked about the text as it is now
+
+#### Scenario: The edit is undone while its question waits
+- **WHEN** the question waits for HexIDE's window, and the edit is undone to the text the file last held
+- **THEN** the editor takes the file's text, with no question
+
+#### Scenario: Reload is chosen and the file can't be read
+- **WHEN** the answer is Reload from Disk, and another program has the file locked, or has deleted it to write it again
+- **THEN** the text stays until the file can be read, and the editor takes it then without a second question
+- **AND** where something was typed meanwhile, or the developer saves, the text isn't given up any more
 
 #### Scenario: Another program holds the file open
 - **WHEN** a carried file that changed can't be read yet
@@ -80,11 +93,11 @@ save is where one would be lost. A file that is gone SHALL be written without a 
 #### Scenario: A save meets a question that's already there
 - **WHEN** a carried file is saved while the question about its change is on the screen
 - **THEN** the one answer is for both, and no second question is asked
-- **AND** a question that was still waiting for the window is asked by the save instead
+- **AND** a question that was still waiting for the window is asked by the save instead, and so is any that follows it
 
 #### Scenario: The tab closes, or the file moves, while its save waits
 - **WHEN** a save is waiting for an answer and the editor closes
-- **THEN** nothing is written
+- **THEN** nothing is written, and the save ends
 - **AND** where the file moved instead, the save is judged again and lands where the file is now
 
 ### Requirement: Reloading a file includes its binary companion
