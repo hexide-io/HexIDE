@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -37,6 +38,9 @@ public sealed class FileSystemListBoxTests : IDisposable
     public void Dispose()
     {
         File.SetAttributes(Path.Join(Start, "r.txt"), FileAttributes.Normal);
+        var readOnly = Path.Join(root, "d", "ro.txt");
+        if (File.Exists(readOnly))
+            File.SetAttributes(readOnly, FileAttributes.Normal);
         Directory.Delete(root, recursive: true);
     }
 
@@ -126,6 +130,230 @@ public sealed class FileSystemListBoxTests : IDisposable
     [InlineData("", "File1.Path = \"{volume}\"", "File1.Path", "path {volume}\n{volume}")]
     public async Task FileListBox_path_pattern_and_selection(string setup, string statement, string read, string expected) =>
         (await Assignment(setup, statement, read)).Should().Equal(Expand(expected).Split('\n'));
+
+    // #8002, VB6 SP6 native and p-code, 2026-12-24. Each assignment starts with b.txt selected.
+    [AvaloniaTheory]
+    [InlineData("nofile.txt", 53)]
+    [InlineData("a<b", 53)]
+    [InlineData("a>b", 53)]
+    [InlineData("a|b", 53)]
+    [InlineData("a\"b", 53)]
+    [InlineData(@"nofolder\a.txt", 76)]
+    [InlineData("a/b", 380)]
+    [InlineData("sub/s.txt", 380)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(@"{d}\sub", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData("sub", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData(@"sub\", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData(".")]
+    [InlineData("..", 0, "{root}", null, "parent.dat|parent.txt", -1, "path")]
+    [InlineData("a.txt", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData("A.TXT", 0, null, "A.TXT", "a.txt", 0, "pattern")]
+    [InlineData("b.txt", 0, null, "b.txt", "b.txt", 0, "pattern")]
+    [InlineData("*.txt", 0, null, "*.txt", "a.txt|b.txt", -1, "pattern")]
+    [InlineData("?.txt", 0, null, "?.txt", "a.txt|b.txt", -1, "pattern")]
+    [InlineData("*.zzz", 0, null, "*.zzz", "", -1, "pattern")]
+    [InlineData(@"{d}\sub\s.txt", 0, "{sub}", "s.txt", "s.txt", 0, "path pattern")]
+    [InlineData(@"sub\s.txt", 0, "{sub}", "s.txt", "s.txt", 0, "path pattern")]
+    [InlineData(@"sub\*.txt", 0, "{sub}", "*.txt", "s.txt", -1, "path pattern")]
+    [InlineData(@"sub\no.txt", 53)]
+    [InlineData(@"nofolder\*.txt", 76)]
+    [InlineData("*.txt;*.dat", 0, null, "*.txt;*.dat", "a.txt|b.txt|c.dat", -1, "pattern")]
+    [InlineData("a.txt;b.txt", 0, null, "a.txt;b.txt", "a.txt|b.txt", -1, "pattern")]
+    [InlineData(";", 380)]
+    [InlineData(" a.txt", 53)]
+    [InlineData("a.txt ", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData("=5", 53)]
+    [InlineData("=Null", 94)]
+    [InlineData("=String$(300, \"a\")", 380)]
+    public Task FileName_assignments_from_all_files(string value, int error = 0, string? path = null,
+        string? pattern = null, string? names = null, int index = -1, string events = "") =>
+        FileAssignment("FileName", value, false, error, path, pattern, names, index, events);
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData(";", 380)]
+    [InlineData("*.txt;", 380)]
+    [InlineData(";*.txt", 0, ";*.txt", "a.txt|b.txt", "pattern")]
+    [InlineData("a/b", 380)]
+    [InlineData(@"a\b", 380)]
+    [InlineData("a:b", 380)]
+    [InlineData("a<b", 0, "a<b", "", "pattern")]
+    [InlineData("a>b", 0, "a>b", "", "pattern")]
+    [InlineData("a|b", 0, "a|b", "", "pattern")]
+    [InlineData("a\"b", 0, "a\"b", "", "pattern")]
+    [InlineData("*.txt;*.dat", 0, "*.txt;*.dat", "a.txt|b.txt|c.dat", "pattern")]
+    [InlineData("*.txt; *.dat", 0, "*.txt; *.dat", "a.txt|b.txt", "pattern")]
+    [InlineData(" *.txt", 0, " *.txt", "", "pattern")]
+    [InlineData("*.txt ", 0, "*.txt", "a.txt|b.txt", "pattern")]
+    [InlineData(@"sub\*.txt", 380)]
+    [InlineData("sub", 0, "sub", "", "pattern")]
+    [InlineData("..", 0, "..", "", "pattern")]
+    [InlineData(".", 0, ".", "", "pattern")]
+    [InlineData("=Null", 94)]
+    public Task Pattern_assignments_from_all_files(string value, int error = 0, string? pattern = null,
+        string? names = null, string events = "") =>
+        FileAssignment("Pattern", value, false, error, pattern: pattern, names: names, events: events);
+
+    [AvaloniaTheory]
+    [InlineData(200, 0)]
+    [InlineData(255, 0)]
+    [InlineData(256, 0)]
+    [InlineData(259, 0)]
+    [InlineData(260, 380)]
+    [InlineData(300, 380)]
+    public Task Pattern_length(int length, int error)
+    {
+        var pattern = new string('a', length);
+        return error == 0
+            ? FileAssignment("Pattern", pattern, false, 0, pattern: pattern, names: "", events: "pattern")
+            : FileAssignment("Pattern", pattern, false, error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("sub", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData(@"{d}\sub", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData(".")]
+    [InlineData(@"sub\", 0, "{sub}", null, "s.txt", -1, "path")]
+    [InlineData("..", 0, "{root}", null, "parent.txt", -1, "path")]
+    [InlineData("{d}")]
+    [InlineData("ro.txt", 0, null, "ro.txt", "ro.txt", 0, "pattern")]
+    [InlineData("c.dat", 0, null, "c.dat", "c.dat", 0, "pattern")]
+    [InlineData("a.txt;nofile.txt", 0, null, "a.txt;nofile.txt", "a.txt", -1, "pattern")]
+    [InlineData("nofile.txt;zz.txt", 0, null, "nofile.txt;zz.txt", "", -1, "pattern")]
+    [InlineData("*.txt;", 380)]
+    [InlineData(@"sub\a.txt;b.txt", 0, "{sub}", "a.txt;b.txt", "", -1, "path pattern")]
+    [InlineData("*.*", 0, null, "*.*", "a.txt|b.txt|c.dat|ro.txt", -1, "pattern")]
+    [InlineData("*.txt")]
+    [InlineData("*", 0, null, "*", "a.txt|b.txt|c.dat|ro.txt", -1, "pattern")]
+    [InlineData(@"a.txt\", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData(@".\a.txt", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData(@"..\d\a.txt", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData(" ")]
+    [InlineData("=\"a.txt\" & Chr$(0) & \"z\"", 0, null, "a.txt", "a.txt", 0, "pattern")]
+    [InlineData(@"\\localhost\{absentShare}\a.txt", 76)]
+    [InlineData("=5", 53)]
+    [InlineData("=Null", 94)]
+    [InlineData("=String$(255, \"a\")", 380)]
+    [InlineData("=String$(256, \"a\")", 380)]
+    [InlineData("=String$(259, \"a\")", 380)]
+    [InlineData("=String$(260, \"a\")", 380)]
+    public Task FileName_assignments_from_txt_files(string value, int error = 0, string? path = null,
+        string? pattern = null, string? names = null, int index = -1, string events = "") =>
+        FileAssignment("FileName", value, true, error, path, pattern, names, index, events);
+
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(";", 380)]
+    [InlineData("*.txt")]
+    [InlineData("*.TXT", 0, "*.TXT", "a.txt|b.txt|ro.txt", "pattern")]
+    [InlineData("*.txt ")]
+    [InlineData("*.*", 0, "*.*", "a.txt|b.txt|c.dat|ro.txt", "pattern")]
+    [InlineData("*.*;", 380)]
+    [InlineData("a*b;;c", 380)]
+    [InlineData("*.dat;;*.txt", 380)]
+    [InlineData(";;", 380)]
+    [InlineData("; ", 380)]
+    [InlineData("a.txt", 0, "a.txt", "a.txt", "pattern")]
+    [InlineData("=5", 0, "5", "", "pattern")]
+    [InlineData("*.d?t", 0, "*.d?t", "c.dat", "pattern")]
+    [InlineData("=Null", 94)]
+    public Task Pattern_assignments_from_txt_files(string value, int error = 0, string? pattern = null,
+        string? names = null, string events = "") =>
+        FileAssignment("Pattern", value, true, error, pattern: pattern, names: names, events: events);
+
+    [AvaloniaTheory]
+    [InlineData("{absentDrive}:b")]
+    [InlineData(@"{absentDrive}:\a.txt")]
+    public Task Windows_FileName_refuses_a_missing_drive(string value)
+    {
+        RequireWindows();
+        var present = DriveInfo.GetDrives().Select(drive => char.ToUpperInvariant(drive.Name[0])).ToHashSet();
+        var absent = Enumerable.Range('A', 26).Select(letter => (char)letter).First(letter => !present.Contains(letter));
+        return FileAssignment("FileName", value.Replace("{absentDrive}", absent.ToString()), false, 68);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("{drive}:")]
+    [InlineData("{drive}:a.txt", "a.txt", "a.txt", 0, "pattern")]
+    [InlineData("h.txt", "h.txt", "", -1, "pattern")]
+    public Task Windows_FileName_assignments_from_txt_files(string value, string? pattern = null,
+        string? names = null, int index = -1, string events = "")
+    {
+        RequireWindows();
+        return FileAssignment("FileName", value.Replace("{drive}", root[0].ToString()), true, 0,
+            pattern: pattern, names: names, index: index, events: events, hidden: true);
+    }
+
+    [AvaloniaFact]
+    public Task Windows_FileName_can_name_the_drive_root()
+    {
+        RequireWindows();
+        var volume = Path.GetPathRoot(root)!;
+        var names = new DirectoryInfo(volume).EnumerateFiles()
+            .Where(file => file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase)
+                && (file.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0)
+            .Select(file => file.Name).OrderBy(name => name, ListMembers.SortedOrder);
+        return FileAssignment("FileName", @"\", true, 0, path: volume, names: string.Join("|", names), events: "path");
+    }
+
+    private async Task FileAssignment(string member, string value, bool filtered, int error, string? path = null,
+        string? pattern = null, string? names = null, int index = -1, string events = "", bool hidden = false)
+    {
+        var directory = Path.Join(root, "d");
+        var sub = Directory.CreateDirectory(Path.Join(directory, "sub")).FullName;
+        foreach (var name in new[] { "a.txt", "b.txt", "c.dat" })
+            File.WriteAllText(Path.Join(directory, name), "");
+        File.WriteAllText(Path.Join(sub, "s.txt"), "");
+        File.WriteAllText(Path.Join(root, "parent.dat"), "");
+        File.WriteAllText(Path.Join(root, "parent.txt"), "");
+        if (filtered)
+        {
+            var readOnly = Path.Join(directory, "ro.txt");
+            File.WriteAllText(readOnly, "");
+            File.SetAttributes(readOnly, File.GetAttributes(readOnly) | FileAttributes.ReadOnly);
+        }
+        if (hidden)
+        {
+            var hiddenFile = Path.Join(directory, "h.txt");
+            File.WriteAllText(hiddenFile, "");
+            File.SetAttributes(hiddenFile, File.GetAttributes(hiddenFile) | FileAttributes.Hidden);
+        }
+
+        string ExpandFilePath(string text) => text.Replace("{d}", directory).Replace("{sub}", sub)
+            .Replace("{absentShare}", Path.GetFileName(root));
+        value = ExpandFilePath(value);
+        var expression = value.StartsWith('=') ? value[1..] : "\"" + value.Replace("\"", "\"\"") + "\"";
+        var initialPattern = filtered ? "*.txt" : "*.*";
+        var printed = await Run($"""
+            File1.Path = "{directory}"
+            File1.Pattern = "{initialPattern}"
+            File1.ListIndex = 1
+            Recording = True
+            On Error Resume Next
+            File1.{member} = {expression}
+            Debug.Print Err.Number & "|" & File1.Path & "|" & File1.Pattern & "|" & File1.ListIndex & "|" & File1.ListCount & "|" & File1.FileName & "|" & FileNames
+            """, recordLoad: false, beforeLoad: $"ChDir \"{root}\"");
+
+        path = Expand(ExpandFilePath(path ?? "{d}"));
+        pattern ??= initialPattern;
+        if (names is null)
+        {
+            names = filtered ? "a.txt|b.txt|ro.txt" : "a.txt|b.txt|c.dat";
+            index = 1;
+        }
+        var listed = names.Length == 0 ? [] : names.Split('|');
+        var expected = new List<string>();
+        foreach (var raised in events.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            expected.Add(raised == "path" ? $"path {path}" : $"pattern {pattern}");
+        expected.Add($"{error}|{path}|{pattern}|{index}|{listed.Length}|{(index < 0 ? "" : listed[index])}|{names}");
+        printed.Should().Equal(expected);
+    }
 
     [AvaloniaTheory]
     [InlineData("Dir", "dir {caseOther}|-1")]

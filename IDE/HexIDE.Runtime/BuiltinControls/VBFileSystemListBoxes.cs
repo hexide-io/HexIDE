@@ -3,6 +3,7 @@ using System.IO.Enumeration;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using HexIDE.IO;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
@@ -43,6 +44,7 @@ internal abstract class VBFileSystemListBox(VbFiles files) : VBListBox
     protected VbFiles Files { get; } = files;
     private string? path;
 
+    protected string? CurrentPath => path;
     internal string DirectoryPath => path ?? throw new NotImplementedException(
         "The filesystem list has no current folder until the project is saved or the program sets an absolute folder (#164).");
 
@@ -70,7 +72,12 @@ internal abstract class VBFileSystemListBox(VbFiles files) : VBListBox
 
         // Enumerate before changing Path, so a failed assignment leaves the list and selection intact.
         ReadDirectory(resolved);
-        path = resolved;
+        SetResolvedDirectory(resolved, notify);
+    }
+
+    protected void SetResolvedDirectory(string directory, bool notify = true)
+    {
+        path = directory;
         if (notify)
             this.ExecuteSub(PathChanged);
     }
@@ -191,41 +198,102 @@ internal sealed class VBFileListBox : VBFileSystemListBox
     protected override void ReadDirectory(string directory) =>
         ReplaceNames(ReadNames(directory, Pattern, Hidden, SystemFiles));
 
-    internal void SetPattern(string value, string? selectName = null)
+    internal void SetPattern(string value)
     {
-        var changed = !string.Equals(value, Pattern, StringComparison.Ordinal);
-        if (changed)
-        {
-            var names = ReadNames(DirectoryPath, value, Hidden, SystemFiles);
-            Pattern = value;
-            ReplaceNames(names);
-        }
-        if (selectName is not null)
-        {
-            // FileName filters the list and selects an exact match, without a Click (#164).
-            _ = DirectoryPath;
-            var names = (string[])ItemsSource!;
-            SelectFromCode(Array.FindIndex(names, name => name.Equals(selectName, StringComparison.OrdinalIgnoreCase)));
-        }
-        if (changed)
-            this.ExecuteSub(FileListBoxComponentClass.PatternChangeEvent);
+        value = value.TrimEnd(' ');
+        if (value.Length == 0 || value == Pattern)
+            return;
+        CheckPattern(value);
+        ChangePattern(value, ReadNames(DirectoryPath, value, Hidden, SystemFiles));
+    }
+
+    private static void CheckPattern(string pattern)
+    {
+        if (pattern.Length >= 260 || pattern.IndexOfAny(['/', '\\', ':']) >= 0
+            || pattern.EndsWith(';') || pattern.Contains(";;", StringComparison.Ordinal))
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+    }
+
+    private void ChangePattern(string value, string[] names)
+    {
+        Pattern = value;
+        ReplaceNames(names);
+        this.ExecuteSub(FileListBoxComponentClass.PatternChangeEvent);
     }
 
     internal void SetFileName(string value)
     {
-        var colon = OperatingSystem.IsWindows() && value.Length > 1 && value[1] == ':' ? 1 : -1;
-        var separator = value.LastIndexOfAny(['\\', '/']);
-        var split = Math.Max(colon, separator);
-        if (split >= 0)
-            SetDirectory(value[..(split + 1)]);
-        var name = value[(split + 1)..];
-        SetPattern(name, name.IndexOfAny(['*', '?', ';']) < 0 ? name : null);
+        var nul = value.IndexOf('\0');
+        if (nul >= 0)
+            value = value[..nul];
+        value = value.TrimEnd(' ');
+        if (value.Length == 0)
+            return;
+
+        // Absolute paths returned by the host (for example App.Path) use its native separator.
+        var windows = OperatingSystem.IsWindows();
+        if (value.Length >= 260 || (windows || !value.StartsWith('/')) && value.Contains('/'))
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        var hostPath = windows ? value : value.Replace('\\', Path.DirectorySeparatorChar);
+        var root = Path.GetPathRoot(hostPath) ?? "";
+        hostPath = root + hostPath[root.Length..].TrimEnd(Path.DirectorySeparatorChar);
+        var name = Path.GetFileName(hostPath);
+        CheckPattern(name);
+        var isPattern = name.IndexOfAny(['*', '?', ';']) >= 0;
+        // Leave trailing dots and device names to their existing filter behavior (#8002).
+        var filterOnly = name is not ("" or "." or "..") && (name.EndsWith('.') || !ConfinedPath.IsFileName(name));
+
+        var folder = hostPath[..^name.Length];
+        var drive = windows && root.Length >= 2 && root[1] == ':' && char.IsAsciiLetter(root[0]) ? root[..2] : null;
+        // Same-drive relative names use the list's Path. Other drives use the program's drive directories.
+        if (drive is not null && root.Length == 2
+            && CurrentPath?.StartsWith(drive, StringComparison.OrdinalIgnoreCase) == true)
+            folder = folder[2..];
+        var relativeTo = Path.IsPathFullyQualified(folder) || drive is not null ? CurrentPath : DirectoryPath;
+        var directory = Path.TrimEndingDirectorySeparator(Files.FullPath(folder.Length == 0 ? "." : folder, relativeTo));
+        var target = name is "." or ".." ? Files.FullPath(name, directory) : Path.Join(directory, name);
+        // #8002 measured refusal at 255 letters in a 26-character folder. The exact FileName limit is unmeasured.
+        if (target.Length >= 260)
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+
+        if (drive is not null && !Directory.Exists(drive + "\\"))
+            throw new VBRunTimeException(VBStandardError.DeviceUnavailable);
+        if (!Directory.Exists(directory))
+            throw new VBRunTimeException(VBStandardError.PathNotFound);
+        if (!isPattern && !filterOnly && (name.Length == 0 || Directory.Exists(target)))
+        {
+            ApplyFileName(target, null, selectFile: false);
+            return;
+        }
+        if (!isPattern && !filterOnly && !File.Exists(target) && (windows || !ReadEntries(() => Directory.EnumerateFiles(directory)
+                .Any(file => Path.GetFileName(file).Equals(name, StringComparison.OrdinalIgnoreCase)))))
+            throw new VBRunTimeException(VBStandardError.FileNotFound);
+        ApplyFileName(directory, name, selectFile: !isPattern);
     }
 
-    internal void RequireFileName(string name)
+    private void ApplyFileName(string directory, string? pattern, bool selectFile)
     {
-        if (!File.Exists(Files.FullPath(name, DirectoryPath)))
-            throw new VBRunTimeException(VBStandardError.FileNotFound);
+        var hidden = Hidden;
+        var system = SystemFiles;
+        var names = pattern is not null && pattern != Pattern ? ReadNames(directory, pattern, hidden, system) : null;
+        if (directory != CurrentPath)
+        {
+            ReadDirectory(directory);
+            SetResolvedDirectory(directory);
+        }
+        if (pattern is not null && pattern != Pattern)
+        {
+            // A PathChange handler can change the folder or the attributes before we apply the pattern.
+            if (names is null || directory != DirectoryPath || hidden != Hidden || system != SystemFiles)
+                names = ReadNames(DirectoryPath, pattern, Hidden, SystemFiles);
+            ChangePattern(pattern, names);
+        }
+        if (selectFile)
+        {
+            // FileName filters the list and selects an exact match, without a Click (#164).
+            var items = (string[])ItemsSource!;
+            SelectFromCode(Array.FindIndex(items, name => name.Equals(pattern, StringComparison.OrdinalIgnoreCase)));
+        }
     }
 
     internal void SetAttributes(bool hidden, bool system)
@@ -247,7 +315,8 @@ internal sealed class VBFileListBox : VBFileSystemListBox
     private static string[] ReadNames(string directory, string pattern, bool hidden, bool system)
     {
         var excluded = (hidden ? 0 : FileAttributes.Hidden) | (system ? 0 : FileAttributes.System);
-        var expressions = pattern.Split(';').Select(FileSystemName.TranslateWin32Expression).ToArray();
+        var masks = pattern.StartsWith(';') ? pattern[1..] : pattern;
+        var expressions = masks.Split(';').Select(FileSystemName.TranslateWin32Expression).ToArray();
         return ReadEntries(() => new DirectoryInfo(directory).EnumerateFiles()
             .Where(file => (file.Attributes & excluded) == 0
                 && expressions.Any(expression => FileSystemName.MatchesWin32Expression(expression, file.Name)))

@@ -126,8 +126,6 @@ public partial class BasicInterpreter
             var scalar = ObjectAsValue.Scalar(await ResolveDefaultMember(operand, callerFrames: callerFrames), null);
             if (control is VBImage && property == "PICTURE")
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            if (usesDefault && control is VBFileListBox file && VbNumeric.IsCoreNumeric(scalar.Type))
-                file.RequireFileName(ListMembers.Text(scalar));
             if (!ControlMembers.TryWrite(receiver, name, indexed ? args : null, scalar))
             {
                 VB6ControlMembers.RefuseUnresolved(receiver, name);
