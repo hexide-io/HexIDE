@@ -167,7 +167,7 @@ public class TimerLocalsTests
             var me = DebugInspector.FormNode("Me", "Form1", instance, window, instance.InstanceEnv, window.Context.ExecutionContext, "Form1", 0);
 
             me.Expand().Where(r => r.Name.StartsWith("Item ")).Select(r => r.TypeName).Should()
-                .Equal("Label", "TextBox", "Timer", "CommandButton", "CommandButton");
+                .Equal("Variant/Object/Label", "Variant/Object/TextBox", "Variant/Object/Timer", "Variant/Object/CommandButton", "Variant/Object/CommandButton");
         }
         finally
         {
