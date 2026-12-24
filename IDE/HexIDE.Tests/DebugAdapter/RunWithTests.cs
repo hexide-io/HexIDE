@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using HexIDE.Addins;
@@ -27,6 +28,8 @@ public class RunWithTests : IdeCompositionTestBase
 {
     private const string Key = "com.rdcore.hexide/RDCore";
     internal const string ProfileRunner = "rdcore/RDCore";
+    private const string ProfileNotice = $"The profile's runner {ProfileRunner} isn't available for this project.";
+    private const string DefaultNotice = "F5 runs RDCore. Change it under Run > F5 Runs.";
 
     private readonly ConversationLog _log = new();
     private readonly ProjectDefinition _project = TestHelpers.CreateProject("Invoices");
@@ -88,10 +91,12 @@ public class RunWithTests : IdeCompositionTestBase
         }, "com.rdcore.hexide", "RDCore for HexIDE");
 
     // An add-in's launch runs the project's code too, so downloaded code is asked about first, as F5 is (#1121).
+    // The add-in reads the project's file itself, so a designer HexIDE never opens counts here (#7964).
     [AvaloniaTheory]
-    [InlineData(MessageBoxResult.No, false)]
-    [InlineData(MessageBoxResult.Yes, true)]
-    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts)
+    [InlineData(MessageBoxResult.No, false, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.Yes, true, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.No, false, "Report.dsr")]
+    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts, string marked)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Invoices") { AbsolutePath = Path.Combine(Path.GetTempPath(), "Invoices.vbp") };
         var windows = Substitute.For<IWindowManager>();
@@ -99,7 +104,8 @@ public class RunWithTests : IdeCompositionTestBase
             Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer);
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
-        var trust = new CodeTrust(windows, strings, path => path == project.AbsolutePath);
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+        var trust = new CodeTrust(windows, strings, path => Path.GetFileName(path) == marked);
         _projects.StartupProject.Returns(project);
         var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
@@ -183,6 +189,34 @@ public class RunWithTests : IdeCompositionTestBase
 
         runner.StartDefaultProject();
         reply.Error.Should().Contain(string.Join("; ", asked.Should().ContainSingle().Which.Runners));
+    }
+
+    // The refusal and the no-engine guidance each listed the runners, in two orders, and each said to pass one (#7705). Other
+    // is registered first here, and the chooser puts the project's own add-in's launch before it.
+    [AvaloniaFact]
+    public async Task Run_project_names_the_runners_once_in_the_choosers_order_when_no_engine_runs_the_project()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers = ProjectOffers.Nothing;
+        using var other = _launches.Register(new AddinDebugLaunch("Other")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("nothing should start"),
+        }, "com.other", "Other add-in");
+        Contribute();
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+
+        var error = (await NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects)
+            .RunProjectAsync(TestContext.Current.CancellationToken)).Error!;
+
+        runner.StartDefaultProject();
+        var names = asked.Should().ContainSingle().Which.Runners;
+        names.Should().HaveCount(2);
+        names[1].Should().StartWith("Other", "the project's own launch comes first, though Other was registered before it");
+        error.Should().Contain($"Available runners: {string.Join("; ", names)}. Pass one as 'runner'.").And.Contain("No run engine in this IDE runs");
+        error.Split("'runner'").Should().HaveCount(2, "one invitation to pass a runner");
+        var paths = names.Select(name => error.IndexOf($"/{name}'", StringComparison.Ordinal)).ToArray();
+        paths.Should().NotContain(-1, "each launch's menu path is given").And.BeInAscendingOrder("they follow the chooser's order too");
     }
 
     [AvaloniaFact]
@@ -1055,7 +1089,7 @@ public class RunWithTests : IdeCompositionTestBase
             }
             _project.ContributedBy = "com.rdcore.hexide";
             _project.Offers = ProjectOffers.Nothing;
-            Composition.ProjectManager.StartupProject = _project;
+            Composition.ProjectManager.AddProject(_project);
             using var launch = ((HexIdeHost)Composition.HexIdeHost).RegisterDebugLaunch(new AddinDebugLaunch("RDCore")
             {
                 CreateConfigurationAsync = (_, _) => Task.FromResult(ExternalDebugServiceTests.Contributed("start-running")),
@@ -1067,10 +1101,16 @@ public class RunWithTests : IdeCompositionTestBase
                 await Dispatcher.UIThread.InvokeAsync(() => root.StartDefaultProjectCommand.Execute(null));
                 await ExternalDebugServiceTests.WaitFor(debugger, () => debugger.State == HexIDE.Dap.DapSessionState.Running && debugger.ThreadId is not null);
 
-                var expected = "F5 runs RDCore. Change it under Run > F5 Runs.";
+                root.StatusBar.Message.Should().Be(missingProfileRunner ? ProfileNotice : DefaultNotice);
                 if (missingProfileRunner)
-                    expected += $" The profile's runner {ProfileRunner} isn't available for this project.";
-                root.StatusBar.Message.Should().Be(expected);
+                {
+                    QueueNoticeExpiry(root.StatusBar);
+                    Dispatcher.UIThread.RunJobs();
+                    root.StatusBar.Message.Should().Be(DefaultNotice);
+                    QueueNoticeExpiry(root.StatusBar);
+                    Dispatcher.UIThread.RunJobs();
+                    root.StatusBar.Message.Should().Be("Running…");
+                }
             }
             finally
             {
@@ -1083,6 +1123,154 @@ public class RunWithTests : IdeCompositionTestBase
             Static.Profile = previousProfile;
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [AvaloniaFact]
+    public void A_newer_status_message_suppresses_the_default_notice_until_the_next_F5()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        using (launch)
+        {
+            runner.StartDefaultProject();
+            status.Message.Should().Be(ProfileNotice);
+            QueueNoticeExpiry(status);
+            status.SetImmediateMessage(ProfileNotice);
+            Dispatcher.UIThread.RunJobs();
+            status.Message.Should().Be(ProfileNotice, "even identical text can be a newer status message");
+
+            runner.StartDefaultProject();
+            status.Message.Should().Be(DefaultNotice, "the interrupted default notice has never been shown");
+            status.SetImmediateMessage("Ready");
+            runner.StartDefaultProject();
+            status.Message.Should().Be("Ready", "both notices have now been shown once for this project");
+        }
+    }
+
+    [AvaloniaFact]
+    public void Closing_the_project_suppresses_its_pending_default_notice()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        using (launch)
+        {
+            status.SetMessage("Ready");
+            runner.StartDefaultProject();
+            status.Message.Should().Be(ProfileNotice);
+            _projects.LoadedProjects.Returns([]);
+            _projects.StartupProject.Returns((ProjectDefinition?)null);
+
+            QueueNoticeExpiry(status);
+            Dispatcher.UIThread.RunJobs();
+            status.Message.Should().Be("Ready");
+        }
+    }
+
+    // A project being read again stays the startup project while it isn't loaded.
+    [AvaloniaFact]
+    public void Reloading_the_project_suppresses_its_pending_default_notice()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        using (launch)
+        {
+            status.SetMessage("Ready");
+            runner.StartDefaultProject();
+            status.Message.Should().Be(ProfileNotice);
+            _projects.LoadedProjects.Returns([]);
+
+            QueueNoticeExpiry(status);
+            Dispatcher.UIThread.RunJobs();
+            _projects.StartupProject.Should().BeSameAs(_project);
+            status.Message.Should().Be("Ready");
+        }
+    }
+
+    [AvaloniaFact]
+    public void Taking_the_default_launch_out_suppresses_its_pending_notice()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        status.SetMessage("Ready");
+        runner.StartDefaultProject();
+        status.Message.Should().Be(ProfileNotice);
+
+        launch.Dispose();
+        QueueNoticeExpiry(status);
+        Dispatcher.UIThread.RunJobs();
+
+        status.Message.Should().Be("Ready", "F5 no longer runs the launch the notice would name");
+    }
+
+    [AvaloniaFact]
+    public void Changing_the_startup_project_suppresses_the_default_notice_until_the_next_eligible_F5()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        using (launch)
+        {
+            var other = TestHelpers.CreateProject("Other");
+            _projects.LoadedProjects.Returns([_project, other]);
+            status.SetMessage("Ready");
+            runner.StartDefaultProject();
+            status.Message.Should().Be(ProfileNotice);
+            _projects.StartupProject.Returns(other);
+
+            QueueNoticeExpiry(status);
+            Dispatcher.UIThread.RunJobs();
+            status.Message.Should().Be("Ready");
+
+            _projects.StartupProject.Returns(_project);
+            runner.StartDefaultProject();
+            status.Message.Should().Be(DefaultNotice);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Changing_the_F5_choice_suppresses_the_default_notice_until_the_next_eligible_F5()
+    {
+        var (runner, status, launch) = RegisterDefaultLaunchWithMissingProfileRunner();
+        using (launch)
+        {
+            status.SetMessage("Ready");
+            runner.StartDefaultProject();
+            status.Message.Should().Be(ProfileNotice);
+            _choices.Set(_project, null);
+
+            QueueNoticeExpiry(status);
+            Dispatcher.UIThread.RunJobs();
+            status.Message.Should().Be("Ready");
+
+            _choices.ClearProject(_project);
+            runner.StartDefaultProject();
+            status.Message.Should().Be(DefaultNotice);
+        }
+    }
+
+    private (ProjectRunnerService Runner, StatusBarService Status, IDisposable Launch) RegisterDefaultLaunchWithMissingProfileRunner()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers = ProjectOffers.Nothing;
+        _projects.LoadedProjects.Returns([_project]);
+        var debugger = new ExternalDebugService(_log);
+        var launches = new DebugLaunchService(debugger, ProfileRunner, null);
+        var strings = new LocalizationService();
+        var status = new StatusBarService(strings);
+        var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
+            Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), debugger,
+            debugLaunches: launches, runChoices: _choices, statusBar: status);
+        var launch = launches.Register(new AddinDebugLaunch("RDCore")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("this test stops at the configuration"),
+        }, "com.rdcore.hexide", "RDCore for HexIDE");
+        return (runner, status, launch);
+    }
+
+    private static void QueueNoticeExpiry(IStatusBarService statusBar)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var timer = typeof(StatusBarService).GetField("_temporaryMessageDispatcherTimer", fields)!.GetValue(statusBar);
+        var dispatcherTimer = timer.Should().BeOfType<DispatcherTimer>().Which;
+        dispatcherTimer.Interval.Should().Be(TimeSpan.FromSeconds(10));
+        // Make only this timer due, then let the dispatcher's normal timer queue promote its job.
+        typeof(DispatcherTimer).GetProperty("DueTimeInMs", fields)!.SetValue(dispatcherTimer, 0L);
+        typeof(Dispatcher).GetMethod("RescheduleTimers", fields)!.Invoke(Dispatcher.UIThread, null);
+        typeof(Dispatcher).GetMethod("PromoteTimers", fields)!.Invoke(Dispatcher.UIThread, null);
     }
 
     [AvaloniaTheory]

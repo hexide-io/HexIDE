@@ -87,7 +87,7 @@ public class BeginOrderTests
         ("ImageList", "MSComctlLib.ImageList"),
         ("Shape", "VB.Shape"), ("Image", "VB.Image"), ("Line", "VB.Line"), ("Timer", "VB.Timer"), ("mnu", "VB.Menu"),
         ("Text", "VB.TextBox"), ("RichTextBox", "RichTextLib.RichTextBox"), ("ProgressBar", "MSComctlLib.ProgressBar"),
-        ("CommonDialog", "MSComDlg.CommonDialog"), ("UserControl", "Project1.UserControl1"),
+        ("CommonDialog", "MSComDlg.CommonDialog"), ("UserControl", "Project1.UserControl1"), ("OLE", "VB.OLE"),
         // Carried classes (#1498), using an unregistered ImageList stand-in since #1083 models MSComctlLib.ImageList.
         ("tb", "MSComctlLib.Toolbar"), ("brw", "SHDocVwCtl.WebBrowser"), ("iml", "NoSuchLib.ImageList"),
     ];
@@ -138,7 +138,7 @@ public class BeginOrderTests
                         }
                         break;
                     default:
-                        if (vbType is not "VB.PictureBox")
+                        if (vbType is not ("VB.PictureBox" or "VB.OLE"))
                             text.Append($"{p}Caption         =   \"{node.Name}\"\r\n");
                         text.Append($"{p}Height          =   495\r\n{p}Left            =   {120 * n}\r\n");
                         if (!vb6Indexes)
@@ -239,6 +239,10 @@ public class BeginOrderTests
     [InlineData("Command1,imlIcons,mnuFile(mnuOpen),tbToolBar,mnuHelp")]
     // #6536 did not measure carried siblings. Keep the original slots so a flush leaves this form clean.
     [InlineData("Command1,Label1,Timer1,tbToolBar")]
+    // An OLE container among the windowless controls, where VB6's files have it (#7943).
+    [InlineData("Command1,Label1,OLE1")]
+    [InlineData("Command1,OLE1,Label1")]
+    [InlineData("Picture1(Command1,Label1,OLE1,Shape1),Image1,OLE2,Line1")]
     public void A_loaded_form_is_saved_in_the_order_it_was_read(string spec)
     {
         var (vm, form) = Open(spec);
@@ -256,6 +260,10 @@ public class BeginOrderTests
     [InlineData("Timer1,Command1", "Command1,Timer1", "Timer1")]
     [InlineData("Command1,Timer1", "Timer1,Command1", "Command1")]
     [InlineData("LabelA,Timer1,Command1", "LabelA,Command1,Timer1", "Timer1")]
+    // #7943, measured in VB6's designer: the button over both, and of the other two the first in the file on top.
+    [InlineData("Label1,OLE1,Command1", "OLE1,Label1,Command1")]
+    [InlineData("OLE1,Label1,Command1", "Label1,OLE1,Command1")]
+    [InlineData("Command1,Label1,OLE1", "OLE1,Label1,Command1")]
     public void Hand_ordered_controls_draw_in_separate_planes(string spec, string drawn, string? selectedAtTimer = null)
     {
         using var vm = Open(spec).Vm;
@@ -294,6 +302,10 @@ public class BeginOrderTests
     [InlineData("Command1,Label1,Timer1,Command2", "Command1,Timer1,Command2,Label1")]
     [InlineData("Command1,Label1,ImageList1,Command2", "Command1,ImageList1,Command2,Label1", nameof(ControlLibraries.MSComctlLib))]
     [InlineData("Command1,Label1,CommonDialog1,Command2", "Command1,CommonDialog1,Command2,Label1", nameof(ControlLibraries.MSComDlg))]
+    // #7943, as VB6 saved the same three orders.
+    [InlineData("Label1,OLE1,Command1", "Command1,Label1,OLE1")]
+    [InlineData("OLE1,Label1,Command1", "Command1,OLE1,Label1")]
+    [InlineData("Command1,Label1,OLE1", "Command1,Label1,OLE1")]
     // Reasoned from o1: the Timer goes before Lines because Lines share the Label's windowless plane.
     [InlineData("Command1,Line1,Line2,Timer1", "Command1,Timer1,Line1,Line2", null, "Line2,Line1,Timer1,Command1")]
     public async Task Hand_ordered_forms_stay_clean_until_a_code_edit_and_save_in_VB6_order(

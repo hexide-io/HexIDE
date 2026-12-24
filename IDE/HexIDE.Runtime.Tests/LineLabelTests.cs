@@ -147,9 +147,9 @@ public class LineLabelTests : BaseVBTestFixture
     [InlineData(true, "A")]
     public async Task AnElseWithATrailingColonIsStillAnElse(bool condition, string expected)
     {
-        // The hazard that makes `labelName` a measured LIST rather than `ambiguousIdentifier`. ELSE is an
-        // ambiguousKeyword, so a label rule that accepts any keyword matches `Else:` — and then the block
-        // loop swallows the whole else-branch into the Then-block. Measured wrong in BOTH directions with
+        // The hazard that makes `labelName` a measured LIST rather than `ambiguousIdentifier`. ELSE was an
+        // ambiguousKeyword until #7969, so a label rule that accepted any keyword matched `Else:` — and then the block
+        // loop swallowed the whole else-branch into the Then-block. Measured wrong in BOTH directions with
         // no error at all: the branch never ran when the condition was false, and ran unconditionally when
         // it was true. A wrong value, which the fidelity guardrail refuses outright.
         await Run($"Dim x\nx = {(condition ? "True" : "False")}\nIf x Then\n    Debug.Print \"A\"\n" +

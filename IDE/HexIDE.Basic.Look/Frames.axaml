@@ -1,0 +1,213 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look">
+    <!-- Scroll bars, group boxes, progress, tool tips and the bevel's own colours. Notices: Retro.axaml. -->
+
+    <ControlTheme x:Key="{x:Type chrome:Bevel}" TargetType="chrome:Bevel">
+        <Setter Property="Highlight" Value="{DynamicResource {x:Static c:SystemColors.ControlLightLightBrushKey}}" />
+        <Setter Property="Light" Value="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}" />
+        <Setter Property="Shadow" Value="{DynamicResource {x:Static c:SystemColors.ControlDarkBrushKey}}" />
+        <Setter Property="DarkShadow" Value="{DynamicResource {x:Static c:SystemColors.ControlDarkDarkBrushKey}}" />
+        <Setter Property="Frame" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+    </ControlTheme>
+
+    <!-- The core's gives it its thickness and its menu. The part names are the core's: AccessKeyNames.axaml names the buttons by them. -->
+    <ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar" BasedOn="{StaticResource {x:Type ScrollBar}}">
+        <Style Selector="^:horizontal">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}">
+                        <!-- The core's styles give the thumb this thickness, which is less than the bar's. -->
+                        <Border.Resources>
+                            <x:Double x:Key="ScrollBarThumbThickness">NaN</x:Double>
+                        </Border.Resources>
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <RepeatButton Name="PART_LineUpButton" Grid.Column="0" Classes="line" Focusable="False"
+                                          MinWidth="{DynamicResource ScrollBarThickness}">
+                                <Path Data="M 4,0 L 4,7 L 0,3.5 Z" />
+                            </RepeatButton>
+                            <Track Grid.Column="1"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Orientation="{TemplateBinding Orientation}"
+                                   ViewportSize="{TemplateBinding ViewportSize}"
+                                   DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton" Classes="page" Focusable="False" />
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton" Classes="page" Focusable="False" />
+                                </Track.IncreaseButton>
+                                <Thumb Name="thumb" MinWidth="{DynamicResource ScrollBarThickness}" AutomationProperties.Name="Position" />
+                            </Track>
+                            <RepeatButton Name="PART_LineDownButton" Grid.Column="2" Classes="line" Focusable="False"
+                                          MinWidth="{DynamicResource ScrollBarThickness}">
+                                <Path Data="M 0,0 L 4,3.5 L 0,7 Z" />
+                            </RepeatButton>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^:vertical">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}">
+                        <!-- The core's styles give the thumb this thickness, which is less than the bar's. -->
+                        <Border.Resources>
+                            <x:Double x:Key="ScrollBarThumbThickness">NaN</x:Double>
+                        </Border.Resources>
+                        <Grid RowDefinitions="Auto,*,Auto">
+                            <RepeatButton Name="PART_LineUpButton" Grid.Row="0" Classes="line" Focusable="False"
+                                          MinHeight="{DynamicResource ScrollBarThickness}">
+                                <Path Data="M 0,4 L 7,4 L 3.5,0 Z" />
+                            </RepeatButton>
+                            <Track Grid.Row="1"
+                                   IsDirectionReversed="True"
+                                   Maximum="{TemplateBinding Maximum}"
+                                   Minimum="{TemplateBinding Minimum}"
+                                   Orientation="{TemplateBinding Orientation}"
+                                   ViewportSize="{TemplateBinding ViewportSize}"
+                                   DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                   Value="{TemplateBinding Value, Mode=TwoWay}">
+                                <Track.DecreaseButton>
+                                    <RepeatButton Name="PART_PageUpButton" Classes="page" Focusable="False" />
+                                </Track.DecreaseButton>
+                                <Track.IncreaseButton>
+                                    <RepeatButton Name="PART_PageDownButton" Classes="page" Focusable="False" />
+                                </Track.IncreaseButton>
+                                <Thumb Name="thumb" MinHeight="{DynamicResource ScrollBarThickness}" AutomationProperties.Name="Position" />
+                            </Track>
+                            <RepeatButton Name="PART_LineDownButton" Grid.Row="2" Classes="line" Focusable="False"
+                                          MinHeight="{DynamicResource ScrollBarThickness}">
+                                <Path Data="M 0,0 L 3.5,4 L 7,0 Z" />
+                            </RepeatButton>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ Thumb#thumb">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <chrome:Bevel Shape="Window" BorderThickness="2" Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ RepeatButton.line">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <chrome:Bevel Name="button" Shape="Window" BorderThickness="2"
+                                Background="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}">
+                        <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </chrome:Bevel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ RepeatButton.page">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ RepeatButton > Path">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        </Style>
+        <Style Selector="^ /template/ RepeatButton:pointerover > Path">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled /template/ RepeatButton > Path">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- A group box: an etched frame that starts halfway down its caption, and stops for it. -->
+    <ControlTheme x:Key="{x:Type HeaderedContentControl}" TargetType="HeaderedContentControl"
+                  BasedOn="{StaticResource {x:Type HeaderedContentControl}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid RowDefinitions="auto *">
+                    <chrome:Bevel Name="groove" Shape="Etched" BorderThickness="2" Grid.RowSpan="2" Margin="0,7,0,0"
+                                  look:CaptionGap.Of="{Binding #PART_HeaderPresenter}" />
+                    <ContentPresenter Name="PART_HeaderPresenter"
+                                      Margin="8,0,8,0"
+                                      Padding="2,0"
+                                      HorizontalAlignment="Left"
+                                      Content="{TemplateBinding Header}"
+                                      ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      FontSize="{TemplateBinding FontSize}"
+                                      FontWeight="{TemplateBinding FontWeight}"
+                                      FontFamily="{TemplateBinding FontFamily}"
+                                      FontStyle="{TemplateBinding FontStyle}"
+                                      Grid.Row="0" />
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Margin="{TemplateBinding Padding}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Content="{TemplateBinding Content}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      FontSize="{TemplateBinding FontSize}"
+                                      FontWeight="{TemplateBinding FontWeight}"
+                                      FontFamily="{TemplateBinding FontFamily}"
+                                      FontStyle="{TemplateBinding FontStyle}"
+                                      Grid.Row="1" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- The core's sizes and moves the bar. -->
+    <ControlTheme x:Key="{x:Type ProgressBar}" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        <Setter Property="Template">
+            <ControlTemplate TargetType="ProgressBar">
+                <Grid>
+                    <chrome:Bevel Shape="ThinSunken" BorderThickness="1" Padding="1" Background="{TemplateBinding Background}">
+                        <Panel ClipToBounds="True">
+                            <Border Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                    IsVisible="{Binding !IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Border Name="PART_IndeterminateIndicator" Background="{TemplateBinding Foreground}"
+                                    IsVisible="{Binding IsIndeterminate, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Panel>
+                    </chrome:Bevel>
+                    <LayoutTransformControl Name="PART_LayoutTransformControl"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            IsVisible="{Binding ShowProgressText, RelativeSource={RelativeSource TemplatedParent}}">
+                        <TextBlock Foreground="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}">
+                            <TextBlock.Text>
+                                <MultiBinding Converter="{StaticResource StringFormatConverter}">
+                                    <TemplateBinding Property="ProgressTextFormat" />
+                                    <Binding Path="Value" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <TemplateBinding Property="Percentage" />
+                                    <TemplateBinding Property="Minimum" />
+                                    <TemplateBinding Property="Maximum" />
+                                </MultiBinding>
+                            </TextBlock.Text>
+                        </TextBlock>
+                    </LayoutTransformControl>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ToolTip}" TargetType="ToolTip" BasedOn="{StaticResource {x:Type ToolTip}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.InfoBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.InfoTextBrushKey}}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static c:SystemColors.InfoTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="3,1" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type GridSplitter}" TargetType="GridSplitter" BasedOn="{StaticResource {x:Type GridSplitter}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+    </ControlTheme>
+</ResourceDictionary>

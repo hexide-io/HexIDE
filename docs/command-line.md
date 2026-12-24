@@ -27,6 +27,7 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 | `--automation` | — | Lets agents drive this IDE, for this launch, through `HexIDE.McpBridge`. Works in Release. See below. |
 | `--user-data-dir` | a directory | Keeps this session's settings and other per-user files there instead of the usual place. See below. |
 | `--profile` | a name, directory, or `none` | Selects a base profile for this session; omission selects embedded `neutral`. |
+| `--look` | `none` | Starts in the standard look this once, whatever look is chosen. Works in Release. See below. |
 | `--server-port` | a port number | Starts the automation server on that port. **Debug builds only** — see below. |
 | `--session` | a name | Names the automation session this IDE serves. In Debug builds it also ties the automation server on `--server-port` to that session. See below. |
 | `--developer-mode` | — | Turns on session developer mode. **Debug builds only** — see below. |
@@ -189,6 +190,13 @@ memory; the language confirmation gate and automation reply describe language ch
 Explicit project paths and the new-project flags still work. This bypasses customization only: language
 server configuration and launch retain their usual behaviour, and this is no network/process sandbox.
 
+**`--look none` is the way out of a look that makes the IDE unusable,** in Debug and Release. A look that ends the IDE before
+its window is first drawn is skipped at the next start by itself. One that fails later, such as whenever a menu opens, isn't.
+Start with `--look none`: the IDE opens in the standard look with your settings, and under Options → Environment → Look you can
+choose another. The option changes nothing by itself, so the next start without it uses the chosen look again. `none` is the
+only value it takes, and anything else stops HexIDE starting, with exit code 2. `--profile none` starts without the look too,
+but it neither reads nor saves your settings, so it can't turn the look off.
+
 The old personality flag (`--personality <name>` or `/personality <name>`) now refuses startup with
 exit code 2 and an actionable message naming the three replacement profile commands. This also applies
 beside a valid profile flag. Help-only requests still succeed.
@@ -315,7 +323,14 @@ reads the project's `Command32`, as it does when the windowed runner is given a 
 
 Read the program's results from the files it writes. Stdout stays empty, and `Debug.Print` produces no
 output, as in a [made VB6 program](vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
-Each failure writes one English line to stderr, with line breaks in the description replaced by spaces.
+Each failure writes one English line to stderr, with line breaks in the description replaced by spaces. Where an error
+stopped the program (exits 1, 2 and 5), a second line says where, as `at: module Module1, procedure Main, line 4`
+([#6609](https://github.com/hexide-io/HexIDE/issues/6609)):
+
+- **The line** is counted from the top of the module's file, a form's designer block included.
+- **A property's accessor** is named as `Total(Get)`.
+- **What HexIDE doesn't know, it says:** `procedure not known` for a module it couldn't read past that line, `outside any
+  procedure` for a module's declarations, and `at: not known` for an error it can't place, as when nothing says where to start.
 
 | Exit | Outcome | Stderr |
 |---|---|---|

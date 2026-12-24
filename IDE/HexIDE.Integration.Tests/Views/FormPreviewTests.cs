@@ -1,17 +1,23 @@
+using System;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.IDE;
+using HexIDE.Imaging;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 using HexIDE.VisualDesigner;
 
@@ -91,6 +97,99 @@ public class FormPreviewTests
         preview.Should().BeNull();
         await windows.Received().MessageBox(Arg.Is<string>(s => s.Contains("data binding")), Arg.Any<string>(),
             MessageBoxButtons.Ok, MessageBoxIcon.Error);
+    }
+
+    private static FormEditViewModel DesignerWithTabPictures(IWindowManager windows, RunEngineForwarder engine,
+        byte[] bitmap, int pictures)
+    {
+        var header = Convert.FromHexString("0452E30B918FCE119DE300AA004BB8516C740000");
+        byte[] record = [.. BitConverter.GetBytes(24 + bitmap.Length), .. header,
+            .. BitConverter.GetBytes(bitmap.Length), .. bitmap];
+        var lines = Enumerable.Range(0, pictures).Select(i => $"TabPicture({i}) = \"Form1.frx\":{i * record.Length:X4}");
+        var source = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 6000
+               ClientHeight = 4000
+               Begin TabDlg.SSTab SSTab1
+                  Width = 4995
+                  Height = 3195
+                  TabHeight = 1000
+                  {{string.Join("\n", lines)}}
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, new Sink(),
+            FrxDeserializer.Read(Enumerable.Range(0, pictures).SelectMany(_ => record).ToArray(), source))!;
+        return new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
+            null!, windows, Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>())
+        {
+            RunEngine = engine,
+        }.Initialize(form);
+    }
+
+    [AvaloniaFact]
+    public async Task Preview_Form_draws_a_saved_tab_bitmap_with_the_preview_limit()
+    {
+        using var engine = new DesignerRunEngine();
+        var bitmap = File.ReadAllBytes(Path.Combine(RepoTree.Root(), "corpus", "inbox-controls", "input",
+            "imagelist", "pictures", "r16.bmp"));
+        using var vm = DesignerWithTabPictures(Substitute.For<IWindowManager>(), engine.Forwarder, bitmap, 1);
+        var preview = await Preview(vm);
+        try
+        {
+            using var frame = preview.CaptureRenderedFrame();
+            frame.Should().NotBeNull();
+            var picture = preview.GetVisualDescendants().OfType<VBSSTab>().Single().TabPicture(0);
+            picture.Limit.Should().Be(PictureLimits.Preview);
+            picture.Bitmap!.PixelSize.Width.Should().Be(16);
+        }
+        finally { preview.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Preview_Form_reports_each_undecodable_tab_picture_once(int pictures)
+    {
+        var windows = Substitute.For<IWindowManager>();
+        var localization = Substitute.For<ILocalizationService>();
+        localization.GetString("Str.Designer.PreviewForm").Returns("Preview Form");
+        var firstDialog = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), "Preview Form", MessageBoxButtons.Ok, MessageBoxIcon.Error)
+            .Returns(firstDialog.Task, Task.FromResult(MessageBoxResult.Ok));
+        var host = new ProgramHost(windows, localization);
+        using var engine = new DesignerRunEngine(engine: services =>
+            new InterpreterRunEngine(TestRunners.Services(host, windows: services.Dialogs)));
+        using var vm = DesignerWithTabPictures(windows, engine.Forwarder, "BM"u8.ToArray(), pictures);
+        var preview = await Preview(vm);
+        try
+        {
+            _ = windows.DidNotReceive().MessageBox(Arg.Any<string>(), Arg.Any<string>(),
+                MessageBoxButtons.Ok, MessageBoxIcon.Error);
+            using var firstFrame = preview.CaptureRenderedFrame();
+            firstFrame.Should().NotBeNull();
+            Dispatcher.UIThread.RunJobs();
+            _ = windows.Received(1).MessageBox(Arg.Any<string>(), "Preview Form", MessageBoxButtons.Ok, MessageBoxIcon.Error);
+            firstDialog.SetResult(MessageBoxResult.Ok);
+            Dispatcher.UIThread.RunJobs();
+            await windows.Received(pictures).MessageBox(Arg.Is<string>(s => s.EndsWith("(#4882)", StringComparison.Ordinal)),
+                "Preview Form", MessageBoxButtons.Ok, MessageBoxIcon.Error);
+
+            var tab = preview.GetVisualDescendants().OfType<VBSSTab>().Single();
+            tab.Caption(0, "Updated");
+            using var secondFrame = preview.CaptureRenderedFrame();
+            secondFrame.Should().NotBeNull();
+            Dispatcher.UIThread.RunJobs();
+            await windows.Received(pictures).MessageBox(Arg.Any<string>(), Arg.Any<string>(),
+                MessageBoxButtons.Ok, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            preview.Close();
+            firstDialog.TrySetResult(MessageBoxResult.Ok);
+        }
     }
 
     [AvaloniaTheory]

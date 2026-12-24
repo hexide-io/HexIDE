@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
+using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
@@ -350,6 +351,9 @@ public partial class MainViewViewModel : ObservableObject
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
+        /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
+        internal Action<Window>? DressFloating { get; set; }
+
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
             base.SetFocusedDockable(dock, dockable);
@@ -543,6 +547,7 @@ public partial class MainViewViewModel : ObservableObject
                 {
                     if (e.Property == IsActiveProperty) UpdateChrome();
                 };
+                factory.DressFloating?.Invoke(this);
             }
 
             private void UpdateChrome()
@@ -2570,7 +2575,11 @@ public partial class MainViewViewModel : ObservableObject
     public void OpenAddInManager() => OpenOptionsAt("Str.Options.Node.AddIns");
 
     private void OpenOptionsAt(string? initialNodeKey) => windowManager.ShowDialog(new OptionsViewModel(settingsService, themeService, keymapService, languageSwitch, addinRegistry, addinOptionsService, developerModeService, localization, eventBus, initialNodeKey, windowManager,
-        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates));
+        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates, LookPage));
+
+    // The window manager has the service that dresses its dialogs, and Options is one of them (#7491).
+    private IOptionsPage? LookPage() => windowManager is WindowManager { Looks: { } looks } && LookPageViewModel.HasChoice(settingsService, looks)
+        ? new LookPageViewModel(settingsService, looks, localization) : null;
 
     public void About()
     {
@@ -2774,12 +2783,13 @@ public partial class MainViewViewModel : ObservableObject
             FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("JSON") { Patterns = ["*.json"] }],
         });
         if (paths?.FirstOrDefault() is not { } file || projectRunnerService.IsRunning) return;
-        // A launch file names the program it starts, usually a backend running the loaded project's code, so the launch
-        // file and the loaded projects' code are asked about as F5 asks (#1121, #6987).
-        if (!await projectRunnerService.MayStartExternalSessionAsync(file))
-            return;
-        OpenImmediateTool();
-        await ExternalDebugger.StartAsync(file);
+        // It asks first, about the command and about code from outside this computer, in one question (#1209, #1121, #6987).
+        await ExternalDebugger.StartFromFileAsync(file, () =>
+        {
+            if (projectRunnerService.IsRunning) return false;
+            OpenImmediateTool();
+            return true;
+        });
     }
 
     private static void OpenBrandLink(string? url)

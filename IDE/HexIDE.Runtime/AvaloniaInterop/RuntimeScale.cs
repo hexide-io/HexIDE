@@ -70,7 +70,7 @@ internal sealed class RuntimeScale
     public static void Initialize(VBPictureBox box, ComponentInstance component)
     {
         if (box.ChildHost is not { } host) return;
-        _ = new RuntimeScale(box, host, VBLoader.RawNumber(component, "ScaleMode") ?? 1,
+        _ = new RuntimeScale(box, host, VBLoader.SavedScaleMode(component) ?? 1,
             VBLoader.RawDouble(component, "ScaleLeft") ?? 0, VBLoader.RawDouble(component, "ScaleTop") ?? 0,
             VBLoader.RawDouble(component, "ScaleWidth"), VBLoader.RawDouble(component, "ScaleHeight"),
             ClientTwips(box, false), ClientTwips(box, true),
@@ -100,15 +100,17 @@ internal sealed class RuntimeScale
     {
         Window window => ControlPositions.ClientPixels(window, vertical),
         MdiChildFrame child => vertical ? child.ClientSize.Height : child.ClientSize.Width,
-        // #5162: whole twips (half to even), then whole pixels, then the measured border.
-        VBPictureBox box => Math.Round(Math.Round((vertical ? box.Height : box.Width)
-                * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)
-            / VBScaleModeExtensions.PixelToTwips) - (vertical
-                ? box.ClientInset.Top + box.ClientInset.Bottom
-                : box.ClientInset.Left + box.ClientInset.Right),
+        VBPictureBox box => PictureClientPixels(box, vertical),
         VBUserControl userControl => vertical ? userControl.Height : userControl.Width,
         _ => 0,
     }) * VBScaleModeExtensions.PixelToTwips;
+
+    // #5162: whole twips (half to even), then whole pixels, then the measured border.
+    internal static double PictureClientPixels(VBPictureBox box, bool vertical) =>
+        Math.Round(Math.Round((vertical ? box.Height : box.Width) * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)
+            / VBScaleModeExtensions.PixelToTwips) - (vertical
+                ? box.ClientInset.Top + box.ClientInset.Bottom
+                : box.ClientInset.Left + box.ClientInset.Right);
 
     public double Origin(bool vertical)
     {

@@ -66,3 +66,19 @@ writes its children in reverse order. #5140 has the measurements.
 Every file except 01 and 08 was made a second time by the harness and matched byte for byte. 01 and 08 can't be:
 a new project gets a fresh `project.id`, and a new form a fresh `FormDesignerId`. The harness's own new-project run
 differed from 01 only in those two GUIDs.
+
+## Linked files, saved by BETA 1064
+
+The `tb1064-*.twinproj` files are byte for byte what the twinBASIC IDE wrote, BETA 1064, on 2026-12-23, in the same VM
+and with the compiler launch-and-watch only. Their entries with flag 8 are linked files, whose content is a path.
+
+The project they were made from is `tb1044-01` with six files added to Sources by a script, in the layout above:
+`RelMod`, `AbsMod`, `UpMod` and `NetMod` as `.twin`, `Legacy.bas` and `Thing.cls`. The IDE opened that and stored each
+as a linked file, through File storage > Linked File, saving the project each time. Each file here is a session's last save.
+
+| File | Linked, and to where |
+|---|---|
+| `tb1064-01-linked-files.twinproj` | All six: `RelMod`, `Legacy` and `Thing` where the dialog offered, `AbsMod` to `C:\tbo\abs`, `UpMod` to `\..\up` and `NetMod` to `\\localhost\C$\tbo\net` |
+| `tb1064-02-linked-form.twinproj` | `RelMod` to a folder named `café Ω 日`, `AbsMod` to `C:/tbo/fwd/`, and `Form1.twin` and `Form1.tbform` where the dialog offered |
+
+The paths belong to the VM, and none of them needs to exist for a test.

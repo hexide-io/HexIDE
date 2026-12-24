@@ -50,6 +50,13 @@ public partial class VB6BuiltIns
     private static VBRunTimeException InvalidUseOfNull() => new(VBStandardError.InvalidUseOfNull);
 
     // Coerce (parsing strings, mapping bools/dates) then narrow to the target numeric subtype.
+    /// <summary>
+    /// An argument whose parameter has a numeric type, converted as <see cref="NarrowNum"/> converts it but for an Error
+    /// value. CInt takes the number out of one, and passing it to a typed parameter is 13 (measured, #7992, #7827).
+    /// </summary>
+    internal static Vb6Value NumericArgument(Vb6Value v, VT target) =>
+        v.Type == VT.Error ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : NarrowNum(v, target);
+
     internal static Vb6Value NarrowNum(Vb6Value v, VT target)
     {
         if (v.IsNull) throw InvalidUseOfNull();

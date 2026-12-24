@@ -19,9 +19,11 @@ public sealed partial class AvaloniaDisplay(Func<TopLevel?> topLevel) : IVbDispl
     // Every face GDI has, with each charset it's listed with, read once for FontName, which takes any of them (#6968).
     private static readonly Lazy<Dictionary<string, (string Name, List<int> Charsets)>> WindowsFaces = new(EnumerateWindowsCharsets);
 
-    public Avalonia.Size Size => topLevel()?.Screens?.Primary is { } primary
-        ? primary.Bounds.Size.ToSize(primary.Scaling)
-        : throw new NotImplementedException("There is no screen for the Screen object to describe (#2431)");
+    public Avalonia.Size Size => PrimarySize(topLevel())
+        ?? throw new NotImplementedException("There is no screen for the Screen object to describe (#2431)");
+
+    internal static Avalonia.Size? PrimarySize(TopLevel? topLevel) => topLevel?.Screens?.Primary is { } primary
+        ? primary.Bounds.Size.ToSize(primary.Scaling) : null;
 
     public IReadOnlyList<string> Fonts => fonts ??= OperatingSystem.IsWindows()
         ? [.. EnumerateWindowsFonts().Select(face => face.Name)]

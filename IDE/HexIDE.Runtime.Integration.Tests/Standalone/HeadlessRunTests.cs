@@ -52,7 +52,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject(code);
 
-        await CheckExit(1, diagnostic);
+        await CheckStop(1, diagnostic, "module Module1, procedure Main, line 4");
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("x = MissingProcedure()");
 
-        await CheckExit(2, "compile: Sub or Function not defined (MissingProcedure)");
+        await CheckStop(2, "compile: Sub or Function not defined (MissingProcedure)", "module Module1, procedure Main, line 4");
     }
 
     [Fact]
@@ -69,7 +69,29 @@ public sealed class HeadlessRunTests : IDisposable
         // A host-library Declare reaches the same refusal on Linux as on Windows (#7132).
         WriteProject("x = NativeCall()", declarations: "Private Declare Function NativeCall Lib \"native.so\" () As Long");
 
-        await CheckExit(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)");
+        await CheckStop(5, "internal: NotImplementedException: Calling NativeCall in native.so isn't implemented yet: HexIDE doesn't call native code (#6383)",
+            "module Module1, procedure Main, line 4");
+    }
+
+    // The place's own line comes after what stopped the program, and says what isn't known (#6609).
+    [Theory]
+    [InlineData("Broken", "End Sub\r\nSub Broken()\r\nIf True Then", "compile: Block If without End If", "module Module1, procedure not known, line 8")]
+    [InlineData("x = = 1", "", "compile: Syntax error", "module Module1, procedure not known, line 4")]
+    [InlineData("Dim a\r\nDim a", "", "compile: Duplicate declaration in current scope", "not known")]
+    public async Task A_compile_error_says_where_it_is_or_that_it_isnt_known(string main, string more, string diagnostic, string place)
+    {
+        WriteProject(main + "\r\n" + more);
+
+        await CheckStop(2, diagnostic, place);
+    }
+
+    [Fact]
+    public async Task A_project_with_nothing_to_start_has_no_place()
+    {
+        WriteProject("", startup: "(None)", formCode: null);
+        File.WriteAllText(Path.Combine(directory, "Source", "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nSub Other()\r\nEnd Sub\r\n");
+
+        await CheckStop(2, "compile: Must have startup form or Sub Main()", "not known");
     }
 
     [Fact]
@@ -98,6 +120,20 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(4, $"window: {window}");
     }
 
+    // VB6 starts at Sub Main for each (#8012).
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Form9", null)]
+    [InlineData("Form9", "")]
+    [InlineData("(None)", "")]
+    public async Task Main_runs_where_no_startup_form_is_named(string? startup, string? formCode)
+    {
+        WriteProject("Open \"ran.txt\" For Output As #1\r\nClose #1", startup, formCode: formCode);
+
+        await CheckExit(0, "");
+        File.Exists(Path.Combine(directory, "ran.txt")).Should().BeTrue();
+    }
+
     [Fact]
     public async Task A_startup_form_is_refused_before_its_code_runs()
     {
@@ -117,7 +153,7 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("AppActivate \"x\"");
 
-        await CheckExit(5, "internal: NotImplementedException: AppActivate not implemented");
+        await CheckStop(5, "internal: NotImplementedException: AppActivate not implemented", "module Module1, procedure Main, line 4");
     }
 
     [Theory]
@@ -128,7 +164,8 @@ public sealed class HeadlessRunTests : IDisposable
     {
         WriteProject("Load Form1", formCode: $"Private Sub Form_Load()\r\n{code}\r\nEnd Sub");
 
-        await CheckExit(exitCode, diagnostic);
+        // The line is the .frm file's own, its designer block counted.
+        await CheckStop(exitCode, diagnostic, "module Form1, procedure Form_Load, line 7");
     }
 
     public static bool OnWindows => OperatingSystem.IsWindows();
@@ -209,12 +246,12 @@ public sealed class HeadlessRunTests : IDisposable
 
     private string ProjectPath => Path.Combine(directory, "Test.vbp");
 
-    private void WriteProject(string main, string startup = "Sub Main", string declarations = "", string? formCode = null)
+    private void WriteProject(string main, string? startup = "Sub Main", string declarations = "", string? formCode = null)
     {
         Directory.CreateDirectory(Path.Combine(directory, "Source"));
         File.WriteAllText(ProjectPath, "Type=Exe\r\nModule=Module1; Source\\Module1.bas\r\n" +
             (formCode is null ? "" : "Form=Source\\Form1.frm\r\n") +
-            $"Startup=\"{startup}\"\r\nName=\"Test\"\r\nCommand32=\"from project\"\r\n");
+            (startup is null ? "" : $"Startup=\"{startup}\"\r\n") + "Name=\"Test\"\r\nCommand32=\"from project\"\r\n");
         File.WriteAllText(Path.Combine(directory, "Source", "Module1.bas"),
             $"Attribute VB_Name = \"Module1\"\r\n{declarations}\r\nSub Main()\r\n{main.ReplaceLineEndings("\r\n")}\r\nEnd Sub\r\n");
         if (formCode is not null)
@@ -222,6 +259,9 @@ public sealed class HeadlessRunTests : IDisposable
                 "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n" +
                 formCode.ReplaceLineEndings("\r\n") + "\r\n");
     }
+
+    // A program that an error stopped: what it was, then where, each on its own line.
+    private Task CheckStop(int code, string diagnostic, string place) => CheckExit(code, diagnostic + Environment.NewLine + "at: " + place);
 
     private async Task CheckExit(int code, string diagnostic, string? command = null, params string[] extra)
     {

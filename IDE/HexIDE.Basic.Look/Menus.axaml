@@ -1,0 +1,201 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look"
+                    xmlns:sys="using:System">
+    <!-- The menu bar, its menus, context menus and flyouts. Notices: Retro.axaml. -->
+
+    <!-- A menu bar's items don't take the MenuItem theme below: their menu hands them this one. -->
+    <ControlTheme x:Key="{x:Type Menu}" TargetType="Menu" BasedOn="{StaticResource {x:Type Menu}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="ItemContainerTheme">
+            <ControlTheme TargetType="MenuItem">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.MenuTextBrushKey}}" />
+                <Setter Property="Padding" Value="6 0" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <chrome:Bevel Name="bar" Shape="None" Background="{TemplateBinding Background}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                            <Panel>
+                                <ContentPresenter Name="PART_HeaderPresenter"
+                                                  Margin="{TemplateBinding Padding}"
+                                                  Content="{TemplateBinding Header}"
+                                                  ContentTemplate="{TemplateBinding HeaderTemplate}">
+                                    <ContentPresenter.DataTemplates>
+                                        <DataTemplate DataType="sys:String">
+                                            <AccessText Text="{Binding}" />
+                                        </DataTemplate>
+                                    </ContentPresenter.DataTemplates>
+                                </ContentPresenter>
+                                <Popup Name="PART_Popup"
+                                       IsLightDismissEnabled="True"
+                                       IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}"
+                                       Placement="BottomEdgeAlignedLeft"
+                                       OverlayInputPassThroughElement="{Binding $parent[Menu]}">
+                                    <chrome:Bevel Shape="Window" BorderThickness="2"
+                                                Background="{DynamicResource {x:Static c:SystemColors.MenuBrushKey}}">
+                                        <ScrollViewer Theme="{StaticResource SimpleMenuScrollViewer}">
+                                            <ItemsPresenter Name="PART_ItemsPresenter" Margin="1" Grid.IsSharedSizeScope="True"
+                                                            ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                        </ScrollViewer>
+                                    </chrome:Bevel>
+                                </Popup>
+                            </Panel>
+                        </chrome:Bevel>
+                    </ControlTemplate>
+                </Setter>
+                <Style Selector="^:selected /template/ chrome|Bevel#bar">
+                    <Setter Property="Shape" Value="ThinRaised" />
+                </Style>
+                <Style Selector="^:open /template/ chrome|Bevel#bar">
+                    <Setter Property="Shape" Value="ThinSunken" />
+                </Style>
+                <Style Selector="^:disabled">
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+                </Style>
+            </ControlTheme>
+        </Setter>
+    </ControlTheme>
+
+    <!-- The core's shows the check and option marks, the submenu arrow, and the separator a "-" makes. -->
+    <ControlTheme x:Key="{x:Type MenuItem}" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.MenuTextBrushKey}}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="row"
+                        Background="{TemplateBinding Background}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        BorderBrush="Transparent">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="5" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="MenuItemIGT" />
+                            <ColumnDefinition Width="20" />
+                        </Grid.ColumnDefinitions>
+                        <ContentControl Grid.Column="0" x:Name="PART_ToggleIconPresenter" IsVisible="False" Margin="3" Width="16" Height="16" />
+                        <!-- Not the part's own name: the core's styles hide a presenter of that name on an item that can be checked. -->
+                        <ContentPresenter Grid.Column="0"
+                                          Name="icon"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="3"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          look:Ink.IsOfText="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Icon}" />
+                        <ContentPresenter Name="PART_HeaderPresenter"
+                                          Grid.Column="2"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          look:Ink.IsOfText="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}">
+                            <ContentPresenter.DataTemplates>
+                                <DataTemplate DataType="sys:String">
+                                    <AccessText Text="{Binding}" />
+                                </DataTemplate>
+                            </ContentPresenter.DataTemplates>
+                        </ContentPresenter>
+                        <TextBlock x:Name="PART_InputGestureText"
+                                   Grid.Column="3"
+                                   VerticalAlignment="Center"
+                                   Text="{TemplateBinding InputGesture, Converter={StaticResource KeyGestureConverter}}" />
+                        <Path Name="rightArrow" Grid.Column="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                              Data="M 0,0 L 4,3.5 L 0,7 Z" Fill="{TemplateBinding Foreground}" />
+                        <Popup Name="PART_Popup"
+                               IsLightDismissEnabled="False"
+                               IsOpen="{TemplateBinding IsSubMenuOpen, Mode=TwoWay}"
+                               Placement="RightEdgeAlignedTop">
+                            <chrome:Bevel Shape="Window" BorderThickness="2"
+                                        Background="{DynamicResource {x:Static c:SystemColors.MenuBrushKey}}">
+                                <ScrollViewer Theme="{StaticResource SimpleMenuScrollViewer}">
+                                    <ItemsPresenter Name="PART_ItemsPresenter" Margin="1" Grid.IsSharedSizeScope="True"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </chrome:Bevel>
+                        </Popup>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:selected">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.HighlightTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#row">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.HighlightBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu" BasedOn="{StaticResource {x:Type ContextMenu}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.MenuBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Shape="Window" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                    <ScrollViewer Theme="{StaticResource SimpleMenuScrollViewer}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"
+                                        KeyboardNavigation.TabNavigation="Continue" />
+                    </ScrollViewer>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type MenuFlyoutPresenter}" TargetType="MenuFlyoutPresenter" BasedOn="{StaticResource {x:Type MenuFlyoutPresenter}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.MenuBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Padding" Value="1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="LayoutRoot" Shape="Window" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                    <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                  Theme="{StaticResource SimpleMenuScrollViewer}"
+                                  VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                        <ItemsPresenter Name="PART_ItemsPresenter" Margin="{TemplateBinding Padding}" Grid.IsSharedSizeScope="True"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" KeyboardNavigation.TabNavigation="Continue" />
+                    </ScrollViewer>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type FlyoutPresenter}" TargetType="FlyoutPresenter" BasedOn="{StaticResource {x:Type FlyoutPresenter}}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="LayoutRoot" Shape="Window" Background="{TemplateBinding Background}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                    <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                  VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                        <ContentPresenter x:Name="PART_ContentPresenter"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalContentAlignment="Stretch"
+                                          VerticalContentAlignment="Stretch"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </ScrollViewer>
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- One groove that lies along a menu and stands on a toolbar. Not based on the core's, whose width of 1 fits only a toolbar. -->
+    <ControlTheme x:Key="{x:Type Separator}" TargetType="Separator">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Shape="Line" Margin="3" />
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

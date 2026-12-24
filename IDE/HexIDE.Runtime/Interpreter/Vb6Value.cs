@@ -615,6 +615,8 @@ public class VBArray
     public Vb6Value.ValueType? ElementType => elementType;
 
     internal string? DeclaredClass { get; set; }
+    // A Type's array field As Form or As VB.Form, whose elements take only a form, as the scalar field does (measured, #3924).
+    internal bool IsFormField { get; set; }
     // #7539 measures arrays of Label, TextBox and ComboBox and gives the read rule for every control class.
     // Their store rules keep their existing scope.
     internal string? DeclaredControlView { get; set; }
@@ -634,6 +636,9 @@ public class VBArray
     public bool IsDynamic { get; set; } = true;
 
     public bool IsDefined => bounds.Count > 0;
+
+    /// <summary>Moves a new one-dimensional array's bounds to start at <paramref name="lower"/>, its elements unmoved.</summary>
+    internal void StartAt(int lower) => bounds[0] = (lower, lower + bounds[0].ubound - bounds[0].lbound);
 
     // A ParamArray's elements (#2462), each read and written through the argument it stands for while the call runs.
     private IByRefTarget[]? aliases;
@@ -675,6 +680,7 @@ public class VBArray
         elementDefault = elementDefault,
         FixedStringWidth = FixedStringWidth,
         DeclaredClass = DeclaredClass,
+        IsFormField = IsFormField,
         DeclaredControlView = DeclaredControlView,
         DeclaredEnum = DeclaredEnum,
         ElementRecordType = ElementRecordType,
@@ -705,6 +711,7 @@ public class VBArray
             : new VBArray(elementType ?? Vb6Value.ValueType.EmptyVariant, newBounds, elementDefault);
         result.FixedStringWidth = FixedStringWidth;
         result.DeclaredClass = DeclaredClass;
+        result.IsFormField = IsFormField;
         result.DeclaredControlView = DeclaredControlView;
         result.DeclaredEnum = DeclaredEnum;
         result.ElementRecordType = ElementRecordType;
@@ -919,7 +926,7 @@ public class VBArray
                     && val.Value is not AvaloniaInterop.ControlFont
                 || ControlObjectType.IsIntrinsic(declared) && val.Value is AvaloniaInterop.ControlFont))
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        ModuleExecutionContext.CheckObjectStore(val, DeclaredClass);
+        ModuleExecutionContext.CheckObjectStore(val, DeclaredClass, builtinUdtField: IsFormField);
 
         ((object[])arr)[index[^1] - bounds[^1].lbound] = val;
     }

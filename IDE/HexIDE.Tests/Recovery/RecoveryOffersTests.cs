@@ -1272,6 +1272,24 @@ public sealed class RecoveryOffersTests : IDisposable
         session.Service.CaptureUnsavedWork().Single().ListedBy.Should().Be(Path.GetFullPath(groupFile));
     }
 
+    public static bool HasAwayShortName => CanLinkAway && HexIDE.Tests.Projects.ShareShortNameGuardTests.HasShareShortName;
+
+    // The capture runs on a timer, so it mustn't expand a short name through a folder that became a link to another computer:
+    // that asks the computer. This one's admin share stands in for it, where a name that was expanded reads differently.
+    [Fact(Skip = @"Needs links, and the admin share with its short name, \\localhost\C$\PROGRA~1", SkipUnless = nameof(HasAwayShortName))]
+    public async Task A_capture_expands_no_short_name_in_the_group_files_path_through_a_link_off_this_computer()
+    {
+        Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"\\localhost\C$");
+        var vbp = WriteProject(dir);
+        var groupFile = Path.Join(dir, "L", "PROGRA~1", "G.vbg");
+        Path.GetFullPath(groupFile).Should().NotContain("PROGRA~1", "or an expanded name can't be told from one left alone");
+        var session = await Opened(vbp);
+        session.Service.RecoveredListing(vbp, groupFile);
+        Module(session.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+
+        session.Service.CaptureUnsavedWork().Single().ListedBy.Should().EndWith(Path.Join("L", "PROGRA~1", "G.vbg"));
+    }
+
     [Fact]
     public async Task A_capture_whose_listing_group_alone_changed_is_written_again()
     {
@@ -1403,6 +1421,38 @@ public sealed class RecoveryOffersTests : IDisposable
 
         shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which.ChangedOnDisk
             .Should().Be(changedOnDisk ? "Str.Dialog.Recovery.ChangedOnDisk: Form1" : null);
+    }
+
+    // #7739: a moved project's files were looked for in the folder it had left, so no change was ever named.
+    [Theory]
+    [InlineData("Form1.frm", "Form1")]
+    [InlineData("Form1.frx", "Form1")]
+    [InlineData("Module1.bas", "Module1")]
+    [InlineData(null, null)]
+    public async Task A_moved_project_warns_when_a_file_changed_on_disk_in_its_new_folder(string? changed, string? named)
+    {
+        var original = Path.Join(dir, "A");
+        var first = await Opened(WriteProject(original));
+        var form = first.Project.Forms.Single();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 1, 2, 3, 4 });
+        (await first.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var moved = Path.Join(dir, "B");
+        Directory.Move(original, moved);
+        if (changed == "Form1.frx")
+            ChangeLastByte(Path.Join(moved, changed), 9);
+        else if (changed is not null)
+            File.AppendAllText(Path.Join(moved, changed), "' changed outside\r\n");
+
+        var second = new Session();
+        Offers(second, second.Bus);
+        await second.Service.OpenProject(Path.Join(moved, "Test.vbp"));
+
+        var item = shown.Should().ContainSingle().Which.Items.Should().ContainSingle().Which;
+        item.Origin.Should().StartWith("Str.Dialog.Recovery.MovedFrom");
+        item.ChangedOnDisk.Should().Be(named is null ? null : "Str.Dialog.Recovery.ChangedOnDisk: " + named);
     }
 
     [Fact]
@@ -1746,6 +1796,35 @@ public sealed class RecoveryOffersTests : IDisposable
             new CodeTrust(second.Windows, Substitute.For<ILocalizationService>()).Unapproved(second.Project)
                 .Select(file => Path.GetFileName(file.Path)).Should().Equal(["Saved1.bas"], "a later session reads it and asks");
         }
+    }
+
+    // #7906: the project says it has the form, and whoever hears that asks. A language server not HexIDE's own must not be
+    // told about it on the strength of an answer given before its record was made.
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public async Task A_downloaded_form_that_comes_back_is_held_from_language_servers_as_soon_as_the_project_has_it()
+    {
+        var vbp = WriteProject(dir);
+        var form1 = Path.Join(dir, "Form1.frm");
+        var first = await Opened(vbp, Trusting(form1));
+        first.Project.Forms.Single().UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        File.Delete(form1);
+        var second = Trusting();
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(vbp);
+        var reach = new LanguageServerReach(() => second.Manager, second.Trust!, Substitute.For<ILocalizationService>(),
+            new ProjectLspWorkspace(() => second.Manager));
+        reach.MayTell(dir).Should().BeTrue("nothing in it is downloaded yet");
+        var heard = new List<bool>();
+        reach.Changed += () => heard.Add(reach.MayTell(dir));
+
+        await offers.OfferForAsync(second.Project);
+
+        var form = second.Project.Forms.Single();
+        form.AbsolutePath.Should().BeNull();
+        heard.Should().NotBeEmpty().And.NotContain(true);
+        reach.MayTell(HexIDE.Lsp.DocumentWireName.For(form)).Should().BeFalse();
     }
 
     [Fact]

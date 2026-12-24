@@ -296,3 +296,38 @@ rule — which is what produced the wrong generalisation this section had to ove
 
 ---
 
+### `\` and `Mod` past a Long, the smallest value over -1, and minus a Decimal (2026-12-23, #7972, `/make`, native and p-code, SP6)
+
+**The question.** `1E30 \ 1` is 6, above. Where exactly does it start, does the type matter, and which error wins when the
+other side is 0? (hexide-docs, sitting 9. 911 rows, each value as a Variant and as a typed variable, on either side.)
+
+**Each side becomes a Long first, rounded half to even, and one that doesn't fit is 6.** Double, Currency, Decimal and
+String gave the same answers, cell for cell, with 7, 1 and 0 on the other side and with the value itself.
+
+| Value, on either side of `\` or `Mod` | |
+|---|---|
+| 2147483647.4 | fits, as 2147483647: `\ 7` is Long 306783378, `Mod 7` is 1 |
+| 2147483647.5, 2147483648, 9000000000 | **6** |
+| -2147483648.4, **-2147483648.5** | fits, as -2147483648: `Mod 7` is -2 |
+| -2147483649 | **6** |
+
+- **6 wins over 11.** `2147483648 \ 0`, `2147483648 Mod 0` and `0 \ 2147483648` are 6. A left side that fits gives 11.
+
+**The smallest value and -1.** Here the two builds part, and so do a typed variable and a Variant.
+
+| | Native | P-code |
+|---|---|---|
+| `m \ -1`, `m As Long` holding -2147483648 | -2147483648, no error | **6** |
+| `m Mod -1`, the same | 0 | **6** |
+| `i \ -1`; `i Mod -1`, `i As Integer` holding -32768 | -32768; 0 | **6**; **6** |
+| `m \ -1`, a Variant holding that Long | 6 | 6 |
+| `m Mod -1`, the same Variant | 0 | 0 |
+| `m \ -1#`, Long or Variant | 6 | 6 |
+| `m Mod -1#`, `m As Long`; a Variant | 6; 0 | 6; 0 |
+| `CInt(-32768) \ CInt(-1)`, both Variants (hexide-mcp's probe) | **Long 32768** | Long 32768 |
+
+So `IntMin \ -1` and `LongMin \ -1` in the overflow table above are p-code's answers for typed variables.
+
+**Minus a Decimal is a Decimal, with every digit:** `-CDec("12")` is Decimal -12, and
+`-CDec("79228162514264337593543950335")`, `-CDec("0.1234567890123456789012345678")` and
+`-CDec("12345678901234567890.123456789")` keep all theirs.

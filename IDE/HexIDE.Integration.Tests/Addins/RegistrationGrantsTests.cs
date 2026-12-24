@@ -104,6 +104,28 @@ public partial class RegistrationGrantsTests
         }
     }
 
+    // A look restyles the IDE's own controls, so only HexIDE's own add-in holds one: the provider it composes today, and its
+    // package once #3411's phase 3 signs it. A package that names itself after the provider gets none (#7491).
+    [Fact]
+    public void Only_the_provider_HexIDE_composes_is_granted_a_look()
+    {
+        var granting = RegistrationGrants.All.Where(grant => grant.Looks.Count > 0).Should().ContainSingle().Subject;
+        (granting.OwnerId, granting.Composed).Should().Be((RegistrationGrants.BasicProvider, true));
+        granting.Looks.Should().OnlyContain(id => id.StartsWith(granting.OwnerId + "/", StringComparison.Ordinal) && id.Length > granting.OwnerId.Length + 1);
+
+        var composed = HexIDE.Desktop.BasicProviderComposition.Origin;
+        RegistrationGrants.For(composed)!.Looks.Should().Equal(granting.Looks);
+        AddinOrigin[] others =
+        [
+            composed with { IsComposed = false },
+            composed with { IsComposed = false, IsFirstParty = true },
+            composed with { IsDeveloperUnsigned = true },
+            composed with { Id = "HexIDE.Basic" },
+        ];
+        foreach (var other in others)
+            RegistrationGrants.For(other).Should().BeNull();
+    }
+
     [Fact]
     public void Only_the_composed_provider_holds_its_grant()
     {

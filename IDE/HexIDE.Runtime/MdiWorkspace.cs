@@ -80,7 +80,7 @@ internal sealed class MdiWorkspace : Canvas
     {
         get
         {
-            for (var element = ParentForm.FocusManager?.GetFocusedElement() as ILogical;
+            for (var element = VBMenuBar.Underlying(ParentForm.FocusManager?.GetFocusedElement()) as ILogical;
                 element is not null; element = element.LogicalParent)
             {
                 if (element is MdiChildFrame child)
@@ -123,18 +123,20 @@ internal sealed class MdiWorkspace : Canvas
         {
             if (!child.IsShown || child.State == WindowState.Minimized)
                 continue;
-            var x = GetLeft(child);
-            var y = GetTop(child);
+            // In whole pixels, as the windows are: 7 twips past the edge bring no scroll bar and 8 do (measured, #7839).
+            var x = Math.Round(GetLeft(child));
+            var y = Math.Round(GetTop(child));
             left = Math.Min(left, x);
             top = Math.Min(top, y);
-            right = Math.Max(right, x + child.Width);
-            bottom = Math.Max(bottom, y + child.Height);
+            right = Math.Max(right, x + Math.Round(child.Width));
+            bottom = Math.Max(bottom, y + Math.Round(child.Height));
         }
 
-        var horizontal = left < 0 || right > Viewport.Width;
-        var vertical = top < 0 || bottom > Viewport.Height - (horizontal ? ScrollBarSize : 0);
-        horizontal |= right > Viewport.Width - (vertical ? ScrollBarSize : 0);
-        vertical |= bottom > Viewport.Height - (horizontal ? ScrollBarSize : 0);
+        var (across, down) = (Math.Round(Viewport.Width), Math.Round(Viewport.Height));
+        var horizontal = left < 0 || right > across;
+        var vertical = top < 0 || bottom > down - (horizontal ? ScrollBarSize : 0);
+        horizontal |= right > across - (vertical ? ScrollBarSize : 0);
+        vertical |= bottom > down - (horizontal ? ScrollBarSize : 0);
 
         // In #7090 step 6 Resize sees the old horizontal bar, and DoEvents sees the space it gave back.
         if (preserveScrollBars && (horizontalBar && !horizontal || verticalBar && !vertical))

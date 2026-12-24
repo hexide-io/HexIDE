@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
 using HexIDE.IDE;
+using HexIDE.Infrastructure;
 using HexIDE.Tools;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.VisualDesigner.Views;
@@ -219,6 +220,8 @@ public class NoProviderTests
         {
             public void Emit(LogEvent entry)
             {
+                // Another test's leaked task, whenever a GC collects it (#8135).
+                if (entry.MessageTemplate.Text == LoggingSetup.UnobservedTaskMessage) return;
                 if (entry.Level >= LogEventLevel.Error) errors.Enqueue(entry.RenderMessage());
             }
         }

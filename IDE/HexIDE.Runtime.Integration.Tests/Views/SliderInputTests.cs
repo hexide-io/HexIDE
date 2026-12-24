@@ -118,6 +118,41 @@ public class SliderInputTests
     }
 
     [AvaloniaFact]
+    public async Task The_program_can_read_and_replace_the_hover_tip_during_a_thumb_drag()
+    {
+        // #8034 separates the program's tip from the existing #1091 drag presentation.
+        var form = Form.Replace("Height = 675", "Height = 675\n      ToolTipText = \"saved\"", StringComparison.Ordinal);
+        var (canvas, _, ctx, env) = ContainerRuntimeHarness.Recorded(form);
+        var slider = (VBSlider)ContainerRuntimeHarness.Child(canvas, "Slider1");
+        var window = (Window)TopLevel.GetTopLevel(slider)!;
+        try
+        {
+            await ContainerRuntimeHarness.Run(ctx, env, "Slider1.Text = \"drag tip\"");
+            var thumb = slider.TranslatePoint(new Point(10, slider.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(thumb, MouseButton.Left);
+            var moved = thumb + new Vector(20, 0);
+            window.MouseMove(moved);
+            slider.Value.Should().BeGreaterThan(0);
+            ToolTip.GetIsOpen(slider).Should().BeTrue();
+            ToolTip.GetTip(slider).Should().Be("drag tip");
+
+            var values = await ContainerRuntimeHarness.Run(ctx, env, """
+                Debug.Print Slider1.ToolTipText
+                Slider1.ToolTipText = "new tip"
+                Debug.Print Slider1.ToolTipText
+                """);
+            values.Select(value => value.Value).Should().Equal("saved", "new tip");
+            ToolTip.GetIsOpen(slider).Should().BeTrue();
+            ToolTip.GetTip(slider).Should().Be("drag tip");
+
+            window.MouseUp(moved, MouseButton.Left);
+            ToolTip.GetIsOpen(slider).Should().BeFalse();
+            ToolTip.GetTip(slider).Should().Be("new tip");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void Drawing_has_ticks_selection_and_disabled_thumb_without_pinning_pixels()
     {
         var slider = new VBSlider { Width = 200, Height = 45 };

@@ -18,6 +18,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/LanguageEditingCompositionTests.cs` | split |
 | `Addins/RegisterDesignPositionsTests.cs` | split |
 | `Addins/RegisterDesignerPicturesTests.cs` | split |
+| `Addins/RegisterLookTests.cs` | split |
 | `Addins/RegisterResourcesTests.cs` | split |
 | `Addins/RunEngineWithdrawalTests.cs` | split |
 | `Automation/ActiveDocumentDumpTests.cs` | split |
@@ -42,6 +43,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/PopupPlacementReadinessTests.cs` | split |
 | `Automation/PressKeyWindowInputTests.cs` | split |
 | `Automation/PressKeyWindowTests.cs` | split |
+| `Automation/PrivateTextToolTests.cs` | split |
 | `Automation/ProgramPrintedStartTests.cs` | split |
 | `Automation/ProgramWaitTests.cs` | split |
 | `Automation/ProgramWindowTests.cs` | split |
@@ -70,8 +72,15 @@ A test that reaches the provider only at run time, through the application's com
 | `LanguageServerLeakGuardTests.cs` | split |
 | `Localization/BasicProviderLanguagePackTests.cs` | split |
 | `Localization/LanguagePackAreaCompositionTests.cs` | split |
+| `Looks/CoreLookTests.cs` | split |
+| `Looks/IndicatorRoomTests.cs` | split |
+| `Looks/LookActivationTests.cs` | split |
+| `Looks/LookPathTests.cs` | split |
+| `Looks/RetroLookTests.cs` | split |
+| `Looks/TrustSurfaceLookTests.cs` | split |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
+| `Running/GroupRunStaysInOneProjectTests.cs` | split |
 | `Running/ImmediateFollowsRunEngineTests.cs` | split |
 | `Running/PrintedDocumentsRunTests.cs` | split |
 | `Running/ProgramOutputHandlerTests.cs` | split |
@@ -101,6 +110,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/CommonDialogTests.cs` | split |
 | `Views/ComponentsViewTests.cs` | split |
 | `Views/ContainerRuntimeHarness.cs` | provider |
+| `Views/ContainerUndoTests.cs` | split |
 | `Views/ContinueActivationTests.cs` | split |
 | `Views/ControlNameClashTests.cs` | split |
 | `Views/DarkThemeRenderTests.cs` | split |
@@ -175,6 +185,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/OnTypeFormattingTests.cs` | split |
 | `Views/OpeningCaretTests.cs` | split |
 | `Views/OutlineViewTests.cs` | split |
+| `Views/PasteNameTests.cs` | split |
 | `Views/PictureBoxAutoSizeTests.cs` | split |
 | `Views/PictureLoadTests.cs` | split |
 | `Views/PositionRowsTests.cs` | split |
@@ -192,6 +203,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ReadOnlyRegionReaderViewTests.cs` | split |
 | `Views/RefusedPropertyRowsTests.cs` | split |
 | `Views/ResetPromptTests.cs` | split |
+| `Views/ReturnToEditorTabTests.cs` | split |
 | `Views/RootDoubleClickTests.cs` | split |
 | `Views/RunFaultTests.cs` | split |
 | `Views/RunningFormShortcutTests.cs` | split |

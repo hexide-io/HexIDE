@@ -102,6 +102,11 @@ controls that happen to overlap it.
 - **THEN** nothing it holds responds to the user
 - **AND** a contained control's Enabled reads False, including through nested containers and Me.Controls
 
+#### Scenario: What has no window keeps its own Enabled
+- **WHEN** a program disables a form, a container or a menu
+- **THEN** a Timer and a menu item read the Enabled they were given (#7970)
+- **AND** every other control on a disabled form reads False
+
 #### Scenario: An ordinary form loads with a disabled Frame or PictureBox
 - **WHEN** a program reads Enabled on an UpDown in a Frame or PictureBox saved disabled, or on a FlatScrollBar in a Frame saved disabled
 - **THEN** it reads False in Form_Load and after Show
@@ -510,8 +515,8 @@ current tab's picture. Shrinking Tabs SHALL discard pictures beyond the new coun
 - **THEN** Picture and TabPicture(2) return that same object
 - **AND** reducing Tabs to 2 and increasing it to 3 leaves TabPicture(2) empty
 
-Native handles (#2626), live PictureBox.Image references and saved `.frx` pictures (#7566) remain outside
-this requirement.
+Native handles (#2626) and live PictureBox.Image references remain outside this requirement.
+Saved `.frx` pictures follow the saved bitmap requirement ([#7566](https://github.com/hexide-io/HexIDE/issues/7566)).
 
 ### Requirement: SSTab accepts measured assignments to tab pictures
 Set and Let SHALL accept a Picture by reference; Nothing SHALL clear to an empty Picture.
@@ -534,10 +539,38 @@ a tab without a picture SHALL retain its existing rendering.
 - **WHEN** the runtime SSTab draws a tab with a picture
 - **THEN** the picture draws at its own pixel size left of its caption, with both centred together
 
+### Requirement: SSTab loads saved tab bitmaps
+As measured in [#7566](https://github.com/hexide-io/HexIDE/issues/7566), a Style 0 SSTab SHALL bind each
+saved `TabPicture(n)` bitmap from its StdPicture companion record. The strip SHALL use the picture
+limit inherited from its host when it decodes a saved bitmap for drawing. A missing or empty record
+SHALL leave an empty picture, and a cut-short record SHALL be treated as missing for drawing. An
+undecodable bitmap in a complete record or a saved cursor SHALL carry its existing refusal on the
+picture object and report it only when drawn.
+
+#### Scenario: A saved picture appears beside its tab caption
+- **GIVEN** an SSTab with 16 × 16 and 24 × 24 saved tab bitmaps
+- **WHEN** the form runs or the designer draws its preview
+- **THEN** the bitmaps draw as assigned ones do, and the runtime reads them as Type 1, with Long
+  HIMETRIC dimensions of 423 and 635 respectively
+- **AND** a tab with no saved picture reads as Type 0, with Handle, Width and Height of zero
+- **AND** clearing one picture with Nothing leaves the other tab's picture
+- **AND** saving without edits preserves the tab picture lines and companion bytes
+
+#### Scenario: Preview a saved tab picture
+- **WHEN** the designer, a hosted UserControl in the designer, or Preview Form draws the tab picture
+- **THEN** the decoder uses the preview limit
+- **AND** Preview Form reports a drawing refusal in its error dialog once per picture
+
+#### Scenario: Reassign a saved picture that cannot be drawn
+- **WHEN** a running program assigns the picture back to its own tab or copies it to another tab
+- **THEN** drawing the assigned picture reports the refusal
+- **AND** replacing it with a drawable picture or Nothing clears the refusal from that tab
+
 ### Requirement: SSTab previews its saved strip in the designer
 The designer SHALL apply the implemented saved strip properties and select the saved Tab, without
 running the runtime-only ControlEnabled tab-zero load quirk. The initial preview SHALL leave saved child
-positions and page metadata unchanged. Design-time `.frx` TabPicture binding remains a later slice (#7566).
+positions and page metadata unchanged. It SHALL draw saved tab bitmaps as specified in
+[#7566](https://github.com/hexide-io/HexIDE/issues/7566).
 
 #### Scenario: Preview a saved nonzero page
 - **GIVEN** an SSTab saved with tab one showing and custom captions
@@ -584,7 +617,9 @@ SHALL apply when code turns AutoSize on with a supported picture already present
 
 ### Requirement: Runtime PictureBox dimensions SHALL persist until the next AutoSize fit
 Clearing with LoadPicture(), enabling AutoSize without a picture and assigning True again SHALL keep the
-dimensions. Explicit Width, Height and Move assignments SHALL hold until the next fit.
+dimensions. So SHALL Set Picture = Nothing, on an unaligned box or a top-aligned one in its form's layout, outside an MDI
+form or child. Elsewhere it SHALL refuse as not implemented.
+Explicit Width, Height and Move assignments SHALL hold until the next fit.
 
 #### Scenario: Assigning and clearing a bitmap
 - **GIVEN** an AutoSize PictureBox with the default border
@@ -593,6 +628,13 @@ dimensions. Explicit Width, Height and Move assignments SHALL hold until the nex
 - **AND** with no border they read 600 and 450 twips
 - **WHEN** code assigns Width 3000 and clears the picture with LoadPicture()
 - **THEN** Width remains 3000 and Height stays unchanged
+
+#### Scenario: Setting a fitted PictureBox's picture to Nothing
+- **GIVEN** a fitted PictureBox outside an MDI form or child
+- **WHEN** code sets Picture to Nothing
+- **THEN** the picture clears without an error and the outer and client dimensions stay unchanged
+- **AND** reading Picture, or the box as its picture, refuses with #922 until a picture is assigned
+- **AND** assigning a supported picture fits the box again
 
 ### Requirement: A saved AutoSize PictureBox SHALL fit at load in the measured cases
 At load, a PictureBox directly on a VB.Form SHALL fit its saved picture in the model when AutoSize is True,
@@ -603,6 +645,23 @@ dimensions.
 - **GIVEN** an undocked AutoSize PictureBox directly on a VB.Form with a 32 by 16 pixel bitmap and the default border
 - **WHEN** the form loads with a saved size of 1575 by 1215 twips
 - **THEN** the designer and runtime receive the fitted size and the next save writes 540 by 300 twips
+
+### Requirement: A running top-aligned PictureBox SHALL fit within its form's layout
+An AutoSize PictureBox with Align 1 directly on an ordinary form SHALL fit its height when loading a
+supported saved picture, receiving a supported picture or enabling AutoSize with a supported picture.
+The width comes from the ordinary form's aligned layout, which also places the controls below it.
+This holds on a form whose only aligned controls are PictureBoxes: what VB6 does beside a StatusBar or
+another aligned control isn't measured.
+
+#### Scenario: Fitting a top-aligned PictureBox
+- **GIVEN** an ordinary form with a client width of 12000 twips and a top-aligned PictureBox saved at 12015 by 1215 twips
+- **WHEN** the running PictureBox fits a 32 by 16 pixel bitmap with its 3-D Fixed Single border
+- **THEN** Width and Height read 12000 and 300 twips and ScaleWidth and ScaleHeight read 11940 and 240 twips
+
+#### Scenario: Fitting a hidden top-aligned PictureBox
+- **GIVEN** a hidden top-aligned PictureBox saved 1215 twips high, holding a 32 by 16 pixel bitmap
+- **WHEN** code turns AutoSize on and then makes it visible
+- **THEN** its Height reads 300 twips before and after it shows, and the controls below it move up to it
 
 ### Requirement: Runtime Picture and DragIcon retain assigned Picture objects
 A PictureBox and an Image SHALL return the retained Picture object on each read for the cases below.

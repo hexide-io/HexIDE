@@ -69,3 +69,15 @@ moves `SelectionEnd`. Code's selection used to leave the caret at its end, and w
 found nothing to move and collapsed the selection to its start, 0. The issue first read this as `SelStart` reading the
 wrong place. It read the right one: the paste had gone in at 0, and with the whole text copied, the result looks the same
 from either end. Typing a character after Ctrl+End, as the probe does, tells them apart.
+
+### SelStart and SelLength past the end (2026-12-22, #8010, `/make`, native and p-code, SP6)
+
+In a TextBox and a ComboBox holding ten characters (hexide-docs, sitting 9):
+
+| Assigned to `SelStart` or `SelLength` | |
+|---|---|
+| 5 | 5 |
+| 11, 32767, 32768, 65535 | 10: taken, and cut to the text |
+| **65536, 70000**, -1 | **380,** and nothing changes |
+
+So `Text1.SelStart = 99999` isn't a way to the end. The ComboBox was tried with 65535 and 65536.

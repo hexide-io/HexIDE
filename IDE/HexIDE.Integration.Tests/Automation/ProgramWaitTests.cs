@@ -127,12 +127,15 @@ public class ProgramWaitTests
       + "      Top             =   840\r\n"
       + "      Width           =   1215\r\n"
       + "   End\r\n"
-      + "   Begin VB.Menu mnuGrid \r\n"
-      + "      Caption         =   \"&Grid\"\r\n"
-      + "   End\r\n"
-      + "   Begin VB.Menu mnuRows \r\n"
-      + "      Caption         =   \"&Rows\"\r\n"
-      + "      Checked         =   -1  'True\r\n"
+      + "   Begin VB.Menu mnuView \r\n"
+      + "      Caption         =   \"&View\"\r\n"
+      + "      Begin VB.Menu mnuGrid \r\n"
+      + "         Caption         =   \"&Grid\"\r\n"
+      + "      End\r\n"
+      + "      Begin VB.Menu mnuRows \r\n"
+      + "         Caption         =   \"&Rows\"\r\n"
+      + "         Checked         =   -1  'True\r\n"
+      + "      End\r\n"
       + "   End\r\n"
       + "End\r\n"
       + $"Attribute VB_Name = \"{name}\"\r\n";
@@ -1015,6 +1018,7 @@ public class ProgramWaitTests
     // A running form's tick is the program's to set, in a Click that runs through its queue after the item is clicked:
     // read at once, the reply said nothing while the program ticked it (#1255). It is read once the program is idle, across
     // the form's menu, as a level menu ticks one item and unticks another, and inspect_element reads each tick back.
+    // The two are items of a menu: VB6 refuses a tick on the bar itself (#7970).
     [AvaloniaTheory]
     [InlineData("mnuGrid.Checked = True", "; the program ticked 'Grid'", true, true)]
     [InlineData("mnuRows.Checked = False", "; the program unticked 'Rows'", false, false)]

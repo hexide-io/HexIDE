@@ -110,6 +110,65 @@ public class TabOrderTests
         }
     }
 
+    // tabindex-and-tabstop-at-run-time.md, VB6 SP6, native and p-code: a loaded element goes last, whatever its first element's place,
+    // and an unloaded one closes its gap.
+    [AvaloniaFact]
+    public async Task A_loaded_element_goes_last_and_an_unloaded_one_closes_its_gap()
+    {
+        const string loaded = " & \" \" & cmdA(2).TabIndex & \" \" & cmdA(3).TabIndex";
+        var printed = await Run($"""
+            Load cmdA(2)
+            Load cmdA(3)
+            {Order}{loaded}
+            cmdA(3).TabIndex = 1
+            {Order}{loaded}
+            Unload cmdA(2)
+            Load cmdA(2)
+            {Order}{loaded}
+            Unload cmdA(3)
+            {Order} & " " & cmdA(2).TabIndex
+            """.ReplaceLineEndings("\r\n"));
+        printed.Should().Equal("0 1 2 3 4 5 6 7 8 9", "0 2 3 4 5 6 7 8 9 1", "0 2 3 4 5 6 7 8 9 1", "0 1 2 3 4 5 6 7 8");
+    }
+
+    // #7954, control-arrays.md, "Which run-time values Load copies", VB6 SP6, native and p-code.
+    [AvaloniaFact]
+    public async Task A_loaded_TextBox_takes_MaxLength_and_Locked_from_the_first()
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.TextBox Tx
+                  Index           =   0
+                  Left            =   120
+                  Top             =   120
+                  Width           =   1200
+                  Height          =   285
+                  TabIndex        =   0
+               End
+               Begin VB.CommandButton Command1
+                  Left            =   120
+                  Top             =   600
+                  Width           =   1200
+                  Height          =   375
+                  TabIndex        =   1
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+        var printed = await ContainerRuntimeHarness.Run(ctx, env, """
+            Tx(0).MaxLength = 7: Tx(0).Locked = True: Tx(0).TabStop = False
+            Load Tx(1)
+            Tx(0).MaxLength = 3: Tx(0).Locked = False
+            Load Tx(5)
+            Debug.Print Tx(1).MaxLength & " " & Tx(1).Locked & " " & Tx(1).TabStop
+            Debug.Print Tx(5).MaxLength & " " & Tx(5).Locked
+            Debug.Print Tx(0).TabIndex & " " & Command1.TabIndex & " " & Tx(1).TabIndex & " " & Tx(5).TabIndex
+
+            """.ReplaceLineEndings("\r\n"));
+        printed.Select(v => Convert.ToString(v.Value, CultureInfo.InvariantCulture)).Should().Equal("7 True False", "3 False", "0 1 2 3");
+    }
+
     [AvaloniaFact]
     public async Task TabIndex_reads_as_an_Integer()
     {
