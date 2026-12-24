@@ -125,9 +125,8 @@ public class TextBoxKeyEventTests
     public void Keyboard_sweep_delivers_punctuation_codes(bool preview, Key key, KeyModifiers modifiers,
         int code, string? typed, int ctrlAscii, int shift)
     {
-        // Incoming non-ASCII text still takes the existing text-input path.
-        // The Shift+Oem8 row types ¬ without KeyPress here. KeyAscii 172 is tracked in #7939.
-        var ascii = typed is { Length: 1 } && typed[0] <= 127 ? typed[0] : ctrlAscii;
+        // ¬ is 172 in the ANSI code page too (#7939).
+        var ascii = typed is null ? ctrlAscii : typed[0];
         TextBoxKeyPressTests.Run(preview, key, modifiers, typed, typed ?? "",
             TextBoxKeyPressTests.KeyTrace(preview, code, shift, ascii, change: typed is not null));
     }
