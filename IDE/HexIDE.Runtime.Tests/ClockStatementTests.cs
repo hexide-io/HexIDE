@@ -226,34 +226,7 @@ public class ClockStatementTests : BaseVBTestFixture
     [MemberData(nameof(LateBoundControlRows))]
     public async Task LateBoundControlUsesItsMeasuredConversion(string statement, string control, string setup, long error)
     {
-        Control instance = control switch
-        {
-            "Label" => new VBLabel(),
-            "ComboBox" => new VBComboBox(),
-            "Frame" => new VBFrame(),
-            "DTPicker" => new VBDTPicker(),
-            "MonthView" => new VBMonthView(),
-            "ListBox" => new VBListBox(),
-            "CheckBox" => new VBCheckBox(),
-            "OptionButton" => new VBOptionButton(),
-            "CommandButton" => new VBCommandButton(),
-            "HScrollBar" => new VBScrollBar { Orientation = Orientation.Horizontal },
-            "PictureBox" => new VBPictureBox(),
-            "Timer" => new VBTimer(),
-            "Image" => new VBImage(),
-            "UpDown" => new VBUpDown(),
-            _ => throw new ArgumentOutOfRangeException(nameof(control))
-        };
-        context.AllocVariable(rootEnv, "ctl", new Vb6Value(instance));
-        await Run($"""
-            {setup}
-            Dim o As Object
-            Set o = ctl
-            On Error Resume Next
-            {statement} = o
-            Debug.Print Err.Number
-            """);
-        AssertDebugLog([new Vb6Value(error)]);
+        await CheckControl(statement, CreateControl(control), lateBound: true, setup, error);
     }
 
     // The five controls also measured early-bound (oracle PR #7716).
@@ -284,23 +257,142 @@ public class ClockStatementTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(error)]);
     }
 
-    // Not measured, though each derives from a control that was (#7696).
-    [Theory]
-    [InlineData("Date", "Drive")]
-    [InlineData("Time", "Dir")]
-    [InlineData("Date", "File")]
-    public async Task FileSystemListStillRefuses(string statement, string control)
+    // VB6 SP6 native and p-code, 2026-12-22 and 2026-12-23: https://github.com/hexide-io/HexIDE/issues/7696.
+    // The file lists and VScrollBar are also in docs/vb6-fidelity-oracle/the-date-and-time-statements.md (PR #7837).
+    public static IEnumerable<object[]> ControlRows()
     {
-        var files = new VbFiles();
-        Control instance = control switch
+        foreach (var statement in new[] { "Date", "Time" })
+            foreach (var lateBound in new[] { false, true })
+                foreach (var control in new[] { "HScrollBar", "VScrollBar", "ListBox", "OptionButton", "CommandButton",
+                    "Frame", "ComboBox", "Image", "PictureBox", "CheckBox", "Timer", "Shape", "Line" })
+                    yield return [statement, control, lateBound];
+    }
+
+    [Theory]
+    [MemberData(nameof(ControlRows))]
+    public async Task NewControlDefaultRaises13(string statement, string control, bool lateBound)
+    {
+        await CheckControl(statement, CreateControl(control), lateBound, "", 13);
+    }
+
+    // Text that converts is 70, so the control's default is read, by name too.
+    [Theory]
+    [InlineData("Date", "Frame", "Caption")]
+    [InlineData("Time", "Frame", "Caption")]
+    [InlineData("Date", "ComboBox", "Text")]
+    [InlineData("Time", "ComboBox", "Text")]
+    public async Task EarlyBoundControlWithConvertibleTextRaises70(string statement, string control, string property)
+    {
+        await CheckControl(statement, CreateControl(control), lateBound: false, $"ctl.{property} = CStr(Date)", 70);
+    }
+
+    [Theory]
+    [InlineData("Date")]
+    [InlineData("Time")]
+    public async Task EarlyBoundListBoxWithConvertibleTextRaises70(string statement)
+    {
+        await CheckControl(statement, CreateControl("ListBox"), lateBound: false, "ctl.AddItem CStr(Date)\nctl.ListIndex = 0", 70);
+    }
+
+    // These follow the same rule from their own measured defaults. The clock statements themselves weren't measured with them (#7696).
+    [Theory]
+    [InlineData("Date", "Slider", 13)]
+    [InlineData("Time", "FlatScrollBar", 13)]
+    [InlineData("Date", "RichTextBox", 13)]
+    [InlineData("Time", "MaskEdBox", 13)]
+    [InlineData("Date", "MaskEdBox with a date", 70)]
+    public async Task ActiveXControlIsReadByItsDefault(string statement, string control, long error)
+    {
+        foreach (var lateBound in new[] { false, true })
         {
-            "Drive" => new VBDriveListBox(files),
-            "Dir" => new VBDirListBox(files),
-            _ => new VBFileListBox(files, new Components.ComponentInstance(Components.FileListBoxComponentClass.Instance, "ctl")),
-        };
+            Control instance = control switch
+            {
+                "Slider" => new VBSlider(),
+                "FlatScrollBar" => new VBFlatScrollBar(),
+                "RichTextBox" => new VBRichTextBox(),
+                _ => new VBMaskEdBox(),
+            };
+            debug.Clear();
+            await CheckControl(statement, instance, lateBound, control.EndsWith("date") ? "ctl.Text = CStr(Date)" : "", error);
+        }
+    }
+
+    public static IEnumerable<object[]> FileSystemListRows()
+    {
+        foreach (var statement in new[] { "Date", "Time" })
+            foreach (var lateBound in new[] { false, true })
+                foreach (var control in new[] { "Drive", "Dir", "File" })
+                    yield return [statement, control, lateBound];
+    }
+
+    [Theory]
+    [MemberData(nameof(FileSystemListRows))]
+    public async Task FileSystemListDefaultRaises13(string statement, string control, bool lateBound)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-clock-");
+        try
+        {
+            var files = new VbFiles { ReadFileSystemDrives = () => [new FileSystemDrive('C', directory.FullName)] };
+            files.ChangeDirectory(directory.FullName);
+            Control instance = control switch
+            {
+                "Drive" => new VBDriveListBox(files),
+                "Dir" => new VBDirListBox(files),
+                _ => new VBFileListBox(files, new Components.ComponentInstance(Components.FileListBoxComponentClass.Instance, "ctl")),
+            };
+            await CheckControl(statement, instance, lateBound, "", 13);
+        }
+        finally
+        {
+            directory.Delete();
+        }
+    }
+
+    [Theory]
+    [InlineData("Date")]
+    [InlineData("Time")]
+    public async Task DirectoryListWithoutACurrentFolderKeepsItsReadRefusal(string statement)
+    {
+        context.AllocVariable(rootEnv, "ctl", new Vb6Value(new VBDirListBox(new VbFiles())));
+        var run = () => Run($"On Error Resume Next\n{statement} = ctl");
+        (await run.Should().ThrowAsync<NotImplementedException>())
+            .WithMessage("The filesystem list has no current folder*#164*");
+    }
+
+    private static Control CreateControl(string control) => control switch
+    {
+        "Label" => new VBLabel(),
+        "ComboBox" => new VBComboBox(),
+        "Frame" => new VBFrame(),
+        "DTPicker" => new VBDTPicker(),
+        "MonthView" => new VBMonthView(),
+        "ListBox" => new VBListBox(),
+        "CheckBox" => new VBCheckBox(),
+        "OptionButton" => new VBOptionButton(),
+        "CommandButton" => new VBCommandButton(),
+        "HScrollBar" => new VBScrollBar { Orientation = Orientation.Horizontal },
+        "VScrollBar" => new VBScrollBar { Orientation = Orientation.Vertical },
+        "PictureBox" => new VBPictureBox(),
+        "Timer" => new VBTimer(),
+        "Image" => new VBImage(),
+        "UpDown" => new VBUpDown(),
+        "Shape" => new VBShape(),
+        "Line" => new VBLine(0, 0, 0, 0),
+        _ => throw new ArgumentOutOfRangeException(nameof(control))
+    };
+
+    private async Task CheckControl(string statement, Control instance, bool lateBound, string setup, long error)
+    {
         context.AllocVariable(rootEnv, "ctl", new Vb6Value(instance));
-        var run = () => Run($"Dim o As Object\nSet o = ctl\n{statement} = o");
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Date/Time*#7696*");
+        await Run($"""
+            {setup}
+            Dim o As Object
+            Set o = ctl
+            On Error Resume Next
+            {statement} = {(lateBound ? "o" : "ctl")}
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value(error)]);
     }
 
     // Every property of a removed control is 735, its default included (docs/vb6-fidelity-oracle/controls-add-and-controls-remove.md).
@@ -319,14 +411,31 @@ public class ClockStatementTests : BaseVBTestFixture
         }
     }
 
+    // The zero-argument Sub is in the oracle (PR #7837); the required and Optional arguments were measured in #7696.
     [Theory]
-    [InlineData("Date")]
-    [InlineData("Time")]
-    public async Task SubDefaultStillRefuses(string statement)
+    [InlineData("Date", "ClockValue")]
+    [InlineData("Time", "ClockValue")]
+    [InlineData("Date", "Object")]
+    [InlineData("Time", "Object")]
+    public async Task SubDefaultRequiringAnArgumentRaises449(string statement, string declaredType)
     {
-        var run = () => RunClasses($"Dim c As New ClockValue\n{statement} = c",
-            ("ClockValue", "Public Sub Value(ByVal index As Long)\nAttribute Value.VB_UserMemId = 0\nEnd Sub\n"));
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Date/Time*#7696*");
+        await CheckClassDefault(statement, declaredType, "Sub Value(ByVal index As Long)", "Sub", "", 449, 0);
+    }
+
+    [Theory]
+    [InlineData("Date", "ClockValue", false)]
+    [InlineData("Time", "ClockValue", false)]
+    [InlineData("Date", "Object", false)]
+    [InlineData("Time", "Object", false)]
+    [InlineData("Date", "ClockValue", true)]
+    [InlineData("Time", "ClockValue", true)]
+    [InlineData("Date", "Object", true)]
+    [InlineData("Time", "Object", true)]
+    public async Task SubDefaultRunsOnceBeforeRaising13(string statement, string declaredType, bool optional)
+    {
+        var parameter = optional ? "Optional ByVal index As Long = 7" : "";
+        var body = optional ? "Argument = index" : "";
+        await CheckClassDefault(statement, declaredType, $"Sub Value({parameter})", "Sub", body, 13, 1, optional ? 7 : 0);
     }
 
     [Theory]
@@ -379,34 +488,93 @@ public class ClockStatementTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)varType), new Vb6Value(13L)]);
     }
 
-    [Theory]
-    [InlineData("Date")]
-    [InlineData("Time")]
-    public async Task DefaultRequiringAnArgumentStillRefuses(string statement)
+    // Property Get: oracle PR #7837. Function: https://github.com/hexide-io/HexIDE/issues/7696 (2026-12-23).
+    public static IEnumerable<object[]> DefaultReturningDateRows()
     {
-        var run = () => RunClasses($"Dim c As New ClockValue\n{statement} = c",
-            ("ClockValue", """
-                Public Property Get Value(ByVal index As Long) As Date
-                Attribute Value.VB_UserMemId = 0
-                Value = Date
-                End Property
-                """));
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Date/Time*#7696*");
+        foreach (var statement in new[] { "Date", "Time" })
+            foreach (var declaredType in new[] { "ClockValue", "Object" })
+                foreach (var member in new[] { "Property", "Function" })
+                    yield return [statement, declaredType, member];
     }
 
     [Theory]
+    [MemberData(nameof(DefaultReturningDateRows))]
+    public async Task DefaultRequiringAnArgumentRaises449(string statement, string declaredType, string member)
+    {
+        var declaration = member == "Property" ? "Property Get" : member;
+        await CheckClassDefault(statement, declaredType, $"{declaration} Value(ByVal index As Long) As Date",
+            member, "Value = Date", 449, 0);
+    }
+
+    [Theory]
+    [MemberData(nameof(DefaultReturningDateRows))]
+    public async Task DefaultWithAnOptionalArgumentRunsOnceAndReturnsDate(string statement, string declaredType, string member)
+    {
+        var declaration = member == "Property" ? "Property Get" : member;
+        await CheckClassDefault(statement, declaredType, $"{declaration} Value(Optional ByVal index As Long = 7) As Date",
+            member, "Argument = index\nValue = Date", 70, 1, 7);
+    }
+
+    private async Task CheckClassDefault(string statement, string declaredType, string declaration, string member,
+        string body, long error, long reads, long argument = 0)
+    {
+        await RunClasses($"""
+            Dim c As {declaredType}
+            Dim instance As New ClockValue
+            Set c = instance
+            On Error Resume Next
+            {statement} = c
+            Debug.Print Err.Number
+            Debug.Print instance.Reads
+            Debug.Print instance.Argument
+            """,
+            ("ClockValue", $"""
+                Public Reads As Long
+                Public Argument As Long
+
+                Public {declaration}
+                Attribute Value.VB_UserMemId = 0
+                Reads = Reads + 1
+                {body}
+                End {member}
+                """));
+        AssertDebugLog([new Vb6Value(error), new Vb6Value(reads), new Vb6Value(argument)]);
+    }
+
+    // Whole Type: docs/vb6-fidelity-oracle/the-date-and-time-statements.md, the first #7696 section.
+    [Theory]
     [InlineData("Date")]
     [InlineData("Time")]
-    public async Task WholeTypeStillRefuses(string statement)
+    [InlineData("Date$")]
+    [InlineData("Time$")]
+    public async Task WholeTypeRaisesCompileError(string statement)
     {
         var run = () => Run($"""
             Private Type ClockValue
                 Day As Long
             End Type
             Dim v As ClockValue
+            On Error Resume Next
             {statement} = v
             """);
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Date/Time*#7696*");
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage(
+            "*Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions");
+    }
+
+    [Fact]
+    public async Task DateFieldOfATypeRaises70()
+    {
+        await Run("""
+            Private Type ClockValue
+                d As Date
+            End Type
+            Dim u As ClockValue
+            u.d = Date
+            On Error Resume Next
+            Date = u.d
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([new Vb6Value(70L)]);
     }
 
     [Theory]
