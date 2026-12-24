@@ -25,7 +25,7 @@ So a state set before the form is shown, in code or in the file, is the state it
 in it. Bare and qualified reads use the same getter. Resize comes from the window's size changing, except on minimizing:
 that state transition raises Resize explicitly because Avalonia's Windows backend does not report a client resize.
 Duplicate resize notifications while minimized are suppressed. [#8008](https://github.com/hexide-io/HexIDE/issues/8008)
-applies the minimized geometry to property reads on shown ordinary forms in a fixed ScaleMode. What a form hidden
+gives a program the minimized size on shown ordinary forms in a fixed ScaleMode. What a form hidden
 after being shown reads remains unmeasured.
 
 ### A person's maximize, restore, minimize and border drag (2026-10-27, #2389)

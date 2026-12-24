@@ -72,24 +72,24 @@ public class WindowStateTests
         }
     }
 
-    // #8008: a-forms-resize-activate-and-deactivate.md (minimised, maximised and restored), a-forms-move.md
-    // (Move on a minimized or maximized form), and a-forms-windowstate.md (#2389, caption button).
+    // #8008: a-forms-resize-activate-and-deactivate.md (minimised, maximised and restored) and a-forms-windowstate.md
+    // (#2389, caption button). Left and Top come from the window itself, which stays where it is without a real desktop.
     [AvaloniaTheory]
     [InlineData(false, false, false, 1.0)]
     [InlineData(true, false, false, 1.0)]
     [InlineData(false, true, false, 1.0)]
     [InlineData(true, true, false, 1.5)]
     [InlineData(false, false, true, 1.0)]
-    public void Shown_forms_read_the_minimized_bounds_and_restore_their_original_geometry(
+    public void A_shown_form_reads_the_minimized_size_and_its_own_again_once_restored(
         bool menu, bool native, bool pixels, double scaling)
     {
         var geometry = """
             Public Sub ReadGeometry(ByVal phase As String)
                 Dim late As Object
                 Set late = Me
-                Debug.Print phase & "|" & WindowState & "|" & Me.Width & "|" & Me.Height & "|" & Me.ScaleWidth & "|" & Me.ScaleHeight & "|" & Me.Left & "|" & Me.Top
-                Debug.Print "named|" & Form1.Width & "|" & Form1.Height & "|" & Form1.ScaleWidth & "|" & Form1.ScaleHeight & "|" & Form1.Left & "|" & Form1.Top
-                Debug.Print "object|" & late.Width & "|" & late.Height & "|" & late.ScaleWidth & "|" & late.ScaleHeight & "|" & late.Left & "|" & late.Top
+                Debug.Print phase & "|" & WindowState & "|" & Me.Width & "|" & Me.Height & "|" & Me.ScaleWidth & "|" & Me.ScaleHeight
+                Debug.Print "named|" & Form1.Width & "|" & Form1.Height & "|" & Form1.ScaleWidth & "|" & Form1.ScaleHeight
+                Debug.Print "object|" & late.Width & "|" & late.Height & "|" & late.ScaleWidth & "|" & late.ScaleHeight
             End Sub
             Private Sub Form_Resize()
                 ReadGeometry "resize"
@@ -119,15 +119,15 @@ public class WindowStateTests
             printed.Clear();
             window.ExecuteSub("ReadGeometry", [new("read")]);
 
-            printed[0].Should().StartWith("read|0|6000|3585|").And.EndWith("|1200|900");
+            printed[0].Should().StartWith("read|0|6000|3585|");
             var normal = printed[0]["read|0|".Length..];
             if (!menu)
-                normal.Should().Be(pixels ? "6000|3585|384|200|1200|900" : "6000|3585|5760|3000|1200|900");
+                normal.Should().Be(pixels ? "6000|3585|384|200" : "6000|3585|5760|3000");
             printed.Should().Equal("read|0|" + normal, "named|" + normal, "object|" + normal);
             printed.Clear();
 
             ChangeState(WindowState.Minimized, "Minimize");
-            const string minimized = "2400|420|0|0|-480000|-480000";
+            const string minimized = "2400|420|0|0";
             printed.Should().Equal(
                 "resize|1|" + minimized, "named|" + minimized, "object|" + minimized,
                 "read|1|" + minimized, "named|" + minimized, "object|" + minimized);

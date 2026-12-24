@@ -4997,14 +4997,13 @@ Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes S
 #### Scenario: A shown ordinary form minimizes and restores
 
 - **WHEN** code or the window system minimizes a shown ordinary form in a fixed ScaleMode
-- **THEN** the form SHALL raise one Resize in state 1, with Width and Height of 2400 and 420 twips, Left and Top of
-  -480000 twips each, and ScaleWidth and ScaleHeight both 0
+- **THEN** the form SHALL raise one Resize in state 1, with Width and Height of 2400 and 420 twips, and ScaleWidth and
+  ScaleHeight both 0
 - **AND** property reads SHALL continue to return those values while the form is shown, minimized and in a fixed ScaleMode
-- **AND** restoring to state 0 SHALL return all six properties to their former values during Resize and afterwards
+- **AND** restoring to state 0 SHALL return all four properties to their former values during Resize and afterwards
 - **AND** the minimized readings SHALL leave the client dimensions used for layout intact
 
-The [size](../../../docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6)
-and [position](../../../docs/vb6-fidelity-oracle/a-forms-move.md#a-forms-move-2026-10-26-1569) come from VB6 SP6.
+The [sizes](../../../docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6) were measured with VB6 SP6.
 User scales, MDI forms and hidden minimized forms keep their previous readings under [#8008](https://github.com/hexide-io/HexIDE/issues/8008).
 
 #### Scenario: A pixel-saved UserControl

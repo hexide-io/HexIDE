@@ -50,9 +50,10 @@ internal static class ControlPositions
                                   || ReferenceEquals(property, VBProperties.TopProperty)))
             throw new VBRunTimeException(new VBStandardError(VBStandardError.PropertyGetCantBeExecutedAtRunTime.ErrNo,
                 $"'{property.Name}' property cannot be read at run time"));
-        // #8008: minimized bounds are a program reading. The window keeps the geometry used for layout.
-        if (control is Window minimized && ReadsMinimizedGeometry(minimized))
-            return new Vb6Value(!IsSize(property) ? -480000f : IsVertical(property) ? 420f : 2400f);
+        // #8008: the minimized size is only what a program reads. The window keeps the size its layout uses. Left and Top need
+        // nothing, since the window itself moves off the desktop.
+        if (IsSize(property) && control is Window minimized && ReadsMinimizedSize(minimized))
+            return new Vb6Value(IsVertical(property) ? 420f : 2400f);
         // A form's own Width and Height are its outer size, its frame included (#1072).
         if (control is Window form && IsSize(property))
             return new Vb6Value((float)FormFrame.Read(form, IsVertical(property)));
@@ -251,7 +252,7 @@ internal static class ControlPositions
     /// </summary>
     public static Vb6Value ScaleSize(Window form, bool vertical)
     {
-        if (ReadsMinimizedGeometry(form))
+        if (ReadsMinimizedSize(form))
             return new Vb6Value(0f);
         if (RuntimeScale.Of(form) is { } scale)
             return new Vb6Value((float)scale.Size(vertical));
@@ -261,7 +262,7 @@ internal static class ControlPositions
         return new Vb6Value((float)(ClientPixels(form, vertical) * VBScaleModeExtensions.PixelToTwips / TwipsPerUnit(mode, vertical, what)));
     }
 
-    private static bool ReadsMinimizedGeometry(Window form) =>
+    private static bool ReadsMinimizedSize(Window form) =>
         form is VBFormRuntime { IsVisible: true, WindowState: WindowState.Minimized, Context.IsMdiForm: false }
         && RuntimeScale.Of(form)?.CurrentMode is >= VBScaleMode.Twip and <= VBScaleMode.Centimiter;
 
