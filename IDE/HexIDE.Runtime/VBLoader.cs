@@ -17,6 +17,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using HexIDE.Imaging;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Runtime.BuiltinControls;
@@ -46,7 +47,16 @@ public class VBLoader
         IBasicStandardLibrary? standardLibrary = null,
         VbObject? form = null,
         VBProgram? program = null,
-        VBWindowContext? windowContext = null)
+        VBWindowContext? windowContext = null) =>
+        SpawnComponents(element, executionContext, environment, standardLibrary, form, program, windowContext, PictureLimits.Run);
+
+    internal static Control SpawnComponentsForPreview(FormDefinition element, ModuleExecutionContext executionContext,
+        ExecutionEnvironment environment, IBasicStandardLibrary standardLibrary) =>
+        SpawnComponents(element, executionContext, environment, standardLibrary, null, null, null, PictureLimits.Preview);
+
+    private static Control SpawnComponents(FormDefinition element, ModuleExecutionContext executionContext,
+        ExecutionEnvironment environment, IBasicStandardLibrary? standardLibrary, VbObject? form, VBProgram? program,
+        VBWindowContext? windowContext, long pictureLimit)
     {
         if (windowContext is not null)
         {
@@ -82,7 +92,8 @@ public class VBLoader
         if (rdcoreAdditions)
             VBProps.SetRDCoreAdditions(canvas, true);
         // And the run's picture limit, looser than the designer's, since the person chose to run this code (#5461).
-        VBProps.SetPictureLimit(canvas, HexIDE.Imaging.PictureLimits.Run);
+        // Preview Form uses the designer's limit.
+        VBProps.SetPictureLimit(canvas, pictureLimit);
         // The form's ScaleMode is the unit its controls' positions are read and written in (#933). The .frm holds them
         // in twips whatever it is.
         VBProps.SetScaleMode(canvas, (VBScaleMode)(element.Scale?.Mode ?? (int)VBScaleMode.Twip));

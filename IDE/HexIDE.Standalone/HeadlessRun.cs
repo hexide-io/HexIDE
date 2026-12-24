@@ -52,7 +52,7 @@ internal static class HeadlessRun
         if (!project.StartsAtSubMain)
             return project.StartupFormName is { Length: > 0 } startup && !startup.Equals("(None)", StringComparison.OrdinalIgnoreCase)
                 ? Report(4, $"window: startup form {startup}")
-                : Report(2, $"compile: {BasicInterpreter.NoStartupObject}");
+                : Report(new VBCompileErrorException(BasicInterpreter.NoStartupObject));
 
         try
         {
@@ -135,12 +135,17 @@ internal static class HeadlessRun
         return exitCode;
     }
 
-    private static int Report(Exception error) => error switch
+    // What stopped the program, then where, on a line of its own (#6609).
+    private static int Report(Exception error)
     {
-        VBRunTimeException runtime => Report(1, FormattableString.Invariant($"run-time {runtime.Error.ErrNo}: {runtime.Error.Description}")),
-        VBCompileErrorException compile => Report(2, $"compile: {WithoutHeading(compile.Message)}"),
-        _ => Report(5, $"internal: {error.GetType().Name}: {error.Message}")
-    };
+        var exitCode = error switch
+        {
+            VBRunTimeException runtime => Report(1, FormattableString.Invariant($"run-time {runtime.Error.ErrNo}: {runtime.Error.Description}")),
+            VBCompileErrorException compile => Report(2, $"compile: {WithoutHeading(compile.Message)}"),
+            _ => Report(5, $"internal: {error.GetType().Name}: {error.Message}")
+        };
+        return Report(exitCode, "at: " + ErrorPlace.Describe(error));
+    }
 
     // A compile error's message starts with the heading VB6's box shows; the line keeps what follows it, when it's there.
     private static string WithoutHeading(string message)

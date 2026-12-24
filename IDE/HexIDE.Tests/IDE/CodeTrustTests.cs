@@ -397,6 +397,26 @@ public class CodeTrustTests : IDisposable
         reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
     }
 
+    // The prompt lists them all. A reply that did too would be thousands of names long for a big project (#8048).
+    [Theory]
+    [InlineData(5, "(M1.bas, marked as downloaded, M2.bas, marked as downloaded, M3.bas, marked as downloaded, "
+        + "M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    [InlineData(1000, "(1000 files, all listed in the prompt; the first 5 are M1.bas, marked as downloaded, M2.bas, marked as downloaded, "
+        + "M3.bas, marked as downloaded, M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    public void Automation_is_given_the_first_few_of_many_files_and_how_many_there_are(int count, string named)
+    {
+        var files = Enumerable.Range(1, count)
+            .Select(n => new UntrustedFile(Path.Combine(directory, $"M{n}.bas"), CodeOrigin.Downloaded)).ToList();
+
+        foreach (var reply in new[]
+                 {
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToRunReply(files),
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToResumeReply(files),
+                     HexIDE.Desktop.Server.MakeReply.AskingTrust(files),
+                 })
+            reply.Should().Contain(named).And.NotContain("M6.bas");
+    }
+
     [Fact]
     public void A_resume_held_by_the_question_is_told_so_and_not_how_to_answer_it()
     {

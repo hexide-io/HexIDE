@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
 
@@ -172,7 +173,7 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
         return null;
     }
 
-    internal void Apply(VBSSTab tab, bool forDesigner = false)
+    internal void Apply(VBSSTab tab, ComponentInstance instance, bool forDesigner = false)
     {
         // Set counts and orientation before placing children: loading trusts the saved positions.
         tab.Tabs = Number("Tabs", 3);
@@ -191,9 +192,45 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
                 throw new NotImplementedException("SSTab saved caption conversion is not measured");
             tab.Caption(i, caption);
         }
+        // #7566 measured saved bitmaps in Style 0. Empty and broken records keep the tab's empty picture.
+        if (tab.VbStyle == 0)
+            ApplyPictures(tab, instance);
         // The designer shows the saved page; ControlEnabled's tab-zero quirk is runtime-only.
         if (forDesigner)
             tab.Tab = Number("Tab", 0);
+    }
+
+    private static void ApplyPictures(VBSSTab tab, ComponentInstance instance)
+    {
+        for (var index = 0; index < tab.Tabs; index++)
+        {
+            var name = $"TabPicture({index})";
+            var raw = instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (raw.Records is not { Count: 1 } records)
+                continue;
+
+            var record = records.Values.Single();
+            if (!PanelPicture.IsPictureRecord(record))
+                continue;
+            var file = record.AsSpan(PanelPicture.PersistenceHeaderLength);
+            // Saved bitmaps are measured. A cursor keeps the existing saved-picture refusal (#6525).
+            if (!file.StartsWith("BM"u8) && file is not [0, 0, 2, 0, ..])
+                continue;
+
+            tab.TabPicture(index, limit => DecodePicture(record, limit));
+        }
+    }
+
+    private static PanelPicture DecodePicture(byte[] record, long limit)
+    {
+        try
+        {
+            return PanelPicture.FromRecord(record, limit);
+        }
+        catch (NotImplementedException refusal)
+        {
+            return new PanelPicture([]) { EmptyHandleMeasured = true, SavedTabDrawRefusal = refusal };
+        }
     }
 
     internal void PlacePages(VBSSTab tab)

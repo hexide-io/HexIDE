@@ -3465,6 +3465,24 @@ NotImplementedException naming #4598. These are #4598's measured VB6 SP6 rows, n
 - **WHEN** an instance created by New is loaded, unloaded and then used through a built-in member
 - **THEN** Load runs again without Initialize, and the instance rejoins Forms
 
+### Requirement: With New holds an ordinary form through the block
+
+`With New Form1` SHALL create a separate instance through the `New` expression path. The With statement
+SHALL release its reference when the block ends and use the same error unwinding as `With New` of a class.
+MDI forms and MDI children SHALL refuse with #7121 pending measurement. The ordinary form's lifetime was
+measured in VB6 SP6, native and p-code ([oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716)).
+
+#### Scenario: The body uses only a Public field
+
+- **WHEN** the body assigns only a Public field of the form
+- **THEN** Initialize runs at entry, Forms.Count stays unchanged, and Terminate runs at End With
+
+#### Scenario: The body loads or shows the form
+
+- **WHEN** the body sets the form's Tag or calls Show
+- **THEN** Load runs, and Forms holds the form after End With
+- **AND** the form remains hidden after the Tag write or visible after Show
+
 ### Requirement: As New on a form creates a separate instance on first use
 
 A local or standard-module variable declared `As New Form2` SHALL create nothing at declaration and
@@ -4963,6 +4981,30 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **AND** with AutoRedraw True no Paint SHALL run
 - **AND** Refresh used as a value and CallByName Refresh SHALL refuse explicitly with #991, pending measurement of their results
 
+#### Scenario: Point and drawing follow the kept picture's bounds
+
+- **WHEN** an ordinary form draws with AutoRedraw True
+- **THEN** it SHALL keep pixels up to the screen size in VB pixels or the current client size where larger, and display the part within the client
+- **AND** a shrink SHALL preserve kept marks for later growth
+- **WHEN** a PictureBox draws with AutoRedraw True
+- **THEN** it SHALL keep its largest client width and height since the picture was first kept, and discard marks past that extent
+- **AND** Cls and Picture assignment SHALL preserve that extent
+- **WHEN** Point reads either kept picture
+- **THEN** it SHALL round to the nearest pixel, half to even, and return Long -1 outside that extent
+- **WHEN** Cls runs or BackColor changes while either picture is kept
+- **THEN** it SHALL paint the whole kept surface with the background colour, including the part outside the client
+- **AND** a PictureBox's BackColor SHALL do so at every assignment, the colour it already has included, with AutoRedraw on or off
+- **AND** an ordinary form's BackColor SHALL wipe its drawing when the colour changes, with AutoRedraw on or off, and keep it when it doesn't
+- **AND** a PictureBox's Picture SHALL show again where Cls or BackColor wiped the drawing over it
+- **AND** neither SHALL raise Paint, and BackColor SHALL leave the current position as it was
+- **AND** drawing beyond the client SHALL keep the current hDC valid until the client changes size or another existing retirement rule applies
+
+The [drawing oracle](../../../docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md#where-point-reads--1)
+and [#7862](https://github.com/hexide-io/HexIDE/issues/7862) record the edge and resize measurements. The clear
+outside the client is inferred from the points measured after growth. BackColor over existing marks was
+measured on 2026-12-23, on a form and a PictureBox, each with AutoRedraw on and off.
+The effect of Cls or Picture assignment on the retained extent of a shrunken PictureBox was also unmeasured.
+
 #### Scenario: Paint follows measured visibility and growth changes
 - **WHEN** a form first shows
 - **THEN** Resize SHALL run once synchronously, followed by posted Activate, form Paint and visible PictureBox Paint
@@ -5017,7 +5059,6 @@ The conflicting AutoRedraw-toggle Paint sequences and Cls's effect on each layer
 - **WHEN** PSet or Line receives a coordinate that overflows a Long in twips
 - **THEN** error 6 is raised without changing either current coordinate
 - **AND** Point returns Long -1 at the two measured outside points, but raises 6 for Point(1E+30, 0)
-- **AND** no additional VB6 backing-store boundary is asserted beyond the measured row outside the client area
 
 ### Requirement: Date and Time statements convert before denying clock changes
 
@@ -5415,8 +5456,25 @@ and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show
 The fitted cascade wraps and applies to other saved
 `Client` values by design. Pointer activation and the minimize and restore buttons use the same transitions as the
 corresponding statements. A child with a saved `StartUpPosition`, `Left` or `Top` line SHALL refuse with #5313 before
-Initialize. Maximizing or showing a child modally, assigning its `Left`, `Top`, `Width` or
-`Height`, calling `Move` or `Arrange`, and a child's cancellation of a parent unload SHALL refuse with #5313.
+Initialize. Maximizing or showing a child modally, calling `Arrange`, and a child's cancellation of a parent unload
+SHALL refuse with #5313.
+
+#### Scenario: Set the bounds of an MDI child
+
+- **WHEN** a program assigns an MDI child's `Left`, `Top`, `Width` or `Height`, or calls `Move`
+- **THEN** the bounds SHALL use whole twips relative to the workspace, with a minimum outer size of 2040 by 585 twips for a sizable child, 630 by 585 for a sizable tool window and none for the other border styles
+- **AND** the outer bounds SHALL read back in twips, with `ScaleWidth` and `ScaleHeight` derived from the whole-pixel extent less the frame
+- **AND** a size that changes in whole pixels SHALL raise one child Resize within the statement, including while hidden or in Load, while a smaller change or a position change alone raises none
+- **AND** a shown child outside the workspace by a whole pixel, counted from half of one, SHALL update its scroll bars without raising the parent's Resize or changing activation or stacking
+- **AND** a minimized child SHALL retain its normal bounds and raise error 384 after `Move` checks argument types or a property assignment converts its value
+- **AND** `Move` SHALL validate all arguments before applying any bounds and follow the ordinary form's named-argument rules
+
+#### Scenario: Open an MDI child of each BorderStyle
+
+- **WHEN** an MDI child is shown with a fixed border, or with none
+- **THEN** it SHALL open at its saved client size with a frame of 90 by 435 twips, or of nothing, where a sizable child opens at the size the workspace gives it with a frame of 240 by 585 twips
+
+The bounds, event order and errors come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md#a-childs-place-size-and-state-2026-12-22-make-native-and-p-code-sp6) and [#7839](https://github.com/hexide-io/HexIDE/issues/7839).
 
 #### Scenario: Use a member a plain Form has and an MDI form lacks
 

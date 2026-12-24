@@ -99,3 +99,57 @@ running.
 - the IDE closed while the program is in break mode;
 - more than one form;
 - Yes at the save prompt.
+
+### A program that starts with a form, and an undeclared local (2026-12-23, #8017, #8014, `/make`, native and p-code, SP6)
+
+**The questions.** #1490 above measured a program that ends as `Sub Main` returns. What of one that starts with a form? And does a
+local that was never declared release its object?
+
+**The first probe.** The startup form's `Form_Load` calls a module's Sub, which makes a `Static` object, then one in the module's
+Private variable, then one in its Public variable. `Form_Load` then makes one in the form's Private variable. A Timer runs
+`Unload Me`. Both builds logged the same.
+
+| | The log |
+|---|---|
+| 1 | `Form_Unload` |
+| 2 | the form's Private object, made last |
+| 3 | the module's Public object |
+| 4 | the module's Private object |
+| 5 | the `Static` object, made first |
+| 6 | `Form_Terminate` |
+
+**So the rule is #1490's:** reverse order of creation, and the form after all of them. The form's own variables aren't special.
+
+**The second probe.** `Sub Use()` runs `Set o = New K`, and its caller logs `after`:
+
+| `o` in `Use` | The log |
+|---|---|
+| undeclared | gone, after |
+| `Dim o` | gone, after |
+
+**Seven more programs, for the same rules.** In each, `K`'s `Class_Terminate` logs its tag. Both builds logged the same.
+
+| When | VB6's order |
+|---|---|
+| a Sub ends, its undeclared `a` and `b` each holding an object | `a`, `b` |
+| undeclared `u1`, `u2`, and `Dim d1, d2 As K`, set in the order u1, d1, u2, d2 | `u2`, `d1`, `d2`, `u1` |
+| a Sub with an undeclared object left by `Exit Sub`, or by an error its caller handles | gone before the caller's next statement |
+| `Takes u`, `u` undeclared, set in the callee | at the end of the Sub that calls `Takes` |
+| `w = v`, `v` an array of two objects and `w` undeclared; or an undeclared Collection of two | the first item, then the second, at the Sub's end |
+| `Set u = Nothing`, `u = 5`, or another object set over it | at once |
+| an undeclared object in `Sub Main` | after `Main`'s last statement |
+| an object that refers to itself | as the program ends |
+| `Unload held`, then `Set held = Nothing`, `held` a `New Form2`, the program still running | `Form_Unload`, `Form_Terminate`, then the form's Private object |
+| a form-started program ends: a Public variable, a `Static`, a Private, `arr(1)`, `arr(0)`, a Collection's two items and an `As New`, made in that order | `Form_Unload`, then those in reverse, the second Collection item before the first, then `Form_Terminate` |
+| the same with two forms, both unloaded | every class object, whichever form holds it, then `Form1_Terminate`, `Form2_Terminate` |
+| `Sub Main` shows a form and returns; the form unloads later | `Main`'s own local as it returns, the rest as above |
+| that ending, where `Class_Terminate` reads the module's Public variable | it still holds its object, even after that object's own `Class_Terminate` has run |
+| `End` in a Timer | nothing |
+
+- **The forms come last only at the program's end.** A form released while the program runs terminates before what it holds.
+- **The second row resisted explanation.** Two undeclared variables alone go in order. With declared ones between them, the later went
+  first. No rule here would predict that.
+
+HexIDE released nothing held by an undeclared variable, in any of these rows but the reassigned ones ([#8014](https://github.com/hexide-io/HexIDE/issues/8014)). When a program
+that starts with a form ended, it left the modules' objects without a `Class_Terminate`, and it terminated a form's own objects after
+`Form_Terminate` ([#8017](https://github.com/hexide-io/HexIDE/issues/8017)).
