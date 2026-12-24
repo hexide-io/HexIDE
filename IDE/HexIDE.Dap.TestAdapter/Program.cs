@@ -12,7 +12,15 @@ public static class Program
         var mode = args[0];
         var startRunning = mode == "start-running";
         var startEnded = mode == "start-ended";
+        // Asked for its threads, each writes a lot of output, says the program has ended, and then refuses the request or closes
+        // without answering it. The last refuses it while the program runs (#7683).
+        var endAtThreads = mode is "start-end-refuse-threads" or "start-end-close" ? mode : null;
+        var refuseThreads = mode == "start-refuse-threads";
+        startRunning |= refuseThreads || endAtThreads is not null;
         if (startRunning || startEnded) mode = "session";
+        // Refuses the launch and says the program has ended, in one write (#7683).
+        var endWithRefusal = mode.StartsWith("launch-refuse-end-", StringComparison.Ordinal);
+        if (endWithRefusal) mode = "launch-refuse-" + mode["launch-refuse-end-".Length..];
         // Started as an engine's adapter is, with `--dap --workspace <dir>`, the fixture takes its mode from the environment.
         if (mode == "--dap") mode = Environment.GetEnvironmentVariable("HEXIDE_DAP_FIXTURE_MODE") ?? mode;
         var holdStartupThreads = mode.EndsWith("-startup", StringComparison.Ordinal);
@@ -84,7 +92,8 @@ public static class Program
                 if (command == mode["launch-refuse-".Length..])
                 {
                     await Send(new { seq = 4, type = "response", request_seq = heldLaunch,
-                        command = "launch", success = false, message = "fixture launch refusal" });
+                        command = "launch", success = false, message = "fixture launch refusal" },
+                        endWithRefusal ? new { seq = 5, type = "event", @event = "terminated" } : null);
                     continue; // The refused adapter never answers this configuration request.
                 }
                 object reply = command == "initialize"
@@ -288,6 +297,19 @@ public static class Program
                     for (var i = 0; i < 10_000; i++)
                         await Send(new { seq = 100 + i, type = "event", @event = "output", body = new { output = $"line {i}\n" } });
                 }
+                if (command == "threads" && (refuseThreads || endAtThreads is not null))
+                {
+                    if (endAtThreads is not null)
+                    {
+                        for (var i = 0; i < 500; i++)
+                            await Send(new { seq = 100 + i, type = "event", @event = "output", body = new { output = $"line {i}\n" } });
+                        await Send(new { seq = 4, type = "event", @event = "terminated" });
+                        if (endAtThreads == "start-end-close") return 0;
+                    }
+                    await Send(new { seq = 2, type = "response", request_seq = request.RootElement.GetProperty("seq").GetInt32(), command,
+                        success = false, message = "fixture threads refusal" });
+                    continue;
+                }
                 object reply = command switch
                 {
                     "initialize" => new { supportsConfigurationDoneRequest = true, supportsGotoTargetsRequest = mode.StartsWith("goto", StringComparison.Ordinal) || mode.StartsWith("saved-edits", StringComparison.Ordinal), supportsConditionalBreakpoints = mode is "conditions" or "conditions-running" or "launch-options-all" || mode.StartsWith("cursor", StringComparison.Ordinal) || mode.StartsWith("saved-edits", StringComparison.Ordinal), supportsHitConditionalBreakpoints = mode is "hit-conditions" or "launch-options-all" or "cursor-options", supportsLogPoints = mode is "log-points" or "launch-options-all" or "cursor-options", supportsEvaluateForHovers = mode is "invalidated" or "evaluate" or "evaluate-running" },
@@ -383,13 +405,16 @@ public static class Program
         }).ToArray() }
     });
 
-    private static async Task Send(object value)
+    private static async Task Send(object value, object? next = null)
+    {
+        var output = Console.OpenStandardOutput();
+        await output.WriteAsync(next is null ? Framed(value) : [.. Framed(value), .. Framed(next)]);
+        await output.FlushAsync();
+    }
+
+    private static byte[] Framed(object value)
     {
         var body = JsonSerializer.SerializeToUtf8Bytes(value);
-        var header = Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n");
-        var output = Console.OpenStandardOutput();
-        await output.WriteAsync(header);
-        await output.WriteAsync(body);
-        await output.FlushAsync();
+        return [.. Encoding.ASCII.GetBytes($"Content-Length: {body.Length}\r\n\r\n"), .. body];
     }
 }

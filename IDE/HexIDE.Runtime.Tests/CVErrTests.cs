@@ -1,4 +1,6 @@
 using System.IO;
+using Avalonia.Controls;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -140,38 +142,175 @@ public class CVErrTests : BaseVBTestFixture
         AssertDebugLog([false]);
     }
 
+    // VB6 SP6, native, p-code and IDE: cverr-and-the-error-subtype.md, "The other conversions, and storing one into every type" (#7827).
     [Theory]
     [InlineData("CVDate(e)")]
-    public async Task Unmeasured_conversions_refuse(string expression)
+    public async Task Date_conversion_is_type_mismatch_and_preserves_destination(string expression)
     {
-        var run = () => Run($"""
+        await Run($"""
             Dim e, result
             e = CVErr(5)
+            result = #1/2/2003#
             On Error Resume Next
             result = {expression}
+            Debug.Print Err.Number, Err.Description, result = #1/2/2003#
             """);
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message
-            .Should().Contain("conversion of an Error Variant is unmeasured");
+        AssertDebugLog([new(13L), new("Type mismatch"), new(true)]);
     }
 
     [Theory]
-    [InlineData("Byte")]
-    [InlineData("Integer")]
-    [InlineData("Single")]
-    [InlineData("Double")]
-    [InlineData("Currency")]
-    [InlineData("Boolean")]
-    [InlineData("Date")]
-    public async Task Unmeasured_declared_stores_refuse(string type)
+    [InlineData("Byte", "42")]
+    [InlineData("Integer", "42")]
+    [InlineData("Single", "42!")]
+    [InlineData("Double", "42#")]
+    [InlineData("Currency", "42@")]
+    [InlineData("Boolean", "False")]
+    [InlineData("Boolean", "True")]
+    [InlineData("Date", "#1/2/2003#")]
+    [InlineData("String * 6", "\"before\"")]
+    public async Task Declared_stores_are_type_mismatch_and_preserve_destination(string type, string initial)
     {
-        var run = () => Run($"""
+        await Run($"""
             Dim e, destination As {type}
             e = CVErr(5)
+            destination = {initial}
             On Error Resume Next
             destination = e
+            Debug.Print Err.Number, destination = {initial}
             """);
-        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message
-            .Should().Contain("Assignment of an Error Variant");
+        AssertDebugLog([new(13L), new(true)]);
+    }
+
+    [Fact]
+    public async Task Integer_element_store_resumes_at_the_next_statement()
+    {
+        await Run("""
+            Dim destination(0) As Integer, nextValue As Integer
+            destination(0) = 42
+            On Error Resume Next
+            destination(0) = CVErr(5)
+            nextValue = destination(0) + 1
+            Debug.Print Err.Number, destination(0), nextValue
+            """);
+        AssertDebugLog([new(13L), new(42), new(43)]);
+    }
+
+    [Theory]
+    [InlineData("Integer", "42")]
+    [InlineData("String", "\"before\"")]
+    public async Task Typed_field_store_preserves_the_field(string type, string initial)
+    {
+        await Run($"""
+            Private Type Record
+                field As {type}
+            End Type
+            Dim destination As Record
+            destination.field = {initial}
+            On Error Resume Next
+            destination.field = CVErr(5)
+            Debug.Print Err.Number, destination.field = {initial}
+            """);
+        AssertDebugLog([new(13L), new(true)]);
+    }
+
+    [Theory]
+    [InlineData("Integer")]
+    [InlineData("String")]
+    [InlineData("Double")]
+    [InlineData("Date")]
+    [InlineData("Boolean")]
+    public async Task Typed_byval_argument_raises_before_entering_the_procedure(string type)
+    {
+        await Run($"""
+            Private Function ReadParameter(ByVal value As {type}) As Integer
+                Debug.Print "entered"
+                ReadParameter = 1
+            End Function
+            Dim e, destination As Integer
+            e = CVErr(5)
+            destination = 42
+            On Error Resume Next
+            destination = ReadParameter(e)
+            Debug.Print Err.Number, destination, CStr(e), TypeName(e)
+            """);
+        AssertDebugLog([new(13L), new(42), new("Error 5"), new("Error")]);
+    }
+
+    [Theory]
+    [InlineData("Integer", "42")]
+    [InlineData("Date", "#1/2/2003#")]
+    [InlineData("Boolean", "False")]
+    [InlineData("Boolean", "True")]
+    [InlineData("Currency", "42@")]
+    public async Task Typed_function_result_store_preserves_the_result(string type, string initial)
+    {
+        await Run($"""
+            Private Function ReadResult() As {type}
+                ReadResult = {initial}
+                On Error Resume Next
+                ReadResult = CVErr(5)
+                Debug.Print Err.Number
+            End Function
+            Debug.Print ReadResult() = {initial}
+            """);
+        AssertDebugLog([new(13L), new(true)]);
+    }
+
+    [Theory]
+    [InlineData("destination", "destination")]
+    [InlineData("destination(0)", "destination(0)")]
+    public async Task Variant_stores_keep_the_error_value(string declaration, string target)
+    {
+        await Run($"""
+            Dim {declaration} As Variant
+            {target} = CVErr(5)
+            Debug.Print CStr({target}), TypeName({target}), Err.Number
+            """);
+        AssertDebugLog([new("Error 5"), new("Error"), new(0L)]);
+    }
+
+    [Fact]
+    public async Task Variant_byval_argument_keeps_the_error_value()
+    {
+        await Run("""
+            Private Sub ReadParameter(ByVal value As Variant)
+                Debug.Print CStr(value), TypeName(value), Err.Number
+            End Sub
+            ReadParameter CVErr(5)
+            """);
+        AssertDebugLog([new("Error 5"), new("Error"), new(0L)]);
+    }
+
+    [Theory]
+    [InlineData("Set destination = e", 424L)]
+    [InlineData("destination = e", 91L)]
+    public async Task Object_assignment_keeps_its_own_error(string assignment, long error)
+    {
+        await Run($"""
+            Dim e, destination As Object
+            e = CVErr(5)
+            On Error Resume Next
+            {assignment}
+            Debug.Print Err.Number, destination Is Nothing
+            """);
+        AssertDebugLog([new(error), new(true)]);
+    }
+
+    // #7827, measured: PropertyAssignmentTests has the other properties.
+    [Fact]
+    public async Task Control_left_store_preserves_the_position()
+    {
+        var textBox = new VBTextBox();
+        var canvas = new Canvas();
+        canvas.Children.Add(textBox);
+        context.AllocVariable(rootEnv, "Text1", new Vb6Value(textBox));
+        await Run("""
+            Text1.Left = 120
+            On Error Resume Next
+            Text1.Left = CVErr(5)
+            Debug.Print Err.Number, Text1.Left
+            """);
+        AssertDebugLog([new(13L), new(120f)]);
     }
 
     // Existing measurements: subscripts-bounds-and-a-method-called-from-class_initialize.md.
