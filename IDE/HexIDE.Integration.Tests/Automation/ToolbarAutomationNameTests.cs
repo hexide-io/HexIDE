@@ -126,6 +126,57 @@ public class ToolbarAutomationNameTests
         finally { window.Close(); }
     }
 
+    /// <summary>
+    /// The view holds the focus while a program runs, so that the IDE's shortcuts and menus have something to act through.
+    /// The program's own window takes the keyboard straight away, and a menu borrows it. Neither may end the hold: Open,
+    /// Save and Exit went grey for the rest of the run when the first did (#8293).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("the program's window")]
+    [InlineData("a menu")]
+    public void The_view_goes_on_holding_the_focus_through(string what)
+    {
+        var window = ShowMainView();
+        Window? program = null;
+        try
+        {
+            // The IDE fills its menu bar from a view model, which this setup lacks, so the menu here is one of its own.
+            var view = (MainView)window.Content!;
+            window.Content = null;
+            var item = new MenuItem { Header = "File" };
+            window.Content = new DockPanel { Children = { new Menu { Items = { item } }, view } };
+            window.UpdateLayout();
+            window.Activate();
+            view.HoldFocus();
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(view);
+
+            if (what == "a menu")
+            {
+                item.Focus().Should().BeTrue();
+                Dispatcher.UIThread.RunJobs();
+                view.Focus().Should().BeTrue("the menu gives the focus back as it closes");
+            }
+            else
+            {
+                var box = new TextBox();
+                program = new Window { Content = box };
+                program.Show();
+                program.Activate();
+                box.Focus().Should().BeTrue();
+                Dispatcher.UIThread.RunJobs();
+                window.Activate();
+            }
+            Dispatcher.UIThread.RunJobs();
+
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(view);
+        }
+        finally
+        {
+            program?.Close();
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void No_toolbar_button_takes_the_focus()
     {

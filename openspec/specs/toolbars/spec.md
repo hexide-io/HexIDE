@@ -87,6 +87,11 @@ after Save the caret would be gone from the code. VB6's toolbars never take the 
 - **WHEN** the developer selects a control and clicks Cut
 - **THEN** the control is cut
 
+#### Scenario: Coming back to the IDE while a program runs
+- **GIVEN** a program was started from the form designer with no other document open
+- **WHEN** the developer switches from the program's window to the IDE without clicking in it
+- **THEN** the IDE's shortcuts and menus work, so New Project, Save and Exit are available on the File menu
+
 ### Requirement: Lock Controls SHALL accept an absent focused form
 The Lock Controls toolbar toggle SHALL show unchecked when no form is focused, without logging a binding
 error while traversing the absent form.
