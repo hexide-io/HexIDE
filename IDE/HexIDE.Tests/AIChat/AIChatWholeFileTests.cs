@@ -45,7 +45,17 @@ public class AIChatWholeFileTests : IDisposable
         host.Editor.Returns(editor);
         host.Diagnostics.Returns(diagnostics);
         host.Project.Returns(projects);
-        editor.GetActiveDocument().Returns(new AddinDocument("Form1", @"C:\p\Form1.frm", FormFile, AddinDocumentKind.Form, "Orders"));
+        var form = new AddinDocument("Form1", @"C:\p\Form1.frm", FormFile, AddinDocumentKind.Form, "Orders");
+        editor.GetActiveDocument().Returns(form);
+        editor.TryGetDocument("Form1", "Orders").Returns(new AddinDocumentResult(form));
+    }
+
+    /// <summary>Clicks Apply on a code block, and answers its question with a yes.</summary>
+    private static async Task ApplySayingYes(ChatViewModel chat, string code)
+    {
+        var apply = chat.ApplyToActiveFileAsync(code);
+        chat.Messages.Single(m => m.IsApproval).Approve();
+        await apply;
     }
 
     public void Dispose()
@@ -139,7 +149,7 @@ public class AIChatWholeFileTests : IDisposable
             .Should().ContainSingle().Subject;
 
         part.Content.Should().Be(code);
-        await chat.ApplyToActiveFileAsync(part.Content);
+        await ApplySayingYes(chat, part.Content);
 
         _ = editor.Received(1).TrySetContent("Form1", code, "Orders");
     }
@@ -153,7 +163,7 @@ public class AIChatWholeFileTests : IDisposable
         editor.TrySetContent("Form1", Arg.Any<string>(), "Orders").Returns(new AddinEditResult(false, HeaderRefusal));
         var chat = new ChatViewModel(host, settingsDir);
 
-        await chat.ApplyToActiveFileAsync(FormFile.Replace("Orders", "Sales"));
+        await ApplySayingYes(chat, FormFile.Replace("Orders", "Sales"));
 
         var shown = chat.Messages.Last();
         shown.IsError.Should().BeTrue();
@@ -257,7 +267,7 @@ public class AIChatWholeFileTests : IDisposable
         editor.TrySetContent("Form1", "Option Explicit", "Orders").Returns(new AddinEditResult(true, HeaderKept: true));
         var chat = new ChatViewModel(host, settingsDir);
 
-        await chat.ApplyToActiveFileAsync("Option Explicit");
+        await ApplySayingYes(chat, "Option Explicit");
 
         chat.Messages.Last().IsError.Should().BeFalse();
         chat.Messages.Last().RawContent.Should().Be("Applied to Form1.");
@@ -287,7 +297,7 @@ public class AIChatWholeFileTests : IDisposable
         editor.TrySetContent("Form1", "Option Explicit", "Orders").Returns(new AddinEditResult(false, HeaderRefusal));
         var chat = new ChatViewModel(host, settingsDir) { IsResponding = true };
 
-        await chat.ApplyToActiveFileAsync("Option Explicit");
+        await ApplySayingYes(chat, "Option Explicit");
 
         chat.SessionLog.Should().BeEmpty("the note is held while the assistant is responding");
         chat.FlushHeldNotes();
@@ -298,7 +308,7 @@ public class AIChatWholeFileTests : IDisposable
     public async Task ANoteFromTheIdeIsNotShownAsTheDevelopersOwnMessageWhenTheChatReopens()
     {
         editor.TrySetContent("Form1", "Option Explicit", "Orders").Returns(new AddinEditResult(false, HeaderRefusal));
-        await new ChatViewModel(host, settingsDir).ApplyToActiveFileAsync("Option Explicit");
+        await ApplySayingYes(new ChatViewModel(host, settingsDir), "Option Explicit");
 
         var reopened = new ChatViewModel(host, settingsDir);
 
@@ -317,7 +327,7 @@ public class AIChatWholeFileTests : IDisposable
         editor.TrySetContent(default!, default!, default).ReturnsForAnyArgs(Task.FromException<AddinEditResult>(new InvalidOperationException("boom")));
         var chat = new ChatViewModel(host, settingsDir);
 
-        await chat.ApplyToActiveFileAsync("Option Explicit");
+        await ApplySayingYes(chat, "Option Explicit");
 
         chat.Messages.Last().IsError.Should().BeTrue();
         chat.Messages.Last().RawContent.Should().Contain("boom");

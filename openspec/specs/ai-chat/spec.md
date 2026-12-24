@@ -60,11 +60,28 @@ differently.
 - **WHEN** the developer edits `chat-settings.json` and reopens the existing assistant panel
 - **THEN** the assistant SHALL reload its configuration without an IDE restart and preserve the conversation
 - **AND** if a response is in progress, the reload SHALL wait until that response ends
-- **AND** a missing or malformed file SHALL use the same defaults as at initial construction
+- **AND** a missing file SHALL use the same defaults as at initial construction
 
 #### Scenario: Using a locally-hosted model
 - **WHEN** the configured endpoint is a model server on the developer's own machine
 - **THEN** the assistant works and no conversation content leaves the machine
+
+### Requirement: A settings file that cannot be used SHALL stop a send
+Where `chat-settings.json` is there and cannot be read, is not valid JSON, or holds a value or a name the assistant does
+not know, Send SHALL send nothing, keep the message in the box, and say what is wrong. Taking the defaults instead would
+choose a service the developer may not have meant.
+
+The explanation SHALL give the line, or the unknown name, and SHALL NOT quote the file, which may hold a key. A name that
+starts with `$`, such as `$schema`, SHALL be ignored. With no file at all, the defaults apply.
+
+#### Scenario: A comma is missing
+- **WHEN** a message is sent while the settings file is not valid JSON
+- **THEN** nothing is sent, and the chat names the file and the line, and quotes none of it
+- **AND** once the file is put right, sending again works
+
+#### Scenario: A name is misspelled
+- **WHEN** the file sets `baseurl` where the setting is `baseUrl`
+- **THEN** nothing is sent, and the chat names `baseurl`
 
 ### Requirement: Anthropic endpoints SHALL use the native Messages API
 When the configured base URL host is exactly `api.anthropic.com` (case insensitive), the assistant SHALL
@@ -149,6 +166,10 @@ require a non-whitespace effective API key unless the configured endpoint URL's 
 path. A blocked send SHALL display a localized explanation naming the `HEXIDE_AI_API_KEY` environment
 variable before `apiKey` in `chat-settings.json`, retain the input, and send no request.
 
+#### Scenario: The settings were written after the panel opened
+- **WHEN** `chat-settings.json` is created or changed while the panel is open, and a message is sent
+- **THEN** that message uses the settings as they are now
+
 #### Scenario: No key for the default endpoint
 - **WHEN** Send is invoked without a key in settings or any supported environment variable
 - **THEN** no request is made, no active-file context is read, and the chat explains how to set a key
@@ -165,6 +186,11 @@ variable before `apiKey` in `chat-settings.json`, retain the input, and send no 
 The assistant SHALL accept its credential from the environment in preference to its settings file, and
 where the credential is being read from the settings file it SHALL say so.
 
+`HEXIDE_AI_API_KEY` is the assistant's own variable: it SHALL come first, and is for whichever service is configured.
+`ANTHROPIC_API_KEY` SHALL be used only for `https://api.anthropic.com`, and `OPENAI_API_KEY` only for
+`https://api.openai.com`, each at the usual port and with no user name in the address. A provider's variable is often
+set for another program, and the key in it is that provider's, so it is not the key of any other service.
+
 A credential in a plaintext settings file is a credential that ends up in a backup, a screen share, or a
 support bundle. The environment is not a secret store either, but it is a meaningful improvement and it is
 available today; surfacing which one is in use means the developer can make that choice knowingly rather
@@ -173,6 +199,11 @@ than discovering it later.
 #### Scenario: A credential present in the environment
 - **WHEN** the credential is available from the environment
 - **THEN** it is used in preference to any value in the settings file
+
+#### Scenario: Another provider's variable is set
+- **WHEN** `ANTHROPIC_API_KEY` is set and the configured service is any other
+- **THEN** that key is not used: the key is `HEXIDE_AI_API_KEY`'s or the settings file's, and with neither the chat explains
+  how to set one
 
 #### Scenario: A credential only in the settings file
 - **WHEN** the credential is read from the settings file
@@ -239,6 +270,14 @@ act on, saying what happened converts a dead panel into a fixable problem.
 - **THEN** the failure and its reason appear in the transcript
 - **AND** the panel accepts a new message
 
+#### Scenario: The service answers with a redirect
+- **WHEN** the configured service answers with a redirect
+- **THEN** it is shown as a failure, and nothing is sent to the address it names
+
+#### Scenario: A message that got no answer
+- **WHEN** a request fails before the assistant has answered or used a tool
+- **THEN** the message goes back in the box, and sending it again says it once
+
 ### Requirement: Conversation history SHALL persist and SHALL be bounded
 The assistant SHALL persist its conversation across restarts, and SHALL bound what it sends by summarizing
 older turns rather than sending an unbounded history.
@@ -251,9 +290,45 @@ older part keeps the recent exchange exact, which is the part that is actually b
 - **WHEN** the IDE restarts
 - **THEN** the previous conversation is still there
 
+#### Scenario: Starting a new conversation
+- **WHEN** the developer chooses New
+- **THEN** nothing of the conversation before it is sent or shown again: no message, no summary, no note from the IDE
+- **AND** a response or a summary still on its way is stopped first, and nothing of it lands in the new conversation
+- **AND** the old conversation is kept in a file of its own beside the history file, which the assistant never reads back
+
 #### Scenario: A long conversation
 - **WHEN** the conversation grows past the configured bound
 - **THEN** older turns are replaced by a summary and the recent turns are sent unchanged
+
+### Requirement: A conversation SHALL belong to the service it was held with
+The assistant SHALL record which service a conversation was last held with, and SHALL keep the record with the history. When
+a message would go to another service, the assistant SHALL first start a new conversation, exactly as New does, before
+anything is assembled or summarized to send. The message itself goes into the new conversation.
+
+A service is the scheme, host and port of its address; the model and the path do not make it another. Every loopback
+address, as the parsed URI resolves it, is one service: this machine. A conversation held elsewhere SHALL go on with this
+machine, and is this machine's from then on. A history that names no service, or none the assistant can recognize, SHALL
+count as another service's.
+
+#### Scenario: Changing to another service
+- **WHEN** a message is sent after the settings came to name another service that is not on this machine
+- **THEN** that message starts a new conversation, and the old one is kept as New keeps it
+
+#### Scenario: Changing to a model on this machine and back
+- **WHEN** a conversation held with a remote service goes on with this machine, and then the remote service is set again
+- **THEN** the next message starts a new conversation
+
+#### Scenario: Changing the model
+- **WHEN** only the model changes
+- **THEN** the conversation goes on
+
+#### Scenario: The settings change while a response arrives
+- **WHEN** the settings come to name another service while a response is under way
+- **THEN** the response stays in the conversation, and with the service, it came from
+
+#### Scenario: An address that cannot be used
+- **WHEN** the configured address is refused, because it is malformed or its connection is not secure
+- **THEN** nothing is sent, the message stays in the box, and the conversation is as it was
 
 ### Requirement: Code the assistant produces SHALL be applicable in one step
 Where a reply contains a fenced code block, the panel SHALL offer to apply it to the active document.
@@ -262,9 +337,23 @@ Copying code out of a chat panel and pasting it into an editor that is six inche
 friction that makes a feature not get used. The apply action is subject to the same approval requirement as
 any other modification.
 
+Applying a block replaces the whole of the document's code, and a reply often shows only the procedure it is about. So
+the panel SHALL ask each time, naming the document, whatever the developer has allowed the assistant to do unasked. The
+answer SHALL be for the document the question named, whichever tab is active by then, and only for the text that document
+had when the question was shown.
+
 #### Scenario: A reply containing code
 - **WHEN** a reply contains a fenced code block
 - **THEN** that block is offered for direct application to the active document
+
+#### Scenario: Applying a block asks first
+- **WHEN** the developer applies a block
+- **THEN** the panel asks whether to replace the named document's contents, and writes nothing before a yes
+- **AND** after a no nothing is written, and the assistant is told
+
+#### Scenario: The document changed while the question waited
+- **WHEN** the developer says yes, and the document's text is no longer what it was when the question was shown
+- **THEN** nothing is written and the panel asks again
 
 #### Scenario: Applying a block preserves its ending
 - **WHEN** the developer applies a fenced code block
