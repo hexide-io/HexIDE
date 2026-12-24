@@ -584,6 +584,8 @@
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Ni mogoče preimenovati {0}: obstajajo neshranjene spremembe. Shranite in poskusite znova.",
     "Str.CodeEditor.Msg.RenamedInModules": "Preimenovano v {0} modulih",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "V tej vrstici ni mogoče nastaviti prekinitvene točke",
+    "Str.CodeEditor.Msg.NoWatchExpression": "Izraz za nadzor ni izbran",
+    "Str.CodeEditor.Msg.InvalidWatchExpression": "Izbrani izraz za nadzor ni veljaven",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Vrstica {0} je besedilo samo za branje, ki ga spreminja samo IDE, zato v njej ni mogoče nastaviti prekinitvene točke ali zaznamka.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Vstavi datoteko",
     "Str.CodeEditor.Dialog.RenamePrompt": "Novo ime:",

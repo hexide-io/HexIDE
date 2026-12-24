@@ -106,7 +106,7 @@ public partial class WatchRowViewModel
             PropertyChanged?.Invoke(this, new(nameof(Children)));
             return;
         }
-        Value = ValueText.OneLine(result.Display);
+        Value = ValueText.Of(result);
         TypeName = result.TypeName;
         _children = result.Node.Expand().Select(c => new LocalsVariableNode(c, _localization)).ToList();
         PropertyChanged?.Invoke(this, new(nameof(Children)));

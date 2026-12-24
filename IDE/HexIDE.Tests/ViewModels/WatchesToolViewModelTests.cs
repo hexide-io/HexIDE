@@ -140,12 +140,84 @@ public class WatchesToolViewModelTests
         (HexIDE.Forms.ViewModels.AddWatchDialogViewModel)_windowManager.ReceivedCalls()
             .Last(c => c.GetMethodInfo().Name == "ShowDialog").GetArguments()[0]!;
 
+    // docs/vb6-fidelity-oracle/a-watch-and-its-context.md, "What Quick Watch looks at" (#8481).
+    [AvaloniaTheory]
+    [InlineData(null, "Str.CodeEditor.Msg.NoWatchExpression")]
+    [InlineData("  ", "Str.CodeEditor.Msg.NoWatchExpression")]
+    [InlineData("count +", "Str.CodeEditor.Msg.InvalidWatchExpression")]
+    [InlineData("a = 1\r\nb = 2", "Str.CodeEditor.Msg.InvalidWatchExpression")]
+    public async Task Quick_Watch_says_when_there_is_no_expression(string? expression, string message)
+    {
+        _debug.EvaluateScopedWatchAsync("count +", Arg.Any<string>()).Returns(new DebugEvalResult(false, "Syntax error", "", false,
+            new DebugNode("count +", "Syntax error", "")) { Malformed = true });
+        (await CreateSut().QuickWatch(expression)).Should().BeFalse();
+        await _windowManager.Received(1).MessageBox(message, buttons: HexIDE.IDE.MessageBoxButtons.Ok);
+        await _windowManager.DidNotReceiveWithAnyArgs().ShowDialog(default!);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("n", "3", "Long", "3")]
+    [InlineData("s", "one\r\ntwo", "String", "\"one  two\"")]
+    [InlineData("v", "5", "Variant/String", "\"5\"")]
+    [InlineData("s", "", "String", "\"\"")]
+    public async Task Quick_Watch_shows_the_value_and_Add_watches_it(string expression, string display, string type, string shown)
+    {
+        _debug.GetLocals().Returns(new DebugScope("Module1.Main", []));
+        var node = type.EndsWith("String") ? $"\"{display}\"" : display;
+        _debug.EvaluateScopedWatchAsync(expression, "Module1.Main")
+            .Returns(new DebugEvalResult(true, display, type, false, new DebugNode(expression, node, type)));
+        var sut = CreateSut();
+        HexIDE.Forms.ViewModels.QuickWatchDialogViewModel? box = null;
+        _windowManager.ShowDialog(Arg.Do<HexIDE.IDE.IDialog>(dialog =>
+        {
+            box = (HexIDE.Forms.ViewModels.QuickWatchDialogViewModel)dialog;
+            box.AddCommand.Execute(null);
+        })).Returns(true);
+
+        (await sut.QuickWatch($" {expression} ")).Should().BeTrue();
+
+        box!.Context.Should().Be("Module1.Main");
+        box.Expression.Should().Be(expression);
+        box.Value.Should().Be(shown);
+        var watch = _watchService.Watches.Single();
+        (watch.Expression, watch.Type, watch.Context).Should().Be((expression, WatchType.Expression, "Module1.Main"));
+        sut.SelectedRow!.Watch.Should().BeSameAs(watch);
+        await _debug.Received(1).EvaluateScopedWatchAsync(expression, "Module1.Main");
+    }
+
+    [AvaloniaFact]
+    public async Task Quick_Watch_cancelled_adds_nothing_and_before_a_run_is_out_of_context()
+    {
+        var sut = CreateSut();
+        (await sut.QuickWatch("n")).Should().BeFalse();
+        var box = (HexIDE.Forms.ViewModels.QuickWatchDialogViewModel)_windowManager.ReceivedCalls()
+            .Single(c => c.GetMethodInfo().Name == "ShowDialog").GetArguments()[0]!;
+        box.Value.Should().Be("Str.Tool.Watches.OutOfContext");
+        box.Context.Should().Be("Str.Dialog.AddWatch.AllContext");
+        bool? added = null;
+        box.CloseRequested += result => added = result;
+        box.CancelCommand.Execute(null);
+        added.Should().BeFalse();
+        _watchService.Watches.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("_Quick Watch...", "Quick Watch")]
+    [InlineData("クイックウォッチ(_Q)...", "クイックウォッチ")]
+    [InlineData("مراقبة سريعة...", "مراقبة سريعة")]
+    public void Quick_Watchs_title_is_the_menus_words(string menu, string title)
+    {
+        _localization.GetString("Str.Menu.Debug.QuickWatch").Returns(menu);
+        new HexIDE.Forms.ViewModels.QuickWatchDialogViewModel(_localization, _watchService,
+            new WatchExpression("n", WatchType.Expression, "M"), "M", "1").Title.Should().Be(title);
+    }
+
     [AvaloniaFact]
     public void A_watched_value_takes_one_line()
     {
         _watchService.Add(new WatchExpression("s", WatchType.Expression, "Module1"));
         var sut = CreateSut();
-        sut.Rows[0].Update(OkResult("\"one\r\ntwo\"", "String"));
+        sut.Rows[0].Update(new DebugEvalResult(true, "one\r\ntwo", "String", false, new DebugNode("s", "\"one\r\ntwo\"", "String")));
         sut.Rows[0].Value.Should().Be("\"one  two\"");
     }
 

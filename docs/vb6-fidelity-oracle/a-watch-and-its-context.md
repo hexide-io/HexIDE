@@ -362,3 +362,53 @@ with the arrow keys, then Debug, Add Watch, or Shift+F9.
 
 **Not measured:** a comment line above a procedure, a selection that spans two procedures, an Add Watch with the focus in another window, and
 which column widths VB6 keeps.
+
+## What Quick Watch looks at (2026-12-24, #8481, IDE, SP6)
+
+**The question.** HexIDE's Shift+F9 opened Add Watch with the last word of the selection in it, and no value. What does VB6's take, and
+what does its box show?
+
+**The probe.** SP6's IDE (6.00.9782) on the oracle VM (Windows 10), driven with keys. Each box was read from its own controls. `Main` was
+stopped at a `Stop`, with `c` a new class instance, `s` = `"one" & vbCrLf & "two"`, `v` = 2.5 in a Variant, `p.X` = 7, `n` = 3 and
+`a(2)` = 22. The lines below it were never run. `Fn` adds one to a counter, `hits`, and returns `hits * 10 + k`. The context in every box
+was `PrjQuick.Module1.Main`.
+
+With nothing selected, the `¦` marking the caret:
+
+| The code | Expression | Value |
+|---|---|---|
+| `¦c.Amount = 1` | `c` | blank |
+| `c.Am¦ount = 1` | `Amount` | `<Expression not defined in context>` |
+| `¦a(2) = 1` | `a` | blank |
+| `a(¦2) = 1` | `2` | `2` |
+| `¦s = "word here"` | `s` | `"one`, then `two"` on a line that doesn't show |
+| `s = "wo¦rd here"` | `word` | `<Expression not defined in context>` |
+| `' ¦n zz` | `n` | `3` |
+| `¦p.X = 9` | `p` | blank |
+| `Set ¦c = Nothing` | `c` | blank |
+| `¦For n = 1 To 2` | none | a message: "Selected watch expression invalid" |
+| `v ¦= 4` | none | the same message |
+| `¦Option Explicit`, before the run | none | the same message |
+| `¦Fn = hits * 10 + k`, after the run | `Fn` | `<Out of context>`, with the context `PrjQuick.Module1.Fn` |
+
+With a selection:
+
+| Selected | Expression | Value |
+|---|---|---|
+| `zz`, in a comment | `zz` | `<Expression not defined in context>` |
+| `Fn(2)` | `Fn(2)` | `12` |
+| `Fn(2)` again | `Fn(2)` | `22` |
+| `1 \ 0` | `1 \ 0` | `<Division by zero>` |
+| `n = 5` | `n = 5` | `False` |
+| `p.X = 9` and all of the next line | none | "Selected watch expression invalid" |
+
+**What the rows say:**
+- **It's one word, without what it belongs to.** (discriminating: `Amount`)
+- **The box runs what it's given,** functions included, once for each box. (discriminating: 12, then 22)
+- **Only text that can't be an expression is refused.** A word in a string or a comment is looked up like any other.
+- **A string is shown in quotes.** The Watches window does the same.
+
+**Add is the default button.** Enter closed the box, and the watch was in the Watches window, selected, as `v`, `2.5`, `Variant/Double`,
+`Module1.Main`. **Add Watch's OK opened the Watches window too.** It wasn't showing before either.
+
+**Not measured:** a member behind a `With`, a name with a type character, and whether Add runs a function again.

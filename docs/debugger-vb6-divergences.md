@@ -295,6 +295,15 @@ it is still a leaf labelled Font (#7571; VB6's rows are in D7).
   since its identity genuinely changed.
 - **Status:** **resolved** (P8). Regression-guarded in `LocalsToolViewModelTests`.
 
+### D43. Quick Watch takes a member with what it belongs to
+- **VB6:** with nothing selected, Quick Watch takes the word at the caret alone. With the caret in `Amount` of `c.Amount` its box says
+  `Amount` and `<Expression not defined in context>` ([measured](vb6-fidelity-oracle/a-watch-and-its-context.md#what-quick-watch-looks-at-2026-12-24-8481-ide-sp6)).
+- **HexIDE:** takes `c.Amount`, and `mItems(i).Price` whole for the caret in `Price`. The caret in `c` still gives `c`.
+- **Also:** VB6's box runs a function in the expression, and `Fn(2)` was called once each time. HexIDE's says it doesn't call one, as
+  its watches do. For the caret on a keyword, such as `For`, VB6 says "Selected watch expression invalid". HexIDE's box opens with
+  `<Expression not defined in context>`, since its parser takes the word as a name.
+- **Status:** **by design** ([#8481](https://github.com/hexide-io/HexIDE/issues/8481)).
+
 ### D11. Module-level `Const`s appear under the root as variables
 - **VB6:** the Locals window does not list module-level `Const`s (or `Enum` members).
 - **HexIDE:** a `Const` "is just a slot" in the module env (`StatementExecutor.VisitConstStmt`), and each `Enum`

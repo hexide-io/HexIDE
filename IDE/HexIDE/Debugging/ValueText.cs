@@ -1,4 +1,5 @@
 using System;
+using HexIDE.Runtime.Debugging;
 
 namespace HexIDE.Debugging;
 
@@ -11,6 +12,11 @@ internal static class ValueText
 {
     internal const int LongestRow = 250;
     internal const int LongestTip = 120;
+
+    /// <summary>A watched expression's value. A string has its quotes, as in Locals and as in VB6 (measured, #8481), which
+    /// tell <c>"5"</c> from <c>5</c> and show an empty one.</summary>
+    internal static string Of(DebugEvalResult result)
+        => OneLine(result.Ok && result.TypeName is "String" or "Variant/String" ? result.Node.Value : result.Display);
 
     internal static string OneLine(string value, int longest = LongestRow)
     {

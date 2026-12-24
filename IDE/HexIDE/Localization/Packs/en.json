@@ -621,6 +621,8 @@
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Cannot rename {0}: there are unsaved changes. Save and try again.",
     "Str.CodeEditor.Msg.RenamedInModules": "Renamed in {0} modules",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Breakpoint not allowed on this line",
+    "Str.CodeEditor.Msg.NoWatchExpression": "No watch expression selected",
+    "Str.CodeEditor.Msg.InvalidWatchExpression": "Selected watch expression invalid",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "Line {0} is read-only text, which only the IDE changes, so no breakpoint or bookmark can be set there.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Insert File",
     "Str.CodeEditor.Dialog.RenamePrompt": "New name:",

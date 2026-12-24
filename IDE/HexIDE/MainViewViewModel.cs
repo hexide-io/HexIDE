@@ -2678,29 +2678,24 @@ public partial class MainViewViewModel : ObservableObject
     }
 
     // Debug → Add Watch: open the Add Watch dialog (new, empty). Edit Watch (Ctrl+W): re-open it for the Watches
-    // window's selected row. Quick Watch (Shift+F9): open it pre-filled with the identifier under the caret.
-    public void AddWatch() => Watches.OpenAddWatchDialog().ListenErrors();
+    // window's selected row. Quick Watch (Shift+F9): show what the selection, or the name at the caret, is worth. Adding a
+    // watch from either opens the Watches window, as in VB6 (measured, #8481).
+    public void AddWatch() => ShowWatchesAfter(Watches.OpenAddWatchDialog()).ListenErrors();
     public void EditWatch() => Watches.EditSelected().ListenErrors();
 
     public void QuickWatch()
     {
-        string? expr = documentDockService.ActiveDocument is HexIDE.Forms.ViewModels.CodeEditorViewModel code
-            ? IdentifierAt(code.Document.Text, code.CaretOffset)
+        var expression = documentDockService.ActiveDocument is HexIDE.Forms.ViewModels.CodeEditorViewModel code
+            ? code.SelectionLength > 0 ? code.Document.GetText(code.SelectionStart, code.SelectionLength)
+                : Debugging.WatchedName.At(code.Document.Text, code.CaretOffset)
             : null;
-        Watches.OpenAddWatchDialog(string.IsNullOrWhiteSpace(expr) ? null : expr).ListenErrors();
+        ShowWatchesAfter(Watches.QuickWatch(expression)).ListenErrors();
     }
 
-    // The run of identifier characters (letters / digits / _ / .) surrounding an offset — the word under the caret,
-    // including a simple member access like "obj.Field". Null when the caret isn't on an identifier.
-    private static string? IdentifierAt(string text, int offset)
+    private async Task ShowWatchesAfter(Task<bool> adding)
     {
-        if (string.IsNullOrEmpty(text) || offset < 0 || offset > text.Length)
-            return null;
-        static bool IsIdent(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '.';
-        int start = offset, end = offset;
-        while (start > 0 && IsIdent(text[start - 1])) start--;
-        while (end < text.Length && IsIdent(text[end])) end++;
-        return end > start ? text[start..end] : null;
+        if (await adding)
+            OpenWatchesTool();
     }
 
     // Toggle a breakpoint on the active code editor's caret line (1-based), through the editor so a read-only line

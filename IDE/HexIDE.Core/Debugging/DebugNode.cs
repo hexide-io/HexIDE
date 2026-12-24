@@ -89,4 +89,7 @@ public sealed record DebugEvalResult(bool Ok, string Display, string TypeName, b
     public bool BreaksWhenTrue { get; init; }
 
     public bool UndefinedName { get; init; }
+
+    /// <summary>The text isn't an expression at all, such as <c>count +</c>. Never true with <see cref="Ok"/>.</summary>
+    public bool Malformed { get; init; }
 }

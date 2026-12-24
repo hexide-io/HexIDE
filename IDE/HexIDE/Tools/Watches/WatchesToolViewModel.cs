@@ -206,15 +206,71 @@ public partial class WatchesToolViewModel : Tool
         => (showingExternal ? externalDebugger?.SelectedFrame?.GetProperty("name").GetString() : _debug.GetLocals()?.WatchContext)
             ?? WatchExpression.AllProceduresContext;
 
-    /// <summary>Open the Add Watch dialog (optionally pre-filled — QuickWatch passes the caret/selected expression).</summary>
-    public async Task OpenAddWatchDialog(string? presetExpression = null)
+    /// <summary>Open the Add Watch dialog. True when a watch was added, which is then the selected row.</summary>
+    public async Task<bool> OpenAddWatchDialog(string? presetExpression = null)
     {
         var context = CurrentContext();
         WatchContextModule[] modules = [];
         if (!showingExternal && DialogContextSource is { } source)
             (modules, context) = await source.ReadAsync(context);
-        await _windowManager.ShowDialog(new AddWatchDialogViewModel(
+        return await ShowAdding(new AddWatchDialogViewModel(
             _localization, ActiveService, context, presetExpression, expressionOnly: showingExternal, modules: modules));
+    }
+
+    /// <summary>
+    /// Quick Watch: show what an expression in the code is worth now, and offer to go on watching it. With none, or with text
+    /// that isn't one, it says so (measured, #8481). True when a watch was added, which is then the selected row.
+    /// </summary>
+    public async Task<bool> QuickWatch(string? expression)
+    {
+        expression = expression?.Trim();
+        if (string.IsNullOrEmpty(expression))
+            return await Say("Str.CodeEditor.Msg.NoWatchExpression");
+        var context = CurrentContext();
+        string value;
+        if (showingExternal)
+            value = await ReadExternalAsync(expression);
+        else
+        {
+            if (DialogContextSource is { } source)
+                context = (await source.ReadAsync(context)).Context;
+            var result = await _debug.EvaluateScopedWatchAsync(expression, context);
+            if (result is { Malformed: true } || result is null && expression.AsSpan().ContainsAny('\r', '\n'))
+                return await Say("Str.CodeEditor.Msg.InvalidWatchExpression");
+            value = result is null ? _localization.GetString("Str.Tool.Watches.OutOfContext") : ValueText.Of(result);
+        }
+        var watch = new WatchExpression(expression, WatchType.Expression, context);
+        var shown = context == WatchExpression.AllProceduresContext ? _localization.GetString("Str.Dialog.AddWatch.AllContext")
+            : context == WatchExpression.AllModulesContext ? _localization.GetString("Str.Dialog.AddWatch.AllModules") : context;
+        return await ShowAdding(new QuickWatchDialogViewModel(_localization, ActiveService, watch, shown, value));
+
+        async Task<bool> Say(string message)
+        {
+            await _windowManager.MessageBox(_localization.GetString(message), buttons: MessageBoxButtons.Ok);
+            return false;
+        }
+    }
+
+    private async Task<string> ReadExternalAsync(string expression)
+    {
+        if (externalDebugger is not { CanEvaluate: true, Stop: { } stop, SelectedFrame: { } frame })
+            return _localization.GetString("Str.Tool.Watches.OutOfContext");
+        try
+        {
+            return ValueText.OneLine((await externalDebugger.EvaluateWatchAsync(stop, frame.GetProperty("id").GetInt32(), expression)).Value);
+        }
+        catch (Exception exception) { return ValueText.OneLine(exception.Message); }
+    }
+
+    // VB6 leaves the watch it has just added selected (measured, #8481).
+    private async Task<bool> ShowAdding(IDialog dialog)
+    {
+        var service = ActiveService;
+        var before = service.Watches.Count;
+        if (!await _windowManager.ShowDialog(dialog) || service.Watches.Count == before)
+            return false;
+        SelectedItem = Rows.FirstOrDefault(row => ReferenceEquals(row.Watch, service.Watches[^1]));
+        return true;
     }
 
     /// <summary>Open the Edit Watch dialog for the selected row.</summary>

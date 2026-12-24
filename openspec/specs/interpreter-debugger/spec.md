@@ -318,6 +318,10 @@ Locals is the primary inspection surface, showing what is in scope where executi
 - **THEN** it SHALL be shown on one line, cut to a length that can be read there (measured for Locals and Watches, #8478)
 - **AND** the Immediate window and the automation tools SHALL give it whole
 
+#### Scenario: A watched string
+- **WHEN** a watch's value is a String
+- **THEN** the Watches window SHALL show it in quotes, as Locals does (measured, #8481)
+
 #### Scenario: Expanding a control whose property cannot be read
 - **WHEN** the developer expands a control one of whose listed properties raises when read
 - **THEN** that property is listed with the raised error's own description in angle brackets, and the member's declared
@@ -483,8 +487,17 @@ The debugger SHALL evaluate watched expressions at each break, and SHALL support
 Watches persist an expression across breaks, so the developer does not re-type it, and can turn a value change into a breakpoint.
 
 #### Scenario: Adding a watch
-- **WHEN** the developer chooses Debug ▸ Add Watch, or presses Shift+F9 with the caret on an identifier
-- **THEN** the Add Watch dialog opens, pre-filled with that identifier where one was under the caret
+- **WHEN** the developer chooses Debug ▸ Add Watch and presses OK
+- **THEN** the watch SHALL be added, the Watches window SHALL open if it was closed, and the new watch SHALL be the selected row
+  (measured, #8481)
+
+#### Scenario: Quick Watch
+- **WHEN** the developer presses Shift+F9, or chooses Debug ▸ Quick Watch
+- **THEN** a Quick Watch box SHALL show the expression, its context and its value now, or `<Out of context>` when no program is
+  paused (measured, #8481)
+- **AND** the expression SHALL be the selection, or with none the name the caret is in or beside, with what it's a member of
+- **AND** Add SHALL be the box's default button, and SHALL add the watch as Add Watch's OK does
+- **AND** with no expression, or with text that isn't one, a message SHALL say so and no box SHALL open
 
 #### Scenario: Choosing a watch context
 - **WHEN** the developer adds or edits an interpreter watch

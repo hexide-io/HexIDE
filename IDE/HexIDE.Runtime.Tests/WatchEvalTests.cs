@@ -64,6 +64,9 @@ public class WatchEvalTests : BaseVBTestFixture
             result.Display.Should().Be("Compile error:  Method or data member not found (vbYes)");
             result.Node!.Value.Should().Be(result.Display);
             (await dbg.EvaluateWatchAsync("count +"))!.Display.Should().Be("Syntax error");
+            // What isn't an expression is told apart from a name that isn't in scope, which also reads "Syntax error" (#8481).
+            foreach (var (text, malformed) in new[] { ("count +", true), ("count = 1\ncount = 2", true), ("=", true), ("nowhere", false), ("For", false), ("count", false) })
+                (await dbg.EvaluateWatchAsync(text))!.Malformed.Should().Be(malformed, text);
         }
         finally
         {

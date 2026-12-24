@@ -219,7 +219,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             VB6Parser.ValueStmtContext tree;
             try { tree = interpreter.ParseValueStmt(expr); }
-            catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error"); }
+            catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error") with { Malformed = true }; }
             var evaluator = new ExpressionExecutor(interpreter, currentEnv, currentModule, withTargets);
             var result = await evaluator.EvaluateValue(tree);
             var node = Debugging.DebugInspector.NodeFor(expr, result, interpreter.ExecutionContext);

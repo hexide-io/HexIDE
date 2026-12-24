@@ -765,6 +765,8 @@ HexIDE.Runtime.Debugging.DebugEvalResult.Deconstruct(out bool Ok, out string! Di
 HexIDE.Runtime.Debugging.DebugEvalResult.Display.get -> string!
 HexIDE.Runtime.Debugging.DebugEvalResult.Display.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Equals(HexIDE.Runtime.Debugging.DebugEvalResult? other) -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Malformed.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Malformed.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Node.get -> HexIDE.Runtime.Debugging.DebugNode!
 HexIDE.Runtime.Debugging.DebugEvalResult.Node.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Ok.get -> bool

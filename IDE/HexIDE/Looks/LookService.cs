@@ -57,7 +57,8 @@ internal sealed class LookService(ISettingsService settings, AddinLookService of
         typeof(AddProcedureViewModel), typeof(AddWatchDialogViewModel), typeof(ChooseRunnerViewModel), typeof(ComponentsViewModel),
         typeof(ExportPreviewDialogViewModel), typeof(FileConflictViewModel), typeof(FindReplaceViewModel), typeof(LanguageRevertGateViewModel),
         typeof(MakeProjectGroupViewModel), typeof(NewProjectViewModel), typeof(OptionsViewModel), typeof(PrintScopeViewModel),
-        typeof(PrintSetupViewModel), typeof(ProcedureAttributesViewModel), typeof(ProjectPropertiesViewModel), typeof(RecoveryDialogViewModel),
+        typeof(PrintSetupViewModel), typeof(ProcedureAttributesViewModel), typeof(ProjectPropertiesViewModel), typeof(QuickWatchDialogViewModel),
+        typeof(RecoveryDialogViewModel),
         typeof(ReferencesViewModel), typeof(RuntimeErrorViewModel), typeof(SaveChangesViewModel), typeof(MenuEditorViewModel),
         typeof(MessageBox), typeof(InputBox), typeof(AboutDialog), typeof(FontDialog),
     ];
