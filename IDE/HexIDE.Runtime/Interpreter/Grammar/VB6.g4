@@ -627,7 +627,7 @@ moduleBodyElement
 // controls ----------------------------------
 
 controlProperties
-	: WS? BEGIN WS cp_ControlType WS cp_ControlIdentifier WS? NEWLINE+ cp_Properties+ END NEWLINE*
+	: WS? BEGIN WS cp_ControlType WS cp_ControlIdentifier WS? NEWLINE+ cp_Properties* END NEWLINE*
 	;
 
 cp_Properties
