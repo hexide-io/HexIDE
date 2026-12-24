@@ -48,6 +48,10 @@ public partial class FormEditView : UserControl
         FormContainer.AddHandler(PointerMovedEvent, OnFormPointerMoved);
         FormContainer.AddHandler(PointerReleasedEvent, OnFormPointerReleased);
         FormContainer.AddHandler(DoubleTappedEvent, OnFrameDoubleTapped);
+        FormMenuBar.AddHandler(MenuItem.ClickEvent, OnMenuItemClicked);
+        // An open menu's presses come here through the menu bar. The form would take the pointer for its selection box, and the menu
+        // wouldn't hear the button come up.
+        FormMenuBar.AddHandler(PointerPressedEvent, (_, e) => e.Handled = true);
     }
 
     // The control with the keyboard focus takes it along when it's deleted, cut, or undone, and with nothing focused
@@ -392,6 +396,13 @@ public partial class FormEditView : UserControl
 
         rootVm.RequestControlDoubleClickCode(vm);
         e.Handled = true;
+    }
+
+    // A menu item that opens no menu of its own opens its Click, as in VB6 (#8314).
+    private void OnMenuItemClicked(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is MenuItem { DataContext: ComponentInstanceViewModel { MenuItems.Count: 0 } item } && DataContext is FormEditViewModel form)
+            form.RequestControlDoubleClickCode(item);
     }
 
     // OnFormPressed captures the pointer to the frame, and a double tap is raised on whatever holds the pointer, so the one a

@@ -123,7 +123,10 @@ public partial class ComponentInstanceViewModel : ObservableObject
         else if (propertyClass == VBProperties.VisibleProperty)
             NotifyVisibility();
         else if (propertyClass == VBProperties.CaptionProperty)
+        {
             OnPropertyChanged(nameof(Caption));
+            OnPropertyChanged(nameof(ShownCaption));
+        }
         else if (propertyClass == VBProperties.BackColorProperty)
             OnPropertyChanged(nameof(BackColor));
         else if (propertyClass == VBProperties.ForeColorProperty)
@@ -459,6 +462,15 @@ public partial class ComponentInstanceViewModel : ObservableObject
                                     && (ContainerViewModel?.IsRuntimeVisible ?? true);
 
     public string? Caption => instance.GetPropertyOrDefault(VBProperties.CaptionProperty);
+
+    /// <summary>The caption as it reads, without the <c>&amp;</c> that marks its access key.</summary>
+    public string ShownCaption => VBCaptionText.Shown(Caption ?? "");
+
+    /// <summary>The items under a menu, as the designer draws them.</summary>
+    public IReadOnlyList<ComponentInstanceViewModel> MenuItems =>
+        instance.GetPropertyOrDefault(MenuPropertyNames.SubItemsProperty) is { Count: > 0 } items
+            ? [.. items.Select(item => parentViewModel.AllComponents.FirstOrDefault(vm => vm.Instance == item)).OfType<ComponentInstanceViewModel>()]
+            : [];
 
     public IBrush BackColor =>
         VBColorBrushes.ToBrush(instance.GetPropertyOrDefault(VBProperties.BackColorProperty));

@@ -14,6 +14,19 @@ public partial class PropertiesToolView : UserControl
     public PropertiesToolView()
     {
         InitializeComponent();
+        AlphabeticProperties.AddHandler(TextInputEvent, OnTypedOverRow);
+        CategorizedProperties.AddHandler(TextInputEvent, OnTypedOverRow);
+    }
+
+    // F4, or a click on a property's name, gives its row the keyboard. Typing then edits its value, as in VB6 (#8315). What's typed in a
+    // value's own box stays there.
+    private void OnTypedOverRow(object? sender, TextInputEventArgs e)
+    {
+        if (e.Handled || e.Text is not { Length: > 0 } text || ReferenceEquals(e.Source, this)
+            || e.Source is Visual typed && (typed.FindAncestorOfType<TextBox>(true) is not null || typed.FindAncestorOfType<ComboBox>(true) is not null))
+            return;
+        TypeIntoSelectedProperty(text);
+        e.Handled = true;
     }
 
     private void PropertyGotFocus(object? sender, FocusChangedEventArgs e)
@@ -40,7 +53,9 @@ public partial class PropertiesToolView : UserControl
         }
     }
 
-    private void OnTextInputForProperty(TextInputForPropertyEvent e)
+    private void OnTextInputForProperty(TextInputForPropertyEvent e) => TypeIntoSelectedProperty(e.Text ?? "");
+
+    private void TypeIntoSelectedProperty(string text)
     {
         var listBox = AlphabeticPropertiesTab.IsSelected ? AlphabeticProperties : CategorizedProperties;
 
@@ -67,7 +82,7 @@ public partial class PropertiesToolView : UserControl
             {
                 RoutedEvent = TextBox.TextInputEvent,
                 Source = this,
-                Text = e.Text
+                Text = text
             });
         }
 

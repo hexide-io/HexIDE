@@ -474,6 +474,24 @@ The running form's title bar was observed on Windows in [#6764](https://github.c
 - **WHEN** the form gets its first menu
 - **THEN** the form is drawn taller by the menu bar, the whole button still shows, and `ClientHeight` stays as it was
 
+### Requirement: A form's menus SHALL open and lead to their code in the designer
+The designer SHALL show a form's menus as the running form does: each caption with its marked letter underlined, a rule for `-`, and a menu
+in a menu. A click on an item that opens no menu of its own SHALL open the code window at its `Click`, writing the procedure first if it
+isn't there, as in VB6 (SP6, 2026-12-24, #8314). The underlined letters SHALL only be drawn: Alt with one of them stays the IDE's own.
+
+#### Scenario: Writing a menu item's code
+- **GIVEN** a form with `Exit` in its File menu, and no code for it
+- **WHEN** the developer clicks File on the form, and then Exit
+- **THEN** the code window opens at a new `Private Sub mnuExit_Click()`
+
+### Requirement: Typing in the Properties window SHALL edit the selected property
+With a property's row focused, as F4 or a click on its name leaves it, text typed SHALL go into its value in place of the old one, as in
+VB6 and as typing with the form focused does (#8315).
+
+#### Scenario: F4, and a new caption
+- **WHEN** F4 is pressed with Caption selected, and `New` is typed and Enter pressed
+- **THEN** the caption is `New`
+
 ### Requirement: The designer SHALL support selecting several controls with one as the reference
 The designer SHALL allow more than one control to be selected at once, and SHALL designate exactly one of
 them as the reference for operations that need a target to align or size against. The reference SHALL be
