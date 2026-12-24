@@ -115,18 +115,21 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
+        }
+        if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && (c is VBFlatScrollBar || ControlRefresh.Takes(c)))
+        {
+            if (args.Count != 0)
             {
-                if (args.Count != 0)
-                {
-                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
-                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
-                        throw new VBCompileErrorException(error.Description);
-                    throw new VBRunTimeException(error);
-                }
-                c.InvalidateVisual();
-                return Vb6Value.Nothing;
+                var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                if (receiver is { } typedReceiver && !ExpressionExecutor.IsLateBoundMemberRead(typedReceiver))
+                    throw new VBCompileErrorException(error.Description);
+                throw new VBRunTimeException(error);
             }
+            if (c is VBFlatScrollBar)
+                c.InvalidateVisual();
+            else
+                ControlRefresh.Refresh(c);
+            return Vb6Value.Nothing;
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))

@@ -1545,6 +1545,7 @@ added afterwards.
 - [Complete Word, a bare word, and the selected item (2026-11-19, #3613, design-time, IDE, SP6)](complete-word-a-bare-word-and-the-selected-item.md#complete-word-a-bare-word-and-the-selected-item-2026-11-19-3613-design-time-ide-sp6)
 - [PSet at DrawWidth 9, 11 and 12 (2026-11-19, #4841, SP6)](circles-arcs-sectors-and-thick-pens-pixel-by-pixel.md#pset-at-drawwidth-9-11-and-12-2026-11-19-4841-sp6)
 - [When Paint is raised, on the console (2026-11-21, #991, SP6)](the-drawing-methods-line-pset-circle-cls-and-point.md#when-paint-is-raised-on-the-console-2026-11-21-991-sp6)
+- [Refresh on each control: whose Paint it raises, and when the screen changes (2026-12-24, #8259)](refresh-on-each-control.md)
 - [`Print` with no object, in a standard module and in a class (2026-12-22, #7583, `/make`, native and p-code, SP6)](print-with-no-object-in-a-module.md#print-with-no-object-in-a-standard-module-and-in-a-class-2026-12-22-7583-make-native-and-p-code-sp6)
 - [What a form's saved TabIndexes become when it loads (2026-11-19, #4843, SP6, run time)](the-tabindex-a-new-or-pasted-control-takes.md#what-a-forms-saved-tabindexes-become-when-it-loads-2026-11-19-4843-sp6-run-time)
 - [What a paste names a control, an array element included (2026-12-23, #1480, design-time, IDE, SP6)](the-tabindex-a-new-or-pasted-control-takes.md#what-a-paste-names-a-control-an-array-element-included-2026-12-23-1480-design-time-ide-sp6)
