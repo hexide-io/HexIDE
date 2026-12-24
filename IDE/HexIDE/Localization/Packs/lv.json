@@ -1379,6 +1379,7 @@
     "Str.Addins.DuplicateId": "Nevar ielādēt pievienojumprogrammu: identifikatoru “{0}” jau izmanto pakotnes mape “{1}”.",
     "Str.Addins.FileOutsidePackage": "Nevar ielādēt pievienojumprogrammu: “{0}” neatrodas tās mapē vai ir sasniedzams caur saiti.",
     "Str.Addins.CouldNotBeChecked": "Nevar ielādēt pievienojumprogrammu: to neizdevās pārbaudīt. {0}",
+    "Str.Addins.NoManifest": "Pievienojumprogrammu nevar ielādēt: tās mapē nav faila addin.json.",
     "Str.Addins.FolderElsewhere": "Pievienojumprogrammu nevar ielādēt: tās mape ir saite, kas ved uz citu datoru vai kurai nevar izsekot: {0}",
     "Str.Addins.ReservedAssemblyName": "Nevar ielādēt pievienojumprogrammu: komplekta nosaukums “{0}” ir rezervēts HexIDE pašas komplektiem.",
     "Str.Addins.ReservedId": "Nevar ielādēt pievienojumprogrammu: identifikators “{0}” ir rezervēts HexIDE pašas pievienojumprogrammām.",

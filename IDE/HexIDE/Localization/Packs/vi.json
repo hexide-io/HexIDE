@@ -1330,6 +1330,7 @@
     "Str.Addins.DuplicateId": "Không thể tải phần bổ trợ: ID '{0}' đã được thư mục gói '{1}' sử dụng.",
     "Str.Addins.FileOutsidePackage": "Không thể tải phần bổ trợ: '{0}' không nằm trong thư mục riêng của nó hoặc được truy cập qua một liên kết.",
     "Str.Addins.CouldNotBeChecked": "Không thể tải phần bổ trợ: không thể kiểm tra phần bổ trợ này. {0}",
+    "Str.Addins.NoManifest": "Không thể tải bổ trợ: không có addin.json trong thư mục của nó.",
     "Str.Addins.FolderElsewhere": "Không thể tải bổ trợ: thư mục của nó là một liên kết dẫn đến máy tính khác hoặc không thể đi theo: {0}",
     "Str.Addins.ReservedAssemblyName": "Không thể tải phần bổ trợ: tên assembly '{0}' được dành riêng cho các assembly của chính HexIDE.",
     "Str.Addins.ReservedId": "Không thể tải phần bổ trợ: ID '{0}' được dành riêng cho các phần bổ trợ của chính HexIDE.",

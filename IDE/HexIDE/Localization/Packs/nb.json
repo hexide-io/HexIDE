@@ -1369,6 +1369,7 @@
     "Str.Addins.DuplicateId": "Kan ikke laste inn tillegget: ID-en «{0}» brukes allerede av pakkemappen «{1}».",
     "Str.Addins.FileOutsidePackage": "Kan ikke laste inn tillegget: «{0}» ligger ikke i dets egen mappe eller nås via en kobling.",
     "Str.Addins.CouldNotBeChecked": "Kan ikke laste inn tillegget: Det kunne ikke kontrolleres. {0}",
+    "Str.Addins.NoManifest": "Kan ikke laste inn tillegget: det finnes ingen addin.json i mappen.",
     "Str.Addins.FolderElsewhere": "Kan ikke laste inn tillegget: mappen er en kobling som fører til en annen datamaskin, eller som ikke kan følges: {0}",
     "Str.Addins.ReservedAssemblyName": "Kan ikke laste inn tillegget: samlingsnavnet «{0}» er reservert for HexIDEs egne samlinger.",
     "Str.Addins.ReservedId": "Kan ikke laste inn tillegget: ID-en «{0}» er reservert for HexIDEs egne tillegg.",

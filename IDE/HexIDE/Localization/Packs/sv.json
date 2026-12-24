@@ -1330,6 +1330,7 @@
     "Str.Addins.DuplicateId": "Det går inte att läsa in tillägget: ID:t ”{0}” används redan av paketmappen ”{1}”.",
     "Str.Addins.FileOutsidePackage": "Det går inte att läsa in tillägget: ”{0}” finns inte i dess egen mapp eller nås via en länk.",
     "Str.Addins.CouldNotBeChecked": "Det går inte att läsa in tillägget: det gick inte att kontrollera det. {0}",
+    "Str.Addins.NoManifest": "Det går inte att läsa in tillägget: det finns ingen addin.json i dess mapp.",
     "Str.Addins.FolderElsewhere": "Det går inte att läsa in tillägget: dess mapp är en länk som leder till en annan dator, eller som inte kan följas: {0}",
     "Str.Addins.ReservedAssemblyName": "Det går inte att läsa in tillägget: sammansättningsnamnet ”{0}” är reserverat för HexIDE:s egna sammansättningar.",
     "Str.Addins.ReservedId": "Det går inte att läsa in tillägget: ID:t ”{0}” är reserverat för HexIDE:s egna tillägg.",

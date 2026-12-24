@@ -1340,6 +1340,7 @@
     "Str.Addins.DuplicateId": "Programul de completare nu poate fi încărcat: ID-ul „{0}” este deja utilizat de folderul pachetului „{1}”.",
     "Str.Addins.FileOutsidePackage": "Programul de completare nu poate fi încărcat: „{0}” nu se află în propriul folder sau este accesat printr-o legătură.",
     "Str.Addins.CouldNotBeChecked": "Programul de completare nu poate fi încărcat: nu a putut fi verificat. {0}",
+    "Str.Addins.NoManifest": "Programul de completare nu poate fi încărcat: nu există addin.json în folderul său.",
     "Str.Addins.FolderElsewhere": "Programul de completare nu poate fi încărcat: folderul său este o legătură care duce la alt computer sau care nu poate fi urmată: {0}",
     "Str.Addins.ReservedAssemblyName": "Programul de completare nu poate fi încărcat: numele de asamblare „{0}” este rezervat pentru asamblările proprii HexIDE.",
     "Str.Addins.ReservedId": "Programul de completare nu poate fi încărcat: ID-ul „{0}” este rezervat pentru programele de completare proprii HexIDE.",

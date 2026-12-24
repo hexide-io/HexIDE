@@ -1369,6 +1369,7 @@
     "Str.Addins.DuplicateId": "Kan invoegtoepassing niet laden: id '{0}' wordt al gebruikt door pakketmap '{1}'.",
     "Str.Addins.FileOutsidePackage": "Kan invoegtoepassing niet laden: '{0}' staat niet in de eigen map of wordt via een koppeling bereikt.",
     "Str.Addins.CouldNotBeChecked": "Kan invoegtoepassing niet laden: deze kon niet worden gecontroleerd. {0}",
+    "Str.Addins.NoManifest": "Kan de invoegtoepassing niet laden: er staat geen addin.json in de map.",
     "Str.Addins.FolderElsewhere": "Kan de invoegtoepassing niet laden: de map is een koppeling die naar een andere computer leidt of die niet kan worden gevolgd: {0}",
     "Str.Addins.ReservedAssemblyName": "Kan invoegtoepassing niet laden: assemblynaam '{0}' is gereserveerd voor de eigen assembly's van HexIDE.",
     "Str.Addins.ReservedId": "Kan invoegtoepassing niet laden: id '{0}' is gereserveerd voor de eigen invoegtoepassingen van HexIDE.",

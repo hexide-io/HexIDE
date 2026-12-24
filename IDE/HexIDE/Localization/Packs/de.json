@@ -1403,6 +1403,7 @@
     "Str.Addins.DuplicateId": "Add-In kann nicht geladen werden: Die ID „{0}“ wird bereits vom Paketordner „{1}“ verwendet.",
     "Str.Addins.FileOutsidePackage": "Add-In kann nicht geladen werden: „{0}“ liegt nicht in seinem eigenen Ordner oder wird über eine Verknüpfung erreicht.",
     "Str.Addins.CouldNotBeChecked": "Add-In kann nicht geladen werden: Es konnte nicht überprüft werden. {0}",
+    "Str.Addins.NoManifest": "Das Add-In kann nicht geladen werden: In seinem Ordner gibt es keine addin.json.",
     "Str.Addins.FolderElsewhere": "Das Add-In kann nicht geladen werden: Sein Ordner ist ein Link, der zu einem anderen Computer führt oder dem nicht gefolgt werden kann: {0}",
     "Str.Addins.ReservedAssemblyName": "Add-In kann nicht geladen werden: Der Assemblyname „{0}“ ist für die eigenen Assemblys von HexIDE reserviert.",
     "Str.Addins.ReservedId": "Add-In kann nicht geladen werden: Die ID „{0}“ ist für die eigenen Add-Ins von HexIDE reserviert.",

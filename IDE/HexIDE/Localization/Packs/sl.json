@@ -1375,6 +1375,7 @@
     "Str.Addins.DuplicateId": "Dodatka ni mogoče naložiti: identifikator »{0}« že uporablja mapa paketa »{1}«.",
     "Str.Addins.FileOutsidePackage": "Dodatka ni mogoče naložiti: »{0}« ni v njegovi lastni mapi ali pa je dosegljiv prek povezave.",
     "Str.Addins.CouldNotBeChecked": "Dodatka ni mogoče naložiti: ni ga bilo mogoče preveriti. {0}",
+    "Str.Addins.NoManifest": "Dodatka ni mogoče naložiti: v njegovi mapi ni datoteke addin.json.",
     "Str.Addins.FolderElsewhere": "Dodatka ni mogoče naložiti: njegova mapa je povezava, ki vodi v drug računalnik ali ji ni mogoče slediti: {0}",
     "Str.Addins.ReservedAssemblyName": "Dodatka ni mogoče naložiti: ime sklopa »{0}« je rezervirano za lastne sklope programa HexIDE.",
     "Str.Addins.ReservedId": "Dodatka ni mogoče naložiti: identifikator »{0}« je rezerviran za lastne dodatke programa HexIDE.",

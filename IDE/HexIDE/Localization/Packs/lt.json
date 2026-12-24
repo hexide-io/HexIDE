@@ -1379,6 +1379,7 @@
     "Str.Addins.DuplicateId": "Nepavyko įkelti priedo: identifikatorių „{0}“ jau naudoja paketo aplankas „{1}“.",
     "Str.Addins.FileOutsidePackage": "Nepavyko įkelti priedo: „{0}“ nėra jo paties aplanke arba pasiekiamas per saitą.",
     "Str.Addins.CouldNotBeChecked": "Nepavyko įkelti priedo: jo nepavyko patikrinti. {0}",
+    "Str.Addins.NoManifest": "Priedo įkelti negalima: jo aplanke nėra failo addin.json.",
     "Str.Addins.FolderElsewhere": "Priedo įkelti negalima: jo aplankas yra saitas, vedantis į kitą kompiuterį arba kurio negalima sekti: {0}",
     "Str.Addins.ReservedAssemblyName": "Nepavyko įkelti priedo: rinkinio pavadinimas „{0}“ rezervuotas paties HexIDE rinkiniams.",
     "Str.Addins.ReservedId": "Nepavyko įkelti priedo: identifikatorius „{0}“ rezervuotas paties HexIDE priedams.",
