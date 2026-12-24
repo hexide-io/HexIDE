@@ -33,30 +33,29 @@ public sealed class ChatSettings
     [JsonPropertyName("effort")]
     public string? Effort { get; set; }
 
-    private static readonly string[] ApiKeyEnvVars = ["HEXIDE_AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"];
+    /// <summary>
+    /// The effective API key. An environment variable takes precedence over <see cref="ApiKey"/>, so the recommended
+    /// setup keeps no key in the plaintext settings file at all. HEXIDE_AI_API_KEY comes first, and is for whichever
+    /// service is set. ANTHROPIC_API_KEY and OPENAI_API_KEY are each for the service that issues them, and for no other.
+    /// </summary>
+    public string ResolveApiKey() => EnvironmentApiKey() ?? ApiKey;
 
-    /// <summary>The effective API key. An environment variable — checked in order: HEXIDE_AI_API_KEY,
-    /// ANTHROPIC_API_KEY, OPENAI_API_KEY — takes precedence over <see cref="ApiKey"/>, so the recommended
-    /// setup keeps no key in the plaintext settings file at all.</summary>
-    public string ResolveApiKey()
-    {
-        foreach (var name in ApiKeyEnvVars)
-        {
-            var v = Environment.GetEnvironmentVariable(name);
-            if (!string.IsNullOrWhiteSpace(v)) return v.Trim();
-        }
-        return ApiKey;
-    }
+    private string? EnvironmentApiKey() =>
+        Read("HEXIDE_AI_API_KEY")
+        ?? (IsServiceAt("api.anthropic.com") ? Read("ANTHROPIC_API_KEY") : null)
+        ?? (IsServiceAt("api.openai.com") ? Read("OPENAI_API_KEY") : null);
+
+    private static string? Read(string variable) =>
+        Environment.GetEnvironmentVariable(variable) is { } value && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
+
+    /// <summary>Whether <see cref="BaseUrl"/> is https on exactly <paramref name="host"/>, at its usual port and with no user name.</summary>
+    private bool IsServiceAt(string host) =>
+        Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort
+        && uri.UserInfo.Length == 0 && uri.IdnHost.Equals(host, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when the key is coming from the plaintext settings file rather than an environment
     /// variable — used to surface a one-time "prefer the env var" hint.</summary>
-    public bool ApiKeyIsFromPlaintextFile()
-    {
-        foreach (var name in ApiKeyEnvVars)
-            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(name)))
-                return false;
-        return !string.IsNullOrEmpty(ApiKey);
-    }
+    public bool ApiKeyIsFromPlaintextFile() => EnvironmentApiKey() is null && !string.IsNullOrEmpty(ApiKey);
 
     /// <summary>
     /// Why the settings file that is there can't be used, or null. Nothing is sent while this is set (#8344): the

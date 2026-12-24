@@ -20,8 +20,12 @@ public class ChatCredentialTests
     [InlineData("http://127.0.0.2:1234/v1", "", null, true)]
     [InlineData("http://localhost.example.com/v1", "", null, false)]
     [InlineData(null, "", "HEXIDE_AI_API_KEY", true)]
+    // Each provider's own variable is for that provider, because the key in it is: it may be set for another program.
     [InlineData(null, "", "ANTHROPIC_API_KEY", true)]
-    [InlineData(null, "", "OPENAI_API_KEY", true)]
+    [InlineData(null, "", "OPENAI_API_KEY", false)]
+    [InlineData("https://api.openai.com/v1", "", "OPENAI_API_KEY", true)]
+    [InlineData("https://api.openai.com/v1", "", "ANTHROPIC_API_KEY", false)]
+    [InlineData("https://api.openai.com/v1", "", "HEXIDE_AI_API_KEY", true)]
     [InlineData(null, "file-key", null, true)]
     public async Task SendRequiresACredentialBeforeReadingContext(string? endpoint, string key, string? environmentKey, bool allowed)
     {

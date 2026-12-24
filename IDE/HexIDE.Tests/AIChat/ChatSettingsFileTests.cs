@@ -101,4 +101,32 @@ public sealed class ChatSettingsFileTests : IDisposable
         settings.BaseUrl.Should().Be("https://api.anthropic.com/v1");
     }
 
+    // A provider's own variable is often set for another program. The key in it is that provider's, so it goes there only.
+    [Theory]
+    [InlineData("https://api.anthropic.com/v1", "anthropic")]
+    [InlineData("https://API.ANTHROPIC.COM:443/v1", "anthropic")]
+    [InlineData("https://api.openai.com/v1", "openai")]
+    [InlineData("https://api.openai.com.example.net/v1", "file")]
+    [InlineData("https://api.openai.com@other.example/v1", "file")]
+    [InlineData("https://user@api.openai.com/v1", "file")]
+    [InlineData("https://api.openai.com./v1", "file")]
+    [InlineData("https://api.openai.com:8443/v1", "file")]
+    [InlineData("http://api.openai.com/v1", "file")]
+    [InlineData("https://other.example/api.anthropic.com", "file")]
+    [InlineData("http://localhost:11434/v1", "file")]
+    [InlineData("api.openai.com", "file")]
+    public void AProvidersOwnVariable_IsForThatProviderOnly(string address, string expected)
+    {
+        Environment.SetEnvironmentVariable("ANTHROPIC_API_KEY", "anthropic");
+        Environment.SetEnvironmentVariable("OPENAI_API_KEY", "openai");
+        var settings = new ChatSettings { BaseUrl = address, ApiKey = "file" };
+
+        settings.ResolveApiKey().Should().Be(expected);
+        settings.ApiKeyIsFromPlaintextFile().Should().Be(expected == "file");
+
+        Environment.SetEnvironmentVariable("HEXIDE_AI_API_KEY", " hexide ");
+        settings.ResolveApiKey().Should().Be("hexide", "HexIDE's own variable is for whichever service is set");
+        settings.ApiKeyIsFromPlaintextFile().Should().BeFalse();
+    }
+
 }

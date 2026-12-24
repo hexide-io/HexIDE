@@ -186,6 +186,11 @@ variable before `apiKey` in `chat-settings.json`, retain the input, and send no 
 The assistant SHALL accept its credential from the environment in preference to its settings file, and
 where the credential is being read from the settings file it SHALL say so.
 
+`HEXIDE_AI_API_KEY` is the assistant's own variable: it SHALL come first, and is for whichever service is configured.
+`ANTHROPIC_API_KEY` SHALL be used only for `https://api.anthropic.com`, and `OPENAI_API_KEY` only for
+`https://api.openai.com`, each at the usual port and with no user name in the address. A provider's variable is often
+set for another program, and the key in it is that provider's, so it is not the key of any other service.
+
 A credential in a plaintext settings file is a credential that ends up in a backup, a screen share, or a
 support bundle. The environment is not a secret store either, but it is a meaningful improvement and it is
 available today; surfacing which one is in use means the developer can make that choice knowingly rather
@@ -194,6 +199,11 @@ than discovering it later.
 #### Scenario: A credential present in the environment
 - **WHEN** the credential is available from the environment
 - **THEN** it is used in preference to any value in the settings file
+
+#### Scenario: Another provider's variable is set
+- **WHEN** `ANTHROPIC_API_KEY` is set and the configured service is any other
+- **THEN** that key is not used: the key is `HEXIDE_AI_API_KEY`'s or the settings file's, and with neither the chat explains
+  how to set one
 
 #### Scenario: A credential only in the settings file
 - **WHEN** the credential is read from the settings file
