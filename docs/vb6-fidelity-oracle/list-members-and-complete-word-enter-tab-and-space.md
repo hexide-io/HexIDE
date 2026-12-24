@@ -151,3 +151,35 @@ Three things about the rig, for the next person:
 
 #3056 decides how HexIDE's completion list follows these rows. A snippet's choice picker has no VB6 counterpart, since
 VB6 has no snippets.
+
+## Home, End and the page keys in VB6's list (2026-12-24, #8290, design-time, IDE, SP6)
+
+**The question.** With a list open, do Home and End move the caret, or go to the list's first and last item? Asked because HexIDE's list
+took them, so End and then Enter swapped the word just typed for the last item in the list.
+
+**The probe.** VB6's IDE on the Windows 10 oracle guest, a fresh `vb6.exe` for each row. On an empty line in `Sub Main`, ` + 1` was typed, then Home,
+which stops at the `+`, then `x = App.Ti`. That left `x = App.Ti+ 1`, the list open with `Title` selected, and text after the caret. Then came the key,
+a screenshot, and `q` to show where the caret was. The two Complete Word rows typed `x = z` and Ctrl+Space instead, which selected `zeta1`.
+
+| Key | The list | The line after `q`, before VB6 respaced it |
+|---|---|---|
+| End | closed | `x = App.Ti+ 1q` |
+| Home | closed | `qx = App.Ti+ 1` |
+| Shift+End | closed, with the rest of the line selected | `x = App.Tiq` |
+| Shift+Home | closed, with the line up to the caret selected | `q+ 1` |
+| Ctrl+End | closed | the line as it was, and `q` at the end of the module |
+| Ctrl+Home | closed | the line as it was, and `q` at the start of the module |
+| Page Down | open, with the last item, `UnattendedApp`, selected | `x = App.Tiq+ 1` |
+| Page Up | open, with `RetainedProject`, a page up, selected | `x = App.Tiq+ 1` |
+| Left | open | `x = App.Tqi+ 1` |
+| Right | closed | `x = App.Ti+q 1` |
+| `.` | closed | `x = App.Title.q+ 1` |
+| `(` | closed | `x = App.Title(q+ 1` |
+| `,` | closed | `x = App.Title,q+ 1` |
+| Complete Word on `z`, then End | closed | `x = z+ 1q` |
+| Complete Word on `z`, then Home | closed | `qx = z+ 1` |
+
+**The rule.** Home and End are the code window's, with Shift and Ctrl too, whatever opened the list. Page Up and Page Down leave the caret alone
+and move the selection.
+`(`, `,` and `.` put the selected item in and then type themselves. HexIDE leaves the word as typed for those three.
+`(discriminating: End after `App.Ti`; rules out End going to the list's last item, which leaves the caret after `Ti`)`

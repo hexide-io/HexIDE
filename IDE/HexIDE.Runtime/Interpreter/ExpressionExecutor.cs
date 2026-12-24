@@ -2578,8 +2578,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         receiver.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
         && !IsLateBoundMemberRead(receiver) && field.Value is VBTextBox textBox && VBProps.GetIndex(textBox) is null;
 
-    private static Vb6Value ReadControlArrayElement(ControlArrayGroup group, Vb6Value argument,
-        Antlr4.Runtime.ParserRuleContext ctx)
+    internal static Vb6Value ReadControlArrayElement(ControlArrayGroup group, Vb6Value argument,
+        Antlr4.Runtime.ParserRuleContext? ctx)
     {
         var index = ControlArrayIndex(argument);
         return group.TryGetElement(index, out var element)

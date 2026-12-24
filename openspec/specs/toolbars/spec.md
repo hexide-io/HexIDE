@@ -70,6 +70,28 @@ for free: a greyed Run button says the project is not in a state to run.
 - **WHEN** a toolbar button's command cannot execute
 - **THEN** the button is shown as unavailable
 
+### Requirement: A toolbar button SHALL leave the keyboard focus where it is
+Clicking a toolbar button SHALL run its command on the document, control or text that has the keyboard focus, and SHALL
+leave the focus there.
+
+Cut, Copy, Paste, Undo and Redo act on whatever has the focus. A button that took it would have nothing to act on, and
+after Save the caret would be gone from the code. VB6's toolbars never take the focus.
+
+#### Scenario: Cutting selected code from the toolbar
+- **GIVEN** some code is selected in a code window that has the focus
+- **WHEN** the developer clicks Cut on the Standard toolbar
+- **THEN** the code is cut and the code window still has the focus
+
+#### Scenario: A toolbar button after a program has run
+- **GIVEN** a program was run from the form designer and has ended
+- **WHEN** the developer selects a control and clicks Cut
+- **THEN** the control is cut
+
+#### Scenario: Coming back to the IDE while a program runs
+- **GIVEN** a program was started from the form designer with no other document open
+- **WHEN** the developer switches from the program's window to the IDE without clicking in it
+- **THEN** the IDE's shortcuts and menus work, so New Project, Save and Exit are available on the File menu
+
 ### Requirement: Lock Controls SHALL accept an absent focused form
 The Lock Controls toolbar toggle SHALL show unchecked when no form is focused, without logging a binding
 error while traversing the absent form.

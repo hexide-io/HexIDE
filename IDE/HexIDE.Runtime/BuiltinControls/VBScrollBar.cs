@@ -18,8 +18,12 @@ public class VBScrollBar : ScrollBar
 
     protected override Type StyleKeyOverride => typeof(ScrollBar);
 
-    public int VbMin { get; init; }
-    public int VbMax { get; init; }
+    private int vbMin;
+    private int vbMax;
+    private bool settingRange;
+
+    public int VbMin { get => vbMin; init => vbMin = value; }
+    public int VbMax { get => vbMax; init => vbMax = value; }
 
     // Keep Avalonia's range ascending; a reversed VB6 bar maps each thumb position the other way (#787).
     public int VbValue
@@ -61,6 +65,25 @@ public class VBScrollBar : ScrollBar
         }, handledEventsToo: true);
     }
 
+    internal void SetRuntimeRange(int min, int max)
+    {
+        var value = VbValue;
+        vbMin = min;
+        vbMax = max;
+        settingRange = true;
+        try
+        {
+            Minimum = Math.Min(Minimum, Math.Min(min, max));
+            Maximum = Math.Max(min, max);
+            Minimum = Math.Min(min, max);
+            VbValue = Math.Clamp(value, (int)Minimum, (int)Maximum);
+        }
+        finally
+        {
+            settingRange = false;
+        }
+    }
+
     internal void MoveFromKey(Key key)
     {
         // #4575 / oracle PR #4574: arrows and pages follow Min/Max, Home/End the numeric ends.
@@ -80,6 +103,10 @@ public class VBScrollBar : ScrollBar
 
     private void OnValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
+        // Min or Max set by the program moves Value without raising anything.
+        if (settingRange)
+            return;
+
         if (thumbMove is null)
         {
             // A drag leaves a fraction in Avalonia's Value. Assigning the Integer it shows is the same value again, which raises no
