@@ -841,6 +841,19 @@ public sealed class PackageVerificationTests : IDisposable
         registry.GetAll().Should().ContainSingle().Which.UnrecognisedRootIsRetired.Should().BeTrue("the UI reads it from here");
     }
 
+    // Every root HexIDE has shipped, oldest first. A new root goes at the end and nothing here is taken away, so replacing
+    // hexide-root.pub fails this test until the old root is on the retired list.
+    [Fact]
+    public void Every_root_HexIDE_has_shipped_is_retired_except_the_last()
+    {
+        string[] shipped =
+        [
+            "DF36 B067 BF3A C047 CC28 B9E4 D5D4 B323 A491 84D4 C28E B0ED F9E8 9928 89D3 F491",
+            "699C 1342 BDEA AAA8 1225 5012 B54A 7E18 2805 B827 3469 3732 EF75 B0B0 1DAE 10F1",
+        ];
+        TrustAnchors.RetiredRootFingerprints.Append(TrustAnchors.RootFingerprint).Should().Equal(shipped);
+    }
+
     [Fact]
     public void The_shipped_retired_roots_are_whole_fingerprints_and_never_the_trusted_root()
     {
