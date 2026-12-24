@@ -265,7 +265,7 @@ public class MemberRunFollowsItsLineTests : IDisposable
         vm.Document.Text.Should().Be(header);
         editor.CaretOffset.Should().Be(header.Length);
         if (how == "cut")
-            (await Clipboard(editor)).Should().Be(before[header.Length..]);
+            (await Clipboard(editor)).Should().Be(before[header.Length..].ReplaceLineEndings(), "the clipboard gets this machine's line endings");
         TypeText(editor, "x");
         vm.Document.Text.Should().Be(header + "x");
 
