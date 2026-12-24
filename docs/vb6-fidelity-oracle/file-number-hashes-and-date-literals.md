@@ -26,7 +26,8 @@ with "Method not valid without suitable object": VB6 sees the date, so this is t
 1 followed by a Double. `Dim May As Integer: Print #May, 2#` is refused the same way; `Dim f As Integer: Print #f, 2#`
 compiles. A lexer fix that always treats a hash after Print as a file number would therefore change VB6's meaning.
 
-**Date spellings accepted after `Debug.Print`:**
+**Date spellings accepted after `Debug.Print`:** (the ones that start with a weekday aren't dates. *What each date literal
+means*, below, corrects them.)
 
 - `#1/2/2003#`, `#1-2-2003#`, `# 1/2/2003 #`, `#2/29#`, `#10.30#`, `#1, 2#`.
 - `#January 2, 2003#`, `#2 Sept 2003#`, `#Jan. 2, 2003#`, `#2 Jan. 2003#`, `#2 Jan.#`.
@@ -112,3 +113,29 @@ So the same invalid literal gets a different message in a directive and in code.
   ([A running program's locale](a-running-programs-locale-is-the-users-regional-settings.md)) would give 1999 for 99. No
   other year below 100 was tried.
 - No other locale was tried, so "month first whatever the locale" rests on this one `en-GB` guest.
+
+### What each date literal means (2026-12-23, #7986, `/make`, native and p-code, SP6)
+
+**The question.** The page above asked which spellings compile after `Debug.Print`. What date is each, and are they all dates?
+
+**The probe.** One program for each, `x = #…#` with `x As Date`, under `Option Explicit`, in 2026. Both builds logged the same.
+
+| Literal | Value |
+|---|---|
+| `#2 Sept 2003#`, `#Sept 2, 2003#`, `#2 Sep 2003#` | 2 September 2003 |
+| `#2 Janu 2003#`, `#2 Jan. 2003#` | 2 January 2003 |
+| `#2 Februar 2003#` | 2 February 2003 |
+| `#2 Jan.#`, `#1, 2#` | 2 January of this year |
+| `#1-2-2003#` | 2 January 2003 |
+| `#2/29#` | **1 February 2029** |
+| `#10:30 A#`, `#10:30 P#`, `#10 PM#` | 10:30, 22:30 and 22:00 |
+| `#10.30#` | **10:30**, a time |
+| `#Tues, Jan 2, 2001#`, `#Thurs, Jan 4, 2001#`, `#Weds, Jan 3, 2001#`, `#Mon, Jan 2, 2001#` | **"Syntax error"** |
+
+- **No date literal starts with a weekday.** The page above listed three as accepted. After `Debug.Print`, VB6 reads `#Tues` as a file
+  number, then a list: with `Option Explicit` on, the error there is "Variable not defined", not a bad date.
+- **`#2/29#` is a month and a year** when this year has no 29 February.
+- **A dot between two numbers makes a time,** as it does for `CDate`.
+
+HexIDE read `#10.30#` as 30 October and `#2 Jan.#` as 1 January 2002. It stopped with "Syntax error" for `Sept`, `Janu`, `Februar`,
+`#10:30 A#`, `#10:30 P#` and `#2/29#` ([#7986](https://github.com/hexide-io/HexIDE/issues/7986)).

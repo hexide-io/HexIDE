@@ -1680,7 +1680,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 continue;
 
             var error = new VBCompileErrorException("Syntax error") { Line = keyword.Line };
-            ErrorLocation.Note(error, module.Name, keyword.Line);
+            ErrorPlace.Note(error, module.Name, keyword.Line, procedure: null);
             throw error;
         }
 
@@ -1720,7 +1720,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw;
             }
         }
-        catch (VBCompileErrorException e) when (e.Line is { } line && ErrorLocation.Note(e, moduleName, line))
+        catch (VBCompileErrorException e) when (e.Line is { } line && ErrorPlace.Note(e, moduleName, line, procedure: null))
         {
             throw;
         }

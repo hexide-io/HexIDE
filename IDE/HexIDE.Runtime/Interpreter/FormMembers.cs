@@ -168,15 +168,10 @@ internal static class FormMembers
             FormRoot.View(window)!.Context.AutoShowChildren = (bool)value.Value!;
             return;
         }
-        if (window is MdiChildFrame child)
+        if (window is MdiChildFrame child && IsWindowState(name))
         {
-            if (IsWindowState(name))
-            {
-                child.ChangeState(WindowStateValue(value));
-                return;
-            }
-            if (name.ToUpperInvariant() is "LEFT" or "TOP" or "WIDTH" or "HEIGHT")
-                throw MDIFormRunRefusal.For($"Form.{name} assignment (MDI child)");
+            child.ChangeState(WindowStateValue(value));
+            return;
         }
         if (RuntimeDrawing.TrySet(window, name, value))
             return;
@@ -193,12 +188,32 @@ internal static class FormMembers
             return;
         }
         foreach (var property in VBProperties.PropertiesByName.GetValueOrDefault(name, []))
+        {
+            if (window is MdiChildFrame childFrame && ControlPositions.IsPosition(property))
+            {
+                WriteChildGeometry(childFrame, property, value);
+                return;
+            }
             if (AvaloniaInteroperability.TrySet(window, property, value))
                 return;
+        }
         // The form's own font: its controls keep theirs, as vb6.exe measured (#1141).
         if (FontMembers.TrySet(window, name, value))
             return;
         throw new NotImplementedException($"Setting {form.ClassName}'s {name} is not implemented{TrackedBy(name)}");
+    }
+
+    private static void WriteChildGeometry(MdiChildFrame child, PropertyClass property, Vb6Value value)
+    {
+        var assigned = (double)AvaloniaInteroperability.ConvertForAssignment(property, value)!;
+        if (assigned < 0 && (property == VBProperties.WidthProperty || property == VBProperties.HeightProperty))
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        var twips = ControlPositions.RoundTwips(assigned);
+        child.SetGeometry(
+            left: property == VBProperties.LeftProperty ? twips : null,
+            top: property == VBProperties.TopProperty ? twips : null,
+            width: property == VBProperties.WidthProperty ? twips : null,
+            height: property == VBProperties.HeightProperty ? twips : null);
     }
 
     /// <summary>Read a method's result through the form's window.</summary>

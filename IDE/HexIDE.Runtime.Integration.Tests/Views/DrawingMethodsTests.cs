@@ -327,6 +327,347 @@ public partial class DrawingMethodsTests
         Check("AutoRedraw = True\nScale (0, 100)-(10, 0)\nLine (0, 0)-(10, 100), vbRed\nScaleMode = vbPixels\n"
             + "Debug.Print CStr(Point(0, 213))\nDebug.Print CStr(Point(312, 0))", "255", "15790320");
 
+    // #7862, SP6 native and p-code. Each stage also runs the preceding steps without their assertions.
+    public static IEnumerable<object[]> KeptFormRows()
+    {
+        foreach (var scaling in new[] { 1d, 1.5 })
+        foreach (var (stage, width, height, x, y) in new[]
+        {
+            (0, 400, 300, "16777215", "16777215"),
+            (1, 400, 300, "255", "255"),
+            (2, 600, 300, "255", "255"),
+            (3, 600, 400, "255", "255"),
+            (4, 300, 400, "255", "255"),
+            (5, 600, 400, "255", "255"),
+            (6, 600, 400, "16777215", "16777215"),
+            (7, 600, 400, "65535", "65535"),
+        })
+            yield return [scaling, stage, width, height, x, y];
+    }
+
+    private static string KeptForm(int width, int height) => $"""
+        VERSION 5.00
+        Begin VB.Form Form1
+           Caption = "Form1"
+           AutoRedraw = -1
+           BackColor = &H00FFFFFF&
+           ClientWidth = {width * 15}
+           ClientHeight = {height * 15}
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    [AvaloniaTheory]
+    [MemberData(nameof(KeptFormRows))]
+    public void Kept_form_picture_reappears_as_the_client_grows(double scaling, int stage, int width, int height,
+        string point, string line)
+    {
+        string[] steps =
+        [
+            "PSet (450, 5), vbRed\nLine (0, 320)-(300, 320), vbRed",
+            "Width = Width + 3000",
+            "Height = Height + 1500",
+            "Width = Width - 4500",
+            "Width = Width + 4500",
+            "Me.Cls",
+            "BackColor = vbYellow",
+        ];
+        var procedures = "Public Sub Probe()\n" + string.Join("\n", steps.Take(stage)) + """
+
+            Debug.Print CStr(ScaleWidth) & "x" & CStr(ScaleHeight)
+            Debug.Print CStr(Point(450, 5)) & "|" & CStr(Point(5, 320))
+            End Sub
+            """;
+        var run = RunLoad(KeptForm(400, 300), "ScaleMode = vbPixels", window =>
+        {
+            window.SetRenderScaling(scaling);
+            window.UpdateLayout();
+            ((VBFormRuntime)window).ExecuteSub("Probe");
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            var canvas = window.GetLogicalDescendants().OfType<Canvas>().Single();
+            using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No rendered frame");
+            using var buffer = frame.Lock();
+            if (width > 450)
+                PixelAt(450, 5).Should().Be(Colour(point));
+            if (height > 320)
+                PixelAt(5, 320).Should().Be(Colour(line));
+
+            Color PixelAt(int x, int y)
+            {
+                var p = canvas.TranslatePoint(new Point(x, y), window)!.Value;
+                var offset = (int)(p.Y * scaling + 0.5) * buffer.RowBytes + (int)(p.X * scaling + 0.5) * 4;
+                byte Read(int channel) => System.Runtime.InteropServices.Marshal.ReadByte(buffer.Address, offset + channel);
+                return buffer.Format == Avalonia.Platform.PixelFormat.Bgra8888
+                    ? Color.FromRgb(Read(2), Read(1), Read(0)) : Color.FromRgb(Read(0), Read(1), Read(2));
+            }
+
+            static Color Colour(string ole) => ole switch
+            {
+                "255" => Colors.Red,
+                "65535" => Colors.Yellow,
+                _ => Colors.White,
+            };
+        }, procedures);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"{width}x{height}", $"{point}|{line}");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Kept_form_Point_ends_at_the_Screen_edge(double scaling)
+    {
+        // #7862 and the drawing oracle, Where Point reads -1. Use the host's Screen size in VB pixels.
+        var run = RunDrawingProbe(KeptForm(260, 150), scaling, """
+            ScaleMode = vbPixels
+            Dim x As Long, y As Long
+            x = Screen.Width / Screen.TwipsPerPixelX - 1
+            y = Screen.Height / Screen.TwipsPerPixelY - 1
+            Debug.Print CStr(Point(x, 5)) & "|" & CStr(Point(5, y))
+            Debug.Print CStr(Point(x + 0.4, 5)) & "|" & CStr(Point(5, y + 0.4))
+            Debug.Print CStr(Point(x + 0.5, 5)) & "|" & CStr(Point(5, y + 0.5))
+            Debug.Print CStr(Point(x + 1, 5)) & "|" & CStr(Point(5, y + 1))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("16777215|16777215", "16777215|16777215", "-1|-1", "-1|-1");
+    }
+
+    [AvaloniaFact]
+    public void A_form_wider_than_the_screen_uses_its_client_edge()
+    {
+        var run = RunDrawingProbe(KeptForm(400, 300), 1, """
+            ScaleMode = vbPixels
+            Width = Screen.Width + 1500
+            Debug.Print ScaleWidth > Screen.Width / Screen.TwipsPerPixelX
+            PSet (ScaleWidth - 1, 5), vbRed
+            Debug.Print CStr(Point(ScaleWidth - 1, 5)) & "|" & CStr(Point(ScaleWidth, 5))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("True", "255|-1");
+    }
+
+    [AvaloniaFact]
+    public void Cls_and_BackColor_reach_the_kept_picture_outside_the_client()
+    {
+        // #7862 infers this from the pixels cleared after the form grew over them.
+        var run = RunDrawingProbe(KeptForm(400, 300), 1, """
+            ScaleMode = vbPixels
+            PSet (450, 5), vbRed
+            Debug.Print CStr(Point(450, 5))
+            Me.Cls
+            Debug.Print CStr(Point(450, 5))
+            BackColor = vbYellow
+            Debug.Print CStr(Point(450, 5))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("255", "16777215", "65535");
+    }
+
+    // VB6 SP6, native and p-code, 2026-12-23. The mark, the bare background and CurrentX, after the drawing, after BackColor is assigned and
+    // after Refresh, which shows the kept picture again.
+    [AvaloniaTheory]
+    [InlineData("Me", true, "vbWhite", "255 16777215 7", "255 16777215 7")]
+    [InlineData("Me", true, "vbYellow", "255 16777215 7", "65535 65535 7")]
+    [InlineData("Me", false, "vbYellow", "255 16777215 7", "65535 65535 7")]
+    [InlineData("Picture1", true, "vbWhite", "255 16777215 7", "16777215 16777215 7")]
+    [InlineData("Picture1", true, "vbYellow", "255 16777215 7", "65535 65535 7")]
+    [InlineData("Picture1", false, "vbWhite", "255 16777215 7", "16777215 16777215 7")]
+    [InlineData("Picture1", false, "vbYellow", "255 16777215 7", "65535 65535 7")]
+    public void Assigning_BackColor_wipes_the_drawing(string owner, bool autoRedraw, string colour, string drawn, string after)
+    {
+        var read = $"Debug.Print {owner}.Point(20, 20) & \" \" & {owner}.Point(50, 10) & \" \" & {owner}.CurrentX";
+        var run = RunDrawingProbe(owner == "Me" ? KeptForm(400, 300) : KeptPictureForm(false), 1, $"""
+            {owner}.ScaleMode = vbPixels
+            {owner}.PSet (20, 20), vbRed
+            {owner}.AutoRedraw = {autoRedraw}
+            {owner}.Cls
+            {owner}.PSet (20, 20), vbRed
+            {owner}.CurrentX = 7
+            {read}
+            {owner}.BackColor = {colour}
+            {read}
+            {owner}.Refresh
+            {read}
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(drawn, after, after);
+    }
+
+    private static string KeptPictureForm(bool bordered)
+    {
+        var inset = bordered ? 60 : 0;
+        return Form.ReplaceLineEndings("\n").Replace("      Width = 2415\n      Height = 1815", $"""
+                  Width = {1200 + inset}
+                  Height = {900 + inset}
+                  BorderStyle = {(bordered ? 1 : 0)}
+                  AutoRedraw = -1
+                  BackColor = &H00FFFFFF&
+            """);
+    }
+
+    private static Run RunDrawingProbe(string form, double scaling, string source) => RunLoad(form, "", window =>
+    {
+        window.SetRenderScaling(scaling);
+        window.UpdateLayout();
+        ((VBFormRuntime)window).ExecuteSub("Probe");
+    }, "Public Sub Probe()\n" + source + "\nEnd Sub\n");
+
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(1.5, false)]
+    [InlineData(1, true)]
+    [InlineData(1.5, true)]
+    public void Kept_picturebox_Point_ends_at_the_last_client_pixel(double scaling, bool bordered)
+    {
+        // #7862 and the drawing oracle, Where Point reads -1. The border is outside the client area.
+        var run = RunDrawingProbe(KeptPictureForm(bordered), scaling, """
+            Picture1.ScaleMode = vbPixels
+            Debug.Print CStr(Picture1.Point(79, 5)) & "|" & CStr(Picture1.Point(5, 59))
+            Debug.Print CStr(Picture1.Point(79.4, 5)) & "|" & CStr(Picture1.Point(5, 59.4))
+            Debug.Print CStr(Picture1.Point(79.5, 5)) & "|" & CStr(Picture1.Point(5, 59.5))
+            Debug.Print CStr(Picture1.Point(80, 5)) & "|" & CStr(Picture1.Point(5, 60))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("16777215|16777215", "16777215|16777215", "-1|-1", "-1|-1");
+    }
+
+    public static IEnumerable<object[]> KeptPictureRows()
+    {
+        foreach (var scaling in new[] { 1d, 1.5 })
+        foreach (var (stage, edge, beyond) in new[]
+        {
+            (0, "-1", "-1"),
+            (1, "16777215", "16777215"),
+            (2, "16777215", "255"),
+            (3, "16777215", "255"),
+            (4, "16777215", "255"),
+        })
+            yield return [scaling, stage, edge, beyond];
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(KeptPictureRows))]
+    public void Kept_picturebox_discards_off_surface_marks_and_keeps_its_largest_size(double scaling, int stage,
+        string edge, string beyond)
+    {
+        // #7862, SP6 native and p-code, measured at both the right and bottom edges.
+        const string grow = "Picture1.Width = 3450\nPicture1.Height = 3150";
+        string[] steps =
+        [
+            grow,
+            "Picture1.PSet (83, 5), vbRed\nPicture1.PSet (5, 63), vbRed",
+            "Picture1.Width = 1200\nPicture1.Height = 900",
+            grow,
+        ];
+        var run = RunDrawingProbe(KeptPictureForm(false), scaling, """
+            Picture1.ScaleMode = vbPixels
+            Picture1.PSet (79, 5), vbRed
+            Picture1.PSet (80, 5), vbRed
+            Picture1.PSet (83, 5), vbRed
+            Picture1.PSet (5, 59), vbRed
+            Picture1.PSet (5, 60), vbRed
+            Picture1.PSet (5, 63), vbRed
+
+            """ + string.Join("\n", steps.Take(stage)) + """
+
+            Debug.Print CStr(Picture1.Point(79, 5)) & "|" & CStr(Picture1.Point(80, 5)) & "|" & CStr(Picture1.Point(83, 5))
+            Debug.Print CStr(Picture1.Point(5, 59)) & "|" & CStr(Picture1.Point(5, 60)) & "|" & CStr(Picture1.Point(5, 63))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal($"255|{edge}|{beyond}", $"255|{edge}|{beyond}");
+    }
+
+    [AvaloniaFact]
+    public void Undrawn_picturebox_growth_still_extends_its_kept_picture()
+    {
+        var run = RunDrawingProbe(KeptPictureForm(false), 1, """
+            Picture1.ScaleMode = vbPixels
+            Picture1.Width = 3450
+            Picture1.Height = 3150
+            Picture1.Width = 1200
+            Picture1.Height = 900
+            Picture1.Cls
+            Debug.Print CStr(Picture1.Point(83, 5)) & "|" & CStr(Picture1.Point(5, 63))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("16777215|16777215");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void Kept_form_rejects_far_points(double scaling)
+    {
+        var run = RunDrawingProbe(KeptForm(400, 300), scaling, """
+            ScaleMode = vbPixels
+            PSet (1E+7, 0), vbRed
+            Debug.Print CStr(Point(1E+7, 0)) & "|" & CStr(Point(-100, -100))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("-1|-1");
+    }
+
+    [AvaloniaFact]
+    public void Form_without_AutoRedraw_keeps_the_existing_client_edge()
+    {
+        var run = RunDrawingProbe(KeptForm(400, 300), 1, """
+            ScaleMode = vbPixels
+            AutoRedraw = False
+            PSet (400, 5), vbRed
+            Debug.Print CStr(Point(400, 5)) & "|" & CStr(Point(401, 5))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("255|-1");
+    }
+
+    [AvaloniaFact]
+    public void Kept_child_drawing_keeps_the_existing_client_edge()
+    {
+        var run = MDIChildRuntimeTests.Run("""
+            Form1.Show
+            Form1.AutoRedraw = True
+            Form1.ScaleMode = vbPixels
+            Form1.PSet (Form1.ScaleWidth, 5), vbRed
+            Debug.Print CStr(Form1.Point(Form1.ScaleWidth, 5)) & "|" & CStr(Form1.Point(Form1.ScaleWidth + 1, 5))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().ContainSingle(line => line == "255|-1");
+    }
+
+    [AvaloniaFact]
+    public void A_handle_taken_before_off_client_drawing_still_draws()
+    {
+        var form = KeptForm(400, 300).ReplaceLineEndings("\n").Replace("End\nAttribute", """
+               Begin MSComctlLib.ImageList Images
+                  Left = 0
+                  Top = 0
+               End
+            End
+            Attribute
+            """);
+        var run = RunLoad(form, "", window =>
+        {
+            var images = window.GetLogicalDescendants().OfType<VBImageList>().Should().ContainSingle().Which;
+            var source = ToolbarImageListTests.Images().Images.Values.First().Value.Should().BeOfType<ImageListImage>().Which;
+            source.TryGetProperty("Picture", out var picture).Should().BeTrue();
+            images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, picture]).GetAwaiter().GetResult();
+            ((VBFormRuntime)window).ExecuteSub("Probe");
+        }, """
+            Public Sub Probe()
+                Dim saved As Long
+                saved = hDC
+                ScaleMode = vbPixels
+                PSet (450, 5), vbRed
+                Images.ListImages(1).Draw saved, 150, 150
+                Debug.Print (saved = hDC) And (Point(10, 10) <> vbWhite)
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("True");
+    }
+
     [AvaloniaTheory]
     [InlineData("Debug.Print Cls")]
     [InlineData("Debug.Print Me.Cls")]

@@ -84,4 +84,22 @@ normally: `i = 30000 * 3` is Err 6, `l = 30000 * 3` is 90000.
 declared type with nothing to convert at the boundary. (HexIDE does not reject it: compile-time argument
 type checking needs a bound AST, which is the language engine's job, not HexIDE's.)
 
+### A long String into a Currency, a hexadecimal one into an Integer, and Abs at the ends (2026-12-23, #7985, #7990, `/make`, native and p-code, SP6)
 
+**The probe.** Each is a store or a call under `On Error Resume Next`. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `c = "123456789012345.6789"`, `c As Currency` | 123456789012345.6789 |
+| `c = "922337203685477.5807"` | the same digits |
+| `i = "&HFFFF"`, `i As Integer` | **-1** |
+| `l = "&HFFFF"`, `l As Long` | **65535** |
+| `Abs(i)`, `i As Integer` = -32768 | error 6 |
+| `Abs(v)`, a Variant holding `CInt(-32768)` | 32768, a Long |
+| `Abs(v)`, a Variant holding the smallest Long | 2147483648, a Double |
+
+- **A store reads the whole String,** as `CCur` does (#1531). It doesn't go through a Double.
+- **`&H` is read by the width of the variable it's stored in,** as `CInt` and `CLng` read it.
+- **`Abs` follows the widening table above:** a Variant widens, and a declared variable doesn't.
+
+HexIDE kept `.6719`, raised 6 for the next two, and had `Abs` wrong in its first and last rows ([#7985](https://github.com/hexide-io/HexIDE/issues/7985), [#7990](https://github.com/hexide-io/HexIDE/issues/7990)).

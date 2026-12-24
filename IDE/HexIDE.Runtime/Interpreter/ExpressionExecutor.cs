@@ -1348,7 +1348,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 return InTypeRange(suffix switch
                 {
                     '!' => new Vb6Value(float.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)),
-                    '@' => Vb6Value.NewCurrency(decimal.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)), // @ forces Currency
+                    '@' => ParseCurrencyLiteral(body), // @ forces Currency
                     _ => new Vb6Value(double.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)), // #
                 });
             }
@@ -1415,7 +1415,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return InTypeRange(suffix switch
             {
                 '&' => new Vb6Value(long.TryParse(body, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lp) ? lp : (long)double.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)),
-                '@' => Vb6Value.NewCurrency(decimal.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)),
+                '@' => ParseCurrencyLiteral(body),
                 '!' => new Vb6Value(float.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)),
                 '%' => new Vb6Value(int.Parse(body, NumberStyles.Integer, CultureInfo.InvariantCulture)),   // Integer (magnitude ctor keeps it Integer in Int16 range)
                 _ => new Vb6Value(double.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture)),   // '#'
@@ -1426,6 +1426,21 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lv))
             return lv >= int.MinValue && lv <= int.MaxValue ? new Vb6Value((int)lv) : new Vb6Value((double)lv);
         return new Vb6Value(double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture));
+    }
+
+    private static Vb6Value ParseCurrencyLiteral(string body)
+    {
+        decimal value;
+        try
+        {
+            value = decimal.Parse(body, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException)
+        {
+            // A literal too large for decimal is already beyond Currency's range (measured, #7914).
+            throw new VBCompileErrorException("Syntax error");
+        }
+        return Vb6Value.NewCurrency(value);
     }
 
     /// <summary>
