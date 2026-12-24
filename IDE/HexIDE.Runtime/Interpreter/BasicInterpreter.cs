@@ -2420,6 +2420,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// Raise one of a form's events on its instance: run the form module's own procedure of that name with <c>Me</c>
     /// bound to the instance, as a class's method runs (#822). A form with no handler for the event does nothing. Only
     /// the form's own procedures are looked at: an event is the form's, never another module's Sub of the same name.
+    /// The form's own events then go to whatever listens to it through <c>WithEvents</c> (#8368).
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<Vb6Value>? args = null)
     {
@@ -2436,15 +2437,40 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<CallArg> callArgs)
     {
-        if (instance.FindEventHandler(name) is not { } proc)
-            return;
+        var own = instance.FindEventHandler(name);
+        // Listed before the form's own handler runs, so one that starts listening inside it hears the next event (measured, #8368).
+        var listeners = instance.FormListeners(name);
         try
         {
-            await RunProcedure(instance.ClassDef, proc, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (own is not null)
+                await RunProcedure(instance.ClassDef, own, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (listeners is not null)
+                await RaiseToFormListeners(instance, listeners, callArgs);
         }
         catch (Debugging.StopExecutionSignal)
         {
             // A debugger reset (Stop) during this event handler — swallowed, as ExecuteSub does.
+        }
+    }
+
+    private async Task RaiseToFormListeners(VbObject form, List<(EventSink Sink, ProcedureInfo Handler)> listeners, IReadOnlyList<CallArg> callArgs)
+    {
+        // The event stays the form's while a listener handles it, as an object's does in RaiseEvent.
+        var walk = Events?.Current;
+        var previous = walk?.EventInstance;
+        if (walk is not null)
+            walk.EventInstance ??= form;
+        try
+        {
+            foreach (var (sink, handler) in listeners)
+                // One that has let go by its turn hears nothing, even if it has started listening again (measured).
+                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { Terminated: false } listener)
+                    await RunProcedure(listener.ClassDef, handler, callArgs, listener.InstanceEnv, sink.Listener, isEntry: true);
+        }
+        finally
+        {
+            if (walk is not null)
+                walk.EventInstance = previous;
         }
     }
 
