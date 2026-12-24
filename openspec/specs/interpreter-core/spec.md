@@ -4091,8 +4091,16 @@ keys mapped by #2325's [keyboard sweep](https://github.com/hexide-io/HexIDE/issu
 using its measured KeyCode and held-modifier Shift mask. KeyPreview SHALL retain
 the existing form-first delivery. Host-translated keypad navigation SHALL use
 the navigation key received from the host. Plain Enter/Esc SHALL deliver 13/27
-when no eligible Default/Cancel receiver takes them (#4371). Tab arbitration, punctuation
-and unmeasured combinations remain outside this additional code-mapping slice.
+when no eligible Default/Cancel receiver takes them (#4371). The TextBox SHALL also report
+the [measured punctuation codes](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#the-whole-keyboard-on-a-textbox-2026-10-27)
+186–192 and 219–223 with no modifier or with Shift, Ctrl or Alt. The host supplies the layout's key
+and typed character. Ctrl with bracket keys 219 and 221 SHALL deliver KeyAscii 27 and 29, and
+Ctrl with punctuation key 220 or 222 SHALL deliver 28.
+
+For Ctrl+letters without a menu shortcut, KeyPress SHALL deliver the measured KeyAscii 1–26
+with the same writable argument as Ctrl+A. Ctrl+C, V, X, Y, Z, H, I, J and M retain their
+previous handling because the effect of swallowing those characters was unmeasured. Menu
+shortcuts retain their existing KeyPress routing.
 
 #### Scenario: Home reaches a handler before TextBox navigation
 - **WHEN** Home is pressed and released in a TextBox with no modifier
@@ -4109,6 +4117,11 @@ and unmeasured combinations remain outside this additional code-mapping slice.
 - **AND** KeyUp still receives KeyCode 8 with Shift 2
 - **AND** the default editing action remains the host's behavior pending measurement
 
+#### Scenario: Ctrl+Tab stays in the TextBox
+- **WHEN** a focused TextBox receives Ctrl+Tab
+- **THEN** KeyDown and KeyUp receive KeyCode 9 and Shift 2, with no KeyPress and no focus move
+- **AND** if the [TextBox is on an SSTab page](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#events-with-real-input), the SSTab SHALL leave its page selected and let the TextBox handle the chord
+
 ### Requirement: CommandButton Default and Cancel
 
 CommandButton SHALL expose saved and runtime Boolean Default and Cancel properties, initially False.
@@ -4120,6 +4133,9 @@ both keys, and so SHALL an open menu (#8065, [measured](../../../docs/vb6-fideli
 TextBox SHALL raise KeyDown, KeyPress and KeyUp with 13 or 27, leaving single-line text unchanged;
 Enter in a multi-line box SHALL insert its CRLF. These are [#4371's measured rows](https://github.com/hexide-io/HexIDE/issues/4371),
 including oracle PR #4376, and the [key-event oracle](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
+In a TextBox, Ctrl+Enter SHALL raise KeyDown/KeyUp 13 with Shift 2 and KeyPress 10. In a multi-line
+box, it SHALL insert CRLF even if a Default button exists. Shift+Enter and Shift+Esc SHALL raise
+KeyDown, KeyPress and KeyUp with 13 and 27 respectively, and Shift 1 on KeyDown and KeyUp.
 Nested-container roles, focus-time role changes and Properties-grid exclusivity remain outside this slice.
 The focused CommandButton SHALL display the default frame; otherwise only the eligible Enter receiver,
 if it is a CommandButton, SHALL display it. Changing Default in code SHALL refresh the frame.
