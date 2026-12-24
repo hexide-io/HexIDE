@@ -856,11 +856,39 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
+        private readonly List<RelatedDocumentEditorViewModel> closingCarried = [];
+
+        // One question at a time: Close all tabs closes each tab without waiting for the last, and a prompt over a prompt
+        // would leave the first to be answered last. Cancel keeps every tab still waiting, as it keeps the one it names.
+        private async Task CloseCarried(RelatedDocumentEditorViewModel editor)
+        {
+            if (closingCarried.Contains(editor)) return;
+            closingCarried.Add(editor);
+            if (closingCarried.Count > 1) return;
+            try
+            {
+                while (closingCarried.Count > 0 && await closingCarried[0].ConfirmCloseAsync())
+                {
+                    if (closingCarried[0].IsOpen) CloseWithoutSharedQuestion(closingCarried[0]);
+                    closingCarried.RemoveAt(0);
+                }
+            }
+            finally
+            {
+                closingCarried.Clear();
+            }
+        }
+
         public override void CloseDockable(IDockable? dockable)
         {
             if (!skipSharedQuestion && dockable is CodeEditorViewModel code && SharedCodeClosing is not null)
             {
                 CloseCode(code).ListenErrors();
+                return;
+            }
+            if (!skipSharedQuestion && dockable is RelatedDocumentEditorViewModel { IsDirty: true } carried)
+            {
+                CloseCarried(carried).ListenErrors();
                 return;
             }
             if (dockable is ArchiveDocumentViewModel archive && (archive.IsModified || archive.Saving))
