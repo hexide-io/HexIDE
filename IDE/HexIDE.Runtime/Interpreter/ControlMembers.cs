@@ -176,6 +176,7 @@ internal static class ControlMembers
             throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
         // Every member of a control Controls.Remove took out is 735, its Name included (measured, #1556).
         VBProps.RefuseIfRemoved(control);
+        VB6ControlMembers.RefuseUnlisted(variable, memberName, VB6ControlMembers.Access.Read);
         if (control is VBOLE ole && OleMembers.TryRead(ole, memberName, hasArgs, out var oleValue))
             return oleValue;
         if (control is VBPictureBox && memberName.Equals("Image", StringComparison.OrdinalIgnoreCase))
@@ -286,6 +287,7 @@ internal static class ControlMembers
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (control is ICSharpPropertyBag bag && bag.TrySetProperty(memberIdentifier, value)) return true;
         VBProps.RefuseIfRemoved(control);
+        VB6ControlMembers.RefuseUnlisted(variable, memberIdentifier, VB6ControlMembers.Access.Write);
         if (ExpressionExecutor.IsLateBoundMemberRead(variable))
         {
             value = VB6ControlMembers.ForLateBoundLet(VB6BuiltIns.ControlTypeName(control), memberIdentifier, value);

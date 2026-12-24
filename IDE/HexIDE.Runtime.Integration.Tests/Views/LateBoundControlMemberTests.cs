@@ -153,6 +153,75 @@ public class LateBoundControlMemberTests
             .Which.Message.Should().Be($"{member} is not implemented (#7123)");
     }
 
+    // Names of a form's that no intrinsic control's list has.
+    private static readonly string[] OnNoList = ["KeyPreview", "WindowState", "Icon", "Hide", "Show", "Controls", "ActiveControl", "Moveable", "Foo"];
+
+    /// <summary>
+    /// Every name that another control's list has and this one's lacks, read, stored to and called through an Object (#7909). VB6 raises
+    /// 438 for each, but for four that can only be set at design time (measured, 7,711 names and controls, native code and p-code).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("PictureBox"), InlineData("Label"), InlineData("TextBox"), InlineData("Frame"), InlineData("CommandButton")]
+    [InlineData("CheckBox"), InlineData("OptionButton"), InlineData("ComboBox"), InlineData("ListBox"), InlineData("HScrollBar")]
+    [InlineData("VScrollBar"), InlineData("Timer"), InlineData("DriveListBox"), InlineData("DirListBox"), InlineData("FileListBox")]
+    [InlineData("Shape"), InlineData("Line"), InlineData("Image"), InlineData("Menu")]
+    public async Task A_name_off_the_controls_list_is_438(string type)
+    {
+        // `o.Line` and the rest of these don't parse as a member: they're statements of their own.
+        string[] statements = ["Line", "Circle", "PSet", "Scale", "Point", "Print", "_Default"];
+        var names = VB6ControlMembers.All.Values.SelectMany(list => list.Keys).Concat(OnNoList).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(name => VB6ControlMembers.KindOf(type, name) is null && !statements.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal).ToArray();
+        names.Should().HaveCountGreaterThan(100);
+        var code = "Dim o As Object, v, r, w\nSet o = Text1\nOn Error Resume Next\n" + string.Concat(names.Select(name =>
+            $"Err.Clear: v = o.{name}: r = Err.Number\nErr.Clear: o.{name} = 1: w = Err.Number\nErr.Clear: o.{name}\n"
+            + $"Debug.Print \"{name} \" & r & \" \" & w & \" \" & Err.Number\n"));
+
+        var printed = (await Run(code, type)).Select(value => value.Value?.ToString());
+
+        printed.Should().Equal(names.Select(name => name + ((type, name.ToLowerInvariant()) is ("Timer", "left" or "top")
+            ? " 393 382 438" : " 438 438 438")));
+    }
+
+    // The same however the control is reached, and nothing is stored.
+    [AvaloniaTheory]
+    [InlineData("Dim o As Object: Set o = Text1", "o")]
+    [InlineData("Dim o As Control: Set o = Text1", "o")]
+    [InlineData("Dim o As Variant: Set o = Text1", "o")]
+    [InlineData("Dim o As Form: Set o = Me", "o.Text1")]
+    [InlineData("Dim o As Form: Set o = Me", "o!Text1")]
+    [InlineData("", "Me.Controls(\"Text1\")")]
+    public async Task A_name_off_the_list_is_438_through_every_late_bound_reference(string setUp, string reached)
+    {
+        var printed = await Run($"""
+            {setUp}
+            Dim v
+            v = "same"
+            On Error Resume Next
+            v = {reached}.ForeColor
+            Debug.Print Err.Number & " " & v
+            Err.Clear
+            {reached}.ForeColor = 255
+            Debug.Print Err.Number
+            Err.Clear
+            {reached}.Caption = "it has this one"
+            Debug.Print Err.Number & " " & {reached}.Caption
+            """, "CommandButton");
+
+        printed.Select(value => value.Value?.ToString()).Should().Equal("438 same", "438", "0 it has this one");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("NegotiatePosition")]
+    [InlineData("Shortcut")]
+    public async Task A_menus_design_time_names_are_393_and_382(string name)
+    {
+        var printed = await Run($"Dim o As Object, v\nSet o = Text1\nOn Error Resume Next\nv = o.{name}\nDebug.Print Err.Number\n"
+            + $"Err.Clear\no.{name} = 1\nDebug.Print Err.Number\nErr.Clear\no.{name}\nDebug.Print Err.Number", "Menu");
+
+        printed.Select(value => value.Value?.ToString()).Should().Equal("393", "382", "438");
+    }
+
     [AvaloniaFact]
     public async Task Known_member_read_is_untrappable_on_main_too()
     {

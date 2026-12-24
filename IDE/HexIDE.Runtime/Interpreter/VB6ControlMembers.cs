@@ -36,6 +36,28 @@ internal static class VB6ControlMembers
         throw new VBMethodOrDataMemberNotFoundException(propertySpelling ?? name, receiver.Type);
     }
 
+    /// <summary>Which of the three things a program can do with a member is being done.</summary>
+    internal enum Access { Read, Write, Call }
+
+    /// <summary>
+    /// Raises 438 for a name that VB6 doesn't give this control, reached through an <c>Object</c>, a <c>Control</c> or a Variant, before
+    /// anything here can answer for it. Many properties are registered for a base class, so <c>o.ForeColor</c> on a CommandButton had an
+    /// answer. Measured on 7,711 pairs of an intrinsic control and a name it lacks: all 438 but the four that can only be set at design
+    /// time, 393 to read and 382 to store (#7909).
+    /// </summary>
+    internal static void RefuseUnlisted(Vb6Value receiver, string name, Access access)
+    {
+        if (receiver.Value is not Control control || !ExpressionExecutor.IsLateBoundMemberRead(receiver)
+            || !members.Value.TryGetValue(VB6BuiltIns.ControlTypeName(control), out var names) || names.ContainsKey(name)
+            || AvaloniaInterop.RDCoreMembers.Has(control, name))
+            return;
+        var designTime = (VB6BuiltIns.ControlTypeName(control), name.ToLowerInvariant()) is ("Timer", "left" or "top")
+            or ("Menu", "negotiateposition" or "shortcut");
+        throw new VBRunTimeException(!designTime || access == Access.Call ? VBStandardError.ObjectDoesntSupportThisPropertyOrMethod
+            : access == Access.Read ? VBStandardError.PropertyGetCantBeExecutedAtRunTime
+            : VBStandardError.PropertySetCantBeExecutedAtRunTime);
+    }
+
     /// <summary>Whether a control has a list at all. The intrinsic controls do, and a CommonDialog doesn't.</summary>
     internal static bool HasList(string className) => members.Value.ContainsKey(className);
 

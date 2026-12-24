@@ -2355,6 +2355,17 @@ syntax errors for modules and expressions, and returning null for unparseable st
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy
 
+### Requirement: A name off a control's list is 438 through an object
+
+Through an `Object`, a `Control`, a Variant or `As Form`, a name that the control's list in VB6's type library leaves out SHALL raise trappable 438,
+whether it's read, stored to or called, and nothing SHALL be stored. That SHALL hold for a name another control has. The Timer's `Left` and `Top`, and
+a Menu's `NegotiatePosition` and `Shortcut`, SHALL raise 393 when read and 382 when stored to. A member that the project's own provider adds SHALL still
+be found. ([measured](../../../docs/vb6-fidelity-oracle/a-controls-name-and-index-at-run-time.md), #7909)
+
+#### Scenario: A CommandButton is asked for a colour it hasn't got
+- **WHEN** a program runs `x = o.ForeColor` or `o.ForeColor = 255`, and `o` is an Object holding a CommandButton
+- **THEN** error 438 is raised, and the button looks the same
+
 ### Requirement: Timer runtime member table
 
 The interpreter SHALL resolve Timer members through the measured table rather than shared visual-control
