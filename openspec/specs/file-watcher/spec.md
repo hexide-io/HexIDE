@@ -31,6 +31,10 @@ text by itself, replacing only what differs. With an unsaved edit, it SHALL be a
 
 A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file.
 
+After every answer the editor SHALL look at the file again, until the text in it was made from what the file holds, or was kept over
+that. A version SHALL be told by what the file holds, so HexIDE's own writes need no other mark. A file that can't be read just now
+SHALL count as unknown: the edit and the question it's owed stay, and the IDE looks again for a while.
+
 #### Scenario: git changes an open README
 - **WHEN** an open carried file with nothing unsaved in it changes on disk
 - **THEN** its editor shows the new text, without a question, and the caret stays with the text it was in
@@ -42,6 +46,15 @@ A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening
 #### Scenario: The answer covers what was asked
 - **WHEN** the file changes again while its question is up, or another project's editor of it holds an edit made since the change
 - **THEN** Keep My Changes accepts only the version the question was about, and neither answer touches the other editor
+- **AND** the later version is asked about too, unless it holds the text that's in the editor
+
+#### Scenario: The edit grows while its question is up
+- **WHEN** the text in the editor has changed since the question was put, and the answer is Reload from Disk
+- **THEN** nothing is discarded, and the developer is asked about the text as it is now
+
+#### Scenario: Another program holds the file open
+- **WHEN** a carried file that changed can't be read yet
+- **THEN** its editor keeps its text, and takes the change or asks about it once the file can be read
 
 #### Scenario: The question is closed without an answer
 - **WHEN** the developer closes it by its close box
@@ -63,6 +76,16 @@ save is where one would be lost. A file that is gone SHALL be written without a 
 #### Scenario: The file changes again while the question is up
 - **WHEN** the developer keeps their edit and the file has changed once more
 - **THEN** the save asks about that change too
+
+#### Scenario: A save meets a question that's already there
+- **WHEN** a carried file is saved while the question about its change is on the screen
+- **THEN** the one answer is for both, and no second question is asked
+- **AND** a question that was still waiting for the window is asked by the save instead
+
+#### Scenario: The tab closes, or the file moves, while its save waits
+- **WHEN** a save is waiting for an answer and the editor closes
+- **THEN** nothing is written
+- **AND** where the file moved instead, the save is judged again and lands where the file is now
 
 ### Requirement: Reloading a file includes its binary companion
 A companion binary SHALL be re-read with the file that owns it, since the two are one unit and reconciling

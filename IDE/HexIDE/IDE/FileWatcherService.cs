@@ -63,6 +63,10 @@ public sealed class FileWatcherService : IFileWatcherService
         get { lock (watchersLock) return watchers.Keys.ToArray(); }
     }
 
+    // How often in a row each open carried file couldn't be read. On the UI thread only.
+    private const int MostUnreadLooks = 25;
+    private readonly Dictionary<string, int> unreadLooks = new(HostFilePath.Comparer);
+
     private readonly DirtyDetector dirtyDetector;
     private readonly FileReloader reloader;
     private readonly ConflictGate conflictGate;
@@ -97,7 +101,7 @@ public sealed class FileWatcherService : IFileWatcherService
         coalescer = new ChangeCoalescer(clock);
         dirtyDetector = new DirtyDetector(baselineStore, projectService);
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
-        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync, StillAsked);
+        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync);
 
         projectManager.ProjectLoaded += OnProjectLoaded;
         projectManager.ProjectUnloaded += OnProjectUnloaded;
@@ -437,6 +441,11 @@ public sealed class FileWatcherService : IFileWatcherService
         var changedCarried = new HashSet<string>(HostFilePath.Comparer);
         foreach (var path in batch)
         {
+            // Its editor reads it, and knows the bytes it last read or wrote. One that's locked or gone is its to judge too.
+            if (carriedPaths.Contains(path))
+                changedCarried.Add(path);
+            if (!IsSourceFile(path))
+                continue;
             if (!TryReadAllBytes(path, out var bytes))
             {
                 // Only a path the watcher may read is asked whether it's still there. A watcher keeps the folder it
@@ -446,10 +455,7 @@ public sealed class FileWatcherService : IFileWatcherService
                     baselineStore.Remove(path);
                 continue;
             }
-            // Its editor knows the bytes it last read or wrote. The store can't say, since another project may compile the file.
-            if (carriedPaths.Contains(path))
-                changedCarried.Add(path);
-            if (!IsSourceFile(path) || baselineStore.Matches(path, bytes))
+            if (baselineStore.Matches(path, bytes))
                 continue; // the IDE's own write, or an mtime-only touch
             changedOwners.Add(ToOwnerSourcePath(path));
         }
@@ -467,20 +473,6 @@ public sealed class FileWatcherService : IFileWatcherService
     private async Task ProcessChangedOwnersAsync(HashSet<string> owners, HashSet<string> carried)
     {
         var conflicts = new List<WatchedFileTarget>();
-        foreach (var path in carried)
-        {
-            if (disposed)
-                return;
-            try
-            {
-                if (TakeCarried(path) is { Count: > 0 } edits)
-                    conflicts.Add(new WatchedFileTarget(path, null, null, null, null) { CarriedEdits = edits });
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "FileWatcher: failed to reload {Path}", path);
-            }
-        }
         foreach (var owner in owners)
         {
             if (disposed)
@@ -510,6 +502,10 @@ public sealed class FileWatcherService : IFileWatcherService
             }
         }
 
+        // Each editor goes on by itself until it and its file agree. Those that have to ask have done so by the time Enqueue shows.
+        foreach (var path in carried)
+            foreach (var editor in CarriedEditorsOf(path).ToArray())
+                _ = FollowAsync(path, editor);
         if (conflicts.Count > 0)
             conflictGate.Enqueue(conflicts);
     }
@@ -517,41 +513,41 @@ public sealed class FileWatcherService : IFileWatcherService
     private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditorsOf(string path) =>
         CarriedEditors().Where(editor => HostFilePath.Comparer.Equals(FileOf(editor.RelatedDocument!), path));
 
-    // Each editor of the file takes its new text, but for those that hold an edit, which are returned to be asked about.
-    private List<(RelatedDocumentEditorViewModel Editor, byte[] Version)> TakeCarried(string path)
+    // An open carried file changed. Its editor takes that, or asks (#8288).
+    private async Task FollowAsync(string path, RelatedDocumentEditorViewModel editor)
     {
-        List<(RelatedDocumentEditorViewModel, byte[])> conflicts = [];
-        foreach (var editor in CarriedEditorsOf(path).ToArray())
+        if (disposed || editor.IsAgreeingWithDisk)
+            return;
+        try
         {
-            if (!TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
-                continue;
-            switch (editor.TryTakeFromDisk(bytes))
-            {
-                case RelatedDocumentEditorViewModel.OutsideChange.Taken:
-                    reloader.Announce(path, editor.RelatedDocument!.Name);
-                    break;
-                case RelatedDocumentEditorViewModel.OutsideChange.Conflict:
-                    conflicts.Add((editor, bytes));
-                    break;
-            }
+            if (await editor.AgreeWithDiskAsync(conflictGate.AskAsync) == RelatedDocumentEditorViewModel.DiskAgreement.Taken)
+                reloader.Announce(path, editor.RelatedDocument!.Name);
+            unreadLooks.Remove(path);
         }
-        return conflicts;
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LookLater(path, ex);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "FileWatcher: failed to reload {Path}", path);
+        }
     }
 
-    // A question can wait for the window, or for the one before it. By then the file may have changed again, or an edit be gone, so
-    // what it's about is settled as it's shown.
-    private WatchedFileTarget? StillAsked(WatchedFileTarget target)
+    // A program that writes a file can keep it locked past its last change, and nothing is reported when it lets go. So it's looked at
+    // again for a while. A save looks for itself, so a change that stays unread is still asked about before it's written over.
+    private void LookLater(string path, Exception why)
     {
-        if (target.CarriedEdits is not { } edits)
-            return target;
-        List<(RelatedDocumentEditorViewModel, byte[])> still = [];
-        foreach (var (editor, _) in edits)
-            if (IsOpen(editor) && TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes) && editor.ConflictsWith(bytes))
-                still.Add((editor, bytes));
-        return still.Count > 0 ? target with { CarriedEdits = still } : null;
+        var looks = unreadLooks.GetValueOrDefault(path) + 1;
+        if (looks > MostUnreadLooks)
+        {
+            unreadLooks.Remove(path);
+            Log.Warning(why, "FileWatcher: gave up reading {Path}", path);
+            return;
+        }
+        unreadLooks[path] = looks;
+        coalescer.Notify(path);
     }
-
-    private bool IsOpen(RelatedDocumentEditorViewModel editor) => CarriedEditors().Contains(editor);
 
     // ── Conflict resolution (invoked by the ConflictGate after the user chooses) ─────────
 
@@ -561,16 +557,6 @@ public sealed class FileWatcherService : IFileWatcherService
         {
             try
             {
-                if (t.CarriedEdits is { } edits)
-                {
-                    foreach (var (editor, _) in edits)
-                        if (IsOpen(editor) && TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
-                        {
-                            editor.TakeFromDisk(bytes);
-                            reloader.Announce(t.SourcePath, editor.RelatedDocument!.Name);
-                        }
-                    continue;
-                }
                 await reloader.ReloadAsync(t); // discard edits, re-read disk, refresh views, update baseline
             }
             catch (Exception ex)
@@ -586,13 +572,6 @@ public sealed class FileWatcherService : IFileWatcherService
         // re-prompt (a later, distinct external change will).
         foreach (var t in targets)
         {
-            if (t.CarriedEdits is { } edits)
-            {
-                foreach (var (editor, version) in edits)
-                    if (IsOpen(editor))
-                        editor.KeepOver(version);
-                continue;
-            }
             RecordBaselineFromDisk(t.SourcePath);
             // Judged as the read is: the folder can have become a link while the conflict dialog was open (#7147).
             if (CompanionOf(t.SourcePath) is { } companion && ExistsHere(companion))
