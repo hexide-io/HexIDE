@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Γραμμή {0}: υπέρβαση του μέγιστου επιπέδου εμφώλευσης στοιχείων ελέγχου με το {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Γραμμή {0}: Περισσότερα από ένα στοιχεία ελέγχου ονομάζονται {1} και δεν έχουν την ιδιότητα Index. Όπως στο VB6, κανένα τους δεν υπάρχει στο πρόγραμμα που εκτελείται. Μετονομάστε τα για να τα χρησιμοποιήσετε.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Γραμμή {0}: Περισσότερα από ένα στοιχεία ελέγχου ονομάζονται {1} και δεν έχουν την ιδιότητα Index.",
     "Str.ProjectLoad.PropertyNotSet": "Γραμμή {0}: δεν ήταν δυνατός ο ορισμός της ιδιότητας {1} στο {2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

@@ -84,6 +84,29 @@ citations from controls that will be written.
 - **WHEN** any root contains a level-25 TabStrip whose saved tabs would fail validation
 - **THEN** the nesting walk drops the TabStrip and validation checks the retained controls
 
+### Requirement: Report repeated control names when loading a form
+
+The loader SHALL group the control blocks in a saved `VB.Form` by name, ignoring case, across all
+containers. For each repeated name whose blocks all lack an `Index`, it SHALL report one localized
+diagnostic at the second block's `Begin` line, using the name as written there. The designer SHALL
+retain the blocks so the developer can rename them and save the form. See the [VB6 measurements](../../../docs/vb6-fidelity-oracle/two-controls-of-one-name.md)
+and [#8003](https://github.com/hexide-io/HexIDE/issues/8003).
+
+#### Scenario: Leaf controls share an unindexed name
+
+- **WHEN** the matching blocks have no child controls and none is a menu
+- **THEN** the diagnostic says that the running program omits all controls with that name
+- **AND** the running form leaves them out of its visual tree, its Controls collection and its named members
+- **AND** the surviving controls keep their positions, relative stacking and tab order
+- **AND** a save of the unchanged form to the same filename preserves the original text
+
+#### Scenario: A repeated name includes a menu, a container with children, or an Index
+
+- **WHEN** a matching block is a menu or contains another control
+- **THEN** the running form uses its existing loading rules
+- **AND** if none of the matching blocks has an Index, the diagnostic reports the repeated name
+- **AND** a name with at least one explicit Index follows the existing loading rules without a repeated-name diagnostic
+
 ### Requirement: Protect designer modules that loaded with errors
 
 For a UserControl or PropertyPage that loaded with errors, Save and Save As SHALL ask for a new
@@ -1073,7 +1096,9 @@ and the guard. A save SHALL write every line of code it read.
 The VB6 designer reader SHALL convert code line endings to CRLF when loading a `.frm`, `.ctl` or `.pag`.
 The designer writer SHALL append the model's code verbatim. The VB6 writer SHALL use CRLF in designer
 headers and `.vbp` output, including project extension sections. It SHALL retain quoted value contents
-and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6858)
+and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6858) A saved form with
+repeated unindexed control names retains its original line endings when the source can be preserved
+as specified in [#8003](https://github.com/hexide-io/HexIDE/issues/8003).
 
 #### Scenario: An LF-only designer or project file is opened and saved
 

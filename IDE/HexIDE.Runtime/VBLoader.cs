@@ -52,12 +52,20 @@ public class VBLoader
 
     internal static Control SpawnComponentsForPreview(FormDefinition element, ModuleExecutionContext executionContext,
         ExecutionEnvironment environment, IBasicStandardLibrary standardLibrary) =>
-        SpawnComponents(element, executionContext, environment, standardLibrary, null, null, null, PictureLimits.Preview);
+        SpawnComponents(element, executionContext, environment, standardLibrary, null, null, null, PictureLimits.Preview, forPreview: true);
 
     private static Control SpawnComponents(FormDefinition element, ModuleExecutionContext executionContext,
         ExecutionEnvironment environment, IBasicStandardLibrary? standardLibrary, VbObject? form, VBProgram? program,
-        VBWindowContext? windowContext, long pictureLimit)
+        VBWindowContext? windowContext, long pictureLimit, bool forPreview = false)
     {
+        // #8003: a discarded name has no placement or scope slot, including when the designer carries its block as text.
+        var omitted = forPreview ? null : RepeatedControlNames.ForRuntime(element, FormComponentOf(element));
+        bool KeepComponent(ComponentInstance component) => omitted is not { Count: > 0 }
+            || component.BaseClass is FormComponentClass
+            || component.GetPropertyOrDefault(VBProperties.NameProperty) is not { } name || !omitted.Contains(name);
+        bool KeepBlock(string text) => omitted is not { Count: > 0 }
+            || !omitted.Contains(new VbFrmFormatDeserializer().Deserialize(text).Item1.Name);
+
         if (windowContext is not null)
         {
             windowContext.FormDefinition = element;
@@ -66,6 +74,7 @@ public class VBLoader
         }
         var carriedByForm = element.Components.Where(c => c.BaseClass is FormComponentClass)
             .SelectMany(c => c.PreservedChildSubtrees)
+            .Where(block => KeepBlock(block.Text))
             .ToArray();
         var toolbarForms = carriedByForm
             .Select(block => (block.Text, Form: Components.InBox.ToolbarComponentClass.ReadForRuntime(block, element)))
@@ -74,11 +83,12 @@ public class VBLoader
                 ? read.Components.First(c => c.BaseClass is Components.InBox.ToolbarComponentClass)
                 : Components.InBox.MonthViewComponentClass.ReadForRuntime(block.Text))))
             .Where(pair => pair.Component is not null).ToDictionary(pair => pair.Text, pair => pair.Component!);
-        var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))).ToArray();
+        var runtimeComponents = element.Components.Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1)))
+            .Where(KeepComponent).ToArray();
         var mdi = MDIFormRootClass.IsRoot(element.RootVBTypeName);
         var ordinaryForm = element.RootVBTypeName == "VB.Form" && !AvaloniaInterop.MenuMembers.IsMdiChild(element);
         var useSavedCarriedContainers = element.RootVBTypeName == "VB.Form" || mdi;
-        RefuseUnsupportedControls(element, runtimeBlocks, runtimeComponents, useSavedCarriedContainers);
+        RefuseUnsupportedControls(element, runtimeBlocks, runtimeComponents, useSavedCarriedContainers, KeepBlock);
         if (ordinaryForm)
             FormToolbarArrayLayout.CheckControls(runtimeComponents);
         var mdiWindow = mdi ? windowContext?.Window as Window : null;
@@ -209,7 +219,7 @@ public class VBLoader
         }
 
         foreach (var component in TopLevelComponents(element))
-            PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files, program);
+            PlaceComponentTree(component, canvas, canvas, element, OnPlaced, program?.Interpreter.BuiltIns.Files, program, keep: KeepComponent);
 
         // Toolbar and MonthView are runtime-only until their file slices; designer blocks remain carried verbatim.
         void PlaceRuntimeBlocks(bool holdsControls)
@@ -252,7 +262,7 @@ public class VBLoader
                     }
                     if (part == component)
                         dialogs[block] = control;
-                });
+                }, keep: KeepComponent);
             }
         }
 
@@ -277,10 +287,11 @@ public class VBLoader
         // Create the hosts before the other carried controls that use them.
         PlaceRuntimeBlocks(holdsControls: true);
         var carried = element.Components.SelectMany(component => component.PreservedChildSubtrees.Select(block => (component, block)))
+            .Where(entry => KeepBlock(entry.block.Text))
             .OrderBy(entry => entry.block.DocumentOrder)
             .Select(entry => (entry.block.Text, Placement: CarriedHost(entry.component)))
             .Concat(toolbarForms.Values.SelectMany(definition => definition.Components.Skip(1))
-                .SelectMany(component => component.PreservedChildSubtrees.Select(block =>
+                .SelectMany(component => component.PreservedChildSubtrees.Where(block => KeepBlock(block.Text)).Select(block =>
                 {
                     var owner = placed[component];
                     var host = ((ComponentBaseClass)component.BaseClass).TryGetChildHost(owner, out var childHost)
@@ -1252,8 +1263,10 @@ public class VBLoader
     /// </param>
     private static void PlaceComponentTree(ComponentInstance component, Canvas host, Canvas formCanvas, FormDefinition form,
         Action<ComponentInstance, Control, Canvas>? onPlaced = null, VbFiles? files = null, VBProgram? program = null,
-        bool forRun = true)
+        bool forRun = true, Func<ComponentInstance, bool>? keep = null)
     {
+        if (keep?.Invoke(component) == false)
+            return;
         var componentClass = (ComponentBaseClass)component.BaseClass;
         var control = componentClass switch
         {
@@ -1330,7 +1343,7 @@ public class VBLoader
         }
 
         foreach (var child in component.ContainedControls)
-            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program, forRun);
+            PlaceComponentTree(child, childHost, formCanvas, form, onPlaced, files, program, forRun, keep);
         if (control is VBSSTab tab)
             component.GetPropertyOrDefault(Components.InBox.SSTabSavedState.Property)?.PlacePages(tab);
     }
@@ -1448,7 +1461,7 @@ public class VBLoader
     /// so no On Error in the program can trap it. A form the designer opens is not refused: it shows what it holds.
     /// </summary>
     private static void RefuseUnsupportedControls(FormDefinition element, Dictionary<string, ComponentInstance> runtimeBlocks,
-        IReadOnlyList<ComponentInstance> runtimeComponents, bool useSavedCarriedContainers)
+        IReadOnlyList<ComponentInstance> runtimeComponents, bool useSavedCarriedContainers, Func<string, bool> keepBlock)
     {
         var lines = new List<(string Text, UserControlExpansion.Refusal? Expansion)>();
         // The lines that name a control HexIDE leaves out by design (#7025).
@@ -1460,7 +1473,7 @@ public class VBLoader
             var blocked = component.GetPropertyOrDefault(FormDeserializer.OverLimitUserControlBlocksProperty);
             return component.PreservedChildSubtrees.Select(block => (Owner: component, Block: block,
                 Limit: blocked is not null && blocked.TryGetValue(block.DocumentOrder, out var reason) ? (UserControlExpansion.Limit?)reason : null));
-        }).OrderBy(item => item.Block.DocumentOrder);
+        }).Where(item => keepBlock(item.Block.Text)).OrderBy(item => item.Block.DocumentOrder);
         HashSet<ComponentInstance>? placeable = null;
         foreach (var (owner, block, limit) in carried)
         {

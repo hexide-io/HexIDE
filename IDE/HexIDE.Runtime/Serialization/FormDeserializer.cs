@@ -269,6 +269,9 @@ public class FormDeserializer
             rootComponent.OrderedRawProperties.Add(("PaletteMode", ["   PaletteMode     =   1  'UseZOrder"]));
 
         rootComponent.Type = rootType;
+        var repeatedNames = rootType == "VB.Form" ? RepeatedControlNames.InFile(rootComponent) : [];
+        var runtimeOmissions = repeatedNames.Length == 0 ? null : repeatedNames.Where(clash => clash.OmitAtRuntime)
+            .Select(clash => clash.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var useMissingSizes = UsesMeasuredMissingSizes(rootComponent);
         var usePixelControlMissingSizes = false;
         var useOuterControlMissingSizes = false;
@@ -323,6 +326,15 @@ public class FormDeserializer
         foreach (var control in dropped)
             errorSink.LogError("Str.ProjectLoad.NestingLimit", "Line {0}: Maximum nesting level for controls exceeded with {1}.",
                 control.PropertiesEndLine, control.Name);
+        foreach (var clash in repeatedNames)
+        {
+            const string repeated = "Line {0}: more than one control is named {1}, and they have no Index.";
+            if (clash.OmitAtRuntime)
+                errorSink.LogError(RepeatedControlNames.OmittedDiagnostic,
+                    repeated + " As in VB6, a running program has none of them. Rename them to use them.", clash.Line, clash.Name);
+            else
+                errorSink.LogError(RepeatedControlNames.RetainedDiagnostic, repeated, clash.Line, clash.Name);
+        }
         form.HeaderLines.AddRange(headerLines);
         // The designer half verbatim, beside the components parsed out of it (#273 task 3.1). Set here
         // rather than at the fidelity block below because `vb` is scoped to the try above, and this is
@@ -474,7 +486,7 @@ public class FormDeserializer
                     parent.BaseClass is FormComponentClass, isMdiChild, aligned))
                     parent.SetProperty(CarriedRuntimeControlCountProperty,
                         UserControlExpansion.AddControls(parent.GetPropertyOrDefault(CarriedRuntimeControlCountProperty), 1));
-                else
+                else if (runtimeOmissions?.Contains(serializedComponent.Name) != true)
                     errorSink.LogError("Str.ProjectLoad.UnknownControl", "Class {0} of control {1} is not a supported control class — preserved as unknown.", serializedComponent.Type, serializedComponent.Name);
 
                 // No depth contribution. The block is recorded on the component it was read from, indented
@@ -1608,10 +1620,17 @@ public class FormDeserializer
             form.MarkUnfaithfulToSave(UnfaithfulSaveCause.MissingUserControlExtents,
                 "it contains an invisible UserControl without both recorded extents; saving its size is not implemented");
 
-        form.UpdateCode(Vb6LineEndings.ToCrLf(code));
         form.UpdateComponents(components);
         if (rootComponent.Type != "VB.Form")
             form.UpdateRootTypeName(rootComponent.Type);
+        var preservesSource = false;
+        if (runtimeOmissions is not null)
+        {
+            components[0].SetProperty(RepeatedControlNames.LoadedOmissions, runtimeOmissions);
+            if (form.CanSaveFaithfully && !form.LoadedWithErrors)
+                preservesSource = new FormSerializer().RememberRepeatedNameSource(form, designerText, frxBlobs);
+        }
+        form.UpdateCode(preservesSource ? code : Vb6LineEndings.ToCrLf(code));
         return form;
     }
 

@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "줄 {0}: {1}에서 컨트롤의 최대 중첩 수준을 초과했습니다.",
+    "Str.ProjectLoad.RepeatedControlName": "줄 {0}: 이름이 {1}인 컨트롤이 둘 이상 있으며 모두 Index 속성이 없습니다. VB6과 마찬가지로 실행 중인 프로그램에 이 컨트롤이 하나도 포함되지 않습니다. 사용하려면 이름을 바꾸세요.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "줄 {0}: 이름이 {1}인 컨트롤이 둘 이상 있으며 모두 Index 속성이 없습니다.",
     "Str.ProjectLoad.PropertyNotSet": "줄 {0}: {2}의 {1} 속성을 설정할 수 없습니다.",
     "Str.ProjectType.StandardEXE": "표준 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

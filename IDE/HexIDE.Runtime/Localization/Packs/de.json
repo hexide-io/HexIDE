@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Zeile {0}: Die maximale Verschachtelungstiefe für Steuerelemente wurde mit {1} überschritten.",
+    "Str.ProjectLoad.RepeatedControlName": "Zeile {0}: Mehrere Steuerelemente heißen {1} und haben keine Index-Eigenschaft. Wie in VB6 ist keines davon im laufenden Programm vorhanden. Benennen Sie die Steuerelemente um, um sie zu verwenden.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Zeile {0}: Mehrere Steuerelemente heißen {1} und haben keine Index-Eigenschaft.",
     "Str.ProjectLoad.PropertyNotSet": "Zeile {0}: Die Eigenschaft {1} in {2} konnte nicht festgelegt werden.",
     "Str.ProjectType.StandardEXE": "Standard-EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX-EXE",

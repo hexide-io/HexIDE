@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Riadok {0}: ovládací prvok {1} prekročil maximálnu úroveň vnorenia ovládacích prvkov.",
+    "Str.ProjectLoad.RepeatedControlName": "Riadok {0}: viac ovládacích prvkov má názov {1} a žiadny nemá vlastnosť Index. Rovnako ako vo VB6 nie je žiadny z nich v spustenom programe. Ak ich chcete používať, premenujte ich.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Riadok {0}: viac ovládacích prvkov má názov {1} a žiadny nemá vlastnosť Index.",
     "Str.ProjectLoad.PropertyNotSet": "Riadok {0}: vlastnosť {1} v {2} sa nepodarilo nastaviť.",
     "Str.ProjectType.StandardEXE": "Štandardný EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

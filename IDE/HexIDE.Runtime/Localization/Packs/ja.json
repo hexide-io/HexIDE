@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "行 {0}: {1} でコントロールの入れ子レベルの上限を超えました。",
+    "Str.ProjectLoad.RepeatedControlName": "行 {0}: {1} という名前のコントロールが複数あり、いずれにも Index プロパティがありません。VB6 と同様に、実行中のプログラムにはこれらのコントロールは含まれません。使用するには名前を変更してください。",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "行 {0}: {1} という名前のコントロールが複数あり、いずれにも Index プロパティがありません。",
     "Str.ProjectLoad.PropertyNotSet": "行 {0}: {2} のプロパティ {1} を設定できませんでした。",
     "Str.ProjectType.StandardEXE": "標準 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

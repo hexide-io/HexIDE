@@ -338,13 +338,16 @@ stopped the program (exits 1, 2 and 5), a second line says where, as `at: module
 
 | Exit | Outcome | Stderr |
 |---|---|---|
-| 0 | `Sub Main` returned or `End` ran | Empty |
+| 0 | `Sub Main` returned or `End` ran | Empty unless there were load warnings |
 | 1 | Unhandled run-time error | `run-time <n>: <description>` |
 | 2 | Compile error | `compile: <message>` |
 | 3 | Project load failed | `load: <reason>` |
 | 4 | A window was needed | `window: <what>` |
 | 5 | HexIDE fault | `internal: <exception type>: <message>` |
 | 6 | The project's code came from outside this computer, and the run wasn't told to allow it | `trust: code from outside this computer: <files>; run with --allow-downloaded to run it anyway` |
+
+A repeated control name with no Index is reported as `load warning:` on stderr. The warning allows
+the program to run. [#8003](https://github.com/hexide-io/HexIDE/issues/8003)
 
 **Code from outside this computer** (#7015). The IDE asks before it runs a project any of whose code files a
 browser, mail client or Explorer's unzipping marked as downloaded ([`untrusted-code.md`](untrusted-code.md)). A

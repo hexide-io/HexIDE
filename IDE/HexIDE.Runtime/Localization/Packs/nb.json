@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Linje {0}: Maksimalt nestingsnivå for kontroller er overskredet med {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Linje {0}: Flere kontroller heter {1}, og ingen av dem har egenskapen Index. Som i VB6 er ingen av dem med i programmet som kjører. Gi dem nye navn for å bruke dem.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Linje {0}: Flere kontroller heter {1}, og ingen av dem har egenskapen Index.",
     "Str.ProjectLoad.PropertyNotSet": "Linje {0}: Egenskapen {1} i {2} kunne ikke angis.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
