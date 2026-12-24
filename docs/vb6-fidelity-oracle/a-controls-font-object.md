@@ -211,6 +211,19 @@ would defend.
 
 **Not measured:** a printer's font; a Font held by a control that has been removed.
 
+### `Font.Size = 9` depends on the font (2026-12-23, #7585, `/make`, native and p-code, SP6)
+
+**The question.** A row above has `Label1.Font.Size = 9` reading back as 9, and `FontSize = 9` is 8.25. Do the two differ? (hexide-docs, on the Win10 guest, at 96 DPI.)
+
+| The font | Set | `Font.Size` and `FontSize` then |
+|---|---|---|
+| MS Sans Serif | `Font.Size = 9` | **8.25** |
+| MS Sans Serif | `Font.Size = 12` | 12 |
+| Arial | `Font.Size = 9` | 9 |
+
+**They don't differ.** MS Sans Serif is a bitmap font with no 9-point size, and both give the nearest one it has. The row above had put the Label in Arial first. It's right, and was read here
+as a rule about `Font.Size`, which had HexIDE storing a 9 that VB6 never gives this font.
+
 ## A ListView's Font, written at run time (2026-12-22, #7585, `/make`, native and p-code, and IDE, SP6)
 
 **The question.** The sections above wrote the fonts of VB6's own controls. A ListView is an OCX: are its `Font`'s

@@ -136,3 +136,69 @@ own.
 
 **So a reference carries the interface it was read through** (discriminating: `Set o = x: o.Own`, 438 on an object that
 has `Own`; rules out a late-bound call going to the object's own class).
+
+### An interface in a field, an array, a parameter and a UserControl (2026-12-24, #7580, #7865, `/make`, native and p-code, SP6)
+
+**The question.** A plain variable typed as an interface passes a Let to the interface's own default, and an `Object` keeps the view it was given. Does that
+hold wherever a reference can live? (hexide-docs, on the Win10 guest. Each program logs what the interface's procedures are given.)
+
+`IFoo`'s default is `V`, a Variant Get and Let. `IBar` has the same `V` and no default. `C1` implements both, and has a default of its own that returns `"own"`.
+`IGet.V` is a Long: 11 through the interface and 22 on the class. `c` is a `C1`.
+
+**What `IFoo_V`'s Let is given:**
+
+| The reference is in | `= c` | `= 5` |
+|---|---|---|
+| a Type's field, `h.f`, named or in a `With h` | the **C1** object | Integer 5 |
+| an array's element, fixed or dynamic | the **C1** object | Integer 5 |
+| a module's Public variable, `gf` or `M.gf` | the **C1** object | not run |
+| a class's Public field, `k.F` | the **String `"own"`** | Integer 5 |
+
+The class's field is the odd one: the source's own default is read first. In all four the reference stays what it was.
+
+**A parameter keeps the view too.** `Set x = y`, with `y As IFoo`, then `x = 5` runs `IFoo_V`'s Let, and `x & ""` reads `IFoo_V`, for `x As Object` passed `ByVal`,
+passed `ByRef`, `Optional`, or a local. A Variant parameter reads it the same way.
+
+**An interface with no default is 438, though the class has one:** `a(0) = 5` with `a(0) As IBar`; `oa(0) = 5` with `oa(0) As Object` holding an `IBar`; and `o = 5`. The
+reference is kept, and `Class_Terminate` doesn't run.
+
+**A function's result has the view it's declared with.** In `Function GetK(ByVal arg As IGet) As C1`, `Set GetK = arg` gives 22 for `V`: inside the function, outside, in a
+ParamArray, and in an `Object` it's put in. `As Object` instead gives 11 in each.
+
+**Late-bound, through an `Object` holding an `IGet`:**
+
+| Read or written | Result |
+|---|---|
+| `o.V`, and `CallByName(x, "V", VbGet)` | 11 |
+| `o.Secret`, a **Private** function of `IGet`'s, which `C1` implements as `IGet_Secret` returning 99; and `CallByName(x, "Secret", VbMethod)` | **99** |
+| `o.IGet_Secret`, and `o.Own`, the class's own default | 438 |
+
+So an interface's Private function is on it. A review of HexIDE's code expected 438 there, and had called 99 a fault.
+
+**An interface whose `V` has only a Get,** and a class with an extra `Private Property Let IRd_V`. The extra Let never runs:
+
+| Statement | Result |
+|---|---|
+| `x.V = 7`, `x As IRd` | **424** "Object required": the Get's Variant is read, and isn't an object |
+| `o.V = 7`, `o As Object`; and `CallByName x, "V", VbLet, 8` | 451 |
+
+**A UserControl that implements `IGet`,** placed on a form as `UC11`:
+
+| Statement | Result |
+|---|---|
+| `Set x = Form1.UC11`, `x As IGet` | **13** |
+| `Set x = Form1.UC11.Object`, then `x.V` | no error, 11 |
+| then `Set o = x`, and `o.V` | 11 |
+| then `Set u = x`, `u As UC1`, and `u.V` | 22 |
+
+**Arrays of references copied through a Variant** aren't asked for the new array's interface. The elements are copied as they are:
+
+| Copied | `(0).V` afterwards |
+|---|---|
+| `Object()` from a Variant holding a `C1()` | 22 |
+| `Object()` from one holding an `IGet()` | 11 |
+| `Object()` from one holding an `Object()` with an `IGet` in it | 11 |
+| `C1()` from one holding an `Object()` with an `IGet` in it | no error, and **the program ends at the read** |
+| `IGet()` from one holding a `C1()` | no error, and it reads **0** |
+
+The last two are what a wrong interface pointer does, and nothing can depend on them.
