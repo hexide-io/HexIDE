@@ -133,7 +133,7 @@ Client-origin movement is not specified here: the oracle measured only one start
 
 ### Requirement: Windowless controls draw below windowed siblings regardless of file order
 
-Within each container, the designer SHALL draw Label, Shape, Line and Image below windowed siblings,
+Within each container, the designer SHALL draw Label, Shape, Line, Image and the OLE container below windowed siblings,
 regardless of their block order in the file. The existing first-block-on-top rule SHALL remain within
 each plane. An unedited form SHALL remain clean and SHALL NOT be rewritten. A save after an edit SHALL
 write windowed blocks before windowless blocks, preserving each plane's order and every property,
@@ -144,6 +144,14 @@ In a container without carried controls, Timer, ImageList and CommonDialog SHALL
 in the designer's draw order and the form's save order. [#6536](https://github.com/hexide-io/HexIDE/issues/6536) records the save
 measurements in [oracle PR #6538](https://github.com/hexide-io/HexIDE/pull/6538) and the Timer's
 stacking measurements in [oracle PR #6548](https://github.com/hexide-io/HexIDE/pull/6548).
+
+[#7943](https://github.com/hexide-io/HexIDE/issues/7943) records where VB6 saves and draws an empty OLE container beside a
+Label and a CommandButton. One holding an object wasn't measured.
+
+#### Scenario: A form with an OLE container is saved untouched
+
+- **WHEN** a form holding Command1, Label1 and OLE1 in that block order is opened and saved
+- **THEN** the file lists them in that order, and the designer and a running form draw OLE1 under Label1
 
 #### Scenario: A Label precedes a button in a hand-edited form
 
@@ -656,7 +664,10 @@ developer for exactly one session, which is not when the accident happens.
 
 ### Requirement: Controls SHALL be copyable within the IDE and renamed on paste
 The designer SHALL support copying, cutting and pasting the selected controls, retaining their properties.
-Pasted controls SHALL take the next available name in their series. The clipboard SHALL be private to the IDE.
+A pasted control SHALL keep its name where the form has no control of that name, and take the next available
+name in its series otherwise. An element of a control array SHALL keep its Index too. Where the form's array of
+that name and class has that Index, the element SHALL join it with the lowest free Index. A new name SHALL
+NOT be one that another pasted control keeps. The clipboard SHALL be private to the IDE.
 Copying a container SHALL copy what it holds and retain the contents' container-relative positions.
 
 A paste of cut or copied controls that includes a carried control SHALL add the source form's missing
@@ -700,8 +711,11 @@ control a new TabIndex and stacks it as a paste would. [#6520](https://github.co
 [oracle PR #6537](https://github.com/hexide-io/HexIDE/pull/6537).
 
 VB6 uses the target container's top-left as the paste origin, including on a repeated paste. The selection
-determines the target, and the copied positions determine the spacing within the group. Generated names keep
-the pasted controls distinct. The private clipboard holds designer controls for reuse within the IDE.
+determines the target, and the copied positions determine the spacing within the group. A kept name keeps the
+control's event procedures running (#8013). VB6 asks about a control array where a control without an Index finds its
+name taken, and settles names one control at a time: Command1 and Command2, copied to a form with a Command1, become
+Command2 and Command3 if both answers are No. HexIDE doesn't ask, so Command2 keeps its name and only Command1 gets a
+new one. The private clipboard holds designer controls for reuse within the IDE.
 [VB6 measurements](../../../docs/vb6-fidelity-oracle/the-tabindex-a-new-or-pasted-control-takes.md#renaming-a-control-to-a-name-in-use-and-pasting-a-copied-control-2026-11-21-1397-1480-design-time-ide-sp6),
 [#1480](https://github.com/hexide-io/HexIDE/issues/1480), [oracle PR #6058](https://github.com/hexide-io/HexIDE/pull/6058).
 
@@ -709,6 +723,23 @@ the pasted controls distinct. The private clipboard holds designer controls for 
 - **WHEN** a control is copied and pasted with the form selected
 - **THEN** a copy appears at the form's top-left, with its properties and a newly generated name
 - **AND** the copy is selected
+
+#### Scenario: Cutting a control with code into a Frame
+- **WHEN** a button `cmdOK` with a `cmdOK_Click` procedure is cut and pasted into a Frame of the same form
+- **THEN** it is still `cmdOK`, and clicking it runs the procedure
+- **AND** a second paste makes another button with a newly generated name
+
+#### Scenario: Cutting a Frame with two buttons
+- **WHEN** a Frame holding Command2 and Command1 is cut and pasted
+- **THEN** each button has the name it had
+
+#### Scenario: Pasting an element of a control array
+- **WHEN** `cmdA(1)` is cut from a form that keeps `cmdA(0)`, and pasted twice
+- **THEN** the first paste is `cmdA(1)` and the second is `cmdA(2)`
+
+#### Scenario: Pasting into a gap in a control array
+- **WHEN** `cmdA(0)` is copied on a form that has `cmdA(0)` and `cmdA(4)`, and pasted
+- **THEN** the paste is `cmdA(1)`
 
 #### Scenario: Pasting a RichTextBox on a form with windowed and windowless controls
 - **GIVEN** a form read with blocks `Command1`, `Label1`, `RichTextBox1`, `Command2` in that order

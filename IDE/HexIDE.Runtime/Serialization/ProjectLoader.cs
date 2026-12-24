@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using HexIDE.IDE;
 using HexIDE.IO;
@@ -23,7 +24,7 @@ namespace HexIDE.Runtime.Serialization;
 /// A member that fails to load costs only itself: the error goes to the sink, and the member's line is kept in
 /// <see cref="ProjectDefinition.PreservedItemLines"/>, so a save writes it back rather than dropping it from the project.
 /// </remarks>
-public sealed class ProjectLoader
+public sealed partial class ProjectLoader
 {
     /// <summary>The code page a file without a byte-order mark is read in.</summary>
     public Vb6TextEncoding HostAnsi { get; init; } = Vb6TextEncoding.Source;
@@ -296,9 +297,14 @@ public sealed class ProjectLoader
         if (string.Equals(serializedProject.StartupFormName, SerializedProject.SubMainStartup,
                 StringComparison.OrdinalIgnoreCase))
             project.StartsAtSubMain = true;
-        else if (serializedProject.StartupFormName != null)
-            project.StartupForm = project.Forms.FirstOrDefault(x =>
-                string.Equals(x.Name, serializedProject.StartupFormName, StringComparison.OrdinalIgnoreCase));
+        else
+        {
+            if (serializedProject.StartupFormName != null)
+                project.StartupForm = project.Forms.FirstOrDefault(x =>
+                    string.Equals(x.Name, serializedProject.StartupFormName, StringComparison.OrdinalIgnoreCase));
+            if (project.StartupForm is null && ImpliesSubMain(project))
+                project.SubMainIsImplied = true;
+        }
 
         foreach (var reference in serializedProject.References)
             project.AddReference(reference);
@@ -313,6 +319,27 @@ public sealed class ProjectLoader
 
         return new Result(project, serializedProject, readByteForByte, projectBytes);
     }
+
+    // With no startup form to start, VB6 starts at Sub Main (measured, #8012): a Startup= line that names nothing in the project,
+    // "(None)" and an empty one included, or no line and no form. The caller has found any form there is.
+    private static bool ImpliesSubMain(ProjectDefinition project)
+    {
+        var measured = project.ProjectType switch
+        {
+            VBProjectType.EXE => true,
+            // "(None)" is an ActiveX EXE's own way to say that nothing runs when it starts. VB6 wasn't measured with it.
+            VBProjectType.OleExe => !string.Equals(project.StartupFormName, "(None)", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+        // A form that didn't load may be the one that starts.
+        return measured
+            && !project.PreservedItemLines.Any(line => line.StartsWith($"{SerializedProject.FormKey}=", StringComparison.OrdinalIgnoreCase))
+            // Whether it can start is for the run to say, as it does for a chosen one.
+            && project.Modules.Any(module => module.Kind == ModuleKind.StandardModule && SubMain().IsMatch(module.Code));
+    }
+
+    [GeneratedRegex(@"^[ \t]*(?:(?:Public|Private|Friend|Static)[ \t]+)*Sub[ \t]+Main(?!\w)", RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex SubMain();
 
     private sealed record UserControlFile(int Index, ModuleDefinition Module, string TypeName, string Source,
         FormDeserializer.ParsedForm? Parsed, IReadOnlyDictionary<int, byte[]>? Companion, bool ByteForByte);

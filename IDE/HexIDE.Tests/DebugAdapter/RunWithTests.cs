@@ -88,10 +88,12 @@ public class RunWithTests : IdeCompositionTestBase
         }, "com.rdcore.hexide", "RDCore for HexIDE");
 
     // An add-in's launch runs the project's code too, so downloaded code is asked about first, as F5 is (#1121).
+    // The add-in reads the project's file itself, so a designer HexIDE never opens counts here (#7964).
     [AvaloniaTheory]
-    [InlineData(MessageBoxResult.No, false)]
-    [InlineData(MessageBoxResult.Yes, true)]
-    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts)
+    [InlineData(MessageBoxResult.No, false, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.Yes, true, "Invoices.vbp")]
+    [InlineData(MessageBoxResult.No, false, "Report.dsr")]
+    public async Task An_add_in_s_launch_of_downloaded_code_asks_first_and_starts_only_on_a_Yes(MessageBoxResult answer, bool starts, string marked)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "Invoices") { AbsolutePath = Path.Combine(Path.GetTempPath(), "Invoices.vbp") };
         var windows = Substitute.For<IWindowManager>();
@@ -99,7 +101,8 @@ public class RunWithTests : IdeCompositionTestBase
             Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(answer);
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
-        var trust = new CodeTrust(windows, strings, path => path == project.AbsolutePath);
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+        var trust = new CodeTrust(windows, strings, path => Path.GetFileName(path) == marked);
         _projects.StartupProject.Returns(project);
         var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
             Substitute.For<IDebugController>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(),
@@ -183,6 +186,34 @@ public class RunWithTests : IdeCompositionTestBase
 
         runner.StartDefaultProject();
         reply.Error.Should().Contain(string.Join("; ", asked.Should().ContainSingle().Which.Runners));
+    }
+
+    // The refusal and the no-engine guidance each listed the runners, in two orders, and each said to pass one (#7705). Other
+    // is registered first here, and the chooser puts the project's own add-in's launch before it.
+    [AvaloniaFact]
+    public async Task Run_project_names_the_runners_once_in_the_choosers_order_when_no_engine_runs_the_project()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers = ProjectOffers.Nothing;
+        using var other = _launches.Register(new AddinDebugLaunch("Other")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("nothing should start"),
+        }, "com.other", "Other add-in");
+        Contribute();
+        List<(string[] Runners, string Chosen)> asked = [];
+        var runner = AskingRunner(Answering(-1, asked));
+
+        var error = (await NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects)
+            .RunProjectAsync(TestContext.Current.CancellationToken)).Error!;
+
+        runner.StartDefaultProject();
+        var names = asked.Should().ContainSingle().Which.Runners;
+        names.Should().HaveCount(2);
+        names[1].Should().StartWith("Other", "the project's own launch comes first, though Other was registered before it");
+        error.Should().Contain($"Available runners: {string.Join("; ", names)}. Pass one as 'runner'.").And.Contain("No run engine in this IDE runs");
+        error.Split("'runner'").Should().HaveCount(2, "one invitation to pass a runner");
+        var paths = names.Select(name => error.IndexOf($"/{name}'", StringComparison.Ordinal)).ToArray();
+        paths.Should().NotContain(-1, "each launch's menu path is given").And.BeInAscendingOrder("they follow the chooser's order too");
     }
 
     [AvaloniaFact]

@@ -13,6 +13,8 @@ internal static class DesignerClipboard
     /// <summary>
     /// A copied control and its contents.
     /// </summary>
+    /// <param name="Name">Its name when it was copied, which a paste keeps where it can (<see cref="PastedNames"/>).</param>
+    /// <param name="Index">Its Index, for an element of a control array.</param>
     /// <param name="Origin">
     /// The control's position in twips relative to its source container, using the smaller endpoints for a Line (#1480).
     /// Only the roots of the copied selection contribute to the paste origin.
@@ -28,6 +30,8 @@ internal static class DesignerClipboard
     /// </param>
     internal record ClipboardEntry(
         IComponentClass BaseClass,
+        string? Name,
+        int? Index,
         IReadOnlyDictionary<PropertyClass, object?> Properties,
         Point? Origin,
         (double X, double Y)? LineTwipsPerUnit,
@@ -114,6 +118,8 @@ internal static class DesignerClipboard
         // reference.
         return new ClipboardEntry(
             instance.BaseClass,
+            instance.GetPropertyOrDefault(VBProperties.NameProperty),
+            PropertyText.ArrayIndexOf(instance),
             instance.GetAllSetProperties(),
             origin,
             lineUnits,

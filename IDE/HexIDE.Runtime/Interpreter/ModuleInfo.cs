@@ -61,6 +61,7 @@ public sealed class ModuleRegistry
 {
     private readonly Dictionary<string, ModuleInfo> modules = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ModuleInfo> ordered = new();
+    private readonly HashSet<string> publicBareFunctions = new(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyList<ModuleInfo> All => ordered;
 
@@ -68,7 +69,24 @@ public sealed class ModuleRegistry
     {
         modules[module.Name] = module;
         ordered.Add(module);
+
+        if (module.Kind != InterpreterModuleKind.Standard)
+            return;
+        foreach (var procedure in module.PrePass.Procedures.Values)
+            CollectPublicBareFunction(procedure);
+        foreach (var procedure in module.PrePass.Declares.Values)
+            CollectPublicBareFunction(procedure);
+        foreach (var property in module.PrePass.Properties.Values)
+            CollectPublicBareFunction(property.Get);
     }
+
+    private void CollectPublicBareFunction(ProcedureInfo? procedure)
+    {
+        if (procedure is { IsPrivate: false, CanShadowLibraryConstant: true })
+            publicBareFunctions.Add(procedure.Name);
+    }
+
+    internal bool HasPublicBareFunction(string name) => publicBareFunctions.Contains(name);
 
     public bool TryGet(string name, out ModuleInfo module) => modules.TryGetValue(name, out module!);
 

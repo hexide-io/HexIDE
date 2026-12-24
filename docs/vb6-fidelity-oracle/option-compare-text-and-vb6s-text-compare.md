@@ -65,9 +65,9 @@ The five Select Case tests, in order:
 
 What the table says:
 - **Option Compare belongs to the module the comparison is written in.** `BinaryEquals`, a function in the Binary module, compares as Binary when the Text module calls it.
-- **A string function given no compare takes the module's mode:** InStr, InStrRev, Replace, Split, Filter and StrComp all answer as text in the Text module, and an explicit 0 overrides that. HexIDE does not do that yet (#1572).
+- **A string function given no compare takes the module's mode:** InStr, InStrRev, Replace, Split, Filter and StrComp all answer as text in the Text module, and an explicit 0 overrides that. **HexIDE does this since #1572.**
 - **A Collection's keys are text in both modules.**
-- **A String against a number compares as numbers in both modes.** HexIDE raises 13 for it in either mode (#211).
+- **A String against a number compares as numbers in both modes.** **HexIDE does this since #211;** it raised 13 in either mode when this was measured.
 - **A row was dropped.** The probe had a row `lt-apos`, but a quoting slip in its generator compared `"its"` with itself. The order below has `"its"` < `"it's"`.
 
 ### The whole Text order

@@ -5,7 +5,26 @@ namespace HexIDE.TwinBasic;
 /// <summary>A detached, immutable snapshot. Names are archive names, never host filesystem paths.</summary>
 public sealed record TwinBasicContainer(short Version, TwinBasicDirectory Root);
 
-public abstract record TwinBasicEntry(string Name, ulong Revision, uint Flags, byte Category);
+public abstract record TwinBasicEntry(string Name, ulong Revision, uint Flags, byte Category)
+{
+    // twinBASIC's TWINPACK File Format page names them: 1 and 2 hide an entry, 4 is one that's never saved, 8 is linked, and
+    // the rest are reserved. Only 0 and 8 have been seen in a saved file.
+    private const uint Hidden = 1 | 2, Linked = 8;
+
+    internal bool IsHidden => (Flags & Hidden) != 0;
+
+    /// <summary>Whether the entry's content is its own. False means nothing may read it as text, settings or source.</summary>
+    internal bool HoldsItsContent => !IsLinked && !HasUnknownFlags;
+
+    /// <summary>
+    /// Whether twinBASIC keeps this file outside the project, so its content is that file's path and not its text
+    /// (docs/twinbasic-oracle/a-linked-file.md). Never with an unknown flag, which could mean the content is something else.
+    /// </summary>
+    internal bool IsLinked => (Flags & Linked) != 0 && !HasUnknownFlags;
+
+    /// <summary>Whether twinBASIC marked this entry in a way no saved file has, so what its content holds isn't known.</summary>
+    internal bool HasUnknownFlags => (Flags & ~(Hidden | Linked)) != 0;
+}
 
 public sealed record TwinBasicDirectory(
     string Name, ulong Revision, uint Flags, byte Category, ImmutableArray<TwinBasicEntry> Children)

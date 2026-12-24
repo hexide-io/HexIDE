@@ -32,6 +32,7 @@ public sealed class LanguageServerReachTests : IDisposable
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
             "Str.CodeTrust.ReaderPrompt" => "Start {0} for {1}? {2}",
+            "Str.CodeTrust.FileCount" => "Files: {0}",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.ContributedProject.MemberRefused" => "refused: {0}",
             "Str.Lsp.WaitingForTrust" => "Waiting",
@@ -138,6 +139,35 @@ public sealed class LanguageServerReachTests : IDisposable
         reach.MayTell(first).Should().BeTrue();
         reach.MayTell(second).Should().BeFalse("the Yes was about A's place, not B's");
         asked.Should().ContainSingle().Which.Should().Contain(@"Common\Shared.bas", "the question shows the text the file wrote");
+    }
+
+    // A Yes here unmarks nothing, so the list may stop at ten. The count still says how many there are.
+    [AvaloniaFact]
+    public async Task The_question_counts_every_file_and_lists_the_first_ten()
+    {
+        var project = Project("Sample", Folder("Many"));
+        for (var i = 1; i <= 12; i++)
+            project.RecordRefusedMember($@"\\192.0.2.1\hexide\Remote{i}.bas", $@"\\192.0.2.1\hexide\Remote{i}.bas");
+        answer.SetResult(MessageBoxResult.No);
+
+        await Reach().AskAsync("Some Server", Uri(project.AbsolutePath!), TestContext.Current.CancellationToken);
+
+        var question = asked.Should().ContainSingle().Subject;
+        question.Should().Contain("Files: 12\n").And.Contain("Remote10.bas").And.NotContain("Remote11.bas").And.EndWith("\n  • …");
+    }
+
+    // A computer's name says whose it is at its end, and this question is about being sent there.
+    [AvaloniaFact]
+    public async Task The_question_shows_the_whole_name_of_a_computer_a_project_leads_to()
+    {
+        var written = $@"\\files.contoso.com.{string.Concat(Enumerable.Repeat("padding.", 27))}elsewhere.example\share\Remote.bas";
+        var project = Project("Sample", Folder("Far"));
+        project.RecordRefusedMember(written, written);
+        answer.SetResult(MessageBoxResult.No);
+
+        await Reach().AskAsync("Some Server", Uri(project.AbsolutePath!), TestContext.Current.CancellationToken);
+
+        asked.Should().ContainSingle().Which.Should().Contain(written);
     }
 
     // A project its .vbp names a member in, loaded as HexIDE loads one, so a refusal is recorded by the loader itself.
@@ -433,6 +463,135 @@ public sealed class LanguageServerReachTests : IDisposable
         heard.Should().Equal([0, 1], "the answer is reported once, and clears the project");
     }
 
+    // Most Mac volumes ignore case, so this is the same folder there. On Linux it isn't, and is held all the same (#7906).
+    [AvaloniaFact]
+    public void A_held_folder_is_held_however_its_case_is_written()
+    {
+        var held = Folder("Downloaded");
+        var project = Project("Sample", held, downloaded: true);
+        project.RecordRefusedMember("Elsewhere", Path.Combine(directory, "Elsewhere", "Shared.bas"));
+        project.AddModule(new ModuleDefinition(project, "Unsaved", ModuleKind.StandardModule));
+        var reach = Reach();
+
+        reach.MayTell(Path.Combine(directory, "DOWNLOADED")).Should().BeFalse("its folder");
+        reach.MayTell(Path.Combine(directory, "DOWNLOADED", "Sub")).Should().BeFalse("a folder inside it");
+        reach.MayTell(Path.Combine(Path.GetDirectoryName(directory)!, Path.GetFileName(directory).ToUpperInvariant())).Should().BeFalse("a folder holding it");
+        reach.MayTell(Uri(Path.Combine(directory, "DOWNLOADED", "MODULE1.BAS"))).Should().BeFalse("a member");
+        reach.MayTell(Path.Combine(directory, "ELSEWHERE", "SHARED.BAS")).Should().BeFalse("what its load refused");
+        reach.MayTell("untitled:SAMPLE/UNSAVED.BAS").Should().BeFalse("a module with no file");
+        reach.MayTell("untitled:Sample/Uns%61ved.bas").Should().BeFalse("the same module, with a letter escaped");
+        reach.MayTell(Folder("Mine")).Should().BeTrue();
+    }
+
+    // #7906: each way a project already told about can come to be held. The answer is right at once, and whoever keeps a
+    // server up to date hears of it.
+    public static TheoryData<string> Holds => ["read again", "recovered with no file", "recovered over its file", "recovered, then saved",
+        "saved from a marked file", "a refused member", "a refused group project", "a group with a refused project"];
+
+    [AvaloniaTheory, MemberData(nameof(Holds))]
+    public void Whatever_comes_to_hold_a_project_ends_the_kept_answer_and_says_so(string how)
+    {
+        var folder = Folder("Mine");
+        var project = Project("Sample", folder);
+        var module = project.Modules.Single();
+        var file = module.AbsolutePath!;
+        var loose = new ModuleDefinition(project, "Loose", ModuleKind.StandardModule);
+        project.AddModule(loose);
+        var group = new ProjectGroupDefinition("Group") { AbsolutePath = Path.Combine(folder, "Group.vbg") };
+        if (how == "a refused group project")
+            manager.CurrentGroup.Returns(group);
+        var reach = new LanguageServerReach(() => manager, trust, localization, new ProjectLspWorkspace(() => manager));
+        var changed = 0;
+        reach.Changed += () => changed++;
+        reach.MayTell(folder).Should().BeTrue();
+        // Kept against the member, so the file it's saved to is what holds the project afterwards.
+        if (how == "recovered, then saved")
+        {
+            trust.Recovered(loose, null, "untitled:Sample/Loose.bas");
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            changed = 0;
+        }
+
+        switch (how)
+        {
+            case "read again":
+                marked.Add(file);
+                trust.Observe(file);
+                break;
+            case "recovered with no file":
+                trust.Recovered(loose, null, "untitled:Sample/Loose.bas");
+                break;
+            case "recovered over its file":
+                trust.RecoveredOver(file);
+                break;
+            case "recovered, then saved":
+                var saved = Path.Combine(folder, "Loose.bas");
+                File.WriteAllText(saved, "x");
+                trust.Moved(loose, saved);
+                loose.AbsolutePath = saved;
+                break;
+            case "saved from a marked file":
+                var elsewhere = Path.Combine(Folder("Elsewhere"), "Module1.bas");
+                File.WriteAllText(elsewhere, "x");
+                marked.Add(elsewhere);
+                trust.Moved(elsewhere, file);
+                break;
+            case "a refused member":
+                project.RecordRefusedMember(@"\\192.0.2.1\hexide\Remote.bas", @"\\192.0.2.1\hexide\Remote.bas");
+                break;
+            case "a refused group project":
+                group.RecordRefusedProject(@"\\192.0.2.1\hexide\Remote.vbp", @"\\192.0.2.1\hexide\Remote.vbp");
+                break;
+            case "a group with a refused project":
+                group.RecordRefusedProject(@"\\192.0.2.1\hexide\Remote.vbp", @"\\192.0.2.1\hexide\Remote.vbp");
+                manager.CurrentGroup.Returns(group);
+                manager.PropertyChanged += Raise.Event<System.ComponentModel.PropertyChangedEventHandler>(
+                    manager, new System.ComponentModel.PropertyChangedEventArgs(nameof(IProjectManager.CurrentGroup)));
+                break;
+        }
+
+        reach.MayTell(folder).Should().BeFalse("nothing kept from before may answer now");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        changed.Should().BeGreaterThan(0, "a server already told about the project has to be started again without it");
+        reach.MayTell(folder).Should().BeFalse();
+    }
+
+    // What holds a project is written in one place, which says so (#7906). This fails when a change to it is added anywhere else,
+    // or there without being sorted into one of these two lists.
+    [Fact]
+    public void Everything_that_can_hold_a_project_is_written_in_one_place()
+    {
+        const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
+            | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+        string[] holds = ["Mark", "Recover"];
+        string[] letsGo = ["Approve", "Tell", "Settle"];
+
+        typeof(CodeTrust).GetFields(own).Where(field => field.FieldType != typeof(string)
+                && typeof(System.Collections.IEnumerable).IsAssignableFrom(field.FieldType))
+            .Select(field => field.Name).Should().BeEquivalentTo(["readMarks", "notTold", $"<{nameof(CodeTrust.Asking)}>k__BackingField"],
+                "a mark's bytes, the files answered No, and the question now up hold nothing; anything that does belongs in Evidence");
+        var evidence = typeof(CodeTrust).GetNestedType("Evidence", System.Reflection.BindingFlags.NonPublic)!;
+        evidence.GetMethods(own).Where(method => method.IsPublic && method.ReturnType == typeof(void)).Select(method => method.Name)
+            .Should().BeEquivalentTo([.. holds, .. letsGo]);
+
+        // And each of the first list says so, where none of the second does.
+        foreach (var name in holds.Concat(letsGo))
+        {
+            var said = 0;
+            var records = Activator.CreateInstance(evidence, (Action)(() => said++))!;
+            var version = evidence.GetProperty("Version")!;
+            var member = new object();
+            if (name == "Settle")
+                evidence.GetMethod("Recover")!.Invoke(records, [member, "key"]);
+            said = 0;
+            var before = (int)version.GetValue(records)!;
+            var method = evidence.GetMethod(name)!;
+            method.Invoke(records, name switch { "Recover" => [member, "key"], "Settle" => [member], _ => ["path"] });
+            said.Should().Be(holds.Contains(name) ? 1 : 0, name);
+            ((int)version.GetValue(records)!).Should().BeGreaterThan(before, "a kept answer is out of date after any change");
+        }
+    }
+
     [AvaloniaFact]
     public async Task Asking_about_a_document_no_project_holds_asks_nothing_and_reports_nothing()
     {
@@ -475,7 +634,7 @@ public sealed class LanguageServerReachTests : IDisposable
         answer.SetResult(MessageBoxResult.Yes);
         (await reach.AskAsync("Some Server", Uri(Path.Combine(folder, "Module1.bas")), TestContext.Current.CancellationToken)).Should().BeTrue();
 
-        asked.Should().ContainSingle().Which.Should().Be("Start Some Server for Sample?   • Module1.bas (downloaded)");
+        asked.Should().ContainSingle().Which.Should().Be("Start Some Server for Sample? Files: 1\n  • Module1.bas (downloaded)");
         reach.MayTell(folder).Should().BeTrue();
         changed.Should().BeGreaterThan(0);
         trust.Unapproved(project).Should().ContainSingle("a Yes to a server is no Yes to running the code");

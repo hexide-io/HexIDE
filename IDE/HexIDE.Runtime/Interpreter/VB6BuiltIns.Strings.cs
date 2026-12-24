@@ -410,7 +410,7 @@ public partial class VB6BuiltIns
     private static Encoding? ansiText;
 
     // The ANSI code page's table with Windows' own fallbacks, best fit among them, as Chr and Asc read it (#1134).
-    private static Encoding AnsiText()
+    internal static Encoding AnsiText()
     {
         var codePage = Vb6TextEncoding.Ansi.CodePage;
         if (ansiText?.CodePage != codePage)

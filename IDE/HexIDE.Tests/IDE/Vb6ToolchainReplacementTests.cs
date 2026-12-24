@@ -18,7 +18,7 @@ using HexIDE.Tests.Projects;
 namespace HexIDE.Tests.IDE;
 
 // Consent follows the IDE measurements in oracle PR #4501; Run ownership is the decision in #4504.
-public sealed class Vb6ToolchainReplacementTests : IDisposable
+public sealed partial class Vb6ToolchainReplacementTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "hexide-vb6-replace-" + Guid.NewGuid().ToString("N"));
     // The user's profile, apart from the project's folder, where a download can't reach (#5922).
@@ -118,7 +118,7 @@ public sealed class Vb6ToolchainReplacementTests : IDisposable
             ILspClient? lsp = null)
             : base(lsp ?? Substitute.For<ILspClient>(), events, windows, strings, new CodeTrust(windows, strings, _ => false), records,
                 contributed ?? TestMakers.Vb6WithMaker(Path.GetTempPath(), compiler), new HexIDE.Projects.NetworkOutputConsent(),
-                builds ?? new BuildGuard(), Substitute.For<IProjectManager>())
+                builds ?? new BuildGuard(), Substitute.For<IProjectManager>(), TestMakers.OwnFiles)
         {
             this.compiler = compiler;
             this.exePath = exePath;

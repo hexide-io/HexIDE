@@ -147,3 +147,42 @@ ImageCombo: each read 150, 450 and False.
 
 **So VB6 matched every lower-case name tried here** (scope: the rows above). The `tabindex` rows don't prove that name
 is read: an UpDown with no `TabIndex` line gets the first free place, which is what each row holds.
+
+### A number that only starts well, on other properties, and an unquoted String (2026-12-23, #7893, `/make`, native and p-code, SP6, and the IDE)
+
+**The question.** `Left` reads the longest number its text starts with, or 0. Do `Top`, `Width`, `Height` and a Line's ends? Which texts
+does that cover? What does `&H` do on an Integer, and an unquoted text on a String? And what does the IDE save? (hexide-docs,
+sitting 9.)
+
+| Text | Value | Tried on |
+|---|---|---|
+| `--5` | 0 | CommandButton `Top`, `Width`, `Height`; Line `X1`, `Y2` |
+| `1.5.2` | 2 | the same |
+| `5-`, `5e` | 5 | the same |
+| `-5-` | -5 | CommandButton `Top`; Line `X1`, `Y2` |
+| `705.5.2`; `705-`; `-.` | 706; 705; 0 | CommandButton `Top`, `Width`, `Height` |
+| `1.5e` | 2 | Line `X1`, `Y2` |
+| `--5-`, `-e5`, `E5`, `..`, `-` | 0 | CommandButton `Left` |
+| `-5.5.5`; `1.5-`; `-5e`; `5E+`; `5e+-1` | -6; 2; -5; 5; 5 | the same |
+| `1e2-`; `5E2-`; `5e1.5` | 100; 500; 50 | the same |
+
+- **The rule for `Left` holds everywhere it was tried,** with the value rounded to whole twips. A `ScaleWidth` of `5-` on a PictureBox read
+  840, its default scale.
+- **`&H` reads as hexadecimal on every Integer and Long tried:** `DrawWidth`, `ScaleMode`, `Shape`, `BorderWidth`, `FillStyle`, `Index`, `Alignment`,
+  `BackStyle`, `Appearance`, `BorderStyle`, `Value`, `MaxLength`, `HelpContextID`, `TabIndex`, `Max`, `LargeChange` and `Interval`. A trailing `&` is fine.
+
+**An unquoted text on a String property is a load error,** and the property keeps its default. The log says `Property … must be a quoted
+string` for `ToolTipText`, `Text`, `PasswordChar`, `DataField`, `Pattern`, `Caption`, `LinkItem` and `Tag`, and for `ToolTipText = 5`.
+
+| `ToolTipText =` | The log |
+|---|---|
+| `"q" x` | `Syntax error: property x in … was missing an '='.` |
+| `"q` and `'q'` | `Property ToolTipText in … could not be loaded.` |
+
+**Two `Tag` lines, one readable:** the readable one stands, whichever comes first. `"good"` then `bad` gave `good`, and so did `bad` then `"good"`. Two
+readable ones give the second.
+
+**What the IDE saves:**
+- **A position it read only the start of is saved as the number read, with no message.** `Left = 1.5.2` was saved as `2`, `--5` as `0` and `5-` as `5`,
+  and `Top` the same.
+- **An unquoted `Tag` is a load error,** with a `.log` file, and Ctrl+S then opens Save File As.

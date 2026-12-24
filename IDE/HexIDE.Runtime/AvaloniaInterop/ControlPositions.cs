@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
@@ -64,8 +65,7 @@ internal static class ControlPositions
 
     internal static double ToPixels(Control control, PropertyClass property, double value, bool fromMove)
     {
-        // Negative sizes measured for these targets in #4071; preserve other controls' validation.
-        if (IsSize(property) && control is (VBCommandButton or VBLabel or Window) && value < 0)
+        if (IsSize(property) && value < 0 && RefusesNegativeSize(control, property, value))
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         var twips = (value - Origin(control, property)) * TwipsPerUnit(control, property);
         // #4988 / oracle PR #5161: assignment in a twips container rounds after conversion to Single.
@@ -104,6 +104,21 @@ internal static class ControlPositions
         return twips / VBScaleModeExtensions.PixelToTwips;
     }
 
+    // A size under 0 is 380, and leaves the control as it was. It counts once it's a whole number of twips, so -0.5, which
+    // rounds to 0, is taken as 0 (measured on each of these, #4071 and a-controls-minimum-size.md). A form's fractions
+    // weren't measured, and a drop-down's Height can't be set at all.
+    private static bool RefusesNegativeSize(Control control, PropertyClass property, double value) => control switch
+    {
+        Window => true,
+        VBComboBox or VBDriveListBox when IsVertical(property) => false,
+        // Any size given to these is refused as unmeasured, further on (#7495).
+        VBPictureBox when MdiFormLayout.Of(control) is { HasRightPictureBox: true } layout && layout.Contains(control) => false,
+        VBCommandButton or VBLabel or VBTextBox or VBPictureBox or VBFrame or VBCheckBox or VBOptionButton or VBComboBox
+            or VBListBox or VBScrollBar or VBDriveListBox or VBDirListBox or VBFileListBox or VBShape or VBImage =>
+            Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
+        _ => false,
+    };
+
     // #4071, oracle PRs #4069/#4095: compare pixels rounded half up, but retain accepted whole twips.
     // Only CommandButton, TextBox and Label were measured for this rule; other controls keep their prior comparison.
     private static double ApplyMinimum(Control control, bool vertical, double twips, bool fromMove = false)
@@ -126,16 +141,38 @@ internal static class ControlPositions
     {
         if (!IsSize(assigned) || control is not (VBCommandButton or VBTextBox or VBLabel))
             return;
-        var vertical = !IsVertical(assigned);
+        EnforceMinimum(control, vertical: !IsVertical(assigned));
+    }
+
+    // #7911: moving these controls applies their minimums, even when Left is assigned its own value.
+    // ListBox fitting on load belongs to #6665. Label, PictureBox and Frame kept their loaded size in the probe.
+    // OptionButton, VScrollBar, DriveListBox, DirListBox, FileListBox, Line, Shape, UserControl and ActiveX controls
+    // keep their existing behaviour.
+    public static void EnforceMinimumAfterMove(Control control)
+    {
+        if (control is VBComboBox { ComboStyle: VBComboStyle.DropdownCombo })
+        {
+            EnforceMinimum(control, vertical: false);
+            return;
+        }
+        if (control is not (VBCommandButton or VBTextBox or VBCheckBox or VBScrollBar { Orientation: Orientation.Horizontal }))
+            return;
+        EnforceMinimum(control, vertical: false);
+        EnforceMinimum(control, vertical: true);
+    }
+
+    private static void EnforceMinimum(Control control, bool vertical)
+    {
         var pixels = vertical ? control.Height : control.Width;
         if (double.IsNaN(pixels))
             return;
-        var adjusted = ApplyMinimum(control, vertical, pixels * VBScaleModeExtensions.PixelToTwips)
-            / VBScaleModeExtensions.PixelToTwips;
-        if (adjusted == pixels)
+        var twips = pixels * VBScaleModeExtensions.PixelToTwips;
+        var adjusted = ApplyMinimum(control, vertical, twips);
+        if (adjusted == twips)
             return;
-        if (vertical) control.Height = adjusted;
-        else control.Width = adjusted;
+        var size = adjusted / VBScaleModeExtensions.PixelToTwips;
+        if (vertical) control.Height = size;
+        else control.Width = size;
     }
 
     // #1029: measured floors in twips, not host font metrics. Other font/border combinations stay as they were.

@@ -112,3 +112,37 @@ p-code logged the same lines in each.
   (11520 - 3585) / 2 in whole pixels.
 - **A form's own Left, Top, Width and Height are twips whatever its ScaleMode.** A written value reads back as written,
   1207 included, not rounded to the pixel the window moved to.
+
+### A form's smallest size, by border style and title-bar buttons (2026-12-23, #7967, `/make`, native and p-code, SP6)
+
+**The question.** The sizable form above stopped at 2040 x 585 on the console. What do the other styles stop at, and does VB6
+raise Resize with the size asked for or the size it got? (hexide-docs, sitting 9: 96 forms on the Win10 console at 96 dpi,
+960 rows, and 18 more, six of them with a menu. Hidden and shown gave the same sizes.)
+
+**After `Move 0, 0, 0, 0`, or `Width = 0` and `Height = 0`:**
+
+| BorderStyle | a Minimize or Maximize button, or both | neither | `ControlBox = False`, with a caption | `ControlBox = False`, no caption |
+|---|---|---|---|---|
+| 0, None | 0 x 0 | 0 x 0 | 0 x 0 | 0 x 0 |
+| 1, Fixed Single | 1890 x 585 | 900 x 585 | 570 x 585 | 30 x 30 |
+| 2, Sizable | 2040 x 585 | 1050 x 585 | 720 x 585 | 240 x 240 |
+| 3, Fixed Dialog | 900 x 585 | 900 x 585 | 570 x 585 | 90 x 90 |
+| 4, Fixed ToolWindow | 480 x 585 | 480 x 585 | 150 x 585 | 30 x 30 |
+| 5, Sizable ToolWindow | 630 x 585 | 630 x 585 | 300 x 585 | 240 x 240 |
+
+- **It's the title bar that needs the room.** Inside the border that's 1800, 810 or 480 twips for an ordinary bar, and 390 or 60
+  for a tool window's. With no title bar, only the border is left. A Fixed Dialog and the tool windows draw no Minimize or
+  Maximize button, so the two properties change nothing there.
+- **The caption's text makes no difference,** empty, short or long, while there's a control box.
+- **A menu bar counts inside the 585,** so ScaleHeight reads 0 there, where a Fixed Single form's is 150 without one. A
+  borderless form with a menu is Fixed Single: 1890 x 585.
+- **One Resize, with the size the form keeps.** `Move 0, 0, 100, 100` on a shown sizable form raised one, reading 2040 x 585 with
+  ScaleWidth 1800 and ScaleHeight 0. So a program never sees the smaller size.
+- **Loading does it too.** A Fixed Single form saved 1500 wide inside, with its buttons on, loaded at 1800. With both off it
+  loaded at 1500, and narrowed to 810. That is why the wrapped menu bars in
+  [Menus at run time](menus-at-run-time-and-the-menu-bar.md) could be measured down to a 54-pixel client.
+
+**What was overturned:** our own first reading, that the size goes by BorderStyle alone. A test holding #4946's rows failed on it.
+
+**Not measured:** an MDI form, a child other than sizable, and any other DPI. **In HexIDE,** #7967 builds the table; the note above
+that the smallest size isn't modelled was true until then.

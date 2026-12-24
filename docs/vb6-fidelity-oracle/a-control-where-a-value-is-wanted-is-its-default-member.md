@@ -131,3 +131,79 @@ From the first form:
 
 **Not measured:** `Debug.Print` itself in the IDE's Immediate window; a PictureBox or Image holding a picture; the
 Image, Line, Timer, Menu, the three file-system lists, Data and OLE controls.
+
+### A control given to a function, a statement or a method (2026-12-23, #8112, SP6)
+
+**The question.** `Len(Text1)` was 40 in HexIDE whatever the box held: the length of the control's .NET type name. The sections above cover
+a Let, output, `&` and operators. What of everything else that takes a value?
+
+**The probes.** Six `/make` batches on vb6.exe SP6, each built as native code and as p-code, a guest locale of en-GB. Every row ran under
+`On Error Resume Next` and logged the `TypeName` and the value, or `Err.Number`. The two builds answered alike but for one: `Timer1 Mod 2` and
+`Line1 Mod 2`, early bound, are Integer -1 in p-code and 1 in native code. Late bound they're -1 in both.
+
+- **89 calls of a function** with a TextBox holding `"12"`, by its name, through a TextBox variable and through a Variant that was `Set` to it.
+- **44 statements** with a TextBox holding `"3"`.
+- **48 rows for each of 16 kinds of control, a form and `Nothing`,** early bound and through `As Object`, with a ListBox once with nothing chosen and once
+  with something. The TextBox here is an empty one. Where `Len` of the control kept a program from compiling, the early-bound rows were run again without it.
+- **62 methods, properties and file statements,** each in a program of its own.
+- **22 operators and output rows** for the Timer, Line, Image, Shape and PictureBox, which the sections above left out.
+- **63 more, each in a program of its own:** `Nothing` in the operators and conditions, `Switch`, a control that has been removed, and list indexes.
+
+**A function reads the control's default,** the value `v = X` reads:
+
+| Given a TextBox holding `"12"` | |
+|---|---|
+| `Len`, `LenB`, `Trim`, `UCase`, `Left`, `Mid`, `InStr`, `InStrRev`, `Replace`, `StrReverse`, `StrComp`, `Asc`, `Split` | of the text: `Len` 2, `LenB` 4, `Replace(Text1, "1", "x")` `"x2"` |
+| `CInt`, `CLng`, `CDbl`, `CCur`, `Val`, `Abs`, `Int`, `Round`, `RGB(Text1, 0, 0)` | the number the text makes: 12 |
+| `VarType`, `IsNumeric`, `IsEmpty`, `IsNull`, `IsDate` | about the text: 8, True, False, False, False |
+| `Format(Text1, "000")`, and `Format(1.5, Label1)` with the caption `apple` | `"012"`, and `"apple"`: the caption is the mask |
+| `Join(Array("a", "b"), Text1)`, `Join(Array(Text1, Text1), "-")`, `Filter(a, Text1)` | the text, as a delimiter, an element and a match |
+
+**These keep the control itself:** `TypeName` (TextBox), `IsObject` (True), `Array`, `CVar`, the choices of `IIf`, `Choose` and `Switch`, a ByVal
+parameter that is a Variant, a Collection's `Add`, and `Set`. `VarType(CVar(Text1))` is 8 all the same, as `VarType` reads the default of what
+`CVar` gave it.
+
+**A statement reads it too:** `If`, `If Not`, `Do While`, `Do Until`, `While`, `Select Case` and each kind of `Case`, all three parts of a `For`, a subscript
+read or written, a `ReDim` bound, `On … GoTo` and `On … GoSub`, `LSet`, `RSet`, the `Mid` statement, `Seek`, `Error`, `Err.Raise`, and a ByVal parameter that is a
+String, a Long or a Double. So do the file statements (`Open`, `Kill`, `MkDir`, `FileCopy`, a file number, a record number) and what a program gives another
+control: `List1.AddItem Text1`, `List1.List(0) = Text1`, `Timer1.Interval = Text1`, `Text2(0).SelText = Text1`, `Text2(0) = Text1`, with
+`Text2` a control array.
+
+**A Collection takes it as a key,** where the control's default is a String: `c.Add "v", Text1` makes the key `"3"`, `c(Text1)` finds it, and `c(Text1)` with no such
+key is **5**, the error for a key that isn't there, and not 9, the one for a position.
+
+**Two don't compile:** `Put #1, , Text1` ("Can't Get or Put an object reference variable or a variable of user-defined type containing an object reference")
+and `Width #1, Text1` ("Invalid use of property").
+
+**Each control's value,** the same early and late bound, is the one the table above has:
+
+| | |
+|---|---|
+| TextBox, ListBox, ComboBox | `Text`; a ListBox with nothing chosen is `""` |
+| Label, Frame | `Caption` |
+| CheckBox, OptionButton, CommandButton, HScrollBar | `Value` |
+| Shape, Timer, Line | `Shape`, `Enabled`, `Visible` |
+| DriveListBox, DirListBox, FileListBox | `Drive`, `Path`, `FileName` |
+| Image and PictureBox with no picture | Long 0 |
+
+**In operators and output the Timer and the Line are Booleans, and the Image and the PictureBox Longs:** `Timer1 + 0` is Integer -1, `Not Timer1` False,
+`Timer1 & "x"` `"Truex"` and `Write #1, Timer1` `#TRUE#`; `Image1 + 0` is Long 0, `Not Image1` Long -1, and `Write #1, Image1` `"0"`, quoted as a CheckBox's is.
+
+**What has no value:**
+
+- **A form is 450** in every function above, `&`, a comparison, `If`, `Select Case` and a typed parameter, held `As Object`. `VarType` of it is 9, and the `Is` functions are False.
+- **`Nothing` is 91,** in the functions, a typed parameter, every operator but `Is`, `If`, `ElseIf`, `Do While`, `Select Case`, a `Case`, a `For` bound and a subscript.
+  `o = p` with both `Nothing` is 91 too, not True. `VarType` is 9, the `Is` functions are False, and `TypeName` is `"Nothing"`.
+- **A control that has been removed is 735,** an empty Image and PictureBox included. `VarType` of it is 9, with no error.
+
+**`Switch` converts its conditions in turn, and stops at the first that holds.** `Switch(True, 1, o, 2)` is 1 with `o` `Nothing`, where `Switch(o, 1, True, 2)` is 91.
+A TextBox whose text isn't a Boolean is the same: 1 after a True, and 13 before one. A form is not: `Switch(True, 1, Me, 2)` is 450.
+
+**Measured, with no rule I'd defend:** `CBool` of a control whose text is empty is **5** early bound and **13** through `As Object`. `CBool("")` is 13.
+
+**Measured, but not about controls:** `Str` of a control whose value is False gives `"False"`, with no space before it, and `Err.Raise "3"` and `Error "3"` raise 3, reading the text as a number.
+
+**`Len` of a control whose default isn't a String doesn't compile early bound:** `Len(Check1)` is "Variable required - can't assign to this expression". So is `Len(Me)`.
+
+**Not measured:** a PictureBox or an Image holding a picture, a Menu, a Data control and an OLE container in a function; a ByRef parameter,
+which [#8106](https://github.com/hexide-io/HexIDE/issues/8106) has.

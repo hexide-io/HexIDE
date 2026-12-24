@@ -57,12 +57,13 @@ internal sealed class ProfileResolver(string userDataDirectory, string invocatio
         catch (InvalidDataException ex)
         {
             var path = ex.Data["file"] as string ?? Path.Combine(source, "profile.json");
-            var file = Path.GetRelativePath(source, path);
+            // By text, and asked about only where the walk keeps it: this can be the very path the bundle's reader refused.
+            var file = HexIDE.IO.LocalPath.RelativePath(source, path);
             var code = ex.Data["code"] as string;
             var error = code switch
             {
                 "UnsafePath" => ProfileError.InvalidPath,
-                "UnreadablePath" => System.IO.File.Exists(path) ? ProfileError.UnreadableFile : ProfileError.MissingFile,
+                "UnreadablePath" => HexIDE.IO.ProjectPathReach.Exists(path, source) ? ProfileError.UnreadableFile : ProfileError.MissingFile,
                 _ => file == "profile.json" ? ProfileError.InvalidManifest : ProfileError.InvalidPayload
             };
             throw new ProfileLoadException(source, file, error, ex);

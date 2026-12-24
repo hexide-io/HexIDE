@@ -28,6 +28,22 @@ internal sealed partial class ProgramPlacesViewModel : ObservableObject, IDialog
         Question = localization.GetString(outside.Count > 0 ? "Str.Dialog.ProgramPlace.AskOutside" : "Str.Dialog.ProgramPlace.AskReplace");
     }
 
+    private ProgramPlacesViewModel(ProgramPlacesSection section, string question)
+    {
+        IsSecurityPrompt = true;
+        Sections = [section];
+        Question = question;
+    }
+
+    /// <summary>
+    /// The question about the switches a project file gives its compiler (<see cref="IProjectToolchain.SwitchesToAgree"/>), which can
+    /// also decide where files are written. Each line is shown whole, since the end of one can undo its start.
+    /// </summary>
+    internal static ProgramPlacesViewModel ForSwitches(string project, IReadOnlyList<string> switches, ILocalizationService localization) =>
+        new(new(string.Format(localization.GetString("Str.Dialog.BuildSwitches.Heading"), CodeTrust.Shown(project)),
+            [.. switches.Select(CodeTrust.Whole)]),
+            localization.GetString("Str.Dialog.BuildSwitches.Question"));
+
     // Each path on a line of its own, with nothing in it that could start another or read as HexIDE's own words.
     private static IReadOnlyList<string> Lines(IEnumerable<string> paths) => [.. paths.Select(path => CodeTrust.Shown(path, most: 1024))];
 

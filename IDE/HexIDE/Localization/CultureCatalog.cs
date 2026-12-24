@@ -85,8 +85,9 @@ public static class CultureCatalog
     /// A country/region display name for a specific culture. Prefers <see cref="RegionInfo.EnglishName"/>
     /// (deterministic, country-only). On failure falls back to the parenthetical of the culture's English
     /// name (e.g. "German (Austria)" → "Austria"), else the full English name.
+    /// A supplied <paramref name="missingRegionFallback"/> replaces that fallback.
     /// </summary>
-    private static string CountryDisplayName(CultureInfo c)
+    internal static string CountryDisplayName(CultureInfo c, string? missingRegionFallback = null)
     {
         try
         {
@@ -94,6 +95,9 @@ public static class CultureCatalog
         }
         catch (ArgumentException)
         {
+            if (missingRegionFallback is not null)
+                return missingRegionFallback;
+
             var open = c.EnglishName.IndexOf('(');
             var close = c.EnglishName.IndexOf(')');
             if (open >= 0 && close > open + 1)

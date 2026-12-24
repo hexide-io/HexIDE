@@ -16,7 +16,7 @@ lines in every case.
 | Text1 `TabStop = False` | the same: Text2 |
 | A Label at TabIndex 0, Text1 at 1, Text2 at 2 | `Text1_GotFocus`; Text1 |
 | `Text2.SetFocus` in `Form_Load` | **5**, "Invalid procedure call or argument", then `Form_Activate`, `Text1_GotFocus`; Text1 |
-| `Me.Show` then `Text2.SetFocus` in `Form_Load` | `Form_Activate`, `Text1_GotFocus`, `Text2_GotFocus`, all inside `Form_Load`; Text2 |
+| `Me.Show` then `Text2.SetFocus` in `Form_Load` | `Form_Activate`, `Text1_GotFocus`, `Text2_GotFocus`; Text2. **Not inside `Form_Load`, as this page said until 2026-12-23,** from this probe, which didn't log where Load ended: [they come once it has ended](a-forms-resize-activate-and-deactivate.md#a-form-shown-or-hidden-inside-its-own-load-2026-12-23-8066-make-native-and-p-code-sp6) (#8066) |
 | Sub Main: `Form1.Show vbModal` | `Form_Load`, `Form_Activate`, `Text1_GotFocus`; Text1; then the line after the Show |
 
 `Me.ActiveControl` read the same as `Screen.ActiveControl` in every case.
@@ -25,5 +25,5 @@ So:
 - **The first control in tab order that can take the focus gets it:** enabled, visible, with TabStop True, and not a
   Label.
 - **Its `GotFocus` comes after `Form_Activate`,** for a modal form too.
-- **`SetFocus` before the form is visible is error 5.** After `Me.Show` in the same `Form_Load`, the activation and the
-  first control's `GotFocus` have already happened, and `SetFocus` moves the focus on from there.
+- **`SetFocus` before the form is visible is error 5.** After `Me.Show` in the same `Form_Load` it works at once, and the events, the first
+  control's `GotFocus` included, come once Load has ended (#8066).

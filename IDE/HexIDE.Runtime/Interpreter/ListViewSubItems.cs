@@ -21,6 +21,7 @@ internal sealed class ListViewSubItem(ListViewSubItems items) : ListViewTextObje
 {
     internal Vb6Value ReportIcon = Vb6Value.Variant;
     private bool bold;
+    internal bool Bold => bold;
     public override bool TryGetProperty(string name, out Vb6Value value)
     {
         items.Alive();
