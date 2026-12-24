@@ -4509,8 +4509,12 @@ The runtime SHALL decode List and ItemData records using
 [#5106 / #5114's measurements](https://github.com/hexide-io/HexIDE/issues/5106): counted ANSI
 strings and decimal Long data. The ANSI code page for these records SHALL be the
 [VB6 source code page](../serialization-round-trip/spec.md#requirement-on-windows-set-to-utf-8-sources-shall-use-the-user-locales-ansi-code-page).
-Loading SHALL retain saved order, including on Sorted controls,
-and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
+At runtime, unsorted controls SHALL retain saved order and Sorted controls SHALL sort their items
+stably in the program culture ([#5132 load measurements](../../../docs/vb6-fidelity-oracle/a-lists-saved-items-in-the-designer-and-at-load.md#the-order-and-itemdata-a-list-loads-with)).
+The load comparison SHALL use Windows' CompareStringEx with no flags, or the program culture's
+CompareInfo with CompareOptions.None off Windows. ItemData SHALL follow its item in a ListBox and
+stay at its saved index in a ComboBox. Loading SHALL set NewIndex/ListIndex to -1.
+Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
 ignoring extras. ItemData SHALL skip spaces, tabs, CRs, LFs, vertical tabs and form feeds
@@ -4554,17 +4558,25 @@ unchanged. Styles 0 and 2 ComboBox drawing is unchanged.
 - **AND** the running control remains empty
 
 #### Scenario: Counted records load with no initial selection
-- **WHEN** a ListBox loads s2, s1, s3 with ItemData 20, 10, 30
+- **WHEN** an unsorted ListBox loads s2, s1, s3 with ItemData 20, 10, 30
 - **THEN** those items and values remain in saved order, with NewIndex and ListIndex both -1
 - **AND** an unsorted AddItem "n" gives NewIndex 3 with ItemData 0
 - **AND** nonempty records use a two-byte count, ignored two-byte field and strings with two-byte lengths;
   an empty record is a zero count alone
 
+#### Scenario: A sorted ListBox loads its data with its items
+- **WHEN** a sorted ListBox of Style 0 or 1 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 2, 1, 3 and NewIndex and ListIndex both -1
+
+#### Scenario: A sorted ComboBox loads its data at its saved indexes
+- **WHEN** a sorted ComboBox of Style 0, 1 or 2 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 1, 2, 3 and NewIndex and ListIndex both -1
+
 #### Scenario: An end-of-file cut in a form's saved list records
 - **WHEN** a ListBox or Style 2 ComboBox in a VB.Form has a final .frx record that ends between entries,
   or a final List record that ends in an item's text
 - **THEN** loading SHALL log the failing property at the control's Begin line and mark the form loaded with errors
-- **AND** the run and designer SHALL use the complete List entries in order and positional ItemData, with zero for missing values
+- **AND** the complete List entries and positional ItemData, with zero for missing values, SHALL supply the run and designer
 - **AND** Save As SHALL write the recovered records, with the longest retained List entry's byte length in the second field
   of each rewritten nonempty record, and omit any ItemData entries beyond the recovered list
   ([#5147](https://github.com/hexide-io/HexIDE/issues/5147), oracle PR #5314; [List field measurement](../../../docs/vb6-fidelity-oracle/vb6-on-windows-set-to-code-page-65001.md))
