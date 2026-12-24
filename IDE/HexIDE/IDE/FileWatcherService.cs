@@ -69,7 +69,7 @@ public sealed class FileWatcherService : IFileWatcherService
 
     private readonly object watchersLock = new();
     private readonly Dictionary<string, (FileSystemWatcher Watcher, int RefCount)> watchers =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(HostFilePath.Comparer);
     private readonly Dictionary<ProjectDefinition, HashSet<string>> projectDirectories = new();
     private readonly System.Timers.Timer timer;
     private volatile bool disposed;
@@ -97,7 +97,7 @@ public sealed class FileWatcherService : IFileWatcherService
         coalescer = new ChangeCoalescer(clock);
         dirtyDetector = new DirtyDetector(baselineStore, projectService);
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
-        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync);
+        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync, StillAsked);
 
         projectManager.ProjectLoaded += OnProjectLoaded;
         projectManager.ProjectUnloaded += OnProjectUnloaded;
@@ -146,7 +146,7 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (projectDirectories.ContainsKey(project))
             return;
-        projectDirectories.Add(project, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        projectDirectories.Add(project, new HashSet<string>(HostFilePath.Comparer));
         project.PropertyChanged += OnPathChanged;
         project.FormAdded += OnFormAdded;
         project.FormDeleted += OnFormDeleted;
@@ -241,7 +241,7 @@ public sealed class FileWatcherService : IFileWatcherService
             .Append(project.AbsolutePath)
             .Select(path => DirectoryOf(path, share)).OfType<string>()
             .Where(dir => ProjectPathReach.MayRead(dir, projectFolder) && Directory.Exists(dir))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(HostFilePath.Comparer);
         lock (watchersLock)
         {
             if (!projectDirectories.TryGetValue(project, out var attached))
@@ -473,8 +473,8 @@ public sealed class FileWatcherService : IFileWatcherService
                 return;
             try
             {
-                if (TakeCarried(path))
-                    conflicts.Add(new WatchedFileTarget(path, null, null, null, null) { Carried = true });
+                if (TakeCarried(path) is { Count: > 0 } edits)
+                    conflicts.Add(new WatchedFileTarget(path, null, null, null, null) { CarriedEdits = edits });
             }
             catch (Exception ex)
             {
@@ -517,10 +517,10 @@ public sealed class FileWatcherService : IFileWatcherService
     private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditorsOf(string path) =>
         CarriedEditors().Where(editor => HostFilePath.Comparer.Equals(FileOf(editor.RelatedDocument!), path));
 
-    // Each editor of the file takes its new text, and true says that one holds an edit instead.
-    private bool TakeCarried(string path)
+    // Each editor of the file takes its new text, but for those that hold an edit, which are returned to be asked about.
+    private List<(RelatedDocumentEditorViewModel Editor, byte[] Version)> TakeCarried(string path)
     {
-        var conflict = false;
+        List<(RelatedDocumentEditorViewModel, byte[])> conflicts = [];
         foreach (var editor in CarriedEditorsOf(path).ToArray())
         {
             if (!TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
@@ -531,12 +531,27 @@ public sealed class FileWatcherService : IFileWatcherService
                     reloader.Announce(path, editor.RelatedDocument!.Name);
                     break;
                 case RelatedDocumentEditorViewModel.OutsideChange.Conflict:
-                    conflict = true;
+                    conflicts.Add((editor, bytes));
                     break;
             }
         }
-        return conflict;
+        return conflicts;
     }
+
+    // A question can wait for the window, or for the one before it. By then the file may have changed again, or an edit be gone, so
+    // what it's about is settled as it's shown.
+    private WatchedFileTarget? StillAsked(WatchedFileTarget target)
+    {
+        if (target.CarriedEdits is not { } edits)
+            return target;
+        List<(RelatedDocumentEditorViewModel, byte[])> still = [];
+        foreach (var (editor, _) in edits)
+            if (IsOpen(editor) && TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes) && editor.ConflictsWith(bytes))
+                still.Add((editor, bytes));
+        return still.Count > 0 ? target with { CarriedEdits = still } : null;
+    }
+
+    private bool IsOpen(RelatedDocumentEditorViewModel editor) => CarriedEditors().Contains(editor);
 
     // ── Conflict resolution (invoked by the ConflictGate after the user chooses) ─────────
 
@@ -546,10 +561,10 @@ public sealed class FileWatcherService : IFileWatcherService
         {
             try
             {
-                if (t.Carried)
+                if (t.CarriedEdits is { } edits)
                 {
-                    foreach (var editor in CarriedEditorsOf(t.SourcePath).Where(editor => editor.IsAskedAbout).ToArray())
-                        if (TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
+                    foreach (var (editor, _) in edits)
+                        if (IsOpen(editor) && TryReadAllBytes(FileOf(editor.RelatedDocument!)!, out var bytes))
                         {
                             editor.TakeFromDisk(bytes);
                             reloader.Announce(t.SourcePath, editor.RelatedDocument!.Name);
@@ -571,10 +586,11 @@ public sealed class FileWatcherService : IFileWatcherService
         // re-prompt (a later, distinct external change will).
         foreach (var t in targets)
         {
-            if (t.Carried)
+            if (t.CarriedEdits is { } edits)
             {
-                foreach (var editor in CarriedEditorsOf(t.SourcePath))
-                    editor.KeepOverAsked();
+                foreach (var (editor, version) in edits)
+                    if (IsOpen(editor))
+                        editor.KeepOver(version);
                 continue;
             }
             RecordBaselineFromDisk(t.SourcePath);

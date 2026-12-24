@@ -35,8 +35,13 @@ public sealed record WatchedFileTarget(
 {
     public bool IsOpen => CodeEditor is not null || Designer is not null;
 
-    /// <summary>Whether this is a carried file, which has no model: its open editors hold its text (#8288).</summary>
-    public bool Carried { get; init; }
+    /// <summary>
+    /// For a carried file, which has no model, the editors whose edits are asked about, each with the version of the file that it's
+    /// asked about. An answer is for these alone (#8288).
+    /// </summary>
+    internal IReadOnlyList<(RelatedDocumentEditorViewModel Editor, byte[] Version)>? CarriedEdits { get; init; }
+
+    internal bool Carried => CarriedEdits is not null;
 
     /// <summary>
     /// <paramref name="form"/> or <paramref name="module"/> with whichever code window and designer

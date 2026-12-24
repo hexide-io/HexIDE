@@ -25,6 +25,7 @@ public sealed class ConflictGate
     private readonly Func<IReadOnlyList<WatchedFileTarget>, Task> onReloadAll;
     private readonly Func<IReadOnlyList<WatchedFileTarget>, Task> onKeepAll;
     private readonly Func<Window?> mainWindow;
+    private readonly Func<WatchedFileTarget, WatchedFileTarget?> asShown;
 
     // One project can carry a file that another compiles, and each has its own edit.
     private readonly Dictionary<(string Path, bool Carried), WatchedFileTarget> pending = [];
@@ -34,8 +35,9 @@ public sealed class ConflictGate
     public ConflictGate(
         IWindowManager windowManager,
         Func<IReadOnlyList<WatchedFileTarget>, Task> onReloadAll,
-        Func<IReadOnlyList<WatchedFileTarget>, Task> onKeepAll)
-        : this(windowManager, onReloadAll, onKeepAll, MainWindow)
+        Func<IReadOnlyList<WatchedFileTarget>, Task> onKeepAll,
+        Func<WatchedFileTarget, WatchedFileTarget?>? asShown = null)
+        : this(windowManager, onReloadAll, onKeepAll, MainWindow, asShown)
     {
     }
 
@@ -43,8 +45,11 @@ public sealed class ConflictGate
         IWindowManager windowManager,
         Func<IReadOnlyList<WatchedFileTarget>, Task> onReloadAll,
         Func<IReadOnlyList<WatchedFileTarget>, Task> onKeepAll,
-        Func<Window?> mainWindow)
+        Func<Window?> mainWindow,
+        Func<WatchedFileTarget, WatchedFileTarget?>? asShown = null)
     {
+        // What a queued target still asks as its question is shown: null drops it.
+        this.asShown = asShown ?? (target => target);
         this.windowManager = windowManager;
         this.onReloadAll = onReloadAll;
         this.onKeepAll = onKeepAll;
@@ -72,9 +77,11 @@ public sealed class ConflictGate
             return;
         }
 
-        showing = true;
-        var batch = pending.Values.ToList();
+        var batch = pending.Values.Select(asShown).OfType<WatchedFileTarget>().ToList();
         pending.Clear();
+        if (batch.Count == 0)
+            return;
+        showing = true;
         Log.Information("FileWatcher: showing conflict dialog for {Count} file(s)", batch.Count);
         _ = ShowAndHandleAsync(batch);
     }

@@ -174,9 +174,6 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     private string? diskHash;
     private bool askingAboutDisk;
 
-    // The version of the file the developer is being asked about, which is all that Keep My Changes accepts.
-    private byte[]? asked;
-
     /// <summary>
     /// This document's conversation with the language layer, once it has one.
     ///
@@ -398,7 +395,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         if (string.Equals(text, savedText, StringComparison.Ordinal)) return;
 
         // Encode before touching the file: an edit the original encoding cannot hold must not lose bytes.
-        var bytes = await EncodeAsync(text);
+        await EncodeAsync(text);
 
         // After the encoding, so nothing is asked about a write that couldn't happen. With no gate, nothing has judged
         // where the file leads, so it isn't written (#6015).
@@ -411,14 +408,20 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
                 HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             return;
         }
-        if (!await gate(document, path))
-            return;
-        // Last, with nothing awaited before the write: the file can change while the gate asks about its folder.
-        if (!await MayReplaceAsync(path)) return;
-        // What's saved is what's here now, whatever was typed since, so the file and the language server get the same text.
-        if (!string.Equals(Document.Text, text, StringComparison.Ordinal))
-            bytes = await EncodeAsync(text = Document.Text);
+        // Either question can be up for as long as the developer likes. So after one, where the save would land and what's there are
+        // both judged again, until neither has anything to ask (#8288).
+        while (true)
+        {
+            if (!await gate(document, path)) return;
+            if (ChangedOnDisk(path) is not { } found) break;
+            if (!await KeepsEditOverAsync(path, found)) return;
+        }
 
+        // Nothing waits from here to the write. What's saved is what's here now, as the language server is told, in the encoding the
+        // file has now. That can be nothing: the watcher may have taken a change that holds the same text.
+        text = Document.Text;
+        if (string.Equals(text, savedText, StringComparison.Ordinal)) return;
+        var bytes = await EncodeAsync(text);
         AtomicFileWriter.WriteRecoverableBytes(path, bytes);
 
         savedText = text;
@@ -454,40 +457,35 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     private static string? ProjectFolder(RelatedDocumentDefinition carried) =>
         carried.Owner.AbsolutePath is { } projectFile ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
 
-    /// <summary>
-    /// Whether a save may replace the file as it is now: at once where it's as this editor last read or wrote it, and
-    /// otherwise as the developer answers, as a project file's save asks (#8288). Reload takes the file's text in place of
-    /// the edit, and Cancel changes nothing, so neither is a save.
-    /// </summary>
-    private async Task<bool> MayReplaceAsync(string path)
-    {
-        // Judged before each read, as when it was opened (#7147): its folder can become a link to another computer while a
-        // question is up. A file that isn't there has nothing to compare.
-        while (document is { } carried && ProjectPathReach.Exists(path, ProjectFolder(carried)))
-        {
-            var found = RegularFile.ReadAllBytes(path);
-            if (HexIDE.IDE.FileHasher.Hash(found) == diskHash) return true;
+    // The file's bytes, where they aren't the ones this editor last read or wrote. Judged before it's read, as when it was opened
+    // (#7147): its folder can have become a link to another computer. A file that isn't there has nothing to compare.
+    private byte[]? ChangedOnDisk(string path) =>
+        document is { } carried && ProjectPathReach.Exists(path, ProjectFolder(carried))
+            && RegularFile.ReadAllBytes(path) is var found && HexIDE.IDE.FileHasher.Hash(found) != diskHash ? found : null;
 
-            var conflict = new FileConflictViewModel { CanCancel = true };
-            conflict.Add(carried.Name);
-            askingAboutDisk = true;
-            try
-            {
-                if (!await windowManager.ShowDialog(conflict)) return false;
-            }
-            finally
-            {
-                askingAboutDisk = false;
-            }
-            if (conflict.ReloadChosen)
-            {
-                if (ProjectPathReach.Exists(path, ProjectFolder(carried)))
-                    TakeFromDisk(RegularFile.ReadAllBytes(path));
-                return false;
-            }
-            // Round again: the file can have changed once more while the question was up.
-            KeepOver(found);
+    /// <summary>
+    /// Asks before a save replaces a change, as a project file's save does (#8288). Reload takes the file's text in place of the
+    /// edit, and Cancel changes nothing, so neither is a save.
+    /// </summary>
+    private async Task<bool> KeepsEditOverAsync(string path, byte[] found)
+    {
+        var conflict = new FileConflictViewModel { CanCancel = true };
+        conflict.Add(document!.Name);
+        askingAboutDisk = true;
+        try
+        {
+            if (!await windowManager.ShowDialog(conflict)) return false;
         }
+        finally
+        {
+            askingAboutDisk = false;
+        }
+        if (conflict.ReloadChosen)
+        {
+            if (ChangedOnDisk(path) is { } now) TakeFromDisk(now);
+            return false;
+        }
+        KeepOver(found);
         return true;
     }
 
@@ -504,16 +502,16 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         Conflict,
     }
 
+    /// <summary>Whether taking the file's bytes would lose an edit the developer hasn't been asked about.</summary>
+    internal bool ConflictsWith(byte[] bytes) => LoadError is null && IsDirty && HexIDE.IDE.FileHasher.Hash(bytes) != diskHash
+        && !string.Equals(Read(bytes).Text, Document.Text, StringComparison.Ordinal);
+
     /// <summary>Takes the file's new bytes, unless that would lose an edit (#8288).</summary>
     internal OutsideChange TryTakeFromDisk(byte[] bytes)
     {
         if (LoadError is not null || HexIDE.IDE.FileHasher.Hash(bytes) == diskHash) return OutsideChange.None;
-        if (IsDirty && !string.Equals(Read(bytes).Text, Document.Text, StringComparison.Ordinal))
-        {
-            if (askingAboutDisk) return OutsideChange.None;
-            asked = bytes;
-            return OutsideChange.Conflict;
-        }
+        if (ConflictsWith(bytes))
+            return askingAboutDisk ? OutsideChange.None : OutsideChange.Conflict;
         TakeFromDisk(bytes);
         return OutsideChange.Taken;
     }
@@ -523,7 +521,6 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     {
         (savedText, encoding) = Read(bytes);
         diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
-        asked = null;
 
         // Only what differs is replaced, so the caret and the folds elsewhere stay where they were.
         var old = Document.Text;
@@ -541,26 +538,14 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     }
 
     /// <summary>
-    /// Whether this editor's edit is what the watcher's question is about. Another project's editor of the same file, opened since
-    /// the change, has an edit the question never named.
+    /// Keeps the edit over the version of the file that was asked about, so that one isn't asked about again. One written while the
+    /// question was up is another change. The text on disk is now this one, so an edit undone back to what HexIDE first read is
+    /// still unsaved.
     /// </summary>
-    internal bool IsAskedAbout => asked is not null;
-
-    /// <summary>
-    /// Keeps the edit over the version that was asked about, so that version isn't asked about again. One written while the
-    /// question was up is another change, and the next look at the file or the next save asks about it.
-    /// </summary>
-    internal void KeepOverAsked()
-    {
-        if (asked is { } bytes) KeepOver(bytes);
-    }
-
-    // The text on disk is now the one asked about, so an edit undone back to what HexIDE first read is still unsaved.
-    private void KeepOver(byte[] bytes)
+    internal void KeepOver(byte[] bytes)
     {
         savedText = Read(bytes).Text;
         diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
-        asked = null;
         IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
     }
 

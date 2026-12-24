@@ -314,7 +314,7 @@ public class CarriedFileOutsideChangeTests : IDisposable
     [AvaloniaTheory]
     [InlineData("Reload", "theirs")]
     [InlineData("Keep", "A one\r\ntwo\r\nthree\r\n")]
-    public void An_answer_is_only_for_the_edit_it_was_asked_about(string choice, string mine)
+    public async Task An_answer_is_only_for_the_edit_it_was_asked_about(string choice, string mine)
     {
         var a = Open("README.md");
         a.Document.Insert(0, "A ");
@@ -330,6 +330,101 @@ public class CarriedFileOutsideChangeTests : IDisposable
         b.Document.Text.Should().Be("B theirs");
         b.IsDirty.Should().BeTrue();
         b.Document.UndoStack.CanUndo.Should().BeTrue();
+        // Nothing was agreed for B, and nothing needs to be: its edit was made to this version.
+        await b.SaveAsync();
+        asked.Should().ContainSingle();
+        File.ReadAllText(At("README.md")).Should().Be("B theirs");
+    }
+
+    // The second change comes while the first question is up, and only the second is about B's edit.
+    [AvaloniaFact]
+    public void A_later_question_adds_nobody_to_the_one_that_is_up()
+    {
+        var a = Open("README.md");
+        a.Document.Text = "mine A";
+        File.WriteAllText(At("README.md"), "first");
+        RelatedDocumentEditorViewModel? b = null;
+        answers.Enqueue(() =>
+        {
+            b = Open("README.md", owner: AddProject("Other"));
+            b.Document.Text = "mine B";
+            File.WriteAllText(At("README.md"), "second");
+            Reported("README.md");
+            return Answer.Reload;
+        });
+        Answers(Answer.Keep);
+
+        Reported("README.md");
+
+        asked.Should().HaveCount(2);
+        a.Document.Text.Should().Be("second");
+        b!.Document.Text.Should().Be("mine B");
+        b.IsDirty.Should().BeTrue();
+        b.Document.UndoStack.CanUndo.Should().BeTrue();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Cancel", "mine", 3)]
+    [InlineData("Reload", "second", 2)]
+    public async Task Each_question_is_about_its_own_version(string second, string shown, int questions)
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "first");
+        answers.Enqueue(() =>
+        {
+            File.WriteAllText(At("README.md"), "second");
+            Reported("README.md");
+            return Answer.Keep;
+        });
+        Answers(Enum.Parse<Answer>(second), Answer.Cancel);
+
+        Reported("README.md");
+        await editor.SaveAsync();
+
+        editor.Document.Text.Should().Be(shown);
+        asked.Should().HaveCount(questions, "the first Keep agreed to nothing about the second version");
+        File.ReadAllText(At("README.md")).Should().Be("second");
+    }
+
+    // A's question was closed without an answer, and the file has gone back to what A read. Only B's edit is asked about.
+    [AvaloniaFact]
+    public void A_question_closed_without_an_answer_is_over()
+    {
+        var a = Open("README.md", "original");
+        a.Document.Text = "mine A";
+        File.WriteAllText(At("README.md"), "version B");
+        Answers(Answer.Cancel, Answer.Reload);
+        Reported("README.md");
+        var b = Open("README.md", owner: AddProject("Other"));
+        b.Document.Text = "mine B";
+        File.WriteAllText(At("README.md"), "original");
+
+        Reported("README.md");
+
+        asked.Should().HaveCount(2);
+        a.Document.Text.Should().Be("mine A");
+        a.IsDirty.Should().BeTrue();
+        b.Document.Text.Should().Be("original");
+    }
+
+    [AvaloniaFact]
+    public void A_question_that_had_to_wait_is_dropped_where_nothing_is_left_to_ask()
+    {
+        var editor = Open("README.md", "original");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        answers.Enqueue(() =>
+        {
+            File.WriteAllText(At("README.md"), "theirs again");
+            Reported("README.md");
+            editor.Document.Text = "theirs again";
+            return Answer.Keep;
+        });
+
+        Reported("README.md");
+
+        asked.Should().ContainSingle();
     }
 
     // On Linux these are two files. Windows has one, and macOS keeps one by default.
@@ -343,13 +438,31 @@ public class CarriedFileOutsideChangeTests : IDisposable
         upper.Document.Insert(0, "A ");
         lower.Document.Insert(0, "B ");
         File.WriteAllText(At("README.md"), "theirs");
+        File.WriteAllText(At("readme.md"), "theirs too");
         Answers(Answer.Reload);
+        var burst = new ChangeCoalescer(clock);
+        burst.Notify(At("README.md"));
+        burst.Notify(At("readme.md"));
+        clock.UtcNow.Returns(new DateTime(2026, 12, 25, 0, 0, 0, DateTimeKind.Utc));
+        burst.TryDrain(out var batch).Should().BeTrue();
 
-        Reported("README.md");
+        watcher.ProcessBatch(batch);
+        Dispatcher.UIThread.RunJobs();
 
+        asked.Should().ContainSingle().Which.Should().BeEquivalentTo("README.md", "readme.md");
         upper.Document.Text.Should().Be("theirs");
-        lower.Document.Text.Should().Be("B mine");
-        lower.IsDirty.Should().BeTrue();
+        lower.Document.Text.Should().Be("theirs too");
+    }
+
+    [AvaloniaFact]
+    public void Two_folders_whose_names_differ_in_case_are_both_followed()
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        Open("Src/a.py");
+        Open("src/b.py");
+
+        watcher.WatchedDirectories.Should().Contain([At("Src"), At("src")]);
     }
 
     [AvaloniaFact]
@@ -424,6 +537,43 @@ public class CarriedFileOutsideChangeTests : IDisposable
         File.ReadAllText(At("README.md")).Should().Be("theirs");
     }
 
+    // The answer can be a long time coming, and by then the folder may lead somewhere else.
+    [AvaloniaFact]
+    public async Task Where_the_save_lands_is_judged_again_after_the_question()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        var allowed = true;
+        editor.WriteGate = (_, _) => Task.FromResult(allowed);
+        answers.Enqueue(() => { allowed = false; return Answer.Keep; });
+
+        await editor.SaveAsync();
+
+        File.ReadAllText(At("README.md")).Should().Be("theirs");
+        editor.IsDirty.Should().BeTrue();
+    }
+
+    // The watcher takes the change, whose text is the same, and with it the encoding. Nothing is left to save.
+    [AvaloniaFact]
+    public async Task A_change_of_encoding_alone_isnt_undone_by_a_save()
+    {
+        var editor = Open("README.md", "e\u0301t\u00e9 plain");
+        editor.Document.Text = "\u00e9";
+        editor.WriteGate = (_, path) =>
+        {
+            File.WriteAllBytes(path, [0xE9]);
+            Reported("README.md");
+            return Task.FromResult(true);
+        };
+
+        await editor.SaveAsync();
+
+        File.ReadAllBytes(At("README.md")).Should().Equal(0xE9);
+        editor.IsDirty.Should().BeFalse();
+        asked.Should().BeEmpty();
+    }
+
     [AvaloniaFact]
     public async Task Text_typed_while_a_question_is_up_is_saved_too()
     {
@@ -472,7 +622,7 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
         gate.Enqueue([
             new WatchedFileTarget(At("Module1.bas"), null, null, null, null),
-            new WatchedFileTarget(At("Module1.bas"), null, null, null, null) { Carried = true },
+            new WatchedFileTarget(At("Module1.bas"), null, null, null, null) { CarriedEdits = [] },
         ]);
 
         asked.Should().ContainSingle();
