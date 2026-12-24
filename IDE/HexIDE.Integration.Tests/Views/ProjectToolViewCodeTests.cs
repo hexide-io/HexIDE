@@ -9,6 +9,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit.Editing;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
+using HexIDE.IDE;
 using HexIDE.Integration.Tests.Automation;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
@@ -51,8 +52,11 @@ public class ProjectToolViewCodeTests
                 await PressF7(window);
 
                 if (kind == "project file")
-                    composition.DocumentDockService.ActiveDocument.Should().BeOfType<ProjectFileDocumentViewModel>()
-                        .Which.Source.Owner.Should().BeSameAs(project);
+                {
+                    var tab = composition.DocumentDockService.ActiveDocument.Should().BeOfType<ProjectFileDocumentViewModel>().Which;
+                    tab.Source.Owner.Should().BeSameAs(project);
+                    EditorTextIsFocused<ProjectFileDocumentView>(window, tab);
+                }
                 else
                     CodeIsFocused(composition, window, kind == "module" ? project.Modules.Single() : project.Forms.Single());
                 menuEnabled.Should().BeTrue();
@@ -110,9 +114,117 @@ public class ProjectToolViewCodeTests
             var menuEnabled = ViewCodeMenuEnabled(window, row);
             await PressF7(window);
 
-            composition.DocumentDockService.ActiveDocument.Should().BeOfType<ArchiveDocumentViewModel>()
-                .Which.Entry.Identity.Should().Be(selection.Entry.Identity);
+            var tab = composition.DocumentDockService.ActiveDocument.Should().BeOfType<ArchiveDocumentViewModel>().Which;
+            tab.Entry.Identity.Should().Be(selection.Entry.Identity);
+            if (kind == "source") EditorTextIsFocused<ArchiveDocumentView>(window, tab);
             menuEnabled.Should().BeTrue();
+        });
+
+    [AvaloniaTheory]
+    [InlineData("module")]
+    [InlineData("project file")]
+    [InlineData("project")]
+    public Task F7_cannot_reopen_a_removed_projects_selection(string kind) =>
+        WithWindow(async (composition, window, directory) =>
+        {
+            await composition.ProjectService.OpenProject(WriteSavedProject(directory, "P"));
+            var explorer = composition.Root.ProjectExplorer;
+            var project = explorer.LoadedProjects.Single();
+            var selection = kind switch
+            {
+                "module" => (IProjectTreeElement)project.Elements.OfType<ModuleViewModel>().Single(),
+                "project file" => project.Elements.OfType<ProjectFileViewModel>().Single(),
+                _ => project,
+            };
+            await FocusSelection(composition, window, selection);
+
+            await composition.ProjectService.UnloadProject(project.Definition);
+
+            await F7IsOffInImmediate(composition, window);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task F7_cannot_reopen_the_group_file_after_close_or_replacement(bool replace) =>
+        WithWindow(async (composition, window, directory) =>
+        {
+            // Check that the model clears its selection with no bound Explorer tree.
+            var view = (MainView)window.Content!;
+            view.DataContext = null;
+            await OpenSavedGroup(composition, directory);
+            var explorer = composition.Root.ProjectExplorer;
+            var group = explorer.RootItems.OfType<ProjectGroupViewModel>().Single();
+            explorer.SelectedItem = group.Children.OfType<ProjectFileViewModel>().Single();
+
+            if (replace)
+            {
+                var replacement = WriteSavedProject(directory, "Replacement");
+                ScriptedFileDialogs.AnswerNextWith(replacement);
+                try { await composition.ProjectService.OpenProject(); }
+                finally { ScriptedFileDialogs.Clear(); }
+                composition.ProjectManager.LoadedProjects.Should().ContainSingle().Which.AbsolutePath.Should().Be(replacement);
+            }
+            else
+            {
+                await composition.ProjectService.UnloadAllProjects();
+                composition.ProjectManager.LoadedProjects.Should().BeEmpty();
+            }
+
+            composition.ProjectManager.CurrentGroup.Should().BeNull();
+            explorer.SelectedItem.Should().BeNull();
+            view.DataContext = composition.Root;
+            await F7IsOffInImmediate(composition, window);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Replacing_one_project_keeps_the_saved_group_and_only_the_other_projects_selection(bool selectOtherProject) =>
+        WithWindow(async (composition, window, directory) =>
+        {
+            var groupPath = await OpenSavedGroup(composition, directory);
+            var projects = composition.ProjectManager;
+            var explorer = composition.Root.ProjectExplorer;
+            var group = projects.CurrentGroup!;
+            var rows = explorer.LoadedProjects.ToArray();
+            var selection = (selectOtherProject ? rows[1] : rows[0]).Elements.OfType<ModuleViewModel>().Single();
+            await FocusSelection(composition, window, selection);
+            var replaced = rows[0].Definition;
+            var path = replaced.AbsolutePath!;
+
+            var applied = await ((ProjectService)composition.ProjectService).ApplyProjectFileText(replaced,
+                File.ReadAllText(path) + "Description=\"Edited\"\r\n", File.ReadAllBytes(path), () => Task.FromResult(true));
+
+            applied.Should().BeTrue();
+            projects.CurrentGroup.Should().BeSameAs(group);
+            group.Name.Should().Be("SavedGroup");
+            group.AbsolutePath.Should().Be(groupPath);
+            projects.LoadedProjects.Select(p => p.Name).Should().Equal("First", "Second");
+            projects.LoadedProjects[0].Should().NotBeSameAs(replaced);
+            projects.StartupProject.Should().BeSameAs(projects.LoadedProjects[0]);
+            projects.LoadedProjects.Should().OnlyContain(p => !composition.ProjectService.HasUnsavedChanges(p));
+            if (selectOtherProject)
+                explorer.SelectedItem.Should().BeSameAs(selection);
+            else
+                await F7IsOffInImmediate(composition, window);
+        });
+
+    [AvaloniaFact]
+    public Task Removing_one_project_keeps_the_other_projects_selection() =>
+        WithWindow(async (composition, window, directory) =>
+        {
+            await OpenSavedGroup(composition, directory);
+            var explorer = composition.Root.ProjectExplorer;
+            var rows = explorer.LoadedProjects.ToArray();
+            var selection = rows[1].Elements.OfType<ModuleViewModel>().Single();
+            await FocusSelection(composition, window, selection);
+
+            await composition.ProjectService.UnloadProject(rows[0].Definition);
+            await Settle(window);
+
+            explorer.LoadedProjects.Should().ContainSingle().Which.Should().BeSameAs(rows[1]);
+            explorer.SelectedItem.Should().BeSameAs(selection);
         });
 
     [AvaloniaTheory]
@@ -163,17 +275,9 @@ public class ProjectToolViewCodeTests
             executions.Should().Be(1);
         });
 
-    private static async Task WithProject(Func<DISetup, Window, ProjectDefinition, Task> test)
-    {
-        var directory = Directory.CreateTempSubdirectory("hexide-view-code-");
-        try
+    private static Task WithProject(Func<DISetup, Window, ProjectDefinition, Task> test) =>
+        WithWindow(async (composition, window, directory) =>
         {
-            await using var owned = new RealComposition();
-            var composition = owned.Composition;
-            var window = ToolbarAutomationNameTests.ShowMainView();
-            var view = (MainView)window.Content!;
-            view.DataTemplates.Add(new ViewLocator());
-            view.DataContext = composition.Root;
             var path = Path.Combine(directory.FullName, "P.vbp");
             File.WriteAllText(path, "Type=Exe\r\nName=\"P\"\r\n");
             var folder = directory.CreateSubdirectory("Notes");
@@ -184,7 +288,55 @@ public class ProjectToolViewCodeTests
             project.AddForm(new FormDefinition(project, FormComponentClass.Instance, "Form1"));
             project.AddRelatedDocument(new RelatedDocumentDefinition(project, "Notes.txt", notes));
             composition.ProjectManager.AddProject(project);
-            try { await test(composition, window, project); }
+            await test(composition, window, project);
+        });
+
+    private static string WriteSavedProject(DirectoryInfo directory, string name)
+    {
+        var path = Path.Combine(directory.FullName, name + ".vbp");
+        File.WriteAllText(path, $"Type=Exe\r\nName=\"{name}\"\r\nModule=Module1; {name}.bas\r\n");
+        File.WriteAllText(Path.Combine(directory.FullName, name + ".bas"), "Attribute VB_Name = \"Module1\"\r\n");
+        return path;
+    }
+
+    private static async Task<string> OpenSavedGroup(DISetup composition, DirectoryInfo directory)
+    {
+        WriteSavedProject(directory, "First");
+        WriteSavedProject(directory, "Second");
+        var path = Path.Combine(directory.FullName, "SavedGroup.vbg");
+        File.WriteAllText(path, "VBGROUP 5.0\r\nStartupProject=First.vbp\r\nProject=Second.vbp\r\n");
+        await composition.ProjectService.OpenProject(path);
+        return path;
+    }
+
+    private static async Task F7IsOffInImmediate(DISetup composition, Window window)
+    {
+        composition.Root.OpenImmediateTool();
+        await Settle(window);
+        var input = window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
+            .GetVisualDescendants().OfType<TextArea>().Single();
+        input.Focus().Should().BeTrue();
+        var menuEnabled = ViewCodeMenuEnabled(window, input);
+        await PressF7(window);
+
+        composition.DocumentDockService.OpenDocuments.Select(tab => tab.Title).Should().BeEmpty();
+        menuEnabled.Should().BeFalse();
+        composition.Root.ProjectExplorer.SelectedItem.Should().BeNull();
+        window.FocusManager!.GetFocusedElement().Should().BeSameAs(input);
+    }
+
+    private static async Task WithWindow(Func<DISetup, Window, DirectoryInfo, Task> test)
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-view-code-");
+        try
+        {
+            await using var owned = new RealComposition();
+            var composition = owned.Composition;
+            var window = ToolbarAutomationNameTests.ShowMainView();
+            var view = (MainView)window.Content!;
+            view.DataTemplates.Add(new ViewLocator());
+            view.DataContext = composition.Root;
+            try { await test(composition, window, directory); }
             finally
             {
                 composition.ProjectRunnerService.EndProject();
@@ -240,6 +392,14 @@ public class ProjectToolViewCodeTests
         var area = window.FocusManager!.GetFocusedElement().Should().BeAssignableTo<TextArea>().Which;
         var codeView = area.FindAncestorOfType<CodeEditorView>();
         (codeView?.DataContext).Should().BeSameAs(editor);
+    }
+
+    private static void EditorTextIsFocused<TView>(Window window, BaseEditorWindowViewModel tab) where TView : UserControl
+    {
+        var view = window.GetVisualDescendants().OfType<TView>().Single(v => ReferenceEquals(v.DataContext, tab));
+        var editor = view.FindControl<AvaloniaEdit.TextEditor>("Editor")!;
+        editor.IsReadOnly.Should().BeFalse();
+        window.FocusManager!.GetFocusedElement().Should().BeSameAs(editor.TextArea);
     }
 
     private static async Task Settle(Window window)

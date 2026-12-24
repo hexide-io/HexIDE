@@ -141,7 +141,10 @@ public partial class MainView : UserControl
 
     private void ViewCode(object? sender, ExecutedRoutedEventArgs e)
     {
-        if (DataContext is MainViewViewModel vm) vm.ViewCodeCommand.Execute(FromProjectExplorer(e));
+        if (DataContext is not MainViewViewModel vm) return;
+        _executingViewCode = true;
+        try { vm.ViewCodeCommand.Execute(FromProjectExplorer(e)); }
+        finally { _executingViewCode = false; }
     }
 
     private static bool FromProjectExplorer(RoutedEventArgs e) =>
@@ -168,6 +171,7 @@ public partial class MainView : UserControl
     private MainViewViewModel? _focusOwner;
     private IDockable? _pendingFocus;
     private int _focusRequest;
+    private bool _executingViewCode;
 
     private void FocusBeforeDesignerSuspension()
     {
@@ -188,6 +192,7 @@ public partial class MainView : UserControl
     {
         QueueDockableFocus(dockable is CodeEditorViewModel or ImmediateToolViewModel or ProjectToolViewModel
             or PropertiesToolViewModel or ObjectBrowserToolViewModel
+            || _executingViewCode && dockable is ArchiveDocumentViewModel or ProjectFileDocumentViewModel
             || reactivating && dockable is LanguageServersToolViewModel or DiagnosticsToolViewModel or ProtocolInspectorToolViewModel
             ? dockable : null);
     }
@@ -213,7 +218,8 @@ public partial class MainView : UserControl
         Control? input = view switch
         {
             CodeEditorView code => code.ActiveTextArea,
-            ImmediateToolView => children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
+            ImmediateToolView or ArchiveDocumentView or ProjectFileDocumentView =>
+                children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
             ProjectToolView => children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
                 ?? children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsEffectivelyVisible),
             PropertiesToolView => children.OfType<ListBoxItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
