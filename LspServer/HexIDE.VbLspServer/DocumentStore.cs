@@ -6,6 +6,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Serilog;
 
 namespace HexIDE.VbLspServer;
 
@@ -24,9 +25,18 @@ internal sealed record DocumentAnalysis(
 
 /// <summary>
 /// The result of a document update: always the diagnostics to publish, plus — only when a trace was
-/// asked for — what the analysis did to produce them.
+/// asked for — what the analysis did to produce them, and — only when the budget ran out — what is left to do.
 /// </summary>
-internal readonly record struct DocumentUpdate(List<LspDiagnostic> Diagnostics, DocumentAnalysis? Analysis);
+internal readonly record struct DocumentUpdate(
+    List<LspDiagnostic> Diagnostics, DocumentAnalysis? Analysis, UnfinishedAnalysis? Unfinished = null);
+
+/// <summary>
+/// An analysis the budget cut short. When <paramref name="Finished"/> completes, the document's parse slot is free, and
+/// <see cref="DocumentStore.FinishDocumentAsync"/> can complete <paramref name="Revision"/>: from
+/// <paramref name="Parse"/>, or, where that's null because the whole budget went on waiting for an earlier revision's
+/// parse, by parsing it then.
+/// </summary>
+internal sealed record UnfinishedAnalysis(int Revision, Task Finished, Task? Parse);
 
 /// <summary>
 /// Holds per-document analysis results, refreshed once per didOpen/didChange. Request handlers read
@@ -49,6 +59,10 @@ internal class DocumentStore
     // Keep slots on close so a reopened document still waits for its abandoned parse.
     private readonly Dictionary<string, ParseSlot> parseSlots = new();
 
+    // Counts each document's opens, edits and closes, and keeps counting across a close, so that a parse finishing
+    // late can tell whether its text is still the document's (#8304).
+    private readonly Dictionary<string, int> revisions = new();
+
     private static readonly IReadOnlyDictionary<string, VbDeclaration> EmptyTypes =
         new Dictionary<string, VbDeclaration>();
 
@@ -59,7 +73,8 @@ internal class DocumentStore
     /// requirement lists; every cache still reads the same tree. If the parse exceeds
     /// <see cref="VbDiagnosticsProvider.ParseBudget"/> the revision is treated as "analysis pending":
     /// every cache is left untouched (so the editor keeps its last-good markers rather than flickering to
-    /// empty) and the last-known diagnostics are returned. The source itself is always updated first, so
+    /// empty) and the last-known diagnostics are returned, with an <see cref="UnfinishedAnalysis"/> for
+    /// <see cref="FinishDocumentAsync"/>. The source itself is always updated first, so
     /// the text-based handlers (hover/rename/highlight) still see the current buffer.
     /// </summary>
     /// <param name="collectAnalysis">
@@ -67,11 +82,65 @@ internal class DocumentStore
     /// as it was: no report allocated, the same provider call as before. Debug timing logs do not depend
     /// on protocol tracing.
     /// </param>
-    public async Task<DocumentUpdate> UpdateDocumentAsync(string uri, string source, bool collectAnalysis = false)
+    public Task<DocumentUpdate> UpdateDocumentAsync(string uri, string source, bool collectAnalysis = false)
     {
         Source[uri] = source;
+        NextRevision(uri);
         // Keywords need no tree; keep any existing declarations while the new parse runs.
         DeclaredTypes.TryAdd(uri, EmptyTypes);
+        return AnalyzeRevisionAsync(uri, source, collectAnalysis);
+    }
+
+    /// <summary>
+    /// Completes an analysis the budget cut short, once its <see cref="UnfinishedAnalysis.Finished"/> has completed
+    /// (#8304). Without this a module whose first parse outran the budget had no symbols until somebody edited it. Call
+    /// it from the sequential handlers only: it writes the caches.
+    /// </summary>
+    /// <returns>What to publish, or null when the document was edited or closed since, or the parse failed.</returns>
+    public async Task<DocumentUpdate?> FinishDocumentAsync(string uri, UnfinishedAnalysis unfinished,
+        bool collectAnalysis = false)
+    {
+        if (revisions.GetValueOrDefault(uri) != unfinished.Revision || !Source.TryGetValue(uri, out var source))
+            return null;
+
+        if (unfinished.Parse is not { } parse)
+            return await AnalyzeRevisionAsync(uri, source, collectAnalysis).ConfigureAwait(false);
+
+        try
+        {
+            switch (parse)
+            {
+                case Task<(List<LspDiagnostic>, VisualBasic6Parser.StartRuleContext?, ParseReport)> traced:
+                    var (tracedDiagnostics, tracedTree, report) = await traced.ConfigureAwait(false);
+                    Refresh(uri, source, tracedDiagnostics, tracedTree);
+                    return new DocumentUpdate(tracedDiagnostics,
+                        collectAnalysis ? Describe(uri, source, tracedDiagnostics, report) : null);
+                case Task<(List<LspDiagnostic>, VisualBasic6Parser.StartRuleContext?)> plain:
+                    var (diagnostics, tree) = await plain.ConfigureAwait(false);
+                    Refresh(uri, source, diagnostics, tree);
+                    return new DocumentUpdate(diagnostics, null);
+                default:
+                    throw new InvalidOperationException($"Not a parse: {parse.GetType()}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "The parse of {Uri} that outran its budget failed; its previous results are kept", uri);
+            return null;
+        }
+    }
+
+    private void NextRevision(string uri) => revisions[uri] = revisions.GetValueOrDefault(uri) + 1;
+
+    // Nothing holds the slot by now if the earlier revision's parse finished just as the budget did.
+    private UnfinishedAnalysis Unfinished(string uri, ParseSlot slot)
+    {
+        var parse = slot.TakeAbandoned();
+        return new UnfinishedAnalysis(revisions[uri], parse ?? slot.LastTask ?? Task.CompletedTask, parse);
+    }
+
+    private async Task<DocumentUpdate> AnalyzeRevisionAsync(string uri, string source, bool collectAnalysis)
+    {
         // The project that lists the document, for the arguments its #If reads (#1112).
         var compilation = projects.For(uri);
         if (!parseSlots.TryGetValue(uri, out var slot))
@@ -81,7 +150,7 @@ internal class DocumentStore
         {
             var plain = await AnalyzeAsync(source, compilation, slot).ConfigureAwait(false);
             if (plain is null)
-                return new DocumentUpdate(PriorDiagnostics(uri), null); // analysis pending — keep prior state
+                return new DocumentUpdate(PriorDiagnostics(uri), null, Unfinished(uri, slot)); // keep prior state
 
             var (plainDiagnostics, plainTree) = plain.Value;
             Refresh(uri, source, plainDiagnostics, plainTree);
@@ -91,9 +160,7 @@ internal class DocumentStore
         // The outer clock, which the report cannot supply: when the budget wins the race there is no
         // report at all, and "how long before we gave up" is the only number worth having.
         var startedAt = Stopwatch.GetTimestamp();
-        var traced = await VbDiagnosticsProvider
-            .TryGetDiagnosticsAndTreeReportedWithin(source, VbDiagnosticsProvider.ParseBudget, compilation, slot)
-            .ConfigureAwait(false);
+        var traced = await AnalyzeReportedAsync(source, compilation, slot).ConfigureAwait(false);
 
         if (traced is null)
         {
@@ -104,26 +171,28 @@ internal class DocumentStore
                 Stopwatch.GetElapsedTime(startedAt),
                 source.Length,
                 prior.Count,
-                PriorSymbolCount(uri)));
+                PriorSymbolCount(uri)), Unfinished(uri, slot));
         }
 
         var (diagnostics, tree, report) = traced.Value;
         Refresh(uri, source, diagnostics, tree);
-        return new DocumentUpdate(diagnostics, new DocumentAnalysis(
-            report.Outcome,
-            report.Prediction,
-            report.Elapsed,
-            source.Length,
-            diagnostics.Count,
-            Symbols[uri].Count));
+        return new DocumentUpdate(diagnostics, Describe(uri, source, diagnostics, report));
     }
+
+    private DocumentAnalysis Describe(string uri, string source, List<LspDiagnostic> diagnostics, ParseReport report) =>
+        new(report.Outcome, report.Prediction, report.Elapsed, source.Length, diagnostics.Count, Symbols[uri].Count);
 
     protected virtual Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
         AnalyzeAsync(string source, VbCompilationContext? compilation, ParseSlot slot)
         => VbDiagnosticsProvider.TryGetDiagnosticsAndTreeWithin(source, VbDiagnosticsProvider.ParseBudget, compilation, slot);
 
+    protected virtual Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree, ParseReport Report)?>
+        AnalyzeReportedAsync(string source, VbCompilationContext? compilation, ParseSlot slot)
+        => VbDiagnosticsProvider.TryGetDiagnosticsAndTreeReportedWithin(source, VbDiagnosticsProvider.ParseBudget, compilation, slot);
+
     public void RemoveDocument(string uri)
     {
+        NextRevision(uri);
         Source.Remove(uri);
         Diagnostics.Remove(uri);
         Symbols.Remove(uri);

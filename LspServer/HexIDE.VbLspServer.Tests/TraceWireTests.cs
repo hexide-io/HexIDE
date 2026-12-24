@@ -247,6 +247,73 @@ public class TraceWireTests
         finally { store.Release.TrySetResult(); }
     }
 
+    [Theory]
+    [InlineData("off")]
+    [InlineData("messages")]
+    public async Task A_parse_that_outran_the_budget_is_published_when_it_finishes(string trace)
+    {
+        const string slow = "Sub First()\n    @@\nEnd Sub\n";
+        var store = new HeldStore(slow);
+        await using var h = await StartAsync(trace, store);
+        try
+        {
+            await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+                new { textDocument = new { uri = Uri, languageId = "vb6", version = 1, text = slow } });
+            (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetArrayLength().Should().Be(0);
+            (await SymbolsAsync(h)).Should().BeEmpty();
+            if (trace != "off")
+                Message(await h.NextTraceAsync()).Should().Contain("parse budget exhausted");
+        }
+        finally { store.Release(); }
+
+        // The editor asks for symbols again on every publish, so this second one is what fills its lists.
+        (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetArrayLength().Should().BeGreaterThan(0);
+        (await SymbolsAsync(h)).Should().Equal("First");
+        if (trace != "off")
+            Message(await h.NextTraceAsync()).Should().Contain("1 symbol");
+    }
+
+    [Fact]
+    public async Task Text_typed_while_a_parse_ran_is_parsed_and_published_once_it_finishes()
+    {
+        const string slow = "Sub First()\nEnd Sub\n";
+        var store = new HeldStore(slow);
+        await using var h = await StartAsync("off", store);
+        try
+        {
+            await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+                new { textDocument = new { uri = Uri, languageId = "vb6", version = 1, text = slow } });
+            await h.NextDiagnosticsAsync();
+            await ChangeAsync(h, 2, BrokenDoc);
+            (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetArrayLength().Should().Be(0);
+        }
+        finally { store.Release(); }
+
+        (await h.NextDiagnosticsAsync()).GetProperty("diagnostics").GetArrayLength().Should().BeGreaterThan(0);
+        (await SymbolsAsync(h)).Should().Equal("DoWork");
+    }
+
+    [Fact]
+    public async Task Shutting_down_while_a_parse_runs_still_exits_with_code_0()
+    {
+        const string slow = "Sub First()\nEnd Sub\n";
+        var store = new HeldStore(slow);
+        await using var h = await StartAsync("off", store);
+        try
+        {
+            await h.Rpc.NotifyWithParameterObjectAsync("textDocument/didOpen",
+                new { textDocument = new { uri = Uri, languageId = "vb6", version = 1, text = slow } });
+            await h.NextDiagnosticsAsync();
+            (await h.ShutDownAsync()).Should().Be(0);
+        }
+        finally { store.Release(); }
+    }
+
+    private static async Task<IEnumerable<string?>> SymbolsAsync(Harness h) =>
+        (await h.Rpc.InvokeWithParameterObjectAsync<JsonElement>("textDocument/documentSymbol",
+            new { textDocument = new { uri = Uri } }).WaitAsync(Timeout))
+        .EnumerateArray().Select(s => s.GetProperty("name").GetString());
+
     private sealed class BlockingDocumentStore : DocumentStore
     {
         public const string BlockedSource = "Sub Blocked()\nEnd Sub\n";
@@ -364,7 +431,21 @@ public class TraceWireTests
             return frames;
         }
 
-        public ValueTask DisposeAsync() => ServerHarnessTeardown.StopAsync(_server, _loop, Rpc, Timeout);
+        /// <summary>Shuts the server down as a client does, and returns its exit code.</summary>
+        public async Task<int> ShutDownAsync()
+        {
+            await Rpc.InvokeAsync<object?>("shutdown").WaitAsync(Timeout);
+            await Rpc.NotifyAsync("exit");
+            await _loop.WaitAsync(Timeout);
+            return ((RenameLanguageServer)_server).ExitCode;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            if (!_loop.IsCompleted) return ServerHarnessTeardown.StopAsync(_server, _loop, Rpc, Timeout);
+            Rpc.Dispose(); // a server that has shut down refuses a second exit
+            return ValueTask.CompletedTask;
+        }
 
         private sealed class ClientTarget
         {
