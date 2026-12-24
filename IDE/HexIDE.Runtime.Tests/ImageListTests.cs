@@ -131,6 +131,19 @@ public class ImageListTests : BaseVBTestFixture
             "IImage", "2", "blue", "", "1", "423", "IImage", "3", "ico", "t3", "3", "423", "1", "blue"]);
     }
 
+    // The Tag is one more that holds it, until it's given something else.
+    [Theory]
+    [InlineData("Set u = New Collection\nu.Add 42\nSet il.ListImages(1).Tag = u", "Debug.Print il.ListImages(1).Tag.Count", "1")]
+    [InlineData("Dim c As New Collection\nc.Add 42\nSet il.ListImages(1).Tag = c", "Debug.Print il.ListImages(1).Tag.Count", "1")]
+    [InlineData("Set il.ListImages(1).Tag = New K", "Debug.Print \"held\"\nSet il.ListImages(1).Tag = New K\nDebug.Print \"next\"\nil.ListImages(1).Tag = 5\nDebug.Print il.ListImages(1).Tag", "held gone next gone 5")]
+    public async Task A_Tag_holds_the_object_it_is_given(string give, string then, string expected)
+    {
+        Loaded();
+        await RunClasses($"Sub Give()\n{give}\nEnd Sub\nGive\n{then}", ("K", "Private Sub Class_Terminate()\nDebug.Print \"gone\"\nEnd Sub"));
+
+        string.Join(' ', debug.Select(line => line.Value?.ToString())).Should().Be(expected);
+    }
+
     // #1083 issuecomment-6427015606: a String is always a key; Empty, Null, bounds and half-even indices.
     [Theory]
     [InlineData("\"missing\"", 35601)]

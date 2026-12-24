@@ -743,7 +743,8 @@ moves it here (#3364). The *Missed* section keeps its own fixed entries, as the 
   treats `Dim` as a declaration, so the local exists for the whole invocation. Three consequences, all now
   correct: reading a local above its `Dim` gives the declared type's zero rather than resolving to a
   module-level *procedure* of the same name; a `Dim` in an untaken branch still declares (VB6 has no block
-  scope); and scope-exit release is in real declaration order rather than execution order. Collected by
+  scope); and scope-exit release doesn't depend on what ran
+  ([the order is the names'](vb6-fidelity-oracle/the-order-a-procedures-locals-let-go-of-their-objects.md)). Collected by
   `ProcedureInfo.DeclaredLocals` — a list of declaration sites, no relationship between them, which is the
   pre-pass boundary in `CLAUDE.md`. Measured: ten locals per call cost **zero** recursion depth, so eager
   allocation needs no lazy scheme.

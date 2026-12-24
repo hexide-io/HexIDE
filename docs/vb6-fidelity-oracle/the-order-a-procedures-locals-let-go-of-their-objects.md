@@ -3,9 +3,9 @@
 **The question.** An object held only by a variable that was never declared goes at the end of its procedure (#8014). In what order, beside the
 declared ones? Its issue had one row with "no rule I'd defend": undeclared `u1` and `u2` with `Dim d1, d2` went `u2`, `d1`, `d2`, `u1`.
 
-**The probe.** 81 procedures in three programs, each built as native code and as p-code. Each makes objects of a class whose `Class_Terminate`
+**The probe.** 81 procedures in three programs, and 38 more programs for the details below, each built as native code and as p-code. Each makes objects of a class whose `Class_Terminate`
 writes its name to a file, then ends. Between them they use 80 names, in different orders of `Dim` and of `Set`. **Native and p-code gave the
-same lines in all 81.**
+same lines in all 81,** and in 37 of the 38.
 
 **It isn't the order of declaration, and not the order of use. It's set by the names:**
 
@@ -23,7 +23,10 @@ same lines in all 81.**
 **The rule fits every one:**
 - **Each name has one of sixteen places,** and the places are emptied in order. The place is `LHashValOfNameSys(name) mod 16`, the name hash that Windows
   documents for type libraries. It was fitted to 43 names, and then predicted the order of 30 new ones.
-- **In one place, the last name the procedure mentions goes first.** `m` and `zebra` share a place, so they change with the order of their `Dim`s.
+- **In one place, the name first mentioned last goes first.** `m` and `zebra` share a place, so they change with the order of their `Dim`s.
+- **It's the first mention in the text that counts,** `Dim` or not, whether or not the line runs. With `Set zebra` before `Set m`, `m` goes first. Put `n = IsEmpty(m)`,
+  `Set m = Nothing`, `n = TypeName(m)` or `If False Then n = m` above both, and `zebra` does. A member's name, `q.m = 5`, isn't a mention, and nor is a named
+  argument's, `P m:=1`.
 - **Declared or not makes no difference,** nor does the type, `As New`, a parameter passed ByVal, or being an array.
 - An `Exit Sub` or an error on the way out changes nothing.
 
@@ -50,6 +53,17 @@ in one order, and the same 30 in the other, each went as they stood.
 | a `For Each` variable, after `Exit For` | keeps its item until the procedure ends |
 | after a `For Each` that ran to its end | Empty, so nothing is left to go |
 | in a `Static Sub` | **keeps its object for the next call** |
+| in a `Static Sub` that calls itself, made by the inner call | the outer calls use the same one: `n = n + 1` after the call prints 1, 2, 3 |
+| a parameter that was left out, `Optional o As K`, `Optional ByVal o` and either untyped, given an object inside | at the end of the procedure, as a local does |
+
+**A statement's own objects go when it ends, in the order it made them** (#8222): `Two Mk("first"), Mk("second")` prints "two", then "gone first", "gone second". It's the
+same with three, with `ByVal` parameters, with one made inside another's argument, and for `Mk("a").Nm & Mk("b").Nm`.
+
+**An error raised in a `Class_Terminate` ends the program there,** whatever `On Error` is in force, and nothing after it goes. That was so at a procedure's end, in
+`Set d1 = Nothing`, in `Erase` and as a Collection emptied. HexIDE hands the error to the statement instead, so a program can trap it.
+
+**What a Function's record holds goes at the end of the *caller*,** as if the caller had a variable for the result: after `FR` as a statement, or `Out FR.O.Nm`, the objects
+in it go when `Main` ends, and not with the statement.
 
 ### Erase of an array of objects (#7929)
 
@@ -63,15 +77,14 @@ array of objects.
 | Variants, fixed or dynamic | 2 | Empty, K, K; then Empty, Empty, K; then all Empty |
 | `As K` | 2 | none is Nothing, at any of the three |
 
-**A `Class_Terminate` that changes that array is dangerous in VB6.** One that sets another element to Nothing is fine. One that calls `Erase`, or a plain `ReDim`, on the
+**A `Class_Terminate` that changes that array is dangerous in VB6.** One that sets another element to Nothing is fine, unless that element has had
+its turn: then its object is let go of a second time, so it goes while another variable still holds it, and the program crashes when that one lets go. One that calls `Erase`, or a plain `ReDim`, on the
 array its object is going from ended the program without a word, whether `Erase`, `ReDim` or `ReDim Preserve` had started it. One that put a new object in it ended the
 program for `Erase` and `ReDim`, and not for `ReDim Preserve`. One that ran `ReDim Preserve` on it differed between native and p-code. So did reading `TypeName` of an
 element `As K`, which ended the program in both. No rule for these is worth having.
 
-**HexIDE,** run with the same programs: main at db91d0edb gave 12 of the 81, and with #8014's fix 79. The two left:
-- One where VB6 ended without a word, reading `TypeName` as above. HexIDE goes on.
-- An undeclared name first used above a `Dim` whose name has the same place. VB6 counts the `Dim` as the later one. HexIDE makes a procedure's `Dim`s before it runs, so
-  they swap.
+**HexIDE,** run with the 81: main at db91d0edb gave 12 of them, and with #8014's fix 80. The one left is where VB6 ended without a word, reading `TypeName` as above. HexIDE
+goes on.
 
 **Not measured:** names with an accented letter, whose hash Windows takes from the base letter; and what goes first at the end of the program, which
 [has a page of its own](end-fires-no-class_terminate.md).

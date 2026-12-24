@@ -92,6 +92,62 @@ public class LocalReleaseOrderTests : BaseVBTestFixture
     [InlineData("Dim v(1)\nDim c As New Collection\nc.Add Mk(\"c1\")\nSet v(0) = c\nSet c = Nothing\nDebug.Print \"held\"\nErase v\nDebug.Print \"erased\"", "held / gone c1 / erased / last / after")]
     public async Task Erase_lets_go_of_what_a_Variant_array_holds(string body, string expected) => await Logs(body, expected);
 
+    // m and zebra share a place, so the one whose name the procedure mentions first goes last. A line that never runs counts, and a
+    // member's name or a named argument's doesn't.
+    [Theory]
+    [InlineData("n = IsEmpty(m)\nSet zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "zebra m")]
+    [InlineData("Set m = Nothing\nSet zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "zebra m")]
+    [InlineData("If False Then n = m\nSet zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "zebra m")]
+    [InlineData("GoTo 10\nn = m\n10 Set zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "zebra m")]
+    [InlineData("n = IsEmpty(zebra)\nSet m = Mk(\"m\")\nSet zebra = Mk(\"zebra\")", "m zebra")]
+    [InlineData("Set zebra = Mk(\"zebra\")\nDim m\nSet m = Mk(\"m\")", "m zebra")]
+    [InlineData("Set m = Mk(\"m\")\nDim zebra\nSet zebra = Mk(\"zebra\")", "zebra m")]
+    [InlineData("Dim q As New Other\nq.m = 5\nSet zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "m zebra")]
+    [InlineData("Named m:=1\nSet zebra = Mk(\"zebra\")\nSet m = Mk(\"m\")", "m zebra")]
+    public async Task The_first_mention_of_a_name_places_it(string body, string expected)
+    {
+        await RunClasses($"{Made}Public Sub See()\nEnd Sub\nSub Named(m)\nEnd Sub\nSub Use()\n{body}\nDebug.Print \"last\"\nEnd Sub\nUse", ("K", K), ("Other", "Public m"));
+
+        string.Join(" / ", debug.Select(line => line.Value)).Should().Be($"last / {Gone(expected)}");
+    }
+
+    [Theory]
+    [InlineData("Optional ByVal o As K")]
+    [InlineData("Optional ByVal o")]
+    [InlineData("Optional o As K")]
+    [InlineData("Optional o")]
+    public async Task A_parameter_left_out_lets_go_of_what_it_was_given(string parameter)
+    {
+        await RunClasses($"{Made}Public Sub See()\nEnd Sub\nSub P({parameter})\nSet o = Mk(\"o\")\nDebug.Print \"last\"\nEnd Sub\nP\nDebug.Print \"after\"", ("K", K));
+
+        debug.Select(line => line.Value).Should().Equal("last", "gone o", "after");
+    }
+
+    // The caller is waiting when the inner call makes the variable, and then uses the same one.
+    [Theory]
+    [InlineData("n = n + 1\nDebug.Print n", "1 2 3 4")]
+    [InlineData("n% = n% + 1\nDebug.Print n%", "1 2 3 4")]
+    [InlineData("If IsEmpty(o) Then Set o = Mk(\"o\")\nDebug.Print TypeName(o)", "K K K K")]
+    public async Task A_recursive_Static_procedure_shares_a_variable_it_never_declared(string body, string expected)
+    {
+        await RunClasses($"{Made}Public Sub See()\nEnd Sub\nStatic Sub Walk(ByVal depth)\nIf depth > 0 Then Walk depth - 1\n{body}\nEnd Sub\nWalk 2\nWalk 0", ("K", K));
+
+        string.Join(' ', debug.Select(line => line.Value?.ToString())).Should().Be(expected);
+    }
+
+    // The objects a statement makes for its arguments go when it ends, in the order it made them (#8222).
+    [Theory]
+    [InlineData("Two Mk(\"first\"), Mk(\"second\")", "two / gone first / gone second")]
+    [InlineData("TwoV Mk(\"first\"), Mk(\"second\")", "two / gone first / gone second")]
+    [InlineData("Two Mk(Mk(\"inner\").Nm & \"x\"), Mk(\"second\")", "two / gone inner / gone innerx / gone second")]
+    [InlineData("Debug.Print Mk(\"a\").Nm & Mk(\"b\").Nm", "ab / gone a / gone b")]
+    public async Task A_statements_own_objects_go_in_the_order_it_made_them(string statement, string expected)
+    {
+        await RunClasses($"{Made}Public Sub See()\nEnd Sub\nSub Two(a, b)\nDebug.Print \"two\"\nEnd Sub\nSub TwoV(ByVal a, ByVal b)\nDebug.Print \"two\"\nEnd Sub\n{statement}", ("K", K));
+
+        string.Join(" / ", debug.Select(line => line.Value)).Should().Be(expected);
+    }
+
     // The array is still there while its objects go. A Variant is Empty by then, and an object's own array is as it was.
     [Theory]
     [InlineData("mv(2)", "", "TypeName", "gone m0 / 2 Empty K K / gone m1 / 2 Empty Empty K / gone m2 / 2 Empty Empty Empty / last / after")]

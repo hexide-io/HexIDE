@@ -2783,10 +2783,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // terminates locals (faithful stack teardown). The return object is deliberately NOT released here on
                 // the NORMAL path — its hold transfers to the caller. But on an ERROR exit (the body threw, so no
                 // caller adopts it), release the return-name slot too, or a `Set F = New T` before a fault leaks.
-                var holding = ownedSlots.FindAll(slot => ExecutionContext.State[slot].Value is not (null or string or ValueType));
-                if (holding.Count > 1)
-                    holding = LocalReleaseOrder.Of(holding, callee.variableToLocation);
-                foreach (var slot in holding)
+                List<int>? holding = null;
+                foreach (var slot in ownedSlots)
+                    if (ExecutionContext.State[slot].Value is not (null or string or ValueType))
+                        (holding ??= []).Add(slot);
+                if (holding is { Count: > 1 })
+                    holding = LocalReleaseOrder.Of(holding, callee.variableToLocation, proc.Declaration as Antlr4.Runtime.ParserRuleContext);
+                foreach (var slot in holding ?? [])
                     await ReleaseRef(ExecutionContext.State[slot]);
                 if (holdsMe && me is { } m2)
                     await ReleaseRef(m2);
@@ -3355,6 +3358,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (!p.IsArray)
                     ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
                 MarkParameterSlot(p, callee);
+                // Left out, it's the procedure's own, ByRef or not (measured, #8014).
+                if (callee.TryGetOwnVariableLocation(p.Name, out var own))
+                    ownedSlots.Add(own);
             }
             else
             {

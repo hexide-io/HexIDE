@@ -22,6 +22,14 @@ internal sealed class StaticLocals
 
     internal void AddUndeclared(object procedure, string name, int slot) => undeclared.Add((procedure, name, slot));
 
+    internal bool TryGetUndeclared(object procedure, string name, out int slot)
+    {
+        var at = undeclared.FindIndex(kept => ReferenceEquals(kept.Procedure, procedure)
+            && kept.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        slot = at < 0 ? 0 : undeclared[at].Slot;
+        return at >= 0;
+    }
+
     /// <summary>Gives a new call of a Static procedure the undeclared variables its earlier calls made.</summary>
     internal void BindUndeclared(object procedure, ExecutionEnvironment call)
     {

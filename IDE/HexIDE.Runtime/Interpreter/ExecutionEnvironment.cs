@@ -50,7 +50,8 @@ public class ExecutionEnvironment
     /// </summary>
     public bool TryGetVariableLocation(string name, out int location) =>
         variableToLocation.TryGetValue(name, out location) || moduleScope?.TryGetVariableLocation(name, out location) == true
-        || ProjectNames?.TryGetLocation(name, out location) == true;
+        || ProjectNames?.TryGetLocation(name, out location) == true
+        || KeptBy is not null && TryGetKept(name, out location);
 
     /// <summary>A name this environment holds itself: a local, a parameter, or the module's own declaration.</summary>
     public bool TryGetOwnVariableLocation(string name, out int location) =>
@@ -119,6 +120,16 @@ public class ExecutionEnvironment
         }
         else
             OwnedSlots?.Add(slot);
+    }
+
+    // A Static procedure's undeclared variable that another call of it, one it's waiting on, has made since it began (measured).
+    private bool TryGetKept(string name, out int location)
+    {
+        location = 0;
+        if (KeptBy is not { } keeper || !keeper.Kept.TryGetUndeclared(keeper.Procedure, name, out location))
+            return false;
+        DefineVariable(name, location);
+        return true;
     }
 
     // Calls own only their parameters, locals, return name and Me; module/instance names stay in their scope.

@@ -4151,6 +4151,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (throughObject && variable.Value is VBUserControl.RootObject && FormMembers.IsCoordinateMember(memberIdentifier))
                 throw new NotImplementedException($"UserControl.{memberIdentifier} through an Object variable is not implemented (#4693)");
 
+            if (variable.Value is ImageListImage image && memberIdentifier.Equals("Tag", StringComparison.OrdinalIgnoreCase))
+            {
+                await image.SetTag(interpreter, value);
+                return default;
+            }
             // Non-control property bags keep their own path; control bags share ControlMembers.
             if (variable.Value is not Control && variable.Value is ICSharpPropertyBag propertyBag
                 && propertyBag.TrySetProperty(memberIdentifier, value))
@@ -5539,6 +5544,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (setLead && (lead.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem || target.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem))
             {
+                if (target.Value is ImageListImage image && chainMembers.Length == 1
+                    && UdtFieldName(chainMembers[0]).Equals("Tag", StringComparison.OrdinalIgnoreCase))
+                {
+                    await image.SetTag(interpreter, value);
+                    return default;
+                }
                 if (target.Value is ICSharpPropertyBag bag && bag.TrySetProperty(UdtFieldName(chainMembers[0]), value))
                     return default;
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);

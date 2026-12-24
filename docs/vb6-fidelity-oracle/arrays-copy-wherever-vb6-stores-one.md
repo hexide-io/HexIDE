@@ -106,5 +106,6 @@ member has no location to share. A store into a Const named directly, `MK = 2`, 
 constant not permitted" (measured), and is #1003.
 
 **HexIDE, after the review.** Every row above is pinned. A For Each that runs out empties its variable and releases
-what it held; `End Sub` releases scalar locals before arrays. The ByRef `As Variant` scalar is #1001's, apart from #970.
+what it held; `End Sub` releases locals and arrays in
+[the order of their names](the-order-a-procedures-locals-let-go-of-their-objects.md). The ByRef `As Variant` scalar is #1001's, apart from #970.
 

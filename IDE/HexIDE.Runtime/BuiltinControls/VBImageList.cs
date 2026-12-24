@@ -273,6 +273,17 @@ internal sealed class ImageListImage(ImageListImages images, VBImageList owner, 
             default: return false;
         }
     }
+
+    /// <summary>Stores a Tag, which holds the object it's given and lets go of the one before.</summary>
+    internal async Task SetTag(BasicInterpreter interpreter, Vb6Value value)
+    {
+        var before = tag;
+        TrySetProperty("Tag", value);
+        interpreter.AddRef(value);
+        if (before.Value is VbObject or VbCollection or StatusBarPanel)
+            await interpreter.ReleaseRef(before);
+    }
+
     public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("ListImage calls must be awaited");
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
     {
