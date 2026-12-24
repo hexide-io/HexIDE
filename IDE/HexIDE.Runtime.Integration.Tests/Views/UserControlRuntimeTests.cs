@@ -132,8 +132,10 @@ public class UserControlRuntimeTests
     {
         using var run = new Run("Windowless = -1", plain: true, blocks:
             Block("VB.TextBox", "Text1", 0) + Block("P.Dial", "uc1", 1)
-            + Block("VB.CommandButton", "Command1", 2) + Block("P.Plain", "ucPlain", 3));
-        await run.Code("Dim i\nFor i = 0 To Controls.Count - 1\nDebug.Print Controls(i).Name\nNext\n");
+            + Block("VB.CommandButton", "Command1", 2) + Block("P.Plain", "ucPlain", 3),
+            formCode: "Private Sub ListThem()\nDim i\nFor i = 0 To Controls.Count - 1\nDebug.Print Controls(i).Name\nNext\nEnd Sub\n");
+        run.Lib.Printed.Clear();
+        await run.Code("ListThem");
         run.Lib.Printed.Select(v => v.Value).Should().Equal("Text1", "Command1", "ucPlain", "uc1");
     }
 
