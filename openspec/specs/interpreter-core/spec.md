@@ -3676,6 +3676,27 @@ form instance using the form lifecycle measured for #822. The caption round trip
 - **THEN** the selected element's `Form_Load` runs once before the statement returns
 - **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
 
+### Requirement: A form's events SHALL reach what listens to it
+A `WithEvents` variable declared `As Form` or `As MDIForm`, in a class or a form, SHALL hear the events of the form it holds: the form's own handler
+runs first, then each listener's, the one set last first, with the same ByRef arguments. The listeners SHALL be listed as the event starts, and
+one that has let go before its turn SHALL be skipped, even if it has started listening again. A variable declared as the form's own class SHALL
+hear only the events that form declares.
+
+Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/custom-events--event--raiseevent--withevents.md`, #8368).
+
+#### Scenario: A resizer written as a class
+- **WHEN** a class holds a form in `Private WithEvents frm As Form`, set in that form's `Form_Load`, and the form's width changes
+- **THEN** `Form_Resize` SHALL run, and then the class's `frm_Resize`
+- **AND** the class SHALL NOT hear the `Load` it was set in
+
+#### Scenario: A listener cancels an unload
+- **WHEN** the form's own `Form_QueryUnload` leaves `Cancel` at 0 and a listener's sets it
+- **THEN** the form SHALL stay loaded and `Unload` SHALL NOT be raised
+
+#### Scenario: Let go inside the event
+- **WHEN** the form's `Form_Resize` makes a listener's variable `Nothing`
+- **THEN** that listener SHALL NOT hear that `Resize` or any later one
+
 ### Requirement: Forms SHALL hold the program's loaded forms as VB6's does
 `Forms` SHALL be a program global, reached where nothing the program declares claims the name. It SHALL hold the loaded
 forms in the order they loaded, a form from the start of its own Load to the end of its own Unload. Its index SHALL be a
