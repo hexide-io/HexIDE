@@ -47,9 +47,9 @@ the caller's array and its fixedness; an untyped parameter ReDims by the Variant
   what it held, a For Each variable holds its element and is emptied when the loop runs out, and an array a Function
   returns is released at the end of the caller's statement, after whatever stored it has taken its copy. At `End Sub`
   the scalar locals go before the arrays, as below.
-- **Where a reference is left uncounted**, the error is towards a late Terminate, never an early one: `Erase` and a
-  `ReDim` without `Preserve` don't release the objects in the array they discard, and a module-level array's objects
-  wait for the end of the program, as before.
+- **Where a reference is left uncounted**, the error is towards a late Terminate, never an early one: `Erase` of a
+  fixed Variant array doesn't release the objects in it (#7929), and a module-level array's objects wait for the end of the
+  program, as before. A `ReDim` releases them since #8106.
 - **A ByRef `v As Variant` given an array** shares the caller's slot, as an untyped `v` does. Given a typed scalar it
   still gets a copy, because that case is not measured.
 - **An untyped or Variant parameter's ReDim** takes the Variant rule, read from the parameter rather than the shared

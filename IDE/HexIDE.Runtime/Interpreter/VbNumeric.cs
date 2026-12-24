@@ -313,7 +313,7 @@ public static class VbNumeric
         // cannot infer is 0 ^ negative, whose result is infinite but whose cause is not magnitude.
         if (a == 0 && b < 0)
             throw new VBRunTimeException(ctx, VBStandardError.InvalidProcedureCall);
-        return NarrowDouble(Math.Pow(a, b), VT.Double, ctx);   // ^ is always Double
+        return NarrowDouble(Math.Pow(a, b), VT.Double, ctx, fixedType: false);   // ^ is always Double
     }
 
     public static Vb6Value Negate(Vb6Value v, ParserRuleContext? ctx)
@@ -341,7 +341,7 @@ public static class VbNumeric
         }
         if (rt == VT.Integer || rt == VT.Long)
             return NarrowLong(-ToLong(v), rt, ctx, v.HasFixedType);
-        return NarrowDouble(-ToDouble(v), rt, ctx);
+        return NarrowDouble(-ToDouble(v), rt, ctx, fixedType: rt == VT.Single);
     }
 
     // ===== narrowing (coercion-on-store, conversions) =====
@@ -366,7 +366,7 @@ public static class VbNumeric
             return NarrowLong(r, target, ctx);
         }
         if (target == VT.Single)
-            return NarrowDouble(ToDouble(v), VT.Single, ctx);
+            return NarrowDouble(ToDouble(v), VT.Single, ctx, fixedType: true);
         if (target == VT.Double)
             return new Vb6Value(ToDouble(v));
         if (target == VT.Currency)
@@ -727,7 +727,7 @@ public static class VbNumeric
     /// <c>-</c>, <c>*</c> and <c>/</c>, and two typed Singles raise Err 6. <paramref name="fixedType"/> is that
     /// condition, and an all-typed Single result stays typed, as an integral one does.
     /// </para>
-    private static Vb6Value NarrowDouble(double res, VT target, ParserRuleContext? ctx, bool fixedType = true)
+    private static Vb6Value NarrowDouble(double res, VT target, ParserRuleContext? ctx, bool fixedType)
     {
         if (double.IsNaN(res))
             throw new VBRunTimeException(ctx, VBStandardError.InvalidProcedureCall);
@@ -740,7 +740,7 @@ public static class VbNumeric
                 return fixedType ? throw new VBRunTimeException(ctx, VBStandardError.Overflow) : new Vb6Value(res);
             return fixedType ? new Vb6Value(f).AsFixedType() : new Vb6Value(f);
         }
-        return new Vb6Value(res);
+        return fixedType ? new Vb6Value(res).AsFixedType() : new Vb6Value(res);
     }
 
     private static long ToLong(Vb6Value v) => v.Value switch

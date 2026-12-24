@@ -64,7 +64,7 @@ public sealed class HostedFormRoot : Decorator, IModuleExecutionRoot, IFormView
     public bool Handles(string name) => Context.Handles(name);
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Context.ExecuteEvent(name, args, coalescing, when);
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteTimer(name, args);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => Context.ExecuteTimer(name, args, when);
     public Task<bool> UnloadAsync(int mode) => Context.UnloadAsync(mode);
 }
 

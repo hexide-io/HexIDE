@@ -103,6 +103,9 @@ classes:
 **What this overturned.** #4601 suggested that an argument which isn't a variable, so is copied, should take the
 parameter's interface view, as a ByVal parameter does. It doesn't. A parenthesised argument to a ByRef interface
 parameter loses the view, and `x.Q` is 438. Giving that copy the view would answer `q`, a wrong value.
+**Corrected 2026-12-23 (#8106):** the 438 is the call's, not `x.Q`'s. Parentheses read the object's default member, and `Impl` has none. An argument that isn't
+in parentheses, `AskRef GetC()`, does have the view, and answers `q`. The rows are in
+[A control, a form or Me given to a ByRef parameter](a-control-given-to-a-byref-parameter.md).
 
 **In HexIDE,** at `23a38af17`:
 - `GetIt().Q` and `h.Thing.Q` were the compile error "Method or data member not found (Q)" (#4601).

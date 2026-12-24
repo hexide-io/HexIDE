@@ -330,6 +330,45 @@ directory; command arguments and adapter launch fields SHALL pass unchanged with
 - **THEN** the IDE owns one external session and prevents concurrent interpreter runs
 - **AND** F5, Break, End and stepping route to that session according to its state
 
+### Requirement: A launch file SHALL start only a command the person has agreed to
+Before a launch file starts its adapter, the IDE SHALL ask the person, unless they have agreed to exactly that command for
+that launch file. The command is the resolved executable, the arguments in order, the working directory, and the name and
+value of each environment variable the file sets or removes, with where the executable and the working directory lead once
+links are followed. The question SHALL show all of it with nothing cut, and SHALL write a character that would start a
+line, reorder the text or not show as its code. Each of its lists SHALL say how many it holds, since a long one scrolls. No
+theme or look SHALL change how it is drawn. It SHALL be a security prompt that no automation tool can answer, with
+declining as its default. The IDE SHALL start the configuration it asked about, never the file read again.
+
+An add-in's launch SHALL NOT be asked about here: the person's consent to the add-in covers what its launches start.
+
+#### Scenario: A command that is new or has changed
+- **WHEN** the person picks a launch file whose command they haven't agreed to, or that differs in any part from the one
+  they last agreed to for that file
+- **THEN** the IDE asks, and says which of the two it is
+- **AND** the adapter starts only on a Yes, and a No leaves no session behind
+
+#### Scenario: A command agreed to before
+- **WHEN** the person picks a launch file whose command is the one they last agreed to for it
+- **THEN** the adapter starts without that question, in a later session too
+
+#### Scenario: Code from outside this computer as well
+- **WHEN** the launch file, or a loaded project's code, came from outside this computer and hasn't been allowed
+- **AND** the command isn't agreed to either
+- **THEN** one question covers both, and one Yes answers both
+
+#### Scenario: A path that leads to another computer
+- **WHEN** the executable or the working directory names another computer, or a link on the way does
+- **THEN** the question says so
+- **AND** nothing contacts that computer before the person has answered
+
+#### Scenario: What is kept, and what is told
+- **WHEN** the person agrees
+- **THEN** the agreement is kept in the user's profile, with a hash in place of the command, and never beside the launch file
+  or the project
+- **AND** neither a log nor an automation reply gives an environment variable's value or an argument
+- **AND** a reply that says the question is open puts each name the launch file wrote on one line, cut short, and names at most
+  ten variables
+
 ### Requirement: A launch an add-in contributes SHALL run only when the user asks for it
 An add-in MAY contribute a debug launch: a title, which projects it runs, and what makes the launch
 configuration for a run. The IDE SHALL ask it for a configuration only when a run of it starts, never when a
@@ -338,6 +377,7 @@ checked, with its executable and working directory fully qualified. The session 
 gutter marks of the project, as a launch file's is. When the launch is taken out, as it is when its add-in is
 disabled or loses its consent, a session it started SHALL end as End ends it, even while it is still starting,
 and the user SHALL be told why.
+The person's consent to the add-in covers the command it makes, so the IDE SHALL NOT ask about that command.
 
 #### Scenario: The user chooses the launch for F5
 - **WHEN** the user chooses the launch under F5 Runs, and presses F5

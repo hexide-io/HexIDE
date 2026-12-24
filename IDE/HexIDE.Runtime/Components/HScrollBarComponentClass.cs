@@ -16,13 +16,14 @@ public abstract class ScrollBarComponentClass : ComponentBaseClass
         ValueProperty,
         MaxProperty,
         TabStopProperty,
-        TabIndexProperty], [ChangeEvent, GotFocusEvent, LostFocusEvent, KeyDownEvent, KeyPressEvent, KeyUpEvent])
+        TabIndexProperty], [ChangeEvent, ScrollEvent, GotFocusEvent, LostFocusEvent, KeyDownEvent, KeyPressEvent, KeyUpEvent])
     {
     }
 
     protected abstract Orientation Orientation { get; }
 
     public static EventClass ChangeEvent = new EventClass("Change");
+    internal static readonly EventClass ScrollEvent = new EventClass("Scroll");
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {

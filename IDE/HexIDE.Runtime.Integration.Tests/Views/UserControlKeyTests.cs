@@ -110,8 +110,10 @@ public partial class UserControlKeyTests
             return form;
         }
 
-        internal Run(FormDefinition form, bool activate = false)
+        internal Run(FormDefinition form, bool activate = false, double? renderScaling = null)
         {
+            if (renderScaling is { } scaling)
+                Window.SetRenderScaling(scaling);
             Context = new VBWindowContext(Lib) { Window = Window };
             var root = VBLoader.FormComponentOf(form);
             AttachedProperties.SetBackColor(Window, root.GetPropertyOrDefault(VBProperties.BackColorProperty));
@@ -244,6 +246,22 @@ public partial class UserControlKeyTests
         using var run = new Run("");
         var act = () => run.Context.Interpreter!.NewObject("Dial");
         await act.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*User-defined type not defined*");
+    }
+
+    // Validate is asked before a move, and a control that is refused gets no event (measured, #7947). That its AccessKeyPress is one of
+    // those is reasoned: no UserControl's access key was among the measured moves.
+    [AvaloniaTheory]
+    [InlineData("False", "Validate", "113")]
+    [InlineData("True", "Validate")]
+    public void Validate_is_asked_before_a_controls_AccessKeyPress(string cancel, params string[] printed)
+    {
+        using var run = new Run("AccessKeys = \"q\"", controlCode:
+            "Private Sub UserControl_AccessKeyPress(KeyAscii As Integer)\nDebug.Print CStr(KeyAscii)\nEnd Sub\n",
+            formCode: $"Private Sub Text1_Validate(Cancel As Boolean)\nDebug.Print \"Validate\"\nCancel = {cancel}\nEnd Sub\n");
+        run.Named("Text1").Focus();
+        run.Key(Avalonia.Input.Key.Q, KeyModifiers.Alt);
+        run.Lib.Printed.Select(v => v.Value?.ToString()).Should().Equal(printed);
+        run.Named("uc1").IsFocused.Should().Be(cancel == "False");
     }
 
     // VB6 SP6 native/p-code: #1631, issuecomment-6425849231.

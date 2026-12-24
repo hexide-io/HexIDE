@@ -101,7 +101,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
         var printed = new ProgramPrinted();
         printed.FollowRuns(composition.ProjectRunnerService);
         printed.Append("earlier run\r\n");
-        var run = external.StartAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
+        var run = external.StartUnaskedAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
         try
         {
             await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate);
@@ -190,7 +190,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
             null!, composition.ProjectRunnerService, null!, null!, null!, null!, composition.DebugController,
             composition.Root, null!, null!, null!, null!, capture, null!, composition.LocalizationService, null!);
         var tools = new HexIdeTools(context);
-        var run = external.StartAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
+        var run = external.StartUnaskedAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
         Action<string>? heard = null;
         try
         {
@@ -293,7 +293,7 @@ public class ExternalRunControlTests : IdeCompositionTestBase
             null!, composition.ProjectRunnerService, null!, null!, null!, null!, composition.DebugController,
             composition.Root, null!, null!, null!, null!, capture, null!, composition.LocalizationService, null!);
         var tools = new HexIdeTools(context);
-        var run = external.StartAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
+        var run = external.StartUnaskedAsync(await ExternalDebugServiceTests.Configuration(directory, mode));
         try
         {
             await ExternalDebugServiceTests.WaitFor(external, () => external.CanEvaluate && external.Variables.Count == 1);
