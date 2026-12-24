@@ -856,11 +856,39 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
+        private readonly List<RelatedDocumentEditorViewModel> closingCarried = [];
+
+        // One question at a time: Close all tabs closes each tab without waiting for the last, and a prompt over a prompt
+        // would leave the first to be answered last. Cancel keeps every tab still waiting, as it keeps the one it names.
+        private async Task CloseCarried(RelatedDocumentEditorViewModel editor)
+        {
+            if (closingCarried.Contains(editor)) return;
+            closingCarried.Add(editor);
+            if (closingCarried.Count > 1) return;
+            try
+            {
+                while (closingCarried.Count > 0 && await closingCarried[0].ConfirmCloseAsync())
+                {
+                    if (closingCarried[0].IsOpen) CloseWithoutSharedQuestion(closingCarried[0]);
+                    closingCarried.RemoveAt(0);
+                }
+            }
+            finally
+            {
+                closingCarried.Clear();
+            }
+        }
+
         public override void CloseDockable(IDockable? dockable)
         {
             if (!skipSharedQuestion && dockable is CodeEditorViewModel code && SharedCodeClosing is not null)
             {
                 CloseCode(code).ListenErrors();
+                return;
+            }
+            if (!skipSharedQuestion && dockable is RelatedDocumentEditorViewModel { IsDirty: true } carried)
+            {
+                CloseCarried(carried).ListenErrors();
                 return;
             }
             if (dockable is ArchiveDocumentViewModel archive && (archive.IsModified || archive.Saving))
@@ -1874,7 +1902,14 @@ public partial class MainViewViewModel : ObservableObject
         // paints the amber current-statement bar and scrolls to it (it reads the controller's CurrentStop on open).
         debugController.Stopped += info =>
         {
-            if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
+            // What was typed during a loop with no DoEvents is still waiting, and goes to whichever window is in front: in the
+            // IDE's code window it would edit the program, or answer a box (#8263). So the program's form has it first.
+            if (info is { Reason: StopReason.Pause, HasStatement: true })
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (debugController.State == DebugState.Paused) PauseFocusRequested?.Invoke();
+                }, DispatcherPriority.Background);
+            else if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
             if (info.HasStatement) RevealBreak(info.Module);
         };
         StatusBar = statusBarService;

@@ -543,6 +543,20 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
     }
 
+    // Each turn of a loop with nothing in it. Without this no key could stop one, as it reaches no statement (#8263).
+    private ValueTask EmptyTurn()
+    {
+        if (interpreter.DebugController is not { } dbg || interpreter.RunningDeclarations)
+            return ValueTask.CompletedTask;
+        // The loop is already executing, so Set Next Statement cannot repoint it.
+        _suspendedAtTopLevel = false;
+        var gate = dbg.OnEmptyLoopAsync(currentLine, currentModule.Name, this);
+        if (gate.IsCompletedSuccessfully)
+            return gate;
+        gate = interpreter.ObserveDebugGate(gate);
+        return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
+    }
+
     public override async Task<ControlFlow> VisitBlock(VB6Parser.BlockContext context)
     {
         var stmts = context.blockStmt();
@@ -902,7 +916,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         while (true)
         {
             if (block == null)
+            {
+                await EmptyTurn();
                 continue;
+            }
             var result = await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
@@ -932,6 +949,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
+            else if (block == null)
+                await EmptyTurn();
 
             atTest = false;
             // A condition that raised under Resume Next ends the loop: the next statement is the one after Loop.
@@ -968,7 +987,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             atBody = false;
             var block = context.block();   // optional in the grammar — null for an empty body
             if (block == null)
+            {
+                await EmptyTurn();
                 continue;
+            }
             var result = await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
@@ -2367,6 +2389,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // An empty body has no statement of its own at which an abort can reach a Step 0 loop.
                 if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
                     throw new Debugging.StopExecutionSignal();
+                await EmptyTurn();
             }
             else
             {
@@ -2670,6 +2693,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             ret = block == null ? ControlFlow.Nothing : await Visit(block);
+            if (block == null)
+                await EmptyTurn();
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
@@ -7043,6 +7068,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
+            else
+                await EmptyTurn();
         }
     }
 

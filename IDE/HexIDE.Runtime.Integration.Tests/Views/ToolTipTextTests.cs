@@ -297,13 +297,16 @@ public class ToolTipTextTests
         using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         var tip = lateBound ? "o.ToolTipText" : "Ctl1.ToolTipText";
         var setup = lateBound ? "Dim o As Object\nSet o = Ctl1\n" : "";
-        var nullAssignment = lateBound ? $$"""
+        // By name and through an Object, True and Null differ (#7569, #8034).
+        var nullAssignment = $$"""
             On Error Resume Next
             {{tip}} = Null
             Debug.Print CStr(Err.Number)
             On Error GoTo 0
             Debug.Print {{tip}}
-            """ : "";
+            {{tip}} = True
+            Debug.Print {{tip}}
+            """;
         using var run = RunPlacement(type, setup + $$"""
             Debug.Print {{tip}}
             {{tip}} = "tip"
@@ -320,9 +323,7 @@ public class ToolTipTextTests
             {{nullAssignment}}
             """);
 
-        string[] expected = lateBound ? ["", "tip", "42", "", "", "02/01/2003", "13", "02/01/2003"]
-            : ["", "tip", "42", "", "", "02/01/2003"];
-        CheckPrinted(run, expected);
+        CheckPrinted(run, ["", "tip", "42", "", "", "02/01/2003", lateBound ? "13" : "94", "02/01/2003", lateBound ? "-1" : "True"]);
     }
 
     // docs/vb6-fidelity-oracle/in-box-controls-the-progressbar.md, default members and assignments.
