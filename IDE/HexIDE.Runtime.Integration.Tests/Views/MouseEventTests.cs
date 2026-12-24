@@ -297,6 +297,21 @@ public class MouseEventTests
         run.Printed.Should().Equal("Text1 MouseDown 1 0 150 75", "Text1 MouseUp 1 0 150 75", "Text1 Click");
     }
 
+    // Measured with GetClientRect: a flat box's client area starts at its corner, and so does one's with no border (#974, #8067).
+    [AvaloniaTheory]
+    [InlineData("      Appearance      =   0  'Flat\r\n")]
+    [InlineData("      Appearance      =   0  'Flat\r\n      BorderStyle     =   0  'None\r\n")]
+    [InlineData("      BorderStyle     =   0  'None\r\n")]
+    public void A_flat_or_borderless_TextBox_counts_from_its_corner(string saved)
+    {
+        using var run = Start(Form(Twips, Ctl("TextBox", "Text1", 240, 240, 1215, 495, saved)), Handlers("Text1"));
+
+        run.Click(run.At("Text1", 10, 5));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Text1 MouseDown 1 0 150 75", "Text1 MouseUp 1 0 150 75", "Text1 Click");
+    }
+
     [AvaloniaFact]
     public void A_Label_and_a_control_array_element_take_the_mouse_and_the_Index_comes_first()
     {

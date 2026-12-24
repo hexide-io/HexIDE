@@ -280,3 +280,24 @@ than VB6 ([#8019](https://github.com/hexide-io/HexIDE/issues/8019)). **Short nam
 or no error for the Nulls ([#8005](https://github.com/hexide-io/HexIDE/issues/8005)).
 
 **Still not measured:** `Dir("C:\", vbVolume)` on a volume with a label. The guest's has none.
+
+### A folder with a slash and no name, and Empty (2026-12-23, #8005, `/make`, native and p-code, SP6)
+
+**The probe.** `u`, `t` and `empty` are folders beside the program, and `emp` is a Variant never assigned. Each statement ran alone under
+`On Error Resume Next`. Both builds logged the same.
+
+| Statement | Result |
+|---|---|
+| `FileCopy "u\", "x.txt"`; `FileCopy "old.txt", "u\"` | 76 |
+| `FileLen("u\")`, `FileDateTime("u\")`, `Kill "u\"` | 53 |
+| `FileLen("u")` | 0, with no error |
+| `GetAttr("u\")`, `SetAttr "u\", 0` | 16, and no error |
+| `Open "u\" For Input` | 76 |
+| `Name "t\" As "moved"`; `Name "empty" As "moved2\"` | renames the folder |
+| `MkDir "made\"`, `RmDir "made\"` | makes it, and removes it |
+| `Kill emp` | **13** |
+| `MkDir emp`, `ChDir emp` | 76 |
+| `ChDrive emp` | no error |
+| `Open emp For Input` | 75 |
+
+A copy of a read-only file has the source's date, and `GetAttr` of it is 32: it isn't read-only.

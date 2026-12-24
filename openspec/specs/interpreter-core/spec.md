@@ -788,6 +788,19 @@ vb6.exe raised 59 with the bounds installed for a Long array in
 [#7047](https://github.com/hexide-io/HexIDE/issues/7047), and for a Type array in #4925. Other element
 types are reasoned from those two.
 
+### Requirement: A name after `!` SHALL be looked up where it stands
+A name after `!` SHALL be looked up in the value before it, wherever that value is in a chain of members: a form's control by its
+name, or a Collection's item by its key. What it finds SHALL be read, assigned to, called and passed as it would be by its own name
+([VB6 SP6, #8075](../../../docs/vb6-fidelity-oracle/a-control-reached-through-a-form-and-a-bang.md)).
+
+#### Scenario: A control of a form that an object holds
+- **WHEN** `k.F!Command1.Caption` is read or assigned, with `F` a class's `Public F As Form`
+- **THEN** it is the button's caption, and the form's own is unchanged
+
+#### Scenario: A name the form has no control for
+- **WHEN** `f!Nope` is read or assigned, or the name is one of the form's own properties or variables
+- **THEN** it raises 730
+
 ### Requirement: Bracketed Collection keys in bang reads
 
 Both grammars SHALL accept the bracketed bang selectors with spaces or a hash reported in
@@ -2824,6 +2837,28 @@ file paths SHALL use the selected drive's folder. A drive argument to `CurDir` S
 - **WHEN** it runs `ChDrive "Q"`
 - **THEN** a relative path resolves from `Q:\sub`, as measured in [#6424](https://github.com/hexide-io/HexIDE/issues/6424) (`chdrive-chdir-and-curdir-on-two-drives.md` in the fidelity oracle)
 
+### Requirement: File copies, Null paths and folder paths ending in a backslash
+
+The interpreter SHALL apply the filesystem behavior measured in [#8005](https://github.com/hexide-io/HexIDE/issues/8005).
+`FileCopy` SHALL preserve the source file's last-write time. `Kill`, `MkDir`, `RmDir`, `ChDir`,
+`ChDrive`, `SetAttr`, `FileCopy`, `Name` and `FileDateTime` SHALL raise error 94 for Null in a path
+argument. `Kill` SHALL raise error 13 when its argument is Empty.
+
+#### Scenario: A copy preserves its date
+
+- **WHEN** `FileCopy` copies a file to a new or existing file, including a copy from a read-only source
+- **THEN** `FileDateTime` of the destination equals `FileDateTime` of the source
+
+#### Scenario: A folder path ends in a backslash
+
+- **GIVEN** an existing folder `u`
+- **WHEN** `FileCopy` receives `"u\"` as either path
+- **THEN** it raises error 76
+- **WHEN** `FileLen` or `FileDateTime` receives `"u\"`
+- **THEN** it raises error 53
+- **WHEN** `Name` renames a folder and its new name ends in a backslash
+- **THEN** the folder is renamed to that name
+
 ### Requirement: Placed filesystem list controls
 
 A running form SHALL create the placed filesystem list controls before Form_Load. DirListBox and FileListBox
@@ -4056,8 +4091,16 @@ keys mapped by #2325's [keyboard sweep](https://github.com/hexide-io/HexIDE/issu
 using its measured KeyCode and held-modifier Shift mask. KeyPreview SHALL retain
 the existing form-first delivery. Host-translated keypad navigation SHALL use
 the navigation key received from the host. Plain Enter/Esc SHALL deliver 13/27
-when no eligible Default/Cancel receiver takes them (#4371). Tab arbitration, punctuation
-and unmeasured combinations remain outside this additional code-mapping slice.
+when no eligible Default/Cancel receiver takes them (#4371). The TextBox SHALL also report
+the [measured punctuation codes](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#the-whole-keyboard-on-a-textbox-2026-10-27)
+186–192 and 219–223 with no modifier or with Shift, Ctrl or Alt. The host supplies the layout's key
+and typed character. Ctrl with bracket keys 219 and 221 SHALL deliver KeyAscii 27 and 29, and
+Ctrl with punctuation key 220 or 222 SHALL deliver 28.
+
+For Ctrl+letters without a menu shortcut, KeyPress SHALL deliver the measured KeyAscii 1–26
+with the same writable argument as Ctrl+A. Ctrl+C, V, X, Y, Z, H, I, J and M retain their
+previous handling because the effect of swallowing those characters was unmeasured. Menu
+shortcuts retain their existing KeyPress routing.
 
 #### Scenario: Home reaches a handler before TextBox navigation
 - **WHEN** Home is pressed and released in a TextBox with no modifier
@@ -4074,6 +4117,11 @@ and unmeasured combinations remain outside this additional code-mapping slice.
 - **AND** KeyUp still receives KeyCode 8 with Shift 2
 - **AND** the default editing action remains the host's behavior pending measurement
 
+#### Scenario: Ctrl+Tab stays in the TextBox
+- **WHEN** a focused TextBox receives Ctrl+Tab
+- **THEN** KeyDown and KeyUp receive KeyCode 9 and Shift 2, with no KeyPress and no focus move
+- **AND** if the [TextBox is on an SSTab page](../../../docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#events-with-real-input), the SSTab SHALL leave its page selected and let the TextBox handle the chord
+
 ### Requirement: CommandButton Default and Cancel
 
 CommandButton SHALL expose saved and runtime Boolean Default and Cancel properties, initially False.
@@ -4085,6 +4133,9 @@ both keys, and so SHALL an open menu (#8065, [measured](../../../docs/vb6-fideli
 TextBox SHALL raise KeyDown, KeyPress and KeyUp with 13 or 27, leaving single-line text unchanged;
 Enter in a multi-line box SHALL insert its CRLF. These are [#4371's measured rows](https://github.com/hexide-io/HexIDE/issues/4371),
 including oracle PR #4376, and the [key-event oracle](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md).
+In a TextBox, Ctrl+Enter SHALL raise KeyDown/KeyUp 13 with Shift 2 and KeyPress 10. In a multi-line
+box, it SHALL insert CRLF even if a Default button exists. Shift+Enter and Shift+Esc SHALL raise
+KeyDown, KeyPress and KeyUp with 13 and 27 respectively, and Shift 1 on KeyDown and KeyUp.
 Nested-container roles, focus-time role changes and Properties-grid exclusivity remain outside this slice.
 The focused CommandButton SHALL display the default frame; otherwise only the eligible Enter receiver,
 if it is a CommandButton, SHALL display it. Changing Default in code SHALL refresh the frame.
@@ -4509,8 +4560,12 @@ The runtime SHALL decode List and ItemData records using
 [#5106 / #5114's measurements](https://github.com/hexide-io/HexIDE/issues/5106): counted ANSI
 strings and decimal Long data. The ANSI code page for these records SHALL be the
 [VB6 source code page](../serialization-round-trip/spec.md#requirement-on-windows-set-to-utf-8-sources-shall-use-the-user-locales-ansi-code-page).
-Loading SHALL retain saved order, including on Sorted controls,
-and set NewIndex/ListIndex to -1. Records outside load recovery SHALL remain verbatim for saving. Per
+At runtime, unsorted controls SHALL retain saved order and Sorted controls SHALL sort their items
+stably in the program culture ([#5132 load measurements](../../../docs/vb6-fidelity-oracle/a-lists-saved-items-in-the-designer-and-at-load.md#the-order-and-itemdata-a-list-loads-with)).
+The load comparison SHALL use Windows' CompareStringEx with no flags, or the program culture's
+CompareInfo with CompareOptions.None off Windows. ItemData SHALL follow its item in a ListBox and
+stay at its saved index in a ComboBox. Loading SHALL set NewIndex/ListIndex to -1.
+Records outside load recovery SHALL remain verbatim for saving. Per
 [the #5127 measurements](https://github.com/hexide-io/HexIDE/issues/5127) (oracle PRs #5130 and #5155), List
 alone SHALL determine the items, with positional ItemData defaulting missing values to zero and
 ignoring extras. ItemData SHALL skip spaces, tabs, CRs, LFs, vertical tabs and form feeds
@@ -4554,17 +4609,25 @@ unchanged. Styles 0 and 2 ComboBox drawing is unchanged.
 - **AND** the running control remains empty
 
 #### Scenario: Counted records load with no initial selection
-- **WHEN** a ListBox loads s2, s1, s3 with ItemData 20, 10, 30
+- **WHEN** an unsorted ListBox loads s2, s1, s3 with ItemData 20, 10, 30
 - **THEN** those items and values remain in saved order, with NewIndex and ListIndex both -1
 - **AND** an unsorted AddItem "n" gives NewIndex 3 with ItemData 0
 - **AND** nonempty records use a two-byte count, ignored two-byte field and strings with two-byte lengths;
   an empty record is a zero count alone
 
+#### Scenario: A sorted ListBox loads its data with its items
+- **WHEN** a sorted ListBox of Style 0 or 1 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 2, 1, 3 and NewIndex and ListIndex both -1
+
+#### Scenario: A sorted ComboBox loads its data at its saved indexes
+- **WHEN** a sorted ComboBox of Style 0, 1 or 2 loads b, a, c with ItemData 1, 2, 3
+- **THEN** it lists a, b, c with ItemData 1, 2, 3 and NewIndex and ListIndex both -1
+
 #### Scenario: An end-of-file cut in a form's saved list records
 - **WHEN** a ListBox or Style 2 ComboBox in a VB.Form has a final .frx record that ends between entries,
   or a final List record that ends in an item's text
 - **THEN** loading SHALL log the failing property at the control's Begin line and mark the form loaded with errors
-- **AND** the run and designer SHALL use the complete List entries in order and positional ItemData, with zero for missing values
+- **AND** the complete List entries and positional ItemData, with zero for missing values, SHALL supply the run and designer
 - **AND** Save As SHALL write the recovered records, with the longest retained List entry's byte length in the second field
   of each rewritten nonempty record, and omit any ItemData entries beyond the recovered list
   ([#5147](https://github.com/hexide-io/HexIDE/issues/5147), oracle PR #5314; [List field measurement](../../../docs/vb6-fidelity-oracle/vb6-on-windows-set-to-code-page-65001.md))
@@ -4962,6 +5025,44 @@ The interpreter SHALL refuse a call to a Sub, Function or Property whose non-Opt
 - **WHEN** a module declares a procedure that takes a UDT ByVal, and nothing calls it
 - **THEN** the module SHALL load and run, unlike in VB6
 - **AND** the difference SHALL be recorded as a missing error on a path never taken
+
+### Requirement: Procedure slots use the resolved library scalar type
+
+A scalar parameter, Function result or Property Get result declared as an in-box Enum or stdole scalar
+alias SHALL use the same library type resolution as `Dim`. Project Enums take precedence. The slot
+SHALL start at its type's default and use ordinary scalar conversion. See the VB6 SP6 native and p-code
+measurements in [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Omitted typed argument
+
+- **WHEN** an Optional parameter declared `As VbCompareMethod` is omitted
+- **THEN** the parameter SHALL be Long 0 and `IsMissing` SHALL be False
+- **AND** an explicit default of `vbTextCompare` SHALL supply Long 1
+
+#### Scenario: Values convert to the type named in the signature
+
+- **WHEN** 2.6 is passed ByVal or assigned to the return name
+- **THEN** the value SHALL convert at the call or at the assignment, respectively
+- **AND** the measured declarations `OLE_COLOR`, `OLE_XPOS_CONTAINER`, `FONTBOLD`, `FONTSIZE` and `FONTNAME` SHALL give Long 3, Single 2.6, Boolean True, Currency 2.6 and String "2.6" in the measured locale
+- **AND** "abc" SHALL raise 13 for those numeric and Boolean declarations and remain "abc" for `FONTNAME`
+
+#### Scenario: A project lacks the OLE Automation reference
+
+- **WHEN** a procedure's scalar declaration names a stdole type in a project without that reference
+- **THEN** the interpreter SHALL apply the same reference check as `Dim` when the procedure is called
+- **AND** the existing `Dim` reference check SHALL refuse `OLE_COLOR` and `OLE_HANDLE` and accept
+  `OLE_XPOS_PIXELS`. VB6 refuses all three names without the reference.
+
+### Requirement: DefObj variables read members late-bound
+
+An object variable typed by `DefObj` SHALL use the `As Object` member-read view, whether it is
+declared with `Dim` or created on first use. See [#7994](https://github.com/hexide-io/HexIDE/issues/7994).
+
+#### Scenario: Arithmetic on an Integer member
+
+- **GIVEN** a `DefObj` variable holds a class instance whose Integer member `P` is 5
+- **WHEN** the interpreter evaluates `o.P * 7000`
+- **THEN** the result SHALL be Long 35000
 
 ### Requirement: Graphics keywords as scalar Type member names
 
