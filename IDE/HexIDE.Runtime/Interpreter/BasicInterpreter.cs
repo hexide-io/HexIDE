@@ -2740,8 +2740,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 var seed = SeedDeclaredReturnValue(proc, returnedDef, returnsEnum, aliasReturn);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
-                ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn);
-                if (!proc.ReturnType.IsArray && returnedDef is null)
+                // Project classes and Collection check stores into the result as a Dim does (measured, #7955).
+                var resultClass = proc.ReturnType.IsArray || returnedDef is not null || scalarReturn is not null ? null
+                    : proc.ReturnsObject && !proc.ReturnsVariant ? "Collection"
+                    : proc.ReturnUdtTypeName is { } resultName ? CheckedClassFor(resultName) : null;
+                ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn, declaredClass: resultClass);
+                if (resultClass is null && !proc.ReturnType.IsArray && returnedDef is null)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
             }
@@ -3253,6 +3257,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
 
+    // A Collection reads and stores by the same declaration as a Dim's (measured, #7955).
+    private string? ParameterView(ParamInfo p) =>
+        !p.IsArray && (p.DeclaresCollection || p.TypeName is { } name && ExpressionExecutor.IsCollectionType(name))
+            ? "Collection" : DeclaredReceiverView(p.TypeName);
+
+    /// <summary>
+    /// The class that a Function's result declared with this name is held to: Collection, or a class of the project, with the project's
+    /// name before it or without. A UserControl's isn't measured, so it's left out.
+    /// </summary>
+    private string? CheckedClassFor(string typeName)
+    {
+        if (ExpressionExecutor.IsCollectionType(typeName)) return "Collection";
+        var dot = typeName.IndexOf('.');
+        var name = dot >= 0 && typeName.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase) ? typeName[(dot + 1)..] : typeName;
+        return ProjectClassFor(name) is { HostedControl: false } module ? module.Name : null;
+    }
+
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
         List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
     {
@@ -3414,7 +3435,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     var stored = DeclaredSlotType(p) is { } dt
                         ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
                         : CopyForStore(passed);
-                    var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
+                    var parameterView = ParameterView(p);
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
                         declaredClass: parameterView);
                     MarkParameterSlot(p, callee);
@@ -3451,9 +3472,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
                 if (DeclaredSlotType(p) is { } declaredSlot)
                     value = VbNumeric.CoerceOnStore(value, declaredSlot, proc.Body as Antlr4.Runtime.ParserRuleContext);
-                ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p));
-                if (!p.IsArray)
-                    ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
+                // Left out, it's still a variable of its type (measured, #7955).
+                ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p), declaredClass: p.IsArray ? null : ParameterView(p));
                 MarkParameterSlot(p, callee);
             }
             else

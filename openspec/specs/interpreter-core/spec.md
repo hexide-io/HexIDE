@@ -1475,6 +1475,23 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** a parameter is declared by value and the procedure assigns to it
 - **THEN** the caller's variable is unchanged
 
+#### Scenario: A Collection parameter declared by value
+- **GIVEN** `ByVal p As Collection` is passed a Collection with an item at index 1
+- **WHEN** the procedure tries to `Set p` to an instance of a project class, or writes `p(1) = 5`
+- **THEN** the store SHALL raise 13 or 424 respectively and leave the reference and item intact, as measured
+  in the [Collection oracle](../../../docs/vb6-fidelity-oracle/collection.md#a-parameter-or-a-functions-result-is-held-to-its-class-too-2026-12-23-make-native-and-p-code-sp6)
+
+#### Scenario: A function calls itself after setting its result
+- **GIVEN** `Function F(ByVal n As Long) As Collection`, and `Set F = New Collection` already run
+- **WHEN** it reads `F(n - 1)`
+- **THEN** it calls itself, whatever `F` holds, and the same goes for a Variant or Object result and a Property Get
+
+#### Scenario: A project-class or Collection result refuses an incompatible object
+- **WHEN** a Function or Property Get whose result is declared as a project class or `Collection` assigns its name a class instance or a
+  Collection of another kind
+- **THEN** the store SHALL raise 13 inside the procedure and leave the result slot as it was, initially `Nothing`,
+  as measured in the [Collection oracle](../../../docs/vb6-fidelity-oracle/collection.md#a-parameter-or-a-functions-result-is-held-to-its-class-too-2026-12-23-make-native-and-p-code-sp6)
+
 #### Scenario: A ParamArray parameter
 - **WHEN** a procedure declared with a ParamArray is called with arguments after its fixed parameters
 - **THEN** the ParamArray is a Variant array from 0 holding those arguments, empty when there are none

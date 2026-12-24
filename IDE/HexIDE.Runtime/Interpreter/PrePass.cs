@@ -1223,7 +1223,11 @@ public class PrePass : VB6BaseVisitor<object?>
                 TypeName: NamedType(arg.asTypeClause()),
                 DeclaredObject: arg.LPAREN() == null
                     && (DeclaresObject(arg.asTypeClause()) || defaultType == Vb6Value.ValueType.Object))
-            { FixedStringLength = arg.asTypeClause()?.fieldLength() });
+            {
+                FixedStringLength = arg.asTypeClause()?.fieldLength(),
+                DeclaresCollection = arg.asTypeClause()?.type() is { } type && type.LPAREN() == null
+                    && type.baseType()?.COLLECTION() != null,
+            });
         }
         return result;
     }

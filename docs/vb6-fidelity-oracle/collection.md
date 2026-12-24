@@ -303,6 +303,31 @@ under `On Error Resume Next`. Native code and p-code gave the same answers.
 `Set p = New C1`, with no `Object` variable between, compiles and is 13 as well. `p(1) = 5` is 424 for a `ByVal` and a `ByRef`
 parameter alike, as it is for a variable.
 
+**The same day after, in two more projects** (2026-12-24, native and p-code alike):
+
+| Set | `Err.Number` | What it holds afterwards |
+|---|---|---|
+| a C2 into an omitted `Optional ByVal p As Collection`, once it has been given a Collection | 13 | the Collection. `p(1) = 5` is 424 |
+| a C2 into an omitted `Optional ByVal p As C1` | 13 | `Nothing` |
+| a C2 into `ByVal p As VBA.Collection`, and `Set F = ` one in `Function F() As VBA.Collection` | 13 | as without `VBA.` |
+| `Set F = New PropertyBag`, in `As C1` and `As Collection` | 13 | `Nothing`. HexIDE takes it |
+
+### A Function's own name with an argument, once its result is set (2026-12-24, #7955, `/make`, native and p-code, SP6)
+
+**The question.** Inside `Function F(ByVal n As Long) As Collection`, after `Set F = New Collection`, is `F(n - 1)` the recursive call, or
+the result's item?
+
+**The answer.** The call, always. The result is reached by the name without arguments, `F.Add 5`.
+
+| The function | Inside it, after its result is set | |
+|---|---|---|
+| `As Collection`, `As Object`, and a `Property Get … As Collection` | `Set c = F(n - 1)` | the call's own Collection |
+| `As Variant`, holding `Array(5, 6, 7)` | `F = F(n - 1)` | the call's array |
+| `P() As Collection`, with no parameters | `v = P(1)` | calls `P` again, and takes item 1 of what that returns |
+| the same | `v = P.Item(1)` | item 1 of its own result |
+
+HexIDE took the item, or stopped, in all but the last.
+
 ### A Let into a Variant from a temporary object (#1485)
 
 This is general, not the Collection's own, but it was measured here. A Let into a Variant from a temporary object
