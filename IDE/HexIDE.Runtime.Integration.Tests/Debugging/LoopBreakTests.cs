@@ -24,7 +24,7 @@ public class LoopBreakTests
 
     private const string Spin = "Dim i As Long, t As Single\n    t = Timer + 4\n    Do Until Halt Or Timer > t\n        i = i + 1\n    Loop\n    Log \"loop ended\"";
 
-    private static ProjectDefinition Program(string spinIn, string extra = "")
+    private static ProjectDefinition Program(string spinIn, string extra = "", string? click = null, string? tick = null)
     {
         string In(string place) => place == spinIn ? Spin : "";
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = spinIn == "main" };
@@ -40,6 +40,7 @@ public class LoopBreakTests
 
         Module("Module1", ModuleKind.StandardModule, $"""
             Public Halt As Boolean
+            Public n As Integer
             Public Sub Log(ByVal text As String)
                 Debug.Print text
             End Sub
@@ -75,6 +76,10 @@ public class LoopBreakTests
                   Enabled = 0
                   Interval = 50
                End
+               Begin VB.Timer Timer2
+                  Enabled = 0
+                  Interval = 30
+               End
 
             """, $"""
             Private Sub Form_Load()
@@ -82,10 +87,13 @@ public class LoopBreakTests
                 Timer1.Enabled = {(spinIn == "timer" ? "True" : "False")}
             End Sub
             Private Sub Timer1_Timer()
-                Timer1.Enabled = False
+                {tick ?? "Timer1.Enabled = False"}
                 {In("timer")}
+                {(extra != "" && tick is null ? "Log \"tick\"" : "")}
             End Sub
             Private Sub Command1_Click()
+                {(extra != "" && click is null ? "Timer1.Enabled = True" : "")}
+                {click}
                 {In("button")}
                 {(spinIn == "class" ? "Dim c As New Class1\n    c.Go" : "")}
                 {(spinIn == "modal" ? "Form2.Show vbModal" : "")}
@@ -192,13 +200,17 @@ public class LoopBreakTests
     });
 
     // VB6 leaves all of these in the message queue until the handler ends. None of them may run in the loop, and they come in
-    // the order they were made.
+    // the order they were made, but for the Timer's tick. That was due before any of them, and VB6 delivers it after them
+    // (one-handler-at-a-time.md, part 3; the resize and the close box weren't in that probe).
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task What_the_user_does_during_the_loop_waits_for_it(bool everyStatement) => await With(Program("button", """
         Private Sub Command2_Click()
             Log "click"
+        End Sub
+        Private Sub Text1_GotFocus()
+            Log "focus"
         End Sub
         Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)
             Log "key " & KeyCode
@@ -220,8 +232,9 @@ public class LoopBreakTests
         await Task.Delay(200, TestContext.Current.CancellationToken);
 
         AtInput(() => Click(Button(window, "Command2")));
-        AtInput(() => window.GetLogicalDescendants().OfType<VBTextBox>().Single()
-            .RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A }));
+        var text = window.GetLogicalDescendants().OfType<VBTextBox>().Single();
+        AtInput(() => text.Focus());
+        AtInput(() => text.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A }));
         AtInput(() => window.Width += 40);
         await Task.Delay(300, TestContext.Current.CancellationToken);
         AtInput(() => window.Context.UnloadFromCloseBox());
@@ -230,8 +243,90 @@ public class LoopBreakTests
         printed.Should().BeEmpty("the loop is still running");
         window.IsVisible.Should().BeTrue();
         await WaitUntil(() => printed.Contains("query 0"), "the form closes once the loop has ended");
-        printed.Should().Equal("loop ended", "click", "key 65", "resize", "query 0");
+        printed.Should().Equal("loop ended", "click", "focus", "key 65", "resize", "query 0");
     });
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_Timer_due_during_the_loop_waits_behind_the_users_input(bool everyStatement) => await With(Program("button", """
+        Private Sub Command2_Click()
+            Log "click"
+        End Sub
+        Private Sub Text1_KeyDown(KeyCode As Integer, Shift As Integer)
+            Log "key " & KeyCode
+        End Sub
+        """), async (debug, form, printed) =>
+    {
+        await WaitUntil(() => { try { return form().IsVisible; } catch (InvalidOperationException) { return false; } }, "the form shows");
+        if (everyStatement)
+            debug.TimeSliceMs = -1;
+        var window = form();
+        Click(Button(window, "Command1"));
+        // The Timer is due 50 ms after the click, well before the input below.
+        await Task.Delay(400, TestContext.Current.CancellationToken);
+        AtInput(() => Click(Button(window, "Command2")));
+        AtInput(() => window.GetLogicalDescendants().OfType<VBTextBox>().Single()
+            .RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A }));
+
+        await WaitUntil(() => printed.Contains("tick"), "the tick comes once the loop has ended");
+        printed.Should().Equal("loop ended", "click", "key 65", "tick");
+    });
+
+    private const string Busy = """
+        Private Sub Busy(ByVal seconds As Single)
+            Dim t As Single
+            t = Timer + seconds
+            Do Until Timer > t
+            Loop
+        End Sub
+        Private Sub Command2_Click()
+            Log "click"
+        End Sub
+        Private Sub Timer2_Timer()
+            Log "Timer2"
+            Timer2.Enabled = False
+        End Sub
+        """;
+
+    // VB6's rows, native and p-code (one-handler-at-a-time.md, part 3). "send" is where the user clicks Command2. Timer2 is
+    // started first here as well as due first: HexIDE doesn't yet put two that come due together in the order they were due.
+    [AvaloniaTheory]
+    [InlineData("Timer1.Enabled = True: Log \"send\": Busy 0.3: Log \"DoEvents 1\": DoEvents: Log \"after 1\"\n"
+        + "Log \"send\": Busy 0.3: Log \"DoEvents 2\": DoEvents: Log \"after 2\": Busy 0.2: Log \"ends\"",
+        "send|DoEvents 1|click|tick 1|after 1|send|DoEvents 2|click|tick 2|after 2|ends|tick 3")]
+    [InlineData("Timer1.Enabled = True: Busy 0.2: Log \"send\": Busy 0.3: Log \"DoEvents 1\": DoEvents: Log \"after 1\"\n"
+        + "Busy 0.2: Log \"send\": Busy 0.3: Log \"DoEvents 2\": DoEvents: Log \"after 2\": Busy 0.2: Log \"ends\"",
+        "send|DoEvents 1|click|tick 1|after 1|send|DoEvents 2|click|tick 2|after 2|ends|tick 3")]
+    [InlineData("n = 2: Timer1.Interval = 90: Timer2.Enabled = True: Timer1.Enabled = True: Busy 0.4: Log \"send\": Busy 0.1: Log \"ends\"",
+        "send|ends|click|Timer2|tick 3")]
+    [InlineData("n = 2: Timer1.Interval = 90: Timer2.Enabled = True: Timer1.Enabled = True: Busy 0.4: Log \"ends\"", "ends|Timer2|tick 3")]
+    public async Task Ticks_come_last_and_in_the_order_they_were_due(string click, string expected)
+    {
+        foreach (var slice in new long[] { 15, -1 })
+            await With(Program("nowhere", Busy, click, "n = n + 1: Log \"tick \" & n: If n = 3 Then Timer1.Enabled = False"), async (debug, form, printed) =>
+            {
+                await WaitUntil(() => { try { return form().IsVisible; } catch (InvalidOperationException) { return false; } }, "the form shows");
+                debug.TimeSliceMs = slice;
+                var button = Button(form(), "Command2");
+                void Send(string line)
+                {
+                    if (line == "send") AtInput(() => Click(button));
+                }
+                VBDebugConsole.Output += Send;
+                try
+                {
+                    Click(Button(form(), "Command1"));
+                    var last = expected.Split('|')[^1];
+                    await WaitUntil(() => printed.Contains(last), $"{last} comes, with the slice at {slice}");
+                }
+                finally
+                {
+                    VBDebugConsole.Output -= Send;
+                }
+                string.Join("|", printed).Should().Be(expected, $"the slice is {slice}");
+            });
+    }
 
     // Something that always has input to deliver would keep a program that only waits behind input from ever going on.
     [AvaloniaFact]

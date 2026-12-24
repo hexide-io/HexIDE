@@ -39,6 +39,31 @@ Not measured, and why: whether a Timer fires while a MsgBox is up in a compiled 
 desktop; and MouseMove coalescing, which synthetic messages cannot drive. Windows synthesises WM_MOUSEMOVE when
 nothing else is queued, so only the latest move is ever delivered. That rule is inferred, not measured here.
 
+**3. A Timer's tick and the user's input, both waiting (2026-12-24, #8263).** Command1's Click starts a 50 ms Timer and loops
+for 400 ms with no `DoEvents`. Inside that loop, `mouse_event` clicks Command2 and `keybd_event` presses A, so they are real
+input. Native and p-code on Win10-C agreed on every line.
+
+| While the loop runs | Once it ends, in this order |
+|---|---|
+| the click and the key at once, the tick 50 ms later | Command2's MouseDown, GotFocus, Click, MouseUp, KeyDown, KeyPress, then **Timer1** |
+| the tick due first, the click and the key 300 ms later | the same: **Timer1 last** |
+| two Timers, the click and the key | the same, then Timer1, Timer2 |
+| a tick and nothing else | Timer1 |
+| the first row, with one `DoEvents` after the loop | inside the `DoEvents`, the same order: **Timer1 last** |
+
+A second program had a handler with two `DoEvents` in it, and Timers whose due order wasn't the order they were made in. Timer1 is at 50 ms in the first two rows and at 90 ms in the
+last two, and Timer2 is at 30 ms:
+
+| Command1's Click | In this order |
+|---|---|
+| click, loop 300 ms, `DoEvents`, click and key, loop 300 ms, `DoEvents`, loop 200 ms | inside the first `DoEvents` the click, then tick 1; inside the second the click and the key, then tick 2; after the handler, tick 3 |
+| the same, with 200 ms before each click, so that the tick is due first | the same |
+| starts Timer1, then Timer2, loops 400 ms, click, loops 100 ms | the click, **Timer2**, Timer1 |
+| starts Timer2, then Timer1, loops 400 ms | **Timer2**, Timer1 |
+
+**A tick waits behind all the input there is,** however long ago it was due. It isn't first come, first served. Among
+themselves, the ticks came in the order they were due.
+
 ### HexIDE
 
 Before #766, `VBWindowContext` started each handler and did not wait for it. While every walk ran synchronously
@@ -54,10 +79,13 @@ Since #766 an `EventPump`, one per run, runs handlers one at a time:
   the rest of a single-line `If`, at the end of a block (so a loop's condition sees what it set), and before a call
   returns.
 - **`DoEvents`** gives the dispatcher one turn, then runs what is waiting inside the caller.
-- **A Timer** keeps at most one tick waiting, and none while its own handler runs. A move updates only a move at the
+- **A Timer** keeps at most one tick waiting, and none while its own handler runs. Since #8263 a tick waits behind everything
+  else in the queue, as in part 3. Two that come due within one time slice still run in the order they were started, and not in
+  the order they were due. A move updates only a move at the
   back of the queue, of any control, and never reaches past a press, by the inferred rule.
 - **The end of a run** closes the pump: what it left waiting is forgotten, and nothing more is taken.
-- **The time slice stays,** for Ctrl+Break and rendering, and no longer lets an event in.
+- **The time slice stays,** for Ctrl+Break and rendering, and no longer lets an event in. Until #8263 it let neither of those
+  in: the program's continuation ran ahead of them.
 - **A MsgBox or InputBox** keeps the gate held, until a Timer under a MsgBox is measured.
 
 Pinned in `EventOrderTests`, with the debugger's time slice off and at -1, where every statement yields. `RunFaultTests`
