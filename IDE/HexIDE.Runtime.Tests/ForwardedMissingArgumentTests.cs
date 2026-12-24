@@ -29,21 +29,82 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Optional a", true, "Error")]
-    [InlineData("Optional a = 5", false, "Integer")]
-    [InlineData("Optional a As Variant = \"d\"", false, "String")]
-    [InlineData("Optional ByVal a = 5", false, "Integer")]
-    public async Task Trailing_omission_still_uses_the_parameter_default(string parameter, bool missing, string type)
+    [InlineData("Optional a", true, "Error", null)]
+    [InlineData("Optional a = 5", false, "Integer", "5")]
+    [InlineData("Optional a As Variant = \"d\"", false, "String", "d")]
+    [InlineData("Optional ByVal a = 5", false, "Integer", "5")]
+    public async Task Trailing_omission_still_uses_the_parameter_default(string parameter, bool missing, string type, string? value)
     {
         await Run($"""
             Sub Inspect({parameter})
                 Debug.Print IsMissing(a)
                 Debug.Print TypeName(a)
+                If Not IsMissing(a) Then Debug.Print CStr(a)
             End Sub
             Inspect
             """);
 
-        AssertDebugLog([missing, type]);
+        AssertDebugLog(value is null ? [missing, type] : [missing, type, value]);
+    }
+
+    // #8186 and an-argument-left-out-is-an-error-value.md distinguish blanks from a supplied Missing.
+    // The CallByName blank rows apply that rule to its ParamArray (a-paramarray-parameter.md).
+    [Theory]
+    [InlineData("result = bag.Item({0})", 0)]
+    [InlineData("result = bag.Item({0})", 1)]
+    [InlineData("result = bag.Item({0})", 2)]
+    [InlineData("result = MakeBag()({0})", 0)]
+    [InlineData("result = MakeBag()({0})", 1)]
+    [InlineData("result = MakeBag()({0})", 2)]
+    [InlineData("bag({0}) = 9", 0)]
+    [InlineData("bag({0}) = 9", 1)]
+    [InlineData("bag({0}) = 9", 2)]
+    [InlineData("MakeBag()({0}) = 9", 0)]
+    [InlineData("MakeBag()({0}) = 9", 1)]
+    [InlineData("MakeBag()({0}) = 9", 2)]
+    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 0)]
+    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 1)]
+    [InlineData("result = CallByName(bag, \"Item\", VbGet, {0})", 2)]
+    public async Task An_index_uses_its_default_only_when_the_call_omits_it(string call, int position)
+    {
+        string[] omitted = [", 2, 3", "1, , 3", "1, 2"];
+        string[] supplied = ["v, 2, 3", "1, v, 3", "1, 2, v"];
+        const string readIndexes = """
+            If IsMissing(a) Then Debug.Print "missing" Else Debug.Print a
+            If IsMissing(b) Then Debug.Print "missing" Else Debug.Print b
+            If IsMissing(c) Then Debug.Print "missing" Else Debug.Print c
+            """;
+
+        await RunClasses($"""
+            Private Function MakeBag() As Bag
+                Set MakeBag = New Bag
+            End Function
+            Private Sub Forward(Optional v)
+                Dim bag As New Bag
+                Dim result
+                {call.Replace("{0}", omitted[position], StringComparison.Ordinal)}
+                {call.Replace("{0}", supplied[position], StringComparison.Ordinal)}
+            End Sub
+            Forward
+            """, ("Bag", $"""
+            Public Property Get Item(Optional a = 4, Optional b = 5, Optional c = 6)
+            Attribute Item.VB_UserMemId = 0
+                {readIndexes}
+            End Property
+            Public Property Let Item(Optional a = 4, Optional b = 5, Optional c = 6, ByVal assigned As Variant)
+                {readIndexes}
+                Debug.Print assigned
+            End Property
+            """));
+
+        List<Vb6Value> expected = [position == 0 ? 4 : 1, position == 1 ? 5 : 2, position == 2 ? 6 : 3];
+        var isLet = call.EndsWith(" = 9", StringComparison.Ordinal);
+        if (isLet) expected.Add(9);
+        expected.Add(position == 0 ? new Vb6Value("missing") : new Vb6Value(1));
+        expected.Add(position == 1 ? new Vb6Value("missing") : new Vb6Value(2));
+        expected.Add(position == 2 ? new Vb6Value("missing") : new Vb6Value(3));
+        if (isLet) expected.Add(9);
+        AssertDebugLog(expected);
     }
 
     [Theory]
@@ -297,6 +358,46 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(2L), true]);
     }
 
+    // Apply the measured direct Collection calls (#8186) to these two unmeasured dispatch routes.
+    [Fact]
+    public async Task Collection_CallByName_Add_stores_the_supplied_missing_item()
+    {
+        await Run("""
+            Sub Forward(Optional v)
+                Dim c As New Collection
+                c.Add "first"
+                CallByName c, "Add", VbMethod, v
+                Debug.Print c.Count, IsMissing(c(2))
+            End Sub
+            Forward
+            """);
+
+        AssertDebugLog([new Vb6Value(2L), true]);
+    }
+
+    [Fact]
+    public async Task Indexing_a_returned_Collection_with_Missing_raises_5()
+    {
+        await Run("""
+            Private Function MakeCollection() As Collection
+                Dim c As New Collection
+                c.Add "first"
+                Set MakeCollection = c
+            End Function
+            Sub Forward(Optional v)
+                Dim result
+                result = MakeCollection()(1)
+                Debug.Print result
+                On Error Resume Next
+                result = MakeCollection()(v)
+                Debug.Print Err.Number, result
+            End Sub
+            Forward
+            """);
+
+        AssertDebugLog(["first", new Vb6Value(5L), "first"]);
+    }
+
     [Fact]
     public async Task Collection_Add_treats_missing_key_before_and_after_as_omitted()
     {
@@ -418,30 +519,120 @@ public class ForwardedMissingArgumentTests : BaseVBTestFixture
         AssertDebugLog([true, true, new Vb6Value(-1L), new Vb6Value(5L)]);
     }
 
-    [Theory]
-    [InlineData("String")]
-    [InlineData("Integer")]
-    [InlineData("Long")]
-    [InlineData("Byte")]
-    [InlineData("Double")]
-    [InlineData("Currency")]
-    [InlineData("Date")]
-    [InlineData("Boolean")]
-    public async Task Missing_and_CVErr_raise_the_same_error_on_a_typed_store(string type)
+    public static TheoryData<string, string, string> TypedStores()
     {
+        var cases = new TheoryData<string, string, string>();
+        foreach (var (type, initial) in new (string, string)[]
+        {
+            ("String", "\"old\""), ("String * 3", "\"old\""), ("Byte", "7"),
+            ("Integer", "7"), ("Long", "7&"), ("Single", "7!"), ("Double", "7#"),
+            ("Currency", "7@"), ("Date", "#1/2/2003#"), ("Boolean", "True"),
+        })
+        {
+            foreach (var place in new[] { "variable", "fixed array", "dynamic array", "Type field" })
+                cases.Add(type, initial, place);
+            // fixed-length-strings.md: a fixed-length String cannot be a function result or a scalar parameter.
+            if (type != "String * 3")
+            {
+                cases.Add(type, initial, "function result");
+                cases.Add(type, initial, "ByRef parameter");
+            }
+        }
+        return cases;
+    }
+
+    // an-argument-left-out-is-an-error-value.md, "Storing it", and cverr-and-the-error-subtype.md, "Stored".
+    // The matrix applies their declared-store rule across storage kinds.
+    [Theory]
+    [MemberData(nameof(TypedStores))]
+    public async Task Missing_and_CVErr_raise_13_and_preserve_a_typed_destination(string type, string initial, string place)
+    {
+        string Check(string target) => $"""
+            {target} = {initial}
+            On Error Resume Next
+            {target} = v
+            Debug.Print Err.Number, {target} = {initial}
+            On Error GoTo 0
+            {target} = {initial}
+            On Error Resume Next
+            {target} = CVErr(5)
+            Debug.Print Err.Number, {target} = {initial}
+            On Error GoTo 0
+            """;
+
+        var (declarations, body) = place switch
+        {
+            "variable" => ("", $"Dim destination As {type}\n{Check("destination")}"),
+            "fixed array" => ("", $"Dim destination(0) As {type}\n{Check("destination(0)")}"),
+            "dynamic array" => ("", $"Dim destination() As {type}\nReDim destination(0)\n{Check("destination(0)")}"),
+            "Type field" => ($"Private Type Record\n    Field As {type}\nEnd Type", $"Dim destination As Record\n{Check("destination.Field")}"),
+            "function result" => ($"""
+                Private Function Store(ByVal v As Variant) As {type}
+                    {Check("Store")}
+                End Function
+                """, $"Debug.Print Store(v) = {initial}"),
+            "ByRef parameter" => ($"""
+                Private Sub Store(ByRef destination As {type}, ByVal v As Variant)
+                    {Check("destination")}
+                End Sub
+                """, $"Dim destination As {type}\nStore destination, v\nDebug.Print destination = {initial}"),
+            _ => throw new ArgumentOutOfRangeException(nameof(place)),
+        };
         await Run($"""
-            Sub Forward(Optional v)
-                Dim destination As {type}
-                On Error Resume Next
-                destination = v
-                Debug.Print Err.Number
-                Err.Clear
-                destination = CVErr(5)
-                Debug.Print Err.Number
+            {declarations}
+            Private Sub Forward(Optional v)
+                {body}
             End Sub
             Forward
             """);
 
-        AssertDebugLog([new Vb6Value(13L), new Vb6Value(13L)]);
+        List<Vb6Value> expected = [new(13L), true, new(13L), true];
+        if (place is "function result" or "ByRef parameter") expected.Add(true);
+        AssertDebugLog(expected);
+    }
+
+    [Fact]
+    public async Task Variant_destinations_keep_a_supplied_missing_value()
+    {
+        await Run("""
+            Private Type Record
+                Field As Variant
+            End Type
+            Private Function Keep(ByVal v As Variant) As Variant
+                Keep = v
+            End Function
+            Private Sub Forward(Optional v)
+                Dim destination As Variant, values(0) As Variant, entry As Record
+                destination = v
+                values(0) = v
+                entry.Field = v
+                Debug.Print IsMissing(destination), IsMissing(values(0)), IsMissing(entry.Field), IsMissing(Keep(v))
+            End Sub
+            Forward
+            """);
+
+        AssertDebugLog([true, true, true, true]);
+    }
+
+    // Apply the declared-store rule to #2462's ParamArray alias of an Integer caller variable. This combination is unmeasured.
+    [Fact]
+    public async Task ParamArray_write_of_missing_uses_the_callers_declared_type()
+    {
+        await Run("""
+            Private Sub Store(ByVal v As Variant, ParamArray values() As Variant)
+                On Error Resume Next
+                values(0) = v
+                Debug.Print Err.Number
+            End Sub
+            Private Sub Forward(Optional v)
+                Dim destination As Integer
+                destination = 7
+                Store v, destination
+                Debug.Print destination
+            End Sub
+            Forward
+            """);
+
+        AssertDebugLog([new Vb6Value(13L), 7]);
     }
 }

@@ -224,4 +224,21 @@ internal class CallArgumentValues(int capacity) : List<Vb6Value>(capacity)
             Omitted.Add(Count);
         Add(value);
     }
+
+    internal static CallArgumentValues FromCallArgs(IReadOnlyList<CallArg> args, int start = 0)
+    {
+        var values = new CallArgumentValues(args.Count - start);
+        for (var i = start; i < args.Count; i++)
+            values.AddArgument(args[i].Value, args[i].Omitted);
+        return values;
+    }
+
+    internal static List<CallArg> ToIndexArgs(IReadOnlyList<Vb6Value> values)
+    {
+        var args = new List<CallArg>(values.Count);
+        for (var i = 0; i < values.Count; i++)
+            args.Add(new CallArg(values[i], null,
+                Omitted: values is CallArgumentValues indexed && indexed.Omitted.Contains(i)));
+        return args;
+    }
 }

@@ -417,7 +417,8 @@ public static class VbNumeric
     {
         if (v.IsOddByteString)
             return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
-        if (declaredStore && (v.IsMissing || v.Type == VT.Error) && ErrorStoreRaisesTypeMismatch(target))
+        // Single is covered by the declared-store rule, outside the measured parameter conversions (#8186, #7827).
+        if (declaredStore && v.IsMissing && (ErrorStoreRaisesTypeMismatch(target) || target == VT.Single))
             throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
         if (v.Type == VT.Error)

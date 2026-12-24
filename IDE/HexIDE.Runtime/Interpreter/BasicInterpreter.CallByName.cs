@@ -13,10 +13,13 @@ public partial class BasicInterpreter
     {
         if (NamedArguments.Any(callArgs))
             await VB6BuiltIns.ArrangeIntrinsicArguments("CallByName", callArgs); // Measured compile error, #4145.
-        foreach (var arg in callArgs)
+        var classCall = callArgs.Count > 0
+            && callArgs[0].Value.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } };
+        for (var i = 0; i < callArgs.Count; i++)
         {
+            var arg = callArgs[i];
             arg.Value.RefuseOddBytes("CallByName");
-            if (arg.Omitted)
+            if (arg.Omitted && (!classCall || i < 3))
                 throw new NotImplementedException("CallByName omitted arguments are not implemented (#4520)");
         }
         if (callArgs.Count < 3)
@@ -98,7 +101,7 @@ public partial class BasicInterpreter
             {
                 var parameter = procedure.Parameters[i];
                 if (parameter.ParamArray) break;
-                if (i >= suppliedParameterCount && !parameter.Optional)
+                if (!parameter.Optional && (i >= suppliedParameterCount || i < memberArgs.Count && memberArgs[i].Omitted))
                     throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
             }
             if (memberArgs.Count > procedure.Parameters.Count && !procedure.Parameters.Any(p => p.ParamArray))
@@ -124,8 +127,7 @@ public partial class BasicInterpreter
                 var remove = name.Equals("Remove", StringComparison.OrdinalIgnoreCase);
                 if (!add && !item && !count && !remove)
                     throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-                var values = new List<Vb6Value>();
-                for (var i = 3; i < callArgs.Count; i++) values.Add(callArgs[i].Value);
+                var values = CallArgumentValues.FromCallArgs(callArgs, start: 3);
                 // CallByName's own arity error is 450, not late-bound Count's 451 (#4688).
                 if ((count && values.Count != 0) || (item && values.Count == 0))
                     throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);

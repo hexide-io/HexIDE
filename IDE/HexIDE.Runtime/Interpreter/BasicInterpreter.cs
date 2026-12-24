@@ -280,6 +280,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (member.Kind == PrePass.DefaultMemberKind.Property
             && obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Let is { } letter)
         {
+            // The assigned value follows the indexes, including any trailing Optional ones the call leaves out.
+            var indexCount = letter.Parameters.Count - 1;
+            if (args.Count < indexCount && !NamedArguments.Any(args)
+                && letter.Parameters.Skip(args.Count).Take(indexCount - args.Count).All(p => p.Optional))
+            {
+                while (args.Count < indexCount)
+                    args.Add(new CallArg(Vb6Value.Missing, null, Omitted: true));
+            }
             args.Add(new CallArg(assigned, null));
             await RunProcedure(obj.ClassDef, letter, args, obj.InstanceEnv, value, frames);
             return;
@@ -417,7 +425,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             throw new VBCompileErrorException(let
                 ? "Can't assign to read-only property"
                 : "Wrong number of arguments or invalid property assignment");
-        return await indexer.IndexResult(field, [.. args.Select(a => a.Value)], ctx);
+        return await indexer.IndexResult(field, CallArgumentValues.FromCallArgs(args), ctx);
     }
 
     /// <summary>

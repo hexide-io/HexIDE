@@ -493,17 +493,27 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         return slots.ToArray();
     }
 
-    public async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
+    public Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null) =>
+        EvaluateCallArgs(context, beforeLast, preserveOmissions: false);
+
+    internal Task<List<Vb6Value>> EvaluateIndexArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null) =>
+        EvaluateCallArgs(context, beforeLast, preserveOmissions: true);
+
+    private async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast,
+        bool preserveOmissions)
     {
-        List<Vb6Value> callArgs = new();
         var slots = ArgSlots(context);
+        List<Vb6Value> callArgs = preserveOmissions ? new CallArgumentValues(slots.Count) : new(slots.Count);
         foreach (var arg in slots)
         {
             if (beforeLast is not null && callArgs.Count == slots.Count - 1)
                 await beforeLast();
             if (arg is null)
             {
-                callArgs.Add(Vb6Value.Missing);
+                if (callArgs is CallArgumentValues values)
+                    values.AddArgument(Vb6Value.Missing, omitted: true);
+                else
+                    callArgs.Add(Vb6Value.Missing);
                 continue;
             }
             if (arg.BYREF() != null)
@@ -923,7 +933,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var source = target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
         if (source is null || await NamedCallArgs(context) is not { } args)
         {
-            var positional = await EvaluateCallArgs(context);
+            var positional = await EvaluateCallArgs(context, beforeLast: null, preserveOmissions: target is VbCollection);
             // #4741: a Long array declared as such is a compile error as the name in WriteProperty.
             if (target is VbPropertyBag && VbPropertyBag.IsEarlyBound(reference)
                 && member.Equals("WriteProperty", StringComparison.OrdinalIgnoreCase) && positional.Count is 2 or 3
@@ -931,13 +941,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && !positional[0].HeldAsVariant && ArgSlots(context)[0]?.valueStmt() is { } operand
                 && TryGetArgLocation(operand) is { } location && interpreter.ExecutionContext.State.IsDeclaredArray(location))
                 throw new VBCompileErrorException("Type mismatch");
-            if (target is not VbCollection)
-                return positional;
-            var slots = ArgSlots(context);
-            var collectionArgs = new CallArgumentValues(positional.Count);
-            for (var i = 0; i < positional.Count; i++)
-                collectionArgs.AddArgument(positional[i], slots[i] is null);
-            return collectionArgs;
+            return positional;
         }
         // A control or form held as Object/Variant takes no names, even correct or repeated ones (#1474), while one
         // declared as its own class (`As ListBox`, `As TextBox`, `As Form`, `As Form1`) binds them (measured).
@@ -950,10 +954,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (!source.TryGetParameters(member, out var names, out var required))
             throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#1474)");
         var arranged = await NamedArguments.Arrange(args, names, i => i < required);
-        var values = new CallArgumentValues(arranged.Count);
-        foreach (var arg in arranged)
-            values.AddArgument(arg.Value, arg.Omitted);
-        return values;
+        return CallArgumentValues.FromCallArgs(arranged);
     }
 
     /// <summary>
@@ -1898,7 +1899,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         foreach (var bang in tail.dictionaryCallStmt())
             value = await Bang(value, bang);
         if (tail.argsCall() is { } args)
-            value = await IndexResult(value, await EvaluateCallArgs(args), tail);
+            value = await IndexResult(value, await EvaluateIndexArgs(args), tail);
         return value;
     }
 
@@ -2186,7 +2187,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var evaluated = new List<Vb6Value>[groups.Count - 1];
             for (var g = groups.Count - 1; g >= 1; g--)
                 evaluated[g - 1] = groups[g] is { } group
-                    ? await executor.EvaluateCallArgs(group)
+                    ? await executor.EvaluateIndexArgs(group)
                     : throw new NotImplementedException($"an empty index group, as in {ctx.GetText()}, is not implemented (#1476)");
             values = evaluated;
         }
@@ -2255,7 +2256,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (value.Value is ImageComboItems)
             return ImageComboItem(value, indices);
         if (value.Value is VbObject)
-            return await interpreter.CallDefaultMember(value, [.. indices.Select(v => new CallArg(v, null))], ctx, stmtFrames, this);
+            return await interpreter.CallDefaultMember(value, CallArgumentValues.ToIndexArgs(indices), ctx, stmtFrames, this);
         if (value.Type == Vb6Value.ValueType.Object)
             throw new NotImplementedException(value.Value is null
                 ? $"indexing Nothing, as in {ctx.GetText()}, is not implemented: what VB6 raises is unmeasured (#1476)"
@@ -2481,7 +2482,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 RefuseMismatchedCharacter(procedure, ownHint);
             if (IndexesItsResult(procedure, argsCtx))
             {
-                var index = await EvaluateCallArgs(argsCtx, beforeLast);
+                var index = await EvaluateIndexArgs(argsCtx, beforeLast);
                 var whole = await interpreter.RunNamed(owner, procedure, [], env, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
                 return await IndexResult(AsDirectFunctionIndex(procedure, whole), index, procOrArrayCall);
@@ -2701,7 +2702,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(method, MemberArgs(member)))
                 {
-                    var index = await EvaluateCallArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateIndexArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, method, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(AsDirectFunctionIndex(method, whole), index, ctx);
@@ -2718,7 +2719,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(getter, MemberArgs(member)))
                 {
-                    var index = await EvaluateCallArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateIndexArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, getter, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(whole, index, ctx);
@@ -3124,7 +3125,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 captureReference = null;
                 if (MemberArgs(m) is { } first)
                 {
-                    var args = await EvaluateCallArgs(first);
+                    var args = await EvaluateIndexArgs(first);
                     if (bag.DeclaredTypeOf(fieldName) == Vb6Value.ValueType.Long)
                         throw new VBCompileErrorException("Expected array");
                     current = await IndexUdtField(current, args, ctx);
@@ -3132,7 +3133,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 // Empty groups have no new measurement here; retain the existing first-group read for them.
                 if (groups.All(group => group is not null))
                     foreach (var args in groups.Skip(1))
-                        current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
+                        current = await IndexUdtField(current, await EvaluateIndexArgs(args), ctx);
             }
             if (BangOf(m) is not null)
             {

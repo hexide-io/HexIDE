@@ -93,7 +93,7 @@ public sealed record SlotRef(ExecutionState State, int Location) : IByRefTarget
     public void Write(Vb6Value value)
     {
         if (State.DeclaredTypeOf(Location) is { } declared)
-            value = VbNumeric.CoerceOnStore(value, declared, null);
+            value = VbNumeric.CoerceOnDeclaredStore(value, declared, null);
         if (FixedStringWidth is { } width)
             value = FixedLengthString.Store(value, width);
         ModuleExecutionContext.CheckObjectStore(value, State.DeclaredClassOf(Location));
