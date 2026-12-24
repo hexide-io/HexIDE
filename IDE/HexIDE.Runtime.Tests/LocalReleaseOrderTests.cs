@@ -159,8 +159,10 @@ public class LocalReleaseOrderTests : BaseVBTestFixture
             $"Debug.Print UBound(mv) & \" \" & {read}(mv(0)) & \" \" & {read}(mv(1)) & \" \" & {read}(mv(2))");
 
     // VB6 crashes here, so all that's asked is that HexIDE goes on.
-    [Fact]
-    public async Task A_Class_Terminate_that_erases_the_array_itself_ends_cleanly() =>
+    [Theory]
+    [InlineData("mv() As K")]
+    [InlineData("mv()")]
+    public async Task A_Class_Terminate_that_erases_the_array_itself_ends_cleanly(string declared) =>
         await Logs("ReDim mv(2)\nFor i = 0 To 2\nSet mv(i) = Mk(\"m\" & i)\nNext\nErase mv", "gone m0 / gone m1 / gone m2 / last / after",
-            "Public mv() As K\nPrivate busy As Boolean\n", "If Not busy Then\nbusy = True\nErase mv\nEnd If");
+            $"Public {declared}\nPrivate busy As Boolean\n", "If Not busy Then\nbusy = True\nErase mv\nEnd If");
 }
