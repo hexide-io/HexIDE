@@ -155,13 +155,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal ValueTask<Vb6Value> ReadDefaultMemberOnce(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, "Date/Time assignment", callerFrames, allowObjectResult: true);
 
+    /// <summary>What an object in parentheses gives as an argument: its default member's value, an object too when that's what it is (#8106).</summary>
+    internal ValueTask<Vb6Value> ReadDefaultMemberInParentheses(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
+        ResolveObjectDefaultMember(value, null, callerFrames, allowObjectResult: true);
+
     private async ValueTask<Vb6Value> ResolveObjectDefaultMember(Vb6Value value, string? use,
         Stack<List<Vb6Value>>? callerFrames, bool allowObjectResult = false)
     {
         if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
             return value;
         if (member.Kind == PrePass.DefaultMemberKind.Sub)
-            throw new NotImplementedException(allowObjectResult
+            throw new NotImplementedException(use == "Date/Time assignment"
                 ? "Date/Time assignment from an object whose default member is a Sub is not implemented (#7696)"
                 : "A Sub default member used as a value is unmeasured (#174)");
         if (member.Kind == PrePass.DefaultMemberKind.Function)
@@ -747,7 +751,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     array.IsDynamic = bounds is null;
                     array.DeclaredClass = ProjectClassFor(objectType)?.Name
                         ?? (ExpressionExecutor.IsCollectionType(objectType) ? "Collection"
-                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null : objectType);
+                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null
+                            : UnqualifiedVbClass(objectType));
+                    array.IsFormField = "Form".Equals(array.DeclaredClass, StringComparison.OrdinalIgnoreCase) && ProjectClassFor("Form") is null;
                     if (f.AutoNewClass is { } arrayNew)
                         array.AutoNew = new AutoNew(arrayNew, f.Name);
                 }
@@ -815,9 +821,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             (scalarAliasFields ??= new(StringComparer.OrdinalIgnoreCase)).Add(f.Name, measuredAlias);
                         continue;
                     }
-                    // Only these scalar object fields were measured in #3924 (native and p-code).
+                    // A field declared as one of the project's forms binds as a project class's does (#7624).
+                    if (qualifier is null && Modules.TryGet(name, out var formModule) && formModule.Kind == InterpreterModuleKind.Form)
+                    {
+                        fields[f.Name] = Vb6Value.Nothing;
+                        objectFields[f.Name] = formModule.Name;
+                        (builtinObjectFields ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(f.Name);
+                        continue;
+                    }
+                    // The scalar object fields measured in #3924 and #7624 (native and p-code). OLE wasn't.
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
-                            && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
+                            && (ControlObjectType.IsIntrinsic(name) && !name.Equals("OLE", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Control", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Form", StringComparison.OrdinalIgnoreCase))
                         || (qualifier is null || qualifier.Equals("stdole", StringComparison.OrdinalIgnoreCase))
@@ -867,6 +881,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         VB6InBoxTypes.TryResolve(qualifier, name, out var alias) && alias.Library.Equals("stdole", StringComparison.OrdinalIgnoreCase)
             && alias.Name is "OLE_COLOR" or "OLE_HANDLE" or "OLE_XPOS_CONTAINER" or "OLE_OPTEXCLUSIVE" or "FONTNAME" or "FONTSIZE"
             ? alias : null;
+
+    // `VB.Label` as the `Label` its elements are checked and read as, unless a project class has that name (#7624).
+    private string UnqualifiedVbClass(string typeName) =>
+        typeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && ProjectClassFor(typeName[3..]) is null
+            ? typeName[3..] : typeName;
 
     private bool IsUdtObjectArrayType(string typeName)
     {
@@ -1100,8 +1119,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (#2462), so releasing the array itself, as `a = Array(7)` does, releases nothing.
         else if (v.Value is VBArray { IsParamArray: false } array)
         {
+            // An array of numbers or text holds nothing to release, and walking a million of them took longer than the ReDim.
+            if (array.ElementType is { } type && VbNumeric.IsDeclarableScalar(type))
+                return;
             foreach (var element in array.EnumerateElements())
-                await ReleaseRef(element);
+                if (element.Value is not (null or string or ValueType))
+                    await ReleaseRef(element);
         }
         // A Collection whose last reference goes releases what it holds, first to last (measured, #1471).
         else if (v.Value is VbCollection c && --c.RefCount <= 0)
@@ -2590,6 +2613,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (me is { } m)
             {
                 ExecutionContext.AllocVariable(callee, "Me", m, declaredClass: owner.Name);
+                if (callee.TryGetOwnVariableLocation("Me", out var meSlot))
+                    ExecutionContext.State.MarkValue(meSlot);
                 if (countMe)
                 {
                     AddRef(m);
@@ -3241,7 +3266,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // #970 for an array, which is what lets a Variant sort routine sort its caller's array and a ReDim reach
                 // the caller's; #1001 for a scalar, so `v = 5` reaches a caller's Variant, and a caller's `Integer`, which
                 // the store converts into and which stays an Integer). It got a copy of a scalar, so the caller kept 1.
-                bool aliasable = p.ByRef && arg.Location is not null
+                // A control and Me aren't variables, so there is nothing to share (#8106).
+                bool aliasable = p.ByRef && arg.Location is { } shared && !ExecutionContext.State.IsValue(shared)
                     && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant
                         || p.DeclaredType == arg.Value.Type);
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
@@ -3288,7 +3314,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         : CopyForStore(passed);
                     var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
-                        declaredClass: p.ByRef ? null : parameterView);
+                        declaredClass: parameterView);
                     MarkParameterSlot(p, callee);
                     // A copied ByRef argument uses its parameter's read type and the existing concrete-member dispatch (#186).
                     if (p.ByRef && parameterView is not (null or "Form" or "Control")
@@ -3296,27 +3322,28 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         ExecutionContext.State.MarkSpecificReadView(copiedSlot);
                     // A ByVal object param is a counted hold for the call's duration (so a `New T` passed straight
                     // into a call terminates right after the call, per the oracle); release it at scope-exit. A ByVal
-                    // array is the callee's own copy, whose objects the copy holds, so it is released there too.
-                    if (stored.Value is VbObject or VBArray or VbCollection or LibraryObject && callee.TryGetVariableLocation(p.Name, out var ploc))
-                    {
-                        if (stored.Value is VbObject or VbCollection or LibraryObject)
-                            AddRef(stored);
+                    // array is the callee's own copy, whose objects the copy holds, so it is released there too. So is whatever the
+                    // procedure sets the parameter to, wherever it can hold an object and whatever it held first (measured, #8106).
+                    if (stored.Value is not (VBArray or VbUdt))
+                        AddRef(stored);
+                    if (DeclaredSlotType(p) is null && callee.TryGetVariableLocation(p.Name, out var ploc))
                         ownedSlots.Add(ploc);
-                    }
                 }
             }
             else if (p.Optional)
             {
                 // Optional defaults evaluate in the OWNER module's context (a default may name an owner-module
                 // helper); an empty With scope (a leading `.X` in a default is Error 91).
-                // Three cases, and VB6 distinguishes all three (measured — see the IsMissing section of
+                // Four cases, and VB6 distinguishes them all (measured — see the IsMissing section of
                 // docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md):
                 //   a default    → that value, and IsMissing is False
                 //   a non-Variant declared type → that type's zero, and IsMissing is False
+                //   As Object, or As a class → Nothing, and IsMissing is False (#8198)
                 //   an untyped or As Variant parameter → Missing (#866, native and in the IDE)
                 var value = p.Default != null
                     ? await new ExpressionExecutor(this, callee, owner, new Stack<Vb6Value>()).EvaluateValue(p.Default.valueStmt())
                     : p.DeclaredType is { } declared && declared != Vb6Value.ValueType.EmptyVariant ? new Vb6Value(declared)
+                    : p.DeclaredObject || NamesObjectType(p) ? Vb6Value.Nothing
                     : Vb6Value.Missing;
                 // A default converts into the parameter's type too (measured, #874: `Optional x As String = 5` is "5",
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
@@ -3332,6 +3359,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw ArgumentLeftOut(p, proc);
             }
         }
+    }
+
+    // Whether a parameter is declared as a class or a form of the project's, by its name or as `Project1.Thing`, or As Form, As Control
+    // or As Collection. A library's other types aren't covered yet, `As TextBox` included: left out, one is still missing (#8198).
+    private bool NamesObjectType(ParamInfo p)
+    {
+        if (p.IsArray)
+            return false;
+        // `As Collection` is the one type with neither a name nor a scalar type here that doesn't read as a Variant.
+        if (p.TypeName is not { } name)
+            return p.DeclaredType is null && !p.ReadsAsVariant;
+        if (name.ToUpperInvariant() is "FORM" or "VB.FORM" or "CONTROL" or "VB.CONTROL" or "VBA.COLLECTION")
+            return true;
+        if (name.StartsWith(ProjectName + ".", StringComparison.OrdinalIgnoreCase))
+            name = name[(ProjectName.Length + 1)..];
+        return ProjectFormNames.Contains(name)
+            || Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form;
     }
 
     private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>
@@ -3360,12 +3404,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // One argument of a ParamArray (#2462), as a ByRef argument binds (measured): a variable is shared, and a store through the
     // element converts to its type, so 5.7 into an Integer is 6 and "abc" 13; a field or an array element is reached through a
     // slot that stands for it, so `Bump arr(2)` leaves 21. Anything else is the call's own copy: an expression, a variable in
-    // parentheses (`Bump (i)` leaves i), a constant, a blank, which is Missing (`Show 1, , 3`), and a ParamArray passed on,
+    // parentheses (`Bump (i)` leaves i), a constant, a control (#8106), a blank, which is Missing (`Show 1, , 3`), and a ParamArray passed on,
     // which arrives as one element holding a copy of the array.
     private IByRefTarget ParamArrayElement(CallArg arg, ExecutionEnvironment callee, List<int> ownedSlots, List<int> refSlots)
     {
         var state = ExecutionContext.State;
-        if (arg.Location is { } location && !state.IsConstant(location) && !state.IsReadOnly(location) && !state.IsParamArray(location))
+        if (arg.Location is { } location && !state.IsConstant(location) && !state.IsReadOnly(location) && !state.IsParamArray(location)
+            && !state.IsValue(location))
             return new SlotRef(state, location);
         if (arg.Ref is { } target)
         {
@@ -3377,12 +3422,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         var own = state.Alloc(copy);
         callee.AllocatedSlots?.Add(own);
         // Held for the call, as a ByVal argument is, and released when it returns.
-        if (copy.Value is VbObject or VBArray or VbCollection or LibraryObject)
-        {
-            if (copy.Value is not VBArray)
-                AddRef(copy);
-            ownedSlots.Add(own);
-        }
+        if (copy.Value is not (VBArray or VbUdt))
+            AddRef(copy);
+        ownedSlots.Add(own);
         return new SlotRef(state, own);
     }
 

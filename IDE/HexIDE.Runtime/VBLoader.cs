@@ -284,23 +284,19 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.UpDownComponentClass.Instance, upDownBlock.Name));
                 foreach (var (property, value) in upDownBlock.Properties)
                 {
-                    if (property is "Left" or "Top" or "Width" or "Height")
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
+                    switch (property.ToLowerInvariant())
                     {
-                        var pixels = Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
-                        switch (property)
-                        {
-                            case "Left": Canvas.SetLeft(upDown, pixels); break;
-                            case "Top": Canvas.SetTop(upDown, pixels); break;
-                            case "Width": upDown.Width = pixels; break;
-                            case "Height": upDown.Height = pixels; break;
-                        }
+                        case "left": Canvas.SetLeft(upDown, Pixels()); break;
+                        case "top": Canvas.SetTop(upDown, Pixels()); break;
+                        case "width": upDown.Width = Pixels(); break;
+                        case "height": upDown.Height = Pixels(); break;
+                        case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
+                        case "orientation" when Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) is (0 or 1) and var orientation:
+                            upDown.Horizontal = orientation == 1;
+                            break;
+                        case "visible": upDown.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                     }
-                    else if (property == "TabIndex")
-                        Avalonia.Input.KeyboardNavigation.SetTabIndex(upDown, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture));
-                    else if (property == "Orientation" && Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) is (0 or 1) and var orientation)
-                        upDown.Horizontal = orientation == 1;
-                    else if (property == "Visible")
-                        upDown.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0;
                 }
                 upDown.LoadProperties(upDownBlock.Properties);
                 VBProps.SetName(upDown, upDownBlock.Name);
@@ -369,16 +365,16 @@ public class VBLoader
                     new ComponentInstance(Components.InBox.DTPickerComponentClass.Instance, pickerBlock.Name));
                 foreach (var (property, value) in pickerBlock.Properties)
                 {
-                    double Pixels() => Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) / 15;
+                    double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     try
                     {
-                        switch (property)
+                        switch (property.ToLowerInvariant())
                         {
-                            case "Left": Canvas.SetLeft(picker, Pixels()); break;
-                            case "Top": Canvas.SetTop(picker, Pixels()); break;
-                            case "Width": picker.Width = Pixels(); break;
-                            case "Height": picker.Height = Pixels(); break;
-                            case "TabIndex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
+                            case "left": Canvas.SetLeft(picker, Pixels()); break;
+                            case "top": Canvas.SetTop(picker, Pixels()); break;
+                            case "width": picker.Width = Pixels(); break;
+                            case "height": picker.Height = Pixels(); break;
+                            case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                             default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
                         }
                     }
@@ -825,11 +821,11 @@ public class VBLoader
         if (AvaloniaInterop.MenuMembers.IsMdiChild(root))
             throw MDIFormRunRefusal.Child();
         // A caller can run a form even if it discarded the load diagnostic. Keep the refusal in that path too.
-        var position = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
-            ?? (int)root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
-        if (position is < (int)VBStartupPosition.StartUpManual or > (int)VBStartupPosition.StartUpWindowsDefault)
-            throw new NotImplementedException(FormattableString.Invariant(
-                $"{definition.Name}.StartUpPosition = {position} isn't a value VB6 saves (0 to 3)."));
+        var position = root.GetPropertyOrDefault(VBProperties.StartUpPositionProperty);
+        var refused = root.GetPropertyOrDefault(FormDeserializer.RefusedStartUpPositionProperty)
+            ?? (Enum.IsDefined(position) ? null : ((int)position).ToString(CultureInfo.InvariantCulture));
+        if (refused is not null)
+            throw new NotImplementedException($"{definition.Name}.StartUpPosition = {refused} isn't a value VB6 saves (0 to 3).");
         if (!MDIFormRootClass.IsRoot(definition.RootVBTypeName))
             return;
         MdiFormLayout.CheckControls(definition, root);
@@ -1778,7 +1774,9 @@ public class VBLoader
         // another form running (measured, #822).
         return StartAndShow(shown.Context, token, close: shown.Close, closeUnshown: shown.Close, showUntilClosed: () =>
         {
-            shown.ShowForm();
+            // One that Load showed is left as it is: another form shown there keeps the activation (measured, #8066).
+            if (!shown.IsShown)
+                shown.ShowForm();
             return new TaskCompletionSource().Task;
         });
     }
@@ -1943,7 +1941,7 @@ public class VBLoader
 
     /// <summary>
     /// Start a prepared form, then show its window, as VB6 shows its startup form: Initialize and Load run before the
-    /// window appears (measured, #822), so a Resize comes after Load. The task completes when the window closes, or when
+    /// window appears (measured, #822), so a Resize comes after Load. One they hid stays hidden (#8066). The task completes when the window closes, or when
     /// the start does not end in a form to show: a fault in Initialize or Load, End, the debugger's Stop, or the run
     /// cancelled first. Shown or not, a cancellation closes the form.
     /// </summary>
@@ -1994,14 +1992,20 @@ public class VBLoader
                 if (started)
                 {
                     context.CloseWindow = close;
-                    closed = showUntilClosed();
+                    // One that Load or Initialize hid isn't shown, and the program runs on without it (#8066).
+                    if (program is null || !context.HiddenByCode)
+                        closed = showUntilClosed();
                 }
                 // A form that unloaded itself in Load is never shown, and its unload completes here (#1046 review). A form
                 // whose start was a fault, or that the program ended, is never shown either, and nothing more runs (#1010).
                 else if (context.UnloadedDuringStart)
                     await context.FinishUnloadAsync(closeUnshown);
                 else
+                {
+                    // Its windows go with it, and their Timers, whoever hears of End.
+                    program?.CloseAll();
                     return;
+                }
                 // The run lasts until the program ends: until no form is loaded (measured, #822). A host whose window can
                 // close without an unload ends it there too.
                 if (program is null)

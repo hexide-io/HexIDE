@@ -108,6 +108,7 @@ internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, IName
         owner.CheckSort();
         if (args.Count != 1)
             throw new NotImplementedException("ListItems argument count is unmeasured (#1085)");
+        owner.SortPendingItems();
         return new Vb6Value(Entries[Position(args[0])]);
     }
 
@@ -137,7 +138,7 @@ internal sealed class ListViewItems(VBListView owner) : ICSharpAsyncProxy, IName
                 if (!icon.IsMissing) item.Icon = icon;
                 if (!smallIcon.IsMissing) item.SmallIcon = smallIcon;
                 var first = Entries.Count == 0;
-                Entries.Insert(owner.Sorted ? Entries.Count : at, item);
+                Entries.Insert(at, item);
                 try { owner.ItemAdded(item); }
                 catch { Entries.Remove(item); throw; }
                 changes++;
@@ -221,6 +222,15 @@ internal sealed class ListViewItem(VBListView owner, ListViewItems items, string
     private bool ghosted;
     private bool bold;
     private long foreColor = unchecked((int)0x80000008);
+    // For drawing and input, which must not raise a refusal kept for the program's next read (#8101).
+    internal bool Ghosted => ghosted;
+    internal bool Bold => bold;
+    internal bool Checked
+    {
+        get => check;
+        set { check = value; HasCheckbox = true; owner.InvalidateVisual(); }
+    }
+    internal long ForeColor => foreColor;
     internal string Caption => caption;
     internal string SortText(int key) => key == 0 ? caption : SubItems.Entries.ElementAtOrDefault(key - 1)?.Text ?? "";
     internal string TagText => (string)tag.WithoutOddBytes("ListViewItems text use").Value!;
@@ -302,7 +312,7 @@ internal sealed class ListViewItem(VBListView owner, ListViewItems items, string
                 else
                     IsSelected = false;
                 break;
-            case "checked": check = ListViewItems.Boolean(value); HasCheckbox = true; break;
+            case "checked": Checked = ListViewItems.Boolean(value); break;
             case "ghosted": ghosted = ListViewItems.Boolean(value); break;
             case "bold": bold = ListViewItems.Boolean(value); break;
             case "forecolor":

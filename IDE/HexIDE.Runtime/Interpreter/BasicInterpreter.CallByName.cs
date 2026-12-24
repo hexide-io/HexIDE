@@ -71,9 +71,11 @@ public partial class BasicInterpreter
                 // CallByName's own arity error is 450, not late-bound Count's 451 (#4688).
                 if ((count && values.Count != 0) || (item && values.Count == 0))
                     throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+                // #7946 measures the early-bound Count read. CallByName keeps its existing result mark.
+                if (count)
+                    return new Vb6Value((long)collection.Count);
                 // Only the measured argument shapes in this slice; don't inherit Collection's direct-call arity errors.
-                if ((add && values.Count is >= 1 and <= 3)
-                    || ((item || remove) && values.Count == 1) || (count && values.Count == 0))
+                if ((add && values.Count is >= 1 and <= 3) || ((item || remove) && values.Count == 1))
                     return await collection.CallAsync(name, values) ?? new Vb6Value(Vb6Value.ValueType.EmptyVariant);
             }
         }

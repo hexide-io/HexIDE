@@ -223,3 +223,58 @@ with a menu. Every form had been made 6000 wide first.)
 | `Hide`, then `Show` | none | 0 | 6000 x 3585 | 5760 x 3000 |
 
 - **Every style read 2400 x 420 and 0 x 0 while minimised,** and got its own size back.
+
+### A form shown or hidden inside its own Load (2026-12-23, #8066, `/make`, native and p-code, SP6)
+
+**The question.** `Me.Hide` in the startup form's `Form_Load`: does the form come up when Load ends? And what do `Me.Show` in Load, a second form
+and a Timer do there?
+
+Each program is a project of two forms that log their events. "S" is what Form1's Timer read once the start was over, `Visible` and
+`IsWindowVisible` alike, and `Form1.Show` came next. Native and p-code logged the same lines. The guest's console, each program once.
+
+**The startup form:**
+
+| `Form_Load` runs | Logged from Load on | S |
+|---|---|---|
+| nothing | Load ends, Resize, Activate | shown |
+| `Me.Hide`, or `Me.Visible = False` | Load ends | **hidden** |
+| `Me.Hide` ⏎ `DoEvents` | Load ends | hidden |
+| nothing, with `Me.Hide` in `Form_Initialize` | Load ends | hidden |
+| `Me.WindowState = vbMinimized` ⏎ `Me.Hide` | Load ends | hidden |
+| `Me.Show` ⏎ `Me.Hide`, or `Me.Visible = True` ⏎ `Me.Visible = False` | Resize, Load ends, **Activate** | hidden |
+| `Me.Hide` ⏎ `Me.Show` | Resize, Load ends, Activate | shown |
+| `Form2.Show` ⏎ `Me.Hide`, or the other way round | Form2's Load and Resize, Form1's Load ends, Form2's Activate | hidden, with Form2 on the screen |
+| `Me.Hide` ⏎ `Form2.Show vbModal`, and Form2 hides itself later | Form2's Load, Resize and Activate, the line after the modal Show, Load ends | hidden |
+| `Me.Show vbModal`, and its Timer hides it | Resize, Activate, the line after the modal Show, Load ends | hidden |
+| `Me.Hide`, in an MDI form | Load ends | hidden |
+
+- **What code did last is what counts.** `Form1.Show` from the Timer then raised Resize inside the Show and Activate after it, for a form not
+  shown before.
+- **Only the startup form.** `Form2.Show`, `Form2.Show vbModal` and `Form2.Visible = True` load Form2 and then show it, though its Load ran
+  `Me.Hide` or `Me.Visible = False`. After `Load Form2`, it's hidden until its Show.
+
+**`Me.Show` inside Load raises Resize there, and nothing else.** Form1 holds Text1 and Text2:
+
+| After `Me.Show` in `Form_Load` | Logged |
+|---|---|
+| `Text2.SetFocus` | "set", active control Text2, Load ends, Activate, Text1 GotFocus, Text1 LostFocus, Text2 GotFocus |
+| `Text1.SetFocus`, `Me.SetFocus`, `Me.Refresh`, or nothing | Load ends, Activate, Text1 GotFocus. `Me.ActiveControl` is Text1 and `Screen.ActiveForm` is Form1 before that |
+| `DoEvents` | Activate, Text1 GotFocus, then the line after the `DoEvents`, Load ends |
+| `Form2.Show` | Form2's Load and Resize, "back", Load ends, Form1's Activate, Text1 GotFocus and LostFocus, Deactivate, Form2's Activate and GotFocus |
+
+Form2 doing the same in its own Load, shown from Form1's Timer, raises them when the Timer's handler returns, after Form1's LostFocus and
+Deactivate.
+
+**This corrects #2436's row,** which had the three events inside `Form_Load`. That probe didn't log where Load ended.
+
+**A Timer needs its form loaded, not shown.** Interval 100:
+
+| | Ticks |
+|---|---|
+| `Do Until n >= 3: DoEvents: Loop` in the startup form's own Load | three, inside Load, `Visible` False |
+| the same after `Me.Hide` | the same |
+| `Load Form2`, never shown | more than three by the `Unload Form2` 1.2 s later. Whether one can come after it wasn't logged |
+| `Form2.Show` ⏎ `Form2.Hide` | the same |
+
+**In HexIDE, before #8066:** a startup form came up whatever Load had done, `Me.Show` in Load ran Activate and GotFocus inside the Show, and a
+Timer waited for its form's first Show.

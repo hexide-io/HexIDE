@@ -596,6 +596,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 i--;
                 continue;
             }
+            catch (GoToSignal g) when (LabelsIn(context).ContainsKey(g.Label))
+            {
+                // A GoTo to a label of this block, from here or from a block inside it: on to that statement (#8047).
+                i = LabelsIn(context)[g.Label] - 1;
+                continue;
+            }
             catch (GoToSignal g) when (ClosingLabelsOf(OwnerOf(context)).Contains(g.Label))
             {
                 // A GoTo to a head on the line that closes this block's construct, or opens its next part: the block
@@ -5138,6 +5144,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         if (selector.Type == Vb6Value.ValueType.Error && caseValue.Type == Vb6Value.ValueType.Error)
             return selector.TryCompareTo(caseValue);
+        if (ExpressionExecutor.PrepareNumericComparison(selector, caseValue) is { } numbers)
+            return numbers.Left.TryCompareTo(numbers.Right);
         var s = KindOf(selector);
         var c = KindOf(caseValue);
         if (s == CaseKind.Null || c == CaseKind.Null)
@@ -5965,8 +5973,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
             }
 
-            void Store(Vb6Value next)
+            // What the variable held goes first, an object or each object of an array, so a Class_Terminate that reads the variable
+            // still finds it as it was (measured, #8106).
+            async Task Store(Vb6Value next)
             {
+                var held = fieldTarget is not null ? fieldTarget.Read()
+                    : interpreter.ExecutionContext.TryGetVariable(currentEnv, variableName, out var current) ? current : default;
+                await interpreter.ReleaseRef(held);
                 if (fieldTarget is not null) fieldTarget.Write(next);
                 else interpreter.ExecutionContext.TryUpdateVariable(currentEnv, variableName, next);
             }
@@ -6082,11 +6095,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (dimensions.Exists(d => d.Item2 < d.Item1))
             {
                 if (!variant)
-                    Store(NewArray());
+                    await Store(NewArray());
                 else if (!dimensions.Exists(d => d.Item2 == d.Item1 - 1))
                 {
                     // Emptied: a Variant to Empty, and a caller's declared array, shared by the parameter, to unallocated.
-                    Store(declaredArray ? NewArray() : Vb6Value.Variant);
+                    await Store(declaredArray ? NewArray() : Vb6Value.Variant);
                     throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
                 }
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
@@ -6101,10 +6114,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             catch (VBRunTimeException e) when (e.Error.ErrNo == VBStandardError.OutOfMemory.ErrNo)
             {
-                Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
+                await Store(variant && !declaredArray ? Vb6Value.Variant : NewArray());
                 throw new VBRunTimeException(context, VBStandardError.OutOfMemory);
             }
-            Store(redimmed);
+            await Store(redimmed);
         }
 
         return ControlFlow.Nothing;
@@ -7465,12 +7478,36 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static BodySyntax ReadBody(VB6Parser.BlockContext block)
     {
         var stmts = block.blockStmt();
+        return new(stmts, LabelsIn(block), LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+    }
+
+    private static readonly ConditionalWeakTable<VB6Parser.BlockContext, Dictionary<string, int>> blockLabels = new();
+
+    // The labels and line numbers on a block's own statements, not on those of a block inside it, each with its statement's index.
+    private static Dictionary<string, int> LabelsIn(VB6Parser.BlockContext block) => blockLabels.GetValue(block, static each =>
+    {
+        var stmts = each.blockStmt();
         var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (int i = 0; i < stmts.Length; i++)
-            if (stmts[i].lineLabel() is { } lbl)
-                labels[lbl.labelName().GetText()] = i;
-        CollectLineHeads(block, stmts, labels);
-        return new(stmts, labels, LineNumbersOf(block), ClosingTargetsOf(block, stmts));
+        for (var i = 0; i < stmts.Length; i++)
+            if (stmts[i].lineLabel() is { } label)
+                labels[label.labelName().GetText()] = i;
+        CollectLineHeads(each, stmts, labels);
+        return labels;
+    });
+
+    // Whether the label is on a line inside a block of this body, which only a jump from inside that block can reach (#8047).
+    private bool IsInANestedBlock(string label)
+    {
+        var pending = new Stack<IParseTree>(_bodyStmts!);
+        while (pending.Count > 0)
+        {
+            var node = pending.Pop();
+            if (node is VB6Parser.BlockContext block && LabelsIn(block).ContainsKey(label))
+                return true;
+            for (var i = 0; i < node.ChildCount; i++)
+                pending.Push(node.GetChild(i));
+        }
+        return false;
     }
 
     private async Task ExecuteProcedureBody(VB6Parser.BlockContext block, bool? moduleDeclarations = null)
@@ -7591,7 +7628,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var path = handlerResume;
                 handlerResume = null;
                 if (r.Kind == ResumeKind.Label)
-                    await ReleaseResume(path);
+                {
+                    // A label in a loop or another block the error was raised in: that block goes on from there (#8047).
+                    if (path is not null && !labels.ContainsKey(r.Label!) && await ResumeAt(path, r.Label!))
+                        handlerResume = resume = path;
+                    else
+                        await ReleaseResume(path);
+                }
                 else if (path is not null)
                 {
                     path.Next = r.Kind == ResumeKind.Next;
@@ -7601,7 +7644,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 {
                     ResumeKind.Same => faultPc,        // retry the faulting statement
                     ResumeKind.Next => resume is null ? faultPc + 1 : faultPc,
-                    _ => ResolveLabel(labels, r.Label!),
+                    _ => resume is null ? ResolveLabel(labels, r.Label!) : faultPc,
                 };
                 faultPc = -1;
             }
@@ -7873,7 +7916,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (labels.TryGetValue(label, out var idx))
             return idx;
         if (closingTargets is null || !closingTargets.TryGetValue(label, out var target))
-            throw Raised(new VBCompileErrorException("Label not defined: " + label));
+            throw Raised<Exception>(IsInANestedBlock(label)
+                ? new NotImplementedException("A jump to " + label + ", which is inside a loop, an If, a Case or a With, from outside it is not supported (#8062)")
+                : new VBCompileErrorException("Label not defined: " + label));
         // A head on a closing line, reached from outside its construct, or from a handler (measured, #2529).
         switch (target.Construct)
         {
