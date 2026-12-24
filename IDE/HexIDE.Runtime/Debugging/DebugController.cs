@@ -95,6 +95,7 @@ public sealed class DebugController : IDebugGate
     public event Action<StoppedInfo>? Stopped;
     public event Action? Continued;
     public event Action<ResumeRefusal>? ResumeRefused;
+    public event Action? ValuesChanged;
     public event Action? PauseRequested;
 
     /// <summary>Prepare for a fresh run: back to Running, clear paused/aborting state. Breakpoints persist (the
@@ -273,7 +274,15 @@ public sealed class DebugController : IDebugGate
     /// caller's (UI) thread while the walk is frozen; the frame rejects user-procedure calls so this can't re-enter
     /// the gate.</summary>
     public async Task<string?> EvaluateAsync(string expression)
-        => _state == DebugState.Paused && _currentFrame is { } f ? await f.EvaluateAsync(expression) : null;
+    {
+        if (_state != DebugState.Paused || _currentFrame is not { } f)
+            return null;
+        var reply = await f.EvaluateAsync(expression);
+        // Whatever the line was: an assignment changes a value, and so can a property it only reads.
+        if (_state == DebugState.Paused && ReferenceEquals(_currentFrame, f))
+            ValuesChanged?.Invoke();
+        return reply;
+    }
 
     /// <summary>Typed Watch evaluation against the paused frame (null when not in Break mode). Same freeze contract
     /// as <see cref="EvaluateAsync"/> — runs on the UI thread while the walk is suspended.</summary>

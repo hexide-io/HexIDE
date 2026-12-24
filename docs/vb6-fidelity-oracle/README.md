@@ -1328,6 +1328,7 @@ added afterwards.
 - [Clear All Breakpoints with a project group open (2026-11-21, #492, IDE, SP6)](clear-all-breakpoints-with-a-project-group-open.md#clear-all-breakpoints-with-a-project-group-open-2026-11-21-492-ide-sp6)
 - [Break on an idle program, and a step off the end of an event handler (2026-11-16, #4261, IDE)](break-on-an-idle-program-and-a-step-off-an-event-handler.md#break-on-an-idle-program-and-a-step-off-the-end-of-an-event-handler-2026-11-16-4261-ide)
 - [The Immediate window at a break, idle and at a statement (2026-12-24, IDE, SP6)](the-immediate-window-at-a-break.md)
+- [What shows a value changed in the Immediate window (2026-12-24, IDE, SP6)](what-shows-a-value-changed-in-the-immediate-window.md)
 - [Which window comes to the front: Continue, a step, and a modal form (2026-11-17, #4262, IDE)](break-on-an-idle-program-and-a-step-off-an-event-handler.md#which-window-comes-to-the-front-continue-a-step-and-a-modal-form-2026-11-17-4262-ide)
 - [A breakpoint through edits above it, an Undo, and its own line's deletion (2026-11-21, #1053, IDE, SP6)](a-breakpoint-through-edits-above-it.md#a-breakpoint-through-edits-above-it-an-undo-and-its-own-lines-deletion-2026-11-21-1053-ide-sp6)
 - [A bookmark through edits above it, an Undo, and its own line's deletion (2026-11-23, #5334, IDE, SP6)](a-bookmark-through-edits-above-it.md#a-bookmark-through-edits-above-it-an-undo-and-its-own-lines-deletion-2026-11-23-5334-ide-sp6)

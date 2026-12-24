@@ -85,6 +85,7 @@ public partial class WatchesToolViewModel : Tool
                 EvaluateAll();
         };
         debugController.Stopped += _ => EvaluateAll();
+        debugController.ValuesChanged += EvaluateAll;
         debugController.Continued += () => Blank();
         ExternalService.Watches.CollectionChanged += (_, _) =>
         {

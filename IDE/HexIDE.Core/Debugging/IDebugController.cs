@@ -40,6 +40,10 @@ public interface IDebugController
     /// <summary>Edits were applied by restarting the named procedures from their first statement.</summary>
     event Action<IReadOnlyList<string>>? EditsApplied { add { } remove { } }
 
+    /// <summary>A line of the Immediate window's was run at a break, so what's shown of the paused program may have changed
+    /// (#8440). It's still paused where it was.</summary>
+    event Action? ValuesChanged { add { } remove { } }
+
     /// <summary>Prepare for a fresh run: back to Running, clearing paused/aborting state. Breakpoints persist. The
     /// IDE calls this at the start of every run (a freshly-constructed controller already starts reset).</summary>
     void Reset();
