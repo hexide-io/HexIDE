@@ -2698,7 +2698,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             var state = interpreter.ExecutionContext.State;
             var hasReceiver = currentEnv.TryGetVariableLocation(leadName, out var receiver);
             if (hasReceiver && (state.IsVariant(receiver) || currentEnv.VariantParameters.Contains(leadName)
-                || state.DeclaredViewOf(receiver) == "Object"))
+                || state.DeclaredViewOf(receiver) == "Object" || state.ReceiverReadViewOf(receiver) == "Object"))
                 return true; // #3213: a late-bound member has compile-time type Variant, whatever its implementation.
             var instance = target.Value as VbObject;
             ModuleInfo owner;
@@ -6040,6 +6040,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             interpreter.ExecutionContext.AllocVariable(env, name, new Vb6Value(defaultType),
                 VbNumeric.IsDeclarableScalar(defaultType) ? defaultType : null);
+            if (defaultType == Vb6Value.ValueType.Object)
+                interpreter.ExecutionContext.SetReceiverReadView(env, name, "Object");
             return;
         }
         interpreter.ExecutionContext.AllocVariable(env, name, Vb6Value.Variant);
@@ -6405,9 +6407,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // `Dim x As VBA.VbMsgBoxResult` is measured legal. A constant MODULE is not a type,
         // which is why this asks for an enum specifically: `Dim x As Constants` is illegal in
         // VB6 ("Automation type not supported"), and falls through to the throw below.
-        if (qualifier is null
-            ? VB6InBoxLibraries.TryEnumType(typeName, out var container)
-            : VB6InBoxLibraries.TryEnumType(qualifier, typeName, out container))
+        if (BasicInterpreter.TryResolveInBoxEnum(qualifier, typeName, out var container))
             return $"{container.Library}.{container.Name}";
         // A referenced control library's enum is a type as well (#1082): `Dim s As ScrollingConstants`, and
         // `As MSComctlLib.ScrollingConstants`. Without this the first was an object of a referenced library's
@@ -6466,6 +6466,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // The class or interface name a class-typed Dim was declared with, kept because an object slot
                 // has nothing to coerce and the NAME is the whole of its declared type (see ExecutionState).
                 string? declaredClass = null;
+                string? receiverView = null;
                 // `Dim o As New C1`, `Dim c As New Collection`: Nothing until its first use makes the object (#435).
                 string? autoNew = asType?.NEW() != null ? AutoNewClass(asType) : null;
                 if (BaseTypeMapper.VbaType(asType?.type()?.GetText(), interpreter.VbaBitness) is { } wide)
@@ -6584,6 +6585,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         : asType is null ? currentModule.PrePass.DefaultTypeOf(subStmt.ambiguousIdentifier().CachedText()) : null;
                     if (isArray && defaultType == Vb6Value.ValueType.Object)
                         throw new NotImplementedException("An array of objects is not implemented (#1482)");
+                    if (defaultType == Vb6Value.ValueType.Object)
+                        receiverView = "Object";
                     var type = defaultType is not null
                         ? (isArray ? new Vb6Value.ValueType(defaultType, true) : defaultType)
                         : ExtractType(asType, isArray, interpreter.VbaBitness);
@@ -6620,6 +6623,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // wholesale, and `Dim v` / `Dim v As Variant` must stay exactly as untyped as they read.
                 var declared = VbNumeric.IsDeclarableScalar(value.Type) ? value.Type : null;
                 interpreter.ExecutionContext.AllocVariable(currentEnv, localName, value, declared, declaredClass);
+                interpreter.ExecutionContext.SetReceiverReadView(currentEnv, localName, receiverView);
                 if (!isArray && fixedWidth is { } widthToKeep && currentEnv.TryGetOwnVariableLocation(localName, out var stringLoc))
                     interpreter.ExecutionContext.State.MarkFixedString(stringLoc, widthToKeep);
                 if (!isArray && autoNew is not null && currentEnv.TryGetOwnVariableLocation(localName, out var autoNewLoc))
@@ -6649,21 +6653,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
     }
 
-    // #6864, oracle PR #7009: these names require OLE Automation in the measured variable declarations.
-    private static readonly HashSet<string> StdoleVariableTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "OLE_COLOR", "OLE_HANDLE", "StdFont", "StdPicture", "Picture", "Font", "IPictureDisp", "IFontDisp",
-    };
-
-    private bool MissingStdoleVariableType(VB6Parser.VariableSubStmtContext subStmt, string typeText)
-    {
-        const string prefix = "stdole.";
-        return !interpreter.ReferencesStdole
-            && StdoleVariableTypes.Contains(typeText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                ? typeText[prefix.Length..] : typeText)
+    private bool MissingStdoleVariableType(VB6Parser.VariableSubStmtContext subStmt, string typeText) =>
+        interpreter.MissingStdoleType(typeText)
             && subStmt.Parent?.Parent is VB6Parser.VariableStmtContext declaration
             && (declaration.DIM() != null || declaration.visibility()?.PRIVATE() != null || declaration.visibility()?.PUBLIC() != null);
-    }
 
     /// <summary>
     /// What a declaration <c>As New</c> makes: a class or form's name, or "Collection" (#435, #4640). VB6 refuses the rest before the program
@@ -7627,19 +7620,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// is the module.
     /// </para>
     /// </summary>
-    private (string? Qualifier, string Name) SplitTypeName(string text)
-    {
-        var parts = text.Split('.');
-        if (parts.Length == 1) return (null, parts[0]);
-
-        // Drop a leading project name if that is what it is.
-        var i = 0;
-        if (parts.Length > 1 && string.Equals(parts[0], interpreter.ProjectName, StringComparison.OrdinalIgnoreCase))
-            i = 1;
-
-        var name = parts[^1];
-        return i < parts.Length - 1 ? (parts[^2], name) : (null, name);
-    }
+    private (string? Qualifier, string Name) SplitTypeName(string text) => interpreter.SplitTypeName(text);
 
     private static void CollectLineHeads(VB6Parser.BlockContext block, VB6Parser.BlockStmtContext[] stmts,
         Dictionary<string, int> labels)
