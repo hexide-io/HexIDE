@@ -23,6 +23,7 @@ public sealed partial class VBStatusBar : TemplatedControl
     public long MousePointer { get; set; }
     public long OLEDropMode { get; set; }
     internal double ContainerHeight { get; set; } = double.NaN;
+    internal FormStatusBarLayout? FormLayout { get; set; }
     public short Align { get; set; } = 2;
 
     // Console measurements: #1087, issuecomment-6427372779. The left edge and each

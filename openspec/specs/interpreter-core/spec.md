@@ -5726,6 +5726,41 @@ The resizes VB6 was measured on are [#7725](https://github.com/hexide-io/HexIDE/
 - **AND** the layout and Resize order on Show and when the parent is widened follow the
   [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
 
+### Requirement: A lone aligned StatusBar follows an ordinary form's client
+
+The runtime SHALL place the only StatusBar on an ordinary form at load if it is a direct child saved with
+`Align` 1 or 2, belongs to no control array, and no other saved control has nonzero alignment. A bottom
+StatusBar may have Toolbars on the top edge. The bar SHALL span the client, below any menu bar, and take
+its top or bottom position from that client. The measurements come from [VB6 SP6, #7861](https://github.com/hexide-io/HexIDE/issues/7861).
+
+#### Scenario: Resize the form with a visible StatusBar
+
+- **WHEN** the form changes size, including in `Form_Load`, by a window-edge drag, or on maximize or restore, or when
+  a posted menu-bar change changes the client height, as exercised in the round-two review of #7861
+- **THEN** `Form_Resize` SHALL read the new client size and the previous bar bounds
+- **AND** the bar SHALL take its new bounds after `Form_Resize` returns, with spring panel widths available on the next statement
+
+#### Scenario: Hide the StatusBar, resize the form, then show the bar
+
+- **WHEN** the bar's own `Visible` is false and the client changes size
+- **THEN** the bar SHALL take the new client width and keep its `Top` until it is shown
+- **AND** showing the bar SHALL place it at its edge immediately, without raising `Form_Resize`
+
+#### Scenario: Assign the StatusBar's alignment or dimensions
+
+- **WHEN** the program assigns `Height` or switches to a supported `Align` of 1 or 2
+- **THEN** the bar SHALL meet the selected edge at its new height while visible, without raising `Form_Resize`
+- **AND** while aligned, assigning `Width` SHALL raise 387 and assigning `Top` SHALL leave the bar in place
+- **AND** assigning `Align` 0 SHALL leave the bar in place and stop subsequent layout until it is aligned again
+- **AND** an assignment to `Height` or a supported `Align` during `Form_Resize` SHALL defer edge layout until the handler returns
+
+#### Scenario: Preserve existing setters for unmeasured placements
+
+- **WHEN** code assigns `Left` or calls `Move` on the StatusBar during `Form_Resize`
+- **THEN** the runtime SHALL keep the placement assigned by that handler
+- **AND** a bottom bar switched to `Align` 1 SHALL leave this layout if there is a top-aligned Toolbar or a Toolbar
+  saved with buttons at any alignment
+
 ### Requirement: Saved aligned Toolbar arrays run on ordinary and MDI forms
 
 The runtime SHALL load saved MSComctlLib Toolbar array elements with no held controls and Align 1 or 2.

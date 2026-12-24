@@ -182,12 +182,8 @@ internal static class MenuMembers
             }
             // DockPanel lays the canvas out in the area left below the bar; do not resize the window.
             window?.UpdateLayout();
-            if (context?.MdiLayout is { } mdi)
-            {
-                var alignedResized = mdi.ResizeClient();
-                context.ExecuteFormEvent("Resize");
-                MdiFormLayout.RaiseResize(alignedResized);
-            }
+            if (context is not null)
+                context.ResizeFormClient(preserveMdiScrollBars: false);
             else
                 root?.ExecuteSub("Form_Resize");
             return Task.CompletedTask;

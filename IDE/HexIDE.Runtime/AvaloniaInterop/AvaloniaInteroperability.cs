@@ -447,6 +447,8 @@ public static class AvaloniaInteroperability
                 if (control is VBPictureBox picture && (MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true
                     || FormPictureBoxLayout.Of(picture)?.TryAssign(picture, property, converted) == true))
                     return true;
+                if (!fromMove && control is VBStatusBar barWithLayout && barWithLayout.FormLayout?.TryAssign(property, converted) == true)
+                    return true;
                 if (property == VBProperties.VisibleProperty && MdiFormLayout.OfBar(control) is { } mdi)
                 {
                     mdi.SetBarVisible(control, (bool)converted!);
@@ -489,6 +491,8 @@ public static class AvaloniaInteroperability
                 {
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
+                    if (property == VBProperties.LeftProperty && control is VBStatusBar movedBar)
+                        movedBar.FormLayout?.RecordManualPlacement();
                     ControlPositions.EnforceOtherDimension(control, property);
                     if (!fromMove && (ReferenceEquals(property, VBProperties.LeftProperty)
                         || ReferenceEquals(property, VBProperties.TopProperty)))

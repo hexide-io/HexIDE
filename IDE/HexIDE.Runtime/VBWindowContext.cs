@@ -31,6 +31,7 @@ public class VBWindowContext : IModuleExecutionRoot
     internal bool AutoShowChildren { get; set; } = true;
     internal MdiFormLayout? MdiLayout { get; set; }
     internal FormPictureBoxLayout? PictureBoxLayout { get; set; }
+    internal FormStatusBarLayout? StatusBarLayout { get; set; }
     internal FormToolbarArrayLayout? ToolbarArrayLayout { get; set; }
     internal bool IsMdiForm => template?.IsMdiForm == true;
     internal string FormEventName(string eventName) =>
@@ -450,7 +451,7 @@ public class VBWindowContext : IModuleExecutionRoot
         startupShowPending = false;
         MdiLayout?.KeepRightBoxFormSize();
         MdiLayout?.ResizeClient();
-        Raise(FormEventName("Resize"), () => null, startupShowResize: startupShow);
+        RaiseFormResize(startupShow);
         MdiLayout?.RaiseInitialResize();
         PictureBoxLayout?.Shown();
     }
@@ -480,14 +481,23 @@ public class VBWindowContext : IModuleExecutionRoot
             && (now.Size.Width > resizedAt.Size.Width || now.Size.Height > resizedAt.Size.Height);
         var restored = resizedAt.State == WindowState.Minimized && now.State != WindowState.Minimized;
         resizedAt = now;
-        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: true);
-        ExecuteFormEvent("Resize");
-        if (alignedResized is not null)
-            MdiFormLayout.RaiseResize(alignedResized);
-        PictureBoxLayout?.ResizeClient(raiseEvents: true);
+        ResizeFormClient(preserveMdiScrollBars: true);
         if (shownSinceLoad && (restored || grew && (paintGrowth || sizeSet)))
             RuntimePaint.PostForm(this, includePictures: restored);
     }
+
+    internal void ResizeFormClient(bool preserveMdiScrollBars)
+    {
+        var alignedResized = MdiLayout?.ResizeClient(preserveScrollBars: preserveMdiScrollBars);
+        RaiseFormResize();
+        if (alignedResized is not null)
+            MdiFormLayout.RaiseResize(alignedResized);
+        PictureBoxLayout?.ResizeClient(raiseEvents: true);
+    }
+
+    // #7861: Form_Resize reads the previous bar bounds, even if the handler has to resume on a later turn.
+    private void RaiseFormResize(bool startupShow = false) => Raise(FormEventName("Resize"), () => null,
+        startupShowResize: startupShow, statusBarLayout: StatusBarLayout);
 
     /// <summary>Run the form's Terminate, as the program does at its end for a form whose instance it still holds.</summary>
     internal async Task TerminateAsync() => await Report(() => interpreter!.FireTerminate(EnsureInstance()));
@@ -1083,7 +1093,8 @@ public class VBWindowContext : IModuleExecutionRoot
 
     private void Raise(string name, Func<IReadOnlyList<Vb6Value>?> args,
         EventCoalescing coalescing = EventCoalescing.None, string? key = null, Func<bool>? when = null,
-        int? byRefIndex = null, Action<Vb6Value>? completed = null, bool startupShowResize = false, Action? onDispatch = null)
+        int? byRefIndex = null, Action<Vb6Value>? completed = null, bool startupShowResize = false, Action? onDispatch = null,
+        FormStatusBarLayout? statusBarLayout = null)
     {
         // An event raised before SetCode has no code to run, as when a form's controls fail to build and the
         // run is abandoned half way. It used to reach here anyway and log a NullReferenceException after the
@@ -1092,7 +1103,10 @@ public class VBWindowContext : IModuleExecutionRoot
             return;
         var form = EnsureInstance();
         if (onDispatch is null && form.FindEventHandler(name) is null)
+        {
+            statusBarLayout?.PlaceOutsideResize();
             return;
+        }
         var unloads = form.FormUnloads;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never
         // started, as a test's is, runs the declarations first; a started one ran them in StartAsync. The arguments are
@@ -1109,7 +1123,7 @@ public class VBWindowContext : IModuleExecutionRoot
                 return;
             if (startupShowResize)
                 interpreter.DebugController?.NotifyStartupShowResize();
-            await Dispatch(async () =>
+            async Task InvokeHandler()
             {
                 if (!started)
                     await EnsureDeclarations();
@@ -1131,7 +1145,11 @@ public class VBWindowContext : IModuleExecutionRoot
                     }
                     finally { state.Free(slot); }
                 }
-            });
+            }
+            if (statusBarLayout is not null)
+                await statusBarLayout.Resize(async () => await Dispatch(InvokeHandler) && !form.FormUnloaded);
+            else
+                await Dispatch(InvokeHandler);
             if (coalescing == EventCoalescing.Timer)
                 TimerEventFinished?.Invoke(this);
         }
