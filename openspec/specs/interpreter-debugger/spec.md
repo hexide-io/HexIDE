@@ -161,6 +161,15 @@ Break mode is entered from a breakpoint, a step, an explicit pause, or a `Stop` 
 - **THEN** the program suspends at the next executed statement and enters break mode
 - **AND** between events it enters break mode immediately with no current statement
 
+#### Scenario: Using the IDE while a loop without DoEvents runs
+- **GIVEN** a program is in a loop that never calls `DoEvents`, in an event procedure, a class, `Form_Load`, `Sub Main` or
+  the code of a modal form
+- **WHEN** the developer presses Ctrl+Break, uses the Break or End button, or closes the IDE
+- **THEN** it takes effect while the loop runs, and Break pauses on a line inside the loop
+- **AND** a click, a key, a Timer's tick, a resize or the close box of the program's own form SHALL wait until the running
+  procedure ends or calls `DoEvents`, and then come in the order they were made
+- **AND** input that never stops arriving SHALL NOT keep the loop from going on
+
 #### Scenario: Breaking while a handler waits for a modal form
 - **WHEN** Pause is requested while a handler waits in `Show vbModal` with no other code running
 - **THEN** the modal loop SHALL wake and enter break mode with reason Pause on the waiting Show line

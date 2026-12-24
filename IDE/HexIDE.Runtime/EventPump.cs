@@ -581,10 +581,15 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
         if (item.Coalescing == EventCoalescing.Timer
             && queue.FindIndex(w => ReferenceEquals(w.Scope, item.Scope) && string.Equals(w.Name, item.Name, StringComparison.OrdinalIgnoreCase)) >= 0)
             return;
-        if (item.Coalescing == EventCoalescing.Latest && queue.Count > 0 && queue[^1].Coalescing == EventCoalescing.Latest)
-            queue[^1] = item;
+        // A tick waits behind everything else, even what came after it was due (measured, one-handler-at-a-time.md part 3):
+        // Windows hands a program WM_TIMER only when nothing else is waiting. So the ticks are always the queue's tail.
+        var end = item.Coalescing == EventCoalescing.Timer ? -1 : queue.FindIndex(w => w.Coalescing == EventCoalescing.Timer);
+        if (end < 0)
+            end = queue.Count;
+        if (item.Coalescing == EventCoalescing.Latest && end > 0 && queue[end - 1].Coalescing == EventCoalescing.Latest)
+            queue[end - 1] = item;
         else
-            queue.Add(item);
+            queue.Insert(end, item);
         arrival?.TrySetResult();
     }
 
@@ -604,4 +609,31 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     // Background, below input: so input the platform has delivered reaches its handlers, and queues, first.
     private static async Task YieldToInput() =>
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
+
+    // How long the debugger's time slice waits behind input that never lets up before the program goes on.
+    private static readonly TimeSpan LongestSlice = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// Gives the UI thread up in the middle of a program's code, so that the IDE can be used while a loop runs (#8263).
+    /// </summary>
+    /// <remarks>
+    /// Not a <c>DoEvents</c>: a handler is still running, so an event that comes in here waits for it, as any other does.
+    /// <c>Task.Yield</c> doesn't do. The dispatcher runs its continuation ahead of input, so a loop that yields again and
+    /// again keeps every click and key out, Ctrl+Break too. Waiting at a background priority puts the program behind them.
+    /// </remarks>
+    internal static async Task TimeSlice()
+    {
+        // Code that isn't on a UI thread, as a module test's is, has no input to let in.
+        if (SynchronizationContext.Current is not AvaloniaSynchronizationContext)
+        {
+            await Task.Yield();
+            return;
+        }
+        // Completed on the UI thread whichever way it goes, so that the program never leaves the dispatcher's queue.
+        var turn = new TaskCompletionSource();
+        var behindInput = Dispatcher.UIThread.InvokeAsync(() => { turn.TrySetResult(); }, DispatcherPriority.Background);
+        using (new Timer(_ => Dispatcher.UIThread.Post(() => turn.TrySetResult(), DispatcherPriority.Send), null, LongestSlice, Timeout.InfiniteTimeSpan))
+            await turn.Task;
+        behindInput.Abort();
+    }
 }
