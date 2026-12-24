@@ -270,6 +270,10 @@ act on, saying what happened converts a dead panel into a fixable problem.
 - **THEN** the failure and its reason appear in the transcript
 - **AND** the panel accepts a new message
 
+#### Scenario: The service answers with a redirect
+- **WHEN** the configured service answers with a redirect
+- **THEN** it is shown as a failure, and nothing is sent to the address it names
+
 #### Scenario: A message that got no answer
 - **WHEN** a request fails before the assistant has answered or used a tool
 - **THEN** the message goes back in the box, and sending it again says it once

@@ -129,4 +129,49 @@ public sealed class ChatSettingsFileTests : IDisposable
         settings.ApiKeyIsFromPlaintextFile().Should().BeFalse();
     }
 
+    [AvaloniaTheory]
+    [InlineData(301)]
+    [InlineData(307)]
+    [InlineData(308)]
+    public async Task ARedirect_IsAnError_AndNothingGoesToTheOtherHost(int status)
+    {
+        new HexIDE.Localization.LocalizationService().Apply("en");
+        using var set = new TcpListener(IPAddress.Loopback, 0);
+        using var other = new TcpListener(IPAddress.Loopback, 0);
+        set.Start();
+        other.Start();
+        WriteSettings($$"""{"baseUrl":"http://127.0.0.1:{{((IPEndPoint)set.LocalEndpoint).Port}}/v1"}""");
+        var chat = new ChatViewModel(Substitute.For<IHexIdeHost>(), _directory);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+
+        chat.InputText = "hello";
+        var send = chat.SendAsync();
+        using (var connection = await set.AcceptTcpClientAsync(timeout.Token))
+        {
+            var stream = connection.GetStream();
+            var length = 0;
+            var line = new StringBuilder();
+            // The whole request is read first, headers and body, so that closing the connection resets nothing.
+            for (var one = new byte[1]; ;)
+            {
+                await stream.ReadExactlyAsync(one, timeout.Token);
+                if (one[0] != '\n') { line.Append((char)one[0]); continue; }
+                var header = line.ToString().TrimEnd('\r');
+                line.Clear();
+                if (header.Length == 0) break;
+                if (header.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) length = int.Parse(header[15..]);
+            }
+            await stream.ReadExactlyAsync(new byte[length], timeout.Token);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                $"HTTP/1.1 {status} Elsewhere\r\nLocation: http://127.0.0.1:{((IPEndPoint)other.LocalEndpoint).Port}/v1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), timeout.Token);
+            await Task.WhenAny(send, Task.Delay(TimeSpan.FromSeconds(5), timeout.Token));
+        }
+
+        other.Pending().Should().BeFalse();
+        send.IsCompleted.Should().BeTrue();
+        chat.Messages.Last().IsError.Should().BeTrue();
+        chat.Messages.Last().RawContent.Should().Contain(status.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        chat.InputText.Should().Be("hello");
+    }
 }
