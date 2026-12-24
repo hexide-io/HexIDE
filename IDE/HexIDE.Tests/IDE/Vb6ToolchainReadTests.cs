@@ -176,7 +176,7 @@ public sealed partial class Vb6ToolchainReplacementTests
             Path.Combine(profile, "saves.json"))), Consent());
         var row = page.Grants.Should().ContainSingle(grant => grant.Kind == KeptConsentKind.Read).Subject;
         row.Use.Should().Be("A build may open this file");
-        row.Target.Should().Be(Host(AwayDoc));
+        row.Target.Should().Be(HexIDE.IO.LocalPath.FullPath(Host(AwayDoc)), "it is kept as the host spells it");
         page.Grants.Should().HaveCount(2);
         page.ForgetCommand.Execute(row);
         page.SaveToSettings();
