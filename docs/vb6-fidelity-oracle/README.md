@@ -1382,6 +1382,7 @@ added afterwards.
 - [CallByName (2026-10-28, #2519)](callbyname.md#callbyname-2026-10-28-2519)
 - [`Ambient.Palette` used as a value, compared with itself, and its other members (2026-12-22, #7699, SP6)](ambient-palette-as-a-value.md#ambientpalette-used-as-a-value-compared-with-itself-and-its-other-members-2026-12-22-7699-sp6)
 - [Several Optional indexes, a ParamArray, an interface's default, and a Private setter (2026-12-22, #7580, SP6)](indexed-property-get-let-and-set-on-a-class.md#several-optional-indexes-a-paramarray-an-interfaces-default-and-a-private-setter-2026-12-22-7580-sp6)
+- [An argument left out, wherever a program can use it (2026-12-23, #7995, `/make`, native and p-code, SP6)](an-argument-left-out-is-an-error-value.md#an-argument-left-out-wherever-a-program-can-use-it-2026-12-23-7995-make-native-and-p-code-sp6)
 - [CVErr and the Error subtype (2026-10-28, #2520)](cverr-and-the-error-subtype.md#cverr-and-the-error-subtype-2026-10-28-2520)
 - [The other conversions, and storing one into every type (2026-12-22, #7583, `/make`, native and p-code, and `/runexit`, SP6)](cverr-and-the-error-subtype.md#the-other-conversions-and-storing-one-into-every-type-2026-12-22-7583-make-native-and-p-code-and-runexit-sp6)
 - [An Error value as a function's argument (2026-12-23, #7992, `/make`, native and p-code, SP6, and the IDE)](cverr-and-the-error-subtype.md#an-error-value-as-a-functions-argument-2026-12-23-7992-make-native-and-p-code-sp6-and-the-ide)
