@@ -212,7 +212,7 @@ public sealed class KeptLineTrustTests : IDisposable
         trust.Recovered(project.Modules[1], report, "Shared");
         trust.Recovered(project.Modules[2], null, "Again");
 
-        trust.Unapproved(project).Select(file => (file.Path, file.Origin)).Should().Equal(
+        trust.Unapproved(project).Select(file => (file.Written ?? file.Path, file.Origin)).Should().Equal(
             (shared, CodeOrigin.Downloaded), (report, CodeOrigin.Downloaded), (far, CodeOrigin.Refused),
             (own, CodeOrigin.Downloaded), ("Again", CodeOrigin.Downloaded));
         trust.Unapproved(project, hexIdeRuns: true).Select(file => file.Path).Should().Equal(shared, own, report, "Again");
