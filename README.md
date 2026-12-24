@@ -119,7 +119,7 @@ No language gets special treatment in the IDE itself. See **[PHILOSOPHY.md](PHIL
 - 💡 **IntelliSense** — keyword and declared-name completion as you type
 - 📐 **Code folding** — Sub, Function, Property, If, For, Do, While, With, Select Case, Enum, Type and `#If` blocks
 - 🔍 **Find & Replace** — modeless, with regex, whole word, match case, and scope options
-- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, with format-on-save
+- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, on a save too if you turn on Format on Save
 - ⌨️ **Auto-close blocks** — type `Sub Foo()`, press Enter, and `End Sub` appears
 - 🔤 **Keyword case-correction** — `public sub` becomes `Public Sub` on Enter
 - ⚙️ **Tools ▸ Options** — persistent editor, grid, and environment settings

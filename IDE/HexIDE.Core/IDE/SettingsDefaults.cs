@@ -24,7 +24,8 @@ public static class SettingsDefaults
     public const bool AutoQuickInfo = true;
     public const bool AutoIndent = true;
     public const int TabWidth = 4;
-    public const bool FormatOnSave = true;
+    // Off, as VB6 saves only what was edited: formatting re-indents the rest of the file on the first save (#8260).
+    public const bool FormatOnSave = false;
     public const bool ShowIndentGuides = true;
 
     public const bool IsMinimapVisible = true;
