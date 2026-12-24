@@ -1419,6 +1419,20 @@ different result rather than reporting a problem.
 - **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
 - **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
 
+#### Scenario: Text with the currency symbol
+- **WHEN** a String such as `"£12.50"`, `"12.50£"` or `"(£5)"` is converted, stored, compared or used where a number is wanted, and
+  the regional settings' currency symbol is `£` ([#8231](https://github.com/hexide-io/HexIDE/issues/8231))
+- **THEN** it is read as the number, and `IsNumeric` of it is True
+- **AND** another currency's symbol, or the symbol alone, raises error 13
+- **AND** the symbol may stand once before the number and any number of times after it, with one sign or a pair of brackets but not
+  both, and spaces anywhere round it
+
+#### Scenario: The regional settings give money its own separators
+- **WHEN** text is read as a number, and the settings' decimal or thousands separator for money isn't the one for numbers
+- **THEN** either pair is read, with a currency symbol or without
+- **AND** a character that's in both pairs with two meanings keeps the one it has in a number
+- **AND** where the thousands separator is a no-break space, an ordinary space is read as one, and a tab or a line break isn't
+
 #### Scenario: A hexadecimal or octal String is stored in an Integer
 - **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
 - **THEN** the store reads it as a signed 16-bit Integer, so `"&HFFFF"` and `"&O177777"` both store -1
@@ -3694,6 +3708,27 @@ form instance using the form lifecycle measured for #822. The caption round trip
 - **WHEN** Form1 runs `Load Others(1)`
 - **THEN** the selected element's `Form_Load` runs once before the statement returns
 - **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
+
+### Requirement: A form's events SHALL reach what listens to it
+A `WithEvents` variable declared `As Form` or `As MDIForm`, in a class or a form, SHALL hear the events of the form it holds: the form's own handler
+runs first, then each listener's, the one set last first, with the same ByRef arguments. The listeners SHALL be listed as the event starts, and
+one that has let go before its turn SHALL be skipped, even if it has started listening again. A variable declared as the form's own class SHALL
+hear only the events that form declares.
+
+Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/custom-events--event--raiseevent--withevents.md`, #8368).
+
+#### Scenario: A resizer written as a class
+- **WHEN** a class holds a form in `Private WithEvents frm As Form`, set in that form's `Form_Load`, and the form's width changes
+- **THEN** `Form_Resize` SHALL run, and then the class's `frm_Resize`
+- **AND** the class SHALL NOT hear the `Load` it was set in
+
+#### Scenario: A listener cancels an unload
+- **WHEN** the form's own `Form_QueryUnload` leaves `Cancel` at 0 and a listener's sets it
+- **THEN** the form SHALL stay loaded and `Unload` SHALL NOT be raised
+
+#### Scenario: Let go inside the event
+- **WHEN** the form's `Form_Resize` makes a listener's variable `Nothing`
+- **THEN** that listener SHALL NOT hear that `Resize` or any later one
 
 ### Requirement: Forms SHALL hold the program's loaded forms as VB6's does
 `Forms` SHALL be a program global, reached where nothing the program declares claims the name. It SHALL hold the loaded

@@ -1,3 +1,4 @@
+using System.Globalization;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -59,6 +60,7 @@ public class InspectionFunctionsTests : BaseVBTestFixture
     [Fact]
     public async Task IsNumeric_AcrossValuesAndStrings()
     {
+        using var locale = VbLocale.Use(CultureInfo.GetCultureInfo("en-GB"));
         await Run(
             "Debug.Print IsNumeric(123)\n" +          // True
             "Debug.Print IsNumeric(True)\n" +         // True  (Boolean is numeric)
@@ -70,7 +72,7 @@ public class InspectionFunctionsTests : BaseVBTestFixture
             "Debug.Print IsNumeric(\"1,234\")\n" +    // True (thousands)
             "Debug.Print IsNumeric(\"(12)\")\n" +     // True (accounting negative)
             "Debug.Print IsNumeric(\"12-\")\n" +      // True (trailing sign)
-            "Debug.Print IsNumeric(\"$12\")\n" +      // False (currency symbol)
+            "Debug.Print IsNumeric(\"$12\")\n" +      // False (not the settings' symbol, #8231)
             "Debug.Print IsNumeric(\"\")\n" +         // False
             "Debug.Print IsNumeric(\"abc\")\n");      // False
         AssertDebugLog([true, true, false, true, true, true, true, true, true, true, false, false, false]);

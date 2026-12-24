@@ -1047,7 +1047,7 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     /// <inheritdoc/>
-    public bool Handles(string name) => interpreter is not null && EnsureInstance().FindEventHandler(name) is not null;
+    public bool Handles(string name) => interpreter is not null && EnsureInstance().HandlesEvent(name);
 
     /// <inheritdoc/>
     public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null)
@@ -1091,7 +1091,7 @@ public class VBWindowContext : IModuleExecutionRoot
         if (interpreter is null)
             return;
         var form = EnsureInstance();
-        if (onDispatch is null && form.FindEventHandler(name) is null)
+        if (onDispatch is null && !form.HandlesEvent(name))
             return;
         var unloads = form.FormUnloads;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never

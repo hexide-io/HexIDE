@@ -128,6 +128,7 @@ public partial class VB6BuiltIns
 
     private static bool TryReadDateCore(string text, out DateTime result)
     {
+        text = UntilNul(text);
         var culture = VbLocale.Current;
         // A dot between two digits separates a time's parts, never a date's (measured under en-GB, #967): "1.5" is 01:05,
         // "10.30.15" 10:30:15, "1.5 PM" 13:05 and "1/2/2003 1.5" 01:05 on that day, while "1.2.2003" and "13.1.2003" are

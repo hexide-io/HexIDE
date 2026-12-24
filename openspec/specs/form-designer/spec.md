@@ -448,9 +448,10 @@ When a bitmap is assigned to a PictureBox with AutoSize True, the designer SHALL
 
 ### Requirement: The designer SHALL draw a form's client area at the size it is saved and run with
 The area a form's controls are designed in SHALL be its client area, `ClientWidth` by `ClientHeight`, the size its
-window has at run time. The frame and caption bar SHALL be drawn outside it, and dragging the frame's handles SHALL
-save the client size the drag leaves. Drawing the whole window at the client size put a margin around every running
-form (#924).
+window has at run time. The frame, the caption bar and a menu bar SHALL be drawn outside it, and dragging the frame's
+handles SHALL save the client size the drag leaves. That size SHALL be the old one plus the drag in whole pixels, off the
+grid, which is for controls ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md#dragging-a-forms-edge-in-the-designer-with-a-menu-bar-and-without-2026-12-24-8376-design-time-ide-sp6), #8376).
+Drawing the whole window at the client size put a margin around every running form (#924).
 
 #### Scenario: A form saved at 640 by 480 pixels
 - **GIVEN** a form with `ClientWidth = 9600` and `ClientHeight = 7200`
@@ -467,6 +468,11 @@ The running form's title bar was observed on Windows in [#6764](https://github.c
 #### Scenario: Resizing the form by its frame
 - **WHEN** the frame's corner handle is dragged 40 pixels right and 20 down from a 640 by 480 client
 - **THEN** the form is saved with a client of 680 by 500 pixels
+
+#### Scenario: A form with a menu bar
+- **GIVEN** a form with a button whose bottom edge is the client area's
+- **WHEN** the form gets its first menu
+- **THEN** the form is drawn taller by the menu bar, the whole button still shows, and `ClientHeight` stays as it was
 
 ### Requirement: The designer SHALL support selecting several controls with one as the reference
 The designer SHALL allow more than one control to be selected at once, and SHALL designate exactly one of
