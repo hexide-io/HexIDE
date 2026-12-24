@@ -34,6 +34,9 @@ internal enum NetworkOutputUse
 /// It also keeps the folders on this computer, outside a project's own and its group's, where the developer agreed its program
 /// may be made (<see cref="GrantOutside"/>), which <see cref="ProgramPlaces"/> asks about. One Yes there covers Make and Run.
 /// </para>
+/// <para>
+/// And the files on another computer that a build of the project may open (<see cref="GrantRead"/>), one by one (#7806).
+/// </para>
 /// </remarks>
 public sealed class NetworkOutputConsent
 {
@@ -122,6 +125,28 @@ public sealed class NetworkOutputConsent
     /// programs can change what is made there.</summary>
     internal void GrantOutside(string projectFile, string folder) => Grant(projectFile, folder, OutsideKind);
 
+    /// <summary>Where <paramref name="file"/> leads, which a build of <paramref name="projectFile"/> would open: a link's target, which
+    /// nothing touches, or the file itself. What the question shows and a Yes is kept for (#7806).</summary>
+    internal static string Leads(string projectFile, string file)
+    {
+        try
+        {
+            var full = HexIDE.IO.LocalPath.FullPath(projectFile);
+            return ConfinedPath.Landing(Path.GetDirectoryName(full) ?? full, file) ?? file;
+        }
+        catch (ArgumentException)
+        {
+            return file; // text no path can be, such as one holding a NUL
+        }
+    }
+
+    /// <summary>Whether a build of <paramref name="projectFile"/> may open <paramref name="file"/>, which is on another computer.</summary>
+    internal bool AllowsRead(string projectFile, string file) => Has(Key(projectFile, file, ReadKind));
+
+    /// <summary>Keeps a Yes to a build of <paramref name="projectFile"/> opening <paramref name="file"/>, given by where it leads, so
+    /// a link pointed somewhere else later asks again.</summary>
+    internal void GrantRead(string projectFile, string file) => Grant(projectFile, file, ReadKind);
+
     /// <summary>
     /// Whether <paramref name="use"/> may go ahead for the program at <paramref name="exePath"/>: it stays on this
     /// computer or the project's share, or it was agreed before, or the developer agrees now. Asked before anything touches
@@ -175,10 +200,12 @@ public sealed class NetworkOutputConsent
         string Comparable(string path) =>
             OperatingSystem.IsWindows() ? Path.TrimEndingDirectorySeparator(path).ToUpperInvariant() : Path.TrimEndingDirectorySeparator(path);
         return store.Value.Records
-            .Where(record => record.Decision == ConsentDecisions.Allow && record.Id is RunKind or MakeKind or OutsideKind)
-            .GroupBy(record => (Project: Comparable(record.WorkspaceRoot ?? ""), Folder: Comparable(record.ArtifactPath ?? "")))
+            .Where(record => record.Decision == ConsentDecisions.Allow && record.Id is RunKind or MakeKind or OutsideKind or ReadKind)
+            .GroupBy(record => (Project: Comparable(record.WorkspaceRoot ?? ""), Folder: Comparable(record.ArtifactPath ?? ""),
+                Read: record.Id == ReadKind))
             .Select(uses => new KeptConsent(
-                uses.Any(record => record.Id is RunKind or OutsideKind) ? KeptConsentKind.Run : KeptConsentKind.Make,
+                uses.Key.Read ? KeptConsentKind.Read
+                    : uses.Any(record => record.Id is RunKind or OutsideKind) ? KeptConsentKind.Run : KeptConsentKind.Make,
                 uses.First().WorkspaceRoot ?? "", uses.First().ArtifactPath ?? "",
                 uses.Select(record => record.ManifestHash).ToList()))
             .OrderBy(kept => kept.Owner, StringComparer.OrdinalIgnoreCase)
@@ -200,4 +227,5 @@ public sealed class NetworkOutputConsent
     private const string RunKind = "network-output-run";
     private const string MakeKind = "network-output-make";
     private const string OutsideKind = "outside-output";
+    private const string ReadKind = "network-build-read";
 }

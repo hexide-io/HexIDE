@@ -69,6 +69,20 @@ internal static class MakeReply
         + "), since a switch can make the build write a file anywhere. Whether to is their security decision. Make goes on by itself "
         + "if they allow it, after this reply; if they decline, nothing is built, and the next Make asks again.";
 
+    /// <summary>
+    /// The reply while Make waits on the security prompt before a build that opens <paramref name="files"/> on another computer
+    /// (#7806). It doesn't say how to answer either.
+    /// </summary>
+    internal static string AskingReads(IReadOnlyList<string> files) =>
+        "No program has been made: a security prompt is open, asking the person whether the build may open files on another computer ("
+        + string.Join(", ", files.Take(MostReads).Select(file => HexIDE.IDE.CodeTrust.Shown(file, most: 200)))
+        + (files.Count > MostReads ? $", and {files.Count - MostReads} more" : "")
+        + "), which offers that computer their sign-in. Whether to is their security decision. Make goes on by itself if they allow it, "
+        + "after this reply; if they decline, nothing is built, and the next Make asks again.";
+
+    // A project can name any number, and a reply is read by a model.
+    private const int MostReads = 10;
+
     public static async Task<string> AwaitAsync(MakeOutcomes.Make make, CancellationToken ct, TimeSpan? limit = null)
     {
         var wait = limit ?? Limit;
@@ -87,6 +101,8 @@ internal static class MakeReply
                 return AskingPlaces(places);
             if (make.Current == MakeOutcomes.Stage.AskingSwitches && make.InStage >= PickerGrace && make.AskedSwitches is { } switches)
                 return AskingSwitches(switches);
+            if (make.Current == MakeOutcomes.Stage.AskingReads && make.InStage >= PickerGrace && make.AskedReads is { } reads)
+                return AskingReads(reads);
             if (Environment.TickCount64 >= deadline)
                 return $"Make hasn't finished after {wait.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, and "
                        + (make.Current == MakeOutcomes.Stage.Writing

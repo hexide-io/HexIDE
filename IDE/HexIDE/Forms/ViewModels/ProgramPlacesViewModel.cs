@@ -44,6 +44,12 @@ internal sealed partial class ProgramPlacesViewModel : ObservableObject, IDialog
             [.. switches.Select(CodeTrust.Whole)]),
             localization.GetString("Str.Dialog.BuildSwitches.Question"));
 
+    /// <summary>The question about the files on another computer that a build would open
+    /// (<see cref="IProjectToolchain.ReadsElsewhere"/>), each by where it leads, a link followed (#7806).</summary>
+    internal static ProgramPlacesViewModel ForReads(string project, IReadOnlyList<string> files, ILocalizationService localization) =>
+        new(new(string.Format(localization.GetString("Str.Dialog.BuildReads.Heading"), CodeTrust.Shown(project)), Lines(files)),
+            localization.GetString("Str.Dialog.BuildReads.Question"));
+
     // Each path on a line of its own, with nothing in it that could start another or read as HexIDE's own words.
     private static IReadOnlyList<string> Lines(IEnumerable<string> paths) => [.. paths.Select(path => CodeTrust.Shown(path, most: 1024))];
 

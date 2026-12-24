@@ -666,6 +666,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         public bool CanStartWhatItMade => inner.CanStartWhatItMade;
         public ToolchainBuildInput BuildInput => inner.BuildInput;
         public IReadOnlyList<string> SwitchesToAgree(string projectFile) => inner.SwitchesToAgree(projectFile);
+        public ToolchainReads ReadsElsewhere(string projectFile) => inner.ReadsElsewhere(projectFile);
         public Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request) => inner.BuildAsync(request);
     }
 
@@ -755,6 +756,46 @@ public sealed class Vb6BuildCopyTests : IDisposable
         compiler.MemberText.Should().Contain("' only in the editor");
         copied.Should().Contain("[VBCompiler]\r\n" + line);
         FolderNames().Should().Equal("M.bas", "Made.exe", "P.vbp");
+    }
+
+    // A file on another computer that the build opens (#7806) is agreed to before the copy is written, and the copy names it too.
+    [Fact]
+    public async Task Files_on_another_computer_are_agreed_to_once_for_an_unsaved_project_before_its_copy_is_written()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nRelatedDoc=\\\\other.invalid\\share\\a.txt\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project), "' only in the editor");
+        var (build, compiler, _, _) = Toolchain(service, project);
+        windows.ShowDialog(Arg.Any<ProgramPlacesViewModel>()).Returns(call =>
+        {
+            log.Add($"asked about {call.Arg<ProgramPlacesViewModel>().Sections[0].Paths.Single()}, {(CopyExists ? "copy there" : "no copy")}");
+            return true;
+        });
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        log.Where(entry => entry.StartsWith("asked", StringComparison.Ordinal)).Should()
+            .Equal($"asked about {Vb6ProjectPaths.ToHostPath("\\\\other.invalid\\share\\a.txt")}, no copy");
+        Path.GetFileName(compiler.Built).Should().StartWith(Vb6BuildSource.CopyPrefix);
+        compiler.MemberText.Should().Contain("' only in the editor");
+    }
+
+    // The question is about the file on disk, and the copy holds the project as it was opened.
+    [Fact]
+    public async Task Unsaved_work_that_names_a_file_on_another_computer_the_saved_project_does_not_builds_no_copy()
+    {
+        WriteProject("RelatedDoc=\\\\other.invalid\\share\\a.txt\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project));
+        WriteProject("");
+        var (build, compiler, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        compiler.Built.Should().BeNull();
+        await windows.DidNotReceive().ShowDialog(Arg.Any<ProgramPlacesViewModel>());
+        shown[^1].Should().Contain("Save the project and build it again");
+        CopyExists.Should().BeFalse();
     }
 
     // The question is about the file on disk, and the copy holds the project as it was opened. Whoever is building changed neither.

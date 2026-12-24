@@ -681,6 +681,7 @@ added afterwards.
 - [`Sub Main` as a startup object (2026-09-04, #210)](sub-main-as-a-startup-object.md#sub-main-as-a-startup-object-2026-09-04-210)
 - [What a `.vbp` tolerates, and the one key for a non-code file (2026-09-04)](what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file.md#what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file-2026-09-04)
 - [A copy of a `.vbp` built elsewhere: which relative paths it needs (2026-11-21, #749, SP6)](what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file.md#a-copy-of-a-vbp-built-elsewhere-which-relative-paths-it-needs-2026-11-21-749-sp6)
+- [Which paths in a project VB6 opens, building it and opening it (2026-12-22, `/make` and IDE, SP6)](which-paths-in-a-project-vb6-opens.md#which-paths-in-a-project-vb6-opens-building-it-and-opening-it-2026-12-22-make-and-ide-sp6)
 - [What a project's Debugging tab saves (2026-12-22, #6812, IDE, SP6)](what-a-projects-debugging-tab-saves.md#what-a-projects-debugging-tab-saves-2026-12-22-6812-ide-sp6)
 - [Serialization / file-format fidelity (2026-08-11)](serialization--file-format-fidelity.md#serialization--file-format-fidelity-2026-08-11)
 - [An OCX-bearing form, saved by HexIDE and opened by vb6.exe (2026-11-21, #160, SP6)](serialization--file-format-fidelity.md#an-ocx-bearing-form-saved-by-hexide-and-opened-by-vb6exe-2026-11-21-160-sp6)

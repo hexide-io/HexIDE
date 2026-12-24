@@ -78,10 +78,18 @@ before they:
   `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written. HexIDE passes
   on without asking only switches it knows name no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`. It asks before
   every build, and doesn't remember a Yes;
+- **open files on another computer to build with VB6** (#7806). VB6 opens what a project file names whether or not HexIDE did, and
+  connecting offers the other computer your sign-in. Whoever controls that computer decides what those files hold, now and at
+  every later build, and a library or a resource becomes part of your program. One question lists every such file: a library, a resource, a related
+  document, a designer, a program to stay compatible with, or a picture file that a form names. A Yes is remembered for that
+  project and each file, until you forget it in the same place;
 - **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
   that project and that hasn't changed since. The other commands ask as they did before.
 
-If the folder, what's in it or the switches change after you answer, HexIDE asks again, or stops without writing.
+**Code on another computer isn't built at all.** When a form, module, class or control is one HexIDE wouldn't open, because it's on
+another computer or is a device or a file stream, building with VB6 stops before asking anything, and names it.
+
+If the folder, what's in it, the switches or the files change after you answer, HexIDE asks again, or stops without writing.
 
 ## Language servers
 
