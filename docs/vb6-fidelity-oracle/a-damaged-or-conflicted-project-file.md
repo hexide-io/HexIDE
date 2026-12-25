@@ -28,17 +28,17 @@ p-code, with the same answers from both.
 - The last row is the crash in "An unterminated item line crashes the compiler", in
   `what-a-vbp-tolerates-and-the-one-key-for-a-non-code-file.md`. It happens in the IDE too.
 
-**Git's conflict marks,** round two `Module=` lines:
+**Git's conflict marks,** round two `Module=` lines. The numbers aren't in the file: they keep the marks off the start of the line, where the repository's own check looks for a merge left half done.
 
 ```text
-Type=Exe
-Form=Form1.frm
-<<<<<<< HEAD
-Module=Module2; Module2.bas
-=======
-Module=Module3; Module3.bas
->>>>>>> zwei
-Startup="Form1"
+1  Type=Exe
+2  Form=Form1.frm
+3  <<<<<<< HEAD
+4  Module=Module2; Module2.bas
+5  =======
+6  Module=Module3; Module3.bas
+7  >>>>>>> zwei
+8  Startup="Form1"
 ```
 
 | | |
