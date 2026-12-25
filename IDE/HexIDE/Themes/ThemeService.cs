@@ -68,12 +68,21 @@ public sealed class ThemeService : IThemeService
         Update(platform.GetColorValues());
     }
 
-    internal static (ThemePackRecord Pack, ResourceDictionary Resources) PrepareProfileTheme(string source, ProfilePayload payload)
+    /// <summary>
+    /// Refuses a profile's theme that couldn't be applied. A profile is read on the program's first thread, and the window has one
+    /// of its own, so this builds nothing of Avalonia's: a brush or a dictionary would give its dispatcher to this thread (#8818).
+    /// </summary>
+    internal static void CheckProfileTheme(string source, ProfilePayload payload) =>
+        ReadProfileTheme(source, payload, pack => ValuesOf(pack, source, payload.File));
+
+    internal static (ThemePackRecord Pack, ResourceDictionary Resources) PrepareProfileTheme(string source, ProfilePayload payload) =>
+        ReadProfileTheme(source, payload, pack => (pack, BuildDictionary(pack, source, payload.File)));
+
+    private static T ReadProfileTheme<T>(string source, ProfilePayload payload, Func<ThemePackRecord, T> use)
     {
         try
         {
-            var pack = payload.Content.Deserialize(ThemeJsonContext.Default.ThemePackRecord) ?? throw new JsonException();
-            return (pack, BuildDictionary(pack, source, payload.File));
+            return use(payload.Content.Deserialize(ThemeJsonContext.Default.ThemePackRecord) ?? throw new JsonException());
         }
         catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidOperationException)
         {
@@ -231,26 +240,35 @@ public sealed class ThemeService : IThemeService
     private static ResourceDictionary BuildDictionary(ThemePackRecord pack, string? source = null, string? file = null)
     {
         var dict = new ResourceDictionary();
+        foreach (var (key, value, isBrush) in ValuesOf(pack, source, file))
+            dict[key] = isBrush ? new SolidColorBrush((Color)value) : value;
+        return dict;
+    }
+
+    // What a theme sets, checked, as plain values: a brush's is its colour.
+    private static List<(object Key, object Value, bool IsBrush)> ValuesOf(ThemePackRecord pack, string? source, string? file)
+    {
+        var values = new List<(object Key, object Value, bool IsBrush)>();
         if (pack.PlaceholderOpacity is { } opacity)
         {
             if (!double.IsFinite(opacity) || opacity < 0 || opacity > 1)
                 throw new ArgumentException("Placeholder opacity must be between zero and one.");
-            dict["TextControlPlaceholderOpacity"] = opacity;
+            values.Add(("TextControlPlaceholderOpacity", opacity, false));
         }
         if (pack.TabSelectionBorderThickness is { } thickness)
         {
             if (!double.IsFinite(thickness) || thickness is < 0 or > ThickestBorder)
                 throw new ArgumentException($"Tab selection border thickness must be between zero and {ThickestBorder}.");
-            dict["TabSelectionBorderThickness"] = new Thickness(thickness);
+            values.Add(("TabSelectionBorderThickness", new Thickness(thickness), false));
         }
         if (pack.ChromeBorderThickness is { } chromeThickness)
         {
             if (!double.IsFinite(chromeThickness) || chromeThickness is < 0 or > ThickestBorder)
                 throw new ArgumentException($"Chrome border thickness must be between zero and {ThickestBorder}.");
-            dict["ChromeBorderThickness"] = new Thickness(chromeThickness);
-            dict["ChromeBorderStrokeThickness"] = chromeThickness;
+            values.Add(("ChromeBorderThickness", new Thickness(chromeThickness), false));
+            values.Add(("ChromeBorderStrokeThickness", chromeThickness, false));
         }
-        if (pack.Colors is null) return dict;
+        if (pack.Colors is null) return values;
 
         foreach (var (name, hex) in pack.Colors)
         {
@@ -261,10 +279,9 @@ public sealed class ThemeService : IThemeService
                 continue;
             }
 
-            var color = Color.Parse(hex);
-            dict[entry.Key] = entry.IsBrush ? (object)new SolidColorBrush(color) : color;
+            values.Add((entry.Key, Color.Parse(hex), entry.IsBrush));
         }
 
-        return dict;
+        return values;
     }
 }

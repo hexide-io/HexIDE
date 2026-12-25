@@ -116,7 +116,11 @@ internal static class ProfileBundleLoader
                     if (field == "keymap")
                         _ = json.Deserialize(KeymapJsonContext.Default.KeymapPackRecord);
                     else if (field == "theme")
-                        _ = json.Deserialize(ThemeJsonContext.Default.ThemePackRecord);
+                    {
+                        // The user's own editor colours are kept by the theme's name, so one without it can't be used.
+                        if (string.IsNullOrWhiteSpace(json.Deserialize(ThemeJsonContext.Default.ThemePackRecord)?.Name))
+                            throw new JsonException("The theme has no name.");
+                    }
                     else
                         _ = json.Deserialize(LocalizationJsonContext.Default.LanguagePackRecord);
                 }
