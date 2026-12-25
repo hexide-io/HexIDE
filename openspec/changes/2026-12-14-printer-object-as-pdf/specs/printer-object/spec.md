@@ -123,8 +123,7 @@ runner reports, and Open SHALL pass only the path the IDE rebuilt.
 The Printer SHALL hand a face to the PDF writer only when `HexIDE.Pdf`'s embedding rule passes it, the same rule the
 IDE's code printing uses. A face that fails SHALL be replaced by the first face in the runtime's fallback list that
 passes. The program SHALL measure text with the face it asked for, and the substitute SHALL be drawn fitted to those
-measurements. When no face passes, output SHALL be refused with an error naming the face, the rule and #7107, and no PDF
-SHALL be written.
+measurements. When no face passes, output SHALL raise 482, "Printer error", and open no page.
 
 #### Scenario: A restricted face
 - **WHEN** a program prints in a face whose licence forbids embedding
@@ -133,4 +132,27 @@ SHALL be written.
 
 #### Scenario: No face passes
 - **WHEN** neither the program's face nor any face in the fallback list passes the rule
-- **THEN** the run stops at that output with a refusal naming the face and the rule, and no PDF is written
+- **THEN** that output raises 482 with a message naming the faces and the rule, the program's own handler runs, and no PDF is
+  written
+- **AND** an `EndDoc` after it, with nothing else printed, raises nothing and writes nothing
+
+### Requirement: A document that can't be saved SHALL stay open
+An `EndDoc` that can't save the document SHALL raise 482, "Printer error", so a program with work open can go on. The
+document SHALL stay as it was, with its page, position and settings, until an `EndDoc` saves it, `KillDoc` discards it or
+the program ends. This is HexIDE's choice: what VB6 does after an `EndDoc` that fails wasn't measured (#8551).
+
+#### Scenario: A handler tries again
+- **WHEN** a program traps the 482 from `EndDoc` and runs `Resume`, and the document still can't be saved
+- **THEN** `EndDoc` raises 482 again
+
+### Requirement: A program's end SHALL report only what the program wasn't told
+At the program's end the error can't be trapped. A document the program has had that error for SHALL be discarded with
+nothing more said. Any other open document that can't be saved SHALL end the run with the reason.
+
+#### Scenario: The program ends after handling the error
+- **WHEN** a program traps the 482 from `EndDoc` and later ends, having printed nothing more
+- **THEN** the run ends without an error, and nothing is saved
+
+#### Scenario: The program ends with something it wasn't told about
+- **WHEN** a program ends with a page open that no `EndDoc` has tried to save, and it can't be saved
+- **THEN** the run ends there, none of the program's own code runs on, and the reason is shown

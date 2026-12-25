@@ -261,10 +261,12 @@ public class Program
                     App.ErrorString("Str.MakeProject.FilesApart"), ShownName(program), ShownName(projectPath!))
                 : $"Couldn't find any project in {projectPath}");
 
+        // The archive is beside its program, so its folder is the program's. Read before the project's path becomes the
+        // unpacked copy's.
+        var programFolder = packed ? Path.GetDirectoryName(Path.GetFullPath(projectPath)) : null;
         if (packed)
         {
-            var tempPath = Path.GetTempFileName();
-            File.Delete(tempPath);
+            var tempPath = Directory.CreateTempSubdirectory("hexide-program-").FullName;
             ZipFile.ExtractToDirectory(projectPath, tempPath);
 
             var actualProjectPath = Path.Join(tempPath,
@@ -279,6 +281,8 @@ public class Program
         // The IDE's own loader, so the made program has every form and module F5 had, read in the same code page (#1062).
         // It used to read the forms alone, into a list the run never saw, and no module at all.
         var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+        if (programFolder is not null)
+            MadeProgramLaunch.SetProgramFolder(project, programFolder);
         if (!project.StartsAtSubMain && project.StartupForm == null)
             return (null, project.StartupFormName is { } missing
                 ? $"No startup form found: {missing}"

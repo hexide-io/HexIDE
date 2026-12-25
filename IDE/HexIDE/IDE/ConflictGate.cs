@@ -28,6 +28,10 @@ public sealed class ConflictGate
 
     private readonly Dictionary<string, WatchedFileTarget> pending = new(StringComparer.OrdinalIgnoreCase);
     private bool showing;
+
+    /// <summary>Whether a target that waited here has had its answer elsewhere meanwhile, and isn't asked about any more (#8538).</summary>
+    internal Func<WatchedFileTarget, bool> IsAnswered { get; init; } = _ => false;
+
     private bool subscribedToActivated;
 
     public ConflictGate(
@@ -70,9 +74,11 @@ public sealed class ConflictGate
             return;
         }
 
-        showing = true;
-        var batch = pending.Values.ToList();
+        var batch = pending.Values.Where(target => !IsAnswered(target)).ToList();
         pending.Clear();
+        if (batch.Count == 0)
+            return;
+        showing = true;
         Log.Information("FileWatcher: showing conflict dialog for {Count} file(s)", batch.Count);
         _ = ShowAndHandleAsync(batch);
     }

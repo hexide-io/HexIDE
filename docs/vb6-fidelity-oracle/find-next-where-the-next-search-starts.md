@@ -580,3 +580,63 @@ cross a line, and what an unclosed `[` does.
 
 **Not measured:** Direction Up with a pattern; Find Whole Word Only with a pattern; a pattern under Selected Text; the
 single Replace button.
+
+### Find Whole Word Only (2026-12-24, SP6)
+
+One of the items still open above. VB6.EXE 6.00.9782 (SP6), in the console session of a clone of the oracle guest, at code page 1252.
+
+**The question.** With Find Whole Word Only ticked, which characters beside a match make it part of a longer word?
+
+**The probe.** One module held the word `cat` beside a different neighbour on each of 54 comment lines, and in four lines of code:
+
+```vb
+Public my_cat As Long, cat As Long, cat9 As Long, cat_my As Long
+Public Sub cat_Click()
+    cat = my_cat + cat9 + cat_my
+End Sub
+' n00 cat e
+' n01 my_cat e
+```
+
+Ctrl+Home, then Ctrl+H, Find What, Replace With `dog`, Current Module, and Replace All. Match Case was off. The whole module was then
+copied back, so each line shows whether its match counted. The same was run with the box not ticked, as a control: every `cat` was
+replaced, on every line.
+
+**The obvious guess was that an underscore is part of a word, as it is part of a VB6 name. It isn't:** Replace All made `my_cat` into
+`my_dog`, and `cat_Click` into `dog_Click`.
+
+| Beside `cat` | Written in the module | Replaced? |
+|---|---|---|
+| an underscore, on either side | `my_cat`, `cat_my`, `_cat`, `cat_` | yes |
+| a digit, on either side | `cat9`, `9cat` | no |
+| a letter, on either side | `catx`, `xcat` | no |
+| a type character after it | `cat$`, `cat%`, `cat&`, `cat!`, `cat#`, `cat@` | yes |
+| one of these before it | `$cat`, `%cat`, `&cat`, `#cat` | yes |
+| an accented letter, on either side | `caté`, `écat` | no |
+| other letters after it | `catß`, `catþ`, `catÿ`, `catª`, `catº`, `catµ`, `catŠ`, `catŸ`, `catƒ` | no |
+| a raised digit or a fraction | `cat²`, `cat¹`, `cat½` | no |
+| **a sign that is no letter** | `cat×`, `cat÷`, `cat£`, `cat€` | **no** |
+| **a tilde or a bar** | `cat~x`, `cat\|x` | **no** |
+| a no-break space | `cat`, then byte A0, then `x` | yes |
+| other punctuation | `cat.x`, `x.cat`, `cat(1)`, `"cat"`, `cat-x`, `cat'x`, `[cat]`, `cat,cat`, `cat?`, `cat^2`, `cat\x`, `cat{x}` | yes |
+| a tab, where the copy had spaces in every run | `cat`, a tab, `x` | yes |
+| nothing, in capitals | `CAT` | yes |
+
+Two more runs had the box ticked and other text in Find What:
+
+| Find What | What was replaced |
+|---|---|
+| `cat$` | `cat$`, and nothing else |
+| `my_cat` | `my_cat` in the code and in its comment line, and nothing else |
+
+**Readings:**
+- **ASCII letters and digits make a longer word, and so do `~` and `|`.** The other ASCII characters tried end one, the underscore and
+  `{` among them.
+- **Every character tried from 80 to FF makes a longer word, but for A0,** the no-break space. 18 of the 128 were tried, so
+  the rest of the range isn't known.
+- **The text searched for can hold characters that end a word.** Only what stands on each side of the match counts.
+
+**No rule I'd defend covers `~` and `|`.** `{` stands before `|` in the character set, and it ends a word.
+
+**Not measured:** Find Next with the box ticked; most of these characters before the match, as only the underscore, `9`, `x`, `$`, `%`, `&`,
+`#`, `é`, `.`, `"`, `[` and `,` were tried there; the box together with a pattern; and any other code page.

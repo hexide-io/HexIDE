@@ -386,7 +386,7 @@ public partial class PropertiesToolViewModel : Tool
             writer.Write(payload);
             var record = stream.ToArray();
             var instance = component.Instance;
-            var before = instance.GetBoxedPropertyOrDefault(property);
+            var before = instance.GetBoxedPropertyOrUnset(property);
             instance.SetUntypedProperty(property, record);
             document.PushSetPropertyCommand(instance, property, before, record);
         }
@@ -471,7 +471,7 @@ public partial class PropertiesToolViewModel : Tool
             ConfirmControlArray(currentDocument, holder, instance, proposed).ListenErrors();
             return;
         }
-        var before = instance.GetBoxedPropertyOrDefault(propertyClass);
+        var before = instance.GetBoxedPropertyOrUnset(propertyClass);
         object? after = before;
         bool committed = false;
         bool clamped = false;

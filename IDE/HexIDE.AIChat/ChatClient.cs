@@ -14,7 +14,31 @@ internal sealed class ChatClient : IDisposable
     /// <summary>
     /// A client that takes a redirect as an error: a message is for the service that was set, and for no other host.
     /// </summary>
-    internal static HttpClient NewHttpClient() => new(new HttpClientHandler { AllowAutoRedirect = false });
+    /// <remarks>
+    /// A service on this computer is reached directly: a proxy looks for the address on its own computer. Any other service is
+    /// reached as .NET would, through whatever proxy is set.
+    /// </remarks>
+    internal static HttpClient NewHttpClient() => new(new ServiceHandler());
+
+    private sealed class ServiceHandler : HttpMessageHandler
+    {
+        private readonly HttpMessageInvoker _thisComputer = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false });
+        private readonly HttpMessageInvoker _elsewhere = new(new HttpClientHandler { AllowAutoRedirect = false });
+
+        // The test OpenAiClient.RequireSecureEndpoint has for an address on this computer. Keep the two alike.
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            (request.RequestUri is { IsLoopback: true } ? _thisComputer : _elsewhere).SendAsync(request, cancellationToken);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _thisComputer.Dispose();
+                _elsewhere.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
 
     internal ChatClient(HttpClient http)
     {

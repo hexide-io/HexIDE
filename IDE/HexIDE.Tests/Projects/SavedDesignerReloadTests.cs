@@ -1,0 +1,323 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using HexIDE.Events;
+using HexIDE.IDE;
+using HexIDE.Localization;
+using HexIDE.Projects;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Sidecar;
+using HexIDE.VisualDesigner;
+using HexIDE.VisualDesigner.Commands;
+
+namespace HexIDE.Tests.Projects;
+
+/// <summary>
+/// What an outside change to a file open in the designer meets: a question while anything is unsaved, and none once
+/// it's saved (#8548).
+/// </summary>
+/// <remarks>
+/// <b>A wrong answer costs work either way.</b> Calling a saved form unsaved offers "Keep My Changes", and the next save
+/// then writes over the other program's change. Calling an unsaved one saved reloads it, and the edits go without a
+/// question. So each edit is judged before its save, after it, after an Undo and after a Redo.
+/// </remarks>
+public class SavedDesignerReloadTests : IDisposable
+{
+    private readonly string dir = Path.Join(Path.GetTempPath(), "hexide-saveddesigner-" + Guid.NewGuid().ToString("N"));
+    private readonly List<ProjectDefinition> loaded = new();
+    private readonly EventBus events = new();
+    private readonly FileBaselineStore baselines = new();
+    private readonly IWindowManager windows = Substitute.For<IWindowManager>();
+    private readonly List<FormEditViewModel> designers = new();
+
+    public SavedDesignerReloadTests() => Directory.CreateDirectory(dir);
+
+    public void Dispose()
+    {
+        foreach (var designer in designers)
+            designer.Dispose();
+        // A code window closed with unsaved text leaves its language-server session to the project (#3064).
+        foreach (var project in loaded)
+            events.Publish(new ProjectUnloadedEvent(project));
+        try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
+        GC.SuppressFinalize(this);
+    }
+
+    public enum Edit { Property, Add, Delete, Picture }
+
+    private static readonly byte[] SavedPicture = [4, 0, 0, 0, 1, 2, 3, 4];
+
+    /// <summary>As long as <see cref="SavedPicture"/>, so the source's text is the same with either.</summary>
+    private static readonly byte[] OtherPicture = [4, 0, 0, 0, 5, 6, 7, 8];
+
+    private static string Source(string begin, string name, string companion) =>
+        $"VERSION 5.00\r\nBegin {begin} {name} \r\n" +
+        "   Begin VB.CommandButton Command1 \r\n      Caption         =   \"One\"\r\n      Height          =   495\r\n" +
+        "      Left            =   240\r\n      TabIndex        =   0\r\n      Top             =   240\r\n      Width           =   1215\r\n   End\r\n" +
+        "   Begin VB.Image Image1 \r\n      Height          =   255\r\n      Left            =   240\r\n" +
+        $"      Picture         =   \"{companion}\":0000\r\n      Top             =   960\r\n      Width           =   255\r\n   End\r\n" +
+        $"End\r\nAttribute VB_Name = \"{name}\"\r\nOption Explicit\r\n";
+
+    private sealed record Open(ProjectService Service, WatchedFileTarget Target, FormEditViewModel Designer, DirtyDetector Detector)
+    {
+        public ReloadDecision Decision => Detector.Classify(Target);
+
+        public bool Unsaved => Target.Form is { } form ? Service.HasUnsavedChanges(form) : Service.HasUnsavedChanges(Target.Module!);
+
+        public ComponentInstance Control(string name) => Designer.AllComponents
+            .Single(c => c.Instance.GetPropertyOrDefault(VBProperties.NameProperty) == name).Instance;
+
+        public async Task Save() => (await Service.SaveForm(Designer.FormDefinition!, saveAs: false, interactive: false)).Should().BeTrue();
+    }
+
+    /// <summary>A project of one form, UserControl or property page, saved once and then opened in the designer.</summary>
+    private async Task<Open> OpenInDesigner(string kind)
+    {
+        var (begin, name, extension, companion) = kind switch
+        {
+            "Form" => ("VB.Form", "Form1", ".frm", ".frx"),
+            "UserControl" => ("VB.UserControl", "UserControl1", ".ctl", ".ctx"),
+            _ => ("VB.PropertyPage", "PropertyPage1", ".pag", ".pgx"),
+        };
+        var path = Path.Join(dir, name + extension);
+        File.WriteAllText(path, Source(begin, name, name + companion));
+        File.WriteAllBytes(Path.Join(dir, name + companion), SavedPicture);
+        File.WriteAllText(Path.Join(dir, "Test.vbp"), $"Type=Exe\r\n{kind}={name}{extension}\r\nName=\"Test\"\r\n");
+
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(_ => loaded);
+        projects.When(m => m.AddProject(Arg.Any<ProjectDefinition>())).Do(ci => loaded.Add(ci.Arg<ProjectDefinition>()));
+        var sidecar = Substitute.For<IUserSidecarService>();
+        sidecar.LoadAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
+        sidecar.SaveAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
+        var service = new ProjectService(() => throw new InvalidOperationException("new-project dialog must not be reached"),
+            windows, events, projects, Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
+            sidecar, baselines, Substitute.For<ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
+        await service.OpenProject(Path.Join(dir, "Test.vbp"));
+        var project = loaded.Single();
+        await service.SaveProject(project, saveAs: false);
+
+        var form = project.Forms.SingleOrDefault();
+        var module = project.Modules.SingleOrDefault();
+        var designer = Designer(service, form ?? module!.FormPart!);
+        return new Open(service, new WatchedFileTarget(path, form, module, null, designer), designer, new DirtyDetector(baselines, service));
+    }
+
+    private FormEditViewModel Designer(IProjectService service, FormDefinition form)
+    {
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
+        var designer = new FormEditViewModel(toolbox, events, service, null!, null!, Substitute.For<ISettingsService>(),
+            Substitute.For<ILocalizationService>()).Initialize(form);
+        designers.Add(designer);
+        return designer;
+    }
+
+    private static void Make(Edit edit, Open open)
+    {
+        switch (edit)
+        {
+            case Edit.Property:
+                Set(open, open.Control("Command1"), VBProperties.CaptionProperty, "Changed");
+                break;
+            case Edit.Picture:
+                Set(open, open.Control("Image1"), VBProperties.PictureProperty, OtherPicture);
+                break;
+            case Edit.Add:
+                open.Designer.SpawnControlAt(CommandButtonComponentClass.Instance, new Rect(20, 120, 60, 24));
+                break;
+            case Edit.Delete:
+                open.Designer.SelectedComponent = open.Designer.AllComponents.Single(c => c.Instance == open.Control("Command1"));
+                open.Designer.DeleteSelected();
+                break;
+        }
+    }
+
+    private static void Set(Open open, ComponentInstance target, PropertyClass property, object value)
+    {
+        var command = new SetPropertyCommand(target, property, target.TryGetBoxedProperty(property, out var before) ? before : null, value);
+        command.Execute(open.Designer);
+        open.Designer.UndoStack.Push(command);
+    }
+
+    public static TheoryData<string, Edit> KindsAndEdits
+    {
+        get
+        {
+            var data = new TheoryData<string, Edit>();
+            foreach (var kind in new[] { "Form", "UserControl", "PropertyPage" })
+                foreach (var edit in Enum.GetValues<Edit>())
+                    data.Add(kind, edit);
+            return data;
+        }
+    }
+
+    [Vb6Format]
+    [AvaloniaTheory]
+    [MemberData(nameof(KindsAndEdits))]
+    public async Task An_edit_asks_until_its_saved_and_not_after(string kind, Edit edit)
+    {
+        var open = await OpenInDesigner(kind);
+        open.Decision.Should().Be(ReloadDecision.CleanReload, "nothing was edited");
+
+        Make(edit, open);
+        open.Decision.Should().Be(ReloadDecision.Conflict, "the edit isn't saved");
+
+        await open.Save();
+        open.Designer.CanUndo.Should().BeTrue("a save keeps the undo list");
+        open.Designer.IsModified.Should().BeFalse("the tab shows the form as saved");
+        open.Decision.Should().Be(ReloadDecision.CleanReload, "everything is saved");
+    }
+
+    [Vb6Format]
+    [AvaloniaTheory]
+    [MemberData(nameof(KindsAndEdits))]
+    public async Task An_edit_after_a_save_still_asks(string kind, Edit edit)
+    {
+        var open = await OpenInDesigner(kind);
+        Set(open, open.Control("Image1"), VBProperties.LeftProperty, 480d);
+        await open.Save();
+
+        Make(edit, open);
+
+        open.Decision.Should().Be(ReloadDecision.Conflict);
+    }
+
+    [Vb6Format]
+    [AvaloniaTheory]
+    [MemberData(nameof(KindsAndEdits))]
+    public async Task Undoing_a_saved_edit_asks_and_redoing_it_loses_nothing(string kind, Edit edit)
+    {
+        var open = await OpenInDesigner(kind);
+        Make(edit, open);
+        await open.Save();
+        var saved = File.ReadAllText(open.Target.SourcePath);
+
+        open.Designer.UndoStack.Undo();
+        open.Designer.CanUndo.Should().BeFalse("the only edit is undone");
+        open.Decision.Should().Be(ReloadDecision.Conflict, "the form differs from its file");
+
+        open.Designer.UndoStack.Redo();
+        open.Decision.Should().Be(ReloadDecision.CleanReload, "the form is what was saved");
+        await open.Save();
+        File.ReadAllText(open.Target.SourcePath).Should().Be(saved, "a reload would have lost nothing");
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task An_edit_in_the_code_window_asks_beside_a_saved_designer()
+    {
+        var open = await OpenInDesigner("Form");
+        Make(Edit.Property, open);
+        await open.Save();
+        using var editor = ExternalFormChangeTests.Editor(open.Service, events).Initialize(open.Target.Form!);
+        var both = open with { Target = open.Target with { CodeEditor = editor } };
+        both.Decision.Should().Be(ReloadDecision.CleanReload, "both windows show what was saved");
+
+        editor.Document.Text += "' typed\r\n";
+
+        both.Decision.Should().Be(ReloadDecision.Conflict);
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task Saving_as_another_file_settles_the_edit_there()
+    {
+        var open = await OpenInDesigner("Form");
+        Make(Edit.Picture, open);
+        var copy = Path.Join(dir, "Copy.frm");
+        windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>())
+            .Returns(Task.FromResult<string?>(copy));
+
+        (await open.Service.SaveForm(open.Target.Form!, saveAs: true)).Should().BeTrue();
+        var there = open with { Target = open.Target with { SourcePath = copy } };
+        open.Target.Form!.AbsolutePath.Should().Be(copy);
+        there.Decision.Should().Be(ReloadDecision.CleanReload);
+
+        Make(Edit.Property, there);
+        there.Decision.Should().Be(ReloadDecision.Conflict);
+    }
+
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Form")]
+    [InlineData("UserControl")]
+    [InlineData("PropertyPage")]
+    public async Task Controls_the_model_doesnt_have_yet_ask(string kind)
+    {
+        var open = await OpenInDesigner(kind);
+        Make(Edit.Property, open);
+        await open.Save();
+
+        open.Designer.AllComponents.Remove(open.Designer.AllComponents.Single(c => c.Instance == open.Control("Command1")));
+
+        open.Unsaved.Should().BeFalse("the project service compares the model, which still has the button");
+        open.Decision.Should().Be(ReloadDecision.Conflict);
+    }
+
+    // Text in an open Menu Editor, or typed into a property row and not entered, is in neither the model nor the undo list.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Form")]
+    [InlineData("UserControl")]
+    [InlineData("PropertyPage")]
+    public async Task A_saved_edit_asks_while_another_can_be_half_done(string kind)
+    {
+        var open = await OpenInDesigner(kind);
+        var underWay = true;
+        var watched = open with { Detector = new DirtyDetector(baselines, open.Service, () => underWay) };
+        watched.Decision.Should().Be(ReloadDecision.CleanReload, "nothing here can be undone, so it reloads as it always did");
+        Make(Edit.Property, open);
+        await open.Save();
+
+        watched.Decision.Should().Be(ReloadDecision.Conflict);
+
+        underWay = false;
+        watched.Decision.Should().Be(ReloadDecision.CleanReload);
+    }
+
+    // A reload while the button is held takes the control away from under the pointer, before it has moved as well as after.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Form")]
+    [InlineData("UserControl")]
+    [InlineData("PropertyPage")]
+    public async Task A_drag_in_a_saved_form_asks_from_the_press_on(string kind)
+    {
+        var open = await OpenInDesigner(kind);
+        Make(Edit.Property, open);
+        await open.Save();
+        var button = open.Designer.AllComponents.Single(c => c.Instance == open.Control("Command1"));
+
+        open.Designer.BeginDrag([button]);
+        open.Unsaved.Should().BeFalse("nothing has moved yet");
+        open.Decision.Should().Be(ReloadDecision.Conflict);
+        button.Left += 20;
+        open.Decision.Should().Be(ReloadDecision.Conflict);
+        open.Designer.EndDrag();
+        open.Decision.Should().Be(ReloadDecision.Conflict, "the move isn't saved");
+
+        await open.Save();
+        open.Decision.Should().Be(ReloadDecision.CleanReload);
+    }
+
+    // Its writer can refuse, and the project service then repeats the last answer it had (#8548).
+    [AvaloniaFact]
+    public void A_form_an_addin_writes_asks_while_it_can_undo()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { FormFormat = Substitute.For<IFormFileFormat>() };
+        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        var service = Substitute.For<IProjectService>();
+        var designer = Designer(service, form);
+        var target = new WatchedFileTarget(Path.Join(dir, "Form1.frm"), form, null, null, designer);
+        var detector = new DirtyDetector(baselines, service);
+        detector.Classify(target).Should().Be(ReloadDecision.CleanReload);
+
+        designer.UndoStack.Push(new LockControlsCommand(false, true));
+
+        service.HasUnsavedChanges(form).Should().BeFalse("this service only repeats its last answer");
+        detector.Classify(target).Should().Be(ReloadDecision.Conflict);
+    }
+}

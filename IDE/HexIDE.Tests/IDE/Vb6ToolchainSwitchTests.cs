@@ -2,6 +2,7 @@ using HexIDE.Desktop.Server;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Localization;
 using HexIDE.Projects;
 
 namespace HexIDE.Tests.IDE;
@@ -56,18 +57,52 @@ public sealed partial class Vb6ToolchainReplacementTests
         File.Exists(ExePath).Should().BeFalse();
     }
 
-    // Spaces, and what can't be seen or reorders the text, change what the compiler is given.
+    // Spaces, and what can't be seen, change what the compiler is given.
     [Fact]
     public async Task A_switch_is_shown_as_it_is_written()
     {
         File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n\r\n[VBCompiler]\r\n"
-            + "LinkSwitches=/OUT:\"C:\\a  b\u202Eexe.txt\"\t/MAP\r\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            + "LinkSwitches=/OUT:\"C:\\a  b\u00ADexe.txt\"\t/MAP\r\n", System.Text.Encoding.Latin1);
         AnswerSwitches(false);
 
         await build.MakeWithVb6Async(project);
 
         switchQuestions.Should().ContainSingle().Which.Sections[0].Paths.Should()
-            .Equal("LinkSwitches=/OUT:\"C:\\a  b[U+202E]exe.txt\"[U+0009]/MAP");
+            .Equal("LinkSwitches=/OUT:\"C:\\a  b[U+00AD]exe.txt\"[U+0009]/MAP");
+    }
+
+    // Vb6ProjectLinesTests has the lines. One stops the build before any question about it.
+    [Theory]
+    [InlineData("ExeName32=\"other.exe\"", "line 3 of the project file is a second ExeName32 line")]
+    [InlineData("[x\r\ny=1", "line 3 of the project file isn't a plain section heading")]
+    public async Task A_project_file_that_can_not_be_read_for_certain_builds_nothing_and_says_which_line(string lines, string why)
+    {
+        strings.GetString("Str.Vb6Toolchain.CompilationFailed").Returns("{0}");
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"Output.exe\"\r\n" + lines + "\r\n", System.Text.Encoding.Latin1);
+        AnswerSwitches(true);
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        switchQuestions.Should().BeEmpty();
+        build.Builds.Should().Be(0);
+        await windows.Received(1).MessageBox(why + ", so nothing was built.", Arg.Any<string?>(), MessageBoxButtons.Ok,
+            MessageBoxIcon.Error, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    // The program was judged and asked about by the name the project had as it opened.
+    [Fact]
+    public async Task A_program_renamed_in_the_file_while_the_build_was_prepared_builds_nothing()
+    {
+        strings.GetString("Str.Vb6Toolchain.CompilationFailed").Returns("{0}");
+        events.When(bus => bus.Publish(Arg.Any<ApplyAllUnsavedChangesEvent>())).Do(_ =>
+            File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nExeName32=\"other.exe\"\r\n"));
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+
+        build.Builds.Should().Be(0);
+        await windows.Received(1).MessageBox("the project file names another program than the one HexIDE was about to make, so nothing was "
+            + "built. Open the project again, and build it again.", Arg.Any<string?>(), MessageBoxButtons.Ok, MessageBoxIcon.Error,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
     }
 
     [Fact]
@@ -155,5 +190,33 @@ public sealed partial class Vb6ToolchainReplacementTests
     {
         MakeReply.AskingSwitches([Out]).Should().Contain("a security prompt is open").And.Contain(Out)
             .And.Contain("their security decision").And.NotContain("interact");
+    }
+
+    [Theory]
+    [InlineData("Sample", "Sample")]
+    [InlineData("A name with more words in it than the question has any room to show",
+        "A name with more words in it than the question has any room\u2026")]
+    [InlineData("Two\tparts", "Two parts")]
+    public void The_question_names_the_project_on_a_line_of_its_own(string name, string shown)
+    {
+        ProgramPlacesViewModel.ForSwitches(name, [Out], new LocalizationService()).Sections.Should().ContainSingle()
+            .Which.Heading.Should().Be($"Compiler and linker switches in the project file: 1\n\n\u201C{shown}\u201D");
+    }
+
+    // The lines are shown whole and can be long, so the count above them says how much there is to read.
+    [Theory]
+    [InlineData(1, "LinkSwitches=/OUT:there.exe")]
+    [InlineData(3, "LinkSwitches=/OPT:REF  /RELEASE\t/OUT:there.exe ")]
+    [InlineData(2, "LinkSwitches=/OUT:\"C:\\Some folder\\there.exe\" /RELEASE")]
+    [InlineData(3, "C2Switches=-Fathere.asm", "LinkSwitches=/DEF:a=b.def /MAP")]
+    [InlineData(1, "[VBCompiler]LinkSwitches=/OUT:there.exe")]
+    [InlineData(201, "many")]
+    public void The_question_counts_the_switches(int expected, params string[] lines)
+    {
+        if (lines[0] == "many")
+            lines = ["LinkSwitches=" + string.Concat(Enumerable.Repeat("/OPT:REF ", 200)) + "/OUT:there.exe"];
+
+        ProgramPlacesViewModel.ForSwitches("P", lines, new LocalizationService()).Sections[0].Heading.Should()
+            .StartWith($"Compiler and linker switches in the project file: {expected}\n");
     }
 }

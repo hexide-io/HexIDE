@@ -529,6 +529,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Debugging.StopExecutionSignal();
     }
 
+    /// <summary>
+    /// The system ended the program and its forms have had their say: nothing more of it runs, as after <c>End</c>. A game's
+    /// <c>DoEvents</c> loop in <c>Sub Main</c> would otherwise go on with no window, and keep the process alive (#8606).
+    /// </summary>
+    internal void EndedBySystem() => Ending = true;
+
     /// <summary>While set (AND the debugger is Paused), <see cref="RunProcedure"/> and <see cref="NewObject"/> refuse
     /// to run USER code (any Sub/Function/Property-Get body, or <c>New</c> construction) — used by Immediate-window
     /// evaluation, where running user statements would hit the paused gate on this (UI) thread (deadlock) and mutate
@@ -1630,7 +1636,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         Printer.SelectDevice();
     }
 
-    internal void FinishPrinting() => printer?.EndDoc();
+    /// <summary>
+    /// Saves what the program was still printing, as its end does. The program is over, so a failure isn't its own to trap: under
+    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551). It's
+    /// said once: not for a document whose error the program has had from its own <c>EndDoc</c>.
+    /// </summary>
+    internal void FinishPrinting()
+    {
+        if (printer?.Finish() is { } failure)
+            throw new NotImplementedException($"What the program printed isn't saved. {failure.Why}", failure);
+    }
+
     internal void DiscardPrinting() => printer?.KillDoc();
 
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>
@@ -3232,6 +3248,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private static Vb6Value.ValueType? DeclaredSlotType(ParamInfo p) =>
         p.DeclaredType is { } dt && VbNumeric.IsDeclarableScalar(dt) ? dt : null;
 
+    // A parameter that shares its caller's variable finds its members as it's declared itself: `Render(s As IShape)`, given a variable
+    // As Square, calls IShape's (measured).
+    private void ReadAsDeclared(ParamInfo p, ExecutionEnvironment callee, int slot)
+    {
+        if (!p.IsArray && p.TypeName is { } type && ProjectClass(type) is { } declared
+            && !string.Equals(ExecutionContext.State.DeclaredViewOf(slot), declared, StringComparison.OrdinalIgnoreCase))
+            callee.SetByRefReceiverView(p.Name, declared);
+    }
+
     // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
     private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
     {
@@ -3240,15 +3265,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         _ => null,
     };
 
+    // The project's class or form that a type's name stands for, with or without the project's own before it.
+    private string? ProjectClass(string name)
+    {
+        var dot = name.IndexOf('.');
+        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
+            ? name[(dot + 1)..] : name;
+        return Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form
+            ? module.Name : null;
+    }
+
     internal string? DeclaredReceiverView(string? name)
     {
         if (name is null)
             return null;
-        var dot = name.IndexOf('.');
-        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
-            ? name[(dot + 1)..] : name;
-        if (Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
-            return module.Name;
+        if (ProjectClass(name) is { } own)
+            return own;
         var intrinsicName = name.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? name[3..] : name;
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
@@ -3382,14 +3414,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
                         || byRefType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
                 if (aliasable)
+                {
                     callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
                                                                                    // (NOT counted — the caller's slot already holds the ref)
+                    ReadAsDeclared(p, callee, arg.Location.Value);
+                }
                 else if (refAliasable)
                 {
                     var state = ExecutionContext.State;
                     var slot = state.AllocRef(target!, callee);
                     refSlots.Add(slot);
                     callee.DefineVariable(p.Name, slot);
+                    ReadAsDeclared(p, callee, slot);
                     if (arrayField is not null)
                     {
                         state.MarkDeclaredArray(slot);

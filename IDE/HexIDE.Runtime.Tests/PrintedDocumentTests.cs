@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using HexIDE.IDE;
 using HexIDE.Pdf;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Printing;
 using Microsoft.Win32.SafeHandles;
 
@@ -142,10 +143,31 @@ public sealed partial class PrintedDocumentTests : IDisposable
 
         var deliver = () => output.Deliver("Payroll", OnePage);
 
-        deliver.Should().Throw<NotImplementedException>().WithMessage("*(999)*#7107*");
+        deliver.Should().Throw<VBRunTimeException>().WithMessage("*482*(999)*");
         tried.Should().HaveCount(999);
         Path.GetFileName(tried[^1]).Should().Be("Payroll 2026-12-17 09-05-03 (999).pdf");
         Entries().Should().BeEmpty();
+    }
+
+    // A program can trap 482 and keep what it has. Anything else ended it (#8551).
+    [Fact]
+    public void A_document_that_can_t_be_written_is_a_printer_error()
+    {
+        var output = new FolderPrinterOutput(Path.Combine(folder, "not made")) { Now = () => At };
+
+        var deliver = () => output.Deliver("Payroll", OnePage);
+
+        deliver.Should().Throw<VBRunTimeException>().Which.Error.Should().Be(VBStandardError.PrinterError);
+    }
+
+    [Fact]
+    public void A_printouts_folder_that_can_t_be_made_is_a_printer_error()
+    {
+        File.WriteAllText(Path.Combine(folder, "Printouts"), "a file of that name");
+
+        var resolve = () => PrintedDocumentsFolder.Default(folder);
+
+        resolve.Should().Throw<VBRunTimeException>().Which.Error.Should().Be(VBStandardError.PrinterError);
     }
 
     [Fact]
@@ -158,7 +180,7 @@ public sealed partial class PrintedDocumentTests : IDisposable
 
         var deliver = () => output.Deliver("Payroll", OnePage);
 
-        deliver.Should().Throw<NotImplementedException>().WithMessage("*can't rename without replacing*#7107*");
+        deliver.Should().Throw<VBRunTimeException>().WithMessage("*482*can't rename without replacing*");
         Entries().Should().BeEmpty();
     }
 
@@ -221,7 +243,7 @@ public sealed partial class PrintedDocumentTests : IDisposable
 
         var resolve = () => PrintedDocumentsFolder.Default(folder);
 
-        resolve.Should().Throw<NotImplementedException>().WithMessage("*'Printouts' is a link*#7107*");
+        resolve.Should().Throw<VBRunTimeException>().WithMessage("*482*'Printouts'*is a link*");
         Directory.GetFileSystemEntries(outside).Should().BeEmpty();
     }
 
@@ -233,7 +255,7 @@ public sealed partial class PrintedDocumentTests : IDisposable
 
         var resolve = () => PrintedDocumentsFolder.Default(folder);
 
-        resolve.Should().Throw<NotImplementedException>().WithMessage("*'Printouts' is a link*#7107*");
+        resolve.Should().Throw<VBRunTimeException>().WithMessage("*482*'Printouts'*is a link*");
         Directory.Exists(absent).Should().BeFalse();
     }
 

@@ -27,7 +27,22 @@ public sealed class StandaloneRun : IDisposable
     private readonly Func<Window, Task> show;
     private readonly Func<string, string> text;
 
+    private VBProgram? program;
+
     public bool IsReporting { get; private set; }
+
+    /// <summary>
+    /// The system wants the program to end: whether it may at once. If not, its forms are being asked, and it ends itself once
+    /// none has refused (#8606). One that's showing the error it ended on has nothing left to ask.
+    /// </summary>
+    public bool MayEndNow() => IsReporting || program?.MayEndNow(HoldForUnload) != false;
+
+    /// <summary>
+    /// Whether the system waits for forms that have only Unload code. The first answer is always no, and the program ends itself once
+    /// that code has run. Windows then goes on by itself. macOS calls the whole logout off at the first no (Apple's guide, "The Life
+    /// Cycle of a Daemon"; not tried), so there only a form that may refuse holds it.
+    /// </summary>
+    public bool HoldForUnload { get; init; } = !OperatingSystem.IsMacOS();
 
     /// <summary>A made program's own command line, its <c>Command$</c>, or null to keep the project's Command32 (#6391).</summary>
     public string? CommandLine { get; init; }
@@ -52,7 +67,8 @@ public sealed class StandaloneRun : IDisposable
     {
         try
         {
-            await VBLoader.RunMadeProgram(project, token, out _, controller, CommandLine, waitForForms: true);
+            await VBLoader.RunMadeProgram(project, token, out _, controller, CommandLine, waitForForms: true,
+                prepared => program = prepared);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -77,6 +93,8 @@ public sealed class StandaloneRun : IDisposable
         IsReporting = true;
         // Set the abort gate before showing the box: newcomers cannot run, and unwinding fires no Terminate.
         controller.Stop();
+        // The exit after the box goes past every step that would close them, and somebody may want the log while it's up.
+        CloseFiles();
         var message = error switch
         {
             VBRunTimeException or VBCompileErrorException => error.Message,
@@ -100,11 +118,28 @@ public sealed class StandaloneRun : IDisposable
         exit();
     }
 
+    /// <summary>
+    /// The process is ending. One the system ends with nothing to ask gets here with its run still going, so the files it has open
+    /// close here, or the last of what it printed to them never reaches the disk.
+    /// </summary>
     public void Dispose()
     {
         VBWindowContext.RunTimeError -= OnRuntimeError;
         VBWindowContext.CompileError -= OnCompileError;
         VBWindowContext.Faulted -= OnFault;
         controller.Stop();
+        CloseFiles();
+    }
+
+    private void CloseFiles()
+    {
+        try
+        {
+            program?.Interpreter.BuiltIns.Files.CloseAll();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The disk refused the last of what the program printed. It's over, so there's no handler of its own to tell.
+        }
     }
 }
