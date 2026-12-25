@@ -25,8 +25,13 @@ public class EventConnectionTests : BaseVBTestFixture
         """;
 
     private const string Source = Events + """
+        Private Type Rec
+            F As String * 2
+            C As Collection
+        End Type
         Private Const K As Long = 3
-        Private fs As String * 2
+        Private fs As String * 2, fa(1 To 2) As String * 2, ca(1 To 2) As Collection, r As Rec
+        Public Counter As Long
         Public Property Get P() As Long
             P = 40
         End Property
@@ -61,6 +66,16 @@ public class EventConnectionTests : BaseVBTestFixture
             Case "ObMe(Me)": RaiseEvent ObMe(Me)
             Case "Any(c)": Set c = New Collection: c.Add New Thing: RaiseEvent Any(c)
                 Lg "after " & (c Is Nothing)
+            Case "Any(ca(1))": Set ca(1) = New Collection: ca(1).Add New Thing: RaiseEvent Any(ca(1))
+                Lg "after " & (ca(1) Is Nothing)
+            Case "Any(r.C)": Set r.C = New Collection: r.C.Add New Thing: RaiseEvent Any(r.C)
+                Lg "after " & (r.C Is Nothing)
+            Case "NumV(Counter)": Counter = 5: RaiseEvent NumV(Counter)
+                Lg "after " & Counter
+            Case "Txt(fa(1))": fa(1) = "hi": RaiseEvent Txt(fa(1))
+                Lg "after " & fa(1)
+            Case "Txt(r.F)": r.F = "hi": RaiseEvent Txt(r.F)
+                Lg "after " & r.F
             Case "Txt(fixed)": fs = "hi": RaiseEvent Txt(fs)
                 Lg "after " & fs
             End Select
@@ -104,7 +119,7 @@ public class EventConnectionTests : BaseVBTestFixture
             Lg Nm & " " & n: n = n + 1
         End Sub
         Private Sub A_NumV(ByVal n As Long)
-            Lg Nm & " " & n: n = n + 1
+            Lg Nm & " " & n: n = n + 1: A.Counter = 42
         End Sub
         Private Sub A_Txt(s As String)
             Lg Nm & " " & s: s = IIf(s = "hi", "xy", s & "!")
@@ -222,6 +237,51 @@ public class EventConnectionTests : BaseVBTestFixture
     }
 
     [Theory]
+    [InlineData("Err")]
+    [InlineData("App")]
+    [InlineData("Screen")]
+    [InlineData("New Collection")]
+    [InlineData("New Thing")]
+    public async Task None_of_VBs_own_objects_goes_in(string wrong)
+    {
+        await RunWith($"On Error Resume Next\nSet L1.A = s: Set o = {wrong}: Set L1.A = o: Lg CStr(Err.Number): Err.Clear\nL1.OwnObject o: Lg CStr(Err.Number)\n"
+            + "Set o = Nothing: Buf = Replace(Buf, \", Thing ends\", \"\"): s.Fire: Out");
+
+        AssertDebugLog(["13, 13, L1"]);
+    }
+
+    // HexIDE's own rule: VB6 wasn't asked what an error in a Class_Terminate does here.
+    [Fact]
+    public async Task An_error_as_one_object_ends_does_not_keep_the_others()
+    {
+        await RunClasses("""
+            Public Buf As String
+            Dim s As Two, L1 As Ear
+            Set s = New Two: Set L1 = New Ear: Set L1.A = s
+            On Error Resume Next
+            s.Fire
+            Debug.Print Buf
+            Public Sub Lg(ByVal s As String)
+                Buf = Buf & s & ";"
+            End Sub
+            """,
+            ("Two", """
+                Public Event Both(ByRef a As Object, ByRef b As Object)
+                Public Sub Fire()
+                    Dim c As Collection, d As Collection
+                    Set c = New Collection: c.Add New Bad
+                    Set d = New Collection: d.Add New Good
+                    RaiseEvent Both(c, d)
+                End Sub
+                """),
+            ("Ear", "Public WithEvents A As Two\nPrivate Sub A_Both(x As Object, y As Object)\nSet x = Nothing: Set y = Nothing\nEnd Sub\n"),
+            ("Bad", "Private Sub Class_Terminate()\nLg \"bad ends\": Err.Raise 5\nEnd Sub\n"),
+            ("Good", "Private Sub Class_Terminate()\nLg \"good ends\"\nEnd Sub\n"));
+
+        AssertDebugLog(["bad ends;good ends;"]);
+    }
+
+    [Theory]
     [InlineData("Tick(False)", "L1 False, L2 True")]
     [InlineData("Tick(0)", "L1 False, L2 True")]
     [InlineData("Tick(b)", "L1 False, L2 True, after True")]
@@ -237,6 +297,9 @@ public class EventConnectionTests : BaseVBTestFixture
     [InlineData("Txt(s & b)", "L1 ab, L2 ab!, after a")]
     [InlineData("Txt(12)", "L1 12, L2 12!")]
     [InlineData("Txt(fixed)", "L1 hi, L2 xy, after xy")]
+    [InlineData("Txt(fa(1))", "L1 hi, L2 xy, after xy")]
+    [InlineData("Txt(r.F)", "L1 hi, L2 xy, after xy")]
+    [InlineData("NumV(Counter)", "L1 5, L2 5, after 42")]
     [InlineData("Vr(5)", "L1 Integer 5, L2 String [5]")]
     [InlineData("Vr(v)", "L1 Integer 5, L2 String [5], after [[5]]")]
     public async Task Listeners_share_what_a_ByRef_argument_holds_whatever_was_written(string argument, string expected)
@@ -254,6 +317,8 @@ public class EventConnectionTests : BaseVBTestFixture
     [InlineData("Ob(t)", "L1", "L1 False, L1 dropped it, Thing ends, L2 True, after True")]
     [InlineData("Ob(t)", "L2", "L1 False, L2 False, L2 dropped it, Thing ends, after True")]
     [InlineData("ObMe(Me)", "L1", "L1 False, L1 dropped it, L2 True")]
+    [InlineData("Any(ca(1))", "", "L1 False, L1 dropped it, L2 True, L2 dropped it, Thing ends, after True")]
+    [InlineData("Any(r.C)", "", "L1 False, L1 dropped it, L2 True, L2 dropped it, Thing ends, after True")]
     [InlineData("Any(c)", "", "L1 False, L1 dropped it, L2 True, L2 dropped it, Thing ends, after True")]
     public async Task An_object_a_handler_lets_go_of_ends_as_that_handler_returns(string argument, string drops, string expected)
     {

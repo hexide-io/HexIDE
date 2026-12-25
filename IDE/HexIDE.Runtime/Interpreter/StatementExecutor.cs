@@ -5076,10 +5076,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
                 {
-                    // What a variable holds now. A fixed-length String goes in as a copy, which the last handler has stored back.
-                    for (var i = 0; i < args.Count; i++)
-                        if (args[i].Location is { } variable)
-                            args[i] = args[i] with { Value = interpreter.ExecutionContext.State[variable] };
+                    // A fixed-length String goes in ByRef as a copy, which the last handler has stored back (measured, #8018).
+                    var first = sink.ControlIndex is null ? 0 : 1;
+                    for (var i = 0; i < args.Count && first + i < handler.Parameters.Count; i++)
+                        if (handler.Parameters[first + i].ByRef && FixedStringNow(args[i]) is { } text)
+                            args[i] = args[i] with { Value = text };
                     IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
                         ? [new CallArg(new Vb6Value(index), null), .. args]
                         : args;
@@ -5091,9 +5092,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     }
                     finally
                     {
-                        if (held is not null)
-                            foreach (var value in held)
-                                await interpreter.ReleaseRef(value);
+                        await ReleaseEach(held);
                     }
                 }
             }
@@ -5102,16 +5101,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (walk is not null)
                 walk.EventInstance = previousEventInstance;
-            if (heldToTheEnd is not null)
-                foreach (var value in heldToTheEnd)
-                    await interpreter.ReleaseRef(value);
             foreach (var arg in args)
                 if (arg.Shared is { Slot: { } slot } shared)
                 {
                     if (shared.Owned)
-                        await interpreter.ReleaseRef(interpreter.ExecutionContext.State[slot]);
+                        (heldToTheEnd ??= []).Add(interpreter.ExecutionContext.State[slot]);
                     interpreter.ExecutionContext.State.Free(slot);
                 }
+            await ReleaseEach(heldToTheEnd);
         }
         return ControlFlow.Nothing;
     }
@@ -5131,7 +5128,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 : (args[i].Shared?.Slot ?? args[i].Location) is { } slot && state.TryRead(slot, out var now) ? now : args[i].Value;
             if (value.Value is not (VbObject or VbCollection))
                 continue;
-            if (handler.Parameters[i].DeclaredObject && args[i].Location is { } variable && state.DeclaredClassOf(variable) is not null)
+            if (handler.Parameters[i].DeclaredObject && DeclaredClassOf(args[i]) is not (null or "Object"))
                 (toTheEnd ??= []).Add(value);
             else
                 (held ??= []).Add(value);
@@ -5140,6 +5137,35 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         return held;
     }
+
+    // An error in one's Class_Terminate doesn't keep the rest. The first is raised once they've gone.
+    private async Task ReleaseEach(List<Vb6Value>? values)
+    {
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
+        foreach (var value in values ?? [])
+            try
+            {
+                await interpreter.ReleaseRef(value);
+            }
+            catch (Exception e)
+            {
+                first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e);
+            }
+        first?.Throw();
+    }
+
+    // What a fixed-length String passed as an argument holds now: a variable, an array's element or a Type's field. Null for anything else.
+    private Vb6Value? FixedStringNow(CallArg arg) =>
+        arg.Ref is { FixedStringWidth: not null } target ? target.Read()
+        : arg is { Ref: null, Location: { } slot } && interpreter.ExecutionContext.State.FixedStringWidthOf(slot) is not null
+            ? interpreter.ExecutionContext.State[slot] : (Vb6Value?)null;
+
+    private string? DeclaredClassOf(CallArg arg) => arg.Ref switch
+    {
+        ArrayElementRef element => element.Array.DeclaredClass,
+        UdtFieldRef field => field.Bag.DeclaredObjectClassOf(field.Name),
+        _ => arg.Location is { } slot ? interpreter.ExecutionContext.State.DeclaredClassOf(slot) : null,
+    };
 
     // The statement's own hold on an object made in it, handed over rather than let go of at its end.
     private bool TakeFromStatement(Vb6Value value)
@@ -5683,6 +5709,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 evtRoot = FormRoot.Execution(evtListener.FormWindow)
                     ?? throw new NotImplementedException($"A class's WithEvents {id} holding a control is not implemented (#1556)");
             }
+
+            if (evtListener != null)
+                interpreter.CheckListened(evtListener, id, value, context);
 
             // Refcount (Phase 4.2): AddRef the new referent BEFORE releasing the slot's old one — this ordering
             // protects `Set x = x` / aliased assignment, and (since a `New` RHS already ran its Initialize during

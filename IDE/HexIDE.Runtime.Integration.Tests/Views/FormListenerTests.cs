@@ -43,7 +43,7 @@ public class FormListenerTests
 
     private static readonly string Spy = "Public Who As String\nPrivate WithEvents frm As Form\nPublic Sub Hear(ByVal f As Object)\nSet frm = f\nEnd Sub\n"
         + "Private Sub Class_Terminate()\nL Who & \" ends\"\nAct Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events)
-        + "Public WithEvents Box As CommandButton\nPublic Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
+        + "Public WithEvents Box As CommandButton, WithEvents F2 As Form\nPublic Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
 
     // At the event On1 names, once, Act does what Do1 says.
     private const string Module = """
@@ -197,6 +197,8 @@ public class FormListenerTests
     [InlineData("TextBox", "Set h.V = g.Text1", "New Form2", "g.Text1.Text = \"two\"", "own two, H Change")]
     [InlineData("Form", "Set h.V = F", "New Spy", "F.Width = F.Width + 600", "F Resize, H Resize")]
     [InlineData("Form", "Set h.V = F", "g.Text1", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("Form", "Set h.V = F", "F.Font", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "F.Font", "g.Text1.Text = \"two\"", "own two, H Change")]
     public async Task What_it_is_not_declared_as_is_refused(string type, string first, string wrong, string then, string heard)
     {
         var holder = Form("Form2", "Private Sub Text1_Change()\nL \"own \" & Text1.Text\nEnd Sub\n")
@@ -208,6 +210,33 @@ public class FormListenerTests
             + "Set o = Nothing: Unload h: Unload g: Unload F", "Public Event Ping()\nPublic Sub DoPing()\nRaiseEvent Ping\nEnd Sub\n", holder, listener);
 
         printed.Should().Equal("13", heard);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form", "MDIForm1", "459")]
+    [InlineData("MDIForm", "MDIForm1", "0")]
+    [InlineData("MDIForm", "New Form1", "13")]
+    [InlineData("MDIForm", "New Spy", "13")]
+    public async Task An_MDI_form_goes_only_into_one_declared_As_MDIForm(string type, string given, string error)
+    {
+        var mdi = "VERSION 5.00\nBegin VB.MDIForm MDIForm1\n   ClientHeight = 3000\n   ClientWidth = 4500\nEnd\nAttribute VB_Name = \"MDIForm1\"\n";
+        var listener = Form("Form3", $"Public WithEvents V As {type}\n");
+
+        var printed = await Run($"On Error Resume Next\nDim h As Form3, o As Object\nSet h = New Form3: Load MDIForm1\nSet o = {given}: Set h.V = o: Buf = \"\": L CStr(Err.Number): Out\n"
+            + "Set h.V = Nothing: Set o = Nothing: Unload MDIForm1", "", mdi, listener);
+
+        printed.Should().Equal(error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Set h.F2 = o")]
+    [InlineData("CallByName h, \"F2\", 8, o")]
+    public async Task A_control_given_to_a_classs_variable_As_Form_is_13(string set)
+    {
+        var printed = await Run($"On Error Resume Next\nDim h As Spy, o As Object\nLoad Form2: Set h = New Spy: Set o = Form2.Command1\n{set}: Buf = \"\": L CStr(Err.Number): Out\nUnload Form2",
+            "", Form("Form2", ""));
+
+        printed.Should().Equal("13");
     }
 
     [AvaloniaFact]

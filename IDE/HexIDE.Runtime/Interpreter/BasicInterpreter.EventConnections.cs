@@ -16,6 +16,8 @@ public partial class BasicInterpreter
     internal async Task StoreField(VbObject owner, string name, Vb6Value old, Vb6Value value, ParserRuleContext? context = null)
     {
         var listens = owner.ClassDef.PrePass.WithEventsNames.Contains(name);
+        if (listens)
+            CheckListened(owner, name, value, context);
         var root = listens && value.Value is Control given ? ListeningRoot(owner, name, given, context) : null;
         AddRef(value);
         try
@@ -40,6 +42,32 @@ public partial class BasicInterpreter
                 ControlEvents.Advise(control, owner, root, name);
         }
         await ReleaseRef(old);
+    }
+
+    /// <summary>
+    /// Raises what VB6 raises for an object that <paramref name="listener"/>'s <c>WithEvents</c> variable can't hold, before anything
+    /// changes: 13 for what isn't of its declared type, one of VB's own objects or a Font included, and 459 for an MDI form given to
+    /// one <c>As Form</c>, which a plain variable takes (measured, #8018).
+    /// </summary>
+    internal void CheckListened(VbObject listener, string name, Vb6Value value, ParserRuleContext? context)
+    {
+        if (value.Value is null || !listener.InstanceEnv.TryGetVariableLocation(name, out var slot))
+            return;
+        var declared = ExecutionContext.State.ReceiverReadViewOf(slot);
+        if (listener.ClassDef.PrePass.FormWithEventsNames.Contains(name))
+        {
+            // As MDIForm has no view of its own.
+            if (value.Value is not VbObject { ClassDef: { Kind: InterpreterModuleKind.Form } form } || declared is null && !form.IsMdiForm)
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+            if (declared is not null && form.IsMdiForm)
+                throw new VBRunTimeException(context, VBStandardError.ThisComponentDoesntSupportTheSetOfEvents);
+        }
+        else if (declared is not null)
+        {
+            if (ControlObjectType.IsControlClass(declared) ? value.Value is not Control : value.Value is not (VbObject or VBUserControl))
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+            ModuleExecutionContext.CheckObjectStore(value, declared, context);
+        }
     }
 
     // The form that hears the control. A control array's element can't be held (459, measured).

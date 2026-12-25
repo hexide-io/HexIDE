@@ -117,10 +117,14 @@ So the `Set` itself doesn't end it: the line after it runs first.
 
 **Where the variable's type isn't the parameter's, it lasts until the event is over.** `c As Collection` holds the only reference to a
 `Thing`, and goes to `Any(ByRef o As Object)`. L1 and L2 each set `o` to Nothing. L2 finds Nothing, and `Thing ends` comes after both, just
-before the next statement, with `c` Nothing by then (measured 2026-12-25).
+before the next statement, with `c` Nothing by then (measured 2026-12-25). A Collection in an array's element or a Type's field goes the
+same way.
 
 **A fixed-length String is shared too.** `fs As String * 2` holding "hi" goes to `Txt(ByRef s As String)`, and each handler stores "xy": L1
-gets "hi", L2 "xy", and `fs` is "xy" afterwards (measured 2026-12-25).
+gets "hi", L2 "xy", and `fs` is "xy" afterwards (measured 2026-12-25). An array's element and a Type's field do the same.
+
+**A ByVal argument is what it was when the event was raised.** `NumV(n)` with `n` 5, where L1's handler sets the source's `n` to 42: L2 still
+gets 5 (measured 2026-12-25).
 
 **The list is read as the event goes round.** This isn't a form's rule, which is below: a form lists its listeners as the event starts.
 
@@ -149,7 +153,17 @@ holds the old object and still hears it.
 
 **The declared type is the variable's, whatever it is** (measured 2026-12-25). Each of these is 13, and the old connection is still heard:
 `As Form1` given another form or a class's object, `As TextBox` given a class's object or a form, and `As Form` given a class's object or a
-TextBox.
+TextBox. So is each of these, through an `Object`:
+
+| Given | `As Source` | `As Form` | `As MDIForm` | `As CommandButton` |
+|---|---|---|---|---|
+| `Err`, `App`, `Screen`, `Printer`, `Forms`, a Font, a new Collection | 13 | 13 | 13 | 13 |
+| another class's object | 13 | 13 | 13 | 13 |
+| a form | 13 | goes in | 13 | 13 |
+| **an MDI form** | 13 | **459** | goes in | 13 |
+| a CommandButton | 13 | 13 | 13 | goes in |
+
+A plain variable gives the same answers but one: `Dim f As Form` takes the MDI form. `Dim f As Form1` was asked too, and takes only Form1.
 
 **A procedure given the variable ByRef gets a copy** (measured 2026-12-25). `A` holds `s`, and `SetIt A, s2` sets its ByRef parameter.
 
@@ -244,4 +258,5 @@ The likely guess is that the form's own class would hear both. It compiles with 
 **A form that listens** hears the same, whether it's loaded itself or not. One that listens to itself, with `Set frm = Me`, runs its own handler
 and then the variable's: `own Load, G Load`.
 
-HexIDE matches these rows, with one difference left: a variable `As Form` hears `Ping` too. A class that holds a *control* is #8338.
+HexIDE matches these rows ([#8018](https://github.com/hexide-io/HexIDE/issues/8018) for `Ping` through a variable `As Form`). A class that
+holds a *control* is #8338.
