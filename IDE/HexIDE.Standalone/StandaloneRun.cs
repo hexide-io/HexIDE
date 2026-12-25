@@ -93,6 +93,8 @@ public sealed class StandaloneRun : IDisposable
         IsReporting = true;
         // Set the abort gate before showing the box: newcomers cannot run, and unwinding fires no Terminate.
         controller.Stop();
+        // The exit after the box goes past every step that would close them, and somebody may want the log while it's up.
+        CloseFiles();
         var message = error switch
         {
             VBRunTimeException or VBCompileErrorException => error.Message,
@@ -126,6 +128,18 @@ public sealed class StandaloneRun : IDisposable
         VBWindowContext.CompileError -= OnCompileError;
         VBWindowContext.Faulted -= OnFault;
         controller.Stop();
-        program?.Interpreter.BuiltIns.Files.CloseAll();
+        CloseFiles();
+    }
+
+    private void CloseFiles()
+    {
+        try
+        {
+            program?.Interpreter.BuiltIns.Files.CloseAll();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The disk refused the last of what the program printed. It's over, so there's no handler of its own to tell.
+        }
     }
 }

@@ -322,6 +322,32 @@ public sealed class MadeProgramSystemEndTests
         }
     }
 
+    [AvaloniaFact]
+    public void A_file_left_open_is_whole_while_the_error_the_program_ended_on_is_shown()
+    {
+        var log = Path.GetTempFileName();
+        try
+        {
+            using var made = new Made(Form("Form1", $"""
+                Private Sub Command1_Click()
+                    Open "{log}" For Output As #1
+                    Print #1, "kept"
+                    Err.Raise 5
+                End Sub
+                """));
+
+            made.Click("Form1");
+
+            made.Fatal.Should().ContainSingle();
+            made.Exits.Should().Be(0, "the message is still up");
+            File.ReadAllText(log).Should().Be("kept\r\n");
+        }
+        finally
+        {
+            File.Delete(log);
+        }
+    }
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
