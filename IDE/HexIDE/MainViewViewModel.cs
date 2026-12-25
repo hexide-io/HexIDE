@@ -347,15 +347,24 @@ public partial class MainViewViewModel : ObservableObject
     internal event Action? DesignersSuspending;
     internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
+    /// <summary>A run has ended and its hidden tools are back. The tab in front gets the keyboard if nothing has it (#8308).</summary>
+    internal event Action? RunFocusReturning;
+
+    internal IDockable? FrontTab => documentDockService.ActiveTab;
+
     public class DockFactory : Factory
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
+
+        /// <summary>While the tools a run hid are put back. Nobody asked for one of them, so none asks for the keyboard (#8308).</summary>
+        internal bool PuttingToolsBack { get; set; }
 
         /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
         internal Action<Window>? DressFloating { get; set; }
 
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
+            if (PuttingToolsBack) return;
             base.SetFocusedDockable(dock, dockable);
             KeyboardFocusRequested?.Invoke(dockable, reactivating);
         }
@@ -856,11 +865,39 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
+        private readonly List<RelatedDocumentEditorViewModel> closingCarried = [];
+
+        // One question at a time: Close all tabs closes each tab without waiting for the last, and a prompt over a prompt
+        // would leave the first to be answered last. Cancel keeps every tab still waiting, as it keeps the one it names.
+        private async Task CloseCarried(RelatedDocumentEditorViewModel editor)
+        {
+            if (closingCarried.Contains(editor)) return;
+            closingCarried.Add(editor);
+            if (closingCarried.Count > 1) return;
+            try
+            {
+                while (closingCarried.Count > 0 && await closingCarried[0].ConfirmCloseAsync())
+                {
+                    if (closingCarried[0].IsOpen) CloseWithoutSharedQuestion(closingCarried[0]);
+                    closingCarried.RemoveAt(0);
+                }
+            }
+            finally
+            {
+                closingCarried.Clear();
+            }
+        }
+
         public override void CloseDockable(IDockable? dockable)
         {
             if (!skipSharedQuestion && dockable is CodeEditorViewModel code && SharedCodeClosing is not null)
             {
                 CloseCode(code).ListenErrors();
+                return;
+            }
+            if (!skipSharedQuestion && dockable is RelatedDocumentEditorViewModel { IsDirty: true } carried)
+            {
+                CloseCarried(carried).ListenErrors();
                 return;
             }
             if (dockable is ArchiveDocumentViewModel archive && (archive.IsModified || archive.Saving))
@@ -1874,7 +1911,14 @@ public partial class MainViewViewModel : ObservableObject
         // paints the amber current-statement bar and scrolls to it (it reads the controller's CurrentStop on open).
         debugController.Stopped += info =>
         {
-            if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
+            // What was typed during a loop with no DoEvents is still waiting, and goes to whichever window is in front: in the
+            // IDE's code window it would edit the program, or answer a box (#8263). So the program's form has it first.
+            if (info is { Reason: StopReason.Pause, HasStatement: true })
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (debugController.State == DebugState.Paused) PauseFocusRequested?.Invoke();
+                }, DispatcherPriority.Background);
+            else if (info.Reason == StopReason.Pause) PauseFocusRequested?.Invoke();
             if (info.HasStatement) RevealBreak(info.Module);
         };
         StatusBar = statusBarService;
@@ -3049,10 +3093,16 @@ public partial class MainViewViewModel : ObservableObject
         }
         else if (!running && dockFactory.SuspendedLayout is not null)
         {
-            foreach (var tool in runHiddenTools) OpenOrActivateTool(tool, true);
+            dockFactory.PuttingToolsBack = true;
+            try
+            {
+                foreach (var tool in runHiddenTools) OpenOrActivateTool(tool, true);
+            }
+            finally { dockFactory.PuttingToolsBack = false; }
             runHiddenTools.Clear();
             if (documentDockService is DocumentDockService documents) documents.RestoreDesigners();
             dockFactory.SuspendedLayout = null;
+            RunFocusReturning?.Invoke();
         }
         ViewObjectCommand.RaiseCanExecutedChanged();
         OpenPropertiesCommand.RaiseCanExecutedChanged();
@@ -3417,7 +3467,7 @@ public partial class MainViewViewModel : ObservableObject
                       + (others.Count > 0 ? $"; {string.Join(", ", others)}" : "") + ".");
     }
 
-    private bool IsToolInLayout(Tool tool) =>
+    internal bool IsToolInLayout(Tool tool) =>
         FindDock<IDockable>(x => ReferenceEquals(x, tool)) is not null;
 
     // The tool alone, as its tab's close button closes it: its dock goes only when it is left empty. Closing the dock

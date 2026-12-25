@@ -6,7 +6,7 @@ using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components.InBox;
 
-public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages
+public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages, IDesignerDrawnDefaults
 {
     private SSTabComponentClass() : base(
         [EnabledProperty, TabIndexProperty, TabStopProperty, ToolTipTextProperty], [],
@@ -43,6 +43,9 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages
     /// <inheritdoc/>
     public void LoadPages(ComponentInstance instance) => SSTabDesignerPages.For(instance);
 
+    void IDesignerDrawnDefaults.Drawn(ComponentInstance instance, string name) =>
+        SSTabDesignerPages.For(instance).EnsureShownPicture();
+
     /// <inheritdoc/>
     public bool ShowPageAt(ComponentInstance instance, double x, double y, double width, double height,
         IReadOnlyList<ComponentInstance> children) =>
@@ -56,17 +59,15 @@ public sealed class SSTabComponentClass : InBoxComponentClass, IDesignerPages
     public int ShownPage(ComponentInstance instance) => instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Number("Tab", 0) ?? 0;
 
     /// <inheritdoc/>
-    public int PageCount(ComponentInstance instance) => instance.GetPropertyOrDefault(SSTabSavedState.Property)?.Number("Tabs", 3) ?? 3;
+    public int PageCount(ComponentInstance instance) => instance.GetPropertyOrDefault(SSTabSavedState.Property)?.TabCount ?? 3;
 
     /// <inheritdoc/>
     public int? PageOf(ComponentInstance instance, string childName)
     {
         var saved = instance.GetPropertyOrDefault(SSTabSavedState.Property);
         for (var page = 0; page < PageCount(instance); page++)
-            for (var index = 0; index < (saved?.Number($"Tab({page}).ControlCount", 0) ?? 0); index++)
-                if (string.Equals(saved?.Value($"Tab({page}).Control({index})") as string, childName,
-                        StringComparison.OrdinalIgnoreCase))
-                    return page;
+            if (saved?.ControlNames(page).Contains(childName, StringComparer.OrdinalIgnoreCase) == true)
+                return page;
         return null;
     }
 

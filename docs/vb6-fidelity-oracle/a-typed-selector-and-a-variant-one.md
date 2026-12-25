@@ -110,7 +110,7 @@ A Boolean is -1 or 0, so **True is below False**:
 
 Read in passing, since the probe gives each row its own Sub. A Sub under `On Error Resume Next` that raises 11 and then
 returns leaves `Err.Number` at 11 in its caller, and the next Sub still reads 11 until its own `On Error Resume Next`,
-which clears it to 0. A Sub whose `On Error GoTo` handler ran to `End Sub` leaves 0. HexIDE gives 11 in both places.
+which clears it to 0. A Sub whose `On Error GoTo` handler ran to `End Sub` leaves 0. HexIDE gave 11 in both places until #877.
 
 ### What was overturned, and what resisted explanation
 
@@ -255,7 +255,8 @@ take the Case either way, and do not overflow. The row for `Err.Number` measured
 0) and is left out.
 
 **And one more thing it found:** `Len` of a typed variable is its size, 2 for the Integer holding 5 here, and `Len` of a
-literal or an expression does not compile ("Variable required - can't assign to this expression"). That is #780's.
+number written as a literal or an expression does not compile ("Variable required - can't assign to this expression"). That is
+#780's. `Len("abcde")`, in the table above, does.
 
 ### What a class, an Enum, an Object and a Const read as (2026-10-14, #1005's review)
 
@@ -333,9 +334,10 @@ only when it says so (no As clause, `As Variant` or `As Object`); an Enum parame
 and a Const and an Enum member are typed unless the Const is `As Variant`. Main had a Const and an Enum member as neither,
 so `K * m` widened to a Long 35000 where VB6 overflows.
 
-**Not reachable in HexIDE:** `As Collection` and a local `Dim o As Object`, which it does not declare yet, and
+**Not reachable in HexIDE then:** `As Collection` and a local `Dim o As Object`, which it declares now, and
 `Property Get Q() As MyEnum`, whose `Q = mFive` reads another module's Enum member unqualified, which was Empty here
-until #889 and is read now, though that row is not pinned. The other rows are pinned in `SelectCaseMatchingTests`.
+until #889 and is read now, though that row is not pinned. The other rows are pinned in `SelectCaseMatchingTests`, except the selectors that are a
+String, Double, Boolean or `As Variant` Const, for which no test was found on 2026-12-23.
 
 ### HexIDE
 
@@ -359,7 +361,7 @@ What main does with these rows, for #987's reference:
   literal's type, so `w(0) * 7000` raises 6 where VB6 widens.
 - **A Type field's store** was not converted until #221, so a typed field read was only as good as its store: `u.b = 200`,
   `x = u.b + u.b` with `b As Byte` was 400 here, where VB6 raises 6. It raises 6 now (*A store into a UDT field*).
-- **Not run here:** `Mid$` (#742), and `CVar`, which HexIDE does not have.
+- **Not run here:** `Mid$` (#742), and `CVar`, which HexIDE did not have then.
 
 **HexIDE, after #987.** A value is typed, a Variant's, or neither, and *neither* is what main did, in both observers, so a
 source nobody has measured cannot flip:
@@ -378,7 +380,7 @@ source nobody has measured cannot flip:
   Variant or an Object (late-bound), and the Variant intrinsics. An operator's result is a Variant's when either operand
   is. A class, Enum or Collection declaration is not one: those are typed or early-bound.
 - **Every measured row is pinned:** round two's 111 and its generated arithmetic rows, the review's families, the
-  intrinsic table above, and #1005's review rows, except `IIf`, `Choose` and `Switch`, which HexIDE does not implement,
+  intrinsic table above, and #1005's review rows, except `IIf`, `Choose` and `Switch`, which HexIDE did not implement then,
   `Len` of a typed Integer, whose value is #780's, and the three review rows HexIDE cannot reach.
 - **Left as main, by design:** every intrinsic not run here, and the reference itself where a class or Collection
   declares it: its members are early-bound and read as they are declared.
@@ -538,3 +540,39 @@ on the Win10 guest, whose user locale is en-GB. The two builds wrote the same li
 - **`FormatDateTime` given a named constant is typed, as it is given the literal.** The selector `10/01/2000` matched
   `Case Is < 5`. A typed String selector converts the Case value to a String, and `"10/01/2000" < "5"`. A Variant String
   isn't less than a number, so as a Variant it wouldn't have matched.
+
+### A Collection's Count, a division, two Variants, and a Function declared As an Enum (2026-12-23, #7946, #7927, `/make`, native and p-code, SP6)
+
+**The question.** The rows above say which sources are typed. These are ones they leave to be combined, or that they name with one
+value only.
+
+**The probe.** `k` is a Collection of five items, `c` a Currency 5, `n` an Integer 10, `m` a Long 500000000, and `v` a Variant
+holding `CSng(0.1)`. Both builds logged the same.
+
+| Statement | VB6 | So |
+|---|---|---|
+| `Select Case k.Count`, `Case Is < 5.4` | Else | a typed Long, as the table above says |
+| `k.Count * m` | 6 | the same |
+| `Select Case CVar(c)`, `Case Is < 5.00004` | Else | a Variant Currency is compared as a Currency |
+| `CVar(c) < 5.00004` | False | as the operator compares it |
+| `Select Case n / 2`, `Case Is < "10"` | the Case | 5 against 10. A Variant number against text would take it too, so this row can't tell which it is |
+| `Select Case c * c`, `Case Is < "3"` | Else | 25 against 3, so a typed Currency. A Variant one would take the Case |
+| `(n = 10) * 20000 * 2` | 6 | a comparison is a typed Boolean, and the product an Integer |
+| `Select Case v`, `Case 0.1`, and `v = 0.1` | the Case, and True | a Variant Single against a Double literal is compared as Singles |
+| `Select Case Chr(49) + "0"`, `Case Is > 9` | the Case | not a typed String, which would compare "10" with "9" and take Else. `Chr` returns a Variant |
+| `Select Case DatePart("d", #1/5/2000#)`, `Case 4.6` | Else | a Variant Integer |
+| `DateAdd("d", 1, #1/1/2000#) + 2958465.5` | a Double | a Variant Date widens |
+
+**A Function or Property Get declared As an Enum:**
+
+| The body | The result | `TypeName` |
+|---|---|---|
+| `F = 2.6` | 3 | Long |
+| `F = 5` | 5 | Long |
+| `F = Green`, a member that is 2 | 2 | Long |
+| `Property Get P() As Colour`, `P = 2.6` | 3 | Long |
+
+So the return is a Long as the body assigns it, not only a typed value when it comes back.
+
+HexIDE differed in nine of the eleven rows ([#7946](https://github.com/hexide-io/HexIDE/issues/7946)), and returned 2.6 as a Double and 5 as an Integer
+([#7927](https://github.com/hexide-io/HexIDE/issues/7927)).

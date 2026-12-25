@@ -293,7 +293,9 @@ public class CompanionBinaryPreservationTests : IDisposable
 
         // AFTER the load, so the model does not absorb it. The last cited record runs to end-of-file, so a
         // byte appended BEFORE loading simply becomes part of that record and is faithfully written back —
-        // which says nothing about whether the save wrote the companion at all.
+        // which says nothing about whether the save wrote the companion at all. The form is edited, or the save would leave a
+        // file that changed outside as it is, and the question it asks about that is answered Keep My Changes (#8538).
+        form.UpdateCode(form.Code + "' edited\r\n");
         await File.WriteAllBytesAsync(frxPath, (await File.ReadAllBytesAsync(frxPath, TestContext.Current.CancellationToken)).Append((byte)0xEE).ToArray(), TestContext.Current.CancellationToken);
 
         (await svc.SaveForm(form, saveAs: false)).Should().BeTrue();

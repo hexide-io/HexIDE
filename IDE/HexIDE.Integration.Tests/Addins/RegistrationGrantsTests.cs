@@ -65,9 +65,9 @@ public partial class RegistrationGrantsTests
             foreach (var family in grant.LanguagePackKeys)
             {
                 var prefix = family.EndsWith('*') ? family[..^1] : family;
-                TrustFamiliesReadByName.Should().NotContain(trust => trust.StartsWith(prefix, StringComparison.Ordinal)
-                    || prefix.StartsWith(trust, StringComparison.Ordinal),
-                    $"{grant.OwnerId}'s family {family} overlaps a family the trust code reads by name");
+                TrustFamiliesReadByName.Concat(BrandText.QuestionFamilies.Select(question => question.TrimEnd('*'))).Should().NotContain(
+                    trust => trust.StartsWith(prefix, StringComparison.Ordinal) || prefix.StartsWith(trust, StringComparison.Ordinal),
+                    $"{grant.OwnerId}'s family {family} overlaps a family the trust code reads by name, or HexIDE's questions");
             }
 
             // HexIDE's credits and trust labels, and what says whether to trust an add-in. (BrandText.UpstreamKeys is a

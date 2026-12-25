@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using HexIDE.Language;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Serialization;
 
-public class VbFrmFormatDeserializer
+public partial class VbFrmFormatDeserializer
 {
     private readonly Stack<VBSerializedComponent> componentStack = new Stack<VBSerializedComponent>();
 
@@ -59,6 +60,31 @@ public class VbFrmFormatDeserializer
     public string Code { get; private set; } = "";
 
     /// <summary>
+    /// The line at which the designer half turned out not to be closed: the code began, or the file ended, inside a
+    /// <c>Begin</c> or <c>BeginProperty</c>. Null when the root's <c>End</c> closed it.
+    /// </summary>
+    /// <remarks>
+    /// VB6 refuses such a file (measured, #8558). Read on, the block takes the code for its own lines, up to the first
+    /// that starts with <c>End</c>, and a save then writes the form without them.
+    /// <para>
+    /// Also the line of a git conflict mark inside a block (#8613). Read past the marks, a form took both sides, the lower one
+    /// over the upper, and a save wrote it without the marks and without the upper side.
+    /// </para>
+    /// </remarks>
+    internal int? UnclosedAtLine { get; private set; }
+
+    // The first line that only the code half holds: an Attribute line, or in a file without them a procedure. They come before any
+    // plain End of the code's own. An End with a word after it, such as End Type, is refused below, as VB6 does (measured, #7916).
+    [GeneratedRegex(@"^(Attribute\s+VB_|((Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(Get|Let|Set))\s+\w)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CodeLine();
+
+    // Git's <<<<<<<, ||||||| (with the base shown) and >>>>>>>, each alone or with a label after a space. VB6 refuses each inside
+    // a block, and reads past a line of ======= (measured, #8613).
+    [GeneratedRegex(@"^(<{7}|\|{7}|>{7})( |$)", RegexOptions.CultureInvariant)]
+    private static partial Regex ConflictMark();
+
+    /// <summary>
     /// The designer half, verbatim: the first line through the root <c>End</c> inclusive.
     /// </summary>
     /// <remarks>
@@ -91,6 +117,12 @@ public class VbFrmFormatDeserializer
                 lineNumber++;
                 var line = rawLine.Trim();
                 var begin = HasKeyword(line, "Begin");
+
+                if (componentStack.Count > 0 && (CodeLine().IsMatch(line) || ConflictMark().IsMatch(line)))
+                {
+                    UnclosedAtLine = lineNumber;
+                    break;
+                }
 
                 if (componentStack.Count == 0 && line.StartsWith("VERSION"))
                 {
@@ -203,6 +235,9 @@ public class VbFrmFormatDeserializer
                 }
             }
 
+            if (_codeStart < 0 && rootComponent is not null)
+                UnclosedAtLine ??= lineNumber;
+
             // A file whose root End is never reached is all designer and no code, which is what the
             // old accumulator produced too (it never flipped, so nothing was appended).
             DesignerText = _codeStart >= 0 ? input[.._codeStart] : input;
@@ -256,7 +291,8 @@ public class VbFrmFormatDeserializer
 
     private static (string Name, string Text)? ReadProperty(string line, string owner, int lineNumber)
     {
-        if (line.Length == 0 || line[0] == '\'')
+        // VB6 reads past the middle one of git's marks too (measured, #8613). Any other line that begins with an = is refused.
+        if (line.Length == 0 || line[0] == '\'' || line == "=======")
             return null;
         var equals = line.IndexOf('=');
         if (equals < 0 || HasKeyword(line, "End"))

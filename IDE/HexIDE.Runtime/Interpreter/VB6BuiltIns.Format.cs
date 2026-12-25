@@ -510,7 +510,7 @@ public partial class VB6BuiltIns
     /// </summary>
     private static bool TryFigure(string s, out Figure figure)
     {
-        s = s.Trim();
+        s = UntilNul(s).Trim();
         if (TryNumber(s, out figure)) return true;
         if (bool.TryParse(s, out var b)) figure = FigureOf(new Vb6Value(b));
         else if (TryReadDate(s, out var date)) figure = FigureOf(VbDate.FromDateTime(OnZeroDateIfTimeOnly(date)).Serial, 15);
@@ -529,16 +529,28 @@ public partial class VB6BuiltIns
             if (!figure.IsZero) figure = figure with { Exponent = figure.Exponent - 2 };
             return true;
         }
-        var digits = WithoutThousandsAfterDigit(s);   // "1.5,2003" is 1.52003, as CDbl has it
-        // A Decimal keeps more digits than a Double, but it parses "1E-30" as 0, so it is only for text it can hold exactly.
-        if (decimal.TryParse(digits, NumberStyles.Any & ~NumberStyles.AllowExponent, VbLocale.Current, out var m) && m != 0 && m.Scale < 28) figure = FigureOf(m);
-        else if (double.TryParse(digits, NumberStyles.Any, VbLocale.Current, out var d) && double.IsFinite(d)) figure = FigureOf(d, 15);
+        // A Decimal keeps more digits than a Double, but it parses "1E-30" as 0, so it is only for text it can hold exactly: up to
+        // 28 places, and "0.4" with 27 nines after it is still 0 to Format's "0" (measured, #8231).
+        if (NumberInText(s) is { } digits   // "1.5,2003" is 1.52003, as CDbl has it
+            && decimal.TryParse(digits, NumberStyle & ~NumberStyles.AllowExponent, VbLocale.Current, out var m) && m != 0
+            && (m.Scale < 28 || PlacesIn(digits) <= 28))
+            figure = FigureOf(m);
         else
         {
             try { figure = FigureOf(ToNum(new Vb6Value(s)), 15); }
             catch (VBRunTimeException) { return false; }
         }
         return true;
+    }
+
+    private static int PlacesIn(string number)
+    {
+        var point = VbLocale.Current.NumberFormat.NumberDecimalSeparator;
+        var at = number.IndexOf(point, StringComparison.Ordinal);
+        var places = 0;
+        for (var i = at < 0 ? number.Length : at + point.Length; i < number.Length; i++)
+            if (char.IsAsciiDigit(number[i])) places++;
+        return places;
     }
 
     private static string? NonFinite(Vb6Value v) =>
@@ -688,7 +700,8 @@ public partial class VB6BuiltIns
         if (v.Value is bool b) return b ? -1m : 0m;
         if (v.Value is float f) return VbNumeric.FloatingToDecimal(f, 7);
         if (Vb6Value.TryNumericToDouble(v, out var d)) return VbNumeric.FloatingToDecimal(d);
-        if (v.WithoutOddBytes("VB6BuiltIns.Format text use").Value is string s && decimal.TryParse(s, NumberStyles.Any, VbLocale.Current, out var ds)) return ds;
+        if (v.WithoutOddBytes("VB6BuiltIns.Format text use").Value is string s
+            && NumberInText(s) is { } digits && decimal.TryParse(digits, NumberStyle, VbLocale.Current, out var ds)) return ds;
         throw new VBRunTimeException(VBStandardError.TypeMismatch);
     }
 

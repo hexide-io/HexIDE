@@ -2,8 +2,16 @@ using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.VisualTree;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
 using HexIDE.Projects;
@@ -16,9 +24,11 @@ using Avalonia.Threading;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.ViewModels.Options;
+using HexIDE.Forms.Views.Options;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
+using HexIDE.Looks;
 using HexIDE.Tests.Infrastructure;
 using HexIDE.Themes;
 
@@ -199,6 +209,138 @@ public sealed class EditorFormattingTests
         finally { window.Close(); shell.CancelCommand.Execute(null); }
     }
 
+    [AvaloniaTheory]
+    [InlineData("FontLabel", "Font:")]
+    [InlineData("FontSizeLabel", "Size:")]
+    public void FontCaptionsRenderWithoutAccessKeyMarkers(string name, string expected)
+    {
+        WithFormattingPage((_, page) =>
+        {
+            var caption = page.FindControl<TextBlock>(name)!;
+            var drawn = string.Concat(caption.TextLayout.TextLines.SelectMany(line => line.TextRuns)
+                .Select(run => run.Text.ToString()));
+            drawn.Should().Be(expected);
+            caption.Should().BeOfType<AccessText>();
+            caption.GetVisualAncestors().OfType<Label>().Should().Contain(label => ReferenceEquals(label.Content, caption));
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData("FontLabel", 1, Key.F, PhysicalKey.F, "f")]
+    [InlineData("FontSizeLabel", 3, Key.S, PhysicalKey.S, "s")]
+    public void FontCaptionAccessKeysFocusTheirInputs(string name, int column, Key key, PhysicalKey physicalKey, string letter)
+    {
+        WithFormattingPage((window, page) =>
+        {
+            var caption = page.FindControl<TextBlock>(name)!;
+            caption.Text.Should().StartWith("_" + letter.ToUpperInvariant());
+            var collisions = window.GetVisualDescendants().OfType<AccessText>()
+                .Where(text => text != caption && text.IsEffectivelyVisible &&
+                    string.Equals(text.AccessKey, letter, StringComparison.OrdinalIgnoreCase))
+                .Select(text => text.Text);
+            collisions.Should().BeEmpty($"Alt+{key} belongs to {caption.Text}");
+
+            var start = window.GetVisualDescendants().OfType<Button>().Single(button => button.IsCancel);
+            start.Focus().Should().BeTrue();
+            var input = FontInput(page, column);
+            input.IsKeyboardFocusWithin.Should().BeFalse();
+            window.KeyPress(key, RawInputModifiers.Alt, physicalKey, letter);
+            window.KeyRelease(key, RawInputModifiers.Alt, physicalKey, letter);
+            Dispatcher.UIThread.RunJobs();
+            input.IsKeyboardFocusWithin.Should().BeTrue();
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1, "Font")]
+    [InlineData(3, "Size")]
+    public void FontInputsKeepTheirAutomationNames(int column, string expected)
+    {
+        WithFormattingPage((_, page) =>
+        {
+            var peer = ControlAutomationPeer.CreatePeerForElement(FontInput(page, column))!;
+            peer.GetName().Should().Be(expected);
+        });
+    }
+
+    [AvaloniaFact]
+    public void OptionsPagesDoNotDrawAccessKeyMarkersInPlainTextBlocks()
+    {
+        WithOptions((window, shell) =>
+        {
+            var offenders = new List<string>();
+            foreach (var node in PageNodes(shell.RootNodes))
+            {
+                shell.SelectedNode = node;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var page = window.GetVisualDescendants().OfType<UserControl>()
+                    .FirstOrDefault(view => ReferenceEquals(view.DataContext, node.Page));
+                page.Should().NotBeNull($"{node.Title} must be rendered");
+                // The Add-Ins page shows the folder they're installed in, and a folder's name may hold an underscore.
+                var folder = (node.Page as AddinsOverviewPageViewModel)?.InstallationDirectory;
+                offenders.AddRange(page!.GetVisualDescendants().OfType<TextBlock>()
+                    .Where(text => text is not AccessText && text.Text is { } value && value != folder && Regex.IsMatch(value, @"_\p{L}"))
+                    .Select(text => $"{node.Title}: {text.Name} ({text.Text})"));
+            }
+
+            offenders.Should().BeEmpty();
+        }, allPages: true);
+    }
+
+    private static IEnumerable<OptionsNodeViewModel> PageNodes(IEnumerable<OptionsNodeViewModel> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Page is not null)
+                yield return node;
+            foreach (var child in PageNodes(node.Children))
+                yield return child;
+        }
+    }
+
+    private static Control FontInput(EditorFormattingPageView page, int column) => page.GetVisualDescendants()
+        .OfType<Grid>().Single(grid => grid.Children.OfType<NumericUpDown>().Any())
+        .Children.Single(control => Grid.GetColumn(control) == column);
+
+    private static void WithFormattingPage(Action<Window, EditorFormattingPageView> check)
+    {
+        WithOptions((window, shell) =>
+        {
+            shell.SelectedNode = PageNodes(shell.RootNodes).Single(node => node.Page is EditorFormattingPageViewModel);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            check(window, window.GetVisualDescendants().OfType<EditorFormattingPageView>().Single());
+        });
+    }
+
+    private static void WithOptions(Action<Window, OptionsViewModel> check, bool allPages = false)
+    {
+        var settings = Substitute.For<ISettingsService>();
+        settings.ActiveTheme.Returns("Classic");
+        settings.TabWidth.Returns(4);
+        var themes = Substitute.For<IThemeService>();
+        themes.ActiveTheme.Returns("Classic");
+        var shell = Shell(settings, themes, new LocalizationService(), allPages);
+        var window = new DialogWindow { Content = shell, DataContext = shell, Width = 720, Height = 520 };
+        window.DataTemplates.Add(new ViewLocator());
+        using var stream = AssetLoader.Open(new Uri("avares://HexIDE/Localization/Packs/en.json"));
+        var strings = JsonSerializer.Deserialize(stream, LocalizationJsonContext.Default.LanguagePackRecord)!.Strings!;
+        foreach (var (key, value) in strings)
+            window.Resources[key] = value;
+        window.SetRenderScaling(1.5);
+        try
+        {
+            window.Show();
+            check(window, shell);
+        }
+        finally
+        {
+            window.Close();
+            shell.CancelCommand.Execute(null);
+        }
+    }
+
     private static CodeEditorViewModel Editor(ISettingsService settings)
     {
         var vm = new CodeEditorViewModel(Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(),
@@ -212,17 +354,24 @@ public sealed class EditorFormattingTests
         return vm.Initialize(module);
     }
 
-    private static OptionsViewModel Shell(ISettingsService settings, IThemeService themes)
+    private static OptionsViewModel Shell(ISettingsService settings, IThemeService themes,
+        ILocalizationService? localization = null, bool allPages = false)
     {
+        localization ??= Substitute.For<ILocalizationService>();
         var registry = Substitute.For<IAddinRegistry>();
-        registry.GetAll().Returns([]);
+        registry.GetAll().Returns(allPages ? [new AddinInfo("sample-addin", "Sample Add-in", "", "1.0", "Tester")] : []);
         var language = Substitute.For<ILanguageSwitchService>();
         language.ActiveLanguage.Returns("en");
         language.AvailableLanguages.Returns([new LanguageInfo("en", "English", "ltr")]);
         language.RegionsFor(Arg.Any<string>()).Returns([]);
         var keymaps = Substitute.For<IKeymapService>();
         keymaps.AvailableKeymaps.Returns([]);
+        var developerMode = Substitute.For<IDeveloperModeService>();
+        developerMode.IsEnabled.Returns(allPages);
         return new OptionsViewModel(settings, themes, keymaps, language, registry, new AddinOptionsService(),
-            Substitute.For<IDeveloperModeService>(), Substitute.For<ILocalizationService>(), Substitute.For<IEventBus>());
+            developerMode, localization, Substitute.For<IEventBus>(), serverChatTools: allPages ? () => [] : null,
+            lookPage: allPages ? () => new LookPageViewModel(settings,
+                new LookService(settings, new AddinLookService(), themes, new LookStartMark(() => TestRunDirectory.Root), new DockFactoryReference()),
+                localization) : null);
     }
 }

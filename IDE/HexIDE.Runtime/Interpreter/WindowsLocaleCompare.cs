@@ -19,7 +19,12 @@ internal static partial class WindowsLocaleCompare
     public static int Compare(string first, string second, string locale)
     {
         // NORM_IGNORECASE, with the default word sort (the measured co-op/coop row).
-        int result = CompareStringEx(locale, 0x00000001, first, first.Length, second, second.Length,
+        return Compare(first, second, locale, 0x00000001);
+    }
+
+    internal static int Compare(string first, string second, string locale, uint flags)
+    {
+        int result = CompareStringEx(locale, flags, first, first.Length, second, second.Length,
             IntPtr.Zero, IntPtr.Zero, 0);
         if (result == 0)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);

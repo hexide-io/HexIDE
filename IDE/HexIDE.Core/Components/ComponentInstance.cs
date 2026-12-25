@@ -219,6 +219,31 @@ public partial class ComponentInstance
         return property.BoxedDefaultValue(BaseClass);
     }
 
+    /// <summary>
+    /// What <paramref name="property"/> is set to, or <see cref="UnsetValue"/> when nothing has set it and it answers with its
+    /// class's default. An Undo needs to know which: a default put back as a value is written to the form, where there was no
+    /// line, and one that is null can't be written at all (#8541).
+    /// </summary>
+    internal object? GetBoxedPropertyOrUnset(PropertyClass property) =>
+        ReferenceEquals(property, DesignIndexProperty)
+            ? GetBoxedPropertyOrDefault(property)
+            : properties.GetValueOrDefault(property, UnsetValue.Instance);
+
+    /// <summary>Puts back what <see cref="GetBoxedPropertyOrUnset"/> answered: that value, or not set.</summary>
+    internal void RestoreProperty(PropertyClass property, object? held)
+    {
+        if (held is not UnsetValue)
+        {
+            SetUntypedProperty(property, held);
+            return;
+        }
+        if (!properties.TryGetValue(property, out var oldValue))
+            return;
+        OnComponentPropertyChanging?.Invoke(this, property, oldValue, property.BoxedDefaultValue(BaseClass));
+        properties.Remove(property);
+        OnComponentPropertyChanged?.Invoke(this, property);
+    }
+
     public T? GetPropertyOrDefault<T>(PropertyClass<T> property)
     {
         if (TryGetProperty<T>(property, out var result))

@@ -238,6 +238,12 @@ public class FormDeserializer
             (rootComponent, code) = vb.Deserialize(source);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
+            if (vb.UnclosedAtLine is { } unclosed)
+            {
+                Serilog.Log.Warning("A designer file isn't read: at line {Line} a Begin still has no End, or there's a git conflict mark", unclosed);
+                errorSink.LogError("Str.ProjectLoad.InvalidForm", "This is not a valid form file");
+                return null;
+            }
             // The parser no longer reports a raw Begin depth. It counted every Begin without knowing what
             // any of them were, which stopped being a usable gate signal once menu nesting became
             // reproducible — only the component walk below can tell menu nesting from container nesting.

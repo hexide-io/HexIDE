@@ -1136,7 +1136,7 @@ public class MDIChildRuntimeTests
             data.Add(child, hidden, "Move True, 900", "-1|900|4500|3000", false, 0);
             data.Add(child, hidden, "Move -600, -900", "-600|-900|4500|3000", false, 0);
             data.Add(child, hidden, "Move 600, 900, 4500, 3000", "600|900|4500|3000", false, 0);
-            data.Add(child, hidden, "Left = Null", ProbeBounds, false, 94);
+            data.Add(child, hidden, "Left = Null", ProbeBounds, false, child == "o" ? 13 : 94);     // measured both ways (#7569)
             data.Add(child, hidden, "Left = \"x\"", ProbeBounds, false, 13);
             data.Add(child, hidden, "Left = 3E+9", ProbeBounds, false, 6);
             data.Add(child, hidden, "Width = -10", ProbeBounds, false, 380);

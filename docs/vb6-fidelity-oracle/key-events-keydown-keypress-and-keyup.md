@@ -507,6 +507,94 @@ control could take the focus but none has it.
 - A running form's menu bar is an Avalonia `Menu` (`IDE/HexIDE.Runtime/VBLoader.cs:91`). In the running IDE, the
   focus stayed on its File item after Escape closed it, so the next key reached neither Text1 nor the form (#7387).
 
+### KeyPress for characters above 127, and what a handler types by changing KeyAscii (2026-12-23, #7939, `/make`, native and p-code, SP6)
+
+**The question.** What number does KeyPress get for £, €, é or a character the ANSI code page lacks, and what's typed when the handler leaves it, sets it to 0 or changes it?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. The ANSI code page was 1252. Keys were pressed with `keybd_event` in the
+layouts named, and "Unicode" rows were sent with `SendInput` and KEYEVENTF_UNICODE, as a touch keyboard sends them. "Upper case" is `KeyAscii = Asc(UCase$(Chr$(KeyAscii)))`.
+
+| Layout | Typed | KeyAscii | Left as it is | Set to 0 | Upper case |
+|---|---|---|---|---|---|
+| UK | Shift+3 pound | 163 | `£` | nothing | `£` |
+| UK | AltGr+4 euro | 128 | `€` | nothing | `€` |
+| UK | AltGr+E e-acute | 233 | `é` | nothing | `É` |
+| UK | AltGr+Shift+E E-acute | 201 | `É` | nothing | `É` |
+| UK | Shift+backquote not-sign | 172 | `¬` | nothing | `¬` |
+| UK | A | 97 | `a` | nothing | `A` |
+| Polish | AltGr+O o-acute | 243 | `ó` | nothing | `Ó` |
+| Polish | AltGr+L l-stroke | 179 | `³` | nothing | `³` |
+| Polish | AltGr+A a-ogonek | 185 | `¹` | nothing | `¹` |
+| German | u-umlaut | 252 | `ü` | nothing | `Ü` |
+| German | sharp s | 223 | `ß` | nothing | `ß` |
+| German | Shift+u-umlaut | 220 | `Ü` | nothing | `Ü` |
+| Greek | alpha | 225 | `á` | nothing | `Á` |
+| Unicode | pound | 163 | `£` | nothing | `£` |
+| Unicode | euro | 128 | `€` | nothing | `€` |
+| Unicode | e-acute | 233 | `é` | nothing | `É` |
+| Unicode | y-diaeresis | 255 | `ÿ` | nothing | `Ÿ` |
+| Unicode | dagger | 134 | `†` | nothing | `†` |
+| Unicode | l-stroke | 108 | `l` | nothing | `L` |
+| Unicode | alpha | 97 | `a` | nothing | `A` |
+| Unicode | CJK 4e2d | 63 | `?` | nothing | `?` |
+| Unicode | emoji 1f600 | 63 63 | `??` | nothing | `??` |
+| Unicode | U+0081 | 129 | U+0081 | nothing | U+0081 |
+
+A TextBox and a ComboBox with an edit box gave the same in every row.
+
+- **KeyAscii is the character's number in the code page,** as `Asc` gives it.
+- **A character the code page lacks is replaced before KeyPress sees it:** ł by `l`, α by `a`, and 中 by `?`. An emoji raises two KeyPresses of 63.
+- **A layout for another code page gives that code page's number.** On the Polish one ł was 179, and `³` appeared, since 179 is `³` in 1252. On the Greek one α was 225, and `á` appeared.
+- **A dead key raises nothing by itself.** On the US-International layout, the acute accent and then E raised one KeyPress, 233. The accent and then X raised 39 and 120, and typed `'x`.
+
+**With KeyPreview,** the form's KeyPress came first and the control's second, with whatever number the form left. With 0 from the form, the control got none.
+
+**What a handler can set,** with A typed:
+
+| KeyAscii set to | Typed |
+|---|---|
+| 65 | `A` |
+| 127 | U+007F |
+| 128 | `€` |
+| 129 | U+0081 |
+| 163 | `£` |
+| 201 | `É` |
+| 255 | `ÿ` |
+| 256 | nothing |
+| 257 | nothing |
+| 321 | `A` |
+| 353 | `a` |
+| 419 | `£` |
+| 955 | `»` |
+| 8364 | `¬` |
+| 32767 | `ÿ` |
+| -1 | `ÿ` |
+| -100 | `œ` |
+| -32768 | nothing |
+| 13 | nothing |
+| 10 | nothing |
+| 9 | nothing |
+| 8 | nothing |
+| 27 | nothing |
+| 1 | nothing |
+
+**The low byte counts, read as `Chr` reads it.** 8364 is &H20AC, and &HAC is `¬`. The box was empty, so what 8, 9, 10 and 13 would do to text there wasn't seen.
+
+**Other controls.** £, €, é and an injected ł raised 163, 128, 233 and 108 on a locked TextBox, one filled to its MaxLength, one with MultiLine, all three ComboBox styles, a CommandButton, CheckBox, OptionButton, ListBox, PictureBox, HScrollBar, DirListBox,
+FileListBox and DriveListBox, and as the form's own KeyPress with no control to focus.
+
+- **The locked and the full TextBox typed nothing.**
+- **A ListBox with `abc`, `ét` and `£5`** selected `ét` for é and `£5` for £. A drop-down list selected `ét` for é. With `KeyAscii = 0` the selection didn't move.
+- **Over a selection,** `bc` in `abcd`, é gave `aéd`, and with `KeyAscii = 0` the text stayed.
+
+**The order,** with every event logged: for £, KeyDown 16 and 51 with Shift 1, KeyPress 163, Change, KeyUp 51 and 16. For € with AltGr, KeyDown 17 (Shift 2), 18 and 52 (Shift 6), KeyPress 128, Change, KeyUp 52 (6), 18 (2), 17 (0). An injected character has KeyDown and KeyUp 231.
+
+**Enter, Esc, Backspace, Ctrl+A and Space** changed by the handler to 163, 128, 201 or 65 typed £, €, É or A, in a TextBox with and without MultiLine and in a Simple Combo. Each raised Change, and the key's own action didn't happen.
+
+**In HexIDE, one deliberate difference (#7939).** KeyPress gets the same numbers. When the handler leaves the number alone, HexIDE types the character itself, ł or an emoji, where VB6 types `l` or `??`, so that no text is lost.
+
+**Not measured:** a double-byte code page, and an emoji with only one of its two events changed.
+
 ### KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)
 
 **The question.** `KeyAscii` is an Integer. For `é` and `€`, is it the code page's byte or the Unicode number? (hexide-docs,

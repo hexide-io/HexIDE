@@ -40,6 +40,18 @@ Where each control's client area starts inside its window, which is the origin o
 | PictureBox, 3-D | window 81x49, client 77x45, origin +2,+2 |
 | CommandButton, CheckBox, OptionButton, Frame | client = window, origin +0,+0 |
 
+**The lists, with a real mouse (2026-12-23, #8228, `/make`, native and p-code, SP6).** A move and a click 300, 150 twips from each control's Left and Top gave its MouseMove, MouseDown and
+MouseUp these X and Y:
+
+| Control | `Appearance` 1, 3-D | `Appearance` 0, flat |
+|---|---|---|
+| ListBox | 270, 120: 2 pixels in | 285, 135: 1 pixel in |
+| DirListBox | 270, 120 | 285, 135 |
+| **FileListBox** | **255, 105: 3 pixels in** | 285, 135 |
+| DriveListBox | it has no mouse events | none |
+
+A flat TextBox counts from its corner, so a flat list isn't like one. HexIDE took a flat ListBox to be, and the two file lists to count from the corner as well.
+
 And whether a control with no handlers passes the event to what contains it:
 
 | Sent | VB6 |

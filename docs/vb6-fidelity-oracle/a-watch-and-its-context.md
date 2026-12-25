@@ -328,3 +328,37 @@ The rows were listed `m`, `v`, `g`: Context `Class1`, then `Class1.X(Let)`, then
 - a procedure on the call stack twice;
 - a form's watch with the form not on the stack;
 - the row order between Contexts that differ only in case.
+
+## Where Add Watch and Quick Watch start, by the caret (2026-12-24, #8397, IDE, SP6)
+
+**The question.** Which procedure do Add Watch and Quick Watch offer when the caret is inside one, before a run and while the program is
+paused in another? And which of a property's procedures?
+
+**The probe.** SP6's IDE (6.00.9782) on the oracle VM (Windows 10), one fresh vb6.exe per case, driven with keys and read from screenshots.
+Form1 had `Form_Load`, with a local `total` and a breakpoint in its loop, and `Sub Other(ByVal n As Long)`, with a local `inner`. In a second
+project it had `Private m As Long`, `Property Get X`, `Property Let X` and `Sub Bump`, with a blank line after each `End`. The caret was moved
+with the arrow keys, then Debug, Add Watch, or Shift+F9.
+
+| Command | The program | The caret | Context offered |
+|---|---|---|---|
+| Add Watch | not running | a statement of `Form_Load` | Procedure `Form_Load`, Module `Form1` |
+| Add Watch | paused in `Form_Load` | a statement of `Other` | Procedure `Other` |
+| Add Watch | paused in `Form_Load` | `Option Explicit` | Procedure `(All Procedures)` |
+| Quick Watch | paused in `Form_Load` | `total`, in `Form_Load` | `Aw.Form1.Form_Load`, value 0 |
+| Quick Watch | paused in `Form_Load` | `inner`, in `Other` | `Aw.Form1.Other`, value `<Out of context>` |
+| Quick Watch | paused in `Form_Load` | `n`, in `Other` | `Aw.Form1.Other`, value `<Out of context>` |
+| Add Watch | not running | the body of `Property Get X` | Procedure `X(Get)` |
+| Add Watch | not running | the header, the body and the `End Property` of `Property Let X` | Procedure `X(Let)`, for all three |
+| Add Watch | not running | the blank line after either `End Property` | Procedure `(All Procedures)` |
+| Add Watch | not running | the body of `Sub Bump` | Procedure `Bump` |
+
+**What the rows say:**
+- **It's the caret's procedure, and never the paused one's.** The guess this overturns is HexIDE's own, which took the paused frame.
+  (discriminating: the caret in `Other` while paused in `Form_Load`)
+- **A procedure runs from its header to its `End` line.** The blank line below belongs to none.
+- **A property's procedures are told apart by the caret,** though they share a name.
+
+**In the Watches window, VB6's four columns** came up equally wide, 197 pixels each in a pane of 790, so `<Out of context>` could be read.
+
+**Not measured:** a comment line above a procedure, a selection that spans two procedures, an Add Watch with the focus in another window, and
+which column widths VB6 keeps.

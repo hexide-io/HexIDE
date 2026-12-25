@@ -17,7 +17,10 @@ namespace HexIDE.Runtime.Interpreter;
 /// <c>ExeName32</c>: at design time VB6 reports the project FILE, which is the one row here that a
 /// reasonable guess gets wrong.
 /// </param>
-/// <param name="Path">The folder containing the project file, with no trailing separator (VB6 keeps none).</param>
+/// <param name="Path">
+/// The folder containing the project file, or in a made program the folder the program is in (#8525), with no trailing
+/// separator (VB6 keeps none).
+/// </param>
 /// <param name="ProjectName">The project Name, independently of the application Title (#1483).</param>
 public record AppInfo(
     string Title = "",
@@ -57,7 +60,11 @@ public record AppInfo(
             // three set to different strings; VB6 returned the .vbp's own filename.
             ExeName: path is null ? "" : System.IO.Path.GetFileNameWithoutExtension(path),
 
-            Path: path is null ? "" : System.IO.Path.GetDirectoryName(path) ?? "",
+            // A made program's project is unpacked to a temporary folder, a new one at every start, so what it saved there was
+            // never found again (#8525). VB6's is the folder the program is in, measured in
+            // docs/vb6-fidelity-oracle/app-path-and-exename-under-f5-and-in-the-made-exe.md.
+            Path: Making.MadeProgramLaunch.ProgramFolderOf(project)
+                ?? (path is null ? "" : System.IO.Path.GetDirectoryName(path) ?? ""),
 
             Major: PreSectionInt(project, "MajorVer") ?? 1,
             Minor: PreSectionInt(project, "MinorVer") ?? 0,

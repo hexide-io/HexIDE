@@ -18,7 +18,7 @@ public class BasicProviderLanguagePackTests
         strings.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(RuntimeEnglishKeys());
         foreach (var key in new[] { "Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
                      "Str.ProjectRunner.NotRunByDesign",
-                     "Str.Standalone.DownloadedCodeRefused" })
+                     "Str.Standalone.DownloadedCodeRefused", "Str.MakeProject.FilesApart" })
             strings.GetProperty(key).GetString().Should().NotBeNullOrWhiteSpace();
     }
 

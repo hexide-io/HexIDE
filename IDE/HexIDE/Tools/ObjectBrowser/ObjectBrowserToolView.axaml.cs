@@ -40,6 +40,6 @@ public partial class ObjectBrowserToolView : UserControl
         if (DataContext is not ObjectBrowserToolViewModel vm) return;
         var text = vm.DescriptionSignature;
         if (!string.IsNullOrEmpty(text))
-            await (TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text) ?? Task.CompletedTask);
+            await ClipboardCopy.CopyAsync(this, text);
     }
 }

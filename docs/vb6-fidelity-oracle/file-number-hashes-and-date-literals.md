@@ -139,3 +139,73 @@ So the same invalid literal gets a different message in a directive and in code.
 
 HexIDE read `#10.30#` as 30 October and `#2 Jan.#` as 1 January 2002. It stopped with "Syntax error" for `Sept`, `Janu`, `Februar`,
 `#10:30 A#`, `#10:30 P#` and `#2/29#` ([#7986](https://github.com/hexide-io/HexIDE/issues/7986)).
+
+### Every shortened month, and two numbers that are a month and a year (2026-12-23, #7986, `/make`, native and p-code, SP6)
+
+**The question.** Which shortened month names does a literal take? And when are two numbers a day of this year, and when a year?
+
+**The probe.** One program for each literal, run in 2026. Both builds logged the same.
+
+- **Every shortening of a month's name from three letters up is that month,** in `#2 <month> 2003#`: `Janu`, `Janua`, `Januar`, `Febr`
+  to `Februar`, `Marc`, `Apri`, `Augu`, `Augus`, `Sept` to `Septembe`, `Octo` to `Octobe`, `Nove` to `Novembe`, `Dece` to `Decembe`.
+  `#2 Octob#` is 2 October of this year, and `#2 Janu 2003 10:30#` keeps its time.
+- **`#10.30.15#` is 10:30:15.**
+
+| Two numbers | Value |
+|---|---|
+| `#1/2#`, `#2/28#`, `#13/1#` | 2 January, 28 February and 13 January of this year |
+| `#2/29#`, `#29/2#` | **1 February 2029,** either way round |
+| `#2/30#`, `#2/32#` | 1 February 2030, 2032 |
+| `#13/29#`, `#2/29/2003#` | "Syntax error" |
+
+**So two numbers are a month and a day of this year when they can be, in either order.** Otherwise one is a month and the other a year.
+
+**Not measured:** `#2/29#` in a leap year.
+
+### No literal takes a weekday (2026-12-23, #7986, `/make`, native and p-code, SP6)
+
+**The question.** The section above refuses a shortened weekday and a wrong one. Is a right one accepted?
+
+**The probe.** `d = <literal>`, with `d As Date`, one program for each. Both builds logged the same.
+
+`#Tue, Jan 2, 2001#`, `#Tuesday, Jan 2, 2001#`, `#Tuesday, January 2, 2001#`, `#Tue Jan 2 2001#`, `#Jan 2, 2001 Tue#` and `#Mon, Jan 1, 2001#`
+are all "Syntax error", though each names its day rightly. HexIDE reads them as dates ([#7986](https://github.com/hexide-io/HexIDE/issues/7986)).
+
+### The whole rule, from 615 literals (2026-12-23, #7986, `/make`, native and p-code, SP6)
+
+**The question.** The sections above have a literal here and there. What is the rule behind them?
+
+**The probe.** 615 literals: every month in several lengths and places, times, mixed forms, and 220 made at random. One project held them
+all, and the lines VB6 refused were taken out one at a time. The current year was 2026. Both builds logged the same.
+
+A literal is a date, a time, or both with a blank between them, in either order.
+
+**A time** is an hour from 0 to 23, minutes, and seconds if there are any, with `:` or `.` between them. `A`, `P`, `AM` or `PM` may follow, with or
+without a blank. An hour alone needs one of those.
+
+| Time | Reads as | Time | Reads as |
+|---|---|---|---|
+| `#1.5#`, `#10.5.7#` | 01:05, 10:05:07 | `#10:30.15#`, `#10.30:15#` | 10:30:15 |
+| `#10P#`, `#10 a#` | 22:00, 10:00 | `#12 A#`, `#12 P#` | 00:00, 12:00 |
+| `#13 P#`, `#13:30 PM#` | 13:00, 13:30 | `#24:00#`, `#10.60#`, `#31.12#` | "Syntax error" |
+
+**A date** is two or three fields, with blanks, `/`, `,` or `-` between them. One may be a month: any three letters or more that start its
+name, in any case, with or without a dot. VB6 takes the first reading that gives a real date:
+
+| Fields | Tried in this order |
+|---|---|
+| a month's name and a number | that day this year; the number as a year, on the 1st |
+| a month's name and two numbers | day then year; year then day |
+| two numbers | month and day this year; day and month this year; month and year, on the 1st; year and month, on the 1st |
+| three numbers | month, day, year; year, month, day; day, month, year |
+
+| Date | Reads as | Date | Reads as |
+|---|---|---|---|
+| `#2 Jan#`, `#2-Feb#` | 2 January 2026, 2 February 2026 | `#Jan 45#`, `#Feb 30#` | 1 January 2045, 1 February 2030 |
+| `#2/29#`, `#31 Apr#` | 1 February 2029, 1 April 2031 | `#0/1#`, `#1/0#` | 1 January 2000 |
+| `#13/2/3#`, `#32/1/2#` | 3 February 2013, 2 January 2032 | `#13/1/2003#`, `#29/2/2004#` | 13 January 2003, 29 February 2004 |
+| `#1/100#`, `#2 Jan 100#` | 1 and 2 January of the year 100 | `#1.2.2003#`, `#2Jan2003#`, `#2 Jan.2003#` | "Syntax error" |
+
+- **A year below 100** is put in the century as `DateSerial` does: 45 is 2045 here, and 99 is 1999.
+- **The rule was written from the first 332.** The other 283 agreed with it, the random ones among them.
+- **`#2/29#` was run in 2026 only.** In a leap year it should be 29 February, which is reasoned.

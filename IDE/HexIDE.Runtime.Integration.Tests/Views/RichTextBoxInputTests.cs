@@ -281,6 +281,22 @@ public class RichTextBoxInputTests
     }
 
     [AvaloniaFact]
+    public async Task A_held_clipboard_stops_a_copy_and_a_paste_and_nothing_else()
+    {
+        // What Windows answers while another program holds the clipboard. Escaping, it ended the IDE (#8566).
+        var held = new COMException("OpenClipboard Failed (0x800401D0 (CLIPBRD_E_CANT_OPEN))", unchecked((int)0x800401D0));
+        var clipboard = Substitute.For<IClipboard>();
+        clipboard.SetDataAsync(Arg.Any<IAsyncDataTransfer>()).Returns(Task.FromException(held));
+        clipboard.TryGetDataAsync().Returns(Task.FromException<IAsyncDataTransfer?>(held));
+
+        await VBRichTextBox.CopyText(clipboard, "beta");
+        (await VBRichTextBox.ReadText(clipboard)).Should().BeNull();
+
+        await clipboard.Received(1).SetDataAsync(Arg.Any<IAsyncDataTransfer>());
+        await clipboard.Received(1).TryGetDataAsync();
+    }
+
+    [AvaloniaFact]
     public async Task Non_text_clipboard_formats_refuse_before_pasting_the_plain_fallback()
     {
         var (window, box, _) = Open("alpha beta gamma");

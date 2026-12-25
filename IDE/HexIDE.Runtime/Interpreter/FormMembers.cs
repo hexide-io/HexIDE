@@ -160,6 +160,9 @@ internal static class FormMembers
                 throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             throw new VBCompileErrorException(AssignToReadOnly);
         }
+        if (lateBound && !form.ClassDef.IsMdiForm)
+            value = VB6ControlMembers.LateBoundText(value,
+                name.ToUpperInvariant() is "CAPTION" or "TAG" or "FONTNAME" or "LINKTOPIC");
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm && name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
         {

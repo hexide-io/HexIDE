@@ -15,6 +15,7 @@ internal static class ControlDragIcon
     }
 
     private static readonly ConditionalWeakTable<Control, State> icons = new();
+    private static readonly ConditionalWeakTable<Control, State> mouseIcons = new();
 
     internal static void MarkSaved(Control control) => icons.GetOrCreateValue(control).Saved = true;
 
@@ -34,12 +35,27 @@ internal static class ControlDragIcon
         VBProps.RefuseIfRemoved(control);
         if (value.HeldAsVariant || value.Value is not PanelPicture picture)
             throw new NotImplementedException("This DragIcon assignment is not implemented (#6531)");
+        return TrySetPicture(control, icons, picture, emptyHandleMeasured: true);
+    }
 
+    internal static PanelPicture? Assigned(Control control, bool mouse) =>
+        (mouse ? mouseIcons : icons).TryGetValue(control, out var state) ? state.Picture : null;
+
+    internal static bool SetFromCallByName(Control control, bool mouse, Vb6Value value)
+    {
+        var picture = value == Vb6Value.Nothing ? new PanelPicture([]) : value.Value as PanelPicture;
+        if (picture is null || !TrySetPicture(control, mouse ? mouseIcons : icons, picture,
+                emptyHandleMeasured: control is VBPictureBox or VBImage))
+            throw new NotImplementedException("This CallByName icon assignment is not implemented (#7723)");
+        return true;
+    }
+
+    private static bool TrySetPicture(Control control, ConditionalWeakTable<Control, State> state, PanelPicture picture,
+        bool emptyHandleMeasured)
+    {
         // LoadPicture normalises a supported cursor to icon bytes. A bitmap or JPEG raises 380 before replacing
         // the old object (oracle PR #6578).
-        if (picture.FileBytes.Length == 0)
-            picture.EmptyHandleMeasured = true;
-        else
+        if (picture.FileBytes.Length != 0)
         {
             var kind = FrxImageHelper.DetectKind(picture.FileBytes);
             // Oracle PR #7009 measured the same refusal for a single-frame GIF without transparent pixels.
@@ -49,9 +65,11 @@ internal static class ControlDragIcon
             if (kind != FrxImageHelper.FrxBlobKind.Icon)
                 return false;
         }
+        else if (emptyHandleMeasured)
+            picture.EmptyHandleMeasured = true;
 
         picture.RequireDrawable();
-        icons.GetOrCreateValue(control).Picture = picture;
+        state.GetOrCreateValue(control).Picture = picture;
         return true;
     }
 }

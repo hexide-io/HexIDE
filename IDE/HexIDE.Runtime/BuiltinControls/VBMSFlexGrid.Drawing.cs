@@ -49,6 +49,17 @@ public sealed partial class VBMSFlexGrid
     private double FixedHeight => Enumerable.Range(0, Model.FixedRows).Sum(RowSize);
     private double FixedWidth => Enumerable.Range(0, Model.FixedCols).Sum(ColSize);
 
+    /// <summary>
+    /// Whether this many rows or columns take more than the room there is. It adds no more of them than that takes, since a form file can
+    /// ask for any number.
+    /// </summary>
+    internal static bool Overflow(int count, Func<int, double> size, double room)
+    {
+        var used = 0.0;
+        for (var i = 0; i < count && used <= room; i++) used += size(i);
+        return used > room;
+    }
+
     private static int LastPage(int count, int fixedCount, double room, Func<int, double> size)
     {
         var first = count - 1;
@@ -128,15 +139,13 @@ public sealed partial class VBMSFlexGrid
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var width = Enumerable.Range(0, Model.Cols).Sum(ColSize);
-        var height = Enumerable.Range(0, Model.Rows).Sum(RowSize);
         var bars = Model.Appearance["scrollbars"];
         var v = false;
         var h = false;
         for (var i = 0; i < 3; i++)
         {
-            v = (bars & 2) != 0 && height > finalSize.Height - (h ? BarSize : 0);
-            h = (bars & 1) != 0 && width > finalSize.Width - (v ? BarSize : 0);
+            v = (bars & 2) != 0 && Overflow(Model.Rows, RowSize, finalSize.Height - (h ? BarSize : 0));
+            h = (bars & 1) != 0 && Overflow(Model.Cols, ColSize, finalSize.Width - (v ? BarSize : 0));
         }
         viewport = new Size(Math.Max(0, finalSize.Width - (v ? BarSize : 0)), Math.Max(0, finalSize.Height - (h ? BarSize : 0)));
         vertical.Visibility = v ? ScrollBarVisibility.Visible : ScrollBarVisibility.Hidden;

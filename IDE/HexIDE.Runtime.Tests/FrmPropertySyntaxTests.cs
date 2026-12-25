@@ -403,7 +403,7 @@ public class FrmPropertySyntaxTests
     public void A_comment_line_with_an_equals_sign_is_not_a_property(string line)
     {
         var sink = new Sink();
-        var form = Load(Source(Label("      " + line) + "\r\n" + Font("\"Arial\"", "         " + line + "\r\n")
+        var form = Load(Source(Label("      " + line) + "\r\n" + Font("\"Arial\"", "         " + line + "\r\n").Replace("Label1", "Label2")
             + "\r\n" + Tab("            " + line)), sink)!;
         form.Components[1].UnknownRawProperties.Should().BeEmpty();
         form.Components[2].GetPropertyOrDefault(VBProperties.FontProperty).FontFamilyName.Should().Be("Arial");

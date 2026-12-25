@@ -87,8 +87,8 @@ keep a private copy of unsaved work every five seconds, and the next start offer
 **It is not a compiler.** The built-in interpreter covers a subset of the language — enough to run
 simple projects and demos, not enough to run a real application. **File → Make** writes a program
 that runs on that same interpreter (see [Making a program](#making-a-program)), so it runs what the
-interpreter runs and no more. A native `.exe` comes from **File → Make with VB6**, which hands the
-project to an installed copy of VB6 and is therefore Windows-only.
+interpreter runs and no more. A native `.exe` comes from **File → Make With → VB6 compiler**, which
+hands the project to an installed copy of VB6 and is therefore Windows-only.
 
 None of this is permanent. It is where a from-scratch reimplementation of a 1998 file format
 honestly sits today, and the gap is tracked file-by-file in
@@ -119,7 +119,7 @@ No language gets special treatment in the IDE itself. See **[PHILOSOPHY.md](PHIL
 - 💡 **IntelliSense** — keyword and declared-name completion as you type
 - 📐 **Code folding** — Sub, Function, Property, If, For, Do, While, With, Select Case, Enum, Type and `#If` blocks
 - 🔍 **Find & Replace** — modeless, with regex, whole word, match case, and scope options
-- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, with format-on-save
+- 🖌️ **Format code (Shift+Alt+F)** — keyword casing + auto-indentation, on a save too if you turn on Format on Save
 - ⌨️ **Auto-close blocks** — type `Sub Foo()`, press Enter, and `End Sub` appears
 - 🔤 **Keyword case-correction** — `public sub` becomes `Public Sub` on Enter
 - ⚙️ **Tools ▸ Options** — persistent editor, grid, and environment settings
@@ -185,6 +185,18 @@ The installer and portable builds are unsigned; SmartScreen shows a warning: Mor
 **macOS:** the builds aren't notarised, so the first time you open `HexIDE.app` macOS says it can't verify it. Choose
 Done, then System Settings → Privacy & Security → Open Anyway, and confirm with an administrator's password.
 
+### Guides
+
+| To | Read |
+|---|---|
+| get unsaved work back after a crash | [Recovering unsaved work](docs/crash-recovery.md) |
+| see what HexIDE asks before it runs code that came from elsewhere | [Code from outside this computer](docs/untrusted-code.md) |
+| set up AI Chat, with a service or a model on your own computer | [Setting up AI Chat](docs/ai-chat.md) |
+| add, switch off or remove an add-in | [Using add-ins](docs/addins.md) |
+| use a language server for another language, or your own for VB6 | [Attaching a language server](docs/language-servers.md) |
+| start HexIDE with options, or on settings of its own | [Command line](docs/command-line.md) |
+| look up which statements, functions and objects run | [What HexIDE runs](docs/MISSING_LANGUAGE.md) |
+
 ### Build requirements
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
@@ -213,6 +225,18 @@ cd ../LspServer && dotnet test --project HexIDE.VbLspServer.Tests/HexIDE.VbLspSe
 HexIDE's standalone runner, one self-contained file, renamed and placed beside your project's archive. Make needs that
 runner.
 
+**Copy the two files together.** Making `Book.exe` writes `Book.exe` and `Book.dll`, side by side, and the program won't
+start with only the `.exe`. Keep their names, too: a renamed program doesn't start, even if you rename both files
+([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). In VB6 the `.exe` was enough, and could have any name. A program
+made with VB6's own compiler is still a single `.exe`.
+
+**The program carries your source.** `Book.dll` is a zip archive of your forms and modules, as text. Anybody you give the
+program to can open it and read them, so don't put passwords or keys in the code. A program made with VB6's own compiler
+holds no source, though the text in its strings can still be read. To use that one, choose it under **File → Make Uses**; it
+needs VB6 on your computer.
+
+**Make needs the runner:**
+
 - **A download from Releases** already has it, in the `standalone` folder beside the IDE.
 - **A build from source** doesn't. Publish the runner into a `standalone` folder beside the IDE you run. For the IDE
   that `dotnet run --project HexIDE.Desktop/` starts, from `IDE/`:
@@ -228,6 +252,17 @@ If Make still says the runtime is missing, its message names the folder it looke
 
 Programs made with v0.2.0 don't start, because that release's runner wasn't a single file
 ([#1971](https://github.com/hexide-io/HexIDE/issues/1971)). Make them again with v0.3.0 or later.
+
+**What people see at the first start.** A made program isn't signed, so Windows and macOS stop one that was downloaded or
+came by e-mail. Go past that box only if you know who the program came from:
+
+- **On Windows** a box says "Windows protected your PC". Choose **More info**, then **Run anyway**. If the program came in a
+  zip file, choose **Extract all** first, because it needs both of its files.
+- **On a Mac** a box says that the program was "Not Opened", because Apple couldn't verify it. Choose **Done**, then allow it as
+  [HexIDE itself](#download-and-run) is allowed. The program opens together with a Terminal window, and closing that window ends
+  the program.
+
+The first start takes longer than later ones, and nothing shows on the screen meanwhile.
 
 ### Open in Visual Studio
 
@@ -265,7 +300,7 @@ any change to the IDE.
 
 Under the hood, **`HexIDE.Core`** is a zero-dependency abstraction layer with no Avalonia
 imports; **Pure.DI** provides source-generated, AOT-safe dependency injection; and theming is
-driven by switchable theme packs (Classic, a Win98 style, ships with Dark and Abyss).
+driven by switchable theme packs: Classic, Classic 2000, Classic 95, Dark, Abyss, and two with high contrast.
 
 The server currently handles: `initialize`, `didOpen`/`didChange`/`didClose`, `hover`,
 `completion`, `signatureHelp`, `definition`, `documentHighlight`, `documentSymbol`,

@@ -55,3 +55,24 @@ through `Object`, a member the control doesn't expose raises 438. An ordinary cl
 
 **Not measured:** a Friend member called from another project; a Private member of a form or a UserControl called
 through its own name; `Set` and `Let` through a Private `Property Let` or `Set`.
+
+### A member the class doesn't have, and its Private variable (2026-12-23, #7910, `/make`, native and p-code, SP6)
+
+**The question.** The rows above are of members that exist. What of one that doesn't, or a Private variable?
+
+**The probe.** `o` is an `Object` and `v` a Variant, each holding a `Holder` with a Public `G`, a Private variable and a Private
+Const, under `On Error Resume Next`. Both builds logged the same.
+
+| Statement | Err |
+|---|---|
+| `x = o.Foo`, `x = o.Foo(1)`, `Set x = o.Foo` | 438 |
+| `o.Foo = 1`, `o.Foo(1) = 2`, `Set o.Foo = c` | 438 |
+| `o.Foo`, `Call o.Foo` | 438 |
+| `x = v.Foo`, `v.Foo = 1`, `v.Foo` | 438 |
+| `x = .Foo` and `.Foo = 1`, inside `With o` | 438 |
+| `x = o.Hidden`, `o.Hidden = 5`, `x = v.Hidden`: a Private variable | 438, and it keeps its value |
+| `x = o.HiddenConst`: a Private Const | 438 |
+| `x = o.G` | 0 |
+
+Each is "Object doesn't support this property or method". So late-bound, a member that's Private and one that isn't there are the
+same.

@@ -14,6 +14,9 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// <summary>SSTab runtime pages and tab strip (#1090).</summary>
 public sealed class VBSSTab : Decorator, IVBContainerControl
 {
+    /// <summary>The most tabs it takes: 380 for one more.</summary>
+    internal const int MostTabs = 99;
+
     private SSTabPages? pages;
     private readonly List<string> captions = ["Tab 0", "Tab 1", "Tab 2"];
     private readonly List<bool> enabled = [true, true, true];
@@ -105,6 +108,9 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
         var command = Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers;
         if (!IsFocused)
         {
+            // #2325: Ctrl+Tab reaches a TextBox on the page without changing the selected tab.
+            if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Control && e.Source is VBTextBox)
+                return;
             if ((e.Key == Key.Tab && (e.KeyModifiers == command || e.KeyModifiers == (command | KeyModifiers.Shift)))
                 || (e.Key == Key.PageDown && e.KeyModifiers == command))
                 e.Handled = true;

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using HexIDE.Addins;
 
 namespace HexIDE.AIChat.Views;
@@ -15,7 +16,8 @@ public partial class ChatView : UserControl, IToolWindowMinimumWidth
         _vm = new ChatViewModel(host, settingsDir);
         DataContext = _vm;
         AttachedToVisualTree += (_, _) => _vm.ReloadSettings();
-        _vm.Messages.CollectionChanged += (_, _) => ScrollToBottom();
+        // Once the new line has its height: scrolling at once stops above it, and a question would be out of sight (#8342).
+        _vm.Messages.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(ScrollToBottom, DispatcherPriority.Loaded);
     }
 
     public double MeasureMinimumUsableWidth()
@@ -44,7 +46,7 @@ public partial class ChatView : UserControl, IToolWindowMinimumWidth
     private void OnStopClicked(object? sender, RoutedEventArgs e) => _vm?.Stop();
 
     private void OnNewChatClicked(object? sender, RoutedEventArgs e) =>
-        _vm?.NewChat();
+        _vm?.NewChatAsync().ConfigureAwait(false);
 
     private void OnApplyClicked(object? sender, RoutedEventArgs e)
     {

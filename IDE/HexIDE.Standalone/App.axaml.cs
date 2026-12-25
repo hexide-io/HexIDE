@@ -34,6 +34,24 @@ public partial class App : Application
         return pack.RootElement.GetProperty("strings").GetProperty(key).GetString()!;
     }
 
+    /// <summary>The window that says why a program didn't start, named for the program, as its own message boxes are (#8319).</summary>
+    public static Window StartErrorWindow(string error, string? program)
+    {
+        var box = new MessageBox { Text = error, Icon = MessageBoxIcon.Error, Buttons = MessageBoxButtons.Ok };
+        var name = program is null ? "" : Program.ShownName(program);
+        var window = new Window
+        {
+            // Only .exe comes off: a program made elsewhere has no extension, and its name can hold a dot.
+            Title = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name,
+            Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico"))),
+            Content = box,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false
+        };
+        box.AcceptRequest += _ => window.Close();
+        return window;
+    }
+
     private static Task ShowFatalError(Window window)
     {
         var closed = new TaskCompletionSource();
@@ -65,6 +83,8 @@ public partial class App : Application
                         CommandLine = Program.CommandLine
                     };
                     desktop.Exit += (_, _) => runner.Dispose();
+                    // Windows shutting down or signing out, and Quit on a Mac. Shutdown(0) below doesn't raise it.
+                    desktop.ShutdownRequested += (_, e) => e.Cancel |= !runner.MayEndNow();
                     run = runner.Run(default);
                     run.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
                     {
@@ -81,21 +101,7 @@ public partial class App : Application
             }
             if (run is null)
             {
-                var window = new Window()
-                {
-                    SizeToContent = SizeToContent.WidthAndHeight,
-                    CanResize = false
-                };
-                var msgBox = new MessageBox()
-                {
-                    Text = Program.Error ?? "Unknown error",
-                    Icon = MessageBoxIcon.Error,
-                    Buttons = MessageBoxButtons.Ok
-                };
-                window.Content = msgBox;
-                desktop.MainWindow = window;
-                window.Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));
-                msgBox.AcceptRequest += _ => window.Close();
+                desktop.MainWindow = StartErrorWindow(Program.Error ?? "Unknown error", Environment.ProcessPath);
             }
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)

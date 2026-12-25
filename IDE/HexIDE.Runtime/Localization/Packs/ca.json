@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "La generació de programes no està admesa en aquest sistema operatiu. Utilitzeu HexIDE al Windows, macOS o Linux.",
     "Str.MakeProject.RuntimeNotFound": "Per generar un programa, compileu primer l'entorn d'execució autònom. HexIDE ha cercat a {0} i no hi ha trobat {1}. L'apartat «Making a program» del README explica com fer-ho.",
     "Str.MakeProject.ProgramIsArchive": "No es pot generar {0}: el projecte del programa es desa al seu costat amb l'extensió .dll, i el nom del programa ja acaba en .dll. Trieu un nom amb una altra extensió, com ara .exe.",
+    "Str.MakeProject.FilesApart": "{0} no es pot iniciar perquè {1} no és al seu costat. Manteniu junts els dos fitxers del programa, amb els noms amb què es van generar.",
     "Str.MakeProject.Failed": "No s'ha generat el programa. S'ha produït un error:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Executor d'HexIDE",
     "Str.ProjectLoad.ModuleFailed": "No s'ha pogut carregar el mòdul {0}: {1}",

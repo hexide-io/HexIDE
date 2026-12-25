@@ -559,7 +559,7 @@ public class VBListBox : ListBox
             item.Height = MeasuredRowHeight(height);
             item.ClearValue(PaddingProperty);
             var padding = item.Padding;
-            item.Padding = RuntimeRowPadding(new Thickness(padding.Left, 0, padding.Right, 0));
+            item.Padding = RuntimeRowPadding(new Thickness(padding.Left, ListBoxRowHeights.LineTop(this, item.Height, top: 0), padding.Right, 0));
         }
         else
         {
@@ -661,6 +661,22 @@ public class VBListBox : ListBox
         UpdateLayout();
         if (TopIndex != before)
             this.ExecuteSub(ListBoxComponentClass.ScrollEvent);
+    }
+
+    // A list that reads its folder again stays at the same row number, whatever is there now, or goes to the top when it has no such row.
+    // It raises no Scroll (measured, #8259).
+    protected void KeepTopRow(Action change)
+    {
+        var top = TopIndexNow() ?? 0;
+        change();
+        if (top == 0 || ItemCount == 0)
+            return;
+        scrollIntoViewOnLayout = false;
+        EnsureTopIndexLayout();
+        if (RowHeight() <= 0)
+            return;
+        ScrollToLine(LineOf(top < ItemCount ? top : 0));
+        UpdateLayout();
     }
 
     /// <summary>The form's MultiSelect, which VB6 sets at design time only.</summary>

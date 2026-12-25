@@ -504,10 +504,14 @@ public class DesignerRootPropertiesTests
         });
     }
 
+    // The client grows by whole units wherever the pointer stops, so what's saved is a multiple of 15 twips, as VB6's is (#8376).
     [AvaloniaTheory]
-    [InlineData(1)]
-    [InlineData(1.5)]
-    public void Dragging_the_frames_handle_with_a_long_caption_moves_the_frame_and_resizes_its_client(double scaling)
+    [InlineData(1, 40, 20, 40, 20)]
+    [InlineData(1.25, 51, 26, 41, 21)]
+    [InlineData(1.5, 61, 31, 41, 21)]
+    [InlineData(1.75, 71, 36, 41, 21)]
+    public void Dragging_the_frames_handle_with_a_long_caption_moves_the_frame_and_resizes_its_client(double scaling,
+        int devicePixelsAcross, int devicePixelsDown, int across, int down)
     {
         using var designer = OpenCaptionForm(2, showIcon: true);
         designer.Form.Instance.SetProperty(VBProperties.CaptionProperty, LongCaption);
@@ -522,22 +526,25 @@ public class DesignerRootPropertiesTests
             var handle = adorner.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_BottomRight");
             var center = handle.Bounds.Size / 2;
             var start = handle.TranslatePoint(new Point(center.Width, center.Height), window)!.Value;
-            var growth = new Size(40, 20);
-            var end = start + new Vector(growth.Width, growth.Height);
-            // At 150%, the drag starts from bounds rounded to a device pixel.
-            var expectedFrame = frame.Bounds.Size + growth;
-            var expectedClient = client.Bounds.Size + growth;
+            var end = start + new Vector(devicePixelsAcross / scaling, devicePixelsDown / scaling);
+            var expected = new Size(designer.Form.Width + across, designer.Form.Height + down);
+            var expectedFrame = frame.Bounds.Size + new Size(across, down);
+            var tolerance = 1 / scaling + 0.01;
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
             window.MouseUp(end, MouseButton.Left);
             window.UpdateLayout();
 
             using var assertions = new AssertionScope();
-            designer.Form.Width.Should().BeApproximately(expectedClient.Width, 0.01);
-            designer.Form.Height.Should().BeApproximately(expectedClient.Height, 0.01);
-            client.Bounds.Size.Should().Be(expectedClient);
-            frame.Bounds.Size.Should().Be(expectedFrame);
-            handle.TranslatePoint(new Point(center.Width, center.Height), window).Should().Be(end);
+            new Size(designer.Form.Width, designer.Form.Height).Should().Be(expected);
+            // What's drawn is rounded to a device pixel.
+            client.Bounds.Width.Should().BeApproximately(expected.Width, tolerance);
+            client.Bounds.Height.Should().BeApproximately(expected.Height, tolerance);
+            frame.Bounds.Width.Should().BeApproximately(expectedFrame.Width, tolerance);
+            frame.Bounds.Height.Should().BeApproximately(expectedFrame.Height, tolerance);
+            var handleNow = handle.TranslatePoint(new Point(center.Width, center.Height), window)!.Value;
+            handleNow.X.Should().BeApproximately(end.X, 1);
+            handleNow.Y.Should().BeApproximately(end.Y, 1);
         });
     }
 

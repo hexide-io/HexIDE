@@ -74,6 +74,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Infrastructure/Vb6Types.cs` | split |
 | `Infrastructure/WaylandStartupTests.cs` | split |
 | `Infrastructure/WorkingCopyReplyTests.cs` | split |
+| `Localization/QuestionBoxWordsTests.cs` | split |
 | `LspClient/BundledServerOverlayCompositionTests.cs` | split |
 | `LspClient/BundledServerRespectsTheIdesRegionsTests.cs` | split |
 | `LspClient/LspClientRegistryTests.cs` | split |
@@ -86,6 +87,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/AddExistingFileTests.cs` | split |
 | `Projects/AddProjectGroupTests.cs` | split |
 | `Projects/ArchiveProjectOpenTests.cs` | split |
+| `Projects/ChangedMemberSaveTests.cs` | split |
 | `Projects/ClassModuleSaveFidelityTests.cs` | split |
 | `Projects/CompanionBinaryPreservationTests.cs` | split |
 | `Projects/CompanionTextReadTests.cs` | split |
@@ -99,6 +101,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/DuplicateProjectOpenTests.cs` | split |
 | `Projects/ExternalFormChangeTests.cs` | split |
 | `Projects/ExternalProjectChangeTests.cs` | split |
+| `Projects/FailedSaveTests.cs` | split |
+| `Projects/FileComesBackTests.cs` | split |
 | `Projects/FormFontSaveTests.cs` | split |
 | `Projects/FormNestingSaveTests.cs` | split |
 | `Projects/GroupProjectReachTests.cs` | split |
@@ -127,6 +131,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/OfficeProjectBrowsingTests.cs` | split |
 | `Projects/OuterLineFormSaveTests.cs` | split |
 | `Projects/OwnFileLinkSaveTests.cs` | split |
+| `Projects/PackagedProjectFileTests.cs` | split |
 | `Projects/PostLoadMemberExistsTests.cs` | split |
 | `Projects/ProgramPlaceTests.cs` | split |
 | `Projects/ProjectFileEditingTests.cs` | split |
@@ -141,12 +146,14 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/SaveOutsideFolderTests.cs` | split |
 | `Projects/SaveRecordsTheHeaderTests.cs` | split |
 | `Projects/SaveReplacementTests.cs` | split |
+| `Projects/SavedDesignerReloadTests.cs` | split |
 | `Projects/SharedFileSaveTests.cs` | split |
 | `Projects/SharedFileWindowTests.cs` | split |
 | `Projects/SourceEncodingPersistenceTests.cs` | split |
 | `Projects/SubMainStartupObjectTests.cs` | split |
 | `Projects/TestMakers.cs` | split |
 | `Projects/UnchangedProjectMemberSaveTests.cs` | split |
+| `Projects/UnclosedDesignerTests.cs` | split |
 | `Projects/UnfaithfulSaveGateTests.cs` | split |
 | `Projects/UnsavedChangesPromptTests.cs` | split |
 | `Projects/UnsavedMemberRefusalTests.cs` | split |
@@ -166,6 +173,7 @@ A test that reaches the provider only at run time, through the application's com
 | `TestHelpers.cs` | provider |
 | `TestRunners.cs` | split |
 | `ViewModels/ActiveXEventStubTests.cs` | split |
+| `ViewModels/CarriedFileCloseTests.cs` | split |
 | `ViewModels/CodeEditorViewModelTests.cs` | split |
 | `ViewModels/CodeWindowHoldsTheFileTests.cs` | split |
 | `ViewModels/ComponentClassNameTests.cs` | split |

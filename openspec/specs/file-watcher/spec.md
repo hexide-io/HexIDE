@@ -20,6 +20,10 @@ anything other than the IDE itself, whether or not the file is open in a tab.
 - **WHEN** the changed file is loaded but has no open tab
 - **THEN** it is detected in the same way as an open one
 
+#### Scenario: A program that saves by renaming
+- **WHEN** another program saves a loaded file by renaming the old one away and putting a new one in its place
+- **THEN** it is detected as a change to that file, whether or not a program is running (#8538)
+
 Restricting detection to open tabs would leave the dangerous case uncovered. A branch switch rewrites files
 the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
 until a save destroys the change.
@@ -96,6 +100,13 @@ SHALL present the conflict and let the developer choose to take the disk version
 - **THEN** the model's unsaved changes still make it a conflict, even though the editor and model now agree
 - **AND** after saving those edits, a subsequent external change is adopted silently if there are no further edits
 
+#### Scenario: A form saved from the designer
+- **WHEN** a form, UserControl or property page was edited in the designer and saved, and its file changes externally
+- **THEN** the change is adopted silently, although the designer can still undo the saved edit
+- **AND** an edit, an Undo or a Redo that leaves the designer different from what was saved makes it a conflict
+- **AND** it stays a conflict while an edit can be half done, with a dialog open, a property's text typed and not entered,
+  or a control being dragged
+
 #### Scenario: Keeping local edits
 - **WHEN** the developer chooses to keep their edits
 - **THEN** the disk content is not applied, and the same change does not prompt again
@@ -125,6 +136,17 @@ comparing against the bytes on disk.
 #### Scenario: A file edited in the IDE
 - **WHEN** an externally changed file has been edited in the IDE
 - **THEN** it is treated as a conflict
+
+#### Scenario: An edited file that goes away and comes back
+- **GIVEN** a form or module with an unsaved edit, open or not
+- **WHEN** its file is deleted, and later comes back, as when a git branch without it is checked out and left again (#8607)
+- **THEN** it is treated as a conflict, even where the file holds what it held before
+- **AND** the edit and its crash backup stay until the developer has answered
+
+#### Scenario: An unedited file that goes away and comes back changed
+- **GIVEN** a form or module with nothing unsaved, open or not
+- **WHEN** its file is deleted, and later comes back with other contents
+- **THEN** it is read again without a question
 
 This is what keeps the feature honest about a format the IDE cannot round-trip perfectly. Comparing a fresh
 render against the disk bytes conflates two different questions — "did the developer change something?" and

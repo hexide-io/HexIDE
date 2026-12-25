@@ -228,4 +228,19 @@ public class SavedListDesignerPictureTests
             for (var row = 0; row < 3; row++) Dark(picture, 22 + row * 13, 35 + row * 13).Should().BeGreaterThan(0, $"combo row {row} holds text");
         }, scaling);
     }
+
+    // #5132 keeps the designer's saved order for a sorted Simple ComboBox as well.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void A_sorted_simple_combos_preview_keeps_saved_order(double scaling)
+    {
+        var instance = List(true, "b", "a", "c");
+        instance.UnknownRawProperties.Add(new ComponentInstance.UnknownRawProperty("Sorted", ["Sorted = -1"]));
+        Draw(instance, 81, (picture, visual) =>
+        {
+            ((VBComboBox)visual).Items.Cast<string>().Should().Equal("b", "a", "c");
+            for (var row = 0; row < 3; row++) Dark(picture, 22 + row * 13, 35 + row * 13).Should().BeGreaterThan(0);
+        }, scaling);
+    }
 }

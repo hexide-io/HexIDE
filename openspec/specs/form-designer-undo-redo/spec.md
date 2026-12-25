@@ -27,6 +27,12 @@ be repeatable in the forward direction. A save after an undo SHALL write the for
 - **THEN** the control is gone from the container in the saved file as well as on the canvas, and its name is free
 - **AND** redo puts it back at its place among the container's others, holding what it held
 
+#### Scenario: Undoing the first value a property is given
+
+- **WHEN** nothing has set a control's Tag, the user types one, and undoes it
+- **THEN** the Tag is not set again, rather than set to its default, and the form saves as it did before the change
+- **AND** the same holds for every property the Properties window offers, and for what the designer changed along with it
+
 #### Scenario: Undoing a bulk arrangement
 - **WHEN** an alignment or spacing command is applied to several controls and undo is invoked
 - **THEN** every affected control returns to where it was
@@ -146,6 +152,12 @@ is both surprising and destructive.
 #### Scenario: Undoing with the designer focused
 - **WHEN** the designer has focus and undo is invoked
 - **THEN** the last designer operation is reversed and the code is untouched
+
+#### Scenario: Undoing straight after deleting a control
+- **GIVEN** a control on the form has the keyboard focus
+- **WHEN** the developer deletes or cuts it, or undoes or redoes a step that takes it off the form
+- **THEN** the form takes the focus, so the next Undo, Redo, Paste or key press acts on the designer
+- **AND** focus that was elsewhere, such as in the Properties window or a code window, stays there
 
 #### Scenario: Undoing with the code editor focused
 - **WHEN** the code editor has focus and undo is invoked

@@ -950,6 +950,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     $"{(ownerModule is not null ? "UserControl" : "Form")} '{document.Name}' {ProjectWriteSafety.PickerRefusal(document)}");
 
             var before = control.GetBoxedPropertyOrDefault(propClass);
+            var held = control.GetBoxedPropertyOrUnset(propClass);
             // A renamed element leaves its array, keeping its Index, so the reply says so and how it joins back (#1276).
             var leaves = propClass == VBProperties.NameProperty && PropertyText.ArrayIndexOf(control) is { } leaving
                 ? (Index: leaving, Others: PropertyText.Named(components, (string)before!).Count - 1)
@@ -983,7 +984,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
             // With what VB6's designer changes along with it, applied with a designer open or not (#1428).
             var consequences = designerVm is not null
-                ? designerVm.PushSetPropertyCommand(control, propClass, before, parsed)
+                ? designerVm.PushSetPropertyCommand(control, propClass, held, parsed)
                 : !Equals(before, parsed) || DesignerClassCalls.IsFormLeftOrTop(control, propClass)
                     ? control.BaseClass.ApplyDesignerConsequences(control, propClass)
                     : [];
@@ -3418,6 +3419,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 foreach (var module in project.Modules)
                     if (ctx.ProjectService.HasUnsavedChanges(module))
                         documents.Add($"{project.Name}/{module.Name}");
+                // A carried file's edit is only in its editor (#8285).
+                foreach (var carried in ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>())
+                    if (carried is { IsDirty: true, RelatedDocument: { } document } && document.Owner == project)
+                        documents.Add($"{project.Name}/{document.Name}");
             }
             // A twinBASIC source edited in its container is a document too (#5143); the VB6 projects above don't hold it.
             foreach (var archive in ctx.DocumentDockService.OpenDocuments.OfType<ArchiveDocumentViewModel>())

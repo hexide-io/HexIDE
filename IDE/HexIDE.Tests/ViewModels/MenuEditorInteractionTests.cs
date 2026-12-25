@@ -169,6 +169,50 @@ public class MenuEditorInteractionTests
         editor.Model.SelectedMenu.Should().BeSameAs(editor.Model.FlatMenu[1]);
     }
 
+    // VB6 SP6 puts the caret at the start of Caption after Next, by Enter, a click or Alt+N (#8287).
+    [AvaloniaTheory]
+    [InlineData("Enter")]
+    [InlineData("click")]
+    [InlineData("Alt+N")]
+    public void After_Next_what_is_typed_is_the_next_items_caption(string how)
+    {
+        using var editor = new Editor();
+        editor.Window.KeyTextInput("&File");
+        editor.Window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        editor.Window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        editor.Window.KeyTextInput("mnuFile");
+        Next();
+        editor.Window.KeyTextInput("&Clear");
+
+        editor.Model.FlatMenu.Take(2).Select(item => (item.Caption, item.Name)).Should().Equal(("&File", "mnuFile"), ("&Clear", ""));
+
+        SelectRow(editor, 0);
+        editor.Field<TextBox>("NameField").Focus();
+        Next();
+        editor.Field<TextBox>("CaptionField").IsFocused.Should().BeTrue();
+        editor.Field<TextBox>("CaptionField").Text.Should().Be("&Clear");
+        editor.Field<TextBox>("CaptionField").CaretIndex.Should().Be(0, "VB6's caret is at the start of a caption that's already there");
+
+        void Next()
+        {
+            if (how == "click")
+                Click(editor, editor.Field<Button>("NextButton"));
+            else if (how == "Enter")
+            {
+                editor.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+                editor.Window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            }
+            else
+            {
+                editor.Window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.None, null);
+                editor.Window.KeyPress(Key.N, RawInputModifiers.Alt, PhysicalKey.None, "n");
+                editor.Window.KeyRelease(Key.N, RawInputModifiers.Alt, PhysicalKey.None, null);
+                editor.Window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.None, null);
+            }
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static void SelectRow(Editor editor, int index)
     {
         editor.Window.UpdateLayout();
@@ -336,8 +380,8 @@ public class MenuEditorInteractionTests
         editor.Window.KeyPress(key, RawInputModifiers.Alt, PhysicalKey.None, key.ToString().ToLowerInvariant());
         editor.Window.KeyRelease(key, RawInputModifiers.Alt, PhysicalKey.None, null);
         editor.Window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.None, null);
-        // Insert intentionally returns the caret to Caption, just as opening the editor does.
-        editor.Field<Control>(field == "InsertButton" ? "CaptionField" : field).IsFocused.Should().BeTrue();
+        // Next gives the focus to Caption, as VB6 does (#8287). Insert does too, on purpose, where VB6 leaves it where it was.
+        editor.Field<Control>(field is "NextButton" or "InsertButton" ? "CaptionField" : field).IsFocused.Should().BeTrue();
     }
 
     [AvaloniaFact]

@@ -277,13 +277,13 @@ public class BitwiseOperatorTests : BaseVBTestFixture
     // #5914: overflow is reported separately from text that cannot be parsed as a number.
     [Theory]
     [InlineData("\"3000000000\" And 1", "6")]
-    [InlineData("\"$3\" And 7", "13")]
+    [InlineData("\"$3\" And 7", "13", "en-GB")]   // the settings' own symbol makes a number (#8231)
     [InlineData("\"True\" And 7", "13")]
     [InlineData("\"12/31/1999\" And 7", "13")]
     [InlineData("\"\" And Null", "13")]
-    public async Task InvalidNumericTextReportsTheMeasuredError(string expression, string expected)
+    public async Task InvalidNumericTextReportsTheMeasuredError(string expression, string expected, string culture = "en-US")
     {
-        using var locale = VbLocale.Use(new CultureInfo("en-US", false));
+        using var locale = VbLocale.Use(new CultureInfo(culture, false));
         await Run($"""
             Dim result As Variant
             On Error Resume Next
