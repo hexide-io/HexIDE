@@ -2474,13 +2474,13 @@ public partial class ProjectService : IProjectService
     {
         make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
         // Named only where Make with VB6 is offered: a toolchain that can start what it made, installed here (#6812).
-        if (contributed.Toolchains.StartingToolchainFor(project) is null)
+        if (contributed.Toolchains.StartingToolchainFor(project) is not { } toolchain)
             return windowManager.MessageBox(
                 string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
                 icon: MessageBoxIcon.Information);
 
-        var caption = string.Format(localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
-        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, caption),
+        var menuPath = ToolchainMenuHeaders.MakeWithPath(contributed.Toolchains, project, toolchain, localization);
+        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, menuPath),
             icon: MessageBoxIcon.Information);
     }
 

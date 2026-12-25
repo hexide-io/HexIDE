@@ -526,9 +526,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
         if (makesNoProgram)
         {
-            var caption = string.Format(_localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
+            var menuPath = ToolchainMenuHeaders.MakeWithPath(toolchains, project, selected ?? toolchains.StartingToolchainFor(project), _localization);
             await windowManager.MessageBox(
-                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name, caption),
+                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name, menuPath),
                 _localization.GetString("Str.Vb6Toolchain.RunFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             return MakeAndStartOutcome.Accepted;
         }
