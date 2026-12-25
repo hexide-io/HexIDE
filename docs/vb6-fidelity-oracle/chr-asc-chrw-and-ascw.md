@@ -142,7 +142,71 @@ Built with `/make` on vb6.exe SP6 as native code and as p-code, the two logged t
 **Overturned:** the documentation's double-byte `Chr` assumes a double-byte system, and doesn't say that the user locale matters as well. A program on a Japanese code page with a Western user locale gets the single-byte `Chr` and the double-byte `Asc`.
 
 **Not measured:**
-- code pages 936, 949 and 950;
 - a Japanese user locale on code page 1252;
 - `ChrB` and `AscB` of double-byte strings beyond the rows above;
 - what HexIDE's `--ansi-code-page 932` should take as the user locale.
+
+### Chr and Asc under code pages 936, 949 and 950 (2026-12-25, SP6)
+
+**The question.** The section above left code pages 936, 949 and 950.
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6). The two builds logged the same lines. For each code page the system locale, the user's locale and
+the user's keyboard were set to that language and Windows was restarted. The program itself logged `GetACP`,
+`GetUserDefaultLCID` and `GetKeyboardLayout`:
+
+| Windows set to | Code page | User locale | Keyboard layout |
+|---|---|---|---|
+| Japanese | 932 | &H411 | &H4110411 |
+| Chinese, PRC | 936 | &H804 | &H8040804 |
+| Korean | 949 | &H412 | &H4120412 |
+| Chinese, Taiwan | 950 | &H404 | &H4040404 |
+
+Results were logged as `AscW` codes. Code page 932 was asked again beside the others, and gave the section above's answers.
+
+| Expression | 932 | 936 | 949 | 950 |
+|---|---|---|---|---|
+| `Chr(128)`, &H80 | U+0080 | `€` | U+0080 | U+0080 |
+| `Chr(129)`, &H81 | `・` | `?` | `?` | `?` |
+| `Chr(160)`, &HA0 | U+F8F0 | `?` | `?` | `?` |
+| `Chr(161)`, &HA1 | `｡` | `?` | `?` | `?` |
+| `Chr(177)`, &HB1 | `ｱ` | `?` | `?` | `?` |
+| `Chr(224)`, &HE0 | `・` | `?` | `?` | `?` |
+| `Chr(255)`, &HFF | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| `Chr(256)`, &H0100 | U+0001 | U+0001 | U+0001 | U+0001 |
+| `Chr(321)`, &H0141 | U+0001 | U+0001 | U+0001 | U+0001 |
+| `Chr(-32448)`, &H8140 | `　` | `丂` | `?` | U+EEB8 |
+| `Chr(-32096)`, &H82A0 | `あ` | `偁` | `궇` | `?` |
+| `Chr(-31908)`, &H835C | `ソ` | `僜` | `?` | U+F00E |
+| `Chr(-20319)`, &HB0A1 | `ｰ` | `啊` | `가` | `陛` |
+| `Chr(-23488)`, &HA440 | `､` | U+E5E6 | `?` | `一` |
+| `Chr(-23615)`, &HA3C1 | `｣` | `Ａ` | `Ａ` | `?` |
+| `Chr(16895)`, &H41FF | U+0041 | U+0041 | U+0041 | U+0041 |
+| `Chr(-1)`, &HFFFF | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| `Chr(-100)`, &HFF9C | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| `Chr(-32768)`, &H8000 | U+0080 | `€` | U+0080 | U+0080 |
+| `Chr(32767)`, &H7FFF | U+007F | U+007F | U+007F | U+007F |
+
+| `Asc` of | 932 | 936 | 949 | 950 |
+|---|---|---|---|---|
+| `あ`, U+3042 | -32096 (&H82A0) | -23390 (&HA4A2) | -21854 (&HAAA2) | 63 |
+| `ｱ`, U+FF71 | 177 | 63 | 63 | 63 |
+| `漢`, U+6F22 | -30017 (&H8ABF) | -25240 (&H9D68) | -1581 (&HF9D3) | -17794 (&HBA7E) |
+| `中`, U+4E2D | -28026 (&H9286) | -10544 (&HD6D0) | -3607 (&HF1E9) | -23388 (&HA4A4) |
+| `가`, U+AC00 | 63 | 63 | -20319 (&HB0A1) | 63 |
+| `一`, U+4E00 | -30486 (&H88EA) | -11589 (&HD2BB) | -4887 (&HECE9) | -23488 (&HA440) |
+| `£`, U+00A3 | -32366 (&H8192) | -24086 (&HA1EA) | -24116 (&HA1CC) | -23993 (&HA247) |
+| `é`, U+00E9 | 101 | -22362 (&HA8A6) | 101 | 101 |
+| `€`, U+20AC | 63 | 128 | -23834 (&HA2E6) | -23583 (&HA3E1) |
+| `Ａ`, U+FF21 | -32160 (&H8260) | -23615 (&HA3C1) | -23615 (&HA3C1) | -23857 (&HA2CF) |
+| `α`, U+03B1 | -31809 (&H83BF) | -22847 (&HA6C1) | -23071 (&HA5E1) | -23716 (&HA35C) |
+| `Ж`, U+0416 | -31673 (&H8447) | -22616 (&HA7A8) | -21336 (&HACA8) | 63 |
+
+- **`Chr` takes -32768 to 65535 on all four,** and 5 is raised for 65536 and -32769. 65535 is the same as -1, and 33440 the same as -32096.
+- **A first byte alone gives `・` on 932 and `?` on the other three.** (discriminating: `Chr(129)`; rules out one answer for every double-byte code page)
+- **Two bytes that aren't a character** give `?` too on those three, as `Chr(-32448)` does on 949.
+- **128 is `€` on 936** and U+0080 on the others.
+- **A high byte that can't start a pair is the whole answer,** as on 932: `Chr(321)`, &H0141, is U+0001, and `Chr(16895)`, &H41FF, is `A`. KeyPress reads the same numbers the other way, by the low byte (`key-events-keydown-keypress-and-keyup.md`).
+- **`Asc` gives 63 for a character the code page lacks,** or a near one: `é` is 101, `e`, on 932, 949 and 950, and 936 has it.
+
+**Not measured:** `StrConv`, `ChrB` and `AscB` on these three; one of them with a user locale of another language.

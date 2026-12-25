@@ -1054,6 +1054,7 @@ added afterwards.
 - [An undeclared variable passed ByRef (2026-10-23, #1505)](an-undeclared-variable-passed-byref.md#an-undeclared-variable-passed-byref-2026-10-23-1505)
 - [Chr, Asc, ChrW and AscW (2026-10-23, #1134)](chr-asc-chrw-and-ascw.md#chr-asc-chrw-and-ascw-2026-10-23-1134)
 - [Chr and Asc under code page 932 (2026-11-21, #1509, SP6)](chr-asc-chrw-and-ascw.md#chr-and-asc-under-code-page-932-2026-11-21-1509-sp6)
+- [Chr and Asc under code pages 936, 949 and 950 (2026-12-25, SP6)](chr-asc-chrw-and-ascw.md#chr-and-asc-under-code-pages-936-949-and-950-2026-12-25-sp6)
 - [The name VB6's designer gives a new control (2026-10-23, #540, design-time, IDE, release build)](the-name-vb6s-designer-gives-a-new-control.md#the-name-vb6s-designer-gives-a-new-control-2026-10-23-540-design-time-ide-release-build)
 - [Debug.Assert (2026-10-23, #1467)](debugassert.md#debugassert-2026-10-23-1467)
 - [The Error Trapping option: where each setting breaks, and what F5 does from the break (2026-11-21, #1070, IDE, SP6)](the-error-trapping-option.md#the-error-trapping-option-where-each-setting-breaks-and-what-f5-does-from-the-break-2026-11-21-1070-ide-sp6)
