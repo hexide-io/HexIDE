@@ -58,7 +58,7 @@ internal static class ProjectWriteSafety
                 try
                 {
                     using var input = File.OpenRead(candidate);
-                    using var output = new FileStream(backup, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    using var output = HexIDE.IO.FilePermissions.CreateNew(backup, HexIDE.IO.FilePermissions.Of(input.SafeFileHandle));
                     created = true;
                     input.CopyTo(output);
                     output.Flush(flushToDisk: true);
