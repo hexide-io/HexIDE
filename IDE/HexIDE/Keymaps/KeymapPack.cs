@@ -85,6 +85,7 @@ internal static class CommandKeyMapping
             ["GoToTypeDefinitionCommand"]              = ApplicationCommands.GoToTypeDefinitionCommand,
             ["GoToDeclarationCommand"]                 = ApplicationCommands.GoToDeclarationCommand,
             ["RenameSymbolCommand"]                    = ApplicationCommands.RenameSymbolCommand,
+            ["QuickFixCommand"]                        = ApplicationCommands.QuickFixCommand,
             ["ExpandSelectionCommand"]                 = ApplicationCommands.ExpandSelectionCommand,
             ["ShrinkSelectionCommand"]                 = ApplicationCommands.ShrinkSelectionCommand,
             ["FormatSelectionCommand"]                 = ApplicationCommands.FormatSelectionCommand,

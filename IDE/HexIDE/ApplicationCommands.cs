@@ -90,6 +90,8 @@ public class ApplicationCommands
     public static readonly RoutedCommand GoToTypeDefinitionCommand = new RoutedCommand(nameof(GoToTypeDefinitionCommand));
     public static readonly RoutedCommand GoToDeclarationCommand = new RoutedCommand(nameof(GoToDeclarationCommand), new KeyGesture(Key.F12, GetPlatformCommandKey()));
     public static readonly RoutedCommand RenameSymbolCommand = new RoutedCommand(nameof(RenameSymbolCommand));
+    // Ctrl on macOS as well: a real Cmd+. never reaches the code window there, since macOS takes it for "cancel".
+    public static readonly RoutedCommand QuickFixCommand = new RoutedCommand(nameof(QuickFixCommand), new KeyGesture(Key.OemPeriod, KeyModifiers.Control));
     public static readonly RoutedCommand ExpandSelectionCommand = new RoutedCommand(nameof(ExpandSelectionCommand));
     public static readonly RoutedCommand ShrinkSelectionCommand = new RoutedCommand(nameof(ShrinkSelectionCommand));
     public static readonly RoutedCommand FormatSelectionCommand = new RoutedCommand(nameof(FormatSelectionCommand));

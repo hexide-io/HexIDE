@@ -2451,6 +2451,8 @@ With the caret inside a current diagnostic, open **Quick Fixes** in the code win
 `codeActionProvider` that has a diagnostic under the caret, with that server’s own first diagnostic
 range and only its diagnostics there, including their opaque data (#3120). A server with no diagnostic
 under the caret is not asked, matching the lone-server behaviour. It sends nothing in the background.
+Ctrl+. sends the same request and opens the answers as one list at the caret, and there a problem anywhere on
+the caret's line will do: the nearest one, where none is under the caret (#8899). It's Ctrl on macOS too, which keeps Cmd+. for itself.
 Answers are grouped by server id with display names as headers, so servers with equal names remain separate. Disabled actions show their reason and cannot
 be selected. An empty answer or an action with neither edit nor command explains that no applicable fix
 was supplied.
@@ -2481,7 +2483,7 @@ refusal naming the command. Server-initiated
 The client declares `codeActionLiteralSupport`, `dataSupport`, `disabledSupport` and `resolveSupport`
 for `edit`, with LSP 3.17 base kinds (`""`, `quickfix`, `refactor`, `refactor.extract`,
 `refactor.inline`, `refactor.rewrite`, `source`, `source.organizeImports`, `source.fixAll`),
-plus `publishDiagnostics.dataSupport` for diagnostic tokens. The bundled server supplies no code actions. A keyboard route remains for a later slice.
+plus `publishDiagnostics.dataSupport` for diagnostic tokens. The bundled server supplies no code actions.
 ### Expand and Shrink Selection (#3076)
 
 The client declares `textDocument.selectionRange: {}` without dynamic registration and exposes
