@@ -1077,8 +1077,10 @@ public partial class ProjectService : IProjectService
     /// Runs a save, and reports a refusal that ends it before anything is written: to a person as a warning, to
     /// an automation caller only by the exception, which is rethrown either way. Two kinds end one: a character
     /// the code page cannot hold (<see cref="SourceEncodingRefusal"/>), and a project file that would leave out a
-    /// member with no file (<see cref="UnsavedMemberRefusal"/>).
+    /// member with no file (<see cref="UnsavedMemberRefusal"/>). A write the system refuses is reported too, though it can
+    /// come after other files were written.
     /// </summary>
+    /// <param name="refusing">Told why instead of a failed write's message, by a caller that reports one itself.</param>
     /// <remarks>
     /// Wrapped around each operation once, at its entry point, rather than around each file it writes. An
     /// operation checks every file before writing any, so one refusal ends it; and by the time the warning
@@ -1200,7 +1202,59 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        // A read-only file, one another program holds open, a folder without write rights, a full disk (#8465). It doesn't
+        // say that nothing was written: an operation on several files may have written the first. A caller with a report of
+        // its own (a Make, a VB6 build) has always said a failed write there, so it isn't said twice.
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
+                                        && refusing is null && !failure.Data.Contains(FailureSaid))
+        {
+            var words = FailedWriteWords(failure);
+            Log.Warning("Not everything was saved: {Reason}", words);
+            if (interactive)
+            {
+                // One save can run inside another, as a project file's tab saves the members it is about to reload.
+                failure.Data[FailureSaid] = true;
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), words),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            }
+            throw;
+        }
     }
+
+    private const string FailedFile = "HexIDE.FailedFile";
+    private const string FailureSaid = "HexIDE.FailureSaid";
+
+    /// <summary>
+    /// Runs one file's write or delete, and has a failure carry the file's path. The system's own words often don't name
+    /// it: replacing a read-only file fails with "Access to the path is denied." and no more. Its type and its
+    /// words stay as they were, so whoever else catches it sees what it always saw.
+    /// </summary>
+    private static void NamingTheFile(string path, Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            failure.Data[FailedFile] = path;
+            throw;
+        }
+    }
+
+    /// <summary>What stopped a write, in the system's words, below the file's path where they don't give it.</summary>
+    private static string FailedWriteWords(Exception failure)
+    {
+        // The temporary file beside it is no name a person knows.
+        var words = TemporaryName().Replace(failure.Message, "");
+        return failure.Data[FailedFile] is string path && !words.Contains(path, StringComparison.OrdinalIgnoreCase)
+            ? path + "\n" + words
+            : words;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.[0-9a-f]{32}\.tmp")]
+    private static partial System.Text.RegularExpressions.Regex TemporaryName();
 
     /// <inheritdoc cref="WithSaveRefusals{T}"/>
     private Task WithSaveRefusals(Func<Task> operation, bool interactive = true, Action<string, bool>? refusing = null) =>
@@ -2420,13 +2474,13 @@ public partial class ProjectService : IProjectService
     {
         make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
         // Named only where Make with VB6 is offered: a toolchain that can start what it made, installed here (#6812).
-        if (contributed.Toolchains.StartingToolchainFor(project) is null)
+        if (contributed.Toolchains.StartingToolchainFor(project) is not { } toolchain)
             return windowManager.MessageBox(
                 string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
                 icon: MessageBoxIcon.Information);
 
-        var caption = string.Format(localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
-        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, caption),
+        var menuPath = ToolchainMenuHeaders.MakeWithPath(contributed.Toolchains, project, toolchain, localization);
+        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, menuPath),
             icon: MessageBoxIcon.Information);
     }
 
@@ -3589,7 +3643,7 @@ public partial class ProjectService : IProjectService
             return;
         }
 
-        File.Delete(companionPath);
+        NamingTheFile(companionPath, () => File.Delete(companionPath));
         baselineStore.Remove(companionPath);
         renderBaselines.Remove(companionPath);
     }
@@ -3638,7 +3692,7 @@ public partial class ProjectService : IProjectService
     private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath));
+        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath)));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -3686,7 +3740,7 @@ public partial class ProjectService : IProjectService
     private void AtomicWriteBytes(string targetPath, byte[] content)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, content);
+        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, content));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, content);
         renderBaselines[targetPath] = FileHasher.Hash(content);

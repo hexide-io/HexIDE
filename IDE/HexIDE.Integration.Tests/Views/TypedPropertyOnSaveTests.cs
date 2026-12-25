@@ -1,0 +1,342 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
+using HexIDE.IDE;
+using HexIDE.Infrastructure;
+using HexIDE.Localization;
+using HexIDE.Projects;
+using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Sidecar;
+using HexIDE.VisualDesigner;
+using HexIDE.VisualDesigner.Views;
+
+namespace HexIDE.Integration.Tests.Views;
+
+/// <summary>
+/// A value typed into a Properties row and not yet entered is part of the form for a save, a close, an exit and a run (#8501).
+/// The row used to hand it over only on Enter or when it lost the focus, which none of those takes away: Ctrl+S wrote the form
+/// without it, and closing the window lost it without a question.
+/// </summary>
+/// <remarks>The Properties window, the designer and the files are real. Only the dialogs are answered here.</remarks>
+public sealed class TypedPropertyOnSaveTests : IDisposable
+{
+    private const string Invalid = "Str.Tool.Properties.InvalidValue";
+    private const string Source = "VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Caption         =   \"Form1\"\r\n"
+        + "   ClientHeight    =   3015\r\n   ClientLeft      =   120\r\n   ClientTop       =   465\r\n   ClientWidth     =   4560\r\n"
+        + "   ScaleHeight     =   3015\r\n   ScaleWidth      =   4560\r\n   StartUpPosition =   3  'Windows Default\r\n   Begin VB.CommandButton Command1 \r\n"
+        + "      BackColor       =   &H000000FF&\r\n      Caption         =   \"One\"\r\n      Height          =   495\r\n      Left            =   240\r\n"
+        + "      TabIndex        =   0\r\n      Top             =   240\r\n      Width           =   1215\r\n   End\r\nEnd\r\n"
+        + "Attribute VB_Name = \"Form1\"\r\nAttribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\n"
+        + "Attribute VB_PredeclaredId = True\r\nAttribute VB_Exposed = False\r\nOption Explicit\r\n";
+
+    private readonly CultureInfo cultureBefore = CultureInfo.CurrentCulture;
+    private readonly string directory = Directory.CreateTempSubdirectory("hexide-typed-property-").FullName;
+    private readonly EventBus bus = new();
+    private readonly IWindowManager windows = Substitute.For<IWindowManager>();
+    private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();
+    private readonly ILocalizationService localization = Substitute.For<ILocalizationService>();
+    private readonly ProjectManager manager;
+    private readonly ProjectService service;
+    private FormEditViewModel? designer;
+    private PropertiesToolViewModel? grid;
+    private PropertiesToolView? view;
+    private Window? window;
+    private string[] askedAbout = [];
+
+    public TypedPropertyOnSaveTests()
+    {
+        localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            var question = call.Arg<SaveChangesViewModel>();
+            askedAbout = [.. question.ChangedFiles.Select(file => file.Name)];
+            question.Yes();
+            return true;
+        });
+        manager = new ProjectManager(Substitute.For<IEditorService>(), bus);
+        service = new ProjectService(() => throw new InvalidOperationException(), windows, bus, manager,
+            Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),
+            new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
+    }
+
+    public void Dispose()
+    {
+        CultureInfo.CurrentCulture = cultureBefore;
+        window?.Close();
+        designer?.Dispose();
+        Directory.Delete(directory, recursive: true);
+    }
+
+    private string FormPath => Path.Join(directory, "Form1.frm");
+    private string Written => File.ReadAllText(FormPath);
+    private FormDefinition Form => manager.LoadedProjects.Single().Forms.Single();
+    private ComponentInstance Button => Form.Components[1];
+
+    private async Task Open(bool designerFirst = false)
+    {
+        File.WriteAllText(FormPath, Source, Encoding.Latin1);
+        File.WriteAllText(Path.Join(directory, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nOption Explicit\r\n");
+        File.WriteAllText(Path.Join(directory, "P.vbp"),
+            "Type=Exe\r\nForm=Form1.frm\r\nModule=Module1; Module1.bas\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
+        await service.OpenProject(Path.Join(directory, "P.vbp"));
+        // The bus calls the newest subscriber first, so this decides whether the designer or the row answers a save first.
+        if (designerFirst)
+        {
+            ShowDesigner();
+            ShowGrid();
+        }
+        else
+        {
+            ShowGrid();
+            ShowDesigner();
+        }
+        dock.ActiveDocument.Returns(designer);
+        dock.PropertyChanged += Raise.Event<System.ComponentModel.PropertyChangedEventHandler>(dock,
+            new System.ComponentModel.PropertyChangedEventArgs(nameof(IDocumentDockService.ActiveDocument)));
+        Dispatcher.UIThread.RunJobs();
+        window!.UpdateLayout();
+    }
+
+    private void ShowGrid()
+    {
+        grid = new PropertiesToolViewModel(dock, bus, windows, localization);
+        view = new PropertiesToolView { DataContext = grid };
+        window = new Window { Content = view, Width = 400, Height = 900 };
+        // The rows' own templates, which only the application's resources hold.
+        var app = new App();
+        app.LoadMarkup();
+        var resources = app.Resources;
+        app.Resources = new ResourceDictionary();
+        window.Resources.MergedDictionaries.Add(resources);
+        window.Show();
+    }
+
+    private void ShowDesigner()
+    {
+        designer = new FormEditViewModel(null!, bus, service, Substitute.For<IEditorService>(), windows,
+            Substitute.For<ISettingsService>(), localization).Initialize(Form);
+        designer.SelectedComponent = designer.AllComponents.Single(c => c.Instance == Button);
+    }
+
+    private TextBox Editor(string property)
+    {
+        view!.FindControl<TabItem>("AlphabeticPropertiesTab")!.IsSelected = true;
+        grid!.SelectedProperty = grid.Properties.Single(row => row.Name == property);
+        window!.UpdateLayout();
+        var list = view!.FindControl<ListBox>("AlphabeticProperties")!;
+        list.ScrollIntoView(list.SelectedIndex);
+        window.UpdateLayout();
+        return list.ContainerFromIndex(list.SelectedIndex)!.GetVisualDescendants().OfType<TextBox>().Single();
+    }
+
+    /// <summary>Types over a row's value and leaves the focus there, with no Enter.</summary>
+    private TextBox Type(string property, string text)
+    {
+        var editor = Editor(property);
+        editor.Focus().Should().BeTrue();
+        editor.SelectAll();
+        window!.KeyTextInput(text);
+        editor.Text.Should().Be(text);
+        editor.IsFocused.Should().BeTrue();
+        return editor;
+    }
+
+    private async Task<bool> Leave(string route)
+    {
+        var closed = false;
+        switch (route)
+        {
+            case "save form": await service.SaveForm(Form, saveAs: false); break;
+            case "save project": await service.SaveAllProjects(saveAs: false); break;
+            case "close": await service.UnloadAllProjects(); break;
+            case "exit":
+                await MainWindowClose.ConfirmThenCloseAsync(Substitute.For<IProjectRunnerService>(), service, () => false,
+                    () => Task.CompletedTask, forceCloseWithoutPrompt: false, () => closed = true);
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(route));
+        }
+        return closed;
+    }
+
+    private string[] Boxes() => windows.ReceivedCalls()
+        .Where(call => call.GetMethodInfo().Name == nameof(IWindowManager.MessageBox))
+        .Select(call => (string)call.GetArguments()[0]!).ToArray();
+
+    [AvaloniaTheory]
+    [InlineData("save form", false)]
+    [InlineData("save form", true)]
+    [InlineData("save project", false)]
+    [InlineData("save project", true)]
+    [InlineData("close", false)]
+    [InlineData("close", true)]
+    [InlineData("exit", false)]
+    [InlineData("exit", true)]
+    public async Task A_value_still_being_typed_is_kept(string route, bool designerFirst)
+    {
+        await Open(designerFirst);
+        Type("Caption", "Zwei");
+
+        var closed = await Leave(route);
+
+        Written.Should().Contain("Caption         =   \"Zwei\"").And.NotContain("\"One\"");
+        closed.Should().Be(route == "exit");
+        if (route is "close" or "exit")
+            askedAbout.Should().Equal("Form1");
+        Boxes().Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task Typing_goes_on_after_a_save_and_the_value_can_be_undone()
+    {
+        await Open();
+        var editor = Type("Caption", "Zw");
+
+        await service.SaveForm(Form, saveAs: false);
+        Dispatcher.UIThread.RunJobs();
+        designer!.IsModified.Should().BeFalse("what was typed is what was saved");
+        window!.KeyTextInput("ei");
+
+        editor.Text.Should().Be("Zwei", "the caret stays behind what was typed");
+        await service.SaveForm(Form, saveAs: false);
+        Written.Should().Contain("\"Zwei\"");
+        designer.UndoStack.Undo();
+        designer.UndoStack.Undo();
+        Button.GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be("One");
+    }
+
+    // Crash recovery looks every few seconds, while somebody is still typing.
+    [AvaloniaFact]
+    public async Task The_crash_recovery_copy_leaves_a_half_typed_value_alone()
+    {
+        await Open();
+        var editor = Type("Caption", "Zw");
+
+        service.CaptureUnsavedWork();
+        Dispatcher.UIThread.RunJobs();
+
+        Button.GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be("One");
+        designer!.IsModified.Should().BeFalse();
+        editor.Text.Should().Be("Zw");
+        editor.IsFocused.Should().BeTrue();
+    }
+
+    // Giving a form's Left or Top the value it holds still has an effect: it sets the form's StartUpPosition.
+    [AvaloniaTheory]
+    [InlineData("Left", "en-US")]
+    [InlineData("Top", "de-DE")]
+    public async Task A_forms_position_nobody_typed_in_leaves_its_start_up_position_alone(string property, string culture)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        await Open();
+        designer!.SelectedComponent = designer.AllComponents.Single(c => c.Name == "Form1");
+        Dispatcher.UIThread.RunJobs();
+        Editor(property).Focus().Should().BeTrue();
+
+        await service.UnloadAllProjects();
+
+        askedAbout.Should().BeEmpty();
+        Written.Should().Be(Source);
+    }
+
+    /// <summary>Every row a button has that can be typed in, focused and left as it is. German writes a comma for the point.</summary>
+    [AvaloniaTheory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    public async Task A_row_nobody_typed_in_changes_nothing(string culture)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+        await Open();
+        var typeable = 0;
+        foreach (var row in grid!.Properties.ToArray())
+        {
+            grid.SelectedProperty = row;
+            window!.UpdateLayout();
+            var list = view!.FindControl<ListBox>("AlphabeticProperties")!;
+            list.ScrollIntoView(list.SelectedIndex);
+            window.UpdateLayout();
+            if (list.ContainerFromIndex(list.SelectedIndex)?.GetVisualDescendants().OfType<TextBox>()
+                    .FirstOrDefault(t => t is { IsReadOnly: false, IsEffectivelyEnabled: true, IsEffectivelyVisible: true }) is not { } editor)
+                continue;
+            editor.Focus();
+            typeable++;
+            var (shown, value) = (editor.Text, (row as PropertyViewModel)?.Value);
+
+            bus.Publish(new ApplyAllUnsavedChangesEvent());
+            Dispatcher.UIThread.RunJobs();
+
+            editor.Text.Should().Be(shown, "{0} was only looked at", row.Name);
+            if (value is not null)
+                ((PropertyViewModel)row).Value.Should().Be(value, "{0} was only looked at", row.Name);
+            designer!.UndoStack.CanUndo.Should().BeFalse("{0} was only looked at", row.Name);
+            service.HasUnsavedChanges(Form).Should().BeFalse("{0} was only looked at", row.Name);
+        }
+
+        typeable.Should().BeGreaterThan(8);
+        Boxes().Should().BeEmpty();
+        await service.UnloadAllProjects();
+        askedAbout.Should().BeEmpty();
+        Written.Should().Be(Source);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Height", "600", "Height          =   600")]
+    [InlineData("BackColor", "&H0000FF00&", "BackColor       =   &H0000FF00&")]
+    public async Task A_number_and_a_colour_are_kept_as_well(string property, string typed, string line)
+    {
+        await Open();
+        Type(property, typed);
+
+        await service.SaveForm(Form, saveAs: false);
+
+        Written.Should().Contain(line);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("save form")]
+    [InlineData("save project")]
+    [InlineData("close")]
+    [InlineData("exit")]
+    public async Task A_refused_value_is_said_once_and_the_old_one_stays(string route)
+    {
+        await Open();
+        var editor = Type("Height", "abc");
+
+        await Leave(route);
+
+        Boxes().Should().Equal(Invalid);
+        askedAbout.Should().BeEmpty("nothing changed");
+        Written.Should().Be(Source);
+        if (!route.StartsWith("save"))
+            return;
+        Dispatcher.UIThread.RunJobs();
+        editor.Text.Should().Be("495", "as after Enter");
+        await Leave(route);
+        Boxes().Should().Equal(Invalid);
+    }
+
+    [AvaloniaFact]
+    public async Task A_modules_name_still_being_typed_is_kept()
+    {
+        await Open();
+        var module = manager.LoadedProjects.Single().Modules.Single();
+        bus.Publish(new ModulePropertiesSelectedEvent(module));
+        window!.UpdateLayout();
+        Type(grid!.Properties.Single().Name, "modText");
+
+        await service.SaveAllProjects(saveAs: false);
+
+        File.ReadAllText(Path.Join(directory, "Module1.bas")).Should().StartWith("Attribute VB_Name = \"modText\"\r\n");
+        File.ReadAllText(Path.Join(directory, "P.vbp")).Should().Contain("Module=modText; Module1.bas");
+    }
+}
