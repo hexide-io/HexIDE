@@ -477,3 +477,65 @@ The loaded box's Resize count read 0 in `Form_Load`.
 
 - **A size assigned to an AutoSize control stands until something refits it.** With `WordWrap` on, a Label's Width is itself such a change.
 - **A refit puts a Label's Left and Top on whole pixels:** 100 became 105, and 50 became 45.
+
+### An aligned AutoSize PictureBox beside other aligned controls (2026-12-25, #7897, `/make`, native and p-code, SP6)
+
+**The question.** The sections above have an AutoSize box with `Align = 1` alone on its form. What size does it take beside a StatusBar, a Toolbar or
+another PictureBox, and with the other alignments?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 DPI. Each form is 9000 by 6000 twips inside, and holds a 3-D
+PictureBox with a saved 24-bit BMP of 32 by 16 pixels, 480 by 240 twips. Beside it is nothing, a StatusBar 375 high, a Toolbar 420 high, or a second PictureBox
+with `Align = 2`, 600 high. `AutoSize` was saved on, or saved off and turned on by code before the form was shown, or turned on again after it was.
+Left, Top, then Width × Height:
+
+| `Align` | Beside it | Shown | Form 1500 narrower, 900 shorter | Then a picture 64 × 40 pixels |
+|---|---|---|---|---|
+| 1 | nothing | 0,0 9000 × 300 | 0,0 7500 × 300 | 0,0 7500 × 660 |
+| 1 | a Toolbar above it | 0,420 9000 × 300; bar 0,0 9000 × 420 | 0,420 7500 × 300; bar 0,0 7500 × 420 | 0,420 7500 × 660; bar 0,0 7500 × 420 |
+| 1 | a Toolbar below it | 0,0 9000 × 300; bar 0,300 9000 × 420 | 0,0 7500 × 300; bar 0,300 7500 × 420 | 0,0 7500 × 660; bar 0,660 7500 × 420 |
+| 1 | a StatusBar | 0,0 9000 × 300; bar 0,5625 9000 × 375 | 0,0 7500 × 300; bar 0,4725 7500 × 375 | 0,0 7500 × 660; bar 0,4725 7500 × 375 |
+| 1 | a PictureBox with `Align = 2` | 0,0 9000 × 300; bar 0,5400 9000 × 600 | 0,0 7500 × 300; bar 0,4500 7500 × 600 | 0,0 7500 × 660; bar 0,4500 7500 × 600 |
+| 2 | nothing | 0,5700 9000 × 300 | 0,4800 7500 × 300 | 0,4440 7500 × 660 |
+| 2 | a StatusBar below it | 0,5325 9000 × 300; bar 0,5625 9000 × 375 | 0,4425 7500 × 300; bar 0,4725 7500 × 375 | 0,4065 7500 × 660; bar 0,4725 7500 × 375 |
+| 2 | a Toolbar | 0,5700 9000 × 300; bar 0,0 9000 × 420 | 0,4800 7500 × 300; bar 0,0 7500 × 420 | 0,4440 7500 × 660; bar 0,0 7500 × 420 |
+| 3 | nothing | 0,0 540 × 6000 | 0,0 540 × 5100 | 0,0 1020 × 5100 |
+| 3 | a Toolbar | 0,420 540 × 5580; bar 0,0 9000 × 420 | 0,420 540 × 4680; bar 0,0 7500 × 420 | 0,420 1020 × 4680; bar 0,0 7500 × 420 |
+| 3 | a StatusBar | 0,0 540 × 5625; bar 0,5625 9000 × 375 | 0,0 540 × 4725; bar 0,4725 7500 × 375 | 0,0 1020 × 4725; bar 0,4725 7500 × 375 |
+| 3 | a PictureBox with `Align = 2` | 0,0 540 × 5400; bar 0,5400 9000 × 600 | 0,0 540 × 4500; bar 0,4500 7500 × 600 | 0,0 1020 × 4500; bar 0,4500 7500 × 600 |
+| 4 | nothing | 8460,0 540 × 6000 | 6960,0 540 × 5100 | 6480,0 1020 × 5100 |
+| 4 | a Toolbar | 8460,420 540 × 5580; bar 0,0 9000 × 420 | 6960,420 540 × 4680; bar 0,0 7500 × 420 | 6480,420 1020 × 4680; bar 0,0 7500 × 420 |
+| 4 | a StatusBar | 8460,0 540 × 5625; bar 0,5625 9000 × 375 | 6960,0 540 × 4725; bar 0,4725 7500 × 375 | 6480,0 1020 × 4725; bar 0,4725 7500 × 375 |
+| 4 | a PictureBox with `Align = 2` | 8460,0 540 × 5400; bar 0,5400 9000 × 600 | 6960,0 540 × 4500; bar 0,4500 7500 × 600 | 6480,0 1020 × 4500; bar 0,4500 7500 × 600 |
+
+**What the rows say:**
+- **An aligned AutoSize box fits the picture only across the edge it's on, whatever else is aligned.** At the top or bottom it fits its height and keeps
+  the form's width. At the left or right it fits its width, and its height is the form's less the bars.
+  (discriminating: 1, a StatusBar; rules out the picture's own 540 by 300)
+- **The other bars move to fit it,** in the same statement: the Toolbar below it went from 300 to 660 with the larger picture.
+- **How `AutoSize` came on doesn't matter.** Saved on, turned on before the form was shown and turned on after gave the same places and sizes, in every
+  row. Neither did the order of the two controls in the file. (scope: the rows above, with one exception below)
+
+**The one exception is VB6's order of the bars.** With a StatusBar below a box with `Align = 2`, `AutoSize` was turned off and the box made 2000 high with
+`Move` at the same Top. That took its bottom edge past the StatusBar's, and the two changed places:
+
+| | The box | The StatusBar |
+|---|---|---|
+| fitted | 0,5325 9000 × 300 | 0,5625 9000 × 375 |
+| `AutoSize = False`, `Move Left, Top, 2000, 2000` | 0,4005 9000 × 2000 | **0,3630** 9000 × 375 |
+| `AutoSize = True` | **0,5700** 9000 × 300 | **0,5325** 9000 × 375 |
+
+They stayed that way for the rest of the run. The second PictureBox, in the StatusBar's place, changed places with the box too. At the top, with a Toolbar above or below the box, the same steps changed no order.
+
+**`Form_Load` reads a box one pixel longer than the form.** With `AutoSize` saved on, the box was already fitted there, 300 high, but 9015 wide on a form 9000
+wide, and 6015 high at the left or right. Bars beside it read 9000. It was 9000 once shown, or once code turned `AutoSize` on. That's the 12015 on 12000 of the
+section before last, in every alignment. What makes it isn't known.
+
+**When a Toolbar and a box with `Align = 1` are both saved at Top 0,** as a file edited by hand can have them: with `AutoSize` saved off, the one
+later in the file went on top. With it saved on, the box was on top either way. Measured, but no rule I would defend.
+
+**Not measured:** two AutoSize boxes on one edge; an MDI form; a flat box or one with no border; a picture larger than the form; a form in another `ScaleMode`; a
+Toolbar whose buttons wrap.
+
+**In HexIDE,** by #7897, on main at `61e695645` on 2026-12-23: beside a StatusBar, turning `AutoSize` on by code gave the box the picture's 540 by 300, and one
+saved on kept its saved height.
