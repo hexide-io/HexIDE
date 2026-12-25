@@ -151,6 +151,31 @@ public class TranslationEditorViewModelTests
 
     // ── From == en ⇒ no row is red ─────────────────────────────────────────
 
+    // It's built at every start, so what it costs there is waited for by everybody. Working one language out merges thousands of texts,
+    // and once for each row made a German start take several times as long as an English one (#8808).
+    [AvaloniaTheory]
+    [InlineData("en")]
+    [InlineData("de")]
+    [InlineData("pt-BR")]
+    public void Building_it_works_each_language_out_a_few_times_and_never_once_a_row(string language)
+    {
+        var user = new FakeUserTranslationsService(LoadCanonical());
+        var real = new LocalizationService(user);
+        real.Apply(language);
+        var counted = Substitute.For<ILocalizationService>();
+        counted.ActiveLanguage.Returns(language);
+        counted.GetString(Arg.Any<string>()).Returns(call => real.GetString(call.Arg<string>()));
+        counted.ShippedOwnChainKeys(Arg.Any<string>()).Returns(call => real.ShippedOwnChainKeys(call.Arg<string>()));
+        counted.StringsFrom(Arg.Any<string>()).Returns(call => real.StringsFrom(call.Arg<string>()));
+
+        var vm = new TranslationEditorViewModel(counted, user, Substitute.For<IWindowManager>());
+
+        counted.DidNotReceiveWithAnyArgs().GetStringFrom(null!, null!);
+        counted.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(ILocalizationService.StringsFrom)).Should().BeInRange(1, 40);
+        var expected = real.StringsFrom(vm.ToId);
+        vm.Rows.Should().HaveCountGreaterThan(1000).And.OnlyContain(row => row.ToValue == expected(row.Key), "it's what the service answers");
+    }
+
     [AvaloniaFact]
     public void FromEnglish_NoRowIsRedFallback()
     {
