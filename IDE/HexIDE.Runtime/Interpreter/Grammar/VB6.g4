@@ -641,13 +641,25 @@ grammar VB6;
         return head && TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
     }
 
-    // A module's own statements take the separator after them only when they end the module. Before a procedure it belongs to
-    // `moduleBody`. SLL can't choose between the two, so a module variable above a Sub sent every such module to the LL pass (#8499).
-    private bool OnlySeparatorsAhead()
+    // Between module elements, only moduleBody owns the separator. Otherwise SLL can let block
+    // consume it and return from the module before the next procedure (#6212).
+    private bool AtModuleBodyEnd()
     {
-        var at = 1;
-        while (TokenStream.LA(at) is WS or NEWLINE or COLON) at++;
-        return TokenStream.LA(at) == TokenConstants.EOF;
+        // Advance one token at a time: LA(i) rescans the buffered tokens for each i.
+        var input = TokenStream;
+        var start = input.Index;
+        var marker = input.Mark();
+        try
+        {
+            while (input.LA(1) is WS or COLON or NEWLINE)
+                input.Consume();
+            return input.LA(1) is TokenConstants.EOF or MACRO_ELSEIF or MACRO_ELSE or MACRO_END_IF;
+        }
+        finally
+        {
+            input.Seek(start);
+            input.Release(marker);
+        }
     }
 
     // A colon before an apostrophe or a spaced Rem stays visible. Only take it at the module's end
@@ -808,7 +820,7 @@ cp_ControlIdentifier
 
 // A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-   : block ({OnlySeparatorsAhead()}? blockSep)? {$block.ctx.trailingLineNumbers() is null}?
+   : block ({AtModuleBodyEnd()}? blockSep)? {$block.ctx.trailingLineNumbers() is null}?
    ;
 
 attributeStmt
