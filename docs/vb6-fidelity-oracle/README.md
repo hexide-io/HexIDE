@@ -1312,6 +1312,7 @@ added afterwards.
 - [A compile error met while a program runs, with Compile On Demand on and off (2026-11-21, #833, IDE, SP6)](a-compile-error-met-while-a-program-runs.md#a-compile-error-met-while-a-program-runs-with-compile-on-demand-on-and-off-2026-11-21-833-ide-sp6)
 - [A syntax error beside procedures that compile (2026-12-17, #7204, IDE, SP6)](a-compile-error-met-while-a-program-runs.md#a-syntax-error-beside-procedures-that-compile-2026-12-17-7204)
 - [Start With Full Compile, Ctrl+F5 (2026-12-18, #7311, IDE, SP6)](a-compile-error-met-while-a-program-runs.md#start-with-full-compile-ctrlf5-2026-12-18-7311)
+- [Where VB6 shows an error in a local declaration (2026-12-25, #8233, IDE and `/make`, SP6)](a-compile-error-met-while-a-program-runs.md#where-vb6-shows-an-error-in-a-local-declaration-2026-12-25-8233-ide-and-make-sp6)
 - [What `/make` says for a syntax error or an unbalanced block (2026-11-20, #4415, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#what-make-says-for-a-syntax-error-or-an-unbalanced-block-2026-11-20-4415-sp6)
 - [Syntax errors at F5, and typed into the code window (2026-11-21, #830, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#the-same-mistakes-at-f5-and-typed-into-the-code-window-2026-11-21-830-sp6)
 - [A syntax error outside any procedure, at F5 and Ctrl+F5 (2026-12-22, #7370, IDE, SP6)](what-make-says-for-a-syntax-error-or-an-unbalanced-block.md#a-syntax-error-outside-any-procedure-at-f5-and-ctrlf5-2026-12-22-7370-ide-sp6)

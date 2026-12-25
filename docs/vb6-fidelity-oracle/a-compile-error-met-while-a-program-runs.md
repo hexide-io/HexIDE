@@ -167,3 +167,38 @@ That wasn't checked again for this page.
 - a call reached from a click rather than a Timer;
 - whether the IDE's other ways of starting a run from design mode compile the whole project first, as Ctrl+F5 does:
   Step Into (F8), Run To Cursor (Ctrl+F8) and Restart (Shift+F5).
+
+## Where VB6 shows an error in a local declaration (2026-12-25, #8233, IDE and `/make`, SP6)
+
+**The question.** `Main` calls `Inner`, and one of `Inner`'s local declarations is at fault. Does VB6 show the call, or the declaration?
+
+**The probe.** VB6 SP6 (6.00.9782), in the IDE on a Windows 10 guest on 2026-12-25 (hexide-vb6), with its default options, and `/make` for each as native code and as p-code. The
+module is `Sub Main` with `Debug.Print 1` and `Inner`, then `Sub Inner` with a good `Dim`, `Debug.Print 2` and the line below. In the IDE: F5, OK on the box, then what was selected
+in the code window was copied.
+
+| The line in `Inner` | The box, after "Compile error:" | Selected after OK |
+|---|---|---|
+| `Dim a As Nowhere` | User-defined type not defined | `a As Nowhere` |
+| `Dim a As New Nowhere` | User-defined type not defined | `a As New Nowhere` |
+| `Const c = Len(App.Path)` | Constant expression required | `Len` |
+| `Dim a(5 To 1) As Integer` | Range has no values | `a(5 To 1) As Integer` |
+| `Dim n As Long`, with `Dim n As Integer` above it | Duplicate declaration in current scope | `n As Long` |
+
+- **VB6 shows the declaration itself,** never the call to its procedure. It selects the part at fault, without the word `Dim`. (scope: the rows above)
+- **It's met as the program runs.** The title bar read `[run]` behind the box, and `[break]` after OK, with the call to `Inner` reached.
+
+**`/make` names the same line,** in nine programs, native and p-code alike. The number is the code window's, counted from 0, as
+[the page on `/out`](what-make-writes-to-out-and-what-line-n-counts.md) has it:
+
+| The declaration | Message | The line is |
+|---|---|---|
+| `Dim a As Nowhere`; `Dim a As New Nowhere`; `Static a As Nowhere` | User-defined type not defined | its own |
+| `Sub Inner(Optional a As Nowhere)` | User-defined type not defined | the `Sub` line |
+| `Const c = Len(App.Path)`; `Const c = d + 1` | Constant expression required | its own |
+| `Dim a(5 To 1) As Integer` | Range has no values | its own |
+| `Dim a(n) As Integer`, `n` a variable | Constant expression required | its own |
+| `Dim a As Long`, with `Dim a As Integer` above it | Duplicate declaration in current scope | the second one's |
+
+**Not measured:** the same with Compile On Demand off; a `Public Const` in a class (#6609); an error in a module's own declarations.
+
+**In HexIDE,** by #8233, on 2026-12-23: the message gives the line of the call to the procedure, or no line when `Main` itself holds the declaration.
