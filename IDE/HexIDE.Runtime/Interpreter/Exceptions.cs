@@ -55,6 +55,8 @@ public class VBRunTimeException : Exception
 
 public class VBCompileErrorException : Exception
 {
+    internal const string UserDefinedTypeVariantCoercion = "Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions";
+
     public int? Line { get; init; }
     internal int? ParserLine { get; init; }
     internal string? ParserDetail { get; init; }
@@ -173,6 +175,7 @@ public struct VBStandardError
     public static readonly VBStandardError InvalidPropertyArrayIndex = new(381, "Invalid property array index");
     public static readonly VBStandardError PropertySetCantBeExecutedAtRunTime = new(382, "Set not supported at runtime");
     public static readonly VBStandardError PropertySetCantBeUsedWithAReadOnlyProperty = new(383, "Set not supported (read-only property)");
+    internal static readonly VBStandardError FormCantBeMovedOrSized = new(384, "A form can't be moved or sized while minimized or maximized");
     public static readonly VBStandardError NeedPropertyArrayIndex = new(385, "Need property array index");
     public static readonly VBStandardError PropertySetNotPermitted = new(387, "Set not permitted");
     public static readonly VBStandardError PropertyGetCantBeExecutedAtRunTime = new(393, "Get not supported at runtime");

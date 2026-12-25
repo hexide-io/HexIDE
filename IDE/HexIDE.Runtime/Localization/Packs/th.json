@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "ไม่รองรับการสร้างโปรแกรมบนระบบปฏิบัติการนี้ ใช้ HexIDE บน Windows, macOS หรือ Linux",
     "Str.MakeProject.RuntimeNotFound": "หากต้องการสร้างโปรแกรม ให้สร้างรันไทม์แบบสแตนด์อโลนก่อน HexIDE ค้นหาใน {0} แต่ไม่พบ {1} ดูวิธีในหัวข้อ \"Making a program\" ของ README",
     "Str.MakeProject.ProgramIsArchive": "ไม่สามารถสร้าง {0} ได้: โปรเจกต์ของโปรแกรมจะถูกบันทึกไว้ในโฟลเดอร์เดียวกันโดยใช้นามสกุล .dll และชื่อโปรแกรมนี้ลงท้ายด้วย .dll เลือกชื่อที่ใช้นามสกุลอื่น เช่น .exe",
+    "Str.MakeProject.FilesApart": "ไม่สามารถเริ่ม {0} ได้ เนื่องจาก {1} ไม่ได้อยู่ในโฟลเดอร์เดียวกัน เก็บไฟล์ทั้งสองของโปรแกรมไว้ด้วยกัน โดยใช้ชื่อเดิมตามที่สร้างขึ้น",
     "Str.MakeProject.Failed": "ไม่ได้สร้างโปรแกรม เกิดข้อผิดพลาด:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "ตัวเรียกใช้ HexIDE",
     "Str.ProjectLoad.ModuleFailed": "โหลดโมดูล {0} ไม่สำเร็จ: {1}",

@@ -22,9 +22,13 @@ namespace HexIDE.Runtime;
 
 internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExecutionRoot
 {
-    // The measured sizable frame adds 240 and 585 twips. Layout uses DIPs at 15 twips each (#7076).
-    private const double Side = 8;
-    private const double CaptionHeight = 23;
+    // What each BorderStyle's frame adds to the client: a sizable one 240 by 585 twips, a fixed one 90 by 435 and None nothing (measured,
+    // docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md). Layout uses DIPs at 15 twips each (#7076).
+    private const double CaptionBarHeight = 23;
+    private readonly VBFormBorderStyle borderStyle;
+    private readonly Size savedClient;
+    private double Side => borderStyle switch { VBFormBorderStyle.None => 0, VBFormBorderStyle.Sizable or VBFormBorderStyle.SizableToolWindow => 8, _ => 3 };
+    private double CaptionHeight => borderStyle == VBFormBorderStyle.None ? 0 : CaptionBarHeight;
     private const double MinimizedHeight = 28;
     private const double MinimizedWidth = 160;
     private readonly Border frame;
@@ -63,6 +67,8 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         AttachedProperties.SetKeyPreview(this, form.GetPropertyOrDefault(VBProperties.KeyPreviewProperty));
         IsEnabled = form.GetPropertyOrDefault(VBProperties.EnabledProperty);
         IsVisible = false;
+        borderStyle = form.GetPropertyOrDefault(FormProperties.FormBorderStyleProperty);
+        savedClient = new(form.GetPropertyOrDefault(VBProperties.WidthProperty), form.GetPropertyOrDefault(VBProperties.HeightProperty));
         UseLayoutRounding = false;
         Focusable = true;
         MessageBoxFormHold.HoldInput(this);
@@ -79,6 +85,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         {
             Name = "Title",
             Height = CaptionHeight,
+            IsVisible = CaptionHeight > 0,
             Child = new DockPanel { Children = { buttons, title } }
         };
         DockPanel.SetDock(captionBar, Dock.Top);
@@ -142,11 +149,39 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
             frame.GetResourceObservable((active ? VbSystemColor.Activeborder : VbSystemColor.Inactiveborder).GetKey()).ToBinding();
     }
 
+    /// <summary>
+    /// Where the child opens. A sizable one takes the size the workspace gives it, and one with a fixed border, or none, the size it was
+    /// saved with (measured).
+    /// </summary>
     internal void Place(MdiWorkspace parent, Rect bounds)
     {
         workspace = parent;
+        normal = Side == 8 ? bounds
+            : new Rect(bounds.Position, new Size(savedClient.Width + 2 * Side, savedClient.Height + 2 * Side + CaptionHeight));
+        ApplyGeometry();
+    }
+
+    internal void SetGeometry(double? left, double? top, double? width, double? height)
+    {
+        if (State == WindowState.Minimized)
+            throw new VBRunTimeException(VBStandardError.FormCantBeMovedOrSized);
+        const double twipsPerDip = VBScaleModeExtensions.PixelToTwips;
+        // Each measured: only a child with a sizable border has a smallest size, 2040 by 585 twips, or 630 by 585 for a tool window.
+        // The twips assigned are what's read back, but the window's size is whole pixels, so 2627 after 2620 raises no Resize (#7839).
+        var (narrowest, lowest) = borderStyle switch
+        {
+            VBFormBorderStyle.Sizable => (2040d, 585d),
+            VBFormBorderStyle.SizableToolWindow => (630d, 585d),
+            _ => (0d, 0d),
+        };
+        var bounds = new Rect(left / twipsPerDip ?? normal.X, top / twipsPerDip ?? normal.Y,
+            width is { } w ? Math.Max(w, narrowest) / twipsPerDip : normal.Width,
+            height is { } h ? Math.Max(h, lowest) / twipsPerDip : normal.Height);
+        var resized = Math.Round(bounds.Width) != Math.Round(normal.Width) || Math.Round(bounds.Height) != Math.Round(normal.Height);
         normal = bounds;
         ApplyGeometry();
+        if (resized)
+            Context.WindowResized(sizeSet: true);
     }
 
     private void ApplyGeometry()
@@ -197,8 +232,9 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         ? ClientSizeOf(normal.Width, normal.Height)
         : ClientSize;
 
-    private static Size ClientSizeOf(double width, double height) =>
-        new(Math.Max(0, width - 2 * Side), Math.Max(0, height - 2 * Side - CaptionHeight));
+    // The client comes from the whole-pixel outer size less the frame, while Width and Height keep their twips (measured, #7839).
+    private Size ClientSizeOf(double width, double height) =>
+        new(Math.Max(0, Math.Round(width) - 2 * Side), Math.Max(0, Math.Round(height) - 2 * Side - CaptionHeight));
 
     public (Size Size, WindowState State) Extent
     {
@@ -333,7 +369,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
     public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context.ExecuteSubIf(name, args, when);
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Context.ExecuteEvent(name, args, coalescing, when);
-    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteTimer(name, args);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => Context.ExecuteTimer(name, args, when);
     public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
         Context.ExecuteKeyboardEvent(name, args, writable, completed);
     public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>

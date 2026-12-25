@@ -66,6 +66,25 @@ public class LoadPictureFileTests : WindowTestFixture
     }
 
 
+    // The headless runner says so where Skia doesn't load, and there no picture decodes.
+    [AvaloniaFact]
+    public async Task A_picture_that_cant_be_read_without_Skia_names_the_library()
+    {
+        using var pictures = new Pictures();
+        var path = pictures.Write("p.bmp", Bitmap()[..20]);
+        PanelPicture.SkiaMissing = true;
+        try
+        {
+            var (_, _, ctx, env) = ContainerRuntimeHarness.Laid(Form);
+            var run = () => ContainerRuntimeHarness.Run(ctx, env, $"Set Image1.Picture = LoadPicture({Literal(path)})");
+            (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("libfontconfig1");
+        }
+        finally
+        {
+            PanelPicture.SkiaMissing = false;
+        }
+    }
+
     // Additional no-32 and mask measurements: https://github.com/hexide-io/HexIDE/issues/4748 (oracle PR #4837).
     // SP6 native/p-code: #4623's latest comment, including order measurements from oracle PR #4692.
     [AvaloniaTheory]
@@ -289,6 +308,46 @@ public class LoadPictureFileTests : WindowTestFixture
             var shade = expected[i] switch { 'W' => 255, 'B' => 0, _ => 192 };
             for (var channel = 0; channel < 3; channel++)
                 Marshal.ReadByte(pixels.Address, offset + channel).Should().Be((byte)shade, $"{row} swatch {i}");
+        }
+    }
+
+    // #7862, VB6 SP6, native and p-code, 2026-12-23: over a green Picture, the mark goes and the Picture shows again.
+    [AvaloniaTheory]
+    [InlineData("BackColor = vbYellow", true)]
+    [InlineData("BackColor = vbYellow", false)]
+    [InlineData("Cls", true)]
+    [InlineData("Cls", false)]
+    public async Task ClearingTheDrawingKeepsThePictureUnderIt(string statement, bool autoRedraw)
+    {
+        using var files = new Pictures();
+        byte[] green = new byte[54 + 40 * 40 * 4];
+        "BM"u8.CopyTo(green);
+        foreach (var (at, value) in new[] { (2, green.Length), (10, 54), (14, 40), (18, 40), (22, 40), (26, 1 | 32 << 16), (34, green.Length - 54) })
+            BitConverter.GetBytes(value).CopyTo(green, at);
+        for (var i = 54; i < green.Length; i += 4) green[i + 1] = 255;
+        var form = Form.Replace("Begin VB.PictureBox Picture1", $"""
+            Begin VB.PictureBox Picture1
+                  BorderStyle = 0
+                  ScaleMode = 3
+                  AutoRedraw = {(autoRedraw ? -1 : 0)}
+            """);
+        var (canvas, window, ctx, env) = ContainerRuntimeHarness.Laid(form);
+        await ContainerRuntimeHarness.Run(ctx, env, $"""
+            Set Picture1.Picture = LoadPicture({Literal(files.Write("green.bmp", green))})
+            Picture1.PSet (10, 10), vbRed
+            """);
+        PixelAt(10).Should().Be((255, 0, 0));
+        await ContainerRuntimeHarness.Run(ctx, env, "Picture1." + statement);
+        PixelAt(10).Should().Be((0, 255, 0));
+
+        (byte Red, byte Green, byte Blue) PixelAt(int at)
+        {
+            Dispatcher.UIThread.RunJobs();
+            using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame was rendered");
+            using var pixels = frame.Lock();
+            var point = ContainerRuntimeHarness.Child(canvas, "Picture1").TranslatePoint(new Point(at, at), window)!.Value;
+            byte Read(int channel) => Marshal.ReadByte(pixels.Address, (int)point.Y * pixels.RowBytes + (int)point.X * 4 + channel);
+            return pixels.Format == Avalonia.Platform.PixelFormat.Bgra8888 ? (Read(2), Read(1), Read(0)) : (Read(0), Read(1), Read(2));
         }
     }
 

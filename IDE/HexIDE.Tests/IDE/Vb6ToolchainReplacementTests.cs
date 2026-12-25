@@ -68,6 +68,13 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
         return result;
     }
 
+    // The folder the program goes to, as the project open here has it and as its file does.
+    private void InFolder(string folder)
+    {
+        project.UnknownPreSectionLines.Add((1, $"Path32=\"{folder}\""));
+        File.AppendAllText(project.AbsolutePath!, $"Path32=\"{folder}\"\r\n");
+    }
+
     private UserSidecarService NewSidecar() => new(
         Substitute.For<IBookmarkService>(), Substitute.For<IBreakpointService>(), projects);
 
@@ -769,7 +776,7 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
     {
         var output = Path.Combine(directory, "out", "Output.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
+        InFolder("out");
         File.WriteAllText(staleBesideProject ? ExePath : output, "original");
         var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
@@ -782,7 +789,7 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
     {
         var output = Path.Combine(directory, "out", "Output.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
+        InFolder("out");
         File.WriteAllText(ExePath, "stale");
         var compiler = NewBuild(records, output);
         await compiler.RunWithVb6Async(project);
@@ -796,7 +803,7 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
     [Fact]
     public async Task Failed_build_with_missing_Path32_creates_no_folder_or_Run_record()
     {
-        project.UnknownPreSectionLines.Add((1, "Path32=\"out\""));
+        InFolder("out");
         var compiler = NewBuild(records, Path.Combine(directory, "out", "Output.exe"));
         compiler.ExitCode = 1;
         await compiler.RunWithVb6Async(project);
@@ -850,7 +857,7 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
         var outputDirectory = Path.Combine(directory, "absolute");
         Directory.CreateDirectory(outputDirectory);
         var output = Path.Combine(outputDirectory, "Output.exe");
-        project.UnknownPreSectionLines.Add((1, $"Path32=\"{outputDirectory}\""));
+        InFolder(outputDirectory);
         File.WriteAllText(output, "original");
         var compiler = NewBuild(records, output);
         (await compiler.MakeWithVb6Async(project)).Should().BeTrue();
@@ -914,16 +921,16 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
     [InlineData(false, true)]
     public async Task Staged_build_repairs_only_Path32(bool hadPath, bool failed)
     {
-        var original = "Type=Exe\r\n" + (hadPath ? "  Path32 = \".\"\r\n" : "") + "Name=Before\r\n";
+        var original = "Type=Exe\r\nExeName32=\"Output.exe\"\r\n" + (hadPath ? "PATH32=\".\"\r\n" : "") + "Name=Before\r\n";
         // Capture after pending editor changes have been applied, not before the save event.
         events.When(e => e.Publish(Arg.Any<ApplyAllUnsavedChangesEvent>()))
             .Do(_ => File.WriteAllText(project.AbsolutePath!, original));
         build.ExitCode = failed ? 1 : 0;
         build.DuringBuild = path => File.WriteAllText(path,
-            "Type=Exe\r\nPath32=\"..\\x\"\r\nName=After\r\nRevisionVer=9\r\n");
+            "Type=Exe\r\nExeName32=\"Output.exe\"\r\nPath32=\"..\\x\"\r\nName=After\r\nRevisionVer=9\r\n");
         (await build.MakeWithVb6Async(project)).Should().Be(!failed);
         File.ReadAllText(project.AbsolutePath!).ReplaceLineEndings("\n").Should().Be(
-            ("Type=Exe\n" + (hadPath ? "  Path32 = \".\"\n" : "") + "Name=After\nRevisionVer=9\n"));
+            ("Type=Exe\nExeName32=\"Output.exe\"\n" + (hadPath ? "PATH32=\".\"\n" : "") + "Name=After\nRevisionVer=9\n"));
         Directory.GetDirectories(directory).Should().BeEmpty();
     }
 
@@ -1314,13 +1321,17 @@ public sealed partial class Vb6ToolchainReplacementTests : IDisposable
         File.WriteAllText(planted, "planted");
         File.SetLastWriteTimeUtc(planted, DateTime.UtcNow.AddYears(1));
         strings.GetString("Str.Vb6Toolchain.RunNotAProgram").Returns("{0} has no program. Choose “{1}”.");
-        strings.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
+        strings.GetString("Str.Menu.File").Returns("_File");
+        strings.GetString("Str.Menu.File.MakeWith").Returns("Make Wit_h");
+        strings.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        strings.GetString("Str.Menu.File.MakeWith.Bits32").Returns("32-bit");
+        strings.GetString(HexIDE.Runtime.Making.Vb6Toolchain.Caption).Returns("Compiler");
 
         await build.RunWithVb6Async(component);
 
         build.Builds.Should().Be(0);
         build.Starts.Should().Be(0);
-        await windows.Received(1).MessageBox($"{component.Name} has no program. Choose “Build {component.Name} with toolchain...”.",
+        await windows.Received(1).MessageBox($"{component.Name} has no program. Choose “File > Make With > Compiler (32-bit)”.",
             "Str.Vb6Toolchain.RunFailedTitle",
             MessageBoxButtons.Ok, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
         records.LastRunExes(component.AbsolutePath).Should().BeEmpty();

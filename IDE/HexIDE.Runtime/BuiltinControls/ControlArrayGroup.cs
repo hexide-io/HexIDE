@@ -103,9 +103,14 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
 
         if (tmpl.BaseClass is FileSystemListBoxComponentClass)
             throw new NotImplementedException("Load of a filesystem list box array element is not implemented (#164).");
-        if (tmpl.BaseClass is Components.InBox.ToolbarComponentClass)
-            throw new NotImplementedException("Load of a Toolbar array element is not implemented (#7400).");
         var templateControl = elements[templateIndex];
+        FormToolbarArrayLayout? toolbarLayout = null;
+        if (templateControl is VBToolbar toolbar)
+        {
+            toolbarLayout = FormToolbarArrayLayout.Of(toolbar);
+            if (toolbarLayout?.CanLoad(toolbar) != true)
+                throw new NotImplementedException("Load of a Toolbar array element is not implemented (#7400).");
+        }
         if (templateControl is not (VBUserControl or VBLine))
         {
             var snapshot = new ComponentInstance(tmpl.BaseClass, Name);
@@ -219,6 +224,16 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             ControlStacking.PlaceUnder(control, componentClass.IsWindowless || AvaloniaInterop.UserControlMembers.Windowless(control), parent);
         if (control.Parent is null)
             parent.Children.Add(control);
+        if (control is VBToolbar loadedBar && toolbarLayout is not null)
+        {
+            // #7400: the ordinary form's new element starts hidden, with its template's size and saved buttons.
+            loadedBar.Width = templateControl.Width;
+            loadedBar.Height = templateControl.Height;
+            loadedBar.SetLoadedEmptyHeight(aloneOnItsEdge: false);
+            if (ControlEvents.DeclaringRoot(templateControl) is { } root)
+                ControlEvents.RegisterDeclaringRoot(loadedBar, root);
+            toolbarLayout.Add(loadedBar);
+        }
         if (control is VBUserControl loaded)
         {
             loaded.WatchLoadedVisibility();
@@ -275,8 +290,16 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         else if (menu is Menu plainBar && control.IsVisible
             && !plainBar.Items.OfType<Control>().Any(other => !ReferenceEquals(other, control) && other.IsVisible))
             AvaloniaInterop.MenuMembers.ChangeBar(plainBar, 0);
+        if (control is VBToolbar bar)
+        {
+            FormToolbarArrayLayout.Of(bar)?.Remove(bar);
+            bar.DetachImageLists();
+            ControlEvents.UnregisterDeclaringRoot(bar);
+        }
         if (hosts.TryGetValue(index, out var host))
             host.Children.Remove(control);
+        // CallByName can have moved it into a Frame since (#7569). hosts keeps where Load puts the next one.
+        (control.Parent as Canvas)?.Children.Remove(control);
         if (menu is not null)
         {
             menu.Items.Remove(control);

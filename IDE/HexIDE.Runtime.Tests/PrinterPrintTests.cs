@@ -1,9 +1,12 @@
-using System.Globalization;
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using HexIDE.Pdf;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Printing;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Pdf;
 using SkiaSharp;
 
 namespace HexIDE.Runtime.Tests;
@@ -631,15 +634,225 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     [InlineData("Dim p As Object\nSet p = Printers(0)\nDebug.Print p.TextWidth(\"a\")", "TextWidth")]
     [InlineData("Dim p As Object\nSet p = Printers(0)\np.Font.Name = \"Arial\"", "Font.Name")]
     [InlineData("Printer.Print\nSet Printer = Printer", "selection with a document open")]
-    [InlineData("Printer.Print\nSet Printer = Printers(0)", "saving a printed document")]
     [InlineData("Printer.Print\nPrinter.TrackDefault = True", "TrackDefault")]
     [InlineData("Printer.NewPage\nPrinter.TrackDefault = True", "TrackDefault")]
-    [InlineData("Printer.Print\nPrinter.EndDoc", "saving a printed document")]
     public async Task Deferred_cases_report_their_issue(string code, string member)
     {
         var run = () => RunWithDevice(code);
         var refusal = await run.Should().ThrowAsync<NotImplementedException>();
         refusal.Which.Message.Should().Contain(member).And.Contain("#7107");
+    }
+
+    // A made program can't save a printed document yet (#7107, task 3.6c). It's an error the program can trap, as someone who
+    // pressed Print may have work open (#8551).
+    [Theory]
+    [InlineData("Printer.Print\nPrinter.EndDoc")]
+    [InlineData("Printer.Print\nSet Printer = Printers(0)")]
+    public async Task With_nowhere_to_save_a_document_the_program_s_own_handler_runs(string code)
+    {
+        await RunWithDevice($"""
+            Sub PrintIt()
+            On Error GoTo Failed
+            {code}
+            Debug.Print "saved"
+            Exit Sub
+            Failed:
+            Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            PrintIt
+            Debug.Print "goes on"
+            """);
+        AssertDebugLog(["482 Printer error", "goes on"]);
+    }
+
+    // End saves what's still being printed. By then the program is over, so what fails there isn't its own to trap (#8551).
+    [Theory]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"")]
+    [InlineData("On Error GoTo Failed", "Printer.Print \"abc\"")]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"\nPrinter.Print ChrW$(&H65E5)")]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print \"ab\"")]
+    public async Task A_program_never_runs_on_past_its_End_when_its_printing_can_t_be_saved(string trap, string print)
+    {
+        var run = () => RunWithDevice($"""
+            Sub Quit()
+            {trap}
+            {print}
+            Debug.Print "ending"
+            End
+            Debug.Print "still here"
+            Exit Sub
+            Failed:
+            Debug.Print "trapped"
+            End Sub
+            Quit
+            Debug.Print "and here"
+            """);
+
+        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
+            .StartWith("What the program printed isn't saved.").And.Contain("#7107");
+        AssertDebugLog(["ending"]);
+    }
+
+    // A document that couldn't be saved stays, so trying again can't pass for having printed it (#8551).
+    [Fact]
+    public async Task Every_EndDoc_fails_until_the_document_is_saved_or_killed()
+    {
+        await RunWithDevice("""
+            Dim n
+            On Error GoTo failed
+            Printer.Print "abc"
+            Printer.EndDoc
+            Debug.Print "printed after " & n
+            GoTo done
+            failed:
+            n = n + 1
+            If n < 3 Then Resume
+            Debug.Print "gave up after " & n
+            Resume done
+            done:
+            On Error Resume Next
+            Err.Clear
+            Printer.Print "ab"
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Printer.KillDoc
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog(["gave up after 3", new(482L), new(0L)]);
+    }
+
+    [Fact]
+    public async Task A_document_that_couldn_t_be_saved_is_saved_as_it_was_by_the_next_EndDoc()
+    {
+        var output = new RecordingOutput { Failures = 1 };
+        await RunWithDevice("""
+            Printer.Copies = 3
+            Printer.Print "abc"
+            Printer.NewPage
+            Printer.CurrentX = 240
+            Printer.ForeColor = 255
+            Printer.Print "ab";
+            Dim before
+            before = Printer.CurrentX & " " & Printer.CurrentY & " " & Printer.Page & " " & Printer.Copies & " " & Printer.ForeColor
+            On Error Resume Next
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print before = Printer.CurrentX & " " & Printer.CurrentY & " " & Printer.Page & " " & Printer.Copies & " " & Printer.ForeColor
+            Err.Clear
+            Printer.Orientation = 2
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.Print "a"
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print Printer.Page
+            Debug.Print Printer.Copies
+            Debug.Print Printer.CurrentX
+            """, output);
+
+        AssertDebugLog([new(482L), true, new(396L), new(0L), 3, 1, new(0f)]);
+        var pages = output.Jobs.Should().ContainSingle().Which.Pages;
+        pages.Select(page => string.Join("|", page.Items.OfType<PdfGlyphRun>().Select(run => run.Text)))
+            .Should().Equal("abc", "ab|a");
+        output.Copies.Should().Equal(3);
+    }
+
+    // The program was told, so its end doesn't say it again, and doesn't save what it said couldn't be printed (#8551).
+    [Theory]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print \"ab\"\nPrinter.EndDoc", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print ChrW$(&H65E5)", 0)]
+    [InlineData("Printer.Print \"abc\"\nSet Printer = Printers(0)", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.KillDoc\nPrinter.Print \"ab\"", 1)]
+    [InlineData("Printer.Print ChrW$(&H65E5)", 0)]
+    public async Task A_program_that_was_told_ends_with_no_more_said(string print, int saved)
+    {
+        // As many failures as the program's own tries, so another at its end would save the document.
+        var output = new RecordingOutput { Failures = Regex.Count(print, "EndDoc|Set Printer") };
+        var program = InterpreterWithDevice($"""
+            Sub Quit()
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            End
+            End Sub
+            Quit
+            """, output);
+        var ended = 0;
+        Action<BasicInterpreter> onEnd = one => ended += ReferenceEquals(one, program) ? 1 : 0;
+        BasicInterpreter.EndReached += onEnd;
+        try { await program.Execute(); }
+        finally { BasicInterpreter.EndReached -= onEnd; }
+
+        AssertDebugLog([new(482L)]);
+        ended.Should().Be(1);
+        output.Jobs.Should().HaveCount(saved);
+        // The run's owner ends the printing too, and by then there's none.
+        program.FinishPrinting();
+        output.Jobs.Should().HaveCount(saved);
+    }
+
+    // The font and the characters are looked for first. An empty page would fail to be saved, or be saved empty (#8551).
+    [Theory]
+    [InlineData("Printer.Print \"abc\"", "none of these")]
+    [InlineData("Printer.Print Tab(5); \"abc\"", "none of these")]
+    [InlineData("Printer.Print , \"abc\"", "none of these")]
+    [InlineData("Printer.Print Spc(3); \"abc\"", "none of these")]
+    [InlineData("Printer.Print ChrW$(&H65E5)", "Arial")]
+    [InlineData("Printer.Print vbCrLf & \"abc\" & vbCrLf & ChrW$(&H65E5)", "Arial")]
+    [InlineData("Printer.Print \"abc\" & vbTab & ChrW$(&H65E5)", "Arial")]
+    public async Task A_Print_that_fails_leaves_no_page(string print, string font)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice($"""
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print Printer.Page
+            """, output, source: new FixtureSource(only: font));
+
+        AssertDebugLog([new(482L), new(0L), 1]);
+        output.Jobs.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Printer.Print \"abc\"\nPrinter.Print ChrW$(&H65E5)", "abc")]
+    [InlineData("Printer.Print\nPrinter.Print ChrW$(&H65E5)", "")]
+    [InlineData("Printer.Print \"abc\"\nPrinter.NewPage\nPrinter.Print ChrW$(&H65E5)", "abc")]
+    [InlineData("Printer.Print \"abc\"; ChrW$(&H65E5)", "abc")]
+    public async Task A_Print_that_fails_leaves_what_was_printed_before_it(string print, string text)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice($"""
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            """, output);
+
+        AssertDebugLog([new(482L), new(0L)]);
+        var page = output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which;
+        string.Concat(page.Items.OfType<PdfGlyphRun>().Select(run => run.Text)).Should().Be(text);
+    }
+
+    // What draws nothing needs no font, and starts a document (measured: Print, Print with a comma, and Spc).
+    [Theory]
+    [InlineData("Printer.Print")]
+    [InlineData("Printer.Print ,")]
+    [InlineData("Printer.Print Spc(3);")]
+    [InlineData("Printer.Print \"\";")]
+    public async Task A_Print_with_no_text_opens_its_page_with_no_font_to_print_in(string print)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice(print + "\nPrinter.EndDoc", output, source: new FixtureSource(only: "none of these"));
+        output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which.Items.Should().BeEmpty();
     }
 
     // #7107, oracle PR #7299, and the recorded Copies, Duplex and PaperBin divergences in the Printer design.
@@ -1015,10 +1228,89 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     }
 
     [Fact]
-    public async Task A_restricted_face_is_refused_by_the_shared_embedding_rule()
+    public async Task A_restricted_face_is_a_printer_error_by_the_shared_embedding_rule()
     {
         var run = () => RunWithDevice("Printer.Print \"abc\"", source: new FixtureSource(restricted: true));
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*RestrictedEmbedding*#7107*");
+        var error = (await run.Should().ThrowAsync<VBRunTimeException>()).Which;
+        error.Error.Should().Be(VBStandardError.PrinterError);
+        error.Message.Should().Contain("Arial (RestrictedEmbedding)");
+    }
+
+    // #8551: Arial isn't on most Linux machines, and it's the Printer's own font.
+    [Fact]
+    public async Task A_font_that_is_not_installed_prints_in_the_one_it_was_measured_in()
+    {
+        var output = new RecordingOutput();
+        var interpreter = InterpreterWithDevice("Printer.Print \"abc\"\nPrinter.EndDoc", output,
+            source: new FixtureSource(only: FixtureSource.Substitute));
+        interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+
+        await interpreter.Execute();
+
+        var page = output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which;
+        page.Items.OfType<PdfGlyphRun>().Should().ContainSingle().Which.Text.Should().Be("abc");
+    }
+
+    [Fact]
+    public async Task Text_printed_in_a_substitute_can_be_selected_in_the_saved_document()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-print-");
+        try
+        {
+            var interpreter = InterpreterWithDevice("Printer.Print \"abc\"\nPrinter.EndDoc", null,
+                source: new FixtureSource(only: FixtureSource.Substitute));
+            interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+            interpreter.PrinterOutput = new FolderPrinterOutput(folder.FullName);
+
+            await interpreter.Execute();
+
+            var pdf = await File.ReadAllBytesAsync(folder.GetFiles("*.pdf").Should().ContainSingle().Which.FullName,
+                TestContext.Current.CancellationToken);
+            // A reader selects and searches text by the font's map from glyphs to characters.
+            var map = PdfTestStreams.Read(pdf).Select(Encoding.Latin1.GetString)
+                .Should().ContainSingle(stream => stream.Contains("begincmap", StringComparison.Ordinal)).Which;
+            Characters(map).Should().Contain(['a', 'b', 'c']);
+        }
+        finally { folder.Delete(recursive: true); }
+
+        static IEnumerable<char> Characters(string map)
+        {
+            foreach (Match one in Regex.Matches(map, @"(?m)^<[0-9A-Fa-f]+> <([0-9A-Fa-f]{4})>$"))
+                yield return (char)Convert.ToInt32(one.Groups[1].Value, 16);
+            foreach (Match range in Regex.Matches(map, @"(?m)^<([0-9A-Fa-f]+)> <([0-9A-Fa-f]+)> <([0-9A-Fa-f]{4})>$"))
+                for (var step = 0; step <= Convert.ToInt32(range.Groups[2].Value, 16) - Convert.ToInt32(range.Groups[1].Value, 16); step++)
+                    yield return (char)(Convert.ToInt32(range.Groups[3].Value, 16) + step);
+        }
+    }
+
+    [Fact]
+    public async Task The_program_s_own_handler_runs_where_no_font_can_print()
+    {
+        var interpreter = InterpreterWithDevice("""
+            Sub PrintIt()
+            On Error GoTo Failed
+            Printer.Print "abc"
+            Debug.Print "printed"
+            Exit Sub
+            Failed:
+            Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            PrintIt
+            Debug.Print "goes on"
+            """, new RecordingOutput(), source: new FixtureSource(only: "none of these"));
+        interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+
+        try { await interpreter.Execute(); }
+        finally { interpreter.DiscardPrinting(); }
+
+        AssertDebugLog(["482 Printer error", "goes on"]);
+    }
+
+    [Fact]
+    public async Task Text_the_font_has_no_character_for_is_a_printer_error()
+    {
+        var run = () => RunWithDevice("Printer.Print ChrW$(&H65E5)", new RecordingOutput());
+        (await run.Should().ThrowAsync<VBRunTimeException>()).Which.Error.Should().Be(VBStandardError.PrinterError);
     }
 
     private async Task RunWithDevice(string code, RecordingOutput? output = null, bool metric = true, FixtureSource? source = null)
@@ -1052,18 +1344,25 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     {
         internal List<(string Title, IReadOnlyList<PdfPage> Pages)> Jobs { get; } = [];
         internal List<int> Copies { get; } = [];
+        internal int Failures { get; set; }
 
         public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
         {
+            if (Failures-- > 0)
+                throw VbPrinter.Failed("The first ones fail.");
             Jobs.Add((title, pages));
             Copies.Add(copies);
         }
     }
 
-    private sealed class FixtureSource(bool restricted = false) : IPdfFontSource
+    private sealed class FixtureSource(bool restricted = false, string? only = null) : IPdfFontSource
     {
-        public PdfFontCandidate Family(string family)
+        internal const string Substitute = "Liberation Sans";
+
+        public PdfFontCandidate? Family(string family)
         {
+            if (only is not null && family != only)
+                return null;
             var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Pdf", "HexPrintTest.ttf"));
             if (restricted)
             {
@@ -1082,16 +1381,17 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         public PdfFontCandidate? ForCharacter(string family, int codePoint) => null;
     }
 
-    private sealed class OracleMetrics : IPrinterTextMetrics
+    private sealed class OracleMetrics(string? substitute = null) : IPrinterTextMetrics
     {
         public string? Family(string family) =>
             family.Equals("Arial", StringComparison.OrdinalIgnoreCase) ? "Arial"
             : family.Equals("Courier New", StringComparison.OrdinalIgnoreCase) ? "Courier New" : null;
-        public IPrinterFontMetrics Open(PrinterTextStyle style) => new OracleFont(style);
+        public IPrinterFontMetrics Open(PrinterTextStyle style) => new OracleFont(style, substitute);
     }
 
-    private sealed class OracleFont(PrinterTextStyle style) : IPrinterFontMetrics
+    private sealed class OracleFont(PrinterTextStyle style, string? substitute) : IPrinterFontMetrics
     {
+        public string? Substitute => substitute;
         public int Height => style.Pixels == 100 ? 112 : style.Family == "Courier New" ? 89 : 94;
         public int Ascent => 75;
         public int ColumnWidth => style.Family == "Courier New" ? 50 : 37;

@@ -75,12 +75,15 @@ internal static class PrinterTextLayout
             // A line break goes on at x 0 of the next line, and a tab to the line's next 8-column stop, wherever the
             // text starts (#7107's second and third sittings).
             using var font = printer.OpenFont();
-            var lines = Lines(text);
+            var lines = Array.ConvertAll(Lines(text), line => line.Split('\t'));
+            // All of it before any of it, so text that can't be printed opens no page and leaves no half of itself (#8551).
+            foreach (var line in lines)
+                printer.Check(line, font);
             for (var row = 0; row < lines.Length; row++)
             {
                 if (row != 0)
                     printer.EndLine(font);
-                var parts = lines[row].Split('\t');
+                var parts = lines[row];
                 for (var index = 0; index < parts.Length; index++)
                 {
                     if (index != 0)

@@ -14,6 +14,21 @@ internal static class ContainerMembers
 
     public static void Register(Canvas host, Vb6Value owner) => Containers.AddOrUpdate(host, new Owner(owner));
 
+    // #7569 measured moving a CommandButton into a Frame through CallByName.
+    internal static bool TrySet(Control control, Vb6Value value)
+    {
+        if (control is not VBCommandButton || value.Value is not VBFrame { ChildHost: { } host } frame
+            || control.Parent is not Canvas old || !FormControls.TryOf(control, out var controls)
+            || !FormControls.TryOf(frame, out var destination) || controls != destination)
+            return false;
+        if (host != old)
+        {
+            old.Children.Remove(control);
+            host.Children.Add(control);
+        }
+        return true;
+    }
+
     public static bool TryGet(Control control, string member, out Vb6Value value)
     {
         value = default;

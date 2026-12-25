@@ -325,6 +325,9 @@ internal sealed class EditorLanguageFeatures : IDisposable
     public void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (!rules.MayOpenCompletion()) CloseCompletion();
+        // VB6 (#8290): Home and End close the list and move the caret, with Shift and Ctrl too. The list's own handler takes
+        // them to its first and last item, which Enter then put in place of the word just typed.
+        if (e.Key is Key.Home or Key.End) CloseCompletion();
         if (e.KeyModifiers != KeyModifiers.None) return;
         if (e.Key == Key.Return && CompletionSnippet.OpenChoiceWindows(area).FirstOrDefault() is { } choice)
         {
@@ -343,6 +346,13 @@ internal sealed class EditorLanguageFeatures : IDisposable
             return;
         }
         if (_completionWindow is not { } completion || !rules.Commits(e.Key)) return;
+        // Tab puts in an item that isn't chosen only where it's outlined, or in a list opened by a dot or Ctrl+Space, as VB6's is.
+        // Typing a letter opens a list VB6 doesn't, so a word that matches nothing in it is the person's own.
+        if (e.Key == Key.Tab && !_selectCompletionMatch && completion.CompletionList.SelectedItem is null && _outlinedItem is null)
+        {
+            completion.Close();
+            return;
+        }
         if (e.Key == Key.Tab && completion.CompletionList.SelectedItem is null)
             completion.CompletionList.SelectedItem = _outlinedItem ?? completion.CompletionList.CompletionData.FirstOrDefault();
         var hasSelection = completion.CompletionList.SelectedItem is not null;

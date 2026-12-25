@@ -62,7 +62,9 @@ public sealed class LocalizationService : ILocalizationService
     // tests still construct without it; when present, an override change live-re-applies the active language.
     private readonly IUserTranslationsService? _userTranslations;
     private readonly DistributionIdentity _identity;
+    // Only what a profile may change: the constructor leaves out the rest.
     private readonly Dictionary<string, Dictionary<string, string>> _profileStrings = new(StringComparer.Ordinal);
+    private const int MostKeysNamed = 5;
     private string? _profileId;
 
     // The active pack's effective map, including profile and user overrides.
@@ -139,11 +141,22 @@ public sealed class LocalizationService : ILocalizationService
         {
             var pack = payload.Content.Deserialize(LocalizationJsonContext.Default.LanguagePackRecord)!;
             var strings = new Dictionary<string, string>(StringComparer.Ordinal);
-            if (pack.Strings != null)
-                foreach (var (key, value) in pack.Strings)
-                    if (!string.IsNullOrWhiteSpace(value))
-                        strings[key] = value;
+            var kept = new List<string>();
+            foreach (var (key, value) in pack.Strings ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+                // Sorted here, once: every text is worked out again each time one is asked for by language.
+                if (!BrandText.KeptFromProfiles(key))
+                    strings[key] = value;
+                else if (UserOverride(key, id) is null)
+                    kept.Add(key);
+            }
             _profileStrings[id] = strings;
+            if (kept.Count > 0)
+                Log.Warning("LocalizationService: {Count} text(s) from {Source} were ignored: {Reason}. {Keys}", kept.Count,
+                    $"profile '{_profileId}' ({id})", "a profile can't change HexIDE's own questions, or what says whether to trust an add-in",
+                    string.Join(", ", kept.Take(MostKeysNamed)) + (kept.Count > MostKeysNamed ? ", …" : ""));
         }
     }
 
@@ -348,32 +361,17 @@ public sealed class LocalizationService : ILocalizationService
                     : "the lines naming HexIDE's signing keys can't be relabeled");
             map[key] = shipped;
         }
-
-        // A profile may not change what tells a person whether to trust an add-in; the user's own translation may (#4121).
-        foreach (var key in BrandText.TrustVerdictKeys)
-        {
-            if (OverrideSources(key, language, includeUser: false) is not { Count: > 0 } sources)
-                continue;
-
-            var expected = UserOverride(key, language) ?? Shipped(key, language);
-            if (map.TryGetValue(key, out var current) && current == expected)
-                continue;
-
-            Log.Warning("LocalizationService: An override of {Key} for '{Language}' from {Sources} was ignored: {Reason}",
-                key, language, string.Join(", ", sources), "a profile can't change what says whether to trust an add-in");
-            map[key] = expected;
-        }
     }
 
     /// <summary>Each override tier that supplies <paramref name="key"/> for <paramref name="language"/>, by name.</summary>
-    private List<string>? OverrideSources(string key, string language, bool includeUser = true)
+    private List<string>? OverrideSources(string key, string language)
     {
         List<string>? sources = null;
         foreach (var layer in new[] { language, NeutralLanguageOf(language) }.Distinct())
         {
             if (_profileStrings.TryGetValue(layer, out var profile) && profile.ContainsKey(key))
                 (sources ??= []).Add($"profile '{_profileId}' ({layer})");
-            if (includeUser && _userTranslations?.GetOverrides(layer)?.ContainsKey(key) == true)
+            if (_userTranslations?.GetOverrides(layer)?.ContainsKey(key) == true)
                 (sources ??= []).Add($"the user's translations ({layer})");
         }
 
@@ -501,7 +499,8 @@ public sealed class LocalizationService : ILocalizationService
             return false;
         var english = English;
         foreach (var (key, value) in strings)
-            if (english.ContainsKey(key) && UserTranslationsService.PreservesPlaceholders(english, key, value))
+            if (english.ContainsKey(key) && !BrandText.KeptFromProfiles(key)
+                && UserTranslationsService.PreservesPlaceholders(english, key, value))
                 into[key] = value;
         return true;
     }

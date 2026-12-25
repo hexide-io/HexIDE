@@ -53,6 +53,11 @@ public sealed record UntrustedFile(string Path, CodeOrigin Origin)
     public string? Written { get; init; }
 }
 
+/// <summary>What a question about code from outside this computer lists.</summary>
+/// <param name="Files">Each file and where it came from, one to a line, as text safe to show.</param>
+/// <param name="RemovesMark">Whether a Yes also takes the download mark off any of them.</param>
+internal sealed record CodeTrustQuestion(string Files, bool RemovesMark);
+
 /// <summary>
 /// Asks before running code that came from outside this computer: a file the operating system marks as downloaded, or a
 /// project read from an Office document (#1121). HexIDE's interpreter runs code with the developer's own rights and none
@@ -272,8 +277,16 @@ public sealed class CodeTrust
     public IReadOnlyList<UntrustedFile> Unapproved(ProjectDefinition project, bool hexIdeRuns = false)
     {
         var found = new List<UntrustedFile>();
+        // The paths in the list, and no others: a file that's fine in one place mustn't hide the same one refused in another.
+        var listed = new HashSet<string>(HostFilePath.Comparer);
+        void Add(UntrustedFile file)
+        {
+            if (listed.Add(file.Path))
+                found.Add(file);
+        }
+
         if (project.AbsolutePath is { } own && IsOfficeDocument(own))
-            found.Add(new UntrustedFile(Full(own), CodeOrigin.OfficeDocument));
+            Add(new UntrustedFile(Full(own), CodeOrigin.OfficeDocument));
         // Judged by the walk before anything reads it (#6906). A member's folder that became a link to a share after load
         // led there: even asking whether the file exists, to read its mark, contacted that host. Such a file is taken as
         // marked without being read, since evidence that can't be read is not taken as its absence. A project opened from
@@ -281,23 +294,22 @@ public sealed class CodeTrust
         var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(Full(projectFile)) : null;
         foreach (var path in CodeFiles(project))
         {
-            if (found.Any(file => HostFilePath.Comparer.Equals(file.Path, path)))
+            if (listed.Contains(path))
                 continue;
             // Said as what it is, not as marked (#6914). A mark read before the path led away doesn't change that: a Yes
             // removes the mark only from a file listed as downloaded, and going to remove this one would contact the host.
             if (!ProjectPathReach.MayRead(path, folder))
-                found.Add(new UntrustedFile(path, CodeOrigin.OffThisComputer));
+                Add(new UntrustedFile(path, CodeOrigin.OffThisComputer));
             else if (IsMarked(path))
-                found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
+                Add(new UntrustedFile(path, CodeOrigin.Downloaded));
         }
         if (!hexIdeRuns)
             foreach (var file in Kept(project, folder))
-                if (!found.Any(listed => HostFilePath.Comparer.Equals(listed.Path, file.Path)))
-                    found.Add(file);
+                Add(file);
         // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
         foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
-            if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
-                found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
+            if (RecoveredKey(member) is { } key)
+                Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !evidence.IsApproved(file.Path)).ToList();
     }
@@ -418,7 +430,32 @@ public sealed class CodeTrust
     /// <param name="files">The files the question lists.</param>
     /// <param name="use">What it comes before, which its words say (#7413). A Yes grants the same either way, that the code may
     /// run for the session, so the build's question says that too.</param>
-    public async Task<bool> AskAsync(string name, IReadOnlyList<UntrustedFile> files, CodeUse use = CodeUse.Run)
+    public Task<bool> AskAsync(string name, IReadOnlyList<UntrustedFile> files, CodeUse use = CodeUse.Run) =>
+        AskAsync(files, async question =>
+        {
+            var removes = question.RemovesMark ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
+            // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names
+            // itself, so a name must never be able to read as the question's opening (#1121 review).
+            var answer = await windows.MessageBox(
+                string.Format(localization.GetString(use == CodeUse.Build ? "Str.CodeTrust.BuildPrompt" : "Str.CodeTrust.Prompt"),
+                    Shown(name, MostOfAName), question.Files, removes),
+                localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
+            if (answer == MessageBoxResult.Yes)
+                return true;
+            Serilog.Log.Information(use == CodeUse.Build
+                ? "Not built: building {Name}, whose code came from outside this computer, was declined"
+                : "Not run: running {Name}, whose code came from outside this computer, was declined", name);
+            return false;
+        });
+
+    /// <summary>
+    /// The same question, shown by <paramref name="ask"/>: for a dialog that asks about something else as well, so the person
+    /// answers once (#1209). What a Yes does is the same, whichever dialog took it.
+    /// </summary>
+    /// <param name="files">The files the question lists.</param>
+    /// <param name="ask">Shows what it is given, as a security prompt that defaults to No, and answers true for a Yes only.</param>
+    internal async Task<bool> AskAsync(IReadOnlyList<UntrustedFile> files, Func<CodeTrustQuestion, Task<bool>> ask)
     {
         if (Asking is not null)
             return false;
@@ -430,21 +467,8 @@ public sealed class CodeTrust
             var named = files;
             var list = Counted(named.Count) + string.Join("\n", named.Select(Listed));
             var unmarking = named.Where(file => file.Origin == CodeOrigin.Downloaded && MayUnmark(file.Path)).ToList();
-            var removes = unmarking.Count > 0 ? localization.GetString("Str.CodeTrust.RemovesMark") + "\n\n" : "";
-            // HexIDE's own sentence comes first, and the name only after it, quoted on a line of its own: a project names
-            // itself, so a name must never be able to read as the question's opening (#1121 review).
-            var answer = await windows.MessageBox(
-                string.Format(localization.GetString(use == CodeUse.Build ? "Str.CodeTrust.BuildPrompt" : "Str.CodeTrust.Prompt"),
-                    Shown(name, MostOfAName), list, removes),
-                localization.GetString("Str.CodeTrust.Caption"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
-            if (answer != MessageBoxResult.Yes)
-            {
-                Serilog.Log.Information(use == CodeUse.Build
-                    ? "Not built: building {Name}, whose code came from outside this computer, was declined"
-                    : "Not run: running {Name}, whose code came from outside this computer, was declined", name);
+            if (!await ask(new CodeTrustQuestion(list, unmarking.Count > 0)))
                 return false;
-            }
             lock (gate)
                 foreach (var file in files)
                     evidence.Approve(file.Path);

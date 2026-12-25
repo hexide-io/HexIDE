@@ -126,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Making a program is not supported on this operating system. Use HexIDE on Windows, macOS or Linux.",
     "Str.MakeProject.RuntimeNotFound": "To make a program, build the standalone runtime first. HexIDE looked in {0} and did not find {1}. \"Making a program\" in the README says how.",
     "Str.MakeProject.ProgramIsArchive": "{0} can't be made: a program's project is written beside it with the extension .dll, and this program's own name ends in .dll. Choose a name with another extension, such as .exe.",
+    "Str.MakeProject.FilesApart": "{0} can't start because {1} isn't beside it. Keep the program's two files together, with the names they were made with.",
     "Str.MakeProject.Failed": "The program was not made. An error occurred:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE runner",
     "Str.ProjectLoad.ModuleFailed": "Failed to load module {0}: {1}",

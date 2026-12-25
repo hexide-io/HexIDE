@@ -24,10 +24,22 @@ public sealed class VBSlider : Control
     private Point pointer;
     private int pageDirection;
     private object? restingTip;
-    private bool restingTipWasUnreadable;
+    private bool showingDragTip;
     private PlacementMode restingPlacement;
     private double restingOffset;
     private readonly DispatcherTimer repeat;
+
+    internal string? HoverTip
+    {
+        get => (showingDragTip ? restingTip : ToolTip.GetTip(this)) as string;
+        set
+        {
+            if (showingDragTip)
+                restingTip = value;
+            else
+                ToolTip.SetTip(this, value);
+        }
+    }
 
     static VBSlider()
     {
@@ -70,14 +82,8 @@ public sealed class VBSlider : Control
         if (dragging)
         {
             Scroll();
-            restingTipWasUnreadable = HasUnreadableToolTip();
-            restingTip = restingTipWasUnreadable ? null : ToolTip.GetTip(this);
-            restingPlacement = ToolTip.GetPlacement(this);
-            restingOffset = ToolTip.GetHorizontalOffset(this);
-            ToolTip.SetTip(this, Text);
-            ToolTip.SetPlacement(this, PlacementMode.Top);
-            ToolTip.SetHorizontalOffset(this, Position(Value) - Bounds.Width / 2);
-            ToolTip.SetIsOpen(this, Text.Length != 0);
+            if (dragging)
+                ShowDragTip();
         }
         else
         {
@@ -86,6 +92,18 @@ public sealed class VBSlider : Control
             repeat.Start();
         }
         e.Handled = true;
+    }
+
+    private void ShowDragTip()
+    {
+        restingTip = ToolTip.GetTip(this);
+        restingPlacement = ToolTip.GetPlacement(this);
+        restingOffset = ToolTip.GetHorizontalOffset(this);
+        showingDragTip = true;
+        ToolTip.SetTip(this, Text);
+        ToolTip.SetPlacement(this, PlacementMode.Top);
+        ToolTip.SetHorizontalOffset(this, Position(Value) - Bounds.Width / 2);
+        ToolTip.SetIsOpen(this, Text.Length != 0);
     }
 
     private void Page()
@@ -132,21 +150,16 @@ public sealed class VBSlider : Control
     private void CancelGesture()
     {
         repeat.Stop();
-        if (dragging)
+        if (showingDragTip)
         {
             ToolTip.SetIsOpen(this, false);
-            if (!restingTipWasUnreadable)
-                ToolTip.SetTip(this, restingTip);
-            else if (HasUnreadableToolTip())
-                ToolTip.SetTip(this, string.Empty);
+            ToolTip.SetTip(this, restingTip);
             ToolTip.SetPlacement(this, restingPlacement);
             ToolTip.SetHorizontalOffset(this, restingOffset);
+            showingDragTip = false;
         }
         pressed = dragging = false;
     }
-
-    private bool HasUnreadableToolTip() =>
-        AttachedProperties.GetUnreadableCompanionProperties(this)?.ContainsKey(VBProperties.ToolTipTextProperty.Name) == true;
 
     private static int KeyCode(Key key) => key switch
     {

@@ -1,8 +1,32 @@
 # Attaching a language server
 
 HexIDE ships a language server for VB6 and will talk to others you attach yourself. Servers are
-configuration, not code: you add one in Tools → Language & Debug Servers or by writing a file, and the bundled VB6 server is an ordinary entry in
+configuration, not code: you add one in **Tools → Language Servers…**, which opens the Language & Debug Servers window, or
+by writing a file. The bundled VB6 server is an ordinary entry in
 that file's defaults rather than a special case beside it — so you can replace it, or switch it off.
+
+## Adding one, in short
+
+1. Open **Tools → Language Servers…** and press **Add**.
+2. Fill in these boxes. `extensions` and `arguments` are marked JSON, so they need the quotes and brackets shown here:
+
+   | Box | For example |
+   |---|---|
+   | `id` | `markdown` |
+   | `extensions` | `[".md"]` |
+   | `languageId` | `markdown` |
+   | `transport` | `stdio` |
+   | `command` | `C:/tools/some-markdown-server.exe` |
+   | `arguments` | `"server"` |
+
+3. Press **Save**, then **Test** beside the new entry. It says what the server answered, or where it stopped.
+4. **Start HexIDE again.** Until then, files of that type open without the server.
+
+**If a file gets no help from its server,** open the same window and scroll down to the server's own box. It says how far
+the server got, why it stopped, and what it printed. A mistake in the file itself is listed at the bottom of the window,
+under *Configuration problems*, and none of your entries show until it's mended.
+
+**To remove a server,** delete its entry from the file described next.
 
 ## Where the file lives
 
@@ -43,7 +67,7 @@ Restart does not reload `lsp-servers.json`; connection edits still take effect w
 
 ## Editing in the window
 
-Tools → Language & Debug Servers offers **Add** and **Edit** for user entries, and **Customize** for
+Tools → Language Servers… offers **Add** and **Edit** for user entries, and **Customize** for
 bundled entries. The same form covers the entry fields below, including capture limits, workspace-file
 and project-import declarations. Field names use the JSON spelling so they match this reference.
 Fields marked JSON accept JSON values (including `null`); other fields accept plain text. Clearing a
@@ -141,7 +165,7 @@ and the JSON path. Non-ASCII text before the fault counts as characters, rather 
 | `environment` | no | Map of environment variable names to string values, layered over the inherited environment for a launched stdio or pipe server. |
 | `workingDirectory` | no | Empty means the server runs in whichever project is open, which is usually what you want. |
 | `pipeName` / `pipeRole` | for `pipe` | `pipeRole` is `connect` (default) or `listen`, ignoring case and surrounding whitespace. An unrecognised value produces a warning and falls back to `connect`. On Linux and macOS, an absolute `pipeName` is used verbatim as a Unix domain socket path; a bare name becomes `/tmp/CoreFxPipe_<name>`. |
-| `endpoint` | for `websocket` or `tcp` | e.g. `ws://localhost:1234/` or `tcp://localhost:6005`. |
+| `endpoint` | for `websocket` or `tcp` | e.g. `ws://localhost:1234/` or `tcp://localhost:6005`. A server on this computer is reached directly when a proxy is set. |
 | `tcpRole` | for `tcp` | `connect` (default) or `listen`; other values reject the entry. |
 | `websocketRole` | for `websocket` | `connect` (default) dials the server; `listen` waits for the server to dial HexIDE. |
 | `displayName` | no | Shown wherever servers are listed. Defaults to the id. |
@@ -494,6 +518,8 @@ Testing an entry from the Language Servers window asks before it starts or dials
 it when you agree.
 
 ## Tools for AI Chat
+
+[Setting up AI Chat](ai-chat.md) says how to give it a key and a service.
 
 A server can offer AI Chat tools and a context fragment (#4257). The assistant sees them beside AI Chat's own
 tools, named `lsp1_…`, `lsp2_…` and so on, with a description that names the server. A server offers them by

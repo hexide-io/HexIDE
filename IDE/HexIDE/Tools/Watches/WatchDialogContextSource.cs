@@ -42,10 +42,11 @@ public sealed class WatchDialogContextSource(IDocumentDockService dock, IProject
                 .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
             if (document.Equals(active)) activeSymbols = procedures;
         }
-        var inProcedure = editor is not null && activeSymbols.Any(s =>
+        var caretProcedure = editor is null ? null : activeSymbols.FirstOrDefault(s =>
             editor.Document.GetLineByOffset(editor.CaretOffset).LineNumber - 1 >= s.Range.Start.Line &&
             editor.Document.GetLineByOffset(editor.CaretOffset).LineNumber - 1 <= s.Range.End.Line);
-        return Task.FromResult((modules, DefaultContext(active?.Name, inProcedure, pausedContext, modules)));
+        return Task.FromResult((modules, DefaultContext(active?.Name,
+            caretProcedure is null ? null : ProcedureName(caretProcedure), pausedContext, modules)));
     }
 
     // Each Property accessor is its own entry and context, written as VB6 writes it: `X(Get)`, with no space (measured,
@@ -61,14 +62,16 @@ public sealed class WatchDialogContextSource(IDocumentDockService dock, IProject
     }
 
     /// <summary>
-    /// The context a new watch starts with (#4354). Only the declarations case is measured: the active module, with
-    /// (All Procedures). With the caret inside a procedure, or no code window active, main's choice stays: the paused
-    /// frame's <c>Module.Procedure</c> whole, never its procedure under another module.
+    /// The context a new watch starts with (#4354): the active module and the procedure the caret is in, or (All Procedures)
+    /// outside one, wherever the program is paused (measured, #8397). With no code window active, the paused frame's
+    /// <c>Module.Procedure</c>, which is unmeasured.
     /// </summary>
-    internal static string DefaultContext(string? activeModule, bool caretInProcedure, string pausedContext,
+    internal static string DefaultContext(string? activeModule, string? caretProcedure, string pausedContext,
         System.Collections.Generic.IReadOnlyList<WatchContextModule> modules)
     {
-        if ((activeModule is null || caretInProcedure) && pausedContext.Contains('.'))
+        if (activeModule is not null && caretProcedure is not null)
+            return $"{activeModule}.{caretProcedure}";
+        if (activeModule is null && pausedContext.Contains('.'))
             return pausedContext;
         // With no code window active and no program paused, VB6's dialog starts on (All Modules) (measured, #4452).
         if (activeModule is null && pausedContext == WatchExpression.AllProceduresContext)

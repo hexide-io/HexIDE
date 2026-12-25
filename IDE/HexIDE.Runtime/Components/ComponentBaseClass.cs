@@ -157,6 +157,8 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
 
     protected abstract Control InstantiateInternal(ComponentInstance instance);
 
+    internal virtual Control InstantiateInternalForRun(ComponentInstance instance) => InstantiateInternal(instance);
+
     /// <summary>
     /// The control the designer draws, where VB6's designer draws a control differently from the running one: a Dropdown
     /// List shows its name in its box (#1604). Otherwise the running control.
@@ -166,7 +168,7 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     public Control Instantiate(ComponentInstance instance) => ApplyInstanceProperties(instance, InstantiateInternal(instance));
 
     internal Control InstantiateForRun(ComponentInstance instance) =>
-        ApplyInstanceProperties(instance, InstantiateInternal(instance), forRun: true);
+        ApplyInstanceProperties(instance, InstantiateInternalForRun(instance), forRun: true);
 
     internal static Control ApplyInstanceProperties(ComponentInstance instance, Control control, bool forRun = false)
     {
@@ -184,12 +186,29 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         VBProps.SetName(control, instance.GetPropertyOrDefault(NameProperty));
         if (forRun)
         {
+            if (control is VBListView or VBTreeView or VBUserControl)
+                ApplyCarriedToolTipText(instance, control);
             ApplyUnreadableCompanionProperties(instance, control);
             // Most classes don't model it, so the designer's grid leaves it out and the file's own line is read: any number but 0.
             AttachedProperties.SetCausesValidation(control, instance.TryGetProperty(CausesValidationProperty, out var validates)
                 ? validates : VBLoader.RawDouble(instance, "CausesValidation") is not 0.0);
         }
         return control;
+    }
+
+    // These controls carry the quoted line for saving. Read it for the running control without modelling it in the designer (#8034).
+    private static void ApplyCarriedToolTipText(ComponentInstance instance, Control control)
+    {
+        var property = instance.UnknownRawProperties.LastOrDefault(p =>
+            p.Name.Equals(ToolTipTextProperty.Name, StringComparison.OrdinalIgnoreCase));
+        if (property.Lines is not { Count: 1 } lines)
+            return;
+
+        var line = lines[0];
+        var text = (property.EditedValue ?? line[(line.IndexOf('=') + 1)..]).Trim();
+        if (text.Length >= 2 && text[0] == '"' && text[^1] == '"'
+            && VBLoader.DesignTimeValue(text).Value is string { Length: > 0 } tip)
+            ToolTip.SetTip(control, tip);
     }
 
     internal static void ApplyUnreadableCompanionProperties(ComponentInstance instance, Control control)

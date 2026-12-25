@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Runtime.InteropServices;
 using System.Windows.Input;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -34,22 +33,7 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
             var offered = makes.Offered(project);
             var kept = choices.Get(project);
             var chosen = kept is { } choice ? makes.FindChoice(offered, choice) : offered.FirstOrDefault();
-            var bitnesses = offered.Select(toolchain => Is32Bit(toolchain, project)).ToArray();
-            var showBitness = bitnesses.Contains(true) && bitnesses.Contains(false);
-            var entries = offered.Select((toolchain, index) =>
-            {
-                var header = localization.GetString(toolchain.CaptionKey);
-                if (showBitness && bitnesses[index] is { } is32Bit)
-                {
-                    var bits = is32Bit ? localization.GetString("Str.Menu.File.MakeWith.Bits32")
-                        : localization.GetString("Str.Menu.File.MakeWith.Bits64");
-                    header = string.Format(localization.GetString("Str.Menu.File.MakeWith.Bitness"), header, bits);
-                }
-                return (toolchain, header);
-            });
-
-            foreach (var (toolchain, header) in ToolchainMenuHeaders.Disambiguate(entries, localization,
-                         "Str.Menu.File.MakeWith.Unavailable"))
+            foreach (var (toolchain, header) in ToolchainMenuHeaders.MakeWith(offered, project, localization))
             {
                 Makes.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
                     ReferenceEquals(focus.FocusedOrStartupProject, project) ? makes.MakeOnceAsync(project, toolchain) : Task.CompletedTask))
@@ -68,17 +52,5 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
         }
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasMakes)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasChoices)));
-    }
-
-    private static bool? Is32Bit(IProjectToolchain toolchain, ProjectDefinition project)
-    {
-        try
-        {
-            return toolchain.TargetArchitecture(project) is Architecture.X86 or Architecture.Arm or Architecture.Armv6;
-        }
-        catch (Exception)
-        {
-            return null;
-        }
     }
 }

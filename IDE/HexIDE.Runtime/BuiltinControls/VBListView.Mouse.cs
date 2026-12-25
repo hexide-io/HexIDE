@@ -146,8 +146,7 @@ public sealed partial class VBListView
                 var box = CheckboxBounds(item, cell);
                 if (Checkboxes && item.HasCheckbox && cell.Contains(point) && box.Contains(point))
                 {
-                    item.TryGetProperty("Checked", out var value);
-                    item.TrySetProperty("Checked", new Vb6Value(!(bool)value.Value!));
+                    item.Checked = !item.Checked;
                     RaiseItemEvent("ItemCheck", item);
                     hit = true;
                     break;

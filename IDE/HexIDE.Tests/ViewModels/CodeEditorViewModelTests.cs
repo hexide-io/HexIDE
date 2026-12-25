@@ -110,7 +110,7 @@ public class CodeEditorViewModelTests : IDisposable
         var directory = Directory.CreateTempSubdirectory("hexide-breakpoint-");
         await using var log = new ConversationLog(armEveryConnection: true);
         var external = new ExternalDebugService(log);
-        var run = external.StartAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "breakpoints"));
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory.FullName, "breakpoints"));
         try
         {
             await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.CanEditBreakpoints);
@@ -708,6 +708,81 @@ public class CodeEditorViewModelTests : IDisposable
         dialog.OkCommand.Execute(null);
         watches.Service.Watches.Last().Context.Should().Be("(All Modules)");
         watches.Rows.Single(row => row.Watch == watches.Service.Watches.Last()).Context.Should().BeEmpty();
+    }
+
+    // VB6 SP6, Add Watch and Quick Watch alike (#8397): the procedure the caret is in, its header and End line included, and not
+    // the paused one. So the other procedure's local is out of context, and never shows a value of the paused one's.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("total = 7", "total", "Module1.Work", "7")]
+    [InlineData("shared = n", "shared", "Module1.Other", "<Out of context>")]
+    [InlineData("Sub Other(", "n", "Module1.Other", "<Out of context>")]
+    [InlineData("End Sub ' Other", "n", "Module1.Other", "<Out of context>")]
+    [InlineData("X = 1", "shared", "Module1.X(Get)", "<Out of context>")]
+    [InlineData("Property Let", "v", "Module1.X(Let)", "<Out of context>")]
+    [InlineData("' between", "shared", "Module1", "<Expression not defined in context>")]
+    public async Task AWatchStartsInTheCaretsProcedureWhileAnotherIsPaused(string caret, string expression, string context, string value)
+    {
+        const string code = """
+            Work
+            Sub Work()
+                Dim total As Long, shared As Long
+                shared = 3
+                total = 7
+                Stop
+            End Sub ' Work
+            ' between
+            Sub Other(ByVal n As Long)
+                Dim shared As Long
+                shared = n
+            End Sub ' Other
+            Property Get X() As Long
+                X = 1
+            End Property
+            Property Let X(ByVal v As Long)
+            End Property
+            """;
+        _localization.GetString("Str.Dialog.AddWatch.AllContext").Returns("(All Procedures)");
+        _localization.GetString("Str.Dialog.AddWatch.AllModules").Returns("(All Modules)");
+        var module = TestHelpers.CreateModule();
+        module.Owner.AddModule(module);
+        var editor = CreateSut().Initialize(module);
+        editor.Document.Text = code;
+        editor.CaretOffset = code.IndexOf(caret, StringComparison.Ordinal);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(editor);
+        dock.OpenDocuments.Returns(new BaseEditorWindowViewModel[] { editor });
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(new[] { module.Owner });
+        projects.StartupProject.Returns(module.Owner);
+        var debugger = new HexIDE.Runtime.Debugging.DebugController();
+        var interpreter = new HexIDE.Runtime.Interpreter.BasicInterpreter(
+            Substitute.For<HexIDE.Runtime.Interpreter.IBasicStandardLibrary>(), new HexIDE.Runtime.Interpreter.ModuleExecutionContext(),
+            new HexIDE.Runtime.Interpreter.ExecutionEnvironment(), code, module.Name) { DebugController = debugger };
+        var watches = new HexIDE.Tools.WatchesToolViewModel(_localization, new HexIDE.Debugging.WatchService(), debugger, _windowManager)
+        { DialogContextSource = new HexIDE.Tools.WatchDialogContextSource(dock, projects, InBoxRegistry.LanguageEditing()) };
+        var stopped = new TaskCompletionSource();
+        debugger.Stopped += _ => stopped.TrySetResult();
+        var run = interpreter.Execute();
+        try
+        {
+            await stopped.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            await watches.OpenAddWatchDialog(expression);
+            Dialog().OkCommand.Execute(null);
+            watches.Service.Watches.Single().Context.Should().Be(context);
+            watches.Rows.Single().Value.Should().Be(value);
+
+            // Edit Watch keeps the watch's own context, wherever the caret has gone since.
+            editor.CaretOffset = code.IndexOf(caret == "total = 7" ? "shared = n" : "total = 7", StringComparison.Ordinal);
+            watches.SelectedItem = watches.Rows.Single();
+            await watches.EditSelected();
+            Dialog().OkCommand.Execute(null);
+            watches.Service.Watches.Single().Context.Should().Be(context);
+        }
+        finally { debugger.Stop(); await run; }
+
+        AddWatchDialogViewModel Dialog() => (AddWatchDialogViewModel)_windowManager.ReceivedCalls()
+            .Last(c => c.GetMethodInfo().Name == "ShowDialog").GetArguments()[0]!;
     }
 
     [Vb6Format]
@@ -2069,6 +2144,40 @@ public class CodeEditorViewModelTests : IDisposable
 
         await _projectService.Received(1).SaveForm(form, saveAs);
         await _projectService.DidNotReceiveWithAnyArgs().SaveModule(default!, default);
+    }
+
+    // A save changes the lines that were edited and no others, unless Format on Save has been turned on (#8260).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(null, 0)]
+    [InlineData("""{"formatOnSave":true}""", 1)]
+    public async Task ASaveAsksForFormattingOnlyWhenTheSettingsSaySo(string? settingsFile, int requests)
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-format-");
+        try
+        {
+            var path = Path.Join(folder.FullName, "settings.json");
+            if (settingsFile is not null)
+                await File.WriteAllTextAsync(path, settingsFile, TestContext.Current.CancellationToken);
+            _settingsService.FormatOnSave.Returns(new SettingsService(path).FormatOnSave);
+            _settingsService.TabWidth.Returns(4);
+            _lspClient.IsRunning.Returns(true);
+            _lspClient.RequestFormattingAsync(Arg.Any<string>(), Arg.Any<FormattingOptions>(), Arg.Any<CancellationToken>())
+                .Returns(Array.Empty<TextEdit>());
+            var form = TestHelpers.CreateForm();
+            var vm = CreateSut().Initialize(form);
+
+            vm.SaveForm();
+            await vm.LatestSave!;
+
+            await _lspClient.Received(requests).RequestFormattingAsync(Arg.Any<string>(), Arg.Any<FormattingOptions>(),
+                Arg.Any<CancellationToken>());
+            await _projectService.Received(1).SaveForm(form, false);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 
     [Vb6Format]

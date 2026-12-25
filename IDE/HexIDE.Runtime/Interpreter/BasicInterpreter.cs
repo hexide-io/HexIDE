@@ -155,15 +155,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal ValueTask<Vb6Value> ReadDefaultMemberOnce(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, "Date/Time assignment", callerFrames, allowObjectResult: true);
 
+    /// <summary>What an object in parentheses gives as an argument: its default member's value, an object too when that's what it is (#8106).</summary>
+    internal ValueTask<Vb6Value> ReadDefaultMemberInParentheses(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
+        ResolveObjectDefaultMember(value, null, callerFrames, allowObjectResult: true);
+
     private async ValueTask<Vb6Value> ResolveObjectDefaultMember(Vb6Value value, string? use,
         Stack<List<Vb6Value>>? callerFrames, bool allowObjectResult = false)
     {
         if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
             return value;
-        if (member.Kind == PrePass.DefaultMemberKind.Sub)
-            throw new NotImplementedException(allowObjectResult
-                ? "Date/Time assignment from an object whose default member is a Sub is not implemented (#7696)"
-                : "A Sub default member used as a value is unmeasured (#174)");
+        var assigningClock = use == "Date/Time assignment";
+        if (member.Kind == PrePass.DefaultMemberKind.Sub && !assigningClock)
+            throw new NotImplementedException("A Sub default member used as a value is unmeasured (#174)");
         if (member.Kind == PrePass.DefaultMemberKind.Function)
         {
             if (use is "Format" or "Abs")
@@ -186,15 +189,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         else
         {
-            var proc = member.Kind == PrePass.DefaultMemberKind.Function
+            var proc = member.Kind is PrePass.DefaultMemberKind.Function or PrePass.DefaultMemberKind.Sub
                 ? obj.ClassDef.PrePass.Procedures.GetValueOrDefault(member.Name)
                 : obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Get;
-            if (proc is null || proc.Parameters.Any(p => !p.Optional && !p.ParamArray))
-                throw new NotImplementedException(use == "Date/Time assignment"
+            if (proc is null || HasRequiredParameter(proc))
+            {
+                // #7696 / oracle PR #7837: the clock statements fail before running a member with a required argument.
+                if (assigningClock && proc is not null)
+                    throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
+                throw new NotImplementedException(assigningClock
                     ? "Date/Time assignment from a default member requiring arguments is not implemented (#7696)"
                     : "A default member requiring arguments is not implemented (#174)");
-            result = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames)
-                ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
+            }
+            var returned = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames);
+            // #7696 / oracle PR #7837: a default Sub runs once before the clock statement raises 13.
+            if (member.Kind == PrePass.DefaultMemberKind.Sub)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            result = returned ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
         }
         if (!allowObjectResult && (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
             || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing))
@@ -518,6 +529,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Debugging.StopExecutionSignal();
     }
 
+    /// <summary>
+    /// The system ended the program and its forms have had their say: nothing more of it runs, as after <c>End</c>. A game's
+    /// <c>DoEvents</c> loop in <c>Sub Main</c> would otherwise go on with no window, and keep the process alive (#8606).
+    /// </summary>
+    internal void EndedBySystem() => Ending = true;
+
     /// <summary>While set (AND the debugger is Paused), <see cref="RunProcedure"/> and <see cref="NewObject"/> refuse
     /// to run USER code (any Sub/Function/Property-Get body, or <c>New</c> construction) — used by Immediate-window
     /// evaluation, where running user statements would hit the paused gate on this (UI) thread (deadlock) and mutate
@@ -577,14 +594,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <summary>The live procedure-activation call stack (outermost first). Read by the debugger only.</summary>
     public IReadOnlyList<StatementExecutor> ActivationStack => activationStack;
 
-    /// <summary>Program-wide user-defined <c>Type</c> definitions (aggregated from every module's PrePass).</summary>
-    public Dictionary<string, UdtTypeDef> Types { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Program-wide <c>Enum</c> tables (enum name → member → Long value), for qualified <c>MyEnum.Member</c>.</summary>
-    public Dictionary<string, Dictionary<string, long>> Enums { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Construct a zero-initialised instance of user-defined type <paramref name="typeName"/> — each
-    /// scalar field to its type's default, each nested-UDT field recursively, each Enum-typed field to Long 0.</summary>
     /// <summary>
     /// The project's own name, which is a QUALIFIER level in VB6 — `Project1.Module1.MyEnum.Foo` and
     /// `Project1.MyPublicEnum` are both legal, and the project level is valid in type position even where
@@ -613,8 +622,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     /// <summary>Whether OLE Automation is available. The host sets this when it knows the project's references.</summary>
     internal bool ReferencesStdole { get; set; } = true;
-
-    public VbUdt NewUdt(string typeName) => NewUdt(typeName, 0);
 
     internal ModuleInfo? ProjectClassFor(string typeName) =>
         Modules.TryGet(typeName, out var module) && module.Kind == InterpreterModuleKind.Class ? module : null;
@@ -648,9 +655,70 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return MayBeFromUnreadLibrary(qualifier);
     }
 
+    internal static bool TryResolveInBoxEnum(string? qualifier, string typeName, out VB6InBoxLibraries.Container container) =>
+        qualifier is null
+            ? VB6InBoxLibraries.TryEnumType(typeName, out container)
+            : VB6InBoxLibraries.TryEnumType(qualifier, typeName, out container);
+
+    // #6864, oracle PR #7009: these names require OLE Automation in the measured variable declarations.
+    private static readonly HashSet<string> StdoleVariableTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "OLE_COLOR", "OLE_HANDLE", "StdFont", "StdPicture", "Picture", "Font", "IPictureDisp", "IFontDisp",
+    };
+
+    internal bool MissingStdoleType(string typeText)
+    {
+        const string prefix = "stdole.";
+        return !ReferencesStdole
+            && StdoleVariableTypes.Contains(typeText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? typeText[prefix.Length..] : typeText);
+    }
+
+    /// <summary>
+    /// Whether the project has a class or a form of this name, which comes before a library's type of the same name. The library's is
+    /// still there when it's named too, as <c>VBA.VbMsgBoxResult</c> (measured, #7994 and #8198).
+    /// </summary>
+    private bool IsProjectObjectType(string typeName) => ProjectClassFor(typeName) is not null || ProjectFormNames.Contains(typeName);
+
+    // Procedure signatures resolve the library scalar as Dim does (#7994).
+    private Vb6Value.ValueType? ResolveProcedureLibraryScalar(string typeText, ModuleInfo owner)
+    {
+        var (qualifier, typeName) = SplitTypeName(typeText);
+        if (TryResolveType(typeName, owner, qualifier, out _))
+            return null;
+        if (qualifier is null && TryResolveEnum(typeName, owner, out _))
+            return Vb6Value.ValueType.Long;   // the project's own, written `Project1.Colours`
+        if (qualifier is null && IsProjectObjectType(typeName))
+            return null;
+        if (TryResolveInBoxEnum(qualifier, typeName, out _))
+            return Vb6Value.ValueType.Long;
+        if (ControlClassFor(typeText) is not null)
+            return null;
+        // An object's name too, as a Dim of it is refused.
+        if (MissingStdoleType(typeText))
+            throw new VBCompileErrorException("User-defined type not defined: " + typeName);
+        return IsObjectTypeWithoutClass(qualifier, typeName, out var aliasScalar) ? aliasScalar : null;
+    }
+
+    internal (string? Qualifier, string Name) SplitTypeName(string text)
+    {
+        var parts = text.Split('.');
+        if (parts.Length == 1) return (null, parts[0]);
+
+        // Drop a leading project name if that is what it is.
+        var i = 0;
+        if (parts.Length > 1 && string.Equals(parts[0], ProjectName, StringComparison.OrdinalIgnoreCase))
+            i = 1;
+
+        var name = parts[^1];
+        return i < parts.Length - 1 ? (parts[^2], name) : (null, name);
+    }
+
     /// <summary>Instantiate a UDT resolved from a specific module's point of view — so `Module2.Point`
-    /// gets Module2's Point rather than whichever one loaded last into the program-wide table.</summary>
-    public VbUdt NewUdt(string typeName, string? qualifier, ModuleInfo? from)
+    /// gets Module2's Point rather than whichever one loaded last into the program-wide table.
+    /// Construct a zero-initialised instance of user-defined type <paramref name="typeName"/> — each
+    /// scalar field to its type's default, each nested-UDT field recursively, each Enum-typed field to Long 0.</summary>
+    public VbUdt NewUdt(string typeName, string? qualifier, ModuleInfo from)
     {
         if (!TryResolveType(typeName, from, qualifier, out var def))
             throw new VBCompileErrorException("User-defined type not defined: " + typeName);
@@ -668,23 +736,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         if (depth > 64)
             return;   // NewUdt reports the recursive Type
-        if (def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null))
+        // A String * c takes its width from a Const in the same way (measured, #8021).
+        if (def.Fields.Any(f => f.BoundSyntax != null && f.ResolvedBounds is null || f.FixedLength is { } width && width.INTEGERLITERAL() is null))
         {
-            var owner = Modules.All.First(m => m.PrePass.Types.Values.Contains(def));
+            var owner = def.DeclaringModule;
             if (owner.Kind == InterpreterModuleKind.Standard && !owner.DeclarationsRun && !owner.DeclarationsRunning)
                 await RunModuleDeclarations(owner);
         }
         foreach (var f in def.Fields)
-            if (f.UdtTypeName is { } nested && Types.TryGetValue(nested, out var nestedDef))
+            if (f.UdtTypeName is { } nested && TryResolveNamedUdt(nested, def.DeclaringModule, out var nestedDef))
                 await EnsureTypeBounds(nestedDef, depth + 1);
     }
 
     internal Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic = true)
-        => NewUdtArray(def, bounds, dynamic, 0);
+        => NewUdtArray(def, bounds, dynamic, 0, new FieldTypes());
 
-    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth)
+    // The fields' types are looked up once for the array, not once for each element: a name searches every module (#8021).
+    private Vb6Value NewUdtArray(UdtTypeDef def, IReadOnlyList<(int, int)>? bounds, bool dynamic, int depth, FieldTypes known)
     {
-        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth));
+        Vb6Value MakeElement() => Vb6Value.NewUdt(NewUdt(def, depth, known));
         var type = new Vb6Value.ValueType(Vb6Value.ValueType.UserDefinedType, true);
         var array = bounds is null ? VBArray.Unallocated(Vb6Value.ValueType.UserDefinedType, MakeElement)
             : new VBArray(Vb6Value.ValueType.UserDefinedType, bounds, MakeElement);
@@ -693,14 +763,20 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Vb6Value(type).WithArray(array);
     }
 
-    private VbUdt NewUdt(string typeName, int depth)
+    private sealed class FieldTypes()
+        : Dictionary<UdtField, (UdtTypeDef? NestedType, bool IsEnum)>(ReferenceEqualityComparer.Instance);
+
+    // Field names are resolved where the Type was declared, including when that Type is nested in a foreign record (#8021).
+    internal (UdtTypeDef? NestedType, bool IsEnum) ResolveFieldType(UdtTypeDef def, UdtField field)
     {
-        if (!Types.TryGetValue(typeName, out var def))
-            throw new VBCompileErrorException("User-defined type not defined: " + typeName);
-        return NewUdt(def, depth);
+        if (field.UdtTypeName is not { } name)
+            return default;
+        if (TryResolveNamedUdt(name, def.DeclaringModule, out var nested))
+            return (nested, false);
+        return (null, IsEnumType(name, def.DeclaringModule));
     }
 
-    private VbUdt NewUdt(UdtTypeDef def, int depth)
+    private VbUdt NewUdt(UdtTypeDef def, int depth, FieldTypes? known = null)
     {
         var typeName = def.Name;
         // EnsureTypeBounds runs the owner's declarations where possible; the allocation's executor resolves its own
@@ -723,16 +799,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             int? fixedWidth = null;
             if (f.FixedLength is { } length)
+                fixedWidth = FixedLengthString.Width(length, def.DeclaringModule.ModuleEnv, ExecutionContext.State);
+            if (known is null || !known.TryGetValue(f, out var fieldType))
             {
-                var owner = Modules.All.First(m => m.PrePass.Types.Values.Contains(def));
-                fixedWidth = FixedLengthString.Width(length, owner.ModuleEnv, ExecutionContext.State);
+                fieldType = ResolveFieldType(def, f);
+                known?.Add(f, fieldType);
             }
+            var (nestedDef, isEnum) = fieldType;
             if (f.IsArray)
             {
                 var bounds = f.ResolvedBounds ?? f.Bounds;
-                if (f.UdtTypeName is { } nestedType && Types.TryGetValue(nestedType, out var nestedDef))
-                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1);
-                else if (f.UdtTypeName is { } objectType && !Enums.ContainsKey(objectType)
+                if (nestedDef is not null)
+                    fields[f.Name] = NewUdtArray(nestedDef, bounds, bounds is null, depth + 1, known ?? new FieldTypes());
+                else if (f.UdtTypeName is { } objectType && !isEnum
                     && (ProjectClassFor(objectType) is not null
                         || objectType.Equals("Object", StringComparison.OrdinalIgnoreCase)
                         || ExpressionExecutor.IsCollectionType(objectType)
@@ -744,14 +823,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     array.IsDynamic = bounds is null;
                     array.DeclaredClass = ProjectClassFor(objectType)?.Name
                         ?? (ExpressionExecutor.IsCollectionType(objectType) ? "Collection"
-                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null : objectType);
+                            : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null
+                            : UnqualifiedVbClass(objectType));
+                    array.IsFormField = "Form".Equals(array.DeclaredClass, StringComparison.OrdinalIgnoreCase) && ProjectClassFor("Form") is null;
                     if (f.AutoNewClass is { } arrayNew)
                         array.AutoNew = new AutoNew(arrayNew, f.Name);
                 }
                 else
                 {
                     var elementType = f.ScalarType;
-                    if (f.UdtTypeName is { } alias && !Enums.ContainsKey(alias))
+                    if (f.UdtTypeName is { } alias && !isEnum)
                     {
                         var dot = alias.LastIndexOf('.');
                         var qualifier = dot < 0 ? null : alias[..dot];
@@ -764,7 +845,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             elementType = aliasScalar;
                         }
                     }
-                    elementType ??= f.UdtTypeName is { } enumType && Enums.ContainsKey(enumType)
+                    elementType ??= isEnum
                         ? Vb6Value.ValueType.Long : throw new VBCompileErrorException("User-defined type not defined: " + f.UdtTypeName);
                     var arrayType = new Vb6Value.ValueType(elementType, true);
                     fields[f.Name] = bounds is null ? new Vb6Value(arrayType) : new Vb6Value(arrayType, bounds);
@@ -783,7 +864,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 autoNewFields[f.Name] = new AutoNew(made, f.Name);
                 continue;
             }
-            if (f.UdtTypeName is { } className && !Types.ContainsKey(className) && !Enums.ContainsKey(className)
+            if (f.UdtTypeName is { } className && nestedDef is null && !isEnum
                 && ProjectClassFor(className) is { } projectClass)
             {
                 fields[f.Name] = Vb6Value.Nothing;
@@ -797,7 +878,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 objectFields[f.Name] = ExpressionExecutor.IsCollectionType(slotType) ? "Collection" : "Object";
                 continue;
             }
-            if (f.UdtTypeName is { } objectName && !Types.ContainsKey(objectName) && !Enums.ContainsKey(objectName))
+            if (f.UdtTypeName is { } objectName && nestedDef is null && !isEnum)
             {
                 var dot = objectName.LastIndexOf('.');
                 var qualifier = dot < 0 ? null : objectName[..dot];
@@ -812,9 +893,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                             (scalarAliasFields ??= new(StringComparer.OrdinalIgnoreCase)).Add(f.Name, measuredAlias);
                         continue;
                     }
-                    // Only these scalar object fields were measured in #3924 (native and p-code).
+                    // A field declared as one of the project's forms binds as a project class's does (#7624).
+                    if (qualifier is null && Modules.TryGet(name, out var formModule) && formModule.Kind == InterpreterModuleKind.Form)
+                    {
+                        fields[f.Name] = Vb6Value.Nothing;
+                        objectFields[f.Name] = formModule.Name;
+                        (builtinObjectFields ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(f.Name);
+                        continue;
+                    }
+                    // The scalar object fields measured in #3924 and #7624 (native and p-code). OLE wasn't.
                     if ((qualifier is null || qualifier.Equals("VB", StringComparison.OrdinalIgnoreCase))
-                            && (name.Equals("TextBox", StringComparison.OrdinalIgnoreCase)
+                            && (ControlObjectType.IsIntrinsic(name) && !name.Equals("OLE", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Control", StringComparison.OrdinalIgnoreCase)
                                 || name.Equals("Form", StringComparison.OrdinalIgnoreCase))
                         || (qualifier is null || qualifier.Equals("stdole", StringComparison.OrdinalIgnoreCase))
@@ -832,7 +921,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             // An Enum field is a typed Long, as an Enum variable is (measured, #1005).
             if (f.ScalarType is { } declared && VbNumeric.IsDeclarableScalar(declared))
                 typedFields[f.Name] = declared;
-            else if (f.UdtTypeName is { } enumName && !Types.ContainsKey(enumName) && Enums.ContainsKey(enumName))
+            else if (isEnum)
                 typedFields[f.Name] = Vb6Value.ValueType.Long;
             else if (f.UdtTypeName is null && (f.ScalarType is null || f.ScalarType == Vb6Value.ValueType.EmptyVariant))
                 variantFields.Add(f.Name);
@@ -843,9 +932,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
             else if (f.ScalarType is { } scalar)
                 fields[f.Name] = new Vb6Value(scalar);
-            else if (f.UdtTypeName is { } nested)
-                fields[f.Name] = Types.ContainsKey(nested) ? Vb6Value.NewUdt(NewUdt(nested, depth + 1))
-                    : Enums.ContainsKey(nested) ? new Vb6Value(0L)   // an Enum-typed field is a Long
+            else if (f.UdtTypeName is not null)
+                fields[f.Name] = nestedDef is not null ? Vb6Value.NewUdt(NewUdt(nestedDef, depth + 1, known))
+                    : isEnum ? new Vb6Value(0L)   // an Enum-typed field is a Long
                     : throw new VBCompileErrorException("User-defined type not defined");
             else
                 fields[f.Name] = Vb6Value.Variant;
@@ -864,6 +953,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         VB6InBoxTypes.TryResolve(qualifier, name, out var alias) && alias.Library.Equals("stdole", StringComparison.OrdinalIgnoreCase)
             && alias.Name is "OLE_COLOR" or "OLE_HANDLE" or "OLE_XPOS_CONTAINER" or "OLE_OPTEXCLUSIVE" or "FONTNAME" or "FONTSIZE"
             ? alias : null;
+
+    // `VB.Label` as the `Label` its elements are checked and read as, unless a project class has that name (#7624).
+    private string UnqualifiedVbClass(string typeName) =>
+        typeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && ProjectClassFor(typeName[3..]) is null
+            ? typeName[3..] : typeName;
 
     private bool IsUdtObjectArrayType(string typeName)
     {
@@ -1097,8 +1191,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (#2462), so releasing the array itself, as `a = Array(7)` does, releases nothing.
         else if (v.Value is VBArray { IsParamArray: false } array)
         {
+            // An array of numbers or text holds nothing to release, and walking a million of them took longer than the ReDim.
+            if (array.ElementType is { } type && VbNumeric.IsDeclarableScalar(type))
+                return;
             foreach (var element in array.EnumerateElements())
-                await ReleaseRef(element);
+                if (element.Value is not (null or string or ValueType))
+                    await ReleaseRef(element);
         }
         // A Collection whose last reference goes releases what it holds, first to last (measured, #1471).
         else if (v.Value is VbCollection c && --c.RefCount <= 0)
@@ -1140,7 +1238,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (VB6 releases the connection point on Terminate), so no source retains a sink into a dead instance —
         // the dispatch-time Terminated skip is a safety net, this is the real cleanup.
         foreach (var name in o.ClassDef.PrePass.WithEventsNames)
-            if (ExecutionContext.TryGetVariable(o.InstanceEnv, name, out var srcVal) && srcVal.Value is VbObject src)
+            // Only looked at: read as the program reads it, a control of an unloaded form asks for the form to load again (#8378).
+            if (ExecutionContext.TryInspectVariable(o.InstanceEnv, name, out var srcVal) && srcVal.Value is VbObject src)
                 src.RemoveSink(o, name);
         // Cascade: after the hook runs (VB6 tears members down after Class_Terminate), release this instance's own
         // field references, so a sole-owned sub-object (composition) terminates too. ReleaseRef no-ops the
@@ -1296,30 +1395,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
         CheckKeywordProcedureCalls();
 
-        // Aggregate every module's UDT/Enum definitions into one program-wide table.
-        //
-        // This table is now a FALLBACK, not the authority. It is what a lookup with no module context can
-        // still use — a nested UDT field resolved at instantiation, a Function's declared return type —
-        // and last-writer-wins is tolerable there only because the module-aware path is tried first.
-        // TryResolveType and TryResolveEnum are the authority, and they honour Private and report a
-        // genuine clash instead of quietly keeping one of the two (#180).
-        //
         // An Enum's identity is PROJECT-scoped, so two modules exporting the same Public Enum NAME is an
         // error in VB6 at the declaration — no use required. That one is raised here, at load, because
         // that is where VB6 raises it and there is nothing later to attach it to.
+        var publicEnums = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in Modules.All)
-        {
-            foreach (var (tn, def) in m.PrePass.Types) Types[tn] = def;
-            foreach (var (en, members) in m.PrePass.Enums)
-            {
-                if (Enums.ContainsKey(en) && !m.PrePass.PrivateEnums.Contains(en)
-                    && Modules.All.Any(o => !ReferenceEquals(o, m)
-                                            && o.PrePass.Enums.ContainsKey(en)
-                                            && !o.PrePass.PrivateEnums.Contains(en)))
+            foreach (var en in m.PrePass.Enums.Keys)
+                if (!m.PrePass.PrivateEnums.Contains(en) && !publicEnums.Add(en))
                     throw new VBCompileErrorException("Ambiguous name detected: " + en);
-                Enums[en] = members;
-            }
-        }
 
         // Library folds must not outrank project declarations collected by a later pre-pass (#4594).
         foreach (var module in Modules.All)
@@ -1346,7 +1429,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         var publicConst = namedModule && owner.PrePass.ModuleConsts.TryGetValue(member, out var projectConst)
                             && projectConst.Public;
                         var publicEnumQualifier = !namedModule && standard && !owner.PrePass.PrivateEnums.Contains(lead)
-                            && TryResolveQualifier(lead, out var qualifier)
+                            && TryResolveQualifier(lead, module, out var qualifier)
                             && ReferenceEquals(qualifier.EnumMembers, owner.PrePass.Enums[lead]);
                         if (!standardReader)
                         {
@@ -1553,7 +1636,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         Printer.SelectDevice();
     }
 
-    internal void FinishPrinting() => printer?.EndDoc();
+    /// <summary>
+    /// Saves what the program was still printing, as its end does. The program is over, so a failure isn't its own to trap: under
+    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551). It's
+    /// said once: not for a document whose error the program has had from its own <c>EndDoc</c>.
+    /// </summary>
+    internal void FinishPrinting()
+    {
+        if (printer?.Finish() is { } failure)
+            throw new NotImplementedException($"What the program printed isn't saved. {failure.Why}", failure);
+    }
+
     internal void DiscardPrinting() => printer?.KillDoc();
 
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>
@@ -1641,11 +1734,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ProcedureDeferred?.Invoke(name, member, declared, error.Line, error.Message);
             }
         }
-        return new ModuleInfo(name, kind, pp, env)
+        var module = new ModuleInfo(name, kind, pp, env)
         {
             HostedControl = hostedControl,
             ParsedText = compileOnDemand ? moduleCode : null
         };
+        foreach (var def in pp.Types.Values)
+            def.DeclaringModule = module;
+        return module;
     });
 
     private void CheckKeywordProcedureCalls()
@@ -1667,7 +1763,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 continue;
 
             var error = new VBCompileErrorException("Syntax error") { Line = keyword.Line };
-            ErrorLocation.Note(error, module.Name, keyword.Line);
+            ErrorPlace.Note(error, module.Name, keyword.Line, procedure: null);
             throw error;
         }
 
@@ -1707,7 +1803,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw;
             }
         }
-        catch (VBCompileErrorException e) when (e.Line is { } line && ErrorLocation.Note(e, moduleName, line))
+        catch (VBCompileErrorException e) when (e.Line is { } line && ErrorPlace.Note(e, moduleName, line, procedure: null))
         {
             throw;
         }
@@ -2340,6 +2436,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// Raise one of a form's events on its instance: run the form module's own procedure of that name with <c>Me</c>
     /// bound to the instance, as a class's method runs (#822). A form with no handler for the event does nothing. Only
     /// the form's own procedures are looked at: an event is the form's, never another module's Sub of the same name.
+    /// The form's own events then go to whatever listens to it through <c>WithEvents</c> (#8368).
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<Vb6Value>? args = null)
     {
@@ -2356,15 +2453,40 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<CallArg> callArgs)
     {
-        if (instance.FindEventHandler(name) is not { } proc)
-            return;
+        var own = instance.FindEventHandler(name);
+        // Listed before the form's own handler runs, so one that starts listening inside it hears the next event (measured, #8368).
+        var listeners = instance.FormListeners(name);
         try
         {
-            await RunProcedure(instance.ClassDef, proc, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (own is not null)
+                await RunProcedure(instance.ClassDef, own, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (listeners is not null)
+                await RaiseToFormListeners(instance, listeners, callArgs);
         }
         catch (Debugging.StopExecutionSignal)
         {
             // A debugger reset (Stop) during this event handler — swallowed, as ExecuteSub does.
+        }
+    }
+
+    private async Task RaiseToFormListeners(VbObject form, List<(EventSink Sink, ProcedureInfo Handler)> listeners, IReadOnlyList<CallArg> callArgs)
+    {
+        // The event stays the form's while a listener handles it, as an object's does in RaiseEvent.
+        var walk = Events?.Current;
+        var previous = walk?.EventInstance;
+        if (walk is not null)
+            walk.EventInstance ??= form;
+        try
+        {
+            foreach (var (sink, handler) in listeners)
+                // One that has let go by its turn hears nothing, even if it has started listening again (measured).
+                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { Terminated: false } listener)
+                    await RunProcedure(listener.ClassDef, handler, callArgs, listener.InstanceEnv, sink.Listener, isEntry: true);
+        }
+        finally
+        {
+            if (walk is not null)
+                walk.EventInstance = previous;
         }
     }
 
@@ -2600,6 +2722,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (me is { } m)
             {
                 ExecutionContext.AllocVariable(callee, "Me", m, declaredClass: owner.Name);
+                if (callee.TryGetOwnVariableLocation("Me", out var meSlot))
+                    ExecutionContext.State.MarkValue(meSlot);
                 if (countMe)
                 {
                     AddRef(m);
@@ -2607,23 +2731,33 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 }
             }
             await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
-            var returnsEnum = proc.IsFunction && proc.ReturnUdtTypeName is { } named && !named.Contains('.')
-                && !Types.ContainsKey(named) && TryResolveEnum(named, owner, out _);
-            var scalarEnumReturn = returnsEnum && !proc.ReturnType.IsArray;
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
-            if (proc.IsFunction && proc.ReturnUdtTypeName is { } returnedType && Types.TryGetValue(returnedType, out var returnedDef))
-                await EnsureTypeBounds(returnedDef);
+            UdtTypeDef? returnedDef = null;
+            var returnsEnum = false;
+            // The scalar a library's name for one stands for: a stdole alias, such as OLE_COLOR (#7994).
+            Vb6Value.ValueType? aliasReturn = null;
+            if (proc.IsFunction && proc.ReturnUdtTypeName is { } returnedType)
+            {
+                if (TryResolveNamedUdt(returnedType, owner, out returnedDef))
+                    await EnsureTypeBounds(returnedDef);
+                else if (!(returnsEnum = IsEnumType(returnedType, owner)) && !proc.ReturnType.IsArray)
+                    aliasReturn = ResolveProcedureLibraryScalar(returnedType, owner);
+            }
+            var scalarReturn = proc.ReturnType.IsArray ? null
+                : returnsEnum ? Vb6Value.ValueType.Long
+                : aliasReturn ?? (proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
             if (proc.IsFunction)
             {
-                var seed = SeedReturnValue(proc, scalarEnumReturn);
+                // An array of an Enum is a Long(), checked as one is (measured, #8021).
+                if (returnsEnum && proc.ReturnType.IsArray)
+                    checkedArrayReturn = LongArray;
+                var seed = SeedDeclaredReturnValue(proc, returnedDef, returnsEnum, aliasReturn);
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
-                ExecutionContext.AllocVariable(callee, proc.Name, seed,
-                    scalarEnumReturn ? Vb6Value.ValueType.Long
-                        : proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType) ? proc.ReturnType : null);
-                if (!proc.ReturnType.IsArray)
+                ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn);
+                if (!proc.ReturnType.IsArray && returnedDef is null)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
             }
@@ -2689,13 +2823,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 ret = ExecutionContext.TryGetVariable(callee, proc.Name, out var rv)
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
-                    : SeedReturnValue(proc, scalarEnumReturn);
+                    : SeedDeclaredReturnValue(proc, returnedDef, returnsEnum, aliasReturn);
             // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
             // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
-                ret = returnsEnum || proc.ReturnUdtTypeName is null && VbNumeric.IsDeclarableScalar(proc.ReturnType)
+                ret = returnedDef is not null ? returned
+                    : scalarReturn is not null
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
@@ -2802,14 +2937,20 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// object-returning Function that never <c>Set</c>s its name yields <c>Nothing</c> in VB6 (matching a
     /// <c>Dim … As Class</c>), not a UDT-typed null, so <c>Set x = obj.Fn()</c> assigns Nothing rather than
     /// raising 424. Other named objects and scalar aliases start as Dim does (#4622); everything else uses
-    /// the primitive default. (An Enum/class return name isn't in
-    /// <c>Types</c>, so each must be checked before the fallback.)</summary>
-    private Vb6Value SeedReturnValue(ProcedureInfo proc, bool scalarEnumReturn)
-        => scalarEnumReturn ? new Vb6Value(0L)
-            : proc.ReturnUdtTypeName is { } rn
-            ? (Types.ContainsKey(rn) ? Vb6Value.NewUdt(NewUdt(rn))
-                : Enums.ContainsKey(rn) ? new Vb6Value(0L)
-                : Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class
+    /// the primitive default.</summary>
+    private Vb6Value SeedDeclaredReturnValue(ProcedureInfo proc, UdtTypeDef? returnedDef, bool returnsEnum, Vb6Value.ValueType? aliasReturn)
+        // An array result starts with no elements, whatever it's of (measured, #8021).
+        => returnedDef is not null
+                ? proc.ReturnType.IsArray ? NewUdtArray(returnedDef, null) : Vb6Value.NewUdt(NewUdt(returnedDef, 0))
+            : returnsEnum ? proc.ReturnType.IsArray ? new Vb6Value(LongArray) : new Vb6Value(0L)
+            : aliasReturn is { } alias ? new Vb6Value(alias)
+            : SeedReturnValue(proc);
+
+    private static readonly Vb6Value.ValueType LongArray = new(Vb6Value.ValueType.Long, true);
+
+    private Vb6Value SeedReturnValue(ProcedureInfo proc)
+        => proc.ReturnUdtTypeName is { } rn
+            ? (Modules.TryGet(rn, out var rc) && rc.Kind == InterpreterModuleKind.Class
                     ? proc.ReturnType.IsArray ? ObjectArrayReturn(rn) : Vb6Value.Nothing
                 : NamedReturnDefault(rn, proc.ReturnType))
             // An `As Object` return, DefObj's included, and an `As Collection` one start at Nothing too, so a Let into the
@@ -2834,6 +2975,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var typeName = dot < 0 ? name : name[(dot + 1)..];
             if (IsObjectTypeWithoutClass(qualifier, typeName, out var aliasScalar))
                 return aliasScalar is { } scalar ? new Vb6Value(scalar) : Vb6Value.Nothing;
+            if (qualifier is null && Modules.All.Any(m => m.PrePass.Types.ContainsKey(typeName)))
+                throw new VBCompileErrorException("User-defined type not defined: " + typeName);
         }
         return new Vb6Value(returnType);
     }
@@ -2865,6 +3008,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         ((VBArray)value.Value!).DeclaredClass = declaredClass;
         return value;
     }
+
+    internal bool MayShadowLibraryConstant(string name, ModuleInfo currentModule) =>
+        TryGetModuleProcedure(currentModule, name, out var own, own: true)
+            ? own.CanShadowLibraryConstant
+            : Modules.HasPublicBareFunction(name);
 
     /// <summary>Resolve a procedure name as seen from <paramref name="currentModule"/>: the current module's own
     /// procedures (any visibility) win first, then other standard modules' <c>Public</c> procedures — 2+ matches
@@ -2931,6 +3079,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal static bool IsVisibleOutside(PropertyInfo property) =>
         property.Get is { IsPrivate: false } || property.Let is { IsPrivate: false } || property.Set is { IsPrivate: false };
 
+    private bool TryResolveNamedUdt(string name, ModuleInfo from, out UdtTypeDef def)
+    {
+        var dot = name.IndexOf('.');
+        return dot < 0 ? TryResolveType(name, from, null, out def)
+            : TryResolveType(name[(dot + 1)..], from, name[..dot], out def);
+    }
+
     /// <summary>
     /// Resolve a UDT name as seen from <paramref name="from"/>, honouring module scope.
     ///
@@ -2944,7 +3099,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <para><paramref name="qualifier"/> names a module explicitly (<c>Module2.Point</c>) and OVERRIDES the
     /// local declaration — measured — but never defeats Private.</para>
     /// </summary>
-    public bool TryResolveType(string name, ModuleInfo? from, string? qualifier, out UdtTypeDef def)
+    public bool TryResolveType(string name, ModuleInfo from, string? qualifier, out UdtTypeDef def)
     {
         def = null!;
         if (qualifier is not null)
@@ -2957,7 +3112,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return true;
         }
 
-        if (from is not null && from.PrePass.Types.TryGetValue(name, out var mine)) { def = mine; return true; }
+        if (from.PrePass.Types.TryGetValue(name, out var mine)) { def = mine; return true; }
+        // The module's own Enum of the name hides another's Public Type (measured, #8021).
+        if (from.PrePass.Enums.ContainsKey(name)) return false;
 
         UdtTypeDef? found = null;
         foreach (var m in Modules.All)
@@ -2971,27 +3128,35 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         if (found != null) { def = found; return true; }
 
-        // The program-wide table is a fallback for lookups with NO module context — a nested UDT field
-        // resolved at instantiation, a Function's declared return type. It must not be reached when a
-        // module WAS supplied, or it hands back a Private type from somewhere else and undoes the whole
-        // check above. That is exactly what it did on the first run of these tests.
-        return from is null && Types.TryGetValue(name, out def!);
+        return false;
     }
 
     /// <summary>Resolve an Enum name as seen from <paramref name="from"/>. Same rule as
     /// <see cref="TryResolveType"/> minus the ambiguity arm — two modules cannot both export a Public Enum
     /// of one name, so that is refused at load and there is never a pair to choose between here.</summary>
-    public bool TryResolveEnum(string name, ModuleInfo? from, out Dictionary<string, long> members)
+    public bool TryResolveEnum(string name, ModuleInfo from, out Dictionary<string, long> members)
     {
         members = null!;
-        if (from is not null && from.PrePass.Enums.TryGetValue(name, out members!)) return true;
+        if (from.PrePass.Enums.TryGetValue(name, out members!)) return true;
         foreach (var m in Modules.All)
         {
             if (ReferenceEquals(m, from)) continue;
             if (m.PrePass.Enums.TryGetValue(name, out members!) && !m.PrePass.PrivateEnums.Contains(name))
                 return true;
         }
-        return from is null && Enums.TryGetValue(name, out members!);
+        return false;
+    }
+
+    /// <summary>Whether a declaration in <paramref name="from"/> <c>As</c> <paramref name="name"/> declares a Long, as an Enum's
+    /// does: the project's Enums as that module sees them, then an in-box library's, which may be qualified (measured, #8021).
+    /// Asked once the name is known to be no Type.</summary>
+    private bool IsEnumType(string name, ModuleInfo from)
+    {
+        (var qualifier, name) = SplitTypeName(name);
+        if (qualifier is not null)
+            return VB6InBoxLibraries.TryEnumType(qualifier, name, out _);
+        return TryResolveEnum(name, from, out _)
+            || !Modules.TryGet(name, out _) && !IsProjectObjectType(name) && VB6InBoxLibraries.TryEnumType(name, out _);
     }
 
     // ---- namespace qualifiers: Module.Member, VBA.X, VBA.Math.X ----
@@ -2999,7 +3164,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // #1637: an Enum wins over its hoisted member of the same name. A real variable
     // still shadows a qualifier. Ask the environment first so project ambiguity is raised
     // at the use, before selecting an Enum; no expression is bound ahead of execution.
-    internal bool EnumIsQualifier(string name, ExecutionEnvironment env, ModuleInfo? from)
+    internal bool EnumIsQualifier(string name, ExecutionEnvironment env, ModuleInfo from)
     {
         var hasSlot = env.TryGetVariableLocation(name, out var slot);
         return (!hasSlot || ExecutionContext.State.IsReadOnly(slot))
@@ -3019,12 +3184,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <summary>Resolve a leading identifier as a namespace qualifier — a user module, an <c>Enum</c> type, or
     /// the <c>VBA</c>/<c>VB</c> libraries. The caller MUST check for a same-named variable first (it shadows the
     /// qualifier).</summary>
-    public bool TryResolveQualifier(string name, out QualifierTarget target)
+    public bool TryResolveQualifier(string name, ModuleInfo from, out QualifierTarget target)
     {
         // Only Standard modules are namespace qualifiers — a class name is not usable as a static call qualifier
         // (`ClassName.Method` needs an instance), so class modules are excluded here.
         if (Modules.TryGet(name, out var m) && m.Kind == InterpreterModuleKind.Standard) { target = new QualifierTarget(QualifierKind.Module, m, null); return true; }
-        if (Enums.TryGetValue(name, out var members)) { target = new QualifierTarget(QualifierKind.Enum, null, members); return true; }
+        if (TryResolveEnum(name, from, out var members)) { target = new QualifierTarget(QualifierKind.Enum, null, members); return true; }
         // The project's own declarations are checked FIRST, above: measured, a user Enum or Const named
         // after an in-box one wins (a `Private Enum VbMsgBoxResult` with `vbCancel = 42` makes a bare
         // `vbCancel` answer 42). So the in-box levels come after the user's, never before.
@@ -3083,6 +3248,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private static Vb6Value.ValueType? DeclaredSlotType(ParamInfo p) =>
         p.DeclaredType is { } dt && VbNumeric.IsDeclarableScalar(dt) ? dt : null;
 
+    // A parameter that shares its caller's variable finds its members as it's declared itself: `Render(s As IShape)`, given a variable
+    // As Square, calls IShape's (measured).
+    private void ReadAsDeclared(ParamInfo p, ExecutionEnvironment callee, int slot)
+    {
+        if (!p.IsArray && p.TypeName is { } type && ProjectClass(type) is { } declared
+            && !string.Equals(ExecutionContext.State.DeclaredViewOf(slot), declared, StringComparison.OrdinalIgnoreCase))
+            callee.SetByRefReceiverView(p.Name, declared);
+    }
+
     // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
     private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
     {
@@ -3091,15 +3265,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         _ => null,
     };
 
+    // The project's class or form that a type's name stands for, with or without the project's own before it.
+    private string? ProjectClass(string name)
+    {
+        var dot = name.IndexOf('.');
+        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
+            ? name[(dot + 1)..] : name;
+        return Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form
+            ? module.Name : null;
+    }
+
     internal string? DeclaredReceiverView(string? name)
     {
         if (name is null)
             return null;
-        var dot = name.IndexOf('.');
-        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
-            ? name[(dot + 1)..] : name;
-        if (Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
-            return module.Name;
+        if (ProjectClass(name) is { } own)
+            return own;
         var intrinsicName = name.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? name[3..] : name;
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
@@ -3140,6 +3321,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (p is { DeclaredType: null, IsArray: false, TypeName: { } typeName } && !typeName.Contains('.')
                 && TryResolveEnum(typeName, owner, out _))
                 p = p with { DeclaredType = Vb6Value.ValueType.Long };
+            // Preserve the ByRef alias rules for variables of another type (#7994).
+            var byRefType = p.DeclaredType;
+            if (p is { DeclaredType: null, IsArray: false, TypeName: { } libraryType }
+                && ResolveProcedureLibraryScalar(libraryType, owner) is { } libraryScalar)
+                p = p with { DeclaredType = libraryScalar };
             callee.Parameters.Add(p.Name);
             if (!p.ByRef)
                 callee.ByValParameters.Add(p.Name);
@@ -3214,9 +3400,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // #970 for an array, which is what lets a Variant sort routine sort its caller's array and a ReDim reach
                 // the caller's; #1001 for a scalar, so `v = 5` reaches a caller's Variant, and a caller's `Integer`, which
                 // the store converts into and which stays an Integer). It got a copy of a scalar, so the caller kept 1.
-                bool aliasable = p.ByRef && arg.Location is not null
-                    && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant
-                        || p.DeclaredType == arg.Value.Type);
+                // A control and Me aren't variables, so there is nothing to share (#8106).
+                bool aliasable = p.ByRef && arg.Location is { } shared && !ExecutionContext.State.IsValue(shared)
+                    && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
+                        || byRefType == arg.Value.Type);
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
                 // for the whole call: given to a ByRef parameter of its type, or an untyped or Variant one. One of another type
                 // is VB6's compile error "ByRef argument type mismatch" (measured), and is copied here, as a variable is.
@@ -3224,17 +3411,21 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // A Type's array field matches by its whole array type, just as an array variable does (#8045).
                 var arrayField = p.IsArray && target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
                 bool refAliasable = !aliasable && p.ByRef && target is not null
-                    && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant
-                        || p.DeclaredType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
+                    && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
+                        || byRefType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
                 if (aliasable)
+                {
                     callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
                                                                                    // (NOT counted — the caller's slot already holds the ref)
+                    ReadAsDeclared(p, callee, arg.Location.Value);
+                }
                 else if (refAliasable)
                 {
                     var state = ExecutionContext.State;
                     var slot = state.AllocRef(target!, callee);
                     refSlots.Add(slot);
                     callee.DefineVariable(p.Name, slot);
+                    ReadAsDeclared(p, callee, slot);
                     if (arrayField is not null)
                     {
                         state.MarkDeclaredArray(slot);
@@ -3261,7 +3452,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         : CopyForStore(passed);
                     var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
-                        declaredClass: p.ByRef ? null : parameterView);
+                        declaredClass: parameterView);
                     MarkParameterSlot(p, callee);
                     // A copied ByRef argument uses its parameter's read type and the existing concrete-member dispatch (#186).
                     if (p.ByRef && parameterView is not (null or "Form" or "Control")
@@ -3269,27 +3460,28 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         ExecutionContext.State.MarkSpecificReadView(copiedSlot);
                     // A ByVal object param is a counted hold for the call's duration (so a `New T` passed straight
                     // into a call terminates right after the call, per the oracle); release it at scope-exit. A ByVal
-                    // array is the callee's own copy, whose objects the copy holds, so it is released there too.
-                    if (stored.Value is VbObject or VBArray or VbCollection or LibraryObject && callee.TryGetVariableLocation(p.Name, out var ploc))
-                    {
-                        if (stored.Value is VbObject or VbCollection or LibraryObject)
-                            AddRef(stored);
+                    // array is the callee's own copy, whose objects the copy holds, so it is released there too. So is whatever the
+                    // procedure sets the parameter to, wherever it can hold an object and whatever it held first (measured, #8106).
+                    if (stored.Value is not (VBArray or VbUdt))
+                        AddRef(stored);
+                    if (DeclaredSlotType(p) is null && callee.TryGetVariableLocation(p.Name, out var ploc))
                         ownedSlots.Add(ploc);
-                    }
                 }
             }
             else if (p.Optional)
             {
                 // Optional defaults evaluate in the OWNER module's context (a default may name an owner-module
                 // helper); an empty With scope (a leading `.X` in a default is Error 91).
-                // Three cases, and VB6 distinguishes all three (measured — see the IsMissing section of
+                // Four cases, and VB6 distinguishes them all (measured — see the IsMissing section of
                 // docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md):
                 //   a default    → that value, and IsMissing is False
                 //   a non-Variant declared type → that type's zero, and IsMissing is False
+                //   As Object, or As a class → Nothing, and IsMissing is False (#8198)
                 //   an untyped or As Variant parameter → Missing (#866, native and in the IDE)
                 var value = p.Default != null
                     ? await new ExpressionExecutor(this, callee, owner, new Stack<Vb6Value>()).EvaluateValue(p.Default.valueStmt())
                     : p.DeclaredType is { } declared && declared != Vb6Value.ValueType.EmptyVariant ? new Vb6Value(declared)
+                    : p.DeclaredObject || NamesObjectType(p) ? Vb6Value.Nothing
                     : Vb6Value.Missing;
                 // A default converts into the parameter's type too (measured, #874: `Optional x As String = 5` is "5",
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
@@ -3305,6 +3497,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw ArgumentLeftOut(p, proc);
             }
         }
+    }
+
+    // Whether a parameter is declared as a class or a form of the project's, by its name or as `Project1.Thing`, or As Form, As Control
+    // or As Collection. A library's other types aren't covered yet, `As TextBox` included: left out, one is still missing (#8198).
+    private bool NamesObjectType(ParamInfo p)
+    {
+        if (p.IsArray)
+            return false;
+        // `As Collection` is the one type with neither a name nor a scalar type here that doesn't read as a Variant.
+        if (p.TypeName is not { } name)
+            return p.DeclaredType is null && !p.ReadsAsVariant;
+        if (name.ToUpperInvariant() is "FORM" or "VB.FORM" or "CONTROL" or "VB.CONTROL" or "VBA.COLLECTION")
+            return true;
+        if (name.StartsWith(ProjectName + ".", StringComparison.OrdinalIgnoreCase))
+            name = name[(ProjectName.Length + 1)..];
+        return ProjectFormNames.Contains(name)
+            || Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form;
     }
 
     private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>
@@ -3333,12 +3542,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // One argument of a ParamArray (#2462), as a ByRef argument binds (measured): a variable is shared, and a store through the
     // element converts to its type, so 5.7 into an Integer is 6 and "abc" 13; a field or an array element is reached through a
     // slot that stands for it, so `Bump arr(2)` leaves 21. Anything else is the call's own copy: an expression, a variable in
-    // parentheses (`Bump (i)` leaves i), a constant, a blank, which is Missing (`Show 1, , 3`), and a ParamArray passed on,
+    // parentheses (`Bump (i)` leaves i), a constant, a control (#8106), a blank, which is Missing (`Show 1, , 3`), and a ParamArray passed on,
     // which arrives as one element holding a copy of the array.
     private IByRefTarget ParamArrayElement(CallArg arg, ExecutionEnvironment callee, List<int> ownedSlots, List<int> refSlots)
     {
         var state = ExecutionContext.State;
-        if (arg.Location is { } location && !state.IsConstant(location) && !state.IsReadOnly(location) && !state.IsParamArray(location))
+        if (arg.Location is { } location && !state.IsConstant(location) && !state.IsReadOnly(location) && !state.IsParamArray(location)
+            && !state.IsValue(location))
             return new SlotRef(state, location);
         if (arg.Ref is { } target)
         {
@@ -3350,12 +3560,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         var own = state.Alloc(copy);
         callee.AllocatedSlots?.Add(own);
         // Held for the call, as a ByVal argument is, and released when it returns.
-        if (copy.Value is VbObject or VBArray or VbCollection or LibraryObject)
-        {
-            if (copy.Value is not VBArray)
-                AddRef(copy);
-            ownedSlots.Add(own);
-        }
+        if (copy.Value is not (VBArray or VbUdt))
+            AddRef(copy);
+        ownedSlots.Add(own);
         return new SlotRef(state, own);
     }
 

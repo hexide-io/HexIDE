@@ -28,6 +28,7 @@ namespace HexIDE.Desktop.Server;
 internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpContextAccessor = null)
 {
     internal Func<(PixelSize Bounds, double Scaling)?> PrimaryScreen { get; init; } = DesignerClassCalls.PrimaryScreen;
+    internal TimeSpan LaunchReplyWait { get; set; } = RunReplyWait;
 
     [McpServerTool(Name = "get_project_info")]
     [Description("Returns the startup project's name, path, and lists of forms, modules and carried files (RelatedDoc entries), and in 'projects' the same for every loaded project, each with 'isStartup'. With a project group open the top-level fields describe only the startup project, so read 'projects' for the rest; 'note' says when the top-level fields are not the whole picture, including when nothing is loaded or no startup project is set. It also names projects with no chosen home, even when a working-copy path exists: Save Project asks where to put them. Each project reports its own projectFile. Open archive projects are also in projects, with their container path and entries (folders and hidden entries included): /-separated, percent-escaped name segments, matched exactly by open_file. entryUris pairs each path with its opaque URI. Office documents also appear as read-only containers; their VBA modules reach language servers by export extension as project members. Project-backed .twin sources are editable; other archive entries are read-only. Available twinBASIC text previews reach servers claiming their extensions under opaque archive-entry: URIs; use the container path as project to disambiguate.")]
@@ -949,6 +950,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     $"{(ownerModule is not null ? "UserControl" : "Form")} '{document.Name}' {ProjectWriteSafety.PickerRefusal(document)}");
 
             var before = control.GetBoxedPropertyOrDefault(propClass);
+            var held = control.GetBoxedPropertyOrUnset(propClass);
             // A renamed element leaves its array, keeping its Index, so the reply says so and how it joins back (#1276).
             var leaves = propClass == VBProperties.NameProperty && PropertyText.ArrayIndexOf(control) is { } leaving
                 ? (Index: leaving, Others: PropertyText.Named(components, (string)before!).Count - 1)
@@ -982,7 +984,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
             // With what VB6's designer changes along with it, applied with a designer open or not (#1428).
             var consequences = designerVm is not null
-                ? designerVm.PushSetPropertyCommand(control, propClass, before, parsed)
+                ? designerVm.PushSetPropertyCommand(control, propClass, held, parsed)
                 : !Equals(before, parsed) || DesignerClassCalls.IsFormLeftOrTop(control, propClass)
                     ? control.BaseClass.ApplyDesignerConsequences(control, propClass)
                     : [];
@@ -1409,7 +1411,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (asks)
             {
                 var refusal = RefuseRunner("This project runs more than one way, and F5 would ask which.");
-                return NoEngineNote() is { } none ? refusal with { Error = $"{refusal.Error} {none}" } : refusal;
+                // The refusal has listed the runners, so the guidance follows the same launches and doesn't list them again (#7705).
+                return service.StartupWithNoEngine is { } none
+                    ? refusal with { Error = $"{refusal.Error} {NoRunEngine.ExplainListed(
+                        none with { Launches = [.. runners.Select(candidate => candidate.Launch).OfType<ContributedDebugLaunch>()] }, ctx.Localization)}" }
+                    : refusal;
             }
             if (service.GetDefaultMakeAndStart(project) is { } makeAndStart)
             {
@@ -1509,7 +1515,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         void Changed()
         {
             wasActive |= external.IsActive;
-            if (wasActive && external.State is DapSessionState.Stopped or DapSessionState.Ended or DapSessionState.Faulted)
+            // Ended is settled only once the session has closed: an adapter can say so and then refuse the launch (#7683).
+            if (wasActive && (external.State is DapSessionState.Stopped or DapSessionState.Faulted
+                || external.State == DapSessionState.Ended && !external.IsActive))
                 stopped.TrySetResult(external.State);
         }
         void Failed(string message) { failure = message; Changed(); }
@@ -1520,14 +1528,18 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (StartFailure(() => ctx.ProjectRunnerService.StartWithRunner(project, launch)) is { } refused)
                 return refused with { Error = refused.Error + unavailable };
             Changed();
-            var completed = await Task.WhenAny(stopped.Task, Task.Delay(RunReplyWait, ct));
+            var completed = await Task.WhenAny(stopped.Task, Task.Delay(LaunchReplyWait, ct));
             ct.ThrowIfCancellationRequested();
             var status = " Use get_debug_state for its current state." + unavailable;
             if (!wasActive)
                 return new MutateResult(false, $"'{name}' did not become active within the wait." + status);
             var state = completed == stopped.Task ? await stopped.Task : external.State;
             if (state == DapSessionState.Faulted)
-                return new MutateResult(false, $"'{name}' failed to run. {failure ?? "The debug session faulted."}" + status);
+            {
+                // The adapter's fault can reach the state reader before startup raises Failed.
+                var message = failure ?? external.SessionFaultMessage ?? "The debug session faulted.";
+                return new MutateResult(false, $"'{name}' failed to run. {message}" + status);
+            }
 
             var observed = state switch
             {
@@ -1558,6 +1570,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </remarks>
     private MutateResult? StartFailure(Action start)
     {
+        // The question before a debug launch is a modal dialog, so a person couldn't start anything over it (#1209).
+        if (AskingToStartAdapter is { } waiting)
+            return new MutateResult(false, "Not started: " + AskingToStartAdapterReply(waiting));
         string? failure = null;
         void OnFailed(string message) => failure = message;
         ctx.ProjectRunnerService.StartFailed += OnFailed;
@@ -1584,9 +1599,65 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToRunReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not started: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(NamedWithOrigin))
+        + NamedWithOrigins(asking)
         + "). Whether to run it is their security decision. The run starts by itself if they allow it; if they decline, "
         + "nothing runs, and the next start asks again.";
+
+    /// <summary>The most environment variables a reply names; the rest are counted.</summary>
+    private const int MostVariablesNamed = 10;
+
+    /// <summary>The most of a program's path a reply gives. Its name comes last, so a path is cut later than a name is.</summary>
+    private const int MostOfAProgramPath = 260;
+
+    /// <summary>The command Start External Debug Session is asking the person about, or null when it isn't.</summary>
+    private HexIDE.Debugging.AdapterCommand? AskingToStartAdapter => ctx.RootViewModel.ExternalDebugger?.Gate?.Asking;
+
+    /// <summary>
+    /// What a tool says while the person is asked whether a launch file may start the program it names (#1209). Like
+    /// <see cref="AskingToRunReply"/>, it describes the prompt and doesn't say how to answer it. The environment's values can be
+    /// secrets and so can an argument, so it gives the variables' names and the number of arguments. The launch file can come
+    /// from anywhere, so what it wrote is put on one line and cut short, and at most ten variables are named.
+    /// </summary>
+    internal static string AskingToStartAdapterReply(HexIDE.Debugging.AdapterCommand asking)
+    {
+        var names = asking.EnvironmentNames.ToArray();
+        var more = names.Length - MostVariablesNamed;
+        return "a security prompt is open, asking the person whether the launch file "
+            + CodeTrust.Shown(System.IO.Path.GetFileName(asking.LaunchFile), CodeTrust.MostOfAName)
+            + " may start " + CodeTrust.Shown(asking.Executable, MostOfAProgramPath)
+            + $" (arguments: {asking.Arguments.Count}; environment variables: {names.Length}"
+            + (names.Length == 0 ? "" : ", " + string.Join(", ", names.Take(MostVariablesNamed).Select(name => CodeTrust.Shown(name, CodeTrust.MostOfAName))))
+            + (more > 0 ? $" and {more} more" : "") + "). Whether to start it is their security decision. The session starts by itself if they allow it; if they decline, "
+            + "nothing starts, and the next start asks again.";
+    }
+
+    /// <summary>
+    /// What Start External Debug Session came to, for the reply of the call that chose it: its question comes after the file
+    /// is picked and read, so it opens once the command has returned (#1209).
+    /// </summary>
+    private async Task<string> ExternalStartNoteAsync(CancellationToken ct)
+    {
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); waited.Elapsed < StepReplyWait; await Task.Delay(50, ct))
+            if (await Dispatcher.UIThread.InvokeAsync(() =>
+                    AskingToStartAdapter is { } asking ? " Not started yet: " + AskingToStartAdapterReply(asking)
+                    : ctx.RootViewModel.ExternalDebugger is { IsActive: true } ? " The external debug session has started; get_debug_state reports it."
+                    : null) is { } note)
+                return note;
+        return "";
+    }
+
+    /// <summary>The most files a reply names from a security prompt, which lists them all (#8048).</summary>
+    internal const int MostNamedFiles = 5;
+
+    /// <summary>
+    /// The files a security prompt names, for a reply that says it's open: how many when there are more than
+    /// <see cref="MostNamedFiles"/>, and the first of them. A project of a thousand downloaded files gave all of them in every reply.
+    /// </summary>
+    internal static string NamedWithOrigins(IReadOnlyList<HexIDE.IDE.UntrustedFile> files) =>
+        files.Count <= MostNamedFiles
+            ? string.Join(", ", files.Select(NamedWithOrigin))
+            : $"{files.Count} files, all listed in the prompt; the first {MostNamedFiles} are "
+              + string.Join(", ", files.Take(MostNamedFiles).Select(NamedWithOrigin));
 
     /// <summary>A file a security prompt names, with where it came from, as the prompt says it.</summary>
     internal static string NamedWithOrigin(HexIDE.IDE.UntrustedFile file) =>
@@ -1605,7 +1676,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </summary>
     internal static string AskingToResumeReply(IReadOnlyList<HexIDE.IDE.UntrustedFile> asking) =>
         "Not resumed: a security prompt is open, asking the person whether to run code that came from outside this computer ("
-        + string.Join(", ", asking.Select(NamedWithOrigin))
+        + NamedWithOrigins(asking)
         + "), which this resume would save for the debug adapter to apply. Whether to run it is their security decision. If "
         + "they allow it, the edited modules are saved and the program resumes by itself; if they decline, nothing is saved, "
         + "the program stays paused, and Immediate says why.";
@@ -2986,6 +3057,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (AskingToStartAdapter is { } asking)
+                return new DebugStateResult(false, nameof(DebugState.Stopped), null, null, null,
+                    Note: "Start External Debug Session hasn't started anything yet: " + AskingToStartAdapterReply(asking));
             if (ctx.RootViewModel.ExternalDebugger is { HasSessionResult: true } external)
             {
                 var paused = external.State == HexIDE.Dap.DapSessionState.Stopped;
@@ -3345,6 +3419,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 foreach (var module in project.Modules)
                     if (ctx.ProjectService.HasUnsavedChanges(module))
                         documents.Add($"{project.Name}/{module.Name}");
+                // A carried file's edit is only in its editor (#8285).
+                foreach (var carried in ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>())
+                    if (carried is { IsDirty: true, RelatedDocument: { } document } && document.Owner == project)
+                        documents.Add($"{project.Name}/{document.Name}");
             }
             // A twinBASIC source edited in its container is a document too (#5143); the VB6 projects above don't hold it.
             foreach (var archive in ctx.DocumentDockService.OpenDocuments.OfType<ArchiveDocumentViewModel>())
@@ -4736,6 +4814,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         if (ScriptedFileDialogs.NativePickerNote is { } blocking)
             return new MutateResult(false, blocking);
         var makes = HexIDE.Projects.MakeOutcomes.Started;
+        var startsExternal = false;
         var invoked = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (ScriptedFileDialogs.NativePickerNote is { } blockingNow)
@@ -4782,6 +4861,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return new MutateResult(false,
                     MenuCommandRefusal.Describe(found, path, () => FocusedElementName(window)));
 
+            startsExternal = window.DataContext is MainViewViewModel root && ReferenceEquals(command, root.StartExternalDebugCommand);
             var note = UiSaveFeedback.Execute(command, found.CommandParameter, $"Invoked '{found.Header ?? path}'.");
             return new MutateResult(true, null, note);
         });
@@ -4789,6 +4869,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         // Make runs on after its command returns, and said how it ended only in its own message box (#2671).
         if (invoked.Success && HexIDE.Projects.MakeOutcomes.Latest is { } make && make.Number > makes)
             invoked = invoked with { Note = invoked.Note + " " + await MakeReply.AwaitAsync(make, ct) };
+        // The question before the launch opens after the command returns too (#1209).
+        if (invoked.Success && startsExternal && ScriptedFileDialogs.NativePickerNote is null)
+            invoked = invoked with { Note = invoked.Note + await ExternalStartNoteAsync(ct) };
         invoked = invoked with { Note = WithFileDialogRefusal(invoked.Note, refusalsBefore) };
         return invoked with { Note = ScriptedFileDialogs.WithNativePickerNote(invoked.Note) };
     }

@@ -383,7 +383,7 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 // The switches agreed to were read from the project's own file, and a copy holds the project as it's open here. They
                 // differ when that file changed after it was opened. The toolchain refuses such a copy too, but in words that
                 // blame whoever is building.
-                if (source.IsCopy && !toolchain.SwitchesToAgree(source.ProjectFile).SequenceEqual(switches))
+                if (source.IsCopy && !SwitchesOfCopy(toolchain, project, source.ProjectFile).SequenceEqual(switches))
                     throw new InvalidOperationException(
                         $"{project.Name}'s project file has changed since it was opened, and gives VB6 other compiler or linker switches than "
                         + "the project does here, so nothing was built. Open the project again, or save it, and build it again.");
@@ -541,6 +541,22 @@ public class Vb6ToolchainService : IVb6ToolchainService
         return ReportThrownAsync(ex, project);
     }
 
+    // The project's own file was read before the questions. So where the copy is refused, that file was mended after it was opened,
+    // and the refusal is about a line that's no longer in it.
+    private static IReadOnlyList<string> SwitchesOfCopy(IProjectToolchain toolchain, ProjectDefinition project, string copy)
+    {
+        try
+        {
+            return toolchain.SwitchesToAgree(copy);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException(
+                $"{project.Name}'s project file has changed since it was opened, so nothing was built. Save your work, open the project again, "
+                + "and build it again.", ex);
+        }
+    }
+
     // A maker that throws is a failed build: the IDE says so and stays usable, and nothing is started (#5621).
     private async Task<bool> ReportThrownAsync(Exception ex, ProjectDefinition project)
     {
@@ -576,9 +592,9 @@ public class Vb6ToolchainService : IVb6ToolchainService
 
         if (makesNoProgram)
         {
-            var caption = string.Format(_localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
+            var menuPath = ToolchainMenuHeaders.MakeWithPath(toolchains, project, selected ?? toolchains.StartingToolchainFor(project), _localization);
             await windowManager.MessageBox(
-                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name, caption),
+                string.Format(_localization.GetString("Str.Vb6Toolchain.RunNotAProgram"), project.Name, menuPath),
                 _localization.GetString("Str.Vb6Toolchain.RunFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             return MakeAndStartOutcome.Accepted;
         }
