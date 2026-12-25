@@ -200,13 +200,13 @@ public class SourceEncodingPersistenceTests : IDisposable
     [InlineData("RelatedDoc=Notes.md")]
     [InlineData("Module=Notes; Notes.md")]
     [InlineData("Class=Notes; Notes.md")]
-    public async Task Make_omits_carried_files_and_keeps_the_other_lines_in_order(string itemLine)
+    public async Task Make_omits_carried_files_and_keeps_the_lines_a_program_reads_in_order(string itemLine)
     {
         var svc = MakeService();
         var vbp = WriteProject();
         File.WriteAllText(Path.Join(dir, "Notes.md"), "private notes");
-        File.WriteAllText(vbp, "Type=Exe\r\nBefore=one\r\n" + itemLine
-            + "\r\nBetween=two\r\nModule=Module1; Module1.bas\r\nAfter=three\r\nName=\"Test\"\r\n");
+        File.WriteAllText(vbp, "Type=Exe\r\nTitle=\"one\"\r\n" + itemLine
+            + "\r\nMajorVer=2\r\nModule=Module1; Module1.bas\r\nMinorVer=3\r\nUnread=four\r\nName=\"Test\"\r\n");
         await svc.OpenProject(vbp);
         var project = loaded.Single();
         var carried = project.RelatedDocuments.Single();
@@ -225,9 +225,9 @@ public class SourceEncodingPersistenceTests : IDisposable
         using var reader = new StreamReader(archive.GetEntry("Program.vbp")!.Open());
         var text = reader.ReadToEnd().ReplaceLineEndings("\n");
         text.Should().NotContain("Notes").And.NotContain("RelatedDoc=").And.NotContain("..");
-        text.Split('\n').Where(line => line.StartsWith("Before=") || line.StartsWith("Between=")
-            || line.StartsWith("Module=") || line.StartsWith("After=") || line.StartsWith("Name="))
-            .Should().Equal("Before=one", "Between=two", "Module=Module1; Module1.bas", "After=three", "Name=\"Test\"");
+        // Which lines those are is PackagedProjectFile's to say (#8564).
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Should().Equal("Type=Exe", "Title=\"one\"", "MajorVer=2", "Module=Module1; Module1.bas", "MinorVer=3", "Name=\"Test\"");
         project.RelatedDocuments.Should().ContainSingle().Which.Should().BeSameAs(carried);
         carried.AbsolutePath.Should().Be(Path.Join(dir, "Notes.md"));
         File.ReadAllBytes(vbp).Should().Equal(original);
@@ -469,23 +469,23 @@ public class SourceEncodingPersistenceTests : IDisposable
     }
 
     /// <summary>
-    /// The reload records the module's encoding before it parses the designer half. When the new text no longer
-    /// parses, the half is kept as it was, and it used to keep its own copy of the old encoding too.
+    /// When the designer's new text no longer parses, the member is kept whole, with the encoding it was read in (#8558).
     /// </summary>
     [Fact]
-    public async Task A_reload_whose_new_text_does_not_parse_still_moves_the_designer_half_to_the_files_encoding()
+    public async Task A_reload_whose_new_text_does_not_parse_keeps_the_member_and_its_encoding()
     {
         var (svc, project) = await OpenInWestern(WriteFormAndUserControlProject());
         var control = project.Modules.Single();
         var half = control.FormPart!;
+        var (code, encoding) = (control.Code, control.TextEncoding);
         var utf8 = new System.Text.UTF8Encoding(true);
         File.WriteAllBytes(control.AbsolutePath!,
             utf8.GetPreamble().Concat(utf8.GetBytes("VERSION 5.00\r\nBegin VB.Label UserControl1\r\nEnd\r\n")).ToArray());
 
-        (await svc.ReloadModuleFromDisk(control)).Should().BeTrue();
+        (await svc.ReloadModuleFromDisk(control)).Should().BeFalse();
 
         control.FormPart.Should().BeSameAs(half, "a designer file that does not parse leaves the half as it was");
-        half.TextEncoding.Should().Be(Vb6TextEncoding.Utf8WithBom);
+        (control.Code, control.TextEncoding, half.TextEncoding).Should().Be((code, encoding, encoding));
     }
 
     [Fact]

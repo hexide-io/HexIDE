@@ -21,11 +21,18 @@ internal sealed partial class ProgramPlacesViewModel : ObservableObject, IDialog
         IsSecurityPrompt = security;
         var sections = new List<ProgramPlacesSection>();
         if (outside.Count > 0)
-            sections.Add(new(localization.GetString("Str.Dialog.ProgramPlace.Outside"), Lines(outside)));
+            sections.Add(Counted("Str.Dialog.ProgramPlace.Outside", outside));
         if (replaced.Count > 0)
-            sections.Add(new(localization.GetString("Str.Dialog.ProgramPlace.Replaced"), Lines(replaced)));
+            sections.Add(Counted("Str.Dialog.ProgramPlace.Replaced", replaced));
         Sections = sections;
-        Question = localization.GetString(outside.Count > 0 ? "Str.Dialog.ProgramPlace.AskOutside" : "Str.Dialog.ProgramPlace.AskReplace");
+        // The second list can be out of view below the first, so the question names all that a Yes agrees to.
+        Question = localization.GetString(outside.Count == 0 ? "Str.Dialog.ProgramPlace.AskReplace"
+            : replaced.Count == 0 ? "Str.Dialog.ProgramPlace.AskOutside"
+            : "Str.Dialog.ProgramPlace.AskOutsideAndReplace");
+
+        // How many are in it: the lists scroll, and the count says there is more below.
+        ProgramPlacesSection Counted(string heading, IReadOnlyList<string> paths) =>
+            new(string.Format(localization.GetString(heading), paths.Count), Lines(paths));
     }
 
     private ProgramPlacesViewModel(ProgramPlacesSection section, string question)
@@ -37,12 +44,31 @@ internal sealed partial class ProgramPlacesViewModel : ObservableObject, IDialog
 
     /// <summary>
     /// The question about the switches a project file gives its compiler (<see cref="IProjectToolchain.SwitchesToAgree"/>), which can
-    /// also decide where files are written. Each line is shown whole, since the end of one can undo its start.
+    /// also decide where files are written. Each line is shown whole, since the end of one can undo its start, under how many
+    /// switches they hold and the project's name, quoted, on a line of its own, as <see cref="CodeTrust"/>'s question has it.
     /// </summary>
     internal static ProgramPlacesViewModel ForSwitches(string project, IReadOnlyList<string> switches, ILocalizationService localization) =>
-        new(new(string.Format(localization.GetString("Str.Dialog.BuildSwitches.Heading"), CodeTrust.Shown(project)),
+        new(new(string.Format(localization.GetString("Str.Dialog.BuildSwitches.Heading"),
+                CodeTrust.Shown(project, CodeTrust.MostOfAName), switches.Sum(SwitchesIn)),
             [.. switches.Select(CodeTrust.Whole)]),
             localization.GetString("Str.Dialog.BuildSwitches.Question"));
+
+    // What a line gives the compiler, after its key: each part between spaces or tabs, except inside quotes. A line is shown because
+    // it gives something, so it counts as one at least.
+    private static int SwitchesIn(string line)
+    {
+        var (count, quoted, inside) = (0, false, false);
+        foreach (var c in line.AsSpan(line.IndexOf('=') + 1))
+        {
+            if (c == '"')
+                quoted = !quoted;
+            var gap = !quoted && c is ' ' or '\t';
+            if (!gap && !inside)
+                count++;
+            inside = !gap;
+        }
+        return Math.Max(count, 1);
+    }
 
     // Each path on a line of its own, with nothing in it that could start another or read as HexIDE's own words.
     private static IReadOnlyList<string> Lines(IEnumerable<string> paths) => [.. paths.Select(path => CodeTrust.Shown(path, most: 1024))];

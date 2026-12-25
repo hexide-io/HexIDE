@@ -292,6 +292,60 @@ public sealed class VBProgram : IFormProgram
         }
     }
 
+    // The system has asked the program to end, and its forms haven't all answered yet.
+    private bool endAsked;
+
+    /// <summary>
+    /// The system wants the program to end, as Windows does when it shuts down or signs out, and Quit on a Mac: whether it may end
+    /// now. If not, its forms are being asked, and the program ends itself once none has refused.
+    /// </summary>
+    /// <remarks>
+    /// Measured on vb6.exe at real restarts of Windows 11 (#8606). VB6 asks every loaded form in the order they loaded, hidden
+    /// ones and an MDI form's children too: QueryUnload with UnloadMode 2, before any of them unloads. One that refuses keeps them
+    /// all. Then Unload runs for each, its Cancel ignored, and no Terminate. While a MsgBox waits, VB6 asks nothing and refuses.
+    /// A program with no such code is never held: VB6 has nothing to run for it either.
+    /// </remarks>
+    /// <param name="holdForUnload">Whether a program is held for its forms' Unload code alone, which can't refuse.</param>
+    internal bool MayEndNow(bool holdForUnload)
+    {
+        if (IsOver)
+            return true;
+        if (endAsked)
+            return false;
+        if (!loaded.Exists(form => contexts[form].HasSystemEndCode(holdForUnload)))
+            return true;
+        if (loaded.Exists(form => FormRoot.View(form.FormWindow) is Avalonia.Controls.Control root && Dialogs.MessageBoxFormHold.IsHeld(root)))
+            return false;
+        endAsked = true;
+        Events.Raise("QueryUnload", AskToEnd);
+        return false;
+    }
+
+    private bool IsOver => finishing || interpreter.Ending || interpreter.DebugController?.IsAborting == true;
+
+    private async Task AskToEnd()
+    {
+        try
+        {
+            var asked = loaded.Select(form => contexts[form]).ToList();
+            foreach (var form in asked)
+                if (await form.RefusesSystemEnd() || IsOver)
+                    return;
+            foreach (var form in asked)
+            {
+                await form.RaiseUnloadAtSystemEnd();
+                if (IsOver)
+                    return;
+            }
+            interpreter.EndedBySystem();
+            Abandon();
+        }
+        finally
+        {
+            endAsked = false;
+        }
+    }
+
     /// <summary>The run was ended from outside the program, by End, Stop or a fault: every window goes, and it is over.</summary>
     public void Abandon()
     {

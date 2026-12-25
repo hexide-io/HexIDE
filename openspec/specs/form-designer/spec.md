@@ -352,6 +352,36 @@ Matching SHALL use a case-insensitive substring of the property name, independen
 - **THEN** the full property lists return, preserving category expansion state
 
 
+### Requirement: A value still being typed in the Properties window counts for a save
+
+A value typed into a Properties row and not yet entered SHALL be handed over, as Enter does, before a save, a close, an exit, a run
+or a Make looks at what has changed (#8501). The focus, the caret and the text SHALL stay as they were, so typing can go on. A row
+whose text still says what its property holds SHALL change nothing. A value the property refuses SHALL be refused once, as after
+Enter, and the rest SHALL go on with the old value. The copy crash recovery takes every few seconds SHALL NOT hand a value over,
+since it may be half typed.
+
+VB6 keeps only some of them. A button's Caption reaches the button as it is typed, so its Ctrl+S saves it. A Height typed over and
+not entered is left out: Ctrl+S writes the old one, and Alt+Q closes VB6 without a question (measured in its IDE on 2026-12-24). That
+loses work without a word, so HexIDE differs on purpose.
+
+#### Scenario: Ctrl+S right after typing a caption
+
+- **GIVEN** a button selected in the designer, and a new caption typed without Enter
+- **WHEN** the user presses Ctrl+S
+- **THEN** the form's file holds the new caption, and the designer's tab isn't marked as changed
+
+#### Scenario: Closing right after typing
+
+- **GIVEN** the same
+- **WHEN** the user closes the window instead
+- **THEN** the IDE asks about the form, and Yes saves it with the new caption
+
+#### Scenario: A value the property refuses
+
+- **GIVEN** `abc` typed over a button's Height
+- **WHEN** the user presses Ctrl+S
+- **THEN** one message says that the value is invalid, the file keeps the old height, and the row shows it again
+
 ### Requirement: The Properties window shows which property is selected
 
 The Properties window SHALL draw the selected property's name in the theme's highlight colours, in both tabs, and every other

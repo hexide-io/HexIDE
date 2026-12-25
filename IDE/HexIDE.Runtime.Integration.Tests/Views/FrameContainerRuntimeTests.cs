@@ -311,7 +311,7 @@ public class FrameContainerRuntimeTests : WindowTestFixture
     {
         var frm = FrameWithChildren.ReplaceLineEndings("\n")
             .Replace("Begin VB.TextBox Text1", "Begin VB.Frame Frame2\nBegin VB.TextBox Text1")
-            .Replace("           End\n           Begin VB.CommandButton", "              End\n           End\n           Begin VB.CommandButton");
+            .Replace("   End\n   Begin VB.CommandButton", "   End\n   End\n   Begin VB.CommandButton");
         var (_, _, ctx, env) = Laid(frm);
         var debug = await Run(ctx, env, """
             Frame1.Enabled = False

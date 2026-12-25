@@ -310,7 +310,6 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             AutoDispose(new ActionDisposable(() => languageEditing.Changed -= onEditingChanged));
         }
         this.recentEditHistory = recentEditHistory;
-        CanFloat = false;
         this.windowManager = windowManager;
         this.editorService = editorService;
         this.projectService = projectService;

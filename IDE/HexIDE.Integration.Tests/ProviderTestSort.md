@@ -39,6 +39,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/InspectPointerTests.cs` | split |
 | `Automation/InteractClickTests.cs` | split |
 | `Automation/OpenDialogsTests.cs` | split |
+| `Automation/PropertyRowCommitTests.cs` | split |
 | `Automation/OuterLineFormAutomationTests.cs` | split |
 | `Automation/PopupPlacementReadinessTests.cs` | split |
 | `Automation/PressKeyWindowInputTests.cs` | split |
@@ -100,6 +101,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/BoxKeyUpTests.cs` | split |
 | `Views/BrandWindowIconTests.cs` | split |
 | `Views/CallHierarchyTests.cs` | split |
+| `Views/CaretAfterARunTests.cs` | split |
 | `Views/CarriedBoxStackingTests.cs` | split |
 | `Views/CarriedPasteTests.cs` | split |
 | `Views/CodeEditorSplitTests.cs` | split |
@@ -170,6 +172,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/LockControlsSaveTests.cs` | split |
 | `Views/MDIFormLoadingTests.cs` | split |
 | `Views/MainWindowStartupTests.cs` | split |
+| `Views/MakeWithPathInMessagesTests.cs` | split |
 | `Views/MarkGutterOnReadOnlyLineTests.cs` | split |
 | `Views/MemberRunFoldTests.cs` | split |
 | `Views/MenuMembersTests.cs` | split |
@@ -229,7 +232,9 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ToolbarDesignerPersistenceTests.cs` | split |
 | `Views/ToolboxFromRegistryTests.cs` | split |
 | `Views/TypeHierarchyTests.cs` | split |
+| `Views/TypedPropertyOnSaveTests.cs` | split |
 | `Views/UncreatableControlTests.cs` | split |
+| `Views/UndoToNotSetTests.cs` | split |
 | `Views/UnloadTests.cs` | split |
 | `Views/UnmodelledControlPlaceholderTests.cs` | split |
 | `Views/UserControlPasteTabIndexTests.cs` | split |

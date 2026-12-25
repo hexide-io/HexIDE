@@ -122,7 +122,8 @@ internal sealed class Win32Resources
     {
         if (project.PreSectionValue("ResFile32") is not { } value || project.AbsolutePath is not { } path)
             return null;
-        var folder = Path.GetDirectoryName(path)!;
+        // The folder the line was read in, which a Save As elsewhere, or Make's copy of the project, doesn't change.
+        var folder = project.ItemLinesDirectory ?? Path.GetDirectoryName(path)!;
         var resolved = HexIDE.IO.LocalPath.FullPath(Path.Combine(folder, SerializedProject.ToHostPath(value)));
         if (HexIDE.IO.ProjectPathReach.MayOpen(value, resolved, folder))
             return resolved;

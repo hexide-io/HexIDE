@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using HexIDE.IDE;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
+using Serilog;
 
 namespace HexIDE.Forms.ViewModels.Options;
 
@@ -100,6 +101,26 @@ public partial class KeymapPageViewModel : ObservableObject, IOptionsPage
         if (_keymapService.ActiveKeymap != SelectedKeymap) _keymapService.Apply(SelectedKeymap);
         else if (_dirty) _keymapService.RefreshOverrides();
         _dirty = false;
+    }
+
+    /// <summary>
+    /// <see cref="SaveToSettings"/>, for OK. False when the shortcuts can't be written: nothing has then been changed, the edits
+    /// are kept, and <see cref="Error"/> says why (#8566).
+    /// </summary>
+    internal bool TrySave()
+    {
+        try
+        {
+            SaveToSettings();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(ex, "The shortcuts couldn't be written; Options stays open");
+            Error = string.Format(Text("Str.Archive.OpenErrorFormat"),
+                (_keymapService as KeymapService)?.OverridesPath ?? "bindings.json", ex.Message);
+            return false;
+        }
     }
 
     public void RestoreDefaults()

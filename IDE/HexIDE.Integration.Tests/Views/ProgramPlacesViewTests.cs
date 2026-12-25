@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.Views;
 using HexIDE.IDE;
@@ -47,6 +48,34 @@ public class ProgramPlacesViewTests
                 top.Should().BeGreaterThanOrEqualTo(0);
                 (top + control.Bounds.Height).Should().BeLessThanOrEqualTo(window.ClientSize.Height, "{0} is in view", name);
             }
+        }
+        finally { window.Close(); }
+    }
+
+    // A line of switches with nowhere to break still wraps: nothing is out of sight to the side, where no bar would say so.
+    [AvaloniaTheory]
+    [InlineData("/OPT:REF ")]
+    [InlineData("x")]
+    public void A_long_line_wraps_and_its_count_is_in_view(string repeated)
+    {
+        var localization = new LocalizationService();
+        localization.Apply("en");
+        var line = "LinkSwitches=" + string.Concat(Enumerable.Repeat(repeated, 1800 / repeated.Length)) + "/OUT:there.exe";
+        var view = new ProgramPlacesView { DataContext = ProgramPlacesViewModel.ForSwitches("Sample", [line], localization) };
+        var window = new Window { Content = view, SizeToContent = SizeToContent.WidthAndHeight };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var scroll = view.FindControl<ScrollViewer>("PlacesScroll")!;
+            var texts = scroll.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Text is { Length: > 0 }).ToList();
+            var heading = texts.Single(text => text.Text!.StartsWith("Compiler and linker switches", StringComparison.Ordinal));
+            var shown = texts.Single(text => text.Text == line);
+
+            scroll.Extent.Width.Should().BeLessThanOrEqualTo(scroll.Viewport.Width);
+            shown.TextLayout.TextLines.Should().HaveCountGreaterThan(10);
+            shown.TextLayout.TextLines.Max(part => part.Width).Should().BeLessThanOrEqualTo(shown.Bounds.Width + 1);
+            heading.TranslatePoint(new Point(0, heading.Bounds.Height), scroll)!.Value.Y.Should().BeLessThan(scroll.Viewport.Height / 2);
         }
         finally { window.Close(); }
     }

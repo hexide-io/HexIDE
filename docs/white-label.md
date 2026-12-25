@@ -188,7 +188,9 @@ names the profile and the file. The rules are in
   translation override of them are ignored and logged, as for the credits (#4060). Nor can your profile change
   what tells a person whether to trust an add-in: the consent dialog's verdicts, warnings and buttons, the
   revocation and signing lines, and the add-in page's trust and consent status (#4121), nor the workspace file consent's
-  prompt and Allow, Deny and Allow Always, where a language server asks to write a file (#5890). Only a user's own
+  prompt and Allow, Deny and Allow Always, where a language server asks to write a file (#5890). HexIDE's other questions that
+  only a person may answer, the settings beside them, AI Chat's text and what every message box's buttons say keep HexIDE's words
+  too, with your product's name in them. Only a user's own
   translation of those applies. A translation file copied into the user's own translations folder counts as the
   user's; a pack you distribute goes through the package tier, which refuses a third party's text for these (#4181).
 - **Engine statements keep HexIDE's name.** Messages about what the interpreter or serializer implements,

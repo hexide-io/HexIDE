@@ -83,7 +83,7 @@ internal sealed class SSTabPages
 
     internal void Resize(int tabs)
     {
-        if (tabs > 99)
+        if (tabs > VBSSTab.MostTabs)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         // Whether zero is valid for an empty SSTab has not been separated by the oracle.
         if (tabs <= 0)

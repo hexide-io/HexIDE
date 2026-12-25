@@ -593,6 +593,49 @@ public class VBWindowContext : IModuleExecutionRoot
         return true;
     }
 
+    /// <summary>Whether this form has the code VB6 runs when the system ends the program: QueryUnload, which may refuse, or Unload.</summary>
+    internal bool HasSystemEndCode(bool unloadToo) =>
+        Handles(FormEventName("QueryUnload")) || unloadToo && Handles(FormEventName("Unload"));
+
+    /// <summary>
+    /// The system is ending the program: raise QueryUnload with UnloadMode 2 (vbAppWindows), and say whether the form refuses.
+    /// A form already deciding whether to unload keeps the program too.
+    /// </summary>
+    internal async Task<bool> RefusesSystemEnd()
+    {
+        if (instance is not { FormLoaded: true } form)
+            return false;
+        if (unloading)
+            return true;
+        var refused = false;
+        unloading = true;
+        try
+        {
+            await Dispatch(async () => refused = await Cancelled(form, FormEventName("QueryUnload"), 2));
+        }
+        finally
+        {
+            unloading = false;
+        }
+        return refused;
+    }
+
+    /// <summary>The system is ending the program and no form refused: raise Unload, whose Cancel VB6 ignores there (measured).</summary>
+    internal async Task RaiseUnloadAtSystemEnd()
+    {
+        if (instance is not { FormLoaded: true } form || unloading)
+            return;
+        unloading = true;
+        try
+        {
+            await Dispatch(async () => await Cancelled(form, FormEventName("Unload"), null));
+        }
+        finally
+        {
+            unloading = false;
+        }
+    }
+
     private async Task UnloadMdiChildren(MdiWorkspace workspace, VBProgram program)
     {
         workspace.CheckChildUnload();

@@ -247,6 +247,37 @@ public sealed class Vb6BuildCopyTests : IDisposable
             .And.NotContain(line => line.StartsWith("Path32", StringComparison.OrdinalIgnoreCase));
     }
 
+    // The line goes before the first section, where a build reads it, however the heading is written.
+    [Theory]
+    [InlineData("[Other]")]
+    [InlineData("  [Other]")]
+    [InlineData("\t[Other]")]
+    public async Task The_copys_program_line_goes_before_the_first_section(string heading)
+    {
+        File.AppendAllText(ProjectFile, heading + "\r\nAutoRefresh=1\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project));
+
+        using var source = await Prepare(service, project);
+
+        var lines = Lines(source!.ProjectFile).Select(line => line.Trim()).ToList();
+        lines.Should().ContainInOrder("ExeName32=\"P.exe\"", "[Other]", "AutoRefresh=1");
+    }
+
+    // Two lines would stop the build (#8426).
+    [Fact]
+    public async Task An_empty_ExeName32_is_replaced_in_the_copy_not_joined_by_a_second()
+    {
+        WriteProject("ExeName32=\"\"\r\n");
+        var (service, project) = await Opened();
+        Edit(Module(project));
+
+        using var source = await Prepare(service, project);
+
+        Lines(source!.ProjectFile).Where(line => line.StartsWith("ExeName32", StringComparison.OrdinalIgnoreCase)).Should()
+            .Equal("ExeName32=\"P.exe\"");
+    }
+
     [Fact]
     public async Task An_error_printed_in_a_copied_member_names_the_members_own_file()
     {
@@ -776,6 +807,76 @@ public sealed class Vb6BuildCopyTests : IDisposable
         compiler.Built.Should().BeNull();
         shown.Should().ContainSingle().Which.Should().Contain("project file has changed since it was opened").And.Contain("nothing was built");
         FolderNames().Should().Equal("M.bas", "P.vbp");
+    }
+
+    // The developer took out the line a build had stopped at, with another editor, and the project is still open here as it was.
+    [Theory]
+    [InlineData("ExeName32=\"Made.exe\"\r\n")]
+    [InlineData("Path32=bin\r\n")]
+    [InlineData("Titl\u00e9=\"x\"\r\n")]
+    public async Task A_project_file_mended_on_disk_builds_unless_unsaved_work_needs_a_copy_which_says_to_open_it_again(string line)
+    {
+        const string mended = "ExeName32=\"Made.exe\"\r\n";
+        WriteProject(mended + line);
+        var (service, project) = await Opened();
+        var (build, compiler, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+        shown.Should().ContainSingle().Which.Should().StartWith("Str.Vb6Toolchain.CompilationFailed | line 5 of the project file ")
+            .And.EndWith("so nothing was built.");
+
+        shown.Clear();
+        WriteProject(mended);
+        Edit(Module(project));
+        (await build.MakeWithVb6Async(project)).Should().BeFalse();
+        shown.Should().Equal($"Str.Vb6Toolchain.CompilationFailed | {project.Name}'s project file has changed since it was opened, so nothing "
+            + "was built. Save your work, open the project again, and build it again.");
+        compiler.Built.Should().BeNull();
+        FolderNames().Should().Equal("M.bas", "P.vbp");
+
+        // The advice works.
+        shown.Clear();
+        var (again, reopened) = await Opened();
+        var (second, compiled, _, _) = Toolchain(again, reopened);
+        (await second.MakeWithVb6Async(reopened)).Should().BeTrue();
+        compiled.Built.Should().Be(ProjectFile);
+        shown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_project_file_mended_on_disk_with_nothing_unsaved_builds_without_opening_it_again()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nTitl\u00e9=\"x\"\r\n");
+        var (service, project) = await Opened();
+        WriteProject("ExeName32=\"Made.exe\"\r\nTitle=\"x\"\r\n");
+        var (build, compiler, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        compiler.Built.Should().Be(ProjectFile);
+        shown.Should().BeEmpty();
+    }
+
+    // The program judged, asked about and made is the one the line names, from the project's own file and from a copy.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_program_name_with_no_quotes_is_judged_asked_about_and_made(bool unsaved)
+    {
+        WriteProject("ExeName32=Made.exe\r\n");
+        File.WriteAllText(Path.Join(Folder, "Made.exe"), "before");
+        var (service, project) = await Opened();
+        if (unsaved)
+            Edit(Module(project));
+        answer = MessageBoxResult.Yes;
+        var (build, compiler, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        shown.Should().Equal("Str.FilePicker.ReplaceExisting | Made.exe");
+        File.ReadAllText(Path.Join(Folder, "Made.exe")).Should().Be("built");
+        Path.GetFileName(compiler.Built)!.StartsWith(Vb6BuildSource.CopyPrefix, StringComparison.Ordinal).Should().Be(unsaved);
+        FolderNames().Should().Equal("M.bas", "Made.exe", "P.vbp");
     }
 
     // Every entry that hands a project to a toolchain that builds it in place: File > Make with a toolchain kept for it and

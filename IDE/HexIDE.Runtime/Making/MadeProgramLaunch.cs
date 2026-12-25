@@ -1,5 +1,7 @@
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Making;
 
@@ -64,6 +66,19 @@ internal static partial class MadeProgramLaunch
             return false;
         }
     }
+
+    // Kept here, and not on the project, whose type is the IDE's and is every add-in's to see.
+    private static readonly ConditionalWeakTable<ProjectDefinition, string> Folders = new();
+
+    /// <summary>
+    /// Says that <paramref name="project"/> was unpacked from a made program's archive in <paramref name="folder"/>, which is
+    /// the folder the program is in and so its <c>App.Path</c> (#8525). Said before the project runs, since a form's file
+    /// lists ask for the folder as they're made. The project's own files are still the unpacked ones.
+    /// </summary>
+    internal static void SetProgramFolder(ProjectDefinition project, string folder) => Folders.AddOrUpdate(project, folder);
+
+    /// <summary>The folder of the made program <paramref name="project"/> was unpacked from, or null for any other project.</summary>
+    internal static string? ProgramFolderOf(ProjectDefinition project) => Folders.TryGetValue(project, out var folder) ? folder : null;
 
     /// <summary>
     /// A made program's <c>Command$</c>: its own command line after its name, and never the project's <c>Command32</c>,

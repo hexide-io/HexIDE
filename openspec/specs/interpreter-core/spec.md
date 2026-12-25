@@ -937,7 +937,8 @@ raised collection under Resume Next determines whether to empty the loop element
 ### Requirement: Read-only project resources
 
 The interpreter SHALL load the project's `ResFile32` file read-only when configured for a run,
-resolving its Windows-format path against the project folder. Its resource reader SHALL support
+resolving its Windows-format path against the folder its line was read in: the project's, or for a project
+since saved in another folder, the one it was opened from (#8564). Its resource reader SHALL support
 ordinal and case-insensitive string type/name identifiers, DWORD-aligned headers and payloads,
 raw resource bytes and sixteen-slot counted UTF-16 string blocks. Missing, unreadable or malformed
 files SHALL supply no lookup results. Language selection SHALL follow the resource intrinsic
@@ -953,6 +954,29 @@ lookup rules below; ambiguous unmatched languages SHALL refuse as not implemente
 
 - **WHEN** the counted string for an ID has length zero
 - **THEN** the reader reports no string for that ID
+
+#### Scenario: A project is saved in another folder
+
+- **WHEN** a project naming `ResFile32="res\probe.res"` is saved in another folder and run without being reopened
+- **THEN** the run reads the file its line named before
+
+### Requirement: A made program holds its project's resource file
+
+HexIDE's own Make SHALL put the resource file a run would read into the program's archive, and the program SHALL read that
+copy (#8564). When the project names a resource file that is missing, can't be read, or isn't one it may read, Make
+SHALL stop and say so before it writes the program or its archive. The archive's project file SHALL hold only what the
+program reads of the project's own.
+
+#### Scenario: A made program is copied to another computer
+
+- **WHEN** a program made from a project naming `ResFile32="res\probe.res"` runs where the project isn't
+- **THEN** `LoadResString`, `LoadResPicture` and `LoadResData` answer as they did in the IDE
+
+#### Scenario: The resource file is missing
+
+- **WHEN** the file that `ResFile32` names has gone and the project is made again
+- **THEN** Make says that the resource file couldn't be read
+- **AND** the program made before, and its archive, are unchanged
 
 ### Requirement: A Set reaches a control's property through its form
 
@@ -3754,6 +3778,37 @@ Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/the-forms-coll
 #### Scenario: For Each walks the forms held when it began
 - **WHEN** a For Each over `Forms` unloads the last form on its first pass, and loads Form4
 - **THEN** it SHALL still hand out the unloaded form when it reaches it, and SHALL NOT reach Form4
+
+### Requirement: A made program SHALL ask its forms before the system ends it
+When Windows shuts down or signs out, or on Quit on a Mac, a made program SHALL raise QueryUnload with UnloadMode 2 on every
+loaded form in `Forms` order, before any unloads. If one refuses, the program SHALL go on. Otherwise it SHALL raise Unload on each
+in that order and end. VB6 was measured at real restarts of Windows 11
+([#8606](https://github.com/hexide-io/HexIDE/issues/8606)).
+
+#### Scenario: Unsaved work when Windows restarts
+- **GIVEN** a form's QueryUnload asks whether to save, and sets Cancel when the person chooses Cancel
+- **WHEN** Windows restarts
+- **THEN** the question SHALL be shown once, and Cancel SHALL keep the program running with its work
+
+#### Scenario: The second of two forms refuses
+- **WHEN** the system ends a program whose Form2 sets Cancel in QueryUnload
+- **THEN** Form1 and Form2 SHALL each raise QueryUnload with UnloadMode 2, neither SHALL unload, and the program SHALL go on
+
+#### Scenario: Settings saved in Unload
+- **WHEN** the system ends a program and no form refuses
+- **THEN** each form's Unload SHALL run before the program ends, a Cancel set there SHALL be ignored, and no Terminate SHALL run
+
+#### Scenario: Nothing to ask
+- **WHEN** the system ends a program whose loaded forms have no QueryUnload or Unload code
+- **THEN** it SHALL end at once, without holding the system up
+
+#### Scenario: A message box is waiting
+- **WHEN** the system ends a program that has such code while its `MsgBox` waits for an answer
+- **THEN** no form SHALL be asked, and the program SHALL go on
+
+#### Scenario: An error while asking
+- **WHEN** a form's QueryUnload raises a run-time error it doesn't trap
+- **THEN** the program SHALL show the error and end once it's dismissed
 
 ### Requirement: A form remembers its active control
 

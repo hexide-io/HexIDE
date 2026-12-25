@@ -1,11 +1,60 @@
+using System.Runtime.InteropServices;
 using HexIDE.Automation;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Projects;
 
 internal static class ToolchainMenuHeaders
 {
+    /// <summary>What File > Make With calls each of <paramref name="offered"/> for <paramref name="project"/>.</summary>
+    internal static (IProjectToolchain Toolchain, string Header)[] MakeWith(IReadOnlyList<IProjectToolchain> offered,
+        ProjectDefinition project, ILocalizationService localization)
+    {
+        var bitnesses = offered.Select(toolchain => Is32Bit(toolchain, project)).ToArray();
+        var showBitness = bitnesses.Contains(true) && bitnesses.Contains(false);
+        var entries = offered.Select((toolchain, index) =>
+        {
+            var header = localization.GetString(toolchain.CaptionKey);
+            if (showBitness && bitnesses[index] is { } is32Bit)
+            {
+                var bits = is32Bit ? localization.GetString("Str.Menu.File.MakeWith.Bits32")
+                    : localization.GetString("Str.Menu.File.MakeWith.Bits64");
+                header = string.Format(localization.GetString("Str.Menu.File.MakeWith.Bitness"), header, bits);
+            }
+            return (toolchain, header);
+        });
+        return Disambiguate(entries, localization, "Str.Menu.File.MakeWith.Unavailable");
+    }
+
+    /// <summary>
+    /// Where the File menu makes <paramref name="project"/> with <paramref name="toolchain"/>, for a message to name: the entries as
+    /// they read there, such as "File > Make With > VB6 compiler (32-bit)". Without a toolchain, or with one that's no longer
+    /// offered, it stops at Make With.
+    /// </summary>
+    internal static string MakeWithPath(ProjectToolchains toolchains, ProjectDefinition project, IProjectToolchain? toolchain,
+        ILocalizationService localization)
+    {
+        var entry = toolchain is null ? null : MakeWith(toolchains.For(project), project, localization)
+            .Where(offered => offered.Toolchain.Id == toolchain.Id && toolchains.OwnerIdOf(offered.Toolchain) == toolchains.OwnerIdOf(toolchain))
+            .Select(offered => offered.Header).FirstOrDefault();
+        return string.Join(" > ", new[] { localization.GetString("Str.Menu.File"), localization.GetString("Str.Menu.File.MakeWith"), entry }
+            .OfType<string>().Select(MenuPath.StripAccessKey));
+    }
+
+    private static bool? Is32Bit(IProjectToolchain toolchain, ProjectDefinition project)
+    {
+        try
+        {
+            return toolchain.TargetArchitecture(project) is Architecture.X86 or Architecture.Arm or Architecture.Armv6;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Suffixes the toolchains whose header another toolchain has too. Every other header stays as it is, and no suffixed one
     /// lands on another toolchain's header or on one of <paramref name="otherHeaders"/>: it takes the next free number instead
