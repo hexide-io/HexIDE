@@ -86,8 +86,8 @@ end.
 | tr-TR | `-1.254,25` | `-1.254,25` | `-25,60%` | `1254,25` |
 | zh-CN | `-1,254.25` | `-1,254.25` | `-25.60%` | `1254.25` |
 
-- **en-IN's `FormatNumber` and `FormatCurrency` have no thousands separator,** where `Format$` has one. Measured, with no rule I'd defend. Its grouping is
-  3, then 2, which no other setting here has.
+- **en-IN's `FormatNumber` and `FormatCurrency` have no thousands separator,** where `Format$` has one. Its grouping is 3, then 2.
+  See Grouping below.
 
 ### Dates and times
 
@@ -126,11 +126,107 @@ end.
 
 - **`/` and `:` in a mask are the setting's own separators.** `"dd/mm/yyyy"` under de-DE gives dots.
 - **`"ddddd"` is the short date, `"dddddd"` the long one and `"ttttt"` the long time,** the same as by name, in all 30.
-- **`"Medium Date"` isn't `dd-mmm-yy` everywhere.** Its order and separators follow the setting's short date in a way I couldn't
-  reduce to a rule: nb-NO and sv-SE have the month as a number.
+- **`"Medium Date"` isn't `dd-mmm-yy` everywhere.** The list is below.
 - **A long date's month is in its basic form** in cs-CZ, el-GR, fi-FI, ru-RU and pl-PL (`marzec`), where Windows writes the other
   (`marca`). A mask with `d mmmm` has the other in pl-PL and ru-RU.
 - **ar-SA answers in English, with dollars.** ja-JP, ko-KR and zh-CN have English names in a mask. Neither is
   explained.
 
-**Not measured:** p-code, another ANSI code page, and settings a person has changed by hand.
+### Windows' settings, one at a time
+
+A second program ran under en-US with one value changed at a time in `HKEY_CURRENT_USER\Control Panel\International`, the values
+behind the Region dialog's Customize.
+
+**`iCurrency`, a positive amount:** 0 is `$1,254.25`, 1 is `1,254.25$`, 2 is `$ 1,254.25` and 3 is `1,254.25 $`.
+
+**`iNegCurr`, a negative one:**
+
+| `iNegCurr` | `FormatCurrency(-1254.25)` | parentheses asked for, `-0.5` | asked against, `-0.5` |
+|---|---|---|---|
+| 0 | `($1,254.25)` | `($.50)` | `-$.50` |
+| 1 | `-$1,254.25` | `($.50)` | `-$.50` |
+| 2 | `$-1,254.25` | `($.50)` | `$-.50` |
+| 3 | `$1,254.25-` | `($.50)` | `$.50-` |
+| 4 | `(1,254.25$)` | `(.50$)` | `-.50$` |
+| 5 | `-1,254.25$` | `(.50$)` | `-.50$` |
+| 6 | `1,254.25-$` | `(.50$)` | `.50-$` |
+| 7 | `1,254.25$-` | `(.50$)` | `.50$-` |
+| 8 | `-1,254.25 $` | `(.50 $)` | `-.50 $` |
+| 9 | `-$ 1,254.25` | `($ .50)` | `-$ .50` |
+| 10 | `1,254.25 $-` | `(.50 $)` | `.50 $-` |
+| 11 | `$ 1,254.25-` | `($ .50)` | `$ .50-` |
+| 12 | `$ -1,254.25` | `($ .50)` | `$ -.50` |
+| 13 | `1,254.25- $` | `(.50 $)` | `.50- $` |
+| 14 | `($ 1,254.25)` | `($ .50)` | `-$ .50` |
+| 15 | `(1,254.25 $)` | `(.50 $)` | `-.50 $` |
+
+- **`Format$(x, "Currency")` follows both** in the same way, and has no way to ask for parentheses.
+- **With parentheses asked for, or against, the symbol keeps its place** and its space. Asked against under 0, the minus goes behind
+  the number where `iNegNumber` is 3 or 4 (`$.50-`). The other three with parentheses weren't tried that way.
+
+**`iNegNumber`, a negative number:**
+
+| `iNegNumber` | `FormatNumber(-1254.25)` | `FormatPercent(-0.256, 1)` |
+|---|---|---|
+| 0 | `(1,254.25)` | `(25.6%)` |
+| 1 | `-1,254.25` | `-25.6%` |
+| 2 | `- 1,254.25` | `- 25.6%` |
+| 3 | `1,254.25-` | `25.6-%` |
+| 4 | `1,254.25 -` | `25.6 -%` |
+
+- **`Format$` with `"Standard"`, `"Fixed"` or a mask, and `CStr`, put the minus first** whatever it is.
+
+**Grouping:**
+
+| Grouping | `FormatNumber(1234567.891)`, `sGrouping` | `FormatCurrency(1234567.891)`, `sMonGrouping` |
+|---|---|---|
+| `3` | `1,234,567.89` | `$1,234,567.89` |
+| `2;0` | `1,23,45,67.89` | `$1,23,45,67.89` |
+| `4;0` | `123,4567.89` | `$123,4567.89` |
+| `3;2;0` | `1234567.89` | `$1234567.89` |
+| `0;0` | `1234567.89` | `$1234567.89` |
+
+- **Only a single size works.** Anything with a second size, such as India's `3;2;0`, gives no groups at all. That's en-IN above.
+  With `vbTrue` for the last argument it gives `1,254.25`.
+- **`Format$` groups by three whatever it is,** `"Currency"` included.
+
+**The rest:**
+- **`iCurrDigits` is how many decimals `FormatCurrency` and `Format$ "Currency"` have, `iDigits` how many `FormatNumber` and
+  `FormatPercent` have,** unless the call names a number. `"Standard"`, `"Fixed"` and `"Percent"` always have two.
+- **`iLZero` 0 leaves out the zero before the point** in the four functions, `$.50`, and not in `Format$`.
+- **An amount that rounds to zero has no sign:** `FormatCurrency(-0.001)` is `$0.00`, with parentheses asked for too.
+- **`:` is the separator in `sTimeFormat`,** and `"Medium Time"` and the `hh:nn` of any mask follow it.
+
+### Longer runs of d
+
+| Mask | 5 March 2026 14:07:09, en-US |
+|---|---|
+| `"ddddd"` | `3/5/2026` |
+| `"dddddd"` | `Thursday, March 5, 2026` |
+| `"ddddddd"` | `Thursday, March 5, 20265` |
+| `"dddddddd"` | `Thursday, March 5, 202605` |
+| `"ddddddddd"` | `Thursday, March 5, 2026Thu` |
+| `"DDDDD"` | `3/5/2026` |
+| `"ddddd ttttt"` | `3/5/2026 2:07:09 PM` |
+| `"dddddd hh:nn"` | `Thursday, March 5, 2026 14:07` |
+
+- **A run is read from the left, six at most,** and what's left over starts again: seven are the long date and the day.
+
+### `"Medium Date"` in all 258 languages Windows has a setting for
+
+| Languages | 5 March 2026 | 23 November 2029 |
+|---|---|---|
+| 239 of them | `05-Mar-26` | `23-Nov-29` |
+| de-AT, de-CH, de-DE, de-LI, de-LU | `05. Mrz. 26` | `23. Nov. 29` |
+| cs-CZ | `05.bře 2026` | `23.lis 2029` |
+| nb-NO, nn-NO | `05.03.2026` | `23.11.2029` |
+| sv-SE, sv-FI | `05/03 2026` | `23/11 2029` |
+| pt-BR | `05/mar/26` | `23/nov/29` |
+| ja-JP, zh-CN | `26-03-05` | `29-11-23` |
+| zh-HK, zh-MO, zh-SG, zh-TW | `05-三月-26` | `23-十一月-29` |
+| ko-KR | `26년 3월 5일` | `29년 11월 23일` |
+| th-TH | `05-มี.ค.-69` | `23-พ.ย.-72` |
+
+- **It's a list and no rule.** The 239 have their own short month, and th-TH its own year too.
+
+**Not measured:** p-code, another ANSI code page, and a setting with a name for its era.
