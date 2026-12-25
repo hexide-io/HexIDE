@@ -293,6 +293,48 @@ public class IndexedMemberPredictionTests : BaseVBTestFixture
         Descendants(tree).OfType<VB6Parser.ICS_B_ProcedureCallContext>().Should().BeEmpty("a label isn't a call");
     }
 
+    // One `rs!Name = x` sent its whole module to the LL pass: SLL took the field for the start of `rs!Name.Value` and found no dot.
+    [Theory]
+    [InlineData("rs!Name = x", "rs!Name")]
+    [InlineData("rs![Last Name] = x", "rs![Last Name]")]
+    [InlineData("rs![Name] = rs![First Name] & \", \" & rs!Title", "rs![Name]", "rs![First Name]", "rs!Title")]
+    [InlineData("x = rs!Name", "rs!Name")]
+    [InlineData("x = Trim$(rs!Name & \"\")", "rs!Name")]
+    [InlineData("rs!a = rs!a + 1", "rs!a", "rs!a")]
+    [InlineData("If IsNull(rs!Name) Then y = 1 Else y = rs!Name", "rs!Name", "rs!Name")]
+    [InlineData("If rs!Name = \"x\" Then\n        y = 1\n    End If", "rs!Name")]
+    [InlineData("Foo rs!Name, rs!b", "rs!Name", "rs!b")]
+    [InlineData("Call Foo(rs!Name, rs![Last Name])", "rs!Name", "rs![Last Name]")]
+    [InlineData("Set f = Form1!Text1", "Form1!Text1")]
+    [InlineData("Load Form1!Text1", "Form1!Text1")]
+    [InlineData("For Each v In rs!a\n    Next", "rs!a")]
+    [InlineData("rs!a = 1: rs!b = 2", "rs!a", "rs!b")]
+    [InlineData("x = -rs!a * (rs!b)", "rs!a", "rs!b")]
+    [InlineData("x = rs!a _\n        + 1", "rs!a")]
+    public void A_field_with_nothing_after_it_is_read_in_one_pass(string statement, params string[] fields)
+    {
+        var (tree, parser, errors) = Read(InSub(statement), PredictionMode.SLL);
+
+        errors.Should().Be(0);
+        Descendants(tree).OfType<VB6Parser.ICS_S_VariableOrProcedureCallContext>().Where(name => name.dictionaryCallStmt() is not null)
+            .Select(name => name.GetText()).Should().Equal(fields);
+        Descendants(tree).OfType<VB6Parser.ICS_S_MembersCallContext>().Should().BeEmpty();
+        tree.ToStringTree(parser).Should().Be(Parse(statement, PredictionMode.LL).Tree);
+    }
+
+    [Theory]
+    [InlineData("rs!Name.Value = x", "rs!Name.Value")]
+    [InlineData("x = rs![Last Name].Value", "rs![Last Name].Value")]
+    [InlineData("Set f = Form1!Text1.Parent", "Form1!Text1.Parent")]
+    [InlineData("Foo rs!a.b, 1", "rs!a.b")]
+    public void A_field_s_member_is_still_a_member(string statement, string chain)
+    {
+        var (tree, _, errors) = Read(InSub(statement), PredictionMode.LL);
+
+        errors.Should().Be(0);
+        Descendants(tree).OfType<VB6Parser.ICS_S_MembersCallContext>().Select(call => call.GetText()).Should().Equal(chain);
+    }
+
     // After a colon the name is a call, as VB6 reads it (#7969).
     [Theory]
     [InlineData("Do: Skip: Loop")]

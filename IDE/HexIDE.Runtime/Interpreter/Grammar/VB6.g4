@@ -514,6 +514,29 @@ grammar VB6;
 
     private IToken PreviousMemberToken(int offset) => TokenStream.LT(offset == 1 ? -1 : offset - 1);
 
+    // `rs!Name` with no dot, bracket or bang after it can't start a member call. SLL has to choose while it's still inside `!Name`, where
+    // the two read alike, and it took the member call: one `rs!Name = x` sent its whole module to LL.
+    private bool PlainBangAhead()
+    {
+        var names = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+        var at = TokenStream.Index;
+        if (TypeAt(at) == L_SQUARE_BRACKET || !names.Contains(TypeAt(at))) return false;
+        at = Next(at);
+        if (TypeAt(at) == EXCLAMATIONMARK)
+        {
+            at = Next(at);
+            if (!names.Contains(TypeAt(at))) return false;
+            if (TypeAt(at) == L_SQUARE_BRACKET)
+                do at = Next(at);
+                while (TypeAt(at) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF));
+        }
+        else if (TypeAt(at) != BRACKETED_BANG_KEY) return false;
+        at = Next(at);
+        if (TypeAt(at) == WS) at = Next(at);
+        else if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TypeAt(at))) return false;
+        return TypeAt(at) is not (DOT or EXCLAMATIONMARK or BRACKETED_BANG_KEY or LPAREN);
+    }
+
     private bool DictionaryCallAhead(int offset)
     {
         if (TokenStream.LA(offset) == BRACKETED_BANG_KEY) return true;
@@ -1645,7 +1668,7 @@ implicitCallStmt_InStmt
       || RedimNameAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
    | {StandaloneCallAhead($ctx) || StatementReceiverAhead($ctx, true)}? iCS_S_ProcedureOrArrayCall
    | {!IndexedWithBangOutputMemberAhead($ctx)}? iCS_S_DictionaryCall
-   | iCS_S_MembersCall
+   | {!PlainBangAhead()}? iCS_S_MembersCall
    | iCS_S_VariableOrProcedureCall
    | iCS_S_ProcedureOrArrayCall
    ;
