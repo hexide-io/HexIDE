@@ -642,3 +642,4 @@ its left rounds down (discriminating: the two rows; rules out rounding the width
 
 **`4012.5` gave 4005.** With the half, its right edge would be exactly half a pixel, 467.5. So VB6 either makes the
 number whole first, 4012, or rounds that half down. This row can't tell them apart.
+**It's the first, measured later:** [whole twips, a half to the even one, and then pixels](a-forms-saved-client-size-in-whole-pixels.md#a-forms-saved-place-or-size-with-a-fraction-whole-twips-first-then-whole-pixels-2026-12-25-7815-make-native-and-p-code-sp6).
