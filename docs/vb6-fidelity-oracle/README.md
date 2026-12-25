@@ -1384,6 +1384,7 @@ added afterwards.
 - [When a sorted list sorts, in full (2026-12-23, #8101, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#when-a-sorted-list-sorts-in-full-2026-12-23-8101-make-native-and-p-code-sp6)
 - [Column widths (2026-12-23, #8071, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#column-widths-2026-12-23-8071-make-native-and-p-code-sp6)
 - [`For Each` while the list changes, and TreeView's Nodes (2026-12-23, #8071, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#for-each-while-the-list-changes-and-treeviews-nodes-2026-12-23-8071-make-native-and-p-code-sp6)
+- [Two texts that differ only in their punctuation (2026-12-25, #8223, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#two-texts-that-differ-only-in-their-punctuation-2026-12-25-8223-make-native-and-p-code-sp6)
 - [In-box controls: the TreeView (2026-10-27, #1086)](in-box-controls-the-treeview.md#in-box-controls-the-treeview-2026-10-27-1086)
 - [In-box controls: the CommonDialog (2026-10-27, #1084)](in-box-controls-the-commondialog.md#in-box-controls-the-commondialog-2026-10-27-1084)
 - [In-box controls: the SSTab (2026-10-27, #1090)](in-box-controls-the-sstab.md#in-box-controls-the-sstab-2026-10-27-1090)
