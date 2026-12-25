@@ -1968,14 +1968,14 @@ public partial class CodeEditorView : UserControl
 
     /// <summary>
     /// Writes <paramref name="text"/> over a box selection as the editor's own typing does, on each of its lines, with
-    /// any folded section on those lines opened for the write and folded again after it. AvaloniaEdit's box replacement
+    /// any folded section on those lines or below opened for the write and folded again after it. AvaloniaEdit's box replacement
     /// rebuilds the box as each line changes, which loops for ever in the text view's height tree when a folded section
     /// starts on the box's lines, as a member's Attribute run folded under its declaration does (#1040 review).
     /// </summary>
     internal static void WriteOverBox(TextArea area, RectangleSelection box, string text)
     {
         var folds = area.TextView.GetService(typeof(FoldingManager)) as FoldingManager;
-        var opened = ClosedFoldsUnder(area, box).ToList();
+        var opened = ClosedFoldsUnder(area, box, andBelow: true).ToList();
         foreach (var fold in opened)
             fold.IsFolded = false;
         try
@@ -1991,12 +1991,14 @@ public partial class CodeEditorView : UserControl
         }
     }
 
-    private static IEnumerable<FoldingSection> ClosedFoldsUnder(TextArea area, RectangleSelection box)
+    // With the folds below it too for a write by the box itself: that moves the text below, and while the box is rebuilt a fold
+    // there still has its old place, which threw (#8598).
+    private static IEnumerable<FoldingSection> ClosedFoldsUnder(TextArea area, RectangleSelection box, bool andBelow = false)
     {
         var span = box.SurroundingSegment;
         var (first, last) = (area.Document.GetLineByOffset(span.Offset), area.Document.GetLineByOffset(span.EndOffset));
         return (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings
-            .Where(f => f.IsFolded && f.StartOffset <= last.EndOffset && f.EndOffset >= first.Offset) ?? [];
+            .Where(f => f.IsFolded && (andBelow || f.StartOffset <= last.EndOffset) && f.EndOffset >= first.Offset) ?? [];
     }
 
     private void OnDocumentChangingForBox(object? sender, DocumentChangeEventArgs e) => LetGoOfABoxOverAClosedFold();
@@ -2005,12 +2007,43 @@ public partial class CodeEditorView : UserControl
     /// Leaves only the caret of a box selection that lies over a closed fold, before the text changes under it (#8598).
     /// AvaloniaEdit rebuilds a box after every change, and there that loops for ever or throws, whoever made the change: undo,
     /// the other half of a split window, a new header or a reload. The box's own writing never gets here with a fold closed,
-    /// because <see cref="WriteOverBox"/> opens them first.
+    /// because <see cref="WriteOverBox"/> and <see cref="WithTheFoldsUnderItsBoxOpen"/> open them first.
     /// </summary>
     private void LetGoOfABoxOverAClosedFold()
     {
         if (TextEditor.TextArea is { Selection: RectangleSelection box } area && ClosedFoldsUnder(area, box).Any())
             area.ClearSelection();
+    }
+
+    /// <summary>
+    /// Runs an indent of the lines under a box selection with the closed folds there open, and closes them after it. The box
+    /// stays, for the next Tab, over the lines that show: AvaloniaEdit rebuilt it with the folded ones in it.
+    /// </summary>
+    internal static void WithTheFoldsUnderItsBoxOpen(TextArea area, Action indent)
+    {
+        var opened = area.Selection is RectangleSelection box ? ClosedFoldsUnder(area, box, andBelow: true).ToList() : [];
+        foreach (var fold in opened)
+            fold.IsFolded = false;
+        try
+        {
+            indent();
+        }
+        finally
+        {
+            if (opened.Count > 0)
+            {
+                var kept = (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.ToHashSet();
+                foreach (var fold in opened.Where(f => kept?.Contains(f) == true))
+                    fold.IsFolded = true;
+                if (area.Selection is RectangleSelection after)
+                {
+                    var shown = after.StartSelectionOrSetEndpoint(after.StartPosition, after.EndPosition);
+                    // Equal to the one it replaces, by its corners, so setting it alone would change nothing.
+                    area.ClearSelection();
+                    area.Selection = shown;
+                }
+            }
+        }
     }
 
     // VB6-faithful Edit-and-Continue affordance: the interpreter can't apply an edit to a running program, so a code

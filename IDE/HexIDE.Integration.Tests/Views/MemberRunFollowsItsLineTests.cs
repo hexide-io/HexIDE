@@ -1163,7 +1163,7 @@ public class MemberRunFollowsItsLineTests : IDisposable
         TypeText(editor, "x");
         RunFold(editor, "Public Sub Go")!.IsFolded = !closes;
         Dispatcher.UIThread.RunJobs();
-        SelectBox(editor, LineWith(editor, "Public Sub Go").LineNumber, down);
+        PressBox(editor, down, 2);
 
         using (Watchdog("A fold toggled under the box"))
         {
@@ -1176,12 +1176,42 @@ public class MemberRunFollowsItsLineTests : IDisposable
         vm.Document.Text.Should().Be(before);
     }
 
-    private static void SelectBox(TextEditor editor, int line, int down)
+    // An indent writes a line at a time. The box has to outlast it, or the next Tab goes in at the caret.
+    [AvaloniaTheory]
+    [InlineData(1, 3)]
+    [InlineData(1, 0)]
+    [InlineData(2, 3)]
+    [InlineData(2, 0)]
+    [InlineData(4, 3)]
+    [InlineData(-2, 3)]
+    public void TabAgainAndShiftTabKeepTheBoxOverAClosedFold(int down, int right)
     {
-        editor.TextArea.Caret.Offset = editor.Document.GetLineByNumber(line).Offset;
-        editor.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(editor.TextArea,
-            new TextViewPosition(line, 3), new TextViewPosition(line + down, 6));
-        Dispatcher.UIThread.RunJobs();
+        (string Text, int Lines, string Boxed) After(bool described, params KeyModifiers[] tabs)
+        {
+            var vm = Open(described ? Procedure : Procedure.Replace(RunText, ""));
+            var editor = Show(vm);
+            PutCaret(editor, LineWith(editor, "Public Sub Go").Offset + 2);
+            PressBox(editor, down, right);
+            using (Watchdog("Tab over the box"))
+                foreach (var modifiers in tabs) Press(editor, Key.Tab, modifiers);
+            var box = editor.TextArea.Selection.Should().BeOfType<AvaloniaEdit.Editing.RectangleSelection>("the box stays").Subject;
+            var (lines, boxed) = (box.Segments.Count(), box.GetText());
+            // And what's typed next goes over the box, not into the folded lines.
+            using (Watchdog("Typing after Tab"))
+                if (right > 0) TypeText(editor, "z");
+            if (described)
+            {
+                vm.Document.Text.Should().Contain(RunText);
+                RunFold(editor, "Sub Go")?.IsFolded.Should().BeTrue();
+            }
+            return (vm.Document.Text.Replace(RunText, ""), lines, boxed);
+        }
+
+        foreach (var tabs in new KeyModifiers[][]
+                 {
+                     [KeyModifiers.None], [KeyModifiers.None, KeyModifiers.None], [KeyModifiers.None, KeyModifiers.None, KeyModifiers.Shift],
+                 })
+            After(described: true, tabs).Should().Be(After(described: false, tabs), "as with no folded lines in between");
     }
 
     // Edits HexIDE makes itself: a formatting pass writes several at once, and an event's procedure goes in at the end.
@@ -1216,6 +1246,46 @@ public class MemberRunFollowsItsLineTests : IDisposable
 
         vm.Document.Text.Should().Be(expected + "\r\nPrivate Sub Made()\r\nEnd Sub\r\n");
         editor.TextArea.Selection.IsEmpty.Should().BeTrue("the box goes, and the caret stays");
+    }
+
+    // The box reaches down to the next member's folded lines, or near them. Its own writing moves the text below it.
+    [AvaloniaTheory]
+    [InlineData("type")]
+    [InlineData("Delete")]
+    [InlineData("Back")]
+    [InlineData("Tab")]
+    [InlineData("undo")]
+    [InlineData("elsewhere")]
+    public void ABoxNearAnotherClosedFoldIsSafeToo(string how)
+    {
+        const string stay = "Attribute Stay.VB_Description = \"Stays\"\r\nAttribute Stay.VB_HelpID = 1\r\n";
+        foreach (var gap in new[] { "", "\r\n", "\r\n\r\n" })
+            foreach (var down in new[] { 0, 1, 2, 3, 4, 5 })
+                foreach (var (column, right) in new[] { (3, 1), (14, 1), (15, 3), (40, 1) })
+                {
+                    var vm = Open("Public Sub Go()\r\n" + RunText + "    Debug.Print 1, 2, 3\r\nEnd Sub\r\n" + gap
+                        + "Public Function Stay() As Long ' and a remark\r\n" + stay + "    Stay = 1\r\nEnd Function\r\n");
+                    var editor = Show(vm);
+                    var line = LineWith(editor, "Public Sub Go");
+                    if (how == "undo") vm.Document.Insert(vm.Document.TextLength, "' end\r\n");
+                    PutCaret(editor, line.Offset + Math.Min(column - 1, line.Length));
+                    PressBox(editor, down, right);
+                    var count = vm.Document.LineCount;
+                    using (Watchdog($"{how}, {down} down, {right} right, from column {column}"))
+                    {
+                        if (how == "type") TypeText(editor, "k");
+                        else if (how == "undo") { Undo(editor); count--; }
+                        else if (how == "elsewhere") { vm.Document.Insert(vm.Document.TextLength, "' end\r\n"); count++; }
+                        else Press(editor, Enum.Parse<Key>(how));
+                        Dispatcher.UIThread.RunJobs();
+                    }
+                    vm.Document.LineCount.Should().Be(count);
+                    vm.Document.Text.Should().Contain(RunText).And.Contain(stay);
+                    // A letter over a declaration can leave it none, and its lines then aren't folded.
+                    foreach (var name in new[] { "Public Sub Go()", "Public Function Stay()" })
+                        if (vm.Document.Text.Contains("\n" + name, StringComparison.Ordinal))
+                            RunFold(editor, name)!.IsFolded.Should().BeTrue($"{name}'s lines are folded again");
+                }
     }
 
     // Scrolled out of view, the lines under the box have no visual lines, and a rename froze there (#8598).
