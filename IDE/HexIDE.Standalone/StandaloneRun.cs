@@ -39,8 +39,8 @@ public sealed class StandaloneRun : IDisposable
 
     /// <summary>
     /// Whether the system waits for forms that have only Unload code. The first answer is always no, and the program ends itself once
-    /// that code has run. Windows then goes on by itself. macOS is thought to call the whole logout off (not measured), so there only
-    /// a form that may refuse holds it.
+    /// that code has run. Windows then goes on by itself. macOS calls the whole logout off at the first no (Apple's guide, "The Life
+    /// Cycle of a Daemon"; not tried), so there only a form that may refuse holds it.
     /// </summary>
     public bool HoldForUnload { get; init; } = !OperatingSystem.IsMacOS();
 
@@ -116,11 +116,16 @@ public sealed class StandaloneRun : IDisposable
         exit();
     }
 
+    /// <summary>
+    /// The process is ending. One the system ends with nothing to ask gets here with its run still going, so the files it has open
+    /// close here, or the last of what it printed to them never reaches the disk.
+    /// </summary>
     public void Dispose()
     {
         VBWindowContext.RunTimeError -= OnRuntimeError;
         VBWindowContext.CompileError -= OnCompileError;
         VBWindowContext.Faulted -= OnFault;
         controller.Stop();
+        program?.Interpreter.BuiltIns.Files.CloseAll();
     }
 }

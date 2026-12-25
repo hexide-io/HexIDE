@@ -397,8 +397,10 @@ every loaded form, then Unload. VB6 was measured at real restarts of Windows 11.
   names the program either way.
 - **With an `InputBox` or a file dialog up, the forms are asked once it's gone,** even if the restart was called off meanwhile. VB6
   wasn't measured there.
-- **On a Mac, a program whose forms have only Unload code isn't held, so that code doesn't run.** macOS is thought to call the
-  whole logout off at a program's first no. That isn't measured.
+- **On a Mac, a program whose forms have only Unload code isn't held, so that code doesn't run.** macOS calls the whole
+  logout off at a program's first no
+  ([Apple's guide](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/Lifecycle.html), read and not tried),
+  and a program that only saves its settings would stop every logout once.
 
 ### HRESULT descriptions outside Windows
 

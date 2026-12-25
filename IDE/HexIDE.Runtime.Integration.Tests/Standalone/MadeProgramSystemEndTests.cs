@@ -297,6 +297,31 @@ public sealed class MadeProgramSystemEndTests
         made.OpenForms.Should().BeEmpty();
     }
 
+    // What a program prints waits in memory until its file closes. A log that stays open is the usual case.
+    [AvaloniaFact]
+    public void A_file_left_open_is_whole_when_the_system_ends_a_program_with_nothing_to_ask()
+    {
+        var log = Path.GetTempFileName();
+        try
+        {
+            using var made = new Made(Form("Form1", $"""
+                Private Sub Form_Load()
+                    Open "{log}" For Output As #1
+                    Print #1, "kept"
+                End Sub
+                """));
+
+            made.MayEndNow().Should().BeTrue();
+            made.LeaveTheProcess();
+
+            File.ReadAllText(log).Should().Be("kept" + "\r\n");
+        }
+        finally
+        {
+            File.Delete(log);
+        }
+    }
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
@@ -410,6 +435,9 @@ public sealed class MadeProgramSystemEndTests
             fatal.Single().Close();
             Pump();
         }
+
+        // The runner disposes its run as the process exits (App.axaml.cs).
+        internal void LeaveTheProcess() => runner.Dispose();
 
         private static void Pump()
         {
