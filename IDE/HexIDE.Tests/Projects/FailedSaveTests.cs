@@ -268,8 +268,9 @@ public sealed class FailedSaveTests : IDisposable
     // ── A fault of HexIDE's own ─────────────────────────────
 
     /// <summary>
-    /// A project whose form can't be written: a property set back to nothing, as undoing a Tag left it, has the writer throw.
-    /// Any fault there will do, and the next one will be another (#8541).
+    /// A project whose form can't be written: it holds the same control twice. The writer refuses that on purpose, rather than
+    /// write a corrupt file, so no repair elsewhere takes it away. Any fault there will do: the one behind #8541 was a Tag that
+    /// undoing had set back to nothing.
     /// </summary>
     private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> OpenWithAFormThatCantBeWritten()
     {
@@ -298,7 +299,8 @@ public sealed class FailedSaveTests : IDisposable
         await service.OpenProject(FileOf("P.vbp"));
         var project = manager.LoadedProjects.Single();
         var form = project.Forms.Single();
-        form.Components[0].SetUntypedProperty(VBProperties.TagProperty, null);
+        var label = new ComponentInstance(LabelComponentClass.Instance, "Label1");
+        form.UpdateComponents([.. form.Components, label, label]);
         return (service, project, form);
     }
 
@@ -325,7 +327,7 @@ public sealed class FailedSaveTests : IDisposable
                 "close" => service.UnloadAllProjects,
                 _ => () => service.UnloadProject(project),
             };
-            await save.Should().ThrowAsync<NotImplementedException>("whoever asked still learns of it");
+            await save.Should().ThrowAsync<InvalidOperationException>("whoever asked still learns of it");
         }
 
         Boxes().Should().ContainSingle().Which.Should().StartWith("Not saved: " + FileOf("Form1.frm") + "\n");
@@ -390,7 +392,7 @@ public sealed class FailedSaveTests : IDisposable
 
         var save = () => service.SaveForm(form, saveAs: false, interactive: false);
 
-        await save.Should().ThrowAsync<NotImplementedException>();
+        await save.Should().ThrowAsync<InvalidOperationException>();
         Boxes().Should().BeEmpty();
     }
 
