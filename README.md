@@ -185,6 +185,18 @@ The installer and portable builds are unsigned; SmartScreen shows a warning: Mor
 **macOS:** the builds aren't notarised, so the first time you open `HexIDE.app` macOS says it can't verify it. Choose
 Done, then System Settings → Privacy & Security → Open Anyway, and confirm with an administrator's password.
 
+### Guides
+
+| To | Read |
+|---|---|
+| get unsaved work back after a crash | [Recovering unsaved work](docs/crash-recovery.md) |
+| see what HexIDE asks before it runs code that came from elsewhere | [Code from outside this computer](docs/untrusted-code.md) |
+| set up AI Chat, with a service or a model on your own computer | [Setting up AI Chat](docs/ai-chat.md) |
+| add, switch off or remove an add-in | [Using add-ins](docs/addins.md) |
+| use a language server for another language, or your own for VB6 | [Attaching a language server](docs/language-servers.md) |
+| start HexIDE with options, or on settings of its own | [Command line](docs/command-line.md) |
+| look up which statements, functions and objects run | [What HexIDE runs](docs/MISSING_LANGUAGE.md) |
+
 ### Build requirements
 
 - [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0) or later
@@ -270,7 +282,7 @@ any change to the IDE.
 
 Under the hood, **`HexIDE.Core`** is a zero-dependency abstraction layer with no Avalonia
 imports; **Pure.DI** provides source-generated, AOT-safe dependency injection; and theming is
-driven by switchable theme packs (Classic, a Win98 style, ships with Dark and Abyss).
+driven by switchable theme packs: Classic, Classic 2000, Classic 95, Dark, Abyss, and two with high contrast.
 
 The server currently handles: `initialize`, `didOpen`/`didChange`/`didClose`, `hover`,
 `completion`, `signatureHelp`, `definition`, `documentHighlight`, `documentSymbol`,
