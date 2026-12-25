@@ -88,7 +88,7 @@ public class LayoutManifestJsonTests
     {
         var json = LayoutManifestJson.Serialize(LayoutManifest.Default);
 
-        json.Should().Contain("\"version\": 2");
+        json.Should().Contain("\"version\": 3");
         json.Should().NotContain("addinId");
         json.Should().Contain("\"region\": \"left\"");
         json.Should().Contain("\"region\": \"document\"");

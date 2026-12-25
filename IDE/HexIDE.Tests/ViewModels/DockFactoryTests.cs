@@ -855,11 +855,15 @@ public class DockFactoryTests
         MiddleOf(root, factory).VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Which.Proportion.Should().Be(0.42);
     }
 
-    // A layout saved before the row. Somebody who has two stacked keeps them stacked, and one alone becomes the row's first.
+    // Two that somebody has stacked by hand stay stacked, and one alone becomes the row's first. A layout from before the row had its
+    // tools stacked by default, so that one gets the row (version 2).
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void BottomTools_OfAnOlderLayout(int open)
+    [InlineData(1, 3)]
+    [InlineData(2, 3)]
+    [InlineData(1, 2)]
+    [InlineData(2, 2)]
+    [InlineData(3, 2)]
+    public void BottomTools_StackedInASavedLayout(int open, int version)
     {
         var (factory, _) = CreateFactory(WithBottomTools(open: false));
         var root = factory.CreateLayout();
@@ -875,6 +879,7 @@ public class DockFactoryTests
             : node with { Children = node.Children.Select(Stack).ToArray() };
         var saved = RoundTripManifest(original with
         {
+            Version = version,
             Tools = original.Tools.Select(t => BottomTools.Take(open).Contains(t.Key) ? t with { Open = true } : t).ToArray(),
             Topology = Stack(original.Topology!)
         });
@@ -885,12 +890,12 @@ public class DockFactoryTests
         later.PlaceTool(root, tools["callStack"], rightFallback: false);
 
         var middle = MiddleOf(root, later);
-        if (open == 1)
+        if (open == 1 || version == 2)
         {
             middle.VisibleDockables!.OfType<IToolDock>().Should().BeEmpty();
             var row = middle.VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Subject;
-            row.Proportion.Should().Be(0.25);
-            Keys(later, root, row).Should().Equal("immediate", "callStack");
+            row.Proportion.Should().Be(open == 1 ? 0.25 : 0.3);
+            Keys(later, root, row).Should().Equal([.. BottomTools.Take(open), "callStack"]);
         }
         else
         {

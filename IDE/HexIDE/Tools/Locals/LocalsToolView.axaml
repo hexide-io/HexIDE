@@ -11,17 +11,23 @@
         <TextBox IsEnabled="False" Text="{CompiledBinding ContextLabel}"/>
         <Button Grid.Column="1" IsEnabled="False" Content="{DynamicResource Str.Tool.Locals.Ellipsis}" />
 
-        <!-- Row 2: a column-header strip over the tree. The Value/Type columns are docked right at fixed widths
-             (in both the header and every row template) so they line up regardless of the tree's indent depth. -->
+        <!-- Row 2: a column-header strip over the tree. Value and Type are docked right at the header's widths in every row, so they
+             line up regardless of the tree's indent depth. All three share the width: at fixed widths the names had no room left in a
+             narrow window beside the other debugger windows, and stood far from their values in a wide one (#8495). -->
         <Grid Grid.Row="2" Grid.ColumnSpan="2" RowDefinitions="Auto,*">
-            <DockPanel Background="{DynamicResource DockTitleBarBrush}">
-                <TextBlock DockPanel.Dock="Right" Width="110" Padding="4,2"
-                           FontWeight="Bold" Text="{DynamicResource Str.Tool.Locals.Column.Type}" />
-                <TextBlock DockPanel.Dock="Right" Width="110" Padding="4,2"
-                           FontWeight="Bold" Text="{DynamicResource Str.Tool.Locals.Column.Value}" />
-                <TextBlock Padding="4,2" FontWeight="Bold"
+            <Grid Background="{DynamicResource DockTitleBarBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="2*" MaxWidth="110" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                            Text="{DynamicResource Str.Tool.Locals.Column.Expression}" />
-            </DockPanel>
+                <TextBlock x:Name="ValueHeader" Grid.Column="1" Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                           Text="{DynamicResource Str.Tool.Locals.Column.Value}" />
+                <TextBlock x:Name="TypeHeader" Grid.Column="2" Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                           Text="{DynamicResource Str.Tool.Locals.Column.Type}" />
+            </Grid>
 
             <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Roots}">
                 <TreeView.Styles>
@@ -44,11 +50,11 @@
                     <TreeDataTemplate x:DataType="locals:LocalsVariableNode"
                                       ItemsSource="{CompiledBinding Children}">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Width="110" Padding="4,0"
+                            <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #TypeHeader.Bounds.Width}" Padding="4,0"
                                        TextTrimming="CharacterEllipsis"
                                        Text="{CompiledBinding TypeName}" />
-                            <TextBlock DockPanel.Dock="Right" Width="110" Padding="4,0"
-                                       TextTrimming="CharacterEllipsis"
+                            <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ValueHeader.Bounds.Width}" Padding="4,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{CompiledBinding Value}"
                                        Text="{CompiledBinding Value}" />
                             <TextBlock Padding="4,0" TextTrimming="CharacterEllipsis"
                                        Text="{CompiledBinding Expression}" />

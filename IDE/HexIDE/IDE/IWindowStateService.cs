@@ -42,7 +42,11 @@ public sealed record LayoutManifest(
     public DockLayoutNode? Topology { get; init; }
     public IReadOnlyList<FloatingLayoutState> Floating { get; init; } = [];
 
-    public const int CurrentVersion = 2;
+    /// <summary>3 since the bottom tools stand side by side in a row of their own (#8495).</summary>
+    public const int CurrentVersion = 3;
+    /// <summary>The context of the row under the documents, in the live dock tree and in the saved one.</summary>
+    public const string BottomRow = "BottomDock";
+    public const double DefaultBottomHeight = 0.3;
     public const double DefaultLeftProportion = 0.06;
     public const double DefaultRightProportion = 0.2155;
 
