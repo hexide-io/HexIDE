@@ -12,10 +12,7 @@ public partial class TrustChainView : UserControl
     // than a VM command.
     private async void CopyClick(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { CommandParameter: string value }
-            && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-        {
-            await clipboard.SetTextAsync(value);
-        }
+        if (sender is Button { CommandParameter: string value })
+            await ClipboardCopy.CopyAsync(this, value);
     }
 }

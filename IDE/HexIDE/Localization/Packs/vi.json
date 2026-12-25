@@ -933,6 +933,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Thư mục phải nằm trên ổ đĩa của chính máy tính này. Thư mục mạng bị từ chối, vì ngay cả việc kiểm tra nó cũng liên hệ với máy tính mà nó nêu tên.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} không nằm trên ổ đĩa của máy tính này, nên không thể dùng.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Thư mục cho tài liệu đã in",
+    "Str.StatusBar.NotCopied": "Chưa sao chép: có thể một chương trình khác đang dùng Clipboard. Hãy thử lại.",
     "Str.StatusBar.FileReloaded": "Đã nạp lại {0}",
     "Str.StatusBar.KeyBindingRetired": "Phím tắt {0} đã bị bỏ. Dùng {1}.",
     "Str.PrintedDocuments.Heading": "Bản in đã lưu dưới dạng PDF",

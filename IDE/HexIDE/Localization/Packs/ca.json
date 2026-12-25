@@ -1172,6 +1172,7 @@
     "Str.Tool.Watches.Title": "Expressions de seguiment",
     "Str.Tool.CallStack.Title": "Pila de crides",
     "Str.Tool.ObjectBrowser.Title": "Examinador d'objectes",
+    "Str.StatusBar.NotCopied": "No s'ha copiat: és possible que un altre programa estigui utilitzant el porta-retalls. Torneu-ho a provar.",
     "Str.StatusBar.LineColumn": "Lín. {0}, col. {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "No s'han desat perquè són fora de la carpeta del projecte: {0}",

@@ -938,6 +938,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Mappen skal ligge på denne computers egne drev. En netværksmappe afvises, fordi selv det at kontrollere den kontakter den computer, den nævner.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ligger ikke på denne computers egne drev og kan derfor ikke bruges.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Mappe til udskrevne dokumenter",
+    "Str.StatusBar.NotCopied": "Ikke kopieret: et andet program bruger måske Udklipsholder. Prøv igen.",
     "Str.StatusBar.FileReloaded": "Genindlæste {0}",
     "Str.StatusBar.KeyBindingRetired": "Genvejen {0} er fjernet. Brug {1}.",
     "Str.PrintedDocuments.Heading": "Udskrifter gemt som PDF",

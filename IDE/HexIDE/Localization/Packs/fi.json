@@ -973,6 +973,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Kansion on oltava tämän tietokoneen omalla asemalla. Verkkokansio hylätään, koska jo sen tarkistaminen ottaa yhteyden sen nimeämään tietokoneeseen.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ei ole tämän tietokoneen omalla asemalla, joten sitä ei voi käyttää.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Tulostettujen asiakirjojen kansio",
+    "Str.StatusBar.NotCopied": "Ei kopioitu: jokin toinen ohjelma saattaa käyttää leikepöytää. Yritä uudelleen.",
     "Str.StatusBar.FileReloaded": "Ladattu uudelleen {0}",
     "Str.StatusBar.KeyBindingRetired": "Pikanäppäin {0} poistui. Käytä: {1}.",
     "Str.PrintedDocuments.Heading": "PDF-tiedostoina tallennetut tulosteet",

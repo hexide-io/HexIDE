@@ -1206,6 +1206,7 @@
     "Str.Tool.Watches.Title": "Nadzori",
     "Str.Tool.CallStack.Title": "Stog poziva",
     "Str.Tool.ObjectBrowser.Title": "Preglednik objekata",
+    "Str.StatusBar.NotCopied": "Nije kopirano: možda drugi program upotrebljava međuspremnik. Pokušajte ponovno.",
     "Str.StatusBar.LineColumn": "Red {0}, Stup {1}",
     "Str.StatusBar.Insert": "UMET",
     "Str.StatusBar.SaveOutside.NotSaved": "Nisu spremljene jer su izvan mape projekta: {0}",

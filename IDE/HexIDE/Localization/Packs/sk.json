@@ -1169,6 +1169,7 @@
     "Str.Tool.Watches.Title": "Sledovanie",
     "Str.Tool.CallStack.Title": "Zásobník volaní",
     "Str.Tool.ObjectBrowser.Title": "Prehliadač objektov",
+    "Str.StatusBar.NotCopied": "Neskopírované: schránku možno používa iný program. Skúste to znova.",
     "Str.StatusBar.LineColumn": "Riadok {0}, stĺpec {1}",
     "Str.StatusBar.Insert": "VKL",
     "Str.StatusBar.SaveOutside.NotSaved": "Neuložené, pretože sú mimo priečinka projektu: {0}",

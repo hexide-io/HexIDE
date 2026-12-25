@@ -1169,6 +1169,7 @@
     "Str.Tool.Watches.Title": "Nadzori",
     "Str.Tool.CallStack.Title": "Sklad klicev",
     "Str.Tool.ObjectBrowser.Title": "Brskalnik predmetov",
+    "Str.StatusBar.NotCopied": "Ni kopirano: morda odložišče uporablja drug program. Poskusite znova.",
     "Str.StatusBar.LineColumn": "Vrst. {0}, stol. {1}",
     "Str.StatusBar.Insert": "VST",
     "Str.StatusBar.SaveOutside.NotSaved": "Niso shranjene, ker so zunaj mape projekta: {0}",

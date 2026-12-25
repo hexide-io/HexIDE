@@ -199,20 +199,36 @@ public partial class OptionsViewModel : ObservableObject, IDialog
     /// </summary>
     private void CustomizeLanguage()
     {
-        Ok();
-        _eventBus.Publish(new OpenTranslationEditorEvent());
+        if (TryCommit())
+            _eventBus.Publish(new OpenTranslationEditorEvent());
     }
 
     [RelayCommand]
-    private void Ok()
+    private void Ok() => TryCommit();
+
+    /// <summary>
+    /// Commits every page and closes. False when the shortcuts can't be written: that page goes first, so nothing has been
+    /// committed, and the dialog stays open on it with the reason (#8566).
+    /// </summary>
+    private bool TryCommit()
     {
-        foreach (var page in _pages) page.SaveToSettings();
+        var keymap = _keyedNodes.First(node => node.Page is KeymapPageViewModel);
+        var keymapPage = (KeymapPageViewModel)keymap.Page!;
+        if (!keymapPage.TrySave())
+        {
+            SelectedNode = keymap;
+            return false;
+        }
+
+        foreach (var page in _pages)
+            if (page != keymapPage) page.SaveToSettings();
         _settings.Save();
         foreach (var page in _pages.OfType<IDisposable>()) page.Dispose();
         foreach (var page in _addinPages) page.Dispose();
         Log.Debug("OptionsViewModel: OK — settings saved");
         _localization.LanguageChanged -= OnLanguageChanged;
         CloseRequested?.Invoke(true);
+        return true;
     }
 
     [RelayCommand]

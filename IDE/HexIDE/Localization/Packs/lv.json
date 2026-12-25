@@ -1173,6 +1173,7 @@
     "Str.Tool.Watches.Title": "Novērojumi",
     "Str.Tool.CallStack.Title": "Izsaukumu steks",
     "Str.Tool.ObjectBrowser.Title": "Objektu pārlūks",
+    "Str.StatusBar.NotCopied": "Nav nokopēts: iespējams, starpliktuvi izmanto cita programma. Mēģiniet vēlreiz.",
     "Str.StatusBar.LineColumn": "R. {0}, kol. {1}",
     "Str.StatusBar.Insert": "IEV",
     "Str.StatusBar.SaveOutside.NotSaved": "Nav saglabāti, jo atrodas ārpus projekta mapes: {0}",

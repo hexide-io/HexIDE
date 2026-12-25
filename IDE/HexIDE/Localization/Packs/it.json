@@ -972,6 +972,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "La cartella deve trovarsi su un'unità di questo computer. Una cartella di rete viene rifiutata, perché anche solo verificarla contatta il computer che nomina.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} non si trova su un'unità di questo computer, quindi non può essere usata.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Cartella per i documenti stampati",
+    "Str.StatusBar.NotCopied": "Non copiato: è possibile che un altro programma stia usando gli Appunti. Riprovare.",
     "Str.StatusBar.FileReloaded": "{0} ricaricato",
     "Str.StatusBar.KeyBindingRetired": "Scorciatoia {0} rimossa. Usa {1}.",
     "Str.PrintedDocuments.Heading": "Stampe salvate come PDF",

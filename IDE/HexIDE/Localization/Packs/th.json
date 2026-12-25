@@ -1134,6 +1134,7 @@
     "Str.Tool.Watches.Title": "การเฝ้าดู",
     "Str.Tool.CallStack.Title": "สแตกการเรียก",
     "Str.Tool.ObjectBrowser.Title": "ตัวเรียกดูวัตถุ",
+    "Str.StatusBar.NotCopied": "ไม่ได้คัดลอก: โปรแกรมอื่นอาจกำลังใช้คลิปบอร์ดอยู่ ลองอีกครั้ง",
     "Str.StatusBar.LineColumn": "บรรทัด {0}, คอลัมน์ {1}",
     "Str.StatusBar.Insert": "แทรก",
     "Str.StatusBar.SaveOutside.NotSaved": "ไม่ได้บันทึก เนื่องจากอยู่นอกโฟลเดอร์ของโปรเจกต์: {0}",

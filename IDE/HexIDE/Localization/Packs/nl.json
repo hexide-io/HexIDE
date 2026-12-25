@@ -972,6 +972,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "De map moet op een station van deze computer staan. Een netwerkmap wordt geweigerd, omdat alleen al het controleren ervan contact maakt met de computer die hij noemt.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} staat niet op een station van deze computer en kan dus niet worden gebruikt.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Map voor afgedrukte documenten",
+    "Str.StatusBar.NotCopied": "Niet gekopieerd: mogelijk gebruikt een ander programma het klembord. Probeer het opnieuw.",
     "Str.StatusBar.FileReloaded": "{0} opnieuw geladen",
     "Str.StatusBar.KeyBindingRetired": "{0} vervallen → {1}",
     "Str.PrintedDocuments.Heading": "Als PDF opgeslagen afdrukken",

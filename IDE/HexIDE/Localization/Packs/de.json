@@ -1006,6 +1006,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Der Ordner muss auf einem Laufwerk dieses Computers liegen. Ein Netzwerkordner wird abgelehnt, weil schon seine Prüfung den Computer kontaktiert, den er nennt.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} liegt auf keinem Laufwerk dieses Computers und kann daher nicht verwendet werden.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Ordner für gedruckte Dokumente",
+    "Str.StatusBar.NotCopied": "Nicht kopiert: Möglicherweise verwendet ein anderes Programm die Zwischenablage. Versuchen Sie es erneut.",
     "Str.StatusBar.FileReloaded": "{0} neu geladen",
     "Str.StatusBar.KeyBindingRetired": "{0} entfällt → {1}",
     "Str.PrintedDocuments.Heading": "Als PDF gespeicherte Ausdrucke",

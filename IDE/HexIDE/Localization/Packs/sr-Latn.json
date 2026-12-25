@@ -1134,6 +1134,7 @@
     "Str.Tool.Watches.Title": "Nadgledani izrazi",
     "Str.Tool.CallStack.Title": "Stek poziva",
     "Str.Tool.ObjectBrowser.Title": "Pregledač objekata",
+    "Str.StatusBar.NotCopied": "Nije kopirano: možda drugi program koristi ostavu. Pokušajte ponovo.",
     "Str.StatusBar.LineColumn": "Red {0}, Kol {1}",
     "Str.StatusBar.Insert": "UMET",
     "Str.StatusBar.SaveOutside.NotSaved": "Nisu sačuvane jer su van fascikle projekta: {0}",
