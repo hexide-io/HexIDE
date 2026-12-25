@@ -20,6 +20,16 @@ public static class PackageEnvelope
     public static ImmutableArray<string> FileNames { get; } =
         [Manifest, ManifestSignature, Publisher, PublisherSignature, Intermediate, IntermediateSignature];
 
+    /// <summary>
+    /// What a package's publisher signs: a line that says it's a package, then the manifest's bytes as they are.
+    /// </summary>
+    /// <remarks>
+    /// The same key signs add-ins, whose manifest is signed bare and has much the same fields. Without the line, one kind's
+    /// manifest and signature would pass as the other's under other names (A8, point 16). No add-in's manifest can begin with the
+    /// line, since none that does is JSON.
+    /// </remarks>
+    public static byte[] SignedBytes(ReadOnlySpan<byte> manifest) => [.. "hexide-package-1\n"u8, .. manifest];
+
     /// <summary>Whether <paramref name="path"/> is one of them, in any case: no other file may borrow their names.</summary>
     public static bool Holds(string path) =>
         FileNames.Append(Root).Contains(path, StringComparer.OrdinalIgnoreCase);

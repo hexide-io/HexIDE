@@ -78,7 +78,7 @@ public static class PackagePacker
         if (r.TrustDir is not null)
         {
             using var key = PackageCrypto.ImportPrivateKey(File.ReadAllText(keyPath!).Trim());
-            envelope.Add((PackageEnvelope.ManifestSignature, Encoding.ASCII.GetBytes(PackageCrypto.Sign(key, manifest))));
+            envelope.Add((PackageEnvelope.ManifestSignature, Encoding.ASCII.GetBytes(PackageCrypto.Sign(key, PackageEnvelope.SignedBytes(manifest)))));
             foreach (var name in new[] { PackageEnvelope.Publisher, PackageEnvelope.PublisherSignature, PackageEnvelope.Intermediate, PackageEnvelope.IntermediateSignature })
                 envelope.Add((name, File.ReadAllBytes(Path.Combine(r.TrustDir, name))));
             var rootBytes = File.ReadAllBytes(Path.Combine(r.TrustDir, "hexide-root.pub"));
