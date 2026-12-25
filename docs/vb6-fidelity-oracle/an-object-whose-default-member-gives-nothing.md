@@ -23,4 +23,23 @@
 | gives an object whose own default is 5 | goes on to the 5: `1 + ho` is 6 | 13 for sums, `&` and the logical ones; **comparisons and `Like` go on to the 5** |
 | gives 5 | 5 | 5 |
 
+**`D` declared as a class of its own.** `Public Property Get D() As Ho5`, where `Ho5`'s own default is 5; it gives a `New Ho5` or, with nothing set, Nothing. 28 lines, one program each, 196 programs with those for `D As Object`:
+
+| `ho` is declared as its class | |
+|---|---|
+| any operator with a value beside it, `n = ho`, `s = ho`, `CLng(ho)`, `CStr(ho)`, a Long parameter, `Select Case ho` | **won't compile: "Type mismatch"**, whatever `D` gives |
+| `Len(ho)` | won't compile: "Variable required - can't assign to this expression" |
+| `r = ho` into a Variant, `IIf(True, ho, 1)`, `Array(ho)(0)` | what `D` gives |
+| `If ho Then` | taken; with Nothing, 13 |
+| `Set r = ho`, `TypeName(ho)`, a Variant parameter | `ho` itself, and `D` doesn't run |
+| `-ho`, `Not ho`, `Abs(ho)` | compile and go wrong inside VB6. `Not ho` gave another number at each run, `Abs(ho)` error 51 as p-code, and as native code the linker gave up |
+
+| | `As Object` | in a Variant |
+|---|---|---|
+| **`D` gives a `New Ho5`:** sums, `&`, `-`, `Not`, `And`, `Abs` | go on to the 5 | 13 |
+| comparisons, `Like`, `n = ho`, `s = ho`, `CLng`, `CStr`, `Len`, a Long parameter | go on to the 5 | go on to the 5 |
+| **`D` gives Nothing:** sums, `&`, `-`, `Not`, `And`, `Abs`, `If ho Then` | 13 | 13 |
+| `ho = 5`, `Select Case ho`, `CLng`, `CStr` | 91 | 91 |
+| `n = ho`, `s = ho`, `Len`, `Like`, a Long parameter | 91 | **13** |
+
 **Not measured:** a default member with an argument; a default that gives an array.
