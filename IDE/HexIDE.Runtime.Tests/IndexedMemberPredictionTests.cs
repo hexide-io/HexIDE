@@ -257,6 +257,58 @@ public class IndexedMemberPredictionTests : BaseVBTestFixture
     public void A_dot_and_a_bang_in_one_statement_are_read(string statement) =>
         Parse(statement, PredictionMode.LL).Errors.Should().Be(0);
 
+    // A loop's, a With's or a Case's body ends before its closing line's label or number, and both passes read the same grammar, so each
+    // row says what stands on the closing line and what's left of the body. `NEXTI: Next i` sent its whole module to the LL pass.
+    public static TheoryData<string, string, string, string, string> ClosingLines()
+    {
+        var rows = new TheoryData<string, string, string, string, string>();
+        foreach (var (open, close) in new[]
+                 {
+                     ("For i = 1 To 2", "Next i"), ("For i = 1 To 2", "Next"), ("For Each v In c", "Next v"), ("Do", "Loop"), ("Do", "Loop While x"),
+                     ("Do Until x", "Loop"), ("While x", "Wend"), ("With c", "End With"), ("Select Case x\nCase 1", "End Select"),
+                     ("Select Case x\nCase 1", "Case 2\nEnd Select"),
+                 })
+            foreach (var body in new[] { "y = 1\n", "If x Then\n    y = 1\nEnd If\n", "Do\nDone: Loop\n", "Here: y = 1\n", "" })
+                foreach (var (head, names, numbers) in new[]
+                         {
+                             ("Skip: ", "Skip:", ""), ("Skip:      ", "Skip:", ""), ("Skip: : ", "Skip::", ""), ("87 ", "87", ""), ("87: ", "87:", ""),
+                             ("87 Skip: ", "87Skip:", ""), ("17\nSkip: ", "Skip:", "17"), ("17\n87: ", "87:", "17"), ("17:\n18\n87 Skip: ", "87Skip:", "17:18"),
+                             ("\n  ' a remark\nSkip: ", "Skip:", ""),
+                         })
+                    rows.Add(open + "\n" + body, head, close, names, numbers);
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(ClosingLines))]
+    public void A_closing_line_keeps_its_own_label_and_number_in_one_pass(string open, string head, string close, string names, string numbers)
+    {
+        var (tree, _, errors) = Read(InSub(open + head + close), PredictionMode.SLL);
+        errors.Should().Be(0);
+
+        static bool OutsideABody(IParseTree node) => node.Parent is not VB6Parser.BlockContext;
+        static string Text(IParseTree node) => node.GetText().Replace("\n", "").Replace(" ", "");
+        Descendants(tree).OfType<VB6Parser.LineHeadContext>().Where(OutsideABody).Select(Text).Where(t => t != "Done:").Should().Equal(names);
+        string.Concat(Descendants(tree).OfType<VB6Parser.TrailingLineNumbersContext>().Select(Text)).Should().Be(numbers);
+        Descendants(tree).OfType<VB6Parser.ICS_B_ProcedureCallContext>().Should().BeEmpty("a label isn't a call");
+    }
+
+    // After a colon the name is a call, as VB6 reads it (#7969).
+    [Theory]
+    [InlineData("Do: Skip: Loop")]
+    [InlineData("Do\n: Skip: Loop")]
+    [InlineData("For i = 1 To 2: Skip: Next")]
+    [InlineData("While x\n    y = 1: Skip: Wend")]
+    [InlineData("With c\n    y = 1\n    : Skip: End With")]
+    public void A_name_after_a_colon_before_the_closing_word_is_a_call(string statement)
+    {
+        var (tree, _, errors) = Read(InSub(statement), PredictionMode.SLL);
+
+        errors.Should().Be(0);
+        Descendants(tree).OfType<VB6Parser.ICS_B_ProcedureCallContext>().Select(call => call.GetText()).Should().Equal("Skip");
+        Descendants(tree).OfType<VB6Parser.LineHeadContext>().Should().BeEmpty();
+    }
+
     private static IEnumerable<IParseTree> Descendants(IParseTree node)
     {
         yield return node;

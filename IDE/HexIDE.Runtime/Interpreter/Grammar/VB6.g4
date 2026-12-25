@@ -647,16 +647,35 @@ grammar VB6;
         int? Before() => TokenStream.LT(i)?.Type;
     }
 
-    // After factoring ifBlockBody, keep a closing line's head outside its body (#223, #3210).
-    private bool IfClosingHeadAhead()
+    // Bodies are factored, so that prediction doesn't read on to a block's closing line at every nesting level (#3210). So a closing
+    // line's label or number has to be kept outside the body here (#223): the body goes on only where none is ahead.
+    private bool BodyGoesOn() => !ClosingHeadAhead(pastNumbers: true, ofIf: true);
+
+    // Lines holding a number alone can end a body (#5835), and one before a closing line's head does: `17`, then `Skip: Loop`.
+    private bool NumbersGoOn() => !ClosingHeadAhead(pastNumbers: false, ofIf: false);
+
+    // After a colon, `Do: Skip: Loop`, the name is a call and so a statement.
+    private bool StartsWithStatement() => !ClosingHeadAhead(pastNumbers: true, ofIf: false, newline: AtLineHead());
+
+    private bool ClosingHeadAhead(bool pastNumbers, bool ofIf, bool newline = false)
     {
         var i = 1;
-        var newline = false;
-        for (; TokenStream.LA(i) is WS or COLON or NEWLINE; i++)
-            if (TokenStream.LA(i) != WS)
-                newline = TokenStream.LA(i) == NEWLINE;
-        if (!newline)
-            return false;
+        while (true)
+        {
+            for (; TokenStream.LA(i) is WS or COLON or NEWLINE; i++)
+                if (TokenStream.LA(i) != WS)
+                    newline = TokenStream.LA(i) == NEWLINE;
+            if (!newline)
+                return false;
+            if (!pastNumbers || TokenStream.LA(i) != INTEGERLITERAL)
+                break;
+            var end = i + 1;
+            while (TokenStream.LA(end) is WS or COLON) end++;
+            if (TokenStream.LA(end) != NEWLINE)
+                break;
+            i = end;
+            ofIf = false;
+        }
         var head = false;
         if (TokenStream.LA(i) == INTEGERLITERAL)
         {
@@ -668,7 +687,7 @@ grammar VB6;
                 // A name after the number's own colon is a call (#7969).
                 i++;
                 if (TokenStream.LA(i) == WS) i++;
-                return TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
+                return ClosesBlock(TokenStream.LA(i));
             }
         }
         if (Atn.NextTokens(Atn.ruleToStartState[RULE_labelName]).Contains(TokenStream.LA(i)))
@@ -684,7 +703,11 @@ grammar VB6;
                 if (TokenStream.LA(i) == WS) i++;
             } while (TokenStream.LA(i) == COLON);
         }
-        return head && TokenStream.LA(i) is END_IF or ELSEIF or ELSE;
+        return head && ClosesBlock(TokenStream.LA(i));
+
+        // An If's body still takes `87` in `87: End If`, and a number line before `Skip: End If`.
+        bool ClosesBlock(int token) => token is NEXT or LOOP or WEND or END_WITH or END_SELECT or CASE
+            || ofIf && token is END_IF or ELSEIF or ELSE;
     }
 
     // Between module elements, only moduleBody owns the separator. Otherwise SLL can let block
@@ -874,17 +897,17 @@ attributeStmt
    ;
 
 block
-   : colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
-     ( {!IfClosingHeadAhead()}? (colonSep blockStmt
+   : {StartsWithStatement()}? colonSep? (emptyLineNumber blockSep)* lineHead? blockStmt
+     ( {BodyGoesOn()}? (colonSep blockStmt
      | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
      ))*
-     (lineSep trailingLineNumbers)?
+     ({NumbersGoOn()}? lineSep trailingLineNumbers)?
    | trailingLineNumbers
    ;
 
 // A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
 trailingLineNumbers
-   : emptyLineNumber (lineSep emptyLineNumber)*
+   : emptyLineNumber ({NumbersGoOn()}? lineSep emptyLineNumber)*
    ;
 
 // What may stand at the head of a LINE, before the first statement on it.
@@ -1073,9 +1096,9 @@ deleteSettingStmt
    ;
 
 doLoopStmt
-   : DO (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP # doBlockLoop
-   | DO WS (WHILE | UNTIL) WS valueStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP # doWhileBlockLoop
-   | DO (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
+   : DO (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) LOOP # doBlockLoop
+   | DO WS (WHILE | UNTIL) WS valueStmt (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) LOOP # doWhileBlockLoop
+   | DO (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) LOOP WS (WHILE | UNTIL) WS valueStmt # doBlockWhileLoop
    ;
 
 endStmt
@@ -1123,12 +1146,12 @@ filecopyStmt
 // `For _ Each` — WS? between the two keywords; see the note on selectCaseStmt for why that is not a widening.
 forEachStmt
    : FOR WS? EACH WS ambiguousIdentifier typeHint? WS IN WS collection=implicitCallStmt_InStmt
-       {!System.Array.Exists(new[] { "Nothing", "True", "False", "Null", "Empty" }, keyword => string.Equals($collection.text, keyword, System.StringComparison.OrdinalIgnoreCase))}? (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) NEXT (WS ambiguousIdentifier)?
+       {!System.Array.Exists(new[] { "Nothing", "True", "False", "Null", "Empty" }, keyword => string.Equals($collection.text, keyword, System.StringComparison.OrdinalIgnoreCase))}? (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) NEXT (WS ambiguousIdentifier)?
    ;
 
 forNextStmt
    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter | indexedCounter=indexedForCounter)
-     WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?)
+     WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?)
      NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null && $indexedCounter.ctx == null}? WS ambiguousIdentifier typeHint?
          | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
          | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter
@@ -1448,7 +1471,7 @@ selectCaseStmt
 // A head on the line of the next Case, or of End Select, belongs to the Case before it. None may stand before the first
 // Case: vb6.exe refuses one, "Statements and labels invalid between Select Case and first Case" (measured, #2529).
 sC_Case
-   : CASE WS sC_Cond WS? (headSep lineHead | (COLON? NEWLINE* | blockSep) (block headSep lineHead | block blockSep)?)
+   : CASE WS sC_Cond WS? (headSep lineHead | (COLON? NEWLINE* | blockSep) (block (headSep lineHead | blockSep))?)
    ;
 
 // ELSE first, so that it is not interpreted as a variable call
@@ -1560,7 +1583,7 @@ variableSubStmt
    ;
 
 whileWendStmt
-   : WHILE WS valueStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) WEND
+   : WHILE WS valueStmt (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) WEND
    ;
 
 widthStmt
@@ -1568,7 +1591,7 @@ widthStmt
    ;
 
 withStmt
-   : WITH WS (NEW WS)? implicitCallStmt_InStmt (headSep lineHead | blockSep (block headSep lineHead | block blockSep)?) END_WITH
+   : WITH WS (NEW WS)? implicitCallStmt_InStmt (headSep lineHead | blockSep (block (headSep lineHead | blockSep))?) END_WITH
    ;
 
 writeStmt
