@@ -16,8 +16,7 @@ public enum ReloadDecision
     /// <summary>The IDE has unsaved edits for this file — a conflict (P1 skips; P2 shows a dialog).</summary>
     Conflict,
 
-    /// <summary>Dirtiness can't be determined cheaply/safely — skip for now (e.g. a not-open module with
-    /// no recorded baseline, so there is nothing to compare the model against).</summary>
+    /// <summary>The target is neither a form nor a module, so there's nothing to judge, and it's skipped.</summary>
     Indeterminate,
 }
 
@@ -108,8 +107,10 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
 
         var baseline = baselineStore.TryGet(t.SourcePath);
         if (baseline is null)
-            // Preserve the open-view verdict when no model baseline is available.
-            return t.IsOpen ? ReloadDecision.CleanReload : ReloadDecision.Indeterminate;
+            // Forgotten while the file was gone, as on a git branch that doesn't have it. A code window that agrees with the
+            // model says nothing about unsaved work: crash recovery copies its text there every few seconds. So the save
+            // prompt's own record is asked first (#8607).
+            return projectService.HasUnsavedChanges(module) ? ReloadDecision.Conflict : ReloadDecision.CleanReload;
         // Rebuild header + body as a save writes it, in the file's retained encoding (including its BOM).
         var modelOnDisk = ProjectFormats.Of(module.Owner, module).RenderModule(module, System.IO.Path.GetFileName(t.SourcePath)).Text;
         try
