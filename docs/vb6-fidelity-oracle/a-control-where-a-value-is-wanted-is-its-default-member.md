@@ -207,3 +207,54 @@ A TextBox whose text isn't a Boolean is the same: 1 after a True, and 13 before 
 
 **Not measured:** a PictureBox or an Image holding a picture, a Menu, a Data control and an OLE container in a function; a ByRef parameter,
 which [#8106](https://github.com/hexide-io/HexIDE/issues/8106) has.
+
+### A control set through its form, a field or an array (2026-12-24, #8114 and #790, SP6)
+
+**The question.** `Text1 = "x"` sets the box's `Text`. HexIDE did that for the bare name and for a variable, and stopped the program at `Form1.Text1 = "x"`
+and `Text1(0) = "x"`. In an array of objects it did worse: `a(1) = 5` put the 5 in the control's place. Does VB6 treat every way of reaching a control alike?
+
+**The probes.** 183 statements on one form, with a control array `T`, a standard module and a class. Each ran in a procedure of its own under
+`On Error Resume Next`, called from `Sub Main` with the form loaded and not shown. Then the program wrote the property, or `Err.Number`. Built with `/make` as
+native code and as p-code, the two wrote the same file. The rows are in `ControlDefaultThroughTests`.
+
+**Yes: the control stays, and its default is set.**
+
+| Reached through | |
+|---|---|
+| its form | `F1.Text1 = 5`, `Me.Text1 = 5`, `.Text1 = 5` in `With F1`, and `f.Text1 = 5` with `f` As F1, As Form, As Object or a Variant |
+| a control array | `T(1) = 5`, `F1.T(1) = 5`, `F1.T.Item(1) = 5`, and `o(1) = 5` after `Set o = F1.T`. The index may be `"1"` or 0.6 |
+| Controls and Forms | `F1.Controls.Item("Text1") = 5`, `o.Controls("Text1") = 5` with `o` As Object, `Forms(0).Text1 = 5`, `F1!Text1 = 5` |
+| a class's or a form's variable | `k.o = 5`, declared As Object, As Control or As TextBox |
+| a standard module's variable | `M.mt = 5`, and with the project's name in front |
+| a Type's field | `u.t = 5`, `u.a(1) = 5` |
+| an array of objects | `a(1) = 5`, for `Dim a(2) As Object`, `As Control`, `As TextBox` or `As Shape`, a dynamic or `Static` one, one with two dimensions, and one inside a Variant |
+
+**A Variant is different:** it takes the 5 in place of the control, as a variable, a class's field, a module's variable or an array's element.
+
+**`Command1 = True` clicks the button,** as `Command1.Value = True` does. So does choosing an OptionButton or a CheckBox this way.
+
+**The errors:**
+
+| | |
+|---|---|
+| Null, where VB6 knows the control's class: `Text1`, `Me.Text1`, `F1.T(1)`, a variable, a Type's field or an array declared As TextBox | **94** |
+| Null, reached through As Object, As Control, As Form, a Variant or `Controls.Item` | **13** |
+| Null, into a class's or a form's own `Public t As TextBox`: `k.t = Null`, `F1.tv = Null`, `Me.tv = Null` | **13**. Inside that form, plain `tv = Null` is 94 |
+| no such element: `F1.T(9) = 5`, `o.T(9) = 5` | 340 |
+| no such control: `F1.Controls.Item("Nope") = 5` | 730 |
+| nothing there: a variable, a field or an element that is Nothing | 91 |
+| an array's element that is a class without a default member, a Collection or a form | 438 |
+| `F1.Check1 = 9`, `F1.Sh1 = 9` | 380 |
+| `F1.Check1 = "q"` | 13 |
+| `F1.H1 = 70000` | 6 |
+| `o.T = 5` and `o.T(1, 2) = 5`, with `o` As Object | 450 |
+
+**Six don't compile:** `F1.T = 5` ("Argument not optional"), `F1.T(1, 2) = 5` ("Wrong number of arguments or invalid property assignment"),
+`F1.Text1(1) = 5` ("Can't assign to read-only property"), `a(1) = 5` with `a` As Form ("Invalid use of property"), and `F1.Controls("Text1") = 5` and
+`Controls("Text1") = 5` ("Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic").
+
+**Overturned:** the table above gives a Shape and a Line as written through As Object, which is all that had been run. `F1.Sh1 = 3`, `s = 2` with `s` As Shape, and
+`F1.Ln1 = False` work as well.
+
+**Not in HexIDE yet:** `k.Box = 5` and `o.Box = 5`, where `Box` is a Property Get that gives a TextBox and has no Let. VB6 sets the box's `Text`. And
+`P.F1.Text1 = 5`, with the project's name before the form's.

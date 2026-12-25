@@ -3290,12 +3290,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // Object-default assignment is off the scalar assignment's recursive frame (#2827).
-    private bool TryLetIntoObject(Vb6Value oldLet, Vb6Value value, int letSlot, string identifier, ParserRuleContext context)
+    /// <param name="letView">The type <paramref name="oldLet"/> was declared as, or null.</param>
+    private bool TryLetIntoObject(Vb6Value oldLet, Vb6Value value, string? letView, string identifier, ParserRuleContext context)
     {
         if (oldLet.Type == Vb6Value.ValueType.Object || oldLet.Type == Vb6Value.ValueType.Control
             || oldLet.Type == Vb6Value.ValueType.CSharpProxyObject)
             value.RefuseOddBytes("Object default assignment");
-        var letView = interpreter.ExecutionContext.State.DeclaredViewOf(letSlot);
         RefuseEarlyBoundLet(letView);
         if (TrySetInBoxDefaultValue(oldLet, value))
             return true;
@@ -3326,7 +3326,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return true;
         }
         if (ControlMembers.DefaultMember(oldLet) is { } defaultMember
-            && (oldLet.Value is not (VBShape or VBLine) || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
             && ControlMembers.TryWrite(oldLet, defaultMember, null, value))
             return true;
         RefuseLetIntoObject(oldLet, identifier, context, letView);
@@ -3872,22 +3871,30 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 || member.iCS_S_ProcedureOrArrayCall() is not { } call || call.argsCall().Length != 1)
                 return false;
             var indices = await expressionExecutor.ResolveSubscripts(await expressionExecutor.EvaluateCallArgs(call.argsCall(0)));
+            Vb6Value previous;
             try
             {
-                var previous = array.GetValue(indices);
-                array.SetValue(indices, interpreter.CopyForStore(value));
-                await interpreter.ReleaseRef(previous);
+                previous = array.GetValue(indices);
             }
             catch (IndexOutOfRangeException)
             {
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
             }
+            if (await LetIntoElementObject(old, array, previous, value, call, context))
+                return true;
+            array.SetValue(indices, interpreter.CopyForStore(value));
+            await interpreter.ReleaseRef(previous);
             return true;
         }
         if (old.Value is VBArray)
             return false; // Whole-array qualified stores are outside these measurements.
-        if (!reference && IsObjectReference(old))
-            return false; // Let into a qualified object variable is not measured by these issues.
+        // `M.o = 5` sets the default member of what an object variable holds, as `o = 5` does. A Variant takes the value (measured, #790).
+        if (!reference && module.ModuleEnv.TryGetVariableLocation(name, out var held)
+            && interpreter.ExecutionContext.State is var state && !state.IsVariant(held)
+            && (await LetClassDefault(old, value, interpreter.ProjectClassFor(state.DeclaredClassOf(held) ?? "") is not null, context,
+                    state.DeclaredViewOf(held))
+                || TryLetIntoObject(old, value, state.DeclaredViewOf(held), name, context)))
+            return true;
         if (reference)
         {
             // Publish before releasing: Class_Terminate observes the new slot, as for a bare Set.
@@ -4015,7 +4022,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && (await LetClassDefault(oldLet, value,
                         interpreter.ProjectClassFor(interpreter.ExecutionContext.State.DeclaredClassOf(letSlot) ?? "") is not null, context,
                         interpreter.ExecutionContext.State.DeclaredViewOf(letSlot))
-                    || TryLetIntoObject(oldLet, value, letSlot, identifier, context)))
+                    || TryLetIntoObject(oldLet, value, interpreter.ExecutionContext.State.DeclaredViewOf(letSlot), identifier, context)))
                 return default;
             VBArray? objectArrayDestination = null;
             if (checkedArrayReturn is { } declaredReturn && string.Equals(identifier, procName, StringComparison.OrdinalIgnoreCase))
@@ -4182,6 +4189,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             ExpressionExecutor.RequireMemberReceiver(variable, context);
 
+            if (await LetIntoItem(variable, members[0], value, context))
+                return default;
             var assignedMember = UdtFieldName(members[0]);
             // `f!Text1.Text = x`, with Text1 a control array: the array has no Text (measured, #8075).
             if (variable.Value is ControlArrayGroup && ExpressionExecutor.IsLateBoundMemberRead(variable))
@@ -4247,6 +4256,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             catch (VBRunTimeException) { }
                         }
                     }
+                    if (await LetIntoIndexed(variable, vobj, members[0], value, context))
+                        return default;
                     if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(variable)
                         && interpreter.ExecutionContext.TryInspectVariable(vobj.InstanceEnv, indexedName, out var controlField)
                         && ExpressionExecutor.IsEarlyBoundTextBoxField(variable, controlField))
@@ -4275,9 +4286,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         RefuseEarlyBoundLet(fieldView);
                         if (await LetClassDefault(oldFieldLet, value,
                                 interpreter.ProjectClassFor(interpreter.ExecutionContext.State.DeclaredClassOf(fieldSlot) ?? "") is not null, context,
-                                fieldView))
+                                fieldView)
+                            || LetIntoMember(variable, fieldSlot, oldFieldLet, value, context))
                             return default;
-                        RefuseLetIntoObject(oldFieldLet, context.implicitCallStmt_InStmt().GetText(), context, fieldView);
                     }
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
@@ -4498,6 +4509,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 panels.Item(indexes).SetText(value);
                 return default;
             }
+            if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: ControlArrayGroup } controlArray))
+            {
+                LetIntoElement(controlArray, indexes, value, context);
+                return default;
+            }
             if (!string.Equals(currentEnv.ReturnName, identifier, StringComparison.OrdinalIgnoreCase)
                 && await interpreter.ReadVariable(currentEnv, identifier) is (true, var receiver)
                 && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
@@ -4529,9 +4545,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             // An object element holding a class with a default member hands the value to it, and keeps the object (#4694).
             // Outside the try, so the Let's own code is not read as a subscript out of range.
-            if (array.Type == new Vb6Value.ValueType(Vb6Value.ValueType.Object, true)
-                && await LetClassDefault(oldElement, value, interpreter.ProjectClassFor(arr.DeclaredClass ?? "") is not null, context,
-                    arr.DeclaredClass))
+            if (await LetIntoElementObject(array, arr, oldElement, value, procedureOrArrayCall, context))
                 return default;
             arr.SetValue(indexesAsInt, interpreter.CopyForStore(value));
             await interpreter.ReleaseRef(oldElement);
@@ -4604,12 +4618,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             oldElement = inner.GetValue(at);
-            inner.SetValue(at, interpreter.CopyForStore(value));
         }
         catch (IndexOutOfRangeException)
         {
             throw new VBRunTimeException(call, VBStandardError.SubscriptOutOfRange);
         }
+        if (await LetIntoElementObject(holder, inner, oldElement, value, call, context))
+            return ControlFlow.Nothing;
+        inner.SetValue(at, interpreter.CopyForStore(value));
         await interpreter.ReleaseRef(oldElement);
         return ControlFlow.Nothing;
     }
@@ -7225,16 +7241,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     if (target.Value is VBArray array)
                     {
                         var indices = await expressionExecutor.ResolveSubscripts(args);
+                        Vb6Value previous;
                         try
                         {
-                            var previous = array.GetValue(indices);
-                            array.SetValue(indices, interpreter.CopyForStore(value));
-                            await interpreter.ReleaseRef(previous);
+                            previous = array.GetValue(indices);
                         }
                         catch (IndexOutOfRangeException)
                         {
                             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
                         }
+                        if (await LetIntoElementObject(target, array, previous, value, member, ctx))
+                            return;
+                        array.SetValue(indices, interpreter.CopyForStore(value));
+                        await interpreter.ReleaseRef(previous);
                         return;
                     }
                     if (target.Value is VbCollection && target.HeldAsVariant)
@@ -7296,18 +7315,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (bag.IsObjectField(fieldName))
                 {
-                    // #3924: Let writes the held TextBox/StdFont default, preserving the reference.
-                    if (field.Value is VBTextBox textBox)
-                    {
-                        AvaloniaInteroperability.TrySet(textBox, VBProperties.TextProperty, value);
-                        return;
-                    }
+                    // #3924: Let writes the held control's or StdFont's default, preserving the reference.
                     if (field.Value is ControlFont font)
                     {
                         font.TrySetProperty("Name", value);
                         return;
                     }
-                    RefuseLetIntoObject(field, fieldName, ctx);
+                    if (TryLetIntoObject(field.ViewedAs(bag.DeclaredObjectClassOf(fieldName)), value, null, fieldName, ctx))
+                        return;
                 }
                 bag.TrySet(fieldName, field.Value is VBArray && !bag.IsVariantField(fieldName)
                     ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value), ctx);

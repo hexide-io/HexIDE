@@ -3050,7 +3050,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// element holding the literal 5 is a Variant (`w(0) * 7000` is 35000), and so is anything else a Variant array holds.
     /// An object element keeps its array's declaration, and a UDT element is left as it is.
     /// </summary>
-    private static Vb6Value ElementAsRead(Vb6Value holder, VBArray array, Vb6Value element) =>
+    internal static Vb6Value ElementAsRead(Vb6Value holder, VBArray array, Vb6Value element) =>
         holder.HeldAsVariant || array.ElementType is not { } type || type == Vb6Value.ValueType.EmptyVariant ? element.AsVariant()
         : VbNumeric.IsDeclarableScalar(type) ? element.AsFixedType()
         : array.DeclaredControlView == "Form" ? element.ViewedAs("Form")
