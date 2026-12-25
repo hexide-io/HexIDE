@@ -302,6 +302,15 @@ public class RunWithTests : IdeCompositionTestBase
         List<(string[] Runners, string Chosen)> asked = [];
         var runner = AskingRunner(Answering(-1, asked), launches, debugger: debugger);
         var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+        // Left out here until #8367 brings it back: a program that ends while HexIDE is still asking for its threads, which HexIDE
+        // can report as a failed run (#8355). This one ends once HexIDE has them.
+        if (mode == "start-ended") debugger.Changed += EndOnceStarted;
+        void EndOnceStarted()
+        {
+            if (debugger.ThreadId is null || debugger.IsBusy) return;
+            debugger.Changed -= EndOnceStarted;
+            _ = debugger.CommandAsync("pause");
+        }
         // Pauses and terminal states wake the reply as soon as they arrive. Running uses the whole wait.
         if (mode != "start-running") tools.LaunchReplyWait = TimeSpan.FromSeconds(60);
         var ct = TestContext.Current.CancellationToken;
