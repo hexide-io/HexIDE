@@ -232,6 +232,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/TypeHierarchyTests.cs` | split |
 | `Views/TypedPropertyOnSaveTests.cs` | split |
 | `Views/UncreatableControlTests.cs` | split |
+| `Views/UndoToNotSetTests.cs` | split |
 | `Views/UnloadTests.cs` | split |
 | `Views/UnmodelledControlPlaceholderTests.cs` | split |
 | `Views/UserControlPasteTabIndexTests.cs` | split |

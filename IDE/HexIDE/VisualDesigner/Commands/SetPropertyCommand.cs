@@ -23,5 +23,6 @@ internal class SetPropertyCommand : IDesignerCommand
     public DesignerUndoName DisplayName { get; }
 
     public void Execute(FormEditViewModel vm) => _target.SetUntypedProperty(_property, _after);
-    public void Undo(FormEditViewModel vm) => _target.SetUntypedProperty(_property, _before);
+    // What it was before can be UnsetValue, for a property nothing had set (#8541).
+    public void Undo(FormEditViewModel vm) => _target.RestoreProperty(_property, _before);
 }
