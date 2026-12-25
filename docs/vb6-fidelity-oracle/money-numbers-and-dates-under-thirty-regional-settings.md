@@ -14,7 +14,7 @@ end.
 
 | Setting | `FormatCurrency(1254.25)` | `FormatCurrency(-1254.25)` | with parentheses asked for | `Format$(1254.25, "Currency")` | `Format$(-1254.25, "Currency")` |
 |---|---|---|---|---|---|
-| ar-SA | `$1,254.25` | `($1,254.25)` | `($1,254.25)` | `$1,254.25` | `($1,254.25)` |
+| ar-SA | `⃁ 1,254.25` | `⃁ -1,254.25` | `(⃁ 1,254.25)` | `⃁ 1,254.25` | `⃁ -1,254.25` |
 | cs-CZ | `1·254,25 Kč` | `-1·254,25 Kč` | `(1·254,25 Kč)` | `1·254,25 Kč` | `-1·254,25 Kč` |
 | da-DK | `1.254,25 kr.` | `-1.254,25 kr.` | `(1.254,25 kr.)` | `1.254,25 kr.` | `-1.254,25 kr.` |
 | de-AT | `€ 1.254,25` | `-€ 1.254,25` | `(€ 1.254,25)` | `€ 1·254,25` | `-€ 1·254,25` |
@@ -93,7 +93,7 @@ end.
 
 | Setting | `"Long Date"` | `"Medium Date"` | `"Short Date"` | `"Medium Time"` | `"dd/mm/yyyy hh:nn:ss"` | `"ddd dd mmm yy"` |
 |---|---|---|---|---|---|---|
-| ar-SA | `Thursday, March 5, 2026` | `05-Mar-26` | `3/5/2026` | `02:07 PM` | `05/03/2026 14:07:09` | `Thu 05 Mar 26` |
+| ar-SA | `05/مارس/2026` | `05-مارس-26` | `05/03/26` | `02:07 م` | `05/03/2026 14:07:09` | `الخميس 05 مارس 26` |
 | cs-CZ | `čtvrtek 5. březen 2026` | `05.bře 2026` | `05.03.2026` | `02:07 odp.` | `05.03.2026 14:07:09` | `čt 05 bře 26` |
 | da-DK | `5. marts 2026` | `05-mar-26` | `05-03-2026` | `02:07␣` | `05-03-2026 14:07:09` | `to 05 mar 26` |
 | de-AT | `Donnerstag, 5. März 2026` | `05. Mär. 26` | `05.03.2026` | `02:07 PM` | `05.03.2026 14:07:09` | `Do 05 Mär 26` |
@@ -129,8 +129,7 @@ end.
 - **`"Medium Date"` isn't `dd-mmm-yy` everywhere.** The list is below.
 - **A long date's month is in its basic form** in cs-CZ, el-GR, fi-FI, ru-RU and pl-PL (`marzec`), where Windows writes the other
   (`marca`). A mask with `d mmmm` has the other in pl-PL and ru-RU.
-- **ar-SA answers in English, with dollars.** ja-JP, ko-KR and zh-CN have English names in a mask. Neither is
-  explained.
+- **ja-JP, ko-KR and zh-CN have English names in a mask,** and their own in `"Long Date"` and `MonthName`.
 
 ### Windows' settings, one at a time
 
@@ -197,6 +196,10 @@ behind the Region dialog's Customize.
 - **An amount that rounds to zero has no sign:** `FormatCurrency(-0.001)` is `$0.00`, with parentheses asked for too.
 - **`:` is the separator in `sTimeFormat`,** and `"Medium Time"` and the `hh:nn` of any mask follow it.
 
+**All of this holds in every language Windows has a setting for.** The program ran under all 258, and what Windows' own values say
+for each (`GetLocaleInfoEx`) is what came out, in 6,176 of 6,192 amounts and numbers and for `/` and `:` in a mask. The other 16 are
+ar-SA's, whose new riyal sign the Windows that read the values didn't have yet.
+
 ### Longer runs of d
 
 | Mask | 5 March 2026 14:07:09, en-US |
@@ -228,5 +231,19 @@ behind the Region dialog's Customize.
 | th-TH | `05-มี.ค.-69` | `23-พ.ย.-72` |
 
 - **It's a list and no rule.** The 239 have their own short month, and th-TH its own year too.
+
+### Names in a mask, in the same 258
+
+- **`"mmm"` is Windows' short name without the dot at its end,** `mar` for es-ES's `mar.`. Only th-TH keeps its dots.
+- **`"mmmm"` after a day is declined in pl-PL, ru-RU and ru-MD alone:** `"d mmmm"` gives `5 marca`, and `"mmmm d"` `marzec 5`.
+- **ja-JP, ko-KR and the five Chinese settings have English names** in `dddd`, `ddd`, `mmmm` and `mmm`. Everybody else has their own.
+- **`"Medium Time"` puts the AM or PM first** in the seven settings whose `sTimeFormat` starts with it: as-IN, ii-CN, ko-KR,
+  ks-Deva-IN, pa-IN, zh-SG and zh-TW. `"hh:nn ampm"` never does.
+
+### A trap in the measuring
+
+Six runs had started before Windows' change of setting was through, and gave en-US answers or a mixture. They showed because they
+broke a rule all the others kept. Each was run again twice with four seconds' pause, with the same answers both times, and
+those stand here.
 
 **Not measured:** p-code, another ANSI code page, and a setting with a name for its era.
