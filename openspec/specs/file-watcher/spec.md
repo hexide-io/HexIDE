@@ -96,6 +96,13 @@ SHALL present the conflict and let the developer choose to take the disk version
 - **THEN** the model's unsaved changes still make it a conflict, even though the editor and model now agree
 - **AND** after saving those edits, a subsequent external change is adopted silently if there are no further edits
 
+#### Scenario: A form saved from the designer
+- **WHEN** a form, UserControl or property page was edited in the designer and saved, and its file changes externally
+- **THEN** the change is adopted silently, although the designer can still undo the saved edit
+- **AND** an edit, an Undo or a Redo that leaves the designer different from what was saved makes it a conflict
+- **AND** it stays a conflict while an edit can be half done, with a dialog open, a property's text typed and not entered,
+  or a control being dragged
+
 #### Scenario: Keeping local edits
 - **WHEN** the developer chooses to keep their edits
 - **THEN** the disk content is not applied, and the same change does not prompt again
