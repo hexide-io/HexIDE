@@ -67,18 +67,27 @@ internal static partial class MadeProgramLaunch
         }
     }
 
+    private sealed record MadeProgram(string Folder, bool HasPreviousInstance);
+
     // Kept here, and not on the project, whose type is the IDE's and is every add-in's to see.
-    private static readonly ConditionalWeakTable<ProjectDefinition, string> Folders = new();
+    private static readonly ConditionalWeakTable<ProjectDefinition, MadeProgram> Programs = new();
 
     /// <summary>
     /// Says that <paramref name="project"/> was unpacked from a made program's archive in <paramref name="folder"/>, which is
     /// the folder the program is in and so its <c>App.Path</c> (#8525). Said before the project runs, since a form's file
     /// lists ask for the folder as they're made. The project's own files are still the unpacked ones.
     /// </summary>
-    internal static void SetProgramFolder(ProjectDefinition project, string folder) => Folders.AddOrUpdate(project, folder);
+    /// <param name="hasPreviousInstance">The program's <c>App.PrevInstance</c>, as <see cref="PreviousInstance"/> found it.</param>
+    internal static void SetProgramFolder(ProjectDefinition project, string folder, bool hasPreviousInstance = false) =>
+        Programs.AddOrUpdate(project, new MadeProgram(folder, hasPreviousInstance));
 
     /// <summary>The folder of the made program <paramref name="project"/> was unpacked from, or null for any other project.</summary>
-    internal static string? ProgramFolderOf(ProjectDefinition project) => Folders.TryGetValue(project, out var folder) ? folder : null;
+    internal static string? ProgramFolderOf(ProjectDefinition project) =>
+        Programs.TryGetValue(project, out var program) ? program.Folder : null;
+
+    /// <summary>Whether <paramref name="project"/> is a made program's, started while the same program was running.</summary>
+    internal static bool HasPreviousInstance(ProjectDefinition project) =>
+        Programs.TryGetValue(project, out var program) && program.HasPreviousInstance;
 
     /// <summary>
     /// A made program's <c>Command$</c>: its own command line after its name, and never the project's <c>Command32</c>,

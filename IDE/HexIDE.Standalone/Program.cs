@@ -54,7 +54,8 @@ public class Program
             // IDE asks about, unless the caller says it knows what it runs (#7015). A made program runs its own archive,
             // which is the user's own executable, and reads no option at all.
             var (given, allowDownloaded) = RunnerArguments(runner, args);
-            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath, runner: runner);
+            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath, runner: runner,
+                hasPreviousInstance: !runner && PreviousInstance.Exists());
             if (given is not null && Project is { } project && !allowDownloaded
                 && RefusedAsDownloaded(project) is { } refusal)
             {
@@ -245,8 +246,9 @@ public class Program
     /// about, as its marks are the system's to act on when it starts the program.
     /// </remarks>
     /// <param name="runner">Whether this is the runner under its own name, which has no archive to miss when it's given nothing.</param>
+    /// <param name="hasPreviousInstance">Whether this made program was running already when it was started (#8695).</param>
     public static (ProjectDefinition? Project, string? Error) Load(string? given, bool allowDownloaded, string? program,
-        Func<string, bool>? isDownloaded = null, bool runner = false)
+        Func<string, bool>? isDownloaded = null, bool runner = false, bool hasPreviousInstance = false)
     {
         var projectPath = given ?? (program is null ? null : MadeProgramLaunch.ArchiveOf(program));
         // This is not a .dll file, but it will look better :wink: :wink:
@@ -283,7 +285,7 @@ public class Program
         // It used to read the forms alone, into a list the run never saw, and no module at all.
         var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
         if (programFolder is not null)
-            MadeProgramLaunch.SetProgramFolder(project, programFolder);
+            MadeProgramLaunch.SetProgramFolder(project, programFolder, hasPreviousInstance);
         if (!project.StartsAtSubMain && project.StartupForm == null)
             return (null, project.StartupFormName is { } missing
                 ? $"No startup form found: {missing}"
