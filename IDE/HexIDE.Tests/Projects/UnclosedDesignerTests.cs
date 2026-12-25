@@ -46,6 +46,8 @@ public sealed class UnclosedDesignerTests : IDisposable
             "the root's End" => Without("EndProperty\r\nEnd\r\n", "End\r\n"),                             // measured
             "an EndProperty" => Without("Name = \"Arial\"\r\n", "EndProperty\r\n"),
             "no Attribute lines either" => Without("Caption = \"One\"\r\n", "End\r\n").Replace(whole[At("Attribute")..At("Option")], ""),
+            "no Attribute lines, and a Type first" => Without("EndProperty\r\nEnd\r\n", "End\r\n")
+                .Replace(whole[At("Attribute")..At("Option")], "").Replace("Option Explicit\r\n", "Option Explicit\r\nPrivate Type T\r\nn As Long\r\nEnd Type\r\n"),
             "cut in a control" => whole[..(At("Caption = \"One\"") + 4)],                                 // measured
             "cut in a property block" => whole[..At("EndProperty")],
             "cut before the root's End" => whole[..(At("EndProperty\r\nEnd\r\n") + 18)],                  // measured
@@ -56,6 +58,7 @@ public sealed class UnclosedDesignerTests : IDisposable
     public static TheoryData<string> Broken =>
     [
         "a control's End", "a nested frame's End", "the root's End", "an EndProperty", "no Attribute lines either",
+        "no Attribute lines, and a Type first",
         "cut in a control", "cut in a property block", "cut before the root's End",
     ];
 
@@ -101,15 +104,18 @@ public sealed class UnclosedDesignerTests : IDisposable
     [Vb6Format]
     [AvaloniaTheory]
     [InlineData("whole", Code)]
-    [InlineData("one End too many", "")]   // measured: VB6 loads it, and then can't compile what follows
-    public async Task A_form_whose_blocks_all_close_opens_with_its_code(string how, string code)
+    // Measured: with one End too many after a button, VB6 loads the form, and then can't compile what follows the early end.
+    [InlineData("one End too many", "End\r\n" + "End\r\n")]
+    public async Task A_form_whose_blocks_all_close_opens_with_its_code(string how, string before)
     {
         var text = Whole("Form", "Form1");
-        Write("Form1.frm", how == "whole" ? text : text.Replace("End\r\nAttribute", "End\r\nEnd\r\nAttribute"));
+        Write("Form1.frm", how == "whole" ? text : text.Replace(Button, Button + "End\r\n"));
 
         var (_, project) = await Open("Form=Form1.frm");
 
-        project.Forms.Single().Code.Should().EndWith(code).And.Contain("Public Sub B()").And.Contain("Private Sub A()");
+        var code = project.Forms.Single().Code;
+        code.Should().EndWith(Code);
+        if (how != "whole") code.Should().StartWith("Begin VB.Label Label1").And.Contain(before);
     }
 
     [Vb6Format]
@@ -155,8 +161,9 @@ public sealed class UnclosedDesignerTests : IDisposable
         }
         module.FormPart.Should().BeNull();
         module.Code.Should().Be(text);
+        module.UpdateCode(text + "' typed\r\n");
         await service.SaveProject(project, saveAs: false);
-        File.ReadAllText(path).Should().Be(text);
+        File.ReadAllText(path).Should().Be(text + "' typed\r\n");
     }
 
     [Vb6Format]

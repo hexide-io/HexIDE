@@ -63,9 +63,9 @@ public partial class VbFrmFormatDeserializer
     /// </remarks>
     internal int? UnclosedAtLine { get; private set; }
 
-    // The first line that only the code half holds: an Attribute line, or in a file without them a procedure. Both come
-    // before any End of the code's own.
-    [GeneratedRegex(@"^(Attribute\s+VB_|((Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(Get|Let|Set))\s+\w)",
+    // The first line that only the code half holds: an Attribute line, or in a file without them a procedure or an End Type.
+    // They come before any plain End of the code's own. VB6 refuses a block's End with a word after it (measured, #7916).
+    [GeneratedRegex(@"^(Attribute\s+VB_|End\s+\w|((Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(Get|Let|Set))\s+\w)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CodeLine();
 
