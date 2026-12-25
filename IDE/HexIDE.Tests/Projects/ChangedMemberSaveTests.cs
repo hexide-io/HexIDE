@@ -255,6 +255,74 @@ public sealed class ChangedMemberSaveTests : IDisposable
         Text("Module1.bas").Should().Contain(Ours).And.NotContain(Theirs).And.NotContain("noch einmal");
     }
 
+    // Keep holds for the version it was asked about. Another question of the same save follows it here, and the file changes
+    // again while that one is open.
+    [AvaloniaTheory]
+    [InlineData("longer")]
+    [InlineData("as long and as old")]
+    public async Task A_second_change_between_keep_and_the_write_is_asked_about(string how)
+    {
+        Directory.CreateDirectory(FileOf("sub"));
+        File.WriteAllText(FileOf("Module2.bas"), "Attribute VB_Name = \"Module2\"\r\n", Ansi);
+        File.WriteAllText(FileOf("sub/Module3.bas"), "Attribute VB_Name = \"Module3\"\r\n", Ansi);
+        File.WriteAllText(FileOf("sub/Q.vbp"), "Type=Exe\r\nModule=Module3; Module3.bas\r\nModule=Module2; ..\\Module2.bas\r\nName=\"Q\"\r\n");
+        await service.OpenProject(FileOf("sub/Q.vbp"));
+        foreach (var name in new[] { "Module2", "Module3" })
+            Edit(Member(loaded.Single(), name));
+        var changed = FileOf("sub/Module3.bas");
+        File.AppendAllText(changed, Theirs, Ansi);
+        var second = how == "longer" ? Text("sub/Module3.bas") + Theirs : Text("sub/Module3.bas").Replace("woanders", "nebenan!");
+        second.Length.Should().Be(Text("sub/Module3.bas").Length + (how == "longer" ? Theirs.Length : 0));
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(),
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(call =>
+        {
+            call.ArgAt<string>(0).Should().Be("Str.Dialog.SaveOutside.Prompt");
+            var time = File.GetLastWriteTimeUtc(changed);
+            File.WriteAllText(changed, second, Ansi);
+            if (how != "longer")
+                File.SetLastWriteTimeUtc(changed, time);
+            return MessageBoxResult.Yes;
+        });
+        answer = question =>
+        {
+            if (questions.Count == 1) question.KeepAll();
+            else question.Cancel();
+            return Task.CompletedTask;
+        };
+
+        var save = () => service.SaveAllProjects(saveAs: false);
+
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().HaveCount(2).And.AllSatisfy(asked => asked.Should().Equal("Module3.bas"));
+        Text("sub/Module3.bas").Should().Be(second, "nothing is written over the version nobody was asked about");
+    }
+
+    public static bool OnLinux => OperatingSystem.IsLinux();
+
+    // The baseline store ignores case, so the two files share an entry there. Each Keep made the other one look changed, and the
+    // save went round for ever without writing either.
+    [AvaloniaFact(Skip = "Windows and macOS don't keep two names that differ only in case", SkipUnless = nameof(OnLinux))]
+    public async Task Two_files_whose_names_differ_only_in_case_are_saved()
+    {
+        File.WriteAllText(FileOf("Werte.bas"), "Attribute VB_Name = \"ModA\"\r\n", Ansi);
+        File.WriteAllText(FileOf("werte.bas"), "Attribute VB_Name = \"ModB\"\r\n", Ansi);
+        File.WriteAllText(FileOf("P.vbp"), "Type=Exe\r\nModule=ModA; Werte.bas\r\nModule=ModB; werte.bas\r\nName=\"P\"\r\n");
+        await service.OpenProject(FileOf("P.vbp"));
+        foreach (var name in new[] { "ModA", "ModB" })
+            Edit(Member(loaded.Single(), name), "' " + name + "\r\n");
+        answer = question =>
+        {
+            questions.Count.Should().BeLessThanOrEqualTo(2, "neither file is asked about twice");
+            question.KeepAll();
+            return Task.CompletedTask;
+        };
+
+        await service.SaveAllProjects(saveAs: false);
+
+        Text("Werte.bas").Should().Be("Attribute VB_Name = \"ModA\"\r\n' ModA\r\n");
+        Text("werte.bas").Should().Be("Attribute VB_Name = \"ModB\"\r\n' ModB\r\n");
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

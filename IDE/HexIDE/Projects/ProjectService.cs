@@ -1361,8 +1361,9 @@ public partial class ProjectService : IProjectService
         if (leaveUnchangedMembers)
             destinations.RemoveAll(CanLeaveUnchangedMember);
         // After those are left, so a save reads from disk only the files it's about to write.
+        var kept = new Dictionary<string, string>(StringComparer.Ordinal);
         if (announceSave)
-            await ResolveChangedMembers(destinations, interactive);
+            await ResolveChangedMembers(destinations, interactive, kept);
         // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
         // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
         // developer's file, so it is neither asked about nor held back.
@@ -1372,6 +1373,9 @@ public partial class ProjectService : IProjectService
             destinations.RemoveAll(destination => DeclinedOutside(destination.Document));
         }
         await ResolveSharedSaves(destinations, interactive);
+        // Once more, since a file can have changed while one of those questions was open. Where none has, this awaits nothing.
+        if (announceSave)
+            await ResolveChangedMembers(destinations, interactive, kept);
 
         // A reload during a question can also leave a member clean at its original path.
         if (leaveUnchangedMembers)
