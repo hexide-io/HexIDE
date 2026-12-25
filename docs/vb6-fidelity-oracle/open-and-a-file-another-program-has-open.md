@@ -57,5 +57,51 @@ row.**
 
 The last column has a dash where a lock hides it from this probe.
 
+### When the other program shares only part
+
+The same 37 statements, while the other program holds the file and shares less than everything. Native code and p-code agree again.
+
+| `Open path …` | It reads, and shares reading | reads, shares writing | writes, shares reading | writes, shares writing | does both, shares nothing | does both, shares both |
+|---|---|---|---|---|---|---|
+| `For Input` | none | **70** | none | **70** | **70** | none |
+| `For Input Lock Read` | **70** | **70** | none | **70** | **70** | **70** |
+| `For Input Lock Write` | none | **70** | **70** | **70** | **70** | **70** |
+| `For Input Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Output` | **70** | none | **70** | none | **70** | none |
+| `For Output Lock Read` | **70** | **70** | **70** | none | **70** | **70** |
+| `For Output Lock Write` | **70** | none | **70** | **70** | **70** | **70** |
+| `For Output Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Append` | **70** | none | **70** | none | **70** | none |
+| `For Append Lock Read` | **70** | **70** | **70** | none | **70** | **70** |
+| `For Append Lock Write` | **70** | none | **70** | **70** | **70** | **70** |
+| `For Append Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Binary` | none | none | none | none | **70** | none |
+| `For Binary Lock Read` | **70** | **70** | none | none | **70** | **70** |
+| `For Binary Lock Write` | none | none | **70** | **70** | **70** | **70** |
+| `For Binary Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Random` | none | none | none | none | **70** | none |
+| `For Random Lock Read` | **70** | **70** | none | none | **70** | **70** |
+| `For Random Lock Write` | none | none | **70** | **70** | **70** | **70** |
+| `For Random Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Binary Access Read` | none | **70** | none | **70** | **70** | none |
+| `For Binary Access Read Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Binary Access Write` | **70** | none | **70** | none | **70** | none |
+| `For Binary Access Write Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Random Access Read` | none | **70** | none | **70** | **70** | none |
+| `For Random Access Read Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+| `For Random Access Write` | **70** | none | **70** | none | **70** | none |
+| `For Random Access Write Lock Read Write` | **70** | **70** | **70** | **70** | **70** | **70** |
+
+`Shared` answers as no clause does, in all nine modes with it.
+
+- **`Binary` and `Random` take what they can get.** Without an `Access` clause they open beside a program that shares only reading, and
+  beside one that shares only writing. Within one program they ask for both, then for writing, then for reading
+  (`random-and-binary-files-get-put-and-len.md`), and the same order explains these rows.
+- **`Append` asks for both and makes do with writing.** It opens beside a program that shares only writing, not beside one that shares only
+  reading.
+- **With an `Access` clause there's no second try.**
+
+What such a handle can then do, a `Put` on one that only reads for example, wasn't measured across programs.
+
 **Not measured:** `Access` in Input, Output and Append, a read-only file, a network drive, `Lock #` and `Unlock #` against another
 program, and a second `Open` in the same program (`sequential-files.md`, `random-and-binary-files-get-put-and-len.md`).
