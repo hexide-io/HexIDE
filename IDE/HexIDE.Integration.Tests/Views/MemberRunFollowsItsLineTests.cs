@@ -173,7 +173,7 @@ public class MemberRunFollowsItsLineTests : IDisposable
         RunFold(editor, "Public Sub Go()")!.IsFolded.Should().BeTrue();
     }
 
-    private CodeEditorViewModel Open(string code, int tabWidth = 4)
+    private CodeEditorViewModel Open(string code, int tabWidth = 4, ModuleKind kind = ModuleKind.StandardModule)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe<CreateOrNavigateToSubEvent>(Arg.Any<Action<CreateOrNavigateToSubEvent>>()).Returns(Substitute.For<IDisposable>());
@@ -192,7 +192,7 @@ public class MemberRunFollowsItsLineTests : IDisposable
             Substitute.For<IDebugController>(), new RunScope(), new LocalizationService());
         made.Add(vm);
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        var module = new ModuleDefinition(project, "Module1", kind);
         module.UpdateCode(code);
         return vm.Initialize(module);
     }
@@ -1356,24 +1356,25 @@ public class MemberRunFollowsItsLineTests : IDisposable
             }
     }
 
-    // Every kind of replacement under every kind of box, in one window or in either half: none may loop or throw.
+    // Random changes under random boxes, in one window or in either half: none may loop or throw. The code changes anywhere, and the
+    // header as HexIDE itself changes it, whole: by a designer or a rename, or by a reload. A class has the longer header.
     [AvaloniaTheory]
-    [InlineData(1, false)]
-    [InlineData(2, false)]
-    [InlineData(3, true)]
-    [InlineData(4, true)]
-    public void AnyReplacementUnderAnyBoxIsMade(int seed, bool split)
+    [InlineData(1, false, ModuleKind.ClassModule)]
+    [InlineData(2, false, ModuleKind.StandardModule)]
+    [InlineData(3, true, ModuleKind.ClassModule)]
+    [InlineData(4, true, ModuleKind.StandardModule)]
+    public void RandomChangesUnderRandomBoxesAreMade(int seed, bool split, ModuleKind kind)
     {
         var random = new Random(seed);
         var code = string.Concat(Enumerable.Range(0, 4).Select(i => Procedure.Replace("Option Explicit\r\n", "").Replace("Go", "Go" + i).Replace("Halt", "Halt" + i)));
-        var vm = Open(code);
+        var vm = Open(code, kind: kind);
         var view = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(Show(vm))!;
         if (split) view.ToggleSplit();
         Dispatcher.UIThread.RunJobs();
         var halves = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<TextEditor>().ToArray();
         var document = vm.Document;
-        var whole = document.Text;
-        var header = whole.IndexOf("Public Sub", StringComparison.Ordinal);
+        var body = vm.BufferBody;
+        var prefix = document.Text[..^body.Length];
         for (var i = 0; i < 150; i++)
         {
             foreach (var half in halves)
@@ -1383,18 +1384,21 @@ public class MemberRunFollowsItsLineTests : IDisposable
                 half.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(half.TextArea, new TextViewPosition(line, random.Next(1, 30)),
                     new TextViewPosition(Math.Min(document.LineCount, line + random.Next(0, 7)), random.Next(1, 30)));
             }
-            // In the code, or everything, as a reload does. The header changes as a rename changes it.
-            var from = random.Next(header, document.TextLength);
+            var from = random.Next(document.TextLength - vm.BufferBody.Length, document.TextLength);
             var length = random.Next(3) switch { 0 => 0, 1 => Math.Min(random.Next(20), document.TextLength - from), _ => random.Next(document.TextLength - from) };
             var text = random.Next(4) switch { 0 => "", 1 => "x", 2 => "\r\n    y = 1\r\n", _ => document.GetText(from, Math.Min(length, 200)) };
             using (Watchdog($"Step {i} of seed {seed}: {length} characters at {from}"))
             {
-                if (random.Next(8) == 0) document.Text = whole.Replace("Debug.Print 1", $"Debug.Print {i}");
-                else if (random.Next(8) == 0) document.Replace(document.Text.IndexOf('"') + 1, document.Text.IndexOf('"', document.Text.IndexOf('"') + 1) - document.Text.IndexOf('"') - 1, new string('M', random.Next(1, 40)));
-                else document.Replace(from, length, text);
+                if (random.Next(8) == 0)
+                    vm.ReloadFrom(prefix, body.Replace("Debug.Print 1", $"Debug.Print {i}"));
+                else if (random.Next(4) == 0)
+                    vm.RefreshPrefix(prefix.Replace("Module1", new string('M', random.Next(1, 40)))
+                        .Replace("BEGIN\r\n", "BEGIN\r\n" + string.Concat(Enumerable.Repeat("  Persistable = 0\r\n", random.Next(15)))));
+                else
+                    document.Replace(from, length, text);
                 if (random.Next(2) == 0) Dispatcher.UIThread.RunJobs();
                 if (random.Next(3) == 0) Undo(halves[random.Next(halves.Length)]);
-                if (document.TextLength < whole.Length / 2) document.Text = whole;
+                if (vm.BufferBody.Length < body.Length / 2) vm.ReloadFrom(prefix, body);
                 if (random.Next(2) == 0) Dispatcher.UIThread.RunJobs();
             }
         }
