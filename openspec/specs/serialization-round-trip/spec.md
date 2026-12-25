@@ -1212,6 +1212,33 @@ that cannot be held, and SHALL NOT be left waiting on a dialog.
 - **WHEN** an automation caller sets its content to text containing `→` and saves
 - **THEN** the reply says the save was refused, naming the module, code page 1252 and `→`, and no dialog is shown
 
+### Requirement: A write the system refuses SHALL be reported on every save path
+
+When the system refuses to write a file, as for a read-only file, one another program holds open, a folder without write
+rights or a full disk, the IDE SHALL say so in one message that names the file and gives the system's reason (#8465). It SHALL
+leave whatever was not saved open and marked as unsaved, and the file on disk as it was. This SHALL hold for Save, Save As, Save
+Project, and the save a close, an exit or a reload offers; none of these SHALL go on after it. The message SHALL NOT say that nothing
+was written, since a save of several files may have written the first. Make, and Make with VB6, SHALL report it in their own
+message instead. An automation caller SHALL receive the failure in its reply, with no dialog.
+
+#### Scenario: Save on a read-only file
+
+- **GIVEN** a module with an unsaved edit, whose file is read-only
+- **WHEN** the user saves it
+- **THEN** one message names the file and the reason, the tab stays marked as unsaved, and the file is unchanged
+
+#### Scenario: Exit with a file that can't be written
+
+- **GIVEN** the same module
+- **WHEN** the user exits and answers Yes to saving the changes
+- **THEN** one message names the file and the reason, and the IDE stays open with the edit
+
+#### Scenario: The second of two files fails
+
+- **GIVEN** two edited modules, the second open in another program that lets nobody write it
+- **WHEN** the user saves the project
+- **THEN** the first is saved, the message names only the second, and the second stays marked as unsaved
+
 ### Requirement: Recognised project lines SHALL retain their read order
 
 The writer SHALL preserve read line order on an unedited save. Once the References dialog

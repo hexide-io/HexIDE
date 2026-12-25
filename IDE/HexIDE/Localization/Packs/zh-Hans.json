@@ -228,6 +228,7 @@
     "Str.Dialog.Save.MarkRefused": "未保存 {0}。它来自此计算机之外，且无法在保存的文件上保留其下载标记：{1}\n\n不带标记保存会让其代码在以后的会话中无需询问即可运行。你的更改仍在此处，尚未保存。请使用“另存为”将其保存到其他位置。",
     "Str.Dialog.Save.OuterLineResizeRefused": "未保存任何内容。请先撤销对 {0} 的大小调整，再保存（#6736）。",
     "Str.Dialog.Save.QuotedTextRefused": "未保存任何内容。{0} 中的换行符或 NUL 字符无法写入窗体文件。请先修改文本，再保存 (#6771)。",
+    "Str.Dialog.Save.WriteFailed": "HexIDE 未能保存所有内容:\n\n{0}\n\n未保存的内容仍处于打开状态。如果文件是只读的，或已被其他程序打开，请先解决该问题再重新保存，或使用“另存为”。",
     "Str.Dialog.UnsavedMembers.NothingWritten": "未保存任何内容。{0} 的工程文件会遗漏以下从未保存过的文件：\n\n{1}\n\n工程文件只能列出已经保存过的文件。请将它们与工程一起保存，或者不保存工程。你所做的更改仍在 IDE 中保持打开状态。",
     "Str.Dialog.SourceEncoding.ReadByteForByte": "{0} 无法按此计算机的代码页（{1}）读取，因此已逐字节地作为西欧（Latin-1）文本打开。若未作更改即保存，将写回完全相同的字节，但无法向该文件添加 Latin-1 以外的字符。以其他代码页编写的文本可能显示为乱码。",
     "Str.Dialog.SourceEncoding.ReadByteForByte.Many": "这些文件无法按此计算机的代码页（{1}）读取，因此已逐字节地作为西欧（Latin-1）文本打开：\n\n{0}\n\n若未作更改即保存，将写回完全相同的字节，但无法向这些文件添加 Latin-1 以外的字符。以其他代码页编写的文本可能显示为乱码。",
