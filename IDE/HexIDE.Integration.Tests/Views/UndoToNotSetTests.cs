@@ -32,8 +32,9 @@ public class UndoToNotSetTests
 
     public static TheoryData<string> EveryObject => [.. Toolbox.Keys.Order().Prepend("the form")];
 
+    // Not read at discovery: that is before the application starts, and .NET then keeps its avares:// hosts in lower case.
     [AvaloniaTheory]
-    [MemberData(nameof(EveryObject))]
+    [MemberData(nameof(EveryObject), DisableDiscoveryEnumeration = true)]
     public void Every_property_set_in_the_Properties_window_can_be_undone_and_the_file_is_the_one_from_before(string what)
     {
         var (designer, form, grid) = Open();
