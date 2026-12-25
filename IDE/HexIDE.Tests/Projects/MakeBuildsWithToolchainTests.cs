@@ -123,6 +123,27 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         project.Modules[0].AbsolutePath.Should().Be(module, "the paths Make repointed are put back");
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Vb6Format]
+    [Fact(Skip = "Windows folders take their parent's rights", SkipUnless = nameof(NotOnWindows))]
+    public async Task The_folder_File_Make_packages_is_this_accounts()
+    {
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.RunsNone);
+        var build = toolchain.Result;
+        UnixFileMode? mode = null;
+        toolchain.Result = request =>
+        {
+            if (!OperatingSystem.IsWindows()) mode = File.GetUnixFileMode(request.Sources!);
+            return build(request);
+        };
+
+        await Service(null, toolchain).MakeProject(project);
+
+        mode.Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Exists(Program).Should().BeTrue();
+    }
+
     [Vb6Format]
     [Fact]
     public async Task With_no_toolchain_for_the_type_File_Make_fails_before_the_picker_and_writes_nothing()

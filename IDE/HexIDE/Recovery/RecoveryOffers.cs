@@ -39,6 +39,10 @@ public interface IRecoveryOffers
 /// change only when they are saved. A document whose backup is what it already holds is left alone.
 /// </para>
 /// <para>
+/// <b>It never replaces work that isn't saved.</b> A document with unsaved changes of its own keeps them, and the backup
+/// stays listed (#8722). Those changes have no other copy, and a restore can't be undone.
+/// </para>
+/// <para>
 /// <b>A saved project's own settings are not restored.</b> Its backed-up project file says which documents it held,
 /// and a document missing since is added back. A changed startup object or reference is not re-applied. Pending
 /// project-file text comes back only as a tab edit for the developer to save or discard.
@@ -56,6 +60,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
     private readonly IClock clock;
     private readonly ContributedProjects contributed;
     private readonly FileReloader reloader;
+    private readonly IEventBus eventBus;
     private readonly IEditorService editors;
     private readonly List<Waiting> waiting = [];
     private bool detected;
@@ -81,6 +86,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         this.dock = dock;
         this.baselineStore = baselineStore;
         this.clock = clock;
+        this.eventBus = eventBus;
         reloader = new FileReloader(projects, eventBus, statusBar, localization, headerRefresher);
         eventBus.Subscribe<ProjectOpenedEvent>(e => OfferForAsync(e.Project).ListenErrors());
     }
@@ -383,7 +389,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         try
         {
             if (opened is not null)
-                restored = await OverlayAsync(opened, backup);
+                restored = await OverlayAsync(opened, backup, unplaced);
             // A saved project's path is one the person opened and has now asked to open again, so it is opened as they left
             // it. A scratch one is HexIDE's own, so it is judged first, and restored as unsaved if it leads away (#7737).
             else if (record.Path is { } path && (!record.Scratch || MayRead(path, FolderOf(path))) && FileExists(path))
@@ -396,7 +402,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
                         projects.RecoveredListing(path, groupFile);
                     await projects.OpenProject(path);
                 }
-                restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup);
+                restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup, unplaced);
             }
             else if (record.Path is null || record.Scratch)
             {
@@ -418,6 +424,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log.Warning(ex, "Crash recovery could not restore {Project}", record.Name);
+            unplaced.Clear();
         }
         catch (OperationCanceledException)
         {
@@ -427,7 +434,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         if (!restored)
         {
             waiting.Add(w);
-            await Failed(record.Name);
+            await Failed(unplaced.Count > 0 ? string.Join(", ", unplaced) : record.Name);
             return false;
         }
         if (unplaced.Count > 0)
@@ -444,10 +451,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
     }
 
     // Puts each backed-up document into the open project, and adds back any it no longer holds, except to a contributed
-    // project, whose membership is its add-in's: a document it no longer lists is left out, and the overlay isn't whole.
-    private async Task<bool> OverlayAsync(ProjectDefinition project, UnsavedProject backup)
+    // project, whose membership is its add-in's: a document it no longer lists is left out, and the overlay isn't whole. Nor is it
+    // where a document has unsaved changes, which stay. The files left out are named in unplaced.
+    private async Task<bool> OverlayAsync(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced)
     {
-        var whole = true;
+        // What's typed in an open window counts as unsaved too, so it's handed over first, as it is for a backup.
+        eventBus.Publish(new ApplyAllUnsavedChangesEvent { OnlyWhereAhead = true });
         var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
         if (backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
             && !Holds(projectPath, edit.Text, project.TextEncoding, folder))
@@ -455,12 +464,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
             editors.EditProjectFile(new ProjectFileSource(project));
             var tab = dock.OpenDocuments.OfType<ProjectFileDocumentViewModel>()
                 .FirstOrDefault(tab => tab.Source.Owner == project);
-            if (tab is { IsReadOnlyDocument: false })
+            if (tab is { IsReadOnlyDocument: false } && (!tab.IsModified || tab.Document.Text == edit.Text))
                 tab.Document.Text = edit.Text;
             else
-                whole = false;
+                unplaced.Add(edit.FileName);
         }
-        whole &= OverlayCarried(project, backup);
+        OverlayCarried(project, backup, unplaced);
         // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
         // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
         foreach (var document in backup.Documents)
@@ -473,7 +482,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 continue;
             if (target is null)
             {
-                whole &= projects.AddRecovered(project, document) is not null;
+                if (projects.AddRecovered(project, document) is null)
+                    unplaced.Add(content.FileName);
                 continue;
             }
 
@@ -481,6 +491,11 @@ public sealed class RecoveryOffers : IRecoveryOffers
             var module = target as ModuleDefinition;
             if (form is not null ? projects.RecoveredMatches(form, content) : projects.RecoveredMatches(module!, content))
                 continue;
+            if (form is not null ? projects.HasUnsavedWork(form) : projects.HasUnsavedWork(module!))
+            {
+                unplaced.Add(content.FileName);
+                continue;
+            }
             var replaced = false;
             await reloader.ReplaceAsync(
                 WatchedFileTarget.For(form?.AbsolutePath ?? module?.AbsolutePath ?? document.Name, form, module, dock.OpenDocuments),
@@ -488,17 +503,16 @@ public sealed class RecoveryOffers : IRecoveryOffers
                     ? projects.ApplyRecovered(form, document)
                     : projects.ApplyRecovered(module!, document)),
                 announce: false);
-            whole &= replaced;
+            if (!replaced)
+                unplaced.Add(content.FileName);
         }
-        return whole;
+        return unplaced.Count == 0;
     }
 
     // Puts each carried file's text back in its editor, as unsaved typing. A file the project no longer carries, or can't read,
-    // has no editor to put it in, so the overlay isn't whole and the backup stays (#8296).
-    // What found no place is named in unplaced, where that's asked.
-    private bool OverlayCarried(ProjectDefinition project, UnsavedProject backup, ICollection<string>? unplaced = null)
+    // has no editor to put it in, so it's named in unplaced and the backup stays (#8296).
+    private void OverlayCarried(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced)
     {
-        var whole = true;
         var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
         foreach (var text in backup.CarriedFiles ?? [])
         {
@@ -512,12 +526,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
                     .FirstOrDefault(tab => tab.RelatedDocument == carried) is { LoadError: null } tab)
                 tab.Document.Text = text.Content.Text;
             else
-            {
-                whole = false;
-                unplaced?.Add(Path.GetFileName(path));
-            }
+                unplaced.Add(Path.GetFileName(path));
         }
-        return whole;
     }
 
     // Where a carried file is now: with its project, when it was in the project's folder and the project has moved.

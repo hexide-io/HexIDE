@@ -165,10 +165,11 @@ public sealed class RecoveryOffersTests : IDisposable
     }
 
     /// <summary>The first session's IDE dies with its work captured, and leaves the run's folder.</summary>
-    private string Crash(Session session)
+    private string Crash(Session session, int later = 0)
     {
-        var run = RecoveryRun.Begin(root, Environment.ProcessId, LongAgo);
-        run.Write(session.Service.CaptureUnsavedWork(), DateTime.UtcNow);
+        // A run's folder is named for its start, so a second one needs its own.
+        var run = RecoveryRun.Begin(root, Environment.ProcessId, LongAgo.AddMinutes(later));
+        run.Write(session.Service.CaptureUnsavedWork(), DateTime.UtcNow.AddMinutes(later));
         return run.Folder;
     }
 
@@ -1287,6 +1288,300 @@ public sealed class RecoveryOffersTests : IDisposable
         Module(second.Project, "Module1").Code.Should().Contain("Public Sub Edited()",
             "the project is open already, so its work goes straight into it");
         Directory.Exists(run).Should().BeFalse();
+    }
+
+    // --- Work that isn't saved now, when an older backup is restored (#8722) ---
+
+    /// <summary>A run that ends with Module1, or the form, edited to hold <paramref name="procedure"/>.</summary>
+    private async Task<string> CrashedWith(string vbp, string procedure, bool isForm = false, int later = 0)
+    {
+        var session = new Session();
+        await session.Service.OpenProject(vbp);
+        Edit(session, procedure, isForm);
+        return Crash(session, later);
+    }
+
+    private static void Edit(Session session, string procedure, bool isForm = false)
+    {
+        var code = $"Public Sub {procedure}()\r\nEnd Sub\r\n";
+        if (isForm)
+        {
+            var form = session.Project.Forms[0];
+            form.Components[0].SetProperty(VBProperties.IconProperty, System.Text.Encoding.ASCII.GetBytes(procedure));
+            form.UpdateCode("Attribute VB_Name = \"Form1\"\r\n" + code);
+        }
+        else
+            Module(session.Project, "Module1").UpdateCode(code);
+    }
+
+    private static string CodeOf(Session session, bool isForm = false) =>
+        isForm ? session.Project.Forms[0].Code : Module(session.Project, "Module1").Code;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Work_that_isn_t_saved_stays_and_so_does_the_backup_until_it_is(bool isForm)
+    {
+        var vbp = WriteProject(dir);
+        await Opened(vbp);
+        var run = await CrashedWith(vbp, "FromBefore", isForm);
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Later);
+        await offers.OfferForAsync(second.Project);
+        Edit(second, "TypedNow", isForm);
+        var onDisk = FilesIn(dir);
+
+        // Twice, since asking again is the first thing anybody does.
+        for (var time = 1; time <= 2; time++)
+        {
+            answers.Enqueue(Restore);
+            await offers.ShowPendingAsync();
+            CodeOf(second, isForm).Should().Contain("TypedNow").And.NotContain("FromBefore");
+            if (isForm)
+                second.Project.Forms[0].Components[0].GetPropertyOrDefault(VBProperties.IconProperty).Should().Equal("TypedNow"u8.ToArray());
+            messages.Should().HaveCount(time).And.OnlyContain(m => m == "Str.Dialog.Recovery.Failed: " + (isForm ? "Form1.frm" : "Module1.bas"));
+            (offers.WaitingCount, Directory.Exists(run)).Should().Be((1, true));
+        }
+        FilesIn(dir).Should().BeEquivalentTo(onDisk);
+
+        // Saved, it has a copy, and the backup can come back over it, unsaved.
+        (isForm ? await second.Service.SaveForm(second.Project.Forms[0], saveAs: false)
+            : await second.Service.SaveModule(Module(second.Project, "Module1"), saveAs: false)).Should().BeTrue();
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+        CodeOf(second, isForm).Should().Contain("FromBefore");
+        File.ReadAllText(Path.Join(dir, isForm ? "Form1.frm" : "Module1.bas")).Should().Contain("TypedNow");
+        messages.Should().HaveCount(2);
+        (offers.WaitingCount, Directory.Exists(run)).Should().Be((0, false));
+    }
+
+    [Fact]
+    public async Task What_has_no_unsaved_work_comes_back_beside_what_has()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        Edit(first, "FromBefore");
+        Module(first.Project, "Module2").UpdateCode("Public Sub AlsoFromBefore()\r\nEnd Sub\r\n");
+        Crash(first);
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Later);
+        await offers.OfferForAsync(second.Project);
+        Edit(second, "TypedNow");
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+
+        CodeOf(second).Should().Contain("TypedNow");
+        Module(second.Project, "Module2").Code.Should().Contain("AlsoFromBefore");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Module1.bas");
+
+        // The person goes on with what came back, and asks once more.
+        Module(second.Project, "Module2").UpdateCode("Public Sub GoneOnWith()\r\nEnd Sub\r\n");
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+        CodeOf(second).Should().Contain("TypedNow");
+        Module(second.Project, "Module2").Code.Should().Contain("GoneOnWith");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    // Its two names disagree, so the opening itself changes the form (#1407). That isn't anybody's work.
+    [Fact]
+    public async Task A_form_the_opening_itself_changed_takes_its_backup_and_keeps_it_from_the_next_one()
+    {
+        var vbp = WriteProject(dir);
+        var file = Path.Join(dir, "Form1.frm");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("Begin VB.Form Form1", "Begin VB.Form Former"));
+        await CrashedWith(vbp, "Older", isForm: true);
+        await CrashedWith(vbp, "Newer", isForm: true, later: 1);
+
+        var third = new Session();
+        var offers = Offers(third);
+        await third.Service.OpenProject(vbp);
+        third.Service.HasUnsavedChanges(third.Project.Forms[0]).Should().BeTrue("the test is about a form that opens changed");
+        answers.Enqueue(async dialog =>
+        {
+            await dialog.RestoreSelectedAsync();
+            messages.Should().BeEmpty();
+            CodeOf(third, isForm: true).Should().Contain("Newer");
+            await dialog.RestoreSelectedAsync();
+        });
+        await offers.OfferForAsync(third.Project);
+
+        CodeOf(third, isForm: true).Should().Contain("Newer", "the first is unsaved work now");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Form1.frm");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("UserControl", "ctl")]
+    [InlineData("PropertyPage", "pag")]
+    public async Task So_does_a_designer_module_the_opening_changed(string kind, string extension)
+    {
+        var vbp = WriteProject(dir);
+        File.AppendAllText(vbp, $"{kind}=Dial.{extension}\r\n");
+        File.WriteAllText(Path.Join(dir, "Dial." + extension), $"VERSION 5.00\r\nBegin VB.{kind} Dial \r\n   ClientHeight    =   735\r\nEnd\r\n"
+            + "Attribute VB_Name = \"Former\"\r\n");
+        foreach (var (procedure, later) in new[] { ("Older", 0), ("Newer", 1) })
+        {
+            var session = new Session();
+            await session.Service.OpenProject(vbp);
+            var before = Module(session.Project, "Dial");
+            before.UpdateCode(before.Code + $"Public Sub {procedure}()\r\nEnd Sub\r\n");
+            Crash(session, later);
+        }
+
+        var third = new Session();
+        var offers = Offers(third);
+        await third.Service.OpenProject(vbp);
+        var module = Module(third.Project, "Dial");
+        third.Service.HasUnsavedChanges(module).Should().BeTrue("the test is about one that opens changed");
+        answers.Enqueue(async dialog =>
+        {
+            await dialog.RestoreSelectedAsync();
+            messages.Should().BeEmpty();
+            module.Code.Should().Contain("Newer");
+            await dialog.RestoreSelectedAsync();
+        });
+        await offers.OfferForAsync(third.Project);
+
+        module.Code.Should().Contain("Newer").And.NotContain("Older");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Dial." + extension);
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_form_put_back_to_what_the_opening_made_of_it_is_still_somebody_s_work_once_it_was_saved()
+    {
+        var vbp = WriteProject(dir);
+        var file = Path.Join(dir, "Form1.frm");
+        File.WriteAllText(file, File.ReadAllText(file).Replace("Begin VB.Form Form1", "Begin VB.Form Former"));
+        await CrashedWith(vbp, "FromBefore", isForm: true);
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Later);
+        await offers.OfferForAsync(second.Project);
+        var form = second.Project.Forms[0];
+        var opened = form.Code;
+        form.UpdateCode(opened + "Public Sub SavedSince()\r\nEnd Sub\r\n");
+        (await second.Service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        form.UpdateCode(opened);
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+
+        form.Code.Should().Be(opened);
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Form1.frm");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Of_two_backups_the_second_stays_listed()
+    {
+        var vbp = WriteProject(dir);
+        await Opened(vbp);
+        await CrashedWith(vbp, "Older");
+        await CrashedWith(vbp, "Newer", later: 1);
+
+        var third = new Session();
+        var offers = Offers(third);
+        await third.Service.OpenProject(vbp);
+        answers.Enqueue(async dialog =>
+        {
+            dialog.Items.Should().HaveCount(2);
+            await dialog.RestoreSelectedAsync();
+            await dialog.RestoreSelectedAsync();
+            dialog.Items.Should().ContainSingle();
+        });
+        await offers.OfferForAsync(third.Project);
+
+        CodeOf(third).Should().Contain("Newer", "the newest is offered first");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Module1.bas");
+        offers.WaitingCount.Should().Be(1);
+
+        (await third.Service.SaveModule(Module(third.Project, "Module1"), saveAs: false)).Should().BeTrue();
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+        CodeOf(third).Should().Contain("Older", "it was there all along");
+        offers.WaitingCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task What_an_open_window_still_holds_counts_as_unsaved()
+    {
+        var vbp = WriteProject(dir);
+        await Opened(vbp);
+        await CrashedWith(vbp, "FromBefore");
+
+        var second = new Session();
+        var bus = new EventBus();
+        var offers = Offers(second, bus);
+        await second.Service.OpenProject(vbp);
+        // As a code window does: the module has the text only once it's asked for.
+        bus.Subscribe<ApplyAllUnsavedChangesEvent>(_ => Edit(second, "TypedNow"));
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+
+        CodeOf(second).Should().Contain("TypedNow");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Module1.bas");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task Work_that_isn_t_saved_stays_in_a_group_s_project_too()
+    {
+        var vbp = WriteProject(dir);
+        await Opened(vbp);
+        await CrashedWith(vbp, "FromBefore");
+        File.WriteAllText(Path.Join(dir, "Other.vbp"), "Type=Exe\r\nName=\"Other\"\r\n");
+        var group = Path.Join(dir, "Named.vbg");
+        File.WriteAllText(group, "VBGROUP 5.0\r\nProject=Other.vbp\r\nProject=Test.vbp\r\nStartupProject=Test.vbp\r\n");
+
+        var second = new Session(realManager: true);
+        var offers = Offers(second);
+        await second.Service.OpenProject(group);
+        var module = Module(second.Manager.LoadedProjects.Single(p => p.Name == "Test"), "Module1");
+        module.UpdateCode("Public Sub TypedNow()\r\nEnd Sub\r\n");
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+
+        module.Code.Should().Contain("TypedNow");
+        offers.WaitingCount.Should().Be(1);
+        (await second.Service.SaveModule(module, saveAs: false)).Should().BeTrue();
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+        module.Code.Should().Contain("FromBefore");
+        offers.WaitingCount.Should().Be(0);
+        second.Manager.LoadedProjects.Should().HaveCount(2);
+    }
+
+    [AvaloniaFact]
+    public async Task Text_typed_into_the_project_s_own_file_stays_too()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        var tab = ProjectTab(first);
+        tab.Document.Text += "Title=\"FromBefore\"\r\n";
+        Crash(first);
+
+        var second = new Session();
+        var offers = Offers(second);
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Later);
+        await offers.OfferForAsync(second.Project);
+        var now = ProjectTab(second);
+        now.Document.Text += "Title=\"TypedNow\"\r\n";
+        answers.Enqueue(Restore);
+        await offers.ShowPendingAsync();
+
+        now.Document.Text.Should().Contain("TypedNow").And.NotContain("FromBefore");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Test.vbp");
+        offers.WaitingCount.Should().Be(1);
     }
 
     // A group file, perhaps from a download, put OutsideTheGroup\Test.vbp outside its own folder, and nobody has agreed to write there.

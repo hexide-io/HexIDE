@@ -4,6 +4,17 @@ AI Chat is an assistant panel that comes with HexIDE as an add-in: **Tools → A
 its own. AI Chat talks to the one you choose, with your own key, or to a model running on your own computer. This page is
 for HexIDE 0.12.0 and later.
 
+## What you need
+
+One of these two:
+
+- **A key for a service on the internet.** A key is a long password that lets a program use the service in your name. You make one
+  on the service's own website: for [Anthropic](https://platform.claude.com/settings/keys), the service AI Chat starts with, or for
+  [OpenAI](https://platform.openai.com/api-keys). The service charges for what a program uses, apart from any subscription you may
+  have to its own chat.
+- **A model on your own computer,** which needs no key. Another program runs it, such as
+  [Ollama](https://ollama.com/). Then skip to [Choose the service](#choose-the-service).
+
 ## Give it a key
 
 **An environment variable is the better way,** because the key then isn't in a file. Set it before HexIDE starts:
@@ -14,7 +25,11 @@ for HexIDE 0.12.0 and later.
 | `ANTHROPIC_API_KEY` | `https://api.anthropic.com` only, which is the service AI Chat starts with |
 | `OPENAI_API_KEY` | `https://api.openai.com` only |
 
-One that applies wins over a key in the file.
+One that applies wins over a key in the file. For example, with an Anthropic key:
+
+- **Windows:** in a Command Prompt, type `setx ANTHROPIC_API_KEY "your key"`. Then start HexIDE again.
+- **Linux:** in a terminal, type `export ANTHROPIC_API_KEY="your key"`, and start HexIDE from that same terminal.
+- **Mac:** a program opened from Finder or the Dock doesn't see what you set in a terminal, so the file below is easier.
 
 **Or put the key in `chat-settings.json`,** a file you make yourself, in the folder that
 [`lsp-servers.json`](language-servers.md#where-the-file-lives) is in:
@@ -25,7 +40,16 @@ $XDG_CONFIG_HOME/HexIDE/chat-settings.json   Linux and macOS, when XDG_CONFIG_HO
 ~/.config/HexIDE/chat-settings.json          Linux and macOS otherwise
 ```
 
-With [`--user-data-dir`](command-line.md), it's in that directory instead. The key is stored there as plain text.
+With [`--user-data-dir`](command-line.md), it's in that directory instead. The key is stored there as plain text:
+
+```json
+{
+  "apiKey": "your key"
+}
+```
+
+**To see that it works,** open **Tools → AI Chat**, type a question and press **Send**. AI Chat first tells you what it will send
+and where: press **Send** there too. If a reply comes, you're done.
 
 ## Choose the service
 
@@ -40,8 +64,16 @@ With [`--user-data-dir`](command-line.md), it's in that directory instead. The k
 ```
 
 - **Another service:** set its `baseUrl` and `modelId`. Any address but Anthropic's has to speak the OpenAI chat
-  protocol. AI Chat adds `/chat/completions` to the address itself.
-- **A model on your own computer** needs no key:
+  protocol: its website will say "OpenAI-compatible". AI Chat adds `/chat/completions` to the address itself. For OpenAI:
+
+  ```json
+  {
+    "baseUrl": "https://api.openai.com/v1",
+    "modelId": "a name from OpenAI's list of models"
+  }
+  ```
+
+- **A model on your own computer** needs no key. This is the address Ollama uses, and `ollama list` shows its models' names:
 
   ```json
   {
@@ -71,9 +103,9 @@ as `baseurl` for `baseUrl`. A name that starts with `$`, such as `$schema`, is i
 ## What is sent, and when
 
 **Nothing goes to a service that isn't on your computer until you agree.** Before your first message to one, AI Chat says
-what will be sent and where, and waits for **Send**. It asks again for a different service.
+what will be sent and where, with the buttons **Send** and **Cancel**. Cancel sends nothing. It asks again for a different service.
 
-After that, the active file's contents and its diagnostics go with your messages. For a form, the contents include its
+After that, the active file's contents and the errors HexIDE shows for it (its diagnostics) go with your messages. For a form, the contents include its
 layout and captions. The assistant can also read any other file in your loaded projects, list a project's files, and
 read diagnostics, without asking.
 
@@ -81,4 +113,5 @@ read diagnostics, without asking.
 from a reply in place of everything in the file it names. A language server can offer tools of its
 own, and [Tools for AI Chat](language-servers.md#tools-for-ai-chat) says which of those ask.
 
-**The conversation is kept** in `chat-history.json`, in the same folder as the settings.
+**The conversation is kept** in `chat-history.json`, in the same folder as the settings. **New** starts another one, and moves the
+old one to a file of its own beside it. AI Chat doesn't read those old files again, so you can delete them.

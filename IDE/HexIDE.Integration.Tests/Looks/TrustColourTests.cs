@@ -133,6 +133,13 @@ public sealed class TrustColourTests : IDisposable
                         Launch = JsonSerializer.SerializeToElement(new { }),
                     }), changed: false, new CodeTrustQuestion("  • Module1.bas, marked as downloaded", true), new LocalizationService()),
                 };
+            case "about's signing keys":
+                // On its own, since the rest of the dialog is the theme's to colour.
+                var about = new AboutDialog { DataContext = new AboutDialogViewModel(new AboutDialogOptions(), new LocalizationService()) };
+                var keys = about.FindControl<StackPanel>("SigningKeys")!;
+                ((ContentControl)keys.Parent!).Content = null;
+                keys.DataContext = about.DataContext;
+                return keys;
             case nameof(AddinRevokedNotice):
                 return new AddinRevokedNotice { DataContext = new AddinRevokedNoticeViewModel(["Probe"], new LocalizationService()) };
             case nameof(WorkspaceArtifactConsentView):
@@ -192,7 +199,7 @@ public sealed class TrustColourTests : IDisposable
         nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
         nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
-        nameof(ProgramPlacesView), nameof(AdapterLaunchView),
+        nameof(ProgramPlacesView), nameof(AdapterLaunchView), "about's signing keys",
     ];
 
     // The list above is kept by hand, and TrustSurfaceLookTests finds the views from the code and has each one pinned.

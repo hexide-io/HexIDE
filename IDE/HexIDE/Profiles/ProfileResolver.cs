@@ -71,9 +71,10 @@ internal sealed class ProfileResolver(string userDataDirectory, string invocatio
         var manifest = bundle.Manifest;
         var keymap = Payload(manifest.Keymap);
         var theme = Payload(manifest.Theme);
-        // Keep adapter-level validation before any service applies the captured snapshot.
+        // Keep adapter-level validation before any service applies the captured snapshot. Nothing here may build anything of
+        // Avalonia's that belongs to a thread, because the window's isn't this one (#8818).
         Validate(keymap, payload => KeymapService.PrepareProfileKeymap(source, payload));
-        Validate(theme, payload => ThemeService.PrepareProfileTheme(source, payload));
+        Validate(theme, payload => ThemeService.CheckProfileTheme(source, payload));
         return new ProfileSnapshot(manifest.SchemaVersion, manifest.Id, source, manifest.ProjectTypes,
             manifest.MenuVisibility.ToFrozenDictionary(StringComparer.Ordinal),
             manifest.ToolbarVisibility.ToFrozenDictionary(StringComparer.Ordinal), keymap, theme,

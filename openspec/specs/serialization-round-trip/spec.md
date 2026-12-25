@@ -1239,6 +1239,33 @@ that cannot be held, and SHALL NOT be left waiting on a dialog.
 - **WHEN** an automation caller sets its content to text containing `→` and saves
 - **THEN** the reply says the save was refused, naming the module, code page 1252 and `→`, and no dialog is shown
 
+### Requirement: A save SHALL keep a file's permissions on Linux and macOS
+
+Where a save replaces a file on Linux or macOS, the new file SHALL be made with the read, write and execute permissions of
+the one it replaces, less what the account's umask takes from any new file (#8753). When it takes the old one's place, it
+SHALL NOT have a permission the old one didn't have. A recovery copy SHALL be made in the same way from the file it's a copy
+of. A file that wasn't there before SHALL have the account's defaults. The folders HexIDE makes for its own use, for a crash
+backup, a project with no home yet and the sources File > Make packages, SHALL be for the account that runs it. A drive that
+keeps no permissions SHALL NOT make a save fail. On Windows a file takes its folder's rights.
+
+#### Scenario: Save a module
+
+- **GIVEN** a module's file with the permissions 640 on Linux, and the umask 022
+- **WHEN** the user saves the module
+- **THEN** the file has the new text and the permissions 640
+
+#### Scenario: Save a file that belongs to another group
+
+- **GIVEN** a module's file with the permissions 660, which belongs to a group other than the account's own, and the umask 022
+- **WHEN** the user saves the module
+- **THEN** the account's own group, which the new file belongs to, can't write to it
+
+#### Scenario: A drive without permissions
+
+- **GIVEN** a project on a drive that keeps no permissions
+- **WHEN** the user saves it
+- **THEN** it's written as on any other drive, and nothing is said
+
 ### Requirement: A document that can't be rendered SHALL be reported, and SHALL hold up nothing else
 
 A save SHALL report any other failure that ends it as it reports a write the system refuses, naming the file (#8541). A
@@ -1756,7 +1783,8 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 A save SHALL ask, with the dialog a project file gets, before it writes an edited form or module whose file or companion holds other
 bytes than HexIDE last read or wrote (#8538). It SHALL ask once for all of a save's files. It SHALL NOT ask where it doesn't know what
 it last read, where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
-left as it is on disk.
+left as it is on disk. Keep My Changes SHALL hold for the bytes the file held when it was asked about: that save SHALL NOT ask about
+them again, and SHALL ask where the file holds others by the time it's written.
 
 #### Scenario: Save during a run
 
@@ -1764,6 +1792,18 @@ left as it is on disk.
 - **WHEN** the user saves it
 - **THEN** the dialog offers Reload, Keep My Changes and Cancel before anything is written
 - **AND** Keep My Changes writes the edit
+
+#### Scenario: A second change before the write
+
+- **GIVEN** a save that was answered with Keep My Changes, and then asks something else
+- **WHEN** the file changes again while that question is open
+- **THEN** the save asks about the file again before it writes it
+
+#### Scenario: Names that differ only in case
+
+- **GIVEN** a project on Linux with the edited modules `Werte.bas` and `werte.bas`
+- **WHEN** the user saves it and answers each question with Keep My Changes
+- **THEN** neither file is asked about twice, and each gets its own text
 
 #### Scenario: Cancel
 

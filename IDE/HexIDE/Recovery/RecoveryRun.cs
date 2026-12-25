@@ -77,7 +77,7 @@ public sealed class RecoveryRun
         var folder = Path.Combine(root,
             start.ToString("yyyyMMdd'T'HHmmssfff'Z'", CultureInfo.InvariantCulture) + "-"
             + processId.ToString(CultureInfo.InvariantCulture));
-        Directory.CreateDirectory(folder);
+        HexIDE.IO.FilePermissions.CreateOwnFolder(folder);
         var run = new RecoveryRun(folder, processId, start);
         run.WriteRecord(null, null, []);
         return run;

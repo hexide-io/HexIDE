@@ -231,7 +231,8 @@ public class ProfileContainmentTests
         {
             File.WriteAllText(Path.Combine(root, "profile.json"),
                 """{"schemaVersion":1,"id":"example","theme":"theme.json"}""");
-            File.WriteAllText(Path.Combine(root, "theme.json"), "{}");
+            const string theme = """{"name":"Example"}""";
+            File.WriteAllText(Path.Combine(root, "theme.json"), theme);
             var ancestor = Path.GetDirectoryName(root)!;
             var link = Path.Combine(ancestor, "alias");
             Directory.CreateSymbolicLink(link, ancestor);
@@ -239,7 +240,7 @@ public class ProfileContainmentTests
             if (bundleLoad)
                 ProfileBundleLoader.Load(reached).Files["theme.json"].ValueKind.Should().Be(JsonValueKind.Object);
             else
-                ProfileFileReader.Read(reached, "theme.json").Should().Equal((byte)'{', (byte)'}');
+                ProfileFileReader.Read(reached, "theme.json").Should().Equal(System.Text.Encoding.UTF8.GetBytes(theme));
         });
     }
 
