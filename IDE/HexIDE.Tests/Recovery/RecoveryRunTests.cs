@@ -42,6 +42,17 @@ public sealed class RecoveryRunTests : IDisposable
         record.Projects.Should().BeEmpty();
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Fact(Skip = "Windows folders take their parent's rights", SkipUnless = nameof(NotOnWindows))]
+    public void A_run_s_folder_is_this_account_s()
+    {
+        var run = RecoveryRun.Begin(root, 4242, Started);
+
+        if (!OperatingSystem.IsWindows())
+            File.GetUnixFileMode(run.Folder).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
     [Fact]
     public void A_capture_is_written_whole_with_its_manifest()
     {
