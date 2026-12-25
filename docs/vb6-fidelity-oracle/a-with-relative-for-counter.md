@@ -527,7 +527,10 @@ Variant holding an array.
 | `Dim a(2) As Object`, `a(0)` | compile error, "Type mismatch" |
 | `Dim a(2) As K1`, a class, `a(0)` | compile error, "Type mismatch" |
 | `Dim a(2) As T`, a Type, `a(0)` | compile error, "Type mismatch" |
-| a Type's Integer field, `a(0).F` | 1, 2, 3, then 4 |
+| a Type's Integer field, `a(0).F`, and a Variant one | 1, 2, 3, then 4 |
+| a Type's field with no `As`, written `F` with and without `DefInt A-Z`, `F(2)` with it, or `F%` | the Type itself doesn't compile: "Statement invalid inside Type block" |
+| a class's `Public F` with no `As`, with and without `DefInt A-Z` in the class | compile error, "Variable required - can't assign to this expression" |
+| `Dim a(2)` with no `As`, with and without `DefInt A-Z` | 1, 2, 3, then 4 |
 | a class's public Integer, `a(0).N` with `a(2) As K1` | compile error, "Variable required - can't assign to this expression" |
 | a class's public Variant holding an array, `k.V(0)` | the same |
 | a Function that returns an Integer array, `G()(0)` | the same |
@@ -554,6 +557,8 @@ Variant holding an array.
 - **Windows recorded an application crash for each p-code EXE.** The IDE, given `/runexit`, ended with 0xC000041D, and the program's log stops at the same line.
 - **This is a defect of VB6's, so the native column is what's meant.** Nothing can depend on the crash.
 
-**Not measured:** an array in a class under `DefInt`; a ParamArray element in `For Each`.
+- **A field with no declared type can't be reached.** A Type's needs an `As`, and a class's can't be a counter at all. (scope: the rows above)
+
+**Not measured:** a ParamArray element in `For Each`.
 
 **In HexIDE,** by #8374, read on main on 2026-12-24: each of these stops the program as not implemented.
