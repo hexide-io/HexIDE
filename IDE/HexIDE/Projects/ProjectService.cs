@@ -2675,7 +2675,7 @@ public partial class ProjectService : IProjectService
 
         // Recheck after the picker and replacement questions, before staging any of the project's sources.
         EnsureQuotedTextCanBeSaved(SourcesToPackage());
-        Directory.CreateDirectory(tempPath);
+        FilePermissions.CreateOwnFolder(tempPath);
 
         var originalAbsolutePath = projectDefinition.AbsolutePath;
         var originalFormPaths = projectDefinition.Forms.Select(x => (x, x.AbsolutePath)).ToList();
@@ -2972,7 +2972,11 @@ public partial class ProjectService : IProjectService
         await ResolveSharedSaves(files, interactive: true);
         EnsureHeldOuterAxesUnchanged(files);
         EnsureQuotedTextCanBeSaved(files);
-        Directory.CreateDirectory(directory);
+        // HexIDE's own folder for a project with no home yet, or one the developer picked.
+        if (directory == project.WorkingDirectory)
+            FilePermissions.CreateOwnFolder(directory);
+        else
+            Directory.CreateDirectory(directory);
         // Not each member's own Save: a member written to a file other than its own has its attribute qualifiers
         // rewritten for that reason alone, as VB6's Save As writes them, and one written back to its own file is a
         // project save's member like any other (RewrittenQualifiers, #273 task 4.4).

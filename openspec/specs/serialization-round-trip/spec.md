@@ -1239,6 +1239,33 @@ that cannot be held, and SHALL NOT be left waiting on a dialog.
 - **WHEN** an automation caller sets its content to text containing `→` and saves
 - **THEN** the reply says the save was refused, naming the module, code page 1252 and `→`, and no dialog is shown
 
+### Requirement: A save SHALL keep a file's permissions on Linux and macOS
+
+Where a save replaces a file on Linux or macOS, the new file SHALL be made with the read, write and execute permissions of
+the one it replaces, less what the account's umask takes from any new file (#8753). When it takes the old one's place, it
+SHALL NOT have a permission the old one didn't have. A recovery copy SHALL be made in the same way from the file it's a copy
+of. A file that wasn't there before SHALL have the account's defaults. The folders HexIDE makes for its own use, for a crash
+backup, a project with no home yet and the sources File > Make packages, SHALL be for the account that runs it. A drive that
+keeps no permissions SHALL NOT make a save fail. On Windows a file takes its folder's rights.
+
+#### Scenario: Save a module
+
+- **GIVEN** a module's file with the permissions 640 on Linux, and the umask 022
+- **WHEN** the user saves the module
+- **THEN** the file has the new text and the permissions 640
+
+#### Scenario: Save a file that belongs to another group
+
+- **GIVEN** a module's file with the permissions 660, which belongs to a group other than the account's own, and the umask 022
+- **WHEN** the user saves the module
+- **THEN** the account's own group, which the new file belongs to, can't write to it
+
+#### Scenario: A drive without permissions
+
+- **GIVEN** a project on a drive that keeps no permissions
+- **WHEN** the user saves it
+- **THEN** it's written as on any other drive, and nothing is said
+
 ### Requirement: A document that can't be rendered SHALL be reported, and SHALL hold up nothing else
 
 A save SHALL report any other failure that ends it as it reports a write the system refuses, naming the file (#8541). A

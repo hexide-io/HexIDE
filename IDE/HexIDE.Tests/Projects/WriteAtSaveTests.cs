@@ -421,6 +421,29 @@ public class WriteAtSaveTests : IDisposable
         public void LogError(string message) => throw new InvalidOperationException(message);
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    [Vb6Format]
+    [Fact(Skip = "Windows folders take their parent's rights", SkipUnless = nameof(NotOnWindows))]
+    public async Task A_scratch_folder_is_this_accounts_and_a_chosen_one_is_made_as_any_other()
+    {
+        var svc = MakeService();
+        var project = Unsaved();
+        await svc.AddNewForm(project, "Form1", interactive: false);
+        var scratch = ProjectService.ProjectFilesDirectory(project);
+        var (chosen, plain) = (Path.Join(dir, "chosen"), Directory.CreateDirectory(Path.Join(dir, "plain")).FullName);
+        try
+        {
+            await svc.SaveProjectToDirectory(project, scratch);
+            await svc.SaveProjectToDirectory(project, chosen);
+
+            if (OperatingSystem.IsWindows()) return;
+            File.GetUnixFileMode(scratch).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.GetUnixFileMode(chosen).Should().Be(File.GetUnixFileMode(plain));
+        }
+        finally { Directory.Delete(scratch, recursive: true); }
+    }
+
     // #2678: --newproject writes the initial project into its recorded scratch folder.
     [Vb6Format]
     [Theory]
