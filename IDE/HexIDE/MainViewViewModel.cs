@@ -1633,8 +1633,17 @@ public partial class MainViewViewModel : ObservableObject
                     if (Find<IProportionalDock>(layout, d => (d.Context as string) == nameof(MiddleDock)) is not { } mid)
                         return;
                     var row = Find<IProportionalDock>(mid, d => (d.Context as string) == BottomRow);
-                    // A layout saved with these stacked under each other goes on stacking them.
-                    if (row is null && mid.VisibleDockables?.OfType<IToolDock>().Any() == true)
+                    var stack = row is null ? mid.VisibleDockables?.OfType<IToolDock>().ToArray() ?? [] : [];
+                    // One tool alone, from a layout saved before there was a row, gets a row round it at its own height.
+                    if (stack.Length == 1 && mid.VisibleDockables!.IndexOf(stack[0]) is var at)
+                    {
+                        row = MakeBottomRow(double.IsNaN(stack[0].Proportion) ? DefaultBottomHeight : stack[0].Proportion);
+                        row.VisibleDockables!.Add(stack[0]);
+                        ApplyProportion(stack[0], double.NaN);
+                        mid.VisibleDockables[at] = row;
+                    }
+                    // A layout saved with several stacked under each other goes on stacking them.
+                    else if (stack.Length > 1)
                     {
                         var stacked = MakeToolDock(tool, Alignment.Bottom, proportion ?? FairProportion(mid) ?? DefaultBottomHeight);
                         InsertToolDock(mid, stacked, order, documentFirst: true);

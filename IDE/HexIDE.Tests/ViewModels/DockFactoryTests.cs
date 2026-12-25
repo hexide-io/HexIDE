@@ -64,6 +64,12 @@ public class DockFactoryTests
 
     internal static (MainViewViewModel.DockFactory factory, ImmediateToolViewModel immediate) CreateFactory(LayoutManifest? manifest = null, ToolBoxToolViewModel? toolbox = null, ILocalizationService? localization = null)
     {
+        var (factory, tools) = CreateFactoryWithTools(manifest, toolbox, localization);
+        return (factory, (ImmediateToolViewModel)tools["immediate"]);
+    }
+
+    private static (MainViewViewModel.DockFactory Factory, Dictionary<string, Tool> Bottom) CreateFactoryWithTools(LayoutManifest? manifest = null, ToolBoxToolViewModel? toolbox = null, ILocalizationService? localization = null)
+    {
         var docDock = Substitute.For<IDocumentDockService>();
         var eventBus = Substitute.For<IEventBus>();
         var windowManager = Substitute.For<IWindowManager>();
@@ -109,7 +115,7 @@ public class DockFactoryTests
             immediate, locals, watches, callStack, colorPalette, objectBrowser, translationEditor,
             languageServers, protocolInspector, wss, new DockFactoryReference(), new HexIDE.Tools.OutlineToolViewModel(
                 Substitute.For<HexIDE.Localization.ILocalizationService>(), Substitute.For<IDocumentDockService>()), loc);
-        return (factory, immediate);
+        return (factory, new() { ["immediate"] = immediate, ["locals"] = locals, ["watches"] = watches, ["callStack"] = callStack });
     }
 
     [Fact]
@@ -264,10 +270,12 @@ public class DockFactoryTests
                 new[] { node }.Concat(node.Children.SelectMany(Descendants));
             Descendants(saved.Topology!).Single(n => n.Kind == "document").Proportion.Should().BeGreaterThan(0);
 
-            saved.Tools.Single(t => t.Key == "immediate").Proportion.Should().Be(slot.Proportion);
+            // In the stacked layout each tool has a height of its own, and side by side the row has it.
+            IDockable Tall(IDockable? home) => savedStack ? home! : home!.Owner!;
+            saved.Tools.Single(t => t.Key == "immediate").Proportion.Should().Be(Tall(slot).Proportion);
             var (restored, restoredImmediate) = CreateFactory(saved);
             restored.InitLayout(restored.CreateLayout());
-            restoredImmediate.Owner!.Proportion.Should().Be(slot.Proportion);
+            Tall(restoredImmediate.Owner).Proportion.Should().Be(Tall(slot).Proportion);
         }
         finally { window.Close(); }
     }
@@ -762,7 +770,8 @@ public class DockFactoryTests
         var root = factory.CreateLayout();
         factory.InitLayout(root);
         var dock = (Dock.Model.Controls.IToolDock)immediate.Owner!;
-        dock.Proportion = 0.42;
+        // The bottom tools stand side by side in a row, and the row has their height (#8495).
+        (region == DockRegion.Bottom ? (IDock)dock.Owner! : dock).Proportion = 0.42;
 
         factory.CloseDockable(closeContainer ? dock : immediate);
         var saved = RoundTripManifest(factory.CaptureManifest(root));
@@ -780,6 +789,114 @@ public class DockFactoryTests
         restored.Open.Should().BeTrue();
         restored.Region.Should().Be(region);
         restored.Proportion.Should().Be(0.42);
+    }
+
+    private static readonly string[] BottomTools = ["immediate", "locals", "watches", "callStack"];
+
+    // Every bottom tool with the saved height, open or closed.
+    private static LayoutManifest WithBottomTools(bool open) => LayoutManifest.Default with
+    {
+        Tools = LayoutManifest.Default.Tools.Select(t => BottomTools.Contains(t.Key) ? t with { Open = open, Proportion = 0.42 } : t).ToArray()
+    };
+
+    private static IDock MiddleOf(IRootDock root, MainViewViewModel.DockFactory factory) => (IDock)factory.DocumentDock!.Owner!;
+
+    private static string?[] Keys(MainViewViewModel.DockFactory factory, IRootDock root, IDock row)
+    {
+        var node = Nodes(factory.CaptureManifest(root).Topology!).Single(n => n.Context == (string?)row.Context);
+        return node.Children.Select(c => c.Tools.Single()).ToArray();
+    }
+
+    private static IEnumerable<DockLayoutNode> Nodes(DockLayoutNode node) => new[] { node }.Concat(node.Children.SelectMany(Nodes));
+
+    // VB6 opens its debugger windows side by side under the code, each at the same height (measured, #8495).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BottomTools_StandSideBySideInOneRow(bool restart)
+    {
+        var (factory, _) = CreateFactory(WithBottomTools(open: true));
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        if (restart)
+        {
+            (factory, _) = CreateFactory(RoundTripManifest(factory.CaptureManifest(root)));
+            root = factory.CreateLayout();
+            factory.InitLayout(root);
+        }
+
+        var middle = MiddleOf(root, factory);
+        middle.VisibleDockables!.OfType<IToolDock>().Should().BeEmpty("none stands under another");
+        var row = middle.VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Subject;
+        row.Orientation.Should().Be(Dock.Model.Core.Orientation.Horizontal);
+        row.Proportion.Should().Be(0.42);
+        Keys(factory, root, row).Should().Equal(BottomTools);
+    }
+
+    [Fact]
+    public void BottomTools_OpenedOneByOne_JoinTheRowInTheirOrder()
+    {
+        var (factory, tools) = CreateFactoryWithTools(WithBottomTools(open: false));
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+
+        foreach (var key in new[] { "watches", "immediate", "callStack", "locals" })
+            factory.PlaceTool(root, tools[key], rightFallback: false);
+
+        var row = MiddleOf(root, factory).VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Subject;
+        row.Proportion.Should().Be(0.42);
+        Keys(factory, root, row).Should().Equal(BottomTools);
+
+        foreach (var key in BottomTools)
+            factory.CloseDockable(tools[key]);
+        factory.CaptureManifest(root).Tools.Where(t => BottomTools.Contains(t.Key)).Should().OnlyContain(t => !t.Open && t.Proportion == 0.42);
+
+        factory.PlaceTool(root, tools["locals"], rightFallback: false);
+        MiddleOf(root, factory).VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Which.Proportion.Should().Be(0.42);
+    }
+
+    // A layout saved before the row. Somebody who has two stacked keeps them stacked, and one alone becomes the row's first.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void BottomTools_OfAnOlderLayout(int open)
+    {
+        var (factory, _) = CreateFactory(WithBottomTools(open: false));
+        var root = factory.CreateLayout();
+        factory.InitLayout(root);
+        var original = factory.CaptureManifest(root);
+        DockLayoutNode ToolNode(string key) => new("tool", 0.25, Dock.Model.Core.Orientation.Horizontal, Alignment.Bottom, null, [key], key, []);
+        DockLayoutNode Stack(DockLayoutNode node) => node.Context == nameof(factory.MiddleDock)
+            ? node with
+            {
+                Children = [new("document", 1 - 0.25 * open, Dock.Model.Core.Orientation.Horizontal, Alignment.Unset, null, [], null, []),
+                    .. BottomTools.Take(open).Select(ToolNode)]
+            }
+            : node with { Children = node.Children.Select(Stack).ToArray() };
+        var saved = RoundTripManifest(original with
+        {
+            Tools = original.Tools.Select(t => BottomTools.Take(open).Contains(t.Key) ? t with { Open = true } : t).ToArray(),
+            Topology = Stack(original.Topology!)
+        });
+        var (later, tools) = CreateFactoryWithTools(saved);
+        root = later.CreateLayout();
+        later.InitLayout(root);
+
+        later.PlaceTool(root, tools["callStack"], rightFallback: false);
+
+        var middle = MiddleOf(root, later);
+        if (open == 1)
+        {
+            middle.VisibleDockables!.OfType<IToolDock>().Should().BeEmpty();
+            var row = middle.VisibleDockables!.OfType<IProportionalDock>().Should().ContainSingle().Subject;
+            row.Proportion.Should().Be(0.25);
+            Keys(later, root, row).Should().Equal("immediate", "callStack");
+        }
+        else
+        {
+            middle.VisibleDockables!.OfType<IProportionalDock>().Should().BeEmpty();
+            middle.VisibleDockables!.OfType<IToolDock>().Should().HaveCount(3);
+        }
     }
 
     [Theory]
