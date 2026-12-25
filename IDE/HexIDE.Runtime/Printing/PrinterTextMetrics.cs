@@ -25,6 +25,9 @@ internal interface IPrinterFontMetrics : IDisposable
     int Ascent { get; }
     int ColumnWidth { get; }
 
+    /// <summary>The family the text is measured in where the style's own isn't installed, and null where it is.</summary>
+    string? Substitute => null;
+
     // One offset per Unicode scalar, relative to the start of the text.
     int Measure(string text, int[]? offsets = null);
 }
@@ -47,10 +50,11 @@ internal sealed class PrinterTextMetrics : IPrinterTextMetrics
 
         internal MappedPrinterFontMetrics(PrinterTextStyle style, bool installed)
         {
-            // Match the runtime's family mapping for screen text (VBFontExtensions.ToFontFamily).
-            // This face is used for measurement alone. PDF drawing has its own checked source.
+            // Match the runtime's family mapping for screen text (VBFontExtensions.ToFontFamily). The page is drawn in the same
+            // family, from the PDF's own checked source.
             var family = installed ? style.Family : "Liberation Sans";
             typeface = SKFontManager.Default.MatchFamily(family, style.SkiaStyle) ?? SKTypeface.CreateDefault();
+            Substitute = installed ? null : typeface.FamilyName;
             font = new SKFont(typeface, style.Pixels);
             var metrics = font.Metrics;
             Height = Math.Max(1, (int)Math.Round(metrics.Descent - metrics.Ascent));
@@ -61,6 +65,7 @@ internal sealed class PrinterTextMetrics : IPrinterTextMetrics
         public int Height { get; }
         public int Ascent { get; }
         public int ColumnWidth { get; }
+        public string? Substitute { get; }
 
         public int Measure(string text, int[]? offsets)
         {

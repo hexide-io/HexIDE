@@ -58,7 +58,11 @@ public class ListBoxComponentClass : ComponentBaseClass, IComponentMemberTable
     public override string VBTypeName => "VB.ListBox";
     public override (int Width, int Height) AddedSize => (1215, 450);
 
-    protected override Control InstantiateInternal(ComponentInstance instance)
+    protected override Control InstantiateInternal(ComponentInstance instance) => Create(instance, forRun: false);
+
+    internal override Control InstantiateInternalForRun(ComponentInstance instance) => Create(instance, forRun: true);
+
+    private static VBListBox Create(ComponentInstance instance, bool forRun)
     {
         var control = new VBListBox()
         {
@@ -72,7 +76,7 @@ public class ListBoxComponentClass : ComponentBaseClass, IComponentMemberTable
             Columns = VBLoader.RawNumber(instance, "Columns") ?? 0,
             Sorted = VBLoader.RawDouble(instance, "Sorted") is { } sorted && sorted != 0
         };
-        AvaloniaInterop.ListItemState.Load(control, instance);
+        AvaloniaInterop.ListItemState.Load(control, instance, forRun);
         return control;
     }
 

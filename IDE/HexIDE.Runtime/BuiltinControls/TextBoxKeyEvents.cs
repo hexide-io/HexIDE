@@ -26,7 +26,14 @@ internal static class TextBoxKeyEvents
     {
         if (e.Handled || !AttachedEvents.OwnsThePointerEvent(box, e.Source))
             return;
-        var code = KeyCode(e);
+        var code = TextBoxKeyCode(e);
+        if (e.Key == Key.Tab)
+        {
+            // A Tab whose KeyDown was sent sends its KeyUp too, though Ctrl went up first.
+            if (box.TabIsDown && ev == ComponentBaseClass.KeyUpEvent)
+                code = 9;
+            box.TabIsDown = code == 9 && ev == ComponentBaseClass.KeyDownEvent;
+        }
         if (code == 0)
             return;
         var shift = (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 1 : 0)
@@ -34,6 +41,23 @@ internal static class TextBoxKeyEvents
                     | (e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? 4 : 0);
         Deliver(box, ev, code, shift, _ => { });
     }
+
+    private static int TextBoxKeyCode(KeyEventArgs e) => (e.KeyModifiers, e.Key) switch
+    {
+        (KeyModifiers.Control or KeyModifiers.Shift, Key.Enter) => 13,
+        (KeyModifiers.Shift, Key.Escape) => 27,
+        (KeyModifiers.Control, Key.Tab) => 9,
+        // The #2325 TextBox sweep records these Windows key codes independently of the typed character.
+        (KeyModifiers.None or KeyModifiers.Shift or KeyModifiers.Control or KeyModifiers.Alt, _) => e.Key switch
+        {
+            Key.OemSemicolon => 186, Key.OemPlus => 187, Key.OemComma => 188, Key.OemMinus => 189,
+            Key.OemPeriod => 190, Key.OemQuestion => 191, Key.OemTilde => 192,
+            Key.OemOpenBrackets => 219, Key.OemPipe => 220, Key.OemCloseBrackets => 221,
+            Key.OemQuotes => 222, Key.Oem8 => 223,
+            _ => KeyCode(e),
+        },
+        _ => KeyCode(e),
+    };
 
     internal static int KeyCode(KeyEventArgs e)
     {

@@ -118,6 +118,37 @@ public class MadeProgramTests : IDisposable
         File.Exists(otherMarker).Should().BeFalse("a made program runs its own project, whatever its arguments name");
     }
 
+    // The archive held no .res, so LoadResString raised 326 wherever the project wasn't (#8564).
+    [MadeProgramFact]
+    public async Task A_made_program_reads_its_resource_file_where_its_project_isnt()
+    {
+        var marker = Path.Join(dir, "marker.txt");
+        var source = Directory.CreateDirectory(Path.Join(dir, "source")).FullName;
+        File.WriteAllBytes(Path.Join(source, "Book.res"), PackagedProjectFileTests.StringResource(101, "Hello from the resource file"));
+        File.WriteAllText(Path.Join(source, "Module1.bas"),
+            "Attribute VB_Name = \"Module1\"\r\nPublic Sub Main()\r\n    Dim s As String\r\n    On Error Resume Next\r\n"
+            + "    s = LoadResString(101)\r\n    s = s & \", \" & Err.Number\r\n"
+            + $"    Open \"{marker}\" For Output As #1\r\n    Print #1, s\r\n    Close #1\r\nEnd Sub\r\n");
+        var vbp = Path.Join(source, "Made.vbp");
+        File.WriteAllText(vbp, "Type=Exe\r\nModule=Module1; Module1.bas\r\nResFile32=\"Book.res\"\r\nStartup=\"Sub Main\"\r\nName=\"Made\"\r\n");
+        var exe = Path.Join(dir, "out", "Made.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+
+        var service = Service();
+        service.WithMaker(MadeProgramFactAttribute.MakeRuntime);
+        windowManager.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(exe);
+        await service.OpenProject(vbp);
+        await service.MakeProject(loaded.Single());
+        Directory.Delete(source, recursive: true);
+
+        using var program = Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! })!;
+        var exited = program.WaitForExit(TimeSpan.FromMinutes(2));
+        if (!exited) program.Kill(entireProcessTree: true);
+
+        exited.Should().BeTrue("a Sub Main program with no form ends when Main returns; one still running is showing an error");
+        File.ReadAllText(marker).Trim().Should().Be("Hello from the resource file, 0");
+    }
+
     [Fact]
     public void The_runner_is_present_where_the_build_requires_it()
     {

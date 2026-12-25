@@ -501,6 +501,31 @@ public class IntrinsicDefaultMemberTests
         values.Should().ContainSingle().Which.Value.Should().Be("L1");
     }
 
+    // ClockStatementTests has the other controls. A ListBox's items need Avalonia's thread (#7696).
+    [AvaloniaTheory]
+    [InlineData("Date", "Ctl")]
+    [InlineData("Date", "o")]
+    [InlineData("Time", "Ctl")]
+    [InlineData("Time", "o")]
+    public async Task A_clock_statement_reads_the_ListBoxs_chosen_text(string statement, string list)
+    {
+        var values = await Run("ListBox", "", $"""
+            Dim o As Object
+            Set o = Ctl
+            Ctl.AddItem CStr(Date)
+            Ctl.AddItem "garbage"
+            On Error Resume Next
+            Ctl.ListIndex = 0
+            {statement} = {list}
+            Debug.Print CStr(Err.Number)
+            Err.Clear
+            Ctl.ListIndex = 1
+            {statement} = {list}
+            Debug.Print CStr(Err.Number)
+            """);
+        values.ConvertAll(value => (string)value.Value!).Should().Equal("70", "13");
+    }
+
     [AvaloniaTheory]
     [InlineData("Begin VB.Label Ctl\nCaption = \"L1\"\nEnd", "? Ctl", "L1")]
     [InlineData("Begin VB.Label Ctl\nCaption = \"L1\"\nEnd", "? Ctl; Ctl", "L1L1")]

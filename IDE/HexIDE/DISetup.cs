@@ -316,8 +316,9 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Projects.NetworkOutputConsent>(out var networkOutput);
                 ctx.Inject<HexIDE.Projects.BuildGuard>(out var builds);
                 ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var runRecords);
+                ctx.Inject<Func<IProjectRunnerService>>(out var runner);
                 return new ProjectService(newProjectVm, windowManager, eventBus, projectManager, recentProjects, referenceLibraryService, sidecar, baselineStore, localization, headerRefresher, componentRegistry, archives, lspClient,
-                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds, runRecords);
+                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds, runRecords, runner);
             })
             .Bind().As(Singleton).To(ctx =>
             {

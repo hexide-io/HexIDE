@@ -314,7 +314,7 @@ public class SettingsServiceTests : IDisposable
     [InlineData(nameof(SettingsService.AutoQuickInfo), false)]
     [InlineData(nameof(SettingsService.AutoIndent), false)]
     [InlineData(nameof(SettingsService.TabWidth), 8)]
-    [InlineData(nameof(SettingsService.FormatOnSave), false)]
+    [InlineData(nameof(SettingsService.FormatOnSave), true)]
     [InlineData(nameof(SettingsService.ShowGrid), false)]
     [InlineData(nameof(SettingsService.GridWidth), 16)]
     [InlineData(nameof(SettingsService.GridHeight), 16)]
@@ -606,10 +606,47 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_FormatOnSave_IsTrue()
+    public void Defaults_FormatOnSave_IsFalse()
     {
+        // VB6 leaves the lines nobody touched alone, and formatting doesn't (#8260).
         var sut = CreateSut();
-        sut.FormatOnSave.Should().BeTrue();
+        sut.FormatOnSave.Should().BeFalse();
+    }
+
+    // A file written while it was on by default holds true whether or not anyone chose it, and keeps it (#8260).
+    [Theory]
+    [InlineData("""{"formatOnSave":true}""", true)]
+    [InlineData("""{"formatOnSave":false}""", false)]
+    [InlineData("""{"tabWidth":8}""", false)]
+    public void FormatOnSave_KeepsWhatTheFileSays(string saved, bool expected)
+    {
+        File.WriteAllText(SettingsPath, saved);
+        var settings = CreateSut();
+        settings.FormatOnSave.Should().Be(expected);
+
+        settings.GridWidth = 16;
+        settings.Save();
+
+        CreateSut().FormatOnSave.Should().Be(expected);
+    }
+
+    [Fact]
+    public void FormatOnSave_OptionsTurnItOnAndResetTurnsItOff()
+    {
+        var settings = CreateSut();
+        var page = new HexIDE.Forms.ViewModels.Options.EditorGeneralPageViewModel(settings);
+        page.FormatOnSave.Should().BeFalse();
+
+        page.FormatOnSave = true;
+        page.SaveToSettings();
+        settings.Save();
+        CreateSut().FormatOnSave.Should().BeTrue();
+
+        page.RestoreDefaults();
+        page.FormatOnSave.Should().BeFalse();
+        page.SaveToSettings();
+        settings.Save();
+        CreateSut().FormatOnSave.Should().BeFalse();
     }
 
     [Fact]

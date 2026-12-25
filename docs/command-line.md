@@ -136,9 +136,10 @@ HexIDE --user-data-dir ./demo-profile
 order. With either flag and a project path, the new project is created and the path is ignored.
 
 **`--server-port` needs its value as the next argument**, and that value must be a port number from 1 to
-65535. `--server-port 5123` works; `--server-port=5123` does not. In a Debug build, anything else stops
-HexIDE before it opens a window, rather than letting it start without the server you asked for. A
-distributed build has no automation server, so there it ignores the flag and its value alike.
+65535. In a Debug build, a missing or unusable value stops HexIDE before it opens a window, rather than letting it
+start without the server you asked for. `--server-port=5123` is different: HexIDE doesn't recognise it, so it's skipped
+like any other unknown argument, and HexIDE starts with no server. A distributed build has no automation server, so there
+it ignores the flag and its value alike.
 
 **A port something else already holds stops HexIDE too.** Usually the something else is another HexIDE
 started with the same port. HexIDE used to open anyway, with no server behind it, and a client went on
@@ -321,9 +322,20 @@ returns that argument verbatim, including spaces or an empty value. With the opt
 reads the project's `Command32`, as it does when the windowed runner is given a project.
 [#6390](https://github.com/hexide-io/HexIDE/issues/6390)
 
+**Pictures and `libfontconfig1`** (#8123). HexIDE reads pictures with SkiaSharp, which on Linux needs `libfontconfig1`. A desktop has it,
+and a bare container may not. Without it the program still runs, and one that loads a picture stops there with exit 5 and a line
+that names the library.
+
 Read the program's results from the files it writes. Stdout stays empty, and `Debug.Print` produces no
 output, as in a [made VB6 program](vb6-fidelity-oracle/what-the-corpus-prints-not-just-whether-it-parses.md).
-Each failure writes one English line to stderr, with line breaks in the description replaced by spaces.
+Each failure writes one English line to stderr, with line breaks in the description replaced by spaces. Where an error
+stopped the program (exits 1, 2 and 5), a second line says where, as `at: module Module1, procedure Main, line 4`
+([#6609](https://github.com/hexide-io/HexIDE/issues/6609)):
+
+- **The line** is counted from the top of the module's file, a form's designer block included.
+- **A property's accessor** is named as `Total(Get)`.
+- **What HexIDE doesn't know, it says:** `procedure not known` for a module it couldn't read past that line, `outside any
+  procedure` for a module's declarations, and `at: not known` for an error it can't place, as when nothing says where to start.
 
 | Exit | Outcome | Stderr |
 |---|---|---|
@@ -348,9 +360,11 @@ a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeou
 ## A made program's own arguments
 
 A program made with **File > Make** is the Standalone runner, renamed for the project, beside an archive of
-its sources. Every argument a made program is given is its own, as a made VB6 EXE's are. It reads no
-options: not `--headless <project.vbp>`, not `--check <project.vbp>`, and not a project to run in place of
-its own. Only the runner under its own name, `HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
+its sources: `Book.exe` and `Book.dll`. It needs both, under the names they were made with, so copy them together and don't
+rename them ([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). Every argument a made program
+is given is its own, as a made VB6 EXE's are. It reads no options: not `--headless <project.vbp>`, not
+`--check <project.vbp>`, and not a project to run in place of its own. Only the runner under its own name,
+`HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)
 
 A made program's `Command$` is its own command line after its name, never the project's `Command32`, which is
 what a run in the IDE gives:

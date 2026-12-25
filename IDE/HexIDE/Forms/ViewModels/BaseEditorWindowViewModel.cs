@@ -10,6 +10,10 @@ public abstract class BaseEditorWindowViewModel : Document, IMdiWindow, IDisposa
 {
     private List<IDisposable>? disposables;
 
+    // Closing a floated window closes the documents in it, and only the tools go back to the workspace. An editor's tab
+    // went that way with its unsaved text, and couldn't be opened again (#8286).
+    protected BaseEditorWindowViewModel() => CanFloat = false;
+
     // Subclasses implement this; Initialize calls Title = ComputeTitle() once set up.
     protected abstract string ComputeTitle();
 

@@ -21,6 +21,12 @@ internal sealed partial class VbFiles
     internal Func<IReadOnlyList<FileSystemDrive>>? ReadFileSystemDrives { get; set; }
     internal IReadOnlyList<FileSystemDrive> FileSystemDrives => fileSystemDrives ??= ReadFileSystemDrives?.Invoke() ?? FileSystemDrive.Enumerate();
     private IReadOnlyList<FileSystemDrive>? fileSystemDrives;
+
+    internal IReadOnlyList<FileSystemDrive> ReadDrivesAgain()
+    {
+        fileSystemDrives = null;
+        return FileSystemDrives;
+    }
     internal Func<string, bool> DirectoryExists { get; set; } = Directory.Exists;
 
     public string CurDir(string drive = "")
@@ -133,6 +139,14 @@ internal sealed partial class VbFiles
         return full;
     }
 
+    private string ExistingWithName(string path)
+    {
+        var full = Existing(path);
+        // FileLen and FileDateTime accept a folder's name, but a trailing backslash leaves no name (#8005).
+        if (path.EndsWith('\\')) Fail(VBStandardError.FileNotFound);
+        return full;
+    }
+
     private void CheckOpen(string path, bool inputAllowed)
     {
         if (open.Values.Any(f => SamePath(f.Path, path) && (!inputAllowed || f.Mode != VbFileMode.Input)))
@@ -165,13 +179,13 @@ internal sealed partial class VbFiles
 
     public int FileLength(string path)
     {
-        var full = Existing(path);
+        var full = ExistingWithName(path);
         return Directory.Exists(full) ? 0 : checked((int)new FileInfo(full).Length);
     }
 
     public DateTime FileDateTime(string path)
     {
-        var date = File.GetLastWriteTime(Existing(path));
+        var date = File.GetLastWriteTime(ExistingWithName(path));
         return new DateTime(date.Ticks - date.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Unspecified);
     }
 
@@ -193,14 +207,20 @@ internal sealed partial class VbFiles
         CheckOpen(from, true);
         CheckOpen(to, true);
         if (SamePath(from, to)) Fail(VBStandardError.PermissionDenied);
-        if (Directory.Exists(from) || Directory.Exists(to)) Fail(VBStandardError.PathFileAccessError);
+        var sourceIsDirectory = Directory.Exists(from);
+        var destinationIsDirectory = Directory.Exists(to);
+        if ((sourceIsDirectory && source.EndsWith('\\')) || (destinationIsDirectory && destination.EndsWith('\\')))
+            Fail(VBStandardError.PathNotFound);
+        if (sourceIsDirectory || destinationIsDirectory) Fail(VBStandardError.PathFileAccessError);
         if (!Directory.Exists(Path.GetDirectoryName(to))) Fail(VBStandardError.PathNotFound);
         if (File.Exists(to) && (File.GetAttributes(to) & (FileAttributes.Hidden | FileAttributes.ReadOnly)) != 0)
             Fail(VBStandardError.PathFileAccessError);
         Access(() =>
         {
             // File.Copy propagates attributes. Write bytes instead: VB6 creates an Archive copy.
+            var lastWriteTime = File.GetLastWriteTimeUtc(from);
             File.WriteAllBytes(to, File.ReadAllBytes(from));
+            File.SetLastWriteTimeUtc(to, lastWriteTime);
             File.SetAttributes(to, FileAttributes.Archive);
         });
     }
@@ -210,6 +230,13 @@ internal sealed partial class VbFiles
         var from = Existing(source);
         NoWildcards(destination);
         var to = FullPath(destination);
+        // #8005 measured a new folder name with a trailing backslash.
+        if (destination.EndsWith('\\') && Directory.Exists(from))
+        {
+            var trimmed = Path.TrimEndingDirectorySeparator(to);
+            if (!File.Exists(trimmed) && !Directory.Exists(trimmed))
+                to = trimmed;
+        }
         CheckOpen(from, false);
         if (string.Equals(from, to, StringComparison.Ordinal)) return;
         if (!Directory.Exists(Path.GetDirectoryName(to))) Fail(VBStandardError.FileNotFound);

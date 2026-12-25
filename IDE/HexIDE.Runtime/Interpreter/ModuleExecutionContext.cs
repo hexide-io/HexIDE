@@ -39,8 +39,9 @@ public class ModuleExecutionContext
             }
 
             // A variable holding an array one of whose elements a running call holds ByRef is locked: `d = e`, and `v = 5` for a
-            // Variant holding the array, raise 10 and leave it as it was (measured, #1455).
-            if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true })
+            // Variant holding the array, raise 10 and leave it as it was (measured, #1455). So does replacing a whole record whose
+            // Variant field holds the array (measured, #8197).
+            if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true } or VbUdt { HoldsLockedVariantArray: true })
                 throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             if (state.DeclaredTypeOf(loc) is { } declared)
                 value = VbNumeric.CoerceOnStore(value, declared, ctx);
@@ -172,7 +173,7 @@ public class ModuleExecutionContext
                 && (value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control);
             value = env.VariantParameters.Contains(name) || variantObjectReturn ? value.AsVariant()
                 : state.DeclaredTypeOf(loc) != null ? value.AsFixedType()
-                : state.IsVariant(loc) ? value.AsVariant()
+                : state.IsVariant(loc) && !env.ReadsAsClass(name) ? value.AsVariant()
                 : state.IsConstant(loc) || state.IsReadOnly(loc) ? value.AsFixedType()
                 : value.AsVariantSubtype();
             // And the NAME the slot was declared with, for a class-typed or Object slot — set and cleared by the same

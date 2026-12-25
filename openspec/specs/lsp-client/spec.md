@@ -1156,6 +1156,7 @@ real sign-out, and may do so before the stop sends anything (#4666).
 #### Scenario: Sign-out with unsaved work
 - **WHEN** Windows asks whether the session may end and a project has unsaved work
 - **THEN** the IDE refuses with a reason naming the project, and shows the save prompt after replying
+- **AND** an edit to the project file's own text, a carried file or a source in a container is unsaved work too
 
 #### Scenario: Another app keeps the session
 - **WHEN** the IDE allowed the query and `WM_ENDSESSION` says the session continues
@@ -2369,6 +2370,11 @@ and release the listener on failure, cancellation or disposal.
 - **GIVEN** a WebSocket entry with `websocketRole` set to `listen`
 - **WHEN** the server opens a WebSocket to its endpoint while the client establishes the transport
 - **THEN** the client exchanges JSON-RPC messages over that incoming connection
+
+#### Scenario: Dialling a server on this computer, with a proxy set
+- **GIVEN** a proxy set for the computer, by a variable or by the system's own setting
+- **WHEN** the client dials a WebSocket endpoint at a loopback address
+- **THEN** it dials the server directly, and one at any other address through the proxy
 
 ### Requirement: A listening WebSocket accepts only a local, non-browser dial
 

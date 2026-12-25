@@ -10,7 +10,7 @@ namespace HexIDE.Runtime.Printing;
 /// Where a running program's printed documents go, when the application supplies a folder (#7107, task 3.5). The IDE's run
 /// engine sets these from its program host, and puts back what it set when it's withdrawn, as it does
 /// <see cref="Interpreter.HostDialogs"/>. They're set inside the runtime alone, so no add-in can point a running program's
-/// documents anywhere. A made EXE, where no engine sets them, refuses to save until it has a folder of its own.
+/// documents anywhere. A made program, where no engine sets them, can't save one until it has a folder of its own (task 3.6c).
 /// </summary>
 internal static class HostPrinting
 {
@@ -26,7 +26,8 @@ internal static class HostPrinting
 /// first <c>EndDoc</c>, and keeps the answer for the rest of the run. A folder saves each document there through
 /// <see cref="FolderPrinterOutput"/> and reports it to the host. No folder, or one that isn't an absolute path, keeps the
 /// refusal, so nothing is ever written relative to the working folder. A host that gave none is named in the refusal: the
-/// IDE gives none only when it refused the folder, and its notice says why (#7107, task 3.6).
+/// IDE gives none only when it refused the folder, and its notice says why (#7107, task 3.6). Either is 482, which a program
+/// can trap: someone who pressed Print has work open that ending the program would lose (#8551).
 /// </summary>
 internal sealed class HostPrinterOutput : IPrinterOutput
 {
@@ -49,7 +50,7 @@ internal sealed class HostPrinterOutput : IPrinterOutput
                 hostGaveNone = host is not null;
         }
         if (output is null && hostGaveNone)
-            throw VbPrinter.Refused("EndDoc (the IDE has no printed-documents folder for this run)");
+            throw VbPrinter.Failed("The document isn't saved: the IDE has no printed-documents folder for this run (#7107).");
         (output ?? (IPrinterOutput)UnimplementedPrinterOutput.Instance).Deliver(title, pages, copies);
     }
 }

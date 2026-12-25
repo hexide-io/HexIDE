@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
@@ -233,6 +234,114 @@ public class PropertyAssignmentTests
 
         err.Should().Be(0);
         value.Should().Be(expected);
+    }
+
+    // #7827, VB6 SP6, native and p-code: 13 and the old value, whatever the property holds and however the control is reached.
+    [AvaloniaTheory]
+    [InlineData("Text1.Left = e", "Text1.Left")]
+    [InlineData("Text1.Top = e", "Text1.Top")]
+    [InlineData("Text1.Width = e", "Text1.Width")]
+    [InlineData("Text1.Height = e", "Text1.Height")]
+    [InlineData("Label1.Left = e", "Label1.Left")]
+    [InlineData("Label1.Height = e", "Label1.Height")]
+    [InlineData("Picture1.Top = e", "Picture1.Top")]
+    [InlineData("Picture1.Width = e", "Picture1.Width")]
+    [InlineData("Timer1.Interval = e", "Timer1.Interval")]
+    [InlineData("o.Left = e", "o.Left")]
+    [InlineData("o.Width = e", "o.Width")]
+    [InlineData("o.Caption = e", "o.Caption")]
+    [InlineData("o.Visible = e", "o.Visible")]
+    [InlineData("o.Enabled = e", "o.Enabled")]
+    [InlineData("o.BackColor = e", "o.BackColor")]
+    [InlineData("o.FontSize = e", "o.FontSize")]
+    [InlineData("Text1.Text = e", "Text1.Text")]
+    [InlineData("Label1.Caption = e", "Label1.Caption")]
+    [InlineData("Label1.Visible = e", "Label1.Visible")]
+    [InlineData("Text1.Enabled = e", "Text1.Enabled")]
+    [InlineData("Label1.BackColor = e", "Label1.BackColor")]
+    [InlineData("Text1.MaxLength = e", "Text1.MaxLength")]
+    [InlineData("Label1.FontSize = e", "Label1.FontSize")]
+    [InlineData("Label1.FontBold = e", "Label1.FontBold")]
+    [InlineData("HScroll1.Value = e", "HScroll1.Value")]
+    [InlineData("Text1.Tag = e", "Text1.Tag")]
+    [InlineData("Text1.SelStart = e", "Text1.SelStart")]
+    [InlineData("Picture1.ScaleMode = e", "Picture1.ScaleMode")]
+    [InlineData("Picture1.CurrentX = e", "Picture1.CurrentX")]
+    [InlineData("Label1.MousePointer = e", "Label1.MousePointer")]
+    [InlineData("Label1.ToolTipText = e", "Label1.ToolTipText")]
+    [InlineData("Text1.TabIndex = e", "Text1.TabIndex")]
+    [InlineData("Text1.TabStop = e", "Text1.TabStop")]
+    [InlineData("Label1.FontName = e", "Label1.FontName")]
+    [InlineData("Label1.Alignment = e", "Label1.Alignment")]
+    [InlineData("Text1.Move e", "Text1.Left")]
+    [InlineData("Text1.Move 200, e", "Text1.Left & Text1.Top")]
+    [InlineData("Text1.Move 200, 300, e", "Text1.Left & Text1.Top & Text1.Width")]
+    [InlineData("Label1.Move e", "Label1.Left")]
+    [InlineData("o.Move e", "o.Left")]
+    [InlineData("CallByName Text1, \"Left\", VbLet, e", "Text1.Left")]
+    [InlineData("Label1 = e", "Label1.Caption")]
+    [InlineData("Text1 = e", "Text1.Text")]
+    public async Task An_Error_value_is_13_and_leaves_the_property_as_it_was(string statement, string read)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var printed = await RunInOracleLocale(ctx, env, $"""
+            Dim e As Variant, o As Object, before As String
+            e = CVErr(5)
+            Set o = Label1
+            before = {read}
+            On Error Resume Next
+            {statement}
+            Debug.Print Err.Number
+            Debug.Print {read} = before
+            """);
+        printed.Should().Equal(new Vb6Value(13L), new Vb6Value(true));
+    }
+
+    // #7827, the same runs: Move checks every argument before it moves anything.
+    [AvaloniaTheory]
+    [InlineData("Text1.Move 200, \"abc\"", 13)]
+    [InlineData("Text1.Move Null", 94)]
+    [InlineData("Text1.Move Null, 300", 94)]
+    [InlineData("Text1.Move 200, Null", 13)]
+    [InlineData("Text1.Move 200, 1E+20", 6)]
+    [InlineData("Text1.Move \"abc\", 300", 13)]
+    [InlineData("Text1.Move 200, 300, Null", 13)]
+    [InlineData("Text1.Move 200, 300, 400, \"abc\"", 13)]
+    [InlineData("Text1.Move 200, 300, 400, 1E+20", 6)]
+    [InlineData("Text1.Move 200, 300, -1", 5)]
+    [InlineData("Label1.Move 200, \"abc\"", 13)]
+    [InlineData("Label1.Move Null", 94)]
+    [InlineData("Label1.Move Null, 300", 94)]
+    [InlineData("Label1.Move 200, Null", 13)]
+    [InlineData("Label1.Move 200, 1E+20", 6)]
+    [InlineData("Label1.Move \"abc\", 300", 13)]
+    [InlineData("Label1.Move 200, 300, Null", 13)]
+    [InlineData("Label1.Move 200, 300, 400, \"abc\"", 13)]
+    [InlineData("Label1.Move 200, 300, 400, 1E+20", 6)]
+    [InlineData("Label1.Move 200, 300, -1", 5)]
+    [InlineData("Picture1.Move 200, \"abc\"", 13)]
+    [InlineData("Picture1.Move Null", 94)]
+    [InlineData("Picture1.Move Null, 300", 94)]
+    [InlineData("Picture1.Move 200, Null", 13)]
+    [InlineData("Picture1.Move 200, 1E+20", 6)]
+    [InlineData("Picture1.Move \"abc\", 300", 13)]
+    [InlineData("Picture1.Move 200, 300, Null", 13)]
+    [InlineData("Picture1.Move 200, 300, 400, \"abc\"", 13)]
+    [InlineData("Picture1.Move 200, 300, 400, 1E+20", 6)]
+    [InlineData("Picture1.Move 200, 300, -1", 5)]
+    public async Task Move_with_an_argument_it_refuses_moves_nothing(string statement, int error)
+    {
+        var place = string.Join(" & \",\" & ", new[] { "Left", "Top", "Width", "Height" }.Select(p => statement[..statement.IndexOf('.')] + "." + p));
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        var printed = await RunInOracleLocale(ctx, env, $"""
+            Dim before As String
+            before = {place}
+            On Error Resume Next
+            {statement}
+            Debug.Print Err.Number
+            Debug.Print {place} = before
+            """);
+        printed.Should().Equal(new Vb6Value((long)error), new Vb6Value(true));
     }
 
     [AvaloniaTheory]
@@ -1607,6 +1716,44 @@ public class PropertyAssignmentTests
         run.Errors.Should().BeEmpty();
         run.Log.Should().Equal("Form1 Initialize", "Form1 Load", "Form1 Resize", "Form1 Activate",
             "Click|1", "first assignment returned", "second assignment returned");
+    }
+
+    // VB6 SP6, native and p-code, 2026-12-23 (#8237): the value it has, the one it's given, and the state it's in.
+    [AvaloniaTheory]
+    [InlineData(0, 1, "", "Click|1")]
+    [InlineData(1, 0, "", "Click|0")]
+    [InlineData(0, 2, "", "Click|2")]
+    [InlineData(2, 1, "", "Click|1")]
+    [InlineData(1, 2, "", "Click|2")]
+    [InlineData(2, 0, "", "Click|0")]
+    [InlineData(0, 0, "", null)]
+    [InlineData(1, 1, "", null)]
+    [InlineData(2, 2, "", null)]
+    [InlineData(0, 1, "Form1.Check1.Enabled = False", "Click|1")]
+    [InlineData(1, 0, "Form1.Check1.Visible = False", "Click|0")]
+    public void Every_change_of_a_CheckBoxs_Value_from_code_raises_one_Click(int from, int to, string state, string? click)
+    {
+        var run = MDIChildRuntimeTests.Run($"""
+            Form1.Show
+            DoEvents
+            Form1.Check1.Value = {from}
+            {state}
+            Debug.Print "from here"
+            Form1.Check1.Value = {to}
+            Debug.Print "returned"
+            DoEvents
+            """, ordinaryForm: true, designerLines: """
+               Begin VB.CheckBox Check1
+                  TabIndex = 0
+               End
+            """, form1Events: """
+            Private Sub Check1_Click()
+                Debug.Print "Click|" & Check1.Value
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Log.SkipWhile(line => line != "from here").Skip(1).Should().Equal(click is null ? ["returned"] : new[] { click, "returned" });
     }
 
     [AvaloniaTheory]

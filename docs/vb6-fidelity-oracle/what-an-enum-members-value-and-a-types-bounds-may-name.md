@@ -537,3 +537,30 @@ before the owning module's own.
 
 **Not measured:** X3 with the Const in a third module; a Type whose bounds name a Public Const of a module listed
 after it.
+
+## A member of an earlier Enum whose own value names a Const (2026-12-24, #8398, `/make`, native and p-code, SP6)
+
+**The question.** `Enum A: First = Base + 1: Second`, with `Const Base = 1024`. What may an Enum after it do with `Second`?
+
+**The probe.** 32 projects. Each logged the values with their `TypeName`, which was Long in every row. Native and p-code agreed on every line.
+
+| After `A`, in the same module | VB6 |
+|---|---|
+| `Enum B: X = A.Second`, then `Y` | 1026, 1027 |
+| `Enum B: X = Second Or 1`; `X = -Second`; `X = &H10 Or (Second And &HFF)` | 1027; -1026; 18 |
+| `Enum B: X = Second`, and in a third Enum `Z = X + 1` | `Z` is 1027 |
+| `Const K = Second + 1`, and `X = K`; `Const K As Long = A.Second` | 1027 and 1027; 1026 |
+| `N(First To Second)` in a Type; `G(Second)` | 1025 To 1026; 0 To 1026 |
+| the same with `Private Enum A`, or all of it in a class | its value |
+| `Base`, and another Const that `X` adds, in another module | their values |
+| another module has a `Second` too, plain or built on a Const | this module's, 1026 |
+| a second Enum here has a `Second` too | "Ambiguous name detected: Second"; `A.Second` and `A2.Second` are each their own |
+| `Enum B: X = Module1.Second` or `Module1.A.Second`, inside Module1 | "Circular dependencies between modules" |
+
+| In another order | VB6 |
+|---|---|
+| `Enum B`, naming `Second`, stands before `A`, whether or not `A` needs a Const | "Constant expression required" |
+| `Const Base` comes after both | "Constant expression required" |
+| two Enums that name each other's members; a member that names the next one; a Const and an Enum that name each other | "Constant expression required" |
+| the same in a circle through two modules | "Circular dependencies between modules" |
+| `Enum B` in another module than `A` | 1026 |

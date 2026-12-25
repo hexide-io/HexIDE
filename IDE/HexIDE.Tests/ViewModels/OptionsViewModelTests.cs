@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using HexIDE.Addins;
+using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Forms.ViewModels.Options;
 using HexIDE.IDE;
@@ -327,6 +328,57 @@ public class OptionsViewModelTests
         sut.OkCommand.Execute(null);
 
         result.Should().BeTrue();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public void OkCommand_StaysOpenAndCommitsNothing_WhenTheShortcutsCannotBeWritten(Type failure)
+    {
+        var writable = false;
+        _keymapService.When(service => service.SaveOverrides(Arg.Any<IReadOnlyDictionary<string, string>>()))
+            .Do(_ => { if (!writable) throw (Exception)Activator.CreateInstance(failure, "The file is in use.")!; });
+        var sut = CreateSut();
+        bool? closed = null;
+        sut.CloseRequested += result => closed = result;
+        Page<EnvironmentGeneralPageViewModel>(sut).PromptForProjectOnStartup = false;
+        Page<EditorFormattingPageViewModel>(sut).TabWidth = 2;
+        var keymap = Page<KeymapPageViewModel>(sut);
+        keymap.SelectedKeymap = "VB6";
+        keymap.ResetAllCommand.Execute(null);
+        _settings.ClearReceivedCalls();
+
+        sut.OkCommand.Execute(null);
+
+        closed.Should().BeNull("the dialog stays open");
+        sut.CurrentPage.Should().BeSameAs(keymap, "the reason is on this page");
+        keymap.Error.Should().Contain("bindings.json").And.Contain("The file is in use.");
+        _settings.ReceivedCalls().Where(call => call.GetMethodInfo().Name is var name && (name.StartsWith("set_") || name == "Save"))
+            .Should().BeEmpty("nothing is committed");
+        _keymapService.DidNotReceive().Apply(Arg.Any<string>());
+
+        // The edits are still there, so OK works once the file can be written.
+        writable = true;
+        sut.OkCommand.Execute(null);
+
+        closed.Should().BeTrue();
+        _settings.Received().TabWidth = 2;
+        _settings.Received().ActiveKeymap = "VB6";
+        _keymapService.Received().Apply("VB6");
+    }
+
+    [AvaloniaFact]
+    public void Customize_OpensNoTranslationEditor_WhenTheShortcutsCannotBeWritten()
+    {
+        _keymapService.When(service => service.SaveOverrides(Arg.Any<IReadOnlyDictionary<string, string>>()))
+            .Do(_ => throw new IOException("The file is in use."));
+        var sut = CreateSut();
+        Page<KeymapPageViewModel>(sut).ResetAllCommand.Execute(null);
+
+        Page<LanguagePageViewModel>(sut).CustomizeCommand.Execute(null);
+
+        _eventBus.DidNotReceive().Publish(Arg.Any<OpenTranslationEditorEvent>());
+        sut.CurrentPage.Should().BeOfType<KeymapPageViewModel>();
     }
 
     // ── Cancel discards ─────────────────────────────────────────

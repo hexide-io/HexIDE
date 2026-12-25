@@ -17,6 +17,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
+using HexIDE.Imaging;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Runtime.BuiltinControls;
@@ -46,7 +47,16 @@ public class VBLoader
         IBasicStandardLibrary? standardLibrary = null,
         VbObject? form = null,
         VBProgram? program = null,
-        VBWindowContext? windowContext = null)
+        VBWindowContext? windowContext = null) =>
+        SpawnComponents(element, executionContext, environment, standardLibrary, form, program, windowContext, PictureLimits.Run);
+
+    internal static Control SpawnComponentsForPreview(FormDefinition element, ModuleExecutionContext executionContext,
+        ExecutionEnvironment environment, IBasicStandardLibrary standardLibrary) =>
+        SpawnComponents(element, executionContext, environment, standardLibrary, null, null, null, PictureLimits.Preview);
+
+    private static Control SpawnComponents(FormDefinition element, ModuleExecutionContext executionContext,
+        ExecutionEnvironment environment, IBasicStandardLibrary? standardLibrary, VbObject? form, VBProgram? program,
+        VBWindowContext? windowContext, long pictureLimit)
     {
         if (windowContext is not null)
         {
@@ -82,7 +92,8 @@ public class VBLoader
         if (rdcoreAdditions)
             VBProps.SetRDCoreAdditions(canvas, true);
         // And the run's picture limit, looser than the designer's, since the person chose to run this code (#5461).
-        VBProps.SetPictureLimit(canvas, HexIDE.Imaging.PictureLimits.Run);
+        // Preview Form uses the designer's limit.
+        VBProps.SetPictureLimit(canvas, pictureLimit);
         // The form's ScaleMode is the unit its controls' positions are read and written in (#933). The .frm holds them
         // in twips whatever it is.
         VBProps.SetScaleMode(canvas, (VBScaleMode)(element.Scale?.Mode ?? (int)VBScaleMode.Twip));
@@ -1300,17 +1311,14 @@ public class VBLoader
             AvaloniaInterop.RuntimeScale.Initialize(picture, component);
             AvaloniaInterop.RuntimeDrawing.Initialize(picture, picture.ChildHost!, component, AvaloniaInterop.DrawingHandles.For(formCanvas));
         }
-        // Where a 3-D bordered TextBox's or ListBox's client area starts, which is where its mouse X and Y count from: 2
-        // pixels in, and at the edge when it is flat or has no border (measured with GetClientRect, #974).
-        if (componentClass is TextBoxComponentClass or ListBoxComponentClass)
-        {
-            var flat = componentClass is ListBoxComponentClass
-                ? component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat
-                : RawNumber(component, "Appearance") == 0;
-            var borderless = componentClass is TextBoxComponentClass && RawNumber(component, "BorderStyle") == 0;
-            if (!flat && !borderless)
-                VBProps.SetClientInset(control, 2);
-        }
+        // Where a control's client area starts, which is where its mouse X and Y count from. A 3-D bordered TextBox's is 2 pixels in, and
+        // a flat or borderless one's at the edge (measured with GetClientRect, #974).
+        var flat = component.GetPropertyOrDefault(VBProperties.AppearanceProperty) == VBAppearance.Flat;
+        if (componentClass is TextBoxComponentClass && !flat && RawNumber(component, "BorderStyle") != 0)
+            VBProps.SetClientInset(control, 2);
+        // A flat list's is 1 pixel in, a 3-D one's 2, and a 3-D FileListBox's 3 (measured with the mouse, #8228). A DriveListBox has no mouse events.
+        if (componentClass is ListBoxComponentClass or DirListBoxComponentClass or FileListBoxComponentClass)
+            VBProps.SetClientInset(control, flat ? 1 : componentClass is FileListBoxComponentClass ? 3 : 2);
 
         if (!componentClass.TryGetChildHost(control, out var childHost))
         {
@@ -1751,7 +1759,7 @@ public class VBLoader
 
     private static Task RunForm(FormDefinition element, CancellationToken token, out VBFormRuntime window,
         Debugging.IDebugGate? debugController, bool win64OnlySetOnWindows, OSPlatform? host, string? commandLine,
-        bool compileOnDemand = false)
+        bool compileOnDemand = false, Action<VBProgram>? prepared = null)
     {
         var shown = window = DesktopWindow(element);
         VBProgram program;
@@ -1769,6 +1777,7 @@ public class VBLoader
         // A made program's own command line, in place of the project's Command32 (#6391). Set before the form's Initialize.
         if (commandLine is not null)
             program.Interpreter.BuiltIns.CommandLine = commandLine;
+        prepared?.Invoke(program);
 
         // The run lasts until the program ends, not until this window closes: the startup form can unload and leave
         // another form running (measured, #822).
@@ -1794,8 +1803,9 @@ public class VBLoader
             compileOnDemand: false);
 
     internal static Task RunMadeProgram(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
-        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms) =>
-        RunMadeProgramCore(project, token, out startupWindow, debugController, commandLine, waitForForms, compileOnDemand: false);
+        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms, Action<VBProgram>? prepared = null) =>
+        RunMadeProgramCore(project, token, out startupWindow, debugController, commandLine, waitForForms, compileOnDemand: false,
+            prepared);
 
     /// <summary>
     /// Start with Compile On Demand enabled. The corpus smoke worker is the only caller.
@@ -1805,7 +1815,8 @@ public class VBLoader
             compileOnDemand: true);
 
     private static Task RunMadeProgramCore(ProjectDefinition project, CancellationToken token, out VBFormRuntime? startupWindow,
-        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms, bool compileOnDemand)
+        Debugging.IDebugGate? debugController, string? commandLine, bool waitForForms, bool compileOnDemand,
+        Action<VBProgram>? prepared = null)
     {
         var form = project.StartsAtSubMain ? null
             : project.StartupForm ?? throw new VBCompileErrorException(BasicInterpreter.NoStartupObject);
@@ -1813,7 +1824,7 @@ public class VBLoader
         {
             startupWindow = null;
             var run = RunForm(form, token, out var window, debugController, win64OnlySetOnWindows: false, host: null,
-                commandLine, compileOnDemand);
+                commandLine, compileOnDemand, prepared);
             startupWindow = window;
             return run;
         }
@@ -1829,6 +1840,7 @@ public class VBLoader
                 : VBProgram.ForStartupChild(project, form, context, debugController, compileOnDemand: compileOnDemand);
             if (commandLine is not null)
                 program.Interpreter.BuiltIns.CommandLine = commandLine;
+            prepared?.Invoke(program);
             if (form is null)
                 program.Interpreter.FindStartupSubMain();
             return RunThenClose(RunProgramEntry(program, token, waitForForms), owner);

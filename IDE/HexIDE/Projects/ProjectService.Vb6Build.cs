@@ -283,7 +283,7 @@ public partial class ProjectService : IVb6BuildSources
         var line = $"ExeName32=\"{Path.GetFileName(program)}\"\r\n";
         text = ProgramLines.Replace(text, "");
         // In the top section, before the first named one.
-        var section = Regex.Match(text, @"^\[", RegexOptions.Multiline);
+        var section = Regex.Match(text, @"^[\t ]*\[", RegexOptions.Multiline);
         return section.Success ? text.Insert(section.Index, line) : text + (text.EndsWith('\n') ? "" : "\r\n") + line;
     }
 }

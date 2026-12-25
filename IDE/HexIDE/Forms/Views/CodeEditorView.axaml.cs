@@ -14,6 +14,7 @@ using Avalonia.Labs.Input;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
@@ -128,9 +129,12 @@ public partial class CodeEditorView : UserControl
     private readonly CodeEditorView? _splitOwner;
     private CodeEditorView? _secondPane;
     private CodeEditorView? _activePane;
-    // Only the focused pane exchanges navigation with the shared view model.
-    private bool IsActivePane => (_splitOwner ?? this)._activePane is null ||
-                                 ReferenceEquals((_splitOwner ?? this)._activePane, this);
+    // Only the focused pane exchanges navigation with the shared view model, and only while it's on the screen. As a run lays the
+    // panes out again, Dock shows extra views of the code for a moment. They stay on the document, where their carets go on moving
+    // with the text, and what they wrote back sent the caret of the view being typed in to where it was as the run started (#8517).
+    private bool IsActivePane => this.IsAttachedToVisualTree()
+                                 && ((_splitOwner ?? this)._activePane is null ||
+                                     ReferenceEquals((_splitOwner ?? this)._activePane, this));
 
     /// <summary>
     /// The text area navigation moves: the pane that last had focus, or the only one. Whatever gives this window keyboard
@@ -262,6 +266,37 @@ public partial class CodeEditorView : UserControl
 
         TextEditor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
         TextEditor.TextArea.SelectionChanged += (_, _) => ResetSelectionChain();
+        TextEditor.TextArea.SelectionChanged += (_, _) => ClearACollapsedSelection();
+    }
+
+    /// <summary>
+    /// Makes a selection with nothing left in it no selection at all (#8301). Redoing a deletion leaves one: the text goes
+    /// and the selection stays, because AvaloniaEdit keeps the columns it was made with. It then asks what of the selection
+    /// may be replaced, is told nothing, and drops whatever is typed or pasted, and a Backspace or Delete with it.
+    /// </summary>
+    private void ClearACollapsedSelection()
+    {
+        var area = TextEditor.TextArea;
+        if (area.Selection is not RectangleSelection and { IsEmpty: false, Length: 0 })
+            area.ClearSelection();
+    }
+
+    /// <summary>
+    /// Puts the caret after the file's header when all that's selected is the header, or its end (#8301). Select All does
+    /// that in a module with no code. The header stays, and what's typed or pasted goes in after it, as it does when there's
+    /// code to select as well.
+    /// </summary>
+    private void StepPastASelectedHeader()
+    {
+        if (DataContext is not CodeEditorViewModel vm || EditedSpan() is not var (offset, length) || length == 0)
+            return;
+        var end = offset + length;
+        // The header is the one region that hangs from nothing above it.
+        if (!vm.ReadOnlyRegionsNow.Any(region => region.Anchor is null && region.Start <= offset && region.End == end)
+            || !TextEditor.TextArea.ReadOnlySectionProvider.CanInsert(end))
+            return;
+        TextEditor.TextArea.ClearSelection();
+        TextEditor.CaretOffset = end;
     }
 
     private static void OnNavigationComboKeyDown(object? sender, KeyEventArgs e)
@@ -301,12 +336,19 @@ public partial class CodeEditorView : UserControl
         var caret = passive.CaretOffset;
         var selection = passive.TextArea.Selection;
         int? destination = null;
+        // This copy of its selection is moved along by hand, so its box has to be let go by hand too (#8598).
+        void Changing(object? sender, DocumentChangeEventArgs change)
+        {
+            if (selection is RectangleSelection box && MeetsAClosedFold(passive.TextArea, box, change))
+                selection = Selection.Create(passive.TextArea, caret, caret);
+        }
         void Changed(object? sender, DocumentChangeEventArgs change)
         {
             caret = change.GetNewOffset(caret);
             selection = selection.UpdateOnDocumentChange(change);
             destination = change.Offset + change.InsertionLength;
         }
+        document.Changing += Changing;
         document.Changed += Changed;
         try
         {
@@ -315,6 +357,7 @@ public partial class CodeEditorView : UserControl
         }
         finally
         {
+            document.Changing -= Changing;
             document.Changed -= Changed;
             passive.CaretOffset = caret;
             passive.TextArea.Selection = selection;
@@ -521,6 +564,7 @@ public partial class CodeEditorView : UserControl
             _watchedDocument.Changing += OnDocumentChangingForResetPrompt;
             _watchedDocument.UpdateStarted += OnDocumentUpdateStartedForFolding;
             _watchedDocument.Changing += OnDocumentChangingForFolding;
+            _watchedDocument.Changing += OnDocumentChangingForBox;
 
             codeLenses = new CodeLensDisplay(TextEditor, CodeLensLayer, vm.CreateCodeLensSession(),
                 command => vm.RunCodeLensAsync(command).ListenErrors());
@@ -868,6 +912,7 @@ public partial class CodeEditorView : UserControl
                 _watchedDocument.Changing -= OnDocumentChangingForResetPrompt;
                 _watchedDocument.UpdateStarted -= OnDocumentUpdateStartedForFolding;
                 _watchedDocument.Changing -= OnDocumentChangingForFolding;
+                _watchedDocument.Changing -= OnDocumentChangingForBox;
                 _watchedDocument = null;
             }
             vm.LanguageServerStateChanged -= OnLanguageServerStateChanged;
@@ -1905,6 +1950,8 @@ public partial class CodeEditorView : UserControl
             _completionWindow?.Close();
             return;
         }
+        if (e.Text is { Length: > 0 })
+            StepPastASelectedHeader();
         if (e.Text is { Length: > 0 } && DataContext is CodeEditorViewModel owner
             && EditedSpan() is { } span && !ClipboardEditWouldWrite(paste: true)
             && owner.RefusesTyping(span.Offset, span.Length))
@@ -1926,19 +1973,14 @@ public partial class CodeEditorView : UserControl
 
     /// <summary>
     /// Writes <paramref name="text"/> over a box selection as the editor's own typing does, on each of its lines, with
-    /// any folded section on those lines opened for the write and folded again after it. AvaloniaEdit's box replacement
+    /// any folded section on those lines or below opened for the write and folded again after it. AvaloniaEdit's box replacement
     /// rebuilds the box as each line changes, which loops for ever in the text view's height tree when a folded section
     /// starts on the box's lines, as a member's Attribute run folded under its declaration does (#1040 review).
     /// </summary>
     internal static void WriteOverBox(TextArea area, RectangleSelection box, string text)
     {
-        var document = area.Document;
-        var span = box.SurroundingSegment;
-        var (first, last) = (document.GetLineByOffset(span.Offset), document.GetLineByOffset(span.EndOffset));
         var folds = area.TextView.GetService(typeof(FoldingManager)) as FoldingManager;
-        var opened = folds?.AllFoldings
-            .Where(f => f.IsFolded && f.StartOffset <= last.EndOffset && f.EndOffset >= first.Offset)
-            .ToList() ?? [];
+        var opened = ClosedFoldsFrom(area, box).ToList();
         foreach (var fold in opened)
             fold.IsFolded = false;
         try
@@ -1951,6 +1993,79 @@ public partial class CodeEditorView : UserControl
             var kept = folds?.AllFoldings.ToHashSet();
             foreach (var fold in opened.Where(f => kept?.Contains(f) == true))
                 fold.IsFolded = true;
+        }
+    }
+
+    private static IEnumerable<FoldingSection> ClosedFolds(TextArea area) =>
+        (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.Where(f => f.IsFolded) ?? [];
+
+    // The closed folds under a box and below it, for a write by the box itself: that moves the text below, and while the box is
+    // rebuilt a fold there still has its old place, which threw (#8598).
+    private static IEnumerable<FoldingSection> ClosedFoldsFrom(TextArea area, RectangleSelection box)
+    {
+        var first = area.Document.GetLineByOffset(box.SurroundingSegment.Offset).Offset;
+        return ClosedFolds(area).Where(f => f.EndOffset >= first);
+    }
+
+    // There's a closed fold on the box's lines, or one where the change takes the box. Text removed up to the box's lines joins
+    // them: a reload replaces everything, and so moves any box onto the folded header. And the box is rebuilt before the folds
+    // have moved with the text, so those it passes on the way count as well.
+    private static bool MeetsAClosedFold(TextArea area, RectangleSelection box, DocumentChangeEventArgs change)
+    {
+        var (document, span) = (area.Document, box.SurroundingSegment);
+        var (from, to) = (document.GetLineByOffset(span.Offset).Offset, document.GetLineByOffset(span.EndOffset).EndOffset);
+        var removedTo = change.Offset + change.RemovalLength;
+        if (change.Offset <= to)
+        {
+            if (removedTo >= from) (from, to) = (Math.Min(from, change.Offset), Math.Max(to, removedTo));
+            var moved = change.InsertionLength - change.RemovalLength;
+            (from, to) = (from + Math.Min(moved, 0), to + Math.Max(moved, 0));
+        }
+        var first = document.GetLineByOffset(Math.Max(from, 0)).Offset;
+        var last = document.GetLineByOffset(Math.Min(to, document.TextLength)).EndOffset;
+        return ClosedFolds(area).Any(f => f.StartOffset <= last && f.EndOffset >= first);
+    }
+
+    /// <summary>
+    /// Leaves only the caret of a box selection that meets a closed fold, before the text changes under it (#8598).
+    /// AvaloniaEdit rebuilds a box after every change, and there that loops for ever or throws, whoever made the change: undo,
+    /// the other half of a split window, a new header or a reload. The box's own writing never gets here with a fold closed,
+    /// because <see cref="WriteOverBox"/> and <see cref="WithTheFoldsUnderItsBoxOpen"/> open them first.
+    /// </summary>
+    private void OnDocumentChangingForBox(object? sender, DocumentChangeEventArgs change)
+    {
+        if (TextEditor.TextArea is { Selection: RectangleSelection box } area && MeetsAClosedFold(area, box, change))
+            area.ClearSelection();
+    }
+
+    /// <summary>
+    /// Runs an indent of the lines under a box selection with the closed folds there open, and closes them after it. The box
+    /// stays, for the next Tab, over the lines that show: AvaloniaEdit rebuilt it with the folded ones in it.
+    /// </summary>
+    internal static void WithTheFoldsUnderItsBoxOpen(TextArea area, Action indent)
+    {
+        var opened = area.Selection is RectangleSelection box ? ClosedFoldsFrom(area, box).ToList() : [];
+        foreach (var fold in opened)
+            fold.IsFolded = false;
+        try
+        {
+            indent();
+        }
+        finally
+        {
+            if (opened.Count > 0)
+            {
+                var kept = (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.ToHashSet();
+                foreach (var fold in opened.Where(f => kept?.Contains(f) == true))
+                    fold.IsFolded = true;
+                if (area.Selection is RectangleSelection after)
+                {
+                    var shown = after.StartSelectionOrSetEndpoint(after.StartPosition, after.EndPosition);
+                    // Equal to the one it replaces, by its corners, so setting it alone would change nothing.
+                    area.ClearSelection();
+                    area.Selection = shown;
+                }
+            }
         }
     }
 
@@ -2066,6 +2181,8 @@ public partial class CodeEditorView : UserControl
     /// </remarks>
     private void AskBeforeClipboardEdit(bool paste)
     {
+        if (paste)
+            StepPastASelectedHeader();
         ArmTypedEdit();
         if (!ClipboardEditWouldWrite(paste))
             return;
@@ -2226,6 +2343,8 @@ public partial class CodeEditorView : UserControl
         }
         _languageFeatures?.OnKeyDown(sender, e);
         if (e.Handled) return;
+        if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None)
+            StepPastASelectedHeader();
         if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None
             && DataContext is CodeEditorViewModel owner && owner.SupportsOnTypeFormatting("\n"))
         {
@@ -2702,9 +2821,14 @@ public partial class CodeEditorView : UserControl
             var line = area.Document.GetLineByOffset(offset);
             (offset, length) = (line.Offset, line.TotalLength);
         }
-        var widened = vm.ReadOnlySections.WidenDeletion(offset, length);
-        if (widened.Length != length)
-            area.Selection = Selection.Create(area, widened.Offset, widened.Offset + widened.Length);
+        var (start, taken) = vm.ReadOnlySections.WidenDeletion(offset, length);
+        var end = start + taken;
+        // A selection that starts in protected text, as Ctrl+A's does in the header, would leave the caret in front of that text,
+        // where nothing typed goes in. So it starts where the deletion does (#8291).
+        if (vm.ReadOnlySections.GetDeletableSegments(new SimpleSegment(start, taken)).FirstOrDefault() is { } first)
+            start = first.Offset;
+        if (start != offset || taken != length)
+            area.Selection = Selection.Create(area, start, end);
     }
 
     /// <summary>

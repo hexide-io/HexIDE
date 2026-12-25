@@ -141,6 +141,9 @@
              "Avalonia.Controls.Shapes.Path", on every button. Its tooltip is the name a person sees. (#526) -->
         <Style Selector="chrome|Bevel.toolbar :is(Button)">
             <Setter Property="AutomationProperties.Name" Value="{Binding $self.(ToolTip.Tip)}" />
+            <!-- Cut, Undo and the rest act on whatever has the focus, so a button that took it would have nothing to act on.
+                 VB6's toolbars never take it either. (#8293) -->
+            <Setter Property="Focusable" Value="False" />
         </Style>
     </UserControl.Styles>
     <Panel HorizontalAlignment="Left" VerticalAlignment="Top">

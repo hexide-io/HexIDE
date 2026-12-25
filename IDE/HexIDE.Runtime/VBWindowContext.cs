@@ -593,6 +593,49 @@ public class VBWindowContext : IModuleExecutionRoot
         return true;
     }
 
+    /// <summary>Whether this form has the code VB6 runs when the system ends the program: QueryUnload, which may refuse, or Unload.</summary>
+    internal bool HasSystemEndCode(bool unloadToo) =>
+        Handles(FormEventName("QueryUnload")) || unloadToo && Handles(FormEventName("Unload"));
+
+    /// <summary>
+    /// The system is ending the program: raise QueryUnload with UnloadMode 2 (vbAppWindows), and say whether the form refuses.
+    /// A form already deciding whether to unload keeps the program too.
+    /// </summary>
+    internal async Task<bool> RefusesSystemEnd()
+    {
+        if (instance is not { FormLoaded: true } form)
+            return false;
+        if (unloading)
+            return true;
+        var refused = false;
+        unloading = true;
+        try
+        {
+            await Dispatch(async () => refused = await Cancelled(form, FormEventName("QueryUnload"), 2));
+        }
+        finally
+        {
+            unloading = false;
+        }
+        return refused;
+    }
+
+    /// <summary>The system is ending the program and no form refused: raise Unload, whose Cancel VB6 ignores there (measured).</summary>
+    internal async Task RaiseUnloadAtSystemEnd()
+    {
+        if (instance is not { FormLoaded: true } form || unloading)
+            return;
+        unloading = true;
+        try
+        {
+            await Dispatch(async () => await Cancelled(form, FormEventName("Unload"), null));
+        }
+        finally
+        {
+            unloading = false;
+        }
+    }
+
     private async Task UnloadMdiChildren(MdiWorkspace workspace, VBProgram program)
     {
         workspace.CheckChildUnload();
@@ -836,7 +879,7 @@ public class VBWindowContext : IModuleExecutionRoot
                 var line = procedure.Declaration?.Start.Line ?? 1;
                 var error = new VBCompileErrorException(
                     "Procedure declaration does not match description of event or procedure having the same name") { Line = line };
-                HexIDE.IDE.ErrorLocation.Note(error, module.Name, line);
+                ErrorPlace.Note(error, module.Name, line, procedure.ContextName);
                 Log.Error("Event procedure {Procedure} in {Module}, line {Line}: {Message}", procedure.Name, module.Name, line, error.Message);
                 throw error;
             }
@@ -1047,7 +1090,7 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     /// <inheritdoc/>
-    public bool Handles(string name) => interpreter is not null && EnsureInstance().FindEventHandler(name) is not null;
+    public bool Handles(string name) => interpreter is not null && EnsureInstance().HandlesEvent(name);
 
     /// <inheritdoc/>
     public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null)
@@ -1091,7 +1134,7 @@ public class VBWindowContext : IModuleExecutionRoot
         if (interpreter is null)
             return;
         var form = EnsureInstance();
-        if (onDispatch is null && form.FindEventHandler(name) is null)
+        if (onDispatch is null && !form.HandlesEvent(name))
             return;
         var unloads = form.FormUnloads;
         // The event is the form's: its own procedure of that name, run on its instance (#822). A context that was never
@@ -1151,6 +1194,18 @@ public class VBWindowContext : IModuleExecutionRoot
     }
 
     internal Task DispatchInput(Func<Task> work) => Dispatch(work);
+
+    internal Action<NotImplementedException>? PreviewDrawingRefusal { get; set; }
+
+    internal void ReportDrawingRefusal(NotImplementedException refusal)
+    {
+        if (Events.IsClosed)
+            return;
+        if (PreviewDrawingRefusal is { } report)
+            report(refusal);
+        else
+            Report(() => Task.FromException(refusal)).ListenErrors();
+    }
 
     // How a piece of a dispatch ended: it finished; it stopped on a run-time or compile error, which was reported and
     // leaves the run going (D22, D23); or the run is over, after a fault, a cancellation, or the debugger's Stop.

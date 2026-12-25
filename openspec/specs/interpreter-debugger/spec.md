@@ -161,6 +161,13 @@ Break mode is entered from a breakpoint, a step, an explicit pause, or a `Stop` 
 - **THEN** the program suspends at the next executed statement and enters break mode
 - **AND** between events it enters break mode immediately with no current statement
 
+#### Scenario: Ctrl+Break during a loop without DoEvents
+- **GIVEN** on Windows, a program is in a loop that never calls `DoEvents`, with or without a statement in it
+- **WHEN** Ctrl+Break is held down while one of HexIDE's windows is in front
+- **THEN** the program pauses in the loop, once for each press
+- **AND** what was typed during the loop SHALL go to the program's form before the IDE comes forward
+- **AND** asking for the key SHALL NOT let any event of the program run
+
 #### Scenario: Breaking while a handler waits for a modal form
 - **WHEN** Pause is requested while a handler waits in `Show vbModal` with no other code running
 - **THEN** the modal loop SHALL wake and enter break mode with reason Pause on the waiting Show line
@@ -484,10 +491,20 @@ Watches persist an expression across breaks, so the developer does not re-type i
 #### Scenario: Adding a watch from declarations
 - **WHEN** the active code window's caret is in the module's declarations
 - **THEN** Add Watch SHALL default to that module and `(All Procedures)` ([measured context](../../../docs/vb6-fidelity-oracle/a-watch-and-its-context.md), #4354)
-- **AND** with the caret inside a procedure, or no active code window, a paused program SHALL give the paused frame's `Module.Procedure` whole, which is unmeasured and retains the earlier choice
+- **AND** with no active code window, a paused program SHALL give the paused frame's `Module.Procedure` whole, which is unmeasured and retains the earlier choice
 - **AND** otherwise the unmeasured fallback SHALL choose the active module, then the project's first code module, with `(All Procedures)`
 - **AND** existing bare `(All Procedures)` watch contexts SHALL retain their existing behaviour
 - **AND** an external session's watch dialog SHALL stay expression-only, showing the selected frame's context as fixed text
+
+#### Scenario: Adding a watch from inside a procedure
+- **WHEN** the active code window's caret is in a procedure, from its header to its End line
+- **THEN** Add Watch and Quick Watch SHALL default to that module and procedure, whether nothing runs or the program is paused in another ([measured](../../../docs/vb6-fidelity-oracle/a-watch-and-its-context.md#where-add-watch-and-quick-watch-start-by-the-caret-2026-12-24-8397-ide-sp6), #8397)
+- **AND** in a property they SHALL default to the accessor with the caret, such as `X(Get)`
+- **AND** Edit Watch SHALL keep the watch's own context
+
+#### Scenario: Reading a value in the Watches window
+- **WHEN** the Watches window shows a watch
+- **THEN** Expression and Value SHALL share the width that Type and Context leave, so that a sentence such as `<Expression not defined in context>` can be read (#8397)
 
 #### Scenario: Localizing a watch context
 - **WHEN** the IDE language changes

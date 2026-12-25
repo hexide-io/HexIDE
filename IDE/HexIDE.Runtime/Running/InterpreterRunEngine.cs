@@ -49,7 +49,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     {
         this.services = services;
         programHost = services.Host;
-        this.debugController = debugController ?? new DebugController();
+        this.debugController = debugController ?? new DebugController { BreakKeyDown = OperatingSystem.IsWindows() ? BreakKey.IsDown : null };
         Program = new InterpreterRunningProgram();
         // A running program's CommonDialog shows the IDE's own dialogs (#1084), whichever window the form runs in.
         HostDialogs.File = fileDialog = programHost.FileDialog;
@@ -107,7 +107,19 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         try
         {
             preview = FormComponentClass.Instance.InstantiateWindow(root, VBLoader.HasMenuBar(form));
-            preview.Content = VBLoader.SpawnComponents(form, preview.Context.ExecutionContext,
+            var shownPreview = preview;
+            var refusals = new System.Collections.Generic.HashSet<NotImplementedException>();
+            preview.Context.PreviewDrawingRefusal = refusal =>
+            {
+                if (!refusals.Add(refusal))
+                    return;
+                // A single paint can find several pictures. Let each dialog close before showing the next.
+                var events = shownPreview.Context.Events;
+                using var posted = events.Posting();
+                events.Raise(nameof(IProgramHost.PreviewDrawingRefused), () => shownPreview.IsVisible
+                    ? programHost.PreviewDrawingRefused(refusal.Message) : Task.CompletedTask);
+            };
+            preview.Content = VBLoader.SpawnComponentsForPreview(form, preview.Context.ExecutionContext,
                 preview.Context.RootEnv, new StandaloneStandardLib(preview, UntitledBoxTitle(form)));
             if (services.Dialogs.Owner is Window owner)
                 preview.Show(owner);
@@ -126,7 +138,11 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         }
         var shown = preview;
         previews.Add(shown);
-        shown.Closed += (_, _) => previews.Remove(shown);
+        shown.Closed += (_, _) =>
+        {
+            shown.Context.Events.Close();
+            previews.Remove(shown);
+        };
         return null;
     }
 

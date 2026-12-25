@@ -1,18 +1,21 @@
 # Recovering unsaved work after a crash
 
-While HexIDE runs, it keeps a private copy of everything you haven't saved. If the IDE ends without you deciding
+While HexIDE runs, it keeps a private copy of the project work you haven't saved. If the IDE ends without you deciding
 what happens to that work, the next start offers it back. That covers a crash, the process being killed, the machine
 losing power, and a terminate signal. VB6 had nothing like this; it is a HexIDE addition.
 
 ## What is kept
 
-Every document with unsaved changes, whether or not it has a file yet:
+Every form, module and project file with unsaved changes, whether or not it has a file yet:
 
 - forms, modules, classes, UserControls and property pages, as the save would write them;
 - a form's binary companion (`.frx`), so its pictures and icons come back too;
 - the project file's own text, so a document you added and never saved is still part of the project;
 - pending text typed in a VB6 `.vbp` tab, separately from the project model;
 - typing in a code window you closed without saving, and controls the designer holds but hasn't committed.
+
+**Not kept yet:** unsaved text in a file the project only carries, such as a README, or in a twinBASIC source
+([#8296](https://github.com/hexide-io/HexIDE/issues/8296)). Save those yourself.
 
 The copy is taken every five seconds, and written only when it has changed, so an idle IDE doesn't touch the disk.
 It is kept as UTF-8 whatever the document's code page, since a backup must not refuse a character. The code page is

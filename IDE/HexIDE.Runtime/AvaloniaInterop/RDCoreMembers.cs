@@ -83,6 +83,9 @@ internal static class RDCoreMembers
         SetOpacity(control, opacity);
     }
 
+    /// <summary>Whether <paramref name="member"/> is one of these on this control, in this run.</summary>
+    internal static bool Has(Control control, string member) => Applies(control, member);
+
     private static bool Applies(Control control, string member) =>
         control is (VBImage or VBLabel or VBPictureBox) && VBProps.GetRDCoreAdditions(control)
             && member.Equals(Opacity, StringComparison.OrdinalIgnoreCase);

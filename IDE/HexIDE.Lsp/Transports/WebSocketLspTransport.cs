@@ -113,6 +113,8 @@ public sealed class WebSocketLspTransport : ILspTransport
             return await AcceptAsync(uri, formatter, cancellationToken);
 
         var socket = new ClientWebSocket();
+        // A server on this computer is dialled directly: a proxy looks for the address on its own computer.
+        if (uri.IsLoopback) socket.Options.Proxy = null;
         try
         {
             _logger.LogInformation("Connecting to VB LSP server over WebSocket: {Uri}", _shown);

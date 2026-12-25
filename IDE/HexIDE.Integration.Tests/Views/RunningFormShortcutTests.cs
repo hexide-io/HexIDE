@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Labs.Input;
+using Avalonia.Threading;
 using HexIDE.Automation;
 using HexIDE.Integration.Tests.Automation;
 using HexIDE.Runtime;
@@ -46,11 +47,78 @@ public class RunningFormShortcutTests
             reply.Mechanism.Should().Be("window-input");
             var paused = debug.OnStatementAsync(1, "Form1", null);
             debug.State.Should().Be(DebugState.Paused);
+            Dispatcher.UIThread.RunJobs();
             activation.Requests.Should().Be(1);
             debug.Continue();
             await paused;
         }
         finally { debug.Stop(); form.Close(); ide.Close(); Static.MainView = previous; }
+    }
+
+    // The key's message can't arrive during a loop with no DoEvents, and nor can what was typed before it (#8263).
+    [AvaloniaFact]
+    public async Task What_was_typed_during_a_loop_goes_to_the_form_before_the_ide_comes_forward()
+    {
+        await using var owned = new RealComposition();
+        var root = owned.Composition.Root;
+        var debug = (DebugController)owned.Engine.Debugger;
+        var order = new List<string>();
+        root.PauseFocusRequested += () => order.Add("the IDE comes forward");
+        debug.Reset();
+        debug.TimeSliceMs = -1;
+        debug.BreakKeyDown = () => true;
+        try
+        {
+            Dispatcher.UIThread.Post(() => order.Add("a key"), DispatcherPriority.Input);
+            var paused = debug.OnStatementAsync(1, "Form1", null);
+
+            debug.State.Should().Be(DebugState.Paused);
+            debug.CurrentStop!.Value.Reason.Should().Be(StopReason.Pause);
+            Dispatcher.UIThread.RunJobs();
+            order.Should().Equal("a key", "the IDE comes forward");
+            debug.Continue();
+            await paused;
+        }
+        finally { debug.Stop(); }
+    }
+
+    // #8308: with the reset prompt open over the IDE, a break brought the IDE's window in front of it. That window can't take
+    // the keyboard while the prompt holds it, and the prompt had lost it.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_break_under_a_box_brings_the_box_forward(bool boxIsTheIdes)
+    {
+        await using var owned = new RealComposition();
+        _ = owned.Composition.Root;
+        var previous = Static.MainView;
+        var activation = new IdeActivationProbe();
+        var ide = ToolbarAutomationNameTests.ShowMainView(activation.Window);
+        Static.MainView = (MainView)ide.Content!;
+        Static.MainView.DataContext = owned.Composition.Root;
+        var floating = new Window();
+        var box = new Window();
+        var debug = (IDebugGate)owned.Engine.Debugger;
+        try
+        {
+            floating.Show();
+            _ = box.ShowDialog(boxIsTheIdes ? ide : floating);
+            Dispatcher.UIThread.RunJobs();
+            // As the prompt does to every window under it.
+            ide.IsEnabled = false;
+            WindowActivationTests.Active(box, false);
+            debug.Reset();
+            debug.Pause();
+            var paused = debug.OnStatementAsync(1, "Form1", null);
+            debug.State.Should().Be(DebugState.Paused);
+            Dispatcher.UIThread.RunJobs();
+
+            activation.Requests.Should().Be(0);
+            box.IsActive.Should().Be(boxIsTheIdes, "a box over a floating window isn't the IDE's to bring forward");
+            debug.Continue();
+            await paused;
+        }
+        finally { debug.Stop(); box.Close(); floating.Close(); ide.Close(); Static.MainView = previous; }
     }
 
     [AvaloniaTheory]

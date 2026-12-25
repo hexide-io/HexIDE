@@ -15,9 +15,16 @@ namespace HexIDE.Integration.Tests.Automation;
 
 public class WindowActivationTests
 {
-    private static void Active(Window window, bool active) => typeof(WindowBase)
+    internal static void Active(Window window, bool active) => typeof(WindowBase)
         .GetMethod(active ? "HandleActivated" : "HandleDeactivated", BindingFlags.Instance | BindingFlags.NonPublic)!
         .Invoke(window, null);
+
+    /// <summary>Another window comes to the front. Windows tells this one that the keyboard has gone, which headless leaves out.</summary>
+    internal static void Leave(Window window)
+    {
+        Active(window, false);
+        typeof(TopLevel).GetMethod("PlatformImpl_LostFocus", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
+    }
 
     private sealed class Scene : IDisposable
     {

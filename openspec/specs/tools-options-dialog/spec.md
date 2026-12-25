@@ -38,6 +38,11 @@ be back where they started.
 - **WHEN** the developer changes settings across categories and confirms
 - **THEN** all the changes take effect together
 
+#### Scenario: Confirming when the shortcuts can't be written
+- **WHEN** the developer confirms with a changed shortcut, and the file that keeps shortcuts can't be written
+- **THEN** the dialog stays open on the Keymap page and says why, with every edit still in it
+- **AND** none of the changes has been committed
+
 #### Scenario: Cancelling
 - **WHEN** the developer changes settings and cancels
 - **THEN** none of them take effect, including any that were previewed live
