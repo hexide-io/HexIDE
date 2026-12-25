@@ -809,6 +809,7 @@ added afterwards.
 - [A variable written with its module's name, passed ByRef (2026-12-23, #7920, `/make`, native and p-code, SP6)](another-modules-public-names-bare.md#a-variable-written-with-its-modules-name-passed-byref-2026-12-23-7920-make-native-and-p-code-sp6)
 - [A bare name that a library constant has too (2026-12-23, #7925, `/make`, native and p-code, SP6)](another-modules-public-names-bare.md#a-bare-name-that-a-library-constant-has-too-2026-12-23-7925-make-native-and-p-code-sp6)
 - [A control's position at run time (2026-10-14, #933)](a-controls-position-at-run-time.md#a-controls-position-at-run-time-2026-10-14-933)
+- [A list's Height fits whole rows as soon as it's assigned (2026-12-25, #7864, `/make`, native and p-code, SP6)](a-lists-height-fits-whole-rows.md#a-lists-height-fits-whole-rows-as-soon-as-its-assigned-2026-12-25-7864-make-native-and-p-code-sp6)
 - [Mouse events (2026-10-14, #974)](mouse-events.md#mouse-events-2026-10-14-974)
 - [Mouse events: a transparent Label takes the pointer across its whole rectangle (2026-11-19, #4966, SP6)](mouse-events.md#a-transparent-label-takes-the-pointer-across-its-whole-rectangle-2026-11-19-4966-sp6)
 - [A click with real input: where Click and DblClick fall (2026-10-22, #1364)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-click-with-real-input-where-click-and-dblclick-fall-2026-10-22-1364)
