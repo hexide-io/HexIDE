@@ -2185,6 +2185,20 @@ public partial class ProjectService : IProjectService
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
         RecordRead(path, sourceBytes);
+        // A designer the reader refuses leaves the member as it was. Its code taken alone would hold the whole new file.
+        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        FormDefinition? fresh = null;
+        if (designer)
+        {
+            var errorSink = new DeserializeErrorSink(localization);
+            var reader = FormFormatOf(module.Owner);
+            var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
+            if (companion is { } readCompanion)
+                RecordRead(readCompanion.Path, readCompanion.Bytes);
+            fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
+            if (fresh is null && module.FormPart is not null)
+                return false;
+        }
         // Decided again with the new text, and kept until the next read (#7797).
         if (contributedText is not null)
         {
@@ -2197,40 +2211,29 @@ public partial class ProjectService : IProjectService
         var (preservedHeader, reloadedBody) = FormatOf(module.Owner, module).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
-        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
-        // the reader refuses keeps what an earlier read decoded, which this read's code page says nothing about (#6953).
-        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below (#6953).
         module.ReadByteForByte = designer ? null : MemberReadOutcome(module.Owner, byteForByte);
         module.RecordOriginalHeader(preservedHeader);
 
         module.UpdateCode(reloadedBody);
 
-        if (designer)
+        if (fresh != null)
         {
-            var errorSink = new DeserializeErrorSink(localization);
-            var reader = FormFormatOf(module.Owner);
-            var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
-            if (companion is { } readCompanion)
-                RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
-            if (fresh != null)
+            module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
+            // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
+            module.UpdateCode(fresh.Code);
+            if (module.FormPart is { } existing)
             {
-                module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
-                // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
-                module.UpdateCode(fresh.Code);
-                if (module.FormPart is { } existing)
-                {
-                    // Update the existing FormPart in place so an open designer's reference stays valid
-                    // (the designer's FormEditViewModel.FormDefinition points at this instance).
-                    existing.UpdateCode(fresh.Code);
-                    existing.UpdateComponents(fresh.Components);
-                    existing.AdoptFidelityState(fresh);
-                }
-                else
-                {
-                    fresh.AbsolutePath = path;
-                    module.UpdateFormPart(fresh);
-                }
+                // Update the existing FormPart in place so an open designer's reference stays valid
+                // (the designer's FormEditViewModel.FormDefinition points at this instance).
+                existing.UpdateCode(fresh.Code);
+                existing.UpdateComponents(fresh.Components);
+                existing.AdoptFidelityState(fresh);
+            }
+            else
+            {
+                fresh.AbsolutePath = path;
+                module.UpdateFormPart(fresh);
             }
         }
 

@@ -469,23 +469,23 @@ public class SourceEncodingPersistenceTests : IDisposable
     }
 
     /// <summary>
-    /// The reload records the module's encoding before it parses the designer half. When the new text no longer
-    /// parses, the half is kept as it was, and it used to keep its own copy of the old encoding too.
+    /// When the designer's new text no longer parses, the member is kept whole, with the encoding it was read in (#8558).
     /// </summary>
     [Fact]
-    public async Task A_reload_whose_new_text_does_not_parse_still_moves_the_designer_half_to_the_files_encoding()
+    public async Task A_reload_whose_new_text_does_not_parse_keeps_the_member_and_its_encoding()
     {
         var (svc, project) = await OpenInWestern(WriteFormAndUserControlProject());
         var control = project.Modules.Single();
         var half = control.FormPart!;
+        var (code, encoding) = (control.Code, control.TextEncoding);
         var utf8 = new System.Text.UTF8Encoding(true);
         File.WriteAllBytes(control.AbsolutePath!,
             utf8.GetPreamble().Concat(utf8.GetBytes("VERSION 5.00\r\nBegin VB.Label UserControl1\r\nEnd\r\n")).ToArray());
 
-        (await svc.ReloadModuleFromDisk(control)).Should().BeTrue();
+        (await svc.ReloadModuleFromDisk(control)).Should().BeFalse();
 
         control.FormPart.Should().BeSameAs(half, "a designer file that does not parse leaves the half as it was");
-        half.TextEncoding.Should().Be(Vb6TextEncoding.Utf8WithBom);
+        (control.Code, control.TextEncoding, half.TextEncoding).Should().Be((code, encoding, encoding));
     }
 
     [Fact]
