@@ -96,6 +96,10 @@ moved, its files are checked where they are now ([#7739](https://github.com/hexi
 
 - **A saved project** is opened from its files as usual. Each copied document then replaces what was opened, and a
   document the project no longer lists is added back. A document whose file already holds the copy is left alone.
+- **What you haven't saved stays.** If a document in the open project has unsaved changes, or you've typed in the `.vbp` tab,
+  the restore leaves it alone and names it, and the copy stays under File → Recover Unsaved Work. Save the document
+  first, then choose Restore again. The copy's text then takes its place in HexIDE as an unsaved change, and the file keeps
+  what you saved until you save again ([#8722](https://github.com/hexide-io/HexIDE/issues/8722)).
 - **Pending `.vbp` text** opens in the project-file tab, marked modified. It does not apply settings or write the file. Save that tab to validate and apply it through the usual outside-change and unsaved-change questions, or discard it. A copy already held by the disk is left alone.
 - **A never-saved project** comes back as it was: a project with no file, holding its documents.
 - **The project's other settings are not restored.** Rendered settings such as a changed startup object or reference are not applied. Pending project-file text is offered as an edit for you to save or discard.

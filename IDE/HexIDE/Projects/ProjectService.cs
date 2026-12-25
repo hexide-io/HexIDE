@@ -990,18 +990,21 @@ public partial class ProjectService : IProjectService
         var notices = new List<string>();
         var writer = RegionWriterOf(project);
         foreach (var form in project.Forms)
-            Reconcile(form.Name, form.Code, form.UpdateCode, form.AbsolutePath);
+            if (Reconcile(form.Name, form.Code, form.UpdateCode, form.AbsolutePath))
+                RememberAsOpened(form, form.AbsolutePath, path => RenderForm(form, path));
         foreach (var module in project.Modules)
             if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is not null)
-                Reconcile(module.Name, module.Code, module.UpdateCode, module.AbsolutePath);
+                if (Reconcile(module.Name, module.Code, module.UpdateCode, module.AbsolutePath))
+                    RememberAsOpened(module, module.AbsolutePath, path => RenderModule(module, path));
         return notices;
 
-        void Reconcile(string name, string code, Action<string> update, string? path)
+        bool Reconcile(string name, string code, Action<string> update, string? path)
         {
             if (name.Length == 0 || writer?.NameRewrite(code, 0, name) is not { } change)
-                return;
+                return false;
             update(TextChanges.Apply(code, [change]));
             notices.Add(string.Format(localization.GetString("Str.Dialog.ConflictingNames"), path ?? name, name));
+            return true;
         }
     }
 
