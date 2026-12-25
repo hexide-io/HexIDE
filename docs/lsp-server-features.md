@@ -151,6 +151,10 @@ Both grammars accept a continued line after a member dot in reads and calls, or 
 bang on its own continued line. `L c! _` followed by `k` remains a syntax error because the attached
 bang is a Single type character. See the [native and p-code measurements in #5871](https://github.com/hexide-io/HexIDE/issues/5871).
 
+A line may also be broken before the dot, as in `Call Form1 _` with `.Show` below it, at any indentation. The dot then
+belongs to the name above, or to that name's own brackets. After any other word or sign it belongs to the `With` block.
+See [#8630](https://github.com/hexide-io/HexIDE/issues/8630).
+
 Both grammars accept bracketed bang keys with spaces or a hash, including `![Two Words]` inside a
 `With` block. File statements accept a single-subscript array element such as `#arr(0)` as the file
 number, including each entry in a `Close` list. See the [corpus cases in #7133](https://github.com/hexide-io/HexIDE/issues/7133).
