@@ -60,6 +60,10 @@ public partial class VbFrmFormatDeserializer
     /// <remarks>
     /// VB6 refuses such a file (measured, #8558). Read on, the block takes the code for its own lines, up to the first
     /// that starts with <c>End</c>, and a save then writes the form without them.
+    /// <para>
+    /// Also the line of a git conflict mark inside a block (#8613). Read past the marks, a form took both sides, the lower one
+    /// over the upper, and a save wrote it without the marks and without the upper side.
+    /// </para>
     /// </remarks>
     internal int? UnclosedAtLine { get; private set; }
 
@@ -68,6 +72,11 @@ public partial class VbFrmFormatDeserializer
     [GeneratedRegex(@"^(Attribute\s+VB_|End\s+\w|((Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(Get|Let|Set))\s+\w)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex CodeLine();
+
+    // Git's <<<<<<<, ||||||| (with the base shown) and >>>>>>>, each alone or with a label after a space. VB6 refuses each inside
+    // a block, and reads past a line of ======= (measured, #8613).
+    [GeneratedRegex(@"^(<{7}|\|{7}|>{7})( |$)", RegexOptions.CultureInvariant)]
+    private static partial Regex ConflictMark();
 
     /// <summary>
     /// The designer half, verbatim: the first line through the root <c>End</c> inclusive.
@@ -102,7 +111,7 @@ public partial class VbFrmFormatDeserializer
                 lineNumber++;
                 var line = rawLine.Trim();
 
-                if (componentStack.Count > 0 && CodeLine().IsMatch(line))
+                if (componentStack.Count > 0 && (CodeLine().IsMatch(line) || ConflictMark().IsMatch(line)))
                 {
                     UnclosedAtLine = lineNumber;
                     break;

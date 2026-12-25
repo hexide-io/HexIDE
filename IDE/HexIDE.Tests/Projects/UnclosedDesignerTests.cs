@@ -37,6 +37,8 @@ public sealed class UnclosedDesignerTests : IDisposable
     private static string Break(string whole, string how)
     {
         int At(string text) => whole.IndexOf(text, StringComparison.Ordinal);
+        string Marked(string text, string mine, string theirs) =>
+            whole.Replace(text, $"<<<<<<< HEAD\r\n{mine}=======\r\n{theirs}>>>>>>> other\r\n");
         string Without(string before, string line) => whole.Remove(At(before) + before.Length, line.Length);
         return how switch
         {
@@ -48,6 +50,12 @@ public sealed class UnclosedDesignerTests : IDisposable
             "no Attribute lines either" => Without("Caption = \"One\"\r\n", "End\r\n").Replace(whole[At("Attribute")..At("Option")], ""),
             "no Attribute lines, and a Type first" => Without("EndProperty\r\nEnd\r\n", "End\r\n")
                 .Replace(whole[At("Attribute")..At("Option")], "").Replace("Option Explicit\r\n", "Option Explicit\r\nPrivate Type T\r\nn As Long\r\nEnd Type\r\n"),
+            "git's marks round a property" => Marked("Caption = \"One\"\r\n", "Caption = \"Mine\"\r\n", "Caption = \"Theirs\"\r\n"),
+            "git's marks with the base shown" => Marked("Caption = \"One\"\r\n", "Caption = \"Mine\"\r\n||||||| base\r\nCaption = \"One\"\r\n", "Caption = \"Theirs\"\r\n"),
+            "git's marks round a control" => Marked(Button, "", Button),
+            "git's marks in a property block" => Marked("Name = \"Arial\"\r\n", "Name = \"Mine\"\r\n", "Name = \"Theirs\"\r\n"),
+            "git's marks round the root's End" => Marked("EndProperty\r\nEnd\r\nEnd\r\n", "EndProperty\r\nEnd\r\nEnd\r\n", "EndProperty\r\nEnd\r\n' Theirs\r\nEnd\r\n"),
+            "<<<<<<< HEAD" or "||||||| base" or ">>>>>>> other" => whole.Replace("Caption", how + "\r\nCaption"),
             "cut in a control" => whole[..(At("Caption = \"One\"") + 4)],                                 // measured
             "cut in a property block" => whole[..At("EndProperty")],
             "cut before the root's End" => whole[..(At("EndProperty\r\nEnd\r\n") + 18)],                  // measured
@@ -59,6 +67,9 @@ public sealed class UnclosedDesignerTests : IDisposable
     [
         "a control's End", "a nested frame's End", "the root's End", "an EndProperty", "no Attribute lines either",
         "no Attribute lines, and a Type first",
+        "git's marks round a property", "git's marks with the base shown", "git's marks round a control",
+        "git's marks in a property block", "git's marks round the root's End",
+        "<<<<<<< HEAD", "||||||| base", ">>>>>>> other",
         "cut in a control", "cut in a property block", "cut before the root's End",
     ];
 
@@ -118,6 +129,30 @@ public sealed class UnclosedDesignerTests : IDisposable
         if (how != "whole") code.Should().StartWith("Begin VB.Label Label1").And.Contain(before);
     }
 
+    // A text of the same characters isn't a mark, VB6 reads past a line of ======= alone, and marks outside the blocks are kept,
+    // all as before.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData("Caption = \"One\"", "Caption = \"=======\"", "\"=======\"")]
+    [InlineData("Caption = \"One\"", "Caption = \"<<<<<<< HEAD\"", "\"<<<<<<< HEAD\"")]
+    [InlineData("Caption = \"One\"", "=======\r\nCaption = \"One\"", "\"One\"")]
+    [InlineData("Begin VB.Form Form1", "<<<<<<< HEAD\r\n=======\r\n>>>>>>> other\r\nBegin VB.Form Form1", "<<<<<<< HEAD")]
+    [InlineData("Attribute VB_Exposed = False", "<<<<<<< HEAD\r\n=======\r\n>>>>>>> other", ">>>>>>> other")]
+    [InlineData("Public Sub B()\r\n", "Public Sub B()\r\n<<<<<<< HEAD\r\n    A\r\n=======\r\n    B\r\n>>>>>>> other\r\n", "<<<<<<< HEAD\r\n    A\r\n=======")]
+    public async Task The_same_characters_elsewhere_still_open_and_are_kept(string from, string to, string kept)
+    {
+        var path = Write("Form1.frm", Whole("Form", "Form1").Replace(from, to));
+        var (service, project) = await Open("Form=Form1.frm");
+
+        var form = project.Forms.Single();
+        form.UpdateCode(form.Code + "' typed\r\n");
+        await service.SaveProject(project, saveAs: false);
+
+        var saved = File.ReadAllText(path);
+        saved.Should().Contain(kept).And.EndWith("' typed\r\n");
+        if (to.StartsWith("=======", StringComparison.Ordinal)) saved.Should().NotContain("=======", "VB6 drops it too");
+    }
+
     [Vb6Format]
     [AvaloniaTheory]
     [MemberData(nameof(Broken))]
@@ -141,10 +176,12 @@ public sealed class UnclosedDesignerTests : IDisposable
     [InlineData("UserControl", "ctl", "a nested frame's End")]
     [InlineData("UserControl", "ctl", "the root's End")]
     [InlineData("UserControl", "ctl", "cut in a property block")]
+    [InlineData("UserControl", "ctl", "git's marks round a property")]
     [InlineData("PropertyPage", "pag", "whole")]
     [InlineData("PropertyPage", "pag", "a nested frame's End")]
     [InlineData("PropertyPage", "pag", "the root's End")]
     [InlineData("PropertyPage", "pag", "cut in a property block")]
+    [InlineData("PropertyPage", "pag", "git's marks round a property")]
     public async Task A_UserControl_or_property_page_opens_as_text_when_it_is_broken_and_is_saved_as_it_was(string root, string extension, string how)
     {
         var text = Break(Whole(root, "Part1"), how);
@@ -170,8 +207,10 @@ public sealed class UnclosedDesignerTests : IDisposable
     [AvaloniaTheory]
     [InlineData("UserControl", "ctl", "the root's End")]
     [InlineData("UserControl", "ctl", "cut in a control")]
+    [InlineData("UserControl", "ctl", "git's marks round a control")]
     [InlineData("PropertyPage", "pag", "the root's End")]
     [InlineData("PropertyPage", "pag", "cut in a control")]
+    [InlineData("PropertyPage", "pag", "git's marks round a control")]
     public async Task A_reload_keeps_the_UserControl_or_property_page_that_is_open(string root, string extension, string how)
     {
         var path = Write($"Part1.{extension}", Whole(root, "Part1"));
