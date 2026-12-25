@@ -1948,3 +1948,43 @@ So without those lines a page can stay out of view on its own tab, in both. VB6 
 
 **In the IDE, a TextBox on the page that wasn't showing at load** kept `TabStop` False once its page came into view. The
 EXE's went back to True.
+
+### The keys with one SSTab inside another (2026-12-25, #8175, `/make`, native and p-code, SP6)
+
+**The question.** With the focus on an SSTab that's on another's page, which of the two does Ctrl+Tab change?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, TABCTL32.OCX 6.01.9782, with real keys. `Outer` has three tabs, and its
+first page holds `Inner`, another SSTab of three, and a TextBox. `Inner`'s first page holds a TextBox. Both were put back to tab 0 before each key. Native and p-code logged the same lines.
+
+| The focus is on | Key | Raised | `Outer.Tab` | `Inner.Tab` | The focus |
+|---|---|---|---|---|---|
+| the inner SSTab | Ctrl+Tab | its KeyDown 9 2, its Click, PreviousTab 0 | 0 | 1 | stays |
+| the inner SSTab | Ctrl+Shift+Tab | its KeyDown 9 3, its Click, PreviousTab 0 | 0 | 2 | stays |
+| the inner SSTab | Right | its KeyDown 39 0, its Click, PreviousTab 0 | 0 | 1 | stays |
+| the inner SSTab | Ctrl+Page Down | its KeyDown 34 2, its Click, PreviousTab 0 | 0 | 1 | stays |
+| the inner SSTab | Tab | its KeyDown 9 0 | 0 | 0 | a TextBox on the inner one's page |
+| the outer SSTab | Ctrl+Tab | its KeyDown 9 2, its Click, PreviousTab 0 | 1 | 0 | stays |
+| the outer SSTab | Ctrl+Shift+Tab | its KeyDown 9 3, its Click, PreviousTab 0 | 2 | 0 | stays |
+| the outer SSTab | Right | its KeyDown 39 0, its Click, PreviousTab 0 | 1 | 0 | stays |
+| the outer SSTab | Ctrl+Page Down | its KeyDown 34 2, its Click, PreviousTab 0 | 1 | 0 | stays |
+| the outer SSTab | Tab | its KeyDown 9 0 | 0 | 0 | the inner SSTab |
+| a TextBox on the inner one's page | Ctrl+Tab | its KeyDown 9 2 | 0 | 0 | stays |
+| a TextBox on the inner one's page | Ctrl+Shift+Tab | its KeyDown 9 3 | 0 | 0 | stays |
+| a TextBox on the inner one's page | Right | its KeyDown 39 0 | 0 | 0 | stays |
+| a TextBox on the inner one's page | Ctrl+Page Down | its KeyDown 34 2 | 0 | 0 | stays |
+| a TextBox on the inner one's page | Tab | no event | 0 | 0 | a TextBox on the outer one's page |
+| a TextBox on the outer one's page | Ctrl+Tab | its KeyDown 9 2 | 0 | 0 | stays |
+| a TextBox on the outer one's page | Ctrl+Shift+Tab | its KeyDown 9 3 | 0 | 0 | stays |
+| a TextBox on the outer one's page | Right | its KeyDown 39 0 | 0 | 0 | stays |
+| a TextBox on the outer one's page | Ctrl+Page Down | its KeyDown 34 2 | 0 | 0 | stays |
+| a TextBox on the outer one's page | Tab | no event | 0 | 0 | a TextBox on the form |
+
+- **The SSTab with the focus changes its own page,** and the one around it does nothing and raises nothing
+  (discriminating: the inner SSTab, Ctrl+Tab; rules out the outermost taking it).
+- **Ctrl+Page Down changes the page too,** which the section above measured only from a control on the page.
+- **From a TextBox on either page nothing changes.** It gets the KeyDown, Ctrl+Shift+Tab's included.
+
+**Not measured:** Ctrl+Page Up; an inner SSTab with one tab; the inner one on the last tab, or the wrap in either.
+
+**In HexIDE,** by #8175, on 2026-12-23: the outer one takes Ctrl+Tab before the inner one, which never changes its page, and Ctrl+Shift+Tab in a TextBox on a page raises no key event.
