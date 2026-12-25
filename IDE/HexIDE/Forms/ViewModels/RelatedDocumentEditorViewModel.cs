@@ -368,9 +368,9 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
     /// <summary>
     /// Writes the buffer back. Bound to Save, unlike the VB6 code editor — where the only Save binding
-    /// routes to the form path and silently does nothing for a module (#244).
+    /// routes to the form path and silently does nothing for a module (#244). Where it can't, it says why, as closing does.
     /// </summary>
-    public void Save() => SaveAsync().ListenErrors();
+    public void Save() => SaveBeforeClosingAsync().ListenErrors();
 
     /// <summary>
     /// Asked before every write, with the document and its path: whether it may be written there (#6002). The editor
@@ -447,8 +447,8 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     }
 
     /// <summary>
-    /// Saves before this editor goes, and says why where it can't, since closing would lose the text. True once nothing is
-    /// left unsaved.
+    /// Saves, for a close or by hand, and says why where it can't: closing would lose the text, and a save that only logged it
+    /// looked done. True once nothing is left unsaved.
     /// </summary>
     internal async Task<bool> SaveBeforeClosingAsync()
     {
@@ -462,7 +462,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Could not save {Document} before closing it", document?.Name);
+            Log.Error(ex, "Could not save {Document}", document?.Name);
             if (IsDirty)
                 await windowManager.MessageBox(document?.Name + "\n\n" + ex.Message, HexIDE.IDE.Distribution.DisplayName,
                     MessageBoxButtons.Ok, MessageBoxIcon.Warning);

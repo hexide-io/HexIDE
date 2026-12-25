@@ -125,14 +125,18 @@ public class PropertyBox : TemplatedControl
     /// </remarks>
     internal static void HandOverTyped(TextBox textBox)
     {
-        if (textBox.FindLogicalAncestorOfType<PropertyBox>() is not { } box)
-            return;
-        // A colour's or a list's box is bound to a value of its own type, which takes an equal one without a change.
-        if (textBox.FindLogicalAncestorOfType<TemplatedControl>() == box
-            && (textBox.Text ?? "") == (Convert.ToString(box.Object, CultureInfo.CurrentCulture) ?? ""))
-            return;
-        HandOver(textBox);
+        if (MayHoldTyped(textBox))
+            HandOver(textBox);
     }
+
+    /// <summary>
+    /// Whether <paramref name="textBox"/> is a row's and can hold text its property doesn't. A colour's or a list's box always
+    /// can: it's bound to a value of its own type, so its text isn't compared, and it takes an equal value without a change.
+    /// </summary>
+    internal static bool MayHoldTyped(TextBox textBox) => !textBox.IsReadOnly
+        && textBox.FindLogicalAncestorOfType<PropertyBox>() is { } box
+        && (textBox.FindLogicalAncestorOfType<TemplatedControl>() != box
+            || (textBox.Text ?? "") != (Convert.ToString(box.Object, CultureInfo.CurrentCulture) ?? ""));
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

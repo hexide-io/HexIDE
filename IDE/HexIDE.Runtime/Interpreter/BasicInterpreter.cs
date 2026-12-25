@@ -529,6 +529,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Debugging.StopExecutionSignal();
     }
 
+    /// <summary>
+    /// The system ended the program and its forms have had their say: nothing more of it runs, as after <c>End</c>. A game's
+    /// <c>DoEvents</c> loop in <c>Sub Main</c> would otherwise go on with no window, and keep the process alive (#8606).
+    /// </summary>
+    internal void EndedBySystem() => Ending = true;
+
     /// <summary>While set (AND the debugger is Paused), <see cref="RunProcedure"/> and <see cref="NewObject"/> refuse
     /// to run USER code (any Sub/Function/Property-Get body, or <c>New</c> construction) — used by Immediate-window
     /// evaluation, where running user statements would hit the paused gate on this (UI) thread (deadlock) and mutate
@@ -1630,7 +1636,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         Printer.SelectDevice();
     }
 
-    internal void FinishPrinting() => printer?.EndDoc();
+    /// <summary>
+    /// Saves what the program was still printing, as its end does. The program is over, so a failure isn't its own to trap: under
+    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551). It's
+    /// said once: not for a document whose error the program has had from its own <c>EndDoc</c>.
+    /// </summary>
+    internal void FinishPrinting()
+    {
+        if (printer?.Finish() is { } failure)
+            throw new NotImplementedException($"What the program printed isn't saved. {failure.Why}", failure);
+    }
+
     internal void DiscardPrinting() => printer?.KillDoc();
 
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>

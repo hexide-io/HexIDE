@@ -11,6 +11,7 @@ public static class Program
     {
         var mode = args[0];
         var startRunning = mode == "start-running";
+        // Says that the program has ended when it's asked to pause, so a test decides when (#8355).
         var startEnded = mode == "start-ended";
         // Asked for its threads, each writes a lot of output, says the program has ended, and then refuses the request or closes
         // without answering it. The last refuses it while the program runs (#7683).
@@ -342,7 +343,7 @@ public static class Program
                         for (var i = 0; i < 20; i++)
                             await Send(new { seq = 45, type = "event", @event = "output", body = new { output = $"chatter {i}\n" } });
                 }
-                if (command == "configurationDone" && startEnded)
+                if (command == "pause" && startEnded)
                     await Send(new { seq = 4, type = "event", @event = "terminated" });
                 if (command == "configurationDone" && !startRunning && !startEnded || command == "next" || mode.StartsWith("run-control", StringComparison.Ordinal) && command is "stepIn" or "stepOut" or "pause" || mode == "run-control" && command == "continue")
                     await Send(new { seq = 4, type = "event", @event = "stopped", body = new { threadId = 1, reason = "breakpoint" } });

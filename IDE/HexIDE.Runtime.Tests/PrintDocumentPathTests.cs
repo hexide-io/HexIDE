@@ -16,7 +16,7 @@ public class PrintDocumentPathTests
         document.Draw(first);
         document.Draw(second);
 
-        document.Complete().Should().ContainSingle().Which.Items.Should().Equal(first, second);
+        document.AllPages().Should().ContainSingle().Which.Items.Should().Equal(first, second);
     }
 
     [Fact]
