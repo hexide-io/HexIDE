@@ -1699,6 +1699,43 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 - **WHEN** the user saves the project
 - **THEN** the external project bytes survive without a conflict question
 
+### Requirement: A save asks before it writes over a form or module changed outside
+
+A save SHALL ask, with the dialog a project file gets, before it writes an edited form or module whose file or companion holds other
+bytes than HexIDE last read or wrote (#8538). It SHALL ask once for all of a save's files. It SHALL NOT ask where it doesn't know what
+it last read, where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
+left as it is on disk.
+
+#### Scenario: Save during a run
+
+- **GIVEN** a running program, and a module with an unsaved edit whose file another program has since changed
+- **WHEN** the user saves it
+- **THEN** the dialog offers Reload, Keep My Changes and Cancel before anything is written
+- **AND** Keep My Changes writes the edit
+
+#### Scenario: Cancel
+
+- **GIVEN** two edited modules, one of them changed outside
+- **WHEN** a save, a close or an exit asks, and the user cancels
+- **THEN** neither is written, both keep their edits, and the close or exit stops
+- **AND** the next save asks again
+
+#### Scenario: Reload
+
+- **WHEN** the user chooses Reload
+- **THEN** the save writes nothing, and the changed files are read from disk
+- **AND** while a program runs, that waits until the program stops, and leaves out a member that was edited meanwhile
+
+#### Scenario: HexIDE's own writes
+
+- **WHEN** a document is saved again after a save, a Save As, a reload, or an answer of Keep My Changes
+- **THEN** nothing is asked
+
+#### Scenario: Automation saves over a change
+
+- **WHEN** an automation caller saves a form or module changed outside
+- **THEN** it is refused with the file's name, and nothing is written
+
 ### Requirement: A TabIndex in hex or octal is read, and an unquoted Tag is refused
 
 The .frm reader SHALL read a `TabIndex` written as a short `&H` or `&O` literal as it reads one on an

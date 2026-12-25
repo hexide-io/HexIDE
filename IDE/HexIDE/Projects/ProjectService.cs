@@ -64,8 +64,10 @@ public partial class ProjectService : IProjectService
         OutsideSaveConsent? outsideSaves = null,
         NetworkOutputConsent? networkOutput = null,
         BuildGuard? builds = null,
-        HexIDE.Debugging.ProjectRunRecords? runRecords = null)
+        HexIDE.Debugging.ProjectRunRecords? runRecords = null,
+        Func<IProjectRunnerService>? runner = null)
     {
+        this.runner = runner;
         // What each make wrote, so making it again asks nothing; for this process only in a test that gives none.
         this.runRecords = runRecords ?? new HexIDE.Debugging.ProjectRunRecords();
         this.templates = templates;
@@ -1350,6 +1352,9 @@ public partial class ProjectService : IProjectService
         // to other unchanged forms and modules at their existing paths (#6711).
         if (leaveUnchangedMembers)
             destinations.RemoveAll(CanLeaveUnchangedMember);
+        // After those are left, so a save reads from disk only the files it's about to write.
+        if (announceSave)
+            await ResolveChangedMembers(destinations, interactive);
         // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
         // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
         // developer's file, so it is neither asked about nor held back.
@@ -2115,7 +2120,9 @@ public partial class ProjectService : IProjectService
             ?? throw new InvalidOperationException("No registered project type writes project groups."))
             .RenderGroup(path, projectManager.LoadedProjects, projectManager.StartupProject, group.UnknownLines, pathOf);
 
-    public async Task<bool> ReloadFormFromDisk(FormDefinition form)
+    public Task<bool> ReloadFormFromDisk(FormDefinition form) => ReloadFormFromDisk(form, new DeserializeErrorSink(localization));
+
+    private async Task<bool> ReloadFormFromDisk(FormDefinition form, DeserializeErrorSink errorSink)
     {
         var path = form.AbsolutePath;
         // Judged as its companion is below: a reload can follow a dialog, the conflict question or the shared-copy one,
@@ -2124,7 +2131,6 @@ public partial class ProjectService : IProjectService
             return false;
 
         var project = form.Owner;
-        var errorSink = new DeserializeErrorSink(localization);
         var reader = FormFormatOf(project);
 
         // The designer file is read FIRST: its cited offsets are what partition the companion, so the
@@ -2135,19 +2141,16 @@ public partial class ProjectService : IProjectService
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
-        RecordRead(path, sourceBytes);
 
-        byte[]? companion = null;
-        if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath, ChosenFilesDirectory(project))
-            && File.Exists(companionPath))
-        {
-            companion = await RegularFile.ReadAllBytesAsync(companionPath);
-            RecordRead(companionPath, companion);
-        }
-
-        var fresh = reader.ReadForm(project, source, companion, sourceEncoding, byteForByte, errorSink);
+        var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(project));
+        var fresh = reader.ReadForm(project, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
         if (fresh is null)
             return false;
+        // Only now. A file the form wasn't taken from isn't the one it was last read from, and a save has to ask before it
+        // writes over it (#8538).
+        RecordRead(path, sourceBytes);
+        if (companion is { } readCompanion)
+            RecordRead(readCompanion.Path, readCompanion.Bytes);
 
         form.TextEncoding = sourceEncoding;
         form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
@@ -2168,7 +2171,9 @@ public partial class ProjectService : IProjectService
             ? contributed.ReadModule(type, path, bytes, lastReadIn, HostAnsi)
             : null;
 
-    public async Task<bool> ReloadModuleFromDisk(ModuleDefinition module)
+    public Task<bool> ReloadModuleFromDisk(ModuleDefinition module) => ReloadModuleFromDisk(module, new DeserializeErrorSink(localization));
+
+    private async Task<bool> ReloadModuleFromDisk(ModuleDefinition module, DeserializeErrorSink errorSink)
     {
         var path = module.AbsolutePath;
         // Judged as ReloadFormFromDisk judges a form (#7147).
@@ -2184,21 +2189,21 @@ public partial class ProjectService : IProjectService
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
-        RecordRead(path, sourceBytes);
         // A designer the reader refuses leaves the member as it was. Its code taken alone would hold the whole new file.
         var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
         FormDefinition? fresh = null;
         if (designer)
         {
-            var errorSink = new DeserializeErrorSink(localization);
             var reader = FormFormatOf(module.Owner);
             var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
-            if (companion is { } readCompanion)
-                RecordRead(readCompanion.Path, readCompanion.Bytes);
             fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
             if (fresh is null && module.FormPart is not null)
                 return false;
+            if (companion is { } readCompanion)
+                RecordRead(readCompanion.Path, readCompanion.Bytes);
         }
+        // Only now, as for a form (#8538).
+        RecordRead(path, sourceBytes);
         // Decided again with the new text, and kept until the next read (#7797).
         if (contributedText is not null)
         {

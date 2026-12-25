@@ -69,6 +69,8 @@ public sealed class UnclosedDesignerTests : IDisposable
         var localization = Substitute.For<ILocalizationService>();
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         var windows = Substitute.For<IWindowManager>();
+        // Keep My Changes, where a save finds a version it couldn't read (#8538).
+        windows.ShowDialog(Arg.Any<HexIDE.Forms.ViewModels.FileConflictViewModel>()).Returns(true);
         windows.WhenForAnyArgs(w => w.MessageBox(default!)).Do(call => told.Add(call.ArgAt<string>(0)));
         var (service, manager, _) = CreateService(windows, localization, new EventBus());
         var path = Path.Join(directory.FullName, "P.vbp");
