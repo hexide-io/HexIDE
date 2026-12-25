@@ -1,32 +1,43 @@
 # Attaching a language server
 
-HexIDE ships a language server for VB6 and will talk to others you attach yourself. Servers are
+A language server is a separate program that reads your code and supplies the editor's help: the lists of names as you type, and
+the red lines under mistakes. **For VB6 you need nothing from this page,** because HexIDE comes with a server for it. Read on to
+get the same help for another kind of file, or to use a VB6 server of your own.
+
+Servers are
 configuration, not code: you add one in **Tools → Language Servers…**, which opens the Language & Debug Servers window, or
 by writing a file. The bundled VB6 server is an ordinary entry in
 that file's defaults rather than a special case beside it — so you can replace it, or switch it off.
 
 ## Adding one, in short
 
+You need the server itself first. Install it as its own website says, and note the command that starts it and what has to follow
+the command. The example is [rumdl](https://github.com/rvben/rumdl), a server for Markdown files, which starts with `rumdl server`.
+
 1. Open **Tools → Language Servers…** and press **Add**.
-2. Fill in these boxes. `extensions` and `arguments` are marked JSON, so they need the quotes and brackets shown here:
+2. Fill in these boxes, and leave the others empty. Choose the `transport` before the last two, which appear once you have.
+   `extensions` and `arguments` are marked JSON, so they need the quotes and brackets shown here:
 
    | Box | For example |
    |---|---|
    | `id` | `markdown` |
    | `extensions` | `[".md"]` |
    | `languageId` | `markdown` |
-   | `transport` | `stdio` |
-   | `command` | `C:/tools/some-markdown-server.exe` |
+   | `transport` | `stdio`, unless the server's website says otherwise |
+   | `command` | `C:/tools/rumdl.exe` |
    | `arguments` | `"server"` |
 
-3. Press **Save**, then **Test** beside the new entry. It says what the server answered, or where it stopped.
-4. **Start HexIDE again.** Until then, files of that type open without the server.
+3. Press **Save**, then **Test** beside the new entry. A server that works gives "The server initialized." and usually its name,
+   such as "Reported by the server: rumdl 0.2.79". Otherwise it says where it stopped.
+4. **Close HexIDE and start it again.** Until then, files of that type open without the server, and the window's **Restart** button
+   doesn't change that.
 
 **If a file gets no help from its server,** open the same window and scroll down to the server's own box. It says how far
-the server got, why it stopped, and what it printed. A mistake in the file itself is listed at the bottom of the window,
-under *Configuration problems*, and none of your entries show until it's mended.
+the server got, why it stopped, and what it printed. A mistake in `lsp-servers.json`, the file your entries are kept in, is listed
+at the bottom of the window, under *Configuration problems*. If HexIDE can't read the file at all, none of your entries show until
+it's mended.
 
-**To remove a server,** delete its entry from the file described next.
+**To remove a server,** delete its entry from that file, which is described next: everything from its `{` to its `}`.
 
 ## Where the file lives
 
@@ -39,13 +50,8 @@ $XDG_CONFIG_HOME/HexIDE/lsp-servers.json   Linux and macOS, when XDG_CONFIG_HOME
 When HexIDE is started with [`--user-data-dir`](command-line.md), the file is read from that directory
 instead, which is the way to try a server without changing the configuration you work in.
 
-> Earlier revisions of this page warned that the Unix location was unreliable, because HexIDE resolved it
-> through a folder API that returns an empty string when `XDG_CONFIG_HOME` is unset — which it is on most
-> distributions. The file then landed relative to wherever the IDE was started from.
-> [#280](https://github.com/hexide-io/HexIDE/issues/280) fixed that: the paths above are now what HexIDE
-> actually uses, and setting `XDG_CONFIG_HOME` is a preference rather than a workaround.
-
-It does not exist until you create it or save an entry in the window. **Deleting it restores the defaults**, which is the intended way
+It does not exist until you create it or save an entry in the window. **Deleting it restores the defaults**, and
+removes every server you added, which is the intended way
 to undo an experiment that went wrong: the bundled server is compiled in, so no edit to this file can
 leave you without VB6 support permanently.
 
@@ -316,7 +322,7 @@ only.
 | `frameBytes` | The most of any single message that is kept, as a head and a tail with the true length recorded. |
 
 **A value out of range is corrected, not refused, and you are told.** Type a payload budget of four
-gigabytes and you get the ceiling, with a line in the servers window naming the field and the value used.
+gigabytes and you get the ceiling, with a line in the Language & Debug Servers window naming the field and the value used.
 Nothing here can stop the IDE starting.
 
 ## TCP language servers
@@ -411,7 +417,7 @@ matters more than it sounds: a server told one directory on its command line and
 initialize does not fail — it loads one workspace and answers questions about the other.
 
 **With no project open, or a project not yet saved and no folder chosen, an entry using either workspace
-placeholder waits without launching.** The Language Servers window keeps it `NotStarted` and shows why.
+placeholder waits without launching.** The Language & Debug Servers window keeps it `NotStarted` and shows why.
 A later document open retries it; the first project save supplies the root and starts it without a reopen. The warning is logged once
 per entry. Substituting nothing would hand the server a flag with no value.
 
@@ -514,7 +520,7 @@ A pipe isn't counted: HexIDE only dials a pipe on this machine. Until #5465, an 
 was never announced, so after upgrading, each such entry is announced once, and so is a `tcp` entry that
 has both a command and a `connect` endpoint.
 
-Testing an entry from the Language Servers window asks before it starts or dials anything new, and records
+Testing an entry from the Language & Debug Servers window asks before it starts or dials anything new, and records
 it when you agree.
 
 ## Tools for AI Chat
