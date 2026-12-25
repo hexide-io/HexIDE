@@ -160,11 +160,11 @@ public sealed class VbUdt
     }
 
     /// <summary>Whether a Variant field holds an array that a running call has an element of, which keeps the record as it is. So does one
-    /// of a record inside it, a fixed array's elements included (measured, #8031).</summary>
+    /// of a record inside it, an array's elements included, fixed or dynamic (measured, #8031).</summary>
     internal bool HoldsLockedVariantArray =>
         variantFields.Any(name => fields[name].Value is VBArray { ByRefLockCount: > 0 })
         || Definition is not null && Definition.StorageFields.Any(name => fields[name].Value is VbUdt { HoldsLockedVariantArray: true }
-            || !variantFields.Contains(name) && fields[name].Value is VBArray { IsDynamic: false, HoldsLockedRecord: true });
+            || !variantFields.Contains(name) && fields[name].Value is VBArray { HoldsLockedRecord: true });
 
     /// <summary>Whether the Type has a field of this name.</summary>
     public bool Has(string field) => fields.ContainsKey(field);
@@ -322,8 +322,8 @@ public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
     /// <summary>The variable whose own record the field is part of, where that's known.</summary>
     internal SlotRef? PointerOwner { get; set; }
 
-    // `R = S` puts another instance in R's slot, where VB6 copies into the storage R.X is part of. So the field is looked up in
-    // the record the variable holds now, and a parameter given R.X goes on being R.X (#7920).
+    // `R = S` copies into the record that's there (BasicInterpreter.StoreRecord). Where it can't, another instance goes into R's slot, so the
+    // field is looked up in the record the variable holds now, and a parameter given R.X goes on being R.X (#7920).
     private VbUdt Held => PointerOwner?.Read().Value as VbUdt ?? Bag;
 
     /// <summary>The scalar type the field is declared as, or null for a Variant, a nested Type or an object field.</summary>

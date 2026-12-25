@@ -1090,11 +1090,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                 throw new VBCompileErrorException($"Expected array ({name})");
             }
-            // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
-            if (arr.IsLocked || !arr.IsDynamic && interpreter.ExecutionContext.State.HasRefSlots && arr.HoldsLockedRecord)
+            // An array one of whose elements a running call holds ByRef is locked (measured, #1455). A fixed array's records are emptied
+            // where they are, so a call may hold one of them, or a field, but not an array in a Variant field (measured, #8031).
+            var fixedRecords = !arr.IsDynamic && arr.ElementType == Vb6Value.ValueType.UserDefinedType;
+            if (fixedRecords ? interpreter.ExecutionContext.State.HasRefSlots && arr.HoldsLockedRecord : interpreter.ExecutionContext.State.IsKept(arr))
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             // Clear the slots before releasing their objects, as a scalar store does (measured, #1482).
-            var released = !arr.IsDynamic && arr.ElementType == Vb6Value.ValueType.UserDefinedType ? arr.EmptyRecords() : null;
+            var released = fixedRecords ? arr.EmptyRecords() : null;
             if (released is null)
             {
                 released = arr.IsDynamic || arr.ElementType == Vb6Value.ValueType.Object || arr.ElementType == Vb6Value.ValueType.UserDefinedType
@@ -6404,7 +6406,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // So is a dynamic array one of whose elements a running call holds ByRef, and a Variant holding one, until the
             // call returns (measured, #1455: `ReDim d(5)` inside `PRD d(1)` is 10 and leaves UBound 2, and ReDim after works).
             // ReDim Preserve too, in the same order: `ReDim Preserve d("x")` is 13, and `d(5 To 2)` 10.
-            if (value.Value is VBArray { IsLocked: true })
+            if (value.Value is VBArray kept && interpreter.ExecutionContext.State.IsKept(kept))
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
 
             // Different object declarations share the Object ValueType, but must not silently lose their constraint.
@@ -7306,7 +7308,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 {
                     if (!array.IsDynamic)
                         throw new VBCompileErrorException("Can't assign to array");
-                    if (array.IsLocked)
+                    if (interpreter.ExecutionContext.State.IsKept(array))
                         throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
                     // A Type array field takes the same Variant object-array copy as a variable (#7539, D27).
                     if (CanCopyObjectArrayFromVariant(array, value, ctx))

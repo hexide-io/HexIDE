@@ -195,4 +195,77 @@ public class RecordStorageTests : BaseVBTestFixture
 
         AssertDebugLog(["reads 40", "after 50"]);
     }
+
+    // A held element of a Variant field's array keeps every record and array around it as it is, a dynamic array's included. A whole
+    // record held keeps a dynamic array, and not a fixed one: VB6 empties that where it is. Measured native and p-code (#8031).
+    [Theory]
+    [InlineData("HoldV C.List(1).Payload(0)", "C = B", 10, 7)]
+    [InlineData("HoldV C.List(1).Payload(0)", "Erase C.List", 10, 7)]
+    [InlineData("HoldV C.List(1).Payload(0)", "ReDim C.List(1 To 3)", 10, 7)]
+    [InlineData("HoldV C.List(1).Payload(0)", "C.List(1) = B.List(1)", 10, 7)]
+    [InlineData("HoldV C.List(1).Payload(0)", "C.List = B.List", 10, 7)]
+    [InlineData("HoldV C.List(1).Payload(0)", "C.List(1).Payload = 5", 10, 7)]
+    [InlineData("HoldV F.List(1).Payload(0)", "F = G", 10, 7)]
+    [InlineData("HoldV DI(1).Payload(0)", "DI = EI", 10, 7)]
+    [InlineData("HoldV DI(1).Payload(0)", "DI(1) = EI(1)", 10, 7)]
+    [InlineData("HoldV DI(1).Payload(0)", "Erase DI", 10, 7)]
+    [InlineData("HoldR P(1)", "Erase P", 0, 0)]
+    [InlineData("HoldR P(1)", "P(1) = P(2)", 0, 40)]
+    [InlineData("HoldR D(1)", "Erase D", 10, 7)]
+    [InlineData("HoldR D(1)", "D = E", 10, 7)]
+    [InlineData("HoldI Items(1)", "Erase Items", 0, 0)]
+    [InlineData("HoldI F.List(1)", "Erase F.List", 0, 0)]
+    public async Task What_is_held_decides_which_stores_are_locked(string hold, string store, int error, int reads)
+    {
+        await Run($$"""
+            Private Type Item
+                Payload As Variant
+                X As Long
+            End Type
+            Private Type Box
+                List() As Item
+                X As Long
+            End Type
+            Private Type FixedBox
+                List(1 To 2) As Item
+                X As Long
+            End Type
+            Private Type Plain
+                X As Long
+            End Type
+            Private C As Box, B As Box, F As FixedBox, G As FixedBox
+            Private Items(1 To 2) As Item, P(1 To 2) As Plain, D() As Plain, E() As Plain, DI() As Item, EI() As Item
+            ReDim C.List(1 To 2): ReDim B.List(1 To 2): ReDim D(1 To 2): ReDim E(1 To 2): ReDim DI(1 To 2): ReDim EI(1 To 2)
+            C.List(1).Payload = Array(7, 8): B.List(1).Payload = Array(40, 41)
+            F.List(1).Payload = Array(7, 8): G.List(1).Payload = Array(40, 41): F.List(1).X = 7
+            Items(1).Payload = Array(7, 8): Items(1).X = 7: P(1).X = 7: P(2).X = 40: D(1).X = 7: E(1).X = 40
+            DI(1).Payload = Array(7, 8): EI(1).Payload = Array(40, 41)
+            {{hold}}
+            Debug.Print CStr({{hold[6..]}}{{(hold.StartsWith("HoldV") ? "" : ".X")}})
+            Private Sub HoldV(ByRef r As Variant)
+                Store
+                Debug.Print CStr(r)
+                r = 50
+            End Sub
+            Private Sub HoldR(ByRef r As Plain)
+                Store
+                Debug.Print CStr(r.X)
+                r.X = 50
+            End Sub
+            Private Sub HoldI(ByRef r As Item)
+                Store
+                Debug.Print CStr(r.X)
+                r.X = 50
+            End Sub
+            Private Sub Store()
+                Dim er As Long
+                On Error Resume Next
+                {{store}}
+                er = Err.Number
+                Debug.Print CStr(er)
+            End Sub
+            """);
+
+        AssertDebugLog([error.ToString(), reads.ToString(), "50"]);
+    }
 }

@@ -117,6 +117,26 @@ ByRef. After the 10 it still reads 7, and its 50 arrives.
 | `H.A(1).V(0)` | `H = H2` | 10 |
 | `U(1).V(0)` | `U(2) = Other` | 0 |
 
+**A dynamic array of records on the way makes no difference** (2026-12-25, the same builds). `C` is a record whose `List()` is a dynamic
+array of records with a Variant field `Payload`, and `DI()` is such an array itself. Each store is 10, the element still reads 7, and the
+50 the procedure then writes arrives.
+
+| ByRef | Each of these is 10 |
+|---|---|
+| `C.List(1).Payload(0)` | `C = B`, `Erase C.List`, `ReDim C.List(1 To 3)`, `C.List(1) = B.List(1)`, `C.List = B.List`, `C.List(1).Payload = 5` |
+| `DI(1).Payload(0)` | `DI = EI`, `DI(1) = EI(1)`, `Erase DI` |
+| `F.List(1).Payload(0)`, `List` a fixed array | `F = G` |
+
+**A whole record ByRef locks a dynamic array and not a fixed one.**
+
+| ByRef | The store | Err | Reads | Afterwards |
+|---|---|---|---|---|
+| `P(1)`, `P` a fixed array | `Erase P` | 0 | 0 | 50 |
+| `Items(1)`, a fixed array whose records have a Variant field with an array | `Erase Items` | 0 | 0 | 50 |
+| `F.List(1)`, a fixed array in a record | `Erase F.List` | 0 | 0 | 50 |
+| `P(1)` | `P(1) = P(2)` | 0 | 40 | 50 |
+| `D(1)`, `D` a dynamic array | `Erase D`, or `D = E` | 10 | 7 | 50 |
+
 **An object in the old record goes at the store,** before the next statement, and the `With` then reads the new one: `storing`, `old ends`,
 `stored, With holds new`. `Set .O = Nothing` empties `R.O` and leaves the other record's.
 

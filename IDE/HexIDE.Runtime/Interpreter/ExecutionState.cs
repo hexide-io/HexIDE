@@ -244,6 +244,10 @@ public class ExecutionState
     /// <summary>Whether any call is running with a ByRef parameter given a field or an element, so an array may be locked.</summary>
     public bool HasRefSlots => refSlots.Count > 0;
 
+    /// <summary>Whether a running call keeps this array as it is: it has an element of it, or of an array in a Variant field of a record in
+    /// it, however deep (measured, #1455, #8031). Replacing, ReDim and Erase are then error 10.</summary>
+    internal bool IsKept(VBArray array) => array.IsLocked || HasRefSlots && array.HoldsLockedRecord;
+
     /// <summary>
     /// A slot that stands for <paramref name="target"/>, as a ByRef parameter's slot stands for its caller's. It is declared
     /// as the target is, so a read through it is typed or a Variant's as a read of the target is (#987), and a store converts
