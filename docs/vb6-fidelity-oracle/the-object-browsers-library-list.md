@@ -420,3 +420,25 @@ and so did their stubs, in both classes.
 - whether Show Hidden Members adds any.
 
 **In HexIDE.** #164 tracks the DirListBox and the DriveListBox.
+
+## What VB6 lists for a project's PropertyPage (2026-12-25, #7573, IDE, SP6)
+
+**The question.** The sections above have a project's form, class and UserControl. Does a PropertyPage list its own class's members too, methods included?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. A Standard EXE, `Project1`, held `Module1` and `PropertyPage1`, with no
+control and no code. F2 opened the Object Browser, the library was set to `Project1`, and the two lists were walked from Home.
+
+**The classes:** `<globals>`, `Private Module Module1` and `Private Class PropertyPage1`, each of the last two a member of `Project1`.
+
+**`PropertyPage1` lists 64 members,** in case-insensitive alphabetical order, each a member of `Unknown1._PropertyPage`:
+
+| Kind | Members |
+|---|---|
+| Read-only properties, 11 | ActiveControl, Controls, Count, HasDC, hDC, Height, hWnd, Image, Name, SelectedControls, Width |
+| Other properties, 37 | Appearance, AutoRedraw, BackColor, Caption, Changed, ClipControls, CurrentX, CurrentY, DrawMode, DrawStyle, DrawWidth, FillColor, FillStyle, Font, FontBold, FontItalic, FontName, FontSize, FontStrikethru, FontTransparent, FontUnderline, ForeColor, HelpContextID, KeyPreview, MouseIcon, MousePointer, OLEDropMode, Palette, PaletteMode, Picture, RightToLeft, ScaleHeight, ScaleLeft, ScaleMode, ScaleTop, ScaleWidth, Tag |
+| Subs, 11 | Circle, Cls, Line, OLEDrag, PaintPicture, PopupMenu, PSet, Refresh, Scale, SetFocus, ValidateControls |
+| Functions, 5 | Point, ScaleX, ScaleY, TextHeight, TextWidth |
+
+- **So a PropertyPage lists its class's methods, as a form and a UserControl do.**
+- **It has no Left, Top, Visible, Move or Show,** which a form has.
+- **No event is listed,** as for a form.
