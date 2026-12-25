@@ -90,6 +90,27 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
         vm.IsModified.Should().BeFalse();
     }
 
+    [AvaloniaTheory]
+    [InlineData("README.md", "# Title\n\nText\n")]
+    [InlineData("notes.txt", "one line, no break")]
+    [InlineData("empty.sql", "")]
+    public void Undo_never_goes_back_past_the_text_the_file_opened_with(string file, string text)
+    {
+        var vm = Open(Carried(file, text));
+
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        vm.Document.UndoStack.Undo();
+        vm.Document.Text.Should().Be(text);
+        vm.IsModified.Should().BeFalse();
+
+        vm.Document.Insert(0, "typed ");
+        vm.IsModified.Should().BeTrue();
+        vm.Document.UndoStack.Undo();
+        vm.Document.UndoStack.CanUndo.Should().BeFalse();
+        vm.Document.Text.Should().Be(text);
+        vm.IsModified.Should().BeFalse();
+    }
+
     // A carried file's editor writes it itself, so the editor service, which opens every one, has it ask the project
     // service first, as a member's save does (#6002). A No writes nothing and keeps the edit.
     [AvaloniaFact]

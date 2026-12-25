@@ -73,13 +73,8 @@ public partial class BasicInterpreter
         {
             if (kind is not (1 or 3)) throw CallByNameMissingMember();
             CallByNameArity(args.Count, method.Value.Min, method.Value.Max);
-            if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
-            {
-                if (control is not VBCommandButton)
-                    throw new NotImplementedException("CallByName Refresh result is unmeasured and not implemented (#991, #7723)");
-                control.InvalidateVisual();
-                return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
-            }
+            if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && !ControlRefresh.Takes(control))
+                throw new NotImplementedException("CallByName Refresh result is unmeasured and not implemented (#991, #7723)");
             var result = await receiver.CallAsync(name, args, null);
             return result == Vb6Value.Nothing ? new Vb6Value(Vb6Value.ValueType.EmptyVariant) : result;
         }

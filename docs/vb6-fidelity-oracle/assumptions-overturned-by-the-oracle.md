@@ -12,7 +12,7 @@ always checking:
    only) was wrong and had to be unified with hex.
 5. **Unary `−` of `Int16.MinValue` wraps to −32768 with no error** (a two's-complement quirk).
 6. **`IsNumeric` accepts hex/octal strings, thousands separators, accounting parentheses and trailing signs**
-   (`"&HFF"`, `"1,234"`, `"(12)"`, `"12-"` all True) but **rejects a currency symbol** (`"$12"` False) — much
+   (`"&HFF"`, `"1,234"`, `"(12)"`, `"12-"` all True) but **rejects another currency's symbol** (`"$12"` False under British settings; [the settings' own symbol makes a number](a-string-in-arithmetic.md#text-with-a-currency-symbol-2026-12-23-8231)) — much
    more permissive than a naive "does it parse as a number" would suggest.
 7. **`IsNumeric(True) = True` and `IsNumeric(Empty) = True`, but `IsNumeric(<Date>) = False`** — Booleans/Empty
    are numeric; Dates are not.

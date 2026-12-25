@@ -34,6 +34,24 @@ public class FlexGridDrawingTests
         return grid;
     }
 
+    // A form file can ask for any number of rows, and the grid adds up no more of them than it needs to.
+    [AvaloniaTheory]
+    [InlineData(int.MaxValue, 140, true, 9)]
+    [InlineData(8, 140, true, 8)]
+    [InlineData(7, 140, true, 7)]
+    [InlineData(7, 141, false, 7)]
+    [InlineData(0, 140, false, 0)]
+    [InlineData(int.MaxValue, -1, true, 0)]
+    public void Whether_the_rows_fit_is_known_from_the_first_that_dont(int rows, double room, bool overflow, int most)
+    {
+        var asked = 0;
+
+        VBMSFlexGrid.Overflow(rows, _ => ++asked > 1000 ? throw new InvalidOperationException("still counting") : 20.1, room)
+            .Should().Be(overflow);
+
+        asked.Should().BeLessThanOrEqualTo(most);
+    }
+
     private static int[,] Draw(VBMSFlexGrid grid)
     {
         grid.Measure(new Size(grid.Width, grid.Height));

@@ -139,7 +139,7 @@ public sealed class ProgramPlaceTests : IDisposable
         File.ReadAllText(there).Should().Be("already there", "nobody agreed to replace it");
         Directory.GetFiles(Elsewhere).Should().Equal(there);
         asked.Should().ContainSingle().Which.Text.Should().Be(
-            $"{Outside}\n{List(there)}\n\n{Replaced}\n{List(there)}\n\nStr.Dialog.ProgramPlace.AskOutside");
+            $"{Outside}\n{List(there)}\n\n{Replaced}\n{List(there)}\n\nStr.Dialog.ProgramPlace.AskOutsideAndReplace");
     }
 
     [Vb6Format]
@@ -412,11 +412,26 @@ public sealed class ProgramPlaceTests : IDisposable
         var replacing = new ProgramPlacesViewModel([], ["/b/There.exe"], security: false, strings);
 
         both.Sections.Select(section => section.Heading).Should().Equal(Outside, Replaced);
-        both.Question.Should().Be("Str.Dialog.ProgramPlace.AskOutside");
+        both.Question.Should().Be("Str.Dialog.ProgramPlace.AskOutsideAndReplace");
         ((ISecurityPrompt)both).IsSecurityPrompt.Should().BeTrue();
         replacing.Sections.Should().ContainSingle().Which.Paths.Should().Equal("/b/There.exe");
         replacing.Question.Should().Be("Str.Dialog.ProgramPlace.AskReplace");
         ((ISecurityPrompt)replacing).IsSecurityPrompt.Should().BeFalse("automation may answer about files beside the project");
+    }
+
+    // The lists scroll, so each says how many are in it, and the question, which is always in view, names all that a Yes agrees to.
+    [Fact]
+    public void The_question_counts_each_list_and_says_when_files_would_be_replaced()
+    {
+        var english = new LocalizationService();
+        var both = new ProgramPlacesViewModel(["/a/1.exe", "/a/2.exe", "/a/3.exe"], ["/b/1.exe", "/b/2.exe"], security: true, english);
+        var outside = new ProgramPlacesViewModel(["/a/1.exe"], [], security: true, english);
+
+        both.Sections.Select(section => section.Heading).Should().Equal(
+            "Programs to make outside their project's folder, where the project file says (3):",
+            "Files already there, which would be replaced (2):");
+        both.Question.Should().StartWith("Make them there, and replace the files listed? If you choose Yes, HexIDE remembers each folder");
+        outside.Question.Should().StartWith("Make them there? If you choose Yes, HexIDE remembers each folder");
     }
 
     private ProgramPlaces Places(string home) => new(Consent(), windows, strings, manager) { Home = home };

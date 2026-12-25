@@ -32,16 +32,20 @@ internal static class RuntimeExtensions
         // The LOGICAL tree, not the visual one: a window's content joins the visual tree only once the window is first
         // shown, and Form_Load now runs before that (#822). `Text1.Text = "x"` in Load raises Text1_Change in VB6, and
         // found no window through the visual tree (#1010 review). The content is a logical child as soon as it is set.
+        // Asked once, at the first handler's turn: a one-shot Timer's own handler turns it off, and each class listening still gets that tick
+        // (measured, #8328).
+        bool? dropped = null;
         foreach (var handler in ControlEvents.Handlers(control, control.FindLogicalAncestorOfType<IModuleExecutionRoot>(), eventClass.Name))
         {
             if (ReferenceEquals(eventClass, TimerComponentClass.TimerEvent))
             {
-                // A tick that waited isn't raised for a Timer that has gone since, with its form or on its own: another form's WithEvents
-                // variable can still hold it.
+                // A tick that waited isn't raised for a Timer that has been turned off since, or has gone, with its form or on its own:
+                // another form's WithEvents variable can still hold it. Whether it has gone is asked for each handler.
                 var form = control.FindLogicalAncestorOfType<IFormView>()?.Context;
                 var placed = ((ILogical)control).IsAttachedToLogicalTree;
                 handler.Root.ExecuteTimer(handler.Name, ArgsFor(control, handler),
-                    () => form is not { Unloaded: true } && ((ILogical)control).IsAttachedToLogicalTree == placed);
+                    () => form is not { Unloaded: true } && ((ILogical)control).IsAttachedToLogicalTree == placed
+                        && !(dropped ??= control is VBTimer { TickDropped: true }));
             }
             else
                 handler.Root.ExecuteSub(handler.Name, ArgsFor(control, handler));

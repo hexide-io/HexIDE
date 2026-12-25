@@ -136,9 +136,10 @@ HexIDE --user-data-dir ./demo-profile
 order. With either flag and a project path, the new project is created and the path is ignored.
 
 **`--server-port` needs its value as the next argument**, and that value must be a port number from 1 to
-65535. `--server-port 5123` works; `--server-port=5123` does not. In a Debug build, anything else stops
-HexIDE before it opens a window, rather than letting it start without the server you asked for. A
-distributed build has no automation server, so there it ignores the flag and its value alike.
+65535. In a Debug build, a missing or unusable value stops HexIDE before it opens a window, rather than letting it
+start without the server you asked for. `--server-port=5123` is different: HexIDE doesn't recognise it, so it's skipped
+like any other unknown argument, and HexIDE starts with no server. A distributed build has no automation server, so there
+it ignores the flag and its value alike.
 
 **A port something else already holds stops HexIDE too.** Usually the something else is another HexIDE
 started with the same port. HexIDE used to open anyway, with no server behind it, and a client went on
@@ -359,7 +360,8 @@ a form, `MsgBox` or `InputBox` also ends the run. The caller can impose a timeou
 ## A made program's own arguments
 
 A program made with **File > Make** is the Standalone runner, renamed for the project, beside an archive of
-its sources: `Book.exe` and `Book.dll`. It needs both, so copy them together. Every argument a made program
+its sources: `Book.exe` and `Book.dll`. It needs both, under the names they were made with, so copy them together and don't
+rename them ([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). Every argument a made program
 is given is its own, as a made VB6 EXE's are. It reads no options: not `--headless <project.vbp>`, not
 `--check <project.vbp>`, and not a project to run in place of its own. Only the runner under its own name,
 `HexIDE.Standalone`, reads those. [#6391](https://github.com/hexide-io/HexIDE/issues/6391)

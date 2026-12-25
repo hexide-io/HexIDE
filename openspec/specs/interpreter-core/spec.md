@@ -937,7 +937,8 @@ raised collection under Resume Next determines whether to empty the loop element
 ### Requirement: Read-only project resources
 
 The interpreter SHALL load the project's `ResFile32` file read-only when configured for a run,
-resolving its Windows-format path against the project folder. Its resource reader SHALL support
+resolving its Windows-format path against the folder its line was read in: the project's, or for a project
+since saved in another folder, the one it was opened from (#8564). Its resource reader SHALL support
 ordinal and case-insensitive string type/name identifiers, DWORD-aligned headers and payloads,
 raw resource bytes and sixteen-slot counted UTF-16 string blocks. Missing, unreadable or malformed
 files SHALL supply no lookup results. Language selection SHALL follow the resource intrinsic
@@ -953,6 +954,29 @@ lookup rules below; ambiguous unmatched languages SHALL refuse as not implemente
 
 - **WHEN** the counted string for an ID has length zero
 - **THEN** the reader reports no string for that ID
+
+#### Scenario: A project is saved in another folder
+
+- **WHEN** a project naming `ResFile32="res\probe.res"` is saved in another folder and run without being reopened
+- **THEN** the run reads the file its line named before
+
+### Requirement: A made program holds its project's resource file
+
+HexIDE's own Make SHALL put the resource file a run would read into the program's archive, and the program SHALL read that
+copy (#8564). When the project names a resource file that is missing, can't be read, or isn't one it may read, Make
+SHALL stop and say so before it writes the program or its archive. The archive's project file SHALL hold only what the
+program reads of the project's own.
+
+#### Scenario: A made program is copied to another computer
+
+- **WHEN** a program made from a project naming `ResFile32="res\probe.res"` runs where the project isn't
+- **THEN** `LoadResString`, `LoadResPicture` and `LoadResData` answer as they did in the IDE
+
+#### Scenario: The resource file is missing
+
+- **WHEN** the file that `ResFile32` names has gone and the project is made again
+- **THEN** Make says that the resource file couldn't be read
+- **AND** the program made before, and its archive, are unchanged
 
 ### Requirement: A Set reaches a control's property through its form
 
@@ -1418,6 +1442,20 @@ different result rather than reporting a problem.
 - **WHEN** a plain decimal String is assigned to a Currency target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
 - **THEN** the store preserves the decimal digits and rounds to four places, ties to even, as `CCur` does
 - **AND** both Currency endpoints can be stored and a value outside the rounded range raises error 6
+
+#### Scenario: Text with the currency symbol
+- **WHEN** a String such as `"£12.50"`, `"12.50£"` or `"(£5)"` is converted, stored, compared or used where a number is wanted, and
+  the regional settings' currency symbol is `£` ([#8231](https://github.com/hexide-io/HexIDE/issues/8231))
+- **THEN** it is read as the number, and `IsNumeric` of it is True
+- **AND** another currency's symbol, or the symbol alone, raises error 13
+- **AND** the symbol may stand once before the number and any number of times after it, with one sign or a pair of brackets but not
+  both, and spaces anywhere round it
+
+#### Scenario: The regional settings give money its own separators
+- **WHEN** text is read as a number, and the settings' decimal or thousands separator for money isn't the one for numbers
+- **THEN** either pair is read, with a currency symbol or without
+- **AND** a character that's in both pairs with two meanings keeps the one it has in a number
+- **AND** where the thousands separator is a no-break space, an ordinary space is read as one, and a tab or a line break isn't
 
 #### Scenario: A hexadecimal or octal String is stored in an Integer
 - **WHEN** a hexadecimal or octal String within unsigned 16-bit range is assigned to an Integer target ([#7985](https://github.com/hexide-io/HexIDE/issues/7985))
@@ -2390,6 +2428,25 @@ syntax errors for modules and expressions, and returning null for unparseable st
 #### Scenario: SLL cannot parse an entry
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy
+
+### Requirement: Turning a Timer off SHALL drop its waiting tick
+A Timer that comes due while another handler runs SHALL wait for it, and SHALL NOT raise that `Timer` event if its `Enabled` has been set
+to False meanwhile ([#8328](https://github.com/hexide-io/HexIDE/issues/8328),
+[measured](../../../docs/vb6-fidelity-oracle/what-a-timer-has-at-run-time.md#a-tick-that-waits-while-the-timer-is-turned-off-2026-12-24-8328-make-native-and-p-code-sp6)).
+
+#### Scenario: A handler turns off a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Enabled` to False
+- **THEN** no `Timer` event follows, in a later `DoEvents` or after the handler
+- **AND** if the handler sets `Enabled` to True again, the next one comes a whole Interval later
+
+#### Scenario: A one-shot Timer with more than one listener
+- **WHEN** a Timer's own handler sets its `Enabled` to False, and `WithEvents` variables hold the Timer
+- **THEN** each of them still gets that tick
+- **AND** a tick dropped while it waited reaches none of them
+
+#### Scenario: A handler changes the Interval of a Timer that has come due
+- **WHEN** a Timer comes due while a handler runs, and the handler sets `Interval`, to 0 or to another number
+- **THEN** the waiting `Timer` event is raised once the handler ends
 
 ### Requirement: Timer runtime member table
 
@@ -3712,6 +3769,27 @@ form instance using the form lifecycle measured for #822. The caption round trip
 - **THEN** the selected element's `Form_Load` runs once before the statement returns
 - **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
 
+### Requirement: A form's events SHALL reach what listens to it
+A `WithEvents` variable declared `As Form` or `As MDIForm`, in a class or a form, SHALL hear the events of the form it holds: the form's own handler
+runs first, then each listener's, the one set last first, with the same ByRef arguments. The listeners SHALL be listed as the event starts, and
+one that has let go before its turn SHALL be skipped, even if it has started listening again. A variable declared as the form's own class SHALL
+hear only the events that form declares.
+
+Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/custom-events--event--raiseevent--withevents.md`, #8368).
+
+#### Scenario: A resizer written as a class
+- **WHEN** a class holds a form in `Private WithEvents frm As Form`, set in that form's `Form_Load`, and the form's width changes
+- **THEN** `Form_Resize` SHALL run, and then the class's `frm_Resize`
+- **AND** the class SHALL NOT hear the `Load` it was set in
+
+#### Scenario: A listener cancels an unload
+- **WHEN** the form's own `Form_QueryUnload` leaves `Cancel` at 0 and a listener's sets it
+- **THEN** the form SHALL stay loaded and `Unload` SHALL NOT be raised
+
+#### Scenario: Let go inside the event
+- **WHEN** the form's `Form_Resize` makes a listener's variable `Nothing`
+- **THEN** that listener SHALL NOT hear that `Resize` or any later one
+
 ### Requirement: Forms SHALL hold the program's loaded forms as VB6's does
 `Forms` SHALL be a program global, reached where nothing the program declares claims the name. It SHALL hold the loaded
 forms in the order they loaded, a form from the start of its own Load to the end of its own Unload. Its index SHALL be a
@@ -3736,6 +3814,37 @@ Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/the-forms-coll
 #### Scenario: For Each walks the forms held when it began
 - **WHEN** a For Each over `Forms` unloads the last form on its first pass, and loads Form4
 - **THEN** it SHALL still hand out the unloaded form when it reaches it, and SHALL NOT reach Form4
+
+### Requirement: A made program SHALL ask its forms before the system ends it
+When Windows shuts down or signs out, or on Quit on a Mac, a made program SHALL raise QueryUnload with UnloadMode 2 on every
+loaded form in `Forms` order, before any unloads. If one refuses, the program SHALL go on. Otherwise it SHALL raise Unload on each
+in that order and end. VB6 was measured at real restarts of Windows 11
+([#8606](https://github.com/hexide-io/HexIDE/issues/8606)).
+
+#### Scenario: Unsaved work when Windows restarts
+- **GIVEN** a form's QueryUnload asks whether to save, and sets Cancel when the person chooses Cancel
+- **WHEN** Windows restarts
+- **THEN** the question SHALL be shown once, and Cancel SHALL keep the program running with its work
+
+#### Scenario: The second of two forms refuses
+- **WHEN** the system ends a program whose Form2 sets Cancel in QueryUnload
+- **THEN** Form1 and Form2 SHALL each raise QueryUnload with UnloadMode 2, neither SHALL unload, and the program SHALL go on
+
+#### Scenario: Settings saved in Unload
+- **WHEN** the system ends a program and no form refuses
+- **THEN** each form's Unload SHALL run before the program ends, a Cancel set there SHALL be ignored, and no Terminate SHALL run
+
+#### Scenario: Nothing to ask
+- **WHEN** the system ends a program whose loaded forms have no QueryUnload or Unload code
+- **THEN** it SHALL end at once, without holding the system up
+
+#### Scenario: A message box is waiting
+- **WHEN** the system ends a program that has such code while its `MsgBox` waits for an answer
+- **THEN** no form SHALL be asked, and the program SHALL go on
+
+#### Scenario: An error while asking
+- **WHEN** a form's QueryUnload raises a run-time error it doesn't trap
+- **THEN** the program SHALL show the error and end once it's dismissed
 
 ### Requirement: A form remembers its active control
 
@@ -5328,7 +5437,8 @@ raising the measured conversion error or error 70. It SHALL never change the hos
 elevated (deliberate divergence from VB6, the maintainer's decision of 2026-11-24 on #4681: no opt-in without a
 serious use case). Measurements: #4681 and
 [#4733](https://github.com/hexide-io/HexIDE/issues/4733), SP6 native and p-code, measurement PR #4777,
-and [#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7682 and #7716.
+[#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7682 and #7716, and
+[#7696](https://github.com/hexide-io/HexIDE/issues/7696) with its [oracle rows](../../../docs/vb6-fidelity-oracle/the-date-and-time-statements.md).
 
 #### Scenario: Scalar conversion precedes permission
 - **WHEN** a clock statement receives Integer, Long, Byte, Single, Double, Currency, Decimal, Boolean, Empty, Error, Null, Missing, an unsigned Automation Long, a LongLong or an array
@@ -5352,20 +5462,24 @@ and [#7557](https://github.com/hexide-io/HexIDE/issues/7557), measurement PRs #7
 - **THEN** it raises error 450
 
 #### Scenario: A control operand
-- **WHEN** a TextBox or Label is used early- or late-bound, or a ComboBox, Frame or ListBox is used late-bound
-- **THEN** the statement raises error 70 for convertible text, or error 13 for text that fails conversion
-- **WHEN** a Date is read from a DTPicker's Value, early- or late-bound, or from a late-bound MonthView's
-- **THEN** it raises error 70
-- **WHEN** the operand is a CheckBox, PictureBox or Timer, early- or late-bound, or a late-bound OptionButton, CommandButton, HScrollBar, Image or UpDown
-- **THEN** it raises error 13
-- **WHEN** the operand is one of these controls after `Controls.Remove`
+- **WHEN** the operand is a control, early- or late-bound
+- **THEN** it SHALL read the control's default member once and raise error 70 for a Date or convertible String, or error 13 otherwise
+- **WHEN** the control's default member read is unsupported
+- **THEN** it SHALL propagate that read's refusal
+- **WHEN** the operand is a control after `Controls.Remove`
 - **THEN** it raises error 735
-- **WHEN** the operand is a DriveListBox, DirListBox or FileListBox
-- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
 
-#### Scenario: A whole Type or a default requiring an argument
-- **WHEN** a clock statement receives a whole user-defined Type or a class default requiring an argument
-- **THEN** it SHALL refuse with NotImplementedException naming [#7696](https://github.com/hexide-io/HexIDE/issues/7696)
+#### Scenario: A whole user-defined Type
+- **WHEN** a clock statement receives a whole user-defined Type
+- **THEN** it SHALL raise the compile error "Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions" as the statement runs, outside the program's `On Error` handler
+
+#### Scenario: A class default member with no supplied arguments
+- **WHEN** the default member requires an argument
+- **THEN** it SHALL raise error 449 before invoking the member
+- **WHEN** the default member takes only Optional arguments
+- **THEN** it SHALL invoke the member once with no arguments
+- **WHEN** the invoked default member is a Sub and completes
+- **THEN** the clock statement SHALL raise error 13
 
 ### Requirement: Running menu bars wrap in the host menu font
 A running form's in-window menu bar SHALL measure displayed captions in the host menu font, adding 14 pixels per item,

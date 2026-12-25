@@ -27,7 +27,7 @@ VB6 features listed here will **not** be implemented in HexIDE. This is a delibe
 | **SDI mode** | The single-document interface mode was rarely used and adds significant layout complexity for negligible value. |
 | **Source Safe integration** | Visual SourceSafe is a dead product and will never be supported. (Version control in general is no longer delegated wholesale to external tools — staged first-class **Git** integration is planned for the Modern shell.) |
 | **COM add-in hosting** | The popular VB6 add-ins rely on deep Win32 subclassing that is incompatible with Avalonia's rendering model — this is blocked by architecture, not just COM, and would not work even on Windows. A managed extensibility API is the correct long-term path. |
-| **Package and Deployment Wizard** | Produces MSI/CAB installers using VB6's native runtime DLLs. Incompatible with the HexIDE interpreter model. Projects requiring a deployable EXE use the *Make with VB6…* path (shells out to VB6.EXE if installed). |
+| **Package and Deployment Wizard** | Produces MSI/CAB installers using VB6's native runtime DLLs. Incompatible with the HexIDE interpreter model. Projects requiring a deployable EXE use *File → Make With → VB6 compiler* (runs an installed VB6.EXE). |
 | **Data Environment Designer** | Enterprise add-on (`MSDATED.DLL`) that was niche even in 1998 and is unused today. Its VB6 menu items (*Save Selection*, *Save Change Script*, *Delete Table from Database*, *Select All Columns*) are not in HexIDE's menus. |
 | **Visual Data Manager** | VB6-era database browser backed by DAO/ADO. Enterprise tooling that saw minimal adoption and has been replaced by modern database tooling outside the IDE. |
 | **Visual Component Manager** | Enterprise add-on for storing reusable ActiveX components in a COM-registered repository. Essentially unused since VB6's commercial peak; no value in 2026. |
@@ -36,7 +36,7 @@ VB6 features listed here will **not** be implemented in HexIDE. This is a delibe
 
 | VB6 feature | Reason |
 |---|---|
-| **Native compilation** (*Make {project}.exe*) | HexIDE runs VB6 code in its own interpreter (`HexIDE.Runtime`). Native compile produces a VB6-runtime-dependent Win32 binary; this is only available via the *Make with VB6…* bridge (shells to VB6.EXE). No separate native compiler is planned. |
+| **Native compilation** (*Make {project}.exe*) | HexIDE runs VB6 code in its own interpreter (`HexIDE.Runtime`). Native compile produces a VB6-runtime-dependent Win32 binary; this is only available via *File → Make With → VB6 compiler* (runs an installed VB6.EXE). No separate native compiler is planned. |
 
 ## Platforms
 

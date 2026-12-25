@@ -52,16 +52,19 @@ behaves consistently instead of having a separate set of rules inside one region
 - **THEN** each has its own tab and the developer switches between them by selecting one
 
 ### Requirement: Code documents and designers SHALL remain docked
-Code documents, designers and carried files SHALL NOT offer Float or Float all in their tab menu. A float attempt
-through another route SHALL leave the document docked and listed among the open document tabs. Tool-window
-floating SHALL remain available.
+No editor SHALL offer Float or Float all in its tab menu: not a code document, a designer, a carried file, a project
+file's own text, a source in a container or a project's contents. A float attempt through another route SHALL leave the
+document docked and listed among the open document tabs. Tool-window floating SHALL remain available.
+
+Closing a floated window closes the documents in it. A project file's tab went that way with its unsaved text, and
+couldn't be opened again (#8286).
 
 #### Scenario: Code tab menu
-- **WHEN** the developer opens a code document's, designer's or carried file's tab menu
+- **WHEN** the developer opens an editor's tab menu
 - **THEN** neither Float nor Float all is offered
 
 #### Scenario: Programmatic float
-- **WHEN** automation attempts to float a code document, a designer or a carried file
+- **WHEN** automation attempts to float an editor's tab
 - **THEN** the document remains docked and listed among the open document tabs
 
 ### Requirement: Docked content SHALL remain fully opaque

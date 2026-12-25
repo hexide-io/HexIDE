@@ -21,7 +21,7 @@ internal sealed class SSTabDesignerPages
         owner = instance;
         var saved = instance.GetPropertyOrDefault(SSTabSavedState.Property);
         showing = saved?.Number("Tab", 0) ?? 0;
-        for (var page = 0; page < (saved?.Number("Tabs", 3) ?? 3); page++)
+        for (var page = 0; page < (saved?.TabCount ?? 3); page++)
         {
             var children = new List<ComponentInstance>();
             foreach (var name in saved?.ControlNames(page) ?? [])

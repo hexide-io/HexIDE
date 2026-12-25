@@ -77,6 +77,14 @@ public static class Program
             Console.WriteLine(starts.LastFailure ?? "started");
             return;
         }
+        if (args[0] == "websocket")
+        {
+            // LocalServerProxyTests: dials an address with the proxy its environment names. .NET reads that once in a process.
+            await using var dials = new WebSocketLspTransport(args[1], NullLogger<WebSocketLspTransport>.Instance);
+            await dials.ConnectAsync(new SystemTextJsonFormatter());
+            Console.WriteLine(dials.LastFailure ?? "connected");
+            return;
+        }
         if (args[0] == "teardown-probe")
         {
             // NamedPipeShutdownTests: a server still bringing up. It says it is running, waits for the test to start

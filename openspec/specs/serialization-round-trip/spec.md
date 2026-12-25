@@ -106,6 +106,33 @@ refuse. A successful save to a new path SHALL clear the load-error flag.
 - **THEN** the save SHALL reject that destination, warn and ask for a new path
 - **AND** a noninteractive write to that original SHALL refuse
 
+### Requirement: A designer file whose blocks aren't whole is refused
+
+A form, UserControl or property page SHALL be refused when its code begins, or its file ends, inside an open `Begin` or
+`BeginProperty` ([#8558](https://github.com/hexide-io/HexIDE/issues/8558)), or when a git conflict mark `<<<<<<<`, `|||||||` or
+`>>>>>>>` stands inside one ([#8613](https://github.com/hexide-io/HexIDE/issues/8613)). A refusal SHALL leave the file, and the
+project's line for it, as they are.
+
+VB6's `/make` refuses these files too. Its IDE differs on conflict marks, and HexIDE doesn't follow it there on purpose: VB6 reads
+past the marks, and a save then loses one side of the merge.
+
+#### Scenario: Open a project with such a file
+- **WHEN** a project lists a form whose designer part isn't closed, or holds a conflict mark
+- **THEN** the project opens without that form, and the load report names it
+- **AND** a UserControl or property page is kept as text and saved as that text
+
+#### Scenario: Another program writes such a file over an open one
+- **WHEN** the file of an open form, UserControl or property page changes to one that's refused
+- **THEN** HexIDE keeps the one it has, code and designer
+
+#### Scenario: The same characters elsewhere
+- **WHEN** the marks stand above the first `Begin`, among the `Attribute` lines or in the code, or a property's text holds them
+- **THEN** the form loads, and a save keeps them
+
+#### Scenario: A lone line of `=======`
+- **WHEN** a line of `=======` stands inside a block with none of the other marks
+- **THEN** the form loads, and a save drops the line, as in VB6
+
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged CRLF file SHALL save
@@ -1212,6 +1239,58 @@ that cannot be held, and SHALL NOT be left waiting on a dialog.
 - **WHEN** an automation caller sets its content to text containing `→` and saves
 - **THEN** the reply says the save was refused, naming the module, code page 1252 and `→`, and no dialog is shown
 
+### Requirement: A document that can't be rendered SHALL be reported, and SHALL hold up nothing else
+
+A save SHALL report any other failure that ends it as it reports a write the system refuses, naming the file (#8541). A
+cancelled save, and a refusal with a message of its own, stay as they are. A document whose render fails SHALL count as having
+unsaved changes, so closing asks first: Yes stops the close with that message, and No closes. Crash recovery SHALL go on copying
+every other unsaved document.
+
+#### Scenario: Save a form the IDE can't write
+
+- **GIVEN** a form with a property the form writer fails on
+- **WHEN** the user saves the form or its project
+- **THEN** one message names the form's file and gives the failure's words, and no file changes
+
+#### Scenario: Exit with such a form
+
+- **GIVEN** the same form, and an unsaved edit to a module
+- **WHEN** the user exits
+- **THEN** the IDE asks about both; Yes shows the message and leaves the IDE open with both edits, and No closes it
+
+#### Scenario: Crash recovery beside such a form
+
+- **GIVEN** the same form, and an unsaved edit to a module
+- **WHEN** crash recovery takes its copies
+- **THEN** it has a copy of the module, and the log names the form it couldn't copy
+
+### Requirement: A write the system refuses SHALL be reported on every save path
+
+When the system refuses to write a file, as for a read-only file, one another program holds open, a folder without write
+rights or a full disk, the IDE SHALL say so in one message that names the file and gives the system's reason (#8465). It SHALL
+leave whatever was not saved open and marked as unsaved, and the file on disk as it was. This SHALL hold for Save, Save As, Save
+Project, and the save a close, an exit or a reload offers; none of these SHALL go on after it. The message SHALL NOT say that nothing
+was written, since a save of several files may have written the first. Make, and Make with VB6, SHALL report it in their own
+message instead. An automation caller SHALL receive the failure in its reply, with no dialog.
+
+#### Scenario: Save on a read-only file
+
+- **GIVEN** a module with an unsaved edit, whose file is read-only
+- **WHEN** the user saves it
+- **THEN** one message names the file and the reason, the tab stays marked as unsaved, and the file is unchanged
+
+#### Scenario: Exit with a file that can't be written
+
+- **GIVEN** the same module
+- **WHEN** the user exits and answers Yes to saving the changes
+- **THEN** one message names the file and the reason, and the IDE stays open with the edit
+
+#### Scenario: The second of two files fails
+
+- **GIVEN** two edited modules, the second open in another program that lets nobody write it
+- **WHEN** the user saves the project
+- **THEN** the first is saved, the message names only the second, and the second stays marked as unsaved
+
 ### Requirement: Recognised project lines SHALL retain their read order
 
 The writer SHALL preserve read line order on an unedited save. Once the References dialog
@@ -1671,6 +1750,45 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 - **GIVEN** an opened `.vbp` with no local project edit and different bytes now on disk
 - **WHEN** the user saves the project
 - **THEN** the external project bytes survive without a conflict question
+
+### Requirement: A save asks before it writes over a form or module changed outside
+
+A save SHALL ask, with the dialog a project file gets, before it writes an edited form or module whose file or companion holds other
+bytes than HexIDE last read or wrote (#8538). It SHALL ask once for all of a save's files. It SHALL NOT ask where it doesn't know what
+it last read, where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
+left as it is on disk.
+
+#### Scenario: Save during a run
+
+- **GIVEN** a running program, and a module with an unsaved edit whose file another program has since changed
+- **WHEN** the user saves it
+- **THEN** the dialog offers Reload, Keep My Changes and Cancel before anything is written
+- **AND** Keep My Changes writes the edit
+
+#### Scenario: Cancel
+
+- **GIVEN** two edited modules, one of them changed outside
+- **WHEN** a save, a close or an exit asks, and the user cancels
+- **THEN** neither is written, both keep their edits, and the close or exit stops
+- **AND** the next save asks again
+
+#### Scenario: Reload
+
+- **WHEN** the user chooses Reload
+- **THEN** the save writes nothing, and the changed files are read from disk
+- **AND** while a program runs, that waits until the program stops, and leaves out a member that was edited meanwhile
+- **AND** until it has happened the file watcher neither asks about that member nor reloads it
+- **AND** when a save asks about the member again before that, the later answer counts
+
+#### Scenario: HexIDE's own writes
+
+- **WHEN** a document is saved again after a save, a Save As, a reload, or an answer of Keep My Changes
+- **THEN** nothing is asked
+
+#### Scenario: Automation saves over a change
+
+- **WHEN** an automation caller saves a form or module changed outside
+- **THEN** it is refused with the file's name, and nothing is written
 
 ### Requirement: A TabIndex in hex or octal is read, and an unquoted Tag is refused
 

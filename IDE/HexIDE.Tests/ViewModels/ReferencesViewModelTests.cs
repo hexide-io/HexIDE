@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Avalonia.Platform.Storage;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Utils;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -266,5 +268,23 @@ public class ReferencesViewModelTests
             new AvailableReference("{11111111-2222-3333-4444-555555555555}", "1.0", "Something Unchecked", null));
 
         vm.SelectedReference!.Name.Should().Be("Microsoft Scripting Runtime");
+    }
+
+    [Fact]
+    public async Task A_file_picker_that_fails_does_not_escape_Browse()
+    {
+        var picker = new TaskCompletionSource<IReadOnlyList<string>?>();
+        var windows = Substitute.For<IWindowManager>();
+        windows.OpenFilePickerAsync(Arg.Any<FilePickerOpenOptions>()).Returns(picker.Task);
+        var dialog = new ReferencesViewModel(new ProjectDefinition(VBProjectType.EXE, "P"), Substitute.For<IReferenceLibraryService>(), windows);
+
+        dialog.BrowseCommand.Execute(null);
+
+        // Handed to the command, which logs a failure. As an async void it would end the IDE (#8566), and this test's process:
+        // so the picker fails only once the command is known to have the task.
+        var browsing = dialog.BrowseCommand.ExecutionTask;
+        browsing.Should().NotBeNull();
+        picker.SetException(new InvalidOperationException("no picker"));
+        await browsing!.Awaiting(task => task).Should().ThrowAsync<InvalidOperationException>();
     }
 }

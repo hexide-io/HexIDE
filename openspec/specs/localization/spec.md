@@ -387,6 +387,27 @@ Credits SHALL remain append-only after HexIDE's protected upstream credits.
 - **THEN** the Canadian tagline, French credits and fallback sponsor text appear
 - **AND** HexIDE's own credits remain first
 
+### Requirement: HexIDE's own questions keep its own words
+A profile's texts SHALL NOT replace the text of a question that only a person answers, on its buttons, in its title or anywhere in
+its window. The same SHALL hold for what HexIDE says when it won't do something, for the settings that allow something, for AI
+Chat's text, and for what says that a tool is driving the IDE. A person's own translations, the shipped packs and a product's name
+SHALL still apply to them.
+
+#### Scenario: A profile with a text for every key
+- **GIVEN** a profile that supplies a text for every key HexIDE has, in the active language
+- **WHEN** a question about running a project's code opens
+- **THEN** its title, its text and its buttons read as they do without the profile
+- **AND** the menus read as the profile says
+
+#### Scenario: A person's own translation of a question
+- **GIVEN** that profile, and a translation of the question that the person made in the Translation Editor
+- **WHEN** the question opens
+- **THEN** it reads as the person translated it
+
+#### Scenario: A question added later
+- **WHEN** a question that only a person answers is added, and the tests that read every question's words have no case for it
+- **THEN** the build fails
+
 ### Requirement: Docking chrome follows the active language
 The IDE SHALL localize all 36 user-facing docking menu and drag-preview resource strings
 from its language packs, including access keys, at startup and on every language switch.

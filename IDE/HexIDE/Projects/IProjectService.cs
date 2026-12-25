@@ -140,6 +140,12 @@ public interface IProjectService
     /// <summary>The module counterpart: whether saving would change what was last loaded or saved.</summary>
     bool HasUnsavedChanges(ModuleDefinition module);
 
+    /// <summary>
+    /// Whether a save has asked about this form or module, Reload was the answer, and the reload is still to come or under way.
+    /// The file watcher then neither asks about it nor reloads it (#8538).
+    /// </summary>
+    bool IsToBeReloaded(object member);
+
     /// <summary>The project-file counterpart, using the save prompt's dirty check.</summary>
     bool HasUnsavedChanges(ProjectDefinition project);
 
@@ -204,7 +210,12 @@ public interface IProjectService
     /// Rebuilds a project that had no file when its run ended, from its backup, as an unsaved project holding its
     /// documents, and loads it. Null when the backup can't be put back.
     /// </summary>
-    Task<ProjectDefinition?> RestoreUnsavedProject(HexIDE.Recovery.UnsavedProject backup);
+    /// <param name="backup">The project's backup.</param>
+    /// <param name="unplaced">
+    /// Takes the file name of each unsaved text that found no place in the project. While there is one, the backup is the only
+    /// place that has it, and must be kept (#8639).
+    /// </param>
+    Task<ProjectDefinition?> RestoreUnsavedProject(HexIDE.Recovery.UnsavedProject backup, ICollection<string> unplaced);
 
     Task MakeProject();
     Task MakeProject(ProjectDefinition project, string? exePath = null, string? startIn = null, IProjectToolchain? toolchain = null);
