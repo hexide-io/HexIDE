@@ -36,8 +36,13 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
     internal bool HasPage => items is not null;
     internal int PixelHeight => pageSize.Height;
 
+    /// <summary>Whether the program has had the error for all of this document: it couldn't be saved, and nothing has been
+    /// printed in it since (#8551).</summary>
+    internal bool FailureReported { get; set; }
+
     internal void BeginPage((int Width, int Height) size)
     {
+        FailureReported = false;
         if (HasPage)
             return;
         pageSize = size;
@@ -48,24 +53,33 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
     {
         if (items is null)
             return;
-        pages.Add(new PdfPage(Points(pageSize.Width), Points(pageSize.Height), items));
+        pages.Add(OpenPage(items));
         items = null;
     }
 
-    internal IReadOnlyList<PdfPage> Complete()
-    {
-        EndPage();
-        return pages;
-    }
+    private PdfPage OpenPage(List<PdfPageItem> drawn) => new(Points(pageSize.Width), Points(pageSize.Height), drawn);
 
-    internal int Draw(string text, int x, int baseline, PrinterTextStyle style, SKColor color, IPrinterFontMetrics metrics)
+    /// <summary>The pages as they'd be saved now, the open one included. It stays open: a document that can't be saved goes on
+    /// as it was (#8551).</summary>
+    internal IReadOnlyList<PdfPage> AllPages() => items is null ? [.. pages] : [.. pages, OpenPage(items)];
+
+    /// <summary>Raises the printer error <see cref="Draw(string,int,int,PrinterTextStyle,SKColor,IPrinterFontMetrics)"/> would,
+    /// with nothing drawn and no page opened.</summary>
+    internal void Check(string text, PrinterTextStyle style, IPrinterFontMetrics metrics) => Glyphs(text, style, metrics);
+
+    private (PdfFont Font, ushort[] Glyphs) Glyphs(string text, PrinterTextStyle style, IPrinterFontMetrics metrics)
     {
         var font = Resolve(style, metrics.Substitute);
         using var skiaFont = new SKFont(font.Typeface, style.Pixels);
         var glyphs = skiaFont.GetGlyphs(text);
         if (glyphs.Contains((ushort)0))
             throw VbPrinter.Failed($"The font '{font.Typeface.FamilyName}' has no character for part of this text.");
+        return (font, glyphs);
+    }
 
+    internal int Draw(string text, int x, int baseline, PrinterTextStyle style, SKColor color, IPrinterFontMetrics metrics)
+    {
+        var (font, glyphs) = Glyphs(text, style, metrics);
         var offsets = new int[glyphs.Length];
         var advance = metrics.Measure(text, offsets);
         var positions = new SKPoint[glyphs.Length];

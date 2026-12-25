@@ -1632,18 +1632,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     /// <summary>
     /// Saves what the program was still printing, as its end does. The program is over, so a failure isn't its own to trap: under
-    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551).
+    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551). It's
+    /// said once: not for a document whose error the program has had from its own <c>EndDoc</c>.
     /// </summary>
     internal void FinishPrinting()
     {
-        try
-        {
-            printer?.EndDoc();
-        }
-        catch (VbPrinter.PrinterFailure failure)
-        {
+        if (printer?.Finish() is { } failure)
             throw new NotImplementedException($"What the program printed isn't saved. {failure.Why}", failure);
-        }
     }
 
     internal void DiscardPrinting() => printer?.KillDoc();

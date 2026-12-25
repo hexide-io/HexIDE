@@ -669,7 +669,8 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     [Theory]
     [InlineData("On Error Resume Next", "Printer.Print \"abc\"")]
     [InlineData("On Error GoTo Failed", "Printer.Print \"abc\"")]
-    [InlineData("On Error Resume Next", "Printer.Print ChrW$(&H65E5)")]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"\nPrinter.Print ChrW$(&H65E5)")]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print \"ab\"")]
     public async Task A_program_never_runs_on_past_its_End_when_its_printing_can_t_be_saved(string trap, string print)
     {
         var run = () => RunWithDevice($"""
@@ -690,6 +691,168 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
             .StartWith("What the program printed isn't saved.").And.Contain("#7107");
         AssertDebugLog(["ending"]);
+    }
+
+    // A document that couldn't be saved stays, so trying again can't pass for having printed it (#8551).
+    [Fact]
+    public async Task Every_EndDoc_fails_until_the_document_is_saved_or_killed()
+    {
+        await RunWithDevice("""
+            Dim n
+            On Error GoTo failed
+            Printer.Print "abc"
+            Printer.EndDoc
+            Debug.Print "printed after " & n
+            GoTo done
+            failed:
+            n = n + 1
+            If n < 3 Then Resume
+            Debug.Print "gave up after " & n
+            Resume done
+            done:
+            On Error Resume Next
+            Err.Clear
+            Printer.Print "ab"
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Printer.KillDoc
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog(["gave up after 3", new(482L), new(0L)]);
+    }
+
+    [Fact]
+    public async Task A_document_that_couldn_t_be_saved_is_saved_as_it_was_by_the_next_EndDoc()
+    {
+        var output = new RecordingOutput { Failures = 1 };
+        await RunWithDevice("""
+            Printer.Copies = 3
+            Printer.Print "abc"
+            Printer.NewPage
+            Printer.CurrentX = 240
+            Printer.ForeColor = 255
+            Printer.Print "ab";
+            Dim before
+            before = Printer.CurrentX & " " & Printer.CurrentY & " " & Printer.Page & " " & Printer.Copies & " " & Printer.ForeColor
+            On Error Resume Next
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print before = Printer.CurrentX & " " & Printer.CurrentY & " " & Printer.Page & " " & Printer.Copies & " " & Printer.ForeColor
+            Err.Clear
+            Printer.Orientation = 2
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.Print "a"
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print Printer.Page
+            Debug.Print Printer.Copies
+            Debug.Print Printer.CurrentX
+            """, output);
+
+        AssertDebugLog([new(482L), true, new(396L), new(0L), 3, 1, new(0f)]);
+        var pages = output.Jobs.Should().ContainSingle().Which.Pages;
+        pages.Select(page => string.Join("|", page.Items.OfType<PdfGlyphRun>().Select(run => run.Text)))
+            .Should().Equal("abc", "ab|a");
+        output.Copies.Should().Equal(3);
+    }
+
+    // The program was told, so its end doesn't say it again, and doesn't save what it said couldn't be printed (#8551).
+    [Theory]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print \"ab\"\nPrinter.EndDoc", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.Print ChrW$(&H65E5)", 0)]
+    [InlineData("Printer.Print \"abc\"\nSet Printer = Printers(0)", 0)]
+    [InlineData("Printer.Print \"abc\"\nPrinter.EndDoc\nPrinter.KillDoc\nPrinter.Print \"ab\"", 1)]
+    [InlineData("Printer.Print ChrW$(&H65E5)", 0)]
+    public async Task A_program_that_was_told_ends_with_no_more_said(string print, int saved)
+    {
+        // As many failures as the program's own tries, so another at its end would save the document.
+        var output = new RecordingOutput { Failures = Regex.Count(print, "EndDoc|Set Printer") };
+        var program = InterpreterWithDevice($"""
+            Sub Quit()
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            End
+            End Sub
+            Quit
+            """, output);
+        var ended = 0;
+        Action<BasicInterpreter> onEnd = one => ended += ReferenceEquals(one, program) ? 1 : 0;
+        BasicInterpreter.EndReached += onEnd;
+        try { await program.Execute(); }
+        finally { BasicInterpreter.EndReached -= onEnd; }
+
+        AssertDebugLog([new(482L)]);
+        ended.Should().Be(1);
+        output.Jobs.Should().HaveCount(saved);
+        // The run's owner ends the printing too, and by then there's none.
+        program.FinishPrinting();
+        output.Jobs.Should().HaveCount(saved);
+    }
+
+    // The font and the characters are looked for first. An empty page would fail to be saved, or be saved empty (#8551).
+    [Theory]
+    [InlineData("Printer.Print \"abc\"", "none of these")]
+    [InlineData("Printer.Print Tab(5); \"abc\"", "none of these")]
+    [InlineData("Printer.Print , \"abc\"", "none of these")]
+    [InlineData("Printer.Print Spc(3); \"abc\"", "none of these")]
+    [InlineData("Printer.Print ChrW$(&H65E5)", "Arial")]
+    [InlineData("Printer.Print vbCrLf & \"abc\" & vbCrLf & ChrW$(&H65E5)", "Arial")]
+    [InlineData("Printer.Print \"abc\" & vbTab & ChrW$(&H65E5)", "Arial")]
+    public async Task A_Print_that_fails_leaves_no_page(string print, string font)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice($"""
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            Debug.Print Printer.Page
+            """, output, source: new FixtureSource(only: font));
+
+        AssertDebugLog([new(482L), new(0L), 1]);
+        output.Jobs.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Printer.Print \"abc\"\nPrinter.Print ChrW$(&H65E5)", "abc")]
+    [InlineData("Printer.Print\nPrinter.Print ChrW$(&H65E5)", "")]
+    [InlineData("Printer.Print \"abc\"\nPrinter.NewPage\nPrinter.Print ChrW$(&H65E5)", "abc")]
+    [InlineData("Printer.Print \"abc\"; ChrW$(&H65E5)", "abc")]
+    public async Task A_Print_that_fails_leaves_what_was_printed_before_it(string print, string text)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice($"""
+            On Error Resume Next
+            {print}
+            Debug.Print Err.Number
+            Err.Clear
+            Printer.EndDoc
+            Debug.Print Err.Number
+            """, output);
+
+        AssertDebugLog([new(482L), new(0L)]);
+        var page = output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which;
+        string.Concat(page.Items.OfType<PdfGlyphRun>().Select(run => run.Text)).Should().Be(text);
+    }
+
+    // What draws nothing needs no font, and starts a document (measured: Print, Print with a comma, and Spc).
+    [Theory]
+    [InlineData("Printer.Print")]
+    [InlineData("Printer.Print ,")]
+    [InlineData("Printer.Print Spc(3);")]
+    [InlineData("Printer.Print \"\";")]
+    public async Task A_Print_with_no_text_opens_its_page_with_no_font_to_print_in(string print)
+    {
+        var output = new RecordingOutput();
+        await RunWithDevice(print + "\nPrinter.EndDoc", output, source: new FixtureSource(only: "none of these"));
+        output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which.Items.Should().BeEmpty();
     }
 
     // #7107, oracle PR #7299, and the recorded Copies, Duplex and PaperBin divergences in the Printer design.
@@ -1181,9 +1344,12 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     {
         internal List<(string Title, IReadOnlyList<PdfPage> Pages)> Jobs { get; } = [];
         internal List<int> Copies { get; } = [];
+        internal int Failures { get; set; }
 
         public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1)
         {
+            if (Failures-- > 0)
+                throw VbPrinter.Failed("The first ones fail.");
             Jobs.Add((title, pages));
             Copies.Add(copies);
         }

@@ -122,6 +122,44 @@ public class PrinterRunTests
         printed.Should().Equal(ending == "End" ? [] : ["went on"]);
     }
 
+    // The program had the error from its own EndDoc and dealt with it. Its end has nothing to add (#8551).
+    [AvaloniaTheory]
+    [InlineData("Unload Me", true)]
+    [InlineData("End", true)]
+    [InlineData("", false)]
+    public async Task A_program_that_handled_a_document_that_couldn_t_be_saved_ends_with_no_more_said(string ending, bool byItself)
+    {
+        var project = FormProject($"""
+            Private Sub Form_Load()
+                On Error Resume Next
+                Printer.NewPage
+                Printer.EndDoc
+                Debug.Print Err.Number
+                {ending}
+            End Sub
+            """);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        using var engine = new InterpreterRunEngine(Services(Host()));
+        var run = engine.Prepare(project).Run!;
+        try
+        {
+            var completion = run.RunToEndAsync();
+            Dispatcher.UIThread.RunJobs();
+            completion.IsCompleted.Should().Be(byItself);
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+            (await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken)).Should().BeNull();
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+        }
+        printed.Should().ContainSingle().Which.Trim().Should().Be("482");
+    }
+
     // #7107, task 3.5: the IDE's run engine hands a run's printed documents to the folder its program host offers, asked
     // once, at the run's first EndDoc, and reports each one saved. Blank pages only, so no face is needed on any host.
     [AvaloniaFact]
