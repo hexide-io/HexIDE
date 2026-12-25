@@ -202,20 +202,13 @@ public partial class ProjectService
 
         // Flush once more after the save's awaits before asking whether another copy's edits may go.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-        // Unannounced replacements refresh the views without using a status bar.
-        var reloader = new FileReloader(this, eventBus, null!, localization, headerRefresher);
         foreach (var member in copies)
         {
             if (MemberDirty(member)
                 && await SharedQuestion("Str.Dialog.SharedFile.DiscardChanges", MemberName(written.Document),
                     MemberProject(member).Name) != MessageBoxResult.Yes)
                 continue;
-            var form = member as FormDefinition;
-            var module = member as ModuleDefinition;
-            var target = WatchedFileTarget.For(MemberPath(member)!, form, module,
-                documents?.OpenDocuments ?? []);
-            await reloader.ReplaceAsync(target,
-                () => form is not null ? ReloadFormFromDisk(form) : ReloadModuleFromDisk(module!), announce: false);
+            await ReloadMember(member, new DeserializeErrorSink(localization));
         }
     }
 }

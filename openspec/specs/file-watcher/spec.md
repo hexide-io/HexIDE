@@ -20,6 +20,10 @@ anything other than the IDE itself, whether or not the file is open in a tab.
 - **WHEN** the changed file is loaded but has no open tab
 - **THEN** it is detected in the same way as an open one
 
+#### Scenario: A program that saves by renaming
+- **WHEN** another program saves a loaded file by renaming the old one away and putting a new one in its place
+- **THEN** it is detected as a change to that file, whether or not a program is running (#8538)
+
 Restricting detection to open tabs would leave the dangerous case uncovered. A branch switch rewrites files
 the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
 until a save destroys the change.
