@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
+using HexIDE.Events;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -38,6 +39,9 @@ public class SavedDesignerReloadTests : IDisposable
     {
         foreach (var designer in designers)
             designer.Dispose();
+        // A code window closed with unsaved text leaves its language-server session to the project (#3064).
+        foreach (var project in loaded)
+            events.Publish(new ProjectUnloadedEvent(project));
         try { Directory.Delete(dir, recursive: true); } catch { /* best effort */ }
         GC.SuppressFinalize(this);
     }
