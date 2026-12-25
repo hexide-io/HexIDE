@@ -115,6 +115,13 @@ handler writes its listener's name and what it was given, then changes it: True,
 
 So the `Set` itself doesn't end it: the line after it runs first.
 
+**Where the variable's type isn't the parameter's, it lasts until the event is over.** `c As Collection` holds the only reference to a
+`Thing`, and goes to `Any(ByRef o As Object)`. L1 and L2 each set `o` to Nothing. L2 finds Nothing, and `Thing ends` comes after both, just
+before the next statement, with `c` Nothing by then (measured 2026-12-25).
+
+**A fixed-length String is shared too.** `fs As String * 2` holding "hi" goes to `Txt(ByRef s As String)`, and each handler stores "xy": L1
+gets "hi", L2 "xy", and `fs` is "xy" afterwards (measured 2026-12-25).
+
 **The list is read as the event goes round.** This isn't a form's rule, which is below: a form lists its listeners as the event starts.
 
 | What a handler does | That event | The next |
@@ -140,13 +147,30 @@ same ways lets go. `v.A.Tag` reads through a Variant.
 **A refused `Set` changes nothing.** After the 13 for an object of another class, from inside the class or outside it, the variable still
 holds the old object and still hears it.
 
+**The declared type is the variable's, whatever it is** (measured 2026-12-25). Each of these is 13, and the old connection is still heard:
+`As Form1` given another form or a class's object, `As TextBox` given a class's object or a form, and `As Form` given a class's object or a
+TextBox.
+
+**A procedure given the variable ByRef gets a copy** (measured 2026-12-25). `A` holds `s`, and `SetIt A, s2` sets its ByRef parameter.
+
+| Then | `A` holds | Heard |
+|---|---|---|
+| nothing | `s` | `s` |
+| `Set A = Nothing` | Nothing | neither |
+| `Set A = s` | `s` | `s`, once |
+| `Set A = s2` | `s2` | `s2` |
+| `SetIt A, Nothing` instead | `s` | `s` |
+
+That explains yesterday's row above, where the object set in the callee wasn't connected: the variable never held it.
+
 **A listener on its way out hears what it raises**, in its place in the list, L2 of three hearing it between L1 and L3. So does one whose
 `Class_Terminate` makes a form resize, after the form's own handler, and a form that raises from its `Form_Terminate`. A form hears an
 object while it's loaded and after it unloads, until its last reference goes.
 
 **A control given to the variable from outside** is heard as well, whether the variable is a form's or a class's: the control's own handler,
 then the listener's. One of another kind is 13 and an element of a control array 459, and either way the variable keeps the control it
-had. A class listening to a TextBox hears a change that its own `Class_Terminate` makes.
+had. A class listening to a TextBox hears a change that its own `Class_Terminate` makes, and a form one that its `Form_Terminate` makes. A
+form goes on hearing the TextBox between its unloading and its last reference going (both measured 2026-12-25).
 
 **Two things the probe ran into.** With an event as the middle statement of a line, `RaiseEvent Tick(b): Lg "after"`, VB6 refused the
 build: "Event not found". At the end of a line it compiles. And an error in a handler, here a String stored into the raiser's Integer

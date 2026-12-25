@@ -14,7 +14,9 @@ public class EventConnectionTests : BaseVBTestFixture
         Public Event NumV(ByVal n As Long)
         Public Event Txt(ByRef s As String)
         Public Event Vr(ByRef v As Variant)
-        Public Event Ob(ByRef o As Object)
+        Public Event Ob(ByRef o As Thing)
+        Public Event ObMe(ByRef o As Source)
+        Public Event Any(ByRef o As Object)
         Public Tag As String
         Public Sub Fire()
             RaiseEvent Ev
@@ -24,11 +26,12 @@ public class EventConnectionTests : BaseVBTestFixture
 
     private const string Source = Events + """
         Private Const K As Long = 3
+        Private fs As String * 2
         Public Property Get P() As Long
             P = 40
         End Property
         Public Sub FireWith(ByVal what As String)
-            Dim b As Boolean, n As Long, s As String, v As Variant, t As Thing
+            Dim b As Boolean, n As Long, s As String, v As Variant, t As Thing, c As Collection
             Select Case what
             Case "Tick(False)": RaiseEvent Tick(False)
             Case "Tick(0)": RaiseEvent Tick(0)
@@ -55,7 +58,11 @@ public class EventConnectionTests : BaseVBTestFixture
                 Lg "after"
             Case "Ob(t)": Set t = New Thing: RaiseEvent Ob(t)
                 Lg "after " & (t Is Nothing)
-            Case "Ob(Me)": RaiseEvent Ob(Me)
+            Case "ObMe(Me)": RaiseEvent ObMe(Me)
+            Case "Any(c)": Set c = New Collection: c.Add New Thing: RaiseEvent Any(c)
+                Lg "after " & (c Is Nothing)
+            Case "Txt(fixed)": fs = "hi": RaiseEvent Txt(fs)
+                Lg "after " & fs
             End Select
         End Sub
 
@@ -100,14 +107,28 @@ public class EventConnectionTests : BaseVBTestFixture
             Lg Nm & " " & n: n = n + 1
         End Sub
         Private Sub A_Txt(s As String)
-            Lg Nm & " " & s: s = s & "!"
+            Lg Nm & " " & s: s = IIf(s = "hi", "xy", s & "!")
         End Sub
         Private Sub A_Vr(v As Variant)
             Lg Nm & " " & TypeName(v) & " " & v: v = "[" & v & "]"
         End Sub
-        Private Sub A_Ob(o As Object)
+        Private Sub A_Ob(o As Thing)
             Lg Nm & " " & (o Is Nothing)
             If DropOb Then Set o = Nothing: Lg Nm & " dropped it"
+        End Sub
+        Private Sub A_ObMe(o As Source)
+            Lg Nm & " " & (o Is Nothing)
+            If DropOb Then Set o = Nothing: Lg Nm & " dropped it"
+        End Sub
+        Private Sub A_Any(o As Object)
+            Lg Nm & " " & (o Is Nothing)
+            Set o = Nothing: Lg Nm & " dropped it"
+        End Sub
+        Private Sub SetIt(t As Source, ByVal s As Source)
+            Set t = s
+        End Sub
+        Public Sub ByRefSet(ByVal s As Source)
+            SetIt A, s
         End Sub
         Private Sub Class_Terminate()
             Lg Nm & " ends"
@@ -151,6 +172,18 @@ public class EventConnectionTests : BaseVBTestFixture
         await RunWith($"{set}\ns.Fire: Out\nSet L1.A = s2: s.Fire: Out\ns2.Fire: Out\nSet L1.A = Nothing: s2.Fire: Out");
 
         AssertDebugLog(["L1", "", "L1", ""]);
+    }
+
+    [Theory]
+    [InlineData("L1.ByRefSet s2", "s", "L1", "")]
+    [InlineData("L1.ByRefSet Nothing", "s", "L1", "")]
+    [InlineData("L1.ByRefSet s2: Set L1.A = s", "s", "L1", "")]
+    [InlineData("L1.ByRefSet s2: Set L1.A = s2", "s2", "", "L1")]
+    public async Task A_procedure_given_it_ByRef_gets_a_copy(string what, string holds, string s, string s2)
+    {
+        await RunWith($"L1.OwnObject s: {what}: Debug.Print L1.A.Tag\ns.Fire: Out\ns2.Fire: Out");
+
+        AssertDebugLog([holds, s, s2]);
     }
 
     [Theory]
@@ -203,6 +236,7 @@ public class EventConnectionTests : BaseVBTestFixture
     [InlineData("Txt(text)", "L1 x, L2 x!")]
     [InlineData("Txt(s & b)", "L1 ab, L2 ab!, after a")]
     [InlineData("Txt(12)", "L1 12, L2 12!")]
+    [InlineData("Txt(fixed)", "L1 hi, L2 xy, after xy")]
     [InlineData("Vr(5)", "L1 Integer 5, L2 String [5]")]
     [InlineData("Vr(v)", "L1 Integer 5, L2 String [5], after [[5]]")]
     public async Task Listeners_share_what_a_ByRef_argument_holds_whatever_was_written(string argument, string expected)
@@ -219,7 +253,8 @@ public class EventConnectionTests : BaseVBTestFixture
     [InlineData("Ob(t)", "", "L1 False, L2 False, after False, Thing ends")]
     [InlineData("Ob(t)", "L1", "L1 False, L1 dropped it, Thing ends, L2 True, after True")]
     [InlineData("Ob(t)", "L2", "L1 False, L2 False, L2 dropped it, Thing ends, after True")]
-    [InlineData("Ob(Me)", "L1", "L1 False, L1 dropped it, L2 True")]
+    [InlineData("ObMe(Me)", "L1", "L1 False, L1 dropped it, L2 True")]
+    [InlineData("Any(c)", "", "L1 False, L1 dropped it, L2 True, L2 dropped it, Thing ends, after True")]
     public async Task An_object_a_handler_lets_go_of_ends_as_that_handler_returns(string argument, string drops, string expected)
     {
         await RunWith("Set L1.A = s: Set L2.A = s\n" + (drops == "" ? "" : drops + ".DropOb = True\n") + $"s.FireWith \"{argument}\": Out\nDebug.Print s Is Nothing");

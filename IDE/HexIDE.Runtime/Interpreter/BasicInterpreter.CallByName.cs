@@ -196,8 +196,6 @@ public partial class BasicInterpreter
         {
             if (slot.Scalar is not null) throw new VBRunTimeException(VBStandardError.ObjectNotACollection);
             if (!IsCallByNameObject(value)) throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            if (obj.ClassDef.PrePass.WithEventsNames.Contains(name) && value.Value is Control && FormRoot.Execution(obj.FormWindow) is null)
-                throw new NotImplementedException("CallByName assignment of a control to a class's WithEvents field is not implemented (#8338)");
         }
         else
         {

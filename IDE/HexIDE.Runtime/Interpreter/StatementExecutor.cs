@@ -5065,18 +5065,25 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var previousEventInstance = walk?.EventInstance;
         if (walk is not null && previousEventInstance is null)
             walk.EventInstance = source;
+        List<Vb6Value>? heldToTheEnd = null;
         try
         {
             for (var next = source.NextSink(0); next is { } sink; next = source.NextSink(sink.Attachment))
             {
-                if (sink.Listener.Value is not VbObject { CanHear: true } listener)
+                // A variable As Form hears the events every form has, and none the form declares (measured, #8368).
+                if (sink.Listener.Value is not VbObject { CanHear: true } listener
+                    || listener.ClassDef.PrePass.FormWithEventsNames.Contains(sink.VarName))
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
                 {
+                    // What a variable holds now. A fixed-length String goes in as a copy, which the last handler has stored back.
+                    for (var i = 0; i < args.Count; i++)
+                        if (args[i].Location is { } variable)
+                            args[i] = args[i] with { Value = interpreter.ExecutionContext.State[variable] };
                     IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
                         ? [new CallArg(new Vb6Value(index), null), .. args]
                         : args;
-                    var held = HoldArguments(handler, handlerArgs);
+                    var held = HoldArguments(handler, handlerArgs, ref heldToTheEnd);
                     try
                     {
                         await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
@@ -5095,6 +5102,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (walk is not null)
                 walk.EventInstance = previousEventInstance;
+            if (heldToTheEnd is not null)
+                foreach (var value in heldToTheEnd)
+                    await interpreter.ReleaseRef(value);
             foreach (var arg in args)
                 if (arg.Shared is { Slot: { } slot } shared)
                 {
@@ -5107,8 +5117,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // An object a handler is given ByRef lasts until that handler returns, even where the handler lets go of it. A `New` one belongs to
-    // the event from then on, not to the statement, so it can end before the next handler runs (both measured, #8018).
-    private List<Vb6Value>? HoldArguments(ProcedureInfo handler, IReadOnlyList<CallArg> args)
+    // the event from then on, not to the statement, so it can end before the next handler runs (both measured, #8018). One in a variable
+    // of a class's own type, given to an As Object parameter, lasts until the event is over: VB6 stores the parameter back only then.
+    private List<Vb6Value>? HoldArguments(ProcedureInfo handler, IReadOnlyList<CallArg> args, ref List<Vb6Value>? toTheEnd)
     {
         var state = interpreter.ExecutionContext.State;
         List<Vb6Value>? held = null;
@@ -5118,9 +5129,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 continue;
             var value = args[i].Ref is { } target ? target.Read()
                 : (args[i].Shared?.Slot ?? args[i].Location) is { } slot && state.TryRead(slot, out var now) ? now : args[i].Value;
-            if (value.Value is not VbObject)
+            if (value.Value is not (VbObject or VbCollection))
                 continue;
-            (held ??= []).Add(value);
+            if (handler.Parameters[i].DeclaredObject && args[i].Location is { } variable && state.DeclaredClassOf(variable) is not null)
+                (toTheEnd ??= []).Add(value);
+            else
+                (held ??= []).Add(value);
             if (args[i].Shared is not { Slot: null } || !TakeFromStatement(value))
                 interpreter.AddRef(value);
         }
@@ -6554,13 +6568,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Re-seed the field per instance; Set registers the sink recorded by PrePass.
                 var name = subStmt.ambiguousIdentifier().CachedText();
                 interpreter.ExecutionContext.AllocVariable(currentEnv, name, Vb6Value.Nothing);
-                var typeName = subStmt.asTypeClause()?.type()?.GetText();
-                // Only an object of the class it's declared as goes in, as into any variable (13, measured, #8018).
-                if (typeName is not null && interpreter.ProjectClass(typeName) is { } own && interpreter.ProjectClassFor(own) is { } source
-                    && currentEnv.TryGetOwnVariableLocation(name, out var slot))
-                    interpreter.ExecutionContext.State.DeclareClass(slot, source.Name);
-                var view = interpreter.DeclaredReceiverView(typeName);
+                var view = interpreter.DeclaredReceiverView(subStmt.asTypeClause()?.type()?.GetText());
                 interpreter.ExecutionContext.SetReceiverReadView(currentEnv, name, view);
+                if (currentEnv.TryGetOwnVariableLocation(name, out var slot))
+                {
+                    // Only what it's declared as goes in, as into any variable: 13 for a class, a form or a control of another kind.
+                    // And a procedure given it ByRef gets a copy, so it can't change what this one listens to (both measured, #8018).
+                    if (view is not null)
+                        interpreter.ExecutionContext.State.DeclareClass(slot, view);
+                    interpreter.ExecutionContext.State.MarkValue(slot);
+                }
             }
             else if (context.DIM() != null || context.visibility() != null || Statics is not null)
                 await DeclareLocal(subStmt);

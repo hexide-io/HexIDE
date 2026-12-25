@@ -3711,8 +3711,8 @@ form instance using the form lifecycle measured for #822. The caption round trip
 
 ### Requirement: An object's events SHALL reach every WithEvents variable that holds it
 A `WithEvents` variable SHALL hear the object it holds, whether its own class or form set it or something outside did: through a typed
-reference, late-bound, or with `CallByName`. An object of a class other than the declared one SHALL raise 13 and leave the variable and its
-connection as they were. Listeners SHALL run in the order they connected. The list SHALL be read as the event goes round: one that connects
+reference, late-bound, or with `CallByName`. What isn't of the declared class, form or control SHALL raise 13 and leave the variable and its
+connection as they were. A procedure given the variable ByRef SHALL get a copy. Listeners SHALL run in the order they connected. The list SHALL be read as the event goes round: one that connects
 during the event SHALL hear it, and one that has let go SHALL NOT. A listener SHALL hear what it raises from its own `Class_Terminate` or
 `Form_Terminate`. A ByRef argument of `RaiseEvent` SHALL be one variable of the event's type that all the listeners share, whatever was
 written there, and an object passed ByRef SHALL last until the handler it was passed to returns.

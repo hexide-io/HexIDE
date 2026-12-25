@@ -183,8 +183,8 @@ public sealed class VbObject
     private List<EventSink>? sinks;
     private int attachments;
 
-    /// <summary>The sinks bound to this source, in attach order (empty if none). Callers that dispatch must
-    /// snapshot (copy) first — a handler may attach/detach mid-dispatch.</summary>
+    /// <summary>The sinks bound to this source, in attach order (empty if none). A handler may attach or detach during an event, so
+    /// <c>RaiseEvent</c> goes round them with <see cref="NextSink"/>, and a form's own events with <see cref="FormListeners"/>.</summary>
     public IReadOnlyList<EventSink> Sinks => sinks ?? (IReadOnlyList<EventSink>)Array.Empty<EventSink>();
 
     /// <summary>Register a listener's <c>WithEvents</c> connection to this source (append = attach order).</summary>

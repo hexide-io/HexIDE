@@ -16,9 +16,7 @@ public partial class BasicInterpreter
     internal async Task StoreField(VbObject owner, string name, Vb6Value old, Vb6Value value, ParserRuleContext? context = null)
     {
         var listens = owner.ClassDef.PrePass.WithEventsNames.Contains(name);
-        var root = listens && value.Value is Control ? FormRoot.Execution(owner.FormWindow) : null;
-        if (root is not null)
-            RefuseListening(owner, name, value, context);
+        var root = listens && value.Value is Control given ? ListeningRoot(owner, name, given, context) : null;
         AddRef(value);
         try
         {
@@ -38,22 +36,21 @@ public partial class BasicInterpreter
                 ControlEvents.Unadvise(oldControl, owner, name);
             if (value.Value is VbObject source)
                 source.AddSink(new EventSink(Vb6Value.NewObject(owner), name));
-            // A class can't listen to a control yet (#8338).
             else if (value.Value is Control control && root is not null)
                 ControlEvents.Advise(control, owner, root, name);
         }
         await ReleaseRef(old);
     }
 
-    // What a form's WithEvents variable can't hold: a control of another kind is 13, and an element of a control array 459 (measured).
-    private void RefuseListening(VbObject owner, string name, Vb6Value value, ParserRuleContext? context)
+    // The form that hears the control. A control array's element can't be held (459, measured).
+    private static IModuleExecutionRoot ListeningRoot(VbObject owner, string name, Control control, ParserRuleContext? context)
     {
-        if (value.Value is VBTabStrip)
+        if (control is VBTabStrip)
             throw TabStripMembers.Refused("WithEvents");
-        if (value.Value is Control control && VBProps.GetIndex(control) is not null)
+        if (VBProps.GetIndex(control) is not null)
             throw new VBRunTimeException(context, VBStandardError.ThisComponentDoesntSupportTheSetOfEvents);
-        if (owner.InstanceEnv.TryGetVariableLocation(name, out var slot)
-            && ExecutionContext.State.ReceiverReadViewOf(slot) is { } view && ControlObjectType.IsControlClass(view))
-            ModuleExecutionContext.CheckObjectStore(value, view, context);
+        // Refused, as the class's own Set of it is, rather than stored and not heard.
+        return FormRoot.Execution(owner.FormWindow)
+            ?? throw new NotImplementedException($"A class's WithEvents {name} holding a control is not implemented (#8338)");
     }
 }

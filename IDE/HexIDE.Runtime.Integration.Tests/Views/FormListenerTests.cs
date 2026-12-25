@@ -43,7 +43,7 @@ public class FormListenerTests
 
     private static readonly string Spy = "Public Who As String\nPrivate WithEvents frm As Form\nPublic Sub Hear(ByVal f As Object)\nSet frm = f\nEnd Sub\n"
         + "Private Sub Class_Terminate()\nL Who & \" ends\"\nAct Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events)
-        + "Public Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
+        + "Public WithEvents Box As CommandButton\nPublic Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
 
     // At the event On1 names, once, Act does what Do1 says.
     private const string Module = """
@@ -189,6 +189,35 @@ public class FormListenerTests
         printed.Should().Equal("G Ev", "G Ev", "G ends, G Ev, G fired", "");
     }
 
+    // Each holds the right thing first, which goes on being heard after the 13.
+    [AvaloniaTheory]
+    [InlineData("Form1", "Set h.V = F", "New Form2", "F.DoPing", "H Ping")]
+    [InlineData("Form1", "Set h.V = F", "New Spy", "F.DoPing", "H Ping")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "New Spy", "g.Text1.Text = \"two\"", "own two, H Change")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "New Form2", "g.Text1.Text = \"two\"", "own two, H Change")]
+    [InlineData("Form", "Set h.V = F", "New Spy", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("Form", "Set h.V = F", "g.Text1", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    public async Task What_it_is_not_declared_as_is_refused(string type, string first, string wrong, string then, string heard)
+    {
+        var holder = Form("Form2", "Private Sub Text1_Change()\nL \"own \" & Text1.Text\nEnd Sub\n")
+            .Replace("   Begin VB.CommandButton", "   Begin VB.TextBox Text1\n      Height = 300\n      Width = 1200\n   End\n   Begin VB.CommandButton");
+        var listener = Form("Form3", $"Public WithEvents V As {type}\n" + string.Concat(new[] { "Ping", "Change", "Resize" }.Select(e => $"Private Sub V_{e}()\nL \"H {e}\"\nEnd Sub\n")));
+
+        var printed = await Run("On Error Resume Next\nDim g As Form2, h As Form3, o As Object\n"
+            + $"Set F = New Form1: Set g = New Form2: Set h = New Form3: Load F: Load g: Load h\n{first}\nSet o = {wrong}: Set h.V = o: Buf = \"\": L CStr(Err.Number): Out\n{then}: Out\n"
+            + "Set o = Nothing: Unload h: Unload g: Unload F", "Public Event Ping()\nPublic Sub DoPing()\nRaiseEvent Ping\nEnd Sub\n", holder, listener);
+
+        printed.Should().Equal("13", heard);
+    }
+
+    [AvaloniaFact]
+    public async Task A_control_given_to_a_classs_variable_from_outside_is_refused_rather_than_unheard()
+    {
+        var run = () => Run("Load Form2: Set a = New Spy: Set a.Box = Form2.Command1", "", Form("Form2", ""));
+
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#8338*");
+    }
+
     [AvaloniaFact]
     public async Task A_control_given_to_a_forms_variable_from_outside_is_heard()
     {
@@ -261,9 +290,7 @@ public class FormListenerTests
         var printed = await Run("Dim g As Form2\nSet F = New Form1: Set g = New Form2: g.Hear F: Buf = \"\"\nLoad F: Out\nF.Width = 5000: Out\nF.DoPing: Out\nUnload F: Unload g",
             "Public Event Ping()\nPublic Sub DoPing()\nRaiseEvent Ping\nEnd Sub\n", listener);
 
-        printed[..2].Should().Equal(load, resize);
-        if (type == "Form1")
-            printed[2].Should().Be("G Ping");
+        printed[..3].Should().Equal(load, resize, type == "Form1" ? "G Ping" : "");
     }
 
     [AvaloniaFact]
