@@ -56,7 +56,10 @@ public sealed class FileComesBackTests : IDisposable
     {
         foreach (var editor in open.OfType<IDisposable>())
             editor.Dispose();
-        Directory.Delete(directory, recursive: true);
+        // A code window closed with unsaved text leaves its language-server session to the project (#3064).
+        foreach (var project in loaded)
+            events.Publish(new ProjectUnloadedEvent(project));
+        DirectoryCleanup.DeleteWhenReleased(directory);
     }
 
     private string FileOf(string name) => Path.Join(directory, name);
