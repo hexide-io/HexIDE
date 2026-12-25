@@ -562,6 +562,38 @@ public sealed class ChangedMemberSaveTests : IDisposable
         questions.Should().HaveCount(2, "the edit is still there, so the next save asks again");
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancel_after_an_earlier_reload_keeps_the_edit(bool stopsWhileAsked)
+    {
+        var module = Member(await Open(), "Module1");
+        var edited = Edit(module);
+        Run(true);
+        ChangeOutside("Module1.bas");
+        Answer("reload");
+        var save = () => Save(module);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        answer = async question =>
+        {
+            if (stopsWhileAsked)
+            {
+                Run(false);
+                await Pause(200);
+            }
+            question.Cancel();
+        };
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        if (!stopsWhileAsked)
+            Run(false);
+        await Pause(300);
+
+        CodeOf(module).Should().Be(edited);
+        service.HasUnsavedChanges((ModuleDefinition)module).Should().BeTrue();
+        Text("Module1.bas").Should().Contain(Theirs).And.NotContain(Ours);
+    }
+
     [AvaloniaFact]
     public async Task Reload_waits_through_a_restart_and_a_save_in_the_second_run_asks_again()
     {

@@ -50,6 +50,9 @@ public partial class ProjectService
                 return;
 
             var renders = changed.ToDictionary(member => member.Document, Rendered, ReferenceEqualityComparer.Instance);
+            // Asked again, so an earlier Reload that still waits for the program to stop no longer counts.
+            foreach (var member in changed)
+                toReload.Remove(member.Document);
             var conflict = new FileConflictViewModel { CanCancel = true };
             foreach (var member in changed)
                 conflict.Add(Path.GetFileName(member.Path));
