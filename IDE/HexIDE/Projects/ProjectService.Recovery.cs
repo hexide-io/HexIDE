@@ -201,6 +201,10 @@ public partial class ProjectService
     /// file is still on disk is read from there, and takes its backup afterwards.
     /// </para>
     /// <para>
+    /// <b>A text counts as restored only once a member has taken it.</b> One that none has taken is added as a new, unsaved
+    /// member, and one that can't be added is named in <paramref name="unplaced"/>, so that its backup is kept (#8639).
+    /// </para>
+    /// <para>
     /// <b>Then everything put back is made unsaved again:</b> the project and those members lose their paths and take
     /// their recorded code pages, and the folder goes. Nothing put back is recorded as a file on disk.
     /// </para>
@@ -208,7 +212,7 @@ public partial class ProjectService
     /// <b>Only a folder that is new or empty is written to,</b> so a backup can't overwrite anything.
     /// </para>
     /// </remarks>
-    public async Task<ProjectDefinition?> RestoreUnsavedProject(UnsavedProject backup)
+    public async Task<ProjectDefinition?> RestoreUnsavedProject(UnsavedProject backup, ICollection<string> unplaced)
     {
         if (backup.ProjectFile is not { } projectFile || backup.RenderedAt is not { Length: > 0 } renderedAt
             || Path.GetDirectoryName(renderedAt) is not { Length: > 0 } directory)
@@ -236,16 +240,23 @@ public partial class ProjectService
         }
 
         var put = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The document each file put back holds, and those a member of the project has taken.
+        var home = new Dictionary<string, UnsavedDocument>(StringComparer.OrdinalIgnoreCase);
+        var placed = new HashSet<UnsavedDocument>(ReferenceEqualityComparer.Instance);
         try
         {
             PutBack(renderedAt, projectFile.Text);
             foreach (var document in backup.Documents)
             {
-                if (document.Content is not { } content || document.Path is { } path && OnDisk(path))
+                if (document.Content is not { } content || FileNameIn(content.FileName) is not { } fileName)
                     continue;
-                if (FileNameIn(content.FileName) is not { } fileName)
+                // The project file names here only what never had a file, and what was in a scratch project's own folder. It names
+                // any other where its file was, and two of those can have one file name.
+                var place = Path.Combine(directory, fileName);
+                if (document.Path is { } path && (OnDisk(path) || !RecoveryOffers.SamePath(path, place))
+                    || !home.TryAdd(Path.GetFullPath(place), document))
                     continue;
-                PutBack(Path.Combine(directory, fileName), content.Text);
+                PutBack(place, content.Text);
                 if (content is { CompanionFileName: { } companionName, Companion: { } companion }
                     && FileNameIn(companionName) is { } companionFile)
                 {
@@ -272,9 +283,8 @@ public partial class ProjectService
             project.TextEncoding = backup.Encoding;
             Adopt(project, type, own);
 
-            var documents = backup.Documents.ToDictionary(d => d.Name, StringComparer.OrdinalIgnoreCase);
             foreach (var form in project.Forms)
-                Unsave(form.AbsolutePath, () => form.AbsolutePath = null, form.Name, document =>
+                Unsave(form.AbsolutePath, () => form.AbsolutePath = null, document =>
                 {
                     // Put back from its backup, with no file of its own now (#7619).
                     KeepRecoveredMark(form, document);
@@ -291,7 +301,7 @@ public partial class ProjectService
                     module.AbsolutePath = null;
                     if (module.FormPart is { } part)
                         part.AbsolutePath = null;
-                }, module.Name, document =>
+                }, document =>
                 {
                     // Put back from its backup, with no file of its own now (#7619).
                     KeepRecoveredMark(module, document);
@@ -307,17 +317,38 @@ public partial class ProjectService
             projectManager.AddProject(project);
             EnsureGroupIfMultiple();
 
-            // A member with a file of its own was read from it, so it takes its backup now, after its baseline.
+            // A member with a file of its own was read from it, so it takes its backup now, after its baseline. It's found by that
+            // file: it can have been renamed since, and its file still has the old name (#8639).
+            var taken = new HashSet<object>(ReferenceEqualityComparer.Instance);
             foreach (var document in backup.Documents)
             {
-                if (document is not { Content: not null, Path: { } path } || !OnDisk(path))
+                if (document is not { Content: not null, Path: { } path } || placed.Contains(document) || !OnDisk(path))
                     continue;
-                if (project.Forms.FirstOrDefault(f => Same(f.Name, document.Name)) is { } form)
-                    ApplyRecovered(form, document);
-                else if (project.Modules.FirstOrDefault(m => Same(m.Name, document.Name)) is { } module)
-                    ApplyRecovered(module, document);
+                if (document.Kind == "Form")
+                {
+                    if (project.Forms.FirstOrDefault(f => IsAt(f, f.AbsolutePath, path)) is { } form && ApplyRecovered(form, document))
+                        placed.Add(document);
+                }
+                else if (project.Modules.FirstOrDefault(m => m.Kind.ToString() == document.Kind && IsAt(m, m.AbsolutePath, path)) is { } module
+                    && ApplyRecovered(module, document))
+                {
+                    module.Name = document.Name;
+                    placed.Add(document);
+                }
             }
+            // The rest has no file to be read from any more, or none that may be read.
+            foreach (var document in backup.Documents)
+            {
+                if (document.Content is { } content && !placed.Contains(document) && AddRecovered(project, document) is null)
+                    unplaced.Add(content.FileName);
+            }
+            // What was typed into a scratch project's own file, which has no file to be typed into now.
+            if (backup.ProjectFileEdit is { } edit)
+                unplaced.Add(edit.FileName);
             return project;
+
+            bool IsAt(object member, string? own, string path) =>
+                own is not null && RecoveryOffers.SamePath(own, path) && taken.Add(member);
 
             // A member's file is judged by the walk before File.Exists follows its path (#6908). Its folder can have become a
             // link to another computer while the IDE was down, and asking whether the file exists contacted that host. One
@@ -325,12 +356,12 @@ public partial class ProjectService
             bool OnDisk(string path) =>
                 HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(path), directory) && FileExists(path);
 
-            void Unsave(string? path, Action clearPath, string name, Action<UnsavedDocument> restoreReadOutcome)
+            void Unsave(string? path, Action clearPath, Action<UnsavedDocument> restoreReadOutcome)
             {
                 if (path is null || !put.Contains(Path.GetFullPath(path)))
                     return;
                 clearPath();
-                if (documents.TryGetValue(name, out var document))
+                if (home.TryGetValue(Path.GetFullPath(path), out var document) && placed.Add(document))
                     restoreReadOutcome(document);
             }
 
@@ -362,8 +393,6 @@ public partial class ProjectService
     internal Func<string, bool> FileExists { get; set; } = File.Exists;
 
     private static byte[]? CompanionOf(UnsavedFile content) => content.Companion is { Length: > 0 } companion ? companion : null;
-
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // The last segment of a name from a backup's record, where it is a file name at all.
     private static string? FileNameIn(string candidate) =>

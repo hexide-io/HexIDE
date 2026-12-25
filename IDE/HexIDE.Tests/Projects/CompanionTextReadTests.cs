@@ -338,7 +338,7 @@ public sealed class CompanionTextReadTests : IDisposable
         var backup = new UnsavedProject("Scratch", null, null, Japanese, new UnsavedFile("Scratch.vbp", projectText),
             [FormBackup(source, readByteForByte) with { Path = formPath }], renderedAt);
 
-        var restored = await service.RestoreUnsavedProject(backup);
+        var restored = await service.RestoreUnsavedProject(backup, []);
 
         var form = restored!.Forms.Single();
         CheckRestoredCaption(form, readByteForByte);
