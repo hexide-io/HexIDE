@@ -90,7 +90,8 @@ appears only from row 2 to row *H* − 3. The edge itself is never painted over.
   - the bottom and right lines are COLOR_BTNSHADOW inside, then COLOR_3DDKSHADOW outside.
 
   So the disabled caption takes the same grey as the edge's inner shadow.
-- **The caption is grey but isn't COLOR_GRAYTEXT:** that is 6D6D6D, and no disabled caption pixel matched it.
+- **The caption is grey but isn't COLOR_GRAYTEXT:** that is 6D6D6D, and no disabled caption pixel matched it. A Label's
+  and a TextBox's text is COLOR_GRAYTEXT: see the next section.
 
 **Not measured:**
 - the VB6 IDE's designer, which these rows came from an EXE rather than;
@@ -100,3 +101,140 @@ appears only from row 2 to row *H* − 3. The edge itself is never painted over.
 - `Style` 1 (graphical);
 - the default button's own caption position, inside its black frame;
 - scaling other than 100%.
+
+### How a Label, CheckBox, OptionButton, Frame and TextBox draw disabled (2026-12-22, #7848, `/make`, native and p-code, SP6)
+
+**The question.** The section above measured a disabled CommandButton. What do the other controls with text do, and what
+becomes of a `ForeColor` or `BackColor` the control was given?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. There's no manifest, and the scale is 96 DPI.
+- **The controls:** two each of a Label, CheckBox (`Value = 1`), OptionButton, Frame, CommandButton and TextBox, all with
+  the text `Ab` in the default font. The first has default colours. The second has `BackColor = &H80FFFF&`, pale yellow,
+  and `ForeColor = &HFF&`, red. A CommandButton has no `ForeColor`, so its second has only the `BackColor`.
+- **The read:** the control's pixels were read from the screen into 24-bit colour, then again after
+  `.Enabled = False` and `DoEvents`. Another button had the focus throughout. The two OptionButtons share one group, so
+  only the second is selected.
+- **The names** of the colours are the section above's: 6D6D6D is COLOR_GRAYTEXT, A0A0A0 COLOR_BTNSHADOW, FFFFFF
+  COLOR_BTNHIGHLIGHT and F0F0F0 COLOR_BTNFACE. They're matched by value.
+
+| Control | The text, disabled | White copy at (+1, +1) | What else changed |
+|---|---|---|---|
+| Label | **6D6D6D** | none | nothing |
+| TextBox | **6D6D6D** | none | nothing: its background stayed white, or yellow |
+| CheckBox | A0A0A0 | yes | the check mark became A0A0A0, and the box's inside F0F0F0 |
+| OptionButton | A0A0A0 | yes | the dot became A0A0A0, and the circle's inside F0F0F0 |
+| Frame | A0A0A0 | yes | nothing: its border kept both its colours |
+| CommandButton | A0A0A0 | yes | nothing, as above |
+
+**There are two ways to draw it.** A Label and a TextBox change only the text's colour, to COLOR_GRAYTEXT. The other four
+draw the caption twice, as a CommandButton does: COLOR_BTNSHADOW over a COLOR_BTNHIGHLIGHT copy one pixel right and down.
+Checked by program for all twelve: each of the 38 caption pixels took the grey, and the 31 pixels of the shifted copy that
+aren't caption were white for those four, and unchanged for a Label and a TextBox.
+- **A set `ForeColor` is ignored** while the control is disabled: red text took the same grey.
+- **A set `BackColor` stays,** round the caption and in a TextBox. A CheckBox's box and an OptionButton's circle turn F0F0F0
+  inside whatever the `BackColor` is.
+- **The mark and the dot have no white copy.** Their edges didn't change either.
+- **The caption doesn't move,** as a CommandButton's didn't.
+- A CommandButton's `BackColor` shows in neither state, at `Style` 0.
+
+The pictures use `#` for the text, `g` for 6D6D6D, `a` for A0A0A0, `w` for white, `d` for 696969, `l` for E3E3E3, and `.`
+for the background, which is F0F0F0 or the control's own `BackColor`.
+
+**Label:**
+
+```
+enabled           disabled
+..............    ..............
+...#....#.....    ...g....g.....
+...#....#.....    ...g....g.....
+..#.#...#.....    ..g.g...g.....
+..#.#...####..    ..g.g...gggg..
+.#...#..#...#.    .g...g..g...g.
+.#...#..#...#.    .g...g..g...g.
+.#####..#...#.    .ggggg..g...g.
+#.....#.#...#.    g.....g.g...g.
+#.....#.####..    g.....g.gggg..
+..............    ..............
+..............    ..............
+```
+
+**CheckBox, `Value = 1`:**
+
+```
+enabled                             disabled
+................................    ................................
+aaaaaaaaaaaaw...................    aaaaaaaaaaaaw...................
+addddddddddlw........#....#.....    addddddddddlw........a....a.....
+adwwwwwwwwwlw........#....#.....    ad.........lw........aw...aw....
+adwwwwwww#wlw.......#.#...#.....    ad.......a.lw.......a.a...aw....
+adwwwwww##wlw.......#.#...####..    ad......aa.lw.......awaw..aaaa..
+adw#www###wlw......#...#..#...#.    ad.a...aaa.lw......a.w.a..awwwa.
+adw##w###wwlw......#...#..#...#.    ad.aa.aaa..lw......aw..aw.aw..aw
+adw#####wwwlw......#####..#...#.    ad.aaaaa...lw......aaaaaw.aw..aw
+adww###wwwwlw.....#.....#.#...#.    ad..aaa....lw.....a.wwwwa.aw..aw
+adwww#wwwwwlw.....#.....#.####..    ad...a.....lw.....aw....awaaaa.w
+adwwwwwwwwwlw...................    ad.........lw......w.....w.wwww.
+alllllllllllw...................    alllllllllllw...................
+wwwwwwwwwwwww...................    wwwwwwwwwwwww...................
+```
+
+**OptionButton, selected, on a yellow BackColor:**
+
+```
+enabled                             disabled
+................................    ................................
+.....aaaa.......................    .....aaaa.......................
+...aaddddaa..........#....#.....    ...aaddddaa..........a....a.....
+..addwwwwddw.........#....#.....    ..add....ddw.........aw...aw....
+..adwwwwwwlw........#.#...#.....    ..ad......lw........a.a...aw....
+.adwww##wwwlw.......#.#...####..    .ad...aa...lw.......awaw..aaaa..
+.adww####wwlw......#...#..#...#.    .ad..aaaa..lw......a.w.a..awwwa.
+.adww####wwlw......#...#..#...#.    .ad..aaaa..lw......aw..aw.aw..aw
+.adwww##wwwlw......#####..#...#.    .ad...aa...lw......aaaaaw.aw..aw
+..adwwwwwwlw......#.....#.#...#.    ..ad......lw......a.wwwwa.aw..aw
+..allwwwwllw......#.....#.####..    ..all....llw......aw....awaaaa.w
+...wwllllww.....................    ...wwllllww........w.....w.wwww.
+.....wwww.......................    .....wwww.......................
+................................    ................................
+```
+
+**Frame, its top left corner:**
+
+```
+enabled                         disabled
+............................    ............................
+............#....#..........    ............a....a..........
+............#....#..........    ............aw...aw.........
+...........#.#...#..........    ...........a.a...aw.........
+...........#.#...####.......    ...........awaw..aaaa.......
+aaaaaaa...#...#..#...#..aaaa    aaaaaaa...a.w.a..awwwa..aaaa
+awwwwww...#...#..#...#..wwww    awwwwww...aw..aw.aw..aw.wwww
+aw........#####..#...#......    aw........aaaaaw.aw..aw.....
+aw.......#.....#.#...#......    aw.......a.wwwwa.aw..aw.....
+aw.......#.....#.####.......    aw.......aw....awaaaa.w.....
+aw..........................    aw........w.....w.wwww......
+aw..........................    aw..........................
+aw..........................    aw..........................
+```
+
+**CommandButton, the middle of its face:**
+
+```
+enabled                 disabled
+....................    ....................
+....................    ....................
+........#....#......    ........a....a......
+........#....#......    ........aw...aw.....
+.......#.#...#......    .......a.a...aw.....
+.......#.#...####...    .......awaw..aaaa...
+......#...#..#...#..    ......a.w.a..awwwa..
+......#...#..#...#..    ......aw..aw.aw..aw.
+......#####..#...#..    ......aaaaaw.aw..aw.
+.....#.....#.#...#..    .....a.wwwwa.aw..aw.
+.....#.....#.####...    .....aw....awaaaa.w.
+....................    ......w.....w.wwww..
+....................    ....................
+```
+
+**Not measured:** `Style` 1 (graphical); `Appearance` 0 (flat); a grayed CheckBox (`Value = 2`); a caption that wraps or has
+an underlined letter; a TextBox's selection; a ComboBox or a ListBox; a themed program; the designer.

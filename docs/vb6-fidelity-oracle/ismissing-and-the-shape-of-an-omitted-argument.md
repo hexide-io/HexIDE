@@ -44,7 +44,64 @@ from `As Integer` to every declared type. The issue records these probes on vb6.
 An explicit Variant can hold Missing; its `As Variant` clause does not supply Empty. A default still supplies
 its value instead.
 
-**Measured but not implemented:** using a missing value in a string concatenation raises **Error 13, Type
-mismatch**. Recorded so the next person does not have to re-derive it; HexIDE currently lets such a value
-flow rather than raising.
+### A missing value in an expression is 13 (2026-12-23, SP6, native and p-code)
 
+This page first recorded one row, a string concatenation. Each row here was a project of its own: `Function F(Optional v)`, called as
+`F()`, with `r = …` under `On Error Resume Next`.
+
+| Expression | |
+|---|---|
+| `v & "x"`, `"x" & v`, `v & 1`, `v + 1`, `v + "x"`, `-v`, `Not v`, `v And 1` | 13 |
+| `v = 1`, `v = ""`, `v Like "*"`, and `Select Case v` with `Case 1` | 13 |
+| `Len(v)`, `Trim(v)`, `UCase(v)`, `Left(v, 1)`, `InStr(v, "a")`, `Str(v)`, `Val(v)`, `Format(v)`, `Hex(v)`, `Int(v)`, `Abs(v)`, `CDate(v)` | 13 |
+| `CStr(v)` | `Error 448` |
+| `CInt(v)`, `CLng(v)`, `CSng(v)`, `CDbl(v)`, `CCur(v)` | 448 |
+| `CByte(v)` | 6, since 448 doesn't fit |
+| `CBool(v)` | True |
+| `r = v`, `IIf(True, v, 1)`, `CVar(v)` | an Error, no error raised |
+| `IsEmpty(v)`, `IsNull(v)` | a Boolean, no error raised; which one wasn't logged |
+
+A missing argument is an Error value whose number is 448, "Named argument not found", and it behaves as one.
+
+## An omitted argument declared as an object type (2026-12-23, #8198, `/make`, native and p-code, SP6)
+
+**The question.** The table above has an omitted `As Variant` and an omitted scalar. What is an omitted `Optional p As Object`, or `As` a class?
+
+**The probe.** One `Sub` for each type and use, called with nothing, under `On Error Resume Next`. 103 rows, and native code and p-code agreed on all
+of them.
+
+**`Object`, `Collection`, a class of the project's, `Form`, `Control`, `TextBox` and `StdFont` all gave this:**
+
+| Use | VB6 |
+|---|---|
+| `p Is Nothing` | True |
+| `IsMissing(p)` | **False** |
+| `TypeName(p)`, `VarType(p)` | "Nothing", 9 |
+| `IsObject(p)`, `IsEmpty(p)` | True, False |
+| `Set q = p`, into `q As Object`, and `Set v = p`, into a Variant | no error, and each is Nothing |
+| `v = p` | **91** |
+| `r = p.Name` | **91** (a Collection has no `Name`, so it wasn't asked) |
+| `Take(p)`, with `ByVal a As Object` | `a` is Nothing |
+| `TakeV(p)`, with `a As Variant` | `a` is Nothing, and `IsMissing(a)` is False |
+
+**An omitted `As Variant` in the same uses:**
+
+| Use | VB6 |
+|---|---|
+| `p Is Nothing` | **424** |
+| `IsMissing(p)`, `TypeName(p)`, `VarType(p)` | True, "Error", 10 |
+| `Set q = p`, into `q As Object` | 424 |
+| `Set v = p`, into a Variant | **13** |
+| `v = p` | no error, and `v` is the same Error value |
+| `r = p.Name` | 424 |
+| `Take(p)`, with `ByVal a As Object` | 424 |
+| `TakeV(p)`, with `a As Variant` | `IsMissing(a)` is True |
+
+**What the rows show:** only a Variant can be missing. An object parameter that's left out is an ordinary object variable holding Nothing, as
+a scalar one is its type's zero. `(discriminating: `IsMissing(p)`; rules out every omitted argument being missing)`
+
+**Every way of leaving it out gives the same.** `Sub Show(Optional a As Long, Optional p As Object, Optional c As Long)`, and the like in a class called
+`Thing`, logged `TypeName(p)`. All of these are "Nothing": `Show`, `Call Show`, `Show 1`, `Show 1, , 3`, `Show c:=3`, the same through a class's
+method, early and late bound, a Property Get with a second, optional index, and `CallByName` of either. `Show` after `Show 1, t` is Nothing too.
+`As MainForm`, a form of the project's, and `As Proj5.Thing` and `As Proj5.MainForm`, with the project's name in front, are also Nothing,
+and `IsMissing` of each is False. So are `As VB.Form`, `As VB.Control` and `As VBA.Collection`, with the library's name in front.

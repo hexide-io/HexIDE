@@ -31,10 +31,14 @@
                 </DockPanel>
             </HeaderedContentControl>
             <Grid ColumnDefinitions="Auto,*,Auto,80" ColumnSpacing="6">
-                <TextBlock x:Name="FontLabel" VerticalAlignment="Center" Text="{DynamicResource Str.Dialog.Font.Label.Font}" />
-                <TextBox Grid.Column="1" Text="{CompiledBinding FontFamily}" AutomationProperties.Name="{CompiledBinding #FontLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}" />
-                <TextBlock x:Name="FontSizeLabel" Grid.Column="2" VerticalAlignment="Center" Text="{DynamicResource Str.Dialog.Font.Label.Size}" />
-                <NumericUpDown Grid.Column="3" Minimum="6" Maximum="72" Value="{CompiledBinding FontSize}" AutomationProperties.Name="{CompiledBinding #FontSizeLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}" />
+                <Label Target="{CompiledBinding #FontBox}" Padding="0" VerticalAlignment="Center">
+                    <AccessText x:Name="FontLabel" Text="{DynamicResource Str.Dialog.Font.Label.Font}" />
+                </Label>
+                <TextBox x:Name="FontBox" Grid.Column="1" Text="{CompiledBinding FontFamily}" AutomationProperties.Name="{CompiledBinding #FontLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}" />
+                <Label Grid.Column="2" Target="{CompiledBinding #FontSizeBox}" Padding="0" VerticalAlignment="Center">
+                    <AccessText x:Name="FontSizeLabel" Text="{DynamicResource Str.Dialog.Font.Label.Size}" />
+                </Label>
+                <NumericUpDown x:Name="FontSizeBox" Grid.Column="3" Minimum="6" Maximum="72" Value="{CompiledBinding FontSize}" AutomationProperties.Name="{CompiledBinding #FontSizeLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}" />
             </Grid>
             <ListBox Height="110" ItemsSource="{CompiledBinding Tokens}" SelectedItem="{CompiledBinding SelectedToken}" AutomationProperties.Name="{DynamicResource Str.Options.Formatting.Tokens}">
                 <ListBox.Styles>

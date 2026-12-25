@@ -102,6 +102,11 @@ one result per project: opened, identical/different/refused save, differing rela
 any exception including its stack. Each result's `Evidence` path names a directory beside that report;
 for each differing file, `original/` and `saved/` hold its exact bytes before and after saving. A missing
 side means the file was added or deleted. Evidence from the preceding sweep is cleared before each run.
+Where an error stopped a run, `Run.At` says where: `module Module1, procedure Main, line 4`, with an accessor as `Total(Get)`
+and the line counted from the top of the file. It says `procedure not known`, `outside any procedure` or `not known` where that's
+all there is, and is null where no error was reported. `Run.Detail` never holds the place (#6609).
+`Run.StartupFormShown` says whether the startup form's window had opened when a run ended by itself, at an error or at its end. It's
+null for a program that starts at `Sub Main`, for a startup form that's an MDI child, and for a run stopped at a time limit.
 `TestResults/hexide-project-smoke-summary.json` beside the report counts runs by `Run.Status`, with statuses in ordinal order.
 The normal `HexIDE.Tests` suite runs this lane, including in CI, whose failure upload includes
 `TestResults`. Test diagnostics are developer-facing; no IDE strings change.

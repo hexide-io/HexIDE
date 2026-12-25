@@ -68,8 +68,11 @@ public class ExternalFormChangeTests : IDisposable
         sidecar.LoadAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
         sidecar.SaveAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
 
+        var windows = Substitute.For<IWindowManager>();
+        // Keep My Changes, where a save finds the file changed outside (#8538).
+        windows.ShowDialog(Arg.Any<HexIDE.Forms.ViewModels.FileConflictViewModel>()).Returns(true);
         return new ProjectService(            () => throw new InvalidOperationException("new-project dialog must not be reached"),
-            Substitute.For<IWindowManager>(),
+            windows,
             events,
             projectManager,
             Substitute.For<IRecentProjectsService>(),

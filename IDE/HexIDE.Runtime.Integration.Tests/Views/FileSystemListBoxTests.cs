@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
@@ -421,6 +422,208 @@ public sealed class FileSystemListBoxTests : IDisposable
             .Replace("{volume}", volume).Replace("{caseOther}", Cased(Other)).Replace("{caseRoot}", Cased(root));
     }
 
+    // Refresh, measured on VB6 SP6 on 2026-12-24, native and p-code (f1 to f7, d1, v1 and v2 in the-filesystem-controls-at-run-time.md).
+    private const string LookAtFiles = """
+        Private Sub Look()
+            Debug.Print File1.ListCount & "|" & File1.ListIndex & "|" & File1.FileName & "|" & FileNames()
+        End Sub
+        Private Sub Touch(ByVal name As String)
+            Open File1.Path & "\" & name For Output As #1
+            Close #1
+        End Sub
+        Private Sub File1_Scroll()
+            Debug.Print "scroll"
+        End Sub
+        """;
+
+    [AvaloniaFact]
+    public async Task Refresh_of_a_FileListBox_lists_what_the_folder_has_now_with_nothing_selected()
+    {
+        (await Run("""
+            MkDir "f1"
+            File1.Path = CurDir & "\f1"
+            Touch "b.txt": Touch "d.txt": Touch "f.txt"
+            Look
+            File1.Refresh
+            Look
+            Touch "a.txt"
+            Look
+            File1.Refresh
+            Look
+            File1.ListIndex = 2
+            Look
+            File1.Refresh
+            Look
+            File1.ListIndex = 1
+            Touch "c.txt"
+            Kill File1.Path & "\b.txt"
+            File1.Refresh
+            Look
+            File1.Pattern = "*.dat"
+            Touch "z.dat"
+            Look
+            File1.Refresh
+            Look
+            """, extraCode: LookAtFiles, recordLoad: false)).Should().Equal("0|-1||", "3|-1||b.txt|d.txt|f.txt", "3|-1||b.txt|d.txt|f.txt",
+            "4|-1||a.txt|b.txt|d.txt|f.txt", "4|2|d.txt|a.txt|b.txt|d.txt|f.txt", "4|-1||a.txt|b.txt|d.txt|f.txt",
+            "4|-1||a.txt|c.txt|d.txt|f.txt", "0|-1||", "1|-1||z.dat");
+    }
+
+    [AvaloniaFact]
+    public async Task Refresh_raises_no_event_of_its_own_and_reads_a_hidden_or_disabled_list_too()
+    {
+        (await Run("""
+            File1.Path = CurDir & "\beta"
+            Dir1.Path = CurDir & "\beta"
+            Recording = True
+            Touch "a.txt"
+            File1.Refresh: Dir1.Refresh: Drive1.Refresh
+            Look
+            """, "Form1.AfterShow", LookAtFiles + "\r\n" + """
+            Public Sub AfterShow()
+                File1.Visible = False
+                Touch "c.txt"
+                File1.Refresh
+                Look
+                File1.Visible = True
+                File1.Enabled = False
+                Touch "e.txt"
+                File1.Refresh
+                Look
+                Dim o As Object
+                Set o = File1
+                On Error Resume Next
+                o.Refresh
+                Debug.Print CStr(Err.Number)
+                o.Refresh 1
+                Debug.Print CStr(Err.Number)
+                Debug.Print TypeName(CallByName(File1, "Refresh", vbMethod)) & TypeName(CallByName(Dir1, "Refresh", vbMethod)) & TypeName(CallByName(Drive1, "Refresh", vbMethod))
+            End Sub
+            """, recordLoad: false)).Should().Equal("1|-1||a.txt", "2|-1||a.txt|c.txt", "3|-1||a.txt|c.txt|e.txt", "0", "450",
+            "EmptyEmptyEmpty");
+    }
+
+    // f3 and f7 set TopIndex, which these lists don't have yet (#7123). A person's scrolling gets there too.
+    [AvaloniaFact]
+    public async Task Refresh_keeps_the_row_number_at_the_top_and_goes_to_the_first_row_when_there_is_none()
+    {
+        var folder = Path.Join(Start, "beta");
+        void Touch(string name) => File.WriteAllText(Path.Join(folder, name), "");
+        for (var i = 0; i < 40; i++)
+            Touch($"n{i:00}.txt");
+        var seen = new List<string>();
+        var printed = await Run($"""
+            File1.Height = 1260
+            File1.Path = "{folder}"
+            """, extraCode: LookAtFiles, recordLoad: false, interact: window =>
+            {
+                var list = window.GetVisualDescendants().OfType<VBFileListBox>().Single();
+                void Refresh()
+                {
+                    ControlRefresh.Refresh(list);
+                    Dispatcher.UIThread.RunJobs();
+                    seen.Add($"{list.ItemCount}|{list.TopIndex}");
+                }
+                list.SetTopIndexFromCode(20);
+                Refresh();
+                foreach (var name in new[] { "a1.txt", "a2.txt", "a3.txt" })
+                    Touch(name);
+                Refresh();
+                for (var i = 5; i < 40; i++)
+                    File.Delete(Path.Join(folder, $"n{i:00}.txt"));
+                Refresh();
+            });
+        seen.Should().Equal("40|20", "43|20", "8|0");
+        // The first scroll's own event, and none from a Refresh.
+        printed.Should().Equal("scroll");
+    }
+
+    [AvaloniaFact]
+    public async Task Refresh_of_a_folder_that_has_gone_empties_the_lists_without_an_error()
+    {
+        var gone = Path.Join(Start, "gone");
+        (await Run("""
+            MkDir "gone": MkDir "gone\kid"
+            File1.Path = CurDir & "\gone"
+            Dir1.Path = CurDir & "\gone"
+            Touch "x.txt"
+            File1.Refresh
+            Look
+            Debug.Print Dir1.ListCount
+            Kill File1.Path & "\x.txt"
+            RmDir "gone\kid": RmDir "gone"
+            On Error Resume Next
+            File1.Refresh
+            Dir1.Refresh
+            Debug.Print CStr(Err.Number)
+            Look
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex & "|" & Dir1.Path & "|" & File1.Path & "|" & Dir1.List(-1)
+            """, extraCode: LookAtFiles, recordLoad: false)).Should().Equal("1|-1||x.txt", " 1 ", "0", "0|-1||", $"0|-1|{gone}|{gone}|{gone}");
+    }
+
+    [AvaloniaFact]
+    public async Task Refresh_of_a_DirListBox_lists_the_folders_there_now_with_the_current_one_selected()
+    {
+        (await Run("""
+            Dir1.Path = CurDir & "\beta"
+            Recording = True
+            MkDir "beta\s1": MkDir "beta\s3"
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex
+            Dir1.Refresh
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex & "|" & Mid$(Dir1.List(1), Len(Dir1.Path) + 2)
+            Dir1.ListIndex = 1
+            Dir1.Refresh
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex
+            Dir1.ListIndex = 0
+            RmDir "beta\s1"
+            Dir1.Refresh
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex & "|" & Mid$(Dir1.List(0), Len(Dir1.Path) + 2)
+            Dir1.ListIndex = -2
+            Dir1.Refresh
+            Debug.Print Dir1.ListCount & "|" & Dir1.ListIndex
+            """, recordLoad: false)).Should().Equal("0|-1", "2|-1|s3", "dir click 1", "2|-1", "dir click 0", "1|-1|s3", "dir click -2", "1|-1");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("c:")]
+    [InlineData("b:")]
+    public async Task Refresh_of_a_DriveListBox_keeps_the_chosen_drive_or_goes_to_the_programs_own(string current)
+    {
+        var drives = new List<FileSystemDrive> { new('C', Start), new('Q', root) };
+        void Change(string line)
+        {
+            if (line == "b comes")
+                drives.Insert(0, new('B', Other));
+            else if (line == "q goes")
+                drives.RemoveAt(2);
+        }
+        VBDebugConsole.Output += Change;
+        try
+        {
+            // The program starts on c:. Its own drive changes to the one that has come, or doesn't.
+            var printed = await Run(Expand($"""
+                Recording = True
+                Drive1.Refresh
+                Debug.Print "b comes"
+                Debug.Print Drive1.ListCount & "|" & Drive1.ListIndex
+                Drive1.Refresh
+                Debug.Print Drive1.ListCount & "|" & Drive1.ListIndex & "|" & Drive1.Drive
+                Drive1.Drive = "q:"
+                Drive1.Refresh
+                Debug.Print Drive1.ListCount & "|" & Drive1.ListIndex & "|" & Drive1.Drive
+                ChDrive "{current}"
+                Debug.Print "q goes"
+                Drive1.Refresh
+                Debug.Print Drive1.ListCount & "|" & Drive1.Drive
+                """), recordLoad: false, drives: drives);
+            printed.Should().Equal("b comes", "2|0", "3|1|c:", "drive q:", "3|2|q:", "q goes", $"drive {current}", $"2|{current}");
+        }
+        finally
+        {
+            VBDebugConsole.Output -= Change;
+        }
+    }
+
     private Task<List<string>> Assignment(string setup, string statement, string read, IReadOnlyList<FileSystemDrive>? drives = null) =>
         Run(Expand($"""
             {setup}
@@ -522,7 +725,7 @@ public sealed class FileSystemListBoxTests : IDisposable
         var program = new VBProgram(project, new VBWindowContext(new StandaloneStandardLib(owner, "")), null,
             definition => window = (VBFormRuntime)VBLoader.OpenWindow(definition));
         if (drives is not null)
-            program.Interpreter.BuiltIns.Files.ReadFileSystemDrives = () => drives;
+            program.Interpreter.BuiltIns.Files.ReadFileSystemDrives = () => [.. drives];
         VBDebugConsole.Output += printed.Add;
         VBWindowContext.Faulted += OnFault;
         VBWindowContext.CompileError += OnFault;

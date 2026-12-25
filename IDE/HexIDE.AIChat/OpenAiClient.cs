@@ -20,7 +20,7 @@ public sealed class OpenAiClient : IDisposable
 {
     private readonly HttpClient _http;
 
-    public OpenAiClient() : this(new HttpClient()) { }
+    public OpenAiClient() : this(ChatClient.NewHttpClient()) { }
 
     internal OpenAiClient(HttpClient http) => _http = http;
 

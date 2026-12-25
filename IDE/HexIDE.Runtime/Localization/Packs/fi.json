@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} saattaa olla vioittunut. Sen edellinen versio säilytetään nimellä {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE-tiedostoa ei löytynyt. Asenna VB6 oletussijaintiin tai aseta VB6_EXE-ympäristömuuttuja.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Koonti epäonnistui",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} kasvattaa versionumeroaan jokaisessa koonnissa, joten VB6 kokoaa sen tallennetuista tiedostoista ilman näitä tallentamattomia muutoksia: {1}\n\nKootaanko tallennetuista tiedostoista?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekti on tallennettava levylle ennen kuin sen voi kääntää VB6:lla.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-käännös epäonnistui ilman tulostetta. Tarkista, että projektitiedosto on kelvollinen.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE pysäytti VB6-käännöksen 180 sekunnin jälkeen. vb6.exe on saattanut odottaa valintaikkunaa.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Ohjelman koostamista ei tueta tässä käyttöjärjestelmässä. Käytä HexIDEä Windowsissa, macOS:ssä tai Linuxissa.",
     "Str.MakeProject.RuntimeNotFound": "Koosta ensin erillinen suoritusympäristö, jotta voit koostaa ohjelman. HexIDE etsi kansiosta {0} eikä löytänyt tiedostoja {1}. README-tiedoston kohta ”Making a program” kertoo, miten se tehdään.",
     "Str.MakeProject.ProgramIsArchive": "Ohjelmaa {0} ei voi koostaa: ohjelman projekti tallennetaan ohjelman viereen .dll-tiedostotunnisteella, ja tämän ohjelman nimi päättyy tunnisteeseen .dll. Valitse nimi, jolla on toinen tiedostotunniste, esimerkiksi .exe.",
+    "Str.MakeProject.FilesApart": "Ohjelmaa {0} ei voi käynnistää, koska tiedosto {1} ei ole sen vieressä. Pidä ohjelman kaksi tiedostoa yhdessä ja niillä nimillä, joilla ne koostettiin.",
     "Str.MakeProject.Failed": "Ohjelmaa ei koostettu. Tapahtui virhe:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-suoritin",
     "Str.PropDesc.ImageWidth": "Kuvien leveys.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Käytetäänkö maskin väriä.",
     "Str.PropDesc.Index": "Ohjausobjektitaulukon alkion indeksi tai tyhjä yksittäiselle ohjausobjektille.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vaati natiivia Waylandia, mutta Wayland-näyttöön ei saatu yhteyttä: {0}. Aseta HEXIDE_PLATFORM arvoon x11 tai auto tai poista muuttuja.",
-    "Str.Standalone.DownloadedCodeRefused": "Tämän projektin koodi on peräisin tämän tietokoneen ulkopuolelta, joten sitä ei suoriteta tässä: {0}. Jos haluat suorittaa sen silti, käynnistä HexIDE.Standalone valitsimella --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Tämän projektin koodi on peräisin tämän tietokoneen ulkopuolelta, joten sitä ei suoriteta tässä: {0}. Jos haluat suorittaa sen silti, käynnistä HexIDE.Standalone valitsimella --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

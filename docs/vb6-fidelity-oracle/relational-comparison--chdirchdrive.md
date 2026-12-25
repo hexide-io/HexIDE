@@ -15,7 +15,7 @@
 Two strings → ordinal `String.Compare(..., Ordinal)`. **Landed:** the both-string case (interpreter previously
 threw / mis-parsed numeric-looking strings numerically). **Still a gap:** string-vs-*number* comparison — the
 interpreter throws Type Mismatch (its `GetTwoValuesSameTypes` rejects any type mismatch) where VB6 coerces a
-numeric string and compares numerically. (`Option Compare Text` = case-insensitive is a separate wall.)
+numeric string and compares numerically. (`Option Compare Text` = case-insensitive is a separate wall.) **Both are done since:** a String against a number compares as the table says (#211), and [Option Compare Text](option-compare-text-and-vb6s-text-compare.md) has its own page (#1567).
 
 **`ChDir` / `ChDrive`** (the args coerce to String; oracle-verified):
 

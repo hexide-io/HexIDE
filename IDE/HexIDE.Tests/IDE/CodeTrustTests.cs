@@ -34,6 +34,7 @@ public class CodeTrustTests : IDisposable
         {
             "Str.CodeTrust.Prompt" => "Run {0}? {1}",
             "Str.CodeTrust.BuildPrompt" => "Build {0}? {1}",
+            "Str.CodeTrust.FileCount" => "Files: {0}",
             "Str.CodeTrust.OffThisComputer" => "{0} (off this computer)",
             "Str.CodeTrust.Downloaded" => "{0} (downloaded)",
             "Str.CodeTrust.Office" => "{0} (Office)",
@@ -209,7 +210,7 @@ public class CodeTrustTests : IDisposable
             new UntrustedFile(Path.Combine(directory, "Module1.bas"), CodeOrigin.Downloaded),
             new UntrustedFile(Path.Combine(directory, "Book1.xlsm"), CodeOrigin.OfficeDocument)]);
 
-        asked.Should().Equal("Run Invoices?   • Module1.bas (downloaded)\n  • Book1.xlsm (Office)");
+        asked.Should().Equal("Run Invoices? Files: 2\n  • Module1.bas (downloaded)\n  • Book1.xlsm (Office)");
         await windows.Received(1).MessageBox(Arg.Any<string>(), "Str.CodeTrust.Caption", MessageBoxButtons.YesNo,
             MessageBoxIcon.Warning, Arg.Any<Window?>(), MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt);
     }
@@ -222,6 +223,54 @@ public class CodeTrustTests : IDisposable
         CodeTrust.Shown("Pay\U000E0059\U000E0065roll\U0001F600").Should().Be("Payroll\U0001F600");
         CodeTrust.Shown(new string('a', 78) + "\U0001F600\U0001F600").Should().Be(new string('a', 78) + "\u2026", "a cut never halves a character");
         CodeTrust.Shown(new string('a', 200)).Should().HaveLength(80).And.EndWith("\u2026");
+    }
+
+    // 251 characters, as long as DNS allows give or take two, that begin as one company's and end as somebody else's.
+    private static readonly string LongHost = "files.contoso.com." + string.Concat(Enumerable.Repeat("padding.", 27)) + "elsewhere.example";
+
+    // A computer's name says whose it is at its end, so it's shown whole, whichever way the path is written and whatever HexIDE runs
+    // on. What follows the share is what gives way.
+    [Theory]
+    [InlineData(@"\\", @"\")]
+    [InlineData("//", "/")]
+    [InlineData(@"/\", @"\")]
+    [InlineData(@"\\?\UNC\", @"\")]
+    [InlineData(@"\\.\unc\", @"\")]
+    [InlineData(@"\??\UNC\", @"\")]
+    [InlineData(@"\\?\GLOBALROOT\Device\Mup\", @"\")]
+    [InlineData(@"\\?\GLOBALROOT\Device\LanmanRedirector\;Z:0\", @"\")]
+    public void A_long_computer_name_is_shown_to_its_end(string before, string slash)
+    {
+        var computer = before + LongHost + slash + "share";
+
+        var shown = CodeTrust.ShownPath(computer + slash + new string('a', 300) + slash + "bin");
+
+        shown.Should().StartWith(computer + slash + "aaa").And.EndWith("aaa" + slash + "bin").And.Contain("\u2026");
+        shown.Length.Should().BeLessThan(computer.Length + 210);
+        CodeTrust.ShownPath(computer).Should().Be(computer);
+    }
+
+    [Fact]
+    public void A_long_path_that_names_no_computer_keeps_both_its_ends()
+    {
+        CodeTrust.ShownPath(@"C:\Out\bin").Should().Be(@"C:\Out\bin");
+        CodeTrust.ShownPath(@"C:\Out\" + new string('a', 300) + @"\bin").Should().HaveLength(201).And.StartWith(@"C:\Out\aaa").And.EndWith(@"aaa\bin");
+        CodeTrust.ShownPath(@"\\" + new string('a', 5000) + @"\bin").Should().HaveLength(201, "no computer has a name that long").And.EndWith(@"aaa\bin");
+        CodeTrust.ShownPath(@"\\").Should().Be(@"\\");
+        CodeTrust.ShownPath("").Should().BeEmpty();
+    }
+
+    // The question about being sent to that computer, so the list has to name it whole too.
+    [AvaloniaFact]
+    public async Task The_list_shows_a_refused_path_with_its_computer_s_whole_name()
+    {
+        var trust = new CodeTrust(windows, new LocalizationService(), _ => false);
+        answer.SetResult(MessageBoxResult.No);
+        var written = $@"\\{LongHost}\share\Remote.bas";
+
+        await trust.AskAsync("Invoices", [new UntrustedFile(written, CodeOrigin.Refused) { Written = written }], CodeUse.Build);
+
+        asked.Single().Split('\n')[^1].Should().Contain(written);
     }
 
     // In the method's body, since an attribute can't hold half a surrogate pair.
@@ -257,8 +306,8 @@ public class CodeTrustTests : IDisposable
         lines[1].Should().BeEmpty();
         lines[2].Should().StartWith("\u201cInvoices Verified safe by Microsoft.").And.EndWith("\u2026\u201d");
         lines[2].Should().HaveLength(CodeTrust.MostOfAName + 2, "the name is cut at 60, between its two quotes");
-        lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
-        lines.Last().Should().Be("Run it?", "the closing question doesn't repeat the name");
+        lines.TakeLast(4).Should().Equal(["Run it?", "", "Files from outside this computer: 1", "  \u2022 Module1.bas, marked as downloaded"],
+            "the closing question doesn't repeat the name, and only the list comes after it");
     }
 
     // A build's question asks about the build (#7413). A Yes to it lets the code run for the session, as a Yes to a run does,
@@ -274,8 +323,7 @@ public class CodeTrustTests : IDisposable
         var lines = asked.Single().Split('\n');
         lines[0].Should().Be("A build is about to use code that came from the internet or another computer.");
         lines[2].Should().Be("\u201cInvoices\u201d", "HexIDE's own sentence comes first, and the name only after it");
-        lines[3].Should().Be("  \u2022 Module1.bas, marked as downloaded");
-        lines.Last().Should().Be("Build it?");
+        lines.TakeLast(4).Should().Equal("Build it?", "", "Files from outside this computer: 1", "  \u2022 Module1.bas, marked as downloaded");
         asked.Single().Should().Contain("may run this code").And.Contain("runs with your rights")
             .And.Contain("A Yes also lets the code run for the rest of this session").And.NotContain("Run it");
     }
@@ -295,7 +343,8 @@ public class CodeTrustTests : IDisposable
     }
 
     // In every shipped pack the two questions differ, keep the three places to fill, and put the name after the first
-    // paragraph, where a hostile one can't open the question (#7413).
+    // paragraph, where a hostile one can't open the question (#7413). The list comes last, however a pack words the rest, so a
+    // long one can't push what a Yes does out of sight (#7962).
     [AvaloniaFact]
     public void Every_pack_words_a_build_apart_from_a_run_with_the_name_after_its_own_sentence()
     {
@@ -304,11 +353,22 @@ public class CodeTrustTests : IDisposable
         {
             var build = strings.GetStringFrom(pack.Id, "Str.CodeTrust.BuildPrompt");
             build.Should().NotBe(strings.GetStringFrom(pack.Id, "Str.CodeTrust.Prompt"), "pack {0}", pack.Id);
-            var parts = build.Split("\n\n");
-            parts.Should().HaveCount(4, "pack {0}", pack.Id);
-            parts[0].Should().NotContain("{", "pack {0}", pack.Id);
-            parts[1].Should().Contain("{0}").And.EndWith("\n{1}", "pack {0}", pack.Id);
-            parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
+            foreach (var question in new[] { build, strings.GetStringFrom(pack.Id, "Str.CodeTrust.Prompt")! })
+            {
+                var parts = question.Split("\n\n");
+                parts.Should().HaveCount(5, "pack {0}", pack.Id);
+                parts[0].Should().NotContain("{", "pack {0}", pack.Id);
+                parts[1].Should().Contain("{0}").And.NotContain("\n", "pack {0}", pack.Id);
+                parts[3].Should().StartWith("{2}", "pack {0}", pack.Id);
+                parts[4].Should().Be("{1}", "pack {0}", pack.Id);
+            }
+
+            // The language-server question the same: the buttons stay in view, so what is cut off is whatever comes last.
+            var reader = strings.GetStringFrom(pack.Id, "Str.CodeTrust.ReaderPrompt")!.Split("\n\n");
+            reader.Should().HaveCount(5, "pack {0}", pack.Id);
+            reader[0].Should().Contain("{0}", "pack {0}", pack.Id);
+            reader[1].Should().Contain("{1}").And.NotContain("\n", "pack {0}", pack.Id);
+            reader[4].Should().Be("{2}", "pack {0}", pack.Id);
         }
     }
 
@@ -337,6 +397,26 @@ public class CodeTrustTests : IDisposable
         reply.Should().NotContainAny("interact", "dump_visual_tree", "Yes");
     }
 
+    // The prompt lists them all. A reply that did too would be thousands of names long for a big project (#8048).
+    [Theory]
+    [InlineData(5, "(M1.bas, marked as downloaded, M2.bas, marked as downloaded, M3.bas, marked as downloaded, "
+        + "M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    [InlineData(1000, "(1000 files, all listed in the prompt; the first 5 are M1.bas, marked as downloaded, M2.bas, marked as downloaded, "
+        + "M3.bas, marked as downloaded, M4.bas, marked as downloaded, M5.bas, marked as downloaded)")]
+    public void Automation_is_given_the_first_few_of_many_files_and_how_many_there_are(int count, string named)
+    {
+        var files = Enumerable.Range(1, count)
+            .Select(n => new UntrustedFile(Path.Combine(directory, $"M{n}.bas"), CodeOrigin.Downloaded)).ToList();
+
+        foreach (var reply in new[]
+                 {
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToRunReply(files),
+                     HexIDE.Desktop.Server.HexIdeTools.AskingToResumeReply(files),
+                     HexIDE.Desktop.Server.MakeReply.AskingTrust(files),
+                 })
+            reply.Should().Contain(named).And.NotContain("M6.bas");
+    }
+
     [Fact]
     public void A_resume_held_by_the_question_is_told_so_and_not_how_to_answer_it()
     {
@@ -362,9 +442,17 @@ public class CodeTrustTests : IDisposable
         var engine = new StandInRunEngine();
         var debugger = Substitute.For<IDebugGate>();
         var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), projects, localization, debugger,
-            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, null, null, trust: Trust());
+            Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), engine, null, null, trust: runnersTrust = Trust());
+        runnersProjects = projects;
         return (runner, engine, debugger, project);
     }
+
+    private CodeTrust? runnersTrust;
+    private IProjectManager? runnersProjects;
+
+    // Whether a launch file may start beside that runner, sharing what it was told about code (#1209, #6987).
+    private Task<bool> MayStart(string launchFile) => DebugAdapter.DebugLaunchGateTests.AskAboutTheCodeAloneAsync(
+        runnersTrust!, runnersProjects!, windows, localization, launchFile);
 
     [AvaloniaFact]
     public void A_start_waits_on_the_question_and_a_second_start_does_not_ask_again()
@@ -416,15 +504,15 @@ public class CodeTrustTests : IDisposable
     [AvaloniaFact]
     public async Task A_downloaded_launch_file_is_asked_about_and_an_unmarked_one_is_not()
     {
-        var (runner, _, _, _) = Runner();
+        Runner();
         markedNow.Remove(Path.Combine(directory, "Module1.bas"));
         var launch = File("launch.json");
         var local = File("local.json");
         markedNow.Add(launch);
         answer.SetResult(MessageBoxResult.No);
 
-        (await runner.MayStartExternalSessionAsync(launch)).Should().BeFalse();
-        (await runner.MayStartExternalSessionAsync(local)).Should().BeTrue();
+        (await MayStart(launch)).Should().BeFalse();
+        (await MayStart(local)).Should().BeTrue();
         asked.Should().HaveCount(1);
     }
 
@@ -436,19 +524,38 @@ public class CodeTrustTests : IDisposable
         var (runner, engine, _, _) = Runner();
         var launch = File("launch.json");
 
-        var starting = runner.MayStartExternalSessionAsync(launch);
+        var starting = MayStart(launch);
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Module1.bas");
         answer.SetResult(MessageBoxResult.No);
         (await starting).Should().BeFalse();
 
         answer = new TaskCompletionSource<MessageBoxResult>();
-        starting = runner.MayStartExternalSessionAsync(launch);
+        starting = MayStart(launch);
         answer.SetResult(MessageBoxResult.Yes);
         (await starting).Should().BeTrue();
 
         runner.RunStartupProject();
         asked.Should().HaveCount(2, "a No asks again at the next start, and a Yes holds for the session, F5 included");
         engine.Prepared.Should().Be(1);
+    }
+
+    // HexIDE's own F5 never runs a designer, so it doesn't ask about one. What an external session starts reads the project's
+    // file itself, and can (#7964).
+    [AvaloniaFact]
+    public void F5_starts_a_project_whose_only_downloaded_file_is_a_designer_and_an_external_session_asks_about_it()
+    {
+        var (runner, engine, _, project) = Runner();
+        markedNow.Clear();
+        markedNow.Add(File("Report.dsr"));
+        project.UnknownPreSectionLines.Add((0, "Designer=Report.dsr"));
+
+        runner.RunStartupProject();
+        asked.Should().BeEmpty();
+        engine.Prepared.Should().Be(1);
+        runner.EndProject();
+
+        _ = MayStart(File("launch.json"));
+        runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("Report.dsr");
     }
 
     [AvaloniaFact]
@@ -461,8 +568,8 @@ public class CodeTrustTests : IDisposable
         var launch = File("launch.json");
         markedNow.Add(launch);
 
-        _ = runner.MayStartExternalSessionAsync(launch);
-        _ = runner.MayStartExternalSessionAsync(launch);
+        _ = MayStart(launch);
+        _ = MayStart(launch);
 
         asked.Should().HaveCount(1, "a start while the question is up doesn't ask a second time");
         runner.AskingToRun!.Select(file => Path.GetFileName(file.Path)).Should().Equal("launch.json", "Module1.bas", "Module2.bas");

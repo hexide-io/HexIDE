@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} võib olla kahjustatud. Selle eelmine versioon on säilitatud kui {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE-d ei leitud. Paigalda VB6 vaikeasukohta või määra keskkonnamuutuja VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Ehitamine nurjus",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} suurendab iga ehitamisega oma versiooninumbrit, seega ehitab VB6 selle salvestatud failidest, ilma nende salvestamata muudatusteta: {1}\n\nKas ehitada salvestatud failidest?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt peab enne VB6-ga kompileerimist olema kettale salvestatud.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 kompileerimine nurjus ilma väljundita. Kontrolli projektifaili kehtivust.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE peatas VB6 kompileerimise 180 sekundi järel. vb6.exe võis oodata dialoogiakent.",
@@ -125,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Programmi ehitamine pole selles operatsioonisüsteemis toetatud. Kasuta HexIDE-d Windowsis, macOS-is või Linuxis.",
     "Str.MakeProject.RuntimeNotFound": "Programmi ehitamiseks ehita esmalt eraldiseisev käituskeskkond. HexIDE otsis asukohast {0}, kuid ei leidnud faili {1}. README jaotis „Making a program” selgitab, kuidas seda teha.",
     "Str.MakeProject.ProgramIsArchive": "{0} ei saa ehitada: programmi projekt salvestatakse programmi kõrvale laiendiga .dll ja ka selle programmi nimi lõpeb laiendiga .dll. Valige muu laiendiga nimi, näiteks .exe.",
+    "Str.MakeProject.FilesApart": "{0} ei saa käivituda, sest faili {1} pole selle kõrval. Hoidke programmi kaks faili koos ja nende nimedega, millega need ehitati.",
     "Str.MakeProject.Failed": "Programmi ei ehitatud. Ilmnes tõrge:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE käivitaja",
     "Str.ProjectLoad.ModuleFailed": "Mooduli {0} laadimine nurjus: {1}",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Kas kasutada maskivärvi.",
     "Str.PropDesc.Index": "Juhtelementide massiivi elemendi indeks või tühi eraldiseisva juhtelemendi korral.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland nõudis natiivset Waylandi, kuid ühegi Waylandi kuvaga ei saadud ühendust: {0}. Määrake HEXIDE_PLATFORM väärtuseks x11 või auto või eemaldage muutuja.",
-    "Str.Standalone.DownloadedCodeRefused": "Selle projekti kood pärineb väljastpoolt seda arvutit, seega seda siin ei käivitata: {0}. Selle siiski käivitamiseks käivitage HexIDE.Standalone võtmega --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Selle projekti kood pärineb väljastpoolt seda arvutit, seega seda siin ei käivitata: {0}. Selle siiski käivitamiseks käivitage HexIDE.Standalone võtmega --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

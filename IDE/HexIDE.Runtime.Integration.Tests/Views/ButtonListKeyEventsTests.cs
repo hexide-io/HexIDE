@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.IDE;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
@@ -256,22 +257,141 @@ public class ButtonListKeyEventsTests
         combo.IsDropDownOpen.Should().BeFalse();
     }
 
+    // #7939 measured ANSI input on these controls and on a form without a focusable control.
+    public static IEnumerable<TheoryDataRow<string, string, int>> AnsiControlCharacters() =>
+        from kind in new[] { "CommandButton", "CheckBox", "OptionButton", "ListBox", "Combo0", "Combo1", "Combo2",
+            "PictureBox", "HScrollBar", "DirListBox", "FileListBox", "DriveListBox", "Empty" }
+        from character in new[] { (Text: "£", Code: 163), (Text: "€", Code: 128), (Text: "é", Code: 233), (Text: "ł", Code: 108) }
+        select new TheoryDataRow<string, string, int>(kind, character.Text, character.Code);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AnsiControlCharacters))]
+    public void ANSI_characters_reach_the_focused_control_or_empty_form(string kind, string typed, int ascii)
+    {
+        With1252(() =>
+        {
+            using var run = new Run(kind, false);
+            run.TypeText(typed);
+            run.Log.Should().Equal(kind == "Empty" ? [$"FP{ascii}"]
+                : kind is "Combo0" or "Combo1" ? [$"P{ascii}", "Change"] : [$"P{ascii}"]);
+            if (kind is "Combo0" or "Combo1") ((VBComboBox)run.Control!).Text.Should().Be(typed);
+        });
+    }
+
+    public static IEnumerable<TheoryDataRow<string, string, int, int, bool>> AnsiSearchCases() =>
+        from item in new[] { ("ListBox", "é", 233, 1), ("ListBox", "£", 163, 2), ("ListBox", "€", 128, 0),
+            ("ListBox", "ł", 108, 0), ("Combo2", "é", 233, 1) }
+        from swallow in new[] { false, true }
+        select new TheoryDataRow<string, string, int, int, bool>(item.Item1, item.Item2, item.Item3, item.Item4, swallow);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AnsiSearchCases))]
+    public void ANSI_list_search_follows_KeyPress_and_can_be_cancelled(string kind, string typed, int ascii, int index, bool swallow) =>
+        With1252(() =>
+        {
+            using var run = new Run(kind, false, keyPress: swallow ? "KeyAscii = 0" : "", items: ["abc", "ét", "£5"]);
+            var list = (Avalonia.Controls.Primitives.SelectingItemsControl)run.Control!;
+            list.SelectedIndex = 0;
+            run.Log.Clear();
+            run.TypeText(typed);
+            list.SelectedIndex.Should().Be(swallow ? 0 : index);
+            run.Log.Should().Equal(!swallow && index != 0 ? [$"P{ascii}", "Click"] : [$"P{ascii}"]);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(128, "€")]
+    [InlineData(129, "\u0081")]
+    [InlineData(163, "£")]
+    [InlineData(201, "É")]
+    [InlineData(255, "ÿ")]
+    [InlineData(256, "")]
+    [InlineData(-32768, "")]
+    [InlineData(321, "A")]
+    [InlineData(353, "a")]
+    [InlineData(419, "£")]
+    [InlineData(955, "»")]
+    [InlineData(8364, "¬")]
+    [InlineData(32767, "ÿ")]
+    [InlineData(-1, "ÿ")]
+    [InlineData(-100, "œ")]
+    [InlineData(257, "")]
+    public void Editable_combo_types_the_low_byte_of_the_replacement(int replacement, string expected) =>
+        With1252(() =>
+        {
+            using var run = new Run("Combo0", false, keyPress: $"KeyAscii = {replacement}");
+            run.Key(Key.A, "a");
+            run.Log.Should().Equal(run.Events(65, 97, expected.Length == 0 ? null : "Change"));
+            ((VBComboBox)run.Control!).VBText.Should().Be(expected);
+        });
+
+    [AvaloniaTheory]
+    [InlineData(163, "£")]
+    [InlineData(128, "€")]
+    [InlineData(201, "É")]
+    [InlineData(65, "A")]
+    public void Simple_combo_types_the_replacement_for_Space(int replacement, string expected) =>
+        With1252(() =>
+        {
+            using var run = new Run("Combo1", false, keyPress: $"KeyAscii = {replacement}");
+            run.Key(Key.Space, " ");
+            run.Log.Should().Equal("P32", "Change");
+            ((VBComboBox)run.Control!).VBText.Should().Be(expected);
+        });
+
+    // Multibyte KeyAscii isn't measured, so a double-byte machine keeps typing the space without a KeyPress.
+    [AvaloniaFact]
+    public void Simple_combo_types_a_space_as_before_on_a_double_byte_machine()
+    {
+        try
+        {
+            Vb6TextEncoding.SimulateHostCodePage(932);
+            using var run = new Run("Combo1", false, keyPress: "KeyAscii = 128");
+            run.Key(Key.Space, " ");
+            run.Faults.Should().BeEmpty();
+            ((VBComboBox)run.Control!).VBText.Should().Be(" ");
+        }
+        finally
+        {
+            Vb6TextEncoding.ResetHostCodePage();
+        }
+    }
+
     [AvaloniaTheory]
     [MemberData(nameof(Controls))]
-    public void Non_ASCII_KeyAscii_replacement_refuses_instead_of_guessing(string kind, bool preview)
-    {
-        using var run = new Run(kind, preview, unsupported: true);
-        foreach (var key in new[] { Key.K, Key.Space, Key.A })
+    public void ANSI_replacement_types_for_text_input(string kind, bool preview) =>
+        With1252(() =>
         {
-            run.Faults.Clear();
+            using var run = new Run(kind, preview, keyPress: "KeyAscii = 128");
+            run.Key(Key.K, "k");
+            run.Log.Should().Equal(run.Events(75, 107, kind == "Combo0" ? "Change" : null));
+            if (kind == "Combo0") ((VBComboBox)run.Control!).Text.Should().Be("€");
+        });
+
+    [AvaloniaTheory]
+    [MemberData(nameof(SynthesizedReplacements))]
+    public void ANSI_replacement_for_a_synthesized_key_uses_the_same_refusal(string kind, bool preview, Key key) =>
+        With1252(() =>
+        {
+            using var run = new Run(kind, preview, keyPress: "KeyAscii = 128");
             var modifiers = key == Key.A ? KeyModifiers.Control : KeyModifiers.None;
             run.Down(key, modifiers);
-            if (key == Key.K) run.Window.KeyTextInput("k");
             if (key == Key.Space) run.Window.KeyTextInput(" ");
             run.Up(key, modifiers);
             Dispatcher.UIThread.RunJobs();
             run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-                .Which.Message.Should().Be("Non-ASCII KeyAscii conversion is not implemented (#2325)");
+                .Which.Message.Should().Be("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#2325)");
+        });
+
+    private static void With1252(Action test)
+    {
+        try
+        {
+            Vb6TextEncoding.SimulateHostCodePage(1252);
+            test();
+        }
+        finally
+        {
+            Vb6TextEncoding.ResetHostCodePage();
         }
     }
 
@@ -727,8 +847,8 @@ public class ButtonListKeyEventsTests
         public readonly Control? Control;
         private readonly bool preview;
 
-        public Run(string kind, bool preview, bool filtering = false, bool optionPair = true, bool unsupported = false, bool swallowSpace = false,
-            bool substituteControlCharacter = false, string? blocks = null, string formCode = "")
+        public Run(string kind, bool preview, bool filtering = false, bool optionPair = true, bool swallowSpace = false,
+            bool substituteControlCharacter = false, string? blocks = null, string formCode = "", string keyPress = "", string[]? items = null)
         {
             this.preview = preview;
             var type = kind.StartsWith("Combo", StringComparison.Ordinal) ? "ComboBox" : kind == "ListBoxMulti" ? "ListBox" : kind;
@@ -778,7 +898,8 @@ public class ButtonListKeyEventsTests
                 Private Sub Target_KeyPress(KeyAscii As Integer)
                     Debug.Print "P" & KeyAscii
                     {(swallowSpace && !preview ? "If KeyAscii = 32 Then KeyAscii = 0" : "")}
-                    {(unsupported ? "KeyAscii = 128" : substituteControlCharacter && !preview ? "KeyAscii = 98" : filtering ? "If KeyAscii = 113 Or KeyAscii = 120 Then KeyAscii = 0" : "")}
+                    {(substituteControlCharacter && !preview ? "KeyAscii = 98" : filtering ? "If KeyAscii = 113 Or KeyAscii = 120 Then KeyAscii = 0" : "")}
+                    {keyPress}
                 End Sub
                 Private Sub Target_KeyUp(KeyCode As Integer, Shift As Integer)
                     Debug.Print "U" & KeyCode & "/" & Shift
@@ -815,9 +936,10 @@ public class ButtonListKeyEventsTests
             Window = window!;
             Dispatcher.UIThread.RunJobs();
             Control = Window.GetVisualDescendants().OfType<Control>().SingleOrDefault(c => VBProps.GetName(c) == "Target");
-            if (Control is Avalonia.Controls.Primitives.SelectingItemsControl list)
-                foreach (var item in kind == "ListBox" ? new[] { "apple", "banana", "kiwi", "pear" }
-                    : kind == "ListBoxMulti" ? new[] { "apple", "banana", "kiwi", "pear", "quince" } : new[] { "apple", "banana", "cherry" })
+            if (Control is Avalonia.Controls.Primitives.SelectingItemsControl { ItemsSource: null } list)
+                foreach (var item in items ?? (kind is "DirListBox" or "FileListBox" ? []
+                    : kind == "ListBox" ? ["apple", "banana", "kiwi", "pear"]
+                    : kind == "ListBoxMulti" ? ["apple", "banana", "kiwi", "pear", "quince"] : ["apple", "banana", "cherry"]))
                     list.Items.Add(item);
             Control?.Focus();
             Window.UpdateLayout();
@@ -846,6 +968,12 @@ public class ButtonListKeyEventsTests
             Window.KeyPress(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
         public void Up(Key key, KeyModifiers modifiers = KeyModifiers.None) =>
             Window.KeyRelease(key, (RawInputModifiers)modifiers, PhysicalKey.None, null);
+        public void TypeText(string text)
+        {
+            Window.KeyTextInput(text);
+            Dispatcher.UIThread.RunJobs();
+            Faults.Should().BeEmpty();
+        }
         public void Key(Key key, string? text = null, KeyModifiers modifiers = KeyModifiers.None)
         {
             Down(key, modifiers);

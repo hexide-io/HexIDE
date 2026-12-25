@@ -400,15 +400,21 @@ public class SetFocusTests
         VBProps.GetName(run.Focused("Form1")).Should().Be("Text1");
     }
 
-    [AvaloniaFact]
-    public void Show_then_SetFocus_in_Load_raises_Activate_and_both_GotFocus_inside_Load()
+    // VB6 SP6, native and p-code, 2026-12-23 (#8066). Nothing comes inside the Show or the SetFocus: the events wait for Load to end, or
+    // for its DoEvents.
+    [AvaloniaTheory]
+    [InlineData("Text2.SetFocus", "load,loaded Text2,activate,Text1_GotFocus,Text1_LostFocus,Text2_GotFocus")]
+    [InlineData("Text1.SetFocus", "load,loaded Text1,activate,Text1_GotFocus")]
+    [InlineData("Me.Refresh", "load,loaded Text1,activate,Text1_GotFocus")]
+    [InlineData("DoEvents", "load,activate,Text1_GotFocus,loaded Text1")]
+    public void A_form_shown_in_its_own_Load_raises_Activate_and_GotFocus_after_it(string next, string expected)
     {
-        using var run = Start("""
+        using var run = Start($"""
             Private Sub Form_Load()
                 Debug.Print "load"
                 Me.Show
-                Text2.SetFocus
-                Debug.Print "loaded"
+                {next}
+                Debug.Print "loaded " & Me.ActiveControl.Name
             End Sub
             Private Sub Form_Activate()
                 Debug.Print "activate"
@@ -416,8 +422,8 @@ public class SetFocusTests
             """);
 
         run.Errors.Should().BeEmpty();
-        run.Printed.Should().Equal("load", "activate", "Text1_GotFocus", "Text1_LostFocus", "Text2_GotFocus", "loaded");
-        VBProps.GetName(run.Focused("Form1")).Should().Be("Text2");
+        run.Printed.Should().Equal(expected.Split(','));
+        VBProps.GetName(run.Focused("Form1")).Should().Be(next == "Text2.SetFocus" ? "Text2" : "Text1");
     }
 
     [AvaloniaFact]

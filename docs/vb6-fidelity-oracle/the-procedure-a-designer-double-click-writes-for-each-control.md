@@ -294,3 +294,48 @@ was an event procedure, and it sorts before. `Text1_Change` went above `Text1_Cl
 - Add Procedure.
 
 **In HexIDE.** Followed since #6320.
+
+## Where a double-click on a form goes when it has code already (2026-12-24, #8356, design-time, IDE, SP6)
+
+**The question.** A double-click on an empty form writes `Form_Load` ("The procedure a designer double-click writes for each control"). What
+if `Form_Load` is there already, or another of the form's event procedures is? Where is the caret, and does the form count as changed? The
+first of those sections left "a second double-click on a control whose default procedure already exists" unmeasured, and an MDIForm's background.
+
+**The probe.** SP6's IDE (VB6.EXE 6.00.9782), one fresh vb6.exe per case, in the guest's console session through the agent. The code window
+was opened first with the caret at its top, except where the table says otherwise. Shift+F7 opened the designer, and the real pointer
+double-clicked the form's face, or the middle of `Text1`. Both boxes were read. Then `'q` was typed with no click, to mark the caret, and the
+code copied.
+
+| What was double-clicked | The code before, after `Option Explicit` | Object box, Procedure box | Where `'q` went |
+|---|---|---|---|
+| the form | none | `Form`, `Load` | a new `Form_Load`, on its empty line |
+| the form | `Form_Load`, with two lines in it | `Form`, `Load` | the start of its first line |
+| the form | the same, the caret left at the end of its second line | `Form`, `Load` | the start of its first line |
+| the form | `Sub Helper()`, then `Form_Unload` | `Form`, `Unload` | the start of `Form_Unload`'s first line |
+| the form | `Form_Unload`, then `Form_Activate` | `Form`, `Activate` | the start of `Form_Activate`'s first line |
+| the form | `Form_Load`, then `Form_Activate` | `Form`, `Activate` | the start of `Form_Activate`'s first line |
+| `Text1` | `Text1_KeyPress` | `Text1`, `KeyPress` | the start of its first line |
+| `Text1` | `Text1_KeyUp`, then `Text1_KeyDown` | `Text1`, `KeyDown` | the start of `Text1_KeyDown`'s first line |
+| an MDIForm | none | `MDIForm`, `Load` | a new `Private Sub MDIForm_Load()`, on its empty line |
+| the form's caption, in the designer | none | no code window: the designer stayed in front | not typed |
+
+Whether the form counts as changed was read by pressing Alt+F4 on the IDE straight after the double-click, with nothing typed:
+
+| The code before | The double-click | Quitting |
+|---|---|---|
+| none | yes, so it wrote `Form_Load` | asked whether to save |
+| `Form_Load` | yes, so it wrote nothing | quit without asking |
+| `Form_Load` | none, as a control | quit without asking |
+
+**What the rows say:**
+- **A double-click goes where the Object box goes** ("What choosing an object in the code window's Object box writes"): to the first of the
+  object's event procedures by name, and only an object with none gets its default one written.
+- **The default event has no claim of its own.** The obvious guess is that a double-click on a form opens `Form_Load` when there is one. With
+  `Form_Activate` there too, it opened that. (discriminating: `Form_Load`, then `Form_Activate`)
+- **The caret goes to the start of the procedure's first line,** wherever it was before.
+- **Only a stub that was written changes the form.**
+
+**Not measured:** a control or an MDIForm with its default procedure and an earlier one by name; a UserControl or PropertyPage with code; an
+ActiveX control; the release build.
+
+**In HexIDE.** Followed since #8356.

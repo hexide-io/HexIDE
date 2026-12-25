@@ -615,6 +615,8 @@ public class VBArray
     public Vb6Value.ValueType? ElementType => elementType;
 
     internal string? DeclaredClass { get; set; }
+    // A Type's array field As Form or As VB.Form, whose elements take only a form, as the scalar field does (measured, #3924).
+    internal bool IsFormField { get; set; }
     // #7539 measures arrays of Label, TextBox and ComboBox and gives the read rule for every control class.
     // Their store rules keep their existing scope.
     internal string? DeclaredControlView { get; set; }
@@ -678,6 +680,7 @@ public class VBArray
         elementDefault = elementDefault,
         FixedStringWidth = FixedStringWidth,
         DeclaredClass = DeclaredClass,
+        IsFormField = IsFormField,
         DeclaredControlView = DeclaredControlView,
         DeclaredEnum = DeclaredEnum,
         ElementRecordType = ElementRecordType,
@@ -708,6 +711,7 @@ public class VBArray
             : new VBArray(elementType ?? Vb6Value.ValueType.EmptyVariant, newBounds, elementDefault);
         result.FixedStringWidth = FixedStringWidth;
         result.DeclaredClass = DeclaredClass;
+        result.IsFormField = IsFormField;
         result.DeclaredControlView = DeclaredControlView;
         result.DeclaredEnum = DeclaredEnum;
         result.ElementRecordType = ElementRecordType;
@@ -909,6 +913,10 @@ public class VBArray
         // Variant arrays and take the value unchanged.
         if (elementType is { } et && VbNumeric.IsDeclarableScalar(et))
             val = VbNumeric.CoerceOnStore(val, et, null);
+        // An element that is itself an array, one of whose elements a call holds, can't be replaced until it returns
+        // (measured, #8197).
+        else if (((object[])arr)[index[^1] - bounds[^1].lbound] is Vb6Value { Value: VBArray { ByRefLockCount: > 0 } })
+            throw new VBRunTimeException(VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
 
         if (FixedStringWidth is { } width)
             val = FixedLengthString.Store(val, width);
@@ -922,7 +930,7 @@ public class VBArray
                     && val.Value is not AvaloniaInterop.ControlFont
                 || ControlObjectType.IsIntrinsic(declared) && val.Value is AvaloniaInterop.ControlFont))
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        ModuleExecutionContext.CheckObjectStore(val, DeclaredClass);
+        ModuleExecutionContext.CheckObjectStore(val, DeclaredClass, builtinUdtField: IsFormField);
 
         ((object[])arr)[index[^1] - bounds[^1].lbound] = val;
     }

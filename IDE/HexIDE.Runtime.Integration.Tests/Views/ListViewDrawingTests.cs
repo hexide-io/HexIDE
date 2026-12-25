@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using HexIDE.Integration.Tests.Views;
@@ -550,5 +551,37 @@ public class ListViewDrawingTests
             Draw(list).Should().NotBe(before);
         }
         finally { window.Close(); }
+    }
+
+    // #8101: a sort that a paint causes can refuse. Drawing goes on, and the program's next read gets the refusal.
+    [AvaloniaFact]
+    public async Task A_refused_sort_still_draws_and_is_raised_at_the_next_read()
+    {
+        async Task<(VBListView List, string Before, string After)> Drawn(bool sorted)
+        {
+            var list = new VBListView { Width = 320, Height = 180 };
+            list.TrySetProperty("Checkboxes", new Vb6Value(true));
+            list.TrySetProperty("Sorted", new Vb6Value(sorted));
+            foreach (var text in new[] { "co-op", "co'op" })
+                await list.Items.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(text)]);
+            var window = new Window { Content = list };
+            try
+            {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                var before = Draw(list);
+                list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Space });
+                Dispatcher.UIThread.RunJobs();
+                return (list, before, Draw(list));
+            }
+            finally { window.Close(); }
+        }
+
+        var refused = await Drawn(sorted: true);
+        var unsorted = await Drawn(sorted: false);
+        refused.Before.Should().Be(unsorted.Before);
+        refused.After.Should().Be(unsorted.After).And.NotBe(refused.Before, "Space checks the first item");
+        var read = () => refused.List.Items.Item([new Vb6Value(1)]);
+        read.Should().Throw<NotImplementedException>().WithMessage("*punctuated words*#1085*");
     }
 }

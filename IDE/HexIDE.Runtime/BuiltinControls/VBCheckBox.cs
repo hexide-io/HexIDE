@@ -25,6 +25,19 @@ public class VBCheckBox : CheckBox
         set => SetValue(ValueProperty, value);
     }
 
+    // As a CommandButton's: it has the focus in its Click, and the focus events come after (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
+    {
+        using (AvaloniaInterop.PressOrder.Hold())
+        {
+            Focus();
+            base.OnAccessKey(e);
+        }
+    });
+
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
+
     protected override void OnClick()
     {
         base.OnClick();   // toggles IsChecked (user interaction only — a programmatic IsChecked/Value set skips this)

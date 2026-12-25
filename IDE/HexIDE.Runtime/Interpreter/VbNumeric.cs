@@ -313,7 +313,7 @@ public static class VbNumeric
         // cannot infer is 0 ^ negative, whose result is infinite but whose cause is not magnitude.
         if (a == 0 && b < 0)
             throw new VBRunTimeException(ctx, VBStandardError.InvalidProcedureCall);
-        return NarrowDouble(Math.Pow(a, b), VT.Double, ctx);   // ^ is always Double
+        return NarrowDouble(Math.Pow(a, b), VT.Double, ctx, fixedType: false);   // ^ is always Double
     }
 
     public static Vb6Value Negate(Vb6Value v, ParserRuleContext? ctx)
@@ -341,7 +341,7 @@ public static class VbNumeric
         }
         if (rt == VT.Integer || rt == VT.Long)
             return NarrowLong(-ToLong(v), rt, ctx, v.HasFixedType);
-        return NarrowDouble(-ToDouble(v), rt, ctx);
+        return NarrowDouble(-ToDouble(v), rt, ctx, fixedType: rt == VT.Single);
     }
 
     // ===== narrowing (coercion-on-store, conversions) =====
@@ -355,6 +355,9 @@ public static class VbNumeric
             return ConvertAutomationUnsignedLong(v, target);
         if (v.Type == target)
             return v;
+        // True is -1 in every other numeric type, and in a Byte it's 255, its bits, where a -1 is Overflow (measured, SP6).
+        if (target == VT.Byte && v.Value is true)
+            return NarrowLong(byte.MaxValue, target, ctx);
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
         if (target == VT.Byte || target == VT.Integer || target == VT.Long)
@@ -363,7 +366,7 @@ public static class VbNumeric
             return NarrowLong(r, target, ctx);
         }
         if (target == VT.Single)
-            return NarrowDouble(ToDouble(v), VT.Single, ctx);
+            return NarrowDouble(ToDouble(v), VT.Single, ctx, fixedType: true);
         if (target == VT.Double)
             return new Vb6Value(ToDouble(v));
         if (target == VT.Currency)
@@ -405,10 +408,9 @@ public static class VbNumeric
     {
         if (v.IsOddByteString)
             return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
-        if (v.Type == VT.Error && (target == VT.Long || target == VT.String))
-            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
         if (v.Type == VT.Error)
-            throw new NotImplementedException("Assignment of an Error Variant to this declared type is unmeasured (#2520)");
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         if (v.Type == VT.AutomationUnsignedLong)
         {
             if (!allowAutomationUnsignedLong) throw UnmeasuredAutomationAssignment();
@@ -440,13 +442,13 @@ public static class VbNumeric
         // serial alone, so `d = "1/2/2003"` was 13, and `d = "1,5"` the 15th day rather than 1 May.
         if (target == VT.Date && v.Type == VT.String)
             return VB6BuiltIns.StringToDate((string)v.Value!, ctx);
-        // #5969 / oracle PR #5970 measured the store from a Variant Double. CDate of the same serial raises 6.
-        if (target == VT.Date && v.Type == VT.Double && v.HeldAsVariant)
-        {
-            var serial = (double)v.Value!;
-            if (double.IsFinite(serial) && !VbDate.InRange(serial))
-                throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-        }
+        // A number past the Date range is 13 out of a Variant, whatever its type, and 6 out of a typed variable (measured, #5969).
+        if (target == VT.Date && v.HeldAsVariant && Vb6Value.TryNumericToDouble(v, out var serial)
+            && double.IsFinite(serial) && !VbDate.InRange(serial))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // A String into Currency shares CCur's decimal reader (#7985).
+        if (target == VT.Currency && v.Type == VT.String)
+            return VB6BuiltIns.NarrowDecimalString(v, target, ctx);
         // Narrow's ToDouble answers 0.0 for a String rather than parsing it, so `Dim i As Integer : i = "12"`
         // would silently store 0 and `i = "abc"` would too. ToNum is the interpreter's own already-pinned
         // string→number rule, Err 13 and all. Routed only for Strings, so the Currency/Decimal paths below
@@ -454,7 +456,8 @@ public static class VbNumeric
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
         if (v.Type == VT.String)
-            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, allowCurrency: target == VT.Long)), target, ctx);
+            // An Integer or a Byte reads "&HFFFF" by its own width, as CInt and CByte do (measured, #7985).
+            return Narrow(new Vb6Value(VB6BuiltIns.ToNum(v, target == VT.Integer || target == VT.Byte ? target : null)), target, ctx);
         return Narrow(v, target, ctx);
     }
 
@@ -727,7 +730,7 @@ public static class VbNumeric
     /// <c>-</c>, <c>*</c> and <c>/</c>, and two typed Singles raise Err 6. <paramref name="fixedType"/> is that
     /// condition, and an all-typed Single result stays typed, as an integral one does.
     /// </para>
-    private static Vb6Value NarrowDouble(double res, VT target, ParserRuleContext? ctx, bool fixedType = true)
+    private static Vb6Value NarrowDouble(double res, VT target, ParserRuleContext? ctx, bool fixedType)
     {
         if (double.IsNaN(res))
             throw new VBRunTimeException(ctx, VBStandardError.InvalidProcedureCall);
@@ -740,7 +743,7 @@ public static class VbNumeric
                 return fixedType ? throw new VBRunTimeException(ctx, VBStandardError.Overflow) : new Vb6Value(res);
             return fixedType ? new Vb6Value(f).AsFixedType() : new Vb6Value(f);
         }
-        return new Vb6Value(res);
+        return fixedType ? new Vb6Value(res).AsFixedType() : new Vb6Value(res);
     }
 
     private static long ToLong(Vb6Value v) => v.Value switch

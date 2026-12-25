@@ -38,6 +38,8 @@ public sealed record ProcedureInfo(
 {
     internal string? DeclareLibrary { get; init; }
     internal string? DeclareAlias { get; init; }
+    internal bool CanShadowLibraryConstant => IsFunction && (Parameters.Count == 0
+        || DeclareLibrary is null && Parameters.All(p => p.Optional));
     internal bool HasMissingDeclareLibrary => DeclareLibrary is { } library && !OperatingSystem.IsWindows()
         && !library.EndsWith(".dylib", StringComparison.OrdinalIgnoreCase)
         && !library.EndsWith(".so", StringComparison.OrdinalIgnoreCase)
@@ -53,6 +55,11 @@ public sealed record ProcedureInfo(
     /// <c>&lt;Out of context&gt;</c> while the other runs (measured, #4401).
     /// </summary>
     public string? Accessor { get; init; }
+
+    /// <summary>The name a watch context and an error's place use: <c>X</c>, or <c>X(Get)</c> for an accessor.</summary>
+    internal string ContextName => ContextNameOf(Name, Accessor);
+
+    internal static string ContextNameOf(string name, string? accessor) => accessor is null ? name : $"{name}({accessor})";
 
     internal DeferredCompile? DeferredCompile { get; init; }
 
@@ -201,4 +208,7 @@ public sealed record ParamInfo(
 /// <c>Omitted</c> marks a blank slot, distinct from a supplied variable holding Missing (#1512).
 /// </summary>
 public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarget? Ref = null, string? Name = null,
-    Func<Task<CallArg>>? Deferred = null, bool Omitted = false);
+    Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
+{
+    internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
+}

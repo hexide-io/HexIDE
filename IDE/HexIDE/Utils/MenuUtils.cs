@@ -64,8 +64,9 @@ public class MenuUtils
                 Height = 16,
                 Stretch = Stretch.Uniform,
             };
-            // Live-bind Fill to the themed IconInk brush so menu icons invert with the IDE theme.
-            path.Bind(Shape.FillProperty, menuItem.GetResourceObservable("IconInk"));
+            // Live-bind Fill to the themed IconInk brush so menu icons invert with the IDE theme. Asked for where the icon is
+            // drawn, not at its item, so a look can change it on the highlight (#7491).
+            path.Bind(Shape.FillProperty, path.GetResourceObservable("IconInk"));
             menuItem.Icon = path;
         });
         CommandProperty.Changed.AddClassHandler<MenuItem>((menuItem, _) => TrackGesture(menuItem));

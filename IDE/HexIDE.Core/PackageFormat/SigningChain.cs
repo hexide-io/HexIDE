@@ -11,7 +11,8 @@ namespace HexIDE.PackageFormat;
 /// </summary>
 internal static class SigningChain
 {
-    /// <summary>The bytes that are signed, each with its signature.</summary>
+    /// <summary>The bytes that are signed, each with its signature. A package's manifest is signed with a line before it, which
+    /// <see cref="PackageEnvelope.SignedBytes"/> gives.</summary>
     internal sealed record Envelope(byte[] Manifest, string ManifestSignature, byte[] Publisher, string PublisherSignature,
         byte[] Intermediate, string IntermediateSignature);
 

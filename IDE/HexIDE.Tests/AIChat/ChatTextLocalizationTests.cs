@@ -306,6 +306,7 @@ public class ChatTextLocalizationTests
     {
         var resources = Application.Current!.Resources;
         resources["Str.AIChat.NoActiveCodeWindow"] = "NO WINDOW";
+        resources["Str.AIChat.AllowReplace"] = "REPLACE {0}?";
         resources["Str.AIChat.Applied"] = "APPLIED {0}";
         resources["Str.AIChat.NotAppliedTo"] = "REFUSED {0}: {1}";
         resources["Str.AIChat.NotApplied"] = "NOT APPLIED {0}";
@@ -314,15 +315,23 @@ public class ChatTextLocalizationTests
         try
         {
             var host = Substitute.For<IHexIdeHost>();
-            if (scenario != "no-window") host.Editor.GetActiveDocument().Returns(
-                new AddinDocument("Module1", "Module1.bas", "old", AddinDocumentKind.Module));
+            var module = new AddinDocument("Module1", "Module1.bas", "old", AddinDocumentKind.Module);
+            if (scenario != "no-window") host.Editor.GetActiveDocument().Returns(module);
+            host.Editor.TryGetDocument("Module1", null).Returns(new AddinDocumentResult(module));
             if (scenario == "exception") host.Editor.TrySetContent("Module1", "new", null)
                 .Returns(Task.FromException<AddinEditResult>(new InvalidOperationException("boom")));
             else host.Editor.TrySetContent("Module1", "new", null)
                 .Returns(new AddinEditResult(scenario == "accepted", "detail"));
             var chat = new ChatViewModel(host, directory);
-            await chat.ApplyToActiveFileAsync("new");
-            chat.Messages.Single().RawContent.Should().Be(expected);
+            var apply = chat.ApplyToActiveFileAsync("new");
+            if (scenario != "no-window")
+            {
+                var question = chat.Messages.Single();
+                question.RawContent.Should().Be("REPLACE Module1?");
+                question.Approve();
+            }
+            await apply.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            chat.Messages.Single(m => !m.IsApproval).RawContent.Should().Be(expected);
             if (scenario != "no-window") chat.SessionLog.Single().Content.Should().StartWith(
                 "[Note from the IDE] The developer applied a code block from this chat to Module1");
         }

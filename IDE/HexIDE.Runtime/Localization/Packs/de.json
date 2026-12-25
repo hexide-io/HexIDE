@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} ist möglicherweise beschädigt. Die vorherige Version wird als {1} aufbewahrt.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE wurde nicht gefunden. Installieren Sie VB6 am Standardspeicherort oder legen Sie die Umgebungsvariable VB6_EXE fest.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Erstellung fehlgeschlagen",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} erhöht bei jeder Erstellung seine Versionsnummer, daher erstellt VB6 es aus den gespeicherten Dateien, ohne diese nicht gespeicherten Änderungen: {1}\n\nAus den gespeicherten Dateien erstellen?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Das Projekt muss auf der Festplatte gespeichert werden, bevor es mit VB6 kompiliert werden kann.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-Kompilierung fehlgeschlagen ohne Ausgabe. Prüfen Sie, ob die Projektdatei gültig ist.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE hat den VB6-Build nach 180 Sekunden gestoppt. vb6.exe hat möglicherweise auf einen Dialog gewartet.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Das Erstellen eines Programms wird auf diesem Betriebssystem nicht unterstützt. Verwenden Sie HexIDE unter Windows, macOS oder Linux.",
     "Str.MakeProject.RuntimeNotFound": "Um ein Programm zu erstellen, erstellen Sie zuerst die eigenständige Laufzeitumgebung. HexIDE hat in {0} gesucht und {1} nicht gefunden. Wie das geht, steht im Abschnitt „Making a program“ der README-Datei.",
     "Str.MakeProject.ProgramIsArchive": "{0} kann nicht erstellt werden: Das Projekt eines Programms wird neben dem Programm mit der Dateiendung .dll gespeichert, und der Name dieses Programms endet bereits auf .dll. Wählen Sie einen Namen mit einer anderen Dateiendung, etwa .exe.",
+    "Str.MakeProject.FilesApart": "{0} kann nicht gestartet werden, weil {1} nicht daneben liegt. Bewahren Sie die beiden Dateien des Programms zusammen und unter den Namen auf, mit denen sie erstellt wurden.",
     "Str.MakeProject.Failed": "Das Programm wurde nicht erstellt. Ein Fehler ist aufgetreten:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-Runner",
     "Str.PropDesc.ImageWidth": "Die Breite der Bilder.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Ob die Maskenfarbe verwendet wird.",
     "Str.PropDesc.Index": "Index des Steuerelementfeld-Elements, oder leer für ein einzelnes Steuerelement.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland hat natives Wayland angefordert, aber kein Wayland-Display war erreichbar: {0}. Setzen Sie HEXIDE_PLATFORM auf x11 oder auto, oder entfernen Sie die Variable.",
-    "Str.Standalone.DownloadedCodeRefused": "Der Code dieses Projekts stammt nicht von diesem Computer und wird daher hier nicht ausgeführt: {0}. Um ihn trotzdem auszuführen, starten Sie HexIDE.Standalone mit --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Der Code dieses Projekts stammt nicht von diesem Computer und wird daher hier nicht ausgeführt: {0}. Um ihn trotzdem auszuführen, starten Sie HexIDE.Standalone mit --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

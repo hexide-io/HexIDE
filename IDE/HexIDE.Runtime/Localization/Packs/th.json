@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} อาจเสียหาย เวอร์ชันก่อนหน้าถูกเก็บไว้ที่ {1}",
     "Str.Vb6Toolchain.Vb6NotFound": "ไม่พบ VB6.EXE ติดตั้ง VB6 ในตำแหน่งเริ่มต้น หรือตั้งค่าตัวแปรสภาพแวดล้อม VB6_EXE",
     "Str.Vb6Toolchain.BuildFailedTitle": "สร้างไม่สำเร็จ",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} จะเพิ่มหมายเลขเวอร์ชันทุกครั้งที่สร้าง VB6 จึงสร้างจากไฟล์ที่บันทึกไว้ โดยไม่รวมการเปลี่ยนแปลงที่ยังไม่ได้บันทึกเหล่านี้: {1}\n\nสร้างจากไฟล์ที่บันทึกไว้หรือไม่",
     "Str.Vb6Toolchain.ProjectNotSaved": "ต้องบันทึกโครงการลงดิสก์ก่อนจึงจะคอมไพล์ด้วย VB6 ได้",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "คอมไพล์ด้วย VB6 ไม่สำเร็จโดยไม่มีเอาต์พุต ตรวจสอบว่าไฟล์โครงการถูกต้อง",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE หยุดการสร้าง VB6 หลังจาก 180 วินาที vb6.exe อาจกำลังรอกล่องโต้ตอบอยู่",
@@ -125,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "ไม่รองรับการสร้างโปรแกรมบนระบบปฏิบัติการนี้ ใช้ HexIDE บน Windows, macOS หรือ Linux",
     "Str.MakeProject.RuntimeNotFound": "หากต้องการสร้างโปรแกรม ให้สร้างรันไทม์แบบสแตนด์อโลนก่อน HexIDE ค้นหาใน {0} แต่ไม่พบ {1} ดูวิธีในหัวข้อ \"Making a program\" ของ README",
     "Str.MakeProject.ProgramIsArchive": "ไม่สามารถสร้าง {0} ได้: โปรเจกต์ของโปรแกรมจะถูกบันทึกไว้ในโฟลเดอร์เดียวกันโดยใช้นามสกุล .dll และชื่อโปรแกรมนี้ลงท้ายด้วย .dll เลือกชื่อที่ใช้นามสกุลอื่น เช่น .exe",
+    "Str.MakeProject.FilesApart": "ไม่สามารถเริ่ม {0} ได้ เนื่องจาก {1} ไม่ได้อยู่ในโฟลเดอร์เดียวกัน เก็บไฟล์ทั้งสองของโปรแกรมไว้ด้วยกัน โดยใช้ชื่อเดิมตามที่สร้างขึ้น",
     "Str.MakeProject.Failed": "ไม่ได้สร้างโปรแกรม เกิดข้อผิดพลาด:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "ตัวเรียกใช้ HexIDE",
     "Str.ProjectLoad.ModuleFailed": "โหลดโมดูล {0} ไม่สำเร็จ: {1}",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "ระบุว่าจะใช้สีมาสก์หรือไม่",
     "Str.PropDesc.Index": "ดัชนีของสมาชิกอาร์เรย์ตัวควบคุม หรือเว้นว่างสำหรับตัวควบคุมเดี่ยว",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland กำหนดให้ใช้ Wayland แบบเนทีฟ แต่ไม่สามารถเชื่อมต่อจอแสดงผล Wayland ได้: {0}. ตั้งค่า HEXIDE_PLATFORM เป็น x11 หรือ auto หรือยกเลิกการตั้งค่า",
-    "Str.Standalone.DownloadedCodeRefused": "โค้ดของโปรเจกต์นี้มาจากภายนอกคอมพิวเตอร์เครื่องนี้ จึงไม่ถูกเรียกใช้ที่นี่: {0} หากต้องการเรียกใช้ต่อไป ให้เริ่ม HexIDE.Standalone ด้วย --allow-downloaded"
+    "Str.Standalone.DownloadedCodeRefused": "โค้ดของโปรเจกต์นี้มาจากภายนอกคอมพิวเตอร์เครื่องนี้ จึงไม่ถูกเรียกใช้ที่นี่: {0} หากต้องการเรียกใช้ต่อไป ให้เริ่ม HexIDE.Standalone ด้วย --allow-downloaded",
+    "Str.Look.Retro": "ย้อนยุค"
   }
 }

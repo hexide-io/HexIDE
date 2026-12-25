@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "قد يكون {0} تالفًا. حُفظ الإصدار السابق في {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "لم يتم العثور على VB6.EXE. ثبّت VB6 في الموقع الافتراضي أو عيّن متغيّر البيئة VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "فشل الإنشاء",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "يزيد {0} رقم إصداره مع كل إنشاء، لذا ينشئه VB6 من ملفاته المحفوظة دون هذه التغييرات غير المحفوظة: {1}\n\nهل تريد الإنشاء من الملفات المحفوظة؟",
     "Str.Vb6Toolchain.ProjectNotSaved": "يجب حفظ المشروع على القرص قبل أن يمكن ترجمته باستخدام VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "فشلت ترجمة VB6 دون أي مُخرَجات. تأكّد من أنّ ملف المشروع صالح.",
     "Str.Vb6Toolchain.CompilationTimedOut": "أوقف HexIDE بناء VB6 بعد 180 ثانية. ربما كان vb6.exe ينتظر مربع حوار.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "إنشاء برنامج غير مدعوم على نظام التشغيل هذا. استخدم HexIDE على Windows أو macOS أو Linux.",
     "Str.MakeProject.RuntimeNotFound": "لإنشاء برنامج، ابنِ أولاً بيئة التشغيل المستقلة. لم يُعثر في {0} على: {1}. يشرح قسم \"Making a program\" في ملف README كيفية بنائها.",
     "Str.MakeProject.ProgramIsArchive": "{0} لا يمكن إنشاؤه: يُحفظ مشروع البرنامج بجانبه في ملف بالامتداد .dll، واسم هذا البرنامج ينتهي بالامتداد .dll. اختر اسماً بامتداد آخر، مثل .exe.",
+    "Str.MakeProject.FilesApart": "يتعذر بدء {0} لأن {1} ليس بجانبه. احتفظ بملفي البرنامج معاً وبالاسمين اللذين أُنشئا بهما.",
     "Str.MakeProject.Failed": "لم يتم إنشاء البرنامج. حدث خطأ:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "مشغّل HexIDE",
     "Str.PropDesc.ImageWidth": "عرض الصور.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "ما إذا كان لون القناع مستخدمًا.",
     "Str.PropDesc.Index": "فهرس عنصر مصفوفة عناصر التحكم، أو فارغ لعنصر تحكم منفرد.",
     "Str.Standalone.WaylandUnavailableEnvironment": "كان Wayland الأصلي مطلوبًا بواسطة HEXIDE_PLATFORM=wayland، ولكن تعذّر الوصول إلى أي شاشة Wayland: {0}. اضبط HEXIDE_PLATFORM على x11 أو auto، أو ألغِ تعيينه.",
-    "Str.Standalone.DownloadedCodeRefused": "جاءت شيفرة هذا المشروع من خارج هذا الكمبيوتر، لذا لا تُشغَّل هنا: {0}. لتشغيلها على أي حال، ابدأ HexIDE.Standalone مع --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "جاءت شيفرة هذا المشروع من خارج هذا الكمبيوتر، لذا لا تُشغَّل هنا: {0}. لتشغيلها على أي حال، ابدأ HexIDE.Standalone مع --allow-downloaded.",
+    "Str.Look.Retro": "ريترو"
   }
 }

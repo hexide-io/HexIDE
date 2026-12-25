@@ -17,10 +17,31 @@ public sealed class ChatSession
 
     public IReadOnlyList<ConversationMessage> Log => _log;
 
+    /// <summary>
+    /// The service the conversation was last held with, as <c>ChatViewModel.ServiceOf</c> names it. Null when that isn't
+    /// known: nothing was sent yet, or the history is from before this was kept.
+    /// </summary>
+    public string? Service { get; set; }
+
+    /// <summary>True when nothing was said, and there's no summary of anything said.</summary>
+    public bool IsEmpty => _log.Count == 0 && _compactionSummary is null;
+
     public void Add(ConversationMessage message)
     {
         _log.Add(message);
         _window.Add(message);
+    }
+
+    /// <summary>
+    /// Takes back <paramref name="message"/> if it's still the last one, so that sending it again doesn't say it twice.
+    /// </summary>
+    public bool TakeBack(ConversationMessage message)
+    {
+        if (_log.Count == 0 || !ReferenceEquals(_log[^1], message) || _window.Count == 0 || !ReferenceEquals(_window[^1], message))
+            return false;
+        _log.RemoveAt(_log.Count - 1);
+        _window.RemoveAt(_window.Count - 1);
+        return true;
     }
 
     public bool NeedsCompaction(int threshold) =>
@@ -96,6 +117,7 @@ public sealed class ChatSession
             var payload = new PersistedSession
             {
                 CompactionSummary = _compactionSummary,
+                Service = Service,
                 Log = _log.Select(m => new PersistedMessage
                 {
                     NativeContent = m.NativeContent,
@@ -127,6 +149,7 @@ public sealed class ChatSession
             if (data is null) return session;
 
             session._compactionSummary = data.CompactionSummary;
+            session.Service = data.Service;
 
             foreach (var entry in data.Log)
             {
@@ -150,6 +173,7 @@ public sealed class ChatSession
     private sealed class PersistedSession
     {
         [JsonPropertyName("compactionSummary")] public string? CompactionSummary { get; set; }
+        [JsonPropertyName("service")] public string? Service { get; set; }
         [JsonPropertyName("log")] public List<PersistedMessage> Log { get; set; } = [];
     }
 

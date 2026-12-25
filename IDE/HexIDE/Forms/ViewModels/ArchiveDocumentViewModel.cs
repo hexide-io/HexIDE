@@ -116,8 +116,11 @@ public partial class ArchiveDocumentViewModel : BaseEditorWindowViewModel, ISear
         Document = buffer;
         CaretOffset = SelectionStart = SelectionLength = 0;
         Notice = localization.GetString("Str.Archive.ReadOnly") + " " +
-            (preview is null ? "" : preview.Status == ArchiveTextStatus.Available ? "" :
-                localization.GetString("Str.Archive." + preview.Status));
+            (preview is null || preview.Status == ArchiveTextStatus.Available ? "" :
+                // The path is the project author's text, so a character that would hide or reorder it shows as its code.
+                (entry.Archive as ArchiveProjectDocument)?.LinkedPath is { } path
+                    ? string.Format(localization.GetString("Str.Archive.Linked"), CodeTrust.Whole(path))
+                    : localization.GetString("Str.Archive." + preview.Status));
         if (!IsReadOnlyDocument) Notice = "";
         if (entry.NoticeKey is { } noticeKey) Notice = localization.GetString(noticeKey);
         Metadata = entry.Archive is { } archive ? string.Format(localization.GetString("Str.Archive.Metadata"),

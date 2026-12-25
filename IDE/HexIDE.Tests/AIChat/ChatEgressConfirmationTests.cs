@@ -132,7 +132,7 @@ public sealed class ChatEgressConfirmationTests : IDisposable
     {
         var chat = Chat();
         await chat.SendAsync();
-        chat.NewChat();
+        await chat.NewChatAsync();
         chat.InputText = "after a new chat";
 
         await chat.SendAsync();

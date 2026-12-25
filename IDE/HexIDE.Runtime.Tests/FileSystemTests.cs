@@ -242,6 +242,103 @@ public class FileSystemTests : BaseVBTestFixture, IDisposable
         AssertDebugLog([new Vb6Value(VbDate.FromDateTime(date))]);
     }
 
+    // #8005 measured these rows with VB6 SP6, in native and p-code builds.
+    [Theory]
+    [InlineData("e.txt", false)]
+    [InlineData("b.txt", false)]
+    [InlineData("e.txt", true)]
+    public async Task FileCopy_preserves_the_source_date(string destination, bool readOnly)
+    {
+        var source = Path.Combine(dir, "a.txt");
+        var date = new DateTime(2001, 2, 3, 4, 5, 6);
+        File.SetLastWriteTime(source, date);
+        if (readOnly)
+            File.SetAttributes(source, FileAttributes.ReadOnly);
+
+        await Execute($"FileCopy \"a.txt\", \"{destination}\"\nDebug.Print FileDateTime(\"{destination}\")");
+        AssertDebugLog([new Vb6Value(VbDate.FromDateTime(date))]);
+    }
+
+    // #8005 ran each statement alone under On Error Resume Next.
+    [Theory]
+    [InlineData("Kill nul", 94)]
+    [InlineData("MkDir nul", 94)]
+    [InlineData("RmDir nul", 94)]
+    [InlineData("ChDir nul", 94)]
+    [InlineData("SetAttr nul, 0", 94)]
+    [InlineData("ChDrive nul", 94)]
+    [InlineData("v = FileDateTime(nul)", 94)]
+    [InlineData("FileCopy nul, \"x\"", 94)]
+    [InlineData("FileCopy \"a.txt\", nul", 94)]
+    [InlineData("Name nul As \"x\"", 94)]
+    [InlineData("Name \"a.txt\" As nul", 94)]
+    [InlineData("Kill emp", 13)]
+    [InlineData("FileCopy \"sub\\\", \"x1.txt\"", 76)]
+    [InlineData("FileCopy \"a.txt\", \"sub\\\"", 76)]
+    [InlineData("n = FileLen(\"sub\\\")", 53)]
+    [InlineData("v = FileDateTime(\"sub\\\")", 53)]
+    [InlineData("SetAttr \"sub\\\", 0", 0)]
+    [InlineData("Kill \"sub\\\"", 53)]
+    [InlineData("SetAttr \"a.txt\", nul", 94)]
+    [InlineData("v = Dir(nul)", 13)]
+    [InlineData("Open nul For Input As #1", 94)]
+    [InlineData("MkDir emp", 76)]
+    [InlineData("ChDir emp", 76)]
+    [InlineData("ChDrive emp", 0)]
+    [InlineData("Open emp For Input As #1", 75)]
+    public async Task Path_error_rows(string statement, int number)
+    {
+        await Execute($"""
+            Dim nul As Variant, emp As Variant, v As Variant, n As Variant
+            nul = Null
+            On Error Resume Next
+            {statement}
+            Debug.Print Err.Number
+            """);
+        AssertDebugLog([Long(number)]);
+    }
+
+    // #8005 measured 76 on Windows. On Linux, FileStream refuses the directory with UnauthorizedAccessException (75).
+    [WindowsOnlyFact]
+    public async Task Open_for_Input_rejects_a_folder_with_a_trailing_backslash()
+    {
+        await Execute("On Error Resume Next\nOpen \"sub\\\" For Input As #1\nDebug.Print Err.Number");
+        AssertDebugLog([Long(76)]);
+    }
+
+    [Theory]
+    [InlineData("Name \"empty\" As \"moved2\\\"", "empty", "moved2")]
+    [InlineData("Name \"sub\\\" As \"moved\"", "sub", "moved")]
+    public async Task Name_renames_a_folder_with_a_trailing_backslash(string statement, string source, string destination)
+    {
+        await Execute(statement);
+        Directory.Exists(Path.Combine(dir, source)).Should().BeFalse();
+        Directory.Exists(Path.Combine(dir, destination)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task MkDir_accepts_a_folder_with_a_trailing_backslash()
+    {
+        await Execute("MkDir \"made\\\"");
+        Directory.Exists(Path.Combine(dir, "made")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RmDir_accepts_a_folder_with_a_trailing_backslash()
+    {
+        await Execute("RmDir \"empty\\\"");
+        Directory.Exists(Path.Combine(dir, "empty")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("""FileLen("sub")""", 0)]
+    [InlineData("""GetAttr("sub\")""", 16)]
+    public async Task Folder_query_rows(string expression, int expected)
+    {
+        await Execute("Debug.Print " + expression);
+        AssertDebugLog([Long(expected)]);
+    }
+
     [Fact]
     public async Task Dir_question_mark_and_sorted_order()
     {

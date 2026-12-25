@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} kan vara skadad. Den föregående versionen sparas som {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE hittades inte. Installera VB6 på standardplatsen eller ange miljövariabeln VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Bygget misslyckades",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} ökar sitt versionsnummer vid varje bygge, så VB6 bygger det från de sparade filerna, utan dessa osparade ändringar: {1}\n\nVill du bygga från de sparade filerna?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projektet måste sparas till disk innan det kan kompileras med VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-kompileringen misslyckades utan utdata. Kontrollera att projektfilen är giltig.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE stoppade VB6-bygget efter 180 sekunder. vb6.exe kan ha väntat på en dialogruta.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Det går inte att skapa ett program på det här operativsystemet. Använd HexIDE på Windows, macOS eller Linux.",
     "Str.MakeProject.RuntimeNotFound": "För att skapa ett program måste du först bygga den fristående körmiljön. HexIDE letade i {0} och hittade inte {1}. Avsnittet ”Making a program” i README förklarar hur.",
     "Str.MakeProject.ProgramIsArchive": "{0} kan inte skapas: Programmets projekt sparas bredvid programmet med filändelsen .dll, och programmets eget namn slutar på .dll. Välj ett namn med en annan filändelse, till exempel .exe.",
+    "Str.MakeProject.FilesApart": "{0} kan inte starta eftersom {1} inte ligger bredvid. Håll ihop programmets två filer, med de namn de skapades med.",
     "Str.MakeProject.Failed": "Programmet skapades inte. Ett fel uppstod:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-körare",
     "Str.PropDesc.ImageWidth": "Bildernas bredd.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Om maskfärgen används.",
     "Str.PropDesc.Index": "Index för elementet i kontrollmatrisen, eller tomt för en enskild kontroll.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland krävde inbyggt Wayland, men ingen Wayland-skärm kunde nås: {0}. Sätt HEXIDE_PLATFORM till x11 eller auto, eller ta bort variabeln.",
-    "Str.Standalone.DownloadedCodeRefused": "Koden i det här projektet kom utifrån den här datorn, så den körs inte här: {0}. Starta HexIDE.Standalone med --allow-downloaded för att köra den ändå."
+    "Str.Standalone.DownloadedCodeRefused": "Koden i det här projektet kom utifrån den här datorn, så den körs inte här: {0}. Starta HexIDE.Standalone med --allow-downloaded för att köra den ändå.",
+    "Str.Look.Retro": "Retro"
   }
 }

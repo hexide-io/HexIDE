@@ -6,6 +6,7 @@ using HexIDE.AddinPacker;
 using HexIDE.Addins;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.PackageFormat;
 
 namespace HexIDE.Tests.Addins;
 
@@ -63,6 +64,24 @@ public sealed class PackageVerificationTests : IDisposable
         r.Manifest!.Id.Should().Be("com.test.addin");
         r.PublisherDisplayName.Should().Be("HexIDE (First-Party)");
         r.PublisherId.Should().Be("com.hexide.firstparty");
+    }
+
+    // The same key signs packages of themes and keymaps, whose manifests are much alike. PackageArchiveTests has the other way round.
+    [Fact]
+    public void An_addin_manifest_signed_as_a_packages_is_refused_for_its_signature()
+    {
+        using var key = PackageCrypto.ImportPrivateKey(File.ReadAllText(Path.Combine(_trust, "firstparty.key")).Trim());
+        var manifest = File.ReadAllBytes(Path.Combine(_pkg, "addin.json"));
+        File.WriteAllText(Path.Combine(_pkg, "addin.sig"), PackageCrypto.Sign(key, PackageEnvelope.SignedBytes(manifest)));
+
+        var result = PackageVerification.Verify(_pkg, _rootPub);
+
+        result.IsVerified.Should().BeFalse();
+        result.Error.Should().Be("addin signature invalid");
+
+        // And with the line in the file too, it's no add-in's manifest.
+        File.WriteAllBytes(Path.Combine(_pkg, "addin.json"), PackageEnvelope.SignedBytes(manifest));
+        PackageVerification.Verify(_pkg, _rootPub).Error.Should().StartWith("addin.json unreadable");
     }
 
     [Theory]

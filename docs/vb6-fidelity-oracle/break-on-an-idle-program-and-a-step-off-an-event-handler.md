@@ -78,10 +78,11 @@ This was done twice, with the same result. **The control:** F5 from that break r
 
 **Not measured:**
 - a step off the end of a handler entered at a breakpoint rather than by a step. A handler entered at a `Stop` was
-  measured on 2026-11-18, in the last section: the step carries;
-- Step Out (Ctrl+Shift+F8) off the end of a handler. Measured on 2026-11-18, in the last section: it carries;
+  measured on 2026-11-18, in [the section on Step Out across idle](#step-out-across-idle-and-stepping-through-a-startup-sub-main-or-form-2026-11-18-4449-ide): the step
+  carries;
+- Step Out (Ctrl+Shift+F8) off the end of a handler. Measured on 2026-11-18, in the same section: it carries;
 - an event with no handler between the two clicks;
-- a program whose next event is a Timer's. Measured on 2026-11-18, in the last section.
+- a program whose next event is a Timer's. Measured on 2026-11-18, in the same section.
 
 ## Which window comes to the front: Continue, a step, and a modal form (2026-11-17, #4262, IDE)
 
@@ -120,7 +121,8 @@ modal form open at the break, which window does F5 bring forward?
 
 **Not measured:**
 - a step that runs to completion without re-entering code, such as a program with no Timer;
-- Ctrl+F8 and Step Out. Step Out was measured on 2026-11-18, in the last section; Ctrl+F8 is still unmeasured;
+- Ctrl+F8 and Step Out. Step Out was measured on 2026-11-18, in [the section on Step Out across idle](#step-out-across-idle-and-stepping-through-a-startup-sub-main-or-form-2026-11-18-4449-ide);
+  Ctrl+F8 is still unmeasured;
 - Continue when the form that was active at the break has been hidden or unloaded.
 
 ## Step Out across idle, and stepping through a startup Sub Main or form (2026-11-18, #4449, IDE)
@@ -244,5 +246,135 @@ VB6 stopped on a declaration at every entry measured here:
 - a breakpoint (F9), as opposed to `Stop`, at the start of the carried handler;
 - a Click or other user event after `Sub Main`, rather than a Timer;
 - `Sub Main` with no form;
-- Step Out from a procedure called by a handler (an ordinary return, not across idle);
+- Step Out from a procedure called by a handler (an ordinary return, not across idle). Measured on 2026-12-22, in
+  [the next section](#stepping-from-a-ctrlbreak-in-a-modal-wait-nested-modal-waits-and-an-ordinary-step-out-2026-12-22-7552-ide-sp6):
+  it stops on the caller's next statement;
 - Ctrl+F8.
+
+## Stepping from a Ctrl+Break in a modal wait, nested modal waits, and an ordinary Step Out (2026-12-22, #7552, IDE, SP6)
+
+**The questions:**
+- **Stepping from a modal pause:** Ctrl+Break while a handler waits in `Show vbModal`, with no code running, breaks on
+  the `Show` line, and F5 resumes the wait
+  ([measured, #4708](several-forms-load-show-hide-modal-and-when-the-run-ends.md)). What do Step Into, Step Over and
+  Step Out do from there?
+- **Nested waits:** with one modal form over another, where does Ctrl+Break stop?
+- **An ordinary Step Out,** from a procedure that a handler called: the section above listed it as not measured.
+
+**The probe:**
+- **The IDE:** VB6.EXE 6.00.9782 (SP6), in a logged-on console session, driven from inside it by a script. This is IDE
+  behaviour, so there is no native or p-code build to compare.
+- **The program:** a Standard EXE of three forms and a module. `Note`, in the module, appends its argument to a log. No
+  form handles Activate, Unload or any other event than those shown.
+  ```vb
+  ' Form1, the startup form. Timer1's Interval is 5000.
+  Private Sub OpenTwo()
+      Note "open begin"
+      Form2.Show vbModal
+      Note "after show two"
+      Note "open end"
+  End Sub
+
+  Private Sub Timer1_Timer()
+      Timer1.Enabled = False
+      Note "tick"
+      OpenTwo
+      Note "after OpenTwo"
+      Note "tick end"
+  End Sub
+
+  Private Sub cmdLater_Click()
+      Note "later first"
+      Note "later second"
+  End Sub
+
+  ' Form2
+  Private Sub cmdWork_Click()
+      Note "work first"
+      Note "work second"
+  End Sub
+
+  Private Sub cmdNest_Click()
+      Note "nest begin"
+      Form3.Show vbModal
+      Note "after show three"
+      Note "nest end"
+  End Sub
+
+  ' Form3
+  Private Sub cmdDeep_Click()
+      Note "deep first"
+      Note "deep second"
+  End Sub
+  ```
+- **Each case was a fresh IDE:** F5, a wait for Form2, Ctrl+Break, the step, then the same events in the same order:
+  the **Work** button (in the "Work" cases), Form2 closed by its close box, and Form1's **Later** button. F5 was pressed
+  at each stop.
+- **The keys:** the steps came from the Debug menu's letters, because a Shift+F8 has arrived as F8 in this rig before.
+  Step Out was tried from the menu and then as Ctrl+Shift+F8.
+- **What was recorded** after each step and event: the IDE's title, the caret's line, a count of the current
+  statement's yellow pixels to check that the caret was on it, the log, and a screenshot.
+
+### From a break on `Form2.Show vbModal`
+
+| Step | Then | VB6 |
+|---|---|---|
+| F5, the control | Work, Form2 closed, Later | never stops |
+| **Step Into** | [run]; **Work** clicked | **[break] on `Private Sub cmdWork_Click()`,** the declaration line. Nothing of Work had run |
+| | F5; Form2 closed, Later | no further stop |
+| Step Into | [run]; **Form2 closed,** with no handler to run | **[break] on `Note "after show two"`** |
+| **Step Over** | [run]; Work clicked | no stop: both of Work's statements ran |
+| | Form2 closed | **[break] on `Note "after show two"`** |
+| Step Over | [run]; Form2 closed | [break] on `Note "after show two"` |
+| **Step Out,** by the menu, then by its key | | **nothing: still [break] on `Form2.Show vbModal`.** The program didn't resume |
+| | F5; Work, Form2 closed, Later | never stops, so no step was left armed |
+
+**The Debug menu at that break,** read once: Step Into, Step Over, Run To Cursor, Add Watch, Quick Watch and the two
+breakpoint commands were enabled. **Step Out was greyed,** with Edit Watch, Set Next Statement and Show Next Statement.
+
+**Reaching the same line by stepping,** with no Ctrl+Break in the wait, gives the same answers:
+
+| Step, from an ordinary step's stop on `Form2.Show vbModal` | Then | VB6 |
+|---|---|---|
+| Step Into | Work clicked | [break] on `Private Sub cmdWork_Click()` |
+| Step Over | Work clicked, then Form2 closed | no stop in Work, then [break] on `Note "after show two"` |
+
+### With Form3 modal over Form2
+
+| Step | VB6 |
+|---|---|
+| Ctrl+Break | **[break] on `Form3.Show vbModal`,** in Form2's code: the innermost `Show` |
+| View > Call Stack | `Modal7552.Form2.cmdNest_Click`, `[<Non-Basic Code>]`, `Modal7552.Form1.OpenTwo`, `Modal7552.Form1.Timer1_Timer` |
+| F5, then Ctrl+Break again | the same line again |
+| F5, Form3 closed, then Ctrl+Break | **[break] on `Form2.Show vbModal`,** in Form1's code. The Call Stack is `OpenTwo` and `Timer1_Timer` |
+| Step Over from the first of those breaks, **Deep** clicked, Form3 closed | no stop in Deep, then [break] on `Note "after show three"` |
+
+### An ordinary Step Out
+
+Stepping into `Note "tick"` stopped on `Public Sub Note(ByVal s As String)`. Step Out from there ran the rest of `Note`
+and **stopped on `OpenTwo`, the caller's next statement.** The menu and Ctrl+Shift+F8 gave the same stop, in a run each.
+
+**Readings:**
+- **Step Into in a modal wait stops at whichever comes first:** the next event handler's declaration, as from an idle
+  break, or the statement after the `Show`.
+- **Step Over treats the whole wait as one statement.** Handlers that run during it don't stop it.
+- **Step Out isn't offered.** The stopped procedure is inside a call that hasn't returned.
+- **Into's and Over's answers don't come from the Ctrl+Break:** a step that starts on the `Show` line in the ordinary
+  way does the same.
+- **In nested waits, the innermost `Show` is the current statement,** and the outer one is after the inner form has gone.
+
+**What was overturned:** the expectation that Step Out would wait for `Show` to return and stop in the caller, as it
+does from any other line; and that Step Into would stop on a handler's first statement, as a plain "next statement
+executed" rule gives.
+
+**In HexIDE,** run with the same program on 2026-12-22, Step Into stops on the handler's first statement, and Step Out is taken:
+the program resumes. Read from the code and not run: Step Out then stops in the caller, and Step Over and the nested stops match
+VB6 (#7552, D42 in `docs/debugger-vb6-divergences.md`).
+
+**Not measured:**
+- Step Into from a nested break, and Run To Cursor from any modal break;
+- Step Out from an ordinary stop on the `Show` line, before the `Show` has run;
+- a Timer's tick, rather than a click, as the first event after Step Into;
+- a step off the end of a handler that ran during the wait;
+- whether Set Next Statement and Show Next Statement are greyed only at a modal break. The menu was read with the caret
+  already on the current line, and wasn't read at an ordinary stop.

@@ -127,7 +127,8 @@ internal sealed class TestChain
     public string[]? Namespaces { get; init; } = ["acme."];
 
     /// <summary>The envelope that signs <paramref name="manifest"/>, by file name.</summary>
-    public Dictionary<string, byte[]> Sign(byte[] manifest)
+    /// <param name="bare">Signs the manifest's bytes alone, as an add-in's are signed.</param>
+    public Dictionary<string, byte[]> Sign(byte[] manifest, bool bare = false)
     {
         var intermediateRecord = JsonSerializer.SerializeToUtf8Bytes(new IntermediateRecord
             { IntermediateId = "market", DisplayName = "Market", PublicKey = PackageCrypto.ExportPublicKey(intermediate) }, AddinJsonContext.Default.IntermediateRecord);
@@ -136,7 +137,7 @@ internal sealed class TestChain
         return new Dictionary<string, byte[]>
         {
             [PackageEnvelope.Manifest] = manifest,
-            [PackageEnvelope.ManifestSignature] = Signature(publisher, manifest),
+            [PackageEnvelope.ManifestSignature] = Signature(publisher, bare ? manifest : PackageEnvelope.SignedBytes(manifest)),
             [PackageEnvelope.Publisher] = publisherRecord,
             [PackageEnvelope.PublisherSignature] = Signature(intermediate, publisherRecord),
             [PackageEnvelope.Intermediate] = intermediateRecord,
@@ -172,9 +173,9 @@ internal static class Package
     public static List<RawEntry> Unsigned(byte[]? manifest = null, params RawEntry[] files) =>
         [new(PackageEnvelope.Manifest, manifest ?? Manifest()), .. files.Length == 0 ? [new RawEntry("themes/dark.json", Dark)] : files];
 
-    public static List<RawEntry> Signed(TestChain chain, string id = "acme.themes", Action<Dictionary<string, byte[]>>? change = null)
+    public static List<RawEntry> Signed(TestChain chain, string id = "acme.themes", Action<Dictionary<string, byte[]>>? change = null, bool bare = false)
     {
-        var envelope = chain.Sign(Manifest(id, chain.PublisherId));
+        var envelope = chain.Sign(Manifest(id, chain.PublisherId), bare);
         change?.Invoke(envelope);
         return [.. envelope.Select(file => new RawEntry(file.Key, file.Value)), new RawEntry("themes/dark.json", Dark)];
     }

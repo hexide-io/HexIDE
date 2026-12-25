@@ -66,7 +66,7 @@ caller's slot sees it. The elements dropped by a shrink are released after the r
 on to a plain ReDim.
 
 Run through HexIDE, the probes gave VB6's answer on every row above except the array of a Type, whose elements HexIDE
-does not reach yet (#178). The `For Each` row is now pinned by #1460 (see its entry beside #1455). `RedimPreserveTests`
+does not reach yet (#178). **It gives VB6's answer there too since #178.** The `For Each` row is now pinned by #1460 (see its entry beside #1455). `RedimPreserveTests`
 pins the rows its three programs cover, and the compile errors. One row is worth noting: `GVV(x As Variant)` gives VB6's answer although a plain ReDim through
 a `v As Variant` parameter resizes only the parameter (#970), because Preserve resizes the shared array in place.
 
@@ -89,5 +89,26 @@ code and as p-code.
 
 **What it shows.** A plain `ReDim` is held to the same rule as `ReDim Preserve`: an array declared with `()` keeps its
 element type, which for `Dim Arr()` is Variant. Only a variable declared as a scalar Variant may take a new element type.
-RDCore's refusal is VB6's. HexIDE running it is #2938.
+RDCore's refusal is VB6's. HexIDE running it was #2938, and **HexIDE refuses it since.**
 
+### When `ReDim`, `ReDim Preserve` and `Erase` let go of an array's objects (2026-12-22, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each row is a Sub of its own, with a dynamic local array `a` holding the only references to
+its objects. The class logs its name in `Class_Terminate`, and the Sub logs before and after the statement.
+
+| The array | Statement | Terminate during the statement | Terminate at `End Sub` |
+|---|---|---|---|
+| `(0 To 1)`: a0, a1 | `ReDim a(1)`, the same bounds | **a0, a1** | |
+| `(0 To 1)`: a0, a1 | `ReDim a(3)` | **a0, a1** | |
+| `(0 To 3)`: a0 to a3 | `ReDim Preserve a(1)` | **a2, a3** | a0, a1 |
+| `(0 To 1)`: a0, a1 | `Erase a` | **a0, a1** | |
+
+`Dim a() As Noisy`, `Dim a() As Object` and `Dim a() As Variant` each gave those four rows.
+
+**So each statement releases what it drops before the next statement runs, from the lowest index up.** A `ReDim` to the
+bounds the array already has releases everything too. The kept elements of a `ReDim Preserve` terminate at `End Sub`, in
+index order.
+
+**Not measured:** a fixed array's `Erase`; an array of a Type with an object field; two dimensions; a module-level array;
+a `Class_Terminate` that reads or changes the array; and whether the array has its new bounds yet while a `ReDim` is
+releasing the old objects.

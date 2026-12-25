@@ -37,7 +37,7 @@ public class ContainerEntry
     public string? Source { get; init; }
     public string? NoticeKey { get; init; }
     public bool IsDocument { get; init; }
-    public bool IsHidden => Archive is { } archive && (archive.Source.Flags & 3) != 0;
+    public bool IsHidden => Archive is { Source.IsHidden: true };
     public ArchiveText? ReadText() => Archive is ArchiveProjectDocument document ? document.ReadText()
         : Source is { } source ? new(ArchiveTextStatus.Available, source) : null;
 

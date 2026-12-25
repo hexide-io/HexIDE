@@ -19,7 +19,7 @@ internal sealed class UnimplementedPrinterOutput : IPrinterOutput
     internal static UnimplementedPrinterOutput Instance { get; } = new();
 
     public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1) =>
-        throw VbPrinter.Refused("EndDoc (saving a printed document)");
+        throw VbPrinter.Failed("A program made with HexIDE can't save a printed document yet (#7107).");
 }
 
 internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontSource) : IDisposable
@@ -36,8 +36,13 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
     internal bool HasPage => items is not null;
     internal int PixelHeight => pageSize.Height;
 
+    /// <summary>Whether the program has had the error for all of this document: it couldn't be saved, and nothing has been
+    /// printed in it since (#8551).</summary>
+    internal bool FailureReported { get; set; }
+
     internal void BeginPage((int Width, int Height) size)
     {
+        FailureReported = false;
         if (HasPage)
             return;
         pageSize = size;
@@ -48,24 +53,33 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
     {
         if (items is null)
             return;
-        pages.Add(new PdfPage(Points(pageSize.Width), Points(pageSize.Height), items));
+        pages.Add(OpenPage(items));
         items = null;
     }
 
-    internal IReadOnlyList<PdfPage> Complete()
+    private PdfPage OpenPage(List<PdfPageItem> drawn) => new(Points(pageSize.Width), Points(pageSize.Height), drawn);
+
+    /// <summary>The pages as they'd be saved now, the open one included. It stays open: a document that can't be saved goes on
+    /// as it was (#8551).</summary>
+    internal IReadOnlyList<PdfPage> AllPages() => items is null ? [.. pages] : [.. pages, OpenPage(items)];
+
+    /// <summary>Raises the printer error <see cref="Draw(string,int,int,PrinterTextStyle,SKColor,IPrinterFontMetrics)"/> would,
+    /// with nothing drawn and no page opened.</summary>
+    internal void Check(string text, PrinterTextStyle style, IPrinterFontMetrics metrics) => Glyphs(text, style, metrics);
+
+    private (PdfFont Font, ushort[] Glyphs) Glyphs(string text, PrinterTextStyle style, IPrinterFontMetrics metrics)
     {
-        EndPage();
-        return pages;
+        var font = Resolve(style, metrics.Substitute);
+        using var skiaFont = new SKFont(font.Typeface, style.Pixels);
+        var glyphs = skiaFont.GetGlyphs(text);
+        if (glyphs.Contains((ushort)0))
+            throw VbPrinter.Failed($"The font '{font.Typeface.FamilyName}' has no character for part of this text.");
+        return (font, glyphs);
     }
 
     internal int Draw(string text, int x, int baseline, PrinterTextStyle style, SKColor color, IPrinterFontMetrics metrics)
     {
-        var font = Resolve(style);
-        using var skiaFont = new SKFont(font.Typeface, style.Pixels);
-        var glyphs = skiaFont.GetGlyphs(text);
-        if (glyphs.Contains((ushort)0))
-            throw VbPrinter.Refused($"Print (the face '{style.Family}' lacks a glyph)");
-
+        var (font, glyphs) = Glyphs(text, style, metrics);
         var offsets = new int[glyphs.Length];
         var advance = metrics.Measure(text, offsets);
         var positions = new SKPoint[glyphs.Length];
@@ -94,20 +108,22 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
         items.Add(path);
     }
 
-    private PdfFont Resolve(PrinterTextStyle style)
+    private PdfFont Resolve(PrinterTextStyle style, string? substitute)
     {
         var key = (style.Family, style.Bold, style.Italic);
         if (fonts.TryGetValue(key, out var font))
             return font;
         try
         {
-            // There is no fallback list until #7107 task 3.4. Only the shared resolver may admit a PDF face.
-            var resolver = new PdfFontResolver(style.Family, [], fontSource(style));
+            // The one fallback is the face the text was measured in. There is no longer list until #7107 task 3.4. Only the
+            // shared resolver may admit a PDF face.
+            var resolver = new PdfFontResolver(style.Family, substitute is null ? [] : [substitute], fontSource(style));
             (font, _) = resolver.Resolve();
         }
         catch (PdfFontException exception)
         {
-            throw VbPrinter.Refused($"Print (the face '{style.Family}' cannot be embedded: {exception.Rejections[0].Reason})");
+            throw VbPrinter.Failed("No font here can print this text: "
+                + string.Join(", ", exception.Rejections.Select(rejected => $"{rejected.Family} ({rejected.Reason})")) + ".");
         }
         fonts.Add(key, font);
         return font;

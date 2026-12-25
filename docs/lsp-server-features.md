@@ -517,8 +517,9 @@ renamed as usual: its uses in the code change, and the designer lines that set `
 
 **`textDocument/formatting`**
 
-`Shift+Alt+F` formats the document; `Ctrl+S` requests formatting before writing, giving VB6-style case
-correction on every save. If the server is not running the save proceeds unformatted.
+`Shift+Alt+F` formats the document. With **Format on Save** turned on (Tools > Options > Editor > General; it's
+off by default), `Ctrl+S` requests formatting before writing too. If the server isn't running, the save goes ahead
+unformatted.
 
 **What works:** 123 keywords normalised to PascalCase; 4-space block indentation across every VB6 block
 construct; `Else`/`ElseIf`/`Case` dedent then re-indent; string literals and comments never touched; an
@@ -552,6 +553,9 @@ blocks their opening expression or header. Nested blocks keep their own labels; 
 none. Line continuations and their surrounding whitespace become one space in opening expressions.
 Labels such as `' Sub Foo` and `' If x > 1` are display text, never edits to the file. Requests are
 filtered to their supplied range, using UTF-16 positions after the closing physical line.
+
+An indexed `For` counter such as `k(1)` or `a(1).N` appears in the hint after its `Next`. The hint uses
+the counter from the `For` header. [#7884](https://github.com/hexide-io/HexIDE/issues/7884)
 
 This is syntactic, inside the CST boundary. Parameter-name and inferred-type hints remain outside it.
 No `inlayHint/resolve` or refresh is offered. The same parse used for diagnostics refreshes the hint cache;

@@ -316,11 +316,39 @@ public class PackageArchiveTests
 
     [Fact]
     public void Too_many_entries_are_refused() =>
-        Refused([.. Package.Unsigned(), .. Enumerable.Range(0, 9).Select(i => new RawEntry($"f{i}", [1]))], "it has 11 entries, and the most is 10", new PackageLimits { Entries = 10 });
+        Refused([.. Package.Unsigned(), .. Enumerable.Range(0, 9).Select(i => new RawEntry($"f{i}", [1]))], "it has more than 10 entries", new PackageLimits { Entries = 10 });
+
+    // The archive is read 80 KB at a time to count them, and the first entry's header may begin in one part and end in the next.
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(-4)]
+    [InlineData(-3)]
+    [InlineData(-2)]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void As_many_entries_as_are_allowed_are_read_and_one_more_isnt(int fromTheNextPart)
+    {
+        const int part = 81_920, tried = 80_000;
+        using var archive = RawZip.Write(Holding(tried));
+        var header = archive.ToArray().AsSpan().IndexOf("PK\x01\x02"u8);
+        var entries = Holding(tried + part + fromTheNextPart - header);
+
+        Read(entries, new PackageLimits { Entries = 2 }).Files.Should().ContainSingle();
+        Refused(entries, "it has more than 1 entries", new PackageLimits { Entries = 1 });
+
+        static RawEntry[] Holding(int size) => [new(PackageEnvelope.Manifest, Package.Manifest(files: ("themes/dark.json", new byte[size]))) { Method = 0 },
+            new("themes/dark.json", new byte[size]) { Method = 0 }];
+    }
 
     [Fact]
     public void An_archive_over_its_limit_is_refused_unread() =>
         Refused(Package.Unsigned(), "and the most is 50", new PackageLimits { ArchiveBytes = 50 });
+
+    // One key signs both kinds, and their manifests are much alike. An add-in's signature is made this way, so it's none of a
+    // package's (A8, point 16). PackageVerificationTests has the other way round.
+    [Fact]
+    public void A_manifest_signed_as_an_add_ins_is_refused_for_its_signature() =>
+        Refused(Package.Signed(Chain, bare: true), "its signature doesn't hold: package signature invalid");
 
     [Fact]
     public void An_unsigned_package_cant_name_a_publisher() =>

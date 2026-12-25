@@ -147,6 +147,23 @@ public sealed class NetworkOutputFolderTests : IDisposable
         touched.SkipWhile(entry => !entry.StartsWith("build ", StringComparison.Ordinal)).Skip(1).Should().BeEmpty();
     }
 
+    // Both the name and the folder are the project's own text. A character that reverses what follows, or hides, could make the
+    // folder read as another one, and a long one could push the rest of the question away.
+    [WindowsOnlyFact]
+    public async Task The_question_shows_the_projects_name_and_folder_with_nothing_hidden_or_reversed_and_both_ends_of_a_long_one()
+    {
+        var hidden = string.Concat("\u202E", "\u200B", char.ConvertFromUtf32(0xE0041));
+        var project = Project($@"\\203.0.113.140\s{hidden}\{new string('a', 150)}\{new string('b', 150)}\bin{hidden}");
+        project.Name = $"P{hidden}Q\nMake it there";
+
+        (await Toolchain().MakeWithVb6Async(project)).Should().BeFalse();
+
+        var question = asked.Should().ContainSingle().Subject;
+        question.EnumerateRunes().Should().NotContain(rune => System.Text.Rune.GetUnicodeCategory(rune) == System.Globalization.UnicodeCategory.Format);
+        question.Should().Contain("PQ Make it there").And.Contain(@"\\203.0.113.140\s\aaa").And.Contain(@"bbb\bin").And.Contain("…");
+        question.Length.Should().BeLessThan(700);
+    }
+
     // The case #5930 was filed for: a downloaded project whose Path32 is a share. A No makes nothing and touches nothing.
     [WindowsOnlyFact]
     public async Task Make_asks_before_anything_touches_a_network_output_folder_and_a_No_touches_nothing()
@@ -347,7 +364,7 @@ public sealed class NetworkOutputFolderTests : IDisposable
     private sealed class Vb6(NetworkOutputFolderTests test, NetworkOutputConsent consent)
         : Vb6ToolchainService(Substitute.For<ILspClient>(), Substitute.For<IEventBus>(), test.windows, test.strings,
             new CodeTrust(test.windows, test.strings, _ => false), new ProjectRunRecords(Path.Join(test.root, "profile")),
-            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>())
+            TestMakers.Vb6WithMaker(Path.GetTempPath(), test.toolchain), consent, new BuildGuard(), Substitute.For<IProjectManager>(), TestMakers.OwnFiles)
     {
         internal override void StartExe(string exePath) => test.started.Add(exePath);
     }

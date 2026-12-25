@@ -3,6 +3,8 @@ using System.Linq;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
+using HexIDE.Controls;
+using HexIDE.Imaging;
 using HexIDE.IDE;
 using HexIDE.Projects;
 using HexIDE.Localization;
@@ -13,6 +15,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components.InBox;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -26,7 +29,8 @@ public class SSTabDesignerTests : WindowTestFixture
         public void LogError(string message) => throw new InvalidOperationException(message);
     }
 
-    private static FormEditViewModel Designer(string? source = null)
+    private static FormEditViewModel Designer(string? source = null,
+        System.Collections.Generic.IReadOnlyDictionary<int, byte[]>? records = null)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "Probe"), source ?? """
             VERSION 5.00
@@ -60,7 +64,7 @@ public class SSTabDesignerTests : WindowTestFixture
                End
             End
             Attribute VB_Name = "Form1"
-            """, new Sink())!;
+            """, new Sink(), records)!;
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
             InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
         return new FormEditViewModel(toolbox, Substitute.For<IEventBus>(), null!, null!, null!,
@@ -81,6 +85,73 @@ public class SSTabDesignerTests : WindowTestFixture
         var tab = vm.AllComponents.Single(c => c.Instance.BaseClass is SSTabComponentClass);
         vm.SwitchDesignerPage(new Point(tab.RelativeLeft + 10 + page * 40, tab.RelativeTop + 8))
             .Should().BeTrue();
+    }
+
+    private const string SavedPictureLine = """TabPicture(1)   =   "Form1.frx":0000""";
+
+    // VB6 SP6 IDE measurements: https://github.com/hexide-io/HexIDE/issues/7566
+    private static (string Source, byte[] Companion) SavedPictureForm()
+    {
+        var source = $$"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientWidth = 6000
+               ClientHeight = 4000
+               Begin TabDlg.SSTab SSTab1
+                  Width = 4995
+                  Height = 3195
+                  _ExtentX = 8811
+                  _ExtentY = 5636
+                  Tab = 1
+                  TabHeight = 1000
+                  TabCaption(1) = "Second"
+                  {{SavedPictureLine}}
+                  Tab(1).ControlEnabled = -1
+                  Tab(1).ControlCount = 0
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """;
+        var pixels = File.ReadAllBytes(Path.Combine(RepoTree.Root(), "corpus", "inbox-controls", "input",
+            "imagelist", "pictures", "r16.bmp"));
+        var stdPictureHeader = Convert.FromHexString("0452E30B918FCE119DE300AA004BB8516C740000");
+        return (source, [.. BitConverter.GetBytes(24 + pixels.Length), .. stdPictureHeader,
+            .. BitConverter.GetBytes(pixels.Length), .. pixels]);
+    }
+
+    [AvaloniaFact]
+    public void DesignerDrawsTheSavedTabPicture()
+    {
+        var (source, companion) = SavedPictureForm();
+        using var vm = Designer(source, FrxDeserializer.Read(companion, source));
+        var tab = vm.AllComponents.Single(c => c.Instance.BaseClass is SSTabComponentClass);
+        var renderer = new ControlRenderer { Width = 333, Height = 213 };
+        var window = new Window { Width = 400, Height = 300, Content = renderer };
+        window.Show();
+        try
+        {
+            var preview = new InProcessDesignerPictures(renderer).Draw(tab.Instance, new DesignerDrawRequest(333, 213, default));
+            preview.Pixels.Chunk(4).Take(333 * 38).Count(pixel => pixel is [0 or 255, 0, 255, 255])
+                .Should().Be(16 * 16);
+            var visual = (VBSSTab)SSTabComponentClass.Instance.InstantiateForDesigner(tab.Instance);
+            visual.TabPicture(1).Limit.Should().Be(PictureLimits.Preview);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void UntouchedDesignerSavePreservesTheTabPictureLineAndCompanion()
+    {
+        var (source, companion) = SavedPictureForm();
+        using var vm = Designer(source, FrxDeserializer.Read(companion, source));
+        vm.FlushComponentsToModel();
+
+        var (text, savedCompanion) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
+
+        static string[] PictureLines(string form) => form.ReplaceLineEndings("\n").Split('\n')
+            .Where(line => line.TrimStart().StartsWith("TabPicture(", StringComparison.Ordinal)).ToArray();
+        PictureLines(text).Should().Equal(PictureLines(source));
+        savedCompanion.Should().Equal(companion);
     }
 
     // Form A: https://github.com/hexide-io/HexIDE/pull/6445
@@ -223,8 +294,9 @@ public class SSTabDesignerTests : WindowTestFixture
         tab.UnknownRawProperties.Add(new("TabPicture(2)", ["TabPicture(2) = \"Original.frx\":0040"],
             new System.Collections.Generic.Dictionary<int, byte[]> { [0x40] = record }));
         vm.FlushComponentsToModel();
-        tab.UnknownRawProperties.Should().Contain(p => p.Name == "TabPicture(1)");
+        tab.UnknownRawProperties.Should().NotContain(p => p.Name == "TabPicture(1)", "no other page has been shown (#7937)");
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
+        tab.UnknownRawProperties.Should().Contain(p => p.Name == "TabPicture(1)");
         vm.SwitchDesignerPage(new Point(260, 8)).Should().BeTrue();
         tab.UnknownRawProperties.Single(p => p.Name == "TabPicture(2)").Records![0x40]
             .Should().BeSameAs(record);
@@ -407,5 +479,20 @@ public class SSTabDesignerTests : WindowTestFixture
         text.Should().Contain("\"Renamed\"").And.NotContain("\"Command1\"");
         vm.SwitchDesignerPage(new Point(40, 8)).Should().BeTrue();
         child.RelativeLeft.Should().Be(22);
+    }
+
+    [AvaloniaFact]
+    public void RewritingPageMembershipDoesNotAddAPictureToAnUnselectedSSTab()
+    {
+        using var vm = Designer();
+        var child = vm.AllComponents.Single(c => c.Name == "Command1");
+        vm.SelectedComponent = child;
+        child.Instance.SetProperty(VBProperties.NameProperty, "Renamed");
+
+        vm.FlushComponentsToModel();
+        var (text, companion) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
+
+        text.Should().Contain("Tab(0).Control(0)=   \"Renamed\"").And.NotContain("TabPicture(");
+        companion.Should().BeNull();
     }
 }

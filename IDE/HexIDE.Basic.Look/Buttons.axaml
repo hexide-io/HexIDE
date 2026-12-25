@@ -1,0 +1,195 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
+                    xmlns:chrome="clr-namespace:HexIDE.Chrome;assembly=HexIDE.Chrome"
+                    xmlns:look="clr-namespace:HexIDE.Basic.Look">
+    <!-- Push buttons, check boxes and option buttons. Notices: Retro.axaml. -->
+
+    <!-- Not based on the core's: its disabled state fades the whole button, bevel and all, and that can't be undone here.
+         All it sets beyond drawing is the access key, which the template does. -->
+    <ControlTheme x:Key="{x:Type Button}" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Raised" FlatOnToolbars="True" IsHot="{TemplateBinding IsPointerOver}"
+                            Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      RecognizesAccessKey="True"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^[IsDefault=True] /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="RaisedDefault" />
+        </Style>
+        <Style Selector="^:pressed /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="Pressed" />
+        </Style>
+        <Style Selector="^:flyout-open /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="Pressed" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type RepeatButton}" TargetType="RepeatButton">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Raised" FlatOnToolbars="True" IsHot="{TemplateBinding IsPointerOver}"
+                            Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pressed /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="Pressed" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type ToggleButton}" TargetType="ToggleButton">
+        <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <chrome:Bevel Name="bevel" Shape="Raised" FlatOnToolbars="True" IsHot="{TemplateBinding IsPointerOver}"
+                            Background="{TemplateBinding Background}" BorderThickness="{TemplateBinding BorderThickness}">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      RecognizesAccessKey="True"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      TextElement.Foreground="{TemplateBinding Foreground}"
+                                      look:Ink.IsOfText="{Binding !IsEffectivelyEnabled, RelativeSource={RelativeSource TemplatedParent}}" />
+                </chrome:Bevel>
+            </ControlTemplate>
+        </Setter>
+        <!-- Held down for as long as it's on. Its face stays its own: the lighter one is the text's colour in high contrast. -->
+        <Style Selector="^:checked /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="Held" />
+        </Style>
+        <Style Selector="^:pressed /template/ chrome|Bevel#bevel">
+            <Setter Property="Shape" Value="Pressed" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- The core's shows and hides the marks, by their names. -->
+    <ControlTheme x:Key="{x:Type CheckBox}" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*">
+                    <chrome:Bevel Name="box" Shape="Sunken" BorderThickness="2" Width="13" Height="13" Margin="2" VerticalAlignment="Center"
+                                Background="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}">
+                        <Panel>
+                            <Path Name="checkMark" Width="7" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                  FlowDirection="LeftToRight" Stretch="Uniform"
+                                  Data="M 0,2 L 0,4.8 L 2.5,7.4 L 7.1,2.8 L 7.1,0 L 2.5,4.6 Z"
+                                  Fill="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+                            <Rectangle Name="indeterminateMark" Width="7" Height="7" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Fill="{DynamicResource {x:Static c:SystemColors.ControlDarkBrushKey}}" />
+                        </Panel>
+                    </chrome:Bevel>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Grid.Column="1"
+                                      RecognizesAccessKey="True"
+                                      Margin="{TemplateBinding Padding}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                      TextElement.Foreground="{TemplateBinding Foreground}" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pressed /template/ chrome|Bevel#box, ^:disabled /template/ chrome|Bevel#box">
+            <Setter Property="Background" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Path#checkMark">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type RadioButton}" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.ControlTextBrushKey}}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="{TemplateBinding Background}" ColumnDefinitions="Auto,*">
+                    <!-- Two arcs a side, half a circle each: the sunken field's edges, bent round. -->
+                    <Panel Width="12" Height="12" Margin="2,3" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                        <Ellipse Name="well" Width="10" Height="10" Fill="{DynamicResource {x:Static c:SystemColors.WindowBrushKey}}" />
+                        <Path StrokeThickness="1" Stroke="{DynamicResource {x:Static c:SystemColors.ControlDarkBrushKey}}"
+                              Data="M 2.11,9.89 A 5.5,5.5 0 0 1 9.89,2.11" />
+                        <Path StrokeThickness="1" Stroke="{DynamicResource {x:Static c:SystemColors.ControlLightLightBrushKey}}"
+                              Data="M 2.11,9.89 A 5.5,5.5 0 0 0 9.89,2.11" />
+                        <Path StrokeThickness="1" Stroke="{DynamicResource {x:Static c:SystemColors.ControlDarkDarkBrushKey}}"
+                              Data="M 2.82,9.18 A 4.5,4.5 0 0 1 9.18,2.82" />
+                        <Path StrokeThickness="1" Stroke="{DynamicResource {x:Static c:SystemColors.ControlLightBrushKey}}"
+                              Data="M 2.82,9.18 A 4.5,4.5 0 0 0 9.18,2.82" />
+                        <Ellipse Name="checkMark" Width="4" Height="4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Fill="{DynamicResource {x:Static c:SystemColors.WindowTextBrushKey}}" />
+                        <Ellipse Name="indeterminateMark" Width="4" Height="4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 Fill="{DynamicResource {x:Static c:SystemColors.ControlDarkBrushKey}}" />
+                    </Panel>
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Grid.Column="1"
+                                      RecognizesAccessKey="True"
+                                      Margin="4,0,0,0"
+                                      VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      TextElement.Foreground="{TemplateBinding Foreground}" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pressed /template/ Ellipse#well, ^:disabled /template/ Ellipse#well">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.ControlBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled /template/ Ellipse#checkMark">
+            <Setter Property="Fill" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static c:SystemColors.GrayTextBrushKey}}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

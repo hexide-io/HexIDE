@@ -50,7 +50,9 @@ public class ProviderPackOwnershipTests
         {
             var relative = Path.GetRelativePath(Path.Combine(InTreeLanguagePacks.IdeDirectory, "HexIDE"), file).Replace('\\', '/');
             if (relative == "Addins/RegistrationGrants.cs") continue; // The grant declares ownership; it doesn't read text.
-            if (Literals(file).Any(key => key != "Str." && key.StartsWith("Str.", StringComparison.Ordinal)
+            // Nor does this one prefix, which a look's name must have (#7491). Anything else the look service named would count.
+            var prefixes = relative == "Addins/AddinLookService.cs" ? new[] { "Str.", "Str.Look." } : ["Str."];
+            if (Literals(file).Any(key => !prefixes.Contains(key) && key.StartsWith("Str.", StringComparison.Ordinal)
                     && provider.Any(owned => owned.StartsWith(key, StringComparison.Ordinal))))
                 allowed.Should().Contain(relative, "a new IDE reader couples the shell to provider text");
         }
@@ -63,7 +65,7 @@ public class ProviderPackOwnershipTests
             .Where(key => key.StartsWith("Str.", StringComparison.Ordinal)).ToHashSet();
         // NotRunByDesign frames a refusal of a control left out by design (#7025).
         keys.Should().BeEquivalentTo(["Str.Standalone.WaylandUnavailableEnvironment", "Str.ProjectRunner.NotImplementedYet",
-            "Str.ProjectRunner.NotRunByDesign", "Str.Standalone.DownloadedCodeRefused"]);
+            "Str.ProjectRunner.NotRunByDesign", "Str.Standalone.DownloadedCodeRefused", "Str.MakeProject.FilesApart"]);
         ProviderKeys().Should().Contain(keys);
     }
 

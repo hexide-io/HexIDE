@@ -2,6 +2,19 @@ namespace HexIDE.Runtime.Tests;
 
 public class FontObjectTests : BaseVBTestFixture
 {
+    [Fact]
+    public async Task A_fresh_typed_StdFont_keeps_its_own_Size_conversion()
+    {
+        // #7585, a-controls-font-object.md: a standalone StdFont realizes 14 as Arial 14.25.
+        await Run("""
+            Dim f As StdFont
+            Set f = New StdFont
+            f.Size = 14
+            Debug.Print f.Name & " " & f.Size
+            """);
+        AssertDebugLog([new("Arial 14.25")]);
+    }
+
     [Theory]
     [InlineData("Dim f As Object\nSet f = New StdFont")]
     [InlineData("Dim f As Object\nSet f = New stdole.StdFont")]

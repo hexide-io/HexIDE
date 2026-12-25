@@ -316,8 +316,9 @@ public partial class DISetup
                 ctx.Inject<HexIDE.Projects.NetworkOutputConsent>(out var networkOutput);
                 ctx.Inject<HexIDE.Projects.BuildGuard>(out var builds);
                 ctx.Inject<HexIDE.Debugging.ProjectRunRecords>(out var runRecords);
+                ctx.Inject<Func<IProjectRunnerService>>(out var runner);
                 return new ProjectService(newProjectVm, windowManager, eventBus, projectManager, recentProjects, referenceLibraryService, sidecar, baselineStore, localization, headerRefresher, componentRegistry, archives, lspClient,
-                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds, runRecords);
+                    contributed, documents, templates, trust, HexIDE.Projects.OutsideSaveConsent.Profile, networkOutput, builds, runRecords, runner);
             })
             .Bind().As(Singleton).To(ctx =>
             {
@@ -370,7 +371,13 @@ public partial class DISetup
                 ctx.Inject<ConversationLog>(out var capture);
                 ctx.Inject<ILocalizationService>(out var localization);
                 ctx.Inject<HexIDE.Debugging.IBreakpointService>(out var breakpoints);
-                return new HexIDE.Debugging.ExternalDebugService(capture, localization, breakpoints);
+                ctx.Inject<CodeTrust>(out var trust);
+                ctx.Inject<IProjectManager>(out var projects);
+                ctx.Inject<IWindowManager>(out var windows);
+                return new HexIDE.Debugging.ExternalDebugService(capture, localization, breakpoints)
+                {
+                    Gate = new HexIDE.Debugging.DebugLaunchGate(trust, projects, HexIDE.Debugging.AdapterCommandConsent.Profile, windows, localization),
+                };
             })
             // Kept in the user's profile, never the project's sidecar (#5922). Built here: the store has a constructor that
             // keeps nothing, for tests, and Pure.DI would otherwise choose between them.

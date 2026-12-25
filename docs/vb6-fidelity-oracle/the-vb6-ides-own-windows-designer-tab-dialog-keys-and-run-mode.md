@@ -283,3 +283,31 @@ left running, with the title bar reading `[run]`.
   Explorer were enabled.
 
 So a running program shuts the designer out just as a paused one does.
+
+### Where the keyboard is after a run ends (2026-12-24, #8308, IDE, SP6)
+
+**The question.** A program ends, in one of the ways a program can. Which of the IDE's windows has the keyboard, and where is the caret?
+Asked because in HexIDE what was typed next went nowhere, or to the Properties window.
+
+**The probe.** A form whose `Form_Load` calls `Test` in Module1, whose code window was open. The caret was put at the end of a line in `Test`, F5
+pressed, and the run ended as below. Then `'q` was typed with no click, and the module copied. A fresh `vb6.exe` for each row, with real keys.
+
+| What had the keyboard before F5 | How the run ended | Where `'q` went |
+|---|---|---|
+| the code | End, in a run-time error's box | the code, where the caret was |
+| the code | Debug, in the same box: break mode | the start of the line that failed |
+| the code | OK, in a compile error's box: break mode | over the text VB6 had selected, `n As String` in a second `Dim n` |
+| the code | Alt+F4 on the form | the code, where the caret was |
+| the code | an `End` statement | the code, where the caret was |
+| the code | Run > End, by its access keys | the code, where the caret was |
+| the Properties window | Alt+F4 on the form | **the code,** where the caret was |
+| the Locals window | Alt+F4 on the form | **the code,** where the caret was |
+| the Immediate window | Alt+F4 on the form | the Immediate window |
+| the Project window | Alt+F4 on the form | the Project window: the code didn't change |
+| the form's designer, over the code window | Alt+F4 on the form | **the code,** which was then in front, with no designer showing |
+
+**The rule.** The Immediate and Project windows keep the keyboard through a run. From anywhere else it goes to the code window, with the caret where
+it was. (discriminating: Properties; rules out giving it back to whatever had it)
+
+**Not measured:** the form's close box, the toolbar's End button, the reset prompt, a designer with no code window open, and the Watch, Object
+Browser and Call Stack windows.

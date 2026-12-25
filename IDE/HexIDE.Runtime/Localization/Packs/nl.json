@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} is mogelijk beschadigd. De vorige versie wordt bewaard als {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE is niet gevonden. Installeer VB6 op de standaardlocatie of stel de omgevingsvariabele VB6_EXE in.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Bouwen mislukt",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} verhoogt bij elke build het versienummer, dus VB6 bouwt het uit de opgeslagen bestanden, zonder deze niet-opgeslagen wijzigingen: {1}\n\nBouwen uit de opgeslagen bestanden?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Het project moet op schijf worden opgeslagen voordat het met VB6 kan worden gecompileerd.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6-compilatie mislukt zonder uitvoer. Controleer of het projectbestand geldig is.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE heeft de VB6-build na 180 seconden gestopt. vb6.exe wachtte mogelijk op een dialoogvenster.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Een programma maken wordt niet ondersteund op dit besturingssysteem. Gebruik HexIDE op Windows, macOS of Linux.",
     "Str.MakeProject.RuntimeNotFound": "Bouw eerst de zelfstandige runtime om een programma te maken. HexIDE zocht in {0} en vond {1} niet. De sectie ‘Making a program’ in de README legt uit hoe.",
     "Str.MakeProject.ProgramIsArchive": "{0} kan niet worden gemaakt: het project van een programma wordt naast het programma opgeslagen met de extensie .dll, en de naam van dit programma eindigt op .dll. Kies een naam met een andere extensie, zoals .exe.",
+    "Str.MakeProject.FilesApart": "{0} kan niet worden gestart omdat {1} er niet naast staat. Houd de twee bestanden van het programma bij elkaar, met de namen waarmee ze zijn gemaakt.",
     "Str.MakeProject.Failed": "Het programma is niet gemaakt. Er is een fout opgetreden:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE-uitvoerder",
     "Str.PropDesc.ImageWidth": "De breedte van de afbeeldingen.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Of de maskerkleur wordt gebruikt.",
     "Str.PropDesc.Index": "Index van het element in de besturingselementmatrix, of leeg voor een los besturingselement.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vereiste native Wayland, maar er kon geen Wayland-scherm worden bereikt: {0}. Stel HEXIDE_PLATFORM in op x11 of auto, of verwijder de variabele.",
-    "Str.Standalone.DownloadedCodeRefused": "De code van dit project is van buiten deze computer afkomstig en wordt hier daarom niet uitgevoerd: {0}. Start HexIDE.Standalone met --allow-downloaded om de code toch uit te voeren."
+    "Str.Standalone.DownloadedCodeRefused": "De code van dit project is van buiten deze computer afkomstig en wordt hier daarom niet uitgevoerd: {0}. Start HexIDE.Standalone met --allow-downloaded om de code toch uit te voeren.",
+    "Str.Look.Retro": "Retro"
   }
 }

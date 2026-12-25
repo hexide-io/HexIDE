@@ -54,7 +54,7 @@ public class Program
             // IDE asks about, unless the caller says it knows what it runs (#7015). A made program runs its own archive,
             // which is the user's own executable, and reads no option at all.
             var (given, allowDownloaded) = RunnerArguments(runner, args);
-            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath);
+            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath, runner: runner);
             if (given is not null && Project is { } project && !allowDownloaded
                 && RefusedAsDownloaded(project) is { } refusal)
             {
@@ -244,8 +244,9 @@ public class Program
     /// it have no mark, and one that leads to another computer isn't contacted. A made program's own archive is never asked
     /// about, as its marks are the system's to act on when it starts the program.
     /// </remarks>
+    /// <param name="runner">Whether this is the runner under its own name, which has no archive to miss when it's given nothing.</param>
     public static (ProjectDefinition? Project, string? Error) Load(string? given, bool allowDownloaded, string? program,
-        Func<string, bool>? isDownloaded = null)
+        Func<string, bool>? isDownloaded = null, bool runner = false)
     {
         var projectPath = given ?? (program is null ? null : MadeProgramLaunch.ArchiveOf(program));
         // This is not a .dll file, but it will look better :wink: :wink:
@@ -254,12 +255,18 @@ public class Program
             && Refusal(HexIDE.IO.ProjectCodeFiles.Downloaded(given, isDownloaded ?? HexIDE.IO.DownloadMark.IsDownloaded)) is { } refusal)
             return (null, refusal);
         if (projectPath == null || !File.Exists(projectPath))
-            return (null, $"Couldn't find any project in {projectPath}");
+            return (null, given is null && !runner && program is not null
+                // VB6's made program was one file, so its .exe is what people copy (#8319).
+                ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    App.ErrorString("Str.MakeProject.FilesApart"), ShownName(program), ShownName(projectPath!))
+                : $"Couldn't find any project in {projectPath}");
 
+        // The archive is beside its program, so its folder is the program's. Read before the project's path becomes the
+        // unpacked copy's.
+        var programFolder = packed ? Path.GetDirectoryName(Path.GetFullPath(projectPath)) : null;
         if (packed)
         {
-            var tempPath = Path.GetTempFileName();
-            File.Delete(tempPath);
+            var tempPath = Directory.CreateTempSubdirectory("hexide-program-").FullName;
             ZipFile.ExtractToDirectory(projectPath, tempPath);
 
             var actualProjectPath = Path.Join(tempPath,
@@ -274,11 +281,30 @@ public class Program
         // The IDE's own loader, so the made program has every form and module F5 had, read in the same code page (#1062).
         // It used to read the forms alone, into a list the run never saw, and no module at all.
         var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+        if (programFolder is not null)
+            MadeProgramLaunch.SetProgramFolder(project, programFolder);
         if (!project.StartsAtSubMain && project.StartupForm == null)
             return (null, project.StartupFormName is { } missing
                 ? $"No startup form found: {missing}"
                 : HexIDE.Runtime.Interpreter.BasicInterpreter.NoStartupObject);
         return (project, null);
+    }
+
+    /// <summary>
+    /// A file's name, fit to show in a message. Anyone can rename a program, so a control character or a line break reads as a
+    /// space, and a character that shows nothing or reverses the text is left out, as in the names the IDE's questions show.
+    /// </summary>
+    internal static string ShownName(string path)
+    {
+        var shown = new System.Text.StringBuilder();
+        foreach (var (rune, hidden) in HexIDE.Shared.HiddenText.Read(Path.GetFileName(path)))
+        {
+            if (System.Text.Rune.IsControl(rune) || System.Text.Rune.IsWhiteSpace(rune))
+                shown.Append(' ');
+            else if (!hidden)
+                shown.Append(rune.ToString());
+        }
+        return shown.ToString();
     }
 
     private class NullErrorSink : IDeserializeErrorSink

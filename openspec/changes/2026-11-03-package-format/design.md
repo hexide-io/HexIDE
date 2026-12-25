@@ -522,8 +522,10 @@ rollback and clickable links. A package that needs any of them is refused, namin
     - When a refresh brings a list that revokes an installed package, its contributions are withdrawn at once. If the active
       theme or keymap is one of them, the default takes its place, and the status bar says so.
 11. **The install prompt** is always shown, and is marked as a security prompt, which automation can't answer. It names the
-    package, its publisher or "unsigned", each contribution, and the version it replaces. Installing data needs no consent
-    record (A2).
+    package, its publisher or "unsigned", each contribution, and the version it replaces. If that's a newer one, it says in
+    words that this is an older version. Installing data needs no consent record (A2).
+    - Installing waits up to three seconds for another HexIDE's lock, and so does the list of what's installed meanwhile.
+      Neither ever runs on the window's thread, and a test holds it.
 12. **Two IDEs, or one that dies half way.** Installing, uninstalling and the clean-up at start each take one lock on the
     packages folder. The clean-up deletes staging folders, and version folders other than the one the pointer names, once
     that one has been read and is whole. It deletes nothing where there's no pointer to read: a tool that copies the profile
@@ -538,6 +540,13 @@ rollback and clickable links. A package that needs any of them is refused, namin
     theme from drawing a warning in its background's colour. On the surfaces #7491 keeps in the core look (its trust
     surfaces and automation indicators), the colours are HexIDE's own light or dark ones, chosen by the theme's variant,
     unless the active theme is one HexIDE ships. That covers a loose pack's and a profile's theme as well.
+16. **A package's signature is a package's alone.** One publisher key signs add-ins and packages, and the two manifests are much
+    alike. So `package.sig` signs the line `hexide-package-1`, a line feed, and then `package.json`'s bytes. `addin.sig` goes on
+    signing `addin.json`'s bytes bare. Neither passes as the other under another name. The digest that names a build is still
+    `package.json`'s own.
+17. **`installed.json` is for data alone.** It isn't signed, and anyone who can write to the packages folder can write one, as
+    they can add a loose theme. No kind of package that runs code, starts a program or names a command may be taken because
+    that record says so. Such a kind needs a person's yes, kept somewhere else, for that exact build.
 
 **What this changes in A1 to A7:**
 - **A1, uninstalling:** the package's folder is renamed away in one step, where A1 removes the pointer and then the files (12).

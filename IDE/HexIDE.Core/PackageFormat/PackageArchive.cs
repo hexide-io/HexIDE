@@ -73,6 +73,8 @@ public static class PackageArchive
             throw Refused($"it's {archive.Length:N0} bytes, and the most is {limits.ArchiveBytes:N0}");
         try
         {
+            if (HoldsMoreHeaders(archive, limits.Entries))
+                throw Refused($"it has more than {limits.Entries:N0} entries");
             archive.Position = 0;
             using var zip = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
             return Read(zip, archive.Length, rootPublicKey, firstPartyPublicKey, running, revoked, limits);
@@ -191,11 +193,30 @@ public static class PackageArchive
         string.Equals(PackageCrypto.Sha256Hex(bytes), file.Sha256, StringComparison.Ordinal)
             ? bytes : throw Refused($"'{file.Path}' isn't the file its manifest lists");
 
+    // The ZIP reader makes an object of every entry before it says how many there are, and an archive of this size has room for some
+    // 700,000. Each is made from a header that begins with these four bytes, so there are no more entries than of them.
+    private static bool HoldsMoreHeaders(Stream archive, int most)
+    {
+        var header = "PK\x01\x02"u8;
+        var buffer = new byte[81920];
+        int kept = 0, read, found = 0;
+        archive.Position = 0;
+        while ((read = archive.Read(buffer, kept, buffer.Length - kept)) > 0)
+        {
+            var bytes = buffer.AsSpan(0, kept + read);
+            for (int at; (at = bytes.IndexOf(header)) >= 0; bytes = bytes[(at + header.Length)..])
+                if (++found > most)
+                    return true;
+            // The next header may have begun in the last three.
+            kept = Math.Min(bytes.Length, header.Length - 1);
+            bytes[^kept..].CopyTo(buffer);
+        }
+        return false;
+    }
+
     // Every name and kind of entry, before any is expanded.
     private static (List<ZipArchiveEntry> Envelope, List<ZipArchiveEntry> Files, List<string> Folders) List(ZipArchive zip, long archiveBytes, PackageLimits limits)
     {
-        if (zip.Entries.Count > limits.Entries)
-            throw Refused($"it has {zip.Entries.Count:N0} entries, and the most is {limits.Entries:N0}");
         var (envelope, files, folders) = (new List<ZipArchiveEntry>(), new List<ZipArchiveEntry>(), new List<string>());
         var names = new PackageNameSet();
         var taken = 0L;
@@ -291,7 +312,7 @@ public static class PackageArchive
             throw Refused("it's signed, and its manifest doesn't say by whom");
 
         var (error, signed) = SigningChain.Check(
-            new SigningChain.Envelope(envelope[PackageEnvelope.Manifest], Text(PackageEnvelope.ManifestSignature),
+            new SigningChain.Envelope(PackageEnvelope.SignedBytes(envelope[PackageEnvelope.Manifest]), Text(PackageEnvelope.ManifestSignature),
                 envelope[PackageEnvelope.Publisher], Text(PackageEnvelope.PublisherSignature),
                 envelope[PackageEnvelope.Intermediate], Text(PackageEnvelope.IntermediateSignature)),
             "package", manifest.PublisherId, rootPublicKey, () => Text(PackageEnvelope.Root));

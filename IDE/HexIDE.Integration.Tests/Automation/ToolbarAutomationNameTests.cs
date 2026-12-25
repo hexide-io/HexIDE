@@ -4,9 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Labs.Input;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -68,6 +72,123 @@ public class ToolbarAutomationNameTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return window;
+    }
+
+    /// <summary>
+    /// #8293: Cut, Copy, Paste, Undo and Redo act on whatever has the focus, so a button that took it on being clicked had
+    /// nothing left to act on.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("Standard.Cut", false)]
+    [InlineData("Standard.Cut", true)]
+    [InlineData("Edit.Indent", false)]
+    [InlineData("Edit.Indent", true)]
+    public void Clicking_a_toolbar_button_acts_on_what_has_the_focus_and_leaves_it_there(string id, bool afterADesignerRun)
+    {
+        var window = ShowMainView();
+        try
+        {
+            var view = (MainView)window.Content!;
+            foreach (var toolbar in view.GetVisualDescendants().OfType<HexIDE.Chrome.Bevel>().Where(d => d.Classes.Contains("toolbar")))
+                toolbar.IsVisible = true;
+            window.Content = null;
+            var editor = new TextBox();
+            window.Content = new DockPanel { Children = { editor, view } };
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            var button = view.GetVisualDescendants().OfType<Button>()
+                .Single(b => Avalonia.Automation.AutomationProperties.GetAutomationId(b) == id);
+            var ran = 0;
+            CommandManager.SetCommandBindings(editor, new List<CommandBinding>
+            {
+                new(button.Command!, (_, _) => ran++, (_, e) => e.CanExecute = true),
+            });
+            if (afterADesignerRun)
+            {
+                // What FocusBeforeDesignerSuspension does as a program starts, while the designer has the focus.
+                view.HoldFocus();
+                window.FocusManager!.GetFocusedElement().Should().BeSameAs(view);
+            }
+            editor.Focus().Should().BeTrue();
+            Dispatcher.UIThread.RunJobs();
+            button.IsEffectivelyEnabled.Should().BeTrue("the editor can run its command");
+
+            var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(centre, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(centre, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+
+            ran.Should().Be(1);
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(editor);
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>
+    /// The view holds the focus while a program runs, so that the IDE's shortcuts and menus have something to act through.
+    /// The program's own window takes the keyboard straight away, and a menu borrows it. Neither may end the hold: Open,
+    /// Save and Exit went grey for the rest of the run when the first did (#8293).
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData("the program's window")]
+    [InlineData("a menu")]
+    public void The_view_goes_on_holding_the_focus_through(string what)
+    {
+        var window = ShowMainView();
+        Window? program = null;
+        try
+        {
+            // The IDE fills its menu bar from a view model, which this setup lacks, so the menu here is one of its own.
+            var view = (MainView)window.Content!;
+            window.Content = null;
+            var item = new MenuItem { Header = "File" };
+            window.Content = new DockPanel { Children = { new Menu { Items = { item } }, view } };
+            window.UpdateLayout();
+            window.Activate();
+            view.HoldFocus();
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(view);
+
+            if (what == "a menu")
+            {
+                item.Focus().Should().BeTrue();
+                Dispatcher.UIThread.RunJobs();
+                view.Focus().Should().BeTrue("the menu gives the focus back as it closes");
+            }
+            else
+            {
+                var box = new TextBox();
+                program = new Window { Content = box };
+                program.Show();
+                program.Activate();
+                box.Focus().Should().BeTrue();
+                Dispatcher.UIThread.RunJobs();
+                window.Activate();
+            }
+            Dispatcher.UIThread.RunJobs();
+
+            window.FocusManager!.GetFocusedElement().Should().BeSameAs(view);
+        }
+        finally
+        {
+            program?.Close();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void No_toolbar_button_takes_the_focus()
+    {
+        var window = ShowMainView();
+        try
+        {
+            var buttons = window.GetVisualDescendants().OfType<HexIDE.Chrome.Bevel>().Where(d => d.Classes.Contains("toolbar"))
+                .SelectMany(d => d.GetVisualDescendants().OfType<Button>()).ToList();
+            buttons.Count.Should().BeGreaterThan(50, "four toolbars hold over fifty buttons, so fewer means the walk missed some");
+            buttons.Where(b => b.Focusable).Select(Avalonia.Automation.AutomationProperties.GetAutomationId).Should().BeEmpty();
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]
