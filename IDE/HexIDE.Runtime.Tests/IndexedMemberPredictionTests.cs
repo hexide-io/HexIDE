@@ -1,6 +1,7 @@
 using Antlr4.Runtime;
 using Antlr4.Runtime.Atn;
 using Antlr4.Runtime.Misc;
+using Antlr4.Runtime.Tree;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -154,12 +155,126 @@ public class IndexedMemberPredictionTests : BaseVBTestFixture
         "With z\n        Call .a.b\n    End With",
         "With z\n        .a = .b\n    End With",
         "With z\n        .a.b = .c\n    End With",
+
+        // A space before the dot starts an argument, and a line continuation doesn't (VB6, #8630).
+        "With z\n        Foo.Bar .y.z\n    End With",
+        "With z\n        Foo.Bar .y.z, 1\n    End With",
+        "With z\n        Foo.Bar 1, .y.z\n    End With",
+        "With z\n        Foo.Bar.Baz .y.z.w\n    End With",
+        "With z\n        .Bar .y.z\n    End With",
+        "With z\n        Foo.Bar -.y.z\n    End With",
+        "With z\n        Foo.Bar .y.z & .w\n    End With",
+        "With z\n        Foo.Bar v:=.y.z\n    End With",
+        "With z\n        Call Foo.Bar(.y.z)\n    End With",
+        "With z\n        Foo.Bar _\n        .y.z\n    End With",
+        "a _\n    .b _\n    .c.Clear 1, 2",
+        "a.b(1) _\n    .c(2) _\n    .Add x _\n    , 1",
+        "With z\n        a.b _\n            .c _\n            .Take .y.z\n    End With",
+        "With z\n        .b _\n            .c.Clear\n    End With",
+        "Call a _\n    .b(1) _\n    .c(2)",
+        "Picture1 _\n    .Line (0, 0)-(1, 1), 3",
+        "Me.Picture1 _\n    .PSet (1, 2), 3",
+        "a.b(1) _\n    .Add x",
+        "a.b _\n    .c _\n    .Take x",
+        "Call a _\n    .c(2)",
+        "Call a.b(1) _\n    .c(2)",
+        "With z\n        a.b _\n            .Take .y.z\n    End With",
+        "With z\n        If x Then Foo.Bar .y.z Else Foo.Bar .w\n    End With",
     ];
+
+    // The quick and the full reading ask the same predicates, so a line both read wrongly passes the rows above. These say which
+    // parts a call has.
+    [Theory]
+    [InlineData("With z\n        Foo.Bar .y.z\n    End With", "Foo", "Bar", ".y.z")]
+    [InlineData("With z\n        Foo.Bar .y.z, 1\n    End With", "Foo", "Bar", ".y.z, 1")]
+    [InlineData("With z\n        Foo.Bar.Baz .y.z\n    End With", "Foo.Bar", "Baz", ".y.z")]
+    [InlineData("With z\n        .Bar .y.z\n    End With", "", "Bar", ".y.z")]
+    [InlineData("With z\n        .y.Bar .y.z\n    End With", ".y", "Bar", ".y.z")]
+    [InlineData("With z\n        Foo.Bar _\n        .y.z\n    End With", "Foo.Bar.y", "z", "")]
+    [InlineData("a.b(1).Clear", "a.b(1)", "Clear", "")]
+    [InlineData("a.b(1) _\n    .Add x", "a.b(1)", "Add", "x")]
+    [InlineData("a _\n    .b _\n    .Take 1, 2", "a.b", "Take", "1, 2")]
+    [InlineData("With z\n        a.b _\n            .Take .y.z\n    End With", "a.b", "Take", ".y.z")]
+    [InlineData("a.b(1).c(2).Add 1", "a.b(1).c(2)", "Add", "1")]
+    [InlineData("a.b (1)", "a", "b", "(1)")]
+    [InlineData("k.F!List1.AddItem \"x\"", "k.F!List1", "AddItem", "\"x\"")]
+    [InlineData("k.F!List1.Clear", "k.F!List1", "Clear", "")]
+    [InlineData("F1!List1.AddItem \"x\", 1", "F1!List1", "AddItem", "\"x\", 1")]
+    [InlineData("rs.Fields!Photo.AppendChunk b", "rs.Fields!Photo", "AppendChunk", "b")]
+    [InlineData("With k\n        .F!List1.AddItem \"x\"\n    End With", ".F!List1", "AddItem", "\"x\"")]
+    public void A_call_has_these_parts(string statement, string receiver, string member, string arguments)
+    {
+        var (tree, _, errors) = Read(InSub(statement), PredictionMode.LL);
+
+        errors.Should().Be(0);
+        var call = Descendants(tree).OfType<VB6Parser.ICS_B_MemberProcedureCallContext>().Single();
+        static string Text(IParseTree? part) => System.Text.RegularExpressions.Regex.Replace(part?.GetText() ?? "", @"\s*_\r?\n\s*|(?<=^|[^,])\s+|\s+$", "").Trim();
+        // A receiver that starts with a dot has a rule of its own.
+        (Text(call.iCS_S_MemberCall()) + Text(call.implicitCallStmt_InStmt()), Text(call.ambiguousIdentifier()), Text(call.argsCall())).Should().Be((receiver, member, arguments));
+    }
+
+    // VB6 SP6, native and p-code alike (#8630): only a name, or a name's own brackets, takes a dot from the next line.
+    [Theory]
+    [InlineData("a.Take _\n    .c", "a.Take.c")]
+    [InlineData("a.Take _\n.c", "a.Take.c")]
+    [InlineData("a.Take _\n _\n        .c 1", "a.Take.c 1")]
+    [InlineData("a _\n    .Take .c", "a.Take .c")]
+    [InlineData("Call a _\n    .c(2)", "Call a.c(2)")]
+    [InlineData("Me _\n    .Show 1", "Me.Show 1")]
+    [InlineData("y = parts(1) _\n    .c", "y = parts(1).c")]
+    [InlineData("a.b(1) _\n    .Add x", "a.b(1).Add x")]
+    [InlineData("a.Name _\n    .c 1", "a.Name.c 1")]
+    [InlineData("Print #1, x _\n    .c", "Print #1, x.c")]
+    [InlineData("Print #1, \"a\"; _\n    .c", "Print #1, \"a\"; .c")]
+    [InlineData("Picture1.Print _\n    .c", "Picture1.Print .c")]
+    [InlineData("Picture1.Print (.n) _\n    .c", "Picture1.Print (.n) .c")]
+    [InlineData("Picture1.Print \"a\" _\n    .c", "Picture1.Print \"a\" .c")]
+    [InlineData("Debug.Assert _\n    .c", "Debug.Assert .c")]
+    [InlineData("a.Take 1, _\n    .c", "a.Take 1, .c")]
+    [InlineData("y = \"a\" & _\n    .c", "y = \"a\" & .c")]
+    [InlineData("If x Then _\n    .c 1", "If x Then .c 1")]
+    [InlineData("If Not _\n    .c Then y = 1", "If Not .c Then y = 1")]
+    [InlineData("Call _\n    .c(1)", "Call .c(1)")]
+    [InlineData("Set y = _\n    .c", "Set y = .c")]
+    public void A_line_continued_before_a_dot_reads_like_one_line(string continued, string oneLine)
+    {
+        static string InWith(string statement) => "With z\n        " + statement + "\n    End With";
+        static string WithoutBreaks(string tree) => System.Text.RegularExpressions.Regex.Replace(tree, @"( |_|\\r|\\n)+", " ");
+        var (tree, errors) = Parse(InWith(continued), PredictionMode.LL);
+
+        errors.Should().Be(0);
+        WithoutBreaks(tree).Should().Be(WithoutBreaks(Parse(InWith(oneLine), PredictionMode.LL).Tree));
+    }
+
+    [Theory]
+    [InlineData("Call k.F!List1.AddItem(\"x\")")]
+    [InlineData("Me.Parent!Picture1.Line (0, 0)-(1, 1), 3")]
+    [InlineData("k.F!Picture1.PSet (1, 1)")]
+    [InlineData("k.F!Text1.Text = \"x\"")]
+    [InlineData("x = k.F!Text1.Text")]
+    [InlineData("ReDim a.b!c(1)")]
+    [InlineData("If x Then k.F!List1.Clear Else F1!List1.AddItem \"x\"")]
+    public void A_dot_and_a_bang_in_one_statement_are_read(string statement) =>
+        Parse(statement, PredictionMode.LL).Errors.Should().Be(0);
+
+    private static IEnumerable<IParseTree> Descendants(IParseTree node)
+    {
+        yield return node;
+        for (var i = 0; i < node.ChildCount; i++)
+            foreach (var below in Descendants(node.GetChild(i)))
+                yield return below;
+    }
 
     // ANTLR's own simulator in the given mode. SLL bails on the first error, as the interpreter's first stage does.
     private static (string Tree, int Errors) Parse(string statement, PredictionMode mode) => ParseModule(InSub(statement), mode);
 
     private static (string Tree, int Errors) ParseModule(string code, PredictionMode mode)
+    {
+        var (tree, parser, errors) = Read(code, mode);
+        return (tree.ToStringTree(parser), errors);
+    }
+
+    private static (IParseTree Tree, VB6Parser Parser, int Errors) Read(string code, PredictionMode mode)
     {
         var lexer = new VB6Lexer(new AntlrInputStream(code));
         lexer.RemoveErrorListeners();
@@ -170,7 +285,8 @@ public class IndexedMemberPredictionTests : BaseVBTestFixture
         parser.Interpreter.PredictionMode = mode;
         if (mode == PredictionMode.SLL)
             parser.ErrorHandler = new BailErrorStrategy();
-        return (parser.startRule().ToStringTree(parser), errors.Count);
+        var tree = parser.startRule();
+        return (tree, parser, errors.Count);
     }
 
     private sealed class ErrorCount : BaseErrorListener

@@ -23,14 +23,23 @@ grammar VB6;
 
 @lexer::members {
     private int previousTokenType;
+    private bool previousEndsName, afterDot, afterDebugDot, previousIsDebug;
+    private readonly System.Collections.Generic.Stack<bool> bracketsOfNames = new();
 
     public override IToken NextToken()
     {
-        if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
+        if (InputStream.Index == 0)
+        {
+            previousTokenType = TokenConstants.InvalidType;
+            previousEndsName = afterDot = afterDebugDot = previousIsDebug = false;
+            bracketsOfNames.Clear();
+        }
         var token = base.NextToken();
         if (token.Type is ELSE or ELSEIF && token is IWritableToken word
             && (previousTokenType is DOT or EXCLAMATIONMARK || AsFollows()))
             word.Type = IDENTIFIER;
+        if (token.Channel != TokenConstants.DefaultChannel) return token;
+        if (token.Type != WS) NoteEndOfName(token);
         previousTokenType = token.Type;
         return token;
     }
@@ -44,12 +53,33 @@ grammar VB6;
         return at > 1 && InputStream.LA(at) is 'a' or 'A' && InputStream.LA(at + 1) is 's' or 'S' && InputStream.LA(at + 2) is ' ' or '\t';
     }
 
-    // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
-    // point is part of a number, and can need the separating WS (#6603).
+    // Whether the token just read ends a name, a member or a name's own brackets.
+    private void NoteEndOfName(IToken token)
+    {
+        if (token.Type == NEWLINE) bracketsOfNames.Clear();
+        if (token.Type == LPAREN) bracketsOfNames.Push(previousEndsName);
+        var isDebug = !afterDot && token.Type == IDENTIFIER && token.StopIndex - token.StartIndex == 4
+            && token.Text.Equals("Debug", System.StringComparison.OrdinalIgnoreCase);
+        if (token.Type == RPAREN)
+            previousEndsName = bracketsOfNames.Count > 0 && bracketsOfNames.Pop();
+        else if (token.Type == PRINT || afterDebugDot && token.Text.Equals("Assert", System.StringComparison.OrdinalIgnoreCase))
+            previousEndsName = false;
+        else
+            previousEndsName = afterDot || token.Type is IDENTIFIER or ME or R_SQUARE_BRACKET or BRACKETED_BANG_KEY;
+        afterDot = token.Type is DOT or EXCLAMATIONMARK;
+        afterDebugDot = afterDot && previousIsDebug;
+        previousIsDebug = isDebug;
+    }
+
+    // VB6 counts a line continued before a dot as no space, however far the next line is indented: `o.Take _` and `.Sub1.Label` below it
+    // are `o.Take.Sub1.Label`. Only a name takes the dot, or a name's own brackets. After a keyword, a sign, a literal, `Print` or
+    // `Debug.Assert`, the dot is the With block's, and the parser sees the space (measured, #8630).
+    // A leading decimal point is part of a number, and can need the separating WS (#6603).
     private void EmitContinuationWhitespace()
     {
-        if (InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!'
-            || InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2))))
+        var beforeDot = InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2));
+        if (beforeDot && previousEndsName
+            || InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!' || beforeDot))
             Channel = TokenConstants.HiddenChannel;
         Type = WS;
     }
@@ -336,16 +366,16 @@ grammar VB6;
         indexed = false;
         while (true)
         {
-            if (TypeAt(at) is PSET or CIRCLE or SCALE) at++;
+            if (TypeAt(at) is PSET or CIRCLE or SCALE) at = Next(at);
             else
             {
                 if (TypeAt(at) == L_SQUARE_BRACKET || !names.Contains(TypeAt(at))) return -1;
-                do at++;
+                do at = Next(at);
                 while (names.Contains(TypeAt(at)));
             }
             // `F!List1` looks a name up in F. Only a `!` with no name after it is F's own type.
-            if (TypeAt(at) == EXCLAMATIONMARK && (TypeAt(at + 1) == L_SQUARE_BRACKET || names.Contains(TypeAt(at + 1)))) return -1;
-            if (hints.Contains(TypeAt(at))) at++;
+            if (TypeAt(at) == EXCLAMATIONMARK && (TypeAt(Next(at)) == L_SQUARE_BRACKET || names.Contains(TypeAt(Next(at))))) return -1;
+            if (hints.Contains(TypeAt(at))) at = Next(at);
             segments++;
             var called = TypeAt(at) == LPAREN;
             if (called && last == 0) indexed = true;
@@ -355,39 +385,60 @@ grammar VB6;
             if (next is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
             if (next == WS)
             {
-                var after = TypeAt(at + 1);
+                var after = TypeAt(Next(at));
                 if (after is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
                 if (after == LPAREN)
                 {
                     // `a.b (1)` has an argument. `a.b (1).c` and `a.b (1)(2)` could be an index, so they stay as they were.
-                    var end = at + 1;
+                    var end = Next(at);
                     if (!SkipParentheses(ref end)) return -1;
-                    if (TypeAt(end) == WS) end++;
+                    if (TypeAt(end) == WS) end = Next(end);
                     return TypeAt(end) is DOT or LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY ? -1 : last;
                 }
-                // The dot of `a.b .c` starts an argument, unless the line is continued before it. `a.b(1) .c` has its arguments.
-                if (after != DOT) return last;
-                if (!ContinuedAt(at)) return called ? -1 : last;
-                at++;
+                // The dot of `a.b .c` starts an argument. `a.b(1) .c` has its arguments.
+                return called && after == DOT ? -1 : last;
             }
-            else if (next != DOT) return last;
-            last = at++;
-            if (TypeAt(at) == WS && ContinuedAt(at)) at++;
+            if (next != DOT) return last;
+            last = at;
+            at = Next(at);
+            if (TypeAt(at) == WS && ContinuedAt(at)) at = Next(at);
         }
     }
 
-    // The type of a token by its index. LA counts from the current token, and has no 0.
-    private int TypeAt(int index) => index < TokenStream.Index ? TokenStream.Get(index).Type : TokenStream.LA(index - TokenStream.Index + 1);
+    // An index counts hidden tokens too, such as the space of a line continued before a dot. The parser and LA don't see them.
+    private int Next(int index)
+    {
+        do index++;
+        while (TokenAt(index) is { Channel: not TokenConstants.DefaultChannel });
+        return index;
+    }
 
-    private bool ContinuedAt(int index) => MemberContinuationBefore(index < TokenStream.Index ? index - TokenStream.Index : index - TokenStream.Index + 1);
+    // The token at an index, or null past the end. LA reads the stream that far.
+    private IToken TokenAt(int index)
+    {
+        if (index >= TokenStream.Size) TokenStream.LA(index - TokenStream.Index + 1);
+        return index < TokenStream.Size ? TokenStream.Get(index) : null;
+    }
+
+    private int TypeAt(int index) => TokenAt(index)?.Type ?? TokenConstants.EOF;
+
+    // LA and LT count from the current token, which is 1, and have no 0.
+    private bool ContinuedAt(int index)
+    {
+        var offset = index < TokenStream.Index ? 0 : 1;
+        for (var at = Math.Min(index, TokenStream.Index); at < Math.Max(index, TokenStream.Index); at = Next(at))
+            offset += index < TokenStream.Index ? -1 : 1;
+        return MemberContinuationBefore(offset);
+    }
 
     private bool SkipParentheses(ref int at)
     {
         var depth = 0;
         do
         {
-            var token = TypeAt(at++);
+            var token = TypeAt(at);
             if (token is TokenConstants.EOF or NEWLINE) return false;
+            at = Next(at);
             if (token == LPAREN) depth++;
             if (token == RPAREN) depth--;
         } while (depth > 0);
@@ -416,20 +467,15 @@ grammar VB6;
     private bool RedimNameAhead(ParserRuleContext context) =>
         context.Parent is RedimSubStmtContext && LastChainDot(TokenStream.Index, out _, out _) == 0;
 
-    // The index of the dot that comes next, over the space a continued line leaves before it, or 0.
-    private int DotAhead()
-    {
-        var at = TokenStream.Index;
-        if (TypeAt(at) == WS && ContinuedAt(at)) at++;
-        return TypeAt(at) == DOT ? at : 0;
-    }
+    // The index of a dot that comes next, or 0.
+    private int DotAhead() => TypeAt(TokenStream.Index) == DOT ? TokenStream.Index : 0;
 
     // The first name of a chain that starts at a token, which in a With block is a dot.
     private int FirstName(int at)
     {
-        if (TypeAt(at) == WS) at++;
-        if (TypeAt(at) == DOT) at++;
-        return TypeAt(at) == WS && ContinuedAt(at) ? at + 1 : at;
+        if (TypeAt(at) == WS) at = Next(at);
+        if (TypeAt(at) == DOT) at = Next(at);
+        return TypeAt(at) == WS && ContinuedAt(at) ? Next(at) : at;
     }
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
