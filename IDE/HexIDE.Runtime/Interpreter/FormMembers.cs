@@ -354,6 +354,9 @@ internal static class FormMembers
     internal static Vb6Value ReadControlsItem(VbObject form, IReadOnlyList<Vb6Value> args) =>
         GetControls(form).ReadItem(args);
 
+    /// <summary>The form's Controls, which is what a form in parentheses stands for (measured, #8155).</summary>
+    internal static Vb6Value Controls(VbObject form) => new(GetControls(form));
+
     private static FormControls GetControls(VbObject form)
     {
         form.BuiltInMembersFor("Controls");

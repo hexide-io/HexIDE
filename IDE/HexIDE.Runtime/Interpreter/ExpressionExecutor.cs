@@ -548,31 +548,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 var value = assign.valueStmt();
                 var byVal = arg.BYVAL() != null;
                 result.Add(new CallArg(Vb6Value.Missing, null, Name: assign.implicitCallStmt_InStmt().GetText(),
-                    Deferred: async () => await InParentheses(value, await ResolveArg(value, byVal))));
+                    Deferred: async () => await ResolveArg(value, byVal)));
                 continue;
             }
             if (named)
                 throw new VBCompileErrorException("Syntax error");
-            result.Add(await InParentheses(arg.valueStmt(), await ResolveArg(arg.valueStmt(), arg.BYVAL() != null)));
+            result.Add(await ResolveArg(arg.valueStmt(), arg.BYVAL() != null));
         }
         if (beforeLast is not null && slots.Count == 0)
             await beforeLast();
         return result;
-    }
-
-    // `P (c)` gives P the value of c's default member, never c: 438 when its class has none, and 91 when c is Nothing. That's so
-    // whatever the parameter is (measured, #8106).
-    private async ValueTask<CallArg> InParentheses(VB6Parser.ValueStmtContext valueStmt, CallArg arg)
-    {
-        if (valueStmt is not VB6Parser.VsStructContext)
-            return arg;
-        if (arg.Value is { Value: null } nothing && nothing.Type == Vb6Value.ValueType.Object)
-            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-        if (arg.Value.Value is not VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } classDef })
-            return arg;
-        if (classDef.PrePass.DefaultMember is null)
-            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-        return arg with { Value = await interpreter.ReadDefaultMemberInParentheses(arg.Value, stmtFrames) };
     }
 
     // One argument, with what a ByRef parameter needs to alias it. A call-site ByVal keyword (or a non-lvalue like a literal
@@ -2799,7 +2784,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (readsPaletteHandle)
                 throw new VBRunTimeException(ctx, new VBStandardError(-2147467259, "Method '~' of object '~' failed"));
             if (lateBound)
-                current = current.AsVariant();
+                current = current.FromLateCall();
         }
         return current;
 
@@ -3571,10 +3556,62 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     public override async Task<object?> VisitVsStruct(VB6Parser.VsStructContext context)
     {
-        if (context.valueStmt().Length != 1)
+        if (context.valueStmt() is not [var operand])
             throw new NotImplementedException("Only single element supported");
+        // `((c))` reads once, as `(c)` does.
+        if (operand is VB6Parser.VsStructContext)
+            return await Visit(operand);
 
-        return await Visit(context.valueStmt(0));
+        // Only evaluating `x.y` tells whether it's a Type's field or a call, so it's evaluated as a ByRef argument is.
+        CallArg? member = (operand as VB6Parser.VsICSContext)?.implicitCallStmt_InStmt()?.iCS_S_MembersCall() is null
+            ? null : await ResolveArg(operand, byVal: false);
+        var value = member?.Value ?? await EvaluateValueFast(operand);
+        if (!value.IsObject)
+            return value;
+        return await ObjectInParentheses(context, value,
+            member is { } read ? read.Location is not null || read.Ref is UdtFieldRef or ArrayElementRef or SlotRef : NamesVariable(operand));
+    }
+
+    /// <summary>
+    /// An object in parentheses, anywhere: its default member's value, 438 when it has none and 91 when it's Nothing, and a form's
+    /// <c>Controls</c> (measured, #8106, #8155). What a call, a late-bound member or a Collection hands back in a Variant goes on as
+    /// it is, and so does a Variant that <c>Set</c> or <c>Is</c> takes.
+    /// </summary>
+    private async ValueTask<Vb6Value> ObjectInParentheses(VB6Parser.VsStructContext context, Vb6Value value, bool isVariable)
+    {
+        if (value.HeldAsVariant && (isVariable ? TakesObject(context) : !string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)))
+            return value;
+        if (value.Value is VbObject obj)
+        {
+            if (obj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(value))
+                return await interpreter.Loading(obj, static form => FormMembers.Controls(form));
+            // Not measured for a UserControl, which is given as it is.
+            if (obj.ClassDef.Kind != InterpreterModuleKind.Form && (obj.ClassDef.Kind != InterpreterModuleKind.Class || obj.ClassDef.HostedControl))
+                return value;
+            if (obj.ClassDef.PrePass.DefaultMember is not null)
+                return await interpreter.ReadDefaultMemberInParentheses(value, stmtFrames);
+        }
+        return ObjectAsValue.Scalar(value, context);
+
+        static bool TakesObject(Antlr4.Runtime.RuleContext group)
+        {
+            while (group.Parent is VB6Parser.VsStructContext outer)
+                group = outer;
+            return group.Parent is VB6Parser.SetStmtContext || group.Parent is VB6Parser.VsCompareContext compare && compare.IS() is not null;
+        }
+    }
+
+    // A variable or an array's element, and not a call. `x(1)(2)` reads as an element does, even a Collection's (measured).
+    private bool NamesVariable(VB6Parser.ValueStmtContext operand)
+    {
+        if ((operand as VB6Parser.VsICSContext)?.implicitCallStmt_InStmt() is not { } call)
+            return false;
+        if (call.iCS_S_VariableOrProcedureCall() is { } name)
+            return name.dictionaryCallStmt() is null && env.TryGetVariableLocation(name.ambiguousIdentifier().CachedText(), out _);
+        return call.iCS_S_ProcedureOrArrayCall() is { } indexed && indexed.dictionaryCallStmt() is null
+            && (ParenGroups(indexed).Count > 1
+                || indexed.ambiguousIdentifier() is { } array && env.TryGetVariableLocation(array.GetText(), out var slot)
+                    && interpreter.ExecutionContext.State[slot].Type.IsArray);
     }
 
     public override async Task<object?> VisitVsNew(VB6Parser.VsNewContext context) =>
