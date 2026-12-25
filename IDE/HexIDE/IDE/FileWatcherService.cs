@@ -324,8 +324,10 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (!IsLive(sender))
             return;
-        // An atomic write (tmp → target) surfaces here; the old (.tmp) name has no baseline.
-        baselineStore.Remove(e.OldFullPath);
+        // The old name is judged once things settle, as in OnFsDeleted. Many editors save by renaming the old file away and
+        // putting the new one in its place, and with the baseline dropped at once nothing knew that it had changed (#8538).
+        if (IsWatchedFile(e.OldFullPath))
+            coalescer.Notify(e.OldFullPath);
         if (IsWatchedFile(e.FullPath))
             coalescer.Notify(e.FullPath);
     }

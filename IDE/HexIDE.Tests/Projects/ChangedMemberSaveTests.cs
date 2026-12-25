@@ -14,7 +14,7 @@ namespace HexIDE.Tests.Projects;
 /// <summary>
 /// A save asks before it writes over a form or module that changed on disk since HexIDE last read or wrote it (#8538). The
 /// file watcher asks the same, but not while a program runs, and Ctrl+S then replaced a branch's version, or another editor's.
-/// No watcher runs here, so each question is the save's own. As many of these say when it doesn't ask.
+/// Where no watcher is made, each question is the save's own. As many of these say when it doesn't ask.
 /// </summary>
 public sealed class ChangedMemberSaveTests : IDisposable
 {
@@ -340,6 +340,119 @@ public sealed class ChangedMemberSaveTests : IDisposable
         File.ReadAllText(FileOf("Control1.ctl")).Should().Contain("VB.Label");
     }
 
+    // ── With the watcher ────────────────────────────────────
+
+    private FileWatcherService Watch(IProjectService projects)
+    {
+        var manager = Substitute.For<IProjectManager>();
+        manager.LoadedProjects.Returns(loaded);
+        var settings = Substitute.For<ISettingsService>();
+        settings.ReloadFilesChangedOutsideIde.Returns(true);
+        var clock = Substitute.For<HexIDE.IDE.IClock>();
+        clock.UtcNow.Returns(_ => DateTime.UtcNow);
+        return new FileWatcherService(manager, Substitute.For<IDocumentDockService>(), runner, settings, known, projects,
+            events, windows, Substitute.For<IStatusBarService>(), Substitute.For<ILocalizationService>(), clock, Substitute.For<IHeaderRefresher>());
+    }
+
+    private static async Task Wait(Func<bool> until)
+    {
+        for (var i = 0; !until() && i < 200; i++)
+        {
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    private static Task Pause(int milliseconds)
+    {
+        var over = DateTime.UtcNow.AddMilliseconds(milliseconds);
+        return Wait(() => DateTime.UtcNow > over);
+    }
+
+    private const string Aside = "the old file renamed, then written";
+    private const string Replaced = "ReplaceFile";
+
+    private void SaveElsewhere(string how, string file)
+    {
+        var path = FileOf(file);
+        var theirs = File.ReadAllText(path, Ansi) + Theirs;
+        var (fresh, old) = (path + ".new", path + "~");
+        File.WriteAllText(fresh, theirs, Ansi);
+        switch (how)
+        {
+            case "written in place": File.WriteAllText(path, theirs, Ansi); break;
+            case "a new file moved over it": File.Move(fresh, path, overwrite: true); break;
+            case "deleted and written, as git does": File.Delete(path); File.WriteAllText(path, theirs, Ansi); break;
+            case Aside: File.Move(path, old); File.WriteAllText(path, theirs, Ansi); break;
+            case "the old file renamed, then the new one": File.Move(path, old); File.Move(fresh, path); break;
+            case Replaced: File.Replace(fresh, path, null); break;
+            case "ReplaceFile with a backup": File.Replace(fresh, path, path + ".bak"); break;
+            default: throw new ArgumentOutOfRangeException(nameof(how), how, null);
+        }
+    }
+
+    public static TheoryData<string, string, bool> SavedElsewhere()
+    {
+        var rows = new TheoryData<string, string, bool>();
+        foreach (var running in new[] { true, false })
+        {
+            foreach (var how in new[] { "written in place", "a new file moved over it", "deleted and written, as git does", Aside,
+                         "the old file renamed, then the new one", Replaced, "ReplaceFile with a backup" })
+                rows.Add(how, "Module1.bas", running);
+            foreach (var how in new[] { Aside, Replaced })
+                rows.Add(how, "Form1.frm", running);
+        }
+        return rows;
+    }
+
+    // The watcher is told of every step, and dropped the record when the old file was renamed away.
+    [AvaloniaTheory]
+    [MemberData(nameof(SavedElsewhere))]
+    public async Task However_another_program_saves_a_file_the_save_asks(string how, string file, bool running)
+    {
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
+        runner.IsRunning.Returns(running);
+        using var watcher = Watch(service);
+        Edit(member);
+
+        SaveElsewhere(how, file);
+        await Pause(running ? 400 : 1000);
+        Answer("cancel");
+        var save = () => Save(member);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        questions.Should().ContainSingle();
+        Text(file).Should().Contain(Theirs);
+        CodeOf(member).Should().Contain(Ours);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Aside)]
+    [InlineData(Replaced)]
+    public async Task A_module_with_no_window_open_is_reloaded_however_it_was_saved(string how)
+    {
+        var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+
+        SaveElsewhere(how, "Module1.bas");
+        await Wait(() => CodeOf(module).Contains(Theirs));
+
+        CodeOf(module).Should().Contain(Theirs);
+    }
+
+    [AvaloniaFact]
+    public async Task A_file_renamed_for_good_is_forgotten()
+    {
+        await Open();
+        using var watcher = Watch(service);
+        known.TryGet(FileOf("Module1.bas")).Should().NotBeNull();
+
+        File.Move(FileOf("Module1.bas"), FileOf("Anderswo.bas"));
+        await Wait(() => known.TryGet(FileOf("Module1.bas")) is null);
+
+        known.TryGet(FileOf("Module1.bas")).Should().BeNull();
+    }
+
     // The watcher compares with the same record, so the file goes on counting as changed.
     [AvaloniaFact]
     public async Task The_watcher_tries_a_version_it_cant_read_once()
@@ -347,27 +460,11 @@ public sealed class ChangedMemberSaveTests : IDisposable
         var form = (FormDefinition)Member(await Open(), "Form1");
         var projects = Substitute.For<IProjectService>();
         projects.ReloadFormFromDisk(form).Returns(_ => service.ReloadFormFromDisk(form));
-        var manager = Substitute.For<IProjectManager>();
-        manager.LoadedProjects.Returns(loaded);
-        var settings = Substitute.For<ISettingsService>();
-        settings.ReloadFilesChangedOutsideIde.Returns(true);
-        var clock = Substitute.For<HexIDE.IDE.IClock>();
-        clock.UtcNow.Returns(_ => DateTime.UtcNow);
-        using var watcher = new FileWatcherService(manager, Substitute.For<IDocumentDockService>(), runner, settings, known, projects,
-            events, windows, Substitute.For<IStatusBarService>(), Substitute.For<ILocalizationService>(), clock, Substitute.For<IHeaderRefresher>());
+        using var watcher = Watch(projects);
 
         File.WriteAllText(FileOf("Form1.frm"), "");
-        async Task Wait(Func<bool> until)
-        {
-            for (var i = 0; !until() && i < 200; i++)
-            {
-                await Task.Delay(25, TestContext.Current.CancellationToken);
-                Dispatcher.UIThread.RunJobs();
-            }
-        }
         await Wait(() => projects.ReceivedCalls().Any(call => call.GetMethodInfo().Name == nameof(IProjectService.ReloadFormFromDisk)));
-        var pause = DateTime.UtcNow.AddSeconds(1);
-        await Wait(() => DateTime.UtcNow > pause);
+        await Pause(1000);
 
         await projects.Received(1).ReloadFormFromDisk(form);
         watcher.HasPendingChanges.Should().BeFalse();
