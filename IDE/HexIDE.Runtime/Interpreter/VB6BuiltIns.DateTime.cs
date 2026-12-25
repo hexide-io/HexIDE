@@ -369,7 +369,7 @@ public partial class VB6BuiltIns
     {
         if (m is < 1 or > 12) throw InvalidCall();
         var dfi = VbLocale.Current.DateTimeFormat;
-        return new Vb6Value(abbreviate ? dfi.GetAbbreviatedMonthName(m) : dfi.GetMonthName(m));
+        return new Vb6Value(abbreviate ? ShortMonth(dfi, m) : dfi.GetMonthName(m));
     }
 
     private static Vb6Value WeekdayName(int weekday, bool abbreviate, int fdow)

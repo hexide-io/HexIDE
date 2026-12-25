@@ -133,10 +133,12 @@ public partial class VB6BuiltIns
             // Named date/time formats resolve through the current culture's patterns (locale-dependent).
             case "general date":   return new Vb6Value(VbDisplay.ToText(new Vb6Value(DateOf(v))));
             case "long date":      return new Vb6Value(DateOf(v).Instant.ToString("D", cc));
-            case "medium date":    return new Vb6Value(DateOf(v).Instant.ToString("dd-MMM-yy", cc));
+            case "medium date":    return new Vb6Value(FormatDate(DateOf(v).Instant, MediumDateMask(cc), 1, 1, ownNames: true));
             case "short date":     return new Vb6Value(DateOf(v).Instant.ToString("d", cc));
             case "long time":      return new Vb6Value(DateOf(v).Instant.ToString("T", cc));
-            case "medium time":    return new Vb6Value(DateOf(v).Instant.ToString("hh:mm tt", cc));
+            // The setting's AM or PM comes first where its own time has it first, as in Korean.
+            case "medium time":    return new Vb6Value(DateOf(v).Instant.ToString(
+                cc.DateTimeFormat.LongTimePattern.StartsWith('t') ? "tt hh:mm" : "hh:mm tt", cc));
             case "short time":     return new Vb6Value(DateOf(v).Instant.ToString("HH:mm", cc));
             // Boolean named formats (nonzero / True -> the first word).
             case "yes/no":         return new Vb6Value(ToBoolNum(v) ? "Yes" : "No");
@@ -241,13 +243,49 @@ public partial class VB6BuiltIns
 
     // ---- date/time ----
 
-    // Custom date mask. Tokens (case-insensitive): d/dd/ddd/dddd, m/mm/mmm/mmmm, y/yy/yyyy, h/hh, n/nn, s/ss,
+    /// <summary>
+    /// "Medium Date" as a mask. VB6 has a list by language, and it follows nothing in the settings: measured in all 258 that
+    /// Windows has, 239 are the first form (#8685). Thai's Buddhist year is left out, as every date here is Gregorian (#779).
+    /// </summary>
+    private static string MediumDateMask(CultureInfo culture) => culture.Name switch
+    {
+        "pt-BR" => @"dd\/mmm\/yy",
+        "zh-CN" => "yy-mm-dd",
+        _ => culture.TwoLetterISOLanguageName switch
+        {
+            "de" => "dd. mmm. yy",
+            "cs" => "dd.mmm yyyy",
+            "nb" or "nn" or "no" => "dd.mm.yyyy",
+            "sv" => @"dd\/mm yyyy",
+            "ja" => "yy-mm-dd",
+            "ko" => "yy년 m월 d일",
+            _ => "dd-mmm-yy",
+        },
+    };
+
+    /// <summary>
+    /// A short month as VB6 writes it: Windows' own without the dot that ends it, "mar" for es-ES's "mar.". Thai keeps its dots.
+    /// (Measured in 258 languages, #8685.)
+    /// </summary>
+    private static string ShortMonth(DateTimeFormatInfo dates, int month)
+    {
+        var name = dates.GetAbbreviatedMonthName(month);
+        return name.EndsWith('.') && VbLocale.Current.TwoLetterISOLanguageName != "th" ? name[..^1] : name;
+    }
+
+    // Custom date mask. Tokens (case-insensitive): d to dddddd, m/mm/mmm/mmmm, y/yy/yyyy, h/hh, n/nn, s/ss,
     // w/ww, q, c, ttttt, plus AMPM · AM/PM · am/pm · A/P · a/p. Pinned against vb6.exe: 'h' is 24-hour unless an AM/PM
     // token is present; 'm'/'mm' right after an 'h'/'hh' token means MINUTE (else month); 'n' is always minute;
-    // 'w' uses the vbSunday base; 'y' alone is the day of the year.
-    private static string FormatDate(DateTime dt, string mask, int fdow, int firstWeek)
+    // 'w' uses the vbSunday base; 'y' alone is the day of the year. '/' and ':' are the setting's own separators, ddddd its
+    // short date and dddddd its long one (#8678, #8682).
+    private static string FormatDate(DateTime dt, string mask, int fdow, int firstWeek, bool ownNames = false)
     {
         var dfi = VbLocale.Current.DateTimeFormat;
+        // A mask's names are English in Japanese, Korean and Chinese, where "Long Date" and MonthName have their own. Polish and
+        // Russian decline a month's name after its day, "5 marca", and no other language does (measured in 258).
+        string language = VbLocale.Current.TwoLetterISOLanguageName;
+        var names = !ownNames && language is "ja" or "ko" or "zh" ? DateTimeFormatInfo.InvariantInfo : dfi;
+        bool declines = language is "pl" or "ru", afterDay = false;
         bool ampm = ContainsAmPm(mask);
         var sb = new StringBuilder();
         bool afterHour = false;   // set by h/hh, survives literals — drives the m-is-minute rule
@@ -269,13 +307,20 @@ public partial class VB6BuiltIns
             switch (lc)
             {
                 case 'd':
-                    sb.Append(run >= 4 ? dfi.GetDayName(dt.DayOfWeek)
-                        : run == 3 ? dfi.GetAbbreviatedDayName(dt.DayOfWeek)
-                        : dt.Day.ToString(run == 2 ? "00" : "0"));
-                    afterHour = false; break;
+                    // Six at most: a seventh starts again, so "ddddddd" is the long date and the day (measured).
+                    run = Math.Min(run, 6);
+                    sb.Append(run switch
+                    {
+                        6 => dt.ToString("D", VbLocale.Current),
+                        5 => dt.ToString("d", VbLocale.Current),
+                        4 => names.GetDayName(dt.DayOfWeek),
+                        3 => names.GetAbbreviatedDayName(dt.DayOfWeek),
+                        _ => dt.Day.ToString(run == 2 ? "00" : "0"),
+                    });
+                    afterHour = false; afterDay = run <= 2; i += run; continue;
                 case 'm':
-                    if (run >= 4) sb.Append(dfi.GetMonthName(dt.Month));
-                    else if (run == 3) sb.Append(dfi.GetAbbreviatedMonthName(dt.Month));
+                    if (run >= 4) sb.Append(declines && afterDay ? names.MonthGenitiveNames[dt.Month - 1] : names.GetMonthName(dt.Month));
+                    else if (run == 3) sb.Append(ShortMonth(names, dt.Month));
                     else sb.Append((afterHour ? dt.Minute : dt.Month).ToString(run == 2 ? "00" : "0"));
                     afterHour = false; break;
                 case 'y':
@@ -302,9 +347,12 @@ public partial class VB6BuiltIns
                 case 'c':
                     sb.Append(VbDisplay.ToText(new Vb6Value(VbDate.FromDateTime(dt))));   // as General Date and CStr (measured)
                     afterHour = false; break;
+                case '/': sb.Append(dfi.DateSeparator); i++; continue;
+                case ':': sb.Append(dfi.TimeSeparator); i++; continue;
                 default:
-                    sb.Append(c); i++; continue;   // literal char (separators etc.) — preserves afterHour
+                    sb.Append(c); i++; continue;   // literal char — preserves afterHour, as the separators do
             }
+            afterDay = false;
             i += run;
         }
         return sb.ToString();

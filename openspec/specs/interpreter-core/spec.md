@@ -3828,6 +3828,25 @@ and file-failure semantics SHALL fail explicitly as not implemented.
 - **THEN** LogMode changes from Long 1 to Long 3 and LogPath remains empty
 - **AND** no operating-system event is written
 
+### Requirement: A date's mask SHALL follow the program's locale
+In `Format`, a mask's `ddddd` SHALL be the short date and `dddddd` the long one, and `/` and `:` outside quotes and without a
+backslash SHALL be the locale's date and time separators. `"Medium Date"` SHALL have the form VB6 has for the language. VB6 was
+measured under 258 regional settings ([#8678](https://github.com/hexide-io/HexIDE/issues/8678)).
+
+#### Scenario: A date in Germany
+- **WHEN** `Format(#3/5/2026#, mask)` runs under de-DE
+- **THEN** `"dd/mm/yyyy"` gives `05.03.2026`, `"ddddd"` the same and `"Medium Date"` gives `05. Mrz. 26`
+- **AND** `"dd\/mm\/yyyy"` gives `05/03/2026`
+
+#### Scenario: More than six letters
+- **WHEN** a mask has seven `d`s in a row
+- **THEN** they SHALL be the long date and then the day
+
+#### Scenario: Names in a mask
+- **WHEN** a mask has `dddd` or `mmmm` under ja-JP, ko-KR or a Chinese locale
+- **THEN** the names SHALL be English
+- **AND** under pl-PL and ru-RU a month after its day SHALL be declined, as in `5 marca`
+
 ### Requirement: FormatDateTime SHALL use the program's locale
 `FormatDateTime(Expression, [NamedFormat])` SHALL return a String using `VbLocale`: omitted or 0
 uses CStr's general date rendering, 1 the long date, 2 the short date, 3 the long time, and
