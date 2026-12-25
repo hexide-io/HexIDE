@@ -44,4 +44,4 @@
 - **`IsEmpty`, `IsNull`, `IsArray`, `IsNumeric` and `VarType` read the default member,** `TypeName` and `IsObject` don't.
 - **Under `On Error Resume Next`** an error in `If G() Then` takes the Then part, and one in `Do While G()` runs the body. After one in `Select Case G()`, native code went into `Case Else`, and p-code behind the block.
 
-**HexIDE** at `6b3fbd8ec` has 1,106 of the 1,194 rows right. The others are mostly the call in parentheses, an argument of another class (#8229), `TypeOf` on Nothing, and an index on Nothing.
+**HexIDE** at `6b3fbd8ec` has 1,107 of the 1,194 rows right. The others are mostly the call in parentheses, an argument of another class (#8229), `TypeOf` on Nothing, and an index on Nothing.
