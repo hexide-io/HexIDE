@@ -651,9 +651,11 @@ jobs:
       # Keep 40 minutes pending the macOS measurement. The step's minutes cover build, run, timeout and dump: 70, not 50,
       # because macOS on Intel ran this suite in 45 minutes on a healthy run, and its build sat inside the same 50
       # (2026-11-23, #5564). A hang still ends at the 40 quiet minutes above, so the cap is only the backstop.
+      # 100, not 70: on macOS the step took 41 to 69 minutes in six runs on main on 2026-12-23 and 24, and batch 811 ran out
+      # of time at 70 with no test failing. A mitigation: #8421 asks why it has grown.
       - name: Run ViewModel Tests
         id: viewmodel
-        timeout-minutes: 70
+        timeout-minutes: 100
         env:
           HEXIDE_REQUIRE_FOREIGN_LSP: '1'
           HEXIDE_FOREIGN_LSP_NO_PATH: '1'
@@ -698,11 +700,12 @@ jobs:
       # still running, then end the run. A hang used to run out the step limit with no report (#2530). The dump keeps
       # the heap: a mini dump has none, so it can't name the test case that was running.
       # HangDump 1.x's mutex made macOS count the whole run (#3874); 2.x signals activity over the pipe.
-      # Keep the 20-minute timeout pending the macOS measurement. The step's 45 minutes cover the run,
-      # the timeout and the dump, so a real hang still ends with its dump rather than at the step limit.
+      # Keep the 20-minute timeout: macOS runs of 20 to 35 minutes passed under it on 2026-12-23 and 24, so it counts
+      # quiet time there too. The step's minutes cover the run, the timeout and the dump, so a real hang ends with its
+      # dump rather than at the step limit: 70, not 45, since a hang after the 25th minute would have met the limit first.
       - name: Run Integration Tests (headless Avalonia UI)
         id: integration
-        timeout-minutes: 45
+        timeout-minutes: 70
         run: dotnet test --project HexIDE.Integration.Tests/HexIDE.Integration.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_INTEGRATION }} --results-directory HexIDE.Integration.Tests/TestResults --report-xunit --report-xunit-filename integration-results.xml --hangdump --hangdump-timeout 20m --hangdump-type Heap
 
       # As in build-ide: errors xunit records and MTP never counts (#2486).

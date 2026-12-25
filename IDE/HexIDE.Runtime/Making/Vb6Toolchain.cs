@@ -97,7 +97,14 @@ internal class Vb6Toolchain : IProjectToolchain
     /// repeated switch, and these come after VB6's own, so <c>/OUT:</c> among them puts the program somewhere the IDE never judged,
     /// over whatever is there (measured, native code and p-code).
     /// </summary>
-    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => Vb6BuildSwitches.Unvouched(File.ReadAllBytes(projectFile));
+    /// <exception cref="InvalidOperationException">A line of the file can't be read for certain, so what VB6 would do with it isn't known.</exception>
+    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => SwitchesOf(File.ReadAllBytes(projectFile));
+
+    private static IReadOnlyList<string> SwitchesOf(byte[] projectFile)
+    {
+        Vb6ProjectLines.Read(projectFile);
+        return Vb6BuildSwitches.Unvouched(projectFile);
+    }
 
     public Vb6Toolchain()
     {
@@ -115,9 +122,11 @@ internal class Vb6Toolchain : IProjectToolchain
     {
         ArgumentNullException.ThrowIfNull(request);
         // Read again here, from the file VB6 is about to read: one that nobody was asked about, or that changed since, builds nothing.
-        if (!SwitchesToAgree(request.ProjectFile).SequenceEqual(request.AgreedSwitches))
+        var projectFile = File.ReadAllBytes(request.ProjectFile);
+        if (!SwitchesOf(projectFile).SequenceEqual(request.AgreedSwitches))
             throw new InvalidOperationException(
                 "the project file gives VB6 compiler or linker switches that weren't agreed to, or that changed since, so nothing was built.");
+        Vb6ProjectLines.CheckProgram(projectFile, request.ProjectFile, request.Program);
         if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
             return null;
         return run.ExitCode == 0

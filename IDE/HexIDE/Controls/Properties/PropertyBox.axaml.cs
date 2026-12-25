@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -7,6 +9,7 @@ using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
@@ -104,10 +107,36 @@ public class PropertyBox : TemplatedControl
             return;
         }
 
-        BindingOperations.GetBindingExpressionBase(textBox, TextBox.TextProperty)?.UpdateSource();
+        HandOver(textBox);
         textBox.SelectAll();
         e.Handled = true;
     }
+
+    private static void HandOver(TextBox textBox) =>
+        BindingOperations.GetBindingExpressionBase(textBox, TextBox.TextProperty)?.UpdateSource();
+
+    /// <summary>
+    /// Hands over what has been typed into a row and not yet entered, as Enter does, but leaves the caret and the selection
+    /// alone. A row whose text still says what its property holds hands over nothing.
+    /// </summary>
+    /// <remarks>
+    /// A refused value is what the row holds until its old one is put back, which is posted. So a second call before then
+    /// hands over nothing either, and the refusal is shown once.
+    /// </remarks>
+    internal static void HandOverTyped(TextBox textBox)
+    {
+        if (MayHoldTyped(textBox))
+            HandOver(textBox);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="textBox"/> is a row's and can hold text its property doesn't. A colour's or a list's box always
+    /// can: it's bound to a value of its own type, so its text isn't compared, and it takes an equal value without a change.
+    /// </summary>
+    internal static bool MayHoldTyped(TextBox textBox) => !textBox.IsReadOnly
+        && textBox.FindLogicalAncestorOfType<PropertyBox>() is { } box
+        && (textBox.FindLogicalAncestorOfType<TemplatedControl>() != box
+            || (textBox.Text ?? "") != (Convert.ToString(box.Object, CultureInfo.CurrentCulture) ?? ""));
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

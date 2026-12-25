@@ -109,6 +109,6 @@ public partial class LanguageServersToolView : UserControl
         if (DataContext is not LanguageServersToolViewModel vm) return;
         if (vm.ReportText is not { Length: > 0 } report) return;
 
-        await (TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(report) ?? Task.CompletedTask);
+        await ClipboardCopy.CopyAsync(this, report);
     }
 }

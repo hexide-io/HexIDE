@@ -21,6 +21,12 @@ internal sealed partial class VbFiles
     internal Func<IReadOnlyList<FileSystemDrive>>? ReadFileSystemDrives { get; set; }
     internal IReadOnlyList<FileSystemDrive> FileSystemDrives => fileSystemDrives ??= ReadFileSystemDrives?.Invoke() ?? FileSystemDrive.Enumerate();
     private IReadOnlyList<FileSystemDrive>? fileSystemDrives;
+
+    internal IReadOnlyList<FileSystemDrive> ReadDrivesAgain()
+    {
+        fileSystemDrives = null;
+        return FileSystemDrives;
+    }
     internal Func<string, bool> DirectoryExists { get; set; } = Directory.Exists;
 
     public string CurDir(string drive = "")

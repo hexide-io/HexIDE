@@ -360,6 +360,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         // Off the list before anything opens, or the opening would offer the same work again.
         waiting.Remove(w);
         var restored = false;
+        var unplaced = new List<string>();
         try
         {
             if (opened is not null)
@@ -379,7 +380,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup);
             }
             else if (record.Path is null || record.Scratch)
-                restored = await projects.RestoreUnsavedProject(backup) is not null;
+                restored = await projects.RestoreUnsavedProject(backup, unplaced) is not null;
             else
             {
                 await windowManager.MessageBox(string.Format(localization.GetString("Str.Dialog.Recovery.NotFound"),
@@ -403,6 +404,15 @@ public sealed class RecoveryOffers : IRecoveryOffers
             waiting.Add(w);
             await Failed(record.Name);
             return false;
+        }
+        if (unplaced.Count > 0)
+        {
+            // The backup is the only place that has these, so it stays, for the File menu (#8639). It's off this list, though: the
+            // project is open now, and a second Restore would open it again.
+            Log.Warning("Crash recovery kept the backup of {Project}: {Files} found no place in it", record.Name, unplaced);
+            waiting.Add(w);
+            await Failed(string.Join(", ", unplaced));
+            return true;
         }
         Resolve(w);
         return true;

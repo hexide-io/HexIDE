@@ -175,9 +175,9 @@
             <ThemeVariantScope RequestedThemeVariant="Light" FlowDirection="LeftToRight" looks:CoreLook.FollowsTheme="True" looks:CoreLook.Pinned="True">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <!-- The frame sizes itself around the client below, which is the form's Width and Height: those hold
-                     VB6's ClientWidth and ClientHeight, so the frame, the padding and the caption row are drawn outside
-                     them, as the running window draws its own (#924). The resize handle on this frame converts a dragged
-                     frame size back into a client size (FormEditView.axaml.cs). -->
+                     VB6's ClientWidth and ClientHeight, so the frame, the padding, the caption row and the menu bar are
+                     drawn outside them, as the running window draws its own (#924). The resize handle on this frame converts
+                     a dragged frame size back into a client size (FormEditView.axaml.cs). -->
                 <ClassicBorderDecorator HorizontalAlignment="Left"
                                         VerticalAlignment="Top"
                                         Background="{DynamicResource VBSystemColor.Btnface}"
@@ -236,20 +236,23 @@
                             </DockPanel>
 
                         </Panel>
+                        <!-- The menu bar is above the client area, as the caption is, so a form that has one is drawn taller by it, as
+                             VB6 draws it and as the running form is. Inside the client it hid the form's bottom edge (#8376). -->
+                        <Menu x:Name="FormMenuBar" DockPanel.Dock="Top" Height="20"
+                              MaxWidth="{CompiledBinding #FormClient.Width}"
+                              IsVisible="{CompiledBinding !!TopLevelMenu.Count}"
+                              ItemsSource="{CompiledBinding TopLevelMenu}">
+                            <Menu.Styles>
+                                <Style Selector="MenuItem" x:DataType="visualDesigner:ComponentInstanceViewModel">
+                                    <Setter Property="Header" Value="{CompiledBinding Caption}" />
+                                    <Setter Property="ItemsSource" Value="{CompiledBinding ., Converter={x:Static views:PropertyConverter.Instance}, ConverterParameter={x:Static visualDesigner:MenuPropertyNames.SubItems}}" />
+                                </Style>
+                            </Menu.Styles>
+                        </Menu>
                         <DockPanel x:Name="FormClient"
                                    Width="{CompiledBinding Form.Width}"
                                    Height="{CompiledBinding Form.Height}"
                                    Background="{CompiledBinding Form.BackColor}">
-
-                            <Menu DockPanel.Dock="Top" ItemsSource="{CompiledBinding TopLevelMenu}">
-                                <Menu.Styles>
-                                    <Style Selector="MenuItem" x:DataType="visualDesigner:ComponentInstanceViewModel">
-                                        <Setter Property="Header" Value="{CompiledBinding Caption}" />
-                                        <Setter Property="ItemsSource" Value="{CompiledBinding ., Converter={x:Static views:PropertyConverter.Instance}, ConverterParameter={x:Static visualDesigner:MenuPropertyNames.SubItems}}" />
-                                    </Style>
-                                </Menu.Styles>
-                            </Menu>
-
                             <Border x:Name="GridPatternBorder" DoubleTapped="OnFormDoubleTapped">
                                 <Border.Background>
                                     <VisualBrush SourceRect="0,0,8,8"

@@ -202,3 +202,36 @@ So an interface's Private function is on it. A review of HexIDE's code expected 
 | `IGet()` from one holding a `C1()` | no error, and it reads **0** |
 
 The last two are what a wrong interface pointer does, and nothing can depend on them.
+
+## A `ByRef` parameter As an interface, given a variable declared otherwise (2026-12-24, #8422, `/make`, native and p-code, SP6)
+
+**The question.** `Sub Render(s As IShape)` is given `sq As Square`, where Square implements IShape. Whose members does `s.Draw` find? And what is in `sq`
+afterwards?
+
+**The probe.** Two classes that implement `IFoo`: one with nothing else, and one with public members of its own by the same names. Each parameter ran `Draw`,
+a `Get`, a `Let`, a `Set`, a Function and an indexed property, bare, in a `With` and in an expression. Native and p-code agreed on every line.
+
+**The parameter's own type decides, always.**
+
+| The parameter | The argument | Members found |
+|---|---|---|
+| `p As IFoo`, `ByRef`, `ByVal` or `Optional`, in a module or a class, called early- or late-bound | a variable As the class, `As Object` or `As IFoo`; an element of an array of either; a `Type`'s field; a property; `New` | IFoo's |
+| `p As` the class | the same | the class's own |
+| `p As Object` | a variable As the class or `As Object` | the class's own |
+| `p As Object` | a variable `As IFoo` | **IFoo's** |
+| handed on from any of these to `q As IFoo` | | IFoo's |
+| `p As IFoo` | `(i)`, in parentheses | error 438, as measured before |
+
+**The caller's variable,** declared as something other than `IFoo`:
+
+| In the procedure | Afterwards |
+|---|---|
+| nothing, `Exit Sub`, or an error | what it held |
+| `Set s = New Square`, or `Set s = Nothing` | the new object, or Nothing. The old one terminates **when the call ends** |
+| `Set s = New Square`, and then an error | **what it held.** The new one terminates |
+
+So VB6 gives the procedure a converted copy of the reference, and writes it back when the call ends without an error. A variable that is itself `As IFoo` is shared, and
+keeps the new object after an error too.
+
+**In HexIDE:** the members are as in VB6 except for `p As Object` given a variable `As IFoo`, which finds the class's own. The variable is shared in every case, so
+after `Set` and an error it holds the new object, and the old one terminates at the `Set`.

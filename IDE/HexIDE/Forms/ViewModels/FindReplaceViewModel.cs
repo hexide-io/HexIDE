@@ -418,6 +418,8 @@ public partial class FindReplaceViewModel : ObservableObject, IDialog
             _documentDockService.TryActivate<BaseEditorWindowViewModel>(d => ReferenceEquals(d, window));
         }
 
+        // The code window follows each of these at once, so the old length goes first: past the text's end it would throw.
+        target.SelectionLength = 0;
         target.SelectionStart = offset;
         target.SelectionLength = length;
         target.CaretOffset = Direction == FindDirection.Down ? offset + length : offset;

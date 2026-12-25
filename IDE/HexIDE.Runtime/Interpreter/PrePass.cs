@@ -28,6 +28,10 @@ public class PrePass : VB6BaseVisitor<object?>
     // Module-level `WithEvents` variable names (event sinks) — a `Set` of one of these registers/unregisters an
     // event connection on the source object (Phase 5). `WithEvents` is class/form-only (oracle-verified).
     public HashSet<string> WithEventsNames = new(StringComparer.OrdinalIgnoreCase);
+
+    // Those written As Form or As MDIForm, which hear the events every form has. One written As Form1 hears only what Form1
+    // declares with Event (measured, #8368).
+    public HashSet<string> FormWithEventsNames = new(StringComparer.OrdinalIgnoreCase);
     // Interfaces this (class) module claims via `Implements IFoo`, in source order. Collecting the NAME is
     // a pre-pass lookup, not analysis: nothing here compares this module against the interface's members.
     // That comparison is the conformance check, and it runs at first instantiation, against two tables that
@@ -455,6 +459,8 @@ public class PrePass : VB6BaseVisitor<object?>
             var name = subStmt.ambiguousIdentifier().GetText();
             DeclareModuleName(name, kind: ModuleNameKind.Variable);
             WithEventsNames.Add(name);
+            if (subStmt.asTypeClause()?.type()?.GetText().ToUpperInvariant() is "FORM" or "VB.FORM" or "MDIFORM" or "VB.MDIFORM")
+                FormWithEventsNames.Add(name);
             rootEnv.DefineVariable(name, state.Alloc(Vb6Value.Nothing));
         }
         if (context.variableListStmt().variableSubStmt().All(sub => sub.WITHEVENTS() != null))
@@ -763,10 +769,12 @@ public class PrePass : VB6BaseVisitor<object?>
             if (text.Contains('(')) return false;
             var parts = text.Split('.');
             if (parts.Length == 1)
-                return ModuleConsts.ContainsKey(text) || !rootEnv.TryGetVariableLocation(text, out _)
-                    && !VB6InBoxLibraries.TryBare(text, out _);
+                // A member of an earlier Enum whose own value waits for a Const waits with it (measured, #8398).
+                return ModuleConsts.ContainsKey(text) || HasPendingEnumMember(text)
+                    || !rootEnv.TryGetVariableLocation(text, out _) && !VB6InBoxLibraries.TryBare(text, out _);
             var lead = parts[0];
-            return !VB6InBoxLibraries.IsLibrary(lead) && !VB6InBoxLibraries.IsContainer(lead)
+            return DeferredEnums.ContainsKey(lead)
+                || !VB6InBoxLibraries.IsLibrary(lead) && !VB6InBoxLibraries.IsContainer(lead)
                 && !Enums.ContainsKey(lead) && !lead.Equals(enumName, StringComparison.OrdinalIgnoreCase);
         }
         for (var i = 0; i < node.ChildCount; i++)

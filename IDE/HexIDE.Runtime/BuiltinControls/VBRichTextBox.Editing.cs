@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.RichText;
+using Serilog;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -89,11 +90,31 @@ public sealed partial class VBRichTextBox
         if (SelectedRuns.Any(r => r.Format != new RtfCharacterFormat() || r.Paragraph != new RtfParagraphFormat()))
             throw new NotImplementedException("RichTextBox formatted clipboard copying is not implemented (#1100)");
         if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-            CopyText(clipboard, Document.Text.Substring(Start, Math.Min(Length, Document.Text.Length - Start)));
+            _ = CopyText(clipboard, Document.Text.Substring(Start, Math.Min(Length, Document.Text.Length - Start)));
     }
 
-    private static async void CopyText(Avalonia.Input.Platform.IClipboard clipboard, string text) =>
-        await clipboard.SetTextAsync(text);
+    // Another program can hold the clipboard. Out of a key's handler that failure would end the process, the IDE with it, so a
+    // copy or a paste that can't reach the clipboard is logged and does nothing (#8566).
+    internal static async Task CopyText(IClipboard clipboard, string text)
+    {
+        try { await clipboard.SetTextAsync(text); }
+        catch (Exception ex) { Log.Warning(ex, "RichTextBox: the clipboard couldn't be written"); }
+    }
+
+    internal static async Task<string?> ReadText(IClipboard clipboard)
+    {
+        try
+        {
+            if ((await clipboard.GetDataFormatsAsync()).Any(format => format != DataFormat.Text))
+                throw new NotImplementedException("RichTextBox formatted clipboard pasting is not implemented (#1100)");
+            return await clipboard.TryGetTextAsync();
+        }
+        catch (Exception ex) when (ex is not NotImplementedException)
+        {
+            Log.Warning(ex, "RichTextBox: the clipboard couldn't be read");
+            return null;
+        }
+    }
 
     // An async void that throws reaches the UI thread's context, so its refusal takes the same route as the handlers'.
     private async void PasteFromKey()
@@ -106,9 +127,7 @@ public sealed partial class VBRichTextBox
     {
         if (!CanEdit) return;
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
-        if ((await clipboard.GetDataFormatsAsync()).Any(format => format != DataFormat.Text))
-            throw new NotImplementedException("RichTextBox formatted clipboard pasting is not implemented (#1100)");
-        if (await clipboard.TryGetTextAsync() is { } text) InsertFromInput(text);
+        if (await ReadText(clipboard) is { } text) InsertFromInput(text);
     }
 
     private int HitPosition(Point point)

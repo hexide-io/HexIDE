@@ -826,6 +826,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // SP6 native and p-code, #4681/#4733: conversion precedes the clock privilege check.
         var value = await expressionExecutor.EvaluateValueFast(context);
+        // #7696: the whole-Type coercion error is a compile error, so On Error cannot trap it here.
+        if (value.Value is VbUdt)
+            throw new VBCompileErrorException(VBCompileErrorException.UserDefinedTypeVariantCoercion);
         // #7557 / oracle PR #7716: a Form and a Collection both raise 450.
         if (value.Value is VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DeclaresDefaultMember: false } })
             throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
@@ -843,18 +846,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         // #7682 measured TextBox both ways. #7716 measured the others through Object, and five of them early-bound too.
-        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control
-            && !FileSystemListMembers.IsFileSystemList(control)
-            && (control is VBTextBox or VBLabel or VBDTPicker or VBTimer or VBPictureBox or VBCheckBox
-                || ExpressionExecutor.IsLateBoundMemberRead(value)))
+        // #7696 measured more controls both ways. For controls outside those tables, applying the same rule is reasoned.
+        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control)
         {
             VBProps.RefuseIfRemoved(control);
-            if (value.Value is VBTextBox or VBLabel or VBComboBox or VBFrame or VBListBox)
-                value = await ControlMembers.ReadDefaultValue(value, "Date/Time assignment");
-            else if (value.Value is VBDTPicker or VBMonthView)
-                value = ObjectAsValue.DefaultMemberIfAny(value);
-            else if (value.Value is VBCheckBox or VBOptionButton or VBCommandButton or VBPictureBox or VBTimer or VBImage
-                or VBUpDown or VBScrollBar { Orientation: Avalonia.Layout.Orientation.Horizontal })
+            value = ObjectAsValue.Scalar(value, context);
+            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String && !value.IsOddByteString)
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         if (value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
@@ -7458,6 +7455,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var target = printer.BeginPrint();
             await PrintList(context.argsCall()?.children ?? context.outputList()?.children, target, printed: null);
+            printer.EndPrint();
             return ControlFlow.Nothing;
         }
 

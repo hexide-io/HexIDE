@@ -54,10 +54,17 @@ internal static class PrintedDocumentsFolder
     {
         documents ??= Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(documents))
-            throw VbPrinter.Refused("EndDoc (there's no documents folder for the printed document)");
+            throw VbPrinter.Failed("There's no documents folder to save the printed document in.");
         var folder = Path.Combine(documents, DefaultName);
         RefuseLink(folder);
-        Directory.CreateDirectory(folder);
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw VbPrinter.Failed($"The folder '{DefaultName}' for printed documents can't be made: {ex.Message}");
+        }
         // Checked again: CreateDirectory succeeds on a link to a folder made between the two.
         RefuseLink(folder);
         return folder;
@@ -75,10 +82,10 @@ internal static class PrintedDocumentsFolder
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw VbPrinter.Refused($"EndDoc (the printed-documents folder '{DefaultName}' can't be read: {ex.Message})");
+            throw VbPrinter.Failed($"The folder '{DefaultName}' for printed documents can't be read: {ex.Message}");
         }
         if (link)
-            throw VbPrinter.Refused($"EndDoc (the printed-documents folder '{DefaultName}' is a link)");
+            throw VbPrinter.Failed($"The folder '{DefaultName}' for printed documents is a link, which isn't followed.");
     }
 }
 
@@ -120,12 +127,16 @@ internal sealed class FolderPrinterOutput(string folder, Action<PrintedDocumentR
                     return;
                 }
             }
-            throw VbPrinter.Refused(
-                $"EndDoc (every name for the printed document up to ({PrintedDocumentName.MostNumbered}) is taken)");
+            throw VbPrinter.Failed(
+                $"Every name for the printed document up to ({PrintedDocumentName.MostNumbered}) is taken.");
         }
         catch (NoReplaceRenameUnavailableException)
         {
-            throw VbPrinter.Refused("EndDoc (the printed-documents folder's filesystem can't rename without replacing)");
+            throw VbPrinter.Failed("The folder for printed documents is on a filesystem that can't rename without replacing.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw VbPrinter.Failed($"The printed document can't be saved: {ex.Message}");
         }
         finally
         {

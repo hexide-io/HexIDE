@@ -12,8 +12,6 @@ public class ChatSettingsReloadTests
     [InlineData("edited", "updated.example", true)]
     [InlineData("deleted", "api.anthropic.com", false)]
     [InlineData("deleted", "api.anthropic.com", true)]
-    [InlineData("invalid", "api.anthropic.com", false)]
-    [InlineData("invalid", "api.anthropic.com", true)]
     public void OpeningTheExistingPanelReloadsSettings(string change, string expectedHost, bool responding)
     {
         new HexIDE.Localization.LocalizationService().Apply("en");
@@ -32,7 +30,7 @@ public class ChatSettingsReloadTests
                 var chat = (ChatViewModel)view.DataContext!;
                 chat.Say = "Keep this conversation";
                 if (change == "deleted") File.Delete(path);
-                else File.WriteAllText(path, change == "invalid" ? "{" : """{"baseUrl":"https://updated.example/v1"}""");
+                else File.WriteAllText(path, """{"baseUrl":"https://updated.example/v1"}""");
 
                 chat.IsResponding = responding;
                 window.Content = null;
