@@ -1139,6 +1139,7 @@
     "Str.Tool.Watches.Title": "Jarraipenak",
     "Str.Tool.CallStack.Title": "Dei-pila",
     "Str.Tool.ObjectBrowser.Title": "Objektu-arakatzailea",
+    "Str.StatusBar.NotCopied": "Ez da kopiatu: baliteke beste programa bat arbela erabiltzen aritzea. Saiatu berriro.",
     "Str.StatusBar.LineColumn": "Ler. {0}, Zut. {1}",
     "Str.StatusBar.Insert": "TXER",
     "Str.StatusBar.SaveOutside.NotSaved": "Ez dira gorde, proiektuaren karpetatik kanpo daudelako: {0}",

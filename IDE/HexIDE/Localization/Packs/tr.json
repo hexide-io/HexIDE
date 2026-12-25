@@ -933,6 +933,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Klasör bu bilgisayarın kendi sürücülerinde olmalıdır. Ağ klasörü reddedilir, çünkü onu denetlemek bile adını verdiği bilgisayarla bağlantı kurar.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} bu bilgisayarın kendi sürücülerinde değil, bu yüzden kullanılamaz.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Yazdırılan belgeler için klasör",
+    "Str.StatusBar.NotCopied": "Kopyalanmadı: başka bir program panoyu kullanıyor olabilir. Yeniden deneyin.",
     "Str.StatusBar.FileReloaded": "{0} yeniden yüklendi",
     "Str.StatusBar.KeyBindingRetired": "{0} kaldırıldı → {1}",
     "Str.PrintedDocuments.Heading": "PDF olarak kaydedilen çıktılar",

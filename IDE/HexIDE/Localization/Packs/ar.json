@@ -1006,6 +1006,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "يجب أن يكون المجلد على محركات أقراص هذا الكمبيوتر. يُرفض مجلد الشبكة، لأن مجرد التحقق منه يتصل بالكمبيوتر الذي يسميه.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ليس على محركات أقراص هذا الكمبيوتر، لذا لا يمكن استخدامه.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "مجلد المستندات المطبوعة",
+    "Str.StatusBar.NotCopied": "لم يتم النسخ: قد يكون برنامج آخر يستخدم الحافظة. حاول مرة أخرى.",
     "Str.StatusBar.FileReloaded": "تمت إعادة تحميل {0}",
     "Str.StatusBar.KeyBindingRetired": "أُلغي الاختصار {0}. استخدم {1}.",
     "Str.PrintedDocuments.Heading": "المطبوعات المحفوظة بتنسيق PDF",

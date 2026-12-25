@@ -1,8 +1,32 @@
 # Attaching a language server
 
 HexIDE ships a language server for VB6 and will talk to others you attach yourself. Servers are
-configuration, not code: you add one in Tools → Language & Debug Servers or by writing a file, and the bundled VB6 server is an ordinary entry in
+configuration, not code: you add one in **Tools → Language Servers…**, which opens the Language & Debug Servers window, or
+by writing a file. The bundled VB6 server is an ordinary entry in
 that file's defaults rather than a special case beside it — so you can replace it, or switch it off.
+
+## Adding one, in short
+
+1. Open **Tools → Language Servers…** and press **Add**.
+2. Fill in these boxes. `extensions` and `arguments` are marked JSON, so they need the quotes and brackets shown here:
+
+   | Box | For example |
+   |---|---|
+   | `id` | `markdown` |
+   | `extensions` | `[".md"]` |
+   | `languageId` | `markdown` |
+   | `transport` | `stdio` |
+   | `command` | `C:/tools/some-markdown-server.exe` |
+   | `arguments` | `"server"` |
+
+3. Press **Save**, then **Test** beside the new entry. It says what the server answered, or where it stopped.
+4. **Start HexIDE again.** Until then, files of that type open without the server.
+
+**If a file gets no help from its server,** open the same window and scroll down to the server's own box. It says how far
+the server got, why it stopped, and what it printed. A mistake in the file itself is listed at the bottom of the window,
+under *Configuration problems*, and none of your entries show until it's mended.
+
+**To remove a server,** delete its entry from the file described next.
 
 ## Where the file lives
 
@@ -43,7 +67,7 @@ Restart does not reload `lsp-servers.json`; connection edits still take effect w
 
 ## Editing in the window
 
-Tools → Language & Debug Servers offers **Add** and **Edit** for user entries, and **Customize** for
+Tools → Language Servers… offers **Add** and **Edit** for user entries, and **Customize** for
 bundled entries. The same form covers the entry fields below, including capture limits, workspace-file
 and project-import declarations. Field names use the JSON spelling so they match this reference.
 Fields marked JSON accept JSON values (including `null`); other fields accept plain text. Clearing a

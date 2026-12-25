@@ -933,6 +933,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Папка должна находиться на дисках этого компьютера. Сетевая папка отклоняется, потому что даже её проверка связывается с компьютером, который она называет.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} не находится на дисках этого компьютера, поэтому её нельзя использовать.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Папка для печатных документов",
+    "Str.StatusBar.NotCopied": "Не скопировано: возможно, буфер обмена использует другая программа. Повторите попытку.",
     "Str.StatusBar.FileReloaded": "Перезагружен {0}",
     "Str.StatusBar.KeyBindingRetired": "{0} отменено → {1}",
     "Str.PrintedDocuments.Heading": "Печатные версии, сохранённые в PDF",

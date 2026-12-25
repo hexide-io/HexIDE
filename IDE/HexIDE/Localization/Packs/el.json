@@ -938,6 +938,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Ο φάκελος πρέπει να βρίσκεται στις μονάδες δίσκου αυτού του υπολογιστή. Ένας φάκελος δικτύου απορρίπτεται, επειδή ακόμη και ο έλεγχός του επικοινωνεί με τον υπολογιστή που κατονομάζει.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "Ο {0} δεν βρίσκεται στις μονάδες δίσκου αυτού του υπολογιστή, επομένως δεν μπορεί να χρησιμοποιηθεί.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Φάκελος για εκτυπωμένα έγγραφα",
+    "Str.StatusBar.NotCopied": "Δεν αντιγράφηκε: ίσως κάποιο άλλο πρόγραμμα χρησιμοποιεί το Πρόχειρο. Δοκιμάστε ξανά.",
     "Str.StatusBar.FileReloaded": "Έγινε επαναφόρτωση του {0}",
     "Str.StatusBar.KeyBindingRetired": "{0} καταργήθηκε → {1}",
     "Str.PrintedDocuments.Heading": "Εκτυπώσεις αποθηκευμένες ως PDF",

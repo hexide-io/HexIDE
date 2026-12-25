@@ -1006,6 +1006,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Le dossier doit se trouver sur un lecteur de cet ordinateur. Un dossier réseau est refusé, car le simple fait de le vérifier contacte l’ordinateur qu’il désigne.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ne se trouve sur aucun lecteur de cet ordinateur ; il ne peut donc pas être utilisé.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Dossier des documents imprimés",
+    "Str.StatusBar.NotCopied": "Non copié : un autre programme utilise peut-être le Presse-papiers. Réessayez.",
     "Str.StatusBar.FileReloaded": "{0} rechargé",
     "Str.StatusBar.KeyBindingRetired": "{0} supprimé → {1}",
     "Str.PrintedDocuments.Heading": "Impressions enregistrées au format PDF",

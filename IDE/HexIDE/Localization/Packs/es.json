@@ -1006,6 +1006,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "La carpeta debe estar en una unidad de este equipo. Se rechaza una carpeta de red, porque solo comprobarla ya contacta con el equipo que nombra.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} no está en ninguna unidad de este equipo, así que no se puede usar.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Carpeta para los documentos impresos",
+    "Str.StatusBar.NotCopied": "No se ha copiado: es posible que otro programa esté usando el portapapeles. Inténtelo de nuevo.",
     "Str.StatusBar.FileReloaded": "{0} recargado",
     "Str.StatusBar.KeyBindingRetired": "El atajo {0} se retiró. Use {1}.",
     "Str.PrintedDocuments.Heading": "Impresiones guardadas como PDF",

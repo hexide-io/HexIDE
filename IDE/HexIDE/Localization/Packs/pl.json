@@ -972,6 +972,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Folder musi znajdować się na dysku tego komputera. Folder sieciowy jest odrzucany, ponieważ już samo jego sprawdzenie łączy się z komputerem, który wskazuje.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} nie znajduje się na dysku tego komputera, więc nie można go użyć.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Folder na wydrukowane dokumenty",
+    "Str.StatusBar.NotCopied": "Nie skopiowano: być może inny program używa schowka. Spróbuj ponownie.",
     "Str.StatusBar.FileReloaded": "Wczytano ponownie {0}",
     "Str.StatusBar.KeyBindingRetired": "Skrót {0} wycofano. Użyj {1}.",
     "Str.PrintedDocuments.Heading": "Wydruki zapisane jako PDF",

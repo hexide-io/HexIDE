@@ -972,6 +972,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Folder harus berada di drive komputer ini sendiri. Folder jaringan ditolak, karena memeriksanya saja sudah menghubungi komputer yang disebutnya.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} tidak berada di drive komputer ini sendiri, jadi tidak dapat digunakan.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Folder untuk dokumen yang dicetak",
+    "Str.StatusBar.NotCopied": "Tidak disalin: program lain mungkin sedang menggunakan papan klip. Coba lagi.",
     "Str.StatusBar.FileReloaded": "{0} dimuat ulang",
     "Str.StatusBar.KeyBindingRetired": "{0} dihapus → {1}",
     "Str.PrintedDocuments.Heading": "Cetakan yang disimpan sebagai PDF",

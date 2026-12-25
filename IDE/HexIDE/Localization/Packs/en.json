@@ -1173,6 +1173,7 @@
     "Str.Tool.Watches.Title": "Watches",
     "Str.Tool.CallStack.Title": "Call Stack",
     "Str.Tool.ObjectBrowser.Title": "Object Browser",
+    "Str.StatusBar.NotCopied": "Not copied: another program may be using the clipboard. Try again.",
     "Str.StatusBar.LineColumn": "Ln {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Not saved, as they're outside the project's folder: {0}",

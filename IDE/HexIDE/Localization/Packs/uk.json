@@ -968,6 +968,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Папка має бути на дисках цього комп’ютера. Мережеву папку відхилено, бо навіть її перевірка зв’язується з комп’ютером, який вона називає.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} не на дисках цього комп’ютера, тому її не можна використати.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Папка для надрукованих документів",
+    "Str.StatusBar.NotCopied": "Не скопійовано: можливо, буфер обміну використовує інша програма. Спробуйте ще раз.",
     "Str.StatusBar.FileReloaded": "Перезавантажено {0}",
     "Str.StatusBar.KeyBindingRetired": "{0} скасовано. Див. {1}.",
     "Str.PrintedDocuments.Heading": "Друковані версії, збережені як PDF",
