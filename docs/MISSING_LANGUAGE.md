@@ -983,7 +983,7 @@ missing.
 | `App.LegalTrademarks` | Supported | Read via VbApp.TryGetProperty. Measured: App.Comments returned the empty string cleanly (probe printed "[]"). | VbApp.cs |
 | `App.Major` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
 | `App.Minor` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
-| `App.Path` | Supported | Read via VbApp.TryGetProperty; the folder containing the .vbp, no trailing separator. | VbApp.cs |
+| `App.Path` | Supported | Read via VbApp.TryGetProperty; the folder containing the .vbp, or in a made program the folder the program is in (#8525), no trailing separator. | VbApp.cs |
 | `App.PrevInstance` | Supported | Read via VbApp.TryGetProperty; hardwired to False. | VbApp.cs |
 | `App.Revision` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
 | `App.Title` | Supported | **#2413:** `Title=` without quotes, otherwise the saved .vbp filename without extension (measured under F5 and compiled p-code); the unmeasured unsaved case retains the project Name fallback. Read at VbApp.cs and WRITTEN at VbApp.cs. Also fills an omitted MsgBox/InputBox caption via TitleOrNull (VbApp.cs). | VbApp.cs |
