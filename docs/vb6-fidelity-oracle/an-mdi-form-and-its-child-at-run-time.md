@@ -635,3 +635,25 @@ Built alone, `Form1.Move`, `Form1.Move , 900` and `Form1.Move Width:=3000` are t
 **Null in `Move`:** as a second, third or fourth argument it's error 13, early-bound and through an Object, shown and minimized. As the first it's 94 early-bound, and 13 through an Object.
 
 **Measured, but no rule I'd defend:** each child was shown, hidden and unloaded before the next, and the six opened at 0, 780, 1560, 0, 780 and 1560, two steps of the usual 390 apart.
+
+## A child's later `Resize`, and an unload beside a minimized child (2026-12-25, #7744, `/make`, native and p-code, SP6)
+
+**The questions.** The section above has `Hide` in the `Resize` of a child's first `Show`. What of a later `Resize`, and `Visible = True` in the `Resize` of a child that is hidden? And who becomes active when the last visible child is unloaded, not hidden, beside a
+minimized one?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row, from `Sub Main`, with two `DoEvents` after each statement. `Form1` and `Form2` are
+children of one MDI form, with no controls. Native and p-code logged the same lines.
+
+| Steps | What ran |
+|---|---|
+| `Form1` active beside `Form2`; `Form1.Width = 2500`, with `Me.Hide` or `Me.Visible = False` in its `Resize` | **`Form1` is hidden, for good.** `Form1` LostFocus, Deactivate; `Form2` Activate, GotFocus |
+| `Form1` hidden beside `Form2`; `Form1.Width = 2500`, with `Me.Visible = True` in its `Resize` | a second `Form1` Resize inside the assignment. Then `Form2` LostFocus, Deactivate; `Form1` Activate, GotFocus. `Form1` ends visible and active |
+| `Form1` minimized, `Form2` active; `Unload Form2` | `Form2` Unload; **`Form1` Activate, and no GotFocus.** `ActiveForm` is `Form1` |
+| then `Form1.WindowState = 0` | `Form1` Resize, GotFocus |
+| `Form1` minimized first, then `Form2`; `Form3` active; `Unload Form3` | `Form3` Unload; **`Form1`** Activate |
+
+- **A later `Resize` isn't like the first `Show`'s.** There the child ended visible. Here the hide holds. (discriminating: the first row beside the section above's third)
+- **Unloading the last visible child goes as hiding it does:** the child minimized first is activated, and has no GotFocus until it's restored. The unloaded one had no Deactivate.
+
+**Not measured:** the same with `Form_Resize` run by the person dragging an edge; a maximized child.
