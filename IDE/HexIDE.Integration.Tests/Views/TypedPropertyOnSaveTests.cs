@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HexIDE.Controls;
 using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
@@ -323,6 +327,94 @@ public sealed class TypedPropertyOnSaveTests : IDisposable
         editor.Text.Should().Be("495", "as after Enter");
         await Leave(route);
         Boxes().Should().Equal(Invalid);
+    }
+
+    /// <summary>What becomes of a change from outside to the form's file, with the windows as they are (#8548).</summary>
+    private ReloadDecision OutsideChange() =>
+        new DirtyDetector(new FileBaselineStore(), service, () => FileWatcherService.EditUnderWay([window!]))
+            .Classify(new WatchedFileTarget(FormPath, Form, null, null, designer));
+
+    // The row hands its text over on Ctrl+S and keeps the keyboard, so the form is saved, and only what is typed after that
+    // could be lost to a reload.
+    [AvaloniaFact]
+    public async Task An_outside_change_is_taken_after_a_save_from_a_row_and_asked_about_once_typing_goes_on()
+    {
+        await Open();
+        var editor = Type("Caption", "Zw");
+        OutsideChange().Should().Be(ReloadDecision.CleanReload, "nothing can be undone yet, which is #8579");
+
+        await service.SaveForm(Form, saveAs: false);
+        Dispatcher.UIThread.RunJobs();
+        editor.IsFocused.Should().BeTrue();
+        designer!.CanUndo.Should().BeTrue();
+        OutsideChange().Should().Be(ReloadDecision.CleanReload, "the save took what was typed");
+
+        window!.KeyTextInput("ei");
+        OutsideChange().Should().Be(ReloadDecision.Conflict, "neither the form nor the undo list has it yet");
+    }
+
+    // An Undo puts the old value into the row while it has the keyboard. Nobody typed that.
+    [AvaloniaFact]
+    public async Task An_outside_change_is_taken_after_enter_undo_and_a_save()
+    {
+        await Open();
+        Type("Caption", "Zwei");
+        window!.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Type("Caption", "Drei");
+        window!.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        var editor = Editor("Caption");
+        editor.IsFocused.Should().BeTrue();
+        designer!.UndoStack.Undo();
+        Dispatcher.UIThread.RunJobs();
+        editor.Text.Should().Be("Zwei");
+        OutsideChange().Should().Be(ReloadDecision.Conflict, "the form isn't saved");
+
+        await service.SaveForm(Form, saveAs: false);
+
+        designer.CanUndo.Should().BeTrue();
+        OutsideChange().Should().Be(ReloadDecision.CleanReload);
+    }
+
+    /// <summary>
+    /// A colour's box, and a list's in its flyout, hold text where the property holds a value of its own type. So the text
+    /// isn't compared, and the question stays while one of them has the keyboard.
+    /// </summary>
+    /// <remarks>No property HexIDE ships is a list, so the row is built here, from the template a list's row would have.</remarks>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_outside_change_is_asked_about_while_a_colours_or_a_lists_box_has_the_keyboard(bool list)
+    {
+        await Open();
+        Type("Caption", "Zwei");
+        await service.SaveForm(Form, saveAs: false);
+        designer!.CanUndo.Should().BeTrue();
+        OutsideChange().Should().Be(ReloadDecision.CleanReload, "everything is saved");
+
+        FlyoutBase? flyout = null;
+        if (list)
+        {
+            var row = new PropertyBox
+            {
+                PropertyClass = new PropertyClass<List<string>?>("Lines", "", PropertyCategory.Misc),
+                Object = new List<string> { "One" },
+            };
+            window!.Content = row;
+            window.UpdateLayout();
+            OutsideChange().Should().Be(ReloadDecision.CleanReload);
+            var button = row.GetVisualDescendants().OfType<Button>().Single();
+            flyout = button.Flyout!;
+            flyout.ShowAt(button);
+            Dispatcher.UIThread.RunJobs();
+            ((TextBox)((Flyout)flyout).Content!).Focus().Should().BeTrue();
+            window.KeyTextInput("Two");
+            ((List<string>)row.Object!).Should().Equal(["One"], "the row takes it when the flyout closes");
+        }
+        else
+            Type("BackColor", "&H0000FF00&");
+
+        OutsideChange().Should().Be(ReloadDecision.Conflict);
+        flyout?.Hide();
     }
 
     [AvaloniaFact]

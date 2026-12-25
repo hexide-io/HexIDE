@@ -64,7 +64,8 @@ public sealed record WatchedFileTarget(
 /// hashed against a buffer — is compared render-to-render via <see cref="IProjectService"/>.
 /// All view access happens on the UI thread (the watcher dispatches there before calling this).
 /// </summary>
-public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectService projectService)
+/// <param name="editUnderWay">Whether an edit can be half done anywhere in the IDE, so no comparison would show it.</param>
+public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectService projectService, Func<bool>? editUnderWay = null)
 {
 
     public ReloadDecision Classify(WatchedFileTarget t)
@@ -80,9 +81,9 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
     {
         var module = t.Module!;
 
-        // A UserControl/PropertyPage can be open in the visual designer (binding the module's FormPart);
-        // its undo stack signals unsaved layout edits, mirroring the form case.
-        var designerDirty = t.Designer is { CanUndo: true };
+        // A UserControl/PropertyPage can be open in the visual designer (binding the module's FormPart),
+        // mirroring the form case.
+        var designerDirty = LayoutAheadOfModel(t.Designer);
 
         // Open views can hold edits not yet copied into the model. Even when they agree, the model
         // must still be checked against its saved baseline below: applying a buffer is not a save (#2862).
@@ -130,16 +131,33 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
         // (round-trip is not byte-identical), nor to the editor buffer: that holds the whole file since #273,
         // but its header is the designer text as last read, saved or committed, which says nothing about layout
         // still in the designer. Use the buffer's code section vs the model code for code dirtiness and the
-        // designer undo stack for layout dirtiness — both only meaningful while the file is open.
+        // designer's list of controls vs the model's for layout dirtiness — both only meaningful while the file is open.
         //
         // Also ask the save prompt's render-vs-render question, even with open views: a buffer
         // applied to the model can agree with it while both still contain unsaved code (#2862).
         // BufferBody rather than the raw buffer -- see the note in ClassifyModule.
         var codeDirty = t.CodeEditor is not null
             && !string.Equals(t.CodeEditor.BufferBody, t.Form!.Code, StringComparison.Ordinal);
-        var designerDirty = t.Designer is { CanUndo: true };
+        var designerDirty = LayoutAheadOfModel(t.Designer);
         return (codeDirty || designerDirty || projectService.HasUnsavedChanges(t.Form!))
             ? ReloadDecision.Conflict
             : ReloadDecision.CleanReload;
     }
+
+    /// <summary>Whether a designer holds layout that comparing the model with its last save can miss.</summary>
+    /// <remarks>
+    /// <b>Being able to undo is not it:</b> a save keeps the undo list, so a form edited and then saved can undo with
+    /// nothing unsaved, and was reported as having unsaved changes (#8548). A property is in the model as soon as it's
+    /// set, so only the list of controls can be ahead of it. With <see cref="IProjectService.HasUnsavedChanges(FormDefinition)"/>
+    /// this is what the designer's own tab shows as modified.
+    /// <para>
+    /// <b>Where that can miss an edit, being able to undo still counts,</b> so none is dropped without a question: while one
+    /// is under way, a drag that hasn't moved anything yet included, and for a form an add-in writes, whose writer can refuse
+    /// to render it. The project service then repeats the last answer it had.
+    /// </para>
+    /// </remarks>
+    private bool LayoutAheadOfModel(FormEditViewModel? designer) => designer is not null
+        && (designer.HasComponentsNotInModel
+            || (designer.CanUndo && (designer.IsDragging || designer.FormDefinition?.Owner.FormFormat is not null
+                || editUnderWay?.Invoke() == true)));
 }
