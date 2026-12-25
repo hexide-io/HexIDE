@@ -4054,6 +4054,26 @@ its numeric or String result. An object, array or Type result SHALL raise the no
 [Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
 [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
+### Requirement: A lock clause in Open SHALL hold against other programs
+On Windows an `Open` SHALL deny other programs reading, writing or both as its lock clause says, and SHALL leave them both where it has
+none or `Shared`, in all five modes. It SHALL raise 70 while another program already does what the clause denies, or doesn't share what
+the file is opened for. All of it was measured ([#8723](https://github.com/hexide-io/HexIDE/issues/8723)). Elsewhere a lock is advisory:
+it holds between programs that ask for one, HexIDE's own among them.
+
+#### Scenario: Two programs append to one log
+- **WHEN** another program has `log.txt` open to write and shares reading and writing
+- **THEN** `Open "log.txt" For Append As #1` opens it
+
+#### Scenario: A file kept for one program
+- **WHEN** a program has run `Open "book.dat" For Binary Lock Read Write As #1`
+- **THEN** another program's attempt to read `book.dat` fails
+- **AND** a second HexIDE program's `Open` of it raises 70
+
+#### Scenario: A program that shares only reading
+- **WHEN** another program reads a file and shares only reading
+- **THEN** `Open` for Binary without an `Access` clause opens it to read
+- **AND** `Open` for Output or Append raises 70
+
 ### Requirement: File locks within a program
 
 The interpreter SHALL implement Lock and Unlock for a whole file, a single record, an inclusive
