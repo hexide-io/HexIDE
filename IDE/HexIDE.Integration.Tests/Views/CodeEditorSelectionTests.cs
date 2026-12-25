@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
@@ -71,10 +72,11 @@ public class CodeEditorSelectionTests : IDisposable
             localization);
     }
 
-    private static ModuleDefinition AModule(string code = "Sub Main()\r\nEnd Sub\r\n", ProjectDefinition? project = null, string name = "Module1")
+    private static ModuleDefinition AModule(string code = "Sub Main()\r\nEnd Sub\r\n", ProjectDefinition? project = null, string name = "Module1",
+        ModuleKind kind = ModuleKind.StandardModule)
     {
         project ??= new ProjectDefinition(VBProjectType.EXE, "P");
-        var module = new ModuleDefinition(project, name, ModuleKind.StandardModule);
+        var module = new ModuleDefinition(project, name, kind);
         module.UpdateCode(code);
         project.AddModule(module);
         return module;
@@ -247,33 +249,71 @@ public class CodeEditorSelectionTests : IDisposable
     }
 
     // The file is reloaded, or a Replace All runs over the project, while its tab is hidden. Showing the tab again ended HexIDE (#8746).
-    [AvaloniaTheory]
-    [InlineData(false, false, false)]
-    [InlineData(false, true, false)]
-    [InlineData(true, false, false)]
-    [InlineData(true, true, false)]
-    [InlineData(false, false, true)]
-    [InlineData(true, false, true)]
-    public async System.Threading.Tasks.Task ASelectionThatNoLongerFitsIsDroppedWhenItsTabIsShownAgain(bool replaceAll, bool sameView, bool split)
+    // One letter selected near the end is enough, and how most people would meet it.
+    public static TheoryData<string, ModuleKind, bool, bool, string> HiddenSelections()
     {
-        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\nEnd Sub\r\n"));
+        var rows = new TheoryData<string, ModuleKind, bool, bool, string>();
+        foreach (var selected in new[] { "last letter", "everything", "last four lines", "box" })
+            foreach (var kind in new[] { ModuleKind.StandardModule, ModuleKind.ClassModule })
+                foreach (var sameView in new[] { false, true })
+                    foreach (var pane in new[] { "", "upper", "lower" })
+                        rows.Add(selected, kind, sameView, kind == ModuleKind.ClassModule, pane);
+        return rows;
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(HiddenSelections))]
+    public async System.Threading.Tasks.Task ASelectionThatNoLongerFitsIsDroppedWhenItsTabIsShownAgain(
+        string selected, ModuleKind kind, bool sameView, bool replaceAll, string pane)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\n    needle = 1\r\nEnd Sub\r\n", kind: kind));
         var view = Show(vm);
-        if (split) view.ToggleSplit();
-        var editor = view.FindControl<TextEditor>("TextEditor")!;
+        if (pane != "") view.ToggleSplit();
+        Dispatcher.UIThread.RunJobs();
+        TextEditor Pane(CodeEditorView shown) => pane == "lower"
+            ? shown.GetVisualDescendants().OfType<CodeEditorView>().Single().FindControl<TextEditor>("TextEditor")!
+            : shown.FindControl<TextEditor>("TextEditor")!;
+        var editor = Pane(view);
         editor.TextArea.Focus();
-        editor.SelectAll();
-        vm.SelectionLength.Should().Be(vm.Document.TextLength);
+        var end = editor.Document.TextLength;
+        var fourUp = editor.Document.GetLineByNumber(editor.Document.LineCount - 4);
+        if (selected == "box")
+            editor.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(editor.TextArea,
+                new AvaloniaEdit.TextViewPosition(fourUp.LineNumber, 1), new AvaloniaEdit.TextViewPosition(fourUp.LineNumber + 3, 5));
+        else if (selected == "last letter") editor.Select(end - 1, 1);
+        else if (selected == "everything") editor.SelectAll();
+        else editor.Select(fourUp.Offset, end - fourUp.Offset);
+        vm.SelectionLength.Should().Be(editor.SelectionLength).And.BeGreaterThan(0);
 
         await Hide(vm, replaceAll);
         var text = vm.Document.Text;
-        editor = ShowAgain(vm, sameView ? view : null);
+        view = ShowAgain(vm, sameView ? view : null);
+        editor = Pane(view);
 
-        editor.SelectionLength.Should().Be(0);
         vm.SelectionLength.Should().Be(0, "Replace, Print and Format Selection go by it");
         vm.SelectionStart.Should().BeInRange(0, text.Length);
+        editor.TextArea.Focus();
+        editor.SelectionLength.Should().Be(0);
         editor.CaretOffset = text.IndexOf("End Sub", StringComparison.Ordinal);
         editor.TextArea.PerformTextInput("x");
         vm.Document.Text.Should().Be(text.Replace("End Sub", "xEnd Sub"), "the key replaces nothing");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabShownAgainWithNothingLeftButItsHeaderSelectsNothing(bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule());
+        var view = Show(vm);
+        view.FindControl<TextEditor>("TextEditor")!.SelectAll();
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        vm.ReloadFrom(vm.Document.Text[..vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal)], "");
+
+        ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!.SelectionLength.Should().Be(0);
+        vm.SelectionLength.Should().Be(0);
     }
 
     [AvaloniaTheory]
@@ -289,7 +329,7 @@ public class CodeEditorSelectionTests : IDisposable
         view.FindControl<TextEditor>("TextEditor")!.Select(start, 4);
 
         await Hide(vm, replaceAll);
-        var editor = ShowAgain(vm, sameView ? view : null);
+        var editor = ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!;
 
         editor.SelectedText.Should().Be("Main");
         (vm.SelectionStart, vm.SelectionLength).Should().Be((start, 4));
@@ -324,12 +364,12 @@ public class CodeEditorSelectionTests : IDisposable
         vm.Document.TextLength.Should().BeLessThan(before);
     }
 
-    private TextEditor ShowAgain(CodeEditorViewModel vm, CodeEditorView? view)
+    private CodeEditorView ShowAgain(CodeEditorViewModel vm, CodeEditorView? view)
     {
         view ??= new CodeEditorView { DataContext = vm };
         _windows.Single().Content = view;
         Dispatcher.UIThread.RunJobs();
-        return view.FindControl<TextEditor>("TextEditor")!;
+        return view;
     }
 
     [AvaloniaFact]
