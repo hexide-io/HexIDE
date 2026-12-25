@@ -146,6 +146,42 @@ public partial class ProjectService
     /// <inheritdoc/>
     public bool RecoveredMatches(ModuleDefinition module, UnsavedFile content) => RendersAs(() => RenderModule(module, content.FileName), content);
 
+    // Each document the opening itself changed: a hash of what it rendered as then, and the baseline its file had. A save moves the
+    // baseline on, and from then on what differs from the file is somebody's work, whatever it looks like.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Tuple<string, string?>> changedByOpening = new();
+
+    /// <inheritdoc/>
+    public bool HasUnsavedWork(FormDefinition form) =>
+        HasUnsavedChanges(form) && !IsAsOpened(form, form.AbsolutePath, path => RenderForm(form, path));
+
+    /// <inheritdoc/>
+    public bool HasUnsavedWork(ModuleDefinition module) =>
+        HasUnsavedChanges(module) && !IsAsOpened(module, module.AbsolutePath, path => RenderModule(module, path));
+
+    private void RememberAsOpened(object document, string? path, Func<string, RenderedFile> render)
+    {
+        if (path is not null && HashOf(path, render) is { } hash)
+            changedByOpening.AddOrUpdate(document, Tuple.Create(hash, renderBaselines.GetValueOrDefault(path)));
+    }
+
+    private bool IsAsOpened(object document, string? path, Func<string, RenderedFile> render) =>
+        path is not null && changedByOpening.TryGetValue(document, out var opened)
+        && opened.Item2 == renderBaselines.GetValueOrDefault(path) && opened.Item1 == HashOf(path, render);
+
+    // Nothing when it can't be rendered: then it can't be said to be as it was.
+    private static string? HashOf(string path, Func<string, RenderedFile> render)
+    {
+        try
+        {
+            var rendered = render(path);
+            return FileHasher.Hash(rendered.Text) + FileHasher.Hash(rendered.Companion ?? []);
+        }
+        catch (RenderRefusal)
+        {
+            return null;
+        }
+    }
+
     // An add-in's format that can't render the document can't say it matches, so the copy is offered.
     private static bool RendersAs(Func<RenderedFile> render, UnsavedFile content)
     {

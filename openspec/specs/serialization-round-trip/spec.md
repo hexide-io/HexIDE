@@ -1756,7 +1756,8 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 A save SHALL ask, with the dialog a project file gets, before it writes an edited form or module whose file or companion holds other
 bytes than HexIDE last read or wrote (#8538). It SHALL ask once for all of a save's files. It SHALL NOT ask where it doesn't know what
 it last read, where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
-left as it is on disk.
+left as it is on disk. Keep My Changes SHALL hold for the bytes the file held when it was asked about: that save SHALL NOT ask about
+them again, and SHALL ask where the file holds others by the time it's written.
 
 #### Scenario: Save during a run
 
@@ -1764,6 +1765,18 @@ left as it is on disk.
 - **WHEN** the user saves it
 - **THEN** the dialog offers Reload, Keep My Changes and Cancel before anything is written
 - **AND** Keep My Changes writes the edit
+
+#### Scenario: A second change before the write
+
+- **GIVEN** a save that was answered with Keep My Changes, and then asks something else
+- **WHEN** the file changes again while that question is open
+- **THEN** the save asks about the file again before it writes it
+
+#### Scenario: Names that differ only in case
+
+- **GIVEN** a project on Linux with the edited modules `Werte.bas` and `werte.bas`
+- **WHEN** the user saves it and answers each question with Keep My Changes
+- **THEN** neither file is asked about twice, and each gets its own text
 
 #### Scenario: Cancel
 

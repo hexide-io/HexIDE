@@ -990,18 +990,21 @@ public partial class ProjectService : IProjectService
         var notices = new List<string>();
         var writer = RegionWriterOf(project);
         foreach (var form in project.Forms)
-            Reconcile(form.Name, form.Code, form.UpdateCode, form.AbsolutePath);
+            if (Reconcile(form.Name, form.Code, form.UpdateCode, form.AbsolutePath))
+                RememberAsOpened(form, form.AbsolutePath, path => RenderForm(form, path));
         foreach (var module in project.Modules)
             if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage && module.FormPart is not null)
-                Reconcile(module.Name, module.Code, module.UpdateCode, module.AbsolutePath);
+                if (Reconcile(module.Name, module.Code, module.UpdateCode, module.AbsolutePath))
+                    RememberAsOpened(module, module.AbsolutePath, path => RenderModule(module, path));
         return notices;
 
-        void Reconcile(string name, string code, Action<string> update, string? path)
+        bool Reconcile(string name, string code, Action<string> update, string? path)
         {
             if (name.Length == 0 || writer?.NameRewrite(code, 0, name) is not { } change)
-                return;
+                return false;
             update(TextChanges.Apply(code, [change]));
             notices.Add(string.Format(localization.GetString("Str.Dialog.ConflictingNames"), path ?? name, name));
+            return true;
         }
     }
 
@@ -1361,8 +1364,9 @@ public partial class ProjectService : IProjectService
         if (leaveUnchangedMembers)
             destinations.RemoveAll(CanLeaveUnchangedMember);
         // After those are left, so a save reads from disk only the files it's about to write.
+        var kept = new Dictionary<string, string>(StringComparer.Ordinal);
         if (announceSave)
-            await ResolveChangedMembers(destinations, interactive);
+            await ResolveChangedMembers(destinations, interactive, kept);
         // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
         // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
         // developer's file, so it is neither asked about nor held back.
@@ -1372,6 +1376,9 @@ public partial class ProjectService : IProjectService
             destinations.RemoveAll(destination => DeclinedOutside(destination.Document));
         }
         await ResolveSharedSaves(destinations, interactive);
+        // Once more, since a file can have changed while one of those questions was open. Where none has, this awaits nothing.
+        if (announceSave)
+            await ResolveChangedMembers(destinations, interactive, kept);
 
         // A reload during a question can also leave a member clean at its original path.
         if (leaveUnchangedMembers)

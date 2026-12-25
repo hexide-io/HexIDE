@@ -4,26 +4,39 @@ HexIDE runs a project's code with your own rights. A program can read, change an
 programs, and HexIDE has none of the macro security Office puts in front of a workbook's code. So HexIDE asks before
 it runs code that came from outside your computer (#1121).
 
+**In short:**
+
+- **Opening a project never runs its code.** So if you're unsure, answer **No**, read the code, and press F5 again when you've
+  decided.
+- **Answer Yes only if you trust where the project came from.** Its code can then do anything you can do.
+- **HexIDE goes by the mark** that Windows and macOS put on a file when a browser or a mail program saves it. **Linux puts no such
+  mark on files,** so HexIDE can't tell a downloaded file from your own there, and doesn't ask.
+
+The rest of this page says exactly when HexIDE asks, how long an answer holds, and what isn't covered. "A session" is the time
+from HexIDE's start until you close it.
+
 ## What HexIDE does
 
 - **Opening a project never runs its code.** No `Form_Load`, no `Sub Main`, no `UserControl_Initialize`, and nothing
   like Office's `Workbook_Open` or `AutoOpen`. Showing a form in the designer doesn't run it either.
 - **The first run asks.** When any file of a project's code came from outside this computer, HexIDE asks before the
-  first run in a session. The question names each such file and where it came from. **No** is the default button.
+  first run in a session. The question names each such file and says what HexIDE goes by, such as "marked as downloaded". **No** is
+  the default button.
 - **The question fits the screen, however many files it names** (#7962). It says what a Yes does and how many files it
   covers, and then lists every one of them. A long list scrolls, with the mouse or with Page Up, Page Down, Home and End,
   and the buttons stay in view.
 - **Every way of running the code asks:** F5, F8, Run To Cursor, Start With Full Compile, Restart, an add-in's launch,
-  and Run with VB6. Starting an external debug session asks too. A launch file names the program it starts, and that
+  and starting it with the VB6 compiler. Starting an external debug session, with another debugger, asks too. A launch file
+  names the program it starts, and that
   program usually runs your loaded project's code, so the question covers the launch file you pick, when it's marked
   as downloaded, and the loaded projects' files from outside this computer, in one question (#6987). It also covers the
   command the launch file starts, when you haven't agreed to it (#1209): see [external debug sessions](debug-launch.md).
 - **A Make asks when its build may run the code,** as VB6's compiler may. It asks whether to build, not whether to run,
   and says that a Yes also lets the code run for the rest of the session (#7413).
 - **Files HexIDE doesn't open are asked about too, before anything that does open them** (#7964). A project's file can
-  name a designer, a UserDocument, a resource file, or a member HexIDE couldn't load. HexIDE's own F5 runs no code from those,
-  so it doesn't ask about them. VB6 compiles them, and an external debugger or a language server can read them, so Make with
-  VB6, Start with VB6, an external debug session and a language server wait on them as on any other file. One that names
+  name a designer file (`.dsr`), a UserDocument, a resource file, or a member HexIDE couldn't load. HexIDE's own F5 runs no code
+  from those, so F5 alone doesn't ask about them. VB6 compiles them, and an external debugger or a language server can read them, so
+  making or starting with VB6, an external debug session and a language server wait on them as on any other file. One that names
   another computer is listed as not opened, and nothing contacts that computer to find out. HexIDE does read a resource
   file's text and pictures, when the project runs or a form is previewed, but not when the file is off this computer and the
   project's own share.
@@ -37,11 +50,11 @@ it runs code that came from outside your computer (#1121).
   so when it will. It leaves a file that another program changed after HexIDE read it, an Office document, a debug
   launch file, and a file HexIDE doesn't open, such as a designer: the Yes wasn't about what's in them now, or the mark is
   someone else's gate, or HexIDE has no copy to compare. So a designer's mark is asked about again in the next session,
-  until you unblock the file yourself.
+  until you unblock the file yourself: on Windows, tick **Unblock** in the file's Properties in Explorer.
 - **A No starts nothing,** leaves every mark, and the next start asks again.
 - **Nothing else about code is remembered between sessions.** There's no "don't ask again" beyond the Yes kept in the
   file. The command a launch file starts is another matter, and a Yes to that is kept.
-- **`HexIDE.Standalone` refuses a project's sources from outside this computer** (#7015), whether it's given the
+- **`HexIDE.Standalone`, the program that runs a project without the IDE, refuses sources from outside this computer** (#7015), whether it's given the
   project to run in a window or with `--headless`. It can't ask, so it names the files and runs nothing unless it's also
   given `--allow-downloaded`. A project packed as a `.dll` is asked about by that file's own mark, before it's unpacked
   (#7951). A program made with File > Make is the runner under the program's own name, running its
@@ -77,7 +90,8 @@ before they:
 - **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
   program and for starting it;
 - **give VB6's compiler or linker switches that HexIDE doesn't know.** A VB6 project file can hold some, on `LinkSwitches` and
-  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written, and how many switches they hold. HexIDE passes
+  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written, and how many switches they hold.
+  If you didn't put them there yourself, answer No. HexIDE passes
   on without asking only switches it knows name no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`. It asks before
   every build, and doesn't remember a Yes;
 - **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
@@ -90,6 +104,8 @@ never stops it.
 
 ## Language servers
 
+This part matters only if you've [attached a language server](language-servers.md) of your own.
+
 A language server reads a project's files itself, with your rights, and follows the paths they name, which can lead to
 other computers. So a server you've attached, one that isn't HexIDE's own, waits too (#7484):
 
@@ -101,7 +117,7 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   the same way.
 - **Until you answer, that server isn't started for the project and is told nothing about it**: not its documents, not
   its folders or any folder holding one, not the path of a member or project it didn't open, not a file of it being
-  created, renamed, deleted or changed, and not the project a workspace file is made for. The Language Servers window
+  created, renamed, deleted or changed, and not the project a workspace file is made for. The Language & Debug Servers window
   shows it as waiting for the project's code-trust answer, and its Restart button doesn't start it: a restart isn't an
   answer.
 - **A server already told about a project that comes to wait is stopped**, and started again only for what it may still
@@ -120,7 +136,7 @@ other computers. So a server you've attached, one that isn't HexIDE's own, waits
   also lets servers be told about those files, so after it you aren't asked about servers, unless the project also names
   a member HexIDE didn't open: running the code allowed its files, not the paths it names elsewhere.
 - **A No to a server holds for the session**, until another file comes to hold the project. Nothing is remembered
-  between sessions.
+  between sessions, so if you change your mind, start HexIDE again.
 
 ## What counts as "from outside this computer"
 
@@ -145,7 +161,7 @@ file wrote that.
 
 These are gaps, not guarantees. Code that reaches HexIDE without a mark runs without asking.
 
-- **A server's trial launch.** The Language Servers window's test of a server starts it, reads what it supports and
+- **A server's trial launch.** The Test button in the Language & Debug Servers window starts it, reads what it supports and
   stops it. A watch the server registers in those seconds isn't held back, so it could hear of a held project's file
   changing at a place it named itself.
 - **Libraries a project's file names** (`Reference=` and `Object=`), the program its interface stays compatible with
@@ -162,8 +178,8 @@ These are gaps, not guarantees. Code that reaches HexIDE without a mark runs wit
 - **A save to a drive that can't hold a mark.** On Windows, FAT32 and exFAT refuse a mark with ERROR_INVALID_NAME
   (measured 2026-12-21), so a downloaded module saved there loses it. On macOS a FAT drive keeps it, in a `._` file
   beside it (measured the same day).
-- **macOS: reasoned, not checked.** A test sets the attribute and reads it back, but it runs only on CI's macOS job,
-  and no real download has been checked.
+- **macOS hasn't been tried with a real download.** A test sets the attribute and reads it back, but it runs only on CI's macOS
+  job.
 - **A file changed on disk after a Yes.** A Yes is for the file by its path, so new content at the same path, read in
   the same session, isn't asked about again. Its mark, if it has one, isn't removed: the file no longer holds what was
   allowed.

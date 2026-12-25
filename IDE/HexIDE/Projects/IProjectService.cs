@@ -194,6 +194,15 @@ public interface IProjectService
     bool RecoveredMatches(ModuleDefinition module, HexIDE.Recovery.UnsavedFile content);
 
     /// <summary>
+    /// Whether <paramref name="form"/> has unsaved changes that somebody made. Opening a form whose two names disagree changes it
+    /// too (#1407), and as long as it's still as it was opened, there's nothing in it to lose (#8722).
+    /// </summary>
+    bool HasUnsavedWork(FormDefinition form);
+
+    /// <summary>The module counterpart of <see cref="HasUnsavedWork(FormDefinition)"/>.</summary>
+    bool HasUnsavedWork(ModuleDefinition module);
+
+    /// <summary>
     /// Records, for a project about to be opened from its backup, that <paramref name="groupFile"/> listed the project file at
     /// <paramref name="projectFile"/>, so a save of it asks as it would have in the session that ended (#6030). A listing
     /// this session has seen for itself stands.

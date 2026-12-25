@@ -1,13 +1,26 @@
 # Command line
 
-HexIDE runs with no arguments and opens its startup dialog. Desktop startup runs when the main window
-opens, even on an X display without a window manager to activate it (#1964). Everything below is optional,
+HexIDE runs with no arguments and opens the New Project dialog. Everything below is optional,
 and exists to skip a step you would otherwise take by hand, or to turn on something that has to be on before
 the IDE finishes starting.
 
 ```text
 HexIDE [options] [<project file>]
 ```
+
+**Where to type it:**
+
+- **Windows:** in a Command Prompt, with the whole path to `HexIDE.exe`, in quotes if it has spaces. For a start you use often, put
+  the options at the end of **Target** in a shortcut's Properties.
+- **Mac:** in Terminal, `/Applications/HexIDE.app/Contents/MacOS/HexIDE`, if that's where you put it.
+- **Linux:** in a terminal, `~/hexide/HexIDE`, or wherever you extracted it.
+
+```bat
+"C:\Program Files\HexIDE\HexIDE.exe" "D:\My Projects\Address Book.vbp"
+```
+
+**Everything on the Releases page is a release build,** so skip the options marked "Debug builds only": they're for people who
+build HexIDE from its source.
 
 **Both prefixes work.** `--newproject` and `/newproject` are the same flag, and both are matched
 case-insensitively. The `/` form is VB6's own convention and is kept for the muscle memory; `--` is what
@@ -21,12 +34,12 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 |---|---|---|
 | `--help` | — | Prints usage and exits without starting the IDE. Also `-h`, `/?` and `-?`. |
 | `--platform` | `x11`, `auto` or `wayland` | Linux display backend; defaults to `x11`. Works in Release. |
-| `--newproject` | — | Creates a Standard EXE, saves it in a unique temporary directory and skips the startup dialog. |
-| `--newproject-unsaved` | — | Creates a Standard EXE without writing project or component files and skips the startup dialog. Save Project asks where to put them. |
+| `--newproject` | — | Creates a Standard EXE, saves it in a unique temporary directory and skips the New Project dialog. |
+| `--newproject-unsaved` | — | Creates a Standard EXE without writing project or component files and skips the New Project dialog. Save Project asks where to put them. |
 | `--capture-lsp` | — | Arms the [protocol capture](lsp-client.md#reading-the-conversation) for every language-server connection before the first one is made. |
 | `--automation` | — | Lets agents drive this IDE, for this launch, through `HexIDE.McpBridge`. Works in Release. See below. |
-| `--user-data-dir` | a directory | Keeps this session's settings and other per-user files there instead of the usual place. See below. |
-| `--profile` | a name, directory, or `none` | Selects a base profile for this session; omission selects embedded `neutral`. |
+| `--user-data-dir` | a directory | Keeps this session's settings and other per-user files there instead of the usual place, `%AppData%/HexIDE` on Windows. See below. |
+| `--profile` | a name, directory, or `none` | Selects a base profile for this session: which kinds of project New Project offers, and which menu holds References. Omission selects embedded `neutral`, which offers what `vb6` does. |
 | `--look` | `none` | Starts in the standard look this once, whatever look is chosen. Works in Release. See below. |
 | `--server-port` | a port number | Starts the automation server on that port. **Debug builds only** — see below. |
 | `--session` | a name | Names the automation session this IDE serves. In Debug builds it also ties the automation server on `--server-port` to that session. See below. |
@@ -35,7 +48,7 @@ The examples use the release executable, `HexIDE` (`HexIDE.exe` on Windows); a b
 | `--dpi-unaware` | — | Runs the IDE at scale 1 on a Windows display scaled above 100%, so a layout can be checked as a 100% display shows it. Windows only. **Debug builds only** — see below. |
 | `--no-vb6` | — | Leaves VB6's type unregistered. **Debug builds only** — see below. |
 | `--no-provider` | — | Skips Basic provider composition, including VB6's project type, controls, toolbox items, control libraries, editing helpers, run engine, maker, themes, designer pictures, design positions and text. **Debug builds only** — see below. |
-| *(positional)* | a path to an existing project file | Opens through the same project-type lookup as File → Open Project, including add-in types, instead of showing the startup dialog; a `.twinproj` opens read-only. Absolute paths are accepted, including Unix paths beginning `/`; relative paths are relative to where you ran HexIDE from. |
+| *(positional)* | a path to an existing project file | Opens through the same project-type lookup as File → Open Project, including add-in types, instead of showing the New Project dialog; a `.twinproj` opens read-only. Absolute paths are accepted, including Unix paths beginning `/`; relative paths are relative to where you ran HexIDE from. |
 
 ## The ones that behave differently in a distributed build
 
@@ -107,7 +120,7 @@ read from and written to there instead, for that session only. Use it to set up 
 an experiment without touching the configuration you work in:
 
 ```sh
-HexIDE --user-data-dir ./demo-profile
+HexIDE --user-data-dir ./demo-settings
 ```
 
 - **The directory is created on first use**, so a new one starts from HexIDE's defaults exactly as a first
@@ -216,10 +229,12 @@ unclaimed, a message names the file; the New Project dialog is not shown (#4110)
 place, or a path that does not exist — is skipped in silence and the IDE starts normally. The
 exceptions are the flags whose whole purpose would be defeated by carrying on without them: a
 `--user-data-dir` with no directory, a `--session` with no name, a `--server-port` with no usable port, and an
-`--ansi-code-page` HexIDE has no table for, `--dpi-unaware` anywhere but Windows, malformed profile selection, a rejected profile bundle, or
-the removed personality flag. So a flag
+`--ansi-code-page` HexIDE has no table for, `--dpi-unaware` anywhere but Windows, a `--look` other than `none`, malformed profile
+selection, a rejected profile bundle, or the removed personality flag. So a flag
 that appears to have done nothing has usually not been read at all. Worth checking the spelling before
 looking for a deeper cause, and `--help` will tell you how a flag is spelled.
+
+**HexIDE starts even on an X display without a window manager** to activate its window (#1964).
 
 **`--help` is answered before anything starts.** No window, no project, no port — it prints and exits. On
 Windows it writes to the console that launched it: HexIDE is a GUI program and owns no console of its own,
@@ -245,7 +260,7 @@ next mark row down, which arrives as the mark sliced into bands with text betwee
 | Code | Meaning |
 |---|---|
 | 0 | HexIDE ran and closed normally, or `--help` answered. |
-| 2 | The command line was refused before anything started: `--user-data-dir` without a directory, `--session` without a name, `--server-port` without a port from 1 to 65535, `--ansi-code-page` without a code page this platform can read, or `--dpi-unaware` anywhere but Windows (the last three in Debug builds only); also malformed profile selection, a rejected bundle, or the removed personality flag. |
+| 2 | The command line was refused before anything started: `--user-data-dir` without a directory, `--session` without a name, `--server-port` without a port from 1 to 65535, `--ansi-code-page` without a code page this platform can read, or `--dpi-unaware` anywhere but Windows (the last three in Debug builds only); also a `--look` other than `none`, malformed profile selection, a rejected bundle, or the removed personality flag. |
 | 3 | The automation server's port was already in use. Debug builds only. |
 | 4 | The automation server could not start for any other reason; the message gives the cause. Debug builds only. |
 

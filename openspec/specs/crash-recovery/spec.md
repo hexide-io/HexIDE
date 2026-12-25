@@ -159,6 +159,26 @@ Such a backup is what a crash in the moment a project loads leaves, and every an
 - **WHEN** a saved project's work is restored
 - **THEN** its files on disk are unchanged, and the restored documents are saved only when the developer saves them
 
+### Requirement: A restore SHALL NOT replace unsaved work
+A document in the open project with unsaved changes that somebody made, and that doesn't hold the backup's content already,
+SHALL keep them, and so SHALL text typed in the project file's own tab. What is typed in an open window SHALL count. The rest
+of the backup SHALL be restored, the developer SHALL be told which files weren't, and the backup SHALL stay.
+
+Those changes have no other copy, and a restore can't be undone. The backup does have one, so it can wait.
+
+#### Scenario: Typing before an older backup is restored
+- **WHEN** the developer chooses Decide Later, edits a module, and then restores a backup that holds another text for it
+- **THEN** the module keeps what was typed, it is named, and the backup stays under File > Recover Unsaved Work
+- **AND** once the module is saved, restoring puts the backup's text in it, unsaved
+
+#### Scenario: Two backups of one project
+- **WHEN** both hold a text for the same document, and one is restored and then the other
+- **THEN** the first one's text stays, and the second backup stays listed
+
+#### Scenario: A form that opening itself changed
+- **WHEN** a form's two names disagree, so that opening its project changes it, and nothing else has changed it since
+- **THEN** a backup's content is put in its place, as in any other form
+
 ### Requirement: Restoring a never-saved project SHALL lose none of its unsaved text
 Restoring a project that was never saved SHALL put each unsaved text into it, and SHALL delete the backup only once all of them
 have a place there. A member with a file of its own SHALL be found by that file, since its name can have changed. Where a text
@@ -218,7 +238,7 @@ empty gives the first and refuses the second.
 Where a file has been modified on disk since the backup was taken, restoring SHALL say so before replacing the
 developer's current content.
 
-Restoring silently over a newer version is the one way this feature could itself destroy work: the developer recovers a
+Restoring silently over a newer version is one way this feature could itself destroy work: the developer recovers a
 crashed run and unknowingly discards a change they made afterwards in another editor. The baseline needed to detect it
 already exists for external-change detection.
 
