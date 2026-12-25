@@ -91,6 +91,23 @@ public sealed class MadeProgramFolderTests : IDisposable
         project.Modules.Should().ContainSingle().Which.AbsolutePath.Should().StartWith(Path.GetDirectoryName(project.AbsolutePath));
     }
 
+    [AvaloniaFact]
+    public async Task Each_start_unpacks_into_a_new_folder_of_its_own()
+    {
+        var folder = Make("Programs", CountsItsStarts);
+
+        var first = Path.GetDirectoryName((await Load(folder)).AbsolutePath)!;
+        var second = Path.GetDirectoryName((await Load(folder)).AbsolutePath)!;
+
+        second.Should().NotBe(first);
+        foreach (var unpacked in new[] { first, second })
+        {
+            Path.GetFileName(unpacked).Should().StartWith("hexide-program-");
+            Directory.GetFiles(unpacked).Select(Path.GetFileName).Should().BeEquivalentTo("Form1.frm", "Made.vbp", "Module1.bas");
+            Directory.Delete(unpacked, recursive: true);
+        }
+    }
+
     // A form's file list has its folder from the moment it's made, which is before any of the program's code runs.
     [AvaloniaFact]
     public async Task A_file_list_on_the_startup_form_shows_the_programs_folder()

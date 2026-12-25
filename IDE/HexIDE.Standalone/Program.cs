@@ -266,8 +266,7 @@ public class Program
         var programFolder = packed ? Path.GetDirectoryName(Path.GetFullPath(projectPath)) : null;
         if (packed)
         {
-            var tempPath = Path.GetTempFileName();
-            File.Delete(tempPath);
+            var tempPath = Directory.CreateTempSubdirectory("hexide-program-").FullName;
             ZipFile.ExtractToDirectory(projectPath, tempPath);
 
             var actualProjectPath = Path.Join(tempPath,
