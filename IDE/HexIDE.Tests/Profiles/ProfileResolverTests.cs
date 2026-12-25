@@ -273,6 +273,8 @@ public sealed class ProfileResolverTests : IDisposable
     [InlineData("keymap", "{broken", (int)ProfileError.InvalidPayload)]
     [InlineData("keymap", "{\"bindings\":[]}", (int)ProfileError.InvalidPayload)]
     [InlineData("theme", "{\"colors\":42}", (int)ProfileError.InvalidPayload)]
+    [InlineData("theme", "{\"colors\":{\"Window\":\"#FFFFFF\"}}", (int)ProfileError.InvalidPayload)]
+    [InlineData("theme", "{\"name\":\" \"}", (int)ProfileError.InvalidPayload)]
     [InlineData("languageOverrides", "{\"strings\":[]}", (int)ProfileError.InvalidPayload)]
     [InlineData("settingsDefaults", "{\"window\":{}}", (int)ProfileError.InvalidPayload)]
     [InlineData("settingsDefaults", "{\"loadUnsignedAddins\":true}", (int)ProfileError.InvalidPayload)]
