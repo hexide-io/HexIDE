@@ -108,3 +108,36 @@ above). A test of HexIDE's list can compare against the host's own font families
 
 **Not measured:** a font installed or removed while the program runs; whether the list is read once or on each
 access; `Printer.Fonts` against the printer's DC.
+
+### `Screen.MouseIcon`, and a control made while `Screen.MousePointer` is set (2026-12-25, #7589, `/make`, native and p-code, SP6)
+
+**The question.** Which pointer does Windows show for `Screen.MousePointer = 99`, with and without a `MouseIcon`? What does a control show that is made after `Screen.MousePointer` was set?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. The real pointer was moved over the form and over each control in turn, and
+`GetCursorInfo` said which cursor was showing. A standard one was known by its handle, and another by its hot spot. The controls: a TextBox, a TextBox with `MousePointer = 2`, a CommandButton, and two TextBoxes made later, one by `Load` and one by
+`Controls.Add`. The `.cur` was 32 by 32 with its hot spot at 3, 4, and the `.ico` 32 by 32. Native and p-code logged the same lines.
+
+| Set | Shown over the form and every control |
+|---|---|
+| nothing | each its own: arrow, I-beam over a TextBox, cross over the one at 2 |
+| `Screen.MousePointer = 11` | the hourglass, everywhere |
+| then a TextBox made by `Load`, and one by `Controls.Add` | **the hourglass over both** |
+| then `MousePointer = 2` on the first of them | the hourglass still; the cross once the Screen's is 0 again |
+| `Screen.MousePointer = 99`, no `MouseIcon` | **each its own, as at 0** |
+| `Set Screen.MouseIcon` to the `.cur`, at 99 | that cursor, everywhere, with its hot spot |
+| `Screen.MousePointer = 0`, the icon still set | each its own; at 99 again, the cursor again |
+| `Set Screen.MouseIcon` to the `.ico`, at 99 | the icon, everywhere, with its hot spot at 16, 16 |
+| `Set Screen.MouseIcon` to a bitmap | error 380, and the icon stays |
+| `Set Screen.MouseIcon = Nothing`, at 99 | no error; each its own |
+| a control at 99 with a `.cur` of its own, the Screen at 0 | its own cursor |
+| the same with the Screen at 99 and the `.ico` | the Screen's, over that control too |
+
+- **The Screen's pointer covers every control, whenever it was made,** and a control's own setting waits under it.
+- **99 without an icon isn't an arrow.** It's the same as 0. (discriminating: the TextBox's I-beam at 99; rules out an arrow everywhere)
+- **`Screen.MouseIcon = LoadPicture(...)` without `Set` works** too. `Set Screen.MouseIcon = LoadPicture()` raises nothing.
+- **`Screen.MousePointer = 98` is 380,** beside the 16 and 100 above.
+
+**Not measured:** another application's window; a menu or a dialog of the program's; an animated or a coloured cursor.
+
+**In HexIDE,** by #7589, read on main `66f87bf26`: `Screen.MouseIcon` is refused, a control made after `MousePointer` was set shows its own pointer, and 99 shows an arrow.
