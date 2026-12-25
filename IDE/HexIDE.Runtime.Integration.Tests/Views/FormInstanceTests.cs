@@ -1438,6 +1438,45 @@ public class FormInstanceTests
         run.IsCompleted.Should().BeTrue();
     }
 
+    [AvaloniaFact]
+    public void Locals_does_not_list_a_form_that_has_not_been_made_yet()
+    {
+        // Measured for a class instance and a module: VB6 lists neither's as one of its variables (#8498).
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        FormDefinition Add(string name, string code)
+        {
+            var added = new FormDeserializer().Deserialize(project,
+                (FormHeader.Replace("Form1", name) + code).ReplaceLineEndings("\r\n"), new NullSink())!;
+            project.AddForm(added);
+            return added;
+        }
+        var form = Add("Form1", "Private mBusy As Boolean\nPrivate Sub Form_Load()\n    Dim a As New Thing\n    a.Pause Me\nEnd Sub\n");
+        Add("Form2", "");
+        var type = new ModuleDefinition(project, "Thing", ModuleKind.ClassModule);
+        type.UpdateCode("Private mName As String\r\nPublic Sub Pause(ByVal f As Form1)\r\n    Stop\r\nEnd Sub\r\n");
+        project.AddModule(type);
+        var dbg = new HexIDE.Runtime.Debugging.DebugController();
+        dbg.Reset();
+
+        var run = VBLoader.RunForm(form, CancellationToken.None, out var window, dbg);
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            dbg.State.Should().Be(HexIDE.Runtime.Debugging.DebugState.Paused);
+            var locals = dbg.GetLocals()!.Locals;
+            locals.Select(n => n.Name).Should().Equal("Me", "f");
+            locals[0].Expand().Select(n => n.Name).Should().Equal("mName");
+            locals[1].Expand().Select(n => n.Name).Should().Contain("mBusy").And.NotContain("Form2");
+        }
+        finally
+        {
+            dbg.Stop();
+            Dispatcher.UIThread.RunJobs();
+            window.Close();
+        }
+        run.IsCompleted.Should().BeTrue();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

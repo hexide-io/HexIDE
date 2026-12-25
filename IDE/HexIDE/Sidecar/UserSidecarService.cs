@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -106,6 +108,22 @@ public partial class UserSidecarService : IUserSidecarService
     /// </summary>
     /// <remarks>Replaced by tests, which complete it when they choose rather than waiting for it.</remarks>
     internal Func<CancellationToken, Task> Debounce { get; init; } = token => Task.Delay(500, token);
+
+    /// <summary>
+    /// The folder of HexIDE's own that keeps the versions a save replaces, a folder in it for each sidecar. A project's folder is the
+    /// person's, and shows in their source control (#8520). Null keeps them beside the sidecar.
+    /// </summary>
+    internal string? RecoveryRoot { get; init; }
+
+    // By the file's full path, as DocumentSessionStore keeps a project's open documents.
+    private string? RecoveryFolderFor(string path)
+    {
+        if (RecoveryRoot is null)
+            return null;
+        var key = Path.GetFullPath(path);
+        if (OperatingSystem.IsWindows()) key = key.ToUpperInvariant();
+        return Path.Combine(RecoveryRoot, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))));
+    }
 
     /// <summary>How a sidecar is read when its project opens.</summary>
     /// <remarks>Replaced by tests, which hold the read open to close or change projects meanwhile.</remarks>
@@ -851,7 +869,7 @@ public partial class UserSidecarService : IUserSidecarService
             if (json != onDisk)
             {
                 ProjectLocalState.EnsureRegularPath(path);
-                AtomicFileWriter.WriteRecoverableText(path, json);
+                AtomicFileWriter.WriteRecoverableText(path, json, RecoveryFolderFor(path));
                 Log.Debug("UserSidecarService: Saved sidecar to {Path}", path);
             }
 

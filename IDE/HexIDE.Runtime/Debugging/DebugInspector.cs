@@ -486,12 +486,13 @@ public static class DebugInspector
         => env.variableToLocation.Keys.Any(n => !Hidden.Contains(n) && !IsSelfRef(n, selfName) && !IsFormName(ctx, env, n));
 
     // The name a form is reached by, seeded into every module's env as Debug and Err are (#822). VB6 doesn't list it
-    // as a module's variable, and it is not one.
+    // as a module's variable, and it is not one, whether or not the form has been made yet (#8498).
     private static bool IsFormName(ModuleExecutionContext ctx, ExecutionEnvironment env, string name)
         => env.TryGetVariableLocation(name, out var location)
-           && ctx.State.TryRead(location, out var value)
-           && value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form
-           && string.Equals(form.ClassName, name, StringComparison.OrdinalIgnoreCase);
+           && (ctx.State.DefaultFormOf(location) is not null
+               || ctx.State.TryRead(location, out var value)
+               && value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form
+               && string.Equals(form.ClassName, name, StringComparison.OrdinalIgnoreCase));
 
     private static bool IsSelfRef(string name, string? selfName)
         => selfName != null && string.Equals(name, selfName, StringComparison.OrdinalIgnoreCase);
