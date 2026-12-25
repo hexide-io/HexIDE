@@ -281,7 +281,7 @@ So these comparisons show which results VB6 keeps as Variants. `v` is a Variant 
 | `z(0)`, `Environ$("nosuch")`, `CurDir$ & "a"`, `Command$ & "a"`, `Error$(5) & "a"`, `Time$ & "a"`, `Date$ & "a"`, `Oct$(5) & "z"`, `Dir("nosuch") & "a"`, `WeekdayName(1)`, `MonthName(1)`, `FormatNumber(5) & "a"`, `StrReverse("ab")`, `App.Title`, `Err.Description & "a"`, `k.Count & "abc"` | error 13: typed |
 
 - **One Variant in it is enough** for `And`, `Or`, `Xor`, `Eqv`, `Imp` and `Not`, as for `+` and `&`. (discriminating: `n And v` beside `n And n`; rules out going by the first operand, or by the result's own type, a Long in both)
-- **A library function written without its `$` gives a Variant,** and with it a String. `Dir`, `WeekdayName`, `MonthName`, `FormatNumber` and `StrReverse` have no such pair here, and give a String.
+- **A library function written without its `$` gives a Variant,** and with it a String. `Dir` gives a String either way, and so do `WeekdayName`, `MonthName`, `FormatNumber` and `StrReverse`.
 - **An element of `Split(...)` or `Filter(...)` read at once is a Variant.** Put in a String array first, it's a String.
 - **It can change the answer without an error:** `(v And v) = "05"` and `(v And v) = " 5"` are False, being compared as text, and `(n And n) = "05"` is True, being compared as numbers. `Split("5 b")(0) = v` is False too, since one Variant is text and the other a number.
 
