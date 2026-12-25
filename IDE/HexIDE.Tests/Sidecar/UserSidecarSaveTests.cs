@@ -413,6 +413,39 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(8);
     }
 
+    // Only the names a save gives are its to delete, and a clock set back mustn't make the newest copy the oldest.
+    [Vb6Format]
+    [Fact]
+    public async Task Pruning_leaves_a_file_of_someone_elses_and_the_copy_just_made()
+    {
+        var own = Path.Combine(_root, "profile", "project-recovery");
+        var project = Project();
+        var bookmarks = new BookmarkService();
+        var sidecar = new UserSidecarService(bookmarks, new BreakpointService(), projectManager) { Debounce = debounce.Wait, RecoveryRoot = own };
+        await sidecar.LoadAsync(project);
+        async Task Save(int line)
+        {
+            bookmarks.SetBookmarks(Form1(project), [line]);
+            await sidecar.SaveAsync(project);
+        }
+        for (var line = 1; line <= 6; line++) await Save(line);
+        var folder = Directory.GetDirectories(own).Single();
+        string[] mine = [.. new[] { ".mine.recovery", ".recovery", "..recovery" }.Select(end => Path.Combine(folder, Path.GetFileName(SidecarOf(project)) + end))];
+        foreach (var file in mine)
+        {
+            File.WriteAllText(file, "mine");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddYears(-1));
+        }
+        foreach (var copy in Directory.GetFiles(folder).Except(mine))
+            File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddDays(1));
+        var before = File.ReadAllBytes(SidecarOf(project));
+
+        await Save(7);
+
+        mine.Should().OnlyContain(file => File.Exists(file));
+        Directory.GetFiles(folder).Select(File.ReadAllBytes).Should().ContainEquivalentOf(before);
+    }
+
     [Vb6Format]
     [Fact]
     public async Task A_version_that_cannot_be_kept_there_leaves_the_sidecar_as_it_was()

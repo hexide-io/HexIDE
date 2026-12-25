@@ -45,6 +45,7 @@ public static class AtomicFileWriter
     {
         // What the copies are named after, and lie beside.
         var kept = recoveryFolder is null ? path : Path.Combine(recoveryFolder, Path.GetFileName(path));
+        string? made = null;
         // Before anything reads the old file: a FIFO would block HasContent's read or the recovery copy's open (#6054).
         // The destination is left as it is.
         HexIDE.IO.RegularFile.ThrowIfIrregular(path);
@@ -61,6 +62,7 @@ public static class AtomicFileWriter
                 created = true;
                 input.CopyTo(output);
                 output.Flush(flushToDisk: true);
+                made = recovery;
             }
             catch
             {
@@ -71,7 +73,7 @@ public static class AtomicFileWriter
         }
         WriteAllBytes(path, content);
         if (recoveryFolder is null || Directory.Exists(recoveryFolder))
-            PruneRecoveryCopies(kept);
+            PruneRecoveryCopies(kept, made);
     }
 
     private static bool HasContent(string path, byte[] content) =>
@@ -79,10 +81,17 @@ public static class AtomicFileWriter
 
     // Settings and session state are saved constantly, and each copy would otherwise stay in the user's folder for good.
     // The folder may be a project's, so it is listed without asking a link where it leads (#7215).
-    private static void PruneRecoveryCopies(string path)
+    // Only a name this writer gives is its to delete, and never the copy just made, which a clock set back would date the oldest.
+    private static void PruneRecoveryCopies(string path, string? justMade)
     {
+        var own = Path.GetFileName(path).Length + 1;
+        bool IsOurs(string name) => name.Length == own + 32 + ".recovery".Length && Guid.TryParseExact(name.AsSpan(own, 32), "N", out _);
         foreach (var file in HexIDE.IO.RecoveryCopies.Stale(path, ".", ".recovery", RecoveryCopiesKept))
-            try { file.Delete(); }
+            try
+            {
+                if (IsOurs(file.Name) && file.Name != Path.GetFileName(justMade))
+                    file.Delete();
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
     }

@@ -1450,10 +1450,10 @@ public class FormInstanceTests
             project.AddForm(added);
             return added;
         }
-        var form = Add("Form1", "Private mBusy As Boolean\nPrivate Sub Form_Load()\n    Dim a As New Thing\n    a.Pause Me\nEnd Sub\n");
+        var form = Add("Form1", "Private mBusy As Boolean\nPrivate Sub Form_Load()\n    Dim a As New Thing\n    a.Pause Me, Form2\nEnd Sub\n");
         Add("Form2", "");
         var type = new ModuleDefinition(project, "Thing", ModuleKind.ClassModule);
-        type.UpdateCode("Private mName As String\r\nPublic Sub Pause(ByVal f As Form1)\r\n    Stop\r\nEnd Sub\r\n");
+        type.UpdateCode("Private mName As String\r\nPublic Sub Pause(ByVal f As Form1, g As Form2)\r\n    Stop\r\nEnd Sub\r\n");
         project.AddModule(type);
         var dbg = new HexIDE.Runtime.Debugging.DebugController();
         dbg.Reset();
@@ -1464,7 +1464,7 @@ public class FormInstanceTests
             Dispatcher.UIThread.RunJobs();
             dbg.State.Should().Be(HexIDE.Runtime.Debugging.DebugState.Paused);
             var locals = dbg.GetLocals()!.Locals;
-            locals.Select(n => n.Name).Should().Equal("Me", "f");
+            locals.Select(n => n.Name).Should().Equal("Me", "f", "g");
             locals[0].Expand().Select(n => n.Name).Should().Equal("mName");
             locals[1].Expand().Select(n => n.Name).Should().Contain("mBusy").And.NotContain("Form2");
         }

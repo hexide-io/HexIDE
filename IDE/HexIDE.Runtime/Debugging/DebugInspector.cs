@@ -489,7 +489,8 @@ public static class DebugInspector
     // as a module's variable, and it is not one, whether or not the form has been made yet (#8498).
     private static bool IsFormName(ModuleExecutionContext ctx, ExecutionEnvironment env, string name)
         => env.TryGetVariableLocation(name, out var location)
-           && (ctx.State.DefaultFormOf(location) is not null
+           // By name too: a parameter given the form ByRef shares its slot.
+           && (string.Equals(ctx.State.DefaultFormOf(location)?.Name, name, StringComparison.OrdinalIgnoreCase)
                || ctx.State.TryRead(location, out var value)
                && value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form
                && string.Equals(form.ClassName, name, StringComparison.OrdinalIgnoreCase));
