@@ -40,10 +40,10 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </list>
 /// A ComboBox's Text (#926), measured the same way (the oracle's "A ComboBox's Text, at each Style"). At Style 0 and 1 it
 /// is the edit box's: written, it does nothing when it is the Text already, and otherwise takes any text, clearing the
-/// selection even for an item's text. Null is 13. At Style 2, a Dropdown List, it is the selected item's text, or "".
+/// selection even for an item's text. Null is 94, and 13 through an object. At Style 2, a Dropdown List, it is the selected item's text, or "".
 /// Written, it is made a String as CStr makes it and selects the first item whose whole text it is, without regard to case,
-/// raising Click every time; with no such item, "" and Empty included, it is 383 and nothing changes. Null is 13 there too
-/// (#1428).
+/// raising Click every time; with no such item, "" and Empty included, it is 383 and nothing changes. Null is the same there
+/// (#1428, #8211).
 /// </summary>
 internal static class ListMembers
 {
