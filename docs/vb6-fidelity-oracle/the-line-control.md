@@ -500,3 +500,33 @@ The program read them, then again after the UserControl set its own `ScaleMode =
 
 HP gave the same numbers at every step. **So the UserControl's scale plays no part:** positions, sizes and a Line's ends in
 it are saved, read and assigned in twips.
+
+### On a form with its own scale, saved between whole pixels (2026-12-25, #8132, `/make`, native and p-code, SP6)
+
+**The question.** A form saved at 3007 twips opens 201 pixels wide, though 3007 is 200.47. Does a Line on a user scale work its ends out from the saved size or from the whole pixels it opened at? PR #8446 changes the form, and PR #8360 places the Line.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi. Four forms with `ScaleMode = 0` and `ScaleWidth = 100`, each
+with twelve vertical Lines at the `X1` in the first column. The rows of the window were read with `GetPixel`, and each cell is the first column of pixels that isn't the background. Native and p-code logged the same lines.
+
+| `X1` | `ClientLeft` 64, `ClientWidth` 3007: opens at 201 | 68, 3008: opens at 200 | 60, 3000: 200 | 60, 3015: 201 |
+|---|---|---|---|---|
+| 10 | 20 | 20 | 20 | 20 |
+| 25 | 50 | 50 | 50 | 50 |
+| 50 | 101 | 100 | 100 | 101 |
+| 75 | 151 | 150 | 150 | 151 |
+| 80 | 161 | 160 | 160 | 161 |
+| 85 | 171 | 170 | 170 | 171 |
+| 90 | 181 | 180 | 180 | 181 |
+| 95 | 191 | 190 | 190 | 191 |
+| 97 | 195 | 194 | 194 | 195 |
+| 98 | 197 | 196 | 196 | 197 |
+| 99 | 199 | 198 | 198 | 199 |
+| 99.5 | 200 | 199 | 199 | 200 |
+
+- **It's worked out from the whole pixels the form opened at:** `X1` × 201 ÷ 100 or × 200 ÷ 100, to the nearest pixel, in all 48. The saved size, 200.47 or 200.53 pixels, gives another answer in 15 of them.
+  (discriminating: 3007 at `X1 = 50`, column 101; rules out 100.2)
+- **So 3007 gives what 3015 gives, and 3008 what 3000 gives.**
+- **`X1` read afterwards has gone to whole twips of the width the form opened at.** On the forms of 201 pixels, 3015 twips, 50 is 1507.5 twips, and it read 50.01658, which is 1508. On the others, 3000 twips, it read 50.
+
+**Not measured:** a horizontal Line; a Shape; a scale with an origin or a negative size.
