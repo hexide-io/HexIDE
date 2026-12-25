@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Infrastructure;
 using HexIDE.Localization;
+using HexIDE.Runtime.Components;
 using HexIDE.Sidecar;
 using HexIDE.Tests.Infrastructure;
 
@@ -475,10 +476,15 @@ public sealed class ChangedMemberSaveTests : IDisposable
 
     private void Run(bool running)
     {
+        Tell(running);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private void Tell(bool running)
+    {
         runner.IsRunning.Returns(running);
         runner.PropertyChanged += Raise.Event<PropertyChangedEventHandler>(runner,
             new PropertyChangedEventArgs(nameof(IProjectRunnerService.IsRunning)));
-        Dispatcher.UIThread.RunJobs();
     }
 
     [AvaloniaFact]
@@ -532,6 +538,78 @@ public sealed class ChangedMemberSaveTests : IDisposable
         Answer("cancel");
         await save.Should().ThrowAsync<OperationCanceledException>();
         questions.Should().HaveCount(2);
+    }
+
+    // The form's text is the same, since the picture is still the first in the companion.
+    [AvaloniaFact]
+    public async Task A_picture_set_after_that_answer_is_an_edit_too()
+    {
+        var form = (FormDefinition)Member(await Open(), "Form1");
+        Edit(form);
+        Run(true);
+        ChangeOutside("Form1.frm");
+        Answer("reload");
+        var save = () => Save(form);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 4, 0, 0, 0, 9, 9, 9, 9 });
+        Run(false);
+        await Pause(300);
+
+        CodeOf(form).Should().Contain(Ours);
+        Answer("cancel");
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().HaveCount(2, "the edit is still there, so the next save asks again");
+    }
+
+    [AvaloniaFact]
+    public async Task Reload_waits_through_a_restart_and_a_save_in_the_second_run_asks_again()
+    {
+        var module = Member(await Open(), "Module1");
+        var edited = Edit(module);
+        Run(true);
+        ChangeOutside("Module1.bas");
+        Answer("reload");
+        var save = () => Save(module);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        Tell(false);   // Run > Restart ends and starts in one go
+        Tell(true);
+        await Pause(200);
+        CodeOf(module).Should().Be(edited, "code under a running program doesn't change");
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        questions.Should().HaveCount(2);
+        Text("Module1.bas").Should().Contain(Theirs).And.NotContain(Ours);
+        Run(false);
+        await Wait(() => status.Count > 0);
+        CodeOf(module).Should().Contain(Theirs).And.NotContain(Ours);
+    }
+
+    public static bool OnWindows => OperatingSystem.IsWindows();
+
+    [AvaloniaFact(Skip = "Only Windows keeps a file that another program holds from being read", SkipUnless = nameof(OnWindows))]
+    public async Task After_a_reload_that_fails_the_next_save_asks_again()
+    {
+        var module = Member(await Open(), "Module1");
+        var edited = Edit(module);
+        Run(true);
+        ChangeOutside("Module1.bas");
+        Answer("reload");
+        var save = () => Save(module);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        using (new FileStream(FileOf("Module1.bas"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Run(false);
+            await Pause(300);
+        }
+
+        CodeOf(module).Should().Be(edited);
+        Answer("cancel");
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().HaveCount(2);
+        Text("Module1.bas").Should().Contain(Theirs).And.NotContain(Ours);
     }
 
     [AvaloniaFact]

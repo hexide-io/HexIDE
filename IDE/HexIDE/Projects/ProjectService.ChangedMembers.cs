@@ -49,7 +49,7 @@ public partial class ProjectService
             if (changed.Count == 0)
                 return;
 
-            var texts = changed.ToDictionary(member => member.Document, member => Rendered(member).Text, ReferenceEqualityComparer.Instance);
+            var renders = changed.ToDictionary(member => member.Document, Rendered, ReferenceEqualityComparer.Instance);
             var conflict = new FileConflictViewModel { CanCancel = true };
             foreach (var member in changed)
                 conflict.Add(Path.GetFileName(member.Path));
@@ -74,8 +74,8 @@ public partial class ProjectService
                 continue;   // It can have changed again meanwhile, and that's another question.
             if (conflict.ReloadChosen)
             {
-                foreach (var (member, text) in texts)
-                    toReload[member] = text;
+                foreach (var (member, given) in renders)
+                    toReload[member] = given;
                 await ReloadOnceStopped();
             }
             throw new OperationCanceledException();
@@ -124,8 +124,8 @@ public partial class ProjectService
     private static Vb6TextEncoding EncodingOf(object member) =>
         member is FormDefinition form ? form.TextEncoding : ((ModuleDefinition)member).TextEncoding;
 
-    // Members to take from disk, each with the text it was given up at.
-    private readonly Dictionary<object, string> toReload = new(ReferenceEqualityComparer.Instance);
+    // Members to take from disk, each as it was given up. A picture set since then is an edit too, so the companion counts.
+    private readonly Dictionary<object, RenderedFile> toReload = new(ReferenceEqualityComparer.Instance);
 
     // Code under a running program doesn't change without the reset question, so a reload waits for the program to stop. A
     // member edited after its answer, or saved, or whose project has closed, is then left: its next save asks again.
@@ -141,9 +141,10 @@ public partial class ProjectService
         var chosen = toReload.ToArray();
         toReload.Clear();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-        foreach (var (member, text) in chosen)
+        foreach (var (member, given) in chosen)
             if (MemberPath(member) is { } path && projectManager.LoadedProjects.Contains(MemberProject(member))
-                && MemberDirty(member) && Rendered(new Destination(member, path)).Text == text)
+                && MemberDirty(member) && Rendered(new Destination(member, path)) is var now && now.Text == given.Text
+                && now.Companion.AsSpan().SequenceEqual(given.Companion))
             {
                 var problems = new DeserializeErrorSink(localization);
                 if (await ReloadMember(member, problems))
