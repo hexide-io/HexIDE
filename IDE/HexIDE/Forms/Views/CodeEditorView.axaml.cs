@@ -469,6 +469,7 @@ public partial class CodeEditorView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        var dropped = (DataContext as CodeEditorViewModel)?.DropSelectionPastTheEnd() == true;
         if (_splitOwner is null && _secondPane is null && DataContext is CodeEditorViewModel { SplitRows: { } rows })
         {
             ToggleSplit();
@@ -533,8 +534,8 @@ public partial class CodeEditorView : UserControl
                 }
             };
             vm.PropertyChanged += _vmSelectionSync;
-            // Navigation can place a selection before the dock creates this view.
-            if (vm.SelectionLength > 0)
+            // Navigation can place a selection before the dock creates this view. A view shown again still has the one just dropped.
+            if (vm.SelectionLength > 0 || dropped)
                 _vmSelectionSync(vm, new PropertyChangedEventArgs(nameof(CodeEditorViewModel.SelectionLength)));
             _editorSelectionSync = (_, _) =>
             {

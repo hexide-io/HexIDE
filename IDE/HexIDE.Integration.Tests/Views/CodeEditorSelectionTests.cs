@@ -71,11 +71,12 @@ public class CodeEditorSelectionTests : IDisposable
             localization);
     }
 
-    private static ModuleDefinition AModule()
+    private static ModuleDefinition AModule(string code = "Sub Main()\r\nEnd Sub\r\n", ProjectDefinition? project = null, string name = "Module1")
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode("Sub Main()\r\nEnd Sub\r\n");
+        project ??= new ProjectDefinition(VBProjectType.EXE, "P");
+        var module = new ModuleDefinition(project, name, ModuleKind.StandardModule);
+        module.UpdateCode(code);
+        project.AddModule(module);
         return module;
     }
 
@@ -243,6 +244,92 @@ public class CodeEditorSelectionTests : IDisposable
         editor.SelectionStart.Should().Be(11);
         editor.SelectionLength.Should().Be(6);
         editor.SelectedText.Should().Be("second");
+    }
+
+    // The file is reloaded, or a Replace All runs over the project, while its tab is hidden. Showing the tab again ended HexIDE (#8746).
+    [AvaloniaTheory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public async System.Threading.Tasks.Task ASelectionThatNoLongerFitsIsDroppedWhenItsTabIsShownAgain(bool replaceAll, bool sameView, bool split)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\nEnd Sub\r\n"));
+        var view = Show(vm);
+        if (split) view.ToggleSplit();
+        var editor = view.FindControl<TextEditor>("TextEditor")!;
+        editor.TextArea.Focus();
+        editor.SelectAll();
+        vm.SelectionLength.Should().Be(vm.Document.TextLength);
+
+        await Hide(vm, replaceAll);
+        var text = vm.Document.Text;
+        editor = ShowAgain(vm, sameView ? view : null);
+
+        editor.SelectionLength.Should().Be(0);
+        vm.SelectionLength.Should().Be(0, "Replace, Print and Format Selection go by it");
+        vm.SelectionStart.Should().BeInRange(0, text.Length);
+        editor.CaretOffset = text.IndexOf("End Sub", StringComparison.Ordinal);
+        editor.TextArea.PerformTextInput("x");
+        vm.Document.Text.Should().Be(text.Replace("End Sub", "xEnd Sub"), "the key replaces nothing");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async System.Threading.Tasks.Task ASelectionThatStillFitsStaysWhenItsTabIsShownAgain(bool replaceAll, bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\nEnd Sub\r\n"));
+        var view = Show(vm);
+        var start = vm.Document.Text.IndexOf("Main", StringComparison.Ordinal);
+        view.FindControl<TextEditor>("TextEditor")!.Select(start, 4);
+
+        await Hide(vm, replaceAll);
+        var editor = ShowAgain(vm, sameView ? view : null);
+
+        editor.SelectedText.Should().Be("Main");
+        (vm.SelectionStart, vm.SelectionLength).Should().Be((start, 4));
+    }
+
+    private async System.Threading.Tasks.Task Hide(CodeEditorViewModel vm, bool replaceAll)
+    {
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+        var before = vm.Document.TextLength;
+        if (replaceAll)
+        {
+            var project = vm.ModuleDefinition!.Owner;
+            using var other = MakeViewModel().Initialize(AModule("Sub Other()\r\nEnd Sub\r\n", project, "Other"));
+            var docks = Substitute.For<IDocumentDockService>();
+            docks.OpenDocuments.Returns([other, vm]);
+            docks.ActiveDocument.Returns(other);
+            var projects = Substitute.For<IProjectManager>();
+            projects.LoadedProjects.Returns([project]);
+            var localization = Substitute.For<ILocalizationService>();
+            localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+            var find = new FindReplaceViewModel(Substitute.For<IWindowManager>(), docks, localization,
+                new FindProjectDocuments(docks, projects, Substitute.For<IEditorService>(), () => project))
+            { SearchText = "needle", ReplaceText = "n", Scope = FindScope.CurrentProject };
+            await find.ReplaceAllAsync();
+        }
+        else
+        {
+            var body = vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal);
+            vm.ReloadFrom(vm.Document.Text[..body], "Sub Main()\r\nEnd Sub\r\n");
+        }
+        vm.Document.TextLength.Should().BeLessThan(before);
+    }
+
+    private TextEditor ShowAgain(CodeEditorViewModel vm, CodeEditorView? view)
+    {
+        view ??= new CodeEditorView { DataContext = vm };
+        _windows.Single().Content = view;
+        Dispatcher.UIThread.RunJobs();
+        return view.FindControl<TextEditor>("TextEditor")!;
     }
 
     [AvaloniaFact]

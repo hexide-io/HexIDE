@@ -1321,6 +1321,18 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.UndoStack.ClearAll();
     }
 
+    /// <summary>Forgets a selection that runs past the end of the text, and says whether there was one.</summary>
+    /// <remarks>No view keeps the selection in step while the tab is hidden, and a reload or a Replace All can shorten the text then.
+    /// Dropped, not shortened: a shortened one covers text nobody selected, and the next key would replace it (#8746).</remarks>
+    internal bool DropSelectionPastTheEnd()
+    {
+        if (SelectionStart + SelectionLength <= Document.TextLength) return false;
+        SelectionLength = 0;
+        SelectionStart = CaretOffset = Math.Clamp(CaretOffset, 0, Document.TextLength);
+        IsRectangularSelection = false;
+        return true;
+    }
+
     private bool refreshingObjectNames;
 
     private void InitializeObjectNames()
