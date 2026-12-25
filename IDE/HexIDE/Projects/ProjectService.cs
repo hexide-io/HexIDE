@@ -3936,17 +3936,22 @@ public partial class ProjectService : IProjectService
         }
         catch (Exception failure)
         {
-            return CantTell(project.Name, failure);
+            return CantTell(project, project.Name, failure);
         }
     }
 
     // One that can't be rendered can't be compared, and it was rendered when it was opened, so it has changed since. Counted as
     // changed, it's asked about before it closes. The failure itself went up instead, and Exit and Close did nothing (#8541).
-    private static bool CantTell(string document, Exception failure)
+    // It's asked often, and by crash recovery every few seconds, so each fault of a document is logged once.
+    private bool CantTell(object document, string name, Exception failure)
     {
-        Log.Debug(failure, "{Document} can't be rendered, so it counts as changed", document);
+        if (!cantRender.TryGetValue(document, out var logged) || logged != failure.Message)
+            Log.Warning(failure, "{Document} can't be rendered, so it counts as changed, and crash recovery keeps no copy of it", name);
+        cantRender.AddOrUpdate(document, failure.Message);
         return true;
     }
+
+    private readonly ConditionalWeakTable<object, string> cantRender = new();
 
     public bool HasUnsavedChanges(ProjectDefinition project) => IsDirty(project);
 
@@ -4111,7 +4116,7 @@ public partial class ProjectService : IProjectService
         // It ended the whole capture, so no other file had a copy either (#8541).
         catch (Exception failure)
         {
-            Log.Warning(failure, "Crash recovery keeps no copy of {File}, which can't be rendered", fileName);
+            CantTell(document, fileName, failure);
             return null;
         }
     }
@@ -4284,7 +4289,7 @@ public partial class ProjectService : IProjectService
         }
         catch (Exception failure)
         {
-            return CantTell(form.Name, failure);
+            return CantTell(form, form.Name, failure);
         }
     }
 
@@ -4312,7 +4317,7 @@ public partial class ProjectService : IProjectService
         }
         catch (Exception failure)
         {
-            return CantTell(module.Name, failure);
+            return CantTell(module, module.Name, failure);
         }
     }
 

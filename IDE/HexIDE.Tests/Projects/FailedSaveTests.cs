@@ -190,6 +190,34 @@ public sealed class FailedSaveTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_carried_file_that_cant_be_written_is_said_once_by_a_save_and_once_by_a_close()
+    {
+        var (_, project) = await Open();
+        var path = FileOf("README.md");
+        File.WriteAllText(path, "as it was");
+        using var editor = new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(), windows, localization,
+                Substitute.For<ISettingsService>(), editors: null)
+            .Initialize(new RelatedDocumentDefinition(project, "README.md", path));
+        editor.WriteGate = (_, _) => Task.FromResult(true);
+        editor.Document.Text = "typed";
+        AtomicFileWriter.OpenStream.Value = _ => throw new UnauthorizedAccessException("Access to the path is denied.");
+
+        editor.Save();
+        Boxes().Should().Equal("README.md\n\nAccess to the path is denied.");
+        editor.IsDirty.Should().BeTrue();
+
+        (await editor.ConfirmCloseAsync()).Should().BeFalse("the tab stays, with its text");
+        Boxes().Should().HaveCount(2);
+        File.ReadAllText(path).Should().Be("as it was");
+
+        AtomicFileWriter.OpenStream.Value = null;
+        editor.Save();
+        File.ReadAllText(path).Should().Be("typed");
+        editor.IsDirty.Should().BeFalse();
+        Boxes().Should().HaveCount(2, "the save that worked says nothing");
+    }
+
+    [AvaloniaFact]
     public async Task Automation_gets_the_failure_and_no_box()
     {
         var (service, project) = await Open();
