@@ -128,21 +128,26 @@ public class PrinterRunTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("hexide-relative-printouts")]
-    public async Task A_host_with_no_folder_or_a_relative_one_leaves_EndDoc_refused_and_writes_nothing(string? offered)
+    public async Task A_host_with_no_folder_or_a_relative_one_gives_EndDoc_a_printer_error_and_writes_nothing(string? offered)
     {
+        // The program traps it and goes on, with whatever it had open (#8551).
         var project = FormProject("""
             Private Sub Form_Load()
+                On Error Resume Next
                 Printer.NewPage
                 Printer.EndDoc
+                Debug.Print Err.Number & " " & Err.Description
             End Sub
             """);
         var host = Host();
         host.PrintedDocumentsFolder().Returns(offered);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
 
-        var failure = await RunUntilStopped(host, project);
+        try { (await RunUntilStopped(host, project)).Should().BeNull(); }
+        finally { VBDebugConsole.Output -= printed.Add; }
 
-        failure.Should().NotBeNull();
-        failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
+        printed.Should().Equal("482 Printer error");
         host.DidNotReceive().DocumentPrinted(Arg.Any<PrintedDocumentReport>());
         if (offered is { Length: > 0 })
             Directory.Exists(Path.GetFullPath(offered)).Should().BeFalse();

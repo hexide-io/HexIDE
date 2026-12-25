@@ -120,6 +120,13 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     internal static NotImplementedException Refused(string member) => new($"Printer.{member} is not implemented (#7107)");
 
+    /// <summary>
+    /// What this machine can't do for a program that asked for nothing unusual: a font it doesn't have, a folder it can't write in.
+    /// It's VB6's 482, "Printer error", so the program's own handler runs. A refusal ends the program, and what it hadn't
+    /// saved goes with it (#8551).
+    /// </summary>
+    internal static VBRunTimeException Failed(string why) => new(VBStandardError.PrinterError, why);
+
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
         throw new InvalidOperationException("Printer calls must be awaited");
 

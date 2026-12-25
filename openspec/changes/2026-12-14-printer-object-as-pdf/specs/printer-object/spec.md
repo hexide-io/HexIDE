@@ -123,8 +123,8 @@ runner reports, and Open SHALL pass only the path the IDE rebuilt.
 The Printer SHALL hand a face to the PDF writer only when `HexIDE.Pdf`'s embedding rule passes it, the same rule the
 IDE's code printing uses. A face that fails SHALL be replaced by the first face in the runtime's fallback list that
 passes. The program SHALL measure text with the face it asked for, and the substitute SHALL be drawn fitted to those
-measurements. When no face passes, output SHALL be refused with an error naming the face, the rule and #7107, and no PDF
-SHALL be written.
+measurements. When no face passes, output SHALL raise 482, "Printer error", with a message naming the faces and the rule, and
+no PDF SHALL be written. A document that can't be saved SHALL raise 482 too, so a program with work open can go on (#8551).
 
 #### Scenario: A restricted face
 - **WHEN** a program prints in a face whose licence forbids embedding
@@ -133,4 +133,4 @@ SHALL be written.
 
 #### Scenario: No face passes
 - **WHEN** neither the program's face nor any face in the fallback list passes the rule
-- **THEN** the run stops at that output with a refusal naming the face and the rule, and no PDF is written
+- **THEN** that output raises 482, the program's own handler runs, and no PDF is written

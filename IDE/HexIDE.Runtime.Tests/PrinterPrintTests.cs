@@ -1,9 +1,12 @@
-using System.Globalization;
 using System.Buffers.Binary;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using HexIDE.Pdf;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Printing;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Tests.Pdf;
 using SkiaSharp;
 
 namespace HexIDE.Runtime.Tests;
@@ -631,15 +634,35 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     [InlineData("Dim p As Object\nSet p = Printers(0)\nDebug.Print p.TextWidth(\"a\")", "TextWidth")]
     [InlineData("Dim p As Object\nSet p = Printers(0)\np.Font.Name = \"Arial\"", "Font.Name")]
     [InlineData("Printer.Print\nSet Printer = Printer", "selection with a document open")]
-    [InlineData("Printer.Print\nSet Printer = Printers(0)", "saving a printed document")]
     [InlineData("Printer.Print\nPrinter.TrackDefault = True", "TrackDefault")]
     [InlineData("Printer.NewPage\nPrinter.TrackDefault = True", "TrackDefault")]
-    [InlineData("Printer.Print\nPrinter.EndDoc", "saving a printed document")]
     public async Task Deferred_cases_report_their_issue(string code, string member)
     {
         var run = () => RunWithDevice(code);
         var refusal = await run.Should().ThrowAsync<NotImplementedException>();
         refusal.Which.Message.Should().Contain(member).And.Contain("#7107");
+    }
+
+    // A made program can't save a printed document yet (#7107, task 3.6c). It's an error the program can trap, as someone who
+    // pressed Print may have work open (#8551).
+    [Theory]
+    [InlineData("Printer.Print\nPrinter.EndDoc")]
+    [InlineData("Printer.Print\nSet Printer = Printers(0)")]
+    public async Task With_nowhere_to_save_a_document_the_program_s_own_handler_runs(string code)
+    {
+        await RunWithDevice($"""
+            Sub PrintIt()
+            On Error GoTo Failed
+            {code}
+            Debug.Print "saved"
+            Exit Sub
+            Failed:
+            Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            PrintIt
+            Debug.Print "goes on"
+            """);
+        AssertDebugLog(["482 Printer error", "goes on"]);
     }
 
     // #7107, oracle PR #7299, and the recorded Copies, Duplex and PaperBin divergences in the Printer design.
@@ -1015,10 +1038,89 @@ public partial class PrinterPrintTests : BaseVBTestFixture
     }
 
     [Fact]
-    public async Task A_restricted_face_is_refused_by_the_shared_embedding_rule()
+    public async Task A_restricted_face_is_a_printer_error_by_the_shared_embedding_rule()
     {
         var run = () => RunWithDevice("Printer.Print \"abc\"", source: new FixtureSource(restricted: true));
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*RestrictedEmbedding*#7107*");
+        var error = (await run.Should().ThrowAsync<VBRunTimeException>()).Which;
+        error.Error.Should().Be(VBStandardError.PrinterError);
+        error.Message.Should().Contain("Arial (RestrictedEmbedding)");
+    }
+
+    // #8551: Arial isn't on most Linux machines, and it's the Printer's own font.
+    [Fact]
+    public async Task A_font_that_is_not_installed_prints_in_the_one_it_was_measured_in()
+    {
+        var output = new RecordingOutput();
+        var interpreter = InterpreterWithDevice("Printer.Print \"abc\"\nPrinter.EndDoc", output,
+            source: new FixtureSource(only: FixtureSource.Substitute));
+        interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+
+        await interpreter.Execute();
+
+        var page = output.Jobs.Should().ContainSingle().Which.Pages.Should().ContainSingle().Which;
+        page.Items.OfType<PdfGlyphRun>().Should().ContainSingle().Which.Text.Should().Be("abc");
+    }
+
+    [Fact]
+    public async Task Text_printed_in_a_substitute_can_be_selected_in_the_saved_document()
+    {
+        var folder = Directory.CreateTempSubdirectory("hexide-print-");
+        try
+        {
+            var interpreter = InterpreterWithDevice("Printer.Print \"abc\"\nPrinter.EndDoc", null,
+                source: new FixtureSource(only: FixtureSource.Substitute));
+            interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+            interpreter.PrinterOutput = new FolderPrinterOutput(folder.FullName);
+
+            await interpreter.Execute();
+
+            var pdf = await File.ReadAllBytesAsync(folder.GetFiles("*.pdf").Should().ContainSingle().Which.FullName,
+                TestContext.Current.CancellationToken);
+            // A reader selects and searches text by the font's map from glyphs to characters.
+            var map = PdfTestStreams.Read(pdf).Select(Encoding.Latin1.GetString)
+                .Should().ContainSingle(stream => stream.Contains("begincmap", StringComparison.Ordinal)).Which;
+            Characters(map).Should().Contain(['a', 'b', 'c']);
+        }
+        finally { folder.Delete(recursive: true); }
+
+        static IEnumerable<char> Characters(string map)
+        {
+            foreach (Match one in Regex.Matches(map, @"(?m)^<[0-9A-Fa-f]+> <([0-9A-Fa-f]{4})>$"))
+                yield return (char)Convert.ToInt32(one.Groups[1].Value, 16);
+            foreach (Match range in Regex.Matches(map, @"(?m)^<([0-9A-Fa-f]+)> <([0-9A-Fa-f]+)> <([0-9A-Fa-f]{4})>$"))
+                for (var step = 0; step <= Convert.ToInt32(range.Groups[2].Value, 16) - Convert.ToInt32(range.Groups[1].Value, 16); step++)
+                    yield return (char)(Convert.ToInt32(range.Groups[3].Value, 16) + step);
+        }
+    }
+
+    [Fact]
+    public async Task The_program_s_own_handler_runs_where_no_font_can_print()
+    {
+        var interpreter = InterpreterWithDevice("""
+            Sub PrintIt()
+            On Error GoTo Failed
+            Printer.Print "abc"
+            Debug.Print "printed"
+            Exit Sub
+            Failed:
+            Debug.Print Err.Number & " " & Err.Description
+            End Sub
+            PrintIt
+            Debug.Print "goes on"
+            """, new RecordingOutput(), source: new FixtureSource(only: "none of these"));
+        interpreter.PrinterMetrics = new OracleMetrics(FixtureSource.Substitute);
+
+        try { await interpreter.Execute(); }
+        finally { interpreter.DiscardPrinting(); }
+
+        AssertDebugLog(["482 Printer error", "goes on"]);
+    }
+
+    [Fact]
+    public async Task Text_the_font_has_no_character_for_is_a_printer_error()
+    {
+        var run = () => RunWithDevice("Printer.Print ChrW$(&H65E5)", new RecordingOutput());
+        (await run.Should().ThrowAsync<VBRunTimeException>()).Which.Error.Should().Be(VBStandardError.PrinterError);
     }
 
     private async Task RunWithDevice(string code, RecordingOutput? output = null, bool metric = true, FixtureSource? source = null)
@@ -1060,10 +1162,14 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         }
     }
 
-    private sealed class FixtureSource(bool restricted = false) : IPdfFontSource
+    private sealed class FixtureSource(bool restricted = false, string? only = null) : IPdfFontSource
     {
-        public PdfFontCandidate Family(string family)
+        internal const string Substitute = "Liberation Sans";
+
+        public PdfFontCandidate? Family(string family)
         {
+            if (only is not null && family != only)
+                return null;
             var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Pdf", "HexPrintTest.ttf"));
             if (restricted)
             {
@@ -1082,16 +1188,17 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         public PdfFontCandidate? ForCharacter(string family, int codePoint) => null;
     }
 
-    private sealed class OracleMetrics : IPrinterTextMetrics
+    private sealed class OracleMetrics(string? substitute = null) : IPrinterTextMetrics
     {
         public string? Family(string family) =>
             family.Equals("Arial", StringComparison.OrdinalIgnoreCase) ? "Arial"
             : family.Equals("Courier New", StringComparison.OrdinalIgnoreCase) ? "Courier New" : null;
-        public IPrinterFontMetrics Open(PrinterTextStyle style) => new OracleFont(style);
+        public IPrinterFontMetrics Open(PrinterTextStyle style) => new OracleFont(style, substitute);
     }
 
-    private sealed class OracleFont(PrinterTextStyle style) : IPrinterFontMetrics
+    private sealed class OracleFont(PrinterTextStyle style, string? substitute) : IPrinterFontMetrics
     {
+        public string? Substitute => substitute;
         public int Height => style.Pixels == 100 ? 112 : style.Family == "Courier New" ? 89 : 94;
         public int Ascent => 75;
         public int ColumnWidth => style.Family == "Courier New" ? 50 : 37;

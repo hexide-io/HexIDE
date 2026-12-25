@@ -19,7 +19,7 @@ internal sealed class UnimplementedPrinterOutput : IPrinterOutput
     internal static UnimplementedPrinterOutput Instance { get; } = new();
 
     public void Deliver(string title, IReadOnlyList<PdfPage> pages, int copies = 1) =>
-        throw VbPrinter.Refused("EndDoc (saving a printed document)");
+        throw VbPrinter.Failed("A program made with HexIDE can't save a printed document yet (#7107).");
 }
 
 internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontSource) : IDisposable
@@ -60,11 +60,11 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
 
     internal int Draw(string text, int x, int baseline, PrinterTextStyle style, SKColor color, IPrinterFontMetrics metrics)
     {
-        var font = Resolve(style);
+        var font = Resolve(style, metrics.Substitute);
         using var skiaFont = new SKFont(font.Typeface, style.Pixels);
         var glyphs = skiaFont.GetGlyphs(text);
         if (glyphs.Contains((ushort)0))
-            throw VbPrinter.Refused($"Print (the face '{style.Family}' lacks a glyph)");
+            throw VbPrinter.Failed($"The font '{font.Typeface.FamilyName}' has no character for part of this text.");
 
         var offsets = new int[glyphs.Length];
         var advance = metrics.Measure(text, offsets);
@@ -94,20 +94,22 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
         items.Add(path);
     }
 
-    private PdfFont Resolve(PrinterTextStyle style)
+    private PdfFont Resolve(PrinterTextStyle style, string? substitute)
     {
         var key = (style.Family, style.Bold, style.Italic);
         if (fonts.TryGetValue(key, out var font))
             return font;
         try
         {
-            // There is no fallback list until #7107 task 3.4. Only the shared resolver may admit a PDF face.
-            var resolver = new PdfFontResolver(style.Family, [], fontSource(style));
+            // The one fallback is the face the text was measured in. There is no longer list until #7107 task 3.4. Only the
+            // shared resolver may admit a PDF face.
+            var resolver = new PdfFontResolver(style.Family, substitute is null ? [] : [substitute], fontSource(style));
             (font, _) = resolver.Resolve();
         }
         catch (PdfFontException exception)
         {
-            throw VbPrinter.Refused($"Print (the face '{style.Family}' cannot be embedded: {exception.Rejections[0].Reason})");
+            throw VbPrinter.Failed("No font here can print this text: "
+                + string.Join(", ", exception.Rejections.Select(rejected => $"{rejected.Family} ({rejected.Reason})")) + ".");
         }
         fonts.Add(key, font);
         return font;
