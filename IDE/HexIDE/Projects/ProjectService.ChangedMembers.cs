@@ -29,14 +29,19 @@ public partial class ProjectService
     /// <remarks>
     /// A file copied elsewhere, as Make's sources are, or picked in this save, is no member's own. One that several loaded
     /// projects hold has a question of its own (<see cref="ResolveSharedSaves"/>).
+    /// <para>An answer of Keep holds for the bytes that were on disk when it was asked, and for this save. Without that, two files
+    /// that share an entry in the baseline store were asked about in turn for ever: on Linux, names that differ only in case.</para>
     /// </remarks>
+    /// <param name="destinations">What the save is about to write.</param>
+    /// <param name="interactive">False for an automation caller, which is never asked.</param>
+    /// <param name="kept">The hash of each file's bytes that this save's Keep answers were about, by path.</param>
     /// <exception cref="OperationCanceledException">Cancel, or Reload, which writes nothing either.</exception>
     /// <exception cref="OutsideSaveRefusal">An automation caller's save would write over one.</exception>
-    private async Task ResolveChangedMembers(List<Destination> destinations, bool interactive)
+    private async Task ResolveChangedMembers(List<Destination> destinations, bool interactive, Dictionary<string, string> kept)
     {
         while (true)
         {
-            var changed = destinations.Where(destination => HoldsAnotherVersion(destination, destinations)).ToList();
+            var changed = destinations.Where(destination => HoldsAnotherVersion(destination, destinations, kept)).ToList();
             if (!interactive && changed.Count > 0)
                 throw new OutsideSaveRefusal($"Cannot save: {string.Join(", ", changed.Select(member => Path.GetFileName(member.Path)))} "
                     + "changed on disk since HexIDE last read or wrote it, so nothing was written.");
@@ -58,7 +63,7 @@ public partial class ProjectService
                 conflict.Add(Path.GetFileName(member.Path));
             // What's there now is what is asked about, so the watcher doesn't ask about it as well. With any answer but
             // Keep, the next save has to ask again.
-            var files = changed.SelectMany(ChangedFilesOf)
+            var files = changed.SelectMany(member => ChangedFilesOf(member, kept))
                 .Select(path => (Path: path, Known: baselineStore.TryGet(path)!, Now: RegularFile.ReadAllBytes(path))).ToList();
             foreach (var file in files)
                 baselineStore.Record(file.Path, file.Now);
@@ -74,7 +79,11 @@ public partial class ProjectService
                         baselineStore.Record(file.Path, file.Known);
             }
             if (keep)
+            {
+                foreach (var file in files)
+                    kept[file.Path] = FileHasher.Hash(file.Now);
                 continue;   // It can have changed again meanwhile, and that's another question.
+            }
             if (conflict.ReloadChosen)
             {
                 foreach (var (member, given) in renders)
@@ -87,11 +96,11 @@ public partial class ProjectService
 
     // Asked only where HexIDE knows what it last read or wrote, and never where the file already holds what would be written.
     // One that leads outside this computer's own drives is refused just after, and isn't read (#5983, #5998).
-    private bool HoldsAnotherVersion(Destination destination, List<Destination> destinations)
+    private bool HoldsAnotherVersion(Destination destination, List<Destination> destinations, Dictionary<string, string> kept)
     {
         if (destination.Document is not (FormDefinition or ModuleDefinition) || destination.Chosen
             || !IsItsOwnFile(MemberPath(destination.Document), destination.Path) || NotLocal(destination, destinations)
-            || SharedCopies(destination.Path).Count > 1 || !ChangedFilesOf(destination).Any())
+            || SharedCopies(destination.Path).Count > 1 || !ChangedFilesOf(destination, kept).Any())
             return false;
         var (text, companion) = Rendered(destination);
         return !Holds(destination.Path, Vb6TextFile.EncodeDocument(MemberName(destination.Document), text, EncodingOf(destination.Document)))
@@ -102,8 +111,11 @@ public partial class ProjectService
             File.Exists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
     }
 
-    /// <summary>A member's file and its companion, those that changed on disk since HexIDE last read or wrote them. One it can't read, it doesn't count.</summary>
-    private IEnumerable<string> ChangedFilesOf(Destination member)
+    /// <summary>
+    /// A member's file and its companion, those that hold other bytes than HexIDE last read or wrote, or than this save's Keep
+    /// was about. One it can't read, it doesn't count.
+    /// </summary>
+    private IEnumerable<string> ChangedFilesOf(Destination member, Dictionary<string, string> kept)
     {
         var designer = member.Document is FormDefinition || member.Document is ModuleDefinition module && DesignerPartOf(module) is not null;
         var companion = designer ? CompanionPathOf(MemberProject(member.Document), member.Path) : null;
@@ -112,7 +124,7 @@ public partial class ProjectService
             try
             {
                 return baselineStore.TryGet(path) is { } known && File.Exists(path)
-                    && known.Hash != FileHasher.Hash(RegularFile.ReadAllBytes(path));
+                    && (kept.TryGetValue(path, out var asked) ? asked : known.Hash) != FileHasher.Hash(RegularFile.ReadAllBytes(path));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
