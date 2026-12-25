@@ -1496,6 +1496,7 @@ added afterwards.
 - [ObjPtr, StrPtr and VarPtr, by their relations (2026-10-28, #2622)](objptr-strptr-and-varptr-by-their-relations.md#objptr-strptr-and-varptr-by-their-relations-2026-10-28-2622)
 - [The operand shapes and argument counts left (2026-12-22, #7577, SP6)](objptr-strptr-and-varptr-by-their-relations.md#the-operand-shapes-and-argument-counts-left-2026-12-22-7577-sp6)
 - [Temporaries, wider elements, other Types, and whole arrays (2026-12-22, #7708, SP6)](objptr-strptr-and-varptr-by-their-relations.md#temporaries-wider-elements-other-types-and-whole-arrays-2026-12-22-7708-sp6)
+- [A whole dynamic array, and a ByRef field while its record is assigned over (2026-12-25, #7708, `/make`, native and p-code, SP6)](objptr-strptr-and-varptr-by-their-relations.md#a-whole-dynamic-array-and-a-byref-field-while-its-record-is-assigned-over-2026-12-25-7708-make-native-and-p-code-sp6)
 - [The Mid, Mid$, MidB and MidB$ statements (2026-10-28, #2623)](the-mid-mid-midb-and-midb-statements.md#the-mid-mid-midb-and-midb-statements-2026-10-28-2623)
 - [A file number written with # inside a function (2026-10-28)](a-file-number-written-with-inside-a-function.md#a-file-number-written-with--inside-a-function-2026-10-28)
 - [App.HelpFile, App.StartMode, App.TaskVisible and IMEStatus (2026-10-28, #2551)](app-helpfile-app-startmode-app-taskvisible-and-imestatus.md#apphelpfile-appstartmode-apptaskvisible-and-imestatus-2026-10-28-2551)
