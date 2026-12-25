@@ -593,8 +593,9 @@ public class VBWindowContext : IModuleExecutionRoot
         return true;
     }
 
-    /// <summary>Whether this form has code that VB6 runs when the system ends the program.</summary>
-    internal bool HasUnloadCode => Handles(FormEventName("QueryUnload")) || Handles(FormEventName("Unload"));
+    /// <summary>Whether this form has the code VB6 runs when the system ends the program: QueryUnload, which may refuse, or Unload.</summary>
+    internal bool HasSystemEndCode(bool unloadToo) =>
+        Handles(FormEventName("QueryUnload")) || unloadToo && Handles(FormEventName("Unload"));
 
     /// <summary>
     /// The system is ending the program: raise QueryUnload with UnloadMode 2 (vbAppWindows), and say whether the form refuses.

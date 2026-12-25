@@ -35,7 +35,14 @@ public sealed class StandaloneRun : IDisposable
     /// The system wants the program to end: whether it may at once. If not, its forms are being asked, and it ends itself once
     /// none has refused (#8606). One that's showing the error it ended on has nothing left to ask.
     /// </summary>
-    public bool MayEndNow() => IsReporting || program?.MayEndNow() != false;
+    public bool MayEndNow() => IsReporting || program?.MayEndNow(HoldForUnload) != false;
+
+    /// <summary>
+    /// Whether the system waits for forms that have only Unload code. The first answer is always no, and the program ends itself once
+    /// that code has run. Windows then goes on by itself. macOS is thought to call the whole logout off (not measured), so there only
+    /// a form that may refuse holds it.
+    /// </summary>
+    public bool HoldForUnload { get; init; } = !OperatingSystem.IsMacOS();
 
     /// <summary>A made program's own command line, its <c>Command$</c>, or null to keep the project's Command32 (#6391).</summary>
     public string? CommandLine { get; init; }

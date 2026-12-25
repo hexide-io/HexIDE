@@ -529,6 +529,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return new Debugging.StopExecutionSignal();
     }
 
+    /// <summary>
+    /// The system ended the program and its forms have had their say: nothing more of it runs, as after <c>End</c>. A game's
+    /// <c>DoEvents</c> loop in <c>Sub Main</c> would otherwise go on with no window, and keep the process alive (#8606).
+    /// </summary>
+    internal void EndedBySystem() => Ending = true;
+
     /// <summary>While set (AND the debugger is Paused), <see cref="RunProcedure"/> and <see cref="NewObject"/> refuse
     /// to run USER code (any Sub/Function/Property-Get body, or <c>New</c> construction) — used by Immediate-window
     /// evaluation, where running user statements would hit the paused gate on this (UI) thread (deadlock) and mutate

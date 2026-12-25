@@ -17,7 +17,7 @@ namespace HexIDE.Runtime.Integration.Tests.Standalone;
 
 /// <summary>
 /// The system asks a made program to end: Windows shutting down or signing out, or Quit on a Mac (#8606). VB6 was measured at
-/// real restarts of Windows 11 (docs/vb6-fidelity-oracle/a-programs-forms-when-windows-shuts-down.md).
+/// real restarts of Windows 11.
 /// </summary>
 public sealed class MadeProgramSystemEndTests
 {
@@ -211,6 +211,92 @@ public sealed class MadeProgramSystemEndTests
         made.Ended.Should().BeTrue();
     }
 
+    // A game's loop runs as long as the program does. Left running, it would keep the process, and so the restart, waiting. This one
+    // stops itself after a while, so a failure is a failure and not a test that never ends.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_loop_with_DoEvents_ends_with_the_program(bool startsAtSubMain)
+    {
+        const string loop = """
+            Dim start As Single
+            start = Timer
+            Debug.Print "looping"
+            Do While Timer - start < 10
+                DoEvents
+            Loop
+            Debug.Print "after the loop"
+            """;
+        using var made = startsAtSubMain
+            ? new Made("Sub Main()\nForm1.Show\n" + loop + "\nEnd Sub", Form("Form1", Says))
+            : new Made(Form("Form1", Says + "\nPrivate Sub Command1_Click()\n" + loop + "\nEnd Sub"));
+        if (!startsAtSubMain)
+            made.Click("Form1");
+
+        made.AskedInTheLoop.Should().BeFalse("the forms were asked while the loop ran");
+        made.Printed.Should().Equal("looping", "Form1 query 2", "Form1 unload");
+        made.Ended.Should().BeTrue();
+    }
+
+    // macOS calls a logout off at the first no, so only a form that may refuse holds it there.
+    [AvaloniaTheory]
+    [InlineData("Unload(Cancel As Integer)", true, false)]
+    [InlineData("Unload(Cancel As Integer)", false, true)]
+    [InlineData("QueryUnload(Cancel As Integer, UnloadMode As Integer)", false, false)]
+    public void Where_a_first_no_is_final_only_QueryUnload_holds_the_system(string handler, bool holdForUnload, bool endsNow)
+    {
+        using var made = new Made(null, holdForUnload, Form("Form1", $"Private Sub Form_{handler}\nDebug.Print \"ran\"\nEnd Sub"));
+
+        made.MayEndNow().Should().Be(endsNow);
+
+        made.Printed.Should().Equal(endsNow ? [] : ["ran"]);
+        made.Ended.Should().Be(!endsNow);
+    }
+
+    // A save question is often a form of the program's own.
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_modal_form_that_QueryUnload_opens_is_waited_for(int refuses)
+    {
+        using var made = new Made(Form("Form1", $"""
+            Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+                Form2.Show vbModal
+                Debug.Print "decided"
+                Cancel = {refuses}
+            End Sub
+            """), Form("Form2", """
+            Private Sub Command1_Click()
+                Unload Me
+            End Sub
+            """));
+
+        made.MayEndNow().Should().BeFalse();
+        made.MayEndNow().Should().BeFalse();
+        made.Printed.Should().BeEmpty();
+        made.Ended.Should().BeFalse("the form is waiting for its answer");
+
+        made.Click("Form2");
+
+        made.Printed.Should().Equal("decided");
+        made.Ended.Should().Be(refuses == 0);
+    }
+
+    [AvaloniaFact]
+    public void A_form_that_QueryUnload_leaves_open_goes_with_the_program()
+    {
+        using var made = new Made(Form("Form1", """
+            Private Sub Form_QueryUnload(Cancel As Integer, UnloadMode As Integer)
+                Form2.Show
+            End Sub
+            """), Form("Form2", ""));
+
+        made.MayEndNow().Should().BeFalse();
+
+        made.Ended.Should().BeTrue();
+        made.OpenForms.Should().BeEmpty();
+    }
+
     private sealed class Sink : IDeserializeErrorSink
     {
         public void LogError(string message) => throw new InvalidOperationException(message);
@@ -230,7 +316,9 @@ public sealed class MadeProgramSystemEndTests
 
         internal Made(params (string Name, string Code)[] forms) : this(null, forms) { }
 
-        internal Made(string? main, params (string Name, string Code)[] forms)
+        internal Made(string? main, params (string Name, string Code)[] forms) : this(main, true, forms) { }
+
+        internal Made(string? main, bool holdForUnload, params (string Name, string Code)[] forms)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "Made");
             foreach (var (name, code) in forms)
@@ -262,7 +350,7 @@ public sealed class MadeProgramSystemEndTests
                 project.StartsAtSubMain = true;
             }
             watch = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) => windows.Add(window));
-            VBDebugConsole.Output += Printed.Add;
+            VBDebugConsole.Output += Print;
             runner = new StandaloneRun(project, window =>
             {
                 fatal.Add(window);
@@ -270,16 +358,29 @@ public sealed class MadeProgramSystemEndTests
                 window.Closed += (_, _) => closed.TrySetResult();
                 window.Show();
                 return closed.Task;
-            }, () => Exits++, key => key);
+            }, () => Exits++, key => key) { HoldForUnload = holdForUnload };
             run = runner.Run(cancel.Token);
             Pump();
         }
 
         internal List<string> Printed { get; } = [];
+
+        // What the system was told when it asked inside the program's own loop, where a pump from outside never gets a turn.
+        internal bool? AskedInTheLoop { get; private set; }
+
+        private void Print(string line)
+        {
+            Printed.Add(line);
+            if (line == "looping")
+                Dispatcher.UIThread.Post(() => AskedInTheLoop = runner.MayEndNow(), DispatcherPriority.Background);
+        }
+
         internal int Exits { get; private set; }
         internal bool Ended => run.IsCompleted;
         internal IEnumerable<string?> Fatal => fatal.Select(window => ((MessageBox)window.Content!).Text);
         internal IReadOnlyList<Window> Boxes => windows.Where(window => window is { IsVisible: true, Content: MessageBox }).ToList();
+
+        internal IEnumerable<string?> OpenForms => windows.OfType<VBFormRuntime>().Where(window => window.IsVisible).Select(window => window.Title);
 
         internal bool MayEndNow()
         {
@@ -318,7 +419,7 @@ public sealed class MadeProgramSystemEndTests
 
         public void Dispose()
         {
-            VBDebugConsole.Output -= Printed.Add;
+            VBDebugConsole.Output -= Print;
             watch.Dispose();
             cancel.Cancel();
             Pump();

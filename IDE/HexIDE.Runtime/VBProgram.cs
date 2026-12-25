@@ -305,13 +305,14 @@ public sealed class VBProgram : IFormProgram
     /// all. Then Unload runs for each, its Cancel ignored, and no Terminate. While a MsgBox waits, VB6 asks nothing and refuses.
     /// A program with no such code is never held: VB6 has nothing to run for it either.
     /// </remarks>
-    internal bool MayEndNow()
+    /// <param name="holdForUnload">Whether a program is held for its forms' Unload code alone, which can't refuse.</param>
+    internal bool MayEndNow(bool holdForUnload)
     {
         if (IsOver)
             return true;
         if (endAsked)
             return false;
-        if (!loaded.Exists(form => contexts[form].HasUnloadCode))
+        if (!loaded.Exists(form => contexts[form].HasSystemEndCode(holdForUnload)))
             return true;
         if (loaded.Exists(form => FormRoot.View(form.FormWindow) is Avalonia.Controls.Control root && Dialogs.MessageBoxFormHold.IsHeld(root)))
             return false;
@@ -336,6 +337,7 @@ public sealed class VBProgram : IFormProgram
                 if (IsOver)
                     return;
             }
+            interpreter.EndedBySystem();
             Abandon();
         }
         finally

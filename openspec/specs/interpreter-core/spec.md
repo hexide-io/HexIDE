@@ -3758,8 +3758,8 @@ Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/the-forms-coll
 ### Requirement: A made program SHALL ask its forms before the system ends it
 When Windows shuts down or signs out, or on Quit on a Mac, a made program SHALL raise QueryUnload with UnloadMode 2 on every
 loaded form in `Forms` order, before any unloads. If one refuses, the program SHALL go on. Otherwise it SHALL raise Unload on each
-in that order and end. VB6 was measured in
-[A program's forms when Windows shuts down](../../../docs/vb6-fidelity-oracle/a-programs-forms-when-windows-shuts-down.md).
+in that order and end. VB6 was measured at real restarts of Windows 11
+([#8606](https://github.com/hexide-io/HexIDE/issues/8606)).
 
 #### Scenario: Unsaved work when Windows restarts
 - **GIVEN** a form's QueryUnload asks whether to save, and sets Cancel when the person chooses Cancel
