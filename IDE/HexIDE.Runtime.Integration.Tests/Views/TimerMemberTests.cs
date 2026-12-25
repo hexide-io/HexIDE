@@ -330,7 +330,7 @@ public class TimerMemberTests
         printed.Single().Value.Should().Be(438);
     }
 
-    // The rows below are oracle PR #7716's (#7704), vb6.exe SP6, native and p-code.
+    // The rows below are oracle PR #7716's (#7704), vb6.exe SP6, native and p-code. The last one was measured for #7909.
     [AvaloniaTheory]
     [InlineData("o.AddItem \"x\"", 438)]
     [InlineData("o.RemoveItem 0", 438)]
@@ -341,6 +341,7 @@ public class TimerMemberTests
     [InlineData("o.AddItem", 450)]
     [InlineData("o.RemoveItem", 450)]
     [InlineData("o.Clear 1", 450)]
+    [InlineData("v = o.Clear()", 438)]
     public async Task A_Timers_hidden_methods_raise_438_and_450_for_the_wrong_count(string call, int error)
     {
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
@@ -356,7 +357,6 @@ public class TimerMemberTests
 
     [AvaloniaTheory]
     [InlineData("Timer1.Clear 1")]
-    [InlineData("v = o.Clear()")]
     [InlineData("v = o.Interval()")]
     [InlineData("Timer1.Parent = 5")]
     [InlineData("o.Parent = \"x\"")]

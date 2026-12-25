@@ -210,6 +210,8 @@ was given each name its own list leaves out, three ways: `x = o.Name`, `o.Name =
 
 - **The Menu's two are new here.** Its list leaves them out, as the Timer's leaves out `Left` and `Top`. All four can be set at design time only.
 - **`Line`, `Circle`, `PSet`, `Scale` and `Point`** aren't in this run, since `o.Line` doesn't parse. The table above has the first four.
+- **`v = o.Clear()` is 438 on a ListBox as well,** though `o.Clear` alone runs there, and so are `v = o.AddItem("x")` and `v = o.RemoveItem(0)`
+  (2026-12-25, one more program, native and p-code). A PictureBox, a TextBox and a Timer, which have none of the three, give the same.
 - **HexIDE** gave the right answer for 7,648 of them before #7909. Of the other 63, 23 read and stored a value, such as `ForeColor` on a CommandButton,
   32 stopped the program, and eight gave another error or none. Now it matches on all of them.
 
