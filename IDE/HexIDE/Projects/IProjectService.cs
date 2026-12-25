@@ -210,7 +210,12 @@ public interface IProjectService
     /// Rebuilds a project that had no file when its run ended, from its backup, as an unsaved project holding its
     /// documents, and loads it. Null when the backup can't be put back.
     /// </summary>
-    Task<ProjectDefinition?> RestoreUnsavedProject(HexIDE.Recovery.UnsavedProject backup);
+    /// <param name="backup">The project's backup.</param>
+    /// <param name="unplaced">
+    /// Takes the file name of each unsaved text that found no place in the project. While there is one, the backup is the only
+    /// place that has it, and must be kept (#8639).
+    /// </param>
+    Task<ProjectDefinition?> RestoreUnsavedProject(HexIDE.Recovery.UnsavedProject backup, ICollection<string> unplaced);
 
     Task MakeProject();
     Task MakeProject(ProjectDefinition project, string? exePath = null, string? startIn = null, IProjectToolchain? toolchain = null);

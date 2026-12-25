@@ -271,7 +271,7 @@ public class ProjectFileFormatSeamTests : IdeCompositionTestBase
         var renderedAt = Path.Join(_dir, "hexide-format-restore-" + Guid.NewGuid().ToString("N"), "Test.vbp");
 
         var project = await service.RestoreUnsavedProject(new UnsavedProject("Test", null, null, Vb6TextEncoding.Ansi,
-            new UnsavedFile("Test.vbp", "not a project file"), [], renderedAt));
+            new UnsavedFile("Test.vbp", "not a project file"), [], renderedAt), []);
 
         project!.Forms.Single().Name.Should().Be("Form1");
         project.AbsolutePath.Should().BeNull();
