@@ -6,8 +6,8 @@ using HexIDE.IO;
 namespace HexIDE.IDE;
 
 /// <summary>
-/// Writes and flushes a sibling temporary file before replacing the destination. On Linux and macOS the new file is made with
-/// the permissions of the one it replaces.
+/// Writes and flushes a sibling temporary file before replacing the destination. The new file is made with the permissions of the
+/// one it replaces.
 /// </summary>
 public static class AtomicFileWriter
 {
@@ -25,6 +25,8 @@ public static class AtomicFileWriter
     internal static void WriteAllBytes(string path, byte[] content, Action<string>? beforeReplace) =>
         Write(path, stream => stream.Write(content), null, beforeReplace);
 
+    /// <summary>On Linux and macOS the copy has its source's permissions, which say whether it can be started. On Windows a file it
+    /// replaces keeps its own rights, as with a save.</summary>
     public static void Copy(string source, string path) =>
         Write(path, stream =>
         {
@@ -50,7 +52,7 @@ public static class AtomicFileWriter
             var created = false;
             try
             {
-                using var output = FilePermissions.CreateNew(recovery, FilePermissions.Of(input.SafeFileHandle));
+                using var output = FilePermissions.CreateNew(recovery, FilePermissions.Of(input));
                 created = true;
                 input.CopyTo(output);
                 output.Flush(flushToDisk: true);
@@ -58,7 +60,7 @@ public static class AtomicFileWriter
             catch
             {
                 // A partial recovery copy is not usable. The destination has not been touched.
-                try { if (created) File.Delete(recovery); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                try { if (created) FilePermissions.Delete(recovery); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 throw;
             }
         }
@@ -74,7 +76,7 @@ public static class AtomicFileWriter
     private static void PruneRecoveryCopies(string path)
     {
         foreach (var file in HexIDE.IO.RecoveryCopies.Stale(path, ".", ".recovery", RecoveryCopiesKept))
-            try { file.Delete(); }
+            try { FilePermissions.Delete(file.FullName); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
     }
@@ -103,25 +105,28 @@ public static class AtomicFileWriter
 
         var permissions = FilePermissions.Of(path);
         // macOS puts no mark on a file its owner can't write, so a read-only one becomes so after the mark.
-        var readOnlyLast = beforeReplace is not null && permissions is { } own && !own.HasFlag(UnixFileMode.UserWrite);
+        var readOnlyLast = beforeReplace is not null && permissions.Mode is { } own && !own.HasFlag(UnixFileMode.UserWrite);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        byte[]? given = null;
         try
         {
             using (var stream = (open ?? OpenStream.Value)?.Invoke(tmp)
-                ?? FilePermissions.CreateNew(tmp, readOnlyLast ? permissions | UnixFileMode.UserWrite : permissions))
+                ?? FilePermissions.CreateNew(tmp,
+                    readOnlyLast ? permissions with { Mode = permissions.Mode | UnixFileMode.UserWrite } : permissions, out given))
             {
                 write(stream);
                 stream.Flush(flushToDisk: true);
             }
-            beforeReplace?.Invoke(tmp);
+            if (beforeReplace is not null)
+                FilePermissions.Change(tmp, given, beforeReplace);
             if (readOnlyLast)
                 FilePermissions.MakeReadOnlyToItsOwner(tmp);
-            File.Move(tmp, path, overwrite: true);
+            FilePermissions.Move(tmp, path, given);
         }
         finally
         {
             // A cleanup refusal must not hide the write error the caller reports.
-            try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { FilePermissions.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 }
