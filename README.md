@@ -254,9 +254,13 @@ where to put it and what to call it. Choose its final name there, because a rena
 ([#8319](https://github.com/hexide-io/HexIDE/issues/8319)).
 
 **Make writes two files, and the program needs both.** For `Book.exe` they are `Book.exe`, a copy of the runner that comes
-with HexIDE, and `Book.dll`, which holds your project. Make says nothing when it's done: look in the folder you
-chose. Copy them together, and keep both names. In VB6 the `.exe` was enough, and could have any name. A program
-made with VB6's own compiler is still a single `.exe`.
+with HexIDE, and `Book.dll`, which holds your project. On Linux and the Mac the program has no ending: `Book` and
+`Book.dll`. Make says nothing when it's done ([#8777](https://github.com/hexide-io/HexIDE/issues/8777)): look in the folder
+you chose. Copy them together, and keep both names. In VB6 the `.exe` was enough, and could have any name. A program made
+with VB6's own compiler is still a single `.exe`.
+
+On Linux, Make puts a dot behind the program's name, as in `Book.` ([#8765](https://github.com/hexide-io/HexIDE/issues/8765)). It
+runs like that, and also when you take the dot away.
 
 **The program carries your source.** `Book.dll` is a zip archive of your forms and modules, as text. Anybody you give the
 program to can open it and read them, so don't put passwords or keys in the code. A program made with VB6's own compiler
@@ -292,7 +296,8 @@ came by e-mail. Go past that box only if you know who the program came from:
   zip file, choose **Extract all** first, because it needs both of its files.
 - **On a Mac** a box says that the program was "Not Opened", because Apple couldn't verify it. Choose **Done**, then allow it as
   [HexIDE itself](#download-and-run) is allowed. The program opens together with a Terminal window, and closing that window ends
-  the program.
+  the program. If the program is in the Documents folder, macOS asks whether **Terminal** may use that folder. Choose **Allow**,
+  or it can't read its `.dll` and stops with "Access to the path … is denied".
 
 The first start takes longer than later ones, and nothing shows on the screen meanwhile.
 
