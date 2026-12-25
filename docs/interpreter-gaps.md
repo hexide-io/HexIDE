@@ -535,6 +535,13 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
 
 ## Partial
 
+- **An object in parentheses as an argument** ([#8106](https://github.com/hexide-io/HexIDE/issues/8106),
+  [#8885](https://github.com/hexide-io/HexIDE/issues/8885)): `P (x)` gives P the value of x's default member, and 438 without
+  one, when `x` is declared as an object. What comes in a Variant goes on as it is, as VB6 has it for a ByVal parameter. Still
+  different: to a ByRef parameter VB6 reads the default member of a Variant variable, an element or a Type's field too, so
+  `P (v)` is 438 there and runs here ([#8358](https://github.com/hexide-io/HexIDE/pull/8358) is about that), and a member's
+  result declared `As Object`, `P (k.GetObj())`, goes on as the object, where VB6 reads its default member.
+
 - **Pointer intrinsics** — `ObjPtr`, `StrPtr` and `VarPtr` return synthetic Long identities. The
   measured relations are in the [pointer oracle](vb6-fidelity-oracle/objptr-strptr-and-varptr-by-their-relations.md)
   and [oracle PR #7716](https://github.com/hexide-io/HexIDE/pull/7716). `VarPtr` identities for local
