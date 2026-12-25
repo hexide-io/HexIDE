@@ -657,6 +657,7 @@ added afterwards.
 - [`IsMissing`, and the shape of an omitted argument (2026-09-01)](ismissing-and-the-shape-of-an-omitted-argument.md#ismissing-and-the-shape-of-an-omitted-argument-2026-09-01)
 - [An omitted argument declared as an object type (2026-12-23, #8198, `/make`, native and p-code, SP6)](ismissing-and-the-shape-of-an-omitted-argument.md#an-omitted-argument-declared-as-an-object-type-2026-12-23-8198-make-native-and-p-code-sp6)
 - [A control VB6 cannot load renders as an empty box (2026-09-01, design-time)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-control-vb6-cannot-load-renders-as-an-empty-box-2026-09-01-design-time)
+- [A UserControl the project no longer has (2026-12-25, #6916, IDE, SP6)](a-control-vb6-cannot-load-renders-as-an-empty-box.md#a-usercontrol-the-project-no-longer-has-2026-12-25-6916-ide-sp6)
 - [Bitwise And / Or / Xor / Not — the result-type ladder (2026-09-02, #166)](bitwise-and--or--xor--not--the-result-type-ladder.md#bitwise-and--or--xor--not--the-result-type-ladder-2026-09-02-166)
 - [Null with And, Or and Xor: a rule that fits every row (2026-11-30, #5876, SP6)](bitwise-and--or--xor--not--the-result-type-ladder.md#null-with-and-or-and-xor-a-rule-that-fits-every-row-2026-11-30-5876-sp6)
 - [A Date, or numeric text, as an operand of `And`, `Or`, `Xor` or `Not` (2026-11-30, #5914, SP6)](a-date-or-numeric-text-in-a-bitwise-operator.md#a-date-or-numeric-text-as-an-operand-of-and-or-xor-or-not-2026-11-30-5914-sp6)
