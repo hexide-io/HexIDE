@@ -665,6 +665,33 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         AssertDebugLog(["482 Printer error", "goes on"]);
     }
 
+    // End saves what's still being printed. By then the program is over, so what fails there isn't its own to trap (#8551).
+    [Theory]
+    [InlineData("On Error Resume Next", "Printer.Print \"abc\"")]
+    [InlineData("On Error GoTo Failed", "Printer.Print \"abc\"")]
+    [InlineData("On Error Resume Next", "Printer.Print ChrW$(&H65E5)")]
+    public async Task A_program_never_runs_on_past_its_End_when_its_printing_can_t_be_saved(string trap, string print)
+    {
+        var run = () => RunWithDevice($"""
+            Sub Quit()
+            {trap}
+            {print}
+            Debug.Print "ending"
+            End
+            Debug.Print "still here"
+            Exit Sub
+            Failed:
+            Debug.Print "trapped"
+            End Sub
+            Quit
+            Debug.Print "and here"
+            """);
+
+        (await run.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should()
+            .StartWith("What the program printed isn't saved.").And.Contain("#7107");
+        AssertDebugLog(["ending"]);
+    }
+
     // #7107, oracle PR #7299, and the recorded Copies, Duplex and PaperBin divergences in the Printer design.
     public static TheoryData<string, int, int> AcceptedSettings
     {

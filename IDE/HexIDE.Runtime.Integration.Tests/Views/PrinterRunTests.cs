@@ -85,6 +85,43 @@ public class PrinterRunTests
         failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
     }
 
+    // The program is over by then, so the failure isn't its own to trap, and the run still ends by itself (#8551).
+    [AvaloniaTheory]
+    [InlineData("Unload Me")]
+    [InlineData("End")]
+    public async Task A_program_that_ends_with_a_page_still_open_ends_and_says_the_page_isn_t_saved(string ending)
+    {
+        var project = FormProject($"""
+            Private Sub Form_Load()
+                On Error Resume Next
+                Printer.NewPage
+                {ending}
+                Debug.Print "went on"
+            End Sub
+            """);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        using var engine = new InterpreterRunEngine(Services(Host()));
+        var run = engine.Prepare(project).Run!;
+        try
+        {
+            var completion = run.RunToEndAsync();
+            Dispatcher.UIThread.RunJobs();
+
+            var failure = await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            failure.Should().NotBeNull();
+            failure!.Text.Should().Contain("What the program printed isn't saved.").And.Contain("#7107");
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+        }
+        // Unload ends a program once its code has finished. End ends it there.
+        printed.Should().Equal(ending == "End" ? [] : ["went on"]);
+    }
+
     // #7107, task 3.5: the IDE's run engine hands a run's printed documents to the folder its program host offers, asked
     // once, at the run's first EndDoc, and reports each one saved. Blank pages only, so no face is needed on any host.
     [AvaloniaFact]

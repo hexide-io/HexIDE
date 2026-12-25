@@ -125,7 +125,13 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     /// It's VB6's 482, "Printer error", so the program's own handler runs. A refusal ends the program, and what it hadn't
     /// saved goes with it (#8551).
     /// </summary>
-    internal static VBRunTimeException Failed(string why) => new(VBStandardError.PrinterError, why);
+    internal static VBRunTimeException Failed(string why) => new PrinterFailure(why);
+
+    /// <summary>A 482 with its reason kept apart from VB6's words, for the program's end, where it isn't the program's to trap.</summary>
+    internal sealed class PrinterFailure(string why) : VBRunTimeException(VBStandardError.PrinterError, why)
+    {
+        internal string Why { get; } = why;
+    }
 
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
         throw new InvalidOperationException("Printer calls must be awaited");
