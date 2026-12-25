@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using HexIDE.Runtime;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.ProjectElements;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -129,6 +131,12 @@ public partial class UserControlKeyTests
     [InlineData("ReadProperties", "Extender.Visible = False", "#6899")]
     [InlineData("ReadProperties", "Extender.SetFocus", "#6899")]
     [InlineData("ReadProperties", "Extender.Drag 1", "#6899")]
+    [InlineData("ReadProperties", "Extender.ZOrder 1", "#6899")]
+    [InlineData("ReadProperties", "Extender.ZOrder 5", "#6899")]
+    [InlineData("Initialize", "Extender.Visible = False", "#6898")]
+    [InlineData("Initialize", "Extender.SetFocus", "#6898")]
+    [InlineData("Initialize", "Extender.ZOrder 1", "#6898")]
+    [InlineData("Initialize", "Extender.ZOrder 5", "#6898")]
     [InlineData("ReadProperties", "Extender.OwnMethod", "#6899")]
     public void Instance_extender_refuses_unimplemented_uses(string eventName, string statement, string issue)
     {
@@ -320,6 +328,465 @@ public partial class UserControlKeyTests
 
         run.Faults.Should().BeEmpty();
         run.Lib.Printed.Select(v => v.Value).Should().Equal("returned");
+    }
+
+    // #6899's 2026-12-22 probe ran Hide inside the assignment and Show at DoEvents.
+    private const string VisibilityEvents = """
+        Private Sub UserControl_Hide()
+            Debug.Print "hide"
+        End Sub
+        Private Sub UserControl_Show()
+            Debug.Print "show"
+        End Sub
+        """;
+
+    [AvaloniaTheory]
+    [InlineData("Badge1", false)]
+    [InlineData("Badge1", true)]
+    [InlineData("BadgeA(2)", false)]
+    [InlineData("BadgeA(2)", true)]
+    public void Placed_control_Visible_raises_Hide_inside_the_assignment_and_Show_at_DoEvents(string badge, bool throughExtender)
+    {
+        string Assign(bool visible) => throughExtender
+            ? $"{badge}.SetBadgeVisible {visible}"
+            : $$"""
+                {{badge}}.Visible = {{visible}}
+                Debug.Print {{badge}}.Visible
+                """;
+        using var run = new Run("", blocks: VisibilityProbeBlock(badge), formCode: $$"""
+            Private Sub Probe()
+                {{Assign(false)}}
+                DoEvents
+                Debug.Print "pumped hide"
+                {{Assign(true)}}
+                DoEvents
+                Debug.Print "pumped show"
+            End Sub
+            """, controlCode: VisibilityEvents + "\n" + """
+            Public Sub SetBadgeVisible(ByVal Value As Boolean)
+                Extender.Visible = Value
+                Debug.Print Extender.Visible
+            End Sub
+            """);
+
+        RunVisibilityProbe(run, "hide", false, "pumped hide", true, "show", "pumped show");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Placed_control_can_hide_and_show_before_the_same_DoEvents(bool throughExtender)
+    {
+        const string changes = """
+            Extender.Visible = False
+            Debug.Print Extender.Visible
+            Extender.Visible = True
+            Debug.Print Extender.Visible
+            """;
+        var assignments = throughExtender ? "Badge1.ToggleVisibility" : changes.Replace("Extender", "Badge1", StringComparison.Ordinal);
+        using var run = new Run("", blocks: VisibilityProbeBlock("Badge1"), formCode: $$"""
+            Private Sub Probe()
+                {{assignments}}
+                Debug.Print "before pump"
+                DoEvents
+                Debug.Print "after pump"
+            End Sub
+            """, controlCode: VisibilityEvents + "\n" + $$"""
+            Public Sub ToggleVisibility()
+                {{changes}}
+            End Sub
+            """);
+
+        RunVisibilityProbe(run, "hide", false, true, "before pump", "show", "after pump");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Hiding_and_showing_only_the_form_raises_neither_Badge_event(bool visible)
+    {
+        using var run = new Run("", blocks: Block("P.Dial", "Badge1", 0, extra: visible ? "" : "Visible = 0"), formCode: """
+            Private Sub Probe()
+                Debug.Print "hide form"
+                Form1.Hide
+                Form1.Show
+                Debug.Print "show returned"
+                DoEvents
+                Debug.Print "after pump"
+            End Sub
+            """, controlCode: VisibilityEvents);
+
+        RunVisibilityProbe(run, "hide form", "show returned", "after pump");
+    }
+
+    // The probe only measured form-hosted placements. Preserve today's events for a PictureBox child.
+    [AvaloniaFact]
+    public void PictureBox_hosted_Badge_keeps_its_visibility_events()
+    {
+        using var run = new Run("", blocks: Block("VB.PictureBox", "Picture1", 0, child: VisibilityProbeBlock("Badge1")),
+            formCode: """
+                Private Sub Probe()
+                    Badge1.Visible = False
+                    Debug.Print Badge1.Visible
+                    Badge1.Visible = True
+                    Debug.Print Badge1.Visible
+                    DoEvents
+                    Debug.Print "after pump"
+                End Sub
+                """, controlCode: VisibilityEvents);
+
+        RunVisibilityProbe(run, false, true, "after pump");
+    }
+
+    [AvaloniaFact]
+    public void Loaded_Badge_still_posts_Show_without_Hide()
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock("BadgeA(2)"), formCode: """
+            Private Sub Probe()
+                Load BadgeA(3)
+                BadgeA(3).Visible = True
+                DoEvents
+                BadgeA(3).Visible = False
+                Debug.Print "hidden"
+                BadgeA(3).Visible = True
+                Debug.Print "visible"
+                DoEvents
+                Debug.Print "after pump"
+            End Sub
+            """, controlCode: VisibilityEvents);
+
+        RunVisibilityProbe(run, "show", "hidden", "visible", "show", "after pump");
+    }
+
+    // docs/vb6-fidelity-oracle/a-usercontrols-extender-read-from-inside-it.md, 2026-12-22 methods table.
+    [AvaloniaTheory]
+    [InlineData("Badge1")]
+    [InlineData("BadgeA(2)")]
+    public void Instance_extender_SetFocus_moves_focus_to_the_placed_control(string badge)
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock(badge) + Block("P.Dial", "Other", 1), formCode: $$"""
+            Private Sub Probe()
+                {{badge}}.FocusBadge
+            End Sub
+            """, controlCode: """
+            Public Sub FocusBadge()
+                Extender.SetFocus
+            End Sub
+            """);
+        var other = run.Named("Other");
+        other.Focus().Should().BeTrue();
+        other.IsFocused.Should().BeTrue();
+
+        RunVisibilityProbe(run);
+
+        run.Named(badge == "BadgeA(2)" ? "BadgeA" : badge).IsFocused.Should().BeTrue();
+        other.IsFocused.Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Badge1", 1, 0, true)]
+    [InlineData("Badge1", 5, 5, false)]
+    [InlineData("BadgeA(2)", 1, 0, true)]
+    [InlineData("BadgeA(2)", 5, 5, false)]
+    public void Instance_extender_ZOrder_reorders_the_placed_control_or_raises_5(string badge, int position, int error, bool sentBack)
+    {
+        var otherBlock = Block("P.Dial", "Other", 1).Replace("Top = 600", "Top = 0", StringComparison.Ordinal);
+        using var run = new Run("", blocks: VisibilityProbeBlock(badge) + otherBlock, formCode: $$"""
+            Private Sub Probe()
+                {{badge}}.OrderBadge
+            End Sub
+            """, controlCode: $$"""
+            Public Sub OrderBadge()
+                On Error Resume Next
+                Extender.ZOrder {{position}}
+                Debug.Print Err.Number
+            End Sub
+            """);
+        var placement = run.Named(badge == "BadgeA(2)" ? "BadgeA" : badge);
+        var other = run.Named("Other");
+        placement.ZIndex.Should().BeGreaterThan(other.ZIndex);
+
+        RunVisibilityProbe(run, (long)error);
+
+        if (sentBack)
+            placement.ZIndex.Should().BeLessThan(other.ZIndex);
+        else
+            placement.ZIndex.Should().BeGreaterThan(other.ZIndex);
+    }
+
+    // #6899 round 2: either handler can pump during teardown, including a later control's Terminate.
+    [AvaloniaTheory]
+    [InlineData("Badge1", "Hide")]
+    [InlineData("Other", "Terminate")]
+    public void A_queued_Badge_Show_is_dropped_when_unload_starts(string pumpControl, string pumpEvent)
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock("Badge1") + Block("P.Dial", "Other", 1), formCode: """
+            Private Sub Probe()
+                Badge1.Visible = False
+                Badge1.Visible = True
+                Badge1.Tag = "unloading"
+                Unload Me
+                Debug.Print "unloaded"
+                DoEvents
+            End Sub
+            """, controlCode: $$"""
+            Private Sub UserControl_Hide()
+                Debug.Print Extender.Name & " hide " & Extender.Visible
+                If Extender.Name = "{{pumpControl}}" And "{{pumpEvent}}" = "Hide" Then
+                    If Extender.Tag = "unloading" Then DoEvents
+                End If
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print Extender.Name & " terminated"
+                If Extender.Name = "{{pumpControl}}" And "{{pumpEvent}}" = "Terminate" Then DoEvents
+            End Sub
+            Private Sub UserControl_Show()
+                Debug.Print Extender.Name & " show " & Extender.Visible
+            End Sub
+            """);
+
+        RunVisibilityProbe(run, "Badge1 hide False", "Badge1 hide False", "Badge1 terminated", "Other hide False",
+            "Other terminated", "unloaded");
+    }
+
+    // The Show waiting is on a control that unloads after the one whose Terminate pumps.
+    [AvaloniaFact]
+    public void A_later_controls_queued_Show_is_dropped_when_an_earlier_Terminate_pumps()
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock("Badge1") + Block("P.Dial", "Other", 1), formCode: """
+            Private Sub Probe()
+                Other.Visible = False
+                Other.Visible = True
+                Unload Me
+                Debug.Print "unloaded"
+                DoEvents
+            End Sub
+            """, controlCode: """
+            Private Sub UserControl_Hide()
+                Debug.Print Extender.Name & " hide"
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print Extender.Name & " terminated"
+                If Extender.Name = "Badge1" Then DoEvents
+            End Sub
+            Private Sub UserControl_Show()
+                Debug.Print Extender.Name & " show"
+            End Sub
+            """);
+
+        RunVisibilityProbe(run, "Other hide", "Badge1 hide", "Badge1 terminated", "Other hide", "Other terminated", "unloaded");
+    }
+
+    // An element unloaded on its own is out of the form's reach when the form unloads, and so are the controls inside it.
+    [AvaloniaTheory]
+    [InlineData("Extender.Visible = False", "Assignment to Extender.Visible", false)]
+    [InlineData("Extender.Visible = False", "Assignment to Extender.Visible", true)]
+    [InlineData("Extender.ZOrder 1", "Extender.ZOrder", false)]
+    [InlineData("Extender.SetFocus", "Extender.SetFocus", false)]
+    public async Task A_control_inside_an_unloaded_element_refuses_new_Extender_members(string statement, string refusal, bool formToo)
+    {
+        using var run = new Run(Block("P.Inner", "uc3", 0), blocks: ArrayBlock, formCode: "Public Kept As Object\n", controlCode: """
+            Public Sub Poke()
+                uc3.Probe
+            End Sub
+            """, innerCode: $$"""
+            Public Sub Probe()
+                {{statement}}
+            End Sub
+            """);
+        await run.Code("Load uc1(1)\nuc1(1).Visible = True");
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await run.Code("Set Kept = uc1(1)\nUnload uc1(1)");
+        if (formToo)
+            await run.Context.UnloadAsync(1);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        var probe = () => run.Code("Kept.Poke");
+
+        (await probe.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Be($"{refusal} is not implemented (#6899)");
+    }
+
+    [AvaloniaFact]
+    public async Task Reloaded_form_uses_its_new_Badge_and_drops_the_ended_Badges_queued_Show()
+    {
+        var library = new Library();
+        await RunExtenderMain(library, """
+            Form1.Show
+            DoEvents
+            Form1.Badge1.Tag = "old"
+            Form1.Badge1.Visible = False
+            Form1.Badge1.Visible = True
+            Unload Form1
+            Debug.Print "reloading"
+            Form1.Show
+            DoEvents
+            Form1.Badge1.Tag = "new"
+            Form1.Badge1.Visible = False
+            Form1.Badge1.Visible = True
+            DoEvents
+            Unload Form1
+            """, """
+            Private Sub UserControl_Show()
+                Debug.Print "show " & Extender.Tag
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminated " & Extender.Tag
+                If Extender.Name = "Other" Then DoEvents
+            End Sub
+            """, VisibilityProbeBlock("Badge1") + Block("P.Dial", "Other", 1, extra: "Tag = \"other\""));
+
+        library.Printed.Select(v => v.Value).Should().Equal("show ", "show other", "terminated old", "terminated other",
+            "reloading", "show ", "show other", "show new", "terminated new", "terminated other");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Extender.ZOrder 1", "Extender.ZOrder")]
+    [InlineData("Extender.ZOrder 5", "Extender.ZOrder")]
+    [InlineData("Extender.SetFocus", "Extender.SetFocus")]
+    [InlineData("Extender.Visible = False", "Assignment to Extender.Visible")]
+    public async Task A_kept_Badge_reference_refuses_new_Extender_members_after_unload(string statement, string refusal)
+    {
+        var library = new Library();
+        Func<Task> probe = () => RunExtenderMain(library, """
+            Dim Badge As Object
+            Form1.Show
+            DoEvents
+            Set Badge = Form1.Badge1
+            Unload Form1
+            Badge.Probe
+            """, $$"""
+            Public Sub Probe()
+                {{statement}}
+            End Sub
+            """, VisibilityProbeBlock("Badge1"));
+
+        (await probe.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Be($"{refusal} is not implemented (#6899)");
+    }
+
+    [AvaloniaFact]
+    public async Task Terminate_refuses_Extender_Visible_without_raising_a_second_Hide()
+    {
+        var library = new Library();
+        Func<Task> probe = () => RunExtenderMain(library, """
+            Form1.Show
+            DoEvents
+            Unload Form1
+            """, """
+            Private Sub UserControl_Hide()
+                Debug.Print "hide"
+            End Sub
+            Private Sub UserControl_Terminate()
+                Debug.Print "terminating"
+                Extender.Visible = False
+            End Sub
+            """, VisibilityProbeBlock("Badge1"));
+
+        (await probe.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Be("Assignment to Extender.Visible is not implemented (#6899)");
+        library.Printed.Select(v => v.Value).Should().Equal("hide", "terminating");
+    }
+
+    private static async Task RunExtenderMain(Library library, string mainCode, string controlCode, string blocks)
+    {
+        var form = Run.BuildForm("", "", controlCode, "", plain: false, blocks, "", frxBlobs: null, "Dial", innerCode: null, "VB.Form");
+        var project = form.Owner;
+        var main = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        main.UpdateCode($"Sub Main()\n{mainCode}\nEnd Sub");
+        project.AddModule(main);
+        var windows = new List<IFormView>();
+        var program = new VBProgram(project, new VBWindowContext(library), null, definition =>
+        {
+            var window = VBLoader.OpenWindow(definition);
+            windows.Add(window);
+            return window;
+        });
+        try
+        {
+            await VBLoader.RunSubMain(program, TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            // Reload can leave the first hidden window waiting for idle when Sub Main returns.
+            foreach (var window in windows)
+                window.Context.CloseOnce();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Extender.Visible = 0")]
+    [InlineData("Extender.Drag 1")]
+    [InlineData("Extender.Drag 2")]
+    [InlineData("Set Extender.DragIcon = LoadPicture()")]
+    [InlineData("CallByName Extender, \"SetFocus\", VbMethod")]
+    [InlineData("Extender.ZOrder 2")]
+    public async Task Instance_extender_still_refuses_other_uses_on_a_shown_form(string statement)
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock("Badge1"), controlCode: $$"""
+            Public Sub Probe()
+                {{statement}}
+            End Sub
+            """);
+
+        Func<Task> probe = () => run.Code("Badge1.Probe");
+        (await probe.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#6899");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Extender.Visible = False")]
+    [InlineData("Extender.SetFocus")]
+    [InlineData("Extender.ZOrder 1")]
+    [InlineData("Extender.ZOrder 5")]
+    public void Instance_extender_still_refuses_unmeasured_calls_in_a_later_Resize(string statement)
+    {
+        using var run = new Run("", blocks: VisibilityProbeBlock("Badge1"), formCode: """
+            Private Sub Probe()
+                Badge1.Width = 2400
+            End Sub
+            """, controlCode: $$"""
+            Private Shown As Boolean
+            Private Sub UserControl_Show()
+                Shown = True
+            End Sub
+            Private Sub UserControl_Resize()
+                If Shown Then
+                    {{statement}}
+                End If
+            End Sub
+            """);
+
+        var badge = (VBUserControl)run.Named("Badge1");
+        Exception? fault = null;
+        void CaptureFault(VBWindowContext context, Exception exception)
+        {
+            if (ReferenceEquals(context, badge.Context))
+                fault = exception;
+        }
+        VBWindowContext.Faulted += CaptureFault;
+        try
+        {
+            run.Context.ExecuteSub("Probe");
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            VBWindowContext.Faulted -= CaptureFault;
+        }
+        fault.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#6899");
+    }
+
+    private static string VisibilityProbeBlock(string badge) => badge == "BadgeA(2)"
+        ? Block("P.Dial", "BadgeA", 0, extra: "Index = 2")
+        : Block("P.Dial", "Badge1", 0);
+
+    private static void RunVisibilityProbe(Run run, params object[] expected)
+    {
+        run.Lib.Printed.Clear();
+        run.Context.ExecuteSub("Probe");
+        Dispatcher.UIThread.RunJobs();
+
+        run.Faults.Should().BeEmpty();
+        run.CompileErrors.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal(expected);
     }
 
     // #6584 runs a later Resize synchronously when the outer control sets Width. #6608 leaves its extender Width unmeasured.

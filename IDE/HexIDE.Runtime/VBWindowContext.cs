@@ -362,11 +362,17 @@ public class VBWindowContext : IModuleExecutionRoot
         controlsShown = true;
         foreach (var control in OrderedUserControls)
             if ((!control.LoadedAtRunTime || control.IsVisible) && !AvaloniaInterop.UserControlMembers.Invisible(control))
-            {
-                control.Context?.ShowControls();
                 // An earlier element's Show can unload this one before its own is raised. HexIDE's choice, not measured (#7760).
-                control.Context?.RaiseUserControlShow(() => FormControls.TryOf(control, out _));
-            }
+                control.ShowWithContainer(() => FormControls.TryOf(control, out _));
+    }
+
+    private void BeginControlTeardown()
+    {
+        foreach (var control in UserControls)
+        {
+            control.BeginTeardown();
+            control.Context?.BeginControlTeardown();
+        }
     }
 
     // Track Show at dispatch even if the program has no Show handler.
@@ -396,6 +402,8 @@ public class VBWindowContext : IModuleExecutionRoot
         context.stoppingControl = true;
         try
         {
+            // An element unloaded on its own takes the controls inside it with it, and a form unloaded later can't reach them.
+            context.BeginControlTeardown();
             // #6584 measured inner Terminate order. #6685 measured inner Hide and the disconnected Terminate raise.
             if (nested)
                 control.DisconnectContainerEvents();
@@ -668,6 +676,8 @@ public class VBWindowContext : IModuleExecutionRoot
         form.FormLoaded = false;
         Unloaded = true;
         FormLoadChanged();
+        // Any Hide or Terminate handler can pump events before the next control reaches its own unload.
+        BeginControlTeardown();
         await StopControls();
         form.FormUnloaded = true;
         form.FormUnloads++;
