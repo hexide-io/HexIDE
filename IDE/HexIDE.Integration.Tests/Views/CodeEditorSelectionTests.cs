@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using HexIDE.Addins;
 using HexIDE.Bookmarks;
@@ -71,11 +72,13 @@ public class CodeEditorSelectionTests : IDisposable
             localization);
     }
 
-    private static ModuleDefinition AModule()
+    private static ModuleDefinition AModule(string code = "Sub Main()\r\nEnd Sub\r\n", ProjectDefinition? project = null, string name = "Module1",
+        ModuleKind kind = ModuleKind.StandardModule)
     {
-        var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var module = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
-        module.UpdateCode("Sub Main()\r\nEnd Sub\r\n");
+        project ??= new ProjectDefinition(VBProjectType.EXE, "P");
+        var module = new ModuleDefinition(project, name, kind);
+        module.UpdateCode(code);
+        project.AddModule(module);
         return module;
     }
 
@@ -243,6 +246,130 @@ public class CodeEditorSelectionTests : IDisposable
         editor.SelectionStart.Should().Be(11);
         editor.SelectionLength.Should().Be(6);
         editor.SelectedText.Should().Be("second");
+    }
+
+    // The file is reloaded, or a Replace All runs over the project, while its tab is hidden. Showing the tab again ended HexIDE (#8746).
+    // One letter selected near the end is enough, and how most people would meet it.
+    public static TheoryData<string, ModuleKind, bool, bool, string> HiddenSelections()
+    {
+        var rows = new TheoryData<string, ModuleKind, bool, bool, string>();
+        foreach (var selected in new[] { "last letter", "everything", "last four lines", "box" })
+            foreach (var kind in new[] { ModuleKind.StandardModule, ModuleKind.ClassModule })
+                foreach (var sameView in new[] { false, true })
+                    foreach (var pane in new[] { "", "upper", "lower" })
+                        rows.Add(selected, kind, sameView, kind == ModuleKind.ClassModule, pane);
+        return rows;
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(HiddenSelections))]
+    public async System.Threading.Tasks.Task ASelectionThatNoLongerFitsIsDroppedWhenItsTabIsShownAgain(
+        string selected, ModuleKind kind, bool sameView, bool replaceAll, string pane)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\n    needle = 1\r\nEnd Sub\r\n", kind: kind));
+        var view = Show(vm);
+        if (pane != "") view.ToggleSplit();
+        Dispatcher.UIThread.RunJobs();
+        TextEditor Pane(CodeEditorView shown) => pane == "lower"
+            ? shown.GetVisualDescendants().OfType<CodeEditorView>().Single().FindControl<TextEditor>("TextEditor")!
+            : shown.FindControl<TextEditor>("TextEditor")!;
+        var editor = Pane(view);
+        editor.TextArea.Focus();
+        var end = editor.Document.TextLength;
+        var fourUp = editor.Document.GetLineByNumber(editor.Document.LineCount - 4);
+        if (selected == "box")
+            editor.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(editor.TextArea,
+                new AvaloniaEdit.TextViewPosition(fourUp.LineNumber, 1), new AvaloniaEdit.TextViewPosition(fourUp.LineNumber + 3, 5));
+        else if (selected == "last letter") editor.Select(end - 1, 1);
+        else if (selected == "everything") editor.SelectAll();
+        else editor.Select(fourUp.Offset, end - fourUp.Offset);
+        vm.SelectionLength.Should().Be(editor.SelectionLength).And.BeGreaterThan(0);
+
+        await Hide(vm, replaceAll);
+        var text = vm.Document.Text;
+        view = ShowAgain(vm, sameView ? view : null);
+        editor = Pane(view);
+
+        vm.SelectionLength.Should().Be(0, "Replace, Print and Format Selection go by it");
+        vm.SelectionStart.Should().BeInRange(0, text.Length);
+        editor.TextArea.Focus();
+        editor.SelectionLength.Should().Be(0);
+        editor.CaretOffset = text.IndexOf("End Sub", StringComparison.Ordinal);
+        editor.TextArea.PerformTextInput("x");
+        vm.Document.Text.Should().Be(text.Replace("End Sub", "xEnd Sub"), "the key replaces nothing");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabShownAgainWithNothingLeftButItsHeaderSelectsNothing(bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule());
+        var view = Show(vm);
+        view.FindControl<TextEditor>("TextEditor")!.SelectAll();
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        vm.ReloadFrom(vm.Document.Text[..vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal)], "");
+
+        ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!.SelectionLength.Should().Be(0);
+        vm.SelectionLength.Should().Be(0);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async System.Threading.Tasks.Task ASelectionThatStillFitsStaysWhenItsTabIsShownAgain(bool replaceAll, bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    needle = needle\r\nEnd Sub\r\n"));
+        var view = Show(vm);
+        var start = vm.Document.Text.IndexOf("Main", StringComparison.Ordinal);
+        view.FindControl<TextEditor>("TextEditor")!.Select(start, 4);
+
+        await Hide(vm, replaceAll);
+        var editor = ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!;
+
+        editor.SelectedText.Should().Be("Main");
+        (vm.SelectionStart, vm.SelectionLength).Should().Be((start, 4));
+    }
+
+    private async System.Threading.Tasks.Task Hide(CodeEditorViewModel vm, bool replaceAll)
+    {
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+        var before = vm.Document.TextLength;
+        if (replaceAll)
+        {
+            var project = vm.ModuleDefinition!.Owner;
+            using var other = MakeViewModel().Initialize(AModule("Sub Other()\r\nEnd Sub\r\n", project, "Other"));
+            var docks = Substitute.For<IDocumentDockService>();
+            docks.OpenDocuments.Returns([other, vm]);
+            docks.ActiveDocument.Returns(other);
+            var projects = Substitute.For<IProjectManager>();
+            projects.LoadedProjects.Returns([project]);
+            var localization = Substitute.For<ILocalizationService>();
+            localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
+            var find = new FindReplaceViewModel(Substitute.For<IWindowManager>(), docks, localization,
+                new FindProjectDocuments(docks, projects, Substitute.For<IEditorService>(), () => project))
+            { SearchText = "needle", ReplaceText = "n", Scope = FindScope.CurrentProject };
+            await find.ReplaceAllAsync();
+        }
+        else
+        {
+            var body = vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal);
+            vm.ReloadFrom(vm.Document.Text[..body], "Sub Main()\r\nEnd Sub\r\n");
+        }
+        vm.Document.TextLength.Should().BeLessThan(before);
+    }
+
+    private CodeEditorView ShowAgain(CodeEditorViewModel vm, CodeEditorView? view)
+    {
+        view ??= new CodeEditorView { DataContext = vm };
+        _windows.Single().Content = view;
+        Dispatcher.UIThread.RunJobs();
+        return view;
     }
 
     [AvaloniaFact]
