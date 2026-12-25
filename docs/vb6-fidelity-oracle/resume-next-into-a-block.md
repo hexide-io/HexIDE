@@ -734,3 +734,77 @@ changes type, since 6 and 1 are exact in every type here.
 
 **Not measured:** a String with a number too big for a Double; a sum that overflows; `Resume Next` with a counter that isn't a
 Variant.
+
+### A `For Each` that raises under `Resume Next`: member chains, `With`, calls, late binding and intrinsics (2026-12-25, #7558, `/make`, native and p-code, SP6)
+
+**The question.** When a `For Each`'s collection raises, the body runs once, and the loop variable is emptied afterwards unless the collection is declared as an array. That was measured for
+names and simple calls. Is it the declaration that decides in longer expressions too, and what counts as one in a late-bound call or an intrinsic?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. One program a row: `On Error Resume Next`, `x = "pre"`, the loop over
+the expression, and a body that logs `x` and `Err.Number`. `BoomV()` is a Function returning a Variant and `BoomA()` one `As Long()`; both raise 11, as do the Property Gets `PropV`,
+`PropA`, `IdxV(i)` and `IdxA(i)`. `k` is `As K1`, `k.Son` and `k.Kid` are `As K2`, `ks` is an array of K1, and `o`, `c(1)`, `fso` and `dic` are late-bound. The first two rows repeat ones above, and gave the same. Native and p-code logged the same lines.
+
+**In all 42 rows the body ran once with `x` still "pre", and `Next` raised 92.** What differs is `x` after the loop.
+
+**Early-bound expressions:**
+
+| `For Each x In` | Error | `x` after |
+|---|---|---|
+| `k.Son.BoomV` | 11 | Empty |
+| `k.Son.BoomA` | 11 | **kept** |
+| `k.Kid.PropV` | 11 | Empty |
+| `k.Kid.PropA` | 11 | **kept** |
+| `With k: .BoomV` | 11 | Empty |
+| `With k: .BoomA` | 11 | **kept** |
+| `With k: .Son.BoomV` | 11 | Empty |
+| `With k: .Son.BoomA` | 11 | **kept** |
+| `With k.Kid: .PropA` | 11 | **kept** |
+| `BoomV()` | 11 | Empty |
+| `BoomA()` | 11 | **kept** |
+| `GetK().BoomV` | 11 | Empty |
+| `GetK().BoomA` | 11 | **kept** |
+| `ks(0).BoomV` | 11 | Empty |
+| `ks(0).BoomA` | 11 | **kept** |
+| `Module1.BoomV` | 11 | Empty |
+| `Module1.BoomA` | 11 | **kept** |
+| `project.Module1.BoomV` | 11 | Empty |
+| `project.Module1.BoomA` | 11 | **kept** |
+| `k.IdxV(1)` | 11 | Empty |
+| `k.IdxA(1)` | 11 | **kept** |
+| `k.VArr(9)` | 9 | Empty |
+| `k!nokey` | 11 | Empty |
+
+**Late-bound calls, a Collection's items, and intrinsics:**
+
+| `For Each x In` | Error | `x` after |
+|---|---|---|
+| `o.BoomV` | 11 | Empty |
+| `o.BoomA` | 11 | Empty |
+| `c(1).BoomA` | 11 | Empty |
+| `GetKV().BoomA` | 11 | Empty |
+| `fso.GetFolder(missing)` | 76 | Empty |
+| `fso.GetFolder(missing).Files` | 76 | Empty |
+| `dic.Items(9)` | 451 | Empty |
+| `c!nokey` | 5 | Empty |
+| `c(9)` | 9 | Empty |
+| `c.Item(9)` | 9 | Empty |
+| `Split("a", Null)` | 94 | Empty |
+| `VBA.Split("a", Null)` | 94 | Empty |
+| `Array(Boom())` | 11 | Empty |
+| `Filter(5, "a")` | 13 | Empty |
+| `CallByName(k, "BoomA", VbMethod)` | 11 | Empty |
+| `Choose(1, Boom())` | 11 | Empty |
+| `GetAllSettings(Null, "x")` | 94 | Empty |
+| `Switch(True, Boom())` | 11 | Empty |
+| `IIf(True, Boom(), 0)` | 11 | Empty |
+
+- **`x` is kept only where the last member in the expression is declared to return an array, and VB6 can see that when it compiles.** How it's reached doesn't matter: a chain, a leading dot in a `With`, a call
+  before the dot, an array's element, or the module's or the project's name in front. (discriminating: `k.Son.BoomA`; rules out emptying it for anything but a plain name or call)
+- **The same function called late-bound empties it** (discriminating: `o.BoomA`; rules out deciding by what the function really returns).
+- **No intrinsic counts as an array,** though `Split`, `Array` and `Filter` return one.
+- **`CVar(Boom())` doesn't compile** after `In`: "Syntax error".
+
+**Not measured:** a member of a type library's class, early-bound; a parenthesised one, which doesn't compile for a plain call.
+
+**In HexIDE,** by #7558, read on main `a4c94acf9`: each of these shapes but the first two rows' is refused, because the lookup finds no declaration for it.
