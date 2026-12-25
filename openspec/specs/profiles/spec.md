@@ -130,6 +130,16 @@ colours MUST reject the bundle before any surface is applied. Unknown colour key
 existing warn-and-skip behaviour, with bundle and file attribution. The adapter SHALL prepare its
 resource dictionary before replacing the active override and SHALL select a deterministic Light or
 Dark variant. Startup SHALL supply the selected snapshot to this adapter.
+A theme payload MUST have a non-blank `name`. Reading and checking a profile SHALL NOT create anything
+that belongs to the UI thread, because the profile is read before that thread starts (#8818).
+
+#### Scenario: A profile that brings a theme is selected at startup
+- **WHEN** HexIDE starts with a valid profile that brings a theme
+- **THEN** its window opens with that theme applied
+
+#### Scenario: A theme payload has no name
+- **WHEN** a theme payload has no `name`, or a blank one
+- **THEN** the loader refuses the bundle with source and file attribution
 
 #### Scenario: A profile has a theme payload and a saved Classic choice
 - **WHEN** the saved settings explicitly select Classic
