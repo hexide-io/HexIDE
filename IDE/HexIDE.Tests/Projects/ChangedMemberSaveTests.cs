@@ -30,6 +30,7 @@ public sealed class ChangedMemberSaveTests : IDisposable
     private readonly FileBaselineStore known = new();
     private readonly EventBus events = new();
     private readonly List<string[]> questions = [];
+    private readonly List<string[]> watcherAsked = [];
     private readonly List<string> status = [];
     private readonly ProjectService service;
     private Func<FileConflictViewModel, Task> answer = _ => throw new InvalidOperationException("nothing changed, so nothing is asked");
@@ -55,7 +56,11 @@ public sealed class ChangedMemberSaveTests : IDisposable
         windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(async call =>
         {
             var question = call.Arg<FileConflictViewModel>();
-            question.CanCancel.Should().BeTrue();
+            if (!question.CanCancel)   // the watcher's own, which nobody answers here
+            {
+                watcherAsked.Add([.. question.Files.Select(file => file.Name)]);
+                await new TaskCompletionSource().Task;
+            }
             questions.Add([.. question.Files.Select(file => file.Name)]);
             var chosen = false;
             question.CloseRequested += result => chosen = result;
@@ -562,6 +567,109 @@ public sealed class ChangedMemberSaveTests : IDisposable
         questions.Should().HaveCount(2, "the edit is still there, so the next save asks again");
     }
 
+    // With real keys the watcher asked again nine times in ten, without a Cancel, and Keep then kept nothing: both wait for the
+    // program to stop. Here the watcher is sure to be first, or the reload is.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", true)]
+    [InlineData("Module1.bas", false)]
+    [InlineData("Form1.frm", true)]
+    [InlineData("Form1.frm", false)]
+    public async Task Reload_during_a_run_is_one_question_with_the_watcher_on(string file, bool watcherFirst)
+    {
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
+        using var watcher = Watch(service);
+        Edit(member);
+        Run(true);
+        ChangeOutside(file);
+        await Wait(() => watcher.HasPendingChanges);
+        Answer("reload");
+        var save = () => Save(member);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        if (watcherFirst)
+        {
+            runner.IsRunning.Returns(false);
+            await Wait(() => !watcher.HasPendingChanges);
+            await Pause(100);
+        }
+        Run(false);
+        await Wait(() => status.Contains("Reloaded " + ((member as FormDefinition)?.Name ?? ((ModuleDefinition)member).Name)));
+        await Pause(700);
+
+        CodeOf(member).Should().Contain(Theirs).And.NotContain(Ours);
+        questions.Should().ContainSingle();
+        watcherAsked.Should().BeEmpty();
+
+        // The next change from outside is a new one: taken where nothing is unsaved, and asked about where something is.
+        ChangeOutside(file);
+        await Wait(() => CodeOf(member).Split(Theirs).Length == 3);
+        CodeOf(member).Split(Theirs).Should().HaveCount(3);
+        watcherAsked.Should().BeEmpty();
+        Edit(member);
+        ChangeOutside(file);
+        await Wait(() => watcherAsked.Count > 0);
+        watcherAsked.Should().ContainSingle();
+    }
+
+    [AvaloniaFact]
+    public async Task One_reloaded_changes_again_while_a_box_about_another_is_open()
+    {
+        var module = Member(await Open(), "Module1");
+        var form = Member(loaded.Single(), "Form1");
+        using var watcher = Watch(service);
+        Edit(module);
+        Edit(form);
+        Run(true);
+        ChangeOutside("Module1.bas");
+        File.WriteAllText(FileOf("Form1.frm"), "");
+        Answer("reload");
+        foreach (var member in new[] { module, form })
+        {
+            var save = () => Save(member);
+            await save.Should().ThrowAsync<OperationCanceledException>();
+        }
+        var box = new TaskCompletionSource<MessageBoxResult>();
+        windows.MessageBox(Arg.Any<string>(), icon: MessageBoxIcon.Warning).ReturnsForAnyArgs(box.Task);
+
+        Run(false);
+        await Wait(() => status.Contains("Reloaded Module1"));
+        ChangeOutside("Module1.bas");
+        await Wait(() => CodeOf(module).Split(Theirs).Length == 3);
+
+        CodeOf(module).Split(Theirs).Should().HaveCount(3);
+        watcherAsked.Should().BeEmpty();
+        box.SetResult(default);
+    }
+
+    [AvaloniaFact]
+    public async Task Reload_through_a_restart_is_one_question_with_the_watcher_on()
+    {
+        var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+        var edited = Edit(module);
+        Run(true);
+        ChangeOutside("Module1.bas");
+        await Wait(() => watcher.HasPendingChanges);
+        Answer("reload");
+        var save = () => Save(module);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        runner.IsRunning.Returns(false);
+        await Wait(() => !watcher.HasPendingChanges);
+        await Pause(100);
+        Tell(false);
+        Tell(true);
+        await Pause(300);
+        CodeOf(module).Should().Be(edited);
+        Run(false);
+        await Wait(() => status.Contains("Reloaded Module1"));
+        await Pause(700);
+
+        CodeOf(module).Should().Contain(Theirs).And.NotContain(Ours);
+        questions.Should().ContainSingle();
+        watcherAsked.Should().BeEmpty();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -624,6 +732,7 @@ public sealed class ChangedMemberSaveTests : IDisposable
     public async Task After_a_reload_that_fails_the_next_save_asks_again()
     {
         var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
         var edited = Edit(module);
         Run(true);
         ChangeOutside("Module1.bas");
@@ -634,10 +743,12 @@ public sealed class ChangedMemberSaveTests : IDisposable
         using (new FileStream(FileOf("Module1.bas"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
             Run(false);
-            await Pause(300);
+            await Pause(700);
         }
+        await Pause(700);
 
         CodeOf(module).Should().Be(edited);
+        watcherAsked.Should().BeEmpty();
         Answer("cancel");
         await save.Should().ThrowAsync<OperationCanceledException>();
         questions.Should().HaveCount(2);

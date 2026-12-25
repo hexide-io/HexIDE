@@ -1725,6 +1725,7 @@ left as it is on disk.
 - **WHEN** the user chooses Reload
 - **THEN** the save writes nothing, and the changed files are read from disk
 - **AND** while a program runs, that waits until the program stops, and leaves out a member that was edited meanwhile
+- **AND** until it has happened the file watcher neither asks about that member nor reloads it
 - **AND** when a save asks about the member again before that, the later answer counts
 
 #### Scenario: HexIDE's own writes

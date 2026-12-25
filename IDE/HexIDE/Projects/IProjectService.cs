@@ -140,6 +140,12 @@ public interface IProjectService
     /// <summary>The module counterpart: whether saving would change what was last loaded or saved.</summary>
     bool HasUnsavedChanges(ModuleDefinition module);
 
+    /// <summary>
+    /// Whether a save has asked about this form or module, Reload was the answer, and the reload is still to come or under way.
+    /// The file watcher then neither asks about it nor reloads it (#8538).
+    /// </summary>
+    bool IsToBeReloaded(object member);
+
     /// <summary>The project-file counterpart, using the save prompt's dirty check.</summary>
     bool HasUnsavedChanges(ProjectDefinition project);
 

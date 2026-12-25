@@ -60,6 +60,7 @@ public sealed class FileWatcherService : IFileWatcherService
     private readonly DirtyDetector dirtyDetector;
     private readonly FileReloader reloader;
     private readonly ConflictGate conflictGate;
+    private readonly Func<WatchedFileTarget, bool> isToBeReloaded;
 
     private readonly object watchersLock = new();
     private readonly Dictionary<string, (FileSystemWatcher Watcher, int RefCount)> watchers =
@@ -91,7 +92,8 @@ public sealed class FileWatcherService : IFileWatcherService
         coalescer = new ChangeCoalescer(clock);
         dirtyDetector = new DirtyDetector(baselineStore, projectService);
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
-        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync);
+        isToBeReloaded = target => (target.Form ?? (object?)target.Module) is { } member && projectService.IsToBeReloaded(member);
+        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync) { IsAnswered = isToBeReloaded };
 
         projectManager.ProjectLoaded += OnProjectLoaded;
         projectManager.ProjectUnloaded += OnProjectUnloaded;
@@ -430,7 +432,8 @@ public sealed class FileWatcherService : IFileWatcherService
             try
             {
                 var target = LocateTarget(owner);
-                if (target is null)
+                // One whose reload was chosen as a save asked is left alone. If that comes to nothing, the next save asks (#8538).
+                if (target is null || isToBeReloaded(target))
                     continue;
 
                 switch (dirtyDetector.Classify(target))

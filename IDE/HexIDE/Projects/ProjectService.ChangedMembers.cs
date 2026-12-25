@@ -130,6 +130,11 @@ public partial class ProjectService
     // Members to take from disk, each as it was given up. A picture set since then is an edit too, so the companion counts.
     private readonly Dictionary<object, RenderedFile> toReload = new(ReferenceEqualityComparer.Instance);
 
+    // Those whose reload is under way. The watcher waits for the program to stop as well, and must leave both alone.
+    private readonly HashSet<object> reloading = new(ReferenceEqualityComparer.Instance);
+
+    public bool IsToBeReloaded(object member) => toReload.ContainsKey(member) || reloading.Contains(member);
+
     // Code under a running program doesn't change without the reset question, so a reload waits for the program to stop. A
     // member edited after its answer, or saved, or whose project has closed, is then left: its next save asks again.
     private async Task ReloadOnceStopped()
@@ -142,7 +147,20 @@ public partial class ProjectService
         }
 
         var chosen = toReload.ToArray();
+        reloading.UnionWith(toReload.Keys);
         toReload.Clear();
+        try
+        {
+            await ReloadAsGivenUp(chosen);
+        }
+        finally
+        {
+            reloading.ExceptWith(chosen.Select(pair => pair.Key));
+        }
+    }
+
+    private async Task ReloadAsGivenUp(KeyValuePair<object, RenderedFile>[] chosen)
+    {
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var (member, given) in chosen)
             if (MemberPath(member) is { } path && projectManager.LoadedProjects.Contains(MemberProject(member))
@@ -151,7 +169,10 @@ public partial class ProjectService
             {
                 var problems = new DeserializeErrorSink(localization);
                 if (await ReloadMember(member, problems))
+                {
+                    reloading.Remove(member);   // a box about another may stay open for long, and this one can change again
                     eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.FileReloaded"), MemberName(member))));
+                }
                 // The version that was chosen, or a part of it, can't be read as what it is. Nothing was written over it.
                 if (problems.Errors.Count > 0)
                     await windowManager.MessageBox(path + "\n\n" + string.Join("\n", problems.Errors.Take(10)), icon: MessageBoxIcon.Warning);
