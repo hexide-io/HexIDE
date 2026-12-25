@@ -1502,6 +1502,14 @@ by value will run such a program to completion while producing the wrong answer.
   refused as a read of it is
 - **AND** a parameter given a field straight in a variable's record SHALL go on being that field when the whole record is replaced
 
+#### Scenario: A record stored over another keeps its storage
+- **WHEN** a whole record is stored over the one a variable, a field or an array's element holds, or a fixed array of records is erased,
+  while a `With` block or a ByRef parameter stands for that record or for part of it
+- **THEN** the block or the parameter SHALL go on standing for the same part of the variable, and read what was stored (#8031, measured)
+- **AND** an element of a dynamic array inside the record SHALL be left with the array the record held before
+- **AND** the store SHALL raise 10, and change nothing, while a call holds an element of an array in one of the record's Variant fields,
+  at any depth
+
 #### Scenario: A qualified statement call passes an indexed With expression
 - **WHEN** a statement calls `Module2.Bar` or `Module2.Foo` inside `With x` with a measured argument from [#5866](https://github.com/hexide-io/HexIDE/issues/5866), such as `.Objs(0).Child.Items(1)`, `.Objs(0).Fn(2)`, `.Objs(0).Value + 1` or `.Objs(0).Value = 7`
 - **THEN** the interpreter evaluates that expression against the With target and passes the result to the callee

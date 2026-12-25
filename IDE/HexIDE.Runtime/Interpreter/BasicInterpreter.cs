@@ -994,6 +994,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         _ => v,
     };
 
+    /// <summary>
+    /// Stores a copy of the record <paramref name="value"/> over <paramref name="held"/>, what a variable, a field or an element declared as
+    /// its Type holds, and lets go of what was there. False, with nothing done, where the two aren't records of one Type.
+    /// </summary>
+    internal async ValueTask<bool> StoreRecord(Vb6Value held, Vb6Value value)
+    {
+        if (held.HeldAsVariant || held.Value is not VbUdt record || value.Value is not VbUdt from || !record.TakesFrom(from))
+            return false;
+        // As a store into the variable refuses it (#8197).
+        if (ExecutionContext.State.HasRefSlots && record.HoldsLockedVariantArray)
+            throw new VBRunTimeException(VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+        var copy = CopyUdt(from);
+        record.Exchange((VbUdt)copy.Value!);
+        await ReleaseRef(copy);
+        return true;
+    }
+
     private Vb6Value CopyUdt(VbUdt udt)
     {
         var copy = udt.DeepClone();

@@ -1321,6 +1321,7 @@ added afterwards.
 - [A UserControl instance's saved properties](usercontrol-files.md) (#1631, group 2A file-save subset).
 - [A UDT copied whole, and arrays of a UDT (#178)](a-udt-copied-whole-and-arrays-of-a-udt.md)
 - [A UDT copied whole, and arrays of a UDT (2026-10-26, #178)](a-udt-copied-whole-and-arrays-of-a-udt.md#a-udt-copied-whole-and-arrays-of-a-udt-2026-10-26-178)
+- [A record stored over another goes into the storage that's there (2026-12-24, #8031, `/make`, native and p-code, SP6)](a-udt-copied-whole-and-arrays-of-a-udt.md#a-record-stored-over-another-goes-into-the-storage-thats-there-2026-12-24-8031-make-native-and-p-code-sp6)
 - [Get and Put of Type arrays and array fields, As New and object array fields, and arguments on a field (2026-11-19, #4925)](a-udt-copied-whole-and-arrays-of-a-udt.md#get-and-put-of-type-arrays-and-array-fields-as-new-and-object-array-fields-and-arguments-on-a-field-2026-11-19-4925)
 - [Locked arrays in Get, arrays held in a Variant field, stdole alias fields, and arguments on other fields (2026-12-14, #4925, #7008)](a-udt-copied-whole-and-arrays-of-a-udt.md#locked-arrays-in-get-arrays-held-in-a-variant-field-stdole-alias-fields-and-arguments-on-other-fields-2026-12-14-4925-7008)
 - [A breakpoint on a procedure's End line or its header (2026-10-26, #2172, IDE)](a-breakpoint-on-a-procedures-end-line-or-its-header.md#a-breakpoint-on-a-procedures-end-line-or-its-header-2026-10-26-2172-ide)

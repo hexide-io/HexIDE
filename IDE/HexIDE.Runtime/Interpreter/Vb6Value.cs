@@ -819,6 +819,43 @@ public class VBArray
         array = [];
     }
 
+    /// <summary>Takes the elements of <paramref name="other"/>, a fixed array of the same bounds, and leaves it this one's. A record that's an
+    /// element stays the record it was (see <see cref="VbUdt.Exchange"/>).</summary>
+    internal void Exchange(VBArray other) => ExchangeLevel(array, other.array);
+
+    private static void ExchangeLevel(object[] mine, object[] theirs)
+    {
+        for (var i = 0; i < mine.Length; i++)
+            if (mine[i] is object[] inner)
+                ExchangeLevel(inner, (object[])theirs[i]);
+            else if (((Vb6Value)mine[i]).Value is VbUdt record && ((Vb6Value)theirs[i]).Value is VbUdt from && record.TakesFrom(from))
+                record.Exchange(from);
+            else
+                (mine[i], theirs[i]) = (theirs[i], mine[i]);
+    }
+
+    /// <summary>Whether an element is a record that a running call keeps as it is (<see cref="VbUdt.HoldsLockedVariantArray"/>).</summary>
+    internal bool HoldsLockedRecord => elementType == Vb6Value.ValueType.UserDefinedType
+        && EnumerateElements().Any(element => element.Value is VbUdt { HoldsLockedVariantArray: true });
+
+    /// <summary>Erase of a fixed array of records: each is emptied where it is (measured, #8031). Gives what they held, for the caller to
+    /// release, or null where the elements aren't all records.</summary>
+    internal List<Vb6Value>? EmptyRecords()
+    {
+        var emptied = new List<Vb6Value>();
+        foreach (var element in EnumerateElements())
+        {
+            var fresh = NewElement();
+            if (element.Value is not VbUdt record || fresh.Value is not VbUdt from || !record.TakesFrom(from))
+                return null;
+            emptied.Add(fresh);
+        }
+        var i = 0;
+        foreach (var element in EnumerateElements())
+            ((VbUdt)element.Value!).Exchange((VbUdt)emptied[i++].Value!);
+        return emptied;
+    }
+
     /// <summary>Erase of a fixed array keeps its bounds and gives every element a fresh default value.</summary>
     public void ResetElements() => ResetLevel(array);
 

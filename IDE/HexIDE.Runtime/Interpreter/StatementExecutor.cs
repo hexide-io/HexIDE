@@ -1091,15 +1091,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBCompileErrorException($"Expected array ({name})");
             }
             // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
-            if (arr.IsLocked)
+            if (arr.IsLocked || !arr.IsDynamic && interpreter.ExecutionContext.State.HasRefSlots && arr.HoldsLockedRecord)
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             // Clear the slots before releasing their objects, as a scalar store does (measured, #1482).
-            var released = arr.IsDynamic || arr.ElementType == Vb6Value.ValueType.Object || arr.ElementType == Vb6Value.ValueType.UserDefinedType
-                ? arr.EnumerateElements().ToList() : null;
-            if (arr.IsDynamic)
-                arr.Free();
-            else
-                arr.ResetElements();
+            var released = !arr.IsDynamic && arr.ElementType == Vb6Value.ValueType.UserDefinedType ? arr.EmptyRecords() : null;
+            if (released is null)
+            {
+                released = arr.IsDynamic || arr.ElementType == Vb6Value.ValueType.Object || arr.ElementType == Vb6Value.ValueType.UserDefinedType
+                    ? arr.EnumerateElements().ToList() : null;
+                if (arr.IsDynamic)
+                    arr.Free();
+                else
+                    arr.ResetElements();
+            }
             if (released is not null)
                 foreach (var element in released)
                     await interpreter.ReleaseRef(element);
@@ -3875,6 +3879,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             try
             {
                 var previous = array.GetValue(indices);
+                if (HoldsRecords(array) && await interpreter.StoreRecord(previous, value))
+                    return true;
                 array.SetValue(indices, interpreter.CopyForStore(value));
                 await interpreter.ReleaseRef(previous);
             }
@@ -3902,6 +3908,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw;
             }
         }
+        else if (await interpreter.StoreRecord(old, value))
+            return true;
         else
             interpreter.ExecutionContext.TryUpdateVariable(module.ModuleEnv, name, interpreter.CopyForStore(value));
         await interpreter.ReleaseRef(old);
@@ -4052,6 +4060,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBCompileErrorException("Type mismatch");
                 throw new VBCompileErrorException("Can't assign or coerce array of fixed-length string or user-defined type to Variant");
             }
+            if (await interpreter.StoreRecord(oldLet, value))
+                return ControlFlow.Nothing;
             var stored = objectArrayDestination is not null ? interpreter.CopyObjectArrayForStore((VBArray)value.Value!, objectArrayDestination)
                 : IntoArray(context) ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value);
             if (objectArrayDestination is null && IntoArray(context) && stored.Value is VBArray storedArray)
@@ -4279,6 +4289,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             return default;
                         RefuseLetIntoObject(oldFieldLet, context.implicitCallStmt_InStmt().GetText(), context, fieldView);
                     }
+                    if (await interpreter.StoreRecord(oldFieldLet, value))
+                        return default;
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
                     await interpreter.ReleaseRef(oldFieldLet);
@@ -4533,6 +4545,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && await LetClassDefault(oldElement, value, interpreter.ProjectClassFor(arr.DeclaredClass ?? "") is not null, context,
                     arr.DeclaredClass))
                 return default;
+            if (HoldsRecords(arr) && await interpreter.StoreRecord(oldElement, value))
+                return ControlFlow.Nothing;
             arr.SetValue(indexesAsInt, interpreter.CopyForStore(value));
             await interpreter.ReleaseRef(oldElement);
 
@@ -4543,6 +4557,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException($"{context.implicitCallStmt_InStmt()} is not supported");
         }
     }
+
+    // An array declared as a Type, not a Variant one that a record has been put into.
+    private static bool HoldsRecords(VBArray array) => array.ElementType == Vb6Value.ValueType.UserDefinedType;
 
     // `f!Text1 = x`, `k.F!Text1 = x` and `!Text1 = x` inside a With: the name after `!` is what's assigned to.
     private static bool EndsInBang(VB6Parser.ImplicitCallStmt_InStmtContext target) => target.iCS_S_DictionaryCall() is not null
@@ -4758,7 +4775,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (sourceValue.Value is not VbUdt sourceUdt)
                 throw new NotImplementedException("LSet between a Type and this source type is not implemented (#2518)");
             var resultUdt = VbUdtLayout.Overlay(targetUdt, sourceUdt);
-            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, Vb6Value.NewUdt(resultUdt));
+            // Its bytes go into the storage that's there (measured, #8031). There are no objects among them to let go of.
+            if (targetUdt.TakesFrom(resultUdt))
+                targetUdt.Exchange(resultUdt);
+            else
+                interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, Vb6Value.NewUdt(resultUdt));
             return ControlFlow.Nothing;
         }
         var declared = interpreter.ExecutionContext.State.DeclaredTypeOf(slot);
@@ -7228,6 +7249,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         try
                         {
                             var previous = array.GetValue(indices);
+                            if (HoldsRecords(array) && await interpreter.StoreRecord(previous, value))
+                                return;
                             array.SetValue(indices, interpreter.CopyForStore(value));
                             await interpreter.ReleaseRef(previous);
                         }
@@ -7309,6 +7332,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     }
                     RefuseLetIntoObject(field, fieldName, ctx);
                 }
+                if (!bag.IsVariantField(fieldName) && await interpreter.StoreRecord(field, value))
+                    return;
                 bag.TrySet(fieldName, field.Value is VBArray && !bag.IsVariantField(fieldName)
                     ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value), ctx);
                 await interpreter.ReleaseRef(field);
