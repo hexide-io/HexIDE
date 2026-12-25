@@ -106,6 +106,33 @@ refuse. A successful save to a new path SHALL clear the load-error flag.
 - **THEN** the save SHALL reject that destination, warn and ask for a new path
 - **AND** a noninteractive write to that original SHALL refuse
 
+### Requirement: A designer file whose blocks aren't whole is refused
+
+A form, UserControl or property page SHALL be refused when its code begins, or its file ends, inside an open `Begin` or
+`BeginProperty` ([#8558](https://github.com/hexide-io/HexIDE/issues/8558)), or when a git conflict mark `<<<<<<<`, `|||||||` or
+`>>>>>>>` stands inside one ([#8613](https://github.com/hexide-io/HexIDE/issues/8613)). A refusal SHALL leave the file, and the
+project's line for it, as they are.
+
+VB6's `/make` refuses these files too. Its IDE differs on conflict marks, and HexIDE doesn't follow it there on purpose: VB6 reads
+past the marks, and a save then loses one side of the merge.
+
+#### Scenario: Open a project with such a file
+- **WHEN** a project lists a form whose designer part isn't closed, or holds a conflict mark
+- **THEN** the project opens without that form, and the load report names it
+- **AND** a UserControl or property page is kept as text and saved as that text
+
+#### Scenario: Another program writes such a file over an open one
+- **WHEN** the file of an open form, UserControl or property page changes to one that's refused
+- **THEN** HexIDE keeps the one it has, code and designer
+
+#### Scenario: The same characters elsewhere
+- **WHEN** the marks stand above the first `Begin`, among the `Attribute` lines or in the code, or a property's text holds them
+- **THEN** the form loads, and a save keeps them
+
+#### Scenario: A lone line of `=======`
+- **WHEN** a line of `=======` stands inside a block with none of the other marks
+- **THEN** the form loads, and a save drops the line, as in VB6
+
 ### Requirement: Loaded MDI forms retain their source
 
 A `VB.MDIForm` root SHALL load as a project form. At its current path, an unchanged CRLF file SHALL save
