@@ -129,3 +129,22 @@ Both builds logged the same.
   declared as an array of Variants, `va(0) = 5` is refused, as above.
 - **Reading a file into the array walked is refused as well:** `Get #1, 1, v`, `Input #1, v` and `Line Input #1, v` raise 10.
 - **A procedure given `v` in a `ParamArray p()`** is refused `p(0) = 5`, and an object made for the store goes at once.
+
+### A loop that walks its own variable (2026-12-25, #7998, `/make`, native and p-code, SP6)
+
+**The question,** for hexide-mcp: `For Each v In v`, where `v` holds the array or the Collection that the loop walks.
+
+**The probe.** VB6 SP6 `/make`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6). 24 rows, logged the same by the two builds.
+
+| `v` holds | `For Each v In v` | `v` afterwards |
+|---|---|---|
+| `Array(1, 2, 3)`; a copy of a Long or a Variant array; `Split("p q r")`; an array of arrays; the same in a module variable | **error 10 on the `For Each` line,** and no round | the whole array |
+| `Array()`, with no items | **error 10 as well** | the same |
+| a Collection that another variable holds too | walks all of it | Empty |
+| a Collection that only `v` holds | **no round, and no error** | Empty |
+| an Object variable with a Collection of Collections held elsewhere | walks all of it | Nothing |
+
+- **The array is locked before the loop's variable is given its first item,** and that variable is the array. (discriminating: `Array()`, which has no item to give; rules out an error from storing the first one)
+- **Under `On Error Resume Next`** the body ran once with `v` still the array, and `Err` was 10 again after `Next`.
+- **A Collection that only `v` held** is let go when the loop takes the variable over, before anything is walked.
+- `For Each v In (v)` is a syntax error.
