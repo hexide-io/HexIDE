@@ -253,6 +253,17 @@ If Make still says the runtime is missing, its message names the folder it looke
 Programs made with v0.2.0 don't start, because that release's runner wasn't a single file
 ([#1971](https://github.com/hexide-io/HexIDE/issues/1971)). Make them again with v0.3.0 or later.
 
+**What people see at the first start.** A made program isn't signed, so Windows and macOS stop one that was downloaded or
+came by e-mail. Go past that box only if you know who the program came from:
+
+- **On Windows** a box says "Windows protected your PC". Choose **More info**, then **Run anyway**. If the program came in a
+  zip file, choose **Extract all** first, because it needs both of its files.
+- **On a Mac** a box says that the program was "Not Opened", because Apple couldn't verify it. Choose **Done**, then allow it as
+  [HexIDE itself](#download-and-run) is allowed. The program opens together with a Terminal window, and closing that window ends
+  the program.
+
+The first start takes longer than later ones, and nothing shows on the screen meanwhile.
+
 ### Open in Visual Studio
 
 Open `HexIDE.slnx` at the repo root — the IDE and server projects and their tests, in two solution folders
