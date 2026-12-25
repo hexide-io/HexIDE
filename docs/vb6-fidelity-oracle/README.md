@@ -1352,6 +1352,7 @@ added afterwards.
 - [StatusBar: where the bar goes when an ordinary form is resized (2026-12-22, `/make`, native and p-code, SP6)](in-box-controls-the-statusbar.md#where-the-bar-goes-when-an-ordinary-form-is-resized-2026-12-22-make-native-and-p-code-sp6)
 - [StatusBar: Panels: argument counts, keys by case, conversions, Tag, Picture, a removed panel and lengths (2026-11-19, #4882)](in-box-controls-the-statusbar.md#panels-argument-counts-keys-by-case-conversions-tag-picture-a-removed-panel-and-lengths-2026-11-19-4882)
 - [Its Font at run time (2026-12-22, #7585, `/make`, native and p-code, and `/runexit`, SP6)](in-box-controls-the-statusbar.md#its-font-at-run-time-2026-12-22-7585-make-native-and-p-code-and-runexit-sp6)
+- [On a form that is minimized (2026-12-25, #7861, `/make`, native and p-code, SP6)](in-box-controls-the-statusbar.md#on-a-form-that-is-minimized-2026-12-25-7861-make-native-and-p-code-sp6)
 - [A StatusBar's Font on re-save: absent stays absent, and a block keeps its GUID (2026-12-08, #6554, IDE, SP6)](a-statusbars-font-on-re-save.md#a-statusbars-font-on-re-save-absent-stays-absent-and-a-block-keeps-its-guid-2026-12-08-6554-ide-sp6)
 - [In-box controls: the Toolbar (2026-10-26, #1088)](in-box-controls-the-toolbar.md#in-box-controls-the-toolbar-2026-10-26-1088)
 - [A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)](in-box-controls-the-toolbar.md#a-buttons-bag-in-another-order-2026-11-21-21-design-time-ide-sp6)
