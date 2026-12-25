@@ -230,6 +230,13 @@ start with only the `.exe`. Keep their names, too: a renamed program doesn't sta
 ([#8319](https://github.com/hexide-io/HexIDE/issues/8319)). In VB6 the `.exe` was enough, and could have any name. A program
 made with VB6's own compiler is still a single `.exe`.
 
+**The program carries your source.** `Book.dll` is a zip archive of your forms and modules, as text. Anybody you give the
+program to can open it and read them, so don't put passwords or keys in the code. A program made with VB6's own compiler
+holds no source, though the text in its strings can still be read. To use that one, choose it under **File → Make Uses**; it
+needs VB6 on your computer.
+
+**Make needs the runner:**
+
 - **A download from Releases** already has it, in the `standalone` folder beside the IDE.
 - **A build from source** doesn't. Publish the runner into a `standalone` folder beside the IDE you run. For the IDE
   that `dotnet run --project HexIDE.Desktop/` starts, from `IDE/`:
