@@ -138,14 +138,13 @@ public class ProjectToolViewCodeTests
                 _ => project,
             };
             // A tree on screen clears its own rows' selection. Without one, the model has to.
-            var view = (MainView)window.Content!;
-            if (bound) await FocusSelection(composition, window, selection);
-            else (view.DataContext, explorer.SelectedItem) = (null, selection);
+            if (!bound) await CloseExplorer(composition, window);
+            else await FocusSelection(composition, window, selection);
+            explorer.SelectedItem = selection;
 
             await composition.ProjectService.UnloadProject(project.Definition);
 
             explorer.SelectedItem.Should().BeNull();
-            view.DataContext = composition.Root;
             await F7IsOffInImmediate(composition, window);
         });
 
@@ -158,8 +157,7 @@ public class ProjectToolViewCodeTests
         WithWindow(async (composition, window, directory) =>
         {
             // Check that the model clears its selection with no bound Explorer tree.
-            var view = (MainView)window.Content!;
-            view.DataContext = null;
+            await CloseExplorer(composition, window);
             if (empty)
             {
                 var path = Path.Combine(directory.FullName, "Empty.vbg");
@@ -189,7 +187,6 @@ public class ProjectToolViewCodeTests
 
             composition.ProjectManager.CurrentGroup.Should().BeNull();
             explorer.SelectedItem.Should().BeNull();
-            view.DataContext = composition.Root;
             await F7IsOffInImmediate(composition, window);
         });
 
@@ -274,8 +271,7 @@ public class ProjectToolViewCodeTests
                 : explorer.LoadedProjects.Single().Elements.OfType<ModuleViewModel>().Single();
             composition.Root.OpenImmediateTool();
             await Settle(window);
-            var input = window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
-                .GetVisualDescendants().OfType<TextArea>().Single();
+            var input = ImmediateInput(window);
             input.Focus().Should().BeTrue();
             var menuEnabled = ViewCodeMenuEnabled(window, input);
             await PressF7(window);
@@ -306,8 +302,7 @@ public class ProjectToolViewCodeTests
                 : projectRow.Elements.OfType<ModuleViewModel>().Single();
             composition.Root.OpenImmediateTool();
             await Settle(window);
-            var input = window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
-                .GetVisualDescendants().OfType<TextArea>().Single();
+            var input = ImmediateInput(window);
             input.Focus().Should().BeTrue();
             var menuEnabled = ViewCodeMenuEnabled(window, input);
             await PressF7(window);
@@ -328,8 +323,7 @@ public class ProjectToolViewCodeTests
             explorer.SelectedItem = explorer.LoadedProjects.Single().Elements.OfType<ModuleViewModel>().Single();
             composition.Root.OpenImmediateTool();
             await Settle(window);
-            window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
-                .GetVisualDescendants().OfType<TextArea>().Single().Focus().Should().BeTrue();
+            ImmediateInput(window).Focus().Should().BeTrue();
 
             await PressF7(window);
 
@@ -393,8 +387,7 @@ public class ProjectToolViewCodeTests
     {
         composition.Root.OpenImmediateTool();
         await Settle(window);
-        var input = window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
-            .GetVisualDescendants().OfType<TextArea>().Single();
+        var input = ImmediateInput(window);
         input.Focus().Should().BeTrue();
         var menuEnabled = ViewCodeMenuEnabled(window, input);
         await PressF7(window);
@@ -481,6 +474,16 @@ public class ProjectToolViewCodeTests
         editor.IsReadOnly.Should().BeFalse();
         window.FocusManager!.GetFocusedElement().Should().BeSameAs(editor.TextArea);
     }
+
+    private static async Task CloseExplorer(DISetup composition, Window window)
+    {
+        composition.Root.SetToolWindowVisible("ProjectGroup", false).Error.Should().BeNull();
+        await Settle(window);
+        window.GetVisualDescendants().OfType<ProjectToolView>().Should().BeEmpty();
+    }
+
+    private static TextArea ImmediateInput(Window window) =>
+        window.GetVisualDescendants().OfType<ImmediateToolView>().Single().GetVisualDescendants().OfType<TextArea>().Single();
 
     private static async Task Settle(Window window)
     {
