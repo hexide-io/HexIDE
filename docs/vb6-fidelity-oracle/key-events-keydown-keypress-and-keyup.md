@@ -435,6 +435,98 @@ key. A probe that reads no key event should check this first.
 only while its `Controls.Count` is 0 (`IDE/HexIDE.Runtime/BuiltinControls/ControlKeyEvents.cs:147`). So kh0 is the
 only one of these forms that raises them (#7352).
 
+### Keys with Shift, Ctrl and Alt, a held key, a combo's arrows, and a modal form opened by a key (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The questions.** What the lists of unmeasured keys above left: Enter, Esc and Tab with a modifier on an empty form; a ComboBox with `Style = 1`, and the arrows after typing in either kind; a scroll bar's keys with Shift, Ctrl or Alt; a key held down; and a modal form shown from a key handler.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, UK keyboard. Real keys, sent with `keybd_event` to a form in the foreground, one keystroke for each row, more than 500 rows. Native and p-code logged the same lines.
+
+#### An empty form, with a modifier
+
+| Key | KeyPress |
+|---|---|
+| Enter, Shift+Enter | 13 |
+| Ctrl+Enter | **10** |
+| Esc, Shift+Esc | 27 |
+| Space, Shift+Space, Ctrl+Space | 32 |
+| Tab, Shift+Tab | 9 |
+| Ctrl+Backspace | 127 |
+| Ctrl+Shift+A | 1 |
+| Alt+Enter, Ctrl+Alt+Enter, Ctrl+Shift+Enter, Ctrl+Shift+Space, Ctrl+Tab, Ctrl+Shift+Tab | **none** |
+
+- **KeyDown and KeyUp came for every one of them but Tab and Shift+Tab,** which have no KeyUp 9. Ctrl+Tab and Ctrl+Shift+Tab have one. (discriminating: Ctrl+Tab; rules out Tab never having one)
+- `KeyPreview` changed nothing. Ctrl+Esc, Alt+Esc, Alt+Tab and Alt+Space weren't sent, since Windows takes them.
+
+#### A ComboBox: `Style = 1`, and the arrows after typing
+
+The list held `apple`, `banana`, `berry` and `cherry`. **A simple combo raised the same events and ended the same as a dropdown combo with its list closed,** in all 80 rows asked of both, and in the 105 below. With `banana` chosen:
+
+| Key | What it does |
+|---|---|
+| Down, Up, with Shift or Ctrl too | the next or previous item: KeyDown, **Click**, KeyUp, and no Change, though `Text` changes |
+| Page Down, Page Up | the last item, or the first, as Down |
+| Home, End, Left, Right, Shift+Right | only the caret moves. KeyDown and KeyUp |
+| a letter, Space, Backspace, Delete | edits the text, with Change. `ListIndex` goes to -1 |
+| Alt+Down, F4, in a simple combo | KeyDown and KeyUp, and **no DropDown** |
+| Enter, Esc | the Default or the Cancel button's Click, with no key event. With no such button, their three key events |
+| Ctrl+Enter, Shift+Enter, with a Default button | the key events, KeyPress 10 and 13, and **no Click of the button** |
+
+**When nothing is chosen, Down and Up both choose the same item, and which depends on how the text got there:**
+
+| `Text`, `ListIndex` -1 | Down, or Up |
+|---|---|
+| `ber` typed; `BE` typed | `berry`, **the first item that starts with it,** in any case |
+| `zz`, `bez` or `berries` typed: no item starts with it | `apple`, the first item |
+| `ban` set by the program | **the item the list was last on.** After `berry` had been matched, `berry` |
+
+- **So text set by code isn't looked up, and text that's typed is.** (discriminating: `cherry` set by code after `ban` had been typed, which gave `banana`; rules out matching the text) From there Down goes one item at a time.
+- Shift and Ctrl make no difference to any of it. The first run looked as if they did, because the list had been typed in between.
+
+#### A scroll bar with a modifier
+
+- **Shift, Ctrl and both together change nothing.** An arrow still moves by `SmallChange`, Page Up and Page Down by `LargeChange`, and Home and End to the ends, on an HScrollBar and a VScrollBar alike.
+- **With Alt none of them moves the bar.** The key events come, and no Change.
+- **A bar moves by the `KeyCode` its KeyDown leaves.** Setting it to 39 made Left, Home and even `k` move the bar right by one. Setting it to 34 moved it by `LargeChange`, and setting it to 65 stopped it. `k`'s KeyPress still came.
+
+#### A key held down
+
+Four key-downs 40 ms apart, and then one key-up:
+
+| Held | Raised |
+|---|---|
+| `k` in a TextBox, a ComboBox, a PictureBox, on a button or an empty form | KeyDown and KeyPress **four times**, with a Change each time where there's text, and one KeyUp |
+| Right or Shift in a TextBox | KeyDown four times, and one KeyUp |
+| Space on a CommandButton or a CheckBox | KeyDown and KeyPress four times, one KeyUp, and **one Click, at the end** |
+| **Enter on a CommandButton, or in a TextBox with a Default button** | **Click four times,** and no key event |
+| Down in a ListBox or a ComboBox | KeyDown and Click four times, one item each time |
+| Right on a scroll bar; End | KeyDown and Change four times; KeyDown four times and one Change |
+| Tab in a TextBox | the focus moves four times |
+| Down on the first of three option buttons | the second, the third, and then out of the group to the next control in the tab order, which got the last KeyDown and the KeyUp |
+
+- **When the program is too slow for the repeats, Windows merges them.** Four key-downs sent at once gave one KeyDown and one KeyPress. A TextBox still typed all four letters, with a Change for each. A list moved by one item, a scroll bar by one step, and Enter clicked once.
+
+#### A modal form or a MsgBox shown from a key handler
+
+`k` was typed in a TextBox, or Space on a CommandButton, and its handler showed a modal form with a TextBox on it, which was closed with Alt+F4:
+
+| Shown from | What follows |
+|---|---|
+| KeyDown | **KeyPress and Change run on the first form while the new one is opening,** before it takes the focus. The KeyUp goes to the new form |
+| KeyPress | the KeyUp goes to the new form. **Change waits until it's closed.** A button's **Click runs while it's opening** |
+| KeyUp | a button's Click runs while it's opening |
+
+- **After a modal form or MsgBox opened by a button's KeyDown, the Space clicks nothing:** its KeyUp went elsewhere. If the key is still down when the form closes, the button gets its KeyUp, and still no Click.
+- **The keys that close it leave their KeyUps behind.** Alt+F4 gave the first form's control KeyUp 115 and KeyUp 18, and Enter on a MsgBox gave the TextBox KeyUp 13. The button got none after a MsgBox.
+
+#### A control that could take the focus when none has it
+
+**That state ends itself.** A form was shown with both its controls disabled, and none had the focus. `Enabled = True` on one of them gave it the focus there and then, and its GotFocus came at the next `DoEvents`.
+
+**With only one control that can take the focus, Tab is that control's own key:** KeyDown 9 and KeyPress 9, with no KeyUp, on a TextBox and on a CommandButton. Shift+Tab does the same.
+
+**Not measured:** code page 932 and the other double-byte ones; a menu opened with the mouse.
+
 ### Modal forms, MDI children, more keys, and a form's menu (2026-12-18, #7386 and #7387, `/make`, native and p-code, SP6)
 
 **The questions.** The section above left four cases unmeasured. Does a form whose controls can't take the focus
