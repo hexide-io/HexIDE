@@ -32,11 +32,19 @@ public sealed class UdtTypeDef
     /// <summary>Declared <c>Private</c>, so invisible outside its declaring module — even when qualified.</summary>
     public bool IsPrivate { get; }
 
+    // The fields that may hold a record or an array, which a store into the whole record copies into rather than replaces (#8031).
+    internal IReadOnlyList<string> StorageFields { get; }
+
     public UdtTypeDef(string name, IReadOnlyList<UdtField> fields, bool isPrivate = false)
     {
         Name = name;
         Fields = fields;
         IsPrivate = isPrivate;
+        var storage = new List<string>();
+        foreach (var field in fields)
+            if (field.IsArray || field.UdtTypeName is not null)
+                storage.Add(field.Name);
+        StorageFields = storage;
     }
 }
 
@@ -54,7 +62,7 @@ public sealed class VbUdt
 
     // LSet also copies padding; field stores overwrite their bytes when the layout is next written.
     internal byte[]? LsetBytes { get; set; }
-    private readonly Dictionary<string, Vb6Value> fields;
+    private Dictionary<string, Vb6Value> fields;
 
     // How a read of each field reads (#987, measured): a field declared with a scalar type is typed (`u.n * 7000` with
     // `n As Integer` holding 5 is 6), and a Variant field a Variant's (`u.x * 7000` is 35000), whatever was stored in it.
@@ -151,9 +159,12 @@ public sealed class VbUdt
         return true;
     }
 
-    /// <summary>Whether a Variant field holds an array that a running call has an element of, which keeps the record as it is.</summary>
+    /// <summary>Whether a Variant field holds an array that a running call has an element of, which keeps the record as it is. So does one
+    /// of a record inside it, an array's elements included, fixed or dynamic (measured, #8031).</summary>
     internal bool HoldsLockedVariantArray =>
-        variantFields.Any(name => fields[name].Value is VBArray { ByRefLockCount: > 0 });
+        variantFields.Any(name => fields[name].Value is VBArray { ByRefLockCount: > 0 })
+        || Definition is not null && Definition.StorageFields.Any(name => fields[name].Value is VbUdt { HoldsLockedVariantArray: true }
+            || !variantFields.Contains(name) && fields[name].Value is VBArray { HoldsLockedRecord: true });
 
     /// <summary>Whether the Type has a field of this name.</summary>
     public bool Has(string field) => fields.ContainsKey(field);
@@ -254,6 +265,32 @@ public sealed class VbUdt
         return value.WithArray(copy);
     }
 
+    /// <summary>Whether a record can be stored over this one: they're of one Type.</summary>
+    internal bool TakesFrom(VbUdt other) => Definition is not null && ReferenceEquals(Definition, other.Definition);
+
+    /// <summary>
+    /// Takes the contents of <paramref name="other"/>, a copy that nothing else holds, and leaves it this record's. VB6 copies a record into
+    /// the storage that's there. So this stays the record it was, and so does each record and fixed array in it: a With or a ByRef parameter
+    /// goes on standing for its part. A dynamic array in it is another array from then on (measured, #8031).
+    /// </summary>
+    internal void Exchange(VbUdt other)
+    {
+        (fields, other.fields) = (other.fields, fields);
+        (LsetBytes, other.LsetBytes) = (other.LsetBytes, LsetBytes);
+        foreach (var name in Definition!.StorageFields)
+        {
+            var (incoming, held) = (fields[name], other.fields[name]);
+            if (held.Value is VbUdt record && incoming.Value is VbUdt from && record.TakesFrom(from))
+                record.Exchange(from);
+            else if (!variantFields.Contains(name) && held.Value is VBArray { IsDynamic: false } array
+                && incoming.Value is VBArray { IsDynamic: false } elements)
+                array.Exchange(elements);
+            else
+                continue;
+            (fields[name], other.fields[name]) = (held, incoming);
+        }
+    }
+
     /// <summary>A deep, independent copy, including nested records and array fields. Fixed array fields keep
     /// their fixedness; scalar fields copy by value and object fields keep their references.</summary>
     public VbUdt DeepClone()
@@ -285,8 +322,8 @@ public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
     /// <summary>The variable whose own record the field is part of, where that's known.</summary>
     internal SlotRef? PointerOwner { get; set; }
 
-    // `R = S` puts another instance in R's slot, where VB6 copies into the storage R.X is part of. So the field is looked up in
-    // the record the variable holds now, and a parameter given R.X goes on being R.X (#7920).
+    // `R = S` copies into the record that's there (BasicInterpreter.StoreRecord). Where it can't, another instance goes into R's slot, so the
+    // field is looked up in the record the variable holds now, and a parameter given R.X goes on being R.X (#7920).
     private VbUdt Held => PointerOwner?.Read().Value as VbUdt ?? Bag;
 
     /// <summary>The scalar type the field is declared as, or null for a Variant, a nested Type or an object field.</summary>

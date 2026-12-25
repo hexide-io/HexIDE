@@ -69,6 +69,80 @@ sides afterwards, the dynamic array included.
 So an element passed ByRef is the element itself, as for any other element type ([An array element passed
 ByRef](an-array-element-passed-byref.md)), and the array is locked for the call.
 
+### A record stored over another goes into the storage that's there (2026-12-24, #8031, `/make`, native and p-code, SP6)
+
+**The question.** A `With` block or a ByRef parameter stands for part of a record, and the whole record is then stored over. Does it still
+stand for the same part?
+
+**The probe.** Four projects, each built both ways, native and p-code agreeing on every line. The record holds 7 everywhere and the one
+stored over it 40. After the store the `With` or the parameter is read, then set to 50, and the variable itself is read last.
+
+| What stands for part of it | The store | Reads | Afterwards |
+|---|---|---|---|
+| ByRef `R.X`, `R.In1.X`, `R.A(1).X`, `R.N(1)` | `R = Other` | 40 | 50 |
+| ByRef `R.In1.X` | `R.In1 = Fresh`, `R = MakeRec()` | 40 | 50 |
+| ByRef `R.A(1).X` | `R.A(1) = Fresh` | 40 | 50 |
+| ByRef `U(1).X`, `U(1).In1.X`, `U(1).A(1).X`, `U` a fixed array | `U(1) = Other` | 40 | 50 |
+| ByRef `U(1).X` | `U(1) = U(2)` | 40 | 50 |
+| ByRef `D(1).X`, `D(1).In1.X`, `D` a dynamic array | `D(1) = Other` | 40 | 50 |
+| ByRef `D(1).In1.X` | `D(1).In1 = Fresh` | 40 | 50 |
+| a record ByRef: `R.In1`, `R.A(1)`, `U(1).In1`, `D(1).In1` | the whole record, or itself | 40 | 50 |
+| an array ByRef: `R.A()`, `U(1).A()` | the whole record | 40 | 50 |
+| `With` on `R`, `U(1)`, `D(1)`, `R.In1`, `R.A(1)`, `U(1).In1`, `D(1).In1`, `D(1).A(2)` | the whole record, or itself | 40 | 50 |
+| `With R`, `With R.In1` | `R = MakeRec()` | 40 | 50 |
+| `With` on a class's own `M.In1` | `M = Other` | 40 | 50 |
+| `With Result`, in the Function `Result` | `Result = Other` | 40 | 50 |
+| `With Fl`, and ByRef `Fl.X` | `LSet Fl = Fl2` | 40 | 50 |
+| `With Fl` | `Get #9, 1, Fl` | 40 | 50 |
+| **`R.D(1).X` or `R.D(1)` ByRef, or `With R.D(1)`, `D()` a dynamic array in the record** | `R = Other` | **7** | **40** |
+
+**So the storage never moves.** VB6 copies the new record into it. The last row is the one exception: a dynamic array is replaced by a new
+one, and what stood for its element is left with the old.
+
+**`Erase` of a fixed array empties its records where they are.** With `With U(1)`, `With U(1).In1` or `With R.A(1)`, or `U(1).X` or
+`R.A(1).X` ByRef, `Erase U` or `Erase R.A` raises nothing, reads 0, and leaves the 50.
+
+**`With` locks a dynamic array too.** Inside `With D(1)`, each of `Erase D`, `ReDim D(1 To 2)`, `ReDim Preserve D(1 To 3)` and `D = E`
+is 10.
+
+**A Variant field's array that a call holds keeps the whole record from being replaced**, however deep it is. The procedure has the element
+ByRef. After the 10 it still reads 7, and its 50 arrives.
+
+| ByRef | The store | Err |
+|---|---|---|
+| `R.V(0)` | `R = Other` | 10 |
+| `U(1).V(0)` | `U(1) = Other`, or `Erase U` | 10 |
+| `D(1).V(0)` | `D(1) = Other` | 10 |
+| `H.In1.V(0)` | `H.In1 = Other`, or `H = H2` | 10 |
+| `H.A(1).V(0)` | `H = H2` | 10 |
+| `U(1).V(0)` | `U(2) = Other` | 0 |
+
+**A dynamic array of records on the way makes no difference** (2026-12-25, the same builds). `C` is a record whose `List()` is a dynamic
+array of records with a Variant field `Payload`, and `DI()` is such an array itself. Each store is 10, the element still reads 7, and the
+50 the procedure then writes arrives.
+
+| ByRef | Each of these is 10 |
+|---|---|
+| `C.List(1).Payload(0)` | `C = B`, `Erase C.List`, `ReDim C.List(1 To 3)`, `C.List(1) = B.List(1)`, `C.List = B.List`, `C.List(1).Payload = 5` |
+| `DI(1).Payload(0)` | `DI = EI`, `DI(1) = EI(1)`, `Erase DI` |
+| `F.List(1).Payload(0)`, `List` a fixed array | `F = G` |
+
+**A whole record ByRef locks a dynamic array and not a fixed one.**
+
+| ByRef | The store | Err | Reads | Afterwards |
+|---|---|---|---|---|
+| `P(1)`, `P` a fixed array | `Erase P` | 0 | 0 | 50 |
+| `Items(1)`, a fixed array whose records have a Variant field with an array | `Erase Items` | 0 | 0 | 50 |
+| `F.List(1)`, a fixed array in a record | `Erase F.List` | 0 | 0 | 50 |
+| `P(1)` | `P(1) = P(2)` | 0 | 40 | 50 |
+| `D(1)`, `D` a dynamic array | `Erase D`, or `D = E` | 10 | 7 | 50 |
+
+**An object in the old record goes at the store,** before the next statement, and the `With` then reads the new one: `storing`, `old ends`,
+`stored, With holds new`. `Set .O = Nothing` empties `R.O` and leaves the other record's.
+
+HexIDE put a new record in the variable instead ([#8031](https://github.com/hexide-io/HexIDE/issues/8031)). So a `With` went on reading and
+writing the old one, and what it wrote was lost.
+
 ### What doesn't compile
 
 Each is a compile error from `/make`, the same in both builds:
