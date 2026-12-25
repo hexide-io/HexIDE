@@ -98,6 +98,32 @@ position. Before OK, the box showed every character entered, 300 of them in the 
 - **The user locale changed nothing here:** en-GB and ja-JP wrote the same bytes in every code page 932 row. (Unlike
   `StrConv`, which followed the user locale in `chr-asc-chrw-and-ascw.md`.)
 
+### A description on code pages 936, 949 and 950 (2026-12-25, #6506, IDE, SP6)
+
+**The question.** The section above left code pages 936, 949 and 950: does the dialog cut at 254 bytes there too, and what
+becomes of a character the cut splits? (#6506)
+
+**The probe.** VB6 SP6's own IDE in a Windows 10 guest on 2026-12-25 (hexide-vb6), once for each code page. The system locale, the
+user's locale and keyboard were set to the language and Windows was restarted, with `GetACP` checked. `Class1` had one
+Function, F. Its description was loaded from the file, OK was pressed in Procedure Attributes, and the module was saved.
+Code page 932 was asked again beside the others.
+
+| Windows | 150 two-byte characters, 300 bytes | `x` and 201 of them, 403 bytes, so that byte 254 falls inside a character | The split characters |
+|---|---|---|---|
+| Japanese, 932 | 254, 127 whole characters | 255: 253 and `81 45`, which is `・` | `83 A1`, `88 A1`, `E5 A1` |
+| Chinese, 936 | 254, 127 whole characters | 254: 253 and `3F`, which is `?` | `B0 A1`, `D7 A1`, `81 A1` |
+| Korean, 949 | 254, 127 whole characters | 254: 253 and `3F`, which is `?` | `B0 A1`, `C8 A1`, `81 A1` |
+| Chinese, 950 | 254, 127 whole characters | 254: 253 and `3F`, which is `?` | `A4 A1`, `C9 A1`, `F9 A1` |
+
+- **The cut is at 254 bytes on all four.**
+- **Only code page 932 writes `81 45` for the half that's left.** The other three write one `?`, so their line is 254 bytes long and not 255. (discriminating: `B0 A1` split on 936 gave `3F`; rules out "each code page's own default character of two bytes")
+- **It doesn't matter which character is split:** three first bytes were tried on each code page, and gave the same.
+- **Pasted, not loaded,** the 403 bytes gave the same line. The paste was `CF_TEXT` with the language's `CF_LOCALE`.
+
+**Overturned:** that `81 45` stands for "a two-byte `・` of the code page". It's a thing of 932 alone.
+
+**Not measured:** a description typed through an input method; the escapes and control characters on these code pages.
+
 ### What this overturned
 
 - **"The cut takes the first 254 characters"** (#6077's section) was measured on code page 1252, where a character is
@@ -105,7 +131,6 @@ position. Before OK, the box showed every character entered, 300 of them in the 
 
 ### Not measured
 
-- Other double-byte code pages: 936, 949 and 950.
 - Typed input through an IME, rather than pasted text.
 - A description loaded from a file with more than 254 bytes: whether it is cut on loading or only when written.
 - The escapes and the control characters on code page 932.
