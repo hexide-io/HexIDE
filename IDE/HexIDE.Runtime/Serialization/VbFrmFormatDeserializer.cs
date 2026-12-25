@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using HexIDE.Language;
 using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.Serialization;
 
-public class VbFrmFormatDeserializer
+public partial class VbFrmFormatDeserializer
 {
     private readonly Stack<VBSerializedComponent> componentStack = new Stack<VBSerializedComponent>();
 
@@ -53,6 +54,22 @@ public class VbFrmFormatDeserializer
     public string Code { get; private set; } = "";
 
     /// <summary>
+    /// The line at which the designer half turned out not to be closed: the code began, or the file ended, inside a
+    /// <c>Begin</c> or <c>BeginProperty</c>. Null when the root's <c>End</c> closed it.
+    /// </summary>
+    /// <remarks>
+    /// VB6 refuses such a file (measured, #8558). Read on, the block takes the code for its own lines, up to the first
+    /// that starts with <c>End</c>, and a save then writes the form without them.
+    /// </remarks>
+    internal int? UnclosedAtLine { get; private set; }
+
+    // The first line that only the code half holds: an Attribute line, or in a file without them a procedure. Both come
+    // before any End of the code's own.
+    [GeneratedRegex(@"^(Attribute\s+VB_|((Public|Private|Friend|Static)\s+)*(Sub|Function|Property\s+(Get|Let|Set))\s+\w)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex CodeLine();
+
+    /// <summary>
     /// The designer half, verbatim: the first line through the root <c>End</c> inclusive.
     /// </summary>
     /// <remarks>
@@ -84,6 +101,12 @@ public class VbFrmFormatDeserializer
             {
                 lineNumber++;
                 var line = rawLine.Trim();
+
+                if (componentStack.Count > 0 && CodeLine().IsMatch(line))
+                {
+                    UnclosedAtLine = lineNumber;
+                    break;
+                }
 
                 if (line.StartsWith("VERSION"))
                 {
@@ -199,6 +222,9 @@ public class VbFrmFormatDeserializer
                     ParseProperty(line, rawLine, componentStack.Peek());
                 }
             }
+
+            if (_codeStart < 0 && rootComponent is not null)
+                UnclosedAtLine ??= lineNumber;
 
             // A file whose root End is never reached is all designer and no code, which is what the
             // old accumulator produced too (it never flipped, so nothing was appended).
