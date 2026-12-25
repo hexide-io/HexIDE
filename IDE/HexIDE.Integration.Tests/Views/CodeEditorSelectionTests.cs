@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -323,9 +322,10 @@ public class CodeEditorSelectionTests : IDisposable
         module.UpdateCode("' alpha\r\nSub Main()\r\n    ' beta\r\nEnd Sub\r\n' omega");
         vm.Initialize(module);
         var editor = Show(vm).FindControl<TextEditor>("TextEditor")!;
-        var window = (Window)TopLevel.GetTopLevel(editor)!;
         editor.TextArea.Focus();
-        window.KeyPressQwerty(PhysicalKey.A, (RawInputModifiers)Avalonia.Application.Current!.PlatformSettings!.HotkeyConfiguration.CommandModifiers);
+        // The key the IDE binds here: Ctrl+A, or Cmd+A on a Mac, where a headless run still names Ctrl as the command key.
+        var selectAll = HexIDE.ApplicationCommands.SelectAllCommand.Gestures[0];
+        editor.TextArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = selectAll.Key, KeyModifiers = selectAll.KeyModifiers });
         Dispatcher.UIThread.RunJobs();
         editor.SelectionLength.Should().BeGreaterThan(module.Code.Length - 1);
         // Upwards, the caret at the top, as when the code is selected from its end: the search goes round only as far as the caret.
