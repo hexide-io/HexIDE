@@ -372,3 +372,26 @@ Nothing, `Type` 0 and `Handle` 0. `TypeOf p Is` was True for `Picture`, `StdPict
 `a ControlContainer UserControl on Form1`; rules out the holder supplying its own). The holder's own BackColor was &HFF00FF,
 its ForeColor &HFF0000 and its font Courier New 12, and none of them showed. (Corrected 2026-12-22 from the probe's
 `Holder.ctl`: this said they were left at their defaults.)
+
+## `Show` and `Hide` when the control is hidden before its first `Show` (2026-12-25, #6899, `/make`, native and p-code, SP6)
+
+**The question.** `Form1.Show` doesn't raise a UserControl's `Show` at once. It comes with the next messages. What if the control or the form is hidden before then? PR #8090 raised `Hide` and then `Show`, with nothing measured to go by.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. `Form1` holds one UserControl, `x`, whose `Show`, `Hide` and `Paint`
+handlers log. The statements are in `Sub Main`, and `DoEvents` runs once at the end, before `Unload Form1`. Native and p-code logged the same lines.
+
+| Statements | Events |
+|---|---|
+| `Form1.Show`, `x.Visible = False`, `DoEvents` | **none** |
+| `Form1.Show`, `x.Visible = False`, `x.Visible = True`, `DoEvents` | Show and Paint, in the `DoEvents`; Hide at the `Unload` |
+| `Load Form1`, `x.Visible = False`, `Form1.Show`, `DoEvents` | none |
+| `Form1.Show`, `DoEvents`, `x.Visible = False` | Show and Paint in the `DoEvents`; Hide at the assignment, before the next line |
+| `Load Form1`, `Form1.Show`, `Form1.Hide`, `DoEvents` | **Show, in the `DoEvents`, with the form already hidden;** Hide at the `Unload` |
+
+- **A `Hide` comes only after a `Show`.** Hidden first, the control gets neither.
+- **`Hide` runs inside the assignment, and `Show` waits** for messages. (discriminating: the fourth row beside the first)
+- **The waiting `Show` is stopped by hiding the control, and not by hiding the form.** In the last row it came although `x.Visible` read False by then, which no statement had set.
+  (discriminating: the last row beside the first)
+
+**Not measured:** a control in a hidden Frame; the IDE; a control whose form is modal.
