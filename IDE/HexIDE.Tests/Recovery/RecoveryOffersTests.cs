@@ -1808,6 +1808,98 @@ public sealed class RecoveryOffersTests : IDisposable
         messages.Should().BeEmpty();
     }
 
+    private static void SetCode(ProjectDefinition project, string name, string procedure)
+    {
+        var code = $"Public Sub {procedure}()\r\nEnd Sub\r\n";
+        if (project.Forms.SingleOrDefault(f => f.Name == name) is { } form)
+            form.UpdateCode($"Attribute VB_Name = \"{name}\"\r\n" + code);
+        else
+            Module(project, name).UpdateCode(code);
+    }
+
+    private static void Rename(ProjectDefinition project, string from, string to)
+    {
+        if (project.Forms.SingleOrDefault(f => f.Name == from) is { } form)
+            RenameForm(form, to);
+        else
+            Module(project, from).Name = to;
+    }
+
+    // Add Form and Add Module give a new member the first name that is free, so it gets the renamed one's old name, which that
+    // one's file still has. The loader then reads two members of one name.
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_new_member_with_a_renamed_one_s_old_name_keeps_its_own_work(bool isForm, bool fileGone)
+    {
+        WriteProject(dir);
+        var (old, now) = isForm ? ("Form1", "frmMain") : ("Module1", "Tools");
+        var file = Path.Join(dir, isForm ? "Form1.frm" : "Module1.bas");
+        var (first, project) = await NeverSavedWith(file);
+        Rename(project, old, now);
+        SetCode(project, now, "FromTheFile");
+        if (isForm)
+            project.AddForm(new FormDefinition(project, FormComponentClass.Instance, old));
+        else
+            project.AddModule(new ModuleDefinition(project, old, ModuleKind.StandardModule));
+        SetCode(project, old, "Fresh");
+        var run = Crash(first);
+        if (fileGone)
+            File.Delete(file);
+        var onDisk = FilesIn(dir);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().BeEquivalentTo(
+            $"{now} in {(fileGone ? "no file" : Path.GetFileName(file))}: FromTheFile",
+            $"{old} in no file: Fresh");
+        messages.Should().BeEmpty();
+        Directory.Exists(run).Should().BeFalse();
+        FilesIn(dir).Should().BeEquivalentTo(onDisk);
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public async Task Two_members_that_changed_names_with_each_other_keep_their_own_work(bool isForm, bool firstGone, bool secondGone)
+    {
+        WriteProject(dir);
+        var kind = isForm ? "Form" : "Module";
+        var extension = isForm ? ".frm" : ".bas";
+        if (isForm)
+            File.WriteAllText(Path.Join(dir, "Form2.frm"), File.ReadAllText(Path.Join(dir, "Form1.frm")).Replace("Form1", "Form2"));
+        var (one, two) = (Path.Join(dir, kind + "1" + extension), Path.Join(dir, kind + "2" + extension));
+        var (first, project) = await NeverSavedWith(one, two);
+        Rename(project, kind + "1", "Between");
+        Rename(project, kind + "2", kind + "1");
+        Rename(project, "Between", kind + "2");
+        SetCode(project, kind + "2", "FromTheFirstFile");
+        SetCode(project, kind + "1", "FromTheSecondFile");
+        var run = Crash(first);
+        if (firstGone)
+            File.Delete(one);
+        if (secondGone)
+            File.Delete(two);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().BeEquivalentTo(
+            $"{kind}2 in {(firstGone ? "no file" : Path.GetFileName(one))}: FromTheFirstFile",
+            $"{kind}1 in {(secondGone ? "no file" : Path.GetFileName(two))}: FromTheSecondFile");
+        messages.Should().BeEmpty();
+        Directory.Exists(run).Should().BeFalse();
+    }
+
     [Vb6Format]
     [Fact]
     public async Task A_backup_whose_text_found_no_place_is_kept_and_the_file_named()
