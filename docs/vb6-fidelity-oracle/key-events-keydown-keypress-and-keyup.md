@@ -595,6 +595,29 @@ FileListBox and DriveListBox, and as the form's own KeyPress with no control to 
 
 **Not measured:** a double-byte code page, and an emoji with only one of its two events changed.
 
+### Characters above 127 typed in an MSFlexGrid (2026-12-25, #7866, `/make`, native and p-code, SP6)
+
+**The question.** A TextBox and a ComboBox raise KeyPress with the code page's byte for `é` and `£`. Does a grid? PR #8074 drops them.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, code page 1252, MSFLXGRD.OCX. Real keys, by `keybd_event`, with the
+United Kingdom keyboard, typed in a TextBox and then in an MSFlexGrid on the same form. Native and p-code logged the same lines.
+
+| Typed | Character | KeyPress | KeyDown, code and Shift |
+|---|---|---|---|
+| a | a | 97 | KeyDown 65 0 |
+| Shift+3 | £ | 163 | KeyDown 16 1, KeyDown 51 1 |
+| AltGr+E | é | 233 | KeyDown 17 2, KeyDown 18 6, KeyDown 69 6 |
+| Shift+AltGr+E | É | 201 | KeyDown 17 2, KeyDown 18 6, KeyDown 16 7, KeyDown 69 7 |
+| AltGr+4 | € | 128 | KeyDown 17 2, KeyDown 18 6, KeyDown 52 6 |
+| the key left of 1 | \` | 96 | KeyDown 223 0 |
+| Shift and that key | ¬ | 172 | KeyDown 16 1, KeyDown 223 1 |
+
+- **The grid raised exactly what the TextBox did** for each of the seven, KeyUp included. KeyPress gives the byte in the code page: 163 for `£`, 233 for `é`, 128 for `€`.
+- **AltGr is Ctrl and Alt** to KeyDown, and KeyPress comes all the same.
+
+**Not measured:** a dead key; a character the code page doesn't have; another code page.
+
 ### KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)
 
 **The question.** `KeyAscii` is an Integer. For `é` and `€`, is it the code page's byte or the Unicode number? (hexide-docs,

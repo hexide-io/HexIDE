@@ -1442,6 +1442,7 @@ added afterwards.
 - [A form whose controls can't take the focus (2026-12-18, #7352, SP6)](key-events-keydown-keypress-and-keyup.md#a-form-whose-controls-cant-take-the-focus-2026-12-18-7352-make-native-and-p-code-sp6)
 - [Modal forms, MDI children, more keys, and a form's menu (2026-12-18, #7386 and #7387, SP6)](key-events-keydown-keypress-and-keyup.md#modal-forms-mdi-children-more-keys-and-a-forms-menu-2026-12-18-7386-and-7387-make-native-and-p-code-sp6)
 - [KeyPress for characters above 127, and what a handler types by changing KeyAscii (2026-12-23, #7939, `/make`, native and p-code, SP6)](key-events-keydown-keypress-and-keyup.md#keypress-for-characters-above-127-and-what-a-handler-types-by-changing-keyascii-2026-12-23-7939-make-native-and-p-code-sp6)
+- [Characters above 127 typed in an MSFlexGrid (2026-12-25, #7866, `/make`, native and p-code, SP6)](key-events-keydown-keypress-and-keyup.md#characters-above-127-typed-in-an-msflexgrid-2026-12-25-7866-make-native-and-p-code-sp6)
 - [KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)](key-events-keydown-keypress-and-keyup.md#keypress-above-127-2026-12-23-7939-make-native-and-p-code-sp6)
 - [Enter and Escape in an open menu, beside a default and a Cancel button (2026-12-23, SP6)](a-menu-and-the-default-button.md#enter-and-escape-in-an-open-menu-beside-a-default-and-a-cancel-button-2026-12-23-sp6)
 - [In-box controls: the ImageCombo (2026-10-27, #1092)](in-box-controls-the-imagecombo.md#in-box-controls-the-imagecombo-2026-10-27-1092)
