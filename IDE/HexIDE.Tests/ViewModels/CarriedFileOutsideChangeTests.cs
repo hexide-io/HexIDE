@@ -986,6 +986,28 @@ public class CarriedFileOutsideChangeTests : IDisposable
         File.ReadAllText(At("README.md")).Should().Be("theirs");
     }
 
+    // Ctrl+S, the question, Keep, and then the write fails: without a word, the developer would take it for saved.
+    [AvaloniaFact]
+    public async Task A_save_by_hand_that_fails_after_a_keep_says_why()
+    {
+        var editor = Open("README.md");
+        editor.Document.Text = "mine";
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Keep);
+        // Where the save lands is judged again after the question, just before the write. That's what fails here.
+        var judged = 0;
+        editor.WriteGate = (_, _) => ++judged == 2 ? throw new IOException("It's in use.") : Task.FromResult(true);
+
+        (await editor.SaveBeforeClosingAsync()).Should().BeFalse();
+
+        asked.Should().ContainSingle();
+        await windows.Received(1).MessageBox(Arg.Is<string>(text => text.StartsWith("README.md\n\n")), Arg.Any<string>(),
+            MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        editor.Document.Text.Should().Be("mine");
+        editor.IsDirty.Should().BeTrue();
+        File.ReadAllText(At("README.md")).Should().Be("theirs");
+    }
+
     // Some programs save by deleting the file and writing a new one, and git does on a switch of branch.
     [AvaloniaFact]
     public void A_file_that_goes_and_comes_back_is_asked_about_then()
