@@ -1469,6 +1469,7 @@ added afterwards.
 - [What `Len` counts in a user-defined Type (2026-11-19, #179)](what-len-counts-in-a-user-defined-type.md#what-len-counts-in-a-user-defined-type-2026-11-19-179)
 - [More `Len` fields, and `VBA.Len` of a Type (2026-11-19, #4924)](what-len-counts-in-a-user-defined-type.md#more-len-fields-and-vbalen-of-a-type-2026-11-19-4924)
 - [LSet between UDTs: Alignment, the other types, and what doesn't compile (2026-11-16, #2518)](lset-between-two-user-defined-types.md#alignment-the-other-types-and-what-doesnt-compile-2026-11-16-2518)
+- [`LSet` within one Type that holds an object, and a control as the target (2026-12-25, #8404, `/make`, native and p-code, SP6)](lset-between-two-user-defined-types.md#lset-within-one-type-that-holds-an-object-and-a-control-as-the-target-2026-12-25-8404-make-native-and-p-code-sp6)
 - [A nested user-defined type is a record of its own (2026-11-16, #2518)](a-nested-user-defined-type-is-a-record-of-its-own.md#a-nested-user-defined-type-is-a-record-of-its-own-2026-11-16-2518)
 - [CallByName (2026-10-28, #2519)](callbyname.md#callbyname-2026-10-28-2519)
 - [`Ambient.Palette` used as a value, compared with itself, and its other members (2026-12-22, #7699, SP6)](ambient-palette-as-a-value.md#ambientpalette-used-as-a-value-compared-with-itself-and-its-other-members-2026-12-22-7699-sp6)
