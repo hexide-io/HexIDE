@@ -2,16 +2,28 @@
 
 ## Using add-ins
 
-An add-in adds tools, menus and settings to HexIDE. The downloads come with one of HexIDE's own, [AI Chat](ai-chat.md).
+An add-in adds tools, menus and settings to HexIDE. HexIDE comes with one already installed, its own [AI Chat](ai-chat.md).
+Others you get from the people who make them: HexIDE has no list of add-ins to choose from yet.
 
 **To install one,** open **Add-Ins → Add-In Manager…**, which is the Add-Ins page in Options. It shows the folder add-ins
-live in: `addins`, beside the program. Extract the add-in into a folder of its own in there, and start HexIDE again. If you
+live in: `addins`, beside the program. Extract the add-in into a folder of its own in there, so that its `addin.json` is
+directly in that folder, and start HexIDE again. If you
 installed HexIDE with the Windows installer, that folder is under Program Files, so Windows asks for an administrator.
+
+**On a Mac,** that folder is inside `HexIDE.app`. Replacing the application with a newer one removes the add-ins you've
+installed, so keep their archives ([#8605](https://github.com/hexide-io/HexIDE/issues/8605)).
 
 **HexIDE asks before an add-in runs for the first time.** The question names the add-in and who signed it. An add-in runs
 with full access to your computer: it can read and change your files, use the network and start other programs. So press
-**Allow** only for one you trust. **Trust details…** shows the signatures, to compare with [TRUST.md](../TRUST.md). HexIDE
-doesn't ask about its own add-ins, and it doesn't load an unsigned one.
+**Allow** only for one you trust, and **Block** to keep it from running. **Trust details…** shows the signatures: compare the
+publisher's fingerprint with the one on the publisher's own website. [TRUST.md](../TRUST.md) says more. HexIDE
+doesn't ask about its own add-ins.
+
+**HexIDE doesn't load an add-in without a valid signature,** which is what proves who made it and that nobody has changed it since.
+Nothing appears when that happens. The add-in's page under Options → Add-Ins has the reason.
+
+**While an add-in is installed, AI Chat included, HexIDE asks hexide.io** at each start, and about every hour, whether any has been withdrawn.
+[TRUST.md](../TRUST.md) says what is sent.
 
 **An update is installed the same way,** by replacing the files in the add-in's folder while HexIDE is closed. HexIDE asks
 again, because it's a different build from the one you allowed.
