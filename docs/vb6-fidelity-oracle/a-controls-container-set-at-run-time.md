@@ -212,7 +212,23 @@ and `GetPixel` read the screen at four places:
 **What went wrong on the way.** A first run logged error 343 after two of the moves. That was the probe's own: its helper read
 `ActiveControl.Index` of a control outside any array, and left the error for the caller. With `Err` cleared, both moves gave 0.
 
-**Not measured:** a Line's place in the order; a Label or Shape moved into a Frame or a UserControl; a Toolbar with buttons, or one at
+**A Line does the same,** measured later the same day. One thing stood in a PictureBox, and another was moved in across it from the form. The colour where they cross was read from the PictureBox's own surface:
+
+| Already there | Moved in | In front |
+|---|---|---|
+| a Shape, a Label, or a Line | a Line | the one already there |
+| a Line | a Shape, or a Label | the Line |
+
+`ZOrder 0` then put the one moved in in front, and `ZOrder 1` behind again, in all five.
+
+### A Label, a Shape or a Line in other containers, and a control that leaves an SSTab
+
+- **Each of the three moves into a Frame, a UserControl with `ControlContainer`, an SSTab and a PictureBox,** and back to the form, with no error. All were in twips, and the place read the same every time: `Left`, `Top`, `Width` and `Height`, or a Line's `X1` to `Y2`.
+- **A control that leaves an SSTab's showing page** keeps its place: a TextBox at 120, 480 read 120, 480 on the form.
+- **One that leaves a page that isn't showing** keeps its place too, and that's 75000 to the left, where the SSTab had put it. It read `Left` -74880 on the form, `Visible` True and out of sight. A program that moves one out has to set `Left` as well.
+- **Moved back in,** it goes by [the SSTab's rule for what's on a page](in-box-controls-the-sstab.md): 16 more places for a Label, from -150000 to 80000, all fitted it. So one still at -74880 comes back on its own page, and one given `Left` 300 meanwhile shows on both.
+
+**Not measured:** a Toolbar with buttons, or one at
 another `Align`; a Data control; a control moved while one of its own handlers runs.
 
 **In HexIDE,** by #8181, run on main on 2026-12-23: none of `Change`, `Click` and `KeyDown` runs for an element made by `Load` once it
