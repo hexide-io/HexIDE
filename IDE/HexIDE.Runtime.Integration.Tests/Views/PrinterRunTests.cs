@@ -85,6 +85,81 @@ public class PrinterRunTests
         failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
     }
 
+    // The program is over by then, so the failure isn't its own to trap, and the run still ends by itself (#8551).
+    [AvaloniaTheory]
+    [InlineData("Unload Me")]
+    [InlineData("End")]
+    public async Task A_program_that_ends_with_a_page_still_open_ends_and_says_the_page_isn_t_saved(string ending)
+    {
+        var project = FormProject($"""
+            Private Sub Form_Load()
+                On Error Resume Next
+                Printer.NewPage
+                {ending}
+                Debug.Print "went on"
+            End Sub
+            """);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        using var engine = new InterpreterRunEngine(Services(Host()));
+        var run = engine.Prepare(project).Run!;
+        try
+        {
+            var completion = run.RunToEndAsync();
+            Dispatcher.UIThread.RunJobs();
+
+            var failure = await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            failure.Should().NotBeNull();
+            failure!.Text.Should().Contain("What the program printed isn't saved.").And.Contain("#7107");
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+        }
+        // Unload ends a program once its code has finished. End ends it there.
+        printed.Should().Equal(ending == "End" ? [] : ["went on"]);
+    }
+
+    // The program had the error from its own EndDoc and dealt with it. Its end has nothing to add (#8551).
+    [AvaloniaTheory]
+    [InlineData("Unload Me", true)]
+    [InlineData("End", true)]
+    [InlineData("", false)]
+    public async Task A_program_that_handled_a_document_that_couldn_t_be_saved_ends_with_no_more_said(string ending, bool byItself)
+    {
+        var project = FormProject($"""
+            Private Sub Form_Load()
+                On Error Resume Next
+                Printer.NewPage
+                Printer.EndDoc
+                Debug.Print Err.Number
+                {ending}
+            End Sub
+            """);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
+        using var engine = new InterpreterRunEngine(Services(Host()));
+        var run = engine.Prepare(project).Run!;
+        try
+        {
+            var completion = run.RunToEndAsync();
+            Dispatcher.UIThread.RunJobs();
+            completion.IsCompleted.Should().Be(byItself);
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+            (await completion.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken)).Should().BeNull();
+        }
+        finally
+        {
+            VBDebugConsole.Output -= printed.Add;
+            run.End();
+            Dispatcher.UIThread.RunJobs();
+        }
+        printed.Should().ContainSingle().Which.Trim().Should().Be("482");
+    }
+
     // #7107, task 3.5: the IDE's run engine hands a run's printed documents to the folder its program host offers, asked
     // once, at the run's first EndDoc, and reports each one saved. Blank pages only, so no face is needed on any host.
     [AvaloniaFact]
@@ -128,21 +203,26 @@ public class PrinterRunTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("hexide-relative-printouts")]
-    public async Task A_host_with_no_folder_or_a_relative_one_leaves_EndDoc_refused_and_writes_nothing(string? offered)
+    public async Task A_host_with_no_folder_or_a_relative_one_gives_EndDoc_a_printer_error_and_writes_nothing(string? offered)
     {
+        // The program traps it and goes on, with whatever it had open (#8551).
         var project = FormProject("""
             Private Sub Form_Load()
+                On Error Resume Next
                 Printer.NewPage
                 Printer.EndDoc
+                Debug.Print Err.Number & " " & Err.Description
             End Sub
             """);
         var host = Host();
         host.PrintedDocumentsFolder().Returns(offered);
+        var printed = new List<string>();
+        VBDebugConsole.Output += printed.Add;
 
-        var failure = await RunUntilStopped(host, project);
+        try { (await RunUntilStopped(host, project)).Should().BeNull(); }
+        finally { VBDebugConsole.Output -= printed.Add; }
 
-        failure.Should().NotBeNull();
-        failure!.Text.Should().Contain("the IDE has no printed-documents folder for this run").And.Contain("#7107");
+        printed.Should().Equal("482 Printer error");
         host.DidNotReceive().DocumentPrinted(Arg.Any<PrintedDocumentReport>());
         if (offered is { Length: > 0 })
             Directory.Exists(Path.GetFullPath(offered)).Should().BeFalse();

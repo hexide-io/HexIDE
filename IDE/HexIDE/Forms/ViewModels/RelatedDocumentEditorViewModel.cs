@@ -233,6 +233,8 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     {
         AutoDispose(links);
         document = relatedDocument;
+        // As a code window and a designer: closing a floated document's window took its tab, and the text in it, away.
+        CanFloat = false;
 
         // Judged before it's asked about: the document's folder can have become a link to another computer since the
         // project loaded, and File.Exists goes through it (#7147). Only restoring a session's tabs judged it before.
@@ -273,6 +275,8 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }
 
         Document.Text = savedText;
+        // Not an edit: Ctrl+Z took it back and left the file empty (#8559).
+        Document.UndoStack.ClearAll();
         Document.TextChanged += (_, _) => IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
         OpenToLanguageLayer();
         Title = ComputeTitle();
@@ -364,9 +368,9 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
     /// <summary>
     /// Writes the buffer back. Bound to Save, unlike the VB6 code editor — where the only Save binding
-    /// routes to the form path and silently does nothing for a module (#244).
+    /// routes to the form path and silently does nothing for a module (#244). Where it can't, it says why, as closing does.
     /// </summary>
-    public void Save() => SaveAsync().ListenErrors();
+    public void Save() => SaveBeforeClosingAsync().ListenErrors();
 
     /// <summary>
     /// Asked before every write, with the document and its path: whether it may be written there (#6002). The editor
@@ -425,5 +429,44 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         // After the bytes are on disk, not before: a server that re-reads the file on being told must find
         // what was written, and one that is handed the text should be handed what was written too.
         if (session is { } open) await open.NotifySavedAsync();
+    }
+
+    /// <summary>
+    /// Whether this tab may close: at once with nothing unsaved, else as the save prompt is answered. False keeps the tab
+    /// and its text, on Cancel and where the save didn't happen (#8285). This editor holds the only copy of an edit, where a
+    /// module's stays in its project once its window has closed.
+    /// </summary>
+    internal async Task<bool> ConfirmCloseAsync()
+    {
+        if (!IsDirty) return true;
+        var changed = new SaveChangesViewModel();
+        changed.Add(this);
+        changed.SelectedFiles.Add(changed.ChangedFiles[0]);
+        if (!await windowManager.ShowDialog(changed)) return false;
+        return !changed.SaveChanges || changed.SelectedFiles.Count == 0 || await SaveBeforeClosingAsync();
+    }
+
+    /// <summary>
+    /// Saves, for a close or by hand, and says why where it can't: closing would lose the text, and a save that only logged it
+    /// looked done. True once nothing is left unsaved.
+    /// </summary>
+    internal async Task<bool> SaveBeforeClosingAsync()
+    {
+        try
+        {
+            await SaveAsync();
+        }
+        catch (SourceEncodingRefusal)
+        {
+            // SaveAsync has said why.
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not save {Document}", document?.Name);
+            if (IsDirty)
+                await windowManager.MessageBox(document?.Name + "\n\n" + ex.Message, HexIDE.IDE.Distribution.DisplayName,
+                    MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        }
+        return !IsDirty;
     }
 }

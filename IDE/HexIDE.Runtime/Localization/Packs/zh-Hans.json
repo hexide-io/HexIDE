@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} 可能已损坏。其先前版本保存在 {1}。",
     "Str.Vb6Toolchain.Vb6NotFound": "未找到 VB6.EXE。请将 VB6 安装到默认位置，或设置 VB6_EXE 环境变量。",
     "Str.Vb6Toolchain.BuildFailedTitle": "生成失败",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} 每次生成都会增加版本号，因此 VB6 将从已保存的文件生成，不包含以下未保存的更改：{1}\n\n是否从已保存的文件生成？",
     "Str.Vb6Toolchain.ProjectNotSaved": "必须先将工程保存到磁盘，才能使用 VB6 进行编译。",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 编译失败且没有输出。请检查工程文件是否有效。",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE 在 180 秒后停止了 VB6 生成。vb6.exe 可能一直在等待对话框。",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "此操作系统不支持生成程序。请在 Windows、macOS 或 Linux 上使用 HexIDE。",
     "Str.MakeProject.RuntimeNotFound": "要生成程序，请先构建独立运行时。在 {0} 中未找到：{1}。构建方法请参阅 README 中的“Making a program”一节。",
     "Str.MakeProject.ProgramIsArchive": "无法生成 {0}：程序的项目会以 .dll 为扩展名写入同一文件夹，而此程序的名称也以 .dll 结尾。请选择使用其他扩展名的名称，例如 .exe。",
+    "Str.MakeProject.FilesApart": "无法启动 {0}，因为 {1} 不在同一文件夹中。请将程序的两个文件放在一起，并保留生成时的名称。",
     "Str.MakeProject.Failed": "程序未生成。发生错误：\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE 运行器",
     "Str.PropDesc.ImageWidth": "图像的宽度。",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "是否使用遮罩颜色。",
     "Str.PropDesc.Index": "控件数组元素的索引；独立控件则为空。",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland 要求使用原生 Wayland，但无法连接到 Wayland 显示：{0}。 请将 HEXIDE_PLATFORM 设为 x11 或 auto，或取消设置该变量。",
-    "Str.Standalone.DownloadedCodeRefused": "此项目的代码来自这台计算机之外，因此不会在此运行：{0}。若仍要运行，请使用 --allow-downloaded 启动 HexIDE.Standalone。"
+    "Str.Standalone.DownloadedCodeRefused": "此项目的代码来自这台计算机之外，因此不会在此运行：{0}。若仍要运行，请使用 --allow-downloaded 启动 HexIDE.Standalone。",
+    "Str.Look.Retro": "复古"
   }
 }

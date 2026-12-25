@@ -62,3 +62,78 @@ while it is locked. ReDim Preserve (#1459) checks the lock before it resizes any
 element a parameter is writing. Every row above that HexIDE reaches is pinned in `ByRefElementTests`. Not reached: an array of a Type
 (#178), and an array of Collection, whose declaration HexIDE refuses.
 
+## An element of an array inside a Variant, passed ByRef (2026-12-23, #8197, `/make`, native and p-code, SP6)
+
+**The question.** The rows above are one array deep. HexIDE passed `x(1)(0)`, an element of an array that sits in another array's
+element, as a copy, and `u.V(1)`, an element of an array in a Type's Variant field, too: a swap left one value there twice. What
+does VB6 pass, and what does it lock?
+
+**The probes.** 40 projects of one statement each, native and p-code, run on Windows 10 under en-GB. The two agreed on every row.
+`PutS(p)` stores 7, `PutL(p)` stores 2.6, and `Swp(p, q)` swaps through a local. `GV` is a module's Public Variant, `GU` a module's
+variable of a Type whose field `V` is a Variant, `v(2)` an array of Variants and `l(2)` one of Longs.
+
+| Call | VB6 | HexIDE before |
+|---|---|---|
+| `x = Array(1, Array(2, 3))`, `PutS x(1)(0)` | 7 | 2 |
+| the same, `Swp x(0), x(1)(1)` | 3 and 1 | 3 and **3** |
+| `x = Array(1, Array(2, Array(3, 4)))`, `PutS x(1)(1)(0)` | 7 | 3 |
+| `v(1) = Array(1, 2)`, `PutS v(1)(0)` | 7 | 1 |
+| `x = Array(1, l)`, `PutS x(1)(0)` | Long 7 | Long 0 |
+| the same, `PutL x(1)(0)` | Long 3 | Long 0 |
+| `u.V = Array(1, 2)`, `PutS u.V(1)`, and `PutS .V(1)` inside `With u` | 7 | 2 |
+| `au(1).V = Array(1, 2)`, `PutS au(1).V(0)` | 7 | 1 |
+| `PutS u.V(1)(0)`, `au(1).V(1)(0)`, `.V(1)(0)`, `Module1.GV(1)(0)`, each two deep | 7 | not probed |
+| `PutOn x(1)(0)`, which calls `PutS p` | 7 | not probed |
+| `Many GV(1)(0), GV(0)`, storing 7 and 8 into its ParamArray's elements | 7 and 8 | not probed |
+| `PutS (GV(1)(0))`, the argument in parentheses | 2, as it was | not probed |
+| `PutI GV(1)(0)`, with `PutI(p As Integer)` | **won't build:** ByRef argument type mismatch | not probed |
+| `PutS k.AV(1)`, with `AV` a class's Public Variant | 1, as it was | 1 |
+| `PutS GV(1)(9)` | 9 | not probed |
+| `PutS GV(0)(0)`, where `GV(0)` holds a number | 13 | not probed |
+| `PutS GV(Od(1))(Od(0))`, and `PutS GU.V(Od(1))(Od(0))`, with `Od` logging its argument | 0 is logged before 1 | not probed |
+
+**What the call locks.** Inside the procedure given `GV(1)(0)`, before it stores into its parameter:
+
+| Statement | VB6 |
+|---|---|
+| `GV = 5`; `ReDim Preserve GV(3)`; `Erase GV` | 10, and `GV` is as it was |
+| `GV(1) = 5`; `Set GV(1) = New Collection` | 10 |
+| `GV(0) = 8`; `GV(1)(1) = 9` | both stored |
+| `GV(1)(0) = 8`, then `p = p + 1` | 9: the two are one place |
+| `c = GV`, then `c(1)(0) = 9` | allowed, and `GV(1)(0)` isn't touched |
+| after the call, `GV(1) = 5` | stored |
+
+Given `GU.V(0)`, `GU.V = 5` is 10, and given `GU.V(1)`, so is `GU = n`, with `n` another record. Given `GU.V(1)(0)`, `GU.V(1) = 5` and
+`GU.V = 5` are both 10.
+
+- **VB6 passes the element itself however deep it is,** except inside an array that a property or a class's variable gives, which is a
+  copy.
+- **It locks every array on the way,** so nothing that holds the element can be replaced or freed until the call returns. Their other
+  elements can still be stored into.
+- **The last pair of parentheses is worked out first,** as in a read of the same element.
+
+### In HexIDE (#8197)
+
+`ArrayElementRef.Through` holds the arrays on the way to the element's own, and the call locks them together. A store into an element
+or a Variant field that holds a locked array raises 10, and so does replacing the record that field is in. `ByRefFieldTests` has the
+rows.
+
+## Storing over an array that a Type's Variant field holds (2026-12-23, #8203, `/make`, native and p-code, SP6)
+
+**The question.** Is the field still a Variant once it holds an array? HexIDE took it for an array field, so `u.V = 6` was "Can't
+assign to array".
+
+**The probes.** 16 more projects like those above, each storing `Array(1, 2)` first unless the row says otherwise.
+
+| Then | VB6 leaves |
+|---|---|
+| `u.V = 6`; a module's `GU.V = 6`; `.V = 6` inside `With u`; `au(0).V = 6` | Integer 6 |
+| `u.V = Split("a b")`, or `u.V = l`, a Long array, then `u.V = 6` | Integer 6 |
+| `u.V = "x"`; `u.V = Empty`; `u.V = Null`; `u.V = CVErr(5)` | what was stored |
+| `u.V = l`, a Long array; `u.V = l` and then `u.V = Array("a")` | `Long()`; `Variant()` |
+| `u.V = a`, a String array, then `u.V = Array(1, 2)`, then `u.V(1) = 5` | 5, and `a(1)` is still empty |
+| `u.V = u.V(1)` | Integer 2 |
+| `u.V = k`, an object of a class with no default member | 438 |
+| `u.V = co`, a Collection | 450 |
+
+**It's a Variant variable in every way:** it takes any value, whatever it held.

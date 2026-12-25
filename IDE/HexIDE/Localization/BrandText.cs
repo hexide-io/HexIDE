@@ -98,6 +98,40 @@ internal static partial class BrandText
         "Str.LspArtifact.Always",
     };
 
+    /// <summary>
+    /// The text of the questions only a person answers, of what HexIDE says when it won't do something, of the settings that allow
+    /// something, and of what says that a tool is driving the IDE. They're HexIDE's own words, whichever profile is chosen. Whole
+    /// families, each a key or a prefix that ends in <c>*</c>, so a text added to one is in it without anyone remembering.
+    /// <c>QuestionWordsTests</c> opens every question the code has, and fails for one whose words aren't here.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> QuestionFamilies =
+    [
+        // What the buttons of every message box say, and of the dialogs that share their words.
+        "Str.Dialog.MessageBox.Button.*", "Str.Options.Shell.Buttons.*",
+        "Str.AdapterLaunch.*", "Str.CodeTrust.*", "Str.Dialog.AddinConsent.*", "Str.Dialog.AddinRevoked.*", "Str.Dialog.BuildSwitches.*",
+        "Str.Dialog.NetworkOutput.*", "Str.Dialog.ProgramPlace.*", "Str.Dialog.SaveOutside.*", "Str.Dialog.TrustChain.*",
+        "Str.FilePicker.ReplaceExisting", "Str.LspArtifact.*", "Str.Tool.LanguageServers.Trial.*",
+        // What a screen reader calls the scroll bar's buttons, which a long question has.
+        "Str.ScrollBar.*",
+        // Its answers are asked for in the chat itself, among the rest of its text.
+        "Str.AIChat.*",
+        // What it says when it won't do something, some of it among a question's own lines.
+        "Str.Addins.*", "Str.ContributedProject.ComponentRefused", "Str.ContributedProject.MemberRefused", "Str.Debug.SavedEdits.NotAllowed",
+        "Str.Dialog.ProjectGroup.ProjectsRefused", "Str.Dialog.Save.MarkRefused", "Str.Lsp.WaitingForTrust",
+        "Str.Options.Environment.PrintedDocuments.NotLocal", "Str.PrintedDocuments.*", "Str.StatusBar.SaveOutside.*",
+        "Str.Tool.LanguageServers.Problem.ArtifactOutside",
+        "Str.Options.Addin.*", "Str.Options.Addins.*", "Str.Options.Developer.*", "Str.Options.Environment.WhenStarts.StartAutomation*",
+        "Str.Options.ServerChatTools.*", "Str.ProjectConsents.*",
+        "Str.Menu.Tools.StopAutomation", "Str.StatusBar.Automation.*",
+    ];
+
+    /// <summary>
+    /// Whether a profile may not change <paramref name="key"/>, though a person's own translation may: what says whether to trust
+    /// an add-in, and HexIDE's questions. Not for <see cref="ProtectedKeys"/>, which nothing changes.
+    /// </summary>
+    internal static bool KeptFromProfiles(string key) => !ProtectedKeys.Contains(key)
+        && (TrustVerdictKeys.Contains(key) || QuestionFamilies.Any(family => HexIDE.Addins.RegistrationGrant.Matches(family, key)));
+
     /// <summary>Every key that always shows the shipped pack's text: HexIDE's credits (#2746) and its trust labels.</summary>
     internal static readonly IReadOnlySet<string> ProtectedKeys =
         new HashSet<string>([UpstreamCreditsKey, .. TrustLabelKeys], StringComparer.Ordinal);

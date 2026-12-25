@@ -114,3 +114,16 @@ oracle guest. VB6.EXE 6.00.9782 (SP6), MSVBVM60 6.00.9848, en-GB, native and p-c
 | `1E-3@` | Currency, 0.001 |
 
 So a signed exponent with `@` makes a Currency, as `1D3@` does above.
+
+### A Currency literal past the largest Currency (2026-12-23, #7914, `/make`, native and p-code, SP6)
+
+**The probe.** Each literal in a program of its own. Both builds logged the same.
+
+| Source | VB6 |
+|---|---|
+| `v = 1E+14@` | the Currency 100000000000000 |
+| `v = 1E+15@`, `v = 1E+30@`, `v = 1D30@`, `v = 1.5E+30@`, `v = -1E+30@` | "Syntax error" |
+| `v = 1000000000000000000000000000000@`, a 1 and thirty zeros | "Syntax error" |
+| `Const K@ = 1E+30@` | **"Expected: expression"** |
+
+The `Const` was expected to say what the others say. It doesn't, and no rule here explains why.

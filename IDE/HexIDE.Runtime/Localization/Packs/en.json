@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} may be damaged. Its previous version is kept as {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE was not found. Install VB6 in the default location or set the VB6_EXE environment variable.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Build Failed",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} increases its version number with each build, so VB6 builds it from its saved files, without these unsaved changes: {1}\n\nBuild from the saved files?",
     "Str.Vb6Toolchain.ProjectNotSaved": "The project must be saved to disk before it can be compiled with VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 compilation failed with no output. Check that the project file is valid.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE stopped the VB6 build after 180 seconds. vb6.exe may have been waiting on a dialog.",
@@ -125,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Making a program is not supported on this operating system. Use HexIDE on Windows, macOS or Linux.",
     "Str.MakeProject.RuntimeNotFound": "To make a program, build the standalone runtime first. HexIDE looked in {0} and did not find {1}. \"Making a program\" in the README says how.",
     "Str.MakeProject.ProgramIsArchive": "{0} can't be made: a program's project is written beside it with the extension .dll, and this program's own name ends in .dll. Choose a name with another extension, such as .exe.",
+    "Str.MakeProject.FilesApart": "{0} can't start because {1} isn't beside it. Keep the program's two files together, with the names they were made with.",
     "Str.MakeProject.Failed": "The program was not made. An error occurred:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE runner",
     "Str.ProjectLoad.ModuleFailed": "Failed to load module {0}: {1}",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Whether to use the mask color.",
     "Str.PropDesc.Index": "The control array element's index, or empty for a plain control.",
     "Str.Standalone.WaylandUnavailableEnvironment": "Native Wayland was required by HEXIDE_PLATFORM=wayland, but no Wayland display could be reached: {0}. Set HEXIDE_PLATFORM to x11 or auto, or unset it.",
-    "Str.Standalone.DownloadedCodeRefused": "This project's code came from outside this computer, so it isn't run here: {0}. To run it anyway, start HexIDE.Standalone with --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "This project's code came from outside this computer, so it isn't run here: {0}. To run it anyway, start HexIDE.Standalone with --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

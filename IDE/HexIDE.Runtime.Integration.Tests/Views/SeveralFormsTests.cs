@@ -454,6 +454,19 @@ public class SeveralFormsTests
         run.Opened["Form2"].Owner.Should().BeSameAs(run.Opened[eventForm]);
     }
 
+    // Reasoned from the rows above, not measured: what listens to Form1 (#8368) opens a modal form inside Form1's own event.
+    [AvaloniaFact]
+    public void Modal_from_a_form_listening_to_another_is_owned_by_the_form_whose_event_it_is()
+    {
+        using var run = Start("Private Sub Command1_Click()\nForm3.Hear Me\nWidth = Width + 600\nEnd Sub\n",
+            form3Code: "Private WithEvents frm As Form\nPublic Sub Hear(ByVal f As Form)\nSet frm = f\nEnd Sub\nPrivate Sub frm_Resize()\nForm2.Show vbModal\nEnd Sub\n");
+        run.Click("Form1");
+        Pump();
+
+        run.Errors.Should().BeEmpty();
+        run.Opened["Form2"].Owner.Should().BeSameAs(run.Opened["Form1"]);
+    }
+
     // Row k, VB6 SP6: https://github.com/hexide-io/HexIDE/issues/4744.
     [AvaloniaFact]
     public void Modal_from_Sub_Main_is_owned_by_the_active_form()

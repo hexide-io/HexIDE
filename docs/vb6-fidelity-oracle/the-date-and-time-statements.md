@@ -122,3 +122,31 @@ written early-bound, as `Date = Form1.Label1`, with the same results.
 
 **A CheckBox, an OptionButton and a CommandButton held a date in their Caption,** and were refused: their default is
 `Value`, not the Caption.
+
+### The file lists, a VScrollBar, and default members that are a Sub or take an argument (2026-12-22, #7696, SP6)
+
+**The probe.** Run on the Win10 guest's console on 2026-12-22 (hexide-docs), as native code, as p-code and in the VB6
+IDE. The EXEs ran unelevated, so **70 means VB6 accepted the value** and Windows refused to set the clock. `Date = x`
+and `Time = x` gave the same, early-bound and through an `Object`.
+
+| The right-hand side | Result |
+|---|---|
+| a DriveListBox, a DirListBox, a FileListBox, a VScrollBar | 13 |
+| an object whose default member is a **Sub** | the Sub **runs**, then 13 |
+| one whose default `Property Get` needs an argument | **449** |
+| one whose default takes an Optional argument, and returns a Date | 70, accepted |
+
+The Sub compiled early-bound too: VB6 didn't refuse a default member that returns nothing.
+
+### Every intrinsic control, and a default member's kind (2026-12-23, #7696, `/make`, native and p-code, SP6)
+
+**`Date =` and `Time =` a control, by name and through an `Object`:** 13 for all sixteen tried, each as a form makes it: `HScroll1`, `VScroll1`, `List1`, `Option1`, `Command1`, `Frame1`, `Combo1`, `Image1`, `Drive1`, `Dir1`, `File1`, `Picture1`, `Check1`, `Timer1`, `Shape1`, `Line1`
+(hexide-docs, on the Win10 guest).
+
+**A class's default member,** the same for both statements and both bindings:
+
+| The default member | Result |
+|---|---|
+| a Sub with no arguments, or with one Optional | the Sub runs once, then 13 |
+| a Sub or a Function with a required argument | 449, and it doesn't run |
+| a Function returning a Date, with one Optional argument | it runs with the default, then 70, unelevated |

@@ -462,7 +462,11 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
             run.Press(PhysicalKey.Enter);
         }
         else
+        {
+            // The first leaves the popup and the second the bar, for a menu opened by mouse too (#8065).
             run.Press(PhysicalKey.Escape);
+            run.Press(PhysicalKey.Escape);
+        }
     }
 
     // A click on an UpDown leaves the focus too, though Tab stops at one.
@@ -501,6 +505,84 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         Type(again, "x");
         Shown(again, "Show" + combo).Should().HaveLength(9).And.EndWith("cdefgh");
         byCode.Errors.Concat(byClick.Errors).Concat(again.Errors).Should().BeEmpty();
+    }
+
+    // Pixel row by pixel row down a combo at its usual height, and then along it (#8140). VB6's border is three pixels wide and HexIDE's
+    // is one, so the rows between say nothing here. HexIDE opened the list for a click above or below the line of text.
+    [AvaloniaTheory]
+    [InlineData(17, 0, "selected")]
+    [InlineData(17, 3, "caret")]
+    [InlineData(17, 4, "caret")]
+    [InlineData(17, 5, "caret")]
+    [InlineData(17, 10, "caret")]
+    [InlineData(17, 15, "caret")]
+    [InlineData(17, 16, "caret")]
+    [InlineData(17, 17, "caret")]
+    [InlineData(17, 20, "selected")]
+    [InlineData(0, 10, "selected")]
+    [InlineData(72, 10, "open")]
+    public void Only_a_combos_button_opens_its_list(int x, int y, string expected)
+    {
+        using var run = OptionTabStopTests.Start(Source.Replace("Text = \"abcdefgh\"\nHeight = 420\nLeft = 4080", "Text = \"abcdefgh\"\nHeight = 315\nLeft = 4080"));
+        run.Window.UpdateLayout();
+        run.Call("FocusCombo1");
+        var combo = (VBComboBox)Named(run, "Combo1");
+        combo.Bounds.Size.Should().Be(new Size(80, 21));
+        Press(run, "Combo1", x, y);
+        combo.IsDropDownOpen.Should().Be(expected == "open");
+        combo.IsKeyboardFocusWithin.Should().BeTrue();
+        if (expected == "open")
+            return;
+        Type(run, "x");
+        Shown(run, "ShowCombo1").Should().EndWith(expected == "caret" ? "cdefgh" : "x").And.HaveLength(expected == "caret" ? 9 : 1);
+        run.Errors.Should().BeEmpty();
+    }
+
+    // A Simple Combo's edit box takes a press above or below its text too, and in both a drag from there selects.
+    [AvaloniaTheory]
+    [InlineData("Combo1", 3)]
+    [InlineData("Combo1", 10)]
+    [InlineData("Combo1", 17)]
+    [InlineData("Combo2", 3)]
+    [InlineData("Combo2", 10)]
+    [InlineData("Combo2", 17)]
+    public void A_press_beside_a_combos_text_is_the_texts(string name, int y)
+    {
+        using var run = OptionTabStopTests.Start(Source.Replace("Text = \"abcdefgh\"\nHeight = 420\nLeft = 4080", "Text = \"abcdefgh\"\nHeight = 315\nLeft = 4080"));
+        run.Window.UpdateLayout();
+        run.Call("Focus" + name);
+        Press(run, name, 17, y);
+        Type(run, "x");
+        Shown(run, "Show" + name).Should().EndWith("cdefgh").And.HaveLength(9);
+
+        using var drag = OptionTabStopTests.Start(Source.Replace("Text = \"abcdefgh\"\nHeight = 420\nLeft = 4080", "Text = \"abcdefgh\"\nHeight = 315\nLeft = 4080"));
+        drag.Window.UpdateLayout();
+        drag.Call("Focus" + name);
+        var combo = Named(drag, name);
+        var (from, to) = (combo.TranslatePoint(new Point(17, y), drag.Window)!.Value, combo.TranslatePoint(new Point(40, y), drag.Window)!.Value);
+        drag.Window.MouseMove(from);
+        drag.Window.MouseDown(from, MouseButton.Left);
+        drag.Window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+        drag.Window.MouseUp(to, MouseButton.Left);
+        OptionTabStopTests.Pump();
+        Type(drag, "x");
+        Shown(drag, "Show" + name).Should().StartWith("ab").And.Match(s => s.Length < 8 && s.Contains('x'));
+        run.Errors.Concat(drag.Errors).Should().BeEmpty();
+    }
+
+    // The edit box is as high as the combo, and its text is still in the middle.
+    [AvaloniaTheory]
+    [InlineData(315)]
+    [InlineData(420)]
+    public void A_combos_text_is_in_the_middle_of_its_height(int height)
+    {
+        using var run = OptionTabStopTests.Start(Source.Replace("Text = \"abcdefgh\"\nHeight = 420\nLeft = 4080", $"Text = \"abcdefgh\"\nHeight = {height}\nLeft = 4080"));
+        run.Window.UpdateLayout();
+        var combo = Named(run, "Combo1");
+        var text = combo.GetVisualDescendants().OfType<TextPresenter>().Single();
+        var line = text.TranslatePoint(new Point(0, text.TextLayout.Height / 2), combo)!.Value.Y;
+        line.Should().BeApproximately(combo.Bounds.Height / 2, 1);
+        text.GetVisualAncestors().OfType<TextBox>().First().Bounds.Height.Should().Be(combo.Bounds.Height - 2);
     }
 
     // On its own, since a form with a mask box on it is still refused (#1098).
@@ -584,10 +666,10 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
     private static Control Named(OptionTabStopTests.Run run, string name) =>
         run.Window.GetVisualDescendants().OfType<Control>().First(c => VBProps.GetName(c) == name);
 
-    private static List<string> Press(OptionTabStopTests.Run run, string name, int x = 8)
+    private static List<string> Press(OptionTabStopTests.Run run, string name, int x = 8, int y = 8)
     {
         run.Printed.Clear();
-        var point = Named(run, name).TranslatePoint(new Point(x, 8), run.Window)!.Value;
+        var point = Named(run, name).TranslatePoint(new Point(x, y), run.Window)!.Value;
         run.Window.MouseMove(new Point(1, 1));
         run.Window.MouseDown(point, MouseButton.Left);
         OptionTabStopTests.Pump();

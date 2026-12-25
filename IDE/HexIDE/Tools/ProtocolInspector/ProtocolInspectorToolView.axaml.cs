@@ -110,6 +110,6 @@ public partial class ProtocolInspectorToolView : UserControl
         if (DataContext is not ProtocolInspectorToolViewModel vm) return;
         if (vm.SelectedTrace is not { Length: > 0 } trace) return;
 
-        await (TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(trace) ?? Task.CompletedTask);
+        await ClipboardCopy.CopyAsync(this, trace);
     }
 }

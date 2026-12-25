@@ -61,7 +61,7 @@ A field argument carries the Type instance holding it and its name. A ByRef para
 or Variant one, gets a slot that reads and writes the field itself, linked for as long as the call runs, so every store
 converts through the field's own `TrySet`. The slot is declared as the field is, typed or a Variant, which is what makes
 `x * 7000` overflow in `PI u.i`. Every field row above is pinned in `ByRefFieldTests`. `PI u.l` is copied rather
-than refused, as a variable of another type is. Not done here: a field reached through `With`, an index or an array of a
+than refused, as a variable of another type is. Done since: a field reached through `With`, an index or an array of a
 Type, which the 2026-12-14 section below measures (#7037), and the array-element rows, which #1455 passes by reference (*An array element passed ByRef*). `PL2 u.l` is 9, the field passed on through a second ByRef
 parameter.
 
@@ -99,3 +99,30 @@ HexIDE passed several of them as copies, losing the write (#7037).
 
 **So every one of these is passed by reference.** That holds however deep the path is and whether `With` starts it, as
 it does for a plain field and a plain array element.
+
+### A field of an array's element, passed ByRef, locks the array (2026-12-23, #7944, `/make`, native and p-code, SP6)
+
+**The question.** An element passed ByRef locks its array until the call returns ([an array element passed
+ByRef](an-array-element-passed-byref.md)). Does one of the element's fields?
+
+**The probe.** `ua()` is a dynamic array of a Type. Each procedure resizes or erases an array under `On Error Resume Next`, logs
+`Err.Number`, then stores 77 in its ByRef parameter. Both builds logged the same.
+
+| Passed ByRef | In the procedure | Err | Afterwards |
+|---|---|---|---|
+| `ua(1).L` | `ReDim ua(5)` | 10 | `ua(1).L` is 77, and `UBound(ua)` still 1 |
+| `ua(1).Inner.Y`, a nested Type's field | `ReDim ua(5)` | 10 | 77 |
+| `ua(1).A(1)`, a dynamic array field's element | `ReDim ua(5)` | 10 | 77 |
+| `ua(1).F(1)`, a fixed array field's element | `ReDim ua(5)` | 10 | 77 |
+| `.L`, inside `With ua(1)` | `ReDim ua(5)` | 10 | 77 |
+| `ua(1).L` | `Erase ua` | 10 | 77 |
+| `ua(1).A(1)` | `ReDim ua(1).A(5)` | 10 | 77 |
+| `ua(1).L` | `ReDim ua(1).A(5)` | 0 | 77, and the field's array is resized |
+| `ua(1)`, the whole element | `ReDim ua(5)` | 10 | 77 |
+| `(ua(1).L)` | `ReDim ua(5)` | 0 | `UBound(ua)` is 5 |
+
+- **Every array the path passes through is locked,** and no other. Passing `ua(1).L` leaves the array field `A` free.
+- **Error 10** is "This array is fixed or temporarily locked". The lock goes when the call returns: a `ReDim ua(3)` afterwards works.
+
+HexIDE locked the array only for a whole element, and for an array field when its own element was passed. In the first six rows the
+`ReDim` or `Erase` went ahead and the 77 was lost ([#7944](https://github.com/hexide-io/HexIDE/issues/7944)).

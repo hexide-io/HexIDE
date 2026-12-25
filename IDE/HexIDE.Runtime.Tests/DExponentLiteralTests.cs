@@ -1,3 +1,4 @@
+using HexIDE.IDE;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
@@ -77,6 +78,33 @@ public class DExponentLiteralTests : BaseVBTestFixture
         var run = () => Run($"Debug.Print TypeName({literal})\n");
 
         (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*Syntax error*");
+    }
+
+    // #7914 recorded the diagnostic for each assignment on VB6 SP6, native and p-code. The signed-exponent section
+    // of the oracle page above also records 1E+30@.
+    [Theory]
+    [InlineData("1E+30@")]
+    [InlineData("1D30@")]
+    [InlineData("1.5E+30@")]
+    [InlineData("-1E+30@")]
+    [InlineData("1000000000000000000000000000000@")]
+    [InlineData("1E+15@")]
+    public async Task A_Currency_literal_out_of_range_is_a_Syntax_error(string literal)
+    {
+        var run = () => Run($"Dim v As Variant\nv = {literal}\n");
+
+        var error = (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*Syntax error").Which;
+        // The interpreter attaches the statement's location to a compile error it meets during execution.
+        ErrorLocation.Of(error).Should().Be(new ErrorLocation("Module1", 2));
+    }
+
+    // The in-range assignment is #7914's control.
+    [Fact]
+    public async Task A_large_Currency_literal_in_range_keeps_its_type_and_value()
+    {
+        await Run("Dim v As Variant\nv = 1E+14@\nDebug.Print TypeName(v) & \" \" & CStr(v)\n");
+
+        AssertDebugLog([new Vb6Value("Currency 100000000000000")]);
     }
 
     // The probe also had `Const KS! = 2.5D2`, a Single 250 in vb6.exe, which ran once a Const took its type character (#1614).

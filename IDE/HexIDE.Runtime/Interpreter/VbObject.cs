@@ -11,6 +11,9 @@ namespace HexIDE.Runtime.Interpreter;
 public readonly record struct EventSink(Vb6Value Listener, string VarName)
 {
     internal int? ControlIndex { get; init; }
+
+    /// <summary>Which attachment this is, so that one let go and made again is told from the one before it (#8368).</summary>
+    internal int Attachment { get; init; }
 }
 
 /// <summary>
@@ -63,6 +66,33 @@ public sealed class VbObject
         && IgnoredControlHandlers?.Contains(procedure) != true ? procedure : null;
 
     /// <summary>
+    /// What hears a form's own event, such as <c>Form_Resize</c>, besides the form: the <c>WithEvents</c> variables holding it
+    /// whose object handles the event, the one set last first (measured, #8368). Null for none. A control named Form would
+    /// have handlers of the same names, so nothing listens to a form with one.
+    /// </summary>
+    internal List<(EventSink Sink, ProcedureInfo Handler)>? FormListeners(string name)
+    {
+        if (sinks is not { Count: > 0 } || ClassDef.Kind != InterpreterModuleKind.Form)
+            return null;
+        var prefix = ClassDef.FormEventName("");
+        if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            || Controls?.All.Any(c => prefix.AsSpan(0, prefix.Length - 1).Equals(BuiltinControls.VBProps.GetName(c), StringComparison.OrdinalIgnoreCase)) == true)
+            return null;
+        List<(EventSink, ProcedureInfo)>? found = null;
+        for (var i = sinks.Count - 1; i >= 0; i--)
+            if (sinks[i].Listener.Value is VbObject { Terminated: false } listener
+                && listener.ClassDef.PrePass.FormWithEventsNames.Contains(sinks[i].VarName)
+                && listener.ClassDef.PrePass.Procedures.TryGetValue($"{sinks[i].VarName}_{name[prefix.Length..]}", out var handler))
+                (found ??= []).Add((sinks[i], handler));
+        return found;
+    }
+
+    /// <summary>Whether the form, or something listening to it, handles the event.</summary>
+    internal bool HandlesEvent(string name) => FindEventHandler(name) is not null || FormListeners(name) is not null;
+
+    internal bool IsAttached(EventSink sink) => sinks?.Contains(sink) == true;
+
+    /// <summary>
     /// Whether a form instance has begun to load: set as <c>Form_Load</c> is raised. Before it, as during
     /// <c>Form_Initialize</c>, VB6 loads the form at the first use of a control or a built-in member, inside Initialize
     /// (measured, #822), and so does HexIDE, wherever the walk can load it (<see cref="FormLoadNeeded"/>).
@@ -74,6 +104,10 @@ public sealed class VbObject
     /// member, raising Load but not Initialize (measured); HexIDE refuses that use until the Load slice of #822.
     /// </summary>
     public bool FormUnloaded { get; set; }
+
+    /// <summary>How many times this form has unloaded. A reload reuses the instance, so an event raised before the last
+    /// unload is told from a new one by this (#7748).</summary>
+    internal int FormUnloads { get; set; }
 
     /// <summary>
     /// The window whose built-in members answer for <paramref name="member"/>, or null when this is not a form instance
@@ -119,13 +153,14 @@ public sealed class VbObject
     // Event connections currently bound to THIS object as their source (Phase 5), in attach order — VB6 events
     // are multicast (a per-source observer list). Lazily allocated (most objects are never event sources).
     private List<EventSink>? sinks;
+    private int attachments;
 
     /// <summary>The sinks bound to this source, in attach order (empty if none). Callers that dispatch must
     /// snapshot (copy) first — a handler may attach/detach mid-dispatch.</summary>
     public IReadOnlyList<EventSink> Sinks => sinks ?? (IReadOnlyList<EventSink>)Array.Empty<EventSink>();
 
     /// <summary>Register a listener's <c>WithEvents</c> connection to this source (append = attach order).</summary>
-    public void AddSink(EventSink sink) => (sinks ??= new List<EventSink>()).Add(sink);
+    public void AddSink(EventSink sink) => (sinks ??= new List<EventSink>()).Add(sink with { Attachment = ++attachments });
 
     /// <summary>Remove a listener instance's connection for a given <c>WithEvents</c> var name (on unbind/rebind).</summary>
     public void RemoveSink(VbObject listener, string varName)

@@ -139,6 +139,9 @@ public partial class VB6BuiltIns
         var t = v.Type;
         if (t.IsArray)
         {
+            // An array of a control class, Control, Form or a project form, as of any object (measured, #7633).
+            if (v.Value is VBArray { DeclaredControlView: not null })
+                return ("Object()", 8192 + 9);
             // An untyped/Variant array's element is stored as EmptyVariant but reads as "Variant()" / vbVariant.
             var (en, ec) = t.Type.Match(_ => ("Variant", 12), p => p == VTP.EmptyVariant ? ("Variant", 12) : FromPrimitive(p));
             return (en + "()", 8192 + ec);
@@ -182,7 +185,7 @@ public partial class VB6BuiltIns
 
     // IsNumeric: numeric subtypes, Boolean, Empty and colours are numeric; Date, Null, objects and arrays are
     // not; a String is numeric iff it parses (leniently, per VB6 — hex/octal, thousands, accounting signs).
-    private static bool IsNumericValue(Vb6Value v)
+    internal static bool IsNumericValue(Vb6Value v)
     {
         switch (v.Value)
         {
@@ -198,7 +201,7 @@ public partial class VB6BuiltIns
 
     private static bool IsNumericString(string raw)
     {
-        var s = raw.Trim();
+        var s = UntilNul(raw).Trim();
         if (s.Length == 0) return false;
 
         // &H hex / &O octal literals are numeric strings.
@@ -210,18 +213,8 @@ public partial class VB6BuiltIns
             return false;
         }
 
-        // Accounting negative: a fully-parenthesised value; and a single trailing sign.
-        if (s.Length >= 2 && s[0] == '(' && s[^1] == ')') s = s[1..^1].Trim();
-        if (s.Length >= 1 && (s[^1] == '+' || s[^1] == '-')) s = s[..^1].Trim();
-        if (s.Length == 0) return false;
-
-        // VB6 accepts 'D'/'d' as the Double exponent marker; .NET only knows 'E'/'e'.
-        s = s.Replace('D', 'E').Replace('d', 'e');
-
-        const NumberStyles styles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint
-            | NumberStyles.AllowThousands | NumberStyles.AllowExponent
-            | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
-        return double.TryParse(WithoutThousandsAfterDigit(s), styles, VbLocale.Current, out _);   // the locale CDbl reads in (#777)
+        // Any other text is numeric when CDbl reads it, in the same locale (#777), and only then (measured, #8231).
+        return TryReadNumber(s, out var number) && double.IsFinite(number);
     }
 
     private static bool AllChars(string s, int from, Func<char, bool> pred)

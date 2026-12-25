@@ -25,11 +25,24 @@ internal sealed partial record SmokeStage(string Status, string? Detail = null)
 {
     public IReadOnlyList<DeferredProcedure>? Deferred { get; init; }
     public SmokeStage? MadeProgram { get; init; }
+
+    /// <summary>
+    /// Where the error in <see cref="Detail"/> stopped the program, as <c>module Module1, procedure Main, line 4</c>, or
+    /// <c>not known</c> (#6609). Null when no error was reported. Its own field, so <see cref="Detail"/> reads as it did.
+    /// </summary>
+    public string? At { get; init; }
+
+    /// <summary>
+    /// Whether the startup form's own window had opened when the run ended by itself: at an error or at its end. Null for a program
+    /// that starts at Sub Main, one whose startup form is an MDI child, which has no window of its own, and a run that was stopped.
+    /// </summary>
+    public bool? StartupFormShown { get; init; }
+
     public bool Failed => Status is "crashed" or "ran with deferrals";
 
     public static SmokeStage FromException(Exception exception, IReadOnlySet<string>? declared = null,
         IReadOnlySet<string>? libraries = null) =>
-        exception is NotImplementedException
+        (exception is NotImplementedException
         // Two evidence projects under corpus/member-attributes keep a Public Const in a class, which vb6.exe's
         // IDE saves and its compiler refuses (#3335, #3350). Refusing them is the right answer, not a crash.
         || exception is VBCompileErrorException && exception.Message.Contains(PrePass.PublicMemberOfObjectModule)
@@ -44,7 +57,8 @@ internal sealed partial record SmokeStage(string Status, string? Detail = null)
         || exception is VBRunTimeException { Error.ErrNo: 53 } missing && libraries is not null
             && missing.Error.Description.StartsWith(MissingLibrary, StringComparison.Ordinal)
             && libraries.Contains(missing.Error.Description[MissingLibrary.Length..])
-        ? new("refused", exception.Message) : new("crashed", exception.ToString());
+        ? new SmokeStage("refused", exception.Message) : new SmokeStage("crashed", exception.ToString()))
+            with { At = ErrorPlace.Describe(exception) };
 
     private const string MissingLibrary = "File not found: ";
 
@@ -398,7 +412,10 @@ public class ProjectSmokeWorker
                 Source = new Uri("avares://HexIDE.Runtime/BuiltinControls/" + dictionary)
             });
         var recorder = new SmokeStageRecorder(output);
-        void Record(SmokeStage stage) => recorder.Record(stage);
+        // Judged here and not from the markers: any form's window writes the shown one, and it can come after the error.
+        bool? startupShown = null;
+        var startupName = "";
+        void Record(SmokeStage stage) => recorder.Record(stage with { StartupFormShown = startupShown });
         IReadOnlySet<string> declared = new HashSet<string>();
         IReadOnlySet<string> libraries = new HashSet<string>();
         void Fault(VBWindowContext _, Exception exception) => Record(SmokeStage.FromException(exception, declared, libraries));
@@ -437,8 +454,12 @@ public class ProjectSmokeWorker
         VBWindowContext.TimerEventFinished += Ticked;
         using var dialogs = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
-            if (window is VBFormRuntime)
+            if (window is VBFormRuntime form)
+            {
                 Mark(ProjectSmokeRunner.ShownMarker);
+                if (startupShown is false && startupName.Equals(form.Context.FormDefinition?.Name, StringComparison.OrdinalIgnoreCase))
+                    startupShown = true;
+            }
             Dispatcher.UIThread.Post(() =>
             {
                 var button = window.Content switch
@@ -461,6 +482,8 @@ public class ProjectSmokeWorker
                 throw new NotImplementedException("Project has no startup path to run.");
             if (!project.StartsAtSubMain)
                 Mark(ProjectSmokeRunner.StartupFormMarker);
+            if (!project.StartsAtSubMain && project.StartupForm is { } startup && !HexIDE.Runtime.AvaloniaInterop.MenuMembers.IsMdiChild(startup))
+                (startupShown, startupName) = (false, startup.Name);
             File.WriteAllText(output + ".ready", "ready");
             if (int.TryParse(Environment.GetEnvironmentVariable("HEXIDE_SMOKE_PREPARATION_DELAY"), out var delay))
                 Thread.Sleep(delay); // Stand in for a cold parse, after ready (#4863); test worker only.

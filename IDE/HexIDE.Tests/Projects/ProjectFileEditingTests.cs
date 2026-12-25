@@ -253,6 +253,26 @@ public sealed class ProjectFileEditingTests : IDisposable
         tab.Source.Owner.Should().BeSameAs(manager.LoadedProjects.Single());
     }
 
+    // What Windows' sign-out asks, to know whether to hold the session for the save prompt (#8286).
+    [AvaloniaFact]
+    public async Task Edited_project_text_counts_as_unsaved_work()
+    {
+        var tab = await Open();
+        await service.SaveProject(manager.LoadedProjects.Single(), saveAs: false);
+        service.FirstUnsavedProjectName().Should().BeNull();
+
+        Type(tab);
+
+        service.FirstUnsavedProjectName().Should().Be("First");
+    }
+
+    // Closing a floated window closes the documents in it, and a tab that went that way couldn't be opened again (#8286).
+    [AvaloniaFact]
+    public async Task Project_text_stays_in_the_main_window()
+    {
+        (await Open()).CanFloat.Should().BeFalse();
+    }
+
     [AvaloniaTheory]
     [InlineData("First", "\r\n")]
     [InlineData("Second", "\r\n")]

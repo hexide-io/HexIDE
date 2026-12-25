@@ -23,8 +23,8 @@ result **`0;N;`**. So during the reassign, the release-triggered `Class_Terminat
 `g` pointing at the *new* instance (whose `Id` is still 0), and the final `Set g = Nothing`'s terminate sees `g` as
 Nothing. Consequence for the interpreter: `Set` must write the slot/field/element **then** `ReleaseRef` the old
 occupant (not the reverse) — otherwise a terminate reads the dying object, and a reassignment made inside that
-terminate is clobbered by a late slot-write. (In the current interpreter this is defense-in-depth: a `Class_Terminate`
-can't yet read an outer-scope slot, so the scenario isn't reachable — but the ordering is now correct.)
+terminate is clobbered by a late slot-write. (When this was written it was defense-in-depth, because a `Class_Terminate`
+couldn't read an outer-scope slot. It can now read a module's Public variables, so the ordering is reachable.)
 
 **Design consequence:** VB6 events are **multicast** with deterministic attach-order dispatch and shared ByRef
 args. A "single-sink" MVP would visibly diverge whenever ≥2 listeners bind one source (only one would fire). The
@@ -57,3 +57,89 @@ interpreter records and seeds only marked names as sinks (#1021). Both compile e
 here explains. The non-object-type refusals (N1/N2) remain unimplemented; no new type validation is added here.
 Whether VB6 accepts a variable named `WithEvents` is unmeasured; HexIDE's existing parse is preserved.
 
+### Connecting from outside the class, and what a listener hears as it goes (2026-12-23, #8018, `/make`, native and p-code, SP6)
+
+**The probe.** `Listener` has `Public WithEvents A As Source` and `Holder` has a Private one. `Source` raises `Ev`, and
+`Tick(ByRef Cancel As Boolean)`. Both builds logged the same.
+
+| What the program does | What happens |
+|---|---|
+| `Set L.A = s` from outside the class | connected: `L` hears `s` |
+| `Set L.A = Nothing` from outside, after the class itself connected it | disconnected |
+| `Set Me.A = s` inside the class | connected |
+| `Set src = o`, `o` an `Object` holding another class with the same events | **13** |
+| `SetIt src, s`, whose `t As Source` is ByRef and is `Set` in the callee | no error, and **not** connected |
+| `RaiseEvent Tick(False)`, two listeners that each read `Cancel` and then set it True | the second reads True |
+| the first listener's handler releases the second listener | the second doesn't hear that event |
+| a listener whose `Class_Terminate` makes its source raise | it **hears** the event |
+
+**The last one is the surprise.** A source that raises from its own `Class_Terminate` isn't heard, as measured above, because the
+listener lets go first. A listener on its way out hasn't let go yet.
+
+HexIDE differed in rows 1, 2, 4, 6 and 8 ([#8018](https://github.com/hexide-io/HexIDE/issues/8018)).
+
+## A form heard through `WithEvents` (2026-12-24, #8368, `/make`, native and p-code, SP6)
+
+**The question.** A class holds a form in `Private WithEvents frm As Form`. Which of the form's events does it hear, in what order beside
+the form's own handlers, and what happens when a listener starts or stops listening inside one? Does a form hear one in the same way?
+
+**The probe.** Four projects, each built both ways, native and p-code agreeing on every line. Each handler writes its owner's name and the
+event's. `F` is the form's own handler. The classes A and B listen to it, and A was set first.
+
+**Which events, and in what order.**
+
+| Step | Log |
+|---|---|
+| `Load F` | `F Load, B Load, A Load` |
+| `F.Width = 5000` | `F Resize, B Resize, A Resize` |
+| `F.Show`, with A alone | `F Resize, A Resize, F Activate, A Activate, F GotFocus, A GotFocus` |
+| mouse button down, up, and a double click | F first, then A, for `MouseDown`, `MouseUp` and `DblClick` |
+| a key down, a character, the key up | F first, then A, for `KeyDown`, `KeyPress` and `KeyUp` |
+| another form shown, then unloaded | F, then A, for `LostFocus`, `Deactivate`, `Activate` and `GotFocus` |
+| `Unload F` | `F QueryUnload, B QueryUnload, A QueryUnload, F Unload, B Unload, A Unload` |
+| `Load F` again | heard as before |
+| `Initialize`, `Terminate` | F alone, even where `Form_Initialize` itself set the listener |
+
+`WithEvents m As MDIForm` hears an MDI form's `Load`, `Resize`, `QueryUnload` and `Unload` in the same way.
+
+**`Cancel`** passes from one handler to the next, and what's left at the end decides.
+
+| Who sets it | Log (the number is `Cancel` as it arrived) |
+|---|---|
+| F, to 5, in `QueryUnload` | `F QueryUnload 0, B QueryUnload 5, A QueryUnload 5`, and the form stays |
+| A, in `QueryUnload` | `F QueryUnload 0, B QueryUnload 0, A QueryUnload 0`, and the form stays |
+| F, to 6, in `Unload` | the three `QueryUnload`s, then `F Unload 0, B Unload 6, A Unload 6`, and the form stays |
+| A, in `Unload` | the three `QueryUnload`s, then `F Unload 0, B Unload 0, A Unload 0`, and the form stays |
+
+**Starting or stopping inside an event.** C is a third class.
+
+| At | What happens there | That event | The next `Resize` |
+|---|---|---|---|
+| F's `Load` | C starts listening | F, B, A | F, C, B, A |
+| F's, B's or A's `Resize` | C starts listening | F, B, A | F, C, B, A |
+| F's `Resize` | A is let go (`Set frm = Nothing`) | F, B | F, B |
+| F's `Resize` | B is let go | F, A | F, A |
+| B's `Resize` | A is let go | F, B | F, B |
+| B's `Resize` | B is let go | F, B, A | F, A |
+| A's `Resize` | B is let go | F, B, A | F, A |
+| F's `Resize` | A's last reference goes | F, `A ends`, B | F, B |
+| B's `Resize` | A's last reference goes | F, B, `A ends` | F, B |
+| B's `Resize` | B's last reference goes | F, B, `B ends`, A | F, A |
+| F's or B's `Resize` | A is let go and set again | F, B | F, A, B |
+
+So the listeners are listed as the event starts, the one set last first. One that has let go by its turn is skipped, even if it has
+started again since. A listener that a resizer class sets in `Form_Load` misses that `Load` and hears the first `Resize`.
+
+**The variable's class decides which events.** The form declares `Public Event Ping(ByVal n As Integer)` and raises it.
+
+| The variable | `Load`, `Resize`, `Activate`, `QueryUnload`, ... | `Ping` |
+|---|---|---|
+| `WithEvents frm As Form` | heard | not heard |
+| `WithEvents t As frmP`, the form's own class | not heard | heard |
+
+The likely guess is that the form's own class would hear both. It compiles with `t_Load` and `t_Resize` in it, and they never run.
+
+**A form that listens** hears the same, whether it's loaded itself or not. One that listens to itself, with `Set frm = Me`, runs its own handler
+and then the variable's: `own Load, G Load`.
+
+HexIDE matches these rows, with one difference left: a variable `As Form` hears `Ping` too. A class that holds a *control* is #8338.

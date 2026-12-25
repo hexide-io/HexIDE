@@ -24,7 +24,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// </para>
 /// <para>
 /// AccessText registers one key. A caption that marks several is given the one VB6 underlines on a control and the one it
-/// answers to on a menu, so a control's other marked letters do nothing here where VB6 answers to them.
+/// answers to on a menu. On a running form a control answers to every letter its caption marks, underlined or not, because
+/// <see cref="Marks"/> reads them from the caption (#7908).
 /// </para>
 /// </remarks>
 public static class VBCaption
@@ -76,6 +77,18 @@ public static class VBCaption
     {
         var parsed = BuiltinTypes.VBCaptionText.Parse(caption, choice == KeyChoice.First);
         return new Parsed(parsed.Shown, parsed.AccessKey);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="caption"/> marks <paramref name="letter"/>, in either case, anywhere: <c>&amp;Quick &amp;Yak</c>
+    /// marks q and y. A doubled <c>&amp;&amp;</c> marks nothing.
+    /// </summary>
+    internal static bool Marks(string? caption, char letter)
+    {
+        for (var i = 0; caption is not null && i + 1 < caption.Length; i++)
+            if (caption[i] == '&' && char.ToLowerInvariant(caption[++i]) == char.ToLowerInvariant(letter))
+                return true;
+        return false;
     }
 
     /// <summary>

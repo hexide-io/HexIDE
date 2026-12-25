@@ -806,7 +806,7 @@ public sealed class RecoveryOffersTests : IDisposable
         try
         {
             Serilog.Log.Logger = new Serilog.LoggerConfiguration().WriteTo.Sink(logged).CreateLogger();
-            (await new Session().Service.RestoreUnsavedProject(backup)).Should().BeNull();
+            (await new Session().Service.RestoreUnsavedProject(backup, [])).Should().BeNull();
         }
         finally
         {
@@ -1272,6 +1272,24 @@ public sealed class RecoveryOffersTests : IDisposable
         session.Service.CaptureUnsavedWork().Single().ListedBy.Should().Be(Path.GetFullPath(groupFile));
     }
 
+    public static bool HasAwayShortName => CanLinkAway && HexIDE.Tests.Projects.ShareShortNameGuardTests.HasShareShortName;
+
+    // The capture runs on a timer, so it mustn't expand a short name through a folder that became a link to another computer:
+    // that asks the computer. This one's admin share stands in for it, where a name that was expanded reads differently.
+    [Fact(Skip = @"Needs links, and the admin share with its short name, \\localhost\C$\PROGRA~1", SkipUnless = nameof(HasAwayShortName))]
+    public async Task A_capture_expands_no_short_name_in_the_group_files_path_through_a_link_off_this_computer()
+    {
+        Directory.CreateSymbolicLink(Path.Join(dir, "L"), @"\\localhost\C$");
+        var vbp = WriteProject(dir);
+        var groupFile = Path.Join(dir, "L", "PROGRA~1", "G.vbg");
+        Path.GetFullPath(groupFile).Should().NotContain("PROGRA~1", "or an expanded name can't be told from one left alone");
+        var session = await Opened(vbp);
+        session.Service.RecoveredListing(vbp, groupFile);
+        Module(session.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+
+        session.Service.CaptureUnsavedWork().Single().ListedBy.Should().EndWith(Path.Join("L", "PROGRA~1", "G.vbg"));
+    }
+
     [Fact]
     public async Task A_capture_whose_listing_group_alone_changed_is_written_again()
     {
@@ -1639,6 +1657,278 @@ public sealed class RecoveryOffersTests : IDisposable
         second.Project.Forms[0].Components[0].GetPropertyOrDefault(VBProperties.IconProperty).Should().Equal([5, 6, 7, 8]);
     }
 
+    // --- A never-saved project's files that were on disk already (#8639) ---
+
+    /// <summary>A first session with a never-saved project that holds the files named, added from disk.</summary>
+    private static async Task<(Session Session, ProjectDefinition Project)> NeverSavedWith(params string[] files)
+    {
+        var session = new Session();
+        var project = new ProjectDefinition(VBProjectType.EXE, "Fresh");
+        session.Loaded.Add(project);
+        foreach (var file in files)
+        {
+            object? added = file.EndsWith(".frm", StringComparison.Ordinal)
+                ? (await session.Service.AddExistingForm(project, file)).Document
+                : (await session.Service.AddExistingModule(project, file, ModuleKind.StandardModule)).Document;
+            added.Should().NotBeNull();
+        }
+        return (session, project);
+    }
+
+    private static void RenameForm(FormDefinition form, string name)
+    {
+        form.Components[0].SetProperty(VBProperties.NameProperty, name);
+        form.NotifyRootPropertiesChanged();
+        form.UpdateCode($"Attribute VB_Name = \"{name}\"\r\n");
+    }
+
+    /// <summary>Another session starts and restores what is offered.</summary>
+    private async Task<(Session Session, RecoveryOffers Offers)> RestoredAtStart()
+    {
+        var session = new Session();
+        var offers = Offers(session);
+        answers.Enqueue(Restore);
+        (await offers.OfferAtStartAsync()).Should().BeTrue("there is a project to work in");
+        shown.Should().ContainSingle();
+        return (session, offers);
+    }
+
+    /// <summary>What a project holds, a line for each member: its name, the file it belongs to, and its procedures.</summary>
+    private static IEnumerable<string> Held(ProjectDefinition project) => project.Forms.Select(f => (f.Name, f.AbsolutePath, f.Code))
+        .Concat(project.Modules.Select(m => (m.Name, m.AbsolutePath, m.Code)))
+        .Select(m => $"{m.Name} in {(m.AbsolutePath is { } path ? Path.GetFileName(path) : "no file")}: "
+            + string.Join(" ", System.Text.RegularExpressions.Regex.Matches(m.Code, @"Public Sub (\w+)").Select(match => match.Groups[1].Value)));
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false, false, "Module1 in Module1.bas: Edited")]
+    [InlineData(false, true, false, "Tools in Module1.bas: Edited")]
+    [InlineData(false, false, true, "Module1 in no file: Edited")]
+    [InlineData(false, true, true, "Tools in no file: Edited")]
+    [InlineData(true, false, false, "Form1 in Form1.frm: Edited")]
+    [InlineData(true, true, false, "frmMain in Form1.frm: Edited")]
+    [InlineData(true, false, true, "Form1 in no file: Edited")]
+    [InlineData(true, true, true, "frmMain in no file: Edited")]
+    public async Task A_never_saved_project_s_files_keep_their_unsaved_work(bool isForm, bool renamed, bool fileGone, string expected)
+    {
+        WriteProject(dir);
+        var file = Path.Join(dir, isForm ? "Form1.frm" : "Module1.bas");
+        var (first, project) = await NeverSavedWith(file);
+        if (isForm)
+        {
+            if (renamed)
+                RenameForm(project.Forms[0], "frmMain");
+            project.Forms[0].UpdateCode(project.Forms[0].Code + "Public Sub Edited()\r\nEnd Sub\r\n");
+        }
+        else
+        {
+            project.Modules[0].UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+            if (renamed)
+                project.Modules[0].Name = "Tools";
+        }
+        var run = Crash(first);
+        if (fileGone)
+            File.Delete(file);
+        var onDisk = FilesIn(dir);
+
+        var (second, offers) = await RestoredAtStart();
+
+        Held(second.Project).Should().Equal(expected);
+        messages.Should().BeEmpty();
+        (offers.WaitingCount, Directory.Exists(run)).Should().Be((0, false), "all of it has a place, so the backup can go");
+        FilesIn(dir).Should().BeEquivalentTo(onDisk, "only a save writes a file");
+        second.Service.CaptureUnsavedWork().Single().Documents.Single().Content.Should().NotBeNull("it's unsaved, as it was");
+        if (!fileGone)
+        {
+            (isForm ? await second.Service.SaveForm(second.Project.Forms[0], saveAs: false)
+                : await second.Service.SaveModule(second.Project.Modules[0], saveAs: false)).Should().BeTrue();
+            File.ReadAllText(file).Should().Contain($"VB_Name = \"{expected.Split(' ')[0]}\"").And.Contain("Public Sub Edited()");
+        }
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_renamed_form_s_picture_comes_back_with_it(bool fileGone)
+    {
+        WriteProject(dir);
+        var file = Path.Join(dir, "Form1.frm");
+        var (first, project) = await NeverSavedWith(file);
+        RenameForm(project.Forms[0], "frmMain");
+        project.Forms[0].Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 5, 6, 7, 8 });
+        Crash(first);
+        if (fileGone)
+            File.Delete(file);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().Equal(fileGone ? "frmMain in no file: " : "frmMain in Form1.frm: ");
+        second.Project.Forms[0].Components[0].GetPropertyOrDefault(VBProperties.IconProperty).Should().Equal([5, 6, 7, 8]);
+        messages.Should().BeEmpty();
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Two_files_with_one_file_name_each_keep_their_own_work(bool firstGone, bool secondGone)
+    {
+        var (one, two) = (Path.Join(dir, "A", "Shared.bas"), Path.Join(dir, "B", "Shared.bas"));
+        foreach (var (file, name) in new[] { (one, "First"), (two, "Second") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, $"Attribute VB_Name = \"{name}\"\r\n");
+        }
+        var (first, project) = await NeverSavedWith(one, two);
+        Module(project, "First").UpdateCode("Public Sub FromA()\r\nEnd Sub\r\n");
+        Module(project, "Second").UpdateCode("Public Sub FromB()\r\nEnd Sub\r\n");
+        // One that never had a file is backed up as Shared.bas too, after its name.
+        var added = new ModuleDefinition(project, "Shared", ModuleKind.StandardModule);
+        added.UpdateCode("Public Sub Fresh()\r\nEnd Sub\r\n");
+        project.AddModule(added);
+        Crash(first);
+        if (firstGone)
+            File.Delete(one);
+        if (secondGone)
+            File.Delete(two);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().BeEquivalentTo(
+            $"First in {(firstGone ? "no file" : "Shared.bas")}: FromA",
+            $"Second in {(secondGone ? "no file" : "Shared.bas")}: FromB",
+            "Shared in no file: Fresh");
+        if (!firstGone)
+            Path.GetFullPath(Module(second.Project, "First").AbsolutePath!).Should().Be(Path.GetFullPath(one));
+        if (!secondGone)
+            Path.GetFullPath(Module(second.Project, "Second").AbsolutePath!).Should().Be(Path.GetFullPath(two));
+        messages.Should().BeEmpty();
+    }
+
+    private static void SetCode(ProjectDefinition project, string name, string procedure)
+    {
+        var code = $"Public Sub {procedure}()\r\nEnd Sub\r\n";
+        if (project.Forms.SingleOrDefault(f => f.Name == name) is { } form)
+            form.UpdateCode($"Attribute VB_Name = \"{name}\"\r\n" + code);
+        else
+            Module(project, name).UpdateCode(code);
+    }
+
+    private static void Rename(ProjectDefinition project, string from, string to)
+    {
+        if (project.Forms.SingleOrDefault(f => f.Name == from) is { } form)
+            RenameForm(form, to);
+        else
+            Module(project, from).Name = to;
+    }
+
+    // Add Form and Add Module give a new member the first name that is free, so it gets the renamed one's old name, which that
+    // one's file still has. The loader then reads two members of one name.
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_new_member_with_a_renamed_one_s_old_name_keeps_its_own_work(bool isForm, bool fileGone)
+    {
+        WriteProject(dir);
+        var (old, now) = isForm ? ("Form1", "frmMain") : ("Module1", "Tools");
+        var file = Path.Join(dir, isForm ? "Form1.frm" : "Module1.bas");
+        var (first, project) = await NeverSavedWith(file);
+        Rename(project, old, now);
+        SetCode(project, now, "FromTheFile");
+        if (isForm)
+            project.AddForm(new FormDefinition(project, FormComponentClass.Instance, old));
+        else
+            project.AddModule(new ModuleDefinition(project, old, ModuleKind.StandardModule));
+        SetCode(project, old, "Fresh");
+        var run = Crash(first);
+        if (fileGone)
+            File.Delete(file);
+        var onDisk = FilesIn(dir);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().BeEquivalentTo(
+            $"{now} in {(fileGone ? "no file" : Path.GetFileName(file))}: FromTheFile",
+            $"{old} in no file: Fresh");
+        messages.Should().BeEmpty();
+        Directory.Exists(run).Should().BeFalse();
+        FilesIn(dir).Should().BeEquivalentTo(onDisk);
+    }
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public async Task Two_members_that_changed_names_with_each_other_keep_their_own_work(bool isForm, bool firstGone, bool secondGone)
+    {
+        WriteProject(dir);
+        var kind = isForm ? "Form" : "Module";
+        var extension = isForm ? ".frm" : ".bas";
+        if (isForm)
+            File.WriteAllText(Path.Join(dir, "Form2.frm"), File.ReadAllText(Path.Join(dir, "Form1.frm")).Replace("Form1", "Form2"));
+        var (one, two) = (Path.Join(dir, kind + "1" + extension), Path.Join(dir, kind + "2" + extension));
+        var (first, project) = await NeverSavedWith(one, two);
+        Rename(project, kind + "1", "Between");
+        Rename(project, kind + "2", kind + "1");
+        Rename(project, "Between", kind + "2");
+        SetCode(project, kind + "2", "FromTheFirstFile");
+        SetCode(project, kind + "1", "FromTheSecondFile");
+        var run = Crash(first);
+        if (firstGone)
+            File.Delete(one);
+        if (secondGone)
+            File.Delete(two);
+
+        var (second, _) = await RestoredAtStart();
+
+        Held(second.Project).Should().BeEquivalentTo(
+            $"{kind}2 in {(firstGone ? "no file" : Path.GetFileName(one))}: FromTheFirstFile",
+            $"{kind}1 in {(secondGone ? "no file" : Path.GetFileName(two))}: FromTheSecondFile");
+        messages.Should().BeEmpty();
+        Directory.Exists(run).Should().BeFalse();
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task A_backup_whose_text_found_no_place_is_kept_and_the_file_named()
+    {
+        var (first, project) = await NeverSavedWith();
+        var added = new ModuleDefinition(project, "Module1", ModuleKind.StandardModule);
+        added.UpdateCode("Public Sub Typed()\r\nEnd Sub\r\n");
+        project.AddModule(added);
+        var backup = first.Service.CaptureUnsavedWork().Single();
+        // Of a kind this build doesn't know, as a newer one could write it.
+        backup = backup with
+        {
+            Documents = [.. backup.Documents, new UnsavedDocument("Report1", "Report", null, new Vb6TextEncoding(1252), new UnsavedFile("Report1.dsr", "text"))],
+            ProjectFileEdit = new UnsavedFile("Fresh.vbp", "typed"),
+        };
+        var run = RecoveryRun.Begin(root, Environment.ProcessId, LongAgo);
+        run.Write([backup], DateTime.UtcNow);
+
+        var (second, offers) = await RestoredAtStart();
+
+        Held(second.Project).Should().Equal("Module1 in no file: Typed");
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: Report1.dsr, Fresh.vbp");
+        shown.Single().Items.Should().BeEmpty("its project is open now, and restoring it again there would open it twice");
+        offers.WaitingCount.Should().Be(1, "it's still under File > Recover Unsaved Work");
+        Directory.EnumerateFiles(run.Folder, "*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith("Report1.dsr", StringComparison.Ordinal)
+                || f.EndsWith("Fresh.vbp", StringComparison.Ordinal)).Select(File.ReadAllText).Should().Contain(["text", "typed"]);
+    }
+
     [Fact]
     public async Task A_backup_naming_a_folder_outside_the_temporary_directory_is_not_written_to()
     {
@@ -1647,7 +1937,7 @@ public sealed class RecoveryOffersTests : IDisposable
         var backup = new UnsavedProject("Scratch", null, null, new Vb6TextEncoding(1252),
             new UnsavedFile("Scratch.vbp", "Type=Exe\r\nName=\"Scratch\"\r\n"), [], Path.Join(outside, "Scratch.vbp"));
 
-        var restored = await new Session().Service.RestoreUnsavedProject(backup);
+        var restored = await new Session().Service.RestoreUnsavedProject(backup, []);
 
         restored.Should().BeNull();
         Directory.Exists(outside).Should().BeFalse();
@@ -1694,12 +1984,59 @@ public sealed class RecoveryOffersTests : IDisposable
                 ? throw new IOException("stands in for a computer the walk won't contact")
                 : attributesOf(path);
 
-            var restored = await session.Service.RestoreUnsavedProject(backup);
+            var restored = await session.Service.RestoreUnsavedProject(backup, []);
 
             asked.Should().NotContain(linked, "the member's file leads off this computer, so it isn't asked about");
             asked.Should().Contain(local, "a member whose file stays on this computer is still read from it");
             restored!.Modules.Single(m => m.Name == "Module2").Code.Should().Contain("Public Sub Edited()",
                 "it takes its backup after the load");
+            var unsaved = restored.Modules.Single(m => m.Name == "Module1");
+            unsaved.Code.Should().Contain("Public Sub Unsaved()", "its text is in the backup, whatever became of its file (#8639)");
+            unsaved.AbsolutePath.Should().BeNull();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
+
+    [Vb6Format]
+    [Theory(Skip = "Windows network paths", SkipWhen = nameof(NotOnWindows))]
+    [InlineData("PROJEC~1")]
+    [InlineData("Projects")]
+    public async Task A_never_saved_projects_member_on_another_computer_comes_back_without_asking_about_it(string folder)
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var share = $@"\\host.invalid\share\{folder}\Module1.bas";
+            var encoding = new Vb6TextEncoding(1252);
+            var backup = new UnsavedProject("Scratch", null, null, encoding,
+                new UnsavedFile("Scratch.vbp", $"Type=Exe\r\nModule=Module1; {share}\r\nName=\"Scratch\"\r\n"),
+                [new UnsavedDocument("Module1", nameof(ModuleKind.StandardModule), share, encoding,
+                    new UnsavedFile("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nPublic Sub Unsaved()\r\nEnd Sub\r\n"))],
+                Path.Join(dir, "hexide-8639-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+            var session = new Session();
+            session.Service.FileExists = path =>
+            {
+                asked.Add(path);
+                return !path.StartsWith('\\') && File.Exists(path);
+            };
+            HexIDE.IO.LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return path.StartsWith('\\') ? throw new IOException("stands in for a computer that isn't contacted") : attributesOf(path);
+            };
+            var unplaced = new List<string>();
+
+            var restored = await session.Service.RestoreUnsavedProject(backup, unplaced);
+
+            asked.Should().NotContain(path => path.Contains("host.invalid", StringComparison.Ordinal));
+            var module = restored!.Modules.Single();
+            module.Code.Should().Contain("Public Sub Unsaved()");
+            module.AbsolutePath.Should().BeNull();
+            unplaced.Should().BeEmpty();
         }
         finally
         {

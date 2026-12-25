@@ -32,6 +32,14 @@ public class VBOptionButton : RadioButton
         set => SetValue(ValueProperty, value);
     }
 
+    // An option takes the focus first, which selects it, and its Click follows its GotFocus (measured, #7947).
+    protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
+    {
+        Focus();
+        if (IsChecked != true)
+            base.OnAccessKey(e);
+    });
+
     static VBOptionButton()
     {
         ControlKeyEvents.Attach<VBOptionButton>();
@@ -161,6 +169,9 @@ public class VBOptionButton : RadioButton
             settingTabStop = false;
         }
     }
+
+    /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
+    internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

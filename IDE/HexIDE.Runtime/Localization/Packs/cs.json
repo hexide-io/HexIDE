@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} může být poškozen. Jeho předchozí verze je uchována jako {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE nebyl nalezen. Nainstalujte VB6 do výchozího umístění nebo nastavte proměnnou prostředí VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Sestavení selhalo",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} zvyšuje číslo verze při každém sestavení, proto jej VB6 sestaví z uložených souborů, bez těchto neuložených změn: {1}\n\nSestavit z uložených souborů?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt musí být uložen na disk, než jej lze zkompilovat pomocí VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Kompilace VB6 selhala bez výstupu. Zkontrolujte, zda je soubor projektu platný.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE zastavilo sestavení VB6 po 180 sekundách. vb6.exe možná čekal na dialogové okno.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Vytváření programu není v tomto operačním systému podporováno. Použijte HexIDE ve Windows, macOS nebo Linuxu.",
     "Str.MakeProject.RuntimeNotFound": "Chcete-li vytvořit program, nejprve sestavte samostatné běhové prostředí. Ve složce {0} nebylo nalezeno: {1}. Postup popisuje oddíl „Making a program“ v souboru README.",
     "Str.MakeProject.ProgramIsArchive": "{0} nelze vytvořit: projekt programu se ukládá vedle něj s příponou .dll a název tohoto programu končí na .dll. Zvolte název s jinou příponou, například .exe.",
+    "Str.MakeProject.FilesApart": "{0} nelze spustit, protože vedle něj není soubor {1}. Oba soubory programu uchovávejte společně a pod názvy, se kterými byly vytvořeny.",
     "Str.MakeProject.Failed": "Program nebyl vytvořen. Došlo k chybě:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Spouštěč HexIDE",
     "Str.PropDesc.ImageWidth": "Šířka obrázků.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Zda použít barvu masky.",
     "Str.PropDesc.Index": "Index prvku pole ovládacích prvků, nebo prázdný pro samostatný prvek.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland vyžaduje nativní Wayland, ale nebylo možné připojit se k displeji Wayland: {0}. Nastavte HEXIDE_PLATFORM na x11 nebo auto, nebo proměnnou zrušte.",
-    "Str.Standalone.DownloadedCodeRefused": "Kód tohoto projektu pochází mimo tento počítač, proto se zde nespustí: {0}. Chcete-li ho přesto spustit, spusťte HexIDE.Standalone s parametrem --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Kód tohoto projektu pochází mimo tento počítač, proto se zde nespustí: {0}. Chcete-li ho přesto spustit, spusťte HexIDE.Standalone s parametrem --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

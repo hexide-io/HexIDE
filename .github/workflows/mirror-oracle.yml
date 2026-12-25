@@ -26,6 +26,7 @@ jobs:
       - name: Mirror the oracle
         env:
           VB6_BEHAVIOUR_DEPLOY_KEY: ${{ secrets.VB6_BEHAVIOUR_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ -z "$VB6_BEHAVIOUR_DEPLOY_KEY" ]; then
@@ -38,8 +39,8 @@ jobs:
           trap 'rm -f "$key" "$known_hosts"' EXIT
           umask 077
           printf '%s\n' "$VB6_BEHAVIOUR_DEPLOY_KEY" > "$key"
-          curl --fail --silent --show-error https://api.github.com/meta |
-            python3 -c 'import json, sys; print("\n".join("github.com " + key for key in json.load(sys.stdin)["ssh_keys"]))' > "$known_hosts"
+          # Asked with the job's own token: without one, GitHub limits the requests of everybody on the runner's address together.
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$known_hosts"
           export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts"
 
           mirror="$RUNNER_TEMP/vb6-behaviour"

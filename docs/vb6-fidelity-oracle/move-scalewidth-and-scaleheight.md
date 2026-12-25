@@ -43,7 +43,7 @@ one Label at Left 120, Top 120, 360 x 360. The program logs each step under `On 
 
 **In HexIDE (#1071):**
 - **Move on a control** does this, the check included. Move on a control with an omitted argument (`Move 1, , 3`) or
-  with none is not measured, and stops the run. A form's Move was measured and built by #1569: [A form's
+  with none was not measured here, and stops the run. **Measured since, and it is 448** ([Named arguments](named-arguments.md)): HexIDE raises it for a TextBox, and #7584 has the other controls. A form's Move was measured and built by #1569: [A form's
   Move](a-forms-move.md#a-forms-move-2026-10-26-1569).
 - **ScaleWidth and ScaleHeight on a form** read the client area in whole pixels, in the form's ScaleMode. Setting them
   is #990. On a form with a menu bar they are the area below the bar, as in VB6 (#1127): the window is the form's
@@ -54,3 +54,22 @@ one Label at Left 120, Top 120, 360 x 360. The program logs each step under `On 
   client area](a-forms-width-and-height-the-frame-round-its-client-area.md#a-forms-width-and-height-the-frame-round-its-client-area-2026-10-23-1072). Session 0's frame, measured here, is
   smaller.
 
+### Null, text and numbers out of range (2026-12-23 and 2026-12-24, #7827, #7569, `/make`, native and p-code, SP6)
+
+**The question.** What does each argument of `Move` do with a value it can't use? Measured on a TextBox, a Label, a PictureBox and a form, and on a Label through an `Object`
+(hexide-docs, on the Win10 guest). **Nothing moves in any of these rows,** whichever argument is wrong.
+
+| Argument | By name | Through an `Object` |
+|---|---|---|
+| `Move Null`, `Move Null, 300`, or a Variant holding Null | **94** "Invalid use of Null" | 13 |
+| `Move 200, Null`, and Null as the Width or Height | **13** | 13 |
+| `Move "abc"`, and text as any other argument | 13 | 13 |
+| `Move 1E+20`, and that as any other argument | 6 | 6 |
+| `Move 200, 300, -1` | 5 | not run |
+| an Error value, `CVErr(5)`, as any argument | 13 | 13 |
+
+**Only the first argument tells the two apart.** `Left` is a Single, and the other three are Variants, so by name VB6 converts the first before the call.
+
+**A form's own geometry follows the same split,** for an MDI child and an ordinary form alike, loaded or shown, in all 88 rows: `Form1.Left = Null` is 94 and `o.Left = Null` is 13,
+and the same goes for `Top`, `Width`, `Height`, `Caption`, `Visible`, `BackColor` and `Tag`. `Caption = True` stores `"True"` by name and `"-1"` through an `Object`. #7839's tests had
+94 for both, which was what HexIDE gave.

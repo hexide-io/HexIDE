@@ -141,7 +141,8 @@ ceiling.
 | bare `shared_` | **illegal** — *Ambiguous name detected* |
 
 The declaration is fine and the *use* is the error, which is a shape worth remembering: the collision is
-diagnosed where it is unresolvable, not where it is created. HexIDE silently returns the last one loaded.
+diagnosed where it is unresolvable, not where it is created. HexIDE returned the last one loaded then, and raises
+the same error now.
 
 ### Which keywords may name a label — measured word by word, because it is not derivable
 
@@ -305,7 +306,153 @@ Every row built, and native and p-code agreed on each.
 - **An element is passed shared** to a `Long` parameter and to a parameter of its own enum type, so the callee's store
   reaches it.
 
-**Not measured:** a module-level or `Public` array, a `Static` one, an array field of a `Type`, and `ReDim` with
-`As MyEnum`.
+**Not measured here:** a module-level or `Public` array, a `Static` one, and an array field of a `Type`. `ReDim` with
+`As MyEnum` is on [its own page](redim-with-an-enum-type.md).
 
 **In HexIDE.** #6400.
+
+### Two modules' Private Enums, library Enums as parameters, and what a bare name reads (2026-12-23, #7981, #7994, #8011, `/make`, native and p-code, SP6)
+
+**Two modules each have `Private Enum State`,** with `Idle = 1` in Module1 and `Idle = 2` in Module2, and Module2 has its own
+`Private Enum VbMsgBoxResult` with `vbCancel = 42`. Both builds logged the same.
+
+| Read | In Module1 | In Module2 |
+|---|---|---|
+| `State.Idle`, and bare `Idle` | 1 | 2 |
+| `VbMsgBoxResult.vbCancel` | 2, the library's | 42 |
+
+**A parameter or a result declared as a library's Enum, or as `OLE_COLOR`, is a Long,** as one of the project's own is:
+
+| Declaration | Given | Holds |
+|---|---|---|
+| `Optional ByVal c As VbCompareMethod` | nothing | the Long 0. `IsMissing(c)` is False |
+| the same | 2.6 | the Long 3 |
+| `Optional ByVal c As VbCompareMethod = vbTextCompare` | nothing | the Long 1 |
+| `ByVal c As OLE_COLOR` | 2.6 | the Long 3 |
+| `Optional ByVal c As OLE_COLOR` | nothing | the Long 0. `IsMissing(c)` is False |
+| `Function F() As VbMsgBoxResult`, never assigned | | the Long 0 |
+| the same, `As OLE_COLOR` too, assigned 2.6 | | the Long 3 |
+
+**`Probe.Mode`, the project's own Enum behind the project's name, is that Enum.** A `Dim`, a ByVal parameter and a Function's result declared
+as it each turn 2.6 into the Long 3, whether the Enum is in the same module or another.
+
+**What was overturned, ours:** the first probe said VB6 refuses it, with "User-defined type not defined". Its Enum was below a procedure,
+where VB6 allows only comments, and there plain `As Mode` gets the same error. A module with an Enum there and no such parameter is
+"Only comments may appear after End Sub, End Function, or End Property".
+
+**What a bare name reads:**
+
+| The program | It reads |
+|---|---|
+| a class with `Property Get Mode`, read inside it, beside a module's `Public Enum Mode` | the property |
+| a procedure's `Dim None As Long`, where two Enums of the module have a member `None` | the local |
+
+**A member's value may use these operators too:** `Not 0` is -1, `5 Xor 1` is 4, `5 Eqv 5` is -1, `5 Imp 1` is -5, `1 < 2` is -1 and
+`(3 = 3)` is -1.
+
+HexIDE gave Module1 the values 2 and 42 in the first table ([#7981](https://github.com/hexide-io/HexIDE/issues/7981)), left the parameters and results untyped
+([#7994](https://github.com/hexide-io/HexIDE/issues/7994)), and stopped for both bare names and for every operator here but `Xor` ([#8011](https://github.com/hexide-io/HexIDE/issues/8011)).
+
+### The member after the largest Long, and a few programs VB6 won't compile (2026-12-23, #8033, `/make`, native and p-code, SP6)
+
+**The question.** Reading HexIDE's code against these pages turned up programs it runs that VB6 was thought to refuse. Does VB6?
+
+**The probe.** One project for each, `/make`, native and p-code, SP6. Both builds logged the same.
+
+| Program | VB6 |
+|---|---|
+| an Enum member with no value after one that is `&H7FFFFFFF` | compiles: **-2147483648** |
+| an Enum value naming a member two other Enums share, `C = Same` | "Ambiguous name detected: Same" |
+| `Private WithEvents W As Src` in a standard module | "Only valid in object module" |
+| `Public WithEvents B As Long` in a class | "Expected: identifier" |
+| a `Dim` or a `DefInt` line after a procedure | "Only comments may appear after End Sub, End Function, or End Property" |
+| a Variant passed to `Sub Bump(n As Long)` | "ByRef argument type mismatch" |
+| `x = Date(1)` | "Syntax error" |
+| `x = Timer(1)`, `x = DoEvents(1)` | "Wrong number of arguments or invalid property assignment" |
+| `x = Now(1)`, `x = Time(1)` | compiles, and raises **13** as it runs |
+
+- **`Now(1)` and `Time(1)` weren't expected to compile.** Their result is a Variant, so the `(1)` looks to be an index into
+  what the function returned, which isn't an array (reasoned). `Date` and `Timer` don't allow it.
+- **The value after the largest Long goes round to the smallest,** with no overflow.
+
+HexIDE ran all of them ([#8033](https://github.com/hexide-io/HexIDE/issues/8033)).
+
+### A Function's result declared as an Enum, and names a procedure shares with one (2026-12-23, #7927, #8011, `/make`, native and p-code, SP6)
+
+**The question.** A variable declared as an Enum is a Long. Is a Function's result, and when is what the body assigned converted?
+And which wins when a procedure or a variable has an Enum's name?
+
+**The probe.** `Colour` is a Public Enum in a standard module, and each body below is the whole Function. Both builds logged the same.
+
+| Body | Result |
+|---|---|
+| nothing assigned, or an Empty Variant | the Long 0 |
+| `= 2.6`, `= 2.5`, `= -2.6` | the Long 3, 2, -3 |
+| `= 5`, `= "7"`, `= Green` | the Long 5, 7, 2 |
+| `= Null` | error 94 |
+| `= "abc"` | error 13 |
+| `= 40000`, read as `F() * 70000` | error 6, as two Longs overflow |
+
+- **The value is converted as it's assigned, inside the body.** Under `On Error Resume Next` there, `= "abc"` leaves `Err.Number` 13
+  for the next line to read, and `= 3000000000#` leaves 6.
+- **A class's `Property Get P() As Colour` and its Functions are the same,** read as `c.P` or through an Object.
+
+**A name shared with a `Public Enum Mode` of another module:**
+
+| In the reading module | `Mode * 2` reads |
+|---|---|
+| `Function Mode()`, or `Property Get Mode` | the procedure |
+| `Private Mode As Long`, or a local | the variable |
+| a class's Property Get, or its Public variable | the class's own |
+| nothing of that name | "Expected variable or procedure, not enum type" |
+
+- **A Function in the Enum's own module wins too.**
+- **It takes the name whole:** beside a `Function Mode`, `Mode.One` is "Invalid qualifier".
+
+**A member that two Enums of the module share,** `None`: a local, a Static and a parameter of that name are each read, and `A1.None` and
+`A2.None` still work beside them. With no such variable, or with one in another procedure only, a bare `None` is "Ambiguous name
+detected: None".
+
+**More of what a member's value may use.** Each is a Long:
+
+| Value | Is | Value | Is |
+|---|---|---|---|
+| `Not 5`, `Not -1`, `Not 2.6` | -6, 0, -4 | `(1 < 2) + 5`, `-(1 < 2)` | 4, 1 |
+| `5 Eqv 3` | -7 | `Not (1 = 1)`, `Not True` | 0 |
+| `7 And Not 2` | 5 | `1 Xor True` | -2 |
+| `2 ^ 3`, `7 \ 2`, `7 Mod 4`, `7 / 2` | 8, 3, 3, 4 | `"a" = "a"`, `"a" < "b"`, `"a" Like "a*"` | -1 |
+| `"5"` | 5 | `Nothing Is Nothing` | -1 |
+
+`"a" & "b"` is "Type mismatch", and `Null` is "Invalid use of Null".
+
+### An Enum behind the project's name, and another module's Private one (2026-12-23, #7927, #7981, `/make`, native and p-code, SP6)
+
+**The probe.** `Colour` is a Public Enum of the module, in a project named `Probe`. Module2 has a `Private Enum State` with `Idle`, and a
+`Private Enum VbMsgBoxResult` with `vbCancel = 42`. Both builds logged the same.
+
+| In Module1 | VB6 |
+|---|---|
+| `Function F() As Probe.Colour`, never assigned; `F = 2.6`; `F = "abc"` | the Long 0; the Long 3; error 13 |
+| `Property Get G() As Probe.Colour`, `G = 2.6` | the Long 3 |
+| `Function F() As Colour()`, an element assigned 2.6 | the Long 3 |
+| `Const C1 = VbMsgBoxResult.vbCancel` | 2, the library's |
+| `Enum Mine`, with `M = VbMsgBoxResult.vbCancel` | 2 |
+| `Module2.State.Idle`, and `Probe.Module2.State.Idle` | compile error, "Method or data member not found" |
+
+Module2 itself reads `VbMsgBoxResult.vbCancel` as 42. The order of the modules in the project makes no difference.
+
+### A class or a form with the name of a library's Enum (2026-12-24, #7994, #8266, `/make`, native and p-code, SP6)
+
+**The question.** A project has a class `VbMsgBoxResult`, a form `VbCompareMethod` and a class `OLE_COLOR`. What is something declared
+`As VbMsgBoxResult`?
+
+**The probe.** `IsObject` and `TypeName` of each, as a Function's result, a left-out Optional parameter, a variable, an array's element and
+a Type's field. The project is `Probe`, and `Colours` is its own Enum. Both builds logged the same, and the five places always agree.
+
+| Declared as | What it is |
+|---|---|
+| `VbMsgBoxResult`, `Probe.VbMsgBoxResult`, `VbCompareMethod`, `Probe.VbCompareMethod`, `OLE_COLOR`, `Probe.OLE_COLOR` | an object, Nothing |
+| `VBA.VbMsgBoxResult`, `VBA.VbCompareMethod`, `stdole.OLE_COLOR`, `Colours`, `Probe.Colours`, `VbDayOfWeek` | a Long, 0 |
+
+So the project's own name comes first, and the library's is still there behind `VBA.` or `stdole.`. HexIDE made the variable a Long
+([#8266](https://github.com/hexide-io/HexIDE/issues/8266)).

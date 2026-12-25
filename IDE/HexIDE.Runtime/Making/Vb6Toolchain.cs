@@ -97,7 +97,14 @@ internal class Vb6Toolchain : IProjectToolchain
     /// repeated switch, and these come after VB6's own, so <c>/OUT:</c> among them puts the program somewhere the IDE never judged,
     /// over whatever is there (measured, native code and p-code).
     /// </summary>
-    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => Vb6BuildSwitches.Unvouched(File.ReadAllBytes(projectFile));
+    /// <exception cref="InvalidOperationException">A line of the file can't be read for certain, so what VB6 would do with it isn't known.</exception>
+    public IReadOnlyList<string> SwitchesToAgree(string projectFile) => SwitchesOf(File.ReadAllBytes(projectFile));
+
+    private static IReadOnlyList<string> SwitchesOf(byte[] projectFile)
+    {
+        Vb6ProjectLines.Read(projectFile);
+        return Vb6BuildSwitches.Unvouched(projectFile);
+    }
 
     public Vb6Toolchain()
     {
@@ -115,15 +122,17 @@ internal class Vb6Toolchain : IProjectToolchain
     {
         ArgumentNullException.ThrowIfNull(request);
         // Read again here, from the file VB6 is about to read: one that nobody was asked about, or that changed since, builds nothing.
-        if (!SwitchesToAgree(request.ProjectFile).SequenceEqual(request.AgreedSwitches))
+        var projectFile = File.ReadAllBytes(request.ProjectFile);
+        if (!SwitchesOf(projectFile).SequenceEqual(request.AgreedSwitches))
             throw new InvalidOperationException(
                 "the project file gives VB6 compiler or linker switches that weren't agreed to, or that changed since, so nothing was built.");
+        Vb6ProjectLines.CheckProgram(projectFile, request.ProjectFile, request.Program);
         if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
             return null;
         return run.ExitCode == 0
             ? new ToolchainResult(true, run.Output, [], [request.Program])
             : new ToolchainResult(false, run.Output,
-                [.. ParseVb6Errors(run.Output, request.Project).Select(found => new ToolchainDiagnostic(found.uri, found.diagnostic))],
+                [.. ParseVb6Errors(run.Output, request.Project, request.CopiedMembers).Select(found => new ToolchainDiagnostic(found.uri, found.diagnostic))],
                 []);
     }
 
@@ -392,10 +401,10 @@ internal class Vb6Toolchain : IProjectToolchain
     /// over a regex reads as a list that is sometimes empty for a different reason than it looks.
     /// </summary>
     internal static System.Collections.Generic.IReadOnlyList<(string uri, Diagnostic diagnostic)> ParseForTests(
-        string output, ProjectDefinition project) => [.. ParseVb6Errors(output, project)];
+        string output, ProjectDefinition project) => [.. ParseVb6Errors(output, project, new Dictionary<string, string>())];
 
     private static System.Collections.Generic.IEnumerable<(string uri, Diagnostic diagnostic)> ParseVb6Errors(
-        string output, ProjectDefinition project)
+        string output, ProjectDefinition project, IReadOnlyDictionary<string, string> copiedMembers)
     {
         foreach (Match m in ErrorRegex.Matches(output))
         {
@@ -406,7 +415,9 @@ internal class Vb6Toolchain : IProjectToolchain
             // By PATH, across every kind. It used to match forms only, by file stem -- so a .bas, a .cls,
             // a .ctl and a .pag were all dropped, and a form whose file was not named after it was dropped
             // too. The compiler prints an absolute path; that identifies a document exactly.
-            var document = DocumentLookup.FindByPath([project], filePath);
+            // An error in a member's copy (#749) is that member's: the compiler prints the copy's path, as the project file it
+            // built spells it, apart from case (measured, oracle PR #6650).
+            var document = DocumentLookup.FindByPath([project], copiedMembers.GetValueOrDefault(filePath, filePath));
             if (document is null) continue;
 
             var line = EditorLineOf(document, printed);

@@ -1,4 +1,7 @@
+using System.Globalization;
 using Avalonia.Controls;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
 
@@ -19,6 +22,12 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
         _ => throw new NotImplementedException("SSTab saved property conversion is not measured"),
     };
 
+    /// <summary>
+    /// How many tabs the file says there are, for a loop to count to. A control takes 1 to 99 and refuses any other number, so one tab more,
+    /// or none, stands for every number it refuses.
+    /// </summary>
+    internal int TabCount => Math.Clamp(Number("Tabs", 3), 0, VBSSTab.MostTabs + 1);
+
     private bool Flag(string name, bool fallback) => Number(name, fallback ? -1 : 0) switch
     {
         0 => false,
@@ -31,10 +40,29 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
     internal bool CanDesign(ComponentInstance instance) =>
         instance.PreservedChildSubtrees.Count == 0 && PageReferenceRefusal(instance) is null;
 
+    /// <summary>
+    /// The names on a page's list, in order. A place that has no name gives null, once for any number of them together, since the count
+    /// is only a number in the file and can be anything.
+    /// </summary>
     internal IEnumerable<string?> ControlNames(int page)
     {
-        for (var index = 0; index < Number($"Tab({page}).ControlCount", 0); index++)
-            yield return Value($"Tab({page}).Control({index})") as string;
+        var count = Number($"Tab({page}).ControlCount", 0);
+        var prefix = $"Tab({page}).Control(";
+        var listed = new SortedDictionary<int, string?>();
+        foreach (var (name, value) in properties)
+            if (name.Length > prefix.Length && name[^1] == ')' && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(name.AsSpan(prefix.Length, name.Length - prefix.Length - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+                && index < count && name.Length == prefix.Length + index.ToString(CultureInfo.InvariantCulture).Length + 1)
+                listed.TryAdd(index, value as string);
+
+        var next = 0;
+        foreach (var (index, name) in listed)
+        {
+            if (index > next) yield return null;
+            yield return name;
+            next = index + 1;
+        }
+        if (next < count) yield return null;
     }
 
     internal static void DropUnresolvedControlNames(IReadOnlyList<ComponentInstance> components)
@@ -48,7 +76,7 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
                 continue;
 
             Dictionary<string, object>? rewritten = null;
-            for (var page = 0; page < saved.Number("Tabs", 3); page++)
+            for (var page = 0; page < saved.TabCount; page++)
             {
                 var prefix = $"Tab({page}).Control";
                 if (instance.UnknownRawProperties.Any(p => p.Name.StartsWith(prefix + "(", StringComparison.OrdinalIgnoreCase)
@@ -109,7 +137,7 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
 
     internal (int Page, string? Name, string Reason)? PageReferenceRefusal(ComponentInstance instance)
     {
-        for (var page = 0; page < Number("Tabs", 3); page++)
+        for (var page = 0; page < TabCount; page++)
             foreach (var name in ControlNames(page))
             {
                 var child = ResolveChild(instance, name, out var refusal);
@@ -172,10 +200,10 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
         return null;
     }
 
-    internal void Apply(VBSSTab tab, bool forDesigner = false)
+    internal void Apply(VBSSTab tab, ComponentInstance instance, bool forDesigner = false)
     {
         // Set counts and orientation before placing children: loading trusts the saved positions.
-        tab.Tabs = Number("Tabs", 3);
+        tab.Tabs = TabCount;
         tab.TabsPerRow = Number("TabsPerRow", 3);
         tab.VbStyle = Number("Style", 0);
         tab.TabOrientation = Number("TabOrientation", 0);
@@ -191,9 +219,45 @@ internal sealed class SSTabSavedState(IReadOnlyDictionary<string, object> proper
                 throw new NotImplementedException("SSTab saved caption conversion is not measured");
             tab.Caption(i, caption);
         }
+        // #7566 measured saved bitmaps in Style 0. Empty and broken records keep the tab's empty picture.
+        if (tab.VbStyle == 0)
+            ApplyPictures(tab, instance);
         // The designer shows the saved page; ControlEnabled's tab-zero quirk is runtime-only.
         if (forDesigner)
             tab.Tab = Number("Tab", 0);
+    }
+
+    private static void ApplyPictures(VBSSTab tab, ComponentInstance instance)
+    {
+        for (var index = 0; index < tab.Tabs; index++)
+        {
+            var name = $"TabPicture({index})";
+            var raw = instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (raw.Records is not { Count: 1 } records)
+                continue;
+
+            var record = records.Values.Single();
+            if (!PanelPicture.IsPictureRecord(record))
+                continue;
+            var file = record.AsSpan(PanelPicture.PersistenceHeaderLength);
+            // Saved bitmaps are measured. A cursor keeps the existing saved-picture refusal (#6525).
+            if (!file.StartsWith("BM"u8) && file is not [0, 0, 2, 0, ..])
+                continue;
+
+            tab.TabPicture(index, limit => DecodePicture(record, limit));
+        }
+    }
+
+    private static PanelPicture DecodePicture(byte[] record, long limit)
+    {
+        try
+        {
+            return PanelPicture.FromRecord(record, limit);
+        }
+        catch (NotImplementedException refusal)
+        {
+            return new PanelPicture([]) { EmptyHandleMeasured = true, SavedTabDrawRefusal = refusal };
+        }
     }
 
     internal void PlacePages(VBSSTab tab)

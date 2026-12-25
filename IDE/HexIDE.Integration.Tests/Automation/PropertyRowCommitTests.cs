@@ -2,13 +2,21 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Data;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Controls.Templates;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Automation;
 using HexIDE.Controls;
+using HexIDE.IDE;
+using HexIDE.Localization;
+using HexIDE.Projects;
 using HexIDE.Runtime.Components;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.VisualDesigner;
+using HexIDE.VisualDesigner.Commands;
 
 namespace HexIDE.Integration.Tests.Automation;
 
@@ -98,6 +106,48 @@ public class PropertyRowCommitTests
             editor.Text = "Hello";
             UiAutomationDriver.PressKey(editor, "Enter", null).Success.Should().BeTrue();
             row.Value.Should().Be("Hello");
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>
+    /// What becomes of a change from outside to a form that was edited in the designer and saved, so it can undo with nothing
+    /// unsaved, while <paramref name="windows"/> are open (#8548).
+    /// </summary>
+    internal static ReloadDecision SavedFormDecision(IReadOnlyList<Window> windows)
+    {
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        var projects = Substitute.For<IProjectService>();
+        projects.HasUnsavedChanges(form).Returns(false);
+        using var designer = new FormEditViewModel(null!, Substitute.For<IEventBus>(), projects, null!, null!, null!,
+            Substitute.For<ILocalizationService>()).Initialize(form);
+        designer.UndoStack.Push(new LockControlsCommand(false, true));
+        return new DirtyDetector(new FileBaselineStore(), projects, () => FileWatcherService.EditUnderWay(windows))
+            .Classify(new WatchedFileTarget("Form1.frm", form, null, null, designer));
+    }
+
+    // Neither the property nor the undo list has this text yet, so only the undo list being there can keep the question.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Typed_text_is_an_edit_under_way_until_its_committed(bool enter)
+    {
+        var (window, editor, row) = Row();
+        try
+        {
+            editor.Focus();
+            SavedFormDecision([window]).Should().Be(ReloadDecision.CleanReload, "the row only has the keyboard");
+
+            window.KeyTextInput("Hello");
+            row.Value.Should().Be("Form1");
+            SavedFormDecision([window]).Should().Be(ReloadDecision.Conflict, "a reload would drop the text without a question");
+
+            if (enter)
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            else
+                TopLevel.GetTopLevel(editor)!.FocusManager!.Focus(null);
+            row.Value.Should().NotBe("Form1");
+            SavedFormDecision([window]).Should().Be(ReloadDecision.CleanReload, "the property has the text now, and a real one would show it");
         }
         finally { window.Close(); }
     }

@@ -89,7 +89,7 @@ public partial class VB6BuiltIns
         if (!isAsync && !Builtins.TryGetValue(name, out fn))
             return null;
 
-        if (name.Equals("ChrB", StringComparison.OrdinalIgnoreCase)) CheckChrBArgument(args[0]);
+        if (name.Equals("ChrB", StringComparison.OrdinalIgnoreCase)) CheckChrBArgument(args[0].Value is Avalonia.Controls.Control ? ObjectAsValue.Scalar(args[0], null) : args[0]);
         CheckOddByteArguments(name, args);
         CheckValueBeforeObject(name, args);
         for (var i = 0; i < args.Count; i++)
@@ -143,7 +143,7 @@ public partial class VB6BuiltIns
     /// a UBound dimension, a Join delimiter and a Filter switch. The exceptions, all measured:
     /// <list type="bullet">
     /// <item><c>TypeName</c>, <c>IsObject</c> and <c>IsMissing</c> ask about the argument itself, <c>Array</c>
-    /// holds its arguments as elements, and <c>IIf</c> and <c>Choose</c> return one of theirs (#1461, #1464);</item>
+    /// holds its arguments as elements, and <c>IIf</c>, <c>Choose</c> and <c>Switch</c> return one of theirs (#1461, #1464, #8112);</item>
     /// <item><c>VarType</c> and the Is functions read the default member when there is one, and otherwise answer about
     /// the object, with no 438;</item>
     /// <item>the array that <c>LBound</c>, <c>UBound</c>, <c>Join</c> and <c>Filter</c> take first. An object there
@@ -174,6 +174,8 @@ public partial class VB6BuiltIns
             || string.Equals(name, "MIRR", StringComparison.OrdinalIgnoreCase)) return false;
         if (TakesTheArgumentItself.Contains(name) || (index == 0 && TakesAnArrayFirst.Contains(name))
             || (index >= 1 && TakesItsChoicesThemselves.Contains(name))
+            // Every second argument of Switch is one that it returns (measured, #8112).
+            || (index % 2 == 1 && string.Equals(name, "Switch", StringComparison.OrdinalIgnoreCase))
             || (index == 1 && string.Equals(name, "Join", StringComparison.OrdinalIgnoreCase))
             || string.Equals(name, "Filter", StringComparison.OrdinalIgnoreCase)
             // GetSetting reads its default only when it is the answer (measured, #1562).
@@ -202,6 +204,9 @@ public partial class VB6BuiltIns
     private static Vb6Value ArgumentAsUsed(string name, int index, Vb6Value arg)
     {
         if (!ReadsArgumentValue(name, index)) return arg;
+        // Switch converts its conditions itself, up to the first that holds: Switch(True, 1, o, 2) is 1 with o Nothing (measured, #8112).
+        if (string.Equals(name, "Switch", StringComparison.OrdinalIgnoreCase) && (arg.Value is Avalonia.Controls.Control || IsNothing(arg)))
+            return arg;
         if (ReadsADefaultMemberIfAny.Contains(name))
             return ObjectAsValue.DefaultMemberIfAny(arg);
         return ObjectAsValue.Scalar(arg, null);
@@ -273,7 +278,8 @@ public partial class VB6BuiltIns
         d["CurDir"] = (self, a, _) => new Vb6Value(self.Files.CurDir(Supplied(a, 0) ? (a[0].IsNull ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : AsStr(a[0])) : ""));
         d["FileLen"] = (self, a, _) => new Vb6Value((long)self.Files.FileLength(AsStr(a[0])));
         // Whole seconds, as Now is (measured, #783), and as the file time showed when a fraction was still cut off.
-        d["FileDateTime"] = (self, a, _) => new Vb6Value(VbDate.FromDateTime(WholeSeconds(self.Files.FileDateTime(AsStr(a[0])))));
+        d["FileDateTime"] = (self, a, _) => a[0].IsNull ? throw InvalidUseOfNull()
+            : new Vb6Value(VbDate.FromDateTime(WholeSeconds(self.Files.FileDateTime(AsStr(a[0])))));
         d["GetAttr"] = (self, a, _) => new Vb6Value((long)self.Files.GetAttributes(AsStr(a[0])));
         d["Dir"] = (self, a, _) => new Vb6Value(self.Files.Dir(Supplied(a, 0) ? (a[0].IsNull ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : AsStr(a[0])) : null, Supplied(a, 1) ? AsInt(a[1]) : 0));
         d["FileAttr"] = (self, a, _) =>

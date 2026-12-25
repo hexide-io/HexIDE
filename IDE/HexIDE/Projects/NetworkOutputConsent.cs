@@ -141,7 +141,10 @@ public sealed class NetworkOutputConsent
             return true;
         var prompt = use == NetworkOutputUse.Run ? "Str.Dialog.NetworkOutput.Run" : "Str.Dialog.NetworkOutput.Make";
         make?.AskingFolder(folder);
-        if (await windows.MessageBox(string.Format(strings.GetString(prompt), projectName, folder),
+        // Both are the project's own text, so they're cleaned: a character that reverses or hides text can't make the folder
+        // read as another one, and a line break can't start a line of its own.
+        if (await windows.MessageBox(string.Format(strings.GetString(prompt),
+                    CodeTrust.Shown(projectName, CodeTrust.MostOfAName), CodeTrust.ShownPath(folder)),
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault | MessageBoxLayout.SecurityPrompt) != MessageBoxResult.Yes)
             return false;

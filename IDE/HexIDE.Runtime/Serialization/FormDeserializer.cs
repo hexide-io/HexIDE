@@ -32,8 +32,11 @@ public class FormDeserializer
     internal static readonly PropertyClass<bool> SavedOuterPositionProperty =
         new("(SavedOuterPosition)", "The form file had a Left or Top line.", PropertyCategory.Internal);
 
-    internal static readonly PropertyClass<int?> RefusedStartUpPositionProperty =
-        new("(RefusedStartUpPosition)", "The saved startup position refused at load.", PropertyCategory.Internal);
+    private static string? WithoutComment(string? text) => text is null ? null
+        : text.StartsWith('"') ? text[..(text.LastIndexOf('"') + 1)] : text.Split('\'')[0].TrimEnd();
+
+    internal static readonly PropertyClass<string?> RefusedStartUpPositionProperty =
+        new("(RefusedStartUpPosition)", "The text of the saved startup position refused at load.", PropertyCategory.Internal);
 
     internal static readonly PropertyClass<IReadOnlyDictionary<string, string>?> UnreadableCompanionPropertiesProperty =
         new("(UnreadableCompanionProperties)", "Properties whose companion record could not be read.", PropertyCategory.Internal);
@@ -234,6 +237,12 @@ public class FormDeserializer
             (rootComponent, code) = vb.Deserialize(source);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
+            if (vb.UnclosedAtLine is { } unclosed)
+            {
+                Serilog.Log.Warning("A designer file isn't read: at line {Line} a Begin still has no End, or there's a git conflict mark", unclosed);
+                errorSink.LogError("Str.ProjectLoad.InvalidForm", "This is not a valid form file");
+                return null;
+            }
             // The parser no longer reports a raw Begin depth. It counted every Begin without knowing what
             // any of them were, which stopped being a usable gate signal once menu nesting became
             // reproducible — only the component walk below can tell menu nesting from container nesting.
@@ -993,7 +1002,7 @@ public class FormDeserializer
                             }
                             else
                                 InvalidValue();
-                            instance.SetProperty(RefusedStartUpPositionProperty, i);
+                            instance.SetProperty(RefusedStartUpPositionProperty, i.ToString(CultureInfo.InvariantCulture));
                             continue;
                         }
                         instance.SetUntypedProperty(propertyClass, Enum.ToObject(propertyClass.PropertyType, i));
@@ -1004,6 +1013,9 @@ public class FormDeserializer
                     else
                     {
                         InvalidValue();
+                        // #7645: 99.0 and 2.0 aren't whole numbers to VB6 either, which refuses the file.
+                        if (propertyClass == VBProperties.StartUpPositionProperty)
+                            instance.SetProperty(RefusedStartUpPositionProperty, WithoutComment(rawText));
                         continue;
                     }
                 }

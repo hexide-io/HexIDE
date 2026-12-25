@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "O ficheiro {0} pode estar danificado. A versão anterior está guardada em {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE não foi encontrado. Instale o VB6 na localização predefinida ou defina a variável de ambiente VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "A Compilação Falhou",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} incrementa o número de versão em cada compilação, pelo que o VB6 o compila a partir dos ficheiros guardados, sem estas alterações por guardar: {1}\n\nCompilar a partir dos ficheiros guardados?",
     "Str.Vb6Toolchain.ProjectNotSaved": "O projeto tem de ser guardado em disco antes de poder ser compilado com o VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "A compilação do VB6 falhou sem saída. Verifique se o ficheiro do projeto é válido.",
     "Str.Vb6Toolchain.CompilationTimedOut": "O HexIDE interrompeu a compilação VB6 após 180 segundos. O vb6.exe pode ter estado à espera de uma caixa de diálogo.",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "A criação de programas não é suportada neste sistema operativo. Use o HexIDE no Windows, macOS ou Linux.",
     "Str.MakeProject.RuntimeNotFound": "Para criar um programa, compile primeiro o ambiente de execução autónomo. Não foi encontrado em {0}: {1}. A secção «Making a program» do README explica como.",
     "Str.MakeProject.ProgramIsArchive": "Não é possível criar {0}: o projeto de um programa é guardado ao lado do programa num ficheiro com a extensão .dll, e o nome deste programa termina em .dll. Escolha um nome com outra extensão, como .exe.",
+    "Str.MakeProject.FilesApart": "Não é possível iniciar {0} porque {1} não está ao lado dele. Mantenha os dois ficheiros do programa juntos, com os nomes com que foram criados.",
     "Str.MakeProject.Failed": "O programa não foi criado. Ocorreu um erro:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Executor do HexIDE",
     "Str.PropDesc.ImageWidth": "A largura das imagens.",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Se a cor da máscara é usada.",
     "Str.PropDesc.Index": "Índice do elemento da matriz de controlos, ou vazio para um controlo simples.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland exigia Wayland nativo, mas não foi possível aceder a nenhum ecrã Wayland: {0}. Defina HEXIDE_PLATFORM como x11 ou auto, ou remova a variável.",
-    "Str.Standalone.DownloadedCodeRefused": "O código deste projeto veio de fora deste computador, por isso não é executado aqui: {0}. Para o executar mesmo assim, inicie o HexIDE.Standalone com --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "O código deste projeto veio de fora deste computador, por isso não é executado aqui: {0}. Para o executar mesmo assim, inicie o HexIDE.Standalone com --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

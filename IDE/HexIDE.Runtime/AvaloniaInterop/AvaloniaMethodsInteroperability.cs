@@ -31,7 +31,10 @@ public static class AvaloniaMethodsInteroperability
         }),
         ["Clear"] = new(0, 0, (c, _) =>
         {
-            ((ItemsControl)c).Items.Clear();
+            if (c is VBComboBox combo)
+                combo.ClearFromCode();
+            else
+                ((ItemsControl)c).Items.Clear();
             return Vb6Value.Nothing;
         }),
     };
@@ -41,7 +44,7 @@ public static class AvaloniaMethodsInteroperability
         ["Move"] = new(1, 4, (c, args) => c switch
         {
             Window form => MoveForm(form, args),
-            MdiChildFrame => throw MDIFormRunRefusal.For("Form.Move (MDI child)"),
+            MdiChildFrame child => MoveChild(child, args),
             _ => Move(c, args)
         }),
         ["ZOrder"] = new(0, 1, ZOrder),
@@ -63,9 +66,11 @@ public static class AvaloniaMethodsInteroperability
     {
         if (ResolveMethod(control, name) is { } method) return (method.Min, method.Max);
         if (ListMembers.IsList(control) && ListMembers.IsExtension(control, name)) return (1, 2);
+        // Both units have a default, though the type library doesn't say so (measured: one argument is enough).
+        if (control is VBPictureBox && RuntimeScale.IsConversion(name)) return (1, 3);
         if (VB6FormMembers.TryGet(name, out var member) && member.IsMethod
             && (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
-                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name) || RuntimeScale.IsConversion(name)
+                || control is VBPictureBox && (RuntimeDrawing.IsMethod(name)
                     || name.Equals("TextWidth", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("TextHeight", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase))))
@@ -112,18 +117,21 @@ public static class AvaloniaMethodsInteroperability
         {
             if (method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase))
                 throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-            if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
+        }
+        if (method.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && (c is VBFlatScrollBar || ControlRefresh.Takes(c)))
+        {
+            if (args.Count != 0)
             {
-                if (args.Count != 0)
-                {
-                    var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
-                    if (receiver is { } flatReceiver && !ExpressionExecutor.IsLateBoundMemberRead(flatReceiver))
-                        throw new VBCompileErrorException(error.Description);
-                    throw new VBRunTimeException(error);
-                }
-                c.InvalidateVisual();
-                return Vb6Value.Nothing;
+                var error = VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment;
+                if (receiver is { } typedReceiver && !ExpressionExecutor.IsLateBoundMemberRead(typedReceiver))
+                    throw new VBCompileErrorException(error.Description);
+                throw new VBRunTimeException(error);
             }
+            if (c is VBFlatScrollBar)
+                c.InvalidateVisual();
+            else
+                ControlRefresh.Refresh(c);
+            return Vb6Value.Nothing;
         }
         if (c is VBDTPicker && (method.Equals("OLEDrag", StringComparison.OrdinalIgnoreCase)
                                 || method.Equals("AboutBox", StringComparison.OrdinalIgnoreCase)))
@@ -211,8 +219,7 @@ public static class AvaloniaMethodsInteroperability
     /// <item>on a disabled or invisible control it is 5, and nothing changes;</item>
     /// <item>otherwise the control has the focus at once, and its form is activated if another one had it. The old
     /// control's LostFocus and the new one's GotFocus come after the handler that called SetFocus has returned, as
-    /// messages Windows posts;</item>
-    /// <item>after Me.Show in Form_Load, the focus events run inside Load instead (#2436, measured);</item>
+    /// messages Windows posts, or after Form_Load where Load called Me.Show first (#8066);</item>
     /// <item>it raises no Validate, and on the control that already has the focus it raises nothing.</item>
     /// </list>
     /// A control that can't take the focus, such as a Label, has no SetFocus in VB6. Parsed Label calls get the
@@ -228,7 +235,7 @@ public static class AvaloniaMethodsInteroperability
         view.ActivateForm();
         if (form is null || form is MdiChildFrame { IsActive: true })
         {
-            using var posting = view.Context.Loading ? null : view.Context.Events.Posting();
+            using var posting = view.Context.Events.Posting();
             if (form is MdiChildFrame child)
                 child.RestoreControlFocus();
             else
@@ -243,7 +250,9 @@ public static class AvaloniaMethodsInteroperability
     /// <summary>
     /// A control's Move (#1071): Left, then Top, Width and Height where they are given, each as its property takes it, in
     /// the container's ScaleMode. Measured: <c>Move 100</c> sets Left alone and <c>Move 200, 300</c> Left and Top, 450.5
-    /// reads 450, and a negative width is 5 with nothing moved, Left included. So the check comes before any is set.
+    /// reads 450, and a negative width is 5 with nothing moved, Left included. A text that isn't a number and an Error value are
+    /// 13, and a value past a Long in twips is 6, wherever they stand and with nothing moved (#7827). Null is 94 as Left, by the
+    /// control's own name, and 13 as any other. So every argument is checked before any is set.
     /// </summary>
     private static Vb6Value Move(Control c, IReadOnlyList<Vb6Value> args)
     {
@@ -259,9 +268,14 @@ public static class AvaloniaMethodsInteroperability
         // Other controls' omitted arguments, and Move with none at all, retain their unmeasured refusal.
         if (args.Count is 0 or > 4 || args.Any(a => a.IsMissing))
             throw new NotImplementedException($"The Move method with {args.Count} arguments, or with one omitted, is not implemented");
-        for (var i = 2; i < args.Count; i++)
-            if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is double size && size < 0)
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (i > 0 && args[i].IsNull || AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double value)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            if (i >= 2 && value < 0)
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+            ControlPositions.ToPixels(c, MoveOrder[i], value);
+        }
         // #7168: an aligned PictureBox on an ordinary form takes only the thickness supplied to Move.
         // For the right box that is Width, inferred from the measured Move on the left box.
         var thickness = c is VBPictureBox picture
@@ -280,6 +294,7 @@ public static class AvaloniaMethodsInteroperability
             if (!AvaloniaInteroperability.TrySetFromMove(c, property, args[i]))
                 throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(c) ?? c.GetType().Name}");
         }
+        ControlPositions.EnforceMinimumAfterMove(c);
         return Vb6Value.Nothing;
     }
 
@@ -298,23 +313,16 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value MoveForm(Window form, IReadOnlyList<Vb6Value> args)
     {
-        if (args.Count == 0 || args[0].IsMissing)
-            throw new VBCompileErrorException("Argument not optional");
-        if (args.Count > 4)
-            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
-        if (args.Any(a => a.IsMissing))
-            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+        CheckFormMoveArguments(args);
         // #4793, docs/vb6-fidelity-oracle/a-forms-move.md: 384 only while shown; a never-shown form still moves.
         if (form.IsVisible && form.WindowState != WindowState.Normal)
-            throw new VBRunTimeException(new VBStandardError(384, "A form can't be moved or sized while minimized or maximized"));
+            throw new VBRunTimeException(VBStandardError.FormCantBeMovedOrSized);
         if (args.Count >= 3)
             FormRoot.View(form)?.Context.MdiLayout?.RefuseRightBoxChange(form, "Move");
         for (var i = 0; i < args.Count; i++)
         {
-            if (AvaloniaInteroperability.ConvertForAssignment(MoveOrder[i], args[i]) is not double twips)
-                throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            if (i >= 2 && twips < 0)
-                throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+            var twips = FormMoveTwips(i, args[i]);
+            CheckFormMoveSize(i, twips);
             ControlPositions.ToPixels(form, MoveOrder[i], twips);   // 6 past a Long, before anything moves
         }
         using ((form as IRuntimeFormView)?.ResizeOnce())
@@ -324,6 +332,49 @@ public static class AvaloniaMethodsInteroperability
                     throw new NotImplementedException($"The Move method is not implemented for {VBProps.GetName(form) ?? form.GetType().Name}");
         }
         return Vb6Value.Nothing;
+    }
+
+    private static Vb6Value MoveChild(MdiChildFrame child, IReadOnlyList<Vb6Value> args)
+    {
+        CheckFormMoveArguments(args);
+        var minimized = child.State == WindowState.Minimized;
+        Span<double> twips = stackalloc double[4];
+        for (var i = 0; i < args.Count; i++)
+        {
+            // An optional Null is a type mismatch, where Left's is 94. Coercion precedes a minimized child's 384, but the negative-size and
+            // Long range checks follow it (each measured, #7839).
+            if (i > 0 && args[i].IsNull)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            twips[i] = FormMoveTwips(i, args[i]);
+            if (!minimized)
+            {
+                CheckFormMoveSize(i, twips[i]);
+                twips[i] = ControlPositions.RoundTwips(twips[i]);
+            }
+        }
+        child.SetGeometry(twips[0], args.Count > 1 ? twips[1] : null,
+            args.Count > 2 ? twips[2] : null, args.Count > 3 ? twips[3] : null);
+        return Vb6Value.Nothing;
+    }
+
+    private static void CheckFormMoveArguments(IReadOnlyList<Vb6Value> args)
+    {
+        if (args.Count == 0 || args[0].IsMissing)
+            throw new VBCompileErrorException("Argument not optional");
+        if (args.Count > 4)
+            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+        if (args.Any(a => a.IsMissing))
+            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+    }
+
+    private static double FormMoveTwips(int index, Vb6Value value) =>
+        AvaloniaInteroperability.ConvertForAssignment(MoveOrder[index], value) is double twips
+            ? twips : throw new VBRunTimeException(VBStandardError.TypeMismatch);
+
+    private static void CheckFormMoveSize(int index, double twips)
+    {
+        if (index >= 2 && twips < 0)
+            throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
     }
 
     /// <summary>
@@ -398,6 +449,14 @@ public static class AvaloniaMethodsInteroperability
             var owner = args.Count > 1 && !args[1].IsMissing ? args[1].Value as VbObject : callingForm;
             await program.ShowModal(view, owner is { FormLoaded: true, FormWindow: IRuntimeFormView { NativeWindow: { IsVisible: true } window } }
                 ? window : null);
+            return Vb6Value.Nothing;
+        }
+        // Early-bound, late-bound and as a statement alike. A Validate that cancels is 380 (measured, #7947).
+        if (FormRoot.View(c) is { } validated && args.Count == 0
+            && method.Equals("ValidateControls", StringComparison.OrdinalIgnoreCase))
+        {
+            if (await FocusMoves.Refuses(validated.Context))
+                throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             return Vb6Value.Nothing;
         }
         return Call(c, method, args, receiver);

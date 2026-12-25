@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} は破損している可能性があります。以前のバージョンは {1} として保存されています。",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE が見つかりませんでした。VB6 を既定の場所にインストールするか、VB6_EXE 環境変数を設定してください。",
     "Str.Vb6Toolchain.BuildFailedTitle": "ビルドに失敗しました",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} はビルドのたびにバージョン番号を増やすため、VB6 は保存済みのファイルからビルドします。次の未保存の変更は含まれません: {1}\n\n保存済みのファイルからビルドしますか?",
     "Str.Vb6Toolchain.ProjectNotSaved": "VB6 でコンパイルする前に、プロジェクトをディスクに保存する必要があります。",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "VB6 のコンパイルが出力なしで失敗しました。プロジェクトファイルが有効であることを確認してください。",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE は 180 秒後に VB6 のビルドを停止しました。vb6.exe がダイアログを待っていた可能性があります。",
@@ -141,6 +142,7 @@
     "Str.MakeProject.UnsupportedPlatform": "このオペレーティングシステムではプログラムの作成はサポートされていません。Windows、macOS、Linux のいずれかで HexIDE を使用してください。",
     "Str.MakeProject.RuntimeNotFound": "プログラムを作成するには、まずスタンドアロンランタイムをビルドしてください。{0} に次のファイルがありません: {1}。手順は README の「Making a program」を参照してください。",
     "Str.MakeProject.ProgramIsArchive": "{0} を作成できません。プログラムのプロジェクトは同じフォルダーに拡張子 .dll で保存されますが、このプログラムの名前も .dll で終わっています。.exe など、別の拡張子を持つ名前を選んでください。",
+    "Str.MakeProject.FilesApart": "{1} が同じフォルダーにないため、{0} を起動できません。プログラムの 2 つのファイルは、作成されたときの名前のまま、同じフォルダーに置いてください。",
     "Str.MakeProject.Failed": "プログラムは作成されませんでした。エラーが発生しました:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "HexIDE ランナー",
     "Str.PropDesc.ImageWidth": "画像の幅。",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "マスク色を使用するかどうか。",
     "Str.PropDesc.Index": "コントロール配列要素のインデックス。単独のコントロールは空欄です。",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland によりネイティブ Wayland が要求されましたが、Wayland ディスプレイに接続できませんでした: {0}。 HEXIDE_PLATFORM を x11 または auto に設定するか、設定を解除してください。",
-    "Str.Standalone.DownloadedCodeRefused": "このプロジェクトのコードはこのコンピューターの外部から来たものなので、ここでは実行されません: {0}。それでも実行するには、HexIDE.Standalone を --allow-downloaded 付きで起動してください。"
+    "Str.Standalone.DownloadedCodeRefused": "このプロジェクトのコードはこのコンピューターの外部から来たものなので、ここでは実行されません: {0}。それでも実行するには、HexIDE.Standalone を --allow-downloaded 付きで起動してください。",
+    "Str.Look.Retro": "レトロ"
   }
 }

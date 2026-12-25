@@ -297,6 +297,21 @@ public class MouseEventTests
         run.Printed.Should().Equal("Text1 MouseDown 1 0 150 75", "Text1 MouseUp 1 0 150 75", "Text1 Click");
     }
 
+    // Measured with GetClientRect: a flat box's client area starts at its corner, and so does one's with no border (#974, #8067).
+    [AvaloniaTheory]
+    [InlineData("      Appearance      =   0  'Flat\r\n")]
+    [InlineData("      Appearance      =   0  'Flat\r\n      BorderStyle     =   0  'None\r\n")]
+    [InlineData("      BorderStyle     =   0  'None\r\n")]
+    public void A_flat_or_borderless_TextBox_counts_from_its_corner(string saved)
+    {
+        using var run = Start(Form(Twips, Ctl("TextBox", "Text1", 240, 240, 1215, 495, saved)), Handlers("Text1"));
+
+        run.Click(run.At("Text1", 10, 5));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("Text1 MouseDown 1 0 150 75", "Text1 MouseUp 1 0 150 75", "Text1 Click");
+    }
+
     [AvaloniaFact]
     public void A_Label_and_a_control_array_element_take_the_mouse_and_the_Index_comes_first()
     {
@@ -620,6 +635,25 @@ public class MouseEventTests
     {
         var last = ((ListBox)run.Named("List1")).ContainerFromIndex(2)!;
         return last.TranslatePoint(new Point(last.Bounds.Width / 2, last.Bounds.Height + 12), run.Window)!.Value;
+    }
+
+    // Measured with a real mouse, 300 and 150 twips from the control's corner (#8228): each list counts from inside its own edge.
+    [AvaloniaTheory]
+    [InlineData("ListBox", 0, "285 135")]
+    [InlineData("ListBox", 1, "270 120")]
+    [InlineData("DirListBox", 0, "285 135")]
+    [InlineData("DirListBox", 1, "270 120")]
+    [InlineData("FileListBox", 0, "285 135")]
+    [InlineData("FileListBox", 1, "255 105")]
+    public void X_and_Y_on_a_list_count_from_inside_its_edge(string kind, int appearance, string at)
+    {
+        using var run = Start(Form(Twips, Ctl(kind, "C1", 120, 120, 2400, 1800, $"      Appearance      =   {appearance}\r\n")), Handlers("C1", click: false));
+
+        run.Window.MouseMove(run.At("C1", 20, 10));
+        run.Click(run.At("C1", 20, 10));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Take(3).Should().Equal($"C1 MouseMove 0 0 {at}", $"C1 MouseDown 1 0 {at}", $"C1 MouseUp 1 0 {at}");
     }
 
     [AvaloniaFact]

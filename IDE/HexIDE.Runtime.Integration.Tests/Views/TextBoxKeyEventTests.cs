@@ -98,6 +98,39 @@ public class TextBoxKeyEventTests
         root.Calls.Should().Equal(("Text1_KeyDown", code, shift), ("Text1_KeyUp", code, shift));
     }
 
+    // docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md, "The whole keyboard on a TextBox".
+    public static IEnumerable<object?[]> KeyboardSweepPunctuation()
+    {
+        (Key Key, int Code, char Plain, char Shifted, int CtrlAscii)[] keys =
+        [
+            (Key.OemSemicolon, 186, ';', ':', 0), (Key.OemPlus, 187, '=', '+', 0),
+            (Key.OemComma, 188, ',', '<', 0), (Key.OemMinus, 189, '-', '_', 0),
+            (Key.OemPeriod, 190, '.', '>', 0), (Key.OemQuestion, 191, '/', '?', 0),
+            (Key.OemTilde, 192, '\'', '@', 0), (Key.OemOpenBrackets, 219, '[', '{', 27),
+            (Key.OemPipe, 220, '\\', '|', 28), (Key.OemCloseBrackets, 221, ']', '}', 29),
+            (Key.OemQuotes, 222, '#', '~', 28), (Key.Oem8, 223, '`', '¬', 0),
+        ];
+        foreach (var (key, code, plain, shifted, ctrlAscii) in keys)
+            foreach (var preview in new[] { false, true })
+            {
+                yield return [preview, key, KeyModifiers.None, code, plain.ToString(), 0, 0];
+                yield return [preview, key, KeyModifiers.Shift, code, shifted.ToString(), 0, 1];
+                yield return [preview, key, KeyModifiers.Control, code, null, ctrlAscii, 2];
+                yield return [preview, key, KeyModifiers.Alt, code, null, 0, 4];
+            }
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(KeyboardSweepPunctuation))]
+    public void Keyboard_sweep_delivers_punctuation_codes(bool preview, Key key, KeyModifiers modifiers,
+        int code, string? typed, int ctrlAscii, int shift)
+    {
+        // ¬ is 172 in the ANSI code page too (#7939).
+        var ascii = typed is null ? ctrlAscii : typed[0];
+        TextBoxKeyPressTests.Run(preview, key, modifiers, typed, typed ?? "",
+            TextBoxKeyPressTests.KeyTrace(preview, code, shift, ascii, change: typed is not null));
+    }
+
     [AvaloniaFact]
     public void Array_event_keeps_Index_before_KeyCode_and_Shift()
     {

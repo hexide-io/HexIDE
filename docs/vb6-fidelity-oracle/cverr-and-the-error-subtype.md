@@ -148,3 +148,10 @@ hold it? (hexide-docs, on the Win10 guest. The IDE and both builds agreed.)
 - `StrComp("a", "A", CVErr(1))`, `InStr(1, "aA", "A", CVErr(1))` and `Filter(Array("a"), "A", True, CVErr(1))`
 - `Error(CVErr(5))` and `Error$(CVErr(5))`
 - `Format(CVErr(5))`, `Format(1, CVErr(5))`, `Chr$(CVErr(65))` and `String$(2, CVErr(65))`
+
+### An Error value put into a control's property (2026-12-23, #7827, `/make`, native and p-code, SP6)
+
+`e` is a Variant holding `CVErr(5)`, and `o` an `Object` holding a Label (hexide-docs, on the Win10 guest). Each property keeps what it had.
+
+- **13,** for a number, a String, a Boolean, a colour or a font alike: `Text1.Left`, `Text1.Top`, `Text1.Width`, `Text1.Height`, `Label1.Left`, `Label1.Top`, `Label1.Width`, `Label1.Height`, `Picture1.Left`, `Picture1.Top`, `Picture1.Width`, `Picture1.Height`, `Timer1.Interval`, `o.Left`, `o.Width`, `o.Caption`, `o.Visible`, `o.Enabled`, `o.BackColor`, `o.FontSize`, `Me.Left`, `Me.Width`, `Me.Caption`, `Text1.Text`, `Label1.Caption`, `Label1.Visible`, `Text1.Enabled`, `Label1.BackColor`, `Text1.MaxLength`, `Label1.FontSize`, `Label1.FontBold`, `HScroll1.Value`, `Text1.Tag`, `Text1.SelStart`, `Picture1.ScaleMode`, `Picture1.CurrentX`, `Label1.Font`, `Me.Font`, `o.MouseIcon`, `o.Font`, `Label1.MousePointer`, `Label1.ToolTipText`, `Text1.TabIndex`, `Text1.TabStop`, `Label1.FontName`, `Label1.Alignment`, `Text1.HelpContextID`, `Me.WindowState`, `Me.ScaleLeft`, `Text1.Container`, `Label1`, `Text1`. So is `CallByName Text1, "Left", VbLet, e`.
+- **424 "Object required",** for a picture's property by name: `Picture1.Picture`, `Me.Picture`, `Me.Icon`, `Text1.MouseIcon`, `Label1.DragIcon`. Through an `Object`, `o.MouseIcon` is 13.

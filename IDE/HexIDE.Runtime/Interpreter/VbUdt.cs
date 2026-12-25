@@ -5,7 +5,7 @@ using Antlr4.Runtime;
 namespace HexIDE.Runtime.Interpreter;
 
 /// <summary>One field of a user-defined <c>Type</c>. A scalar field carries a <see cref="Vb6Value.ValueType"/>;
-/// a nested-UDT field carries the referenced type's name (resolved against the program's type table at
+/// a nested-UDT field carries the referenced type's name (resolved from the declaring module at
 /// instantiation). Array fields carry their bounds and String fields their declared width.</summary>
 public sealed record UdtField(string Name, Vb6Value.ValueType? ScalarType, string? UdtTypeName, string? AutoNewClass = null,
     bool IsArray = false, IReadOnlyList<(int, int)>? Bounds = null, VB6Parser.FieldLengthContext? FixedLength = null)
@@ -27,6 +27,7 @@ public sealed class UdtTypeDef
 {
     public string Name { get; }
     public IReadOnlyList<UdtField> Fields { get; }
+    internal ModuleInfo DeclaringModule { get; set; } = null!;
 
     /// <summary>Declared <c>Private</c>, so invisible outside its declaring module — even when qualified.</summary>
     public bool IsPrivate { get; }
@@ -98,6 +99,8 @@ public sealed class VbUdt
             throw new AutoInstanceNeeded(this, field, autoNew);
         value = typedFields.ContainsKey(field) ? value.AsFixedType()
             : variantFields.Contains(field) ? value.AsVariant()
+            // An array field is still its declared array after `R.D = v`, whatever the Variant held (measured, #8045).
+            : value is { HeldAsVariant: true, Type.IsArray: true } ? value.AsVariantSubtype()
             : value;
         if (objectFields.TryGetValue(field, out var declaredClass))
         {
@@ -106,7 +109,12 @@ public sealed class VbUdt
                 value = value.ViewedFromSlot(declaredClass);
             else
             {
-                if ((BuiltinObjectFields?.Contains(field) != true || ControlObjectType.IsIntrinsic(declaredClass))
+                // The three built-in classes of #3924 that aren't a control's: Form reads late, and a font or picture has its own types.
+                var otherBuiltin = BuiltinObjectFields?.Contains(field) == true
+                    && (declaredClass.Equals("Form", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdFont", StringComparison.OrdinalIgnoreCase)
+                        || declaredClass.Equals("StdPicture", StringComparison.OrdinalIgnoreCase));
+                if (!otherBuiltin
                     && !declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase)
                     && !ExpressionExecutor.IsCollectionType(declaredClass))
                     value = value.AsVariantSubtype();
@@ -129,7 +137,10 @@ public sealed class VbUdt
     /// </summary>
     public bool TrySet(string field, Vb6Value value, ParserRuleContext? ctx = null)
     {
-        if (!fields.ContainsKey(field)) return false;
+        if (!fields.TryGetValue(field, out var held)) return false;
+        // A Variant field holding an array one of whose elements a call holds: 10, as for a variable (measured, #8197).
+        if (held.Value is VBArray { ByRefLockCount: > 0 } && IsVariantField(field))
+            throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
         if (typedFields.TryGetValue(field, out var declared))
             value = VbNumeric.CoerceOnStore(value, declared, ctx);
         if (FixedStringWidthOf(field) is { } width)
@@ -139,6 +150,10 @@ public sealed class VbUdt
         fields[field] = value;
         return true;
     }
+
+    /// <summary>Whether a Variant field holds an array that a running call has an element of, which keeps the record as it is.</summary>
+    internal bool HoldsLockedVariantArray =>
+        variantFields.Any(name => fields[name].Value is VBArray { ByRefLockCount: > 0 });
 
     /// <summary>Whether the Type has a field of this name.</summary>
     public bool Has(string field) => fields.ContainsKey(field);

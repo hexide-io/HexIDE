@@ -5,6 +5,7 @@
 using System.Text.Json;
 using EmmyLua.LanguageServer.Framework.Protocol.JsonRpc;
 using EmmyLua.LanguageServer.Framework.Server;
+using EmmyLua.LanguageServer.Framework.Server.Scheduler;
 using Serilog;
 
 namespace HexIDE.VbLspServer;
@@ -29,7 +30,8 @@ public static class LspServerHost
 
         // Keep didChange-before-next-request ordering (especially format-on-save), except completion,
         // which can answer from the last published declaration snapshot during a parse (#2434).
-        ls.SetScheduler(new TimingScheduler());
+        var scheduler = new TimingScheduler();
+        ls.SetScheduler(scheduler);
 
         // The server's own trace channel. Off until a client asks for it, at which point it carries what
         // only this process knows about an analysis — never a restatement of the frames the client sent.
@@ -78,7 +80,7 @@ public static class LspServerHost
         {
             var p = m.Params!.RootElement;
             if (TryReadDoc(p, out var uri, out var text) && text is not null)
-                await PublishAsync(ls, store, trace, uri, text);
+                await PublishAsync(ls, scheduler, store, trace, uri, text);
         });
 
         ls.AddNotificationHandler("textDocument/didChange", async (NotificationMessage m, CancellationToken _) =>
@@ -90,7 +92,7 @@ public static class LspServerHost
             switch (ReadContentChange(p, out var text))
             {
                 case ContentChange.Full when text is not null:
-                    await PublishAsync(ls, store, trace, uri, text);
+                    await PublishAsync(ls, scheduler, store, trace, uri, text);
                     break;
 
                 case ContentChange.Ranged:
@@ -156,19 +158,39 @@ public static class LspServerHost
     /// ordering it had before tracing existed. <c>trace.IsEnabled</c> is read before the analysis, not
     /// after: with tracing off no analysis report is allocated or sent. Debug timings are independent.
     /// </remarks>
-    private static async Task PublishAsync(
-        LanguageServer ls, DocumentStore store, TraceReporter trace, string uri, string text)
+    private static async Task PublishAsync(LanguageServer ls, IScheduler scheduler, DocumentStore store,
+        TraceReporter trace, string uri, string text)
     {
         using var uriContext = Serilog.Context.LogContext.PushProperty("Uri", uri);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var update = await store.UpdateDocumentAsync(uri, text, trace.IsEnabled);
         Log.Debug("Diagnostics {Uri} elapsed {ElapsedMs} ms", uri,
             System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        await PublishAsync(ls, scheduler, store, trace, uri, update);
+    }
+
+    private static async Task PublishAsync(LanguageServer ls, IScheduler scheduler, DocumentStore store,
+        TraceReporter trace, string uri, DocumentUpdate update)
+    {
         await ls.SendNotification(new NotificationMessage("textDocument/publishDiagnostics",
             LspRequestHandlers.BuildPublishParams(uri, update.Diagnostics)));
         if (update.Analysis is { } analysis)
             await trace.ReportAnalysisAsync(uri, analysis);
+        if (update.Unfinished is not { } unfinished)
+            return;
+
+        // The parse ends on a thread of its own, and the store is written only from the scheduler's. So queue the rest
+        // of the work behind whatever has arrived by then; the store drops it if the document has changed (#8304).
+        _ = unfinished.Finished.ContinueWith(_ => scheduler.Schedule(async _ =>
+        {
+            if (await store.FinishDocumentAsync(uri, unfinished, trace.IsEnabled) is { } late)
+                await PublishAsync(ls, scheduler, store, trace, uri, late);
+        }, new NotificationMessage(FinishAnalysis, null)), CancellationToken.None, TaskContinuationOptions.None,
+            TaskScheduler.Default);
     }
+
+    /// <summary>What the log calls the server's own work of finishing an analysis. It never goes on the wire.</summary>
+    private const string FinishAnalysis = "finish analysis";
 
     private static string? ReadUri(JsonElement p) =>
         p.TryGetProperty("textDocument", out var td) && td.TryGetProperty("uri", out var u)

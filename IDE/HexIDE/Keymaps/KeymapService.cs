@@ -28,6 +28,7 @@ public sealed class KeymapService : IKeymapService
     private readonly Dictionary<string, IReadOnlyList<KeyGesture>> _defaults;
     private readonly Dictionary<string, IReadOnlyList<KeyGesture>> _defaultKeymap;
     private readonly string _overridesPath;
+    internal string OverridesPath => _overridesPath;
     private readonly bool _isWindows;
     private Dictionary<string, IReadOnlyList<KeyGesture>>? _activeBaseline;
     private IReadOnlyList<RetiredBinding> _baselineRetired = [];

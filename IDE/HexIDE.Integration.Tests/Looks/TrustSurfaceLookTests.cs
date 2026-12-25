@@ -278,6 +278,42 @@ public sealed partial class TrustSurfaceLookTests : IDisposable
         finally { window.Close(); }
     }
 
+    // The look HexIDE ships draws the whole menu that holds it, by templates of its own.
+    [AvaloniaFact]
+    public async Task Stop_Automation_is_shown_whole_under_the_shipped_look()
+    {
+        // Its text is the language's.
+        new HexIDE.Localization.LocalizationService().Apply("en");
+        await using var owned = new RealComposition();
+        var vm = owned.Composition.Root;
+        var launch = Launch();
+        vm.UseAutomationLaunch(launch);
+        launch.Start(Session(), AutomationRoute.CommandLine).Should().NotBeNull();
+        using var renderer = new MenuRenderer(vm);
+        var (tools, stop) = (renderer.NamedItems["ToolsMenuItem"], renderer.NamedItems["StopAutomationMenuItem"]);
+        var window = LoudLook.Show(renderer.Menu, look: RetroLookTests.Look());
+        try
+        {
+            tools.Open();
+            LoudLook.Settle(window);
+
+            stop.IsEffectivelyVisible.Should().BeTrue();
+            // In its core template, which the look renames the parts of, and with all of its text.
+            var parts = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(stop).OfType<Control>().ToList();
+            parts.Should().Contain(part => part.Name == "root");
+            var text = parts.OfType<TextBlock>().First(part => !string.IsNullOrWhiteSpace(part.Text));
+            text.IsEffectivelyVisible.Should().BeTrue();
+            text.Bounds.Width.Should().BeGreaterThanOrEqualTo(Math.Floor(text.DesiredSize.Width)).And.BePositive();
+            foreach (var around in Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(stop).OfType<Control>())
+            {
+                around.Opacity.Should().Be(1, "{0} holds it", around);
+                if (around.ClipToBounds)
+                    new Rect(around.Bounds.Size).Contains(new Rect(stop.TranslatePoint(default, around)!.Value, stop.Bounds.Size)).Should().BeTrue("{0} clips it", around);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task Stop_Automation_in_the_Tools_menu_keeps_the_core_look_and_the_menus_around_it_take_the_looks()
     {

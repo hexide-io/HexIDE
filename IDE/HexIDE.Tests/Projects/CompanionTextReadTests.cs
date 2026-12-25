@@ -124,10 +124,9 @@ public sealed class CompanionTextReadTests : IDisposable
         part.ReadByteForByte.Should().BeFalse();
     }
 
-    // A reload whose designer the reader refuses keeps the half an earlier read decoded, so the new read vouches for
-    // nothing that half holds (#6953).
+    // A reload whose designer the reader refuses takes nothing (#8558), so what the earlier read vouched for still stands (#6953).
     [Fact]
-    public async Task A_designer_reload_the_reader_refuses_leaves_the_read_outcome_unknown()
+    public async Task A_designer_reload_the_reader_refuses_leaves_the_member_and_its_read_outcome_alone()
     {
         WriteDesigner(ControlFile, ControlCompanion, Source("UserControl", "Control1", Citation(ControlCompanion)), Japanese);
         var (service, project) = await Open("UserControl=Control1.ctl\r\n");
@@ -136,11 +135,14 @@ public sealed class CompanionTextReadTests : IDisposable
         module.ReadByteForByte.Should().BeFalse();
         WriteDesigner(ControlFile, ControlCompanion, Source("Label", "Control1", "\"Replaced\""), new Vb6TextEncoding(1252));
 
-        (await service.ReloadModuleFromDisk(module)).Should().BeTrue();
+        var (code, encoding) = (module.Code, module.TextEncoding);
+
+        (await service.ReloadModuleFromDisk(module)).Should().BeFalse();
 
         module.FormPart.Should().BeSameAs(part);
         Label(part).GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(Caption, "the reader refused the new designer");
-        module.ReadByteForByte.Should().BeNull();
+        module.ReadByteForByte.Should().BeFalse();
+        (module.Code, module.TextEncoding).Should().Be((code, encoding));
     }
 
     [Theory]
@@ -338,7 +340,7 @@ public sealed class CompanionTextReadTests : IDisposable
         var backup = new UnsavedProject("Scratch", null, null, Japanese, new UnsavedFile("Scratch.vbp", projectText),
             [FormBackup(source, readByteForByte) with { Path = formPath }], renderedAt);
 
-        var restored = await service.RestoreUnsavedProject(backup);
+        var restored = await service.RestoreUnsavedProject(backup, []);
 
         var form = restored!.Forms.Single();
         CheckRestoredCaption(form, readByteForByte);

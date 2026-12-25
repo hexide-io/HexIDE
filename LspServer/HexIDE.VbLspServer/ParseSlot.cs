@@ -6,8 +6,15 @@ namespace HexIDE.VbLspServer;
 internal sealed class ParseSlot
 {
     private Task? lastTask;
+    private Task? abandoned;
 
     public Task? LastTask => Volatile.Read(ref lastTask);
+
+    /// <summary>Keeps a parse that outran its budget, for the revision it was started for (#8304).</summary>
+    public void Abandon(Task parse) => Volatile.Write(ref abandoned, parse);
+
+    /// <summary>The parse the last analysis abandoned, or null when it never started one. Handed over once.</summary>
+    public Task? TakeAbandoned() => Interlocked.Exchange(ref abandoned, null);
 
     public void Track(Task task)
     {

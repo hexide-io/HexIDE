@@ -198,3 +198,23 @@ HexIDE does not is refused as not implemented, rather than made a variable. A re
 error. A property called with arguments is VBA's only for `Left` with its two, and otherwise refused, never a project
 procedure: refused as not implemented, because the error VB6 gives depends on whether the property's type takes an index.
 
+## A form that goes while its variable holds one of its own controls (2026-12-24, #8378, `/make`, native and p-code, SP6)
+
+**The question.** A form's module-level variable holds a control of that form, and is never set to Nothing. What happens as the form unloads,
+and when the last reference to it goes?
+
+**The probe.** Three forms, each with `Set c = ...` in its `Form_Load`, and each logging its Initialize, Load, Unload and Terminate. For each form,
+`Sub Main` runs `Load`, `Unload`, `Load`, `Unload` and `Set frmX = Nothing`, and then the same with `New`. Native and p-code agreed on every line.
+
+| The variable | `Load`, `Unload` | `Load` again | `Unload`, `Set frmX = Nothing` | `New`, `Load`, `Unload` | `Set f = Nothing` |
+|---|---|---|---|---|---|
+| `Private WithEvents c As CommandButton`, holding `Controls.Add("VB.CommandButton", "c1")` | Initialize, Load, Unload | Load | Unload, **Terminate** | Initialize, Load, Unload | **Terminate** |
+| `Private WithEvents c As TextBox`, holding the form's own `Text1` | Initialize, Load, Unload | Load | Unload | Initialize, Load, Unload | nothing |
+| `Private c As TextBox`, holding `Text1` | Initialize, Load, Unload | Load | Unload | Initialize, Load, Unload | nothing |
+
+No row raises an error, and `Forms.Count` is 0 after each.
+
+A form that holds a control drawn on it never terminates, and the likely reason is that the two keep each other alive. One that holds a control made with `Controls.Add` does
+terminate, probably since `Unload` has removed that control. `WithEvents` makes no difference.
+
+HexIDE raises `Form_Terminate` in all three.

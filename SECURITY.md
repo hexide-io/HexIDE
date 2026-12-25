@@ -40,5 +40,5 @@ A few parts of HexIDE are worth calling out for reviewers:
 The core IDE collects no telemetry and does not transmit your projects anywhere you have not configured.
 At startup it fetches the signed add-in revocation list from `https://hexide.io/revocations.json` only when
 an enabled package is not key-pinned first-party. `RevocationListUrl` overrides that address; an empty value
-disables fetching. A language server you configure may also connect over the network. Optional add-ins (for example, an AI chat assistant) may
+disables fetching. A language server you configure may also connect over the network. Optional add-ins (for example, [AI Chat](docs/ai-chat.md)) may
 contact external services **that you configure**; consult each add-in's documentation.

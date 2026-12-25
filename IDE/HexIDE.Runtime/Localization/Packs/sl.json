@@ -109,6 +109,7 @@
     "Str.Vb6Toolchain.PreviousOutputKept": "{0} je morda poškodovan. Prejšnja različica je shranjena kot {1}.",
     "Str.Vb6Toolchain.Vb6NotFound": "VB6.EXE ni bil najden. Namestite VB6 na privzeto mesto ali nastavite okoljsko spremenljivko VB6_EXE.",
     "Str.Vb6Toolchain.BuildFailedTitle": "Gradnja ni uspela",
+    "Str.Vb6Toolchain.AutoIncrementBuildsSaved": "{0} pri vsaki gradnji poveča številko različice, zato ga VB6 zgradi iz shranjenih datotek, brez teh neshranjenih sprememb: {1}\n\nŽelite graditi iz shranjenih datotek?",
     "Str.Vb6Toolchain.ProjectNotSaved": "Projekt mora biti shranjen na disk, preden ga je mogoče prevesti z VB6.",
     "Str.Vb6Toolchain.CompilationFailedNoOutput": "Prevajanje z VB6 ni uspelo in ni vrnilo izhoda. Preverite veljavnost projektne datoteke.",
     "Str.Vb6Toolchain.CompilationTimedOut": "HexIDE je ustavil prevajanje VB6 po 180 sekundah. vb6.exe je morda čakal na pogovorno okno.",
@@ -125,6 +126,7 @@
     "Str.MakeProject.UnsupportedPlatform": "Gradnja programa v tem operacijskem sistemu ni podprta. Uporabite HexIDE v Windows, macOS ali Linux.",
     "Str.MakeProject.RuntimeNotFound": "Za gradnjo programa najprej zgradite samostojno izvajalno okolje. HexIDE je iskal v {0} in ni našel {1}. Razdelek »Making a program« v README pojasnjuje postopek.",
     "Str.MakeProject.ProgramIsArchive": "Programa {0} ni mogoče zgraditi: projekt programa se shrani poleg programa s pripono .dll, ime tega programa pa se konča z .dll. Izberite ime z drugo pripono, na primer .exe.",
+    "Str.MakeProject.FilesApart": "Programa {0} ni mogoče zagnati, ker datoteke {1} ni poleg njega. Obe datoteki programa hranite skupaj, z imenoma, s katerima sta bili zgrajeni.",
     "Str.MakeProject.Failed": "Program ni bil zgrajen. Prišlo je do napake:\n{0}",
     "Str.MakeProject.RunnerToolchainCaption": "Zaganjalnik HexIDE",
     "Str.ProjectLoad.ModuleFailed": "Modula {0} ni bilo mogoče naložiti: {1}",
@@ -149,6 +151,7 @@
     "Str.PropDesc.UseMaskColor": "Ali se uporablja barva maske.",
     "Str.PropDesc.Index": "Indeks elementa polja kontrolnikov ali prazno za samostojen kontrolnik.",
     "Str.Standalone.WaylandUnavailableEnvironment": "HEXIDE_PLATFORM=wayland je zahteval izvorni Wayland, vendar ni bilo mogoče doseči zaslona Wayland: {0}. Nastavite HEXIDE_PLATFORM na x11 ali auto ali odstranite spremenljivko.",
-    "Str.Standalone.DownloadedCodeRefused": "Koda tega projekta izvira od zunaj tega računalnika, zato se tukaj ne zažene: {0}. Če jo želite vseeno zagnati, zaženite HexIDE.Standalone z --allow-downloaded."
+    "Str.Standalone.DownloadedCodeRefused": "Koda tega projekta izvira od zunaj tega računalnika, zato se tukaj ne zažene: {0}. Če jo želite vseeno zagnati, zaženite HexIDE.Standalone z --allow-downloaded.",
+    "Str.Look.Retro": "Retro"
   }
 }

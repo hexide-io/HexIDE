@@ -39,10 +39,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/InspectPointerTests.cs` | split |
 | `Automation/InteractClickTests.cs` | split |
 | `Automation/OpenDialogsTests.cs` | split |
+| `Automation/PropertyRowCommitTests.cs` | split |
 | `Automation/OuterLineFormAutomationTests.cs` | split |
 | `Automation/PopupPlacementReadinessTests.cs` | split |
 | `Automation/PressKeyWindowInputTests.cs` | split |
 | `Automation/PressKeyWindowTests.cs` | split |
+| `Automation/PrivateTextToolTests.cs` | split |
 | `Automation/ProgramPrintedStartTests.cs` | split |
 | `Automation/ProgramWaitTests.cs` | split |
 | `Automation/ProgramWindowTests.cs` | split |
@@ -74,9 +76,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Looks/CoreLookTests.cs` | split |
 | `Looks/IndicatorRoomTests.cs` | split |
 | `Looks/LookActivationTests.cs` | split |
+| `Looks/LookPathTests.cs` | split |
+| `Looks/RetroLookTests.cs` | split |
 | `Looks/TrustSurfaceLookTests.cs` | split |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
+| `Running/GroupRunStaysInOneProjectTests.cs` | split |
 | `Running/ImmediateFollowsRunEngineTests.cs` | split |
 | `Running/PrintedDocumentsRunTests.cs` | split |
 | `Running/ProgramOutputHandlerTests.cs` | split |
@@ -96,6 +101,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/BoxKeyUpTests.cs` | split |
 | `Views/BrandWindowIconTests.cs` | split |
 | `Views/CallHierarchyTests.cs` | split |
+| `Views/CaretAfterARunTests.cs` | split |
 | `Views/CarriedBoxStackingTests.cs` | split |
 | `Views/CarriedPasteTests.cs` | split |
 | `Views/CodeEditorSplitTests.cs` | split |
@@ -165,6 +171,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/LockControlsSaveTests.cs` | split |
 | `Views/MDIFormLoadingTests.cs` | split |
 | `Views/MainWindowStartupTests.cs` | split |
+| `Views/MakeWithPathInMessagesTests.cs` | split |
 | `Views/MarkGutterOnReadOnlyLineTests.cs` | split |
 | `Views/MemberRunFoldTests.cs` | split |
 | `Views/MenuMembersTests.cs` | split |
@@ -199,10 +206,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ReadOnlyRegionReaderViewTests.cs` | split |
 | `Views/RefusedPropertyRowsTests.cs` | split |
 | `Views/ResetPromptTests.cs` | split |
+| `Views/ReturnToEditorTabTests.cs` | split |
 | `Views/RootDoubleClickTests.cs` | split |
 | `Views/RunFaultTests.cs` | split |
 | `Views/RunningFormShortcutTests.cs` | split |
 | `Views/RuntimeMenuTests.cs` | split |
+| `Views/SSTabDesignerSaveTests.cs` | split |
 | `Views/SSTabDesignerTests.cs` | split |
 | `Views/SaveChangesViewIntegrationTests.cs` | split |
 | `Views/SavedListDesignerPictureTests.cs` | split |
@@ -222,7 +231,9 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/ToolbarDesignerPersistenceTests.cs` | split |
 | `Views/ToolboxFromRegistryTests.cs` | split |
 | `Views/TypeHierarchyTests.cs` | split |
+| `Views/TypedPropertyOnSaveTests.cs` | split |
 | `Views/UncreatableControlTests.cs` | split |
+| `Views/UndoToNotSetTests.cs` | split |
 | `Views/UnloadTests.cs` | split |
 | `Views/UnmodelledControlPlaceholderTests.cs` | split |
 | `Views/UserControlPasteTabIndexTests.cs` | split |
