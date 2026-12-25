@@ -1037,11 +1037,18 @@ public class MemberRunFollowsItsLineTests : IDisposable
         }
     }
 
-    // As a person makes one: Alt+Shift and the arrow keys.
+    // As a person makes one, by the commands of the box keys: Alt+Shift and the arrows, or Ctrl+Shift on a Mac.
     private static void PressBox(TextEditor editor, int down, int right)
     {
-        for (var i = 0; i < Math.Abs(down); i++) Press(editor, down > 0 ? Key.Down : Key.Up, KeyModifiers.Alt | KeyModifiers.Shift);
-        for (var i = 0; i < right; i++) Press(editor, Key.Right, KeyModifiers.Alt | KeyModifiers.Shift);
+        void Do(AvaloniaEdit.RoutedCommand command)
+        {
+            command.Execute(null, editor.TextArea);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        for (var i = 0; i < Math.Abs(down); i++)
+            Do(down > 0 ? AvaloniaEdit.Editing.RectangleSelection.BoxSelectDownByLine : AvaloniaEdit.Editing.RectangleSelection.BoxSelectUpByLine);
+        for (var i = 0; i < right; i++) Do(AvaloniaEdit.Editing.RectangleSelection.BoxSelectRightByCharacter);
         var box = editor.TextArea.Selection.Should().BeOfType<AvaloniaEdit.Editing.RectangleSelection>("the premise").Subject;
         var lines = box.Segments.Count();
         lines.Should().Be(Math.Abs(down) + 1, "the premise: an open completion list would have taken the arrow keys");
@@ -1317,6 +1324,81 @@ public class MemberRunFollowsItsLineTests : IDisposable
         }
 
         vm.Document.Text.Should().Be(renamed);
+    }
+
+    // A reload replaces the whole text, so a box anywhere in it moved onto the folded header. It ended HexIDE (#8598).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReloadUnderABoxOverOpenLinesIsMade(bool split)
+    {
+        foreach (var at in new[] { "Option Explicit", "    Debug.Print 1", "End Sub", "Public Sub Halt" })
+            foreach (var down in new[] { 0, 1, 2 })
+            {
+                var vm = Open(Procedure);
+                var editor = Show(vm);
+                if (split)
+                {
+                    Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(editor)!.ToggleSplit();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                PutCaret(editor, LineWith(editor, at).Offset + 2);
+                PressBox(editor, at == "Option Explicit" ? Math.Min(down, 1) : down, 2);
+                var changed = vm.Document.Text.Replace("Debug.Print 1", "Debug.Print 2");
+
+                using (Watchdog($"A reload under a box at {at}, {down} down"))
+                {
+                    vm.Document.Text = changed;
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                vm.Document.Text.Should().Be(changed);
+            }
+    }
+
+    // Every kind of replacement under every kind of box, in one window or in either half: none may loop or throw.
+    [AvaloniaTheory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    public void AnyReplacementUnderAnyBoxIsMade(int seed, bool split)
+    {
+        var random = new Random(seed);
+        var code = string.Concat(Enumerable.Range(0, 4).Select(i => Procedure.Replace("Option Explicit\r\n", "").Replace("Go", "Go" + i).Replace("Halt", "Halt" + i)));
+        var vm = Open(code);
+        var view = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(Show(vm))!;
+        if (split) view.ToggleSplit();
+        Dispatcher.UIThread.RunJobs();
+        var halves = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<TextEditor>().ToArray();
+        var document = vm.Document;
+        var whole = document.Text;
+        var header = whole.IndexOf("Public Sub", StringComparison.Ordinal);
+        for (var i = 0; i < 150; i++)
+        {
+            foreach (var half in halves)
+            {
+                var line = random.Next(1, document.LineCount + 1);
+                half.TextArea.Caret.Offset = document.GetLineByNumber(line).Offset;
+                half.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(half.TextArea, new TextViewPosition(line, random.Next(1, 30)),
+                    new TextViewPosition(Math.Min(document.LineCount, line + random.Next(0, 7)), random.Next(1, 30)));
+            }
+            // In the code, or everything, as a reload does. The header changes as a rename changes it.
+            var from = random.Next(header, document.TextLength);
+            var length = random.Next(3) switch { 0 => 0, 1 => Math.Min(random.Next(20), document.TextLength - from), _ => random.Next(document.TextLength - from) };
+            var text = random.Next(4) switch { 0 => "", 1 => "x", 2 => "\r\n    y = 1\r\n", _ => document.GetText(from, Math.Min(length, 200)) };
+            using (Watchdog($"Step {i} of seed {seed}: {length} characters at {from}"))
+            {
+                if (random.Next(8) == 0) document.Text = whole.Replace("Debug.Print 1", $"Debug.Print {i}");
+                else if (random.Next(8) == 0) document.Replace(document.Text.IndexOf('"') + 1, document.Text.IndexOf('"', document.Text.IndexOf('"') + 1) - document.Text.IndexOf('"') - 1, new string('M', random.Next(1, 40)));
+                else document.Replace(from, length, text);
+                if (random.Next(2) == 0) Dispatcher.UIThread.RunJobs();
+                if (random.Next(3) == 0) Undo(halves[random.Next(halves.Length)]);
+                if (document.TextLength < whole.Length / 2) document.Text = whole;
+                if (random.Next(2) == 0) Dispatcher.UIThread.RunJobs();
+            }
+        }
+        Dispatcher.UIThread.RunJobs();
     }
 
     // Only a box over a closed fold is let go: elsewhere it follows the change, as it always did.

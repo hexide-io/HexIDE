@@ -331,20 +331,24 @@ public partial class CodeEditorView : UserControl
         // AvaloniaEdit's shared history restores both text areas' private caret snapshots.
         // Follow the passive pane through the actual text changes, then replace those snapshots
         // after playback. The invoking pane follows the edit even when the other pane made it.
-        var passivePane = ReferenceEquals(owner, this) ? owner._secondPane : owner;
-        var passive = passivePane.TextEditor;
-        // Before its selection is taken: that copy is moved along below, where a box over a closed fold would loop too.
-        passivePane.LetGoOfABoxOverAClosedFold();
+        var passive = ReferenceEquals(owner, this) ? owner._secondPane.TextEditor : owner.TextEditor;
         var document = TextEditor.Document;
         var caret = passive.CaretOffset;
         var selection = passive.TextArea.Selection;
         int? destination = null;
+        // This copy of its selection is moved along by hand, so its box has to be let go by hand too (#8598).
+        void Changing(object? sender, DocumentChangeEventArgs change)
+        {
+            if (selection is RectangleSelection box && MeetsAClosedFold(passive.TextArea, box, change))
+                selection = Selection.Create(passive.TextArea, caret, caret);
+        }
         void Changed(object? sender, DocumentChangeEventArgs change)
         {
             caret = change.GetNewOffset(caret);
             selection = selection.UpdateOnDocumentChange(change);
             destination = change.Offset + change.InsertionLength;
         }
+        document.Changing += Changing;
         document.Changed += Changed;
         try
         {
@@ -353,6 +357,7 @@ public partial class CodeEditorView : UserControl
         }
         finally
         {
+            document.Changing -= Changing;
             document.Changed -= Changed;
             passive.CaretOffset = caret;
             passive.TextArea.Selection = selection;
@@ -1975,7 +1980,7 @@ public partial class CodeEditorView : UserControl
     internal static void WriteOverBox(TextArea area, RectangleSelection box, string text)
     {
         var folds = area.TextView.GetService(typeof(FoldingManager)) as FoldingManager;
-        var opened = ClosedFoldsUnder(area, box, andBelow: true).ToList();
+        var opened = ClosedFoldsFrom(area, box).ToList();
         foreach (var fold in opened)
             fold.IsFolded = false;
         try
@@ -1991,27 +1996,45 @@ public partial class CodeEditorView : UserControl
         }
     }
 
-    // With the folds below it too for a write by the box itself: that moves the text below, and while the box is rebuilt a fold
-    // there still has its old place, which threw (#8598).
-    private static IEnumerable<FoldingSection> ClosedFoldsUnder(TextArea area, RectangleSelection box, bool andBelow = false)
+    private static IEnumerable<FoldingSection> ClosedFolds(TextArea area) =>
+        (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.Where(f => f.IsFolded) ?? [];
+
+    // The closed folds under a box and below it, for a write by the box itself: that moves the text below, and while the box is
+    // rebuilt a fold there still has its old place, which threw (#8598).
+    private static IEnumerable<FoldingSection> ClosedFoldsFrom(TextArea area, RectangleSelection box)
     {
-        var span = box.SurroundingSegment;
-        var (first, last) = (area.Document.GetLineByOffset(span.Offset), area.Document.GetLineByOffset(span.EndOffset));
-        return (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings
-            .Where(f => f.IsFolded && (andBelow || f.StartOffset <= last.EndOffset) && f.EndOffset >= first.Offset) ?? [];
+        var first = area.Document.GetLineByOffset(box.SurroundingSegment.Offset).Offset;
+        return ClosedFolds(area).Where(f => f.EndOffset >= first);
     }
 
-    private void OnDocumentChangingForBox(object? sender, DocumentChangeEventArgs e) => LetGoOfABoxOverAClosedFold();
+    // There's a closed fold on the box's lines, or one where the change takes the box. Text removed up to the box's lines joins
+    // them: a reload replaces everything, and so moves any box onto the folded header. And the box is rebuilt before the folds
+    // have moved with the text, so those it passes on the way count as well.
+    private static bool MeetsAClosedFold(TextArea area, RectangleSelection box, DocumentChangeEventArgs change)
+    {
+        var (document, span) = (area.Document, box.SurroundingSegment);
+        var (from, to) = (document.GetLineByOffset(span.Offset).Offset, document.GetLineByOffset(span.EndOffset).EndOffset);
+        var removedTo = change.Offset + change.RemovalLength;
+        if (change.Offset <= to)
+        {
+            if (removedTo >= from) (from, to) = (Math.Min(from, change.Offset), Math.Max(to, removedTo));
+            var moved = change.InsertionLength - change.RemovalLength;
+            (from, to) = (from + Math.Min(moved, 0), to + Math.Max(moved, 0));
+        }
+        var first = document.GetLineByOffset(Math.Max(from, 0)).Offset;
+        var last = document.GetLineByOffset(Math.Min(to, document.TextLength)).EndOffset;
+        return ClosedFolds(area).Any(f => f.StartOffset <= last && f.EndOffset >= first);
+    }
 
     /// <summary>
-    /// Leaves only the caret of a box selection that lies over a closed fold, before the text changes under it (#8598).
+    /// Leaves only the caret of a box selection that meets a closed fold, before the text changes under it (#8598).
     /// AvaloniaEdit rebuilds a box after every change, and there that loops for ever or throws, whoever made the change: undo,
     /// the other half of a split window, a new header or a reload. The box's own writing never gets here with a fold closed,
     /// because <see cref="WriteOverBox"/> and <see cref="WithTheFoldsUnderItsBoxOpen"/> open them first.
     /// </summary>
-    private void LetGoOfABoxOverAClosedFold()
+    private void OnDocumentChangingForBox(object? sender, DocumentChangeEventArgs change)
     {
-        if (TextEditor.TextArea is { Selection: RectangleSelection box } area && ClosedFoldsUnder(area, box).Any())
+        if (TextEditor.TextArea is { Selection: RectangleSelection box } area && MeetsAClosedFold(area, box, change))
             area.ClearSelection();
     }
 
@@ -2021,7 +2044,7 @@ public partial class CodeEditorView : UserControl
     /// </summary>
     internal static void WithTheFoldsUnderItsBoxOpen(TextArea area, Action indent)
     {
-        var opened = area.Selection is RectangleSelection box ? ClosedFoldsUnder(area, box, andBelow: true).ToList() : [];
+        var opened = area.Selection is RectangleSelection box ? ClosedFoldsFrom(area, box).ToList() : [];
         foreach (var fold in opened)
             fold.IsFolded = false;
         try
