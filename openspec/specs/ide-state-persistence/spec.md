@@ -29,6 +29,22 @@ This is the adjustment everyone makes first and notices most. Restoring the maxi
 the size matters: a window restored to its pre-maximised bounds by a developer who always works maximised
 looks like the setting did not take.
 
+### Requirement: The window SHALL have its saved place before the start asks anything
+At a start, the IDE SHALL apply the window's saved position, size and state before it opens a project or shows a question,
+the add-in trust question and Recover Unsaved Work included. Windows lets go of a window that a question holds when the
+window's state changes, and what's typed then goes in behind the question (#8514). Where the saved place can't be applied,
+the start SHALL go on with the window where it is.
+
+#### Scenario: Unsaved work is offered at a maximised start
+- **WHEN** the IDE starts with saved Maximized state and unsaved work to offer
+- **THEN** the window is maximised before the question opens
+- **AND** the question has the keyboard, and the window behind it takes no input until it's answered
+
+#### Scenario: A document opens behind a question
+- **WHEN** a code window is opened or restored while a question holds the IDE's window
+- **THEN** the question keeps the keyboard
+- **AND** the code window gets it once the question is answered
+
 ### Requirement: Geometry changes SHALL be saved after a debounce
 State, move and resize changes SHALL be saved after a 250 ms debounce so restoring waits for settled bounds;
 clean shutdown SHALL flush pending geometry. A forced stop can lose changes within that interval.

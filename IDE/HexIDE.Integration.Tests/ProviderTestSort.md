@@ -145,6 +145,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/FileWatcherReloadTests.cs` | split |
 | `Views/FindReferencesTests.cs` | split |
 | `Views/FlatScrollBarFileTests.cs` | split |
+| `Views/FocusBehindDialogTests.cs` | split |
 | `Views/FontDialogEffectsTests.cs` | split |
 | `Views/FontDialogSizeTests.cs` | split |
 | `Views/ForegroundWindowLifetimeTests.cs` | split |

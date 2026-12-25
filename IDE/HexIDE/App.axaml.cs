@@ -197,8 +197,8 @@ public partial class App : Application
 
                 // Restore must happen after Opened — setting WindowState before Show() has no effect
                 // in Avalonia 12 on Windows. Deferred to Background priority so the dock framework's
-                // first layout pass completes before we apply the saved state.
-                mainWindow.Opened += async (_, _) =>
+                // first layout pass completes before we apply the saved state. The start waits for it (#8514).
+                mainWindow.Place = async () =>
                 {
                     await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
                         () => windowStateService.RestoreWindowState(mainWindow),

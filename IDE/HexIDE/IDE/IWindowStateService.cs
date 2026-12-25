@@ -76,7 +76,9 @@ public interface IWindowStateService
 
     void TrackWindowState(Window mainWindow);
     void SaveWindowState(Window mainWindow);
-    void RestoreWindowState(Window mainWindow);
+
+    /// <summary>Gives the window its saved place, size and state. Done once all of them are applied.</summary>
+    Task RestoreWindowState(Window mainWindow);
 
     /// <summary>Persist the dock layout manifest to <c>dock-layout.json</c> (atomically).</summary>
     void SaveLayoutManifest(LayoutManifest manifest);
