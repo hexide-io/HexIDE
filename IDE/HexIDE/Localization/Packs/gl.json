@@ -1172,6 +1172,7 @@
     "Str.Tool.Watches.Title": "Vixilancias",
     "Str.Tool.CallStack.Title": "Pila de chamadas",
     "Str.Tool.ObjectBrowser.Title": "Explorador de obxectos",
+    "Str.StatusBar.NotCopied": "Non se copiou: é posible que outro programa estea a usar o portapapeis. Ténteo de novo.",
     "Str.StatusBar.LineColumn": "Liña {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Non se gardaron porque están fóra do cartafol do proxecto: {0}",

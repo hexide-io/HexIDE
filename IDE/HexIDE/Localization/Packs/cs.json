@@ -971,6 +971,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Složka musí být na vlastních jednotkách tohoto počítače. Síťová složka se odmítá, protože už její kontrola kontaktuje počítač, který jmenuje.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} není na vlastních jednotkách tohoto počítače, a proto ji nelze použít.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Složka pro vytištěné dokumenty",
+    "Str.StatusBar.NotCopied": "Nezkopírováno: schránku možná používá jiný program. Zkuste to znovu.",
     "Str.StatusBar.FileReloaded": "Znovu načteno: {0}",
     "Str.StatusBar.KeyBindingRetired": "Zkratka {0} byla zrušena. Použijte {1}.",
     "Str.PrintedDocuments.Heading": "Výtisky uložené jako PDF",

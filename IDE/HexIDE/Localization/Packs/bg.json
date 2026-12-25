@@ -1172,6 +1172,7 @@
     "Str.Tool.Watches.Title": "Наблюдения",
     "Str.Tool.CallStack.Title": "Стек на извикванията",
     "Str.Tool.ObjectBrowser.Title": "Преглед на обекти",
+    "Str.StatusBar.NotCopied": "Не е копирано: възможно е друга програма да използва клипборда. Опитайте отново.",
     "Str.StatusBar.LineColumn": "Ред {0}, Кол {1}",
     "Str.StatusBar.Insert": "ВМЪК",
     "Str.StatusBar.SaveOutside.NotSaved": "Не са записани, защото са извън папката на проекта: {0}",

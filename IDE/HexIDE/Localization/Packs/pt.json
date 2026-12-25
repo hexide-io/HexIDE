@@ -938,6 +938,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "A pasta tem de estar numa unidade deste computador. Uma pasta de rede é recusada, porque só a sua verificação já contacta o computador que indica.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} não está numa unidade deste computador, pelo que não pode ser utilizada.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Pasta para os documentos impressos",
+    "Str.StatusBar.NotCopied": "Não copiado: outro programa pode estar a utilizar a área de transferência. Tente novamente.",
     "Str.StatusBar.FileReloaded": "{0} recarregado",
     "Str.StatusBar.KeyBindingRetired": "{0} removido → {1}",
     "Str.PrintedDocuments.Heading": "Impressões guardadas em PDF",

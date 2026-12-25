@@ -1173,6 +1173,7 @@
     "Str.Tool.Watches.Title": "Figyelések",
     "Str.Tool.CallStack.Title": "Hívási verem",
     "Str.Tool.ObjectBrowser.Title": "Objektumböngésző",
+    "Str.StatusBar.NotCopied": "A másolás nem sikerült: lehet, hogy egy másik program használja a vágólapot. Próbálja újra.",
     "Str.StatusBar.LineColumn": "Sor: {0}, oszlop: {1}",
     "Str.StatusBar.Insert": "BESZ",
     "Str.StatusBar.SaveOutside.NotSaved": "Nincsenek mentve, mert a projekt mappáján kívül vannak: {0}",

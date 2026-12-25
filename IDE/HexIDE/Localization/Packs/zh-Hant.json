@@ -1001,6 +1001,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "資料夾必須位於這部電腦自己的磁碟機上。網路資料夾會遭拒，因為即使只是檢查它，也會連線到它所指的電腦。",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} 不在這部電腦自己的磁碟機上，因此無法使用。",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "列印文件的資料夾",
+    "Str.StatusBar.NotCopied": "未複製：其他程式可能正在使用剪貼簿。請重試。",
     "Str.StatusBar.FileReloaded": "已重新載入 {0}",
     "Str.StatusBar.KeyBindingRetired": "快速鍵 {0} 已停用。請使用{1}。",
     "Str.PrintedDocuments.Heading": "已另存為 PDF 的列印內容",

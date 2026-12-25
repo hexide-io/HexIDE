@@ -1139,6 +1139,7 @@
     "Str.Tool.Watches.Title": "Jälgitavad avaldised",
     "Str.Tool.CallStack.Title": "Väljakutsete pinu",
     "Str.Tool.ObjectBrowser.Title": "Objektisirvija",
+    "Str.StatusBar.NotCopied": "Ei kopeeritud: võib-olla kasutab lõikelauda mõni teine programm. Proovige uuesti.",
     "Str.StatusBar.LineColumn": "Rida {0}, veerg {1}",
     "Str.StatusBar.Insert": "LISA",
     "Str.StatusBar.SaveOutside.NotSaved": "Ei salvestatud, sest need asuvad projekti kaustast väljas: {0}",

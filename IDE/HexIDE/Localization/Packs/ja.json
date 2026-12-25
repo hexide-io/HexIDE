@@ -1005,6 +1005,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "フォルダーはこのコンピューター自身のドライブ上にある必要があります。ネットワーク フォルダーは、確認するだけでもその名前が示すコンピューターに接続するため、拒否されます。",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} はこのコンピューター自身のドライブ上にないため、使用できません。",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "印刷されたドキュメントのフォルダー",
+    "Str.StatusBar.NotCopied": "コピーできませんでした。別のプログラムがクリップボードを使用している可能性があります。もう一度お試しください。",
     "Str.StatusBar.FileReloaded": "{0} を再読み込みしました",
     "Str.StatusBar.KeyBindingRetired": "{0} は廃止 → {1}",
     "Str.PrintedDocuments.Heading": "PDF として保存された印刷物",

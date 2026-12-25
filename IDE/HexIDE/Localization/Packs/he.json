@@ -1005,6 +1005,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "התיקייה חייבת להיות בכוננים של מחשב זה. תיקיית רשת נדחית, כי אפילו בדיקתה יוצרת קשר עם המחשב שהיא נוקבת בשמו.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} אינה בכוננים של מחשב זה, ולכן אי אפשר להשתמש בה.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "תיקייה למסמכים מודפסים",
+    "Str.StatusBar.NotCopied": "לא הועתק: ייתכן שתוכנית אחרת משתמשת בלוח. יש לנסות שוב.",
     "Str.StatusBar.FileReloaded": "{0} נטען מחדש",
     "Str.StatusBar.KeyBindingRetired": "קיצור המקשים {0} הוסר. השתמשו ב-{1}.",
     "Str.PrintedDocuments.Heading": "תדפיסים שנשמרו כ-PDF",

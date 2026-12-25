@@ -1134,6 +1134,7 @@
     "Str.Tool.Watches.Title": "Urmăriri",
     "Str.Tool.CallStack.Title": "Stivă de apeluri",
     "Str.Tool.ObjectBrowser.Title": "Explorator de obiecte",
+    "Str.StatusBar.NotCopied": "Nu s-a copiat: este posibil ca alt program să folosească clipboardul. Încercați din nou.",
     "Str.StatusBar.LineColumn": "Lin {0}, Col {1}",
     "Str.StatusBar.Insert": "INS",
     "Str.StatusBar.SaveOutside.NotSaved": "Nu au fost salvate, deoarece sunt în afara folderului proiectului: {0}",

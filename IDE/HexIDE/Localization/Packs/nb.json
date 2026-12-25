@@ -972,6 +972,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Mappen må ligge på denne datamaskinens egne stasjoner. En nettverksmappe avvises, fordi selv det å kontrollere den kontakter datamaskinen den navngir.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ligger ikke på denne datamaskinens egne stasjoner og kan derfor ikke brukes.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Mappe for utskrevne dokumenter",
+    "Str.StatusBar.NotCopied": "Ikke kopiert: et annet program bruker kanskje utklippstavlen. Prøv igjen.",
     "Str.StatusBar.FileReloaded": "Lastet inn {0} på nytt",
     "Str.StatusBar.KeyBindingRetired": "Hurtigtasten {0} er fjernet. Bruk {1}.",
     "Str.PrintedDocuments.Heading": "Utskrifter lagret som PDF",

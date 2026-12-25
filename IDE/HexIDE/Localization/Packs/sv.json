@@ -933,6 +933,7 @@
     "Str.Options.Environment.PrintedDocuments.LocalOnly": "Mappen måste ligga på den här datorns egna enheter. En nätverksmapp nekas, eftersom redan en kontroll av den kontaktar datorn som den anger.",
     "Str.Options.Environment.PrintedDocuments.NotLocal": "{0} ligger inte på den här datorns egna enheter och kan därför inte användas.",
     "Str.Options.Environment.PrintedDocuments.PickerTitle": "Mapp för utskrivna dokument",
+    "Str.StatusBar.NotCopied": "Inte kopierat: ett annat program kanske använder Urklipp. Försök igen.",
     "Str.StatusBar.FileReloaded": "Läste in {0} på nytt",
     "Str.StatusBar.KeyBindingRetired": "{0} borttaget → {1}",
     "Str.PrintedDocuments.Heading": "Utskrifter sparade som PDF",

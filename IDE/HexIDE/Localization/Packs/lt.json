@@ -1173,6 +1173,7 @@
     "Str.Tool.Watches.Title": "Stebėjimai",
     "Str.Tool.CallStack.Title": "Iškvietimų dėklas",
     "Str.Tool.ObjectBrowser.Title": "Objektų naršyklė",
+    "Str.StatusBar.NotCopied": "Nenukopijuota: iškarpinę galbūt naudoja kita programa. Bandykite dar kartą.",
     "Str.StatusBar.LineColumn": "Eil. {0}, stulp. {1}",
     "Str.StatusBar.Insert": "ĮTR",
     "Str.StatusBar.SaveOutside.NotSaved": "Neįrašyti, nes yra už projekto aplanko ribų: {0}",
