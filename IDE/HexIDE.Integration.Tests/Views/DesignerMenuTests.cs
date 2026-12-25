@@ -164,4 +164,45 @@ public sealed class DesignerMenuTests : IDisposable
         events.ReceivedCalls().Select(call => call.GetArguments()[0]).OfType<CreateOrNavigateToSubEvent>().Select(e => e.Sub)
             .Should().Equal(opens ? [name + "_Click"] : []);
     }
+
+    // The underline is only drawn, so no menu takes the letter. It went on to the Properties window and replaced the selected property.
+    [AvaloniaFact]
+    public void A_letter_typed_with_a_menu_open_leaves_the_selected_property_alone()
+    {
+        var bar = Items(Designed());
+        Click(bar[0]);
+        window.KeyTextInput("x");
+        Dispatcher.UIThread.RunJobs();
+        Typed().Should().BeEmpty();
+
+        bar[0].Close();
+        window.GetVisualDescendants().OfType<FormEditView>().Single().RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = "y" });
+        Typed().Should().Equal("y");
+    }
+
+    private IEnumerable<string?> Typed() =>
+        events.ReceivedCalls().Select(call => call.GetArguments()[0]).OfType<TextInputForPropertyEvent>().Select(typed => typed.Text);
+
+    // The rule itself, pressed once; and an item with a menu of its own, pressed twice, which counted as a double click on the form.
+    [AvaloniaTheory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    public void A_rule_and_a_double_click_on_a_submenu_open_no_code(int index, int presses)
+    {
+        var bar = Items(Designed());
+        Click(bar[0]);
+        var item = Items(bar[0])[index];
+        Control on = index == 1 ? item.GetVisualDescendants().OfType<Separator>().Single() : item;
+        var shows = TopLevel.GetTopLevel(item)!;
+        var at = on.TranslatePoint(index == 1 ? new Point(on.Bounds.Width / 2, 0.5) : new Point(5, 5), shows)!.Value;
+        shows.MouseMove(at);
+        for (var press = 0; press < presses; press++)
+        {
+            shows.MouseDown(at, MouseButton.Left);
+            shows.MouseUp(at, MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        editors.DidNotReceive().EditCode(form);
+    }
 }

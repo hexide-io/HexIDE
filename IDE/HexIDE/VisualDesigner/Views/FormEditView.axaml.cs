@@ -50,6 +50,8 @@ public partial class FormEditView : UserControl
         FormContainer.AddHandler(DoubleTappedEvent, OnFrameDoubleTapped);
         FormMenuBar.AddHandler(MenuItem.ClickEvent, OnMenuItemClicked);
         FormMenuBar.AddHandler(PointerPressedEvent, (_, e) => _pressInMenu = e);
+        // An open menu lies over the form's face, and a double click in it isn't one on the form.
+        FormMenuBar.AddHandler(DoubleTappedEvent, (_, e) => e.Handled = true);
     }
 
     // The control with the keyboard focus takes it along when it's deleted, cut, or undone, and with nothing focused
@@ -401,10 +403,12 @@ public partial class FormEditView : UserControl
 
     private PointerPressedEventArgs? _pressInMenu;
 
-    // A menu item that opens no menu of its own opens its Click, as in VB6 (#8314).
+    // A menu item that opens no menu of its own opens its Click, as in VB6 (#8314). Avalonia raises Click for a separator too, which
+    // has no code.
     private void OnMenuItemClicked(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is MenuItem { DataContext: ComponentInstanceViewModel { MenuItems.Count: 0 } item } && DataContext is FormEditViewModel form)
+        if (e.Source is MenuItem { DataContext: ComponentInstanceViewModel { MenuItems.Count: 0 } item } clicked
+            && !clicked.Classes.Contains(":separator") && DataContext is FormEditViewModel form)
             form.RequestControlDoubleClickCode(item);
     }
 
@@ -542,7 +546,8 @@ public partial class FormEditView : UserControl
     protected override void OnTextInput(TextInputEventArgs e)
     {
         base.OnTextInput(e);
-        if (e.Source is Control c)
+        // A letter pressed with a menu open is meant for the menu, not for the property that's selected.
+        if (e.Source is Control c && !FormMenuBar.GetRealizedContainers().OfType<MenuItem>().Any(menu => menu.IsSubMenuOpen))
         {
             if (DataContext is FormEditViewModel viewModel)
             {
