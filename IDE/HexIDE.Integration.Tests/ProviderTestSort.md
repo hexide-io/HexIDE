@@ -100,6 +100,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/BoxKeyUpTests.cs` | split |
 | `Views/BrandWindowIconTests.cs` | split |
 | `Views/CallHierarchyTests.cs` | split |
+| `Views/CaretAfterARunTests.cs` | split |
 | `Views/CarriedBoxStackingTests.cs` | split |
 | `Views/CarriedPasteTests.cs` | split |
 | `Views/CodeEditorSplitTests.cs` | split |
