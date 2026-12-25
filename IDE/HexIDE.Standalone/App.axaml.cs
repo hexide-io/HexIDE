@@ -83,6 +83,8 @@ public partial class App : Application
                         CommandLine = Program.CommandLine
                     };
                     desktop.Exit += (_, _) => runner.Dispose();
+                    // Windows shutting down or signing out, and Quit on a Mac. Shutdown(0) below doesn't raise it.
+                    desktop.ShutdownRequested += (_, e) => e.Cancel |= !runner.MayEndNow();
                     run = runner.Run(default);
                     run.ContinueWith(_ => Dispatcher.UIThread.Post(() =>
                     {

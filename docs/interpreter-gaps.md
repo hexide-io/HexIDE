@@ -386,6 +386,22 @@ made them look permanent in a way they are not.
   (#868, #3576). X11, the default, and Windows honour all three. A program moving its form at run time is a separate defect on
   every backend (#852).
 
+### A made program when the system ends it (#8606)
+
+Windows shutting down or signing out, and Quit on a Mac, ask a made program's forms as VB6 does: QueryUnload with UnloadMode 2 on
+every loaded form, then Unload. VB6 was measured at real restarts of Windows 11. Four differences stay:
+
+- **Answered "yes, close" after the person has called the restart off, the program closes.** VB6's goes on. The runner isn't told
+  that Windows gave up, and nothing is lost: the person has just answered.
+- **With a `MsgBox` up, the program refuses in silence.** VB6 refuses too, with a box of its own that says "Cannot quit.". Windows
+  names the program either way.
+- **With an `InputBox` or a file dialog up, the forms are asked once it's gone,** even if the restart was called off meanwhile. VB6
+  wasn't measured there.
+- **On a Mac, a program whose forms have only Unload code isn't held, so that code doesn't run.** macOS calls the whole
+  logout off at a program's first no
+  ([Apple's guide](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/Lifecycle.html), read and not tried),
+  and a program that only saves its settings would stop every logout once.
+
 ### HRESULT descriptions outside Windows
 
 [Issue #4730](https://github.com/hexide-io/HexIDE/issues/4730) records vb6.exe SP6 measurements
