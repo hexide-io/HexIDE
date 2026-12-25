@@ -132,6 +132,11 @@ comparing against the bytes on disk.
 - **THEN** it is treated as a conflict, even where the file holds what it held before
 - **AND** the edit and its crash backup stay until the developer has answered
 
+#### Scenario: An unedited file that goes away and comes back changed
+- **GIVEN** a form or module with nothing unsaved, open or not
+- **WHEN** its file is deleted, and later comes back with other contents
+- **THEN** it is read again without a question
+
 This is what keeps the feature honest about a format the IDE cannot round-trip perfectly. Comparing a fresh
 render against the disk bytes conflates two different questions — "did the developer change something?" and
 "does our serializer reproduce this file exactly?" — and since the answer to the second is often no, every

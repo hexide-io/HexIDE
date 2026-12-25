@@ -143,12 +143,15 @@ public sealed class FileComesBackTests : IDisposable
         File.ReadAllBytes(FileOf(file)).Should().Equal(bytes);
     }
 
+    // With no window open it kept its old text, and the next edit and save wrote that over what had come back.
     [AvaloniaTheory]
-    [InlineData("Module1.bas")]
-    [InlineData("Class1.cls")]
-    public async Task One_with_nothing_unsaved_takes_what_comes_back(string file)
+    [InlineData("Module1.bas", true)]
+    [InlineData("Module1.bas", false)]
+    [InlineData("Class1.cls", true)]
+    [InlineData("Class1.cls", false)]
+    public async Task One_with_nothing_unsaved_takes_what_comes_back(string file, bool window)
     {
-        var module = await Open(file, window: true);
+        var module = await Open(file, window);
         using var watcher = Watch();
         var text = File.ReadAllText(FileOf(file));
 
@@ -158,6 +161,8 @@ public sealed class FileComesBackTests : IDisposable
 
         (await Wait(() => module.Code.EndsWith(Theirs, StringComparison.Ordinal))).Should().BeTrue();
         service.HasUnsavedChanges(module).Should().BeFalse();
+        await service.SaveProject(loaded.Single(), saveAs: false);
+        File.ReadAllText(FileOf(file)).Should().Be(text + Theirs);
         questions.Should().BeEmpty();
     }
 
