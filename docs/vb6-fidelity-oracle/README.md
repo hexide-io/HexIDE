@@ -1651,6 +1651,7 @@ added afterwards.
 - [More controls, a form, Missing, odd-byte Strings, a Type, and VT codes VB6 never makes (2026-12-22, #7696, SP6)](the-date-and-time-statements.md#more-controls-a-form-missing-odd-byte-strings-a-type-and-vt-codes-vb6-never-makes-2026-12-22-7696-sp6)
 - [The file lists, a VScrollBar, and default members that are a Sub or take an argument (2026-12-22, #7696, SP6)](the-date-and-time-statements.md#the-file-lists-a-vscrollbar-and-default-members-that-are-a-sub-or-take-an-argument-2026-12-22-7696-sp6)
 - [Every intrinsic control, and a default member's kind (2026-12-23, #7696, `/make`, native and p-code, SP6)](the-date-and-time-statements.md#every-intrinsic-control-and-a-default-members-kind-2026-12-23-7696-make-native-and-p-code-sp6)
+- [`Date$ =` and `Time$ =` read text by a rule of their own (2026-12-25, #8790, `/make`, native and p-code, SP6)](the-date-and-time-statements.md#date--and-time--read-text-by-a-rule-of-their-own-2026-12-25-8790-make-native-and-p-code-sp6)
 - [A StdFont in a PropertyBag (2026-11-18, #4741)](a-propertybag-at-run-time.md#a-stdfont-in-a-bag-2026-11-18-4741)
 - [When a StdFont takes its realized values (2026-11-20, #4741)](a-propertybag-at-run-time.md#when-a-stdfont-takes-its-realized-values-2026-11-20-4741)
 - [Errors, defaults, argument counts, names, `Contents` and unpaired UTF-16 in a PropertyBag (2026-11-20, #4741)](a-propertybag-at-run-time.md#errors-defaults-argument-counts-names-contents-and-unpaired-utf-16-2026-11-20-4741)
