@@ -107,8 +107,11 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
 
         var baseline = baselineStore.TryGet(t.SourcePath);
         if (baseline is null)
-            // Preserve the open-view verdict when no model baseline is available.
-            return t.IsOpen ? ReloadDecision.CleanReload : ReloadDecision.Indeterminate;
+            // Forgotten while the file was gone, as on a git branch that doesn't have it. A code window that agrees with the
+            // model says nothing about unsaved work: crash recovery copies its text there every few seconds. So the save
+            // prompt's own record is asked first (#8607).
+            return projectService.HasUnsavedChanges(module) ? ReloadDecision.Conflict
+                : t.IsOpen ? ReloadDecision.CleanReload : ReloadDecision.Indeterminate;
         // Rebuild header + body as a save writes it, in the file's retained encoding (including its BOM).
         var modelOnDisk = ProjectFormats.Of(module.Owner, module).RenderModule(module, System.IO.Path.GetFileName(t.SourcePath)).Text;
         try
