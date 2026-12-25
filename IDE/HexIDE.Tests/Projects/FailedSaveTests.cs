@@ -2,6 +2,7 @@ using Avalonia.Platform.Storage;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Infrastructure;
 using HexIDE.Localization;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Tests.Projects.HeldOuterLineFormSaveTests;
@@ -189,6 +190,34 @@ public sealed class FailedSaveTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_carried_file_that_cant_be_written_is_said_once_by_a_save_and_once_by_a_close()
+    {
+        var (_, project) = await Open();
+        var path = FileOf("README.md");
+        File.WriteAllText(path, "as it was");
+        using var editor = new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(), windows, localization,
+                Substitute.For<ISettingsService>(), editors: null)
+            .Initialize(new RelatedDocumentDefinition(project, "README.md", path));
+        editor.WriteGate = (_, _) => Task.FromResult(true);
+        editor.Document.Text = "typed";
+        AtomicFileWriter.OpenStream.Value = _ => throw new UnauthorizedAccessException("Access to the path is denied.");
+
+        editor.Save();
+        Boxes().Should().Equal("README.md\n\nAccess to the path is denied.");
+        editor.IsDirty.Should().BeTrue();
+
+        (await editor.ConfirmCloseAsync()).Should().BeFalse("the tab stays, with its text");
+        Boxes().Should().HaveCount(2);
+        File.ReadAllText(path).Should().Be("as it was");
+
+        AtomicFileWriter.OpenStream.Value = null;
+        editor.Save();
+        File.ReadAllText(path).Should().Be("typed");
+        editor.IsDirty.Should().BeFalse();
+        Boxes().Should().HaveCount(2, "the save that worked says nothing");
+    }
+
+    [AvaloniaFact]
     public async Task Automation_gets_the_failure_and_no_box()
     {
         var (service, project) = await Open();
@@ -234,5 +263,161 @@ public sealed class FailedSaveTests : IDisposable
 
         await make.Should().ThrowAsync<IOException>();
         Boxes().Should().Equal("Not made: There is not enough space on the disk.");
+    }
+
+    // ── A fault of HexIDE's own ─────────────────────────────
+
+    /// <summary>
+    /// A project whose form can't be written: it holds the same control twice. The writer refuses that on purpose, rather than
+    /// write a corrupt file, so no repair elsewhere takes it away. Any fault there will do: the one behind #8541 was a Tag that
+    /// undoing had set back to nothing.
+    /// </summary>
+    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> OpenWithAFormThatCantBeWritten()
+    {
+        File.WriteAllText(FileOf("Form1.frm"), """
+            VERSION 5.00
+            Begin VB.Form Form1 
+               Caption         =   "Form1"
+               ClientHeight    =   3015
+               ClientLeft      =   120
+               ClientTop       =   465
+               ClientWidth     =   4560
+               LinkTopic       =   "Form1"
+               ScaleHeight     =   3015
+               ScaleWidth      =   4560
+               StartUpPosition =   3  'Windows Default
+            End
+            Attribute VB_Name = "Form1"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = False
+            Attribute VB_PredeclaredId = True
+            Attribute VB_Exposed = False
+            """.ReplaceLineEndings("\r\n") + "\r\n");
+        File.WriteAllText(FileOf("Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n" + Source);
+        File.WriteAllText(FileOf("P.vbp"), "Type=Exe\r\nForm=Form1.frm\r\nModule=Module1; Module1.bas\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n");
+        var (service, manager, _) = CreateService(windows, localization, new EventBus());
+        await service.OpenProject(FileOf("P.vbp"));
+        var project = manager.LoadedProjects.Single();
+        var form = project.Forms.Single();
+        var label = new ComponentInstance(LabelComponentClass.Instance, "Label1");
+        form.UpdateComponents([.. form.Components, label, label]);
+        return (service, project, form);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("form")]
+    [InlineData("project")]
+    [InlineData("close")]
+    [InlineData("close one")]
+    [InlineData("exit")]
+    public async Task A_form_hexide_cant_write_is_named_once_and_nothing_goes_on(string route)
+    {
+        var (service, project, form) = await OpenWithAFormThatCantBeWritten();
+        Edit(project, "Module1");
+        var before = Directory.GetFiles(directory).ToDictionary(file => file, File.ReadAllBytes);
+
+        if (route == "exit")
+            await Save(route, service, project.Modules.Single());
+        else
+        {
+            Func<Task> save = route switch
+            {
+                "form" => () => service.SaveForm(form, saveAs: false),
+                "project" => () => service.SaveAllProjects(saveAs: false),
+                "close" => service.UnloadAllProjects,
+                _ => () => service.UnloadProject(project),
+            };
+            await save.Should().ThrowAsync<InvalidOperationException>("whoever asked still learns of it");
+        }
+
+        Boxes().Should().ContainSingle().Which.Should().StartWith("Not saved: " + FileOf("Form1.frm") + "\n");
+        Directory.GetFiles(directory).Should().BeEquivalentTo(before.Keys);
+        foreach (var (file, bytes) in before)
+            File.ReadAllBytes(file).Should().Equal(bytes);
+        project.Modules.Single().Code.Should().Contain("Debug.Print 1");
+        service.HasUnsavedChanges(form).Should().BeTrue("what it holds can't be compared, so nobody may close it unasked");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("module")]
+    [InlineData("project file")]
+    public async Task A_module_or_project_file_hexide_cant_write_is_asked_about_and_named_too(string which)
+    {
+        var (service, project) = await Open();
+        if (which == "module")
+            project.Modules.Single(module => module.Name == "Module1").UpdateCode(null!);
+        else
+            project.UnknownPreSectionLines.Add((0, null!));
+        var asked = new List<string>();
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            asked.AddRange(call.Arg<SaveChangesViewModel>().ChangedFiles.Select(file => file.Name));
+            call.Arg<SaveChangesViewModel>().Yes();
+            return true;
+        });
+
+        await MainWindowClose.ConfirmThenCloseAsync(Substitute.For<IProjectRunnerService>(), service, () => false,
+            () => Task.CompletedTask, forceCloseWithoutPrompt: false, closeWindow);
+
+        closeWindow.DidNotReceive().Invoke();
+        asked.Should().ContainSingle();
+        Boxes().Should().ContainSingle().Which.Should()
+            .StartWith("Not saved: " + FileOf(which == "module" ? "Module1.bas" : "P.vbp") + "\n");
+    }
+
+    [AvaloniaFact]
+    public async Task Exit_and_no_still_closes_with_such_a_form()
+    {
+        var (service, _, _) = await OpenWithAFormThatCantBeWritten();
+        var asked = new List<string>();
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            asked.AddRange(call.Arg<SaveChangesViewModel>().ChangedFiles.Select(file => file.Name));
+            call.Arg<SaveChangesViewModel>().No();
+            return true;
+        });
+
+        await MainWindowClose.ConfirmThenCloseAsync(Substitute.For<IProjectRunnerService>(), service, () => false,
+            () => Task.CompletedTask, forceCloseWithoutPrompt: false, closeWindow);
+
+        asked.Should().ContainSingle().Which.Should().Contain("Form1");
+        closeWindow.Received(1).Invoke();
+        Boxes().Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task Automation_gets_such_a_fault_and_no_box()
+    {
+        var (service, _, form) = await OpenWithAFormThatCantBeWritten();
+
+        var save = () => service.SaveForm(form, saveAs: false, interactive: false);
+
+        await save.Should().ThrowAsync<InvalidOperationException>();
+        Boxes().Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public async Task Crash_recovery_still_keeps_the_other_files()
+    {
+        var (service, project, _) = await OpenWithAFormThatCantBeWritten();
+        Edit(project, "Module1");
+
+        var captured = service.CaptureUnsavedWork().Should().ContainSingle().Which;
+
+        captured.Documents.Single(document => document.Name == "Module1").Content!.Text.Should().Contain("Debug.Print 1");
+        captured.Documents.Single(document => document.Name == "Form1").Content.Should().BeNull("there is no text of it to keep");
+    }
+
+    [AvaloniaFact]
+    public async Task Cancelling_a_save_says_nothing()
+    {
+        var (service, project) = await Open();
+        var module = Edit(project, "Module1");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns((string?)null);
+
+        var save = () => service.SaveModule(module, saveAs: true);
+
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        Boxes().Should().BeEmpty();
     }
 }

@@ -1212,6 +1212,31 @@ that cannot be held, and SHALL NOT be left waiting on a dialog.
 - **WHEN** an automation caller sets its content to text containing `→` and saves
 - **THEN** the reply says the save was refused, naming the module, code page 1252 and `→`, and no dialog is shown
 
+### Requirement: A document that can't be rendered SHALL be reported, and SHALL hold up nothing else
+
+A save SHALL report any other failure that ends it as it reports a write the system refuses, naming the file (#8541). A
+cancelled save, and a refusal with a message of its own, stay as they are. A document whose render fails SHALL count as having
+unsaved changes, so closing asks first: Yes stops the close with that message, and No closes. Crash recovery SHALL go on copying
+every other unsaved document.
+
+#### Scenario: Save a form the IDE can't write
+
+- **GIVEN** a form with a property the form writer fails on
+- **WHEN** the user saves the form or its project
+- **THEN** one message names the form's file and gives the failure's words, and no file changes
+
+#### Scenario: Exit with such a form
+
+- **GIVEN** the same form, and an unsaved edit to a module
+- **WHEN** the user exits
+- **THEN** the IDE asks about both; Yes shows the message and leaves the IDE open with both edits, and No closes it
+
+#### Scenario: Crash recovery beside such a form
+
+- **GIVEN** the same form, and an unsaved edit to a module
+- **WHEN** crash recovery takes its copies
+- **THEN** it has a copy of the module, and the log names the form it couldn't copy
+
 ### Requirement: A write the system refuses SHALL be reported on every save path
 
 When the system refuses to write a file, as for a read-only file, one another program holds open, a folder without write

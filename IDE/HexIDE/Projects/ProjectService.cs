@@ -1077,10 +1077,10 @@ public partial class ProjectService : IProjectService
     /// Runs a save, and reports a refusal that ends it before anything is written: to a person as a warning, to
     /// an automation caller only by the exception, which is rethrown either way. Two kinds end one: a character
     /// the code page cannot hold (<see cref="SourceEncodingRefusal"/>), and a project file that would leave out a
-    /// member with no file (<see cref="UnsavedMemberRefusal"/>). A write the system refuses is reported too, though it can
-    /// come after other files were written.
+    /// member with no file (<see cref="UnsavedMemberRefusal"/>). Any other failure is reported too, a write the system refuses
+    /// or a fault of the IDE's own, though it can come after other files were written.
     /// </summary>
-    /// <param name="refusing">Told why instead of a failed write's message, by a caller that reports one itself.</param>
+    /// <param name="refusing">Told why instead of a failure's message, by a caller that reports one itself.</param>
     /// <remarks>
     /// Wrapped around each operation once, at its entry point, rather than around each file it writes. An
     /// operation checks every file before writing any, so one refusal ends it; and by the time the warning
@@ -1205,15 +1205,16 @@ public partial class ProjectService : IProjectService
         // A read-only file, one another program holds open, a folder without write rights, a full disk (#8465). It doesn't
         // say that nothing was written: an operation on several files may have written the first. A caller with a report of
         // its own (a Make, a VB6 build) has always said a failed write there, so it isn't said twice.
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException
+        // And any fault of the IDE's own: a form with a property its writer couldn't write made Save do nothing at all (#8541).
+        catch (Exception failure) when (failure is not OperationCanceledException
                                         && refusing is null && !failure.Data.Contains(FailureSaid))
         {
             var words = FailedWriteWords(failure);
-            Log.Warning("Not everything was saved: {Reason}", words);
+            Log.Warning(failure, "Not everything was saved: {Reason}", words);
             if (interactive)
             {
                 // One save can run inside another, as a project file's tab saves the members it is about to reload.
-                failure.Data[FailureSaid] = true;
+                Note(failure, FailureSaid, true);
                 await windowManager.MessageBox(
                     string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), words),
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
@@ -1226,9 +1227,9 @@ public partial class ProjectService : IProjectService
     private const string FailureSaid = "HexIDE.FailureSaid";
 
     /// <summary>
-    /// Runs one file's write or delete, and has a failure carry the file's path. The system's own words often don't name
-    /// it: replacing a read-only file fails with "Access to the path is denied." and no more. Its type and its
-    /// words stay as they were, so whoever else catches it sees what it always saw.
+    /// Runs one file's render, write or delete, and has a failure carry the file's path, the innermost one where they nest.
+    /// Its own words often don't name it: replacing a read-only file fails with "Access to the path is denied." and no more.
+    /// Its type and its words stay as they were, so whoever else catches it sees what it always saw.
     /// </summary>
     private static void NamingTheFile(string path, Action write)
     {
@@ -1236,14 +1237,21 @@ public partial class ProjectService : IProjectService
         {
             write();
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        catch (Exception failure) when (!failure.Data.Contains(FailedFile))
         {
-            failure.Data[FailedFile] = path;
+            Note(failure, FailedFile, path);
             throw;
         }
     }
 
-    /// <summary>What stopped a write, in the system's words, below the file's path where they don't give it.</summary>
+    // The runtime's own ready-made exceptions, such as the one for no memory, take no notes.
+    private static void Note(Exception failure, string key, object value)
+    {
+        if (!failure.Data.IsReadOnly)
+            failure.Data[key] = value;
+    }
+
+    /// <summary>What stopped a save, in the failure's own words, below the file's path where they don't give it.</summary>
     private static string FailedWriteWords(Exception failure)
     {
         // The temporary file beside it is no name a person knows.
@@ -1861,9 +1869,12 @@ public partial class ProjectService : IProjectService
                 ModuleDefinition module => DesignerPartOf(module),
                 _ => null
             };
-            if (designer is not null && FormFormatOf(designer.Owner) is IQuotedDesignerText writer
-                && writer.UnwritableQuotedProperties(designer, Path.GetFileName(destination.Path)) is { Count: > 0 } places)
-                refused.Add((designer, places));
+            if (designer is not null && FormFormatOf(designer.Owner) is IQuotedDesignerText writer)
+                NamingTheFile(destination.Path, () =>
+                {
+                    if (writer.UnwritableQuotedProperties(designer, Path.GetFileName(destination.Path)) is { Count: > 0 } places)
+                        refused.Add((designer, places));
+                });
         }
 
         if (refused.Count > 0)
@@ -1902,6 +1913,9 @@ public partial class ProjectService : IProjectService
                 EnsureGroupKinds(holder, PathOf);
 
         foreach (var destination in destinations)
+            NamingTheFile(destination.Path, () => EnsureEncodable(destination));
+
+        void EnsureEncodable(Destination destination)
         {
             var (document, text, encoding) = destination.Document switch
             {
@@ -2005,7 +2019,9 @@ public partial class ProjectService : IProjectService
             foreach (var destination in destinations)
             {
                 var existed = File.Exists(destination.Path);
-                if (Write(destination, announceSave, ownCommand, rewrites))
+                var wrote = false;
+                NamingTheFile(destination.Path, () => wrote = Write(destination, announceSave, ownCommand, rewrites));
+                if (wrote)
                 {
                     written.Add(destination);
                     if (announceSave && !existed && lspClient is not null)
@@ -3921,7 +3937,24 @@ public partial class ProjectService : IProjectService
         {
             return LastAnswer(project);
         }
+        catch (Exception failure)
+        {
+            return CantTell(project, project.Name, failure);
+        }
     }
+
+    // One that can't be rendered can't be compared, and it was rendered when it was opened, so it has changed since. Counted as
+    // changed, it's asked about before it closes. The failure itself went up instead, and Exit and Close did nothing (#8541).
+    // It's asked often, and by crash recovery every few seconds, so each fault of a document is logged once.
+    private bool CantTell(object document, string name, Exception failure)
+    {
+        if (!cantRender.TryGetValue(document, out var logged) || logged != failure.Message)
+            Log.Warning(failure, "{Document} can't be rendered, so it counts as changed, and crash recovery keeps no copy of it", name);
+        cantRender.AddOrUpdate(document, failure.Message);
+        return true;
+    }
+
+    private readonly ConditionalWeakTable<object, string> cantRender = new();
 
     public bool HasUnsavedChanges(ProjectDefinition project) => IsDirty(project);
 
@@ -4082,6 +4115,12 @@ public partial class ProjectService : IProjectService
         catch (RenderRefusal)
         {
             return lastRenders.TryGetValue(document, out var last) ? last.Copy : null;
+        }
+        // It ended the whole capture, so no other file had a copy either (#8541).
+        catch (Exception failure)
+        {
+            CantTell(document, fileName, failure);
+            return null;
         }
     }
 
@@ -4251,6 +4290,10 @@ public partial class ProjectService : IProjectService
         {
             return LastAnswer(form);
         }
+        catch (Exception failure)
+        {
+            return CantTell(form, form.Name, failure);
+        }
     }
 
     private bool IsDirty(ModuleDefinition module)
@@ -4274,6 +4317,10 @@ public partial class ProjectService : IProjectService
         catch (RenderRefusal)
         {
             return LastAnswer(module);
+        }
+        catch (Exception failure)
+        {
+            return CantTell(module, module.Name, failure);
         }
     }
 
