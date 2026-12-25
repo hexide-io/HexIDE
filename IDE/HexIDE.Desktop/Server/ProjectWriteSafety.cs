@@ -58,14 +58,14 @@ internal static class ProjectWriteSafety
                 try
                 {
                     using var input = File.OpenRead(candidate);
-                    using var output = HexIDE.IO.FilePermissions.CreateNew(backup, HexIDE.IO.FilePermissions.Of(input.SafeFileHandle));
+                    using var output = HexIDE.IO.FilePermissions.CreateNew(backup, HexIDE.IO.FilePermissions.Of(input));
                     created = true;
                     input.CopyTo(output);
                     output.Flush(flushToDisk: true);
                 }
                 catch
                 {
-                    if (created) File.Delete(backup);
+                    if (created) HexIDE.IO.FilePermissions.Delete(backup);
                     throw;
                 }
                 attempt?.Copies.Add((candidate, backup));
@@ -85,7 +85,7 @@ internal static class ProjectWriteSafety
     private static void Prune(string path)
     {
         foreach (var old in HexIDE.IO.RecoveryCopies.Stale(path, ".hexide-recovery-", "", RecoveryFilesKept))
-            old.Delete();
+            HexIDE.IO.FilePermissions.Delete(old.FullName);
     }
 
     internal sealed class WriteAttempt : IDisposable

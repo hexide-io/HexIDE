@@ -164,6 +164,8 @@
                                           ExecutingCommand="{CompiledBinding #Root.GoToTypeDefinition}" />
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.GoToDeclarationCommand}"
                                           ExecutingCommand="{CompiledBinding #Root.GoToDeclaration}" />
+                    <input:CommandBinding Command="{x:Static vb:ApplicationCommands.QuickFixCommand}"
+                                          ExecutingCommand="{CompiledBinding #Root.ShowQuickFixes}" />
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.RenameSymbolCommand}"
                                           ExecutingCommand="{CompiledBinding #Root.RenameSymbol}" />
                     <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ExpandSelectionCommand}"
@@ -234,6 +236,10 @@
                 </textEditing:TextEditor.ContextFlyout>
             </textEditing:TextEditor>
             <Canvas x:Name="CodeLensLayer" ClipToBounds="True" />
+            <!-- The place the list of quick fixes opens at: put at the caret first. -->
+            <Canvas x:Name="QuickFixLayer" ClipToBounds="True">
+                <Border x:Name="QuickFixAnchor" Width="1" IsHitTestVisible="False" />
+            </Canvas>
             <StackPanel x:Name="StickyHeaders" VerticalAlignment="Top" ClipToBounds="True" />
             </Grid>
         </chrome:Bevel>

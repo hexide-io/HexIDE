@@ -88,6 +88,7 @@ internal static class CommandDisplayNames
         ["PreviousBookmarkCommand"] = "Str.Menu.Edit.Bookmarks.Previous",
         ["ProjectComponentsCommand"] = "Str.Menu.Project.Components",
         ["ProjectReferencesCommand"] = "Str.Menu.Project.References",
+        ["QuickFixCommand"] = "Str.CodeEditor.QuickFix.Title",
         ["QuickInfoCommand"] = "Str.Menu.Edit.QuickInfo",
         ["QuickWatchCommand"] = "Str.Menu.Debug.QuickWatch",
         ["RedoCommand"] = "Str.Toolbar.Tip.Redo",

@@ -362,6 +362,33 @@ the LSP 3.17 base kinds, retaining resolve support for `edit`. HexIDE SHALL comp
 - **WHEN** the user has not opened Quick Fixes
 - **THEN** no code-action request is sent in the background
 - **AND** opening an empty list or choosing an action without an edit or command reports that no applicable fix was supplied
+
+### Requirement: Quick fixes from the keyboard
+
+Ctrl+., on macOS too, SHALL open the quick fixes as one list at the caret of the code window (#8899), for the diagnostics
+under the caret or else the nearest one on its line. The list SHALL start at the first fix that can be applied. With several
+servers, each one's name SHALL stand above its fixes. Where nothing can be fixed, the list SHALL say so.
+
+#### Scenario: The key on a line with a problem
+
+- **WHEN** the caret is on a line with a problem, though not in it, and the user presses Ctrl+. and Enter
+- **THEN** the first fix for that problem is applied, and nothing is typed
+
+#### Scenario: The user went on before the answer came
+
+- **WHEN** the user presses Ctrl+., and types, moves the caret or goes to another control before the server has answered
+- **THEN** no list opens
+
+#### Scenario: The key again before the answer came
+
+- **WHEN** the user presses Ctrl+. twice at one place before the server has answered
+- **THEN** the server is asked once
+
+#### Scenario: The key belongs to another command
+
+- **WHEN** a keymap, a profile or a shortcut of the user's own gives that key to another command
+- **THEN** it stays with that command, and the quick fixes have no key
+
 ### Requirement: Expand and shrink selection commands
 The code window SHALL expose localized Expand Selection and Shrink Selection context-menu and
 keymap commands, with no default shortcuts, enabled only for a document with an advertising

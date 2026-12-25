@@ -53,7 +53,9 @@ public sealed class KeymapServiceTests : IDisposable
         {
             applied.Should().ContainKey(name);
             var expected = string.IsNullOrEmpty(text) ? [] : new[] { KeyGesture.Parse(text) };
-            if (OperatingSystem.IsMacOS() && name != nameof(ApplicationCommands.CompleteWordCommand))
+            // These two are Ctrl on macOS as well: it keeps Cmd+Space and Cmd+. for itself.
+            if (OperatingSystem.IsMacOS()
+                && name is not (nameof(ApplicationCommands.CompleteWordCommand) or nameof(ApplicationCommands.QuickFixCommand)))
             {
                 expected = expected.Select(gesture => new KeyGesture(gesture.Key,
                     gesture.KeyModifiers.HasFlag(KeyModifiers.Control)
@@ -97,6 +99,50 @@ public sealed class KeymapServiceTests : IDisposable
         service.AvailableKeymaps.Should().Equal("Default", "VB6");
         CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(gesture))
             .Select(pair => pair.Key).Should().Equal(nameof(ApplicationCommands.OpenStartOnceWithCommand));
+    }
+
+    // The key for the quick fixes came after people had made their own keymaps (#8899).
+    [AvaloniaTheory]
+    [InlineData("Default", "", "QuickFixCommand")]
+    [InlineData("VB6", "", "QuickFixCommand")]
+    [InlineData("Custom", "", "SelectAllCommand")]
+    [InlineData("Default", "\"ExpandSelectionCommand\":\"KEY\"", "ExpandSelectionCommand")]
+    [InlineData("VB6", "\"ExpandSelectionCommand\":\"KEY\"", "ExpandSelectionCommand")]
+    [InlineData("Default", "\"QuickFixCommand\":\"\"", "")]
+    public void QuickFixesGetTheirKeyUnlessItWasGivenToAnotherCommand(string keymap, string overrides, string expected)
+    {
+        var gesture = _gestures["QuickFixCommand"].Single();
+        overrides = overrides.Replace("KEY", gesture.ToString());
+        File.WriteAllText(Path.Combine(_directory, "Custom.json"),
+            """{"name":"Custom","bindings":{"SelectAllCommand":"KEY"}}""".Replace("KEY", gesture.ToString()));
+        if (overrides.Length > 0) WriteOverrides(overrides);
+        var service = new KeymapService(_directory);
+        string[] Bound() => CommandKeyMapping.Table.Where(pair => pair.Value.Gestures.Contains(gesture)).Select(pair => pair.Key).ToArray();
+
+        service.Apply(keymap);
+        Bound().Should().Equal(expected.Length == 0 ? [] : [expected]);
+        service.RefreshOverrides();
+        Bound().Should().Equal(expected.Length == 0 ? [] : [expected]);
+
+        // And back with the next keymap that leaves it free.
+        if (overrides.Length > 0) File.Delete(service.OverridesPath);
+        service.Apply("Default");
+        Bound().Should().Equal("QuickFixCommand");
+    }
+
+    // Options asks whether to keep a shortcut that another command has, and somebody said Yes (#8899).
+    [AvaloniaFact]
+    public void QuickFixesKeepAKeyTheUserGaveThemThoughAnotherCommandHasIt()
+    {
+        var gesture = new KeyGesture(Key.F12);
+        WriteOverrides("\"QuickFixCommand\":\"F12\"");
+        var service = new KeymapService(_directory);
+
+        service.Apply("Default");
+        service.RefreshOverrides();
+
+        ApplicationCommands.QuickFixCommand.Gestures.Should().Equal(gesture);
+        ApplicationCommands.GoToDefinitionCommand.Gestures.Should().Contain(gesture);
     }
 
     // The built-in keymaps bind Alt+F5 themselves: a custom pack starts without it, one that can't be read falls back to

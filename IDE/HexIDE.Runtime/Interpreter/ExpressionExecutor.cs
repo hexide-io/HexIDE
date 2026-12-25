@@ -561,10 +561,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     }
 
     // `P (c)` gives P the value of c's default member, never c: 438 when its class has none, and 91 when c is Nothing. That's so
-    // whatever the parameter is (measured, #8106).
+    // whatever the parameter is, for what is declared as an object: a variable, or a Function's result (measured, #8106). What comes
+    // in a Variant goes on as it is, as in `For Each v In c: Draw (v)`. To a ByVal parameter VB6 gives it the same way (measured,
+    // #8885). To a ByRef one VB6 reads the default member of a Variant variable, element or field, which #8358 is about.
     private async ValueTask<CallArg> InParentheses(VB6Parser.ValueStmtContext valueStmt, CallArg arg)
     {
         if (valueStmt is not VB6Parser.VsStructContext)
+            return arg;
+        if (arg.Value.HeldAsVariant && !IsDeclaredObject(valueStmt))
             return arg;
         if (arg.Value is { Value: null } nothing && nothing.Type == Vb6Value.ValueType.Object)
             throw new VBRunTimeException(valueStmt, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
@@ -574,6 +578,24 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             throw new VBRunTimeException(valueStmt, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         return arg with { Value = await interpreter.ReadDefaultMemberInParentheses(arg.Value, stmtFrames) };
     }
+
+    // The procedure's own parameter As Object and a Function's result As Object read as a Variant's does, and aren't one here. A member's
+    // result As Object isn't told from a Variant's: `P (k.GetObj())` gives P the object, where VB6 reads its default member.
+    private bool IsDeclaredObject(VB6Parser.ValueStmtContext valueStmt)
+    {
+        while (valueStmt is VB6Parser.VsStructContext group && group.valueStmt() is [var inner])
+            valueStmt = inner;
+        if (valueStmt is not VB6Parser.VsICSContext { } ics || ics.implicitCallStmt_InStmt() is not { } call)
+            return false;
+        if (call.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is { } bare)
+            return env.ObjectParameters.Contains(bare.CachedText()) || ReturnsObject(bare.CachedText(), null);
+        return call.iCS_S_ProcedureOrArrayCall() is { } called && called.ambiguousIdentifier() is { } name && ParenGroups(called) is [var args]
+            && ReturnsObject(name.CachedText(), args);
+    }
+
+    private bool ReturnsObject(string name, VB6Parser.ArgsCallContext? args) =>
+        !env.TryGetVariableLocation(name, out _) && interpreter.TryResolveProcedure(name, currentModule, out _, out var procedure)
+        && procedure.ReturnsObject && !IndexesItsResult(procedure, args);
 
     // One argument, with what a ByRef parameter needs to alias it. A call-site ByVal keyword (or a non-lvalue like a literal
     // or `(x)`) forces a copy.

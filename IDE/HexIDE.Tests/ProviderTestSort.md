@@ -49,6 +49,7 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
 | `IDE/Vb6ToolchainSwitchTests.cs` | split |
+| `IDE/WindowsRightsOnSaveTests.cs` | split |
 | `InBoxRegistry.cs` | split |
 | `Infrastructure/ArchiveFileToolsTests.cs` | split |
 | `Infrastructure/ControlArrayIndexTests.cs` | split |

@@ -2,11 +2,43 @@ namespace HexIDE.Runtime.Tests;
 
 /// <summary>
 /// An object in parentheses as an argument (#8106): VB6 reads its default member there, whatever the parameter is. Measured in
-/// VB6 SP6, native code and p-code alike; the rows are in <c>a-control-given-to-a-byref-parameter.md</c>.
+/// VB6 SP6, native code and p-code alike; the rows are in <c>a-control-given-to-a-byref-parameter.md</c>. What comes in a Variant is another
+/// matter (#8885): a ByVal parameter gets the object.
 /// </summary>
 public class ObjectInParenthesesTests : BaseVBTestFixture
 {
     private const string Procedures = """
+        Private Type Rec
+        V As Variant
+        End Type
+        Function GetV() As Variant
+        Set GetV = New Impl
+        End Function
+        Function GetN() As Variant
+        Set GetN = Nothing
+        End Function
+        Function GetO() As Object
+        Set GetO = New Impl
+        End Function
+        Function GetL(ByVal n As Long) As Object
+        Set GetL = New Impl
+        End Function
+        Function GetCol() As Object
+        Set GetCol = New Collection
+        GetCol.Add New Impl
+        End Function
+        Sub Pass(ByVal a As Object)
+        UV (a)
+        End Sub
+        Sub PassV(ByVal a)
+        UV (a)
+        End Sub
+        Sub VV(ByVal a As Variant)
+        Debug.Print TypeName(a)
+        End Sub
+        Sub OV(ByVal a As Object)
+        Debug.Print TypeName(a)
+        End Sub
         Sub U(a)
         Debug.Print TypeName(a)
         End Sub
@@ -55,10 +87,16 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
         {Procedures}
         Sub Main()
         Dim c As New Impl, obj As Object, v, d As New Df, i1 As IHas, none As Object, late As Object, o1 As New DfO, r
+        Dim col As New Collection, w(1) As Variant, x As Variant, t As Rec, n As Variant, vd As Variant
         Set late = c
         Set obj = c
         Set v = c
         Set i1 = c
+        col.Add obj
+        Set w(1) = obj
+        Set t.V = obj
+        Set n = Nothing
+        Set vd = d
         On Error Resume Next
         {call}
         Debug.Print Err.Number
@@ -81,7 +119,13 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
     [InlineData("PA (c)")]
     [InlineData("OP (c)")]
     [InlineData("U (obj)")]
-    [InlineData("O (v)")]
+    [InlineData("U (GetO())")]
+    [InlineData("UV (GetO())")]
+    [InlineData("OV (GetO())")]
+    [InlineData("OV (obj)")]
+    [InlineData("UV (GetO)")]
+    [InlineData("UV (GetL(2))")]
+    [InlineData("Pass c")]
     [InlineData("I (i1)")]
     [InlineData("S (obj)")]
     [InlineData("Call T((c))")]
@@ -105,6 +149,44 @@ public class ObjectInParenthesesTests : BaseVBTestFixture
         await Call(call);
 
         debug.Select(v => v.Value).Should().Equal(438L);
+    }
+
+    // What comes in a Variant. Measured on VB6 SP6, native code and p-code, for each type of parameter. To a ByRef parameter VB6 gives the default
+    // member's value of a Variant variable, an element or a field, so U (v) is 438 there, and here it runs (#8358): no row pins that as right.
+    [Theory]
+    [InlineData("UV (v)", "Impl")]
+    [InlineData("VV (v)", "Impl")]
+    [InlineData("OV (v)", "Impl")]
+    [InlineData("TV (v)", "Impl")]
+    [InlineData("Call UV((v))", "Impl")]
+    [InlineData("For Each x In col: UV (x): Next", "Impl")]
+    [InlineData("For Each x In col: OV (x): Next", "Impl")]
+    [InlineData("UV (w(1))", "Impl")]
+    [InlineData("TV (w(1))", "Impl")]
+    [InlineData("UV (t.V)", "Impl")]
+    [InlineData("OV (t.V)", "Impl")]
+    [InlineData("UV (GetV())", "Impl")]
+    [InlineData("OV (GetV())", "Impl")]
+    [InlineData("UV (col(1))", "Impl")]
+    [InlineData("OV (col.Item(1))", "Impl")]
+    [InlineData("PassV c", "Impl")]
+    [InlineData("UV (vd)", "Df")]
+    [InlineData("VV (vd)", "Df")]
+    [InlineData("UV (n)", "Nothing")]
+    [InlineData("OV (GetN())", "Nothing")]
+    // And a call's Variant to a ByRef parameter, untyped or As Variant.
+    [InlineData("U (GetV())", "Impl")]
+    [InlineData("V (GetV())", "Impl")]
+    [InlineData("U (col(1))", "Impl")]
+    [InlineData("V (col.Item(1))", "Impl")]
+    // Reasoned, not measured: an item of a Collection that a Function As Object gives is a Variant too.
+    [InlineData("UV (GetCol()(1))", "Impl")]
+    [InlineData("UV (GetCol(1))", "Impl")]
+    public async Task What_comes_in_a_Variant_is_given_as_it_is(string call, string printed)
+    {
+        await Call(call);
+
+        debug.Select(value => value.Value).Should().Equal(printed, 0L);
     }
 
     [Theory]
