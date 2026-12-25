@@ -27,7 +27,15 @@ public sealed class StandaloneRun : IDisposable
     private readonly Func<Window, Task> show;
     private readonly Func<string, string> text;
 
+    private VBProgram? program;
+
     public bool IsReporting { get; private set; }
+
+    /// <summary>
+    /// The system wants the program to end: whether it may at once. If not, its forms are being asked, and it ends itself once
+    /// none has refused (#8606). One that's showing the error it ended on has nothing left to ask.
+    /// </summary>
+    public bool MayEndNow() => IsReporting || program?.MayEndNow() != false;
 
     /// <summary>A made program's own command line, its <c>Command$</c>, or null to keep the project's Command32 (#6391).</summary>
     public string? CommandLine { get; init; }
@@ -52,7 +60,8 @@ public sealed class StandaloneRun : IDisposable
     {
         try
         {
-            await VBLoader.RunMadeProgram(project, token, out _, controller, CommandLine, waitForForms: true);
+            await VBLoader.RunMadeProgram(project, token, out _, controller, CommandLine, waitForForms: true,
+                prepared => program = prepared);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

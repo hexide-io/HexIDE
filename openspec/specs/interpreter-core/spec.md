@@ -3755,6 +3755,37 @@ Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/the-forms-coll
 - **WHEN** a For Each over `Forms` unloads the last form on its first pass, and loads Form4
 - **THEN** it SHALL still hand out the unloaded form when it reaches it, and SHALL NOT reach Form4
 
+### Requirement: A made program SHALL ask its forms before the system ends it
+When Windows shuts down or signs out, or on Quit on a Mac, a made program SHALL raise QueryUnload with UnloadMode 2 on every
+loaded form in `Forms` order, before any unloads. If one refuses, the program SHALL go on. Otherwise it SHALL raise Unload on each
+in that order and end. VB6 was measured in
+[A program's forms when Windows shuts down](../../../docs/vb6-fidelity-oracle/a-programs-forms-when-windows-shuts-down.md).
+
+#### Scenario: Unsaved work when Windows restarts
+- **GIVEN** a form's QueryUnload asks whether to save, and sets Cancel when the person chooses Cancel
+- **WHEN** Windows restarts
+- **THEN** the question SHALL be shown once, and Cancel SHALL keep the program running with its work
+
+#### Scenario: The second of two forms refuses
+- **WHEN** the system ends a program whose Form2 sets Cancel in QueryUnload
+- **THEN** Form1 and Form2 SHALL each raise QueryUnload with UnloadMode 2, neither SHALL unload, and the program SHALL go on
+
+#### Scenario: Settings saved in Unload
+- **WHEN** the system ends a program and no form refuses
+- **THEN** each form's Unload SHALL run before the program ends, a Cancel set there SHALL be ignored, and no Terminate SHALL run
+
+#### Scenario: Nothing to ask
+- **WHEN** the system ends a program whose loaded forms have no QueryUnload or Unload code
+- **THEN** it SHALL end at once, without holding the system up
+
+#### Scenario: A message box is waiting
+- **WHEN** the system ends a program that has such code while its `MsgBox` waits for an answer
+- **THEN** no form SHALL be asked, and the program SHALL go on
+
+#### Scenario: An error while asking
+- **WHEN** a form's QueryUnload raises a run-time error it doesn't trap
+- **THEN** the program SHALL show the error and end once it's dismissed
+
 ### Requirement: A form remembers its active control
 
 A form's `ActiveControl` SHALL return its last focused control while active, inactive or hidden,
