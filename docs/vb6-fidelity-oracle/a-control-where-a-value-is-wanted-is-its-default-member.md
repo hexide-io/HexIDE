@@ -207,3 +207,28 @@ A TextBox whose text isn't a Boolean is the same: 1 after a True, and 13 before 
 
 **Not measured:** a PictureBox or an Image holding a picture, a Menu, a Data control and an OLE container in a function; a ByRef parameter,
 which [#8106](https://github.com/hexide-io/HexIDE/issues/8106) has.
+
+### `Nothing` in a Variant is 13 in a sum and 91 elsewhere (2026-12-25, `/make`, native and p-code, SP6)
+
+**The question.** The section above has `Nothing` as 91 in every operator, asked of variables declared `As Object`. A random program joined text to an item of a Collection
+that held `Nothing`, and got 13. When is it which?
+
+**The probe.** VB6 SP6 `/make`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6). 440 rows in two programs, which each logged the same from both builds. `v` and `w` are Variants after
+`Set v = Nothing`, `ob` is an `As Object` variable never set, `e` is Empty and `er` an Error value.
+
+| Expression | Result |
+|---|---|
+| `v` with a number, text, Empty, an Error value or `w`, by `+ - * / \ Mod ^ &` or `And Or Xor Eqv Imp`, on either side | **13** |
+| `-v`, `Not v`, `Abs(v)`, `Int(v)`, `Fix(v)`, `Round(v)` | **13** |
+| `v` with Null, by `+ - * /` | **Null** |
+| `v` with Null, by `\ Mod ^ &` or `And Or Xor Eqv Imp` | 13 |
+| `v` with any of these by `=`, `<` or `Like`, and `v = w` | 91 |
+| `Sgn(v)`, `Sqr(v)`, `Exp(v)`, `CInt(v)`, `CDbl(v)`, `CDate(v)`, `CVar(v)`, `CByte(v)`, `CCur(v)`, `CDec(v)`, `Str(v)`, `Str$(v)`, `Chr(v)`, `Asc(v)`, `Oct(v)`, `Left$(v, 1)`, `Space(v)`, `CStr(v)`, `CLng(v)`, `CBool(v)`, `Len(v)`, `Val(v)`, `Trim(v)`, `UCase$(v)`, `Hex(v)`, `Format(v)`, `InStr(v, 1)`, `Year(v)`, `IIf(v, 1, 2)`, `s = v`, `n = v`, `If v Then n = 1`, `Select Case v` | 91 |
+| `ob` in any of these, and `v` together with `ob`, by any operator | 91 |
+
+- **What decides it is how the operand is held, not that it's `Nothing`.** (discriminating: `v + 1` beside `ob + 1`; rules out one error for `Nothing`)
+- **An item of a Collection, an element of a Variant array and a Function `As Variant`** do as `v` does. A Function `As Object` does as `ob` does.
+- **Null wins over `Nothing` in `+ - * /` only,** and only against a Variant.
+- `Sgn` is 91, where `Abs`, `Int`, `Fix` and `Round` are 13. The probe can't say why.
+
+**What this narrows:** *"`Nothing` is 91, in ... every operator but `Is`"*, in the section above, holds for an `As Object` variable.
