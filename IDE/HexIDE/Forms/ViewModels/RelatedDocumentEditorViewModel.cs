@@ -275,6 +275,8 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }
 
         Document.Text = savedText;
+        // Not an edit: Ctrl+Z took it back and left the file empty (#8559).
+        Document.UndoStack.ClearAll();
         Document.TextChanged += (_, _) => IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
         OpenToLanguageLayer();
         Title = ComputeTitle();
