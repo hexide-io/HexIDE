@@ -33,7 +33,8 @@ an inner bar that wraps becomes the outer one:** it grows downwards from its `To
 
 **What resisted explanation.** Every one of the 11 bottom-edge misses is a tie between two bars of different heights whose
 bottom edges are level when one is shown. Which goes outside then follows neither the bar shown, the file's order, the
-taller nor the shorter. The hidden bars that miss are ties as well: a hidden bar level with the visible one being moved. In
+taller nor the shorter. **Measured since: it's [the bar whose window is in front](#bottom-toolbars-level-with-each-other-the-one-in-front-goes-outside-2026-12-25-7894-make-native-and-p-code-sp6).**
+The hidden bars that miss are ties as well: a hidden bar level with the visible one being moved. In
 6 top-edge steps and 5 bottom-edge ones it did the opposite of rule 3, staying where the rule moves it or the reverse.
 
 **Overturned:** "the order on an edge is fixed, and showing or hiding a bar never changes it", which
@@ -346,3 +347,68 @@ B(1) is, and a loaded element copies the lowest one's buttons:
 
 **Not measured:** an MDI form, a StatusBar or a PictureBox among them, more than four bars, and a `Top` assigned to a
 hidden bar.
+
+### Bottom Toolbars level with each other: the one in front goes outside (2026-12-25, #7894, `/make`, native and p-code, SP6)
+
+**The question.** The section above left 11 ties on the bottom edge. Two bars of different heights had their bottom edges level when one was shown, and which went outside followed nothing it tried. What decides?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Forms 6000 by 4000 inside, with
+button-less bars at the bottom, `Style = 0`, their heights set by `ButtonHeight`. Three runs:
+- **Two bars, 16 forms:** eight pairs of heights, 420, 435, 660 and 1200, with each bar saved outside. 26 statements a form: hide and show in every order, a `Top` that brings the two level, a `Top` past either end, and a shorter and a taller form.
+- **Two bars, 32 forms,** 420 and 660: the order in the file and the `TabIndex` each way round, and `ZOrder 0` or `1` on either bar before the first hide.
+- **Three bars, 18 forms:** three sets of heights, saved in each of the six orders, and 30 hides and shows each.
+
+Every `Top` was read before each statement and after it and a `DoEvents`, in the first run also between the two. The windows' own order came from `GetWindow`, in the other two runs. In the first, `T1` was first in the file. Native and p-code logged the same lines. **Every bar was in its place at once:** `DoEvents` changed nothing in the first run's 416 steps.
+
+**Two bars of different heights, level, one of them just shown** (the second run):
+
+| The forms | In front | Goes outside |
+|---|---|---|
+| `A` before `B` in the file, either `TabIndex` order | A | A, 16 of 16 |
+| `B` before `A` in the file, either `TabIndex` order | B | B, 12 of 12 |
+| `A` before `B`, then `A.ZOrder 0` or `B.ZOrder 1` | A | A, 16 of 16 |
+| `A` before `B`, then `A.ZOrder 1` or `B.ZOrder 0` | B | B, 12 of 12 |
+
+- **The bar whose window is in front goes outside.** It doesn't matter which one was shown, which is taller, or which was outside before. (discriminating: the last row; rules out the file's order)
+- **The first bar in the file starts in front,** and that is why the file's order looked half right.
+
+**The whole rule for the bottom edge.** It puts every *visible* bar in its place in all the steps of this section, 988 here and the rest below. That was checked by a script.
+
+1. **List all the bars, hidden ones too, by their bottom edge,** `Top` plus `Height` in whole pixels, from the form's edge inwards.
+2. **Level bars go by their windows, the one in front first.** Two exceptions, both for bars of the *same* height at the *same* place: the one being shown, or given a `Top`, goes before the other, and the two stay together in the list.
+3. **Go down the list, placing each visible bar at the end of the one before.** When that moves a bar, every bar later in the list moves by the same distance. A hidden bar takes no space.
+4. **When a bar moves towards the edge, one of the same height at the same place moves with it,** though it's earlier in the list.
+
+**It holds for an assigned `Top` and a resized form too:** the first run's other 160 steps, 128 of them a `Top` and 32 a new height for the form, all came out as the rule gives. A `Top` puts the bar where it says before step 1.
+So a bar given a `Top` that brings it level goes inside a bar in front of it. (discriminating: putting the bar just given a `Top` outside misses 24 of the 64 steps that made two level) `T1` was in front in all of these.
+
+**Hidden bars** follow it in all 988 of these steps too, 650 of them with one, but not in the random ones below. So for a hidden bar's `Top` it's close, and not the whole rule.
+
+#### Bars that wrap, a loaded bar, and random steps on both edges
+
+Four more runs the same day, by the same probe, native and p-code logging the same lines:
+
+| Run | Steps | A visible bar out of place |
+|---|---|---|
+| a bar whose buttons wrap to two rows and back, beside one of 420 or 660, with either window in front | 312 | 0 |
+| an element made by `Load`, beside another bar of 420 or 1290 | 176 | 0 |
+| random steps on the bottom edge | 1,372 | 0 |
+| random steps on the top edge | 1,372 | 0 |
+
+**The random steps:** 60 forms with two, three or four bars, 420, 660 or 1290 high, saved in any order. 12 of them were MDI forms. Each step hid or showed a bar, gave one a `Top`, level with another or anywhere, or called `ZOrder`.
+
+- **A bar that wraps is sorted by its new height.** (discriminating: sorting by the old one misses 10 of the 48 steps that made the form narrower)
+- **A bar given a `Top` counts as one being shown,** in step 2 above. (discriminating: counting only shown ones misses 17 random steps)
+- **A loaded element's window is behind all the others.** So once shown it goes inside a level bar of another height, and outside its template, which has its own height.
+- **Two level bars of different heights came up 120 times** in the random steps, by a show or a `Top`. The one in front went outside in 118, and the other two are step 2's exceptions.
+  (discriminating: always putting the bar just shown outside misses 59 steps; always going by the windows misses 45)
+- **On the top edge the rule in the section above holds:** sort by `Top`, and on a tie the bar just shown or given a `Top` goes outside, whatever its height. The windows' order doesn't count there. (discriminating: going by the windows misses 130 steps)
+- **An MDI form does the same,** in 972 of the random steps.
+- **`ZOrder` alone moved nothing,** in 197 steps. Nor did giving a hidden bar a `Top`, in 505. It reads back in whole pixels, and moves no other bar.
+
+**What resisted explanation: a hidden bar's `Top`,** in the random steps. The rule above misses it in 66 of the 1,130 bottom-edge steps with a hidden bar. The same rule on the top edge misses 106 of 1,133, and no variant tried did better than 84. Most of the misses are a hidden bar level with a visible one that moves. When it's shown again, the bar goes by the `Top` it has then, so a wrong one can matter later.
+
+**Not measured:** bars on an edge at another scaling than 96 dpi; a bar that's hidden while it wraps to a third row.
+
+**In HexIDE,** by #7894: these ties are refused, or will be once #7402's layout lands.
