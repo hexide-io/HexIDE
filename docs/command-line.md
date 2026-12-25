@@ -136,9 +136,10 @@ HexIDE --user-data-dir ./demo-profile
 order. With either flag and a project path, the new project is created and the path is ignored.
 
 **`--server-port` needs its value as the next argument**, and that value must be a port number from 1 to
-65535. `--server-port 5123` works; `--server-port=5123` does not. In a Debug build, anything else stops
-HexIDE before it opens a window, rather than letting it start without the server you asked for. A
-distributed build has no automation server, so there it ignores the flag and its value alike.
+65535. In a Debug build, a missing or unusable value stops HexIDE before it opens a window, rather than letting it
+start without the server you asked for. `--server-port=5123` is different: HexIDE doesn't recognise it, so it's skipped
+like any other unknown argument, and HexIDE starts with no server. A distributed build has no automation server, so there
+it ignores the flag and its value alike.
 
 **A port something else already holds stops HexIDE too.** Usually the something else is another HexIDE
 started with the same port. HexIDE used to open anyway, with no server behind it, and a client went on
