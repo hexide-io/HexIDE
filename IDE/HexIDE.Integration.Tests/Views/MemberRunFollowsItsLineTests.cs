@@ -1023,6 +1023,280 @@ public class MemberRunFollowsItsLineTests : IDisposable
         vm.Document.Text.Should().Be(before, "one change, which one undo takes back");
     }
 
+    // Lines down and columns right, from the end of a described member's name. Which of them looped was not every one (#8598).
+    public static TheoryData<int, int> Boxes
+    {
+        get
+        {
+            var data = new TheoryData<int, int>();
+            foreach (var down in new[] { -2, 1, 2, 3, 4 })
+                foreach (var right in new[] { 0, 2, 4 })
+                    data.Add(down, right);
+            data.Add(0, 2);
+            return data;
+        }
+    }
+
+    // As a person makes one: Alt+Shift and the arrow keys.
+    private static void PressBox(TextEditor editor, int down, int right)
+    {
+        for (var i = 0; i < Math.Abs(down); i++) Press(editor, down > 0 ? Key.Down : Key.Up, KeyModifiers.Alt | KeyModifiers.Shift);
+        for (var i = 0; i < right; i++) Press(editor, Key.Right, KeyModifiers.Alt | KeyModifiers.Shift);
+        var box = editor.TextArea.Selection.Should().BeOfType<AvaloniaEdit.Editing.RectangleSelection>("the premise").Subject;
+        var lines = box.Segments.Count();
+        lines.Should().Be(Math.Abs(down) + 1, "the premise: an open completion list would have taken the arrow keys");
+    }
+
+    private static void Undo(TextEditor editor)
+    {
+        Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(editor)!.Undo.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void AfterGo(TextEditor editor) =>
+        PutCaret(editor, editor.Document.Text.IndexOf("Public Sub Go", StringComparison.Ordinal) + "Public Sub Go".Length);
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Boxes))]
+    public void UndoUnderABoxOverAClosedFoldTakesTheTypingBack(int down, int right)
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        var before = vm.Document.Text;
+        AfterGo(editor);
+        TypeText(editor, "x");
+        RunFold(editor, "Public Sub Go")!.IsFolded.Should().BeTrue("the premise");
+        PressBox(editor, down, right);
+
+        using (Watchdog("Undo under the box"))
+        {
+            Undo(editor);
+            vm.Document.Text.Should().Be(before);
+            RunFold(editor, "Public Sub Go")!.IsFolded.Should().BeTrue();
+            // The window works on.
+            AfterGo(editor);
+            TypeText(editor, "y");
+        }
+        vm.Document.Text.Should().Be(before.Replace("Public Sub Go", "Public Sub Goy"));
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(Boxes))]
+    public void AChangeInTheOtherHalfUnderABoxOverAClosedFoldIsMade(int down, int right)
+    {
+        foreach (var undo in new[] { true, false })
+        {
+            var vm = Open(Procedure);
+            var view = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(Show(vm))!;
+            view.ToggleSplit();
+            Dispatcher.UIThread.RunJobs();
+            var halves = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(view).OfType<TextEditor>().ToArray();
+            halves.Should().HaveCount(2, "the premise");
+            var before = vm.Document.Text;
+            halves[0].TextArea.Focus();
+            AfterGo(halves[0]);
+            TypeText(halves[0], "x");
+            halves[1].TextArea.Focus();
+            AfterGo(halves[1]);
+            Press(halves[1], Key.Right);
+            PressBox(halves[1], down, right);
+            halves[0].TextArea.Focus();
+
+            using (Watchdog(undo ? "Undo in the other half" : "Typing in the other half"))
+            {
+                if (undo) Undo(halves[0]);
+                else TypeText(halves[0], "y");
+            }
+
+            vm.Document.Text.Should().Be(undo ? before : before.Replace("Public Sub Go", "Public Sub Goxy"));
+        }
+    }
+
+    // A header HexIDE writes, as after a rename, and a file read again from disk.
+    [AvaloniaTheory]
+    [MemberData(nameof(Boxes))]
+    public void AChangeFromOutsideUnderABoxOverAClosedFoldIsMade(int down, int right)
+    {
+        foreach (var reload in new[] { true, false })
+        {
+            var vm = Open(Procedure);
+            var editor = Show(vm);
+            AfterGo(editor);
+            PressBox(editor, down, right);
+            var changed = reload
+                ? vm.Document.Text.Replace("Debug.Print 1", "Debug.Print 2").Replace("Option Explicit", "Option Explicit\r\n\r\nPublic n")
+                : vm.Document.Text.Replace("VB_Name = \"Module1\"", "VB_Name = \"Renamed\"");
+            changed.Should().NotBe(vm.Document.Text, "the premise");
+
+            using (Watchdog("A change from outside"))
+            {
+                if (reload) vm.Document.Text = changed;
+                else vm.Document.Replace(vm.Document.Text.IndexOf("Module1", StringComparison.Ordinal), "Module1".Length, "Renamed");
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            vm.Document.Text.Should().Be(changed);
+        }
+    }
+
+    // The fold opens or closes while the box is there, by its margin box or by Toggle Outlining, and then the text changes.
+    [AvaloniaTheory]
+    [InlineData(0, true, true)]
+    [InlineData(0, true, false)]
+    [InlineData(0, false, true)]
+    [InlineData(0, false, false)]
+    [InlineData(2, true, true)]
+    [InlineData(2, true, false)]
+    [InlineData(2, false, true)]
+    [InlineData(2, false, false)]
+    [InlineData(4, true, true)]
+    [InlineData(4, true, false)]
+    [InlineData(4, false, true)]
+    [InlineData(4, false, false)]
+    public void ABoxWhoseFoldOpensOrClosesUnderItTakesTheNextChange(int down, bool closes, bool byCommand)
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        var view = Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(editor)!;
+        var before = vm.Document.Text;
+        AfterGo(editor);
+        TypeText(editor, "x");
+        RunFold(editor, "Public Sub Go")!.IsFolded = !closes;
+        Dispatcher.UIThread.RunJobs();
+        SelectBox(editor, LineWith(editor, "Public Sub Go").LineNumber, down);
+
+        using (Watchdog("A fold toggled under the box"))
+        {
+            if (byCommand) view.ToggleFold();
+            else RunFold(editor, "Public Sub Go")!.IsFolded = closes;
+            Dispatcher.UIThread.RunJobs();
+            Undo(editor);
+        }
+
+        vm.Document.Text.Should().Be(before);
+    }
+
+    private static void SelectBox(TextEditor editor, int line, int down)
+    {
+        editor.TextArea.Caret.Offset = editor.Document.GetLineByNumber(line).Offset;
+        editor.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(editor.TextArea,
+            new TextViewPosition(line, 3), new TextViewPosition(line + down, 6));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // Edits HexIDE makes itself: a formatting pass writes several at once, and an event's procedure goes in at the end.
+    [AvaloniaTheory]
+    [MemberData(nameof(Boxes))]
+    public void HexIDEsOwnEditsUnderABoxOverAClosedFoldArriveWhole(int down, int right)
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        AfterGo(editor);
+        PressBox(editor, down, right);
+        TextEdit At(string text, string replacement)
+        {
+            var line = LineWith(editor, text);
+            var column = editor.Document.GetText(line.Offset, line.Length).IndexOf(text, StringComparison.Ordinal);
+            return new TextEdit(new HexIDE.Lsp.Messages.Range(new Position(line.LineNumber - 1, column),
+                new Position(line.LineNumber - 1, column + text.Length)), replacement);
+        }
+        var expected = vm.Document.Text.Replace("Option Explicit", "Option  Explicit").Replace("    Debug.Print 1", "  Debug.Print 1")
+            .Replace("Public Sub Halt()", "Public Sub Halt( )");
+
+        using (Watchdog("HexIDE's own edits"))
+        {
+            vm.ApplyFormatting([At("Option Explicit", "Option  Explicit"), At("    Debug.Print 1", "  Debug.Print 1"), At("Public Sub Halt()", "Public Sub Halt( )")]);
+            Dispatcher.UIThread.RunJobs();
+            vm.Document.Text.Should().Be(expected);
+            AfterGo(editor);
+            PressBox(editor, down, right);
+            vm.Document.Insert(vm.Document.TextLength, "\r\nPrivate Sub Made()\r\nEnd Sub\r\n");
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        vm.Document.Text.Should().Be(expected + "\r\nPrivate Sub Made()\r\nEnd Sub\r\n");
+        editor.TextArea.Selection.IsEmpty.Should().BeTrue("the box goes, and the caret stays");
+    }
+
+    // Scrolled out of view, the lines under the box have no visual lines, and a rename froze there (#8598).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHeaderWrittenUnderABoxScrolledOutOfViewIsMade(bool split)
+    {
+        var vm = Open(Procedure + string.Concat(Enumerable.Range(1, 200).Select(i => $"' line {i}\r\n")));
+        var editor = Show(vm);
+        if (split)
+        {
+            Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(editor)!.ToggleSplit();
+            Dispatcher.UIThread.RunJobs();
+        }
+        AfterGo(editor);
+        PressBox(editor, 2, 2);
+        editor.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+        editor.TextArea.TextView.VisualLines.Should().NotContain(line => line.FirstDocumentLine.LineNumber < 20, "the premise");
+        var renamed = vm.Document.Text.Replace("VB_Name = \"Module1\"", "VB_Name = \"Renamed\"");
+
+        using (Watchdog("A rename with the box out of view"))
+        {
+            vm.Document.Replace(vm.Document.Text.IndexOf("Module1", StringComparison.Ordinal), "Module1".Length, "Renamed");
+            Dispatcher.UIThread.RunJobs();
+            editor.ScrollToHome();
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        vm.Document.Text.Should().Be(renamed);
+    }
+
+    // Only a box over a closed fold is let go: elsewhere it follows the change, as it always did.
+    [AvaloniaFact]
+    public void ABoxOverOpenLinesStaysThroughAChangeElsewhere()
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "End Sub").Offset);
+        PressBox(editor, 2, 4);
+        var boxed = editor.TextArea.Selection.GetText();
+
+        vm.Document.Insert(vm.Document.Text.IndexOf("Debug.Print 1", StringComparison.Ordinal), "x = 1: ");
+        Dispatcher.UIThread.RunJobs();
+
+        editor.TextArea.Selection.Should().BeOfType<AvaloniaEdit.Editing.RectangleSelection>();
+        editor.TextArea.Selection.GetText().Should().Be(boxed);
+        RunFold(editor, "Public Sub Go")!.IsFolded.Should().BeTrue("the fold is closed, but not under the box");
+    }
+
+    // The box's own writing: over a closed fold it does what it does over the same lines with the fold open.
+    [AvaloniaTheory]
+    [InlineData("type")]
+    [InlineData("Delete")]
+    [InlineData("Back")]
+    [InlineData("Tab")]
+    [InlineData("Shift+Tab")]
+    [InlineData("Enter")]
+    public void ABoxsOwnWritingOverAClosedFoldIsAsWithTheFoldOpen(string how)
+    {
+        string Written(bool folded)
+        {
+            var vm = Open(Procedure);
+            var editor = Show(vm);
+            RunFold(editor, "Public Sub Go")!.IsFolded = folded;
+            SelectBox(editor, column: 14);
+            using (Watchdog($"{how} over the box"))
+            {
+                if (how == "type") TypeText(editor, "zz");
+                else if (how == "Shift+Tab") Press(editor, Key.Tab, KeyModifiers.Shift);
+                else Press(editor, Enum.Parse<Key>(how));
+            }
+            return vm.Document.Text;
+        }
+
+        var open = Written(folded: false);
+        Written(folded: true).Should().Be(open);
+        if (how != "Shift+Tab") open.Should().NotContain("Option Explicit\r\n\r\nPublic Sub Go()\r\n", "the premise: it writes");
+    }
+
     [AvaloniaFact]
     public void EnterOverABoxSelectionTakesTheBoxsText()
     {
