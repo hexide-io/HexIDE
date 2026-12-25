@@ -1832,6 +1832,20 @@ were real. Native and p-code logged the same lines.
 - **A MonthView (2700 by 2370) and an ImageCombo (1200 by 330) load in a Frame and in a PictureBox too,** at their saved place and size. Both kept them when the
   container was made 1000 narrower, and read `Enabled` False while it was disabled.
 
-**Not measured:** a bar with more buttons than its width holds; a UserControl or an SSTab as the container; the keyboard; a PictureBox with another `ScaleMode`.
+**More containers, more buttons and the keyboard,** measured later the same day by the same probe. Each bar was 1500 twips wide, the UserControl's 1200, with six buttons 345 wide added at run time:
+
+| Container | Six buttons | The bar then made two thirds as wide |
+|---|---|---|
+| a Frame | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+| a Frame, `Wrappable` False | one row, 1500 × 390, the last ones cut off | one row, 1000 × 390 |
+| a PictureBox in pixels | two rows, 100 × 48, and `Left`, `Top` in pixels | three rows, 67 × 70 |
+| a UserControl with `ControlContainer` | two rows, 1200 × 720 | three rows, 795 × 1050 |
+| an SSTab's page | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+
+- **It wraps to its own width, and its height follows its rows,** in all of them. `Align` read 0 in each, and `Align = 2` changed nothing.
+- **On an SSTab,** a bar on the page that isn't showing has 75000 taken off its `Left`, as any control there does.
+- **A Toolbar takes no focus and has no keys,** in a Frame or on the form: `SetFocus` is 438, Tab passes it by, and Alt with the letter after `&` in a button's caption raised no `ButtonClick`. So a disabled container has nothing to stop there.
+
+**Not measured:** the keys of a MonthView and an ImageCombo in a disabled container.
 
 **In HexIDE,** by #7859, run on main at `d45c44734` on 2026-12-22: a Toolbar in either container stops the form from loading.
