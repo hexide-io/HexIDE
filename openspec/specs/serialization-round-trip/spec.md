@@ -1246,7 +1246,7 @@ the one it replaces, less what the account's umask takes from any new file (#875
 SHALL NOT have a permission the old one didn't have. A recovery copy SHALL be made in the same way from the file it's a copy
 of. A file that wasn't there before SHALL have the account's defaults. The folders HexIDE makes for its own use, for a crash
 backup, a project with no home yet and the sources File > Make packages, SHALL be for the account that runs it. A drive that
-keeps no permissions SHALL NOT make a save fail. On Windows a file takes its folder's rights.
+keeps no permissions SHALL NOT make a save fail.
 
 #### Scenario: Save a module
 
@@ -1265,6 +1265,31 @@ keeps no permissions SHALL NOT make a save fail. On Windows a file takes its fol
 - **GIVEN** a project on a drive that keeps no permissions
 - **WHEN** the user saves it
 - **THEN** it's written as on any other drive, and nothing is said
+
+### Requirement: A save SHALL keep the rights a file has of its own on Windows
+
+Where a save replaces a file whose access list isn't all inherited, the new file SHALL be made with that list (#8753), and
+SHALL at no moment allow anybody but the user more than the old one did. So SHALL a recovery copy. A file whose entries are
+all inherited SHALL be made as any new file. A list that can't be read or given, or that keeps the user from the file, SHALL
+NOT make a save fail.
+
+#### Scenario: Save a module that only its owner may open
+
+- **GIVEN** a module's file that only its owner may open, in a folder that other users may read
+- **WHEN** the owner saves the module
+- **THEN** the file has the new text, and still nobody else may open it
+
+#### Scenario: Save a module with its folder's rights
+
+- **GIVEN** a module's file with no rights of its own
+- **WHEN** the user saves the module
+- **THEN** the file has the rights of any new file in its folder
+
+#### Scenario: Save over a file that its user may not write to
+
+- **GIVEN** a downloaded module whose file only lets its user read it, in a folder that lets them replace it
+- **WHEN** the user saves the module
+- **THEN** the file has the new text, its download mark and the rights it had
 
 ### Requirement: A document that can't be rendered SHALL be reported, and SHALL hold up nothing else
 
