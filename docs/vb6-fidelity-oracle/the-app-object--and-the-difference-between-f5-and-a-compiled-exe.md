@@ -82,3 +82,26 @@ open in a compiled program. So the probe's own timer can find the box with `Find
 holds with `GetDlgItem`, and close or answer it with `PostMessage`. That needs no person and no view of the
 desktop. It is how "RGB, QBColor and MsgBox's style" was measured, and its probe is the template. Only the F5
 column still needs a person.
+
+### `App.PrevInstance` in a compiled program (2026-12-25, #8695)
+
+A `Sub Main` that writes `App.PrevInstance` to a file, waits, and writes it again. SP6, native code, on Windows 10. One copy was
+started, and a second while the first ran:
+
+| The second | Its `PrevInstance` |
+|---|---|
+| The same file | **True** |
+| A copy in another folder, same name | False |
+| A copy under another name, same folder | False |
+| Another program with the same `Title=` | False |
+| Another program whose file has the same name | False |
+| The same file, after the first was ended by force | False |
+| The same file, when the first is running in another Windows session of the same user, either way round | False |
+| The same file as a plain user, when the first runs as administrator, and the other way round | **True** |
+
+- **It's the file's full path, within one Windows session.** The title and the program's name alone make no difference.
+- **It's settled at the start.** The second still says True after the first has ended, and the first never changes to True.
+- **Any earlier copy counts, not only the first.** A third, started when the first had ended and the second still ran, says True.
+
+**Not measured:** p-code, another user, the same file by another path (a short name, a network share, `subst`), and two that start at
+the same moment.
