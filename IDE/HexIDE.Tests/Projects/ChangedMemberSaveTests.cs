@@ -75,7 +75,7 @@ public sealed class ChangedMemberSaveTests : IDisposable
         };
     }
 
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public void Dispose() => DirectoryCleanup.DeleteWhenReleased(directory);
 
     private string FileOf(string name) => Path.Join(directory, name);
     private string Text(string name) => File.ReadAllText(FileOf(name), Ansi);
