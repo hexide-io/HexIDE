@@ -73,7 +73,6 @@ public class LateBoundControlMemberTests
     [InlineData("o.LinkItem = 1", "LinkItem")]
     [InlineData("o.LinkItem", "LinkItem")]
     [InlineData("v = o.lInKiTeM", "lInKiTeM")]
-    [InlineData("o.AddItem \"hello\"", "AddItem")]
     [InlineData("o.LinkItem(0) = 1", "LinkItem")]
     public async Task Known_unimplemented_member_cannot_be_swallowed(string statement, string member)
     {
@@ -180,6 +179,28 @@ public class LateBoundControlMemberTests
 
         printed.Should().Equal(names.Select(name => name + ((type, name.ToLowerInvariant()) is ("Timer", "left" or "top")
             ? " 393 382 438" : " 438 438 438")));
+    }
+
+    // The usual loop that empties a form, and a Set. Each stopped the program for good, past On Error Resume Next. The numbers are VB6's:
+    // the hidden AddItem, RemoveItem and Clear count their arguments first (callbyname.md, #7569).
+    [AvaloniaTheory]
+    [InlineData("TextBox", "o.Clear", "438")]
+    [InlineData("Label", "o.AddItem \"x\"", "438")]
+    [InlineData("Timer", "o.RemoveItem 0", "438")]
+    [InlineData("Label", "v = o.Clear", "438")]
+    [InlineData("Label", "Set o.Picture = o", "438")]
+    [InlineData("CommandButton", "Set o.ActiveControl = o", "438")]
+    [InlineData("Timer", "Set o.Left = o", "438")]
+    [InlineData("Label", "CallByName o, \"Clear\", VbMethod, 1", "450")]
+    [InlineData("Label", "CallByName o, \"AddItem\", VbMethod", "450")]
+    [InlineData("Label", "CallByName o, \"AddItem\", VbMethod, \"x\"", "438")]
+    [InlineData("ListBox", "o.Clear", "0")]
+    [InlineData("ComboBox", "o.AddItem \"x\"", "0")]
+    public async Task A_call_or_a_Set_the_control_hasnt_got_can_be_caught(string type, string statement, string error)
+    {
+        var printed = await Run($"Dim o As Object, v\nSet o = Text1\nOn Error Resume Next\n{statement}\nDebug.Print Err.Number", type);
+
+        printed.Single().Value?.ToString().Should().Be(error);
     }
 
     // The same however the control is reached, and nothing is stored.

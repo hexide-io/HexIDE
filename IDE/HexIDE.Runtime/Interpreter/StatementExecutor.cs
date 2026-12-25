@@ -5740,6 +5740,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (!objectValue)
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
+            if (setLead && chainMembers.Length == 1 && target.Value is Control)
+                VB6ControlMembers.RefuseUnlisted(target, UdtFieldName(chainMembers[0]), VB6ControlMembers.Access.Set);
             if (setLead && target.Value is VBListView or ListViewItem or ListViewTextObject
                 && chainMembers.Length == 1
                 && !MemberHasArgs(chainMembers[0])

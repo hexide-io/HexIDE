@@ -65,6 +65,30 @@ public sealed class FileSystemListBoxTests : IDisposable
         printed.TakeLast(2).Should().Equal(" 438 ", " 438 ");
     }
 
+    // They hold a list, and still haven't got these three, though the type library names them for each (callbyname.md).
+    [AvaloniaTheory]
+    [InlineData("Drive1")]
+    [InlineData("Dir1")]
+    [InlineData("File1")]
+    public async Task AddItem_RemoveItem_and_Clear_are_438_through_an_object(string control)
+    {
+        var printed = await Run($"""
+            Dim o As Object
+            Set o = {control}
+            On Error Resume Next
+            o.AddItem "x"
+            Debug.Print Err.Number
+            Err.Clear
+            o.RemoveItem 0
+            Debug.Print Err.Number
+            Err.Clear
+            o.Clear
+            Debug.Print Err.Number
+            """, recordLoad: false);
+
+        printed.TakeLast(3).Should().Equal(" 438 ", " 438 ", " 438 ");
+    }
+
     [AvaloniaTheory]
     [InlineData("Dir1.Path", "{start}")]
     [InlineData("Dir1.ListIndex & \"|\" & Dir1.ListCount", "-1|4")]

@@ -92,7 +92,7 @@ public static class AvaloniaMethodsInteroperability
     {
         VBProps.RefuseIfRemoved(c);
         if (receiver is { } control)
-            VB6ControlMembers.RefuseUnlisted(control, method, VB6ControlMembers.Access.Call);
+            VB6ControlMembers.RefuseUnlisted(control, method, VB6ControlMembers.Access.Call, args.Count);
         if (c is VBOLE ole)
             return OleMembers.Call(ole, method, args);
         if (RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))

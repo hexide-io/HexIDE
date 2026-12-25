@@ -36,27 +36,40 @@ internal static class VB6ControlMembers
         throw new VBMethodOrDataMemberNotFoundException(propertySpelling ?? name, receiver.Type);
     }
 
-    /// <summary>Which of the three things a program can do with a member is being done.</summary>
-    internal enum Access { Read, Write, Call }
+    /// <summary>Which of the four things a program can do with a member is being done.</summary>
+    internal enum Access { Read, Write, Call, Set }
 
     /// <summary>
     /// Raises 438 for a name that VB6 doesn't give this control, reached through an <c>Object</c>, a <c>Control</c> or a Variant, before
     /// anything here can answer for it. Many properties are registered for a base class, so <c>o.ForeColor</c> on a CommandButton had an
     /// answer. Measured on 7,711 pairs of an intrinsic control and a name it lacks: all 438 but the four that can only be set at design
     /// time, 393 to read and 382 to store (#7909).
+    /// <para>Fifteen lists hold <c>AddItem</c>, <c>RemoveItem</c> and <c>Clear</c>, hidden, for a control that isn't a list. Those are 438
+    /// too, once the number of arguments is right, and 450 before that (measured, #7569).</para>
     /// </summary>
-    internal static void RefuseUnlisted(Vb6Value receiver, string name, Access access)
+    internal static void RefuseUnlisted(Vb6Value receiver, string name, Access access, int arguments = 0)
     {
         // An assignment names a member with its index: `o.LinkItem(0) = 1`.
         if (name.IndexOf('(') is > 0 and var index)
             name = name[..index].TrimEnd();
-        if (receiver.Value is not Control control || !ExpressionExecutor.IsLateBoundMemberRead(receiver)
-            || !members.Value.TryGetValue(VB6BuiltIns.ControlTypeName(control), out var names) || names.ContainsKey(name)
-            || AvaloniaInterop.RDCoreMembers.Has(control, name))
+        if (receiver.Value is not Control control || !ExpressionExecutor.IsLateBoundMemberRead(receiver))
             return;
-        var designTime = (VB6BuiltIns.ControlTypeName(control), name.ToLowerInvariant()) is ("Timer", "left" or "top")
-            or ("Menu", "negotiateposition" or "shortcut");
-        throw new VBRunTimeException(!designTime || access == Access.Call ? VBStandardError.ObjectDoesntSupportThisPropertyOrMethod
+        var className = VB6BuiltIns.ControlTypeName(control);
+        if (!members.Value.TryGetValue(className, out var names) || AvaloniaInterop.RDCoreMembers.Has(control, name))
+            return;
+        if (names.ContainsKey(name))
+        {
+            if (className is "ListBox" or "ComboBox")
+                return;
+            var takes = name.ToLowerInvariant() switch { "additem" => 1..2, "removeitem" => 1..1, "clear" => 0..0, _ => (Range?)null };
+            if (takes is not { } range)
+                return;
+            throw new VBRunTimeException(access == Access.Call && (arguments < range.Start.Value || arguments > range.End.Value)
+                ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment
+                : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        }
+        var designTime = (className, name.ToLowerInvariant()) is ("Timer", "left" or "top") or ("Menu", "negotiateposition" or "shortcut");
+        throw new VBRunTimeException(!designTime || access is Access.Call or Access.Set ? VBStandardError.ObjectDoesntSupportThisPropertyOrMethod
             : access == Access.Write ? VBStandardError.PropertySetCantBeExecutedAtRunTime
             : new VBStandardError(VBStandardError.PropertyGetCantBeExecutedAtRunTime.ErrNo, $"'{name}' property cannot be read at run time"));
     }
