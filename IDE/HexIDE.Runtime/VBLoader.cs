@@ -1223,6 +1223,8 @@ public class VBLoader
     private static (double Width, double Height)? AddedSize(ComponentBaseClass componentClass, VBFont? font) => componentClass switch
     {
         TimerComponentClass or LineComponentClass => null,
+        // #7880 measured the added TreeView's tab order. Its size uses the existing component defaults.
+        Components.InBox.TreeViewComponentClass => null,
         ListBoxComponentClass => (1200, AddedListBoxHeight(font)),
         ComboBoxComponentClass => (1200, 315),
         HScrollBarComponentClass => (1200, 240),

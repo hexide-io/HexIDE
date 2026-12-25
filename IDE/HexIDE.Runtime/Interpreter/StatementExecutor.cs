@@ -4430,7 +4430,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (control is VBToolbar && membersCall.iCS_S_VariableOrProcedureCall() is not null)
                 VBToolbar.CheckListLet(variable, memberIdentifier, value);
 
-            if (control is VBMSFlexGrid grid)
+            if (control is VBMSFlexGrid grid && !memberIdentifier.Equals("TabIndex", StringComparison.OrdinalIgnoreCase))
             {
                 var gridMember = members[0].iCS_S_ProcedureOrArrayCall();
                 var gridArgs = gridMember is not null && gridMember.argsCall().Length == 1

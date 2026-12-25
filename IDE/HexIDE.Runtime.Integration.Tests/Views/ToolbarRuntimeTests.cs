@@ -1691,20 +1691,24 @@ public class ToolbarRuntimeTests
         run.Log.Should().Contain("copied|660|x");
     }
 
-    // A Toolbar, saved or loaded, takes no place in the tab order yet (#7880), so loading one changes no other control's.
+    // VB6 SP6, native and p-code (2026-12-24, #7880): a Toolbar has a place in the tab order like any other control, and an
+    // element loaded at run time goes last.
     [AvaloniaTheory]
-    [InlineData(false, "Load Dial1(1)", "1|0")]
-    [InlineData(true, "Load Dial1(1)", "1|0")]
-    [InlineData(true, "Load Dial1(1)\nDial1(1).TabIndex = Dial1(1).TabIndex", "1|0")]
-    [InlineData(true, "Load Toolbar1(1)\nLoad Dial1(1)", "1|0")]
-    [InlineData(true, "Load Dial1(1)\nLoad Toolbar1(1)\nDial1(1).TabIndex = Dial1(1).TabIndex", "1|0")]
-    public void A_loaded_usercontrol_is_numbered_as_it_is_without_a_toolbar(bool array, string actions, string expected)
+    [InlineData(false, "Load Dial1(1)", "3|2")]
+    [InlineData(true, "Load Dial1(1)", "2|1")]
+    [InlineData(true, "Load Dial1(1)\nDial1(1).TabIndex = Dial1(1).TabIndex", "2|1")]
+    [InlineData(true, "Load Toolbar1(1)\nLoad Dial1(1)", "3|1")]
+    [InlineData(true, "Load Dial1(1)\nLoad Toolbar1(1)\nDial1(1).TabIndex = Dial1(1).TabIndex", "2|1")]
+    [InlineData(true, "Load Toolbar1(1)\nLoad Dial1(1)\nUnload Toolbar1(1)", "2|1")]
+    [InlineData(true, "Load Toolbar1(1)\nLoad Dial1(1)\nUnload Toolbar1(1)\nDial1(0).TabIndex = 0", "2|0")]
+    public void A_loaded_usercontrol_is_numbered_after_the_toolbars(bool array, string actions, string expected)
     {
-        var bars = array ? ArrayToolbar(0, 0) : SeparateToolbar("BarA", 1, 0) + "\n" + SeparateToolbar("BarB", 1, 420);
+        var bars = array ? ArrayToolbar(0, 0, extra: "TabIndex = 0")
+            : SeparateToolbar("BarA", 1, 0, "TabIndex = 0") + "\n" + SeparateToolbar("BarB", 1, 420, "TabIndex = 1");
         var run = MDIChildRuntimeTests.Run("""
             Form1.Show
             Form1.LoadDial
-            """, designerLines: bars + "\n" + UserControlKeyTests.Block("P.Dial", "Dial1", 0, extra: "Index = 0"),
+            """, designerLines: bars + "\n" + UserControlKeyTests.Block("P.Dial", "Dial1", array ? 1 : 2, extra: "Index = 0"),
             ordinaryForm: true, errorSink: new NullSink(), userControlName: "Dial", form1Events: $"""
                 Public Sub LoadDial()
                     {actions}
@@ -1791,13 +1795,14 @@ public class ToolbarRuntimeTests
             .Which.Message.Should().Contain("Load of a Toolbar array element is not implemented (#7400).");
     }
 
-    private static string SeparateToolbar(string name, int align, int top) => $"""
+    private static string SeparateToolbar(string name, int align, int top, string extra = "") => $"""
            Begin MSComctlLib.Toolbar {name}
               Align = {align}
               Top = {top}
               Width = 6000
               Height = 420
               ButtonHeight = 582
+              {extra}
            End
         """;
 

@@ -50,8 +50,8 @@ internal static class UserControlKeys
             // docs/vb6-fidelity-oracle/a-menu-and-the-default-button.md).
             if (e.Handled || (TopLevel.GetTopLevel(root)?.FocusManager?.GetFocusedElement() as ILogical)?.FindLogicalAncestorOfType<VBMenuBar>(includeSelf: true) is not null)
                 return;
-            // A TreeView, ListView, TabStrip or RichTextBox is a stop too, though its TabIndex isn't one code can read here.
-            var order = form.All.Where(c => TabOrder.HasTabIndex(c) || c.Focusable && TabOrder.Get(c) < int.MaxValue).OrderBy(TabOrder.Get).ToList();
+            // A TreeView, ListView, TabStrip or RichTextBox is a stop too.
+            var order = form.All.Where(c => TabOrder.UsesFormKeyOrder(c) || c.Focusable && TabOrder.Get(c) < int.MaxValue).OrderBy(TabOrder.Get).ToList();
             var focused = form.All.LastOrDefault(c => c.IsKeyboardFocusWithin);
             bool Eligible(Control c) => c.Focusable && c.IsEffectivelyEnabled && Shows(c);
             Control? After(Control from, bool tab = false) => order.Skip(order.IndexOf(from) + 1).Concat(order.Take(order.IndexOf(from) + 1))

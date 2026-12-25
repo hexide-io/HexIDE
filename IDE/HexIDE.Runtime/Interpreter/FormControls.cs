@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Input;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Runtime.Interpreter;
@@ -194,10 +194,14 @@ public sealed class FormControls : ICSharpAsyncProxy
         if (progId.Length == 0
             || progId.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) && !Serialization.FormDeserializer.TryGetComponentClass(progId, out _))
             throw new VBRunTimeException(VBStandardError.InvalidClassString(progId));
+        ComponentBaseClass? componentClass;
+        // #7880 measured the in-box TreeView under this ProgID.
+        if (progId.Equals("MSComctlLib.TreeCtrl.2", StringComparison.OrdinalIgnoreCase))
+            componentClass = Components.InBox.TreeViewComponentClass.Instance;
         // Anything else is an ActiveX ProgID, which vb6.exe answers from the registry: 711 when nothing is registered for it,
         // 720 for Scripting.Dictionary, and an unmeasured answer for a control the project references.
-        if (!progId.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)
-            || !Serialization.FormDeserializer.TryGetComponentClass(progId, out var componentClass))
+        else if (!progId.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)
+            || !Serialization.FormDeserializer.TryGetComponentClass(progId, out componentClass))
             throw new NotImplementedException($"Controls.Add of an ActiveX control, {progId}, is not implemented (#1556)");
 
         var container = args.Count == 3 ? ContainerArgument(args[2]) : null;
@@ -208,10 +212,9 @@ public sealed class FormControls : ICSharpAsyncProxy
         if (container is not null)
             containers[control] = container;
         // Last in the tab order, one past the highest on the form (measured), where its class has a TabIndex.
-        if (componentClass.Properties.Contains(VBProperties.TabIndexProperty))
-            KeyboardNavigation.SetTabIndex(control,
-                controls.Where(HasTabIndex).Select(KeyboardNavigation.GetTabIndex).DefaultIfEmpty(-1).Max() + 1);
-        controls.Add(control);
+        if (TabOrder.HasTabIndex(control))
+            TabOrder.Append(control, this);
+        Loaded(control);
         return new Vb6Value(control);
     }
 
@@ -251,9 +254,6 @@ public sealed class FormControls : ICSharpAsyncProxy
         throw new NotImplementedException($"Controls.Add into a {value.Type} is not implemented (#1556)");
     }
 
-    // Whether a control has a place in the tab order: an Image, Shape, Line, Timer, menu or CommonDialog has none.
-    private static bool HasTabIndex(Control control) => control is not (VBImage or VBShape or VBLine or VBTimer or VBMenu or VBCommonDialog);
-
     /// <summary>
     /// <c>Controls.Remove(Index)</c> (#1556): a control added with Add, by its name in any case, the control itself, or its
     /// position, as <c>Controls(i)</c> reads one. A design-time control is 729, a name not there 730, <c>""</c> 728, and a
@@ -271,22 +271,21 @@ public sealed class FormControls : ICSharpAsyncProxy
         // What it holds first, then itself.
         foreach (var gone in controls.Where(c => !ReferenceEquals(c, target) && IsInside(c, target)).Append(target).ToList())
         {
-            controls.Remove(gone);
             containers.Remove(gone);
             VBProps.SetRemoved(gone, true);
-            CloseTabGap(gone);
+            Unloaded(gone);
         }
         return null;
     }
 
     private void CloseTabGap(Control gone)
     {
-        if (!HasTabIndex(gone))
+        if (!TabOrder.HasTabIndex(gone))
             return;
-        var tab = KeyboardNavigation.GetTabIndex(gone);
-        foreach (var other in controls.Where(c => HasTabIndex(c) && KeyboardNavigation.GetTabIndex(c) is var index
+        var tab = Avalonia.Input.KeyboardNavigation.GetTabIndex(gone);
+        foreach (var other in controls.Where(c => TabOrder.HasTabIndex(c) && Avalonia.Input.KeyboardNavigation.GetTabIndex(c) is var index
                                                   && index > tab && index < int.MaxValue))
-            KeyboardNavigation.SetTabIndex(other, KeyboardNavigation.GetTabIndex(other) - 1);
+            Avalonia.Input.KeyboardNavigation.SetTabIndex(other, Avalonia.Input.KeyboardNavigation.GetTabIndex(other) - 1);
     }
 
     private Control RemoveTarget(Vb6Value what)
