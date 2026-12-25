@@ -553,7 +553,7 @@ public sealed class RefusedPathGuardTests : IDisposable
             Path.Join(Path.GetTempPath(), "hexide-7658-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
         var session = new Session(reads);
 
-        var restored = await session.Service.RestoreUnsavedProject(backup);
+        var restored = await session.Service.RestoreUnsavedProject(backup, []);
         restored.Should().NotBeNull();
         restored!.RefusedMembers.Should().HaveCount(Refused(".bas").Count(), "the restore's load refuses them");
         reads.Saw(local).Should().BeTrue("the restore asks about the local member's file");

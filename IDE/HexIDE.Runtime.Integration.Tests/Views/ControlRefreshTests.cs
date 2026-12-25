@@ -249,14 +249,27 @@ public partial class DrawingMethodsTests
     public void Refresh_late_bound(string statement, string expected) =>
         CheckRefresh($"Dim o As Object\nSet o = Label1\nOn Error Resume Next\n{statement}\nDebug.Print CStr(Err.Number)", expected);
 
-    // The three that read the disk again are not measured yet.
-    [AvaloniaFact]
-    public void Refresh_on_a_file_list_still_refuses()
+    // CallByName gives Empty for it on every control (TestData/CallByName/controls.tsv).
+    [AvaloniaTheory]
+    [InlineData("Label1")]
+    [InlineData("Label2")]
+    [InlineData("Text1")]
+    [InlineData("Command1")]
+    [InlineData("Check1")]
+    [InlineData("Option1")]
+    [InlineData("Frame1")]
+    [InlineData("List1")]
+    [InlineData("Combo1")]
+    [InlineData("HScroll1")]
+    [InlineData("VScroll1")]
+    [InlineData("Image1")]
+    [InlineData("Shape1")]
+    [InlineData("Line1")]
+    public void Refresh_by_name_gives_Empty(string control)
     {
-        var run = RunRefresh("On Error Resume Next\nFile1.Refresh\nDebug.Print \"continued\"");
+        var run = RunRefresh($"Dim v As Variant\nv = CallByName({control}, \"Refresh\", vbMethod)\nDebug.Print TypeName(v)");
 
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("FileListBox.Refresh is not implemented (#7123)");
-        run.Printed.Should().BeEmpty();
+        run.Errors.Should().BeEmpty();
+        run.Printed.Last().Should().Be("Empty");
     }
 }

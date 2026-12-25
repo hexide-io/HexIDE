@@ -71,7 +71,7 @@ public partial class VB6BuiltIns
         v = RefuseNonScalar(v);
         if (v.Type == VT.String && (target == VT.Currency || target == VT.Decimal))
             return NarrowDecimalString(v, target, null);
-        var num = v.Type == VT.String || v.Type == VT.Boolean ? new Vb6Value(ToNum(v, target, allowCurrency: target == VT.Long)) : v;
+        var num = v.Type == VT.String ? new Vb6Value(ToNum(v, target)) : v;
         return VbNumeric.Narrow(num, target, null);
     }
 
@@ -81,8 +81,8 @@ public partial class VB6BuiltIns
         // Other accepted forms (hex, octal, exponents) retain the Double reader.
         try
         {
-            var number = decimal.TryParse(WithoutThousandsAfterDigit(AsStr(v).Trim()), NumberStyle & ~NumberStyles.AllowExponent,
-                VbLocale.Current, out var parsed)
+            var number = NumberInText(AsStr(v)) is { } digits
+                && decimal.TryParse(digits, NumberStyle & ~NumberStyles.AllowExponent, VbLocale.Current, out var parsed)
                 ? Vb6Value.NewDecimal(parsed)
                 : new Vb6Value(ToNum(v));
             return VbNumeric.Narrow(number, target, ctx);
@@ -138,13 +138,13 @@ public partial class VB6BuiltIns
     /// <summary>The number of the error value VB6 passes for an omitted argument (DISP_E_PARAMNOTFOUND): 448, "Named argument not found".</summary>
     private const long MissingArgumentNumber = 448;
 
-    internal static double ToNum(Vb6Value v, VT? target = null, bool allowCurrency = false)
+    internal static double ToNum(Vb6Value v, VT? target = null)
     {
         if (v.IsNull) throw InvalidUseOfNull();
         if (v.Value is bool bo) return bo ? -1 : 0;
         if (v.Type == VT.String)
         {
-            var s = AsStr(v).Trim();
+            var s = UntilNul(AsStr(v)).Trim();
             // Hex/octal Strings use the value's width; a literal's trailing & is not accepted here (#788).
             if (s.Length > 2 && s[0] == '&' && (s[1] == 'H' || s[1] == 'h' || s[1] == 'O' || s[1] == 'o'))
             {
@@ -164,14 +164,8 @@ public partial class VB6BuiltIns
             //   en-GB, and "1,000" is 1 and "6.5" is 65 under de-DE;
             // - a trailing sign and parentheses make a negative: "6-" and "(6)" are both -6;
             // - D marks an exponent as E does: "1D3" is 1000.
-            // The UpDown buddy probe also measures "$3" as Long 3 on en-US (#1093).
-            s = WithoutThousandsAfterDigit(s);
-            var style = NumberStyle | (allowCurrency ? NumberStyles.AllowCurrencySymbol : 0);
-            if (!double.TryParse(s, style, VbLocale.Current, out var sd)
-                && !(s.AsSpan().IndexOfAny('d', 'D') >= 0
-                     && double.TryParse(s.Replace('d', 'e').Replace('D', 'E'), style, VbLocale.Current, out sd)))
-                throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            return Finite(sd, s);
+            // The UpDown buddy probe also measures "$3" as Long 3 on en-US (#1093), and every other type takes the symbol too (#8231).
+            return TryReadNumber(s, out var sd) ? Finite(sd, s) : throw new VBRunTimeException(VBStandardError.TypeMismatch);
         }
         if (Vb6Value.TryNumericToDouble(v, out var d)) return d;   // numeric + Date (via OA serial)
         throw new VBRunTimeException(VBStandardError.TypeMismatch);
@@ -188,20 +182,107 @@ public partial class VB6BuiltIns
         return value;
     }
 
-    // SP6 en-GB, native and p-code (#1446): separators after a digit disappear even after the point.
-    // Keep any separator before the first digit so the parser still refuses a leading one.
-    // Shared by the decimal-exact reader and IsNumeric, never by Val's invariant prefix scanner.
-    private static string WithoutThousandsAfterDigit(string text)
+    private const NumberStyles NumberStyle = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+
+    /// <summary>
+    /// The number in <paramref name="text"/>, its sign first and its thousands separators gone, or null when something else stands
+    /// round it. Spaces may stand anywhere round it, and so may one sign or a pair of brackets, but not both. The regional settings'
+    /// currency symbol, in either case, may come once before it, and any number of times after it. Measured for all 7,465 arrangements of up to five
+    /// of those and a digit, where CCur, CDbl, a store and IsNumeric agree (#8231).
+    /// </summary>
+    private static string? NumberInText(string text)
     {
-        var separator = VbLocale.Current.NumberFormat.NumberGroupSeparator;
-        if (separator.Length == 0) return text;
-        var firstDigit = text.AsSpan().IndexOfAnyInRange('0', '9');
-        if (firstDigit < 0) return text;
-        return text[..(firstDigit + 1)] + text[(firstDigit + 1)..].Replace(separator, "", StringComparison.Ordinal);
+        text = UntilNul(text);
+        var symbol = VbLocale.Current.NumberFormat.CurrencySymbol;
+        int start = 0, end = text.Length;
+        var sign = ' ';
+        bool opened = false, closed = false, hasSymbol = false;
+        for (; start < end; start++)
+        {
+            var c = text[start];
+            if (symbol.Length > 0 && string.Compare(text, start, symbol, 0, symbol.Length, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                if (hasSymbol) return null;
+                hasSymbol = true;
+                start += symbol.Length - 1;
+            }
+            else if (c is '-' or '+' && sign == ' ') sign = c;
+            else if (c == '(' && !opened) opened = true;
+            else if (!char.IsWhiteSpace(c)) break;
+        }
+        for (; end > start; end--)
+        {
+            var c = text[end - 1];
+            if (symbol.Length > 0 && end - start >= symbol.Length
+                && string.Compare(text, end - symbol.Length, symbol, 0, symbol.Length, StringComparison.OrdinalIgnoreCase) == 0)
+                end -= symbol.Length - 1;
+            else if (c is '-' or '+' && sign == ' ') sign = c;
+            else if (c == ')' && !closed) closed = true;
+            else if (!char.IsWhiteSpace(c)) break;
+        }
+        // A sign still here is a second one.
+        if (opened != closed || opened && sign != ' ' || start >= end || text[start] is '-' or '+') return null;
+        return (opened || sign == '-' ? "-" : "") + WithNumberSeparators(text[start..end]);
     }
 
-    private const NumberStyles NumberStyle = NumberStyles.Float | NumberStyles.AllowThousands
-                                             | NumberStyles.AllowTrailingSign | NumberStyles.AllowParentheses;
+    /// <summary>
+    /// The text up to its first NUL, which is all VB6 reads of one as a number, a date or a Boolean (measured, #8231). A
+    /// fixed-length String that is part filled has them after its text.
+    /// </summary>
+    private static string UntilNul(string text)
+    {
+        var end = text.IndexOf('\0');
+        return end < 0 ? text : text[..end];
+    }
+
+    /// <summary>
+    /// Drops the thousands separators between the first digit and an exponent, and writes the decimal one as the settings' numbers have
+    /// it. The settings hold a pair for numbers and a pair for money, and VB6 reads either, with a currency symbol or without: measured
+    /// under fr-CH, whose money has a point where its numbers have a comma, and de-AT, whose money has a point for thousands. A
+    /// character that's in both pairs with two meanings keeps the number's, so "£1,234" is 1.234 where only money has it for
+    /// thousands (measured, #8231). .NET's own reading of a symbol gives money's meaning instead.
+    /// </summary>
+    private static string WithNumberSeparators(string number)
+    {
+        var format = VbLocale.Current.NumberFormat;
+        var point = format.NumberDecimalSeparator;
+        var firstDigit = number.AsSpan().IndexOfAnyInRange('0', '9');
+        if (firstDigit < 0) return number;
+        var exponent = number.AsSpan(firstDigit).IndexOfAny("eEdD");
+        var end = exponent < 0 ? number.Length : firstDigit + exponent;
+        var rest = WithoutSeparator(number[(firstDigit + 1)..end], format.NumberGroupSeparator);
+        // A custom separator may be longer than a character: one that's part of another isn't one here.
+        var (thousands, moneyThousands) = (format.NumberGroupSeparator, format.CurrencyGroupSeparator);
+        if (moneyThousands != thousands && !point.Contains(moneyThousands, StringComparison.Ordinal))
+            rest = WithoutSeparator(rest, moneyThousands);
+        number = number[..(firstDigit + 1)] + rest + number[end..];
+        var moneyPoint = format.CurrencyDecimalSeparator;
+        return moneyPoint.Length == 0 || point.Contains(moneyPoint, StringComparison.Ordinal) || moneyPoint == thousands
+            ? number : number.Replace(moneyPoint, point, StringComparison.Ordinal);
+    }
+
+    // Where the separator is a no-break space, an ordinary one is read as it too, but no tab or line break (measured, #8231).
+    private static string WithoutSeparator(string text, string separator)
+    {
+        if (separator.Length == 0) return text;
+        if (separator.Length > 1 || !char.IsWhiteSpace(separator[0]))
+            return text.Replace(separator, "", StringComparison.Ordinal);
+        if (text.AsSpan().IndexOfAny(' ', '\u00A0', separator[0]) < 0)
+            return text;
+        var kept = new System.Text.StringBuilder(text.Length);
+        foreach (var c in text)
+            if (c is not (' ' or '\u00A0') && c != separator[0]) kept.Append(c);
+        return kept.ToString();
+    }
+
+    /// <summary>Reads text as CDbl does, hexadecimal and octal apart. A number too large for a Double reads as Infinity.</summary>
+    private static bool TryReadNumber(string text, out double number)
+    {
+        number = 0;
+        // D marks an exponent as E does: "1D3" is 1000. Only once the symbol has gone, since some have a D of their own.
+        return NumberInText(text) is { } digits
+            && double.TryParse(digits.Replace('d', 'e').Replace('D', 'E'), NumberStyle, VbLocale.Current, out number);
+    }
 
     /// <summary>
     /// A number .NET parsed from <paramref name="text"/>, or the error VB6 raises for it. .NET reads "NaN",
@@ -231,7 +312,7 @@ public partial class VB6BuiltIns
         if (v.Type == VT.EmptyVariant) return new Vb6Value(false);
         if (v.Type == VT.String)
         {
-            var s = AsStr(v).Trim();
+            var s = UntilNul(AsStr(v)).Trim();
             if (bool.TryParse(s, out var bb)) return new Vb6Value(bb);
             // Otherwise the number CDbl reads, by the same parse and in the same locale (measured): "NaN" and
             // "Infinity" are 13, where `Enabled = "NaN"` used to be True; "1E+400" is 6; and "&H10" is True, which
@@ -250,12 +331,13 @@ public partial class VB6BuiltIns
             // In the program's locale: `CDate("1/2/2003")` is 1 February under en-GB, and CDate(CStr(d)) is d (#777). A
             // serial is read too: `CDate("36526")` is 1 January 2000 (#967).
             return StringToDate(AsStr(v), null);
-        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable Overflow (Err 6,
-        // oracle-verified). Inside it the serial is kept exactly, a fraction of a second included (measured, #783).
+        // A serial outside the Date range, strictly between -657435 and 2958466, is a trappable error: Overflow (6) for a typed
+        // number, and Type mismatch (13) for one in a Variant, as a store into a Date gives it (measured). Inside it the serial is
+        // kept exactly, a fraction of a second included (measured, #783).
         var serial = ToNum(v);
         return VbDate.InRange(serial)
             ? new Vb6Value(new VbDate(serial))
-            : throw new VBRunTimeException(VBStandardError.Overflow);
+            : throw new VBRunTimeException(v.HeldAsVariant ? VBStandardError.TypeMismatch : VBStandardError.Overflow);
     }
 
     // VB6 Hex/Oct: the WIDTH follows the operand's type (verified vs vb6.exe) — Byte/Integer -> 16-bit,

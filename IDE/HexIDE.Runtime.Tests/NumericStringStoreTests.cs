@@ -86,6 +86,41 @@ public class NumericStringStoreTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(expected)]);
     }
 
+    // Measured on 2026-12-24, native and p-code alike: every way of storing the text in a Byte gives what CByte gives.
+    [Theory]
+    [InlineData("&HFF", "255 0")]
+    [InlineData("&H100", "7 6")]
+    [InlineData("&HFFFF", "7 6")]
+    [InlineData("&HFFFFFFFF", "7 6")]
+    [InlineData("&H100000000", "0 0")]   // wider than 32 bits, it wraps
+    [InlineData("&H100000001", "1 0")]
+    [InlineData("&H1000000FF", "255 0")]
+    [InlineData("&H100000100", "7 6")]
+    [InlineData("&O40000000001", "1 0")]
+    [InlineData("&HFF&", "7 13")]
+    [InlineData("255.5", "7 6")]
+    public async Task Radix_string_stored_in_Byte(string input, string expected)
+    {
+        await Run($$"""
+            Private Type Rec
+                b As Byte
+            End Type
+            Private Function Take(ByVal n As Byte) As Variant
+                Take = n
+            End Function
+            Dim t As String, v As Variant, x As Variant, b As Byte, r As Rec, a(1) As Byte
+            t = "{{input}}": v = t
+            On Error Resume Next
+            x = 7: x = CByte(t): Debug.Print x & " " & Err.Number: Err.Clear
+            b = 7: b = t: Debug.Print b & " " & Err.Number: Err.Clear
+            b = 7: b = v: Debug.Print b & " " & Err.Number: Err.Clear
+            r.b = 7: r.b = t: Debug.Print r.b & " " & Err.Number: Err.Clear
+            a(1) = 7: a(1) = t: Debug.Print a(1) & " " & Err.Number: Err.Clear
+            x = 7: x = Take(t): Debug.Print x & " " & Err.Number
+            """);
+        AssertDebugLog(Enumerable.Repeat(new Vb6Value(expected), 6).ToList());
+    }
+
     [Theory]
     [InlineData(HexInteger, 65535L)]
     [InlineData("&HFFFFFFFF", -1L)]

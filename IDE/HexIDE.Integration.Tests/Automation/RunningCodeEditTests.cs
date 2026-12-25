@@ -27,6 +27,127 @@ namespace HexIDE.Integration.Tests.Automation;
 
 public class RunningCodeEditTests : IAsyncDisposable
 {
+    // #8308: the tools a run hides asked for the keyboard as they came back, and the last of them, Properties, had it.
+    // VB6 gives it to the code window with the caret where it was, even from Properties. The Immediate and Project windows keep it.
+    [AvaloniaTheory]
+    [InlineData("code", "", "code")]
+    [InlineData("code", "away", "code")]
+    [InlineData("code", "held", "code")]
+    [InlineData("code", "held, and a box opens", "code")]
+    [InlineData("Properties", "", "code")]
+    [InlineData("Properties", "away", "code")]
+    [InlineData("Immediate", "", "Immediate")]
+    [InlineData("Immediate", "away", "Immediate")]
+    [InlineData("Project", "", "Project")]
+    [InlineData("designer", "", "designer")]
+    [InlineData("code", "taken", "box")]
+    [InlineData("code", "away, and taken", "box")]
+    public async Task After_a_run_ends_the_keyboard_is_where_VB6_puts_it(string before, string asItEnds, string after)
+    {
+        // Another window is the active one, as the program's is; the IDE's is held under a box; something takes the keyboard.
+        bool away = asItEnds.StartsWith("away"), heldWhenItEnds = asItEnds.StartsWith("held"),
+            boxOpens = asItEnds.EndsWith("a box opens"), takenAsItEnds = asItEnds.EndsWith("taken");
+        var setup = Composition;
+        var window = ToolbarAutomationNameTests.ShowMainView();
+        var view = (MainView)window.Content!;
+        view.DataTemplates.Add(new ViewLocator());
+        view.DataContext = setup.Root;
+        // Outside the panes, which are laid out again as the run ends.
+        var outsideThePanes = new TextBox();
+        view.FindControl<DockPanel>("StatusBarPanel")!.Children.Add(outsideThePanes);
+        var previousMain = Static.MainView;
+        Static.MainView = view;
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDefinition(project, FormComponentClass.Instance, "Form1");
+        project.AddForm(form);
+        setup.ProjectManager.AddProject(project);
+        try
+        {
+            foreach (var tab in setup.DocumentDockService.AllTabs.ToArray())
+                setup.DocumentDockService.TryCloseAny(t => ReferenceEquals(t, tab));
+            if (before == "designer") setup.EditorService.EditForm(form);
+            else setup.EditorService.EditCode(form);
+            setup.Root.SetToolWindowVisible("Immediate", true).Error.Should().BeNull();
+            setup.Root.OpenPropertiesTool();
+            await SettleFocus();
+            window.UpdateLayout();
+            await SettleFocus();
+            Holder(before).Focus().Should().BeTrue();
+
+            setup.ProjectRunnerService.RunProject(project);
+            await SettleFocus();
+            setup.ProjectRunnerService.RunningProject.Should().NotBeNull("the premise: it runs");
+            setup.Root.GetToolWindows().Single(t => t.Name == "Properties").Visible.Should().BeFalse("the premise: a run hides it");
+            // As under the error box: the IDE's window can't take the keyboard until the box has closed.
+            if (heldWhenItEnds) window.IsEnabled = false;
+            if (away)
+            {
+                if (takenAsItEnds) Holder(after).Focus().Should().BeTrue();
+                WindowActivationTests.Leave(window);
+                window.FocusManager!.GetFocusedElement().Should().BeNull("the premise: another window has the keyboard");
+            }
+            var asked = new List<string?>();
+            setup.Root.KeyboardFocusRequested += (pane, _) => asked.Add(pane.Title);
+            setup.ProjectRunnerService.EndProject();
+            if (away) await SettleFocus();
+            // Closing the program's window clears the focus, and something can take it before it's given back. That keeps it.
+            else if (takenAsItEnds) Holder(after).Focus().Should().BeTrue();
+            await SettleFocus();
+            // The form's window has gone, and Windows brings the IDE's back.
+            window.Activate();
+            await SettleFocus();
+            window.UpdateLayout();
+            await SettleFocus();
+            if (heldWhenItEnds)
+            {
+                if (boxOpens)
+                {
+                    // As when the run ends on a compile error: the box opens over the IDE before the keyboard is given back.
+                    var button = new Button();
+                    var box = new Window { Content = button };
+                    box.Show();
+                    button.Focus();
+                    window.UpdateLayout();
+                    await SettleFocus();
+                    box.Close();
+                    window.Activate();
+                    await SettleFocus();
+                }
+                (window.FocusManager!.GetFocusedElement() as Control)?.IsEffectivelyEnabled.Should().BeFalse("the premise: a held window can't take it");
+                window.IsEnabled = true;
+                await SettleFocus();
+            }
+
+            setup.Root.GetToolWindows().Single(t => t.Name == "Properties").Visible.Should().BeTrue();
+            asked.Should().BeEmpty("nobody asked for the tools that came back");
+            var focused = window.FocusManager!.GetFocusedElement() as Control;
+            ReferenceEquals(focused, Holder(after)).Should().BeTrue($"{focused?.GetType().Name ?? "nothing"} has it");
+            if (!takenAsItEnds) setup.Root.Layout.FocusedDockable.Should().BeSameAs(Holder(after).GetSelfAndVisualAncestors().OfType<UserControl>()
+                .Select(c => c.DataContext).OfType<Dock.Model.Core.IDockable>().First(), "that pane shows as the active one");
+
+            Control Holder(string place) => place switch
+            {
+                "code" => view.GetVisualDescendants().OfType<HexIDE.Forms.Views.CodeEditorView>().Single(v => v.IsEffectivelyVisible).ActiveTextArea,
+                "designer" => view.GetVisualDescendants().OfType<HexIDE.VisualDesigner.FormEditView>().Single(v => v.IsEffectivelyVisible)
+                    .FindControl<Control>("FormContainer")!,
+                "box" => outsideThePanes,
+                "Project" => view.GetVisualDescendants().OfType<TreeViewItem>().First(i => i.IsEffectivelyVisible),
+                "Immediate" => view.GetVisualDescendants().OfType<HexIDE.Tools.ImmediateToolView>().Single(v => v.IsEffectivelyVisible)
+                    .GetVisualDescendants().OfType<AvaloniaEdit.TextEditor>().First().TextArea,
+                _ => view.GetVisualDescendants().OfType<HexIDE.VisualDesigner.Views.PropertiesToolView>().Single(v => v.IsEffectivelyVisible)
+                    .GetVisualDescendants().OfType<TextBox>().First(i => i.IsEffectivelyVisible),
+            };
+        }
+        finally
+        {
+            setup.ProjectRunnerService.EndProject();
+            await SettleFocus();
+            setup.ProjectManager.UnloadAllProjects();
+            window.Close();
+            Static.MainView = previousMain;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("immediate", false, false)]
     [InlineData("locals", false, false)]

@@ -637,6 +637,25 @@ public class MouseEventTests
         return last.TranslatePoint(new Point(last.Bounds.Width / 2, last.Bounds.Height + 12), run.Window)!.Value;
     }
 
+    // Measured with a real mouse, 300 and 150 twips from the control's corner (#8228): each list counts from inside its own edge.
+    [AvaloniaTheory]
+    [InlineData("ListBox", 0, "285 135")]
+    [InlineData("ListBox", 1, "270 120")]
+    [InlineData("DirListBox", 0, "285 135")]
+    [InlineData("DirListBox", 1, "270 120")]
+    [InlineData("FileListBox", 0, "285 135")]
+    [InlineData("FileListBox", 1, "255 105")]
+    public void X_and_Y_on_a_list_count_from_inside_its_edge(string kind, int appearance, string at)
+    {
+        using var run = Start(Form(Twips, Ctl(kind, "C1", 120, 120, 2400, 1800, $"      Appearance      =   {appearance}\r\n")), Handlers("C1", click: false));
+
+        run.Window.MouseMove(run.At("C1", 20, 10));
+        run.Click(run.At("C1", 20, 10));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Take(3).Should().Equal($"C1 MouseMove 0 0 {at}", $"C1 MouseDown 1 0 {at}", $"C1 MouseUp 1 0 {at}");
+    }
+
     [AvaloniaFact]
     public void A_click_on_a_ListBox_item_selects_it_at_the_press_and_raises_Click_before_MouseUp()
     {

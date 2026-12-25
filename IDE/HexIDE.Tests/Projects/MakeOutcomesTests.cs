@@ -91,7 +91,7 @@ public class MakeOutcomesTests : IDisposable
     [Vb6Format]
     [Theory]
     [InlineData(false, "Library builds a library or component. Nothing was made.")]
-    [InlineData(true, "Library builds a library or component. Use Build Library with toolchain... to build it.")]
+    [InlineData(true, "Library builds a library or component. Use File > Make With > Compiler (32-bit) to build it.")]
     public async Task A_library_is_refused_before_the_picker_and_writes_nothing(bool installed, string expected)
     {
         Runner();
@@ -100,7 +100,11 @@ public class MakeOutcomesTests : IDisposable
         windows.MessageBox(Arg.Any<string>(), icon: MessageBoxIcon.Information).Returns(MessageBoxResult.Ok);
         localization.GetString("Str.MakeProject.NoProgram").Returns("{0} builds a library or component. Use {1} to build it.");
         localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} builds a library or component. Nothing was made.");
-        localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
+        localization.GetString("Str.Menu.File").Returns("_File");
+        localization.GetString("Str.Menu.File.MakeWith").Returns("Make Wit_h");
+        localization.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        localization.GetString("Str.Menu.File.MakeWith.Bits32").Returns("32-bit");
+        localization.GetString(HexIDE.Runtime.Making.Vb6Toolchain.Caption).Returns("Compiler");
         var project = new ProjectDefinition(VBProjectType.OleDll, "Library");
         var toolchain = installed ? TestMakers.InstalledCompiler() : null;
         var service = Service(toolchain);

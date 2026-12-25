@@ -51,7 +51,11 @@ public class MakeProjectGroupTests : IDisposable
         localization.GetString("Str.MakeProject.NoProgram").Returns("{0} has no program. Choose “{1}”.");
         localization.GetString("Str.MakeProject.NoProgramWithoutToolchain").Returns("{0} has no program. Nothing was made.");
         localization.GetString("Str.MakeProject.ProgramIsArchive").Returns("{0} would be its own archive.");
-        localization.GetString("Str.Menu.File.MakeWithVb6Format").Returns("Build {0} with toolchain...");
+        localization.GetString("Str.Menu.File").Returns("_File");
+        localization.GetString("Str.Menu.File.MakeWith").Returns("Make Wit_h");
+        localization.GetString("Str.Menu.File.MakeWith.Bitness").Returns("{0} ({1})");
+        localization.GetString("Str.Menu.File.MakeWith.Bits32").Returns("32-bit");
+        localization.GetString(HexIDE.Runtime.Making.Vb6Toolchain.Caption).Returns("Compiler");
         service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
             Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), localization,
@@ -141,7 +145,7 @@ public class MakeProjectGroupTests : IDisposable
 
         await service.MakeProjectGroup();
 
-        var expected = installed ? "P1 has no program. Choose “Build P1 with toolchain...”." : "P1 has no program. Nothing was made.";
+        var expected = installed ? "P1 has no program. Choose “File > Make With > Compiler (32-bit)”." : "P1 has no program. Nothing was made.";
         await windows.Received(1).MessageBox(expected, icon: MessageBoxIcon.Information);
         refused.Should().NotBeNull();
         var outcome = await refused!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);

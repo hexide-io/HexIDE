@@ -302,3 +302,35 @@ Both builds logged the same.
 - **`Time$` and `Date$` need no `VBA.` in front:** each is a String, `12:15:05` and `12-23-2026`.
 - **`Replace$` compiles,** alone and as `VBA.Replace$`, and is a String. `VBA.Int$(2.5)` is "Type-declaration character does not match
   declared data type".
+
+## `Date$`, `Time$` and other names with a type character and no brackets (2026-12-23, #8138, `/make`, native and p-code, SP6)
+
+**The question.** What do `Date$` and `Time$` give, do the regional settings change it, and which other functions take a type character bare?
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-23 (hexide-int). The two builds logged the same lines. The user's short date and time formats were changed with `SetLocaleInfo` between passes, and put back.
+
+**`Date$` is always a String, mm-dd-yyyy, and `Time$` always a String, 24-hour hh:mm:ss.** That held for all four settings:
+
+| Short date and time format | `#1/2/2026 1:02:03 PM# & ""` | `Date$` | `Time$` |
+|---|---|---|---|
+| dd/MM/yyyy, HH:mm:ss | 02/01/2026 13:02:03 | mm-dd-yyyy | hh:mm:ss |
+| M/d/yyyy, h:mm:ss tt | 1/2/2026 1:02:03 PM | the same | the same |
+| dd.MM.yyyy, HH.mm.ss | 02.01.2026 13.02.03 | the same | the same |
+| yy-M-d, H:mm | 26-1-2 13:02:03 | the same | the same |
+
+- **`VBA.Date$`, `VBA.DateTime.Date$` and `Date$()`** are the same String, and so with `Time$`.
+- **They work inside a call:** `Len(Date$)` is 10, `Len(Time$)` 8, and `Left$(Time$, 5)` the hours and minutes.
+
+**Others, each in a project of its own,** as the whole right-hand side of an assignment to a Variant:
+
+| Written | Result |
+|---|---|
+| `Timer!` | a Single |
+| `Rnd!`, `Rnd!(1)` | a Single |
+| `FreeFile%` | an Integer |
+| `Error$`, with no error | a String, "" |
+| `Error$(5)` | "Invalid procedure call or argument" |
+| `Now$`, `VBA.Now$`, `Now#`, `Timer$`, `Timer#`, `Rnd#` | compile error "Type-declaration character does not match declared data type" |
+| `Date#` | compile error "Variable not defined" |
+
+**Not settled:** one line that joined several of these with `&` after `Lg "..."` was refused with "Variable required - can't assign to this expression". Split into single statements it compiled, and which part was refused wasn't isolated.

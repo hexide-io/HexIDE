@@ -120,6 +120,19 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
 
     internal static NotImplementedException Refused(string member) => new($"Printer.{member} is not implemented (#7107)");
 
+    /// <summary>
+    /// What this machine can't do for a program that asked for nothing unusual: a font it doesn't have, a folder it can't write in.
+    /// It's VB6's 482, "Printer error", so the program's own handler runs. A refusal ends the program, and what it hadn't
+    /// saved goes with it (#8551).
+    /// </summary>
+    internal static VBRunTimeException Failed(string why) => new PrinterFailure(why);
+
+    /// <summary>A 482 with its reason kept apart from VB6's words, for the program's end, where it isn't the program's to trap.</summary>
+    internal sealed class PrinterFailure(string why) : VBRunTimeException(VBStandardError.PrinterError, why)
+    {
+        internal string Why { get; } = why;
+    }
+
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
         throw new InvalidOperationException("Printer calls must be awaited");
 
@@ -584,19 +597,47 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         RequireOutputDevice();
         if (scale!.Origin(false) != 0 || scale.TwipsPerUnit(false) < 0)
             throw Refused("Print with a ScaleLeft other than 0 or a negative ScaleWidth");
-        BeginPage();
+        UsePosition();
         return new PrinterTextLayout.Target(this);
     }
 
-    private void BeginPage()
+    /// <summary>A Print that raised nothing has a page, even one that drew nothing (measured, #7107's second sitting). One that
+    /// failed before it drew has opened none, so there's nothing for EndDoc to save (#8551).</summary>
+    internal void EndPrint() => BeginPage();
+
+    // Print goes by whole pixels from where the program put the position.
+    private void UsePosition()
     {
         var left = pendingX is { } x ? ToPixels(x) : X;
         var top = pendingY is { } position ? ToPixels(position) : y;
         UseDeviceContext();
-        document ??= new PrintDocument(program!.PrinterFontSource);
-        document.BeginPage(PageSize);
         (X, y) = (left, top);
         pendingX = pendingY = null;
+    }
+
+    private void BeginPage()
+    {
+        UsePosition();
+        document ??= new PrintDocument(program!.PrinterFontSource);
+        document.BeginPage(PageSize);
+    }
+
+    /// <summary>Raises the printer error for text that no font here can print, before anything is drawn or opened.</summary>
+    internal void Check(string[] parts, IPrinterFontMetrics metrics)
+    {
+        // The document keeps the fonts it finds. One made only to look in goes again when it finds none.
+        var looked = document ?? new PrintDocument(program!.PrinterFontSource);
+        try
+        {
+            foreach (var part in parts)
+                if (part.Length != 0)
+                    looked.Check(part, style, metrics);
+        }
+        finally
+        {
+            if (document is null)
+                looked.Dispose();
+        }
     }
 
     private void NewPage()
@@ -647,24 +688,58 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         X += document!.Draw(text, X, y + metrics.Ascent, style, color, metrics);
     }
 
+    /// <summary>
+    /// Saves the document. One that can't be saved stays as it is, its page, position and settings included, so a handler that
+    /// tries again saves it or gets the error again, until KillDoc or the program's end. That's HexIDE's choice: what VB6 does
+    /// after an EndDoc that fails wasn't measured (#8551).
+    /// </summary>
     internal void EndDoc()
     {
-        // Reported with the document, as the program set it: EndDoc then restores the device settings.
-        var copiesAtEnd = copies;
-        var zero = document is null ? default : ZeroPosition();
-        ResetDeviceSettings();
         if (document is not { } finished)
-            return;
-        using (finished)
         {
-            var pages = finished.Complete();
-            document = null;
-            (X, y, pendingX, pendingY) = (0, 0, zero.X, zero.Y);
-            foreColorEnded = true;
-            pageAfterEnd = pages.Count + 1;
+            ResetDeviceSettings();
+            return;
+        }
+        var zero = ZeroPosition();
+        var pages = finished.AllPages();
+        program!.App.TryGetProperty("Title", out var title);
+        try
+        {
+            // The copies are the program's own: they're reset below.
+            program.PrinterOutput.Deliver((string)title.Value!, pages, copies);
+        }
+        catch (PrinterFailure)
+        {
+            finished.FailureReported = true;
+            throw;
+        }
+        document = null;
+        finished.Dispose();
+        ResetDeviceSettings();
+        (X, y, pendingX, pendingY) = (0, 0, zero.X, zero.Y);
+        foreColorEnded = true;
+        pageAfterEnd = pages.Count + 1;
+    }
 
-            program!.App.TryGetProperty("Title", out var title);
-            program.PrinterOutput.Deliver((string)title.Value!, pages, copiesAtEnd);
+    /// <summary>
+    /// The end of the program: its open document is saved, or given up. Returns why it couldn't be saved, or null. A document
+    /// the program has had the error for isn't tried again: whoever was told it couldn't be printed would get it after all.
+    /// </summary>
+    internal PrinterFailure? Finish()
+    {
+        try
+        {
+            if (document?.FailureReported != true)
+                EndDoc();
+            return null;
+        }
+        catch (PrinterFailure failure)
+        {
+            return failure;
+        }
+        finally
+        {
+            KillDoc();
         }
     }
 

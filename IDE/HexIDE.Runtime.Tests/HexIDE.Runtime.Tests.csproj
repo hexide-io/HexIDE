@@ -34,6 +34,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\HexIDE.Tests\Pdf\PdfTestStreams.cs" Link="Pdf\PdfTestStreams.cs" />
         <None Include="..\HexIDE.Tests\Pdf\Fixtures\HexPrintTest.ttf" Link="Pdf\HexPrintTest.ttf" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 

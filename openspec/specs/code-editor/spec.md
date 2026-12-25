@@ -394,6 +394,15 @@ the procedure list, SHALL still win.
 - **WHEN** the code window of a standard module whose header is its `Attribute VB_Name` line alone opens
 - **THEN** that line is shown greyed out and cannot be edited, and is not folded
 
+#### Scenario: Typing or pasting over a selection of the header alone
+- **GIVEN** a module with no code yet, or a selection from inside the header to its end
+- **WHEN** the developer selects everything and types or pastes
+- **THEN** the header is unchanged and the text goes in after it, with the caret at its end
+
+#### Scenario: Typing straight after redoing a deletion
+- **WHEN** the developer cuts or deletes a selection, undoes that, redoes it, and then types, pastes, or presses Delete or Backspace
+- **THEN** the edit is made where the caret is, as it would be with nothing selected
+
 #### Scenario: Reformatting after expanding the header
 - **GIVEN** a developer who has expanded a class's header
 - **WHEN** the document is formatted
@@ -516,6 +525,11 @@ This settles #1037's option 2: the tail moves as if the folded run were absent. 
 the caret keep the existing rule and stay on the declaration's row. Comment boundaries come from the same
 lexer that reads declarations, so an apostrophe inside a string does not qualify. VB6's gesture and save
 after it remain unmeasured; this is the editor's placement contract.
+
+#### Scenario: Clearing a module and starting again
+- **GIVEN** everything in a code window selected, its protected header included
+- **WHEN** the developer deletes or cuts it, and types
+- **THEN** the header stays, the caret is below it, and the typing goes in there ([#8291](https://github.com/hexide-io/HexIDE/issues/8291))
 
 #### Scenario: Deleting a described procedure
 - **WHEN** the developer selects a procedure including its declaration line and deletes it
@@ -737,6 +751,22 @@ declaration's full name matches `<object>_<event>` ignoring case. [VB6 SP6 measu
 - **AND** `Text1_Change` has no declaration
 - **WHEN** the developer chooses `Text1` in the Object box or double-clicks it in the designer
 - **THEN** the code window creates `Private Sub Text1_Change()` and puts the caret on its blank body line
+
+### Requirement: A designer double-click opens the object's first event procedure
+
+A double-click on a form's, UserControl's or PropertyPage's empty face, or on one of its VB-library controls, SHALL open the first
+existing handler by event name, ignoring case, and SHALL write the default event's stub only when the object has no handler, as
+choosing it in the Object box does. The caret SHALL go to the start of the procedure's first line. A double-click on the caption drawn
+in the designer SHALL open nothing. [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-procedure-a-designer-double-click-writes-for-each-control.md#where-a-double-click-on-a-form-goes-when-it-has-code-already-2026-12-24-8356-design-time-ide-sp6) (#8356).
+
+#### Scenario: A new form
+- **WHEN** the developer double-clicks the face of a form that has no code
+- **THEN** its code window opens with a new `Private Sub Form_Load()` and the caret on its blank line
+
+#### Scenario: A form with another event procedure
+- **GIVEN** a form whose code has `Form_Unload` and no other event procedure
+- **WHEN** the developer double-clicks its face
+- **THEN** the caret goes to the first line of `Form_Unload`, nothing is written, and the form isn't marked as changed
 
 ### Requirement: The Object box lists designer roots by kind
 
@@ -1105,6 +1135,14 @@ closer at the opener's indentation (#2669).
 #### Scenario: Formatting with a two-space tab width
 - **WHEN** the editor requests formatting with Tab Width set to 2
 - **THEN** the request carries `tabSize: 2` and `insertSpaces: true`
+
+#### Scenario: Save in a new profile
+- **WHEN** a form or module is saved and no settings file or profile has turned Format on Save on
+- **THEN** the editor requests no formatting, and the save changes only the lines that were edited, as VB6's does (#8260)
+
+#### Scenario: Save with Format on Save turned on
+- **WHEN** the settings file or the active profile has `formatOnSave` true, and the settings file doesn't have it false
+- **THEN** the save waits for formatting and applies it first
 
 #### Scenario: Auto-close with a configured tab width
 - **WHEN** Enter inserts a block closer with Tab Width set to 2 or 8

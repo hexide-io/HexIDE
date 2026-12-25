@@ -62,3 +62,35 @@ at the top:
 - **A size with a decimal point that puts an edge exactly half-way.** No whole number of twips does.
 - **An MDI form, an MDI child, a UserControl or a PropertyPage.**
 - **What the IDE saves** for the forms whose edges and size round differently.
+
+## Dragging a form's edge in the designer, with a menu bar and without (2026-12-24, #8376, design-time, IDE, SP6)
+
+**The questions.** HexIDE's designer took a menu bar's height out of the form's client area, and put a dragged form's size on the grid. What
+does VB6 do with each?
+
+**The probe.** SP6's IDE (VB6.EXE 6.00.9782) at 96 DPI, one fresh vb6.exe per case, in the guest's console session through the agent. `Form1`
+had `ClientWidth = 4500` and `ClientHeight = 3000`, and a CommandButton whose bottom edge was the client's. In half the cases it also had one
+menu, `mnuFile`, with one item. The IDE's settings were its defaults, with the grid showing. Shift+F7 opened the designer, the real pointer
+dragged one handle of the form by the distance below, Ctrl+S saved, and the saved file was read.
+
+**The menu bar.** With the menu, the form was drawn 20 pixels taller, and the button showed whole in both.
+
+| The handle | Dragged by, pixels | Saved, with a menu bar | Saved, without |
+|---|---|---|---|
+| lower middle | 40 | `ClientHeight` 3600 | 3600 |
+| lower middle | 44 | 3660 | 3660 |
+| lower middle | 47 | 3705 | 3705 |
+| lower middle | 52 | 3780 | 3780 |
+| right middle | 43 | `ClientWidth` 5145 | 5145 |
+| lower right corner | 37 across, 21 down | 5055 by 3315 | not taken |
+
+A UserControl of the same size, its corner dragged by 37 and 21: `ClientHeight` 3315 and `ClientWidth` 5055, the form's own answer.
+
+**What the rows say:**
+- **A form's size isn't put on the grid.** The client area grows by exactly the drag, 15 twips a pixel. The obvious guess was that it lands on
+  the grid, as a control's does. (discriminating: 44, 47, 52, 43, 37 and 21, none a multiple of 8; rules out an 8-pixel grid)
+- **A menu bar is outside the client area,** and changes nothing about what a drag saves.
+
+**Not measured:** a menu bar of two rows, a drag that ends at a size too small for the caption, a PropertyPage, an MDI form, and another DPI.
+
+**In HexIDE.** Followed since #8376.

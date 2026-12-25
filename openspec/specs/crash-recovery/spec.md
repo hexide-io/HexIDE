@@ -174,6 +174,27 @@ Such a backup is what a crash in the moment a project loads leaves, and every an
 - **WHEN** a saved project's work is restored
 - **THEN** its files on disk are unchanged, and the restored documents are saved only when the developer saves them
 
+### Requirement: Restoring a never-saved project SHALL lose none of its unsaved text
+Restoring a project that was never saved SHALL put each unsaved text into it, and SHALL delete the backup only once all of them
+have a place there. A member with a file of its own SHALL be found by that file, since its name can have changed. Where a text
+finds no place, the developer SHALL be told which file it is, and the backup, the only place that has it, SHALL be kept.
+
+#### Scenario: A renamed member
+- **WHEN** a module or form added from disk was renamed and edited before the crash, and its project is restored
+- **THEN** it comes back once, under its new name, with its edits, and still belongs to its file
+
+#### Scenario: A member whose file is gone
+- **WHEN** a member's file has been moved or deleted since the backup, or now leads off this computer
+- **THEN** its text comes back as an unsaved member with no file, and its next save asks for a place
+
+#### Scenario: Two files with one file name
+- **WHEN** a project holds files of one name from different folders
+- **THEN** each member comes back with its own text
+
+#### Scenario: A text that can't be put back
+- **WHEN** one of the project's unsaved texts can't be put into it
+- **THEN** the rest is restored, that file is named, and the backup stays under File > Recover Unsaved Work
+
 ### Requirement: Designer companion text SHALL use the backup's recorded read outcome
 Recovery SHALL pass the recorded source encoding to the form file reader only when the backup records a successful
 read in that encoding. For a byte-for-byte or unknown read, including older backups, recovery SHALL use the reader's

@@ -147,3 +147,30 @@ After `Font`, `lbl` went on with `FontBold` (`True`, `Boolean`), `FontItalic` (`
 
 **Not measured:** a watch on any other kind of object; the `Font` rows of a control other than a Label; the `Printer`'s
 Font; and a Font as a class's or a Type's member.
+
+## Arrays of a user-defined type, fixed strings and Enums in the Locals window (2026-12-24, IDE, SP6)
+
+**The question.** What are the Value and Type of an array whose elements aren't a plain type or a class?
+
+**The probe.** VB6.EXE's IDE on Win10-B, driven with keys in the console session. One `Sub Main` in a standard module, stopped at a `Stop`, with Locals open and a picture taken with each row
+selected in turn. `TPoint` has a Long and a `String * 5`, `TBox` an array of two `TPoint` and a Long, and `Colour` is an Enum with `Red = 1`. This is IDE behaviour, so there's no native or p-code
+build to compare.
+
+| Declared as | Expression | Value | Type |
+|---|---|---|---|
+| `p(1 To 3) As TPoint` | `p` + | | `TPoint(1 to 3)` |
+| `q() As TPoint`, never dimensioned | `q` | | `TPoint()` |
+| `m As TPoint` | `m` + | | `TPoint` |
+| `b As TBox` | `b` + | | `TBox` |
+| `s(1 To 2) As String * 5` | `s` + | | `String * 5(1 to 2)` |
+| `f As String * 5`, never assigned | `f` | five characters that can't be shown, in quotes | `String * 5` |
+| `e As Colour`, set to `Red` | `e` | `Red` | `Colour` |
+| `ea(1 To 2) As Colour` | `ea` + | | `Colour(1 to 2)` |
+| `v As Variant`, set to `Array(1, 2)` | `v` + | | `Variant/Variant(0 to 1)` |
+| `w(1 To 2, 0 To 3) As Integer` | `w` + | | `Integer(1 to 2, 0 to 3)` |
+
+- **An array is typed as its element type and bounds here too,** and a fixed string keeps its length in both places.
+- **An Enum variable shows its member's name,** not the number, with the Enum as its type. What it shows for a number with no member wasn't asked.
+- The rows are in the order they're declared, after `Module1`, which is typed `Module1/Module1`.
+
+What's inside a `TPoint` or a `TBox` wasn't read.

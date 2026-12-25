@@ -555,6 +555,63 @@ GridLineWidth, FormatString, the Font block, OLEDropMode
 - **`RightToLeft = -1` was written, but read False at run time.**
 - **The minimal block loads with the defaults** of group 1.
 
+### Values that aren't text, in a cell and as an index (2026-12-23, #8079, `/make`, native and p-code, SP6)
+
+**The question.** `TextMatrix` and `Text` take a String. What becomes of a number, a date, True or an object? (hexide-docs, on the Win10 guest, whose short date is `dd/mm/yyyy`.)
+
+**Put in a cell.** `TextMatrix` and `Text` answer alike but for one row. A row that raises keeps the old text:
+
+| Value | By name | Through an `Object` |
+|---|---|---|
+| `5 As Integer` | `5` | `5` |
+| `-5` | `-5` | `-5` |
+| `100000 As Long` | `100000` | `100000` |
+| `CByte(7)` | `7` | `7` |
+| `1.5` | `1.5` | `1.5` |
+| `0.1` | `0.1` | `0.1` |
+| `1E+20` | `1E+20` | `1E+20` |
+| `1 / 3` | `0.333333333333333` | `0.333333333333333` |
+| `CSng(0.1)` | `0.1` | `0.1` |
+| `CCur(2.5)` | `2.5` | `2.5` |
+| `CDec(1.25)` | `1.25` | `1.25` |
+| `True` | `True` | `True` |
+| `False` | `False` | `False` |
+| `#1/2/2026#` | `02/01/2026` | `02/01/2026` |
+| `#1/2/2026 3:04:05 PM#` | `02/01/2026 15:04:05` | `02/01/2026 15:04:05` |
+| `Null` | 94 | 13 |
+| `Empty` | empty | empty |
+| `CVErr(5)` | 13 | 13 |
+| `Nothing` | 91 | 451 in `TextMatrix`, 438 in `Text` |
+| `Array(1)` | 13 | 13 |
+| `"abc"` | `abc` | `abc` |
+| `a Label` | `lab` | `lab` |
+| `a Collection` | 450 | 13 |
+
+**As `TextMatrix`'s index,** the same for a read and a write. A fraction is rounded, and a half goes to the even number:
+
+| Row, column | By name | Through an `Object` |
+|---|---|---|
+| `"1", 1.5` | row 1, column 2 | row 1, column 2 |
+| `1, 0.5` | row 1, column 0 | row 1, column 0 |
+| `1, 2.5` | row 1, column 2 | row 1, column 2 |
+| `CByte(1), CCur(2)` | row 1, column 2 | row 1, column 2 |
+| `True, 1` | 381 | 381 |
+| `"a", 1` | 13 | 13 |
+| `Null, 1` | 94 | 13 |
+| `Empty, 1` | row 0, column 1 | row 0, column 1 |
+| `1, 9` | 381 | 381 |
+| `-1, 1` | 381 | 381 |
+| `"1", "2"` | row 1, column 2 | row 1, column 2 |
+| `0.5, 1` | row 0, column 1 | row 0, column 1 |
+| `1.5, 1` | row 2, column 1 | row 2, column 1 |
+| `-0.4, 1` | row 0, column 1 | row 0, column 1 |
+
+**`AddItem`, `TextArray`, `Clip` and `FormatString`** convert the same way: True is `True`, a date is `02/01/2026`, 1.5 is `1.5`, and Empty is an empty text. Null is 94 by name and 13 through an
+`Object`.
+
+**`Row`** takes a Long and refuses one it doesn't have with 30009, "Invalid Row Value": 5, 5.5, `"5"`, True and 99 on a grid of five rows. 4.5 is 4, and `"a"` is 13. `TextArray(99)` and
+`TextArray(True)` are 381.
+
 ### In HexIDE
 
 HexIDE doesn't model the MSFlexGrid (#1099). The designer draws it as an empty box (#157), and running a form that holds one is refused, as for any control HexIDE can't create (#857).

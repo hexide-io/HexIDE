@@ -826,6 +826,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // SP6 native and p-code, #4681/#4733: conversion precedes the clock privilege check.
         var value = await expressionExecutor.EvaluateValueFast(context);
+        // #7696: the whole-Type coercion error is a compile error, so On Error cannot trap it here.
+        if (value.Value is VbUdt)
+            throw new VBCompileErrorException(VBCompileErrorException.UserDefinedTypeVariantCoercion);
         // #7557 / oracle PR #7716: a Form and a Collection both raise 450.
         if (value.Value is VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DeclaresDefaultMember: false } })
             throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
@@ -843,18 +846,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         // #7682 measured TextBox both ways. #7716 measured the others through Object, and five of them early-bound too.
-        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control
-            && !FileSystemListMembers.IsFileSystemList(control)
-            && (control is VBTextBox or VBLabel or VBDTPicker or VBTimer or VBPictureBox or VBCheckBox
-                || ExpressionExecutor.IsLateBoundMemberRead(value)))
+        // #7696 measured more controls both ways. For controls outside those tables, applying the same rule is reasoned.
+        else if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control)
         {
             VBProps.RefuseIfRemoved(control);
-            if (value.Value is VBTextBox or VBLabel or VBComboBox or VBFrame or VBListBox)
-                value = await ControlMembers.ReadDefaultValue(value, "Date/Time assignment");
-            else if (value.Value is VBDTPicker or VBMonthView)
-                value = ObjectAsValue.DefaultMemberIfAny(value);
-            else if (value.Value is VBCheckBox or VBOptionButton or VBCommandButton or VBPictureBox or VBTimer or VBImage
-                or VBUpDown or VBScrollBar { Orientation: Avalonia.Layout.Orientation.Horizontal })
+            value = ObjectAsValue.Scalar(value, context);
+            if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String && !value.IsOddByteString)
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         }
         if (value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
@@ -5308,7 +5305,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // other has already ruled the selector out.
             var low = ForSelector(value, from, caseTo);
             var high = ForSelector(value, to, caseTo);
-            return CompareCase(value, low, text) is >= 0 && CompareCase(value, high, text) is <= 0;
+            // `Case True To 255` holds every Byte, though `Case Is >= True` doesn't (measured, p-code).
+            return (IsByteBesideTrue(value, from) || CompareCase(value, low, text) is >= 0) && CompareCase(value, high, text) is <= 0;
         }
         throw new NotImplementedException($"Unepexected Select-Case");
     }
@@ -5396,17 +5394,24 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private static int? CompareCase(Vb6Value selector, Vb6Value prepared, bool text) =>
         HasFixedScalarType(selector) ? selector.TryCompareTo(prepared, text) : CompareAsVariants(selector, prepared, text);
 
+    // A typed Byte against a Boolean True that isn't a Variant's. No Byte is equal to it, 255 included, though True is 255 to
+    // `Case 0 To True` and `Case Is < True`, and a Variant's True is 255 to every test (measured, p-code).
+    private static bool IsByteBesideTrue(Vb6Value selector, Vb6Value caseValue) =>
+        selector.HasFixedType && selector.Type == Vb6Value.ValueType.Byte && caseValue is { Value: true, HeldAsVariant: false };
+
     /// <summary>Whether an equality Case, <c>Case x</c> or <c>Case Is = x</c>, matches the selector.</summary>
     private static bool CaseMatches(Vb6Value selector, Vb6Value caseValue, ParserRuleContext ctx, bool text) =>
-        Ruled(selector, caseValue)
+        !IsByteBesideTrue(selector, caseValue) && (Ruled(selector, caseValue)
             ? CompareCase(selector, ForSelector(selector, caseValue, ctx), text) is 0
-            : MainCaseMatches(selector, caseValue, ctx, text);
+            : MainCaseMatches(selector, caseValue, ctx, text));
 
     /// <summary><c>Case Is &lt;&gt; x</c>. Null differs from nothing (measured: a Null selector is not <c>Is &lt;&gt; 1</c>).
     /// An object, array or UDT against a Variant selector is compared for identity, as it was before any of this was
     /// measured.</summary>
     private static bool CaseDiffers(Vb6Value selector, Vb6Value caseValue, ParserRuleContext ctx, bool text)
     {
+        if (IsByteBesideTrue(selector, caseValue))
+            return true;
         if (!Ruled(selector, caseValue))
             return !MainCaseMatches(selector, caseValue, ctx, text);
         if (!HasFixedScalarType(selector) && (KindOf(selector) == CaseKind.Other || KindOf(caseValue) == CaseKind.Other))
@@ -5446,8 +5451,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (c == CaseKind.Text)
                 return CompareText(TextOf(selector), (string)caseValue.Value!, text);
+            // Beside a Byte, True is 255, its bits, as it is to the comparison operators (measured).
             if (s != CaseKind.Text)
-                return NumberOf(selector).CompareTo(NumberOf(caseValue));
+                return (caseValue.Type == Vb6Value.ValueType.Byte && selector.Value is true ? byte.MaxValue : NumberOf(selector))
+                    .CompareTo(selector.Type == Vb6Value.ValueType.Byte && caseValue.Value is true ? byte.MaxValue : NumberOf(caseValue));
             var read = caseValue.Type == Vb6Value.ValueType.Boolean
                 ? TryRead(() => VB6BuiltIns.CBool(selector))
                 : TryRead(() => new Vb6Value(VB6BuiltIns.ToNum(selector)));
@@ -7448,6 +7455,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var target = printer.BeginPrint();
             await PrintList(context.argsCall()?.children ?? context.outputList()?.children, target, printed: null);
+            printer.EndPrint();
             return ControlFlow.Nothing;
         }
 

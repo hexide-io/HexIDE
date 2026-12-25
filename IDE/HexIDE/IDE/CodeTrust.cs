@@ -277,8 +277,16 @@ public sealed class CodeTrust
     public IReadOnlyList<UntrustedFile> Unapproved(ProjectDefinition project, bool hexIdeRuns = false)
     {
         var found = new List<UntrustedFile>();
+        // The paths in the list, and no others: a file that's fine in one place mustn't hide the same one refused in another.
+        var listed = new HashSet<string>(HostFilePath.Comparer);
+        void Add(UntrustedFile file)
+        {
+            if (listed.Add(file.Path))
+                found.Add(file);
+        }
+
         if (project.AbsolutePath is { } own && IsOfficeDocument(own))
-            found.Add(new UntrustedFile(Full(own), CodeOrigin.OfficeDocument));
+            Add(new UntrustedFile(Full(own), CodeOrigin.OfficeDocument));
         // Judged by the walk before anything reads it (#6906). A member's folder that became a link to a share after load
         // led there: even asking whether the file exists, to read its mark, contacted that host. Such a file is taken as
         // marked without being read, since evidence that can't be read is not taken as its absence. A project opened from
@@ -286,23 +294,22 @@ public sealed class CodeTrust
         var folder = project.AbsolutePath is { } projectFile ? Path.GetDirectoryName(Full(projectFile)) : null;
         foreach (var path in CodeFiles(project))
         {
-            if (found.Any(file => HostFilePath.Comparer.Equals(file.Path, path)))
+            if (listed.Contains(path))
                 continue;
             // Said as what it is, not as marked (#6914). A mark read before the path led away doesn't change that: a Yes
             // removes the mark only from a file listed as downloaded, and going to remove this one would contact the host.
             if (!ProjectPathReach.MayRead(path, folder))
-                found.Add(new UntrustedFile(path, CodeOrigin.OffThisComputer));
+                Add(new UntrustedFile(path, CodeOrigin.OffThisComputer));
             else if (IsMarked(path))
-                found.Add(new UntrustedFile(path, CodeOrigin.Downloaded));
+                Add(new UntrustedFile(path, CodeOrigin.Downloaded));
         }
         if (!hexIdeRuns)
             foreach (var file in Kept(project, folder))
-                if (!found.Any(listed => HostFilePath.Comparer.Equals(listed.Path, file.Path)))
-                    found.Add(file);
+                Add(file);
         // Code put back from a backup with no file of its own, listed by the file it had, or its name (#7619). Nothing is read.
         foreach (var member in project.Forms.Cast<object>().Concat(project.Modules))
-            if (RecoveredKey(member) is { } key && !found.Any(file => HostFilePath.Comparer.Equals(file.Path, key)))
-                found.Add(new UntrustedFile(key, CodeOrigin.Downloaded));
+            if (RecoveredKey(member) is { } key)
+                Add(new UntrustedFile(key, CodeOrigin.Downloaded));
         lock (gate)
             return found.Where(file => !evidence.IsApproved(file.Path)).ToList();
     }

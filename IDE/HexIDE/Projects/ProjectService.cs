@@ -64,8 +64,10 @@ public partial class ProjectService : IProjectService
         OutsideSaveConsent? outsideSaves = null,
         NetworkOutputConsent? networkOutput = null,
         BuildGuard? builds = null,
-        HexIDE.Debugging.ProjectRunRecords? runRecords = null)
+        HexIDE.Debugging.ProjectRunRecords? runRecords = null,
+        Func<IProjectRunnerService>? runner = null)
     {
+        this.runner = runner;
         // What each make wrote, so making it again asks nothing; for this process only in a test that gives none.
         this.runRecords = runRecords ?? new HexIDE.Debugging.ProjectRunRecords();
         this.templates = templates;
@@ -1077,8 +1079,10 @@ public partial class ProjectService : IProjectService
     /// Runs a save, and reports a refusal that ends it before anything is written: to a person as a warning, to
     /// an automation caller only by the exception, which is rethrown either way. Two kinds end one: a character
     /// the code page cannot hold (<see cref="SourceEncodingRefusal"/>), and a project file that would leave out a
-    /// member with no file (<see cref="UnsavedMemberRefusal"/>).
+    /// member with no file (<see cref="UnsavedMemberRefusal"/>). Any other failure is reported too, a write the system refuses
+    /// or a fault of the IDE's own, though it can come after other files were written.
     /// </summary>
+    /// <param name="refusing">Told why instead of a failure's message, by a caller that reports one itself.</param>
     /// <remarks>
     /// Wrapped around each operation once, at its entry point, rather than around each file it writes. An
     /// operation checks every file before writing any, so one refusal ends it; and by the time the warning
@@ -1200,7 +1204,67 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        // A read-only file, one another program holds open, a folder without write rights, a full disk (#8465). It doesn't
+        // say that nothing was written: an operation on several files may have written the first. A caller with a report of
+        // its own (a Make, a VB6 build) has always said a failed write there, so it isn't said twice.
+        // And any fault of the IDE's own: a form with a property its writer couldn't write made Save do nothing at all (#8541).
+        catch (Exception failure) when (failure is not OperationCanceledException
+                                        && refusing is null && !failure.Data.Contains(FailureSaid))
+        {
+            var words = FailedWriteWords(failure);
+            Log.Warning(failure, "Not everything was saved: {Reason}", words);
+            if (interactive)
+            {
+                // One save can run inside another, as a project file's tab saves the members it is about to reload.
+                Note(failure, FailureSaid, true);
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), words),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            }
+            throw;
+        }
     }
+
+    private const string FailedFile = "HexIDE.FailedFile";
+    private const string FailureSaid = "HexIDE.FailureSaid";
+
+    /// <summary>
+    /// Runs one file's render, write or delete, and has a failure carry the file's path, the innermost one where they nest.
+    /// Its own words often don't name it: replacing a read-only file fails with "Access to the path is denied." and no more.
+    /// Its type and its words stay as they were, so whoever else catches it sees what it always saw.
+    /// </summary>
+    private static void NamingTheFile(string path, Action write)
+    {
+        try
+        {
+            write();
+        }
+        catch (Exception failure) when (!failure.Data.Contains(FailedFile))
+        {
+            Note(failure, FailedFile, path);
+            throw;
+        }
+    }
+
+    // The runtime's own ready-made exceptions, such as the one for no memory, take no notes.
+    private static void Note(Exception failure, string key, object value)
+    {
+        if (!failure.Data.IsReadOnly)
+            failure.Data[key] = value;
+    }
+
+    /// <summary>What stopped a save, in the failure's own words, below the file's path where they don't give it.</summary>
+    private static string FailedWriteWords(Exception failure)
+    {
+        // The temporary file beside it is no name a person knows.
+        var words = TemporaryName().Replace(failure.Message, "");
+        return failure.Data[FailedFile] is string path && !words.Contains(path, StringComparison.OrdinalIgnoreCase)
+            ? path + "\n" + words
+            : words;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\.[0-9a-f]{32}\.tmp")]
+    private static partial System.Text.RegularExpressions.Regex TemporaryName();
 
     /// <inheritdoc cref="WithSaveRefusals{T}"/>
     private Task WithSaveRefusals(Func<Task> operation, bool interactive = true, Action<string, bool>? refusing = null) =>
@@ -1296,6 +1360,9 @@ public partial class ProjectService : IProjectService
         // to other unchanged forms and modules at their existing paths (#6711).
         if (leaveUnchangedMembers)
             destinations.RemoveAll(CanLeaveUnchangedMember);
+        // After those are left, so a save reads from disk only the files it's about to write.
+        if (announceSave)
+            await ResolveChangedMembers(destinations, interactive);
         // Before the shared-file questions, so a member declined here isn't asked about again there (#5920). A save that
         // isn't announced is Make's copy of the sources into a folder of its own choosing (MakeProjectInternal), never the
         // developer's file, so it is neither asked about nor held back.
@@ -1807,9 +1874,12 @@ public partial class ProjectService : IProjectService
                 ModuleDefinition module => DesignerPartOf(module),
                 _ => null
             };
-            if (designer is not null && FormFormatOf(designer.Owner) is IQuotedDesignerText writer
-                && writer.UnwritableQuotedProperties(designer, Path.GetFileName(destination.Path)) is { Count: > 0 } places)
-                refused.Add((designer, places));
+            if (designer is not null && FormFormatOf(designer.Owner) is IQuotedDesignerText writer)
+                NamingTheFile(destination.Path, () =>
+                {
+                    if (writer.UnwritableQuotedProperties(designer, Path.GetFileName(destination.Path)) is { Count: > 0 } places)
+                        refused.Add((designer, places));
+                });
         }
 
         if (refused.Count > 0)
@@ -1848,6 +1918,9 @@ public partial class ProjectService : IProjectService
                 EnsureGroupKinds(holder, PathOf);
 
         foreach (var destination in destinations)
+            NamingTheFile(destination.Path, () => EnsureEncodable(destination));
+
+        void EnsureEncodable(Destination destination)
         {
             var (document, text, encoding) = destination.Document switch
             {
@@ -1951,7 +2024,9 @@ public partial class ProjectService : IProjectService
             foreach (var destination in destinations)
             {
                 var existed = File.Exists(destination.Path);
-                if (Write(destination, announceSave, ownCommand, rewrites))
+                var wrote = false;
+                NamingTheFile(destination.Path, () => wrote = Write(destination, announceSave, ownCommand, rewrites));
+                if (wrote)
                 {
                     written.Add(destination);
                     if (announceSave && !existed && lspClient is not null)
@@ -2061,7 +2136,9 @@ public partial class ProjectService : IProjectService
             ?? throw new InvalidOperationException("No registered project type writes project groups."))
             .RenderGroup(path, projectManager.LoadedProjects, projectManager.StartupProject, group.UnknownLines, pathOf);
 
-    public async Task<bool> ReloadFormFromDisk(FormDefinition form)
+    public Task<bool> ReloadFormFromDisk(FormDefinition form) => ReloadFormFromDisk(form, new DeserializeErrorSink(localization));
+
+    private async Task<bool> ReloadFormFromDisk(FormDefinition form, DeserializeErrorSink errorSink)
     {
         var path = form.AbsolutePath;
         // Judged as its companion is below: a reload can follow a dialog, the conflict question or the shared-copy one,
@@ -2070,7 +2147,6 @@ public partial class ProjectService : IProjectService
             return false;
 
         var project = form.Owner;
-        var errorSink = new DeserializeErrorSink(localization);
         var reader = FormFormatOf(project);
 
         // The designer file is read FIRST: its cited offsets are what partition the companion, so the
@@ -2081,19 +2157,16 @@ public partial class ProjectService : IProjectService
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
-        RecordRead(path, sourceBytes);
 
-        byte[]? companion = null;
-        if (reader.CompanionPath(path) is { } companionPath && CompanionReachable(companionPath, ChosenFilesDirectory(project))
-            && File.Exists(companionPath))
-        {
-            companion = await RegularFile.ReadAllBytesAsync(companionPath);
-            RecordRead(companionPath, companion);
-        }
-
-        var fresh = reader.ReadForm(project, source, companion, sourceEncoding, byteForByte, errorSink);
+        var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(project));
+        var fresh = reader.ReadForm(project, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
         if (fresh is null)
             return false;
+        // Only now. A file the form wasn't taken from isn't the one it was last read from, and a save has to ask before it
+        // writes over it (#8538).
+        RecordRead(path, sourceBytes);
+        if (companion is { } readCompanion)
+            RecordRead(readCompanion.Path, readCompanion.Bytes);
 
         form.TextEncoding = sourceEncoding;
         form.ReadByteForByte = MemberReadOutcome(project, byteForByte);
@@ -2114,7 +2187,9 @@ public partial class ProjectService : IProjectService
             ? contributed.ReadModule(type, path, bytes, lastReadIn, HostAnsi)
             : null;
 
-    public async Task<bool> ReloadModuleFromDisk(ModuleDefinition module)
+    public Task<bool> ReloadModuleFromDisk(ModuleDefinition module) => ReloadModuleFromDisk(module, new DeserializeErrorSink(localization));
+
+    private async Task<bool> ReloadModuleFromDisk(ModuleDefinition module, DeserializeErrorSink errorSink)
     {
         var path = module.AbsolutePath;
         // Judged as ReloadFormFromDisk judges a form (#7147).
@@ -2130,6 +2205,20 @@ public partial class ProjectService : IProjectService
             Log.Warning("Reload: {Path} could not be read in code page {CodePage}; read byte for byte", path, HostAnsi.CodePage);
             await ReportReadByteForByte([Path.GetFileName(path)]);
         }
+        // A designer the reader refuses leaves the member as it was. Its code taken alone would hold the whole new file.
+        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        FormDefinition? fresh = null;
+        if (designer)
+        {
+            var reader = FormFormatOf(module.Owner);
+            var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
+            fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
+            if (fresh is null && module.FormPart is not null)
+                return false;
+            if (companion is { } readCompanion)
+                RecordRead(readCompanion.Path, readCompanion.Bytes);
+        }
+        // Only now, as for a form (#8538).
         RecordRead(path, sourceBytes);
         // Decided again with the new text, and kept until the next read (#7797).
         if (contributedText is not null)
@@ -2143,40 +2232,29 @@ public partial class ProjectService : IProjectService
         var (preservedHeader, reloadedBody) = FormatOf(module.Owner, module).SplitModule(source, module.Kind);
 
         module.TextEncoding = sourceEncoding;
-        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below. A half
-        // the reader refuses keeps what an earlier read decoded, which this read's code page says nothing about (#6953).
-        var designer = module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage;
+        // A designer's outcome speaks for its companion text, so it is recorded only once its half is replaced below (#6953).
         module.ReadByteForByte = designer ? null : MemberReadOutcome(module.Owner, byteForByte);
         module.RecordOriginalHeader(preservedHeader);
 
         module.UpdateCode(reloadedBody);
 
-        if (designer)
+        if (fresh != null)
         {
-            var errorSink = new DeserializeErrorSink(localization);
-            var reader = FormFormatOf(module.Owner);
-            var companion = await ReadCompanion(path, reader, ChosenFilesDirectory(module.Owner));
-            if (companion is { } readCompanion)
-                RecordRead(readCompanion.Path, readCompanion.Bytes);
-            var fresh = reader.ReadDesignerPart(module, source, companion?.Bytes, sourceEncoding, byteForByte, errorSink);
-            if (fresh != null)
+            module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
+            // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
+            module.UpdateCode(fresh.Code);
+            if (module.FormPart is { } existing)
             {
-                module.ReadByteForByte = MemberReadOutcome(module.Owner, byteForByte);
-                // StripHeader above is a no-op for these kinds, so Code still holds the whole file.
-                module.UpdateCode(fresh.Code);
-                if (module.FormPart is { } existing)
-                {
-                    // Update the existing FormPart in place so an open designer's reference stays valid
-                    // (the designer's FormEditViewModel.FormDefinition points at this instance).
-                    existing.UpdateCode(fresh.Code);
-                    existing.UpdateComponents(fresh.Components);
-                    existing.AdoptFidelityState(fresh);
-                }
-                else
-                {
-                    fresh.AbsolutePath = path;
-                    module.UpdateFormPart(fresh);
-                }
+                // Update the existing FormPart in place so an open designer's reference stays valid
+                // (the designer's FormEditViewModel.FormDefinition points at this instance).
+                existing.UpdateCode(fresh.Code);
+                existing.UpdateComponents(fresh.Components);
+                existing.AdoptFidelityState(fresh);
+            }
+            else
+            {
+                fresh.AbsolutePath = path;
+                module.UpdateFormPart(fresh);
             }
         }
 
@@ -2420,13 +2498,13 @@ public partial class ProjectService : IProjectService
     {
         make.NotMade($"{project.Name} builds a library or component and produces no runnable program, so nothing was written", true);
         // Named only where Make with VB6 is offered: a toolchain that can start what it made, installed here (#6812).
-        if (contributed.Toolchains.StartingToolchainFor(project) is null)
+        if (contributed.Toolchains.StartingToolchainFor(project) is not { } toolchain)
             return windowManager.MessageBox(
                 string.Format(localization.GetString("Str.MakeProject.NoProgramWithoutToolchain"), project.Name),
                 icon: MessageBoxIcon.Information);
 
-        var caption = string.Format(localization.GetString("Str.Menu.File.MakeWithVb6Format"), project.Name);
-        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, caption),
+        var menuPath = ToolchainMenuHeaders.MakeWithPath(contributed.Toolchains, project, toolchain, localization);
+        return windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.NoProgram"), project.Name, menuPath),
             icon: MessageBoxIcon.Information);
     }
 
@@ -3589,7 +3667,7 @@ public partial class ProjectService : IProjectService
             return;
         }
 
-        File.Delete(companionPath);
+        NamingTheFile(companionPath, () => File.Delete(companionPath));
         baselineStore.Remove(companionPath);
         renderBaselines.Remove(companionPath);
     }
@@ -3638,7 +3716,7 @@ public partial class ProjectService : IProjectService
     private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath));
+        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath)));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -3686,7 +3764,7 @@ public partial class ProjectService : IProjectService
     private void AtomicWriteBytes(string targetPath, byte[] content)
     {
         var existed = File.Exists(targetPath);
-        AtomicFileWriter.WriteAllBytes(targetPath, content);
+        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, content));
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, content);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -3864,7 +3942,24 @@ public partial class ProjectService : IProjectService
         {
             return LastAnswer(project);
         }
+        catch (Exception failure)
+        {
+            return CantTell(project, project.Name, failure);
+        }
     }
+
+    // One that can't be rendered can't be compared, and it was rendered when it was opened, so it has changed since. Counted as
+    // changed, it's asked about before it closes. The failure itself went up instead, and Exit and Close did nothing (#8541).
+    // It's asked often, and by crash recovery every few seconds, so each fault of a document is logged once.
+    private bool CantTell(object document, string name, Exception failure)
+    {
+        if (!cantRender.TryGetValue(document, out var logged) || logged != failure.Message)
+            Log.Warning(failure, "{Document} can't be rendered, so it counts as changed, and crash recovery keeps no copy of it", name);
+        cantRender.AddOrUpdate(document, failure.Message);
+        return true;
+    }
+
+    private readonly ConditionalWeakTable<object, string> cantRender = new();
 
     public bool HasUnsavedChanges(ProjectDefinition project) => IsDirty(project);
 
@@ -3873,9 +3968,13 @@ public partial class ProjectService : IProjectService
         // The same check UnloadAllProjects makes before its save prompt.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var project in projectManager.LoadedProjects)
-            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any())
+            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any()
+                || ProjectFileTab(project) is { IsModified: true })
                 return project.Name;
-        return null;
+        // A twinBASIC source is in its container's project, which isn't among the loaded ones (#8286).
+        return documents?.OpenDocuments.OfType<ArchiveDocumentViewModel>()
+            .FirstOrDefault(source => source is { CanHoldUnsavedChanges: true, IsModified: true }) is { } unsaved
+            ? Path.GetFileNameWithoutExtension(unsaved.Entry.Identity.ContainerPath) : null;
     }
     public bool HasUnsavedChanges(FormDefinition form) => IsDirty(form);
     public bool HasUnsavedChanges(ModuleDefinition module) => IsDirty(module);
@@ -4026,6 +4125,12 @@ public partial class ProjectService : IProjectService
         catch (RenderRefusal)
         {
             return lastRenders.TryGetValue(document, out var last) ? last.Copy : null;
+        }
+        // It ended the whole capture, so no other file had a copy either (#8541).
+        catch (Exception failure)
+        {
+            CantTell(document, fileName, failure);
+            return null;
         }
     }
 
@@ -4195,6 +4300,10 @@ public partial class ProjectService : IProjectService
         {
             return LastAnswer(form);
         }
+        catch (Exception failure)
+        {
+            return CantTell(form, form.Name, failure);
+        }
     }
 
     private bool IsDirty(ModuleDefinition module)
@@ -4218,6 +4327,10 @@ public partial class ProjectService : IProjectService
         catch (RenderRefusal)
         {
             return LastAnswer(module);
+        }
+        catch (Exception failure)
+        {
+            return CantTell(module, module.Name, failure);
         }
     }
 

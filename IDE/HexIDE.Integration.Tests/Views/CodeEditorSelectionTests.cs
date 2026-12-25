@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using AvaloniaEdit;
 using HexIDE.Addins;
@@ -297,6 +298,82 @@ public class CodeEditorSelectionTests : IDisposable
         await find.FindNextAsync();
         vm.SelectionStart.Should().Be(start + 13);
         editor.SelectedText.Should().Be("beta");
+    }
+
+    // With everything selected, Find moved the start and kept the old length, which threw in the view: all the code stayed
+    // selected, and the next letter replaced it (#8577).
+    [AvaloniaTheory]
+    [InlineData("alpha", FindDirection.Down, false)]
+    [InlineData("beta", FindDirection.Down, false)]
+    [InlineData("omega", FindDirection.Down, false)]
+    [InlineData("alpha", FindDirection.Up, false)]
+    [InlineData("beta", FindDirection.Up, false)]
+    [InlineData("omega", FindDirection.Up, false)]
+    [InlineData("alpha", FindDirection.Down, true)]
+    [InlineData("beta", FindDirection.Down, true)]
+    [InlineData("omega", FindDirection.Down, true)]
+    [InlineData("alpha", FindDirection.Up, true)]
+    [InlineData("beta", FindDirection.Up, true)]
+    [InlineData("omega", FindDirection.Up, true)]
+    public async System.Threading.Tasks.Task Find_and_Replace_after_Select_All_select_the_match(string text, FindDirection direction, bool replace)
+    {
+        using var vm = MakeViewModel();
+        var module = AModule();
+        module.UpdateCode("' alpha\r\nSub Main()\r\n    ' beta\r\nEnd Sub\r\n' omega");
+        vm.Initialize(module);
+        var editor = Show(vm).FindControl<TextEditor>("TextEditor")!;
+        editor.TextArea.Focus();
+        // The key the IDE binds here: Ctrl+A, or Cmd+A on a Mac, where a headless run still names Ctrl as the command key.
+        var selectAll = HexIDE.ApplicationCommands.SelectAllCommand.Gestures[0];
+        editor.TextArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = selectAll.Key, KeyModifiers = selectAll.KeyModifiers });
+        Dispatcher.UIThread.RunJobs();
+        editor.SelectionLength.Should().BeGreaterThan(module.Code.Length - 1);
+        // Upwards, the caret at the top, as when the code is selected from its end: the search goes round only as far as the caret.
+        if (direction == FindDirection.Up) editor.CaretOffset = 0;
+        editor.SelectionLength.Should().BeGreaterThan(module.Code.Length - 1);
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(vm);
+        // The search starts where the selection ends, so it asks whether to go on from the other end.
+        var windows = Substitute.For<IWindowManager>();
+        windows.MessageBox(default!).ReturnsForAnyArgs(MessageBoxResult.Yes);
+        var find = new FindReplaceViewModel(windows, dock, Substitute.For<ILocalizationService>())
+        {
+            Scope = FindScope.CurrentModule, SearchText = text, ReplaceText = "x", Direction = direction, ShowReplace = replace,
+        };
+        var whole = vm.Document.Text;
+
+        await (replace ? find.ReplaceOneAsync() : find.FindNextAsync());
+
+        editor.SelectedText.Should().Be(text);
+        (vm.SelectionStart, vm.SelectionLength).Should().Be((editor.SelectionStart, editor.SelectionLength));
+        vm.Document.Text.Should().Be(whole, "the first press only finds");
+        if (replace) await find.ReplaceOneAsync();
+        else editor.TextArea.PerformTextInput("x");
+        vm.Document.Text.Should().Be(whole.Replace(text, "x"));
+    }
+
+    // Any selection longer than what's left below the match.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async System.Threading.Tasks.Task Find_after_a_long_selection_selects_a_match_near_the_end(bool backwards)
+    {
+        using var vm = MakeViewModel();
+        var module = AModule();
+        module.UpdateCode("Sub Main()\r\n    Debug.Print 1\r\n    Debug.Print 2\r\nEnd Sub\r\n' omega");
+        vm.Initialize(module);
+        var editor = Show(vm).FindControl<TextEditor>("TextEditor")!;
+        var from = vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal);
+        editor.Select(from, vm.Document.Text.IndexOf("End Sub", StringComparison.Ordinal) - from);
+        if (backwards) editor.CaretOffset = from;
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.ActiveDocument.Returns(vm);
+        var find = new FindReplaceViewModel(Substitute.For<IWindowManager>(), dock, Substitute.For<ILocalizationService>())
+            { Scope = FindScope.CurrentModule, SearchText = "omega" };
+
+        await find.FindNextAsync();
+
+        editor.SelectedText.Should().Be("omega");
     }
 
 }

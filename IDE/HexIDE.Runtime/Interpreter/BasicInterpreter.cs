@@ -164,10 +164,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
             return value;
-        if (member.Kind == PrePass.DefaultMemberKind.Sub)
-            throw new NotImplementedException(use == "Date/Time assignment"
-                ? "Date/Time assignment from an object whose default member is a Sub is not implemented (#7696)"
-                : "A Sub default member used as a value is unmeasured (#174)");
+        var assigningClock = use == "Date/Time assignment";
+        if (member.Kind == PrePass.DefaultMemberKind.Sub && !assigningClock)
+            throw new NotImplementedException("A Sub default member used as a value is unmeasured (#174)");
         if (member.Kind == PrePass.DefaultMemberKind.Function)
         {
             if (use is "Format" or "Abs")
@@ -190,15 +189,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         else
         {
-            var proc = member.Kind == PrePass.DefaultMemberKind.Function
+            var proc = member.Kind is PrePass.DefaultMemberKind.Function or PrePass.DefaultMemberKind.Sub
                 ? obj.ClassDef.PrePass.Procedures.GetValueOrDefault(member.Name)
                 : obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Get;
-            if (proc is null || proc.Parameters.Any(p => !p.Optional && !p.ParamArray))
-                throw new NotImplementedException(use == "Date/Time assignment"
+            if (proc is null || HasRequiredParameter(proc))
+            {
+                // #7696 / oracle PR #7837: the clock statements fail before running a member with a required argument.
+                if (assigningClock && proc is not null)
+                    throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
+                throw new NotImplementedException(assigningClock
                     ? "Date/Time assignment from a default member requiring arguments is not implemented (#7696)"
                     : "A default member requiring arguments is not implemented (#174)");
-            result = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames)
-                ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
+            }
+            var returned = await RunProcedure(obj.ClassDef, proc, [], obj.InstanceEnv, value, callerFrames);
+            // #7696 / oracle PR #7837: a default Sub runs once before the clock statement raises 13.
+            if (member.Kind == PrePass.DefaultMemberKind.Sub)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            result = returned ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
         }
         if (!allowObjectResult && (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
             || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing))
@@ -521,6 +528,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         EndReached?.Invoke(this);
         return new Debugging.StopExecutionSignal();
     }
+
+    /// <summary>
+    /// The system ended the program and its forms have had their say: nothing more of it runs, as after <c>End</c>. A game's
+    /// <c>DoEvents</c> loop in <c>Sub Main</c> would otherwise go on with no window, and keep the process alive (#8606).
+    /// </summary>
+    internal void EndedBySystem() => Ending = true;
 
     /// <summary>While set (AND the debugger is Paused), <see cref="RunProcedure"/> and <see cref="NewObject"/> refuse
     /// to run USER code (any Sub/Function/Property-Get body, or <c>New</c> construction) — used by Immediate-window
@@ -1225,7 +1238,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // (VB6 releases the connection point on Terminate), so no source retains a sink into a dead instance —
         // the dispatch-time Terminated skip is a safety net, this is the real cleanup.
         foreach (var name in o.ClassDef.PrePass.WithEventsNames)
-            if (ExecutionContext.TryGetVariable(o.InstanceEnv, name, out var srcVal) && srcVal.Value is VbObject src)
+            // Only looked at: read as the program reads it, a control of an unloaded form asks for the form to load again (#8378).
+            if (ExecutionContext.TryInspectVariable(o.InstanceEnv, name, out var srcVal) && srcVal.Value is VbObject src)
                 src.RemoveSink(o, name);
         // Cascade: after the hook runs (VB6 tears members down after Class_Terminate), release this instance's own
         // field references, so a sole-owned sub-object (composition) terminates too. ReleaseRef no-ops the
@@ -1622,7 +1636,17 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         Printer.SelectDevice();
     }
 
-    internal void FinishPrinting() => printer?.EndDoc();
+    /// <summary>
+    /// Saves what the program was still printing, as its end does. The program is over, so a failure isn't its own to trap: under
+    /// <c>On Error Resume Next</c> it would run on past its own <c>End</c>. It ends the run and says why instead (#8551). It's
+    /// said once: not for a document whose error the program has had from its own <c>EndDoc</c>.
+    /// </summary>
+    internal void FinishPrinting()
+    {
+        if (printer?.Finish() is { } failure)
+            throw new NotImplementedException($"What the program printed isn't saved. {failure.Why}", failure);
+    }
+
     internal void DiscardPrinting() => printer?.KillDoc();
 
     /// <summary>The library object a name nothing else claims stands for, or null: <c>Screen</c> (#2431) and <c>Forms</c>
@@ -2412,6 +2436,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// Raise one of a form's events on its instance: run the form module's own procedure of that name with <c>Me</c>
     /// bound to the instance, as a class's method runs (#822). A form with no handler for the event does nothing. Only
     /// the form's own procedures are looked at: an event is the form's, never another module's Sub of the same name.
+    /// The form's own events then go to whatever listens to it through <c>WithEvents</c> (#8368).
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<Vb6Value>? args = null)
     {
@@ -2428,15 +2453,40 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// </summary>
     public async Task RaiseFormEvent(VbObject instance, string name, IReadOnlyList<CallArg> callArgs)
     {
-        if (instance.FindEventHandler(name) is not { } proc)
-            return;
+        var own = instance.FindEventHandler(name);
+        // Listed before the form's own handler runs, so one that starts listening inside it hears the next event (measured, #8368).
+        var listeners = instance.FormListeners(name);
         try
         {
-            await RunProcedure(instance.ClassDef, proc, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (own is not null)
+                await RunProcedure(instance.ClassDef, own, callArgs, instance.InstanceEnv, Vb6Value.NewObject(instance), isEntry: true);
+            if (listeners is not null)
+                await RaiseToFormListeners(instance, listeners, callArgs);
         }
         catch (Debugging.StopExecutionSignal)
         {
             // A debugger reset (Stop) during this event handler — swallowed, as ExecuteSub does.
+        }
+    }
+
+    private async Task RaiseToFormListeners(VbObject form, List<(EventSink Sink, ProcedureInfo Handler)> listeners, IReadOnlyList<CallArg> callArgs)
+    {
+        // The event stays the form's while a listener handles it, as an object's does in RaiseEvent.
+        var walk = Events?.Current;
+        var previous = walk?.EventInstance;
+        if (walk is not null)
+            walk.EventInstance ??= form;
+        try
+        {
+            foreach (var (sink, handler) in listeners)
+                // One that has let go by its turn hears nothing, even if it has started listening again (measured).
+                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { Terminated: false } listener)
+                    await RunProcedure(listener.ClassDef, handler, callArgs, listener.InstanceEnv, sink.Listener, isEntry: true);
+        }
+        finally
+        {
+            if (walk is not null)
+                walk.EventInstance = previous;
         }
     }
 
@@ -3198,6 +3248,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private static Vb6Value.ValueType? DeclaredSlotType(ParamInfo p) =>
         p.DeclaredType is { } dt && VbNumeric.IsDeclarableScalar(dt) ? dt : null;
 
+    // A parameter that shares its caller's variable finds its members as it's declared itself: `Render(s As IShape)`, given a variable
+    // As Square, calls IShape's (measured).
+    private void ReadAsDeclared(ParamInfo p, ExecutionEnvironment callee, int slot)
+    {
+        if (!p.IsArray && p.TypeName is { } type && ProjectClass(type) is { } declared
+            && !string.Equals(ExecutionContext.State.DeclaredViewOf(slot), declared, StringComparison.OrdinalIgnoreCase))
+            callee.SetByRefReceiverView(p.Name, declared);
+    }
+
     // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
     private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
     {
@@ -3206,15 +3265,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         _ => null,
     };
 
+    // The project's class or form that a type's name stands for, with or without the project's own before it.
+    private string? ProjectClass(string name)
+    {
+        var dot = name.IndexOf('.');
+        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
+            ? name[(dot + 1)..] : name;
+        return Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form
+            ? module.Name : null;
+    }
+
     internal string? DeclaredReceiverView(string? name)
     {
         if (name is null)
             return null;
-        var dot = name.IndexOf('.');
-        var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
-            ? name[(dot + 1)..] : name;
-        if (Modules.TryGet(projectType, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
-            return module.Name;
+        if (ProjectClass(name) is { } own)
+            return own;
         var intrinsicName = name.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) ? name[3..] : name;
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
@@ -3348,14 +3414,18 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
                         || byRefType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
                 if (aliasable)
+                {
                     callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
                                                                                    // (NOT counted — the caller's slot already holds the ref)
+                    ReadAsDeclared(p, callee, arg.Location.Value);
+                }
                 else if (refAliasable)
                 {
                     var state = ExecutionContext.State;
                     var slot = state.AllocRef(target!, callee);
                     refSlots.Add(slot);
                     callee.DefineVariable(p.Name, slot);
+                    ReadAsDeclared(p, callee, slot);
                     if (arrayField is not null)
                     {
                         state.MarkDeclaredArray(slot);

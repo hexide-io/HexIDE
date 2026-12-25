@@ -770,6 +770,8 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   change what it asks. The pre-pass's tables can't answer it either: a procedure's locals aren't collected until it
   runs, so a lookup there would confidently call a local undefined, which is worse than today's text. A language
   engine over the LSP seam, such as RDCore, is where that answer would come from. Ruled on #2290, 2026-11-16.
+- **Where a new watch starts:** in the procedure with the caret, for Add Watch and Quick Watch alike, as measured in
+  [#8397](vb6-fidelity-oracle/a-watch-and-its-context.md#where-add-watch-and-quick-watch-start-by-the-caret-2026-12-24-8397-ide-sp6). It took the paused procedure before, or (All Procedures).
 - **Stored context:** Add Watch and Edit Watch let the user choose a Module and a Procedure and store the
   resulting context ([#4354](https://github.com/hexide-io/HexIDE/issues/4354)). The Module list also offers
   (All Modules), as measured in #4452.

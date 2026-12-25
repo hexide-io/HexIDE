@@ -45,8 +45,8 @@ Measured again, it's 11 for both. What gives 6 is `0 / 0`.
 The first measurement was explained by OLE Automation's `VarDiv`, which reports a zero divisor as an overflow. VB6 doesn't pass that
 on. How the first 6 was logged isn't known. HexIDE raises 11, and 6 for `0 / 0`.
 
-**Later measurement, 2026-12-22: the Variant row is wrong, and so is the paragraph above.** A Variant 1 / 0 is Err 11 too:
-see [below](#a-variant-1--0-is-11-not-6-2026-12-22-make-native-and-p-code-sp6).
+**Another session found the same a day earlier,** on its own probe: see
+[below](#a-variant-1--0-is-11-not-6-2026-12-22-make-native-and-p-code-sp6).
 
 ### A Variant 1 / 0 is 11, not 6 (2026-12-22, `/make`, native and p-code, SP6)
 
@@ -60,8 +60,7 @@ VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Wi
 | a Variant Integer 1 over an `As Double` 0 | Err 11 | not run |
 | `As Integer` | Err 11 | not run here |
 
-**This overturns the first row of the table above,** which has `a / b` as Err 6 for a Variant `a = 1` and `b = 0`, and the
-paragraph under it that explained the row by `VarDiv`. What decides it is the dividend, not the declaration: zero over
+**This overturned the first row of the table above,** which then had `a / b` as Err 6 for a Variant `a = 1` and `b = 0`. What decides it is the dividend, not the declaration: zero over
 zero is 6 and any other number over zero is 11, for Variants and declared operands alike. That is the rule [Overflow
 edges](overflow-edges.md#overflow-edges-2026-10-14-234) measured on 2026-10-14, which left a Variant's 1 / 0 blank.
 
