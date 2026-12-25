@@ -5,12 +5,14 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using HexIDE.Automation;
 using HexIDE.Controls;
 using HexIDE.Dialogs;
@@ -245,7 +247,8 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
     /// <summary>
     /// Keeps a question that opens while somebody is typing from being answered by the rest of what they type: a space pressed its
     /// OK, which ended a paused run (#8414). A key answers once a second has gone by without one, and one held down since before
-    /// that has to be let go of first.
+    /// that has to be let go of first. A letter that can't do anything in the box is somebody typing again, so the second starts
+    /// anew.
     /// </summary>
     private void IgnoreKeysTypedOn(Window box)
     {
@@ -261,9 +264,15 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
             var now = Milliseconds();
             if (now - last >= Pause && !down.Contains(e.Key))
             {
-                box.RemoveHandler(InputElement.KeyDownEvent, OnDown);
-                box.RemoveHandler(InputElement.KeyUpEvent, OnUp);
-                return;
+                // Pressed for the key that comes after it, as in Alt+Y and Shift+Tab.
+                if (e.Key is Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl)
+                    return;
+                if (DoesSomethingIn(box, e))
+                {
+                    box.RemoveHandler(InputElement.KeyDownEvent, OnDown);
+                    box.RemoveHandler(InputElement.KeyUpEvent, OnUp);
+                    return;
+                }
             }
             last = now;
             down.Add(e.Key);
@@ -272,6 +281,13 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
 
         void OnUp(object? sender, KeyEventArgs e) => down.Remove(e.Key);
     }
+
+    // Moves to a button, presses one, or is one's letter.
+    private static bool DoesSomethingIn(Window box, KeyEventArgs e) =>
+        e.Key is Key.Tab or Key.Enter or Key.Space or Key.Escape or Key.Left or Key.Right or Key.Up or Key.Down
+        || e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+        && box.GetVisualDescendants().OfType<AccessText>().Any(text =>
+            text.AccessKey is { } letter && string.Equals(letter, e.KeySymbol ?? e.Key.ToString(), StringComparison.OrdinalIgnoreCase));
 
     private static async Task<T> HoldDesktopWindows<T>(IClassicDesktopStyleApplicationLifetime desktop, Func<Task<T>> show)
     {

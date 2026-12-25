@@ -122,6 +122,78 @@ public class TaskModalMessageBoxTests
         answer.IsCompleted.Should().BeTrue("it was let go of and pressed again");
     });
 
+    // Somebody who stops to think and types on: the letter is no answer, and nor is what comes right after it.
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.X, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.X, RawInputModifiers.Shift)]
+    [InlineData(PhysicalKey.X, RawInputModifiers.Alt)]
+    [InlineData(PhysicalKey.Digit1, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.Backspace, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.F5, RawInputModifiers.None)]
+    public void A_key_that_does_nothing_in_the_box_starts_the_second_anew(PhysicalKey key, RawInputModifiers held) => Typing((box, answer, wait) =>
+    {
+        wait(3000);
+        if (held is RawInputModifiers.Shift)
+            box.KeyPressQwerty(PhysicalKey.ShiftLeft, held);
+        Press(box, key, held);
+        wait(150);
+        Press(box, PhysicalKey.Space);
+        Dispatcher.UIThread.RunJobs();
+        answer.IsCompleted.Should().BeFalse();
+
+        wait(1000);
+        Press(box, PhysicalKey.Space);
+        Dispatcher.UIThread.RunJobs();
+        answer.IsCompleted.Should().BeTrue("it was pressed a second after the last");
+    });
+
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Tab, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.Tab, RawInputModifiers.Shift)]
+    [InlineData(PhysicalKey.ArrowRight, RawInputModifiers.None)]
+    public void After_a_second_moving_to_a_button_and_pressing_it_is_an_answer_at_once(PhysicalKey key, RawInputModifiers held) => Typing((box, answer, wait) =>
+    {
+        wait(1000);
+        if (held is RawInputModifiers.Shift)
+            box.KeyPressQwerty(PhysicalKey.ShiftLeft, held);
+        Press(box, key, held);
+        wait(50);
+        Press(box, PhysicalKey.Space);
+        Dispatcher.UIThread.RunJobs();
+        answer.IsCompleted.Should().BeTrue();
+        answer.Result.Should().Be(key == PhysicalKey.Tab ? MessageBoxResult.Cancel : MessageBoxResult.Ok);
+    });
+
+    [AvaloniaTheory]
+    [InlineData(300, false)]
+    [InlineData(1000, true)]
+    public void A_button_s_letter_with_Alt_answers_after_a_second(int since, bool answers)
+    {
+        const string caption = "Str.Dialog.MessageBox.Button.Cancel";
+        var resources = Application.Current!.Resources;
+        var had = resources.TryGetValue(caption, out var before);
+        resources[caption] = "_Quit";
+        try
+        {
+            Typing((box, answer, wait) =>
+            {
+                wait(since);
+                box.KeyPressQwerty(PhysicalKey.AltLeft, RawInputModifiers.Alt);
+                // It answers as it goes down, and then there's no box to let go of it in.
+                box.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.Alt);
+                Dispatcher.UIThread.RunJobs();
+                answer.IsCompleted.Should().Be(answers);
+                if (answers)
+                    answer.Result.Should().Be(MessageBoxResult.Cancel);
+            });
+        }
+        finally
+        {
+            if (had) resources[caption] = before;
+            else resources.Remove(caption);
+        }
+    }
+
     [AvaloniaFact]
     public void The_mouse_answers_the_box_at_once() => Typing((box, answer, _) =>
     {
@@ -134,10 +206,10 @@ public class TaskModalMessageBoxTests
         answer.Result.Should().Be(MessageBoxResult.Ok);
     });
 
-    private static void Press(Window box, PhysicalKey key)
+    private static void Press(Window box, PhysicalKey key, RawInputModifiers held = RawInputModifiers.None)
     {
-        box.KeyPressQwerty(key, RawInputModifiers.None);
-        box.KeyReleaseQwerty(key, RawInputModifiers.None);
+        box.KeyPressQwerty(key, held);
+        box.KeyReleaseQwerty(key, held);
     }
 
     // Opens the box the reset question is asked in, and gives the test its answer and a clock to move on.
