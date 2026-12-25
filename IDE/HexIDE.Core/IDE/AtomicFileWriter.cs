@@ -34,15 +34,27 @@ public static class AtomicFileWriter
     public static void WriteRecoverableText(string path, string content) =>
         WriteRecoverableBytes(path, new UTF8Encoding(false, true).GetBytes(content));
 
-    public static void WriteRecoverableBytes(string path, byte[] content)
+    /// <summary>The same, with the previous bytes kept in <paramref name="recoveryFolder"/>, for a file in a folder that isn't HexIDE's
+    /// own. Null keeps them beside it.</summary>
+    internal static void WriteRecoverableText(string path, string content, string? recoveryFolder) =>
+        WriteRecoverableBytes(path, new UTF8Encoding(false, true).GetBytes(content), recoveryFolder);
+
+    public static void WriteRecoverableBytes(string path, byte[] content) => WriteRecoverableBytes(path, content, null);
+
+    private static void WriteRecoverableBytes(string path, byte[] content, string? recoveryFolder)
     {
+        // What the copies are named after, and lie beside.
+        var kept = recoveryFolder is null ? path : Path.Combine(recoveryFolder, Path.GetFileName(path));
+        string? made = null;
         // Before anything reads the old file: a FIFO would block HasContent's read or the recovery copy's open (#6054).
         // The destination is left as it is.
         HexIDE.IO.RegularFile.ThrowIfIrregular(path);
         if (File.Exists(path) && !HasContent(path, content))
         {
             using var input = File.OpenRead(path);
-            var recovery = RecoveryPath(path);
+            if (recoveryFolder is not null)
+                Directory.CreateDirectory(recoveryFolder);
+            var recovery = RecoveryPath(kept);
             var created = false;
             try
             {
@@ -50,6 +62,7 @@ public static class AtomicFileWriter
                 created = true;
                 input.CopyTo(output);
                 output.Flush(flushToDisk: true);
+                made = recovery;
             }
             catch
             {
@@ -59,7 +72,8 @@ public static class AtomicFileWriter
             }
         }
         WriteAllBytes(path, content);
-        PruneRecoveryCopies(path);
+        if (recoveryFolder is null || Directory.Exists(recoveryFolder))
+            PruneRecoveryCopies(kept, made);
     }
 
     private static bool HasContent(string path, byte[] content) =>
@@ -67,10 +81,17 @@ public static class AtomicFileWriter
 
     // Settings and session state are saved constantly, and each copy would otherwise stay in the user's folder for good.
     // The folder may be a project's, so it is listed without asking a link where it leads (#7215).
-    private static void PruneRecoveryCopies(string path)
+    // Only a name this writer gives is its to delete, and never the copy just made, which a clock set back would date the oldest.
+    private static void PruneRecoveryCopies(string path, string? justMade)
     {
+        var own = Path.GetFileName(path).Length + 1;
+        bool IsOurs(string name) => name.Length == own + 32 + ".recovery".Length && Guid.TryParseExact(name.AsSpan(own, 32), "N", out _);
         foreach (var file in HexIDE.IO.RecoveryCopies.Stale(path, ".", ".recovery", RecoveryCopiesKept))
-            try { file.Delete(); }
+            try
+            {
+                if (IsOurs(file.Name) && file.Name != Path.GetFileName(justMade))
+                    file.Delete();
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
     }
