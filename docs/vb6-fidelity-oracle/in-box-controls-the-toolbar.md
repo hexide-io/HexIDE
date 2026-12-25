@@ -1439,6 +1439,35 @@ Every first row is at `Top` 30.04725, and a button is 569.7638 high. The `Left`s
 **Not measured:** a separator after two breaks, a dropdown after a break, wider clients with more rows, a flat bar, and
 any scaling but 96 dpi.
 
+### The wrap rule at more widths, and each button's place (2026-12-25, #7863, `/make`, native and p-code, SP6)
+
+**The question.** [One rule for a wrapped bar's rows](#one-rule-for-a-wrapped-bars-rows-at-more-widths-2026-12-22-7863-make-native-and-p-code-sp6),
+below, was fitted to bars at some widths. Does it hold at the ones #7863 also named, and what are the buttons' own `Left`, `Width` and `Height`?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, as in that section: the buttons added by the program, the form
+widened to 8000 twips and then narrowed. Native and p-code logged the same lines.
+
+**The rule gave the rows and the bar's `Height` in all 20,** checked by a script: AAAAs at 120, 121 and 200 pixels, AAAAsA at 120 and 200, AAAs at 120, 121, 140, 160 and 200, AAAAp at 120 and 160, AsAAAsA at 120 and 121, and at 120 the five others below and AAAAAAAAAsA.
+
+Each button as `Left`, `Top`, width × height, in twips:
+
+| Buttons | Client, pixels | The buttons, in order | Height |
+|---|---|---|---|
+| A A A A s | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A A s A | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 120.189 × 569.7638; 2399.811, 30.04725, 569.7638 × 569.7638 | 660 |
+| A A A s | 160 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A s | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A A p | 160 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 600 × 569.7638 | 660 |
+| A A A s p A | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638; 0, 599.811, 600 × 390.0473; 0, 989.8583, 569.7638 × 569.7638 | 1800 |
+| A A A A s d | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 0, 599.811, 569.7638 × 569.7638; 0, 1170.142, 120.189 × 74.83465; 0, 1244.976, 794.8347 × 569.7638 | 2370 |
+| A A A A A A A s | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 0, 599.811, 569.7638 × 569.7638; 569.7638, 599.811, 569.7638 × 569.7638; 1140.095, 599.811, 569.7638 × 569.7638; 0, 1170.142, 569.7638 × 569.7638; 0, 1739.906, 120.189 × 74.83465 | 2940 |
+| A A A p | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 600 × 569.7638 | 660 |
+| A A s | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 120.189 × 569.7638 | 660 |
+
+- **A dropdown after a break is a button's height,** 569.7638, and 794.8347 wide.
+- **A separator that stays in a row has the row's height,** and 74.83465 on a row of its own. Its width is 120.189 in both.
+
 ### Separate bars sharing an edge of an ordinary form (2026-12-22, #7402, `/make`, native and p-code, SP6)
 
 **The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). `Form1`'s client is 6000 by 4005 twips. Each bar is 420 high with no buttons. The two builds logged the same lines. The last
@@ -1540,6 +1569,91 @@ bar gave it `Top` 0 and the client's full height, and showing it put both back. 
 `the same, Wrappable = 0`; rules out its buttons always staying in one row, as the wide bar measured on 12-18 did).
 
 **Not measured:** `Align` 0, 3 or 4 on an MDI form, and two bars on one side.
+
+### Side bars again: two on one side, no buttons, buttons changed at run time, and `Align` 0 (2026-12-25, #7432, `/make`, native and p-code, SP6)
+
+**The question.** What the section above left: two bars on one side, and `Align` 0 on an MDI form. And the shapes left by [the bar at `Align` 0, 3 or 4](#a-bar-at-align-0-3-or-4-on-an-ordinary-form-2026-12-18-7378-make-native-and-p-code-sp6): no buttons, buttons added and removed at run time, and one saved lower than its buttons.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Forms 6000 by 4000 inside. Buttons are captioned
+"Alpha", 569.7638 by 569.7638. Native and p-code logged the same lines. The one exception is named below.
+
+**Two bars on one side.** A is saved 1000 wide at the edge, and B 700 wide inside it. Each cell is the bar's Left, Top and its width by height:
+
+| | A | B |
+|---|---|---|
+| `Align` 3, shown | 0,0 1000 x 4000 | 1000,0 700 x 4000 |
+| `Align` 3, A hidden | 0,0 1000 x 4000 | 0,0 705 x 4005 |
+| `Align` 3, A shown again | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 3, B hidden and shown | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 3, the form 900 wider | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 4, shown | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, A hidden | 5000,0 1000 x 4000 | 5295,0 705 x 4005 |
+| `Align` 4, A shown again | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, B hidden and shown | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, the form 900 wider | 5895,0 1005 x 4005 | 5190,0 705 x 4005 |
+
+- **They stand side by side,** and B closes up when A hides. Each keeps its own width to the pixel: 700 becomes 705 once the bar is moved.
+
+**Buttons changed at run time, at `Align` 3 and 4,** on a bar 1000 wide:
+
+| Step | What it does |
+|---|---|
+| no buttons | the bar is shown at its saved width and the form's height |
+| three added by `Buttons.Add` | they wrap at the bar's width: `Top` 30.04725, 599.811 and 1170.142. The bar's size doesn't change |
+| `Buttons.Remove 1`; `Buttons.Clear` | the others move up; the bar's size doesn't change |
+| `Width = 2000`; `Width = 300` | no error, and the width stays the bar's own, 1005 |
+| `Height = 1500` | error 387, "'Height' property can't be set on this control" |
+| `Buttons.Remove 9`, with three buttons | error 35600, "Index out of bounds" |
+| `Wrappable = True` on a bar saved False with three in a row | they wrap at once; False puts them back in one row |
+| A s A p A, one of each kind | each on a row of its own: the separator 74.83465 high and the placeholder 390.0473. On a flat bar the separator is 120.189 high and the placeholder 599.811 |
+| A d A, the middle one a dropdown | the dropdown is 794.8347 wide, on a row of its own |
+| `Buttons(1).Visible = False` | the others move up. **The hidden button's `Left` and `Top` read numbers in the millions,** and native code and p-code gave different ones |
+
+**A side bar saved hidden, beside a second one.** A was saved with `Visible = 0`, and B, 705 wide, was visible. Both named the same edge.
+
+| | A, hidden | B |
+|---|---|---|
+| `Align` 3, loaded | 705,0 1005 x 4005 | 0,0 705 x 4000 |
+| `Align` 4, loaded | 4290,0 1005 x 4005 | 5295,0 705 x 4000 |
+
+- **The visible bar has the edge, and the hidden one already reads a place inside it.** Showing A left both where they read, and so did hiding it again. A bar hidden at run time, in the table above, went back to the edge when it was shown. (no rule fits)
+- **Buttons added to a hidden bar wrap as they do on a visible one.**
+
+**When a bar at `Align` 0 keeps its saved `Height`.** Each bar on an ordinary form, 4560 wide, read once shown:
+
+| `ButtonHeight` in the file | Buttons in the file | Saved 200 high | Saved 900 high |
+|---|---|---|---|
+| 400, or 582 | none | 200 | 900 |
+| 400, or 582 | two, no captions | 200 | 900 |
+| 582 | a placeholder and a button | 200 | 900 |
+| 609 | none | 405 | 405 |
+| 609, or 1005 | two, no captions | 390 | 390 |
+| 1005 | none | 630 | 630 |
+| 1005 | a placeholder and a button | 390 | 390 |
+| 582, 794, or 1005 | two captioned "Alpha" | **630** | **630** |
+
+`ButtonHeight` is in HIMETRIC: 582 is 22 pixels, 609 is 23 and 1005 is 38. A button with no caption came out 22 pixels high whatever the file said, and a captioned one 38.
+
+- **The saved `Height` is kept only while the button height is 22 pixels,** which is also what the bars saved at 400 read. A larger one in the file, or a button that needs more, and the bar takes 4 pixels plus its rows instead, up or down. This fits all 58 bars tried. (discriminating: the captioned bar saved at 1005, the very height its buttons need; rules out "sized again only if the file's `ButtonHeight` is wrong")
+- **It explains the 420 kept on 12-18:** that bar was saved with `ButtonHeight = 582`, and its buttons have no captions.
+- **The `Appearance` line and the saved `ButtonWidth` made no difference.**
+- **`Buttons.Add` at run time ends it.** A bar kept at 900 went to 390 when a third plain button was added, and stayed there after `Buttons.Remove 1`.
+
+**After that the height follows the buttons.** On a bar 1500 wide, saved 200, 420, 645, 900 or 1800 high with `ButtonHeight = 1005`:
+
+| Step | The bar's height, whatever was saved |
+|---|---|
+| no buttons | 630 |
+| two captioned buttons added; a third, which wraps | 630; 1200 |
+| one removed; all removed | 630; 630 |
+
+- **`Width` can be set at `Align` 0,** to whole pixels: 2000 gave 1995. At 300, three buttons stood on three rows and the bar was 1770 high.
+- **`Height = 1500` raised nothing and changed nothing** on a bar that follows its buttons.
+
+**On an MDI form there is no `Align` 0.** A Toolbar saved with it read `Align` 1 and took the top edge. `Align = 0` at run time raised nothing and left it at 1. `Align = 3` worked.
+
+**Not measured:** an image list on a side bar; two bars on one side of an MDI form; `Height` set at run time on a bar that still has its saved height; a flat bar at `Align` 0.
 
 ### What sits below, or above, a bar whose buttons have wrapped (2026-12-22, #7817, `/make`, native and p-code, SP6)
 
@@ -1720,6 +1834,25 @@ times, in pixels, in a user scale of 100 by 50, and in twips, and read after Sho
 `ButtonHeight` of 21.99735 pixels in the EXE and 37.98476 in the IDE.
 
 **Not measured:** a bar inside a PictureBox with its own scale; a bar on an MDI form.
+
+### An empty bar on a form with a scale (2026-12-25, #7717, `/make`, native and p-code, SP6)
+
+**The question.** A bar's sizes read in the form's unit, as measured above for one with buttons. Do an empty bar's `Left`, `Top`, `ButtonWidth` and `ButtonHeight`?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi. Two empty bars on top, `ButtonHeight` saved as 38 pixels, on a form
+6000 by 3000 twips inside. These are the second bar's reads. Native and p-code logged the same lines.
+
+| The form's scale | `Left`, `Top`, `Width`, `Height` | `ButtonWidth`, `ButtonHeight` |
+|---|---|---|
+| twips, `Style` 0 | 0, 660, 6000, 660 | 345.2604, 569.7643 |
+| twips, `Style` 1 | 0, 600, 6000, 600 | 345.2604, 569.7643 |
+| pixels, `Style` 0 | 0, 44, 400, 44 | 23.01783, 37.98476 |
+| pixels, `Style` 1 | 0, 40, 400, 40 | 23.01783, 37.98476 |
+| 100 by 50, `Style` 0 | 0, 11, 100, 11 | 5.754831, 9.496564 |
+| 100 by 50, `Style` 1 | 0, 10, 100, 10 | 5.754831, 9.496564 |
+
+- **All six are in the form's unit,** as for a bar with buttons. After `ScaleMode = 1` at run time they read the twips rows.
 
 ### After a placeholder, and on a scale with an origin or a negative size (2026-12-22, #7717, `/make`, native and p-code, and IDE, SP6)
 
