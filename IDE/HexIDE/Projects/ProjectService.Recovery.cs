@@ -253,7 +253,7 @@ public partial class ProjectService
                 // The project file names here only what never had a file, and what was in a scratch project's own folder. It names
                 // any other where its file was, and two of those can have one file name.
                 var place = Path.Combine(directory, fileName);
-                if (document.Path is { } path && (OnDisk(path) || !RecoveryOffers.SamePath(path, place))
+                if (document.Path is { } path && (OnDisk(path) || !IsHere(path, place))
                     || !home.TryAdd(Path.GetFullPath(place), document))
                     continue;
                 PutBack(place, content.Text);
@@ -346,6 +346,10 @@ public partial class ProjectService
             if (backup.ProjectFileEdit is { } edit)
                 unplaced.Add(edit.FileName);
             return project;
+
+            // By their text: the path can be one that OnDisk has just refused.
+            static bool IsHere(string path, string place) =>
+                HexIDE.IO.HostFilePath.Comparer.Equals(HexIDE.IO.LocalPath.Comparable(path), HexIDE.IO.LocalPath.Comparable(place));
 
             bool IsAt(object member, string? own, string path) =>
                 own is not null && RecoveryOffers.SamePath(own, path) && taken.Add(member);

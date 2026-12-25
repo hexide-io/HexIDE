@@ -2000,6 +2000,50 @@ public sealed class RecoveryOffersTests : IDisposable
         }
     }
 
+    [Vb6Format]
+    [Theory(Skip = "Windows network paths", SkipWhen = nameof(NotOnWindows))]
+    [InlineData("PROJEC~1")]
+    [InlineData("Projects")]
+    public async Task A_never_saved_projects_member_on_another_computer_comes_back_without_asking_about_it(string folder)
+    {
+        var attributesOf = HexIDE.IO.LocalPath.Attributes;
+        var asked = new List<string>();
+        try
+        {
+            var share = $@"\\host.invalid\share\{folder}\Module1.bas";
+            var encoding = new Vb6TextEncoding(1252);
+            var backup = new UnsavedProject("Scratch", null, null, encoding,
+                new UnsavedFile("Scratch.vbp", $"Type=Exe\r\nModule=Module1; {share}\r\nName=\"Scratch\"\r\n"),
+                [new UnsavedDocument("Module1", nameof(ModuleKind.StandardModule), share, encoding,
+                    new UnsavedFile("Module1.bas", "Attribute VB_Name = \"Module1\"\r\nPublic Sub Unsaved()\r\nEnd Sub\r\n"))],
+                Path.Join(dir, "hexide-8639-" + Guid.NewGuid().ToString("N"), "Scratch.vbp"));
+            var session = new Session();
+            session.Service.FileExists = path =>
+            {
+                asked.Add(path);
+                return !path.StartsWith('\\') && File.Exists(path);
+            };
+            HexIDE.IO.LocalPath.Attributes = path =>
+            {
+                asked.Add(path);
+                return path.StartsWith('\\') ? throw new IOException("stands in for a computer that isn't contacted") : attributesOf(path);
+            };
+            var unplaced = new List<string>();
+
+            var restored = await session.Service.RestoreUnsavedProject(backup, unplaced);
+
+            asked.Should().NotContain(path => path.Contains("host.invalid", StringComparison.Ordinal));
+            var module = restored!.Modules.Single();
+            module.Code.Should().Contain("Public Sub Unsaved()");
+            module.AbsolutePath.Should().BeNull();
+            unplaced.Should().BeEmpty();
+        }
+        finally
+        {
+            HexIDE.IO.LocalPath.Attributes = attributesOf;
+        }
+    }
+
     // --- A download mark through a crash (#7619) ---
     //
     // A backup records whether each document's code was to keep a download mark. Code a restore puts back from its backup
