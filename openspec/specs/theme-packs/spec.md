@@ -378,8 +378,8 @@ one panel that did not change rather than as an error.
 
 ### Requirement: What a person decides trust from SHALL use HexIDE's own colours under any theme it didn't ship
 Under a theme HexIDE doesn't ship, a file's or a profile's, every security prompt, every view that shows a trust verdict,
-every control that changes a security grant, every add-in's tool window and everything that says the IDE is being driven
-SHALL draw with HexIDE's own colours, on a background of HexIDE's own. The theme's variant SHALL pick which: Dark's for a
+every control that changes a security grant, every add-in's tool window, About's signing-key fingerprints and everything that
+says the IDE is being driven SHALL draw with HexIDE's own colours, on a background of HexIDE's own. The theme's variant SHALL pick which: Dark's for a
 dark theme, and Classic's for any other. That SHALL include the ring round what has the focus, which is drawn outside the
 control it rings. Under a theme HexIDE ships, they SHALL use its colours as everything else does.
 

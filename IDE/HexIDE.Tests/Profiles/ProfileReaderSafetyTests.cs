@@ -51,7 +51,7 @@ public class ProfileReaderSafetyTests
         {
             File.WriteAllText(Path.Combine(directory, "profile.json"),
                 """{"schemaVersion":1,"id":"example","theme":"theme.json","settingsDefaults":"settings.json"}""");
-            File.WriteAllText(Path.Combine(directory, "theme.json"), "{}");
+            File.WriteAllText(Path.Combine(directory, "theme.json"), """{"name":"Example"}""");
             File.WriteAllText(Path.Combine(directory, "settings.json"), "{}");
             File.WriteAllBytes(Path.Combine(directory, name), new byte[Limit + 1]);
             var error = ((Action)(() => ProfileBundleLoader.Load(directory)))

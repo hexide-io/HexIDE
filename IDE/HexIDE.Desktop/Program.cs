@@ -140,11 +140,24 @@ sealed partial class Program
         if (ServerOptions.DpiUnaware)
             builder = builder.With(new Win32PlatformOptions { DpiAwareness = Win32DpiAwareness.Unaware });
 #endif
+        Func<int> start = () => builder.StartWithClassicDesktopLifetime(args);
+#if DEBUG
+        // ProfileStartTests (#8818): this start with its profile, up to Avalonia's platform and no window.
+        if (OperatingSystem.IsWindows() && Environment.GetEnvironmentVariable("HEXIDE_PROBE_PROFILE_START") == "1")
+        {
+            start = () =>
+            {
+                AppBuilder.Configure<Application>().UsePlatformDetect().SetupWithoutStarting();
+                Console.WriteLine($"platform started with profile '{HexIDE.Static.Profile?.Id}'");
+                return 0;
+            };
+        }
+#endif
         // On a thread of its own, because VB code runs on the UI thread and this first thread's stack is the
         // launcher's choice, 1.5 MiB on Windows (#3228).
         Environment.ExitCode = DisplayBackend.Run(
             DisplayBackend.Select(ServerOptions.Platform, Environment.GetEnvironmentVariable("HEXIDE_PLATFORM")),
-            () => builder.StartWithClassicDesktopLifetime(args),
+            start,
             reason => string.Format(new HexIDE.Localization.LocalizationService()
                 .GetStringFrom("system", ServerOptions.Platform != null
                     ? "Str.Startup.WaylandUnavailableArgument"
