@@ -316,6 +316,27 @@ public class ProjectToolViewCodeTests
             menuEnabled.Should().BeTrue();
         });
 
+    // F7 took the Explorer's selection, though the README's text was what the developer was in.
+    [AvaloniaFact]
+    public Task F7_in_another_tool_returns_to_an_open_carried_file() =>
+        WithProject(async (composition, window, project) =>
+        {
+            var explorer = composition.Root.ProjectExplorer;
+            composition.EditorService.EditRelatedDocument(project.RelatedDocuments.Single());
+            await Settle(window);
+            var tab = composition.DocumentDockService.ActiveDocument.Should().BeOfType<RelatedDocumentEditorViewModel>().Which;
+            explorer.SelectedItem = explorer.LoadedProjects.Single().Elements.OfType<ModuleViewModel>().Single();
+            composition.Root.OpenImmediateTool();
+            await Settle(window);
+            window.GetVisualDescendants().OfType<ImmediateToolView>().Single()
+                .GetVisualDescendants().OfType<TextArea>().Single().Focus().Should().BeTrue();
+
+            await PressF7(window);
+
+            composition.DocumentDockService.ActiveDocument.Should().BeSameAs(tab);
+            EditorTextIsFocused<RelatedDocumentEditorView>(window, tab);
+        });
+
     [AvaloniaFact]
     public Task F7_in_a_code_editor_reaches_its_own_binding() =>
         WithProject(async (composition, window, project) =>
@@ -456,7 +477,7 @@ public class ProjectToolViewCodeTests
     private static void EditorTextIsFocused<TView>(Window window, BaseEditorWindowViewModel tab) where TView : UserControl
     {
         var view = window.GetVisualDescendants().OfType<TView>().Single(v => ReferenceEquals(v.DataContext, tab));
-        var editor = view.FindControl<AvaloniaEdit.TextEditor>("Editor")!;
+        var editor = view.GetVisualDescendants().OfType<AvaloniaEdit.TextEditor>().Single();
         editor.IsReadOnly.Should().BeFalse();
         window.FocusManager!.GetFocusedElement().Should().BeSameAs(editor.TextArea);
     }

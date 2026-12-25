@@ -1893,10 +1893,11 @@ public partial class MainViewViewModel : ObservableObject
         ExternalDebugger = externalDebugger;
         StartExternalDebugCommand = new DelegateCommand(() => StartExternalDebugAsync().ListenErrors(),
             () => externalDebugger is not null && !projectRunnerService.IsRunning);
-        // An archive's or a project file's tab is its own code.
+        // An archive's, a project file's or a carried file's tab is its own code.
         BaseEditorWindowViewModel? ActiveWithCode(bool fromProjectExplorer) => fromProjectExplorer ? null
             : documentDockService.ActiveDocument is { } active
-                && (active.OpenDocument is not null || active is ArchiveDocumentViewModel or ProjectFileDocumentViewModel) ? active : null;
+                && (active.OpenDocument is not null || active is ArchiveDocumentViewModel or ProjectFileDocumentViewModel
+                    or RelatedDocumentEditorViewModel) ? active : null;
         ViewCodeCommand = new DelegateCommand<bool>(fromProjectExplorer =>
         {
             if (ActiveWithCode(fromProjectExplorer) is { } active)
