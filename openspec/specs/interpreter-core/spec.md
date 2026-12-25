@@ -3852,6 +3852,26 @@ With typed arguments the result SHALL be a fixed String.
 - **WHEN** `FormatDateTime(#1/10/2000#, vbShortDate)` or `FormatDateTime(#1/10/2000#, vbLongDate)` supplies a selector in the measured en-GB regional settings
 - **THEN** `Case Is < 5` converts 5 to a String and matches without an error. [SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#a-built-in-constants-type-and-formatdatetime-given-one-2026-12-22-7582-sp6)
 
+### Requirement: Money and figures SHALL follow the regional settings
+`FormatCurrency` and `Format` with `"Currency"` SHALL put the currency symbol, its space, and the minus or parentheses where the
+regional settings have them, with their number of decimals. `FormatNumber` and `FormatPercent` SHALL follow the settings for a
+negative number. VB6 was measured under 258 languages and with each setting alone
+([#8680](https://github.com/hexide-io/HexIDE/issues/8680)).
+
+#### Scenario: An amount in Germany
+- **WHEN** `FormatCurrency(-1254.25)` runs under de-DE
+- **THEN** it returns `-1.254,25 €`
+
+#### Scenario: A debt in the United States, on Windows
+- **WHEN** `FormatCurrency(-1254.25)` runs under en-US
+- **THEN** it returns `($1,254.25)`
+- **AND** with `vbFalse` for UseParensForNegativeNumbers it returns `-$1,254.25`
+
+#### Scenario: Groups of two sizes
+- **WHEN** `FormatNumber(1254.25)` runs under en-IN, whose groups are three and then twos
+- **THEN** it returns `1254.25`
+- **AND** with `vbTrue` for GroupDigits it returns `1,254.25`
+
 ### Requirement: Calendar reads of a Date SHALL check its serial range
 
 A `PropertyBag` SHALL read a Date from `Contents` with its serial intact. Converting a Date serial to
