@@ -241,6 +241,9 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             reportExit = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        // Ended while a request of the start was still on its way, by the person or by the program, so whatever became of that
+        // request is not a failure (#8355).
+        catch (Exception) when (cancellation.IsCancellationRequested && session?.Snapshot.State == DapSessionState.Ended) { }
         catch (Exception) when (startRefused) { } // Said already, as the launch was taken out.
         catch (DapBreakpointConditionException exception)
         {

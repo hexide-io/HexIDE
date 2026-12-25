@@ -122,6 +122,7 @@ public sealed class DapSession : IAsyncDisposable
         deadline.CancelAfter(_startupTimeout);
         var token = deadline.Token;
         Task<DapResponse>? launch = null;
+        var replies = new List<DapResponse>();
         try
         {
             var initialize = await Request("initialize", new { clientID = "hexide", adapterID = adapterId,
@@ -154,7 +155,6 @@ public sealed class DapSession : IAsyncDisposable
             }
 
             // mock-debug reads the legacy lines field when setting breakpoints (#6219).
-            var replies = new List<DapResponse>();
             foreach (var source in sources)
                 replies.Add(await Configure("setBreakpoints", new { source = new { path = source.Path }, lines = source.Lines,
                     breakpoints = BreakpointArguments(source.Lines, source.Conditions, source.HitConditions, source.LogMessages, source.Condition, source.HitCondition, source.LogMessage) }).ConfigureAwait(false));
@@ -175,6 +175,8 @@ public sealed class DapSession : IAsyncDisposable
         catch (Exception exception)
         {
             var failure = await RefusalBehindAsync(exception, launch).ConfigureAwait(false);
+            // An adapter that says the program has ended, and goes, before its last request reached it didn't fail (#8355).
+            if (failure is IOException && await HasEndedAsync(token).ConfigureAwait(false)) return replies;
             Fail(failure);
             await DisposeAsync().ConfigureAwait(false);
             if (launch is not null) { try { await launch.ConfigureAwait(false); } catch { /* original failure wins */ } }
@@ -191,11 +193,19 @@ public sealed class DapSession : IAsyncDisposable
     private static async Task<Exception> RefusalBehindAsync(Exception exception, Task<DapResponse>? launch)
     {
         // What cancels the start, or closes the connection, finishes the launch as well, so this wait ends.
-        if (launch is null || exception is not OperationCanceledException) return exception;
+        if (launch is null || exception is not (OperationCanceledException or IOException)) return exception;
         try { await launch.ConfigureAwait(false); }
         catch (DapRequestException refusal) { return refusal; }
         catch { /* It has no reason of its own. */ }
         return exception;
+    }
+
+    // Whether the adapter said that the program had ended, once all it said has been read. The connection is closed or closing.
+    private async Task<bool> HasEndedAsync(CancellationToken token)
+    {
+        try { await _events.WaitAsync(token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { return false; }
+        lock (_sync) return _terminated && _snapshot.State == DapSessionState.Ended;
     }
 
     /// <summary>Waits for the update consumer to deliver all events read before this call.</summary>
@@ -474,9 +484,10 @@ public sealed class DapSession : IAsyncDisposable
                     Change(DapSessionState.Faulted, failure: failure ?? new IOException("Debug adapter closed before termination."));
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (EndOfStreamException) when (Snapshot.State == DapSessionState.Ended)
+        catch (IOException) when (Snapshot.State == DapSessionState.Ended)
         {
-            // The program has already terminated. Raw transport diagnostics remain on ProcessCompletion.
+            // The program has already terminated, so neither the end of the adapter's output nor a write it no longer reads is a
+            // failure (#8355). Raw transport diagnostics remain on ProcessCompletion.
         }
         catch (Exception exception) { Fail(exception); }
         finally

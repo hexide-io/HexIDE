@@ -507,6 +507,73 @@ public class DapSessionTests
         peer.Client.Completion.IsCompleted.Should().BeTrue();
     }
 
+    // #8355: a program can end while a request is on its way, and its adapter go, so the request can't be written.
+    [Theory]
+    [InlineData("before the write failed", DapSessionState.Ended)]
+    [InlineData("after the write failed", DapSessionState.Ended)]
+    [InlineData("never", DapSessionState.Faulted)]
+    public async Task A_failed_write_is_a_failure_only_where_the_adapter_did_not_say_the_program_had_ended(string said, DapSessionState expected)
+    {
+        await using var peer = new Peer();
+        await using var session = new DapSession(peer.Client);
+        await Launch(peer, session);
+        peer.NextWriteFails = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var threads = session.ThreadsAsync(Token);
+        await peer.WriteHeld.Task.WaitAsync(Patience, Token);
+        const string terminated = """{"seq":9,"type":"event","event":"terminated"}""";
+        if (said == "before the write failed")
+        {
+            await peer.Send(terminated);
+            await Until(session, u => u.Event?.Event == "terminated");
+        }
+        peer.NextWriteFails.SetResult();
+        await ((Func<Task>)(() => threads)).Should().ThrowAsync<IOException>();
+        // What was read so far isn't all there is to read, so a barrier behind it would say too soon that all was delivered.
+        await ((Func<Task>)(() => session.WaitForDeliveryAsync())).Should().ThrowAsync<IOException>();
+        if (said == "after the write failed")
+            await peer.Send(terminated);
+        await peer.Output.DisposeAsync();
+        await session.Completion.WaitAsync(Patience, Token);
+
+        session.Snapshot.State.Should().Be(expected);
+        if (expected == DapSessionState.Ended) session.Snapshot.Failure.Should().BeNull();
+        else session.Snapshot.Failure!.Message.Should().StartWith("Writing a DAP frame failed");
+    }
+
+    [Theory]
+    [InlineData("ended")]
+    [InlineData("refused")]
+    [InlineData("nothing")]
+    public async Task A_start_whose_last_request_is_not_read_says_what_the_adapter_said(string said)
+    {
+        await using var peer = new Peer();
+        await using var session = new DapSession(peer.Client);
+        var pending = session.LaunchAsync("external", Args, [], Token);
+        await peer.Reply(await peer.Receive(), """{"supportsConfigurationDoneRequest":true}""");
+        var launch = await peer.Receive();
+        peer.NextWriteFails = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await peer.Send("""{"seq":2,"type":"event","event":"initialized"}""");
+        await peer.WriteHeld.Task.WaitAsync(Patience, Token);
+        peer.NextWriteFails.SetResult();
+        if (said == "ended")
+            await peer.Send("""{"seq":3,"type":"event","event":"terminated"}""");
+        if (said == "refused")
+            await peer.Reply(launch, """{"error":{"format":"No such module"}}""", success: false);
+        await peer.Output.DisposeAsync();
+
+        Func<Task> start = () => pending.WaitAsync(Patience, Token);
+        if (said == "ended")
+        {
+            await start.Should().NotThrowAsync();
+            session.Snapshot.State.Should().Be(DapSessionState.Ended);
+            session.Snapshot.Failure.Should().BeNull();
+            return;
+        }
+        if (said == "refused") await start.Should().ThrowAsync<DapRequestException>();
+        else await start.Should().ThrowAsync<IOException>();
+        session.Snapshot.State.Should().Be(DapSessionState.Faulted);
+    }
+
     [Fact]
     public async Task Unexpected_eof_faults_and_terminated_session_cannot_be_resurrected()
     {

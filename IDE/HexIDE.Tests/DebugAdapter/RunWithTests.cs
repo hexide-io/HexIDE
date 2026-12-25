@@ -278,6 +278,7 @@ public class RunWithTests : IdeCompositionTestBase
     [AvaloniaTheory]
     [InlineData("named", "session", "paused", "Paused")]
     [InlineData("stored", "start-ended", "ended", "Ended")]
+    [InlineData("stored", "start-ended-gone", "ended", "Ended")]
     [InlineData("add-in default", "start-running", "started and is running", "Running")]
     [InlineData("profile default", "session", "paused", "Paused")]
     [InlineData("stored", "exit", "failed to run", "Faulted")]

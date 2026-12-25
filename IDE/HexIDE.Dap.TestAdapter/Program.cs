@@ -11,7 +11,9 @@ public static class Program
     {
         var mode = args[0];
         var startRunning = mode == "start-running";
-        var startEnded = mode == "start-ended";
+        // Says that the program has ended as soon as it starts. The second one also goes, without waiting to be told (#8355).
+        var startEndedAndGone = mode == "start-ended-gone";
+        var startEnded = mode == "start-ended" || startEndedAndGone;
         // Asked for its threads, each writes a lot of output, says the program has ended, and then refuses the request or closes
         // without answering it. The last refuses it while the program runs (#7683).
         var endAtThreads = mode is "start-end-refuse-threads" or "start-end-close" ? mode : null;
@@ -343,7 +345,10 @@ public static class Program
                             await Send(new { seq = 45, type = "event", @event = "output", body = new { output = $"chatter {i}\n" } });
                 }
                 if (command == "configurationDone" && startEnded)
+                {
                     await Send(new { seq = 4, type = "event", @event = "terminated" });
+                    if (startEndedAndGone) return 0;
+                }
                 if (command == "configurationDone" && !startRunning && !startEnded || command == "next" || mode.StartsWith("run-control", StringComparison.Ordinal) && command is "stepIn" or "stepOut" or "pause" || mode == "run-control" && command == "continue")
                     await Send(new { seq = 4, type = "event", @event = "stopped", body = new { threadId = 1, reason = "breakpoint" } });
                 if (command == "next" && mode.StartsWith("breakpoints", StringComparison.Ordinal))
