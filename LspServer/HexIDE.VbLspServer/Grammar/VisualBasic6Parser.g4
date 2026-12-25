@@ -278,8 +278,9 @@ options {
 
     // Where a statement's receiver ends: in `a.b(1).Clear x`, before `.Clear`. SLL predicts without the statement around
     // it, so it read `Err.Clear` as one member chain, found no dot left for the call, and the whole module was parsed again in LL
-    // (#8499). `at` is the offset of a name in a chain. This gives the offset of the last dot after it, 0 when no dot follows, and
-    // -1 for a shape it doesn't know, which keeps the prediction ANTLR makes.
+    // (#8499). `at` is the token index of a chain's first name. This gives the index of the last dot after it, 0 when no dot
+    // follows, and -1 for a shape it doesn't know, which keeps the prediction ANTLR makes. Every caller asks from the chain's start,
+    // so all of one chain's decisions agree.
     private int LastChainDot(int at, out int segments, out bool indexed)
     {
         var names = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
@@ -289,49 +290,57 @@ options {
         indexed = false;
         while (true)
         {
-            if (TokenStream.LA(at) is PSET or CIRCLE or SCALE) at++;
+            if (TypeAt(at) is PSET or CIRCLE or SCALE) at++;
             else
             {
-                if (TokenStream.LA(at) == L_SQUARE_BRACKET || !names.Contains(TokenStream.LA(at))) return -1;
+                if (TypeAt(at) == L_SQUARE_BRACKET || !names.Contains(TypeAt(at))) return -1;
                 do at++;
-                while (names.Contains(TokenStream.LA(at)));
+                while (names.Contains(TypeAt(at)));
             }
-            if (hints.Contains(TokenStream.LA(at))) at++;
+            // `F!List1` looks a name up in F. Only a `!` with no name after it is F's own type.
+            if (TypeAt(at) == EXCLAMATIONMARK && (TypeAt(at + 1) == L_SQUARE_BRACKET || names.Contains(TypeAt(at + 1)))) return -1;
+            if (hints.Contains(TypeAt(at))) at++;
             segments++;
-            while (TokenStream.LA(at) == LPAREN)
-            {
-                if (last == 0) indexed = true;
+            var called = TypeAt(at) == LPAREN;
+            if (called && last == 0) indexed = true;
+            while (TypeAt(at) == LPAREN)
                 if (!SkipParentheses(ref at)) return -1;
-            }
-            var next = TokenStream.LA(at);
+            var next = TypeAt(at);
             if (next is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
             if (next == WS)
             {
-                var after = TokenStream.LA(at + 1);
+                var after = TypeAt(at + 1);
                 if (after is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
                 if (after == LPAREN)
                 {
-                    // `a.b (1)` has an argument. `a.b (1).c` could be an index, so it stays as it was.
+                    // `a.b (1)` has an argument. `a.b (1).c` and `a.b (1)(2)` could be an index, so they stay as they were.
                     var end = at + 1;
-                    if (!SkipParentheses(ref end) || TokenStream.LA(end) is DOT or EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
-                    return last;
+                    if (!SkipParentheses(ref end)) return -1;
+                    if (TypeAt(end) == WS) end++;
+                    return TypeAt(end) is DOT or LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY ? -1 : last;
                 }
-                // The dot of `a.b .c` starts an argument, unless the line is continued before it.
-                if (after != DOT || !MemberContinuationBefore(at)) return last;
+                // The dot of `a.b .c` starts an argument, unless the line is continued before it. `a.b(1) .c` has its arguments.
+                if (after != DOT) return last;
+                if (!ContinuedAt(at)) return called ? -1 : last;
                 at++;
             }
             else if (next != DOT) return last;
             last = at++;
-            if (TokenStream.LA(at) == WS && MemberContinuationBefore(at)) at++;
+            if (TypeAt(at) == WS && ContinuedAt(at)) at++;
         }
     }
+
+    // The type of a token by its index. LA counts from the current token, and has no 0.
+    private int TypeAt(int index) => index < TokenStream.Index ? TokenStream.Get(index).Type : TokenStream.LA(index - TokenStream.Index + 1);
+
+    private bool ContinuedAt(int index) => MemberContinuationBefore(index < TokenStream.Index ? index - TokenStream.Index : index - TokenStream.Index + 1);
 
     private bool SkipParentheses(ref int at)
     {
         var depth = 0;
         do
         {
-            var token = TokenStream.LA(at++);
+            var token = TypeAt(at++);
             if (token is TokenConstants.EOF or NEWLINE) return false;
             if (token == LPAREN) depth++;
             if (token == RPAREN) depth--;
@@ -345,25 +354,36 @@ options {
 
     // `Err.Clear` and `Call a(1).Clear`: a receiver of one name, or one name with an index, and then the member called (#8499).
     private bool StatementReceiverAhead(ParserRuleContext context, bool indexed) =>
-        CallsMember(context.Parent) && LastChainDot(1, out var segments, out var withIndex) > 0 && segments == 2 && withIndex == indexed;
+        CallsMember(context.Parent) && LastChainDot(TokenStream.Index, out var segments, out var withIndex) > 0
+        && segments == 2 && withIndex == indexed;
 
     // The dot of the member a statement calls isn't its receiver's: the second of `a.b.Clear` (#8499).
     private bool AtStatementCalleeDot(ICS_S_MembersCallContext context) =>
-        context.Parent is ImplicitCallStmt_InStmtContext call && CallsMember(call.Parent) && CalleeDotAhead();
+        context.Parent is ImplicitCallStmt_InStmtContext call && CallsMember(call.Parent) && DotAhead() is > 0 and var dot
+        && LastChainDot(FirstName(context.Start.TokenIndex), out _, out _) == dot;
 
     // In a With block `.Clear` has no receiver of its own (#8499).
-    private bool ReceiverlessCallAhead(ICS_B_MemberProcedureCallContext context) => CalleeDotAhead();
+    private bool ReceiverlessCallAhead(ICS_B_MemberProcedureCallContext context) =>
+        DotAhead() is > 0 and var dot && LastChainDot(FirstName(dot), out _, out _) == 0;
 
     // `ReDim b(5)`: a bare name, whose new bounds follow (#8499).
     private bool RedimNameAhead(ParserRuleContext context) =>
-        context.Parent is RedimSubStmtContext && LastChainDot(1, out _, out _) == 0;
+        context.Parent is RedimSubStmtContext && LastChainDot(TokenStream.Index, out _, out _) == 0;
 
-    private bool CalleeDotAhead()
+    // The index of the dot that comes next, over the space a continued line leaves before it, or 0.
+    private int DotAhead()
     {
-        var name = TokenStream.LA(1) == WS && MemberContinuationBefore(1) ? 3 : 2;
-        if (TokenStream.LA(name - 1) != DOT) return false;
-        if (TokenStream.LA(name) == WS && MemberContinuationBefore(name)) name++;
-        return LastChainDot(name, out _, out _) == 0;
+        var at = TokenStream.Index;
+        if (TypeAt(at) == WS && ContinuedAt(at)) at++;
+        return TypeAt(at) == DOT ? at : 0;
+    }
+
+    // The first name of a chain that starts at a token, which in a With block is a dot.
+    private int FirstName(int at)
+    {
+        if (TypeAt(at) == WS) at++;
+        if (TypeAt(at) == DOT) at++;
+        return TypeAt(at) == WS && ContinuedAt(at) ? at + 1 : at;
     }
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
@@ -454,7 +474,7 @@ options {
             if (parent is RedimSubStmtContext)
             {
                 // `ReDim a.b(1).c(5)`: only the last name is bare (#8499).
-                if (LastChainDot(1, out _, out _) <= 0) return false;
+                if (LastChainDot(TokenStream.Index, out _, out _) <= 0) return false;
                 break;
             }
             if (parent is BlockStmtContext) break;
