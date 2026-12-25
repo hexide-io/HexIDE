@@ -7455,6 +7455,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var target = printer.BeginPrint();
             await PrintList(context.argsCall()?.children ?? context.outputList()?.children, target, printed: null);
+            printer.EndPrint();
             return ControlFlow.Nothing;
         }
 
