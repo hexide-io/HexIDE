@@ -30,6 +30,7 @@
     "PreviousBookmarkCommand":                 "",
     "GoToDeclarationCommand":                  "Ctrl+F12",
     "FormatDocumentCommand":                   "Shift+Alt+F",
+    "QuickFixCommand":                         "Ctrl+OemPeriod",
     "ClearAllBookmarksCommand":                "",
     "LastPositionCommand":                     "Ctrl+Shift+F2",
     "ViewObjectCommand":                       "Shift+F7",

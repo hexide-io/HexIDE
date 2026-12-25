@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Avalonia.Input;
+using Avalonia.Labs.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Serilog;
@@ -267,6 +268,7 @@ public sealed class KeymapService : IKeymapService
     private void CompleteApply(IReadOnlyList<RetiredBinding> retired)
     {
         _baselineRetired = retired;
+        LeaveKeyWhereItIsTaken(ApplicationCommands.QuickFixCommand);
         _activeBaseline = CommandKeyMapping.Table.ToDictionary(p => p.Key,
             p => (IReadOnlyList<KeyGesture>)p.Value.Gestures.ToArray());
         _effectiveRetired = ApplyUserOverrides(retired);
@@ -280,6 +282,15 @@ public sealed class KeymapService : IKeymapService
             gestures.Add(cancel);
         _reportNextRetired?.Invoke();
         GesturesChanged?.Invoke();
+    }
+
+    // For a command that got its key after people had made their own keymaps: one who had given that key to another command keeps
+    // it there (#8899).
+    private static void LeaveKeyWhereItIsTaken(RoutedCommand command)
+    {
+        foreach (var gesture in command.Gestures.Where(gesture => CommandKeyMapping.Table.Values
+                     .Any(other => !ReferenceEquals(other, command) && other.Gestures.Contains(gesture))).ToArray())
+            command.Gestures.Remove(gesture);
     }
 
     private IReadOnlyList<RetiredBinding> ApplyUserOverrides(IReadOnlyList<RetiredBinding> retired)
@@ -297,6 +308,8 @@ public sealed class KeymapService : IKeymapService
                 Log.Warning("KeymapService: Unknown command '{Name}' in overrides '{Path}'", name, _overridesPath));
             // Validate every binding before changing any command.
             ApplyBindings(bindings);
+            // A key they gave it themselves stays, also where another command has it.
+            if (!bindings.ContainsKey(nameof(ApplicationCommands.QuickFixCommand))) LeaveKeyWhereItIsTaken(ApplicationCommands.QuickFixCommand);
             return [..retired, ..overrideRetired.Where(binding => retired.All(other => other.Id != binding.Id))];
         }
         catch (Exception ex)

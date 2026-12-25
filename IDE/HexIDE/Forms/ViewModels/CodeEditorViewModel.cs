@@ -2180,6 +2180,17 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         return await lspClient.RequestCodeActionsAsync(uri, diagnostics[0].Range, diagnostics, ct);
     }
 
+    /// <summary>As the context menu's request, for the caret's whole line where no problem is under the caret itself (#8899).</summary>
+    internal async Task<OfferedCodeAction[]> RequestLineCodeActionsAsync(int offset, CancellationToken ct = default)
+    {
+        if (LiveDocumentUri is not { } uri || session is null) return [];
+        var location = Document.GetLocation(offset);
+        var diagnostics = QuickFixProblems.At(session.Diagnostics, new Position(location.Line - 1, location.Column - 1));
+        if (diagnostics.Length == 0) return [];
+        await FlushDocumentAsync(ct);
+        return await lspClient.RequestCodeActionsAsync(uri, diagnostics[0].Range, diagnostics, ct);
+    }
+
     internal string NoCodeActionsMenuLabel => localization.GetString("Str.CodeEditor.NoCodeActions");
 
     internal async Task<OfferedCodeAction[]> RequestCodeActionsAsync(int offset, int length, string[]? only,
