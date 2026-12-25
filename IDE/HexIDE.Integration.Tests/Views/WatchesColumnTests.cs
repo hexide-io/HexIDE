@@ -61,8 +61,15 @@ public class WatchesColumnTests
             }
             view.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "total").Bounds.Width.Should().BeGreaterThan(20,
                 "the expression stays, in a narrow window too");
+            FitsAcross(view);
         }
         finally { window.Close(); }
+    }
+
+    private static void FitsAcross(Control view)
+    {
+        var scroller = view.GetVisualDescendants().OfType<TreeView>().Single().GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroller.Extent.Width.Should().BeLessThanOrEqualTo(scroller.Viewport.Width, "the names give way before the rows need scrolling");
     }
 
     [AvaloniaTheory]
@@ -95,6 +102,7 @@ public class WatchesColumnTests
                 Cell(name).TextLayout.TextLines.Single().HasCollapsed.Should().BeFalse($"{name} can be read");
             foreach (var (cell, header) in new[] { ("12", value), ("34", value), ("Thing", kind), ("Integer", kind) })
                 Left(Cell(cell)).Should().BeApproximately(Left(header) - 7, 1.5, "a tree's row ends 7 before the header does, at any depth");
+            FitsAcross(view);
         }
         finally { window.Close(); }
     }

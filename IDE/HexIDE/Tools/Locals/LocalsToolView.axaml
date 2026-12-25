@@ -29,7 +29,7 @@
                            Text="{DynamicResource Str.Tool.Locals.Column.Type}" />
             </Grid>
 
-            <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Roots}">
+            <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Roots}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <TreeView.Styles>
                     <!-- Stretch each item's header presenter to the viewport width so the docked-right Value/Type
                          cells align as columns regardless of indent depth. -->

@@ -32,7 +32,7 @@
                        Text="{DynamicResource Str.Tool.Watches.Column.Context}" />
         </Grid>
 
-        <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Rows}"
+        <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   SelectedItem="{CompiledBinding SelectedItem, Mode=TwoWay}">
             <TreeView.ContextMenu>
                 <ContextMenu>
