@@ -30,6 +30,10 @@ public sealed class ConflictGate
     private readonly Dictionary<string, WatchedFileTarget> pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<CarriedFileQuestion> questions = [];
     private bool showing;
+
+    /// <summary>Whether a target that waited here has had its answer elsewhere meanwhile, and isn't asked about any more (#8538).</summary>
+    internal Func<WatchedFileTarget, bool> IsAnswered { get; init; } = _ => false;
+
     private bool subscribedToActivated;
 
     public ConflictGate(
@@ -83,7 +87,7 @@ public sealed class ConflictGate
             return;
         }
 
-        var batch = pending.Values.ToList();
+        var batch = pending.Values.Where(target => !IsAnswered(target)).ToList();
         pending.Clear();
         // A question that has nothing left to ask is answered by that, and its editor can then have another to put here.
         var waiting = questions.ToList();

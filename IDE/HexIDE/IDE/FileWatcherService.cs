@@ -5,7 +5,12 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using HexIDE.Automation;
+using HexIDE.Controls;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Events;
 using HexIDE.IO;
@@ -73,6 +78,7 @@ public sealed class FileWatcherService : IFileWatcherService
     private readonly DirtyDetector dirtyDetector;
     private readonly FileReloader reloader;
     private readonly ConflictGate conflictGate;
+    private readonly Func<WatchedFileTarget, bool> isToBeReloaded;
 
     private readonly object watchersLock = new();
     private readonly Dictionary<string, (FileSystemWatcher Watcher, int RefCount)> watchers =
@@ -102,9 +108,11 @@ public sealed class FileWatcherService : IFileWatcherService
         this.baselineStore = baselineStore;
 
         coalescer = new ChangeCoalescer(clock);
-        dirtyDetector = new DirtyDetector(baselineStore, projectService);
+        dirtyDetector = new DirtyDetector(baselineStore, projectService, () => windowManager.IsNativeDialogOpen
+            || EditUnderWay((Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows ?? []));
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
-        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync);
+        isToBeReloaded = target => (target.Form ?? (object?)target.Module) is { } member && projectService.IsToBeReloaded(member);
+        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync) { IsAnswered = isToBeReloaded };
 
         projectManager.ProjectLoaded += OnProjectLoaded;
         projectManager.ProjectUnloaded += OnProjectUnloaded;
@@ -139,6 +147,13 @@ public sealed class FileWatcherService : IFileWatcherService
 
         timer.Start();
     }
+
+    /// <summary>
+    /// Whether an edit can be half done, where neither the model nor the undo list has it yet: one in a dialog, such as the
+    /// Menu Editor, which applies it on OK, or a property's text that was typed and not entered (#8548).
+    /// </summary>
+    internal static bool EditUnderWay(IReadOnlyList<Window> windows) => OpenDialogs.Among(windows).Count > 0
+        || windows.Any(window => window.FocusManager?.GetFocusedElement() is TextBox typing && PropertyBox.MayHoldTyped(typing));
 
     // ── Watcher attach / detach ─────────────────────────────────
 
@@ -383,8 +398,10 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (!IsLive(sender))
             return;
-        // An atomic write (tmp → target) surfaces here; the old (.tmp) name has no baseline.
-        baselineStore.Remove(e.OldFullPath);
+        // The old name is judged once things settle, as in OnFsDeleted. Many editors save by renaming the old file away and
+        // putting the new one in its place, and with the baseline dropped at once nothing knew that it had changed (#8538).
+        if (IsWatchedFile(e.OldFullPath))
+            coalescer.Notify(e.OldFullPath);
         if (IsWatchedFile(e.FullPath))
             coalescer.Notify(e.FullPath);
     }
@@ -495,7 +512,8 @@ public sealed class FileWatcherService : IFileWatcherService
             try
             {
                 var target = LocateTarget(owner);
-                if (target is null)
+                // One whose reload was chosen as a save asked is left alone. If that comes to nothing, the next save asks (#8538).
+                if (target is null || isToBeReloaded(target))
                     continue;
 
                 switch (dirtyDetector.Classify(target))

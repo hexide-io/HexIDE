@@ -55,6 +55,8 @@ public class VBRunTimeException : Exception
 
 public class VBCompileErrorException : Exception
 {
+    internal const string UserDefinedTypeVariantCoercion = "Only user-defined types defined in public object modules can be coerced to or from a variant or passed to late-bound functions";
+
     public int? Line { get; init; }
     internal int? ParserLine { get; init; }
     internal string? ParserDetail { get; init; }

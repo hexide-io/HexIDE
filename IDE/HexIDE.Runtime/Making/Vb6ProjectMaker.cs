@@ -11,7 +11,8 @@ namespace HexIDE.Runtime.Making;
 /// <remarks>
 /// <para>
 /// <b>HexIDE's own make</b> makes the provider's standalone runner into the program: the runner, renamed, beside an archive
-/// holding the project's sources, re-encoded as UTF-8 so the program reads the same text on any host code page (#731).
+/// holding the project's sources, re-encoded as UTF-8 so the program reads the same text on any host code page (#731), its
+/// resource file, and what the program reads of its project file (<see cref="PackagedProjectFile"/>).
 /// The runner is one self-contained file per platform, in <c>standalone/</c> beside the IDE (#1971). File > Make reaches it
 /// through the provider's first toolchain, <see cref="RunnerToolchain"/> (#6812).
 /// </para>
@@ -84,7 +85,10 @@ internal sealed class Vb6ProjectMaker : IProjectMaker
         if (runner is null || !File.Exists(runner))
             throw new InvalidOperationException("The standalone runner isn't there to make a program of.");
 
+        // Before anything is written, so that a program already there stays as it was when this one can't be made.
+        var resources = PackagedProjectFile.ReadResourceFile(project);
         EncodePackageSources(project, projectFile);
+        PackagedProjectFile.Write(project, sources, projectFile, resources);
 
         // This is not a .dll file, but it will look better :wink: :wink:
         AtomicFileWriter.Write(WrittenBeside(program)[0], stream => ZipFile.CreateFromDirectory(sources, stream));

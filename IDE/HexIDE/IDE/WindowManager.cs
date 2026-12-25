@@ -238,10 +238,11 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
 
     private static async Task<T> HoldDesktopWindows<T>(IClassicDesktopStyleApplicationLifetime desktop, Func<Task<T>> show)
     {
-        var held = desktop.Windows.Select(window => (Window: window, WasEnabled: window.IsEnabled)).ToArray();
+        var held = desktop.Windows.Select(window =>
+            (Window: window, WasEnabled: window.IsEnabled, Focused: window.FocusManager?.GetFocusedElement())).ToArray();
         try
         {
-            foreach (var (window, _) in held)
+            foreach (var (window, _, _) in held)
             {
                 window.SetCurrentValue(Window.IsEnabledProperty, false);
                 // IsEnabled holds Avalonia input; the native window must also refuse activation and clicks (#1366).
@@ -251,13 +252,46 @@ public class WindowManager : IWindowManager, IProgramDialogWindows
         }
         finally
         {
-            foreach (var (window, wasEnabled) in held)
+            foreach (var (window, wasEnabled, focused) in held)
             {
                 window.SetCurrentValue(Window.IsEnabledProperty, wasEnabled);
                 // An existing modal child still holds its owner after this question has finished.
                 if (window.PlatformImpl is { } platform)
-                    SetNativeEnabled(platform, wasEnabled && !window.OwnedWindows.Any(child => child.IsDialog));
+                    SetNativeEnabled(platform, wasEnabled && !IsUnderADialog(window));
+                if (focused is Control control) GiveFocusBack(window, control);
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether a dialog is open over <paramref name="window"/>. One that has just closed is still among its owned windows, and
+    /// hidden: counting it disabled the window again after Windows had given it the keyboard, which Windows then took away, and
+    /// nothing typed arrived until a click (#8308).
+    /// </summary>
+    internal static bool IsUnderADialog(Window window) => window.OwnedWindows.Any(child => child is { IsDialog: true, IsVisible: true });
+
+    /// <summary>The dialog in front of <paramref name="window"/>, over any others, or the window itself with none open.</summary>
+    internal static Window TopDialogOver(Window window)
+    {
+        while (window.OwnedWindows.LastOrDefault(child => child is { IsDialog: true, IsVisible: true }) is { } dialog) window = dialog;
+        return window;
+    }
+
+    /// <summary>
+    /// Gives a held window's keyboard back to the control that had it, once the window is the active one (#8308, #8255).
+    /// Avalonia does that when a window is activated, but Windows activates this one as the box closes, while it's still
+    /// disabled. A control that something else has taken it from since, or that has gone, is left alone.
+    /// </summary>
+    private static void GiveFocusBack(Window window, Control control)
+    {
+        if (window.IsActive) Give(window, EventArgs.Empty);
+        else window.Activated += Give;
+
+        void Give(object? sender, EventArgs e)
+        {
+            window.Activated -= Give;
+            if (window.FocusManager?.GetFocusedElement() is null && ReferenceEquals(TopLevel.GetTopLevel(control), window))
+                control.Focus();
         }
     }
 

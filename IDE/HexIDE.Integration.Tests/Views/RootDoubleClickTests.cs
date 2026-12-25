@@ -143,6 +143,85 @@ public class RootDoubleClickTests
         finally { window.Close(); }
     }
 
+    // #8356: the press on the face captures the pointer for the selection rectangle, which took the double tap away from the
+    // face's own handler. So this presses the pointer, where raising the event on the face would pass without the fix.
+    [AvaloniaTheory]
+    [InlineData("Form", "Form1", "Form_Load", 1)]
+    [InlineData("Form", "Form1", "Form_Load", 1.5)]
+    [InlineData("UserControl", "UserControl1", "UserControl_Initialize", 1)]
+    [InlineData("PropertyPage", "PropertyPage1", "PropertyPage_SelectionChanged", 1)]
+    public async Task Double_clicking_the_empty_face_opens_the_roots_own_event(string kind, string name, string procedure, double scaling)
+    {
+        var bus = new EventBus();
+        var editors = Substitute.For<IEditorService>();
+        using var designer = Open(kind, name, bus: bus, editors: editors);
+        using var editor = Editor(designer, bus);
+        await PressTwice(designer, scaling, view => (view.FindControl<Border>("GridPatternBorder")!, "120,90 double"));
+
+        for (var attempt = 0; attempt < 100 && !editor.Document.Text.Contains(procedure); attempt++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        editors.Received(1).EditCode(designer.FormDefinition);
+        editor.Document.Text.ReplaceLineEndings("\n").Should().Contain($"Private Sub {procedure}()\n\nEnd Sub");
+    }
+
+    // Measured in VB6 SP6 (#8356): the first event procedure there is, by name, comes before the default one, and nothing is added.
+    [AvaloniaTheory]
+    [InlineData("Form", "Form_Load", "Form_Load")]
+    [InlineData("Form", "Form_Unload", "Form_Unload")]
+    [InlineData("Form", "Form_Unload Form_Activate", "Form_Activate")]
+    [InlineData("Form", "Form_Load Form_Activate", "Form_Activate")]
+    [InlineData("Text1", "Text1_KeyPress", "Text1_KeyPress")]
+    [InlineData("Text1", "Text1_KeyUp Text1_KeyDown", "Text1_KeyDown")]
+    public async Task A_double_click_goes_to_the_first_event_procedure_there_is(string clicked, string existing, string opened)
+    {
+        var bus = new EventBus();
+        using var designer = Open("Form", "Form1", "Begin VB.TextBox Text1\r\nEnd\r\n", bus, Substitute.For<IEditorService>(),
+            code: string.Concat(existing.Split(' ').Select(p => $"Private Sub {p}()\r\n    Beep\r\nEnd Sub\r\n")));
+        using var editor = Editor(designer, bus);
+        var before = editor.Document.Text;
+        var expected = before.IndexOf($"Sub {opened}()", StringComparison.Ordinal) + $"Sub {opened}()\r\n".Length;
+
+        if (clicked == "Form") designer.RequestCode(designer.RootDoubleClickProcedure, "Form", "Load");
+        else designer.RequestControlDoubleClickCode(designer.AllComponents.Single(c => c.Name == clicked));
+        for (var attempt = 0; attempt < 100 && editor.CaretOffset != expected; attempt++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+
+        editor.CaretOffset.Should().Be(expected);
+        editor.Document.Text.Should().Be(before);
+    }
+
+    // Measured in VB6 SP6 (#8356): the caption in the designer opens nothing. A single click never did.
+    [AvaloniaTheory]
+    [InlineData("caption", "60,12 double")]
+    [InlineData("face", "120,90")]
+    public async Task Pressing_the_caption_twice_or_the_face_once_opens_no_code(string part, string press)
+    {
+        var editors = Substitute.For<IEditorService>();
+        using var designer = Open("Form", "Form1", editors: editors);
+        await PressTwice(designer, 1, view => (view.FindControl<Control>(part == "caption" ? "FormContainer" : "GridPatternBorder")!, press));
+        editors.DidNotReceive().EditCode(Arg.Any<FormDefinition>());
+    }
+
+    private static async Task PressTwice(FormEditViewModel designer, double scaling, Func<FormEditView, (Control Target, string Press)> where)
+    {
+        var view = new FormEditView { DataContext = designer };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        if (scaling != 1) window.SetRenderScaling(scaling);
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            // Hit testing uses the rendered frame. Give the headless window its first frame before clicking.
+            using var frame = window.CaptureRenderedFrame();
+            var (target, press) = where(view);
+            var click = await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(target, "click", press));
+            click.Success.Should().BeTrue(click.Error);
+            Dispatcher.UIThread.RunJobs();
+        }
+        finally { window.Close(); }
+    }
+
     // The stubs VB6 SP6 wrote for File1, from the oracle's "The VB library's FileListBox class".
     [AvaloniaTheory]
     [InlineData("Validate", "Cancel As Boolean")]

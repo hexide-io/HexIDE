@@ -23,11 +23,18 @@ internal sealed class TextArea : AvaloniaEdit.Editing.TextArea
         AddHandler(KeyUpEvent, (_, args) => ForwardKey(args, down: false), RoutingStrategies.Tunnel);
     }
 
+    // Tab and Shift+Tab change a selection's lines one after another, which hangs over a closed fold (#8598).
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Tab) HexIDE.Forms.Views.CodeEditorView.WithTheFoldsUnderItsBoxOpen(this, () => base.OnKeyDown(e));
+        else base.OnKeyDown(e);
+    }
+
     // AvaloniaEdit handles indentation in OnKeyDown, not EditingCommands.TabForward/TabBackward.
     internal void Indent(bool backwards)
     {
         Focus();
-        base.OnKeyDown(new KeyEventArgs
+        OnKeyDown(new KeyEventArgs
         {
             RoutedEvent = KeyDownEvent,
             Key = Key.Tab,

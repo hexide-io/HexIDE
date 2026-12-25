@@ -357,7 +357,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
             {
                 Log.Debug("CodeEditorViewModel: Handling CreateOrNavigateToSubEvent({SubName}) in {FormName}",
                     e.Sub, formDefinition?.Name);
-                var sub = FindEventHandler(e.Sub);
+                var sub = e.FirstThereIs && FindComponent(e.ObjectName) is { } component && OpensItsFirstHandler(component)
+                    ? FirstEventHandler(e.ObjectName, component).Offset : -1;
+                if (sub == -1) sub = FindEventHandler(e.Sub);
                 if (sub != -1)
                 {
                     Log.Debug("CodeEditorViewModel: Found 'Sub {SubName}' at offset {Offset}, navigating", e.Sub, sub);
@@ -1659,24 +1661,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         if (refreshingObjectNames) return;
         RefreshProcedureNames();
         if (syncingFromCaret || newValue is null || newValue == GeneralObject ||
-            formDefinition?.Components.FirstOrDefault() is not { } root ||
-            FindComponent(newValue) is not { } component) return;
-        // VB6's ListView Object box choice was measured for a single control (#6261).
-        if (!component.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase) &&
-            !(component.VBTypeName == "MSComctlLib.ListView" && !component.IsControlArrayElement)) return;
-        if (root.VBTypeName is not ("VB.Form" or "VB.UserControl" or "VB.PropertyPage") &&
-            !(root.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root))) return;
+            FindComponent(newValue) is not { } component || !OpensItsFirstHandler(component)) return;
 
-        string? eventName = null;
-        var handler = -1;
-        foreach (var ev in component.BaseClass.Events.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
-        {
-            handler = FindEventHandler($"{newValue}_{ev.Name}");
-            if (handler < 0) continue;
-            eventName = ev.Name;
-            break;
-        }
-
+        var (eventName, handler) = FirstEventHandler(newValue, component);
         eventName ??= component.BaseClass.DesignerDoubleClickEvent;
         if (eventName is null) return;
 
@@ -3022,6 +3009,26 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     {
         this.NavigateToOffset(PastReadOnlyRegion(0));
         FocusWindowRequest?.Invoke();
+    }
+
+    /// <summary>Whether VB6 was seen to open this object's first event procedure when it's chosen (#6261).</summary>
+    private bool OpensItsFirstHandler(ComponentInstance component) =>
+        formDefinition?.Components.FirstOrDefault() is { } root
+        // VB6's ListView Object box choice was measured for a single control (#6261).
+        && (component.VBTypeName.StartsWith("VB.", StringComparison.OrdinalIgnoreCase)
+            || component.VBTypeName == "MSComctlLib.ListView" && !component.IsControlArrayElement)
+        && (root.VBTypeName is "VB.Form" or "VB.UserControl" or "VB.PropertyPage"
+            || root.VBTypeName == "VB.MDIForm" && ReferenceEquals(component, root));
+
+    /// <summary>The first of an object's event procedures by event name, or a null name and -1 when it has none.</summary>
+    private (string? EventName, int Offset) FirstEventHandler(string objectName, ComponentInstance component)
+    {
+        foreach (var ev in component.BaseClass.Events.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var handler = FindEventHandler($"{objectName}_{ev.Name}");
+            if (handler >= 0) return (ev.Name, handler);
+        }
+        return (null, -1);
     }
 
     private int FindEventHandler(string handlerName)

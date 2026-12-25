@@ -550,7 +550,8 @@ public class FormSerializer
             }
             else
             {
-                if (instance.TryGetBoxedProperty(prop, out var boxedValue))
+                // A property that holds no value has no line, as one nothing has set (#8541).
+                if (instance.TryGetBoxedProperty(prop, out var boxedValue) && boxedValue is not null)
                 {
                     // Keep the inherited font implicit only while both values match the load-time copy (#5836).
                     if (prop == VBProperties.FontProperty && boxedValue is VBFont controlFont

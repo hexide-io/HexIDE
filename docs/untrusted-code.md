@@ -77,13 +77,16 @@ before they:
 - **use a program folder on another computer** (#5930), which has a question of its own, answered separately for making a
   program and for starting it;
 - **give VB6's compiler or linker switches that HexIDE doesn't know.** A VB6 project file can hold some, on `LinkSwitches` and
-  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written. HexIDE passes
+  `C2Switches` lines, and a switch can name a file for the build to write. The question shows the lines as written, and how many switches they hold. HexIDE passes
   on without asking only switches it knows name no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`. It asks before
   every build, and doesn't remember a Yes;
 - **replace a file.** Make Project Group asks once, before its first build, and doesn't ask about a file HexIDE made there for
   that project and that hasn't changed since. The other commands ask as they did before.
 
 If the folder, what's in it or the switches change after you answer, HexIDE asks again, or stops without writing.
+
+Make with VB6 also stops when a line of the project file can't be read for certain, and says which line (#8426). A file VB6 saved
+never stops it.
 
 ## Language servers
 

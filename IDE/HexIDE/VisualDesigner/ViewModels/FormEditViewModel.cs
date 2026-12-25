@@ -1538,7 +1538,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     {
         var before = targets.ToDictionary(
             t => t,
-            t => relevantProperties.ToDictionary(p => p, p => t.Instance.GetBoxedPropertyOrDefault(p)));
+            t => relevantProperties.ToDictionary(p => p, p => t.Instance.GetBoxedPropertyOrUnset(p)));
         operation();
         var inner = new List<IDesignerCommand>();
         foreach (var t in targets)
@@ -1546,7 +1546,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             {
                 var bv = before[t][p];
                 var av = t.Instance.GetBoxedPropertyOrDefault(p);
-                if (!Equals(bv, av))
+                if (!Equals(ValueOf(t.Instance, p, bv), av))
                     inner.Add(new Commands.SetPropertyCommand(t.Instance, p, bv, av));
             }
         if (inner.Count > 0)
@@ -2072,12 +2072,17 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     /// Record a property just set on <paramref name="target"/> as one undoable change, with what VB6's designer changes
     /// along with it, which this applies (<see cref="IComponentClass.ApplyDesignerConsequences"/>). Returns those.
     /// </summary>
+    /// <param name="target">The control, or the form.</param>
+    /// <param name="property">The property that was set.</param>
+    /// <param name="before">What <see cref="ComponentInstance.GetBoxedPropertyOrUnset"/> answered before it was set.</param>
+    /// <param name="after">What it was set to.</param>
     public IReadOnlyList<PropertyChange> PushSetPropertyCommand(ComponentInstance target, PropertyClass property, object? before, object? after)
     {
-        var valueChanged = !Equals(before, after);
+        var valueChanged = !Equals(ValueOf(target, property, before), after);
         if (!valueChanged && !(after is double && DesignerClassCalls.IsFormLeftOrTop(target, property)))
             return [];
         var command = new Commands.SetPropertyCommand(target, property, before, after);
+        var setBefore = target.GetAllSetProperties();
         IReadOnlyList<PropertyChange> consequences;
         try
         {
@@ -2085,7 +2090,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         }
         catch (NotImplementedException)
         {
-            target.SetUntypedProperty(property, before);
+            target.RestoreProperty(property, before);
             throw;
         }
         var indexChange = property == VBProperties.NameProperty && joiningIndexChanges.Remove(target, out var joined) ? joined : null;
@@ -2099,10 +2104,15 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         if (indexChange is not null) inner.Add(indexChange);
         if (valueChanged) inner.Add(command);
         foreach (var change in consequences)
-            inner.Add(new Commands.SetPropertyCommand(target, change.Property, change.Before, change.After));
+            inner.Add(new Commands.SetPropertyCommand(target, change.Property,
+                setBefore.ContainsKey(change.Property) ? change.Before : UnsetValue.Instance, change.After));
         UndoStack.Push(new Commands.BatchCommand(command.Description, command.DisplayName, inner));
         return consequences;
     }
+
+    // What a property answers with, for what it holds: its class's default where nothing has set it.
+    private static object? ValueOf(ComponentInstance instance, PropertyClass property, object? held) =>
+        held is UnsetValue ? property.BoxedDefaultValue(instance.BaseClass) : held;
 
     /// <summary>
     /// The name a control added takes, and one pasted where its own is taken (<see cref="PastedNames"/>): its class's prefix
@@ -2347,7 +2357,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             if (subName is null || objectName is null || eventName is null)
                 eventBus.Publish(new NavigateToDeclarationsEvent(formDefinition!));
             else
-                eventBus.Publish(new CreateOrNavigateToSubEvent(formDefinition!, subName, objectName, eventName));
+                eventBus.Publish(new CreateOrNavigateToSubEvent(formDefinition!, subName, objectName, eventName, firstThereIs: true));
         }), TimeSpan.FromMilliseconds(16));
     }
 }

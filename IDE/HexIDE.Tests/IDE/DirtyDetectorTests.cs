@@ -130,15 +130,18 @@ public class DirtyDetectorTests
             .Should().Be(ReloadDecision.Conflict);
     }
 
-    [Fact]
-    public void NotOpenModule_NoBaseline_IsIndeterminate()
+    // Skipping it left the old text in the project after the file had gone and come back, for the next save to write (#8607).
+    [Theory]
+    [InlineData(true, ReloadDecision.Conflict)]
+    [InlineData(false, ReloadDecision.CleanReload)]
+    public void NotOpenModule_NoBaseline_IsJudgedByItsUnsavedEdits(bool unsaved, ReloadDecision expected)
     {
-        var baseline = new FileBaselineStore();
         var module = Module("Public Sub Foo()\nEnd Sub");
+        var projectService = Substitute.For<IProjectService>();
+        projectService.HasUnsavedChanges(module).Returns(unsaved);
 
-        var sut = new DirtyDetector(baseline, Substitute.For<IProjectService>());
-        sut.Classify(new WatchedFileTarget(P("a.bas"), null, module, null, null))
-            .Should().Be(ReloadDecision.Indeterminate);
+        new DirtyDetector(new FileBaselineStore(), projectService)
+            .Classify(new WatchedFileTarget(P("a.bas"), null, module, null, null)).Should().Be(expected);
     }
 
     // ── not-open forms (issue #23) ────────────────────────────────────────────

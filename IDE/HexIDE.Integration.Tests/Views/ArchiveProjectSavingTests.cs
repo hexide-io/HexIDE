@@ -100,6 +100,7 @@ public sealed class ArchiveProjectSavingTests : IDisposable
         archives.OpenDocument(archives.Projects.Single().Root.Children.Single());
         var tab = (ArchiveDocumentViewModel)tabs.Single();
         tab.IsReadOnlyDocument.Should().BeFalse();
+        tab.CanFloat.Should().BeFalse("closing a floated window would lose what's unsaved in it (#8286)");
         c.ProjectService.FirstUnsavedProjectName().Should().BeNull();
         tab.Document.Insert(0, "edited");
         // What a sign-out of Windows is held for (#8286).

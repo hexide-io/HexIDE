@@ -347,15 +347,24 @@ public partial class MainViewViewModel : ObservableObject
     internal event Action? DesignersSuspending;
     internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
+    /// <summary>A run has ended and its hidden tools are back. The tab in front gets the keyboard if nothing has it (#8308).</summary>
+    internal event Action? RunFocusReturning;
+
+    internal IDockable? FrontTab => documentDockService.ActiveTab;
+
     public class DockFactory : Factory
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
+
+        /// <summary>While the tools a run hid are put back. Nobody asked for one of them, so none asks for the keyboard (#8308).</summary>
+        internal bool PuttingToolsBack { get; set; }
 
         /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
         internal Action<Window>? DressFloating { get; set; }
 
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
+            if (PuttingToolsBack) return;
             base.SetFocusedDockable(dock, dockable);
             KeyboardFocusRequested?.Invoke(dockable, reactivating);
         }
@@ -3084,10 +3093,16 @@ public partial class MainViewViewModel : ObservableObject
         }
         else if (!running && dockFactory.SuspendedLayout is not null)
         {
-            foreach (var tool in runHiddenTools) OpenOrActivateTool(tool, true);
+            dockFactory.PuttingToolsBack = true;
+            try
+            {
+                foreach (var tool in runHiddenTools) OpenOrActivateTool(tool, true);
+            }
+            finally { dockFactory.PuttingToolsBack = false; }
             runHiddenTools.Clear();
             if (documentDockService is DocumentDockService documents) documents.RestoreDesigners();
             dockFactory.SuspendedLayout = null;
+            RunFocusReturning?.Invoke();
         }
         ViewObjectCommand.RaiseCanExecutedChanged();
         OpenPropertiesCommand.RaiseCanExecutedChanged();
@@ -3452,7 +3467,7 @@ public partial class MainViewViewModel : ObservableObject
                       + (others.Count > 0 ? $"; {string.Join(", ", others)}" : "") + ".");
     }
 
-    private bool IsToolInLayout(Tool tool) =>
+    internal bool IsToolInLayout(Tool tool) =>
         FindDock<IDockable>(x => ReferenceEquals(x, tool)) is not null;
 
     // The tool alone, as its tab's close button closes it: its dock goes only when it is left empty. Closing the dock
