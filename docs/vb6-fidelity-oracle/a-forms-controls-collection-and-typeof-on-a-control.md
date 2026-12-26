@@ -24,7 +24,8 @@ Four rounds.
 | `Command1.ZOrder 1: Command2.ZOrder 0`, then For Each | the order unchanged |
 | `Form1.Controls.Count` from Form1's own code | 10 |
 
-So `Controls` is every control in the order its file holds the blocks. A container comes before what it holds, and each
+So `Controls` is every control in the order its file holds the blocks (for a file VB6 saved: *The order of Controls*, below, has the
+rule for any other). A container comes before what it holds, and each
 element of a control array sits at its own block. The menus and their submenus are included, as is a control HexIDE
 keeps as text. `ZOrder` doesn't reorder it.
 
@@ -178,3 +179,44 @@ Provenance: issue hexide-io/HexIDE#2063, reporting measurements made while testi
 With `Set c = Controls.Add("VB.Frame", "z")`, reading `c.Caption` returns the empty string
 in both native and p-code VB6 builds. Reading `Frame1.Caption` returns the caption saved
 in the `.frm`. The issue does not record a caption-assignment probe or its result.
+
+### The order of Controls: windowed first, then windowless, in each container (2026-12-24, #8004, `/make`, native and p-code, SP6)
+
+A form file written by hand, since VB6 itself saves a form's blocks in this order already. `Sub Main` calls the form, which writes
+each control's name to a file, through `For Each` and then by position. **Native code and p-code gave the same 19 lines.**
+
+**Overturned:** "in the order the file holds their blocks", from #1060. That probe's file had its windowless controls after the
+windowed ones, as VB6 writes them, so the two orders were one.
+
+The form's blocks, in the file's order, with what each container holds in brackets:
+
+```text
+Tm1 A L(0) Sh1 T(0) Ln1 I(0) F[LF O(0) IF1 TmF ShF CF] P[LP TP LnP] K L(1) H T(1) Lx Tm9(0) C mFile[mOpen mArr(0)] mHelp
+```
+
+`Tm…` are Timers, `A` and `C` CommandButtons, `L…` Labels, `Sh…` Shapes, `T…` TextBoxes, `Ln…` Lines, `I…` Images, `F` a Frame, `O` an OptionButton, `CF` a CheckBox, `P` a PictureBox, `K` a ListBox, `H` an HScrollBar and `m…` menus.
+
+| When | `For Each c In Controls`, and `Controls(0)` to `Controls(Count - 1)` alike |
+|---|---|
+| as the form loads | `Tm1 A T(0) F O(0) TmF CF LF IF1 ShF P TP LP LnP K H T(1) Tm9(0) C L(0) Sh1 Ln1 I(0) L(1) Lx mFile mOpen mArr(0) mHelp` |
+| after `Load T(2)`, `L(2)`, `I(1)`, `O(1)`, `Tm9(1)`, `mArr(1)` | the same, then `T(2) L(2) I(1) O(1) Tm9(1) mArr(1)` |
+| after `Unload T(2)`, `Load T(3)`, `Load L(3)` | the same without `T(2)`, then `T(3) L(3)` |
+| after `Controls.Add` of a Label `D1`, a TextBox `D2`, and a Label `D3` in `P` | the same, then `D1 D2 D3` |
+| after `ZOrder` 0 and 1 on two buttons and two Labels | unchanged |
+
+A second form, with blocks `X1` Label, `X2` TextBox, `X3(5)` Label, `X4` TextBox, `X3(2)` Label, `X5` Image, `X6(7)` TextBox, `X7` Line, `X6(1)` TextBox, `X9` OLE container, `X10` DriveListBox, gives `X2 X4 X6(7) X6(1) X10 X1 X3(5) X3(2) X5 X7 X9`. It also had a Data control, `X8`, after `X6(1)`, which came there: `X2 X4 X6(7) X6(1) X8 X10 …`.
+
+**The rule those rows give:**
+
+1. In each container, and on the form itself: the controls with a window in the file's order, each followed at once by what it
+   holds, then the ones without, in the file's order. Without one: Label, Image, Shape, Line and the OLE container. A Timer counts as
+   having one, though it doesn't.
+2. The menus come after all of those, each before what it holds.
+3. A control loaded or added later goes at the end, whatever it is and whatever holds it.
+4. `ZOrder` doesn't move anything, and neither does setting `Container`: `Set A.Container = F`, `Set Lx.Container = P` and
+   `Set K.Container = F` left the order as it was.
+
+**Not measured:** an ImageList or a CommonDialog.
+
+**In HexIDE** (#8004): the same order, for `For Each` and `Controls(i)`. Tab order, which `Default` button wins, and
+[`Me`'s items in the Locals window](me-in-the-locals-window.md) still go by the file, as measured.

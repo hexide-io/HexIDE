@@ -133,7 +133,10 @@ public class UserControlRuntimeTests
         using var run = new Run("Windowless = -1", plain: true, blocks:
             Block("VB.TextBox", "Text1", 0) + Block("P.Dial", "uc1", 1)
             + Block("VB.CommandButton", "Command1", 2) + Block("P.Plain", "ucPlain", 3));
-        run.Context.FormInstance!.Controls!.All.Select(VBProps.GetName).Should().Equal("Text1", "Command1", "ucPlain", "uc1");
+        // By position, as a program reads it: the list the runtime itself walks is in the file's order (#8004).
+        var controls = run.Context.FormInstance!.Controls!;
+        Enumerable.Range(0, 4).Select(i => VBProps.GetName((Control)controls.Item([new Vb6Value(i)]).Value!))
+            .Should().Equal("Text1", "Command1", "ucPlain", "uc1");
     }
 
     // #4337: vb6.exe SP6 native/p-code measurements in the issue's first comment (oracle PR #4341).

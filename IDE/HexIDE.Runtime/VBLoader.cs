@@ -527,7 +527,8 @@ public class VBLoader
             foreach (var control in canvas.Children.Where(fallbackControls.Contains))
                 ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), canvas);
         }
-        var controls = new FormControls(fileOrder.OrderBy(AvaloniaInterop.UserControlMembers.Windowless), arrayGroups) { Form = form };
+        var controls = new FormControls(fileOrder.OrderBy(UserControlMembers.Windowless), arrayGroups,
+            InFileOrder(element, placed, dialogs, runtimeBlocks, forControls: true).OrderBy(UserControlMembers.Windowless)) { Form = form };
         // #4371 / oracle PR #4376: the last holder in file order wins, independently for each role.
         var defaultButton = fileOrder.OfType<VBCommandButton>().LastOrDefault(button => button.Default);
         var cancelButton = fileOrder.OfType<VBCommandButton>().LastOrDefault(button => button.Cancel);
@@ -1097,12 +1098,13 @@ public class VBLoader
     /// "has a container" alone would drop the first population entirely and leave a blank form.
     /// </summary>
     /// <summary>
-    /// The form's controls in the order its file holds their blocks, which is the order of its Controls collection
-    /// (measured, #1060): a container before what it holds, a menu before its submenus, and a block HexIDE keeps as text
-    /// at the place it was read, among its container's children by its ordinal, as the writer puts it back.
+    /// The form's controls in the order its file holds their blocks: a container before what it holds, a menu before
+    /// its submenus, and a block HexIDE keeps as text at the place it was read, among its container's children by its
+    /// ordinal, as the writer puts it back. For the Controls collection, group each set of siblings by windowed,
+    /// windowless and menu before visiting their contents (measured, #8004).
     /// </summary>
     private static IEnumerable<Control> InFileOrder(FormDefinition element, Dictionary<ComponentInstance, Control> placed,
-        Dictionary<string, Control> dialogs, Dictionary<string, ComponentInstance> runtimeBlocks)
+        Dictionary<string, Control> dialogs, Dictionary<string, ComponentInstance> runtimeBlocks, bool forControls = false)
     {
         var root = element.Components.FirstOrDefault(c => c.BaseClass is FormComponentClass);
         if (root is null)
@@ -1124,35 +1126,48 @@ public class VBLoader
 
         void Walk(ComponentInstance container, IReadOnlyList<ComponentInstance> children)
         {
+            var siblings = SiblingsInFileOrder(container, children);
+            if (forControls)
+                siblings = siblings.OrderBy(entry => entry.Component?.BaseClass switch
+                {
+                    MenuComponentClass => 2,
+                    ComponentBaseClass { IsWindowless: true } => 1,
+                    _ => 0,
+                });
+            foreach (var (component, carried) in siblings)
+            {
+                if (component is null)
+                {
+                    AddCarried(carried!);
+                    continue;
+                }
+                if (placed.TryGetValue(component, out var control))
+                    order.Add(control);
+                Walk(component, ChildrenOf(component));
+            }
+        }
+        Walk(root, element.Components.Where(c => c != root && !claimed.Contains(c)).ToList());
+        foreach (var control in order)
+            yield return control;
+
+        static IEnumerable<(ComponentInstance? Component, string? Carried)> SiblingsInFileOrder(
+            ComponentInstance container, IReadOnlyList<ComponentInstance> children)
+        {
             var blocks = container.PreservedChildSubtrees;
             var child = 0;
             var block = 0;
             for (var position = 0; position < children.Count + blocks.Count; position++)
             {
                 if (block < blocks.Count && blocks[block].Ordinal <= position)
-                {
-                    AddCarried(blocks[block++].Text);
-                }
+                    yield return (null, blocks[block++].Text);
                 else if (child < children.Count)
-                {
-                    var component = children[child++];
-                    if (placed.TryGetValue(component, out var control))
-                        order.Add(control);
-                    Walk(component, ChildrenOf(component));
-                }
+                    yield return (children[child++], null);
             }
             for (; block < blocks.Count; block++)
-                AddCarried(blocks[block].Text);
+                yield return (null, blocks[block].Text);
             for (; child < children.Count; child++)
-            {
-                if (placed.TryGetValue(children[child], out var control))
-                    order.Add(control);
-                Walk(children[child], ChildrenOf(children[child]));
-            }
+                yield return (children[child], null);
         }
-        Walk(root, element.Components.Where(c => c != root && !claimed.Contains(c)).ToList());
-        foreach (var control in order)
-            yield return control;
     }
 
     // A menu's children are its submenus, and anything else's the controls it contains.
