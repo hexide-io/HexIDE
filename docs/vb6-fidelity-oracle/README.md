@@ -1656,6 +1656,7 @@ added afterwards.
 - [Errors, defaults, argument counts, names, `Contents` and unpaired UTF-16 in a PropertyBag (2026-11-20, #4741)](a-propertybag-at-run-time.md#errors-defaults-argument-counts-names-contents-and-unpaired-utf-16-2026-11-20-4741)
 - [Names, defaults and values the November rows left (2026-11-30, #4741)](a-propertybag-at-run-time.md#names-defaults-and-values-the-november-rows-left-2026-11-30-4741)
 - [A picture with pixels, `Contents(n)` out of range, and a bag after a failed write (2026-11-30, #4741)](a-propertybag-at-run-time.md#a-picture-with-pixels-contentsn-out-of-range-and-a-bag-after-a-failed-write-2026-11-30-4741)
+- [Arrays, other objects, more defaults, and font names (2026-12-25, #4741, `/make`, native and p-code, SP6)](a-propertybag-at-run-time.md#arrays-other-objects-more-defaults-and-font-names-2026-12-25-4741-make-native-and-p-code-sp6)
 - [`Set` of a control into a variable of another class (2026-11-18, #1563)](a-forms-controls-collection-and-typeof-on-a-control.md#set-of-a-control-into-a-variable-of-another-class-2026-11-18-1563)
 - [A free-standing StdFont's assignments (2026-11-18)](a-controls-font-object.md#a-free-standing-stdfonts-assignments-2026-11-18)
 - [Every member written, on nine controls and a form, and `Set` to Nothing (2026-12-22, #7585, `/make`, native and p-code, SP6)](a-controls-font-object.md#every-member-written-on-nine-controls-and-a-form-and-set-to-nothing-2026-12-22-7585-make-native-and-p-code-sp6)
