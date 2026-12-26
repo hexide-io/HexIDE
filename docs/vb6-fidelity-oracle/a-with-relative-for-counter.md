@@ -510,3 +510,55 @@ whose array the body `ReDim`s or erases.
 | the same with a plain `j` for `k(1)` | 11, 12, 21, 22 |
 | the first with `If False`, and no colon after its `Else` | else |
 | `If True Then For k(1) = 1 To 2: Lg k(1): Next k(1) Else: Lg "else"` | 1, 2 |
+
+### Fixed-length Strings, objects, a Type, a call's array and a ParamArray as the counter (2026-12-25, #8374, `/make`, native and p-code, and IDE, SP6)
+
+**The question.** #8374 lists the counters that are array elements and weren't measured above. Which does VB6 compile, and what do those do?
+
+**The probe.** One project for each row: VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. Each has
+`For x = 1 To 3` over the counter given, and logs it on each pass. Three rows repeat ones above, and gave the same: an Integer element, a String element, and an element of a
+Variant holding an array.
+
+| The counter | VB6 |
+|---|---|
+| `Dim a(2) As String * 5`, `a(0)` | compile error, "Type mismatch" |
+| a Type's `F As String * 5`, `a(0).F` | compile error, "Type mismatch" |
+| `Dim a(2) As Object`, `a(0)` | compile error, "Type mismatch" |
+| `Dim a(2) As K1`, a class, `a(0)` | compile error, "Type mismatch" |
+| `Dim a(2) As T`, a Type, `a(0)` | compile error, "Type mismatch" |
+| a Type's Integer field, `a(0).F`, and a Variant one | 1, 2, 3, then 4 |
+| a Type's field with no `As`, written `F` with and without `DefInt A-Z`, `F(2)` with it, or `F%` | the Type itself doesn't compile: "Statement invalid inside Type block" |
+| a class's `Public F` with no `As`, with and without `DefInt A-Z` in the class | compile error, "Variable required - can't assign to this expression" |
+| `Dim a(2)` with no `As`, with and without `DefInt A-Z` | 1, 2, 3, then 4 |
+| a class's public Integer, `a(0).N` with `a(2) As K1` | compile error, "Variable required - can't assign to this expression" |
+| a class's public Variant holding an array, `k.V(0)` | the same |
+| a Function that returns an Integer array, `G()(0)` | the same |
+| a Function that returns a Variant holding an array, `G()(0)` | the same |
+| an indexed Property Get and Let, `P(0)` | the same |
+| `For a(0)`, closed by `Next b.x`, a Type's field | compile error on the `Next`, "Invalid Next control variable reference" |
+| `For a(0)`, closed by `Next i`, a plain variable | the same |
+| `For a(0)`, closed by `Next a`, the array's name alone | compiles: 1, 2, 3 |
+
+- **What can't be a counter without an index can't be one with it.** (scope: the rows above)
+
+**A ParamArray's element crashes p-code.** The program ends with no error to trap, and in VB6's IDE it takes the IDE with it:
+
+| | Native code | p-code, and the IDE |
+|---|---|---|
+| `Sub Q(ParamArray p())`, `For p(0) = 1 To 3`, called `Q 7, 8` | 1, 2, 3, then 4, an Integer | the line before the `For` ran, then the program crashed |
+| `For p(i)`, and `For p(1) = 1 To 1` | run | the same crash |
+| called with an Integer variable, `Q i, 8` | 1, 2, 3, and the caller's `i` is 4 | the same crash |
+| called with a String variable holding "x", under `On Error Resume Next` | one pass with "x", then error 92 at the `Next`. The String is still "x" | the same crash |
+| `p(0) = 5`, with no loop | works | works |
+| `Sub Q(p())`, an ordinary Variant array, `For p(0)` | 1, 2, 3 | 1, 2, 3 |
+
+- **It's the ParamArray and not the Variant element** (discriminating: `Sub Q(p())`, an ordinary Variant array, `For p(0)`; rules out every Variant element passed in).
+- **Windows recorded an application crash for each p-code EXE.** The IDE, given `/runexit`, ended with 0xC000041D, and the program's log stops at the same line.
+- **This is a defect of VB6's, so the native column is what's meant.** Nothing can depend on the crash.
+
+- **A field with no declared type can't be reached.** A Type's needs an `As`, and a class's can't be a counter at all. (scope: the rows above)
+
+**Not measured:** a ParamArray element in `For Each`.
+
+**In HexIDE,** by #8374, read on main on 2026-12-24: each of these stops the program as not implemented.
