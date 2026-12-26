@@ -696,14 +696,22 @@ public partial class CodeEditorView : UserControl
                 _externalDebugger.Changed += _onExternalDebugChanged;
                 _onExternalDebugChanged();
             }
-            _onDebugStopped = info => ShowCurrentStatement(vm, info);
+            // A value tip is about the statement it was opened at, so it goes when the program moves (#8411), and when a line in
+            // the Immediate window can have changed the value. A step raises no Continued, only the next Stopped.
+            _onDebugStopped = info =>
+            {
+                DismissHover();
+                ShowCurrentStatement(vm, info);
+            };
             _onDebugContinued = () =>
             {
+                DismissHover();
                 _editableLines = null;
                 _currentLineRenderer?.SetLine(null);
             };
             _debugController.Stopped += _onDebugStopped;
             _debugController.Continued += _onDebugContinued;
+            _debugController.ValuesChanged += DismissHover;
             if (_splitOwner is null)
             {
                 _onResumeRefused = _ =>
@@ -1027,6 +1035,7 @@ public partial class CodeEditorView : UserControl
             _onExternalDebugChanged = null;
             if (_onDebugStopped is not null) _debugController.Stopped -= _onDebugStopped;
             if (_onDebugContinued is not null) _debugController.Continued -= _onDebugContinued;
+            _debugController.ValuesChanged -= DismissHover;
             if (_onResumeRefused is not null) _debugController.ResumeRefused -= _onResumeRefused;
             _debugController = null;
             _onDebugStopped = null;

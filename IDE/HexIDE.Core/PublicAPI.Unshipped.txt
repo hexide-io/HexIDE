@@ -841,6 +841,7 @@ HexIDE.Runtime.Debugging.IDebugController.StepOut() -> void
 HexIDE.Runtime.Debugging.IDebugController.StepOver() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stop() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stopped -> System.Action<HexIDE.Runtime.Debugging.StoppedInfo>?
+HexIDE.Runtime.Debugging.IDebugController.ValuesChanged -> System.Action?
 HexIDE.Runtime.Debugging.ResumeRefusal
 HexIDE.Runtime.Debugging.ResumeRefusal.<Clone>$() -> HexIDE.Runtime.Debugging.ResumeRefusal!
 HexIDE.Runtime.Debugging.ResumeRefusal.Deconstruct(out string! Reason, out string? Module, out int Line) -> void

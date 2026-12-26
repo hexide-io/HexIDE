@@ -341,6 +341,11 @@ The Immediate window is VB6's primary interactive debugging surface. It is a sin
 #### Scenario: Assigning to a variable
 - **WHEN** the developer types an assignment or a `Set` statement and presses Enter while paused
 - **THEN** it is executed and the paused program's state is changed
+- **AND** Locals and Watches show the new values without a step
+
+#### Scenario: Opening the window after a run
+- **WHEN** the Immediate window is opened after a program has printed to it
+- **THEN** its caret is after the output, in view, so what's typed doesn't land in the output
 
 #### Scenario: Calling a user procedure
 - **WHEN** the entered expression calls a user-defined `Sub` or `Function`
@@ -579,6 +584,12 @@ Data tips let a developer read state without opening a window or typing an expre
 #### Scenario: Hovering something that is not an expression
 - **WHEN** the hovered word does not resolve to an evaluable expression
 - **THEN** no data tip is shown
+
+#### Scenario: Going on with a value tip open
+- **GIVEN** a tip shows a variable's value
+- **WHEN** the developer steps, continues or ends the program, or runs a line in the Immediate window, without moving the mouse
+- **THEN** the tip closes by the next stop at the latest, so it never shows an earlier value there
+- **AND** the next move of the mouse over the variable shows its value of that moment
 
 ### Requirement: The debugger's line numbers SHALL be the code window's
 Each document a run loads SHALL be given to the interpreter as its whole text, as the code window holds it,

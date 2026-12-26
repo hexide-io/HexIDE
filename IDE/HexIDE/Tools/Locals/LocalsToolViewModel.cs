@@ -47,6 +47,7 @@ public partial class LocalsToolViewModel : Tool
         // Update synchronously: the controller raises Stopped/Continued from the interpreter's own (UI-thread)
         // execution, so we are already on the UI thread — same contract the CodeEditorView current-line bridge relies on.
         debugController.Stopped += _ => Refresh(debugController);
+        debugController.ValuesChanged += () => Refresh(debugController);
         debugController.Continued += () => Clear();
         if (externalDebugger is not null)
         {

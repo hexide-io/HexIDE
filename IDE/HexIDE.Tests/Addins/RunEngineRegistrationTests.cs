@@ -189,6 +189,26 @@ public sealed class RunEngineRegistrationTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_IDE_hears_that_values_changed_from_the_engine_that_is_registered_only()
+    {
+        var engines = Service(Grant("a"));
+        var engine = Engine();
+        var debugger = new DebuggerForwarder(engines);
+        var heard = 0;
+        debugger.ValuesChanged += () => heard++;
+
+        var registration = engines.Register(_ => engine, Owner("a"));
+        engine.Debugger.ValuesChanged += Raise.Event<Action>();
+        heard.Should().Be(1);
+
+        registration.Dispose();
+        Dispatcher.UIThread.RunJobs();
+        engines.Current.Should().BeNull("the premise: it was let go");
+        engine.Debugger.ValuesChanged += Raise.Event<Action>();
+        heard.Should().Be(1);
+    }
+
+    [AvaloniaFact]
     public void A_throwing_engine_answers_that_call_as_no_engine_and_stays_registered()
     {
         var engines = Service(Grant("a"));
