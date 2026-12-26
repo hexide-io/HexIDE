@@ -149,7 +149,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
             path.LineTo(center + (Horizontal ? new Vector(-direction * size, size) : new Vector(size, -direction * size)));
             path.EndFigure(true);
         }
-        context.DrawGeometry(IsEffectivelyEnabled ? Brushes.Black : shadow, IsEffectivelyEnabled ? null : new Pen(light), geometry);
+        var enabled = VBEnabled.IsEnabledForDrawing(this);
+        context.DrawGeometry(enabled ? Brushes.Black : shadow, enabled ? null : new Pen(light), geometry);
     }
 
     public int Value => current;

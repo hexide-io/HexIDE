@@ -125,9 +125,10 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
                 context.FillRectangle((x + y) % 2 == 0 ? Brushes.White : face, new Rect(x, y, 1, 1));
         DrawBox(context, Rectangle(0, Button), appearance == 0 ? 2 : appearance == 2 && hoverPosition < Button ? 1 : 0, false);
         DrawBox(context, Rectangle(Length - Button, Button), appearance == 0 ? 2 : appearance == 2 && hoverPosition >= Length - Button ? 1 : 0, false);
-        DrawArrow(context, Button / 2, -1, IsEffectivelyEnabled && arrows != 2);
-        DrawArrow(context, Length - Button / 2, 1, IsEffectivelyEnabled && arrows != 1);
-        if (IsEffectivelyEnabled) DrawBox(context, Rectangle(Thumb, Math.Min(17, Length - 2 * Button)), appearance == 0 ? 2 : appearance == 2 && hoverPosition >= Thumb && hoverPosition < Thumb + 17 ? 1 : 0, dragging);
+        var enabled = VBEnabled.IsEnabledForDrawing(this);
+        DrawArrow(context, Button / 2, -1, enabled && arrows != 2);
+        DrawArrow(context, Length - Button / 2, 1, enabled && arrows != 1);
+        if (enabled) DrawBox(context, Rectangle(Thumb, Math.Min(17, Length - 2 * Button)), appearance == 0 ? 2 : appearance == 2 && hoverPosition >= Thumb && hoverPosition < Thumb + 17 ? 1 : 0, dragging);
     }
 
     private static void DrawBox(DrawingContext context, Rect rect, int edge, bool solid)

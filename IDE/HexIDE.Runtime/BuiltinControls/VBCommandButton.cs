@@ -65,7 +65,7 @@ public class VBCommandButton : Button
         base.OnPropertyChanged(change);
         if (change.Property == StyleProperty)
             AttachedProperties.UpdateBackColor(this);
-        if (change.Property == IsEffectivelyEnabledProperty)
+        if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsEnabledProperty)
             UpdateCaptionEffect();
     }
 
@@ -76,7 +76,7 @@ public class VBCommandButton : Button
         // VB6 SP6 draws a disabled caption in the edge's shadow colour over a copy in its highlight colour, one pixel
         // down and right (#4551 / #4586, oracle PR #5031). A drop shadow draws the copy and leaves one caption for
         // automation and access keys. It's set here because an effect in a style setter has no resource host.
-        captionPresenter.Effect = !IsEffectivelyEnabled && buttonEdge?.BorderLightLightBrush is ISolidColorBrush highlight
+        captionPresenter.Effect = !VBEnabled.IsEnabledForDrawing(this) && buttonEdge?.BorderLightLightBrush is ISolidColorBrush highlight
             ? new DropShadowEffect { OffsetX = 1, OffsetY = 1, BlurRadius = 0, Opacity = 1, Color = highlight.Color }
             : null;
     }
