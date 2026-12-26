@@ -904,6 +904,7 @@ added afterwards.
 - [Which click in VB6's designer selects a Line (2026-11-30, #163, design-time, IDE, SP6)](the-line-control.md#which-click-in-vb6s-designer-selects-a-line-2026-11-30-163-design-time-ide-sp6)
 - [Clicks past a Line's ends, at a slope of 1:2 and with a 3-pixel pen (2026-12-01, #163, design-time, IDE, SP6)](the-line-control.md#clicks-past-a-lines-ends-at-a-slope-of-12-and-with-a-3-pixel-pen-2026-12-01-163-design-time-ide-sp6)
 - [A Line saved in a container with a User scale (2026-12-22, #7556, `/make`, native and p-code, SP6)](the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6)
+- [A scale saved as 0, a UserControl's own surface, and what the IDE writes (2026-12-25, #7556, `/make`, native and p-code, and IDE, SP6)](the-line-control.md#a-scale-saved-as-0-a-usercontrols-own-surface-and-what-the-ide-writes-2026-12-25-7556-make-native-and-p-code-and-ide-sp6)
 - [Controls placed in a ControlContainer UserControl are in twips, whatever its scale](the-line-control.md#controls-placed-in-a-controlcontainer-usercontrol-are-in-twips-whatever-its-scale)
 - [Sequential files (2026-10-17, #1145)](sequential-files.md#sequential-files-2026-10-17-1145)
 - [What `Line Input #` and `Input #` can read into (2026-12-23, #7977, `/make`, native and p-code, SP6)](what-line-input-and-input-can-read-into.md#what-line-input--and-input--can-read-into-2026-12-23-7977-make-native-and-p-code-sp6)
