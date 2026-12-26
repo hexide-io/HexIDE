@@ -1808,3 +1808,44 @@ its bar's extra row is rule 4. w13's last separator stayed because of rule 1.
 **Not measured:** a placeholder of another width; a break row's height with buttons of another height; a flat bar, and
 captions to the right; a wrap at load; two separators together after a break past the second row; any scaling but 96
 dpi.
+
+### A Toolbar inside a Frame or a PictureBox (2026-12-25, #7859, `/make`, native and p-code, SP6)
+
+**The question.** Where does a Toolbar saved inside a Frame or a PictureBox stand, for each `Align`? Does it follow its container's size, and does it work while the container is disabled?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Five Frames and five PictureBoxes, each
+2200 by 1500 twips and each holding one Toolbar saved 1500 by 420, with `Align` 0 to 4 in the file: at 300, 200 for `Align` 0, and at 0, 0 for the rest. `Form_Load` added two captioned buttons to each. The clicks
+were real. Native and p-code logged the same lines.
+
+| Saved `Align` | `Align` read | Left, Top | Width × Height | After the container was made 300 narrower and 200 shorter |
+|---|---|---|---|---|
+| 0 | 0 | 300, 195 | 1500 × 630 | the same |
+| 1, 2, 3 or 4 | **0** | 0, 0 | 1500 × 630 | the same |
+
+- **A Toolbar in a container has no alignment.** `Align` reads 0 whatever the file says, and the bar keeps its saved place and width. Setting it to 0, 1, 2, 3 or 4 at run time raised no error,
+  left it 0 and moved nothing.
+- **A Frame and a PictureBox do the same,** in every row.
+- **Its height still comes from its buttons:** 630 with captions, not the saved 420.
+- **It loads and works.** A click on button 1 raised `ButtonClick` in both containers.
+- **With the container disabled, a click raises nothing, and the bar's own `Enabled` reads False.**
+- **A MonthView (2700 by 2370) and an ImageCombo (1200 by 330) load in a Frame and in a PictureBox too,** at their saved place and size. Both kept them when the
+  container was made 1000 narrower, and read `Enabled` False while it was disabled.
+
+**More containers, more buttons and the keyboard,** measured later the same day by the same probe. Each bar was 1500 twips wide, the UserControl's 1200, with six buttons 345 wide added at run time:
+
+| Container | Six buttons | The bar then made two thirds as wide |
+|---|---|---|
+| a Frame | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+| a Frame, `Wrappable` False | one row, 1500 × 390, the last ones cut off | one row, 1000 × 390 |
+| a PictureBox in pixels | two rows, 100 × 48, and `Left`, `Top` in pixels | three rows, 67 × 70 |
+| a UserControl with `ControlContainer` | two rows, 1200 × 720 | three rows, 795 × 1050 |
+| an SSTab's page | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+
+- **It wraps to its own width, and its height follows its rows,** in all of them. `Align` read 0 in each, and `Align = 2` changed nothing.
+- **On an SSTab,** a bar on the page that isn't showing has 75000 taken off its `Left`, as any control there does.
+- **A Toolbar takes no focus and has no keys,** in a Frame or on the form: `SetFocus` is 438, Tab passes it by, and Alt with the letter after `&` in a button's caption raised no `ButtonClick`. So a disabled container has nothing to stop there.
+
+**Not measured:** the keys of a MonthView and an ImageCombo in a disabled container.
+
+**In HexIDE,** by #7859, run on main at `d45c44734` on 2026-12-22: a Toolbar in either container stops the form from loading.

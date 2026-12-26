@@ -1380,6 +1380,7 @@ added afterwards.
 - [Its sizes on a form scaled in pixels or a user scale (2026-12-22, #7717, `/make`, native and p-code, and `/runexit`, SP6)](in-box-controls-the-toolbar.md#its-sizes-on-a-form-scaled-in-pixels-or-a-user-scale-2026-12-22-7717-make-native-and-p-code-and-runexit-sp6)
 - [After a placeholder, and on a scale with an origin or a negative size (2026-12-22, #7717, `/make`, native and p-code, and IDE, SP6)](in-box-controls-the-toolbar.md#after-a-placeholder-and-on-a-scale-with-an-origin-or-a-negative-size-2026-12-22-7717-make-native-and-p-code-and-ide-sp6)
 - [One rule for a wrapped bar's rows, at more widths (2026-12-22, #7863, `/make`, native and p-code, SP6)](in-box-controls-the-toolbar.md#one-rule-for-a-wrapped-bars-rows-at-more-widths-2026-12-22-7863-make-native-and-p-code-sp6)
+- [A Toolbar inside a Frame or a PictureBox (2026-12-25, #7859, `/make`, native and p-code, SP6)](in-box-controls-the-toolbar.md#a-toolbar-inside-a-frame-or-a-picturebox-2026-12-25-7859-make-native-and-p-code-sp6)
 - [In-box controls: the ListView (2026-10-26, #1085)](in-box-controls-the-listview.md#in-box-controls-the-listview-2026-10-26-1085)
 - [The ListView's font: items, sub-items, headers and the label editor (2026-11-21, #2895, SP6)](in-box-controls-the-listview.md#the-font-items-sub-items-headers-and-the-label-editor-2026-11-21-2895-sp6)
 - [When a sorted list sorts, in full (2026-12-23, #8101, `/make`, native and p-code, SP6)](in-box-controls-the-listview.md#when-a-sorted-list-sorts-in-full-2026-12-23-8101-make-native-and-p-code-sp6)
