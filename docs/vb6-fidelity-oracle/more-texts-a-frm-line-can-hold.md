@@ -247,3 +247,17 @@ The last is the odd one: the font's name is lost and nobody is told. A `garbage`
 **Not measured:** a `MultiLine` box's text; a third-party control's properties; what the IDE does with such a form, where the page on
 [a form that loaded with errors](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6-does-when-you-save-a-form-that-loaded-with-errors)
 says what a save keeps.
+
+### A `Width` or `Height` of `-5-` (2026-12-25, #7893, `/make`, native and p-code, SP6)
+
+**The question.** `-5-` reads as -5 on `Top` and on a Line's ends. What does it do on a `Width` or a `Height`, which can't be negative?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row: a form with one CommandButton. Native and p-code logged the same lines.
+
+| In the file | VB6 |
+|---|---|
+| `Width = -5-`; `Height = -5-`; both | the form doesn't load: "Property Width in Cb could not be set.", and the same for `Height` |
+| `Width = -5` and `Height = -5` | the same |
+
+**So it's read as -5 there too, and refused as -5 is.** (discriminating: the second row beside the first; rules out a refusal of the text itself, which would say the value is invalid)
