@@ -403,11 +403,26 @@ public static class VbNumeric
     public static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
         CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true);
 
+    // These types reject both Error and Missing on a declared store (#8186).
+    internal static bool ErrorStoreRaisesTypeMismatch(VT target) =>
+        target == VT.String || target == VT.Integer || target == VT.Long || target == VT.Byte
+        || target == VT.Double || target == VT.Currency || target == VT.Date || target == VT.Boolean;
+
+    internal static Vb6Value CoerceOnDeclaredStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
+        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true, declaredStore: true);
+
     // A late-bound CommonDialog Color write retains its unmeasured UInt refusal, including default members (#4513).
-    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong)
+    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong) =>
+        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong, declaredStore: false);
+
+    private static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong,
+        bool declaredStore)
     {
         if (v.IsOddByteString)
             return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
+        // Single is covered by the declared-store rule, outside the measured parameter conversions (#8186, #7827).
+        if (declaredStore && v.IsMissing && (ErrorStoreRaisesTypeMismatch(target) || target == VT.Single))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
         if (v.Type == VT.Error)
             throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);

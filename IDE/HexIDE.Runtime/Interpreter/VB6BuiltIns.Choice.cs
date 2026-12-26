@@ -41,7 +41,7 @@ public partial class VB6BuiltIns
         // part comes back as a Variant: `IIf(True, i, 6) * 7000`, with i an Integer 5, is 35000.
         d["IIf"] = (_, a, _) =>
         {
-            if (a.Count < 3 || !Supplied(a, 1))
+            if (a.Count < 3 || a is CallArgumentValues values && values.Omitted.Contains(1))
                 throw new VBCompileErrorException("Argument not optional");
             if (a.Count > 3)
                 throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");

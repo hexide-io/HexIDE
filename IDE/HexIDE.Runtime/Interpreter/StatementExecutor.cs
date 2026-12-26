@@ -4484,7 +4484,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (procedureOrArrayCall.typeHint() != null)
                 throw new NotImplementedException();
 
-            var indexes = await expressionExecutor.EvaluateCallArgs(procedureOrArrayCall.argsCall(0));
+            // `b(v) = 5` can write to `v` as well, where b's default member takes it ByRef (#8357). An array's subscripts can't.
+            var intoArray = interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out var holding)
+                && holding.Value is VBArray;
+            var indexes = intoArray ? await expressionExecutor.EvaluateIndexArgs(procedureOrArrayCall.argsCall(0))
+                : await expressionExecutor.EvaluateDefaultMemberArgs(procedureOrArrayCall.argsCall(0));
             // A Collection's item is read-only: `c(1) = x` is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, indexes, VbCollection.ItemAssignment.Index);
@@ -4503,7 +4507,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
                     && interpreter.ProjectClassFor(receiver.DeclaredAs ?? "") is not null))
             {
-                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value,
+                await interpreter.LetDefaultMember(receiver, CallArgumentValues.ToIndexArgs(indexes), value,
                     context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
@@ -4572,7 +4576,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         VB6Parser.ICS_S_ProcedureOrArrayCallContext call, IReadOnlyList<VB6Parser.ArgsCallContext?> groups)
     {
         async Task<List<Vb6Value>> Subscripted(VB6Parser.ArgsCallContext? group) => group is not null
-            ? await expressionExecutor.EvaluateCallArgs(group)
+            ? await expressionExecutor.EvaluateDefaultMemberArgs(group)
             : throw new NotImplementedException($"an empty index group, as in {call.GetText()}, is not implemented (#1476)");
 
         var last = await Subscripted(groups[^1]);
@@ -4586,7 +4590,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             holder = await expressionExecutor.IndexResult(holder, subscripts, call);
         if (holder.Value is VbObject)
         {
-            await interpreter.LetDefaultMember(holder, [.. last.Select(v => new CallArg(v, null))], value, context, stmtFrames, expressionExecutor);
+            await interpreter.LetDefaultMember(holder, CallArgumentValues.ToIndexArgs(last), value, context, stmtFrames, expressionExecutor);
             return ControlFlow.Nothing;
         }
         if (holder.Value is not VBArray inner)
@@ -7216,7 +7220,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             value, ctx, stmtFrames, expressionExecutor);
                         return;
                     }
-                    var args = await expressionExecutor.EvaluateCallArgs(groups[group]);
+                    var args = await expressionExecutor.EvaluateIndexArgs(groups[group]);
                     if (!last || i != members.Length - 1)
                     {
                         target = await expressionExecutor.IndexUdtField(target, args, ctx);

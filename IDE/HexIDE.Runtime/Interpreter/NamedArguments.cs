@@ -68,7 +68,7 @@ internal static class NamedArguments
             last--;
         var arranged = new List<CallArg>(last + 1);
         for (var p = 0; p <= last; p++)
-            arranged.Add(placed[p] is { Deferred: { } evaluate } ? await evaluate() : placed[p] ?? new CallArg(Vb6Value.Missing, null));
+            arranged.Add(placed[p] is { Deferred: { } evaluate } ? await evaluate() : placed[p] ?? new CallArg(Vb6Value.Missing, null, Omitted: true));
         return arranged;
     }
 

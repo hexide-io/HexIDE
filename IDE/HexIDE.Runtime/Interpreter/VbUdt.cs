@@ -142,7 +142,7 @@ public sealed class VbUdt
         if (held.Value is VBArray { ByRefLockCount: > 0 } && IsVariantField(field))
             throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
         if (typedFields.TryGetValue(field, out var declared))
-            value = VbNumeric.CoerceOnStore(value, declared, ctx);
+            value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);
         if (FixedStringWidthOf(field) is { } width)
             value = FixedLengthString.Store(value, width, ctx);
         if (objectFields.TryGetValue(field, out var declaredClass))

@@ -652,6 +652,32 @@ The rows are measured in [an omitted argument declared as an object type](../../
 - **WHEN** an Optional parameter with no type, or declared As Variant, is left out
 - **THEN** `IsMissing` of it is True
 
+### Requirement: Forwarding a missing Variant
+
+A procedure call SHALL use an Optional parameter's default only when its argument position is blank or
+absent. A supplied Missing Variant SHALL reach a Variant parameter intact, with ordinary ByRef semantics.
+The measured scalar parameters SHALL raise error 13 and the measured object parameters SHALL raise error
+424 when given Missing. [VB6 SP6 measurements, native and p-code](https://github.com/hexide-io/HexIDE/issues/8186).
+
+#### Scenario: Passing the missing value on
+- **WHEN** an omitted Optional Variant is passed to a required Variant, an Optional Variant with a default, or a Property Let value parameter declared as Variant
+- **THEN** `IsMissing` is True and `TypeName` is "Error" in the receiving procedure
+- **AND** a write of 3 through a ByRef parameter replaces the caller's Missing with 3
+
+#### Scenario: An optional index on a default member
+- **WHEN** a default member's argument position is blank or absent, including on an object returned by a call
+- **THEN** the index takes its declared default
+- **AND** supplying a Missing Variant in the same position passes it through to a Variant index
+
+#### Scenario: A Collection receives Missing
+- **WHEN** Collection Add receives Missing as its item
+- **THEN** the item is added and `IsMissing` of the item is True
+- **AND** Missing as the index of Item, the default member or Remove raises error 5
+
+#### Scenario: Keeping a choice or array element
+- **WHEN** IIf, Choose or Switch selects a supplied Missing Variant, or Array receives one as an element
+- **THEN** the choice or element is Missing
+
 ### Requirement: Parameterized source-class default members
 
 The interpreter SHALL route arguments on a source-class instance to its default Function/Get on a read
@@ -3550,6 +3576,11 @@ existing measured behaviour.
 - **WHEN** a control's Move is given an Error value or text that isn't a number in any place, or Null as Top, Width or Height
 - **THEN** it raises error 13 and nothing moves (#7827)
 - **AND** a value past a Long in twips raises 6, and a negative width or height 5, with nothing moved
+
+#### Scenario: Missing and Error on typed stores
+- **WHEN** an omitted Optional Variant or CVErr(5) is assigned to a declared String, Byte, Integer, Long, Single, Double, Currency, Date or Boolean variable, an array element, a Type field, a function result, or through a ByRef parameter of one of those types
+- **THEN** the store raises error 13 and preserves the previous value ([VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/8186))
+- **AND** a Variant destination keeps the supplied value
 
 #### Scenario: Constructing an Error value
 - **WHEN** CVErr receives 1.5 or 2.5

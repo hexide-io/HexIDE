@@ -912,7 +912,7 @@ public class VBArray
         // Integer (measured). elementType is null for `Dim a()` and for Array()/Split() results, which are
         // Variant arrays and take the value unchanged.
         if (elementType is { } et && VbNumeric.IsDeclarableScalar(et))
-            val = VbNumeric.CoerceOnStore(val, et, null);
+            val = VbNumeric.CoerceOnDeclaredStore(val, et, null);
         // An element that is itself an array, one of whose elements a call holds, can't be replaced until it returns
         // (measured, #8197).
         else if (((object[])arr)[index[^1] - bounds[^1].lbound] is Vb6Value { Value: VBArray { ByRefLockCount: > 0 } })

@@ -158,6 +158,7 @@ public class CVErrTests : BaseVBTestFixture
         AssertDebugLog([new(13L), new("Type mismatch"), new(true)]);
     }
 
+    // VB6 SP6: cverr-and-the-error-subtype.md, "Stored" (#7827).
     [Theory]
     [InlineData("Byte", "42")]
     [InlineData("Integer", "42")]

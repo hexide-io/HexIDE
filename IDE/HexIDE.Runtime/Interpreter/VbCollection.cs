@@ -209,9 +209,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
     private int Position(Vb6Value index)
     {
         index.RefuseOddBytes("Collection.Item");
-        if (index.IsMissing)
-            throw new VBCompileErrorException("Argument not optional");
-        if (items.Count == 0)
+        if (index.IsMissing || items.Count == 0)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         index = ControlAsValue(index);
         if (index.Type == Vb6Value.ValueType.String)
@@ -314,10 +312,12 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         if (args.Count > most)
             throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
         var given = args.Count;
-        while (given > 0 && args[given - 1].IsMissing)
+        while (given > 0 && IsOmitted(given - 1))
             given--;
-        if (given < least || (least > 0 && args[0].IsMissing))
+        if (given < least || (least > 0 && IsOmitted(0)))
             throw new VBCompileErrorException("Argument not optional");
+
+        bool IsOmitted(int index) => args is CallArgumentValues values ? values.Omitted.Contains(index) : args[index].IsMissing;
     }
 }
 
