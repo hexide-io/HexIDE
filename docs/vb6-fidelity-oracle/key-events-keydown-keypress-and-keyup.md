@@ -617,3 +617,50 @@ sitting 9, for hexide-mcp. A TextBox on the Win10 console, UK keyboard, code pag
 - **With `KeyPreview`,** the form's KeyPress gets the same number first, 233 and 128.
 
 **Not measured:** another code page or keyboard.
+
+### KeyAscii changed for Space, Ctrl+A and a letter, outside a TextBox (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The question.** `Command1_KeyPress` sets `KeyAscii` to another key's code while Space is pressed. Does the button still click? What do a list and a combo do?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, with real keys. Each control's KeyPress set `KeyAscii` to 0, 65 (A),
+99 (c), 32 (Space) or 13 (Enter), or left it. The lists and combos hold apple, banana, cherry and Avocado, unsorted, with apple selected. Native and p-code logged the same lines.
+
+**A CommandButton, a CheckBox and an OptionButton: what KeyPress sets changes nothing.**
+
+| Key | Raised, whatever `KeyAscii` was set to |
+|---|---|
+| Space | KeyPress 32, then Click. The CheckBox was ticked and the option selected |
+| Ctrl+A | KeyPress 1, and no Click |
+| b | KeyPress 98, and no Click |
+
+- **Space clicks even with `KeyAscii = 0`, and no other key clicks by being turned into 32** (discriminating: b; rules out the click following what KeyPress leaves). Whether
+  `KeyCode = 0` in its KeyDown stops the click wasn't asked here.
+
+**A ListBox, and a ComboBox with `Style = 2`, look for the character KeyPress leaves.** Both gave these answers:
+
+| Key | unchanged | 0 | 65 | 99 | 32 | 13 |
+|---|---|---|---|---|---|---|
+| Space | stays on apple | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+| Ctrl+A | Avocado, Click | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+| b | banana, Click | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+
+- **The change is what counts, for Space too:** set to 65 it finds the next item with an A, and to 99 the C.
+- **Ctrl+A finds an A by itself,** though its `KeyAscii` is 1. Set to 0 it doesn't.
+- **A ListBox with `MultiSelect = 1` moves the same way,** without selecting where it lands. Space still toggles the item it started on, and does so before KeyPress runs, so
+  `KeyAscii = 0` is too late there.
+
+**A ComboBox with `Style = 0`, empty to start with, types the character KeyPress leaves:**
+
+| Key | unchanged | 0 | 65 | 99 | 32 | 13 |
+|---|---|---|---|---|---|---|
+| Space | a space | nothing | `A` | `c` | a space | nothing |
+| Ctrl+A | nothing | nothing | `A` | `c` | a space | nothing |
+| b | `b` | nothing | `A` | `c` | a space | nothing |
+
+**A PictureBox** raised KeyPress for each, and nothing else.
+
+**Not measured:** a system with a double-byte code page, such as 932; and what #8372 lists beside these: Enter, Esc and Tab with a modifier on an empty form, a ComboBox with
+`Style = 1`, the arrows in a combo's edit part, a scroll bar moved with a modifier, and auto-repeat.
+
+**In HexIDE,** by #8372, read on main on 2026-12-24: another key set for a Space or a Ctrl+A stops the program as not implemented.
