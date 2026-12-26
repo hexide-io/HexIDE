@@ -35,7 +35,7 @@
 - **The same colour again, `x.BackColor = x.BackColor`, wipes a PictureBox, and does nothing at all on a form, a UserControl and an MDI child:** the drawing stays, and a held Image goes on following it. (discriminating: the Image afterwards is background in the one and blue in the three)
 - "The same" goes by the number: `&H80000005` after `vbWhite` wipes all four, though both are white.
 - **A colour that's refused** (380 for `&H80000019` and -1) leaves the drawing and the held Image alone, in all four.
-- With a `Picture`, the picture is there again on the new colour, and what was drawn on it is gone.
+- With a `Picture`, another colour leaves the picture there, in all four. A drawing on top of the picture was tried with the same colour only: gone in a PictureBox, still there in the other three.
 
 **`FontTransparent` and the gaps of a dash.** The first thing drawn settles it, and a later assignment waits. Between `FontTransparent =` and the next line:
 
