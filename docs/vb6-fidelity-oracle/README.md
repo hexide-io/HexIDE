@@ -1706,3 +1706,4 @@ added afterwards.
 - [A variable to the left of a call that changes it (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#a-variable-to-the-left-of-a-call-that-changes-it-2026-12-24-8271-make-p-code-sp6)
 - [Where the expression stands decides too (2026-12-24, #8271, `/make`, p-code, SP6)](the-order-a-statement-evaluates-its-parts-in.md#where-the-expression-stands-decides-too-2026-12-24-8271-make-p-code-sp6)
 - [An object's array really is copied (2026-12-24, #7998, `/make`, native and p-code, SP6)](for-each-locks-its-array.md#an-objects-array-really-is-copied-2026-12-24-7998-make-native-and-p-code-sp6)
+- [`For Each v In v`, the array's own variable as the loop's (2026-12-25, #7998, `/make`, native and p-code, SP6)](for-each-locks-its-array.md#for-each-v-in-v-the-arrays-own-variable-as-the-loops-2026-12-25-7998-make-native-and-p-code-sp6)
