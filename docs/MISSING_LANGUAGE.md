@@ -984,7 +984,7 @@ missing.
 | `App.Major` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
 | `App.Minor` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
 | `App.Path` | Supported | Read via VbApp.TryGetProperty; the folder containing the .vbp, or in a made program the folder the program is in (#8525), no trailing separator. | VbApp.cs |
-| `App.PrevInstance` | Supported | Read via VbApp.TryGetProperty; hardwired to False. | VbApp.cs |
+| `App.PrevInstance` | Supported | True in a made program when the same file was already running at its start, on Windows in the same session; a copy in another folder or under another name is another program. Settled at the start, as measured ([#8695](https://github.com/hexide-io/HexIDE/issues/8695)). Always False under Run, as under F5 in VB6. | VbApp.cs, PreviousInstance.cs |
 | `App.Revision` | Supported | Read via VbApp.TryGetProperty from the .vbp MajorVer/MinorVer/RevisionVer keys. | VbApp.cs |
 | `App.Title` | Supported | **#2413:** `Title=` without quotes, otherwise the saved .vbp filename without extension (measured under F5 and compiled p-code); the unmeasured unsaved case retains the project Name fallback. Read at VbApp.cs and WRITTEN at VbApp.cs. Also fills an omitted MsgBox/InputBox caption via TitleOrNull (VbApp.cs). | VbApp.cs |
 | `Err.Clear` | Supported | VbErr.Call dispatches `case "clear"` (case-insensitive on the method name) to Clear(), which zeroes Number and empties Description, Source and HelpFile, and zeroes HelpContext. Covered by… | VbErr.cs |
