@@ -26,7 +26,10 @@ public class ApplicationCommands
     public static readonly RoutedCommand SaveProjectAsCommand = new RoutedCommand(nameof(SaveProjectAsCommand));
     public static readonly RoutedCommand SaveCommand = new RoutedCommand(nameof(SaveCommand), new KeyGesture(Key.S, GetPlatformCommandKey()));
     public static readonly RoutedCommand SaveAsCommand = new RoutedCommand(nameof(SaveAsCommand));
-    public static readonly RoutedCommand ViewCodeCommand = new RoutedCommand(nameof(ViewCodeCommand), new KeyGesture(Key.F7));
+    public static readonly RoutedCommand ViewCodeCommand = new RoutedCommand(nameof(ViewCodeCommand), new KeyGesture(Key.F7))
+    {
+        RouteGestureFromSource = true
+    };
     public static readonly RoutedCommand ViewObjectCommand = new RoutedCommand(nameof(ViewObjectCommand), new KeyGesture(Key.F7, KeyModifiers.Shift));
     public static readonly RoutedCommand OpenImmediateCommand = new RoutedCommand(nameof(OpenImmediateCommand), new KeyGesture(Key.G, GetPlatformCommandKey()));
     public static readonly RoutedCommand OpenLocalsCommand = new RoutedCommand(nameof(OpenLocalsCommand));

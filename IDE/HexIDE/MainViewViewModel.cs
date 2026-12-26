@@ -134,6 +134,7 @@ public partial class MainViewViewModel : ObservableObject
 
     public DelegateCommand StartDefaultProjectCommand { get; }
     public DelegateCommand StartExternalDebugCommand { get; }
+    internal DelegateCommand<bool> ViewCodeCommand { get; }
     public DelegateCommand ViewObjectCommand { get; }
     public DelegateCommand OpenPropertiesCommand { get; }
     public DelegateCommand OpenFormLayoutCommand { get; }
@@ -1892,6 +1893,24 @@ public partial class MainViewViewModel : ObservableObject
         ExternalDebugger = externalDebugger;
         StartExternalDebugCommand = new DelegateCommand(() => StartExternalDebugAsync().ListenErrors(),
             () => externalDebugger is not null && !projectRunnerService.IsRunning);
+        // An archive's, a project file's or a carried file's tab is its own code.
+        BaseEditorWindowViewModel? ActiveWithCode(bool fromProjectExplorer) => fromProjectExplorer ? null
+            : documentDockService.ActiveDocument is { } active
+                && (active.OpenDocument is not null || active is ArchiveDocumentViewModel or ProjectFileDocumentViewModel
+                    or RelatedDocumentEditorViewModel) ? active : null;
+        ViewCodeCommand = new DelegateCommand<bool>(fromProjectExplorer =>
+        {
+            if (ActiveWithCode(fromProjectExplorer) is { } active)
+            {
+                if (active.OpenDocument is not { } document) documentDockService.TryActivate<BaseEditorWindowViewModel>(tab => tab == active);
+                else if (document.Module is { } module) editorService.EditCode(module);
+                else editorService.EditCode(document.Form);
+            }
+            else if (projectExplorer.ViewCodeCommand.CanExecute(null)) projectExplorer.ViewCodeCommand.Execute(null);
+        }, fromProjectExplorer => ActiveWithCode(fromProjectExplorer) is not null
+            || projectExplorer.ViewCodeCommand.CanExecute(null));
+        projectExplorer.ViewCodeCommand.CanExecuteChanged += (_, _) => ViewCodeCommand.RaiseCanExecutedChanged();
+        ViewCodeCommand.CanExecuteChanged += (_, _) => CommandManager.InvalidateRequerySuggested();
         ViewObjectCommand = new DelegateCommand(() =>
         {
             if (projectRunnerService.RunningProject is not null) return;
@@ -1985,6 +2004,7 @@ public partial class MainViewViewModel : ObservableObject
         {
             if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
             PrintCommand.RaiseCanExecutedChanged();
+            ViewCodeCommand.RaiseCanExecutedChanged();
             if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
             previousCode = ActiveCodeDocument;
         };

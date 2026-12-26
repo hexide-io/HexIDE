@@ -34,6 +34,8 @@
                               ExecutingCommand="{CompiledBinding OpenOptions}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenProjectExplorerCommand}"
                               ExecutingCommand="{CompiledBinding OpenProjectExplorerTool}" />
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ViewCodeCommand}"
+                              CanExecute="CanViewCode" Executed="ViewCode" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ViewObjectCommand}"
                               ExecutingCommand="{CompiledBinding ViewObjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenPropertiesCommand}"

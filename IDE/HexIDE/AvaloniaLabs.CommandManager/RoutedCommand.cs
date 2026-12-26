@@ -37,6 +37,9 @@ public class RoutedCommand : ICommand
 
     internal KeyGesture? NativeGesture { get; init; }
 
+    // Let a binding nearer the focused control handle the gesture before the shell's fallback.
+    internal bool RouteGestureFromSource { get; init; }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="RoutedCommand"/> class with the specified name.
     /// </summary>

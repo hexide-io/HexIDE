@@ -146,6 +146,15 @@ public partial class ProjectToolViewModel : Tool
         return null;
     }
 
+    private object? SelectedTreeOwner() => SelectedItem switch
+    {
+        ProjectGroupViewModel group => group.Group,
+        ProjectFileViewModel file => file.Source.Owner,
+        RelatedDocViewModel related => related.Project.Definition,
+        PreservedItemViewModel preserved => preserved.Project.Definition,
+        _ => GetSelectedProject()?.Definition,
+    };
+
     public ProjectToolViewModel(HexIDE.Debugging.RunScope runScope, IProjectManager projectManager,
         IEventBus eventBus,
         IProjectService projectService,
@@ -236,6 +245,13 @@ public partial class ProjectToolViewModel : Tool
     private void RebuildRootItems()
     {
         var previousGroup = RootItems.OfType<ProjectGroupViewModel>().FirstOrDefault();
+        var currentGroup = projectManager.CurrentGroup;
+        var selectionOwner = SelectedTreeOwner();
+        if (selectionOwner is ProjectGroupDefinition selectedGroup && selectedGroup != currentGroup)
+            SelectedItem = null;
+        // A project that leaves the group for the root of the tree can keep its selected row.
+        var retainedSelection = previousGroup is not null && previousGroup.Group != currentGroup
+            && selectionOwner is ProjectDefinition owner && projectToViewModel.ContainsKey(owner) ? SelectedItem : null;
         var previous = RootItems.OfType<ArchiveTreeNode>().SelectMany(WalkArchive).ToDictionary(n => n.Entry.Identity);
         var selected = (SelectedItem as ArchiveTreeNode)?.Entry.Identity;
         foreach (var group in RootItems.OfType<ProjectGroupViewModel>())
@@ -244,9 +260,9 @@ public partial class ProjectToolViewModel : Tool
             group.Dispose();
         }
         RootItems.Clear();
-        if (projectManager.CurrentGroup != null)
+        if (currentGroup != null)
         {
-            var group = new ProjectGroupViewModel(projectManager.CurrentGroup, LoadedProjects,
+            var group = new ProjectGroupViewModel(currentGroup, LoadedProjects,
                 localization.GetString("Str.Tool.Project.TitleGroup"));
             if (previousGroup?.Group == group.Group)
                 group.IsExpanded = previousGroup.IsExpanded;
@@ -272,6 +288,8 @@ public partial class ProjectToolViewModel : Tool
         if (selected != null)
             SelectedItem = RootItems.OfType<ArchiveTreeNode>().SelectMany(WalkArchive)
                 .FirstOrDefault(n => n.Entry.Identity.Equals(selected));
+        else if (retainedSelection is not null && SelectedItem is null)
+            SelectedItem = retainedSelection;
     }
 
     private void OnTitleSourceChanged(object? sender, PropertyChangedEventArgs e) => RefreshTitle();
@@ -314,9 +332,9 @@ public partial class ProjectToolViewModel : Tool
         // At the project's place in the manager's list, which a reloaded project keeps (#4009).
         var index = IndexOf(projectManager.LoadedProjects, obj);
         if (index >= 0 && index <= LoadedProjects.Count)
-            LoadedProjects.Insert(index, vm);
+            KeepingSelectedProject(() => LoadedProjects.Insert(index, vm));
         else
-            LoadedProjects.Add(vm);
+            KeepingSelectedProject(() => LoadedProjects.Add(vm));
         vm.PropertyChanged += OnTitleSourceChanged;
         obj.FormAdded += OnPrintableMembershipChanged;
         obj.FormDeleted += OnPrintableMembershipChanged;
@@ -338,10 +356,21 @@ public partial class ProjectToolViewModel : Tool
         return -1;
     }
 
+    // A group fills its rows again whenever a project comes or goes, and the tree drops the selection of a row that was taken out.
+    private void KeepingSelectedProject(Action change)
+    {
+        var selected = SelectedItem as ProjectViewModel;
+        change();
+        if (selected is not null && SelectedItem is null && LoadedProjects.Contains(selected))
+            SelectedItem = selected;
+    }
+
     private void OnProjectUnloaded(ProjectDefinition obj)
     {
         var vm = projectToViewModel[obj];
-        LoadedProjects.Remove(vm);
+        if (ReferenceEquals(SelectedTreeOwner(), obj))
+            SelectedItem = null;
+        KeepingSelectedProject(() => LoadedProjects.Remove(vm));
         RootItems.Remove(vm);
         vm.PropertyChanged -= OnTitleSourceChanged;
         obj.FormAdded -= OnPrintableMembershipChanged;
