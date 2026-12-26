@@ -78,6 +78,7 @@ public class IntrinsicDefaultMemberTests
     [InlineData("ComboBox", "Ctl = \"z\"", "Text", "z")]
     [InlineData("HScrollBar", "Ctl = 5", "Value", (short)5)]
     [InlineData("Shape", "Dim o As Object\nSet o = Ctl\no = 3", "Shape", (short)3)]
+    [InlineData("Shape", "Ctl = 3", "Shape", (short)3)]
     public async Task Writes_the_named_property(string kind, string code, string property, object expected)
     {
         var values = await Run(kind, "", code + "\nDebug.Print Ctl." + property
@@ -90,6 +91,7 @@ public class IntrinsicDefaultMemberTests
     // The other property starts at a nonzero value, so a write that landed on it as False (0) would show.
     [InlineData("Timer", "Interval = 250", "Ctl = False", "Enabled", "Interval", 250)]
     [InlineData("Line", "BorderStyle = 3", "Dim o As Object\nSet o = Ctl\no = False", "Visible", "BorderStyle", 3)]
+    [InlineData("Line", "BorderStyle = 3", "Ctl = False", "Visible", "BorderStyle", 3)]
     public async Task Let_writes_the_Boolean_property_only(string kind, string properties, string code, string property,
         string otherProperty, int otherValue)
     {
@@ -99,8 +101,6 @@ public class IntrinsicDefaultMemberTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Shape", "Ctl = 3")]
-    [InlineData("Line", "Ctl = False")]
     [InlineData("Image", "Ctl = 0")]
     [InlineData("Menu", "Dim v\nv = Ctl")]
     public async Task Out_of_scope_defaults_remain_refused(string kind, string code)

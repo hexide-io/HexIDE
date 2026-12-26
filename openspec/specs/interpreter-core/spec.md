@@ -315,6 +315,28 @@ These scalar Control stores follow [#4864's SP6 native/p-code measurements](http
 control arrays/elements and parameters retain their existing behaviour pending measurement. Type
 fields follow #3924’s measured checks, and array fields follow #4925’s measured checks. `As Form1` remains outside this slice.
 
+### Requirement: A Let that reaches an intrinsic control SHALL set its default member
+
+However a Let reaches an intrinsic control, the interpreter SHALL set the control's default member and keep the reference: by its name, through its form,
+as an element of a control array, from Controls or Forms, through an object's or a module's variable, a Type's field or an element of an array of
+objects. A Variant holding a control SHALL take the value in its place. Measured in the fidelity oracle's *A control set through its form, a field or an
+array* (#8114, #790).
+
+#### Scenario: Through a form or a control array
+- **WHEN** `Form1.Text1 = 5`, `Me.Text1 = 5`, `Text2(1) = 5` or `Form1.Text2(1) = 5` runs, with `Text2` a control array
+- **THEN** that box's Text is 5
+- **AND** an index with no element raises 340
+
+#### Scenario: An array of objects
+- **WHEN** `a(1) = 5` runs and `a` was declared As Object, As Control or as a control's class
+- **THEN** the default member of the control in `a(1)` is 5, and `a(1)` still holds the control
+- **AND** an element that is Nothing raises 91, and one whose class has no default member raises 438
+
+#### Scenario: Null
+- **WHEN** Null is stored where the control's class is known: its own name, its form, a variable, a Type's field or an array declared as that class
+- **THEN** 94 is raised
+- **AND** 13 is raised through As Object, As Control, As Form or a Variant, and through an object's public variable whatever it is declared as
+
 ### Requirement: Let into an object target checks its declared view during execution
 
 The interpreter SHALL refuse Let into a variable declared As Collection, or as a project class whose default member's first parameter is required, with "Argument not optional" when the statement executes. It SHALL apply the same check to a module property without Let, using the Get's declared type before running the getter. These outcomes are measured in [#4675](https://github.com/hexide-io/HexIDE/issues/4675).
