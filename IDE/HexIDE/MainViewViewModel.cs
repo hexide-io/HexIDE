@@ -1046,13 +1046,16 @@ public partial class MainViewViewModel : ObservableObject
             else if (dd.ActiveDockable is null || !dd.VisibleDockables!.Contains(dd.ActiveDockable))
                 dd.ActiveDockable = dd.VisibleDockables!.FirstOrDefault();
 
-            // MIDDLE — document on top, bottom tools stacked below.
+            // MIDDLE — document on top, bottom tools side by side in a row below it.
             var middleChildren = new List<IDockable> { DocumentDock };
-            foreach (var s in OpenIn(DockRegion.Bottom))
+            var bottomStates = OpenIn(DockRegion.Bottom).Where(s => toolsByKey.GetValueOrDefault(s.Key) is Tool).ToArray();
+            if (bottomStates.Length > 0)
             {
-                if (toolsByKey.GetValueOrDefault(s.Key) is not Tool t) continue;
+                var row = MakeBottomRow(bottomStates.Max(s => s.Proportion) ?? LayoutManifest.DefaultBottomHeight);
+                row.VisibleDockables = CreateList(Interleave(bottomStates
+                    .Select(s => (IDockable)MakeToolDock((Tool)toolsByKey[s.Key], Alignment.Bottom, null)).ToList()));
                 middleChildren.Add(new ProportionalDockSplitter());
-                middleChildren.Add(MakeToolDock(t, Alignment.Bottom, s.Proportion ?? 0.3));
+                middleChildren.Add(row);
             }
             MiddleDock = new ProportionalDock
             {
@@ -1255,6 +1258,19 @@ public partial class MainViewViewModel : ObservableObject
             return dock;
         }
 
+        // The bottom tools' home: side by side under the documents, each at the row's full height, as VB6 opens its debugger
+        // windows (measured, #8495). One under another, four of them had a row or two each.
+        private ProportionalDock MakeBottomRow(double height) => new()
+        {
+            Orientation = Orientation.Horizontal,
+            Proportion = height,
+            CanClose = false,
+            CanFloat = false,
+            IsCollapsable = false,
+            Context = LayoutManifest.BottomRow,
+            VisibleDockables = CreateList<IDockable>(),
+        };
+
         private IToolDock MakeToolDock(Tool tool, Alignment alignment, double? proportion)
         {
             var d = CreateToolDock();
@@ -1387,6 +1403,9 @@ public partial class MainViewViewModel : ObservableObject
                 var ctx = parent.Context as string;
                 if (ctx == nameof(RightDock))
                     return (DockRegion.Right, ToolDockIndex(parent, td), prop);
+                // Its share of the height is what a manifest with no split tree goes by. The tree has its width.
+                if (ctx == LayoutManifest.BottomRow)
+                    return (DockRegion.Bottom, ToolDockIndex(parent, td), double.IsNaN(parent.Proportion) ? null : parent.Proportion);
                 if (ctx == nameof(MiddleDock))
                     return (DockRegion.Bottom, ToolDockIndex(parent, td), prop);
             }
@@ -1530,8 +1549,8 @@ public partial class MainViewViewModel : ObservableObject
                     if (parent.Context as string == nameof(MiddleDock)
                         && parent.VisibleDockables?.OfType<IDocumentDock>().FirstOrDefault() is { } documents)
                     {
-                        var shares = parent.VisibleDockables.OfType<IToolDock>()
-                            .Where(d => d.VisibleDockables?.Count > 0).Sum(d => d.Proportion);
+                        var shares = parent.VisibleDockables.Where(d => d is not IDocumentDock
+                            && Find<IToolDock>(d, t => t.VisibleDockables?.Count > 0) != null).Sum(d => d.Proportion);
                         if (double.IsFinite(shares) && shares < 1) ApplyProportion(documents, 1 - shares);
                     }
                 InitDockable(path[^1].Parent, path[^1].Parent.Owner);
@@ -1610,10 +1629,38 @@ public partial class MainViewViewModel : ObservableObject
                 {
                     if (Find<IProportionalDock>(layout, d => (d.Context as string) == nameof(MiddleDock)) is not { } mid)
                         return;
-                    var td = MakeToolDock(tool, Alignment.Bottom, proportion ?? FairProportion(mid) ?? 0.3);
-                    InsertToolDock(mid, td, order, documentFirst: true);
-                    InitDockable(td, mid);
-                    FocusDockable(td, tool);
+                    var row = Find<IProportionalDock>(mid, d => (d.Context as string) == LayoutManifest.BottomRow);
+                    var stack = row is null ? mid.VisibleDockables?.OfType<IToolDock>().ToArray() ?? [] : [];
+                    // One tool docked there by hand gets a row round it at its own height.
+                    if (stack.Length == 1 && mid.VisibleDockables!.IndexOf(stack[0]) is var at)
+                    {
+                        row = MakeBottomRow(double.IsNaN(stack[0].Proportion) ? LayoutManifest.DefaultBottomHeight : stack[0].Proportion);
+                        row.VisibleDockables!.Add(stack[0]);
+                        ApplyProportion(stack[0], double.NaN);
+                        mid.VisibleDockables[at] = row;
+                    }
+                    // Several stacked under each other by hand stay a stack.
+                    else if (stack.Length > 1)
+                    {
+                        var stacked = MakeToolDock(tool, Alignment.Bottom, proportion ?? FairProportion(mid) ?? LayoutManifest.DefaultBottomHeight);
+                        InsertToolDock(mid, stacked, order, documentFirst: true);
+                        InitDockable(stacked, mid);
+                        FocusDockable(stacked, tool);
+                        break;
+                    }
+                    var beside = MakeToolDock(tool, Alignment.Bottom, row is null ? null : FairProportion(row));
+                    if (row is null)
+                    {
+                        row = MakeBottomRow(proportion ?? LayoutManifest.DefaultBottomHeight);
+                        ReserveProportion(mid, row.Proportion);
+                        mid.VisibleDockables ??= CreateList<IDockable>();
+                        mid.VisibleDockables.Add(new ProportionalDockSplitter());
+                        mid.VisibleDockables.Add(row);
+                    }
+                    InsertToolDock(row, beside, order, documentFirst: false);
+                    // After adding the tool, so that Dock doesn't keep the row as empty.
+                    InitDockable(row, mid);
+                    FocusDockable(beside, tool);
                     break;
                 }
             }

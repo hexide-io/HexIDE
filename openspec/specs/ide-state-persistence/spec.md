@@ -100,6 +100,16 @@ arrangement on the next launch.
 - **AND** repeated close/show cycles preserve the allocated size
 - **AND** showing a closed member of a split, including after restarting the IDE, restores its own dock in that split
 
+#### Scenario: Opening several bottom tools
+- **WHEN** Immediate, Locals, Watches and Call Stack are opened in their home region, in any order
+- **THEN** they stand side by side in one row under the documents, in their home order and each at the row's full height
+- **AND** the row takes 30% of the height at first, and keeps the height it's given when its last tool is closed and shown again
+
+#### Scenario: A layout saved before the row
+- **WHEN** a session or named layout of version 2 or older has bottom tools stacked under the documents
+- **THEN** they are restored side by side in the row, a single one at its own height
+- **AND** tools stacked by hand and saved since then stay stacked
+
 #### Scenario: Reopening after rearranging panels
 - **WHEN** tool windows are docked, resized, opened or closed and the IDE is restarted
 - **THEN** the same arrangement is restored

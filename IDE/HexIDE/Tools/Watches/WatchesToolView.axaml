@@ -12,20 +12,27 @@
 
     <!-- Column-header strip over the tree. Value/Type/Context are docked right at the header's widths in every row
          template, so they line up regardless of the tree's indent depth, the Locals-window pattern. Expression and Value
-         share what Type and Context leave, so a value that is a sentence can be read (#8397). -->
+         share what Type and Context leave, so a value that is a sentence can be read (#8397). In a narrow window beside the
+         other debugger windows, Type and Context give way as well (#8495). -->
     <Grid RowDefinitions="Auto,*">
-        <Grid ColumnDefinitions="*,*,90,90" Background="{DynamicResource DockTitleBarBrush}">
-            <TextBlock Padding="4,2" FontWeight="Bold"
+        <Grid Background="{DynamicResource DockTitleBarBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" MaxWidth="90" />
+                <ColumnDefinition Width="2*" MaxWidth="90" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                        Text="{DynamicResource Str.Tool.Watches.Column.Expression}" />
-            <TextBlock x:Name="ValueHeader" Grid.Column="1" Padding="4,2" FontWeight="Bold"
+            <TextBlock x:Name="ValueHeader" Grid.Column="1" Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                        Text="{DynamicResource Str.Tool.Watches.Column.Value}" />
-            <TextBlock Grid.Column="2" Padding="4,2" FontWeight="Bold"
+            <TextBlock x:Name="TypeHeader" Grid.Column="2" Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                        Text="{DynamicResource Str.Tool.Watches.Column.Type}" />
-            <TextBlock Grid.Column="3" Padding="4,2" FontWeight="Bold"
+            <TextBlock x:Name="ContextHeader" Grid.Column="3" Padding="4,2" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                        Text="{DynamicResource Str.Tool.Watches.Column.Context}" />
         </Grid>
 
-        <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Rows}"
+        <TreeView Grid.Row="1" ItemsSource="{CompiledBinding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                   SelectedItem="{CompiledBinding SelectedItem, Mode=TwoWay}">
             <TreeView.ContextMenu>
                 <ContextMenu>
@@ -49,9 +56,9 @@
                 <!-- Top-level watch rows (Expression / Value / Type / Context). -->
                 <TreeDataTemplate DataType="tools:WatchRowViewModel" ItemsSource="{CompiledBinding Children}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ContextHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Context}" />
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #TypeHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding TypeName}" />
                         <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ValueHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Value}" ToolTip.Tip="{CompiledBinding Value}" />
@@ -62,8 +69,8 @@
                 <!-- Expanded child nodes (object/array/UDT fields) — reused from Locals; no Context column. -->
                 <TreeDataTemplate DataType="tools:LocalsVariableNode" ItemsSource="{CompiledBinding Children}">
                     <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0" Text="" />
-                        <TextBlock DockPanel.Dock="Right" Width="90" Padding="4,0"
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ContextHeader.Bounds.Width}" Padding="4,0" Text="" />
+                        <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #TypeHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding TypeName}" />
                         <TextBlock DockPanel.Dock="Right" Width="{CompiledBinding #ValueHeader.Bounds.Width}" Padding="4,0"
                                    TextTrimming="CharacterEllipsis" Text="{CompiledBinding Value}" />
