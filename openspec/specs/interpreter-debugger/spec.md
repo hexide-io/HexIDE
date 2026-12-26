@@ -97,6 +97,15 @@ whose sole statement is a `Dim` declaration.
 - **THEN** the IDE shows “Breakpoint not allowed on this line” with its default title and an OK button
 - **AND** no breakpoint is set
 
+### Requirement: Interpreter breakpoints on lines with no code
+The interpreter's run engine SHALL refuse a new breakpoint on a blank line and on a line with only an apostrophe comment
+(measured, #8494).
+
+#### Scenario: Pressing F9 on a blank line or a comment
+- **WHEN** the developer presses F9 on a blank line, or on one with only a comment, with no breakpoint on that line
+- **THEN** the IDE shows “Breakpoint not allowed on this line”, as for a local `Dim`
+- **AND** no breakpoint is set
+
 ### Requirement: Open-window breakpoints follow statements through edits
 
 In an open code window, breakpoints SHALL follow their statements through document changes, preserving
@@ -299,6 +308,16 @@ Locals is the primary inspection surface, showing what is in scope where executi
 - **WHEN** the developer expands an array, a user-defined type, or an object instance
 - **THEN** its elements or fields are shown, guarded against cycles and bounded in depth
 
+#### Scenario: Going on to the next stop
+- **WHEN** the program goes on, by a step or by F5, and stops again in the same run
+- **THEN** the rows the developer had opened SHALL be open (measured, #8475)
+- **AND** End SHALL forget them
+
+#### Scenario: A value of many lines
+- **WHEN** a value in Locals, in Watches or in a data tip is long or has line breaks in it
+- **THEN** it SHALL be shown on one line, cut to a length that can be read there (measured for Locals and Watches, #8478)
+- **AND** the Immediate window and the automation tools SHALL give it whole
+
 #### Scenario: Expanding a control whose property cannot be read
 - **WHEN** the developer expands a control one of whose listed properties raises when read
 - **THEN** that property is listed with the raised error's own description in angle brackets, and the member's declared
@@ -413,6 +432,15 @@ The shared routed Debug commands SHALL follow their handler guards: Toggle Break
 #### Scenario: Changing watch selection without changing focus
 - **WHEN** a watch row is selected or selection is cleared, including when the rows are rebuilt
 - **THEN** Edit Watch refreshes its enablement without requiring a focus change
+
+#### Scenario: The Watches window's menu
+- **WHEN** the developer right-clicks in the Watches window
+- **THEN** Add Watch SHALL be offered, and Edit Watch and Delete Watch SHALL be greyed with no watch selected (measured, #8486)
+
+#### Scenario: Editing a watch
+- **WHEN** the developer edits a watch
+- **THEN** the dialog SHALL also offer Delete, which removes the watch (measured, #8486)
+- **AND** the edited watch SHALL stay selected in the Watches window after OK
 
 ### Requirement: Set Next Statement is scoped to the running project
 The interpreter's Set Next Statement menu handler SHALL refuse a document outside the running project,

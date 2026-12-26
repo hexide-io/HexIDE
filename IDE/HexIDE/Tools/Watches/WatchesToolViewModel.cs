@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Collections.Generic;
 using System;
 using System.Linq;
@@ -44,8 +45,15 @@ public partial class WatchesToolViewModel : Tool
     [Notify] [AlsoNotify(nameof(SelectedRow))] private object? _selectedItem;
     public WatchRowViewModel? SelectedRow => SelectedItem as WatchRowViewModel;
 
-    public ICommand EditWatchCommand { get; }
-    public ICommand DeleteWatchCommand { get; }
+    public ICommand AddWatchCommand { get; }
+    public IRelayCommand EditWatchCommand { get; }
+    public IRelayCommand DeleteWatchCommand { get; }
+
+    private void OnSelectedItemChanged()
+    {
+        EditWatchCommand.NotifyCanExecuteChanged();
+        DeleteWatchCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>The backing watch store — used by the MCP <c>add_watch</c>/<c>get_watches</c> tools and tests.</summary>
     public WatchService Service => _watchService;
@@ -63,8 +71,10 @@ public partial class WatchesToolViewModel : Tool
         CanPin = false;
         CanClose = true;
 
-        EditWatchCommand = new AsyncRelayCommand(EditSelected);
-        DeleteWatchCommand = new RelayCommand(DeleteSelected);
+        // With no watch selected, VB6's menu here offers Add Watch alone (measured, #8486).
+        AddWatchCommand = new AsyncRelayCommand(() => OpenAddWatchDialog());
+        EditWatchCommand = new AsyncRelayCommand(EditSelected, () => SelectedRow is not null);
+        DeleteWatchCommand = new RelayCommand(DeleteSelected, () => SelectedRow is not null);
 
         RebuildRows();
         localization.LanguageChanged += () =>
@@ -77,19 +87,21 @@ public partial class WatchesToolViewModel : Tool
         };
         // The controller raises Stopped/Continued on the interpreter's own (UI-thread) execution, so we are on the UI
         // thread and the walk is frozen — the async watch eval completes synchronously against the paused frame.
-        watchService.Watches.CollectionChanged += (_, _) =>
+        watchService.Watches.CollectionChanged += (_, change) =>
         {
             if (showingExternal) return;
-            RebuildRows();
+            if (!RefreshEdited(change))
+                RebuildRows();
             if (_debug.State == DebugState.Paused)
                 EvaluateAll();
         };
         debugController.Stopped += _ => EvaluateAll();
         debugController.Continued += () => Blank();
-        ExternalService.Watches.CollectionChanged += (_, _) =>
+        ExternalService.Watches.CollectionChanged += (_, change) =>
         {
             if (!showingExternal) return;
-            RebuildRows();
+            if (!RefreshEdited(change))
+                RebuildRows();
             RefreshExternal(force: true);
         };
         if (externalDebugger is not null) externalDebugger.Changed += () => RefreshExternal();
@@ -100,6 +112,27 @@ public partial class WatchesToolViewModel : Tool
         => _watchService.Watches.Select(w => new WatchRowViewModel(w, _localization))
             .OrderBy(row => row.Context, StringComparer.Ordinal)
             .ThenBy(row => row.Expression, StringComparer.Ordinal);
+
+    // An edited watch keeps its row, so it stays selected with the keyboard on it and Delete works on it, as in VB6
+    // (measured, #8486). It moves only where its new context or expression sorts elsewhere.
+    private bool RefreshEdited(NotifyCollectionChangedEventArgs change)
+    {
+        if (change is not { Action: NotifyCollectionChangedAction.Replace, NewItems: [WatchExpression watch] }
+            || Rows.FirstOrDefault(row => ReferenceEquals(row.Watch, watch)) is not { } edited)
+            return false;
+        edited.RefreshDefinition();
+        if (showingExternal)
+            return true;
+        var from = Rows.IndexOf(edited);
+        var to = BuildInterpreterRows().ToList().FindIndex(row => ReferenceEquals(row.Watch, watch));
+        if (from != to)
+        {
+            var selected = SelectedItem;
+            Rows.Move(from, to);
+            SelectedItem = selected;
+        }
+        return true;
+    }
 
     private void RebuildRows()
     {

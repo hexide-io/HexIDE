@@ -35,6 +35,28 @@ public class BreakpointLineEngineTests
         engine.RefusesBreakpoint(project, text.ReplaceLineEndings("\r\n"), line).Should().Be(refuses);
     }
 
+    // docs/vb6-fidelity-oracle/the-vb6-ide-while-a-program-is-stopped.md: F9 on a blank line and on a comment.
+    [AvaloniaTheory]
+    [InlineData(3, false)]
+    [InlineData(4, true)]
+    [InlineData(5, true)]
+    [InlineData(6, true)]
+    [InlineData(7, false)]
+    [InlineData(8, false)]
+    [InlineData(9, true)]
+    [InlineData(10, false)]
+    public void A_line_with_no_code_is_refused(int line, bool refuses)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "Test");
+        var services = new RunEngineServices(Substitute.For<IProgramHost>(), Substitute.For<IProgramDialogWindows>(),
+            () => false, () => false);
+        using var engine = new InterpreterRunEngine(services);
+        const string text = "Attribute VB_Name = \"Module1\"\nSub Main()\n    x = 1\n\n    \t\n    ' a comment\n    x = \"'\" ' said\nEnd Sub\n";
+
+        engine.RefusesBreakpoint(project, text.ReplaceLineEndings("\r\n"), line).Should().Be(refuses);
+        engine.RefusesBreakpoint(project, text, line).Should().Be(refuses);
+    }
+
     [AvaloniaFact]
     public void ADimAfterANumberedEndSubIsOutsideTheProcedure()
     {
