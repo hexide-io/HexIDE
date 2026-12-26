@@ -2130,6 +2130,45 @@ operation, name the affected forms and ask the user to undo the size change.
 
 [#6736](https://github.com/hexide-io/HexIDE/issues/6736).
 
+### Requirement: Malformed designer property lines SHALL stop form load
+
+The reader SHALL refuse lines with a missing assignment or an empty property name inside the
+designer block, including inside property blocks and carried controls. Blank lines, comment lines
+and block delimiters remain valid. A comment line SHALL be ignored even if it contains `=`. A block
+keyword must end at a space, a comment, or the end of the line. `End` and `EndProperty` SHALL accept
+only whitespace and a comment after the word. The reader SHALL strip a comment after a closing quote,
+skipping doubled quotes inside the text. An opening quote without a closing quote on the same line SHALL
+refuse load, on any property of any control. Text following the closing quote SHALL refuse load on one of
+VB's own properties, a library control's `Tag` and `ToolTipText` included, and SHALL be ignored on a library
+control's or a UserControl's own. A companion citation is exempt only if it takes up the whole value before any
+comment. Comments SHALL contribute no companion offsets.
+
+The first such error SHALL report the line number and property diagnostic. Save Project SHALL
+keep the refused form's project entry and leave its files untouched. A member that did not load
+SHALL keep any existing project encoding record.
+
+#### Scenario: Older files and carried values still load
+
+- **WHEN** a modelled text starts and ends with a double quote but has embedded double quotes written singly
+- **THEN** HexIDE SHALL read the text and write its embedded quotes doubled on save
+- **AND** an empty assignment, a carried name and a companion citation retain their existing handling
+
+#### Scenario: A property block has an open text
+
+- **WHEN** a text inside a property block, such as a tab's Caption, has an opening quote and no closing quote
+- **THEN** the reader SHALL log it, and load the property empty
+- **AND** a Font's Name SHALL load as MS Sans Serif on VB's own controls and as Arial on any other, at the saved size
+- **AND** the form SHALL count as loaded with errors, so a save asks before it writes over the file
+- **AND** a stray word after a closed text or a line with a missing assignment SHALL refuse the form and name the block
+
+#### Scenario: A placed project UserControl has malformed text
+
+- **WHEN** a project's own UserControl has an open quoted text on its placement
+- **THEN** the reader SHALL refuse the form and name the property and instance
+- **AND** text after a closing quote SHALL refuse the form for its `Tag` or `ToolTipText`, but the UserControl's own saved text ends at the closing quote
+
+[VB6 SP6 measurements and compatibility decisions](https://github.com/hexide-io/HexIDE/issues/7916).
+
 ### Requirement: Damaged modelled property lines SHALL protect the original
 
 The reader SHALL apply repeated modelled designer properties in file order, comparing names without

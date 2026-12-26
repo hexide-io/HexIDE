@@ -86,12 +86,23 @@ public partial class UserControlKeyTests
     [InlineData("&H100000000")]
     [InlineData("-&H10")]
     [InlineData("")]
-    [InlineData("\"abc")]
     public void UserControl_bag_omits_refused_text(string text)
     {
         using var run = BagRun("N1 = " + text, "On Error Resume Next\nDebug.Print PropBag.ReadProperty(\"N1\")\nDebug.Print Err.Number");
         run.Faults.Should().BeEmpty();
         run.Lib.Printed.Should().Equal(new Vb6Value(327L));
+    }
+
+    // The /make refusal for an open quote is measured in docs/vb6-fidelity-oracle/a-usercontrols-own-propertybag.md (#4741, #7916).
+    [AvaloniaFact]
+    public void UserControl_bag_refuses_an_unterminated_string()
+    {
+        Action load = () =>
+        {
+            using var run = BagRun("N1 = \"abc", "On Error Resume Next\nDebug.Print PropBag.ReadProperty(\"N1\")\nDebug.Print Err.Number");
+        };
+        load.Should().Throw<InvalidOperationException>()
+            .WithMessage("Failed to parse form file: Line 11: Property N1 in uc1 could not be loaded.");
     }
 
     [AvaloniaTheory]
@@ -540,13 +551,16 @@ public partial class UserControlKeyTests
 
     // A saved file indents the line after an unterminated string, here the block's End (#4741's review).
     [AvaloniaFact]
-    public void UserControl_bag_omits_an_unterminated_string_before_an_indented_End()
+    public void UserControl_bag_refuses_an_unterminated_string_before_an_indented_End()
     {
-        using var run = new Run("", blocks: "Begin P.Dial uc1\n   Height = 375\n   Width = 1200\n   Top = 0\n   Left = 120\n"
-            + "   TabIndex = 0\n   N1 = \"abc\n   End\n",
-            controlCode: "Private Sub UserControl_ReadProperties(PropBag As PropertyBag)\nDebug.Print PropBag.ReadProperty(\"N1\", \"omitted\")\nEnd Sub\n");
-        run.Faults.Should().BeEmpty();
-        run.Lib.Printed.Should().Equal(new Vb6Value("omitted"));
+        Action load = () =>
+        {
+            using var run = new Run("", blocks: "Begin P.Dial uc1\n   Height = 375\n   Width = 1200\n   Top = 0\n   Left = 120\n"
+                + "   TabIndex = 0\n   N1 = \"abc\n   End\n",
+                controlCode: "Private Sub UserControl_ReadProperties(PropBag As PropertyBag)\nDebug.Print PropBag.ReadProperty(\"N1\", \"omitted\")\nEnd Sub\n");
+        };
+        load.Should().Throw<InvalidOperationException>()
+            .WithMessage("Failed to parse form file: Line 11: Property N1 in uc1 could not be loaded.");
     }
 
     private static Run BagRun(string lines, string code) => new("", blocks: Block("P.Dial", "uc1", 0, extra: lines),

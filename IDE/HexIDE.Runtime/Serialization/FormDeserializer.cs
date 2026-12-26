@@ -223,7 +223,8 @@ public class FormDeserializer
                 companionEncoding: companionEncoding)
             : null;
 
-    internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText);
+    internal sealed record ParsedForm(VBSerializedComponent Root, string RootType, string Code, List<string> HeaderLines, string DesignerText,
+        bool LostText);
 
     internal static ParsedForm? Parse(string source, IDeserializeErrorSink errorSink)
     {
@@ -231,9 +232,9 @@ public class FormDeserializer
         string code;
         List<string> headerLines;
         string designerText;
+        var vb = new VbFrmFormatDeserializer();
         try
         {
-            var vb = new VbFrmFormatDeserializer();
             (rootComponent, code) = vb.Deserialize(source);
             headerLines = vb.HeaderLines;
             designerText = vb.DesignerText;
@@ -258,7 +259,9 @@ public class FormDeserializer
             errorSink.LogError("Str.ProjectLoad.InvalidForm", "This is not a valid form file");
             return null;
         }
-        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText);
+        foreach (var (property, block) in vb.RecoveredBagTexts)
+            errorSink.LogError("Str.ProjectLoad.InvalidValue", "Property {0} in {1} had an invalid value.", property, block);
+        return new ParsedForm(rootComponent, rootType, code, headerLines, designerText, vb.RecoveredBagTexts.Count > 0);
     }
 
     internal FormDefinition? Deserialize(ProjectDefinition owner, ParsedForm parsed, string source, IDeserializeErrorSink errorSink,
@@ -266,7 +269,7 @@ public class FormDeserializer
         bool normalizeTabIndexes = true, UserControlExpansion.Limits? expansionLimits = null,
         Vb6TextEncoding? companionEncoding = null)
     {
-        var (rootComponent, rootType, code, headerLines, designerText) = parsed;
+        var (rootComponent, rootType, code, headerLines, designerText, lostText) = parsed;
 
         // VB6's 4.00 form upgrade preserves UseZOrder (#5274; file-format fidelity oracle, Q11).
         using var sourceLines = new System.IO.StringReader(source);
@@ -325,7 +328,7 @@ public class FormDeserializer
         }
 
         dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
-        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 };
+        var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 || lostText };
         foreach (var control in dropped)
             errorSink.LogError("Str.ProjectLoad.NestingLimit", "Line {0}: Maximum nesting level for controls exceeded with {1}.",
                 control.PropertiesEndLine, control.Name);
@@ -1644,7 +1647,7 @@ public class FormDeserializer
             else if (propertyDepth == 0 && line.StartsWith("End", StringComparison.Ordinal) && controls.Count > 0)
                 controls.Pop();
 
-            if (FrxDeserializer.Citation(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
+            if (FrxDeserializer.CitationInDesignerLine(raw) is { } citation && frxBlobs?.ContainsKey(citation.Offset) != true)
             {
                 filtered ??= new StringBuilder(header.Length);
                 filtered.Append(header, retainedStart, start - retainedStart);
@@ -2325,7 +2328,7 @@ public class FormDeserializer
         var resolved = true;
         foreach (var line in lines)
         {
-            if (FrxDeserializer.Citation(line) is not { } citation)
+            if (FrxDeserializer.CitationInDesignerLine(line) is not { } citation)
                 continue;
             if (frxBlobs is not null && frxBlobs.TryGetValue(citation.Offset, out var record))
                 records[citation.Offset] = record;
