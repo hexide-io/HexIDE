@@ -6,8 +6,14 @@
       is briefed. Security-labelled slices stay with Claude sessions.
 - [ ] 1.3 hexide-mcp reviews decision 7 against its constraints.
 - [ ] 1.4 hexide-gen cites decision 9's `RunRequest` from #6812 for "the program to start when debugging a library".
+- [x] 1.5 The design read again against main (2026-12-26), before 1.2: the engine's registration, what a start answers now,
+      the run folder, and trust.
 
 ## 2. The runner's hosted mode (security review before merge)
+
+**The first part, in this order: 2.4, then 2.1 and 2.2, then 2.3 and 2.8, then 2.6, 2.7 and 2.5.** It can go in switched
+off, and with it F5 runs a program in its own process, without debugging. Every one of these is a Claude session's, since
+they make the security boundary.
 
 - [ ] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads and writes DAP on two pipes named by `--channel`, never its
       standard streams. Before any program code runs, it checks both are pipes, clears their inheritance, points its
@@ -17,9 +23,11 @@
 - [ ] 2.2 `HexIDE.Dap` gains the adapter side of its framing and connection, tested against its client side.
 - [ ] 2.3 The IDE starts a runner per bitness, keeps it warm, sends a `hexide/` run request carrying the in-memory project
       written to a run folder, the region and the start options, and ends a silent runner by the process ID it started.
-      Behind a setting, off by default.
-- [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`; the `run-engine` delta's scenarios as
-      tests.
+      Behind a setting, off by default. The starter is a service in `RunEngineServices`, and the Basic provider's one engine
+      uses it (decision 9). A run that needs the debugger stays in the IDE's process until section 3, and says so.
+- [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`, and takes `RunPreparation`'s overload
+      with it; the `run-engine` delta's scenarios as tests. `StartFailed` and `run_project` await the start. In a pull
+      request of its own, before 2.1, with the in-process engine behind it.
 - [ ] 2.5 A crash, a hang and a killed IDE, each as a test with the runner in a separate process.
 - [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a schema check on every message, reverse
       requests refused, and a test for each runner-to-IDE message in decision 4's table.
@@ -27,8 +35,17 @@
       lists its handles, and one that a `Shell`ed child holds no handle to the channel. Linux and macOS: check once that a
       runner holds no descriptor but its channel's two and its standard streams.
 
+- [ ] 2.8 The run folder's rules (decision 4): its owner's alone, deleted at the run's end by every route and after a
+      failed start, one left by a killed IDE deleted at the next start, and its path never on a command line. A run copy is
+      written without a save's refusals (decision 6), with a test for a form HexIDE can't write back faithfully and one for
+      text outside the code page.
+- [ ] 2.9 Trust before the runner (decision 4): a No starts no process and writes no folder; a project file with lines HexIDE
+      doesn't know makes the runner do nothing with them; `--channel` with a project on the command line is refused.
+- [ ] 2.10 A runner is retired after a run the IDE had to ask about, and when another project runs next (decision 3).
+
 ## 3. Debugging over DAP
 
+- [ ] 3.0 The setting's note about breakpoints (2.3) goes once this section is done.
 - [ ] 3.1 The runner answers DAP from the interpreter's `DebugController`, for every row of decision 5's table.
 - [ ] 3.2 The IDE's `IDebugController` over a DAP session; the debug views and the automation debug tools on it.
 - [ ] 3.3 `hexide/runToLine`, `hexide/setWatchBreaks` and `hexide/errorAnswer`, each specified and tested.
@@ -36,12 +53,13 @@
 
 ## 4. Windows, dialogs and automation
 
-- [ ] 4.1 CommonDialog's print, color and font dialogs in the runtime, for the runner and made programs alike (#4148).
+- [ ] 4.1 CommonDialog's print, color and font dialogs in the runtime, for the runner and made programs alike (#4148). The
+      document a program prints is reported by name and checked by the IDE (decision 6).
 - [ ] 4.2 Program windows reactivated by the runner on Continue; the reset prompt disables the runner's windows through a
       `hexide/` request.
 - [ ] 4.3 `IProgramAutomation` in Core, with no HTTP or Avalonia types, handed over only in the automation grant's context;
-      `SetLockKey` moved onto it (#7001); a test that no add-in can obtain it. `IRunningProgram` stays for observing, on
-      runner identifiers (security review before merge).
+      `SetLockKey` moved onto it (done with #7001, 2026-12-21); a test that no add-in can obtain it. `IRunningProgram`
+      stays for observing, on runner identifiers (security review before merge).
 - [ ] 4.6 The driver code (`IDE/HexIDE/Automation/`) moves to a library with no IDE dependency, which the runner loads.
 - [ ] 4.4 Snapshots in the runner, checked at 150% scaling; input through the runner's Avalonia input; held drags and
       lock-key overrides released on Stop and withdrawal.
@@ -54,9 +72,10 @@
 
 ## 5. Native calls (security review before merge)
 
-- [ ] 5.1 #6383's design, as a linked OpenSpec change with hWnd in the same pass, reviewed for security.
-- [ ] 5.2 `Declare` calls in the runner (#6383), `QueryPerformanceCounter` first: ByVal and ByRef, String's ANSI conversion,
-      Currency, UDTs, `Alias`, `Lib` resolution, and errors 48, 49 and 453, each measured on VB6 first.
+- [ ] 5.1 #6383's design, as a linked OpenSpec change with hWnd in the same pass, reviewed for security. It's written:
+      `2026-12-14-native-declare-calls`, whose own tasks have the marshalling. Its pilot needs a 32-bit `HexIDE.Standalone`
+      only, not section 2.
+- [ ] 5.2 That change's native calls switched on in the runner, once section 2 is in.
 - [ ] 5.3 A form's `hWnd` from its window handle; a control's stays #1081's decision.
 
 ## 6. Packaging and Make EXE

@@ -2,7 +2,8 @@
 
 ## Context
 
-Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
+Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `295762776` on 2026-12-26. A paragraph marked
+**(12-26)** is what that second reading changed. Line numbers are the first reading's, and names are given beside them.
 
 **How a program runs today.**
 - F5 reaches `ProjectRunnerService`, which claims the run and sets the debugger up. A run engine then builds the program
@@ -12,6 +13,16 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 - The Basic provider's engine is the interpreter. The program's forms are Avalonia windows of the IDE's own application,
   and its debugger is the interpreter's `DebugController`, reached through Core's `IDebugController`.
   - The `run-engine` spec says that contract models the Debug Adapter Protocol's concepts, without its wire format.
+- **(12-26) The engine is registered through the host.** The Basic provider hands it over with `RegisterRunEngine`
+  (`IDE/HexIDE.Runtime/BasicProvider.cs`), and `RunEngineForwarder` passes each call on. Only an owner with a grant may
+  register one, and one engine serves every project: while one registration holds, another is refused. The engine is
+  given `RunEngineServices`: the IDE's side of a program's forms and dialogs, and two settings to read.
+- **(12-26) A start does more than it did:**
+  - `RunPreparation` asks for Start With Full Compile (#7311);
+  - `RunStart.DeferredUntilFirstCall` names the procedures that don't compile and wait for their first call (#7297);
+  - the engine may refuse a breakpoint on a line (`RefusesBreakpoint`).
+- **(12-26) The IDE asks about code from outside the computer before it claims a run** (`ProjectRunnerService.RunProject`,
+  its call to `AskFirst`), so before `RefusesToStart` or `Prepare` reaches any engine.
 - **An add-in's launch** is the other way a project runs: an External Debug Session over DAP.
   - It goes through `HexIDE.Dap`, whose `DapProcess` starts an adapter with its standard input and output redirected
     (`IDE/HexIDE.Dap/DapProcess.cs:27`, `:48-50`), and through `ExternalDebugService`
@@ -21,8 +32,10 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 - **`HexIDE.Standalone` runs a program with no IDE.** Make EXE copies it in under the program's name.
   - Its CommonDialog refuses the print, color and font dialogs "outside the IDE"
     (`IDE/HexIDE.Runtime/StandaloneStandardLib.cs:122`, `:127`, `:133`, #4148).
-- **There is no live Edit-and-Continue.** An edit while running asks VB6's reset question
+- **The interpreter has no live Edit-and-Continue.** An edit while running asks VB6's reset question
   (`docs/debugger-vb6-divergences.md`, D1 and D2).
+  - **(12-26)** An engine that can patch a running program may say so (#7478): `IDebugController` has `ResumeRefused` and
+    `EditsApplied` for it, and a stop says whether it takes edits.
 
 **Measured for this change** (2026-12-14, Windows, 150% scaling; `measurement/README.md` has the method and scripts):
 - **The runner builds and draws at x86.** `HexIDE.Standalone` published for win-x86, as the release publishes win-x64, is
@@ -108,6 +121,13 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
   - A program in an endless loop is broken into, as today, by the runner's own statement gate.
 - **The IDE closing:** the runner exits when its end of the channel closes, so it can't outlive the IDE. That's also how
   a killed IDE is handled.
+- **(12-26, proposed for the security review) A runner is retired as well at the end of a run whose code the IDE had to ask
+  about,** and when the next run is another project's.
+  - Fresh program state isn't a fresh process: a class library's statics, a timer thread or a hook from one program would
+    still be there for the next. Code from outside the computer mustn't be able to wait in a warm runner for the user's
+    own project.
+  - The usual loop, edit and F5 on one project, keeps its warm runner, which is what `q-6805-warm` was about. A change of
+    project costs one start.
 - **Rejected:**
   - a fresh runner per F5, which costs the start-up above on every run;
   - a runner started when a project opens. That could be a setting later.
@@ -166,12 +186,35 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 | DAP responses: `stackTrace`, `scopes`, `variables`, `evaluate` and the rest | shows them in the debug views, as plain text |
 | DAP events: `initialized`, `stopped`, `continued`, `output`, `exited`, `terminated` | updates the run's state and the debug views. A `stopped` for an error shows the IDE's own error dialog, with the runner's text as plain text |
 | DAP reverse requests: `runInTerminal`, `startDebugging` | refused with an error; the IDE starts nothing for a runner |
+| **(12-26)** the reply to a start: refused, failed or running, with the procedures left for their first call | shown as today's `RunFailure` and `DeferredProcedure`, as plain text. A module and line only select a line in the IDE's own editor, and only in the project that was sent |
+| **(12-26)** `hexide/documentPrinted`: a document a program printed (#7107) | the IDE gave the folder in the run request. It takes a file name, never a path, looks for it in that folder only, and then checks it as it does today before it offers to show it |
 | `hexide/shellLaunched`: a process id and its start time | recorded in Core's `ShellLaunches` once the process exists, started after the run began, and has the runner as its parent: the parent process id from the process's basic information or a Toolhelp snapshot on Windows, and its ppid on Linux and macOS. Otherwise a runner could claim any process the user started, and `get_process_windows`, and anything that captures by window handle, would treat its windows as the program's. So `get_process_windows` can list its windows. The IDE launches nothing |
 | replies to forwarded automation calls | returned to the automation client as data |
 | replies to the IDE's own `hexide/` requests | the run's start, the reset prompt's disabling, and a release on Stop: each changes only that run's state |
 
   No runner message reaches anything privileged on the IDE's side: code trust or any other consent, settings, project or
   recovery files, add-ins, the automation grant, or the IDE's own windows.
+- **(12-26) Trust is asked by the IDE, before a runner sees anything.** This holds today and must stay so:
+  - `RunProject` asks before the run is claimed, so a No starts no process and writes no run folder. A runner is never
+    started ahead of the question either, warm or not.
+  - The question names what runs. `AskFirst` is told that HexIDE runs what it loaded and never reads the project's file
+    (`hexIdeRuns`, #7964). A runner does read a project file, but the one the IDE wrote from what it loaded. So the claim
+    holds as long as the runner acts on nothing in it that the IDE's own load doesn't act on. A test runs a project whose
+    file keeps lines HexIDE doesn't know, and finds that the runner does nothing with them.
+  - Hosted mode asks nothing itself. A direct run of a project's sources keeps its own refusal of downloaded files
+    (#7015), and `--channel` can't be combined with a project on the command line.
+- **(12-26) The run folder** (decision 6 sends the project through it):
+  - **Who can read it:** it's made with `Directory.CreateTempSubdirectory`, as a made program unpacks itself today
+    (`HexIDE.Standalone`'s `Load`). On Linux and macOS .NET makes it for its owner alone, by its documentation. On Windows
+    it takes the rights of the user's own temporary folder (reasoned, not checked). Both get a test.
+  - **Where its name goes:** in the run request, on the channel. Not on the command line, and not in a log that's sent
+    anywhere.
+  - **When it goes:** the IDE made it and the IDE deletes it, at the run's end by whatever route, and when a start fails. A
+    killed IDE leaves one behind, so each holds a file the IDE keeps open, and the next start deletes those whose file
+    nobody holds.
+  - **What the runner may do with it:** read it once, as the run starts. Its answers never name it, and `App.Path` is the
+    project's own folder.
+  - **Never beside the project:** a synchronised or shared folder would carry an unsaved project away.
 - **The program's Shell launches are the runner's own.** The program starts them from its runner process, as a made program
   does, so the IDE holds no launch path a runner message can drive: a program can already start anything through
   `Declare`. Stop ends the run and leaves the processes the program started running, as VB6's End leaves them (reasoned,
@@ -203,6 +246,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise.
 | Break When Value Changes, and When Value Is True | `IDebugController.SetWatchBreaks` (`IDE/HexIDE.Core/Debugging/IDebugController.cs:58`) | a `hexide/setWatchBreaks` request with the same list | DAP's data breakpoints watch a variable's storage, not an expression, and DAP has no expression-true break (reasoned from the specification, not tried) |
 | An unhandled error: Debug or End | the halt is awaited inside the faulting statement | `stopped`, reason `exception`; the IDE's dialog answers with `hexide/errorAnswer` | the runner's walk waits on the answer |
 | `Debug.Print` | a static event | `output` events | none |
+| **(12-26)** A breakpoint's condition | `SetBreakpointConditions` | `setBreakpoints` with `condition` | none |
+| **(12-26)** Locals and the call stack, read as the program stops | `GetLocals()` and `GetCallStack()`, which answer at once | `scopes`, `variables` and `stackTrace`, which take a round trip | the contract's two reads are synchronous. The IDE's controller asks the runner as `stopped` arrives, and raises `Stopped` once the answers are there; deeper rows are fetched as they're opened |
+| **(12-26)** An engine that patches a running program (#7478) | `ResumeRefused`, `EditsApplied` | not used: the runner's engine is the interpreter, which takes no edits | none |
 | Reset prompt for an edit (D2) | the IDE asks, then ends and restarts | the same, then `terminate` and a new run | the external path's missing Restart (`:669`) |
 
 ### 6. Windows, dialogs and what else crosses (Proposed)
@@ -218,7 +264,10 @@ made EXE can't differ. The IDE keeps what the IDE shows.
 | CommonDialog: print, color, font | runner | built once in the runtime for both: they're refused outside the IDE today (#4148) |
 | The reset prompt for an edit (D2) | IDE | owned by the code window, as now. The runner is paused in break mode when it's asked. #1366 disables every window for the prompt; across processes, the runner's windows are disabled through a `hexide/` request |
 | Pause, then Continue bringing the program's windows back | runner | on `continue`, the runner reactivates its own windows |
-| The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers. The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch |
+| The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers (decision 4 has the folder's rules). The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch |
+| **(12-26)** What a save would refuse | IDE → runner | A run copy isn't a save. Save As and Make EXE refuse a form HexIDE can't write back faithfully, and text the file's code page can't hold. Neither is asked at a start today, so F5 runs both (read in `RunProject` and `InterpreterRunEngine`, not run). So the run copy is written without those two refusals, and the runner is told each file's encoding |
+| **(12-26)** Printed documents (#7107) | runner → IDE | The run request carries the folder the user's settings give. The runner writes the document there and reports its name; the IDE checks it as today |
+| **(12-26)** The IDE's own Font, Color, Print and file dialogs, which a program shows under F5 (`IProgramHost`) | runner | They become the runtime's (#4148), so a program has the same ones when it's made |
 | The user's regional settings (`UserRegion`) | IDE → runner | sent in the launch; the runner records it as the IDE does now |
 | "Program to start when debugging a library" (#6812) | IDE → runner | a member of the run request (decision 9) |
 | Shell launches (`ShellLaunches`) | runner → IDE | the runner launches them itself; a `hexide/shellLaunched` event reports each, and the IDE records it in Core after checking it (decision 4), so `get_process_windows` is unchanged |
@@ -275,8 +324,9 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
   - **A `Declare` in code from outside the computer is native code under `untrusted-code`'s question.** That question is
     asked before any of the project's code runs, so it already covers the call. The marshalling's design gets a security
     review before a lane builds it.
-  - #6383's marshalling is designed in its own change, linked from this one, once this design is reviewed. hWnd goes in
-    the same pass.
+  - **(12-26)** #6383's marshalling has its own change, `2026-12-14-native-declare-calls`, with hWnd in the same pass. Its
+    decision 1 lets a 32-bit `HexIDE.Standalone` make native calls too, so a program started outside the IDE can have them
+    before F5's runner exists. It has its own security review.
 - **A form's `hWnd`** can be its real window handle: each of the runner's top-level windows has one, and in a 32-bit
   runner it fits a `Long`, as VB6's did.
 - **A control's `hWnd`** stays #1081's decision: Avalonia draws controls without native child windows, so there's no
@@ -287,11 +337,25 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
 ### 9. The engine seam (Proposed; the `run-engine` delta)
 
 `IRunEngine` stays the call #6812 routes to, with one change.
+- **(12-26) Where the runner's engine sits.** One engine is registered at a time, so the runner can't be a second one
+  beside the interpreter's. The Basic provider goes on registering one, which starts each run in a runner or in the IDE's
+  process, as the setting says, and always previews forms in the IDE's (`IDesignerRunEngine`).
+  - **The provider doesn't start the process.** What starts a runner, holds its channel and checks its messages is the
+    IDE's own code, handed to the engine in `RunEngineServices` as one more service. Only the owner of the grant is given
+    those services, so no other add-in can start a runner or reach its channel.
+  - `RunEngineForwarder` and `RegisterRunEngine` are unchanged.
+  - **Rejected:** a registration per process kind, since a second one would have to be allowed first, and nothing else
+    needs that.
 - **The change:** `Prepare(ProjectDefinition)` becomes `Task<RunStart> PrepareAsync(RunRequest request, CancellationToken)`.
   - Today the start is synchronous on the UI thread and hands back a live program. A runner's start is a process launch
     and a message.
   - `RunRequest` carries the project, the start options, the user's region, and #6812's "program to start when debugging
-    a library".
+    a library". **(12-26)** The start options include `RunPreparation`'s full compile, whose overload goes.
+  - **(12-26)** `RunStart` keeps `DeferredUntilFirstCall`.
+  - **(12-26) A failed start is reported later than it is today.** `ProjectRunnerService` raises `StartFailed` before the
+    start call returns, and says so in its contract; `run_project` relies on that to answer. With a start that takes time,
+    whoever starts a run awaits it. That's the change with the most callers, so it goes in first and alone, with the
+    in-process engine behind it.
 - **`IEngineRun` and `RunFailure` stay.** `IEngineRun`'s two members, `RunToEndAsync` and `End`, already suit a run in
   another process, and `RunFailure` is a record (`IRunEngine.cs:82`). `RunStart` (`:92`) keeps carrying one or the other.
 - **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` stays the observing
@@ -342,7 +406,10 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
 ## Migration
 
 Slices, in order, each leaving `main` releasable; `tasks.md` lists them.
-1. The runner's hosted mode: run a project over the channel, with no debugger, behind a setting off by default.
+0. **(12-26)** The asynchronous start (decision 9), with the in-process engine behind it. Nothing changes for the user.
+1. The runner's hosted mode and its start by the IDE: F5 runs a project in its own process, shows its `Debug.Print` and
+   its errors, and End works. Behind a setting off by default. With no debugger yet, a run with a breakpoint set, a
+   step-in start or a watch that breaks runs in the IDE's process as today, and the Immediate window says why.
 2. DAP in the runner and `IDebugController` over DAP in the IDE, for the runner first.
 3. Dialogs and windows moved to the runner, and the forwarding of the automation tools.
 4. `Declare` calls in the runner (#6383).
@@ -351,6 +418,10 @@ Slices, in order, each leaving `main` releasable; `tasks.md` lists them.
 
 ## Open questions
 
+- **(12-26)** Whether a run copy can be read back as the same program. Today F5 runs the model in memory, and a made
+  program runs what was written and read again. Before the setting's default turns on, the programs of the test suites run
+  both ways and their output is compared.
+- **(12-26)** The start-up costs above were measured on v0.10.0. They're measured again before slice 1 is judged.
 - Large-address-aware: does .NET's runtime use the space above 2 GiB under WoW64 with the flag set? To be measured in
   slice 5.
 - How VB6's IDE behaved while a running program showed a modal form (decision 6). To be measured on the oracle, for the

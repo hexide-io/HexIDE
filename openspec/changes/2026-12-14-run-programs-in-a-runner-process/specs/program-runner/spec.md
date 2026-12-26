@@ -79,6 +79,33 @@ point its standard streams where nothing reaches the channel.
 - **WHEN** a program running in a runner starts another program with `Shell`
 - **THEN** the child holds no handle to either of the channel's pipes
 
+### Requirement: Code from outside the computer SHALL be asked about before a runner sees it
+The IDE SHALL ask `untrusted-code`'s question before it starts a runner for a project, writes that project's run folder or
+sends it to a runner that's already there. After a run whose code it asked about, and when another project runs next, it
+SHALL retire the runner.
+
+#### Scenario: The user answers No
+- **WHEN** a downloaded project is started and the user answers No
+- **THEN** no runner is started for it, and nothing of it is written
+
+#### Scenario: The next project
+- **WHEN** a downloaded project has run, and the user then runs a project of their own
+- **THEN** their project runs in a new runner
+
+### Requirement: The run folder SHALL be the user's alone and SHALL go with the run
+The folder that carries the project to a runner SHALL be readable by the user alone, SHALL lie in the user's temporary
+folder and never beside the project, and SHALL be deleted when the run ends, by whatever route, or doesn't start. One left
+by an IDE that was killed SHALL be deleted at a later start. A project SHALL run in a runner when it runs in the IDE's
+process, though it couldn't be saved.
+
+#### Scenario: The IDE was killed
+- **WHEN** the IDE is killed during a run, and started again later
+- **THEN** the folder of that run is gone after the next run starts
+
+#### Scenario: A form that can't be saved
+- **WHEN** a project has a form that Save As refuses, because HexIDE can't write it back faithfully
+- **THEN** F5 runs it, in a runner as in the IDE's process
+
 ### Requirement: A runner SHALL NOT show a security prompt
 Every consent and trust prompt SHALL be shown by the IDE's process. A runner SHALL NOT show one, and the IDE SHALL NOT
 treat any runner window as one of its security prompts, whatever its title or type.

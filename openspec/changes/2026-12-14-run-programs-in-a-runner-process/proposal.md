@@ -38,7 +38,10 @@ Everything below is **Proposed** for review. This change records a design and im
 - **The automation tools forward** to the runner over the same channel, only through the automation grant.
 - **`Declare` calls are built in the runner,** never in the IDE's process (#6383), as the first payoff.
 - **The run-engine seam changes once:** `IRunEngine.Prepare` becomes an asynchronous start that takes a run request. That
-  includes #6812's "program to start when debugging a library".
+  includes #6812's "program to start when debugging a library". The Basic provider still registers one engine, and the
+  part that starts a runner and guards its channel is the IDE's own.
+- **It begins with F5 in a process of its own and no debugger,** switched off by default. Debugging, the automation tools
+  and native calls follow in that order of sections.
 
 ## Capabilities
 
