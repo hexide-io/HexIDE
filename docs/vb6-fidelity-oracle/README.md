@@ -1268,6 +1268,7 @@ added afterwards.
 - [Len of a member named in full, on a form, a control, App, Err and Screen (2026-12-23, `/make`, native and p-code, SP6)](len-of-declared-scalars-and-numeric-expressions.md#len-of-a-member-of-a-with-target-2026-12-22-7583-make-native-and-p-code-sp6)
 - [Len of a member of a With target (2026-12-22, #7583, `/make`, native and p-code, SP6)](len-of-declared-scalars-and-numeric-expressions.md#len-of-a-member-of-a-with-target-2026-12-22-7583-make-native-and-p-code-sp6)
 - [A For loop with a fraction (2026-10-24, #983)](a-for-loop-with-a-fraction.md#a-for-loop-with-a-fraction-2026-10-24-983)
+- [A Variant For counter that is its own limit or step (2026-12-24, #8420)](a-variant-for-counter-that-is-its-own-limit.md)
 - [In-box controls: the ProgressBar (2026-10-25, #1082)](in-box-controls-the-progressbar.md#in-box-controls-the-progressbar-2026-10-25-1082)
 - [How VB6's save writes a fractional or large Max (2026-11-28, #5838, IDE, SP6)](in-box-controls-the-progressbar.md#how-vb6s-save-writes-a-fractional-or-large-max-2026-11-28-5838-ide-sp6)
 - [Min is written by the same rule (2026-11-29, #5838, IDE, SP6)](in-box-controls-the-progressbar.md#min-is-written-by-the-same-rule-2026-11-29-5838-ide-sp6)

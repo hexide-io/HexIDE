@@ -1396,6 +1396,17 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 - **THEN** Next reads the variable back and adds the step, giving passes 1, 3, 5, 7, 9 and leaving 11
 - **AND** resetting the counter to 0 at 3 in `For i = 1 To 3` repeats 1, 2, 3 until execution exits
 
+#### Scenario: A Variant For counter is its own limit or step
+- **WHEN** a Variant counter is also the loop's limit or step, in brackets or not, or is reached as one by another ByRef name (#8420)
+- **THEN** the loop's type is settled first, the start is stored next, and the limit and the step are read as numbers last, so `For v = 1 To v` runs once
+- **AND** `For v = 1 To v + 0` uses the value from before the loop, as does a counter of any other type
+
+#### Scenario: A For header raises under On Error Resume Next
+- **WHEN** a header's start, limit or step raises, and the program carries on into the loop (#8420)
+- **THEN** neither the limit nor the step is kept from that run, and Next uses those of the last header that worked, or 0
+- **AND** a Variant counter without such a header raises 92 at Next, and holds the start if only text in the limit or the step raised
+- **AND** Null in a header raises 94
+
 #### Scenario: A For body leaves a Variant counter holding something else
 - **WHEN** the body leaves a Variant counter holding a String, a Boolean, Empty, a Date or a Decimal (#7845)
 - **THEN** Next adds the step to the Double the String spells, to -1 or 0 for the Boolean, to 0 for Empty, and to the Date or Decimal
