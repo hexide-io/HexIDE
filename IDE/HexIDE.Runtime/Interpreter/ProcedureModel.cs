@@ -211,4 +211,19 @@ public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarge
     Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
 {
     internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
+
+    /// <summary>For an argument of <c>RaiseEvent</c> that isn't a variable, what the event's handlers share.</summary>
+    internal SharedArgument? Shared { get; init; }
+}
+
+/// <summary>
+/// The slot the handlers of one event share for an argument that isn't a variable, <c>RaiseEvent Tick(False)</c>. The first to take it
+/// ByRef makes it, in the parameter's type, and the ones after it find what that one left there (measured, #8018).
+/// </summary>
+internal sealed class SharedArgument
+{
+    internal int? Slot { get; set; }
+
+    /// <summary>Whether the slot holds what it is given, as a parameter's own does, so it's let go of once the event is over.</summary>
+    internal bool Owned { get; set; }
 }

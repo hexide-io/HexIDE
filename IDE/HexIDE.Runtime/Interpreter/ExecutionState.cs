@@ -100,6 +100,8 @@ public class ExecutionState
     public Vb6Value.ValueType? DeclaredTypeOf(int location) =>
         declaredTypes.TryGetValue(location, out var t) ? t : null;
 
+    internal void DeclareClass(int location, string declaredClass) => declaredClasses[location] = declaredClass;
+
     /// <summary>The declared class/interface name of a slot, or null when the slot isn't class-typed.</summary>
     public string? DeclaredClassOf(int location) =>
         DeclaredViewOf(location) is { } name && name is not ("Object" or "Control") ? name : null;

@@ -80,7 +80,7 @@ public sealed class VbObject
             return null;
         List<(EventSink, ProcedureInfo)>? found = null;
         for (var i = sinks.Count - 1; i >= 0; i--)
-            if (sinks[i].Listener.Value is VbObject { Terminated: false } listener
+            if (sinks[i].Listener.Value is VbObject { CanHear: true } listener
                 && listener.ClassDef.PrePass.FormWithEventsNames.Contains(sinks[i].VarName)
                 && listener.ClassDef.PrePass.Procedures.TryGetValue($"{sinks[i].VarName}_{name[prefix.Length..]}", out var handler))
                 (found ??= []).Add((sinks[i], handler));
@@ -91,6 +91,25 @@ public sealed class VbObject
     internal bool HandlesEvent(string name) => FindEventHandler(name) is not null || FormListeners(name) is not null;
 
     internal bool IsAttached(EventSink sink) => sinks?.Contains(sink) == true;
+
+    /// <summary>
+    /// The connection made next after the one numbered <paramref name="after"/>, or null. An event goes round by this rather than by a
+    /// list taken as it starts: one connected during the event hears it, and one let go of by then doesn't (measured, #8018).
+    /// </summary>
+    internal EventSink? NextSink(int after)
+    {
+        // They stay in the order they were made, so the numbers only go up.
+        var (low, high) = (0, sinks?.Count ?? 0);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (sinks![middle].Attachment > after)
+                high = middle;
+            else
+                low = middle + 1;
+        }
+        return low < (sinks?.Count ?? 0) ? sinks![low] : null;
+    }
 
     /// <summary>
     /// Whether a form instance has begun to load: set as <c>Form_Load</c> is raised. Before it, as during
@@ -150,13 +169,22 @@ public sealed class VbObject
     /// transient <c>Me</c> bind can't re-enter termination and the object is never terminated twice.</summary>
     public bool Terminated;
 
+    /// <summary>Set while its <c>Class_Terminate</c>, or a form's <c>Form_Terminate</c>, runs.</summary>
+    internal bool Terminating { get; set; }
+
+    /// <summary>
+    /// Whether its handlers run. They do until its Terminate has returned: it lets go of what it listens to only then, so it hears an
+    /// event raised from there (measured, #8018).
+    /// </summary>
+    internal bool CanHear => !Terminated || Terminating;
+
     // Event connections currently bound to THIS object as their source (Phase 5), in attach order — VB6 events
     // are multicast (a per-source observer list). Lazily allocated (most objects are never event sources).
     private List<EventSink>? sinks;
     private int attachments;
 
-    /// <summary>The sinks bound to this source, in attach order (empty if none). Callers that dispatch must
-    /// snapshot (copy) first — a handler may attach/detach mid-dispatch.</summary>
+    /// <summary>The sinks bound to this source, in attach order (empty if none). A handler may attach or detach during an event, so
+    /// <c>RaiseEvent</c> goes round them with <see cref="NextSink"/>, and a form's own events with <see cref="FormListeners"/>.</summary>
     public IReadOnlyList<EventSink> Sinks => sinks ?? (IReadOnlyList<EventSink>)Array.Empty<EventSink>();
 
     /// <summary>Register a listener's <c>WithEvents</c> connection to this source (append = attach order).</summary>

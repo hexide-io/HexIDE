@@ -3733,6 +3733,28 @@ form instance using the form lifecycle measured for #822. The caption round trip
 - **THEN** the selected element's `Form_Load` runs once before the statement returns
 - **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
 
+### Requirement: An object's events SHALL reach every WithEvents variable that holds it
+A `WithEvents` variable SHALL hear the object it holds, whether its own class or form set it or something outside did: through a typed
+reference, late-bound, or with `CallByName`. What isn't of the declared class, form or control SHALL raise 13 and leave the variable and its
+connection as they were. A procedure given the variable ByRef SHALL get a copy. Listeners SHALL run in the order they connected. The list SHALL be read as the event goes round: one that connects
+during the event SHALL hear it, and one that has let go SHALL NOT. A listener SHALL hear what it raises from its own `Class_Terminate` or
+`Form_Terminate`. A ByRef argument of `RaiseEvent` SHALL be one variable of the event's type that all the listeners share, whatever was
+written there, and an object passed ByRef SHALL last until the handler it was passed to returns.
+
+Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/custom-events--event--raiseevent--withevents.md`, #8018).
+
+#### Scenario: Connected from outside the class
+- **WHEN** a class declares `Public WithEvents A As Source` and a form runs `Set L.A = s`
+- **THEN** `s`'s events SHALL run the class's `A_` handlers until `L.A` is set to something else
+
+#### Scenario: Cancel written as a literal
+- **WHEN** `RaiseEvent Tick(False)` reaches two listeners and the first sets `Cancel` to True
+- **THEN** the second SHALL find `Cancel` True
+
+#### Scenario: Connecting during the event
+- **WHEN** the first listener's handler connects a third
+- **THEN** the third SHALL hear that event, after the second
+
 ### Requirement: A form's events SHALL reach what listens to it
 A `WithEvents` variable declared `As Form` or `As MDIForm`, in a class or a form, SHALL hear the events of the form it holds: the form's own handler
 runs first, then each listener's, the one set last first, with the same ByRef arguments. The listeners SHALL be listed as the event starts, and

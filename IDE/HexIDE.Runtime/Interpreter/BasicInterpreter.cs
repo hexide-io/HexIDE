@@ -1224,12 +1224,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var previous = terminatingInstance.Value;
             var scope = new TerminatingInstance(o, previous);
             terminatingInstance.Value = scope;
+            o.Terminating = true;
             try
             {
                 await RunProcedure(o.ClassDef, term, [], o.InstanceEnv, Vb6Value.NewObject(o));
             }
             finally
             {
+                o.Terminating = false;
                 scope.Active = false;
                 terminatingInstance.Value = previous;
             }
@@ -2480,7 +2482,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             foreach (var (sink, handler) in listeners)
                 // One that has let go by its turn hears nothing, even if it has started listening again (measured).
-                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { Terminated: false } listener)
+                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { CanHear: true } listener)
                     await RunProcedure(listener.ClassDef, handler, callArgs, listener.InstanceEnv, sink.Listener, isEntry: true);
         }
         finally
@@ -3266,7 +3268,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     };
 
     // The project's class or form that a type's name stands for, with or without the project's own before it.
-    private string? ProjectClass(string name)
+    internal string? ProjectClass(string name)
     {
         var dot = name.IndexOf('.');
         var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
@@ -3344,6 +3346,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (i < args.Count && !args[i].Value.IsMissing)
             {
                 var arg = args[i];
+                if (p.ByRef && arg.Shared?.Slot is { } sharedSlot)
+                    arg = arg with { Value = ExecutionContext.State[sharedSlot], Location = sharedSlot };
                 IByRefTarget? fixedTarget = arg.Location is { } fixedSlot
                     && ExecutionContext.State.FixedStringWidthOf(fixedSlot) is not null
                     ? new SlotRef(ExecutionContext.State, fixedSlot) : arg.Ref;
@@ -3464,7 +3468,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // procedure sets the parameter to, wherever it can hold an object and whatever it held first (measured, #8106).
                     if (stored.Value is not (VBArray or VbUdt))
                         AddRef(stored);
-                    if (DeclaredSlotType(p) is null && callee.TryGetVariableLocation(p.Name, out var ploc))
+                    var owned = DeclaredSlotType(p) is null;
+                    callee.TryGetVariableLocation(p.Name, out var ploc);
+                    // An event's handlers share it, so it outlives this one (#8018).
+                    if (p.ByRef && arg.Shared is { Slot: null } forAll)
+                    {
+                        callee.AllocatedSlots?.Remove(ploc);
+                        (forAll.Slot, forAll.Owned) = (ploc, owned);
+                    }
+                    else if (owned)
                         ownedSlots.Add(ploc);
                 }
             }

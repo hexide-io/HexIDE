@@ -182,7 +182,9 @@ public partial class BasicInterpreter
             && args[0].Value.Value is null or VbObject { ClassDef.Kind: InterpreterModuleKind.Form })
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (kind == 1) throw CallByNameMissingMember();
-        if (ExecutionContext.DeclarationOf(obj.InstanceEnv, name) is not { } slot || slot is { Scalar: null, Class: null, IsVariant: false })
+        // Whatever it's declared as, a WithEvents variable holds an object, so a Set of one is an object's (measured, #8018).
+        if (ExecutionContext.DeclarationOf(obj.InstanceEnv, name) is not { } slot || slot is { Scalar: null, Class: null, IsVariant: false }
+            && !(kind == 8 && obj.ClassDef.PrePass.WithEventsNames.Contains(name)))
             throw new NotImplementedException("CallByName on this public variable is not implemented (#7723)");
         var typedObject = slot.Class is not null && !slot.IsVariant;
         if (kind is 2 or 3)
@@ -194,8 +196,6 @@ public partial class BasicInterpreter
         {
             if (slot.Scalar is not null) throw new VBRunTimeException(VBStandardError.ObjectNotACollection);
             if (!IsCallByNameObject(value)) throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            if (obj.ClassDef.PrePass.WithEventsNames.Contains(name) && value.Value is Control)
-                throw new NotImplementedException("CallByName assignment to a WithEvents field is not implemented (#7723)");
         }
         else
         {
@@ -211,10 +211,7 @@ public partial class BasicInterpreter
             value = ObjectAsValue.Scalar(await ResolveDefaultMember(value, callerFrames: callerFrames), null);
         }
 
-        var stored = CopyForStore(value);
-        ExecutionContext.TryUpdateVariable(obj.InstanceEnv, name, stored);
-        AddRef(stored);
-        await ReleaseRef(old);
+        await StoreField(obj, name, old, CopyForStore(value));
         return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
     }
 

@@ -42,7 +42,8 @@ public class FormListenerTests
     ];
 
     private static readonly string Spy = "Public Who As String\nPrivate WithEvents frm As Form\nPublic Sub Hear(ByVal f As Object)\nSet frm = f\nEnd Sub\n"
-        + "Private Sub Class_Terminate()\nL Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events);
+        + "Private Sub Class_Terminate()\nL Who & \" ends\"\nAct Who & \" ends\"\nEnd Sub\n" + Handlers("frm", "Who", Events)
+        + "Public WithEvents Box As CommandButton, WithEvents F2 As Form\nPublic Event Ev()\nPublic Sub Fire()\nRaiseEvent Ev\nEnd Sub\n";
 
     // At the event On1 names, once, Act does what Do1 says.
     private const string Module = """
@@ -67,6 +68,7 @@ public class FormListenerTests
                 Case "end b": Set b = Nothing
                 Case "attach a again": a.Hear Nothing: a.Hear F
                 Case "error": Err.Raise 5
+                Case "resize": F.Width = F.Width + 600
             End Select
         End Sub
 
@@ -166,6 +168,110 @@ public class FormListenerTests
         printed.Should().Equal(then, next);
     }
 
+    // The rows from here to Cancel's are #8018's.
+    [AvaloniaFact]
+    public async Task A_listener_hears_what_its_own_Class_Terminate_does_to_the_form()
+    {
+        var printed = await Run($"{TwoListen}Load F: Buf = \"\": On1 = \"A ends\": Do1 = \"resize\"\nSet a = Nothing: Out\nF.Width = F.Width + 600: Out{End}");
+
+        printed.Should().Equal("A ends, F Resize, B Resize, A Resize", "F Resize, B Resize");
+    }
+
+    [AvaloniaFact]
+    public async Task A_form_hears_an_object_after_it_unloads_and_in_its_own_Form_Terminate()
+    {
+        var listener = Form("Form2", "Public WithEvents S As Spy\nPrivate Sub S_Ev()\nL \"G Ev\"\nEnd Sub\n"
+            + "Private Sub Form_Terminate()\nL \"G ends\": S.Fire: L \"G fired\"\nEnd Sub\n");
+
+        var printed = await Run("Dim g As Form2, s As Spy\nSet s = New Spy: Set g = New Form2: Load g: Set g.S = s\ns.Fire: Out\nUnload g: s.Fire: Out\n"
+            + "Set g = Nothing: Out\ns.Fire: Out", "", listener);
+
+        printed.Should().Equal("G Ev", "G Ev", "G ends, G Ev, G fired", "");
+    }
+
+    // Each holds the right thing first, which goes on being heard after the 13.
+    [AvaloniaTheory]
+    [InlineData("Form1", "Set h.V = F", "New Form2", "F.DoPing", "H Ping")]
+    [InlineData("Form1", "Set h.V = F", "New Spy", "F.DoPing", "H Ping")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "New Spy", "g.Text1.Text = \"two\"", "own two, H Change")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "New Form2", "g.Text1.Text = \"two\"", "own two, H Change")]
+    [InlineData("Form", "Set h.V = F", "New Spy", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("Form", "Set h.V = F", "g.Text1", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("Form", "Set h.V = F", "F.Font", "F.Width = F.Width + 600", "F Resize, H Resize")]
+    [InlineData("TextBox", "Set h.V = g.Text1", "F.Font", "g.Text1.Text = \"two\"", "own two, H Change")]
+    public async Task What_it_is_not_declared_as_is_refused(string type, string first, string wrong, string then, string heard)
+    {
+        var holder = Form("Form2", "Private Sub Text1_Change()\nL \"own \" & Text1.Text\nEnd Sub\n")
+            .Replace("   Begin VB.CommandButton", "   Begin VB.TextBox Text1\n      Height = 300\n      Width = 1200\n   End\n   Begin VB.CommandButton");
+        var listener = Form("Form3", $"Public WithEvents V As {type}\n" + string.Concat(new[] { "Ping", "Change", "Resize" }.Select(e => $"Private Sub V_{e}()\nL \"H {e}\"\nEnd Sub\n")));
+
+        var printed = await Run("On Error Resume Next\nDim g As Form2, h As Form3, o As Object\n"
+            + $"Set F = New Form1: Set g = New Form2: Set h = New Form3: Load F: Load g: Load h\n{first}\nSet o = {wrong}: Set h.V = o: Buf = \"\": L CStr(Err.Number): Out\n{then}: Out\n"
+            + "Set o = Nothing: Unload h: Unload g: Unload F", "Public Event Ping()\nPublic Sub DoPing()\nRaiseEvent Ping\nEnd Sub\n", holder, listener);
+
+        printed.Should().Equal("13", heard);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form", "MDIForm1", "459")]
+    [InlineData("MDIForm", "MDIForm1", "0")]
+    [InlineData("MDIForm", "New Form1", "13")]
+    [InlineData("MDIForm", "New Spy", "13")]
+    public async Task An_MDI_form_goes_only_into_one_declared_As_MDIForm(string type, string given, string error)
+    {
+        var mdi = "VERSION 5.00\nBegin VB.MDIForm MDIForm1\n   ClientHeight = 3000\n   ClientWidth = 4500\nEnd\nAttribute VB_Name = \"MDIForm1\"\n";
+        var listener = Form("Form3", $"Public WithEvents V As {type}\n");
+
+        var printed = await Run($"On Error Resume Next\nDim h As Form3, o As Object\nSet h = New Form3: Load MDIForm1\nSet o = {given}: Set h.V = o: Buf = \"\": L CStr(Err.Number): Out\n"
+            + "Set h.V = Nothing: Set o = Nothing: Unload MDIForm1", "", mdi, listener);
+
+        printed.Should().Equal(error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Set h.F2 = o")]
+    [InlineData("CallByName h, \"F2\", 8, o")]
+    public async Task A_control_given_to_a_classs_variable_As_Form_is_13(string set)
+    {
+        var printed = await Run($"On Error Resume Next\nDim h As Spy, o As Object\nLoad Form2: Set h = New Spy: Set o = Form2.Command1\n{set}: Buf = \"\": L CStr(Err.Number): Out\nUnload Form2",
+            "", Form("Form2", ""));
+
+        printed.Should().Equal("13");
+    }
+
+    [AvaloniaFact]
+    public async Task A_control_given_to_a_classs_variable_from_outside_is_refused_rather_than_unheard()
+    {
+        var run = () => Run("Load Form2: Set a = New Spy: Set a.Box = Form2.Command1", "", Form("Form2", ""));
+
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#8338*");
+    }
+
+    [AvaloniaFact]
+    public async Task A_control_given_to_a_forms_variable_from_outside_is_heard()
+    {
+        static string Box(string name, int top, string more = "") =>
+            $"   Begin VB.TextBox {name}\n      Height = 300\n{more}      Top = {top}\n      Width = 1200\n   End\n";
+        var holder = Form("Form2", "Private Sub Text1_Change()\nL \"own \" & Text1.Text\nEnd Sub\n")
+            .Replace("   Begin VB.CommandButton", Box("Text1", 400) + Box("Text2", 800) + Box("Arr", 1200, "      Index = 0\n") + "   Begin VB.CommandButton");
+        var listener = Form("Form3", "Public WithEvents txt As TextBox\nPrivate Sub txt_Change()\nL \"G \" & txt.Text\nEnd Sub\n");
+
+        var printed = await Run("""
+            On Error Resume Next
+            Dim g As Form2, h As Form3, o As Object
+            Set g = New Form2: Set h = New Form3: Load g: Load h
+            Set h.txt = g.Text1: g.Text1.Text = "one": Out
+            Set o = g.Command1: Set h.txt = o: L CStr(Err.Number): Err.Clear: g.Text1.Text = "two": Out
+            Set h.txt = g.Arr(0): L CStr(Err.Number): Err.Clear: g.Text1.Text = "three": g.Arr(0).Text = "three": Out
+            Set h.txt = g.Text2: g.Text1.Text = "four": g.Text2.Text = "four": Out
+            CallByName h, "txt", 8, g.Text1: L CStr(Err.Number): g.Text1.Text = "five": g.Text2.Text = "five": Out
+            Set h.txt = Nothing: g.Text1.Text = "six": Out
+            Unload h: Unload g
+            """, "", holder, listener);
+
+        printed.Should().Equal("own one, G one", "13, own two, G two", "459, own three, G three", "own four, G four", "0, own five, G five", "own six");
+    }
+
     [AvaloniaTheory]
     [InlineData("F QueryUnload", "F QueryUnload 0, B QueryUnload 5, A QueryUnload 5")]
     [InlineData("A QueryUnload", "F QueryUnload 0, B QueryUnload 0, A QueryUnload 0")]
@@ -213,9 +319,7 @@ public class FormListenerTests
         var printed = await Run("Dim g As Form2\nSet F = New Form1: Set g = New Form2: g.Hear F: Buf = \"\"\nLoad F: Out\nF.Width = 5000: Out\nF.DoPing: Out\nUnload F: Unload g",
             "Public Event Ping()\nPublic Sub DoPing()\nRaiseEvent Ping\nEnd Sub\n", listener);
 
-        printed[..2].Should().Equal(load, resize);
-        if (type == "Form1")
-            printed[2].Should().Be("G Ping");
+        printed[..3].Should().Equal(load, resize, type == "Form1" ? "G Ping" : "");
     }
 
     [AvaloniaFact]
