@@ -399,6 +399,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(CanRedo)));
             UndoCommand.RaiseCanExecutedChanged();
             RedoCommand.RaiseCanExecutedChanged();
+            // The toolbar's buttons and the Edit menu go through the routed commands, which these two don't reach (#8417).
+            CommandManager.InvalidateRequerySuggested();
             RefreshModified();
         };
         // Made read-only, or writable, without a reload: as when the add-in that writes it is taken out.

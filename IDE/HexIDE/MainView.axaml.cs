@@ -225,7 +225,7 @@ public partial class MainView : UserControl
 
     private void FocusDockable(IDockable dockable, bool reactivating)
     {
-        QueueDockableFocus(dockable is CodeEditorViewModel or ImmediateToolViewModel or ProjectToolViewModel
+        QueueDockableFocus(dockable is CodeEditorViewModel or FormEditViewModel or ImmediateToolViewModel or ProjectToolViewModel
             or PropertiesToolViewModel or ObjectBrowserToolViewModel
             || reactivating && dockable is LanguageServersToolViewModel or DiagnosticsToolViewModel or ProtocolInspectorToolViewModel
             ? dockable : null);
@@ -297,7 +297,7 @@ public partial class MainView : UserControl
         Control? input = view switch
         {
             CodeEditorView code => code.ActiveTextArea,
-            FormEditView designer when _pendingOnlyIfLost => designer.FormContainer,
+            FormEditView designer => designer.FormContainer,
             ImmediateToolView => children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
             ProjectToolView => children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
                 ?? children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsEffectivelyVisible),
