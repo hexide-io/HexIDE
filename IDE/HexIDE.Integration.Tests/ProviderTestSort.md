@@ -103,6 +103,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/CallHierarchyTests.cs` | split |
 | `Views/CaretAfterARunTests.cs` | split |
 | `Views/CarriedBoxStackingTests.cs` | split |
+| `Views/CarriedFileStopMarkTests.cs` | split |
 | `Views/CarriedPasteTests.cs` | split |
 | `Views/CodeEditorSplitTests.cs` | split |
 | `Views/CodeLensTests.cs` | split |

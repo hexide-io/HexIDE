@@ -36,7 +36,8 @@ namespace HexIDE.Forms.ViewModels;
 /// </para>
 /// </summary>
 public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindowManager windowManager,
-    ILocalizationService localization, ISettingsService settings, Func<IEditorService>? editors)
+    ILocalizationService localization, ISettingsService settings, Func<IEditorService>? editors,
+    HexIDE.Debugging.ExternalDebugService? externalDebugger = null)
     : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, IEditorNavigationQueries
 {
     internal event EventHandler? LinksRefreshed;
@@ -51,6 +52,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }, ct);
 
     internal ISettingsService Settings => settings;
+    internal HexIDE.Debugging.ExternalDebugService? ExternalDebugger => externalDebugger;
     internal ILspClient LanguageClient => lspClient;
     public string? DocumentUri => session is { IsOpen: true } open ? open.Uri : null;
 

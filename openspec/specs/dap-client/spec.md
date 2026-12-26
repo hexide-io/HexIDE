@@ -583,6 +583,15 @@ locals. Unrelated session notifications SHALL preserve selection.
 - **WHEN** a selected caller's inspection overlaps a resume and a new stop
 - **THEN** the old selection and inspection expire and the new stop selects its top frame
 
+### Requirement: The stopped line is marked in the file's editor
+When an external session stops in a file of a loaded project, that file's editor SHALL mark the line and scroll to it,
+opening a fold over it. That holds for a code window and for the text editor of a file the project carries. The mark SHALL
+move with each stop, and SHALL go when the program resumes or the session ends.
+
+#### Scenario: Stepping through a carried file in another language
+- **WHEN** a debugpy session stops at line 9 of an `app.py` that the project carries
+- **THEN** the text editor for `app.py` marks line 9, and no other editor marks a line
+
 ### Requirement: External Immediate evaluation
 While an external session owns the run, the IDE SHALL evaluate Immediate lines through that adapter,
 using the selected stopped frame and DAP REPL context. It SHALL preserve adapter-specific syntax,
