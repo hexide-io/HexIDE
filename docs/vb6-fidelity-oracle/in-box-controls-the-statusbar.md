@@ -493,3 +493,30 @@ a TextBox. The IDE and the EXE agreed in every row.
 - **Its `Height` stayed 375** through every size.
 
 **Not measured:** what the bar draws; a Panel's own font, which the type library doesn't have.
+
+### On a form that is minimized (2026-12-25, #7861, `/make`, native and p-code, SP6)
+
+**The question.** A StatusBar follows its form's edge as the form is resized. What does it do while the form is minimized, when the client area is nothing by nothing? PR #8088 left it open.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. `Form1`, 6000 by 4000 inside, has a
+StatusBar at the bottom, 375 high, and a PictureBox with `Align = 1`, 400 high. After each statement `DoEvents` ran once. Each pair is Left, Top, and then width by height. Native and p-code logged the same lines.
+
+| Step | Client | StatusBar | PictureBox |
+|---|---|---|---|
+| shown | 6000 x 4005 | 0,3625 6000 x 375 | 0,0 6000 x 400 |
+| minimized | 0 x 0 | 0,3625 6000 x 375 | 0,0 6000 x 400 |
+| Height = 500 while minimized | 0 x 0 | 0,-495 0 x 495 | 0,0 0 x 400 |
+| box Height = 700 while minimized | 0 x 0 | 0,-495 0 x 495 | 0,0 0 x 700 |
+| restored | 6000 x 4005 | 0,3510 6000 x 495 | 0,0 6000 x 700 |
+| maximized | 28800 x 17055 | 0,16560 28800 x 495 | 0,0 28800 x 700 |
+| minimized again | 0 x 0 | 0,16560 28800 x 495 | 0,0 28800 x 700 |
+| restored again | 6000 x 4005 | 0,3510 6000 x 495 | 0,0 6000 x 700 |
+| restored | 6000 x 4005 | 0,3625 6000 x 375 | 0,0 6000 x 400 |
+
+- **Minimizing moves neither of them.** Both keep the place and size they had, though the form's `ScaleWidth` and `ScaleHeight` read 0. The form's Resize does run, with those zeros.
+- **A height set while it's minimized lays that one out against the empty client:** the StatusBar went to `Top` -495 with a width of 0, and the PictureBox to a width of 0. No error.
+- **Restoring or maximizing puts both right.**
+- **A form saved with `WindowState = 1`** read 0, 3625 and 6000 by 375 for its StatusBar as soon as it was shown, and the same after it was restored. Its PictureBox read 6015 wide until then, and 6000 after.
+
+**Not measured:** a form minimized by its button; the panels; an MDI form.
