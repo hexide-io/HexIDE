@@ -1510,6 +1510,58 @@ saved `Top` differs from a computed one.
 
 **Not measured:** `Load` on an MDI form.
 
+### `Load` of a Toolbar element on an MDI form, at each `Align`, and from a template that has been changed (2026-12-25, #8371, `/make`, native and p-code, SP6)
+
+**The question.** `Load` of a new element was measured on an ordinary form's top and bottom edges, from a bar with plain buttons that nothing had touched. What about an MDI form, the other three `Align`s, and a template that holds
+a control, has pictures, wraps, was moved, was hidden or was changed by the program?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Twelve projects. Each form is 6000 by 4000
+inside, with a Toolbar array saved on it, each bar with two captioned buttons unless the row says so. The form was shown, the next element was loaded, and then its `Visible` was set to True. Native and p-code logged the same lines.
+
+Each cell gives `Top`, or `Left` for the left and right edges:
+
+| The template | Shown | after `Load` | after `Visible = True` |
+|---|---|---|---|
+| an MDI form, `(0)` on top | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| an MDI form, `(0)` at the bottom | (0) 3345 | (0) 3345, (1) 3345 hidden | (0) 2685, (1) 3345 |
+| an MDI form, `(0)` and `(1)` on top | (0) 0, (1) 660 | (0) 0, (1) 660, (2) 0 hidden | (0) 660, (1) 1320, (2) 0 |
+| `Align` 0 | (0) 0 | (0) 0, (1) 0 hidden | (0) 0, (1) 0 |
+| `Align` 3, the left edge | (0) 0 | (0) 0, (1) 0 hidden | (0) 6000, (1) 0 |
+| `Align` 4, the right edge | (0) 0 | (0) 0, (1) 0 hidden | (0) -6000, (1) 0 |
+| `(0)` holds a TextBox | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| an ImageList, and pictures on the buttons | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| 12 buttons in two rows | (0) 0 | (0) 0, (1) 0 hidden | (0) 1230, (1) 0 |
+| `(0)` changed in `Form_Load`, see below | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| `(0).Top = 1200` before the `Load` | (0) 660, (1) 0 | (0) 660, (1) 0, (2) 660 hidden | (0) 1320, (1) 0, (2) 660 |
+| `(0)` hidden before the `Load` | (0) 0 hidden, (1) 0 | (0) 0 hidden, (1) 0, (2) 0 hidden | (0) 660 hidden, (1) 660, (2) 0 |
+
+- **`Load` raised nothing in any of them, and the new element is hidden and stands where the template stands,** at its `Align`, size and place.
+- **It copies the template as it is at that moment,** not as it was saved. In the row with changes, `Form_Load` had added a third button, given the first one the caption "Changed", and set `Enabled` False, `Wrappable` False, a `ToolTipText` and a
+  `Tag`. The new element had all of them. (discriminating: that row; rules out a copy of what the file saved)
+- **The buttons' pictures and the `ImageList` come too,** and so do the two rows of a bar that wraps.
+- **A control that the template holds isn't copied.** The form had one control more after the `Load`, the bar.
+- **An MDI form does the same as an ordinary one.**
+- **Its place once shown follows [the rule for several bars on one edge](several-toolbars-on-one-edge-their-order-and-where-a-hidden-one-is.md):** it's sorted by the place it took from the template, and goes outside a bar it's level
+  with. So it isn't always outermost. (discriminating: the row with `(0).Top = 1200`, where `(1)` stays outside it; rules out a new bar always going to the edge)
+- **At `Align` 0** it lands on the template exactly.
+- **A left or right bar** pushes the others inwards by its whole width, 6000 here, which puts them off the form.
+
+**Four more shapes,** measured later the same day by the same probe:
+
+| The template | After `Load` | Once shown |
+|---|---|---|
+| `T(0)` on top, 660 high. `T(1)` and `T(2)` loaded together | both hidden at 0 | whichever is shown last is outermost, at 0. Then comes the one shown before it, and then the template |
+| the same at the bottom | both hidden at 3340 | the same, from the bottom edge up |
+| inside a Frame or a PictureBox | hidden, **in the same container,** at the template's place, `Align` 0 | on top of the template exactly |
+| with an `ImageList`, a `DisabledImageList` and a `HotImageList` | all three are bound, and the buttons have their `Image`, `Key` and `Enabled` | |
+
+- **A loaded element can leave the container.** `Set T(1).Container = Form1` put it on the form at the same place, still at `Align` 0. `Align = 1` then worked, and put it on the top edge.
+
+**Not measured:** `Load` in the IDE.
+
+**In HexIDE,** by #8371, read on main `de6e35740`: each of these shapes is refused, naming #7400.
+
 ### Left and right bars: buttons that wrap, captions, a flat bar, and a top bar beside them (2026-12-22, #7432, `/make`, native and p-code, SP6)
 
 **The probe.** Ten projects, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each bar is saved at `Align` 3 or 4 on a form with a 6000 by 4005 client. A
