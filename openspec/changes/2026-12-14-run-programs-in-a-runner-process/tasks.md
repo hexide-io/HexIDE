@@ -3,7 +3,9 @@
 - [x] 1.1 Jen answers `q-6805-all-os`, `q-6805-warm` and `q-6805-size`, or each card's default applies after 24 hours.
       Answered 2026-12-18: option 1, the proposed default, on all three.
 - [ ] 1.2 The supervisor reviews this design for security (the channel, decision 4; forwarding, decision 7) before any slice
-      is briefed. Security-labelled slices stay with Claude sessions.
+      is briefed. Security-labelled slices stay with Claude sessions. **Decision 4 is reviewed (2026-12-26): passed for
+      the first part, with twelve conditions, which are in the design and the tasks below. Each piece of code goes to the
+      supervisor before it merges.** Decision 7 is still to be read, after 1.3.
 - [ ] 1.3 hexide-mcp reviews decision 7 against its constraints.
 - [ ] 1.4 hexide-gen cites decision 9's `RunRequest` from #6812 for "the program to start when debugging a library".
 - [x] 1.5 The design read again against main (2026-12-26), before 1.2: the engine's registration, what a start answers now,
@@ -17,31 +19,38 @@ they make the security boundary.
 
 - [ ] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads and writes DAP on two pipes named by `--channel`, never its
       standard streams. Before any program code runs, it checks both are pipes, clears their inheritance, points its
-      standard streams at `NUL` or `/dev/null`, and logs its own diagnostics to a file. It exits when its input pipe closes,
-      and doesn't listen anywhere. Tests: a closed input ends it; a non-pipe handle is refused; a write to standard output
+      standard streams at `NUL` or `/dev/null`, and logs its own diagnostics to a file. It exits when its input pipe closes, from
+      the reading thread and even while the program hangs, and doesn't listen anywhere. The option exists only in the
+      runner under its own name; in a made program it's part of `Command$`. Tests: a closed input ends it; a non-pipe handle is refused; a write to standard output
       reaches nothing; no named pipe, socket or port is opened.
 - [ ] 2.2 `HexIDE.Dap` gains the adapter side of its framing and connection, tested against its client side.
 - [ ] 2.3 The IDE starts a runner per bitness, keeps it warm, sends a `hexide/` run request carrying the in-memory project
-      written to a run folder, the region and the start options, and ends a silent runner by the process ID it started.
+      written to a run folder, the region and the start options, and ends a silent runner by the process handle it keeps.
+      The runner comes from one place in HexIDE's folder, starts with that folder as the current one, and gets no
+      `HEXIDE_*` variable.
       Behind a setting, off by default. The starter is a service in `RunEngineServices`, and the Basic provider's one engine
       uses it (decision 9). A run that needs the debugger stays in the IDE's process until section 3, and says so.
 - [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`, and takes `RunPreparation`'s overload
       with it; the `run-engine` delta's scenarios as tests. `StartFailed` and `run_project` await the start. In a pull
       request of its own, before 2.1, with the in-process engine behind it.
 - [ ] 2.5 A crash, a hang and a killed IDE, each as a test with the runner in a separate process.
-- [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a schema check on every message, reverse
+- [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a limit on the amount (a test prints without
+      end, and the IDE stays usable and keeps its memory), a schema check on every message, reverse
       requests refused, and a test for each runner-to-IDE message in decision 4's table.
-- [ ] 2.7 Windows: the runner started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, and a test that
-      lists its handles, and one that a `Shell`ed child holds no handle to the channel. Linux and macOS: check once that a
+- [ ] 2.7 The runner started with .NET 11's `InheritedHandles`, and a test that lists its handles on Windows; one that a
+      `Shell`ed child holds no handle to the channel; one that starts a runner and other processes together, many times, and
+      finds that nobody else holds a pipe; and one that names every `CreateProcess` in the tree. Linux and macOS: check once that a
       runner holds no descriptor but its channel's two and its standard streams.
 
-- [ ] 2.8 The run folder's rules (decision 4): its owner's alone, deleted at the run's end by every route and after a
+- [ ] 2.8 The run folder's rules (decision 4): in HexIDE's own local folder and its owner's alone, deleted at the run's end by every route and after a
       failed start, one left by a killed IDE deleted at the next start, and its path never on a command line. A run copy is
       written without a save's refusals (decision 6), with a test for a form HexIDE can't write back faithfully and one for
       text outside the code page.
-- [ ] 2.9 Trust before the runner (decision 4): a No starts no process and writes no folder; a project file with lines HexIDE
+- [ ] 2.9 Trust before the runner (decision 4): a No starts no process and writes no folder; a module that changes between
+      the Yes and the copy asks again; a project file with lines HexIDE
       doesn't know makes the runner do nothing with them; `--channel` with a project on the command line is refused.
-- [ ] 2.10 A runner is retired after a run the IDE had to ask about, and when another project runs next (decision 3).
+- [ ] 2.10 A runner is retired after a run the IDE had to ask about, when another project runs next, and after a run that
+      didn't end by itself (decision 3).
 
 ## 3. Debugging over DAP
 

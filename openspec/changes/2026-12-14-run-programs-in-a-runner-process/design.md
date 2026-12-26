@@ -116,13 +116,19 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
 - **A crash:** the runner exits, and the IDE reports the run's end as "the program's runner stopped (exit code N)", in
   Core's `RunFailure`. The IDE carries on, and the next F5 starts another runner.
 - **A hang:**
-  - End asks the runner to end the run. If it doesn't answer in a bounded time, the IDE kills the runner by the process ID
-    it started, and never by name.
+  - End asks the runner to end the run. If it doesn't answer in a bounded time, the IDE ends the runner by the process's
+    handle, which it keeps from the start. **(12-26, review)** Not by its number, which Windows gives away again, and never
+    by name.
   - A program in an endless loop is broken into, as today, by the runner's own statement gate.
 - **The IDE closing:** the runner exits when its end of the channel closes, so it can't outlive the IDE. That's also how
   a killed IDE is handled.
-- **(12-26, proposed for the security review) A runner is retired as well at the end of a run whose code the IDE had to ask
-  about,** and when the next run is another project's.
+  - **(12-26, review) This has to hold while the program hangs,** in its own loop, in a box or in a DLL. The thread that
+    reads the channel ends the process at once, and runs nothing of the program's: no `Terminate`, no `Unload`. Tests: an
+    endless loop, and a call that never returns.
+  - `ProcessStartInfo.KillOnParentExit` (.NET 11) is set as well where the platform has it. It isn't what's relied on.
+- **(12-26, agreed in the security review) A runner is retired as well at the end of a run whose code the IDE had to ask
+  about,** when the next run is another project's, and after a run that didn't end by itself: one that was killed, or that
+  failed while it was cleaned up.
   - Fresh program state isn't a fresh process: a class library's statics, a timer thread or a hook from one program would
     still be there for the next. Code from outside the computer mustn't be able to wait in a warm runner for the user's
     own project.
@@ -158,6 +164,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - the program's Shell launches;
   - the error halt's answer.
   DAP allows custom requests.
+- **(12-26, review) What the boundary is not.** It isn't a sandbox. A program the user has allowed runs with all of the
+  user's rights and at the IDE's integrity level, and could open the IDE's process itself. These rules keep a *message*
+  from giving it more than that, and keep an accident in the program out of the IDE.
 - **A security boundary in both directions** (the supervisor's security review of this design, 2026-12-14).
   - **IDE to runner:** `evaluate` and a forwarded `interact` execute code in the user's session.
     - The IDE's own launch is the only client.
@@ -166,6 +175,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - **Runner to IDE:** the runner runs the user's program, `Declare` included, so **the IDE treats the runner as
     untrusted** and every message from it as untrusted input. The rules:
     - every frame has a size limit, larger only for a snapshot's reply;
+    - **(12-26, review)** the amount has a limit too. `Do: Debug.Print x: Loop` mustn't fill the IDE's memory or freeze it:
+      the IDE reads no faster than it shows, the pipe holds the program back, and the Immediate window keeps as much as
+      it does today. A text for a box has a longest length;
     - every message is checked against its schema before use;
     - an oversized or malformed message ends the run as a runner failure.
   - The change is reviewed for security before anything is briefed, and its security-labelled slices aren't for Codex.
@@ -173,12 +185,32 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   inheritance on, so the runner would inherit every inheritable handle the IDE holds: language-server pipes, the
   automation pipe and others. That's reasoned from how it calls `CreateProcess`, not checked, and a program running
   `Declare` could use any of them.
-  - So the runner is started through `CreateProcessW` with `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only the two pipe
-    ends, through `LibraryImport` (#608).
+  - **(12-26) .NET 11 does this itself,** so nothing is written by hand: `ProcessStartInfo.InheritedHandles` names the two
+    ends and passes on nothing else. `SafeFileHandle.CreateAnonymousPipe` makes ends that no process inherits.
+    `File.OpenNullHandle` with `StandardInputHandle` and its two companions gives the runner its empty standard streams.
+    `SafeProcessHandle` ends it by its handle.
+  - **(12-26, review) The channel mustn't leak the other way either.** While a runner is started, its two ends have to be
+    inheritable for a moment. A language server, a debug adapter or a build that starts just then would get them too: it
+    could send `evaluate`, and the channel would never close when the IDE dies.
+    - **Measured on .NET 11.0.0** (2026-12-26), with four threads starting other processes through `Process.Start` while a
+      runner's pipe was handed over, 60 rounds each. With `InheritedHandles`, nobody else held the pipe in any of 180 rounds,
+      120 on Windows and 60 on Linux. With the handle simply marked inheritable, somebody did in 13 of 60 on Windows. macOS
+      wasn't tried.
+    - `Process.Start` is how HexIDE starts everything else today, but for `Shell` on Windows, which calls `CreateProcessW`
+      and passes no handles on (`VB6BuiltIns.Shell.cs`). A new start that doesn't go through .NET has to do the same, and a
+      test names the calls to `CreateProcess` in the tree.
+    - The measurement becomes a test: a runner and a language server started together, many times.
   - A test lists the runner's handles and finds none of the IDE's others.
   - A second test has a program `Shell` a child, and finds that the child holds no handle to either pipe.
   - On Linux and macOS, .NET opens descriptors close-on-exec, and the two channel descriptors are the exception. That's
     stated here and checked once, by listing a runner's descriptors.
+- **(12-26, review) Where the runner comes from, and what it's started with.**
+  - One fixed place in HexIDE's own folder. Never `PATH`, a setting or the project.
+  - Its own folder is the current one as it starts. It takes the project's `CurDir` only once its own libraries are loaded,
+    or a DLL lying in the project's folder could be loaded in place of one of HexIDE's.
+  - Its environment has none of the `HEXIDE_*` variables: nothing that names the automation port or a session.
+  - **`--channel` is an option only of the runner under its own name,** with no program inside. A made program is the same
+    file, and its command line is its program's `Command$` (`MadeProgramLaunch.IsRunner` tells them apart today).
 - **Every message the runner can send, and what it can make the IDE do:**
 
 | From the runner | What the IDE does with it |
@@ -187,7 +219,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
 | DAP events: `initialized`, `stopped`, `continued`, `output`, `exited`, `terminated` | updates the run's state and the debug views. A `stopped` for an error shows the IDE's own error dialog, with the runner's text as plain text |
 | DAP reverse requests: `runInTerminal`, `startDebugging` | refused with an error; the IDE starts nothing for a runner |
 | **(12-26)** the reply to a start: refused, failed or running, with the procedures left for their first call | shown as today's `RunFailure` and `DeferredProcedure`, as plain text. A module and line only select a line in the IDE's own editor, and only in the project that was sent |
-| **(12-26)** `hexide/documentPrinted`: a document a program printed (#7107) | the IDE gave the folder in the run request. It takes a file name, never a path, looks for it in that folder only, and then checks it as it does today before it offers to show it |
+| **(12-26)** `hexide/documentPrinted`: a document a program printed (#7107) | the IDE gave the folder in the run request. It takes a file name, never a path, by the check HexIDE has for one (`ConfinedPath.IsFileName`), looks for it in that folder only, refuses a link, and then checks it as it does today before it offers to show it |
 | `hexide/shellLaunched`: a process id and its start time | recorded in Core's `ShellLaunches` once the process exists, started after the run began, and has the runner as its parent: the parent process id from the process's basic information or a Toolhelp snapshot on Windows, and its ppid on Linux and macOS. Otherwise a runner could claim any process the user started, and `get_process_windows`, and anything that captures by window handle, would treat its windows as the program's. So `get_process_windows` can list its windows. The IDE launches nothing |
 | replies to forwarded automation calls | returned to the automation client as data |
 | replies to the IDE's own `hexide/` requests | the run's start, the reset prompt's disabling, and a release on Stop: each changes only that run's state |
@@ -201,17 +233,22 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     (`hexIdeRuns`, #7964). A runner does read a project file, but the one the IDE wrote from what it loaded. So the claim
     holds as long as the runner acts on nothing in it that the IDE's own load doesn't act on. A test runs a project whose
     file keeps lines HexIDE doesn't know, and finds that the runner does nothing with them.
+  - **(Review) What was asked about is what runs.** The start takes time now, so a file watcher, a switch of git branch
+    (#8586) or an edit can bring in other code between the Yes and the run folder. So once the copy is written, the
+    question's basis is checked again, as a VB6 build does, and a difference asks again. A test changes a module in
+    between.
   - Hosted mode asks nothing itself. A direct run of a project's sources keeps its own refusal of downloaded files
     (#7015), and `--channel` can't be combined with a project on the command line.
 - **(12-26) The run folder** (decision 6 sends the project through it):
-  - **Who can read it:** it's made with `Directory.CreateTempSubdirectory`, as a made program unpacks itself today
-    (`HexIDE.Standalone`'s `Load`). On Linux and macOS .NET makes it for its owner alone, by its documentation. On Windows
-    it takes the rights of the user's own temporary folder (reasoned, not checked). Both get a test.
+  - **Where it is and who can read it (review):** in HexIDE's own folder under the user's local application data, under a
+    fresh random name, made with `FilePermissions.CreateOwnFolder`. Not in `%TEMP%`: that can point to a folder others can
+    read, and on Windows both `CreateOwnFolder` and .NET's `CreateTempSubdirectory` take the parent's rights. The local
+    application data is the user's alone. A test looks at the rights the folder ends up with.
   - **Where its name goes:** in the run request, on the channel. Not on the command line, and not in a log that's sent
     anywhere.
   - **When it goes:** the IDE made it and the IDE deletes it, at the run's end by whatever route, and when a start fails. A
     killed IDE leaves one behind, so each holds a file the IDE keeps open, and the next start deletes those whose file
-    nobody holds.
+    nobody holds. It deletes only folders of its own naming, directly in that place, and follows no link.
   - **What the runner may do with it:** read it once, as the run starts. Its answers never name it, and `App.Path` is the
     project's own folder.
   - **Never beside the project:** a synchronised or shared folder would carry an unsaved project away.
