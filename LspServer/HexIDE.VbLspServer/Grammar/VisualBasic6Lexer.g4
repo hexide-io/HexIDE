@@ -10,23 +10,52 @@ options {
 
 @members {
     private int previousTokenType;
+    private bool previousEndsName, afterDot, afterDebugDot, previousIsDebug;
+    private readonly System.Collections.Generic.Stack<bool> bracketsOfNames = new();
 
     public override IToken NextToken()
     {
-        if (InputStream.Index == 0) previousTokenType = TokenConstants.InvalidType;
+        if (InputStream.Index == 0)
+        {
+            previousTokenType = TokenConstants.InvalidType;
+            previousEndsName = afterDot = afterDebugDot = previousIsDebug = false;
+            bracketsOfNames.Clear();
+        }
         if (Interpreter is not PhysicalLineSimulator)
             Interpreter = new PhysicalLineSimulator(this);
         var token = base.NextToken();
+        if (token.Type != WS) NoteEndOfName(token);
         previousTokenType = token.Type;
         return token;
     }
 
-    // Keep a column-0 member selector or qualified name adjacent as before. A leading decimal
-    // point is part of a number, and can need the separating WS (#6603).
+    // Whether the token just read ends a name, a member or a name's own brackets.
+    private void NoteEndOfName(IToken token)
+    {
+        if (token.Type == NEWLINE) bracketsOfNames.Clear();
+        if (token.Type == LPAREN) bracketsOfNames.Push(previousEndsName);
+        var isDebug = !afterDot && token.Type == IDENTIFIER && token.StopIndex - token.StartIndex == 4
+            && token.Text.Equals("Debug", System.StringComparison.OrdinalIgnoreCase);
+        if (token.Type == RPAREN)
+            previousEndsName = bracketsOfNames.Count > 0 && bracketsOfNames.Pop();
+        else if (token.Type == PRINT || afterDebugDot && token.Text.Equals("Assert", System.StringComparison.OrdinalIgnoreCase))
+            previousEndsName = false;
+        else
+            previousEndsName = afterDot || token.Type is IDENTIFIER or ME or R_SQUARE_BRACKET or BRACKETED_BANG_KEY;
+        afterDot = token.Type is DOT or EXCLAMATIONMARK;
+        afterDebugDot = afterDot && previousIsDebug;
+        previousIsDebug = isDebug;
+    }
+
+    // VB6 counts a line continued before a dot as no space, however far the next line is indented: `o.Take _` and `.Sub1.Label` below it
+    // are `o.Take.Sub1.Label`. Only a name takes the dot, or a name's own brackets. After a keyword, a sign, a literal, `Print` or
+    // `Debug.Assert`, the dot is the With block's, and the parser sees the space (measured, #8630).
+    // A leading decimal point is part of a number, and can need the separating WS (#6603).
     private void EmitContinuationWhitespace()
     {
-        if (InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!'
-            || InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2))))
+        var beforeDot = InputStream.LA(1) == '.' && !char.IsAsciiDigit((char)InputStream.LA(2));
+        if (beforeDot && previousEndsName
+            || InputStream.LA(-1) is '\r' or '\n' && (previousTokenType == DOT || InputStream.LA(1) == '!' || beforeDot))
             Skip();
         else
             Type = WS;

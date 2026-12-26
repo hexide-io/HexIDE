@@ -12,6 +12,56 @@ public class ClosingLineTests : BaseVBTestFixture
 {
     private static List<Vb6Value> Lines(params string[] lines) => lines.Select(l => new Vb6Value(l)).ToList();
 
+    // Measured on SP6, native and p-code alike (#8499): a number with a colon, or a label under a line holding a number alone, is the closing
+    // line's own, as `30 Next` is. The jump skips the `x` of the second pass, or the rest of the block.
+    public static TheoryData<string, string> JumpsToClosingLines()
+    {
+        var rows = new TheoryData<string, string>();
+        foreach (var (open, close, expected) in new[]
+                 {
+                     ("Do While k < 3~k = k + 1", "Loop", "1x23x 3"), ("Do~k = k + 1", "Loop While k < 3", "1x23x 3"),
+                     ("While k < 3~k = k + 1", "Wend", "1x23x 3"), ("For k = 1 To 3", "Next k", "1x23x 4"),
+                     ("k = 2~With New Collection", "End With", "2 2"), ("k = 2~Select Case k~Case 2", "End Select", "2 2"),
+                     ("k = 2~Select Case k~Case 2", "Case 3~s = s & \"three\"~End Select", "2 2"),
+                     ("k = 2~Select Case k~Case 2", "Case Else~s = s & \"else\"~End Select", "2 2"),
+                 })
+            foreach (var (head, target) in new[] { ("87: ", "87"), ("87 ", "87"), ("Skip: ", "Skip"), ("17~Skip: ", "Skip"), ("10~20: ", "20") })
+                rows.Add($"{open}~s = s & k~If k = 2 Then GoTo {target}~s = s & \"x\"~{head}{close}", expected);
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(JumpsToClosingLines))]
+    public async Task A_GoTo_reaches_a_closing_line_s_own_number_or_label(string block, string expected)
+    {
+        await Run($"Sub P()~Dim k As Long, s As String~{block}~Debug.Print s & \" \" & k~End Sub~P".Replace("~", "\n"));
+
+        AssertDebugLog(Lines(expected));
+    }
+
+    [Theory]
+    [InlineData("87: ", "87")]
+    [InlineData("87 ", "87")]
+    [InlineData("17~87: ", "87")]
+    public async Task Erl_is_the_number_of_a_closing_line_with_a_colon(string head, string expected)
+    {
+        await Run($"""
+            Sub P()
+                Dim k As Long
+                On Error GoTo h
+            3   k = 1
+                Do
+                    k = k + 1
+            {head}Loop While 1 / (2 - k) > -5
+                Exit Sub
+            h:
+                Debug.Print Err.Number & " " & Erl
+            End Sub
+            P
+            """.Replace("~", "\n"));
+        AssertDebugLog(Lines("11 " + expected));
+    }
+
     [Fact]
     public async Task A_line_number_on_a_closing_or_middle_line_parses_and_runs()
     {

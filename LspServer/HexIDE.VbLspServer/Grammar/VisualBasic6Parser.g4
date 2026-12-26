@@ -276,9 +276,136 @@ options {
             or ICS_S_MembersCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext } }
         && (context.Parent is not ICS_S_DictionaryCallContext || InsideWith(context));
 
-    // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
-    private bool StandaloneCallAhead()
+    // Where a statement's receiver ends: in `a.b(1).Clear x`, before `.Clear`. SLL predicts without the statement around
+    // it, so it read `Err.Clear` as one member chain, found no dot left for the call, and the whole module was parsed again in LL
+    // (#8499). `at` is the token index of a chain's first name. This gives the index of the last dot after it, 0 when no dot
+    // follows, and -1 for a shape it doesn't know, which keeps the prediction ANTLR makes. Every caller asks from the chain's start,
+    // so all of one chain's decisions agree.
+    private int LastChainDot(int at, out int segments, out bool indexed)
     {
+        var names = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+        var hints = Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]);
+        var last = 0;
+        segments = 0;
+        indexed = false;
+        while (true)
+        {
+            if (TypeAt(at) is PSET or CIRCLE or SCALE) at = Next(at);
+            else
+            {
+                if (TypeAt(at) == L_SQUARE_BRACKET || !names.Contains(TypeAt(at))) return -1;
+                do at = Next(at);
+                while (names.Contains(TypeAt(at)));
+            }
+            // `F!List1` looks a name up in F. Only a `!` with no name after it is F's own type.
+            if (TypeAt(at) == EXCLAMATIONMARK && (TypeAt(Next(at)) == L_SQUARE_BRACKET || names.Contains(TypeAt(Next(at))))) return -1;
+            if (hints.Contains(TypeAt(at))) at = Next(at);
+            segments++;
+            var called = TypeAt(at) == LPAREN;
+            if (called && last == 0) indexed = true;
+            while (TypeAt(at) == LPAREN)
+                if (!SkipParentheses(ref at)) return -1;
+            var next = TypeAt(at);
+            if (next is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
+            if (next == WS)
+            {
+                var after = TypeAt(Next(at));
+                if (after is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
+                if (after == LPAREN)
+                {
+                    // `a.b (1)` has an argument. `a.b (1).c` and `a.b (1)(2)` could be an index, so they stay as they were.
+                    var end = Next(at);
+                    if (!SkipParentheses(ref end)) return -1;
+                    if (TypeAt(end) == WS) end = Next(end);
+                    return TypeAt(end) is DOT or LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY ? -1 : last;
+                }
+                // The dot of `a.b .c` starts an argument. `a.b(1) .c` has its arguments.
+                return called && after == DOT ? -1 : last;
+            }
+            if (next != DOT) return last;
+            last = at;
+            at = Next(at);
+            if (TypeAt(at) == WS && ContinuedAt(at)) at = Next(at);
+        }
+    }
+
+    // An index counts hidden tokens too, such as the space of a line continued before a dot. The parser and LA don't see them.
+    private int Next(int index)
+    {
+        do index++;
+        while (TokenAt(index) is { Channel: not TokenConstants.DefaultChannel });
+        return index;
+    }
+
+    // The token at an index, or null past the end. LA reads the stream that far.
+    private IToken TokenAt(int index)
+    {
+        if (index >= TokenStream.Size) TokenStream.LA(index - TokenStream.Index + 1);
+        return index < TokenStream.Size ? TokenStream.Get(index) : null;
+    }
+
+    private int TypeAt(int index) => TokenAt(index)?.Type ?? TokenConstants.EOF;
+
+    // LA and LT count from the current token, which is 1, and have no 0.
+    private bool ContinuedAt(int index)
+    {
+        var offset = index < TokenStream.Index ? 0 : 1;
+        for (var at = Math.Min(index, TokenStream.Index); at < Math.Max(index, TokenStream.Index); at = Next(at))
+            offset += index < TokenStream.Index ? -1 : 1;
+        return MemberContinuationBefore(offset);
+    }
+
+    private bool SkipParentheses(ref int at)
+    {
+        var depth = 0;
+        do
+        {
+            var token = TypeAt(at);
+            if (token is TokenConstants.EOF or NEWLINE) return false;
+            at = Next(at);
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        return true;
+    }
+
+    // The statements that call a member of a receiver.
+    private static bool CallsMember(RuleContext statement) => statement is ICS_B_MemberProcedureCallContext
+        or ECS_MemberProcedureCallContext or LineStmtContext or PsetStmtContext or CircleStmtContext or ScaleStmtContext;
+
+    // `Err.Clear` and `Call a(1).Clear`: a receiver of one name, or one name with an index, and then the member called (#8499).
+    private bool StatementReceiverAhead(ParserRuleContext context, bool indexed) =>
+        CallsMember(context.Parent) && LastChainDot(TokenStream.Index, out var segments, out var withIndex) > 0
+        && segments == 2 && withIndex == indexed;
+
+    // The dot of the member a statement calls isn't its receiver's: the second of `a.b.Clear` (#8499).
+    private bool AtStatementCalleeDot(ICS_S_MembersCallContext context) =>
+        context.Parent is ImplicitCallStmt_InStmtContext call && CallsMember(call.Parent) && DotAhead() is > 0 and var dot
+        && LastChainDot(FirstName(context.Start.TokenIndex), out _, out _) == dot;
+
+    // In a With block `.Clear` has no receiver of its own (#8499).
+    private bool ReceiverlessCallAhead(ICS_B_MemberProcedureCallContext context) =>
+        DotAhead() is > 0 and var dot && LastChainDot(FirstName(dot), out _, out _) == 0;
+
+    // `ReDim b(5)`: a bare name, whose new bounds follow (#8499).
+    private bool RedimNameAhead(ParserRuleContext context) =>
+        context.Parent is RedimSubStmtContext && LastChainDot(TokenStream.Index, out _, out _) == 0;
+
+    // The index of a dot that comes next, or 0.
+    private int DotAhead() => TypeAt(TokenStream.Index) == DOT ? TokenStream.Index : 0;
+
+    // The first name of a chain that starts at a token, which in a With block is a dot.
+    private int FirstName(int at)
+    {
+        if (TypeAt(at) == WS) at = Next(at);
+        if (TypeAt(at) == DOT) at = Next(at);
+        return TypeAt(at) == WS && ContinuedAt(at) ? Next(at) : at;
+    }
+
+    // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
+    private bool StandaloneCallAhead(ParserRuleContext context)
+    {
+        if (context.Parent is RedimSubStmtContext) return false;
         var i = 2;
         if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TokenStream.LA(i))) i++;
         if (TokenStream.LA(i) == WS) i++;
@@ -359,7 +486,13 @@ options {
     {
         for (var parent = context; parent != null; parent = parent.Parent as ParserRuleContext)
         {
-            if (parent is RedimSubStmtContext) return false;
+            if (parent is SubscriptsContext) break;   // a call inside the bounds: `ReDim b(a.Size(n))`
+            if (parent is RedimSubStmtContext)
+            {
+                // `ReDim a.b(1).c(5)`: only the last name is bare (#8499).
+                if (LastChainDot(TokenStream.Index, out _, out _) <= 0) return false;
+                break;
+            }
             if (parent is BlockStmtContext) break;
         }
         var i = 2;
@@ -420,6 +553,27 @@ options {
         }
         return TokenStream.LA(i) is POW or MULT or DIV or IDIV or MOD or NEQ or LT or GT or LEQ or GEQ
             or LIKE or IS or AND or OR or XOR or EQV or IMP;
+    }
+
+    // Between module elements, only moduleBody owns the separator. Otherwise SLL can let block
+    // consume it and return from the module before the next procedure (#6212).
+    private bool AtModuleBodyEnd()
+    {
+        // Advance one token at a time: LA(i) rescans the buffered tokens for each i.
+        var input = TokenStream;
+        var start = input.Index;
+        var marker = input.Mark();
+        try
+        {
+            while (input.LA(1) is WS or COLON or NEWLINE)
+                input.Consume();
+            return input.LA(1) is TokenConstants.EOF or MACRO_ELSEIF or MACRO_ELSE or MACRO_END_IF;
+        }
+        finally
+        {
+            input.Seek(start);
+            input.Release(marker);
+        }
     }
 
     // A colon before an apostrophe or a spaced Rem stays visible. Only take it at the module's end
@@ -577,7 +731,7 @@ cp_ControlIdentifier
 
 // A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-    : block {$block.ctx.trailingLineNumbers() is null}?
+    : block ({AtModuleBodyEnd()}? blockSep)? {$block.ctx.trailingLineNumbers() is null}?
     ;
 
 attributeStmt
@@ -590,8 +744,7 @@ block
       | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
       )*
       (lineSep trailingLineNumbers)?
-      blockSep?
-    | trailingLineNumbers blockSep?
+    | trailingLineNumbers
     ;
 
 // A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
@@ -1306,15 +1459,16 @@ iCS_B_ProcedureCall
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
 iCS_B_MemberProcedureCall
-    : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
+    : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | {!ReceiverlessCallAhead($ctx)}? implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
         (PRINT (WS? outputList)?
         | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint? ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
 implicitCallStmt_InStmt
-    : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
-    | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
+    : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || StatementReceiverAhead($ctx, false)
+      || RedimNameAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
+    | {StandaloneCallAhead($ctx) || StatementReceiverAhead($ctx, true)}? iCS_S_ProcedureOrArrayCall
     | {!IndexedWithBangOutputMemberAhead($ctx)}? iCS_S_DictionaryCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
@@ -1340,7 +1494,7 @@ iCS_S_NestedProcedureCall
 
 iCS_S_MembersCall
     : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)?
-        ({!AtAdjacentPrintOutputDot($ctx) && !AtIndexedWithCallCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
+        ({!AtAdjacentPrintOutputDot($ctx) && !AtIndexedWithCallCalleeDot($ctx) && !AtStatementCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
     | {WithBangMemberAhead($ctx)}? iCS_S_DictionaryCall {TokenStream.LA(1) == DOT}? iCS_S_MemberCall+
     ;
 
