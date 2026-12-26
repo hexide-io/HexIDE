@@ -94,7 +94,7 @@ During the session:
 - A stop opens Call Stack and Locals. When the source is already part of a loaded IDE project, its code
   window is revealed and marks the current line. The amber execution highlight and Show Next Statement
   continue to identify the top frame even when inspecting a caller. Sources outside loaded projects are not opened automatically.
-- Adapter output and failures appear in Immediate. Breakpoint verification appears in the gutter. A launch failure or End
+- Adapter output and failures appear in Immediate, except output the adapter marks as telemetry, which isn't for you (#8330). Breakpoint verification appears in the gutter. A launch failure or End
   returns the IDE to its normal interpreter run commands. Closing the IDE also releases the adapter.
 - While stopped, type an Immediate command and press Enter to evaluate it in the selected Call Stack frame.
   The line is sent unchanged with DAP's `repl` context: expression/statement syntax and permitted side effects

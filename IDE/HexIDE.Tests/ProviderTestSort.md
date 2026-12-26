@@ -36,6 +36,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Corpus/ProjectSmokeService.cs` | split |
 | `Corpus/ProjectSmokeServiceTests.cs` | split |
 | `DebugAdapter/DebuggerCompositionTests.cs` | split |
+| `DebugAdapter/ExternalDebugServiceTests.cs` | split |
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |

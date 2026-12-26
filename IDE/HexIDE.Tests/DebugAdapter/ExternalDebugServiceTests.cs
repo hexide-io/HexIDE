@@ -103,6 +103,47 @@ public class ExternalDebugServiceTests
         }
     }
 
+    // #8330: the toolbar's End asks the runner again only when CanEndProject changes, and telemetry isn't for the user.
+    [AvaloniaFact]
+    public async Task A_session_can_be_ended_while_it_is_stopped_and_shows_no_telemetry()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hexide-end-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        await using var capture = new ConversationLog();
+        var service = new ExternalDebugService(capture);
+        var output = new List<string>();
+        service.Output += output.Add;
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(new List<HexIDE.Runtime.ProjectElements.ProjectDefinition>());
+        var runner = new ProjectRunnerService(Substitute.For<IEventBus>(), projects, Substitute.For<ILocalizationService>(),
+            Substitute.For<IDebugGate>(), Substitute.For<IBreakpointService>(), new WatchService(), new RunScope(), new StandInRunEngine(),
+            null, null, externalDebugger: service);
+        var told = new List<bool>();
+        runner.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IProjectRunnerService.CanEndProject)) told.Add(runner.CanEndProject);
+        };
+        var run = service.StartUnaskedAsync(await Configuration(directory, "exception-telemetry"));
+        try
+        {
+            await WaitFor(service, () => service.State == DapSessionState.Stopped);
+            told.Should().NotBeEmpty();
+            told[^1].Should().BeTrue();
+            string.Concat(output).Should().Be("before\n");
+
+            runner.EndProject();
+            await run.WaitAsync(Patience, Token);
+            Dispatcher.UIThread.RunJobs();
+            told[^1].Should().BeFalse("the session is over");
+        }
+        finally
+        {
+            await service.StopAsync();
+            await run.WaitAsync(Patience, Token);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [AvaloniaFact]
     public async Task Output_flood_survives_a_busy_dispatcher_and_arrives_in_order_in_batches()
     {
