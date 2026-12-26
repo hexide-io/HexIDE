@@ -89,6 +89,16 @@ VB6 says True. Filed separately — it is not a `Select Case` bug and must not b
 | `s Mod ve`, `ve` never assigned | a Variant holding "10" | 11 | Else |
 | `(vb & 5.5) / Abs(vi)` | `True` | 13 | Else |
 
-**So the block isn't skipped.** VB6 goes on to the Cases. The rule these fit is reasoned: the value is left as it started, a typed one as 0
-and a Variant as Empty. An error from reading an object as a value is different, and native and p-code differ there:
-[an object used as a value](an-object-used-as-a-value.md). HexIDE runs neither ([#8129](https://github.com/hexide-io/HexIDE/issues/8129)).
+**What decides is the layout, and these nine fit the whole block on one line** (corrected 2026-12-26). Thirteen expressions that raise an error, six lists of Cases and seven layouts, 546 blocks, native and p-code. Run on the Win10 guest on 2026-12-25 (hexide-vb6).
+
+| Layout, under `On Error Resume Next` | p-code | native |
+|---|---|---|
+| over several lines | **no Case runs, no `Case Else` either;** on after `End Select` | on to the Cases |
+| each `Case` and its body on one line, the first `Case` on the `Select Case` line, or all but `End Select` on one line | the same | on to the Cases |
+| **the whole block on one line,** `End Select` included, also with a statement before or behind it | **on to the Cases** | on to the Cases |
+
+(discriminating: `Select Case 1 \ z: Case 0: … : Case Else: … : End Select` runs `Case 0`, and with a line break before `End Select` nothing; rules out both "the block is skipped" and "VB6 goes on to the Cases")
+
+**What goes on to the Cases is the value as it started:** 0 for a typed expression, so `Case 0`, `Case 0.1` (0 as a Long) and `Case Empty` run; Empty for one with a Variant in it. `1 / z` is an infinite Double, so only `Case Else` runs.
+
+HexIDE at `9cdd2e51d` leaves the block in every layout. That's right for the first two rows and wrong for the third ([#8952](https://github.com/hexide-io/HexIDE/issues/8952)). An error from reading an object as a value has a page of its own: [an object used as a value](an-object-used-as-a-value.md).
