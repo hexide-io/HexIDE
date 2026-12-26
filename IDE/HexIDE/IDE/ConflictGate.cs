@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
+using HexIDE.IO;
 using Serilog;
 
 namespace HexIDE.IDE;
@@ -27,6 +28,7 @@ public sealed class ConflictGate
     private readonly Func<Window?> mainWindow;
 
     private readonly Dictionary<string, WatchedFileTarget> pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<CarriedFileQuestion> questions = [];
     private bool showing;
 
     /// <summary>Whether a target that waited here has had its answer elsewhere meanwhile, and isn't asked about any more (#8538).</summary>
@@ -62,40 +64,63 @@ public sealed class ConflictGate
         TryShow();
     }
 
+    /// <summary>
+    /// Asks a carried file's question in the same dialog, and gives its answer (#8288). It's shown by a post, so files that changed
+    /// together are asked about together.
+    /// </summary>
+    internal Task<CarriedFileQuestion.Answer> AskAsync(CarriedFileQuestion question)
+    {
+        questions.Add(question);
+        Dispatcher.UIThread.Post(TryShow);
+        return question.Answered;
+    }
+
     private void TryShow()
     {
-        if (showing || pending.Count == 0)
+        if (showing || pending.Count == 0 && questions.Count == 0)
             return;
 
         if (!MainWindowActive())
         {
             EnsureActivatedHook();
-            Log.Debug("FileWatcher: {Count} conflict(s) deferred until the window is active", pending.Count);
+            Log.Debug("FileWatcher: {Count} conflict(s) deferred until the window is active", pending.Count + questions.Count);
             return;
         }
 
         var batch = pending.Values.Where(target => !IsAnswered(target)).ToList();
         pending.Clear();
-        if (batch.Count == 0)
+        // A question that has nothing left to ask is answered by that, and its editor can then have another to put here.
+        var waiting = questions.ToList();
+        questions.Clear();
+        var asked = waiting.Where(question => question.Show()).ToList();
+        if (batch.Count + asked.Count == 0)
             return;
         showing = true;
-        Log.Information("FileWatcher: showing conflict dialog for {Count} file(s)", batch.Count);
-        _ = ShowAndHandleAsync(batch);
+        Log.Information("FileWatcher: showing conflict dialog for {Count} file(s)", batch.Count + asked.Count);
+        _ = ShowAndHandleAsync(batch, asked);
     }
 
-    private async Task ShowAndHandleAsync(List<WatchedFileTarget> batch)
+    private async Task ShowAndHandleAsync(List<WatchedFileTarget> batch, List<CarriedFileQuestion> asked)
     {
         try
         {
             var vm = new FileConflictViewModel();
             foreach (var t in batch)
                 vm.Add(DisplayName(t));
+            // Two projects can carry one file, and each has its own edit to it.
+            foreach (var question in asked.DistinctBy(question => question.Path, HostFilePath.Comparer))
+                vm.Add(question.Name);
 
-            await windowManager.ShowDialog(vm);
+            var chosen = await windowManager.ShowDialog(vm);
 
             Log.Information("FileWatcher: conflict resolved — {Choice} for {Count} file(s)",
-                vm.ReloadChosen ? "reload-all" : "keep-all", batch.Count);
+                vm.ReloadChosen ? "reload-all" : "keep-all", batch.Count + asked.Count);
 
+            foreach (var question in asked)
+                question.Give(!chosen ? CarriedFileQuestion.Answer.None
+                    : vm.ReloadChosen ? CarriedFileQuestion.Answer.Reload : CarriedFileQuestion.Answer.Keep);
+            if (batch.Count == 0)
+                return;
             if (vm.ReloadChosen)
                 await onReloadAll(batch);
             else
@@ -107,6 +132,8 @@ public sealed class ConflictGate
         }
         finally
         {
+            foreach (var question in asked)
+                question.Give(CarriedFileQuestion.Answer.None);   // where the dialog failed: nothing waits for good
             showing = false;
             TryShow(); // flush anything queued while the dialog was open
         }

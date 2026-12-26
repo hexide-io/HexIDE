@@ -28,6 +28,82 @@ Restricting detection to open tabs would leave the dangerous case uncovered. A b
 the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
 until a save destroys the change.
 
+### Requirement: A carried file SHALL be followed while it is open
+The IDE SHALL detect a change made outside it to a file the project carries, such as a `README.md` or a `.py`, from when
+the file is opened in an editor, wherever the project keeps it. With nothing unsaved in it, its editor SHALL take the new
+text by itself, replacing only what differs. With an unsaved edit, it SHALL be asked about with the other conflicts.
+
+A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file. A folder that's watched for a
+carried file alone SHALL have nothing else in it read.
+
+Once an edit is kept over a version of the file, nothing in the editor SHALL count as saved until the file is seen to hold it, or a
+save writes it. An edit undone to a text that was kept over is unsaved too, since the file can have changed again or gone.
+
+After every answer the editor SHALL look at the file again, until the text in it was made from what the file holds, or was kept over
+that. A version SHALL be told by what the file holds, so HexIDE's own writes need no other mark. A file that can't be read just now
+SHALL count as unknown: the edit and the question it's owed stay, and the IDE looks again for a while.
+
+#### Scenario: git changes an open README
+- **WHEN** an open carried file with nothing unsaved in it changes on disk
+- **THEN** its editor shows the new text, without a question, and the caret stays with the text it was in
+
+#### Scenario: An edited carried file changes
+- **WHEN** an open carried file with an unsaved edit changes on disk
+- **THEN** the developer chooses between the file and the edit, and the file isn't written until a save
+
+#### Scenario: The answer covers what was asked
+- **WHEN** the file changes again while its question is up, or another project's editor of it holds an edit made since the change
+- **THEN** Keep My Changes accepts only the version the question was about, and neither answer touches the other editor
+- **AND** the later version is asked about too, unless it holds the text that's in the editor
+
+#### Scenario: The edit grows while its question is up
+- **WHEN** the text in the editor has changed since the question was put, and the answer is Reload from Disk
+- **THEN** nothing is discarded, and the developer is asked about the text as it is now
+
+#### Scenario: The edit is undone while its question waits
+- **WHEN** the question waits for HexIDE's window, and the edit is undone to the text the file last held
+- **THEN** the editor takes the file's text, with no question
+
+#### Scenario: Reload is chosen and the file can't be read
+- **WHEN** the answer is Reload from Disk, and another program has the file locked, or has deleted it to write it again
+- **THEN** the text stays until the file can be read, and the editor takes it then without a second question
+- **AND** where something was typed meanwhile, or the developer saves, the text isn't given up any more
+
+#### Scenario: Another program holds the file open
+- **WHEN** a carried file that changed can't be read yet
+- **THEN** its editor keeps its text, and takes the change or asks about it once the file can be read
+
+#### Scenario: The question is closed without an answer
+- **WHEN** the developer closes it by its close box
+- **THEN** the edit stays, and the next save asks
+
+#### Scenario: A file one project compiles and another carries
+- **WHEN** both hold an unsaved edit of it and it changes on disk
+- **THEN** neither edit is discarded until the developer chooses
+
+### Requirement: Saving a carried file SHALL ask before it replaces an outside change
+Where a carried file is not as its editor last read or wrote it, saving SHALL ask first: Reload from Disk, Keep My Changes,
+or Cancel, which leaves the file and the edit as they are. It SHALL ask whether or not changes are being watched, since a
+save is where one would be lost. A file that is gone SHALL be written without a question.
+
+#### Scenario: A save finds the file changed
+- **WHEN** a carried file is saved after another program changed it
+- **THEN** nothing is written until the developer chooses Keep My Changes
+
+#### Scenario: The file changes again while the question is up
+- **WHEN** the developer keeps their edit and the file has changed once more
+- **THEN** the save asks about that change too
+
+#### Scenario: A save meets a question that's already there
+- **WHEN** a carried file is saved while the question about its change is on the screen
+- **THEN** the one answer is for both, and no second question is asked
+- **AND** a question that was still waiting for the window is asked by the save instead, and so is any that follows it
+
+#### Scenario: The tab closes, or the file moves, while its save waits
+- **WHEN** a save is waiting for an answer and the editor closes
+- **THEN** nothing is written, and the save ends
+- **AND** where the file moved instead, the save is judged again and lands where the file is now
+
 ### Requirement: Reloading a file includes its binary companion
 A companion binary SHALL be re-read with the file that owns it, since the two are one unit and reconciling
 either alone leaves them disagreeing.
@@ -205,4 +281,5 @@ read.
 #### Scenario: Turning watching off
 - **WHEN** the developer disables external-change watching
 - **THEN** no reloads or prompts occur
+- **AND** saving a file that changed outside the IDE still asks first, where its save asks at all
 

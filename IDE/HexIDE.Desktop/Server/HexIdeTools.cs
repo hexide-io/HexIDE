@@ -3396,7 +3396,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                  "Cancel keeps the IDE open. The reply says what was torn down and arrives before exit. " +
                  "Poll /health until it stops answering to confirm exit when no save prompt is waiting. " +
                  "The reply lists discardedDocuments " +
-                 "as project/document names (project-file edits use the project name), empty when none were discarded. " +
+                 "as project/document names (a project's settings use the project name), empty when none were discarded. " +
                  "With force=false and unsaved work, the note names it and directs you to dump_visual_tree then interact to answer the prompt.")]
     public async Task<ShutdownResult> ShutdownIdeAsync(bool force = true, CancellationToken ct = default)
     {
@@ -3419,6 +3419,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 foreach (var module in project.Modules)
                     if (ctx.ProjectService.HasUnsavedChanges(module))
                         documents.Add($"{project.Name}/{module.Name}");
+                // The text of the project's own file, edited as text, is asked about by name too (#8286).
+                foreach (var file in ctx.DocumentDockService.OpenDocuments.OfType<ProjectFileDocumentViewModel>())
+                    if (file.IsModified && file.Source.Owner == project)
+                        documents.Add($"{project.Name}/{file.Title}");
                 // A carried file's edit is only in its editor (#8285).
                 foreach (var carried in ctx.DocumentDockService.OpenDocuments.OfType<RelatedDocumentEditorViewModel>())
                     if (carried is { IsDirty: true, RelatedDocument: { } document } && document.Owner == project)

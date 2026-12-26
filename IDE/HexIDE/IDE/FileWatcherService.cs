@@ -24,8 +24,8 @@ namespace HexIDE.IDE;
 
 /// <summary>
 /// Watches the directories of loaded projects for external changes to component files
-/// (<c>.frm/.ctl/.pag/.bas/.cls</c> and their binary companions) and reloads them. Phase 1: clean files
-/// reload silently; files with unsaved edits are skipped (the conflict dialog arrives in Phase 2).
+/// (<c>.frm/.ctl/.pag/.bas/.cls</c> and their binary companions), and to the carried files open in an editor, and
+/// reloads them. A clean file reloads silently, and one with unsaved edits is asked about.
 /// <para>
 /// FileSystemWatcher callbacks (background threads) only feed the <see cref="ChangeCoalescer"/>. A polling
 /// timer drains coalesced batches, reads/compares against the <see cref="IFileBaselineStore"/> to drop the
@@ -47,6 +47,15 @@ public sealed class FileWatcherService : IFileWatcherService
     private readonly ISettingsService settings;
     private readonly IFileBaselineStore baselineStore;
     private readonly IDisposable savedSubscription;
+    private readonly IDisposable openedSubscription;
+    private readonly IDisposable closedSubscription;
+
+    // The carried files open in an editor, as the watchers name them. Replaced whole on the UI thread, and read on theirs. By
+    // the host's rule for case: on Linux README.md and readme.md are two files, each with its own edit to lose.
+    private volatile HashSet<string> carriedPaths = new(HostFilePath.Comparer);
+
+    // The folders watched for one of those alone, with no file of a project's own in them. The same way.
+    private volatile HashSet<string> carriedOnlyFolders = new(HostFilePath.Comparer);
 
     private readonly ChangeCoalescer coalescer;
 
@@ -62,6 +71,10 @@ public sealed class FileWatcherService : IFileWatcherService
         get { lock (watchersLock) return watchers.Keys.ToArray(); }
     }
 
+    // How often in a row each open carried file couldn't be read. On the UI thread only.
+    private const int MostUnreadLooks = 25;
+    private readonly Dictionary<string, int> unreadLooks = new(HostFilePath.Comparer);
+
     private readonly DirtyDetector dirtyDetector;
     private readonly FileReloader reloader;
     private readonly ConflictGate conflictGate;
@@ -69,7 +82,7 @@ public sealed class FileWatcherService : IFileWatcherService
 
     private readonly object watchersLock = new();
     private readonly Dictionary<string, (FileSystemWatcher Watcher, int RefCount)> watchers =
-        new(StringComparer.OrdinalIgnoreCase);
+        new(HostFilePath.Comparer);
     private readonly Dictionary<ProjectDefinition, HashSet<string>> projectDirectories = new();
     private readonly System.Timers.Timer timer;
     private volatile bool disposed;
@@ -109,6 +122,22 @@ public sealed class FileWatcherService : IFileWatcherService
             if ((e.Module?.Owner ?? e.Form?.Owner) is { } project)
                 AttachProject(project);
         });
+        // A carried file is followed from when it's opened: with no editor on it, HexIDE holds nothing of it to go stale.
+        openedSubscription = eventBus.Subscribe<FileOpenedEvent>(_ =>
+        {
+            if (dock.OpenDocuments.LastOrDefault() is not RelatedDocumentEditorViewModel { RelatedDocument: { } carried })
+                return;
+            carried.PropertyChanged -= OnPathChanged;   // it may have been open before
+            carried.PropertyChanged += OnPathChanged;
+            AttachProject(carried.Owner);
+        });
+        // And until its last editor closes, when its folder may have nothing else to watch for.
+        closedSubscription = eventBus.Subscribe<FileClosedEvent>(_ =>
+        {
+            if (carriedPaths.Count > CarriedPathsNow().Count)
+                foreach (var project in projectManager.LoadedProjects.ToArray())
+                    AttachProject(project);
+        });
 
         timer = new System.Timers.Timer(PollIntervalMs) { AutoReset = false };
         timer.Elapsed += OnTimerElapsed;
@@ -142,7 +171,7 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (projectDirectories.ContainsKey(project))
             return;
-        projectDirectories.Add(project, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        projectDirectories.Add(project, new HashSet<string>(HostFilePath.Comparer));
         project.PropertyChanged += OnPathChanged;
         project.FormAdded += OnFormAdded;
         project.FormDeleted += OnFormDeleted;
@@ -184,6 +213,7 @@ public sealed class FileWatcherService : IFileWatcherService
             ProjectDefinition p => p,
             FormDefinition f => f.Owner,
             ModuleDefinition m => m.Owner,
+            RelatedDocumentDefinition d => d.Owner,
             _ => null,
         };
         if (project is not null)
@@ -227,14 +257,16 @@ public sealed class FileWatcherService : IFileWatcherService
         // Each folder is judged by the walk before anything asks about it (#6906). A member's folder that became a link to a
         // share after the project loaded passed the load-time refusal, and asking whether it exists, or watching it,
         // contacted that host on the next save. A project opened from a share still watches folders on that share.
-        var share = project.AbsolutePath is { } own ? LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(own))) : null;
+        var share = ShareOf(project);
         var projectFolder = DirectoryOf(project.AbsolutePath, share);
-        var desired = project.Forms.Select(f => f.AbsolutePath)
-            .Concat(project.Modules.Select(m => m.AbsolutePath))
-            .Append(project.AbsolutePath)
-            .Select(path => DirectoryOf(path, share)).OfType<string>()
+        carriedPaths = CarriedPathsNow();
+        carriedOnlyFolders = carriedPaths.Select(Path.GetDirectoryName).OfType<string>()
+            .Except(projectManager.LoadedProjects.SelectMany(SourceFoldersOf), HostFilePath.Comparer).ToHashSet(HostFilePath.Comparer);
+        var desired = SourceFoldersOf(project)
+            .Concat(CarriedEditors().Where(editor => editor.RelatedDocument!.Owner == project)
+                .Select(editor => DirectoryOf(editor.RelatedDocument!.AbsolutePath, share)).OfType<string>())
             .Where(dir => ProjectPathReach.MayRead(dir, projectFolder) && Directory.Exists(dir))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(HostFilePath.Comparer);
         lock (watchersLock)
         {
             if (!projectDirectories.TryGetValue(project, out var attached))
@@ -264,6 +296,15 @@ public sealed class FileWatcherService : IFileWatcherService
                 attached.Add(dir);
             }
         }
+    }
+
+    private static IEnumerable<string> SourceFoldersOf(ProjectDefinition project)
+    {
+        var share = ShareOf(project);
+        return project.Forms.Select(f => f.AbsolutePath)
+            .Concat(project.Modules.Select(m => m.AbsolutePath))
+            .Append(project.AbsolutePath)
+            .Select(path => DirectoryOf(path, share)).OfType<string>();
     }
 
     private void ReleaseDirectory(string dir)
@@ -327,6 +368,24 @@ public sealed class FileWatcherService : IFileWatcherService
         catch { return null; }
     }
 
+    private static string? ShareOf(ProjectDefinition project) =>
+        project.AbsolutePath is { } own ? LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(own))) : null;
+
+    private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditors() =>
+        dock.OpenDocuments.OfType<RelatedDocumentEditorViewModel>().Where(editor => editor.RelatedDocument is not null);
+
+    private HashSet<string> CarriedPathsNow() =>
+        CarriedEditors().Select(editor => FileOf(editor.RelatedDocument!)).OfType<string>().ToHashSet(HostFilePath.Comparer);
+
+    // As the watcher of its folder names it.
+    private static string? FileOf(RelatedDocumentDefinition carried)
+    {
+        if (string.IsNullOrEmpty(carried.AbsolutePath))
+            return null;
+        try { return LocalPath.ExpandedIfLocal(LocalPath.FullPath(carried.AbsolutePath), ShareOf(carried.Owner)); }
+        catch { return null; }
+    }
+
     // ── FileSystemWatcher callbacks (background threads) ─────────
 
     private void OnFsChanged(object? sender, FileSystemEventArgs e)
@@ -371,7 +430,9 @@ public sealed class FileWatcherService : IFileWatcherService
     private void OnFsError(object? sender, ErrorEventArgs e) =>
         Log.Warning(e.GetException(), "FileWatcher: watcher error");
 
-    private static bool IsWatchedFile(string path)
+    private bool IsWatchedFile(string path) => IsSourceFile(path) || carriedPaths.Contains(path);
+
+    private static bool IsSourceFile(string path)
     {
         var ext = Path.GetExtension(path);
         return SourceExtensions.Contains(ext) || CompanionExtensions.Contains(ext);
@@ -409,8 +470,14 @@ public sealed class FileWatcherService : IFileWatcherService
     internal void ProcessBatch(IReadOnlyCollection<string> batch)
     {
         var changedOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changedCarried = new HashSet<string>(HostFilePath.Comparer);
         foreach (var path in batch)
         {
+            // Its editor reads it, and knows the bytes it last read or wrote. One that's locked or gone is its to judge too.
+            if (carriedPaths.Contains(path))
+                changedCarried.Add(path);
+            if (!IsSourceFile(path) || Path.GetDirectoryName(path) is { } folder && carriedOnlyFolders.Contains(folder))
+                continue;   // nothing else in such a folder is HexIDE's to read
             if (!TryReadAllBytes(path, out var bytes))
             {
                 // Only a path the watcher may read is asked whether it's still there. A watcher keeps the folder it
@@ -425,17 +492,17 @@ public sealed class FileWatcherService : IFileWatcherService
             changedOwners.Add(ToOwnerSourcePath(path));
         }
 
-        if (changedOwners.Count == 0)
+        if (changedOwners.Count == 0 && changedCarried.Count == 0)
             return;
 
         Dispatcher.UIThread.Post(async () =>
         {
-            try { await ProcessChangedOwnersAsync(changedOwners); }
+            try { await ProcessChangedOwnersAsync(changedOwners, changedCarried); }
             catch (Exception ex) { Log.Warning(ex, "FileWatcher: UI batch processing failed"); }
         });
     }
 
-    private async Task ProcessChangedOwnersAsync(HashSet<string> owners)
+    private async Task ProcessChangedOwnersAsync(HashSet<string> owners, HashSet<string> carried)
     {
         var conflicts = new List<WatchedFileTarget>();
         foreach (var owner in owners)
@@ -468,8 +535,51 @@ public sealed class FileWatcherService : IFileWatcherService
             }
         }
 
+        // Each editor goes on by itself until it and its file agree. Those that have to ask have done so by the time Enqueue shows.
+        foreach (var path in carried)
+            foreach (var editor in CarriedEditorsOf(path).ToArray())
+                _ = FollowAsync(path, editor);
         if (conflicts.Count > 0)
             conflictGate.Enqueue(conflicts);
+    }
+
+    private IEnumerable<RelatedDocumentEditorViewModel> CarriedEditorsOf(string path) =>
+        CarriedEditors().Where(editor => HostFilePath.Comparer.Equals(FileOf(editor.RelatedDocument!), path));
+
+    // An open carried file changed. Its editor takes that, or asks (#8288).
+    private async Task FollowAsync(string path, RelatedDocumentEditorViewModel editor)
+    {
+        if (disposed || editor.IsAgreeingWithDisk)
+            return;
+        try
+        {
+            if (await editor.AgreeWithDiskAsync(conflictGate.AskAsync) == RelatedDocumentEditorViewModel.DiskAgreement.Taken)
+                reloader.Announce(path, editor.RelatedDocument!.Name);
+            unreadLooks.Remove(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LookLater(path, ex);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "FileWatcher: failed to reload {Path}", path);
+        }
+    }
+
+    // A program that writes a file can keep it locked past its last change, and nothing is reported when it lets go. So it's looked at
+    // again for a while. A save looks for itself, so a change that stays unread is still asked about before it's written over.
+    private void LookLater(string path, Exception why)
+    {
+        var looks = unreadLooks.GetValueOrDefault(path) + 1;
+        if (looks > MostUnreadLooks)
+        {
+            unreadLooks.Remove(path);
+            Log.Warning(why, "FileWatcher: gave up reading {Path}", path);
+            return;
+        }
+        unreadLooks[path] = looks;
+        coalescer.Notify(path);
     }
 
     // ── Conflict resolution (invoked by the ConflictGate after the user chooses) ─────────
@@ -612,6 +722,8 @@ public sealed class FileWatcherService : IFileWatcherService
         projectManager.ProjectUnloaded -= OnProjectUnloaded;
         settings.PropertyChanged -= OnSettingsChanged;
         savedSubscription.Dispose();
+        openedSubscription.Dispose();
+        closedSubscription.Dispose();
         try { timer.Stop(); timer.Dispose(); } catch { /* best-effort */ }
         foreach (var project in projectDirectories.Keys.ToArray())
             OnProjectUnloaded(project);

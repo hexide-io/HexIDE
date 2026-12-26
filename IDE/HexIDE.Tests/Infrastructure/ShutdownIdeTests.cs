@@ -71,20 +71,26 @@ public class ShutdownIdeTests : IdeCompositionTestBase
     [InlineData(true, false, "carried")]
     [InlineData(false, true, "carried")]
     [InlineData(false, false, "carried")]
+    [InlineData(true, true, "project text")]
+    [InlineData(true, false, "project text")]
+    [InlineData(false, true, "project text")]
+    [InlineData(false, false, "project text")]
     public async Task Reply_reports_discarded_documents_or_the_waiting_prompt(bool force, bool modified, string member)
     {
         var previousForce = Static.ForceCloseWithoutPrompt;
         var project = member == "module" ? TestHelpers.CreateProjectWithModule("Project1")
             : StandInForms.CreateProjectWithForm("Project1");
         var name = member == "project" ? "Project1" : member == "module" ? "Project1/Module1"
-            : member == "carried" ? "Project1/README.md" : "Project1/Form1";
+            : member == "carried" ? "Project1/README.md" : member == "project text" ? "Project1/Project1.vbp" : "Project1/Form1";
         // A carried file's edit is in its editor and nowhere else (#8285).
         using var carried = new HexIDE.Forms.ViewModels.RelatedDocumentEditorViewModel(Substitute.For<ILspClient>(),
                 Substitute.For<IWindowManager>(), Substitute.For<HexIDE.Localization.ILocalizationService>(),
                 Substitute.For<ISettingsService>(), editors: null)
             .Initialize(new HexIDE.Runtime.ProjectElements.RelatedDocumentDefinition(project, "README.md"));
         var dock = Substitute.For<IDocumentDockService>();
-        dock.OpenDocuments.Returns([carried]);
+        if (member == "project text") project.AbsolutePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "Project1.vbp");
+        using var projectText = new HexIDE.Forms.ViewModels.ProjectFileDocumentViewModel(new ProjectFileSource(project), events: null);
+        dock.OpenDocuments.Returns(member == "project text" ? [projectText] : [carried]);
         var projects = Substitute.For<IProjectManager>();
         projects.LoadedProjects.Returns([project]);
         var projectService = Substitute.For<IProjectService>();
@@ -96,6 +102,7 @@ public class ShutdownIdeTests : IdeCompositionTestBase
             if (member == "project") projectService.HasUnsavedChanges(project).Returns(modified);
             else if (member == "module") projectService.HasUnsavedChanges(project.Modules[0]).Returns(modified);
             else if (member == "carried") carried.Document.Text = modified ? "typed" : "";
+            else if (member == "project text") projectText.IsModified = modified;
             else projectService.HasUnsavedChanges(project.Forms[0]).Returns(modified);
         });
         using var context = new IdeContext(projects, dock,
