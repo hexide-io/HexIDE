@@ -439,11 +439,10 @@ whether typed into the code window (A's `Tariff` and `Main.frm`) or loaded witho
 `Public` and `Private`), in a class and in a form.
 
 **The dialog itself.** Its Name list holds the module's public members, sorted, a property once, events and public
-variables included. Private variables are not listed, and nor are constants (V5). On a comma list it opens on the
-line's first declarator wherever the caret is (V2). For a property it opens on the property from either accessor,
-except that with a second public member in the class it fell back to the first entry of the Name list in two of
-six cases (V6: `GetSetB`, Get then Set, caret in the Set; `LetGetA`, Let then Get, caret in the Let), and a
-description typed straight in went to that other member. In a class, User Interface Default, the property page and
+variables included. Private variables are not listed, and nor are constants (V5). **It opens on the member whose name the caret is on,
+or else on the procedure the caret is in,** but on a property only from its `Get`. Otherwise it opens on the first entry of the
+Name list, and a description typed straight in goes to that other member ([measured on SP6](#on-sp6-the-procedure-attributes-dialogs-rows-and-which-member-it-opens-on-2026-12-25-1675-ide-sp6), which overturned
+what V2 and V6 had been read as here: the first declarator wherever the caret is, and either accessor). In a class, User Interface Default, the property page and
 the category are disabled for a `Function` and enabled for a variable or a property. On a UserControl property,
 *Don't show in Property Browser* greyed out once Hide was ticked.
 
@@ -1054,7 +1053,8 @@ qualifier against the line above, the first draft's rule, and was rebuilt to the
   property (V6). That is p14a's shape, which contains `k4`'s.
 - *The dialog opens on "the same entry whichever accessor holds the caret".* It was seen in `LetFirst` and
   `Tariff`, where the property is the only public member, so a fall-back to the first entry of the Name list looks
-  identical. With a second public member it fell back twice in six (V6, `GetSetB` and `LetGetA`).
+  identical. With a second public member it fell back twice in six (V6, `GetSetB` and `LetGetA`),
+  and why is [below](#on-sp6-the-procedure-attributes-dialogs-rows-and-which-member-it-opens-on-2026-12-25-1675-ide-sp6): neither caret was in the `Get`.
 
 **Ours, by the third session.**
 
@@ -1336,9 +1336,46 @@ module. Every saved file was then compared, byte for byte, with the one the rele
 **All 26 files the three saves wrote are the release build's, byte for byte.** They are 23 modules and the three project
 files. Twelve of the modules hold a shape measured above or are the projects' starting modules.
 
-### Not measured on SP6
+### On SP6: the Procedure Attributes dialog's rows, and which member it opens on (2026-12-25, #1675, IDE, SP6)
 
-**The Procedure Attributes dialog's rows:** the first and second sessions' A, C, D, E and V1 to V6.
+**The question.** Does SP6's dialog, and SP6's code window, do what the release build's did in sessions A, C, D, E and V1 to V6? And why did the dialog sometimes open on another member?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a logged-on console session on a Windows 10 guest (hexide-vb6). One fresh vb6.exe for each of 39 small projects, driven with `SendKeys`. The dialog was opened with Tools > Procedure Attributes, its boxes read with `WM_GETTEXT`, and the saved files compared with the rows above. The projects were written again from those rows, not kept from the first sessions.
+
+**Every row asked again came out the same:**
+
+| Session | Asked again on SP6 |
+|---|---|
+| A | an `Event`, a `String` with quotes in its description, the second name of a comma list, a continued declaration, Hide with Help Context ID on a `Sub` and on a variable, a property described from the Name list, both values cleared, a member of a `.bas` and of a form, `WithEvents` typed in a class and in a form |
+| C | C1 to C9b, all of them |
+| D | no attribute line from a file is shown, and none is counted: `Ln 4` for a line with three hidden ones above it. A pasted one is counted |
+| E | `"127c"` with every option, the order inside both runs, the 254-character cut, the declaration after a colon, a Let-only property |
+| V1, V2, V3, V7, V8 | all of them |
+| V4 | the pasted line is red, and is written as it stands. After a reload it's the description. With one set in the dialog as well, that one is written first and stands |
+| V5 | private variables, a constant and a private `Sub` aren't in the Name list |
+| V6 | the five orders described from the Name list, each under the first accessor; `TarD`, `TarDD` and `TarVD` |
+
+#### Which member the dialog opens on
+
+The caret was put at 133 places in seven modules, and the Name box read each time. The first name in the list was `Aaa` or `Aa1`, so falling back shows. The first of these that fits:
+
+| The caret is | It opens on |
+|---|---|
+| on a public variable's name, in its declaration or in a statement, `Me.Cc` too | that variable. In `Public Zz As Long, Bb As Long`, on `Bb` when the caret is on `Bb` |
+| on a public `Sub`'s name, where it's declared or called | that `Sub` |
+| on a property's name in a statement: `Lo = Gg`, `Gg = 6`, `Set Gg = Oo` | that property |
+| on another name: a local, a parameter, `Beep`, `MsgBox`, `Me` | **the first in the list** |
+| on a keyword, a number, a string or a space, inside a public procedure | that procedure |
+| the same, inside a property's `Get`, or on its name in that declaration | that property |
+| the same, inside the `Let` or `Set` of a property with a `Get`, or on its name in that declaration | **the first in the list** |
+| on a private procedure's declaration, an `Event` or a private variable, or on a public variable's line but off the names | **the first in the list** |
+
+- **So the comma list's first declarator has no special place.** (discriminating: the caret on `Bb`, the second; rules out the line's first declarator) V2's lists each held the first name in the module's list, so the fall-back looked like a rule.
+- **V6's two fall-backs are the `Let` and `Set` row:** neither caret was in the `Get`.
+- **A property with a `Let` and a `Set`, and no `Get`,** opens from one of the two and falls back from the other. (no rule fits) Of thirteen such pairs in four modules, six opened from the `Let` and seven from the `Set`. `I2`, declared `Let` first each time, opened from the `Let` in two modules and from the `Set` in a third. Each answer was the same when asked again in the same module.
+- **It's the same in a class, a form and a UserControl.**
+
+**Not measured:** the dialog opened from the Object Browser; a standard module's `Declare` with the caret on it.
 
 ### A local of the stale name changes nothing (2026-11-21, #1013, IDE, SP6)
 
