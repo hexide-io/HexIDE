@@ -366,7 +366,7 @@ Type fields declared as Object, Collection, project classes, StdFont, TextBox, C
 #### Scenario: A Set target remains unmeasured
 - **WHEN** Set reaches another scalar field, a fixed-length String field, a non-Integer scalar-array element or a typed scalar array held in a Variant field
 - **THEN** the interpreter SHALL keep the explicit not-implemented refusal naming #3924
-- **AND** successive index groups, indexed object defaults and As New scalar-field Set retain that refusal
+- **AND** an As New scalar-field Set retains that refusal
 
 #### Scenario: A held built-in object receives Let
 - **WHEN** a Let assigns to a held TextBox or StdFont field
@@ -630,6 +630,62 @@ SHALL keep the object itself. Measurements are recorded in
 - **WHEN** a scalar default is a Sub, requires arguments but is given none, returns an object, a typed Function default reaches Format or Abs, or a default reaches a later Format argument
 - **THEN** execution refuses untrappably naming #174
 - **AND** default writes without arguments, array bounds, control-array indexes and synchronous helper reads retain their refusals
+
+### Requirement: An index goes to what the member holds
+
+An index given to a class's or a form's Public variable, or to a Property Get or Function without parameters, SHALL go to what that holds. Through a
+variable declared as the class, an object's default member SHALL take it, an array SHALL give its element, Nothing SHALL raise 91 and any other value 13. A
+member declared with a scalar type SHALL give VB6's compile error.
+
+A store through such an index SHALL change the object that takes it. Where the member holds an array, the index SHALL be checked and the array left as it
+was, since reading the member copies it. `Set q(k) = x` SHALL run the Property Set of the object's default member, however `q` is reached.
+The rule is measured in [an index that goes to what a member holds](../../../docs/vb6-fidelity-oracle/an-index-that-goes-to-what-a-member-holds.md).
+Late-bound reads and Lets don't all follow it yet (#8230).
+
+#### Scenario: A class with a Collection
+- **GIVEN** a class with `Public Children As Collection`, and `h` declared as the class
+- **WHEN** the program reads `h.Children(1)` or `h.Children("key")`
+- **THEN** it gets the Collection's item, and 9 where there is none
+
+#### Scenario: An object put into a collection class
+- **GIVEN** a class whose default member has a Property Set that takes an index
+- **WHEN** the program runs `Set b(k) = x`, `Set h.Held(k) = x`, `Set t.b(k) = x`, `Set bags(0)(k) = x` or `Set MakeBag()(k) = x`
+- **THEN** that Property Set runs with the index and the object
+
+#### Scenario: A store into an array that an object holds
+- **GIVEN** `Public List As Variant` in a class, holding an array of three
+- **WHEN** the program runs `h.List(1) = 5` or `Erase h.List`
+- **THEN** nothing is raised and the array is as it was, and `h.List(9) = 5` raises 9
+
+#### Scenario: A default member without a Set
+- **WHEN** `Set q(k) = x` reaches an object whose default member has no Property Set, or an object without a default member
+- **THEN** the first raises 450 late-bound and gives the compile error "Type mismatch" early-bound, and the second raises 438
+
+### Requirement: An index on a variable that holds no object
+
+A read or a write that names a declared variable and gives it arguments, where it holds neither an array nor an object, SHALL raise a run-time error that
+`On Error` traps: 91 where it holds Nothing, and 13 where it holds any other value, Empty, Null and a missing argument included. The
+arguments, and the value a write stores, SHALL be evaluated first.
+A variable named through its module, as `Module1.v(1)`, doesn't follow this yet (#8206).
+The rule is measured in [an index on a variable that holds no object](../../../docs/vb6-fidelity-oracle/an-index-on-a-variable-that-holds-no-object.md).
+
+#### Scenario: A recordset that never opened
+- **GIVEN** `Dim rs As Object`, holding Nothing, under `On Error Resume Next`
+- **WHEN** the program runs `x = rs("Name")` or `rs("Name") = 5`
+- **THEN** `Err.Number` is 91 and the next statement runs
+
+#### Scenario: A Variant that holds a value
+- **WHEN** the program indexes a Variant holding Empty, Null, a number or a String
+- **THEN** 13 is raised
+
+#### Scenario: A local shares a procedure's name
+- **GIVEN** a local `Hex` or `Twice`, declared As Object, beside VBA's `Hex` or a project Function `Twice`
+- **WHEN** the program runs `x = Hex(255)` or `x = Twice(2)`
+- **THEN** the local claims the name and 91 is raised
+
+#### Scenario: A name that stays as it was
+- **WHEN** a Function gives arguments to its own name, a variable declared with a scalar type is indexed, or a name nothing assigned is
+- **THEN** the Function is called, the compile error "Expected array" is given, and the compile error "Sub or Function not defined" is given
 
 ### Requirement: An omitted object argument is Nothing
 

@@ -428,7 +428,7 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   Missing for a Variant without a default ([#6616 measurements](https://github.com/hexide-io/HexIDE/issues/6616)).
   Class Let also runs beside a Get of the same name, with each accessor using its own index declaration, including
   when their defaults or Optional modifiers differ ([#6633 measurements](https://github.com/hexide-io/HexIDE/issues/6633),
-  oracle PR #6645). Omitting a required index on an early-bound read or store raises the existing run-time
+  oracle PR #6645). An index that the member doesn't take goes to what it holds (#8369). Omitting a required index on an early-bound read or store raises the existing run-time
   diagnostic. The corresponding late-bound errors and a class Set with an Optional index beside a Get are unmeasured.
   Class stores with a ParamArray index or multiple indexes including an Optional one remain refused.
   Parameterized default-member reads and writes run separately (#4606). A class's parameterized `Property Get` now

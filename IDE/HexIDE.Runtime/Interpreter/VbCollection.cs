@@ -288,7 +288,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
 
     /// <summary>Whether a Collection is reached through a variable declared As Collection: early-bound, where VB6 refuses a
     /// call's arguments before the program runs. Through an Object or a Variant it is late-bound.</summary>
-    internal static bool IsEarlyBound(Vb6Value reference) => reference.DeclaredAs is { } declared && ExpressionExecutor.IsCollectionType(declared);
+    internal static bool IsEarlyBound(Vb6Value reference) => !reference.HeldAsVariant && reference.DeclaredAs is { } declared && ExpressionExecutor.IsCollectionType(declared);
 
     /// <summary>
     /// The run-time error a late-bound call raises where an early-bound one is refused (measured, through an Object and a

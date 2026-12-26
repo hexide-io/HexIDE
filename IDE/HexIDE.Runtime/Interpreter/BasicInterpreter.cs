@@ -246,6 +246,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return BuiltInDefaultMember(value, args, ctx, let: false);
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments on a class without a default member are unmeasured (#4906)");
+        if (DefaultThroughInterface(value, obj)?.Get is { } implemented)
+            return await RunProcedure(obj.ClassDef, implemented, args, obj.InstanceEnv, value, frames)
+                ?? throw new NotImplementedException("A default member without a value is unmeasured (#4906)");
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Sub)
@@ -282,6 +285,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments assigned to a class without a default Property Let are unmeasured (#4906)");
+        if (DefaultThroughInterface(value, obj)?.Let is { } implemented)
+        {
+            await RunProcedure(obj.ClassDef, implemented, [.. args, new CallArg(assigned, null)], obj.InstanceEnv, value, frames);
+            return;
+        }
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Property
@@ -368,6 +376,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         throw new VBRunTimeException(ctx, IsLateBound(value)
             ? VBStandardError.ObjectNotACollection : VBStandardError.ObjectRequired);
     }
+
+    // Through a variable declared as an interface, the default member is the interface's: `ib(1)` runs `IBag_Item` (measured, #8369).
+    private PropertyInfo? DefaultThroughInterface(Vb6Value value, VbObject obj) =>
+        !IsLateBound(value) && ProjectClassFor(value.DeclaredAs ?? "") is { } view && !ReferenceEquals(view, obj.ClassDef)
+            && view.PrePass.DefaultMember is { Kind: PrePass.DefaultMemberKind.Property } byDefault
+            ? obj.ClassDef.PrePass.Properties.GetValueOrDefault(VbInterface.MangledName(view.Name, byDefault.Name)) : null;
 
     private static bool UsesBuiltInDefault(Vb6Value value) =>
         value.Value is not VbObject

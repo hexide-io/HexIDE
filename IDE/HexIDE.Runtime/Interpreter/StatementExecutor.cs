@@ -1028,6 +1028,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBCompileErrorException($"Invalid ParamArray use ({name})");
     }
 
+    // `q(2) = 5` and `Set q(2) = o` where q holds neither an array nor an object, once the index is worked out (#8052). A
+    // name declared as a scalar type stays VB6's compile error "Expected array", and so does a Function's own name here.
+    private void RefuseIndexOnNoObject(string name, ParserRuleContext context)
+    {
+        if (!string.Equals(currentEnv.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && currentEnv.TryGetVariableLocation(name, out var location)
+            && (currentEnv.VariantParameters.Contains(name)   // which can share a caller's scalar slot
+                || !(interpreter.ExecutionContext.State.DeclaredTypeOf(location) is { } declared && VbNumeric.IsDeclarableScalar(declared)))
+            && interpreter.ExecutionContext.TryGetVariable(currentEnv, name, out var held)
+            && ExpressionExecutor.IndexError(held) is { } error)
+            throw new VBRunTimeException(context, error);
+    }
+
     // ReDim of a name declared a scalar or an object is VB6's compile error "Expected array". One reached through an untyped
     // parameter is 13 as the statement runs, and the caller keeps its value (both measured, #7913). Raised before anything is
     // stored: storing the new array gave the variable its type's zero.
@@ -1079,6 +1092,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             Vb6Value v;
             if (vs is VB6Parser.VsICSContext field && await UdtArrayField(field.implicitCallStmt_InStmt()) is { } arrayField)
                 v = arrayField.Read();
+            else if (await IsArrayThroughObject(vs))
+                continue;
             // Looked at, not read: a read would make the object of a name declared As New.
             else if (!interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out v))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + name + " is not declared");
@@ -4197,7 +4212,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (variable.Value is not VbObject vobj)
                     throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-                if (await LetLateBoundMember(variable, vobj, members[0], value, context)
+                if (await StoreThroughMember(variable, vobj, members[0], value, isSet: false, context)
+                    || await LetLateBoundMember(variable, vobj, members[0], value, context)
                     || await LetEarlyBoundMember(variable, vobj, members[0], value, context))
                     return default;
                 if (MemberHasArgs(members[0]))
@@ -4507,6 +4523,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
+            RefuseIndexOnNoObject(identifier, context);
             var indexesAsInt = await expressionExecutor.ResolveSubscripts(indexes);
 
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var array))
@@ -5868,15 +5885,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var name = UdtFieldName(member);
                 if (MemberHasArgs(member))
                 {
-                    if (!udtBag.TryInspect(name, out var field)
-                        || member.iCS_S_ProcedureOrArrayCall() is not { } call || call.argsCall().Length != 1)
+                    if (!udtBag.TryInspect(name, out var field) || member.iCS_S_ProcedureOrArrayCall() is not { } call)
                         throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
-                    if (field.Value is not VBArray array)
+                    var groups = ExpressionExecutor.ParenGroups(call);
+                    if (groups.Count > 1 || (udtBag.IsObjectField(name) || udtBag.IsVariantField(name)) && field.Value is not VBArray)
                     {
-                        if (udtBag.IsVariantField(name) && field.Type == Vb6Value.ValueType.EmptyVariant)
-                            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
-                        throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
+                        // Read, not looked at, so one declared As New is made.
+                        udtBag.TryGet(name, out field);
+                        await SetThroughField(field, groups, value, context);
+                        return default;
                     }
+                    if (field.Value is not VBArray array)
+                        throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
                     if (array.ElementType != Vb6Value.ValueType.Object && array.ElementType != Vb6Value.ValueType.EmptyVariant)
                     {
                         if (array.ElementType == Vb6Value.ValueType.Integer && !udtBag.IsVariantField(name))
@@ -5954,6 +5974,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];
+            if (await StoreThroughMember(target, targetObj, setMember, value, isSet: true, context))
+                return default;
             await RefuseLateBoundSet(target, targetObj, setMember, context);
             await RefuseEarlyBoundSet(target, targetObj, setMember, context);
             if (MemberHasArgs(setMember))
@@ -6024,6 +6046,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // load-bearing: a ship held ONLY by the array would otherwise drop to RefCount 0 (and Terminate) the moment
         // the local that created it goes out of scope. (Array elements are not scope-released, so their objects
         // leak at program end — a documented divergence, like module globals; VB6 would terminate them.)
+        if (context.implicitCallStmt_InStmt().iCS_S_ProcedureOrArrayCall() is { } setThrough
+            && await SetThroughIndex(setThrough, value, context))
+            return ControlFlow.Nothing;
         if (context.implicitCallStmt_InStmt().iCS_S_ProcedureOrArrayCall() is { } arrCall
             && arrCall.baseType() == null && arrCall.iCS_S_NestedProcedureCall() == null
             && arrCall.typeHint() == null && arrCall.dictionaryCallStmt() == null
@@ -6035,6 +6060,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // `Set c(1) = x`, a Collection's item, is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, setIndexes, VbCollection.ItemAssignment.SetIndex);
+            RefuseIndexOnNoObject(identifier, context);
             var indexes = await expressionExecutor.ResolveSubscripts(setIndexes);
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var arrayVal))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + identifier + " is not declared");
@@ -7204,6 +7230,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                                 throw new VBRunTimeException(ctx, VBStandardError.MustSpecifyIndexForObjectArray);
                         }
                         await interpreter.LetDefaultMember(target, callArgs, value, ctx, stmtFrames, expressionExecutor);
+                        return;
+                    }
+                    // `t.v(2)(3) = 6`, where the first index gives an object (#8369).
+                    if (last && group > 0 && i == members.Length - 1 && target.Value is VbObject or VbCollection)
+                    {
+                        await StoreAtIndex(target, await expressionExecutor.ResolveCallArgs(groups[group]), value, isSet: false, copied: false, ctx);
                         return;
                     }
                     if (last && group == 0 && i == members.Length - 1 && bag.IsVariantField(fieldName)
