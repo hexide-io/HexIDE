@@ -125,7 +125,7 @@ internal sealed class RuntimeScale
             : mapping.TwipsPerUnit(vertical)
         : mode == VBScaleMode.Pixel ? twipsPerPixel : Unit(mode, vertical);
 
-    private double Size(bool vertical) => (workspace is { } mdi
+    internal double Size(bool vertical) => (workspace is { } mdi
         ? (vertical ? mdi.ClientSize.Height : mdi.ClientSize.Width) * VBScaleModeExtensions.PixelToTwips
         : clientTwips(vertical)) / TwipsPerUnit(vertical);
 
@@ -140,13 +140,17 @@ internal sealed class RuntimeScale
     {
         value = default;
         if (Of(owner) is not { } scale) return false;
-        switch (name.ToUpperInvariant())
+        var member = name.ToUpperInvariant();
+        switch (member)
         {
             case "SCALEMODE": value = new Vb6Value((int)scale.mode); return true;
             case "SCALELEFT": value = new Vb6Value((float)scale.Origin(false)); return true;
             case "SCALETOP": value = new Vb6Value((float)scale.Origin(true)); return true;
-            case "SCALEWIDTH": value = new Vb6Value((float)scale.Size(false)); return true;
-            case "SCALEHEIGHT": value = new Vb6Value((float)scale.Size(true)); return true;
+            case "SCALEWIDTH":
+            case "SCALEHEIGHT":
+                var vertical = member == "SCALEHEIGHT";
+                value = owner is Window form ? ControlPositions.ScaleSize(form, vertical) : new Vb6Value((float)scale.Size(vertical));
+                return true;
             default: return false;
         }
     }

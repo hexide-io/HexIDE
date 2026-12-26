@@ -5167,6 +5167,20 @@ store whole twips. The saved scale SHALL be used to convert the saved ends to tw
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
 Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused (#7556).
 
+#### Scenario: A shown ordinary form minimizes and restores
+
+- **WHEN** code or the window system minimizes a shown ordinary form in a fixed ScaleMode
+- **THEN** the form SHALL raise one Resize in state 1, with Width and Height of 2400 and 420 twips, and ScaleWidth and
+  ScaleHeight both 0
+- **AND** property reads SHALL continue to return those values while the form is shown, minimized and in a fixed ScaleMode
+- **AND** restoring to state 0 SHALL return all four properties to their former values during Resize and afterwards
+- **AND** the minimized readings SHALL leave the client dimensions used for layout intact
+
+The [sizes](../../../docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6) were measured with VB6 SP6.
+User scales, MDI forms and hidden minimized forms keep their previous readings under [#8008](https://github.com/hexide-io/HexIDE/issues/8008).
+For an MDI form that differs from VB6, which reads a scale of 0 by 0
+([measured](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md), [#7725](https://github.com/hexide-io/HexIDE/issues/7725)).
+
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17
 - **THEN** its scale reads 160 by 120 and the Label reads 0.6666667, 1.333333, 2.666667 by 1.133333
