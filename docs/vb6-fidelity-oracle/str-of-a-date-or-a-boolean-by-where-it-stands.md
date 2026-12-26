@@ -1,6 +1,6 @@
 ## `Str` of a Date or a Boolean: a space for a variable, none for anything else (2026-12-26, `/make`, native and p-code, SP6)
 
-**The question.** [`Str` of a Date variable starts with a space](typed-variables-over-the-built-ins.md), and `Str(CDate(…))` doesn't. Where's the line: what about a Type's field, an array's element, a property, a constant?
+**The question.** `Str` of a Date variable starts with a space (the page `typed-variables-over-the-built-ins.md`), and `Str(CDate(…))` doesn't. Where's the line: what about a Type's field, an array's element, a property, a constant?
 
 **The probe.** 306 rows: `Str` and `Str$` of three Dates, both Booleans and four other values, each standing in 17 places. VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run on the Win10 guest, unelevated, on 2026-12-26 (hexide-vb6). The two builds gave the same. Dates are in en-GB.
 
