@@ -534,6 +534,10 @@ rollback and clickable links. A package that needs any of them is refused, namin
     theme from drawing a warning in its background's colour. On the surfaces #7491 keeps in the core look (its trust
     surfaces and automation indicators), the colours are HexIDE's own light or dark ones, chosen by the theme's variant,
     unless the active theme is one HexIDE ships. That covers a loose pack's and a profile's theme as well.
+16. **A package's signature is a package's alone.** One publisher key signs add-ins and packages, and the two manifests are much
+    alike. So `package.sig` signs the line `hexide-package-1`, a line feed, and then `package.json`'s bytes. `addin.sig` goes on
+    signing `addin.json`'s bytes bare. Neither passes as the other under another name. The digest that names a build is still
+    `package.json`'s own.
 
 **What this changes in A1 to A7:**
 - **A1:** "exactly six root files" becomes seven, or one for an unsigned package (3, 4). Mode bits are read for the file type

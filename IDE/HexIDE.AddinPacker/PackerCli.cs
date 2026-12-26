@@ -13,6 +13,8 @@ public static class PackerCli
         if (args.Length == 0)
         {
             Console.Error.WriteLine("usage: genkeys <outDir> | sign-publisher --root-public-key .. --intermediate-key .. --intermediate .. --publisher-id .. --display-name .. --public-key .. --out .. [--namespaces rdcore.,..] | pack --src .. --out .. --id .. --title .. --version .. --entry .. --trust .. [--key ..]");
+            Console.Error.WriteLine("       pack-package --src .. (--theme .. | --keymap ..).. --id .. --title .. --version .. --min-hexide-version .. --out x.hexpkg");
+            Console.Error.WriteLine("         [--trust .. [--key ..]] [--description ..]");
             Console.Error.WriteLine("       genkeys-release --root-out .. --intermediate-out .. --firstparty-out .. --public-out ..");
             Console.Error.WriteLine("         --intermediate-id .. --intermediate-name .. --firstparty-id .. --firstparty-name .. [--firstparty-namespaces vb.,..]");
             Console.Error.WriteLine("       sign-revocations --in .. --root-key .. --out .. | verify-revocations --json .. --sig .. --root ..");
@@ -156,6 +158,32 @@ public static class PackerCli
                         Capabilities = o.GetValueOrDefault("capability", []),
                         MinHexideVersion = o.TryGetValue("min-hexide-version", out var minimum) && minimum.Count > 0 ? minimum[0] : null,
                         Logo = o.TryGetValue("logo", out var logo) && logo.Count > 0 ? logo[0] : null,
+                    });
+                    return 0;
+
+                case "pack-package":
+                    var package = ParseOptions(args.AsSpan(1));
+                    string[] many = ["theme", "keymap"];
+                    string[] single = ["src", "id", "title", "version", "min-hexide-version", "trust", "key", "out", "description"];
+                    if (package.Keys.FirstOrDefault(name => !single.Concat(many).Contains(name, StringComparer.OrdinalIgnoreCase)) is { } notOne)
+                        throw new ArgumentException($"pack-package doesn't take --{notOne}");
+                    if (package.FirstOrDefault(pair => pair.Value.Count != 1 && !many.Contains(pair.Key, StringComparer.OrdinalIgnoreCase)) is { Key: { } twice })
+                        throw new ArgumentException($"pack-package takes --{twice} once");
+                    if (args.Length != 1 + 2 * package.Values.Sum(values => values.Count))
+                        throw new ArgumentException("pack-package takes only --option value pairs");
+                    PackagePacker.Pack(new PackageRequest
+                    {
+                        SrcDir = Required(package, "src"),
+                        OutFile = Required(package, "out"),
+                        Id = Required(package, "id"),
+                        Title = Required(package, "title"),
+                        Version = Required(package, "version"),
+                        MinHexideVersion = Required(package, "min-hexide-version"),
+                        Description = Optional(package, "description"),
+                        Themes = package.GetValueOrDefault("theme", []),
+                        Keymaps = package.GetValueOrDefault("keymap", []),
+                        TrustDir = Optional(package, "trust"),
+                        KeyFile = Optional(package, "key"),
                     });
                     return 0;
 

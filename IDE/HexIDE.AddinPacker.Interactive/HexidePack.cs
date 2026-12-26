@@ -271,6 +271,7 @@ public sealed class HexidePack(IAnsiConsole console, TextWriter output, TextWrit
         OptionKind.ExistingFile or OptionKind.SigningKey or OptionKind.PublisherKey => "file",
         OptionKind.ExistingFolder or OptionKind.TrustFolder or OptionKind.OutputFolder or OptionKind.KeyFolder => "folder",
         OptionKind.FileInSource => "file in --src",
+        OptionKind.PackageFile => ".hexpkg file",
         OptionKind.PublisherId or OptionKind.PackageId => "id",
         OptionKind.DisplayName => "name",
         OptionKind.Namespaces => "namespaces",

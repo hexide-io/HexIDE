@@ -28,6 +28,8 @@ public enum OptionKind
     FileInSource,
     /// <summary>A folder the command writes public output to.</summary>
     OutputFolder,
+    /// <summary>A <c>.hexpkg</c> file the command writes, which mustn't exist yet.</summary>
+    PackageFile,
     /// <summary>A folder the command writes private keys to. Refused inside a git clone.</summary>
     KeyFolder,
     /// <summary>One of <see cref="PackerCommands.Capabilities"/>.</summary>
@@ -86,6 +88,20 @@ public static class PackerCommands
                 Repeatable: true),
             new("logo", OptionKind.FileInSource, "a PNG logo inside --src"),
             new("min-hexide-version", OptionKind.HexideVersion, "the oldest HexIDE the add-in runs on, such as 0.7.0"),
+        ]),
+        new("pack-package", "Make a package (.hexpkg) of themes and keymaps, signed or not.",
+        [
+            new("src", OptionKind.ExistingFolder, "the folder the files are in", Required: true),
+            new("theme", OptionKind.FileInSource, "a theme inside --src, whose file name becomes its id", Repeatable: true),
+            new("keymap", OptionKind.FileInSource, "a keymap inside --src, whose file name becomes its id", Repeatable: true),
+            new("id", OptionKind.PackageId, "the package's id, such as com.acme.themes, or local.themes when it's unsigned", Required: true),
+            new("title", OptionKind.Text, "the package's name, as users see it", Required: true),
+            new("version", OptionKind.Text, "the package's version, such as 1.0.0", Required: true),
+            new("min-hexide-version", OptionKind.HexideVersion, "the oldest HexIDE it's for, such as 0.12.0", Required: true),
+            new("trust", OptionKind.TrustFolder, "your trust folder, as pack takes it; Enter makes an unsigned package"),
+            new("key", OptionKind.SigningKey, "your private publisher key; Enter uses firstparty.key in the trust folder"),
+            new("description", OptionKind.Text, "what it is, in a line or two"),
+            new("out", OptionKind.PackageFile, "the .hexpkg file to write, which mustn't exist yet", Required: true),
         ]),
         new("request-publisher", "Ask for a publisher record: make or use your key, and write a request signed with it.",
         [
