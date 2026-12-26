@@ -1,11 +1,9 @@
-using System.Globalization;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
-using HexIDE.VisualDesigner.Views;
 
 namespace HexIDE.Tests.ViewModels;
 
@@ -40,16 +38,18 @@ public class MenuPropertyNamesTests
     }
 
     [AvaloniaFact]
-    public void Converter_resolves_the_property_name_on_the_instances_class()
+    public void A_menus_items_are_the_designers_own_view_models()
     {
-        var children = new List<ComponentInstance>();
+        var child = new ComponentInstance(MenuComponentClass.Instance, "Item1");
+        var children = new List<ComponentInstance> { child };
         var menu = new ComponentInstance(MenuComponentClass.Instance, "Menu1")
             .SetProperty(MenuComponentClass.SubItemsProperty, children);
         var form = new FormDefinition(TestHelpers.CreateProject(), FormComponentClass.Instance, "Form1");
         using var designer = new FormEditViewModel(null!, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(),
             null!, null!, Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
-        var instance = new ComponentInstanceViewModel(designer, menu);
-        PropertyConverter.Instance.Convert(instance, typeof(object), MenuPropertyNames.SubItems, CultureInfo.InvariantCulture)
-            .Should().BeSameAs(children);
+        var item = new ComponentInstanceViewModel(designer, child);
+        designer.AllComponents.Add(item);
+        new ComponentInstanceViewModel(designer, menu).MenuItems.Should().Equal(item);
+        item.MenuItems.Should().BeEmpty();
     }
 }
