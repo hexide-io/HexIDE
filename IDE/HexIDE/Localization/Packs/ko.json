@@ -225,6 +225,7 @@
     "Str.Menu.Run.RunWith": "F5 실행 대상",
     "Str.Menu.Run.RunWith.Interpreter": "IDE에서",
     "Str.Menu.Run.RunWith.Launch": "{0} ({1}에서 제공)",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} ({1}에서 제공, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "{0}(으)로 빌드하고 시작",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (사용할 수 없음)",
     "Str.Menu.Run.StartWith": "한 번 시작",

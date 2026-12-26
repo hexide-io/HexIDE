@@ -186,6 +186,7 @@
     "Str.Menu.Run.RunWith": "F5 ça_lıştırır",
     "Str.Menu.Run.RunWith.Interpreter": "IDE'de",
     "Str.Menu.Run.RunWith.Launch": "{0} ({1} kaynağından)",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} ({1} kaynağından, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "{0} ile derle ve başlat",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (kullanılamıyor)",
     "Str.Menu.Run.StartWith": "_Şununla Bir Kez Başlat",

@@ -192,6 +192,7 @@
     "Str.Menu.Run.RunWith": "F5 e_xecută",
     "Str.Menu.Run.RunWith.Interpreter": "În IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (din {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (din {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Compilează și pornește cu {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (indisponibil)",
     "Str.Menu.Run.StartWith": "Pornește _o dată cu",

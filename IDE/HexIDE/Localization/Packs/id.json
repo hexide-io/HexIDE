@@ -225,6 +225,7 @@
     "Str.Menu.Run.RunWith": "F5 menjalan_kan",
     "Str.Menu.Run.RunWith.Interpreter": "Di IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (dari {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (dari {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Bangun dan mulai dengan {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (tidak tersedia)",
     "Str.Menu.Run.StartWith": "Mulai _sekali dengan",

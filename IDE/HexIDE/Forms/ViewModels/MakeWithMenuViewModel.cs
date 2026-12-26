@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using HexIDE.Debugging;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -10,7 +11,8 @@ namespace HexIDE.Forms.ViewModels;
 
 internal sealed record MakeMenuItemViewModel(string Header, ICommand Command, bool IsChecked = false)
 {
-    internal bool IsToolchain { get; init; }
+    /// <summary>A toolchain's owner and id, which tell it from another that shows the same text.</summary>
+    internal string? Id { get; init; }
 }
 
 /// <summary>The File menu's Make With and Make Uses lists, rebuilt for the focused project when the menu opens.</summary>
@@ -35,14 +37,15 @@ internal sealed class MakeWithMenuViewModel(ProjectToolchainMakes makes, IMakeCh
             var chosen = kept is { } choice ? makes.FindChoice(offered, choice) : offered.FirstOrDefault();
             foreach (var (toolchain, header) in ToolchainMenuHeaders.MakeWith(offered, project, localization))
             {
+                var id = ContributedDebugLaunch.KeyOf(ProjectToolchains.OwnerOf(toolchain)?.Id ?? "", toolchain.Id);
                 Makes.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
                     ReferenceEquals(focus.FocusedOrStartupProject, project) ? makes.MakeOnceAsync(project, toolchain) : Task.CompletedTask))
-                { IsToolchain = true });
+                { Id = id });
                 Choices.Add(new MakeMenuItemViewModel(header, new DelegateCommand(() =>
                 {
                     if (ReferenceEquals(focus.FocusedOrStartupProject, project))
                         makes.Choose(project, toolchain);
-                }), ReferenceEquals(chosen, toolchain)) { IsToolchain = true });
+                }), ReferenceEquals(chosen, toolchain)) { Id = id });
             }
 
             if (kept is { } unavailable && chosen is null)

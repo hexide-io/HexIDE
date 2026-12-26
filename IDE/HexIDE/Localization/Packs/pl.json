@@ -225,6 +225,7 @@
     "Str.Menu.Run.RunWith": "F5 urucha_mia",
     "Str.Menu.Run.RunWith.Interpreter": "W IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (z {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (z {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Kompiluj i uruchom za pomocą {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (niedostępne)",
     "Str.Menu.Run.StartWith": "Uruchom _jednorazowo z",

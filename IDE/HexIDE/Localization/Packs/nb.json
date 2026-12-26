@@ -225,6 +225,7 @@
     "Str.Menu.Run.RunWith": "F5 _kjører",
     "Str.Menu.Run.RunWith.Interpreter": "I IDE-en",
     "Str.Menu.Run.RunWith.Launch": "{0} (fra {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (fra {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Bygg og start med {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (ikke tilgjengelig)",
     "Str.Menu.Run.StartWith": "Start é_n gang med",

@@ -1421,6 +1421,16 @@ automation name, or else its text, and SHALL list that name, never a type name, 
 - **THEN** the tool SHALL match the entire remainder as that entry's header, including any leading slash
 - **AND** a path that resolves segment by segment SHALL keep that match
 
+### Requirement: invoke_menu_item SHALL reach an add-in's launch or toolchain only by its shown text or its id
+An add-in names its launches and toolchains, so `invoke_menu_item` SHALL match one of their entries only by the text the
+entry shows or by its id: the add-in's id, `/`, and the launch's title or the toolchain's id. If the text fits more than one
+entry, the tool SHALL refuse, start nothing, and list each entry with its id. It SHALL NOT reach one of these entries by its
+raw header or by leaving off a trailing ellipsis.
+
+#### Scenario: A path fits two launches
+- **WHEN** two launches show the same text and a path names it
+- **THEN** the tool refuses and lists each launch's id, and the path with either id in that place starts that launch
+
 ### Requirement: A Make from the menu SHALL say what it made, or why it made nothing
 When `invoke_menu_item` starts a Make, its reply SHALL wait for Make to end and SHALL name the program and project it
 wrote, with their sizes and whether the program wrote over a file. Otherwise it SHALL give why nothing was written, and
@@ -1891,8 +1901,10 @@ take this from the run engine.
 ### Requirement: run_project SHALL follow F5's runner choice
 `run_project` SHALL follow the startup project's effective F5 choice. If F5 would ask, the tool SHALL refuse without
 opening the chooser. It SHALL list the choices in the same order and by the same names as the chooser. The optional
-`runner` argument SHALL select an offered name case-insensitively for this start only. A blank argument SHALL follow
-F5's choice, and an unknown name SHALL be refused with the available names.
+`runner` argument SHALL select an offered name for this start only, or a launch by its id, which is the add-in's id, `/` and
+the launch's title. Case SHALL be ignored only when nothing fits as written. A name that fits more than one runner SHALL be
+refused with each one's id. A blank argument SHALL follow F5's choice, and an unknown name SHALL be refused with the
+available names.
 
 #### Scenario: F5 has no choice yet
 - **WHEN** F5 would ask which runner to use and `run_project` is called without `runner`

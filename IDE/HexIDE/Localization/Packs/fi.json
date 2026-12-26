@@ -191,6 +191,7 @@
     "Str.Menu.Run.RunWith": "F5 _suorittaa",
     "Str.Menu.Run.RunWith.Interpreter": "IDE:ssä",
     "Str.Menu.Run.RunWith.Launch": "{0} (lähde: {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (lähde: {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Koosta ja käynnistä työkalulla {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (ei käytettävissä)",
     "Str.Menu.Run.StartWith": "Käynnistä ke_rran",

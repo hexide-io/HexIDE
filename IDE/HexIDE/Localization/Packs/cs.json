@@ -224,6 +224,7 @@
     "Str.Menu.Run.RunWith": "F5 sp_ouští",
     "Str.Menu.Run.RunWith.Interpreter": "V IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (z {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (z {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Sestavit a spustit pomocí {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (není k dispozici)",
     "Str.Menu.Run.StartWith": "Spustit _jednou s",

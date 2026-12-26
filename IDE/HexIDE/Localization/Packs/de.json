@@ -224,6 +224,7 @@
     "Str.Menu.Run.RunWith": "F5 _führt aus",
     "Str.Menu.Run.RunWith.Interpreter": "In der IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (von {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (von {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Mit {0} erstellen und starten",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (nicht verfügbar)",
     "Str.Menu.Run.StartWith": "Einmal starten _mit",

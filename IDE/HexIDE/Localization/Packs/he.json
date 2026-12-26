@@ -258,6 +258,7 @@
     "Str.Menu.Run.RunWith": "F5 מריץ",
     "Str.Menu.Run.RunWith.Interpreter": "בסביבת הפיתוח",
     "Str.Menu.Run.RunWith.Launch": "{0} (מאת {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (מאת {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "בנייה והפעלה באמצעות {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (לא זמין)",
     "Str.Menu.Run.StartWith": "הפעל פעם אחת עם",

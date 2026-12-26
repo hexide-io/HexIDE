@@ -230,6 +230,7 @@
     "Str.Menu.Run.RunWith": "F5 изпълнява",
     "Str.Menu.Run.RunWith.Interpreter": "В IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (от {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (от {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Компилиране и стартиране с {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (не е наличен)",
     "Str.Menu.Run.StartWith": "Старт веднъж с",

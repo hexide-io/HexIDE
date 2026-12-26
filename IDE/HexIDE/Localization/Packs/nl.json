@@ -225,6 +225,7 @@
     "Str.Menu.Run.RunWith": "F5 voert _uit",
     "Str.Menu.Run.RunWith.Interpreter": "In de IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (van {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (van {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Bouwen en starten met {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (niet beschikbaar)",
     "Str.Menu.Run.StartWith": "Een_malig starten met",

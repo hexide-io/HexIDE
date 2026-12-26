@@ -191,6 +191,7 @@
     "Str.Menu.Run.RunWith": "Το F5 εκτελεί",
     "Str.Menu.Run.RunWith.Interpreter": "Στο IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (από {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (από {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Δόμηση και εκκίνηση με {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (μη διαθέσιμο)",
     "Str.Menu.Run.StartWith": "Έναρξη μία φορά με",

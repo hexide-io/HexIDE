@@ -299,7 +299,8 @@ A choice made since in a HexIDE from before #7702 stands over the launch kept he
 kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
 `runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch
-for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone.
+for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone. Launches that look alike,
+because two add-ins have the same name or use the same title, each show their add-in's id after the add-in's name.
 
 If a stored launch choice is gone, because its add-in was removed or turned off, or no longer runs the project, F5 runs the
 project in the IDE and the status bar says so. The choice stays, for when the add-in is back, and shows under F5 Runs as

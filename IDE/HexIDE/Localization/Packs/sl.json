@@ -192,6 +192,7 @@
     "Str.Menu.Run.RunWith": "F5 _izvaja",
     "Str.Menu.Run.RunWith.Interpreter": "V IDE",
     "Str.Menu.Run.RunWith.Launch": "{0} (iz {1})",
+    "Str.Menu.Run.RunWith.LaunchFromId": "{0} (iz {1}, {2})",
     "Str.Menu.Run.RunWith.MakeAndStart": "Zgradi in zaženi z orodjem {0}",
     "Str.Menu.Run.RunWith.Unavailable": "{0} (ni na voljo)",
     "Str.Menu.Run.StartWith": "Začni _enkrat z",

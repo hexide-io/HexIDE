@@ -540,13 +540,17 @@ public partial class ProjectRunnerService : IProjectRunnerService
         var launches = debugLaunches?.For(project) ?? [];
         var question = runnerQuestion is not null && runChoices is not null
             ? debugLaunches?.RunnersToAsk(project, runChoices, engineRuns, out _, launches) : null;
+        var names = NamesFor(project);
         var runners = new List<(string, ContributedDebugLaunch?)>();
         if (engineRuns)
             runners.Add((RunnerQuestion.NameOf(null, localization), null));
         foreach (var launch in question ?? launches)
-            runners.Add((RunnerQuestion.NameOf(launch, localization), launch));
+            runners.Add((names[launch], launch));
         return (project, runners, runnerQuestion?.IsAsking == true || question is not null);
     }
+
+    private RunnerNames NamesFor(ProjectDefinition project, ILocalizationService? strings = null) =>
+        new(debugLaunches?.Launches ?? [], toolchains?.For(project) ?? [], strings ?? localization);
 
     /// <inheritdoc />
     public (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project)
@@ -595,7 +599,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
         async Task Ask()
         {
-            if (await runnerQuestion.AskAsync(project.Name, launches, engineRuns) is not { } answer) return;
+            if (await runnerQuestion.AskAsync(project.Name, launches, engineRuns, NamesFor(project)) is not { } answer) return;
             runChoices.Set(project, answer.Launch?.Key);
             if (!ReferenceEquals(projectManager.StartupProject, project) || IsRunning) return;
             StartDefaultProject();
@@ -901,6 +905,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         return new NoEngineStartup(project, debugLaunches?.For(project) ?? [])
         {
+            NamesIn = strings => NamesFor(project, strings),
             MakeAndStartHeaders = MakeAndStartToolchains.MenuEntries(toolchains?.For(project) ?? [], localization, debugLaunches?.Launches ?? [])
                 .Where(entry => entry.Toolchain.Availability == ToolchainAvailability.Installed)
                 .Select(entry => entry.Header).ToArray(),
