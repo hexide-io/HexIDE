@@ -1391,6 +1391,54 @@ agreed, and every `Err.Number` was 0.**
 **Not measured:** button heights between 22 and 26 pixels, a `Style = 1` bar with buttons, an MDI form for these three
 heights, and any scaling but 96 dpi.
 
+### An empty flat bar's height by `ButtonHeight`, from 16 to 39 pixels, and on an MDI form (2026-12-25, #7824, `/make`, native and p-code, SP6)
+
+**The question.** Buttons of 26, 32, 38 and 48 pixels gave a bar 2 pixels taller than they are, and 22 pixels gave 38. Where does it change, and does an MDI form do the same?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Each form holds one button-less
+Toolbar saved with `Style = 1`, `Align = 1` and `Height = 420`. `Height` and `ButtonHeight` were read after `Load` and again after `Show`, and agreed. Each `ButtonHeight` was tried on an ordinary form and on
+an MDI form of its own project, and **the two gave the same in every row.** Native and p-code logged the same lines.
+
+| Saved `ButtonHeight` | `ButtonHeight` read | `Height` |
+|---|---|---|
+| 423 (16 px) | 329.9533 (22 px) | 570 (38 px) |
+| 529 (20 px) | 329.9533 (22 px) | 570 (38 px) |
+| 556 (21 px) | 329.9533 (22 px) | 570 (38 px) |
+| 582 (22 px) | 329.9533 (22 px) | 570 (38 px) |
+| 609 (23 px) | 345.2604 (23 px) | 375 (25 px) |
+| 635 (24 px) | 360.0005 (24 px) | 390 (26 px) |
+| 661 (25 px) | 374.7407 (25 px) | 405 (27 px) |
+| 688 (26 px) | 390.0478 (26 px) | 420 (28 px) |
+| 794 (30 px) | 450.1423 (30 px) | 480 (32 px) |
+| 952 (36 px) | 540.2841 (36 px) | 570 (38 px) |
+| 979 (37 px) | 555.0242 (37 px) | 585 (39 px) |
+| 1005 (38 px) | 569.7643 (38 px) | 600 (40 px) |
+| 1032 (39 px) | 585.0715 (39 px) | 615 (41 px) |
+| no line | 329.9533 (22 px) | 570 (38 px) |
+
+- **22 pixels is the least a button can be** on these bars, which have no image list and the default font. A smaller saved `ButtonHeight`, or none, reads 22 pixels.
+- **At that least height the bar is 38 pixels, and above it the button's height plus 2.** So a 23-pixel button gives a *shorter* bar than a 22-pixel one, 25 pixels.
+  (discriminating: 609 (23 px); rules out a floor of 38 pixels for the bar)
+- That settles "what resisted explanation" in the section above, as far as where it changes. Why 22 gives 38 isn't known.
+
+**Other shapes:**
+
+| The bar | 16 px | 22 px | 24 px | 25 px | 32 px |
+|---|---|---|---|---|---|
+| alone, from the table above | 570 | 570 | 390 | 405 | 510, measured before |
+| above a 38-pixel one on the same edge | 570, the other 600 at 570 | | 390, the other 600 at 390 | 405, the other 600 at 405 | |
+| on the bottom edge | 570 | 570, measured before | 390 | 405 | |
+| on a form in pixels, read in pixels | 38 | 38 | 26 | | 34 |
+| `Style = 0`, not flat | 420 | 420 | 450 | | |
+
+- **Neither another bar, nor the edge, nor the form's scale changes it.**
+- **A bar that isn't flat has no jump** in the three heights tried: it's the button's height plus 6 pixels, 28, 28 and 30. (scope: the rows above)
+
+**Not measured:** a bar with buttons, an image list or another font; a button over 48 pixels; any scaling but 96 dpi.
+
+**In HexIDE,** by #7824, read on main `c0ee1f7b4`: an empty flat bar's `Height` and `ButtonHeight` are refused for any saved `ButtonHeight` but five.
+
 ### A wrapping bar whose separator or placeholder comes after a break (2026-12-22, #7399, `/make`, native and p-code, SP6)
 
 **The question.** In [where a wrapping bar breaks its rows](#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6),
