@@ -61,6 +61,48 @@ public class TextBoxLimitsTests
         probe.Printed.Should().Equal($"{error} {limit}");
     }
 
+    // Measured, native and p-code (#8010, docs/vb6-fidelity-oracle/a-textboxs-selection.md), over ten characters with "34" selected.
+    [AvaloniaTheory]
+    [InlineData("11", 0)]
+    [InlineData("32767", 0)]
+    [InlineData("32768", 0)]
+    [InlineData("65535", 0)]
+    [InlineData("65536", 380)]
+    [InlineData("65537", 380)]
+    [InlineData("70000", 380)]
+    [InlineData("131071", 380)]
+    [InlineData("2147483647", 380)]
+    [InlineData("-1", 380)]
+    public void SelStart_and_SelLength_past_65535_are_refused_and_change_nothing(string value, int error)
+    {
+        using var probe = new Probe($"""
+            Text1.Text = "0123456789"
+            On Error Resume Next
+            Text1.SelStart = 3 : Text1.SelLength = 2
+            Text1.SelStart = {value}
+            Debug.Print CStr(Err.Number) & " " & CStr(Text1.SelStart) & " " & CStr(Text1.SelLength)
+            Text1.SelStart = 3 : Text1.SelLength = 2
+            Err.Clear
+            Text1.SelLength = {value}
+            Debug.Print CStr(Err.Number) & " " & CStr(Text1.SelStart) & " " & CStr(Text1.SelLength)
+            """);
+        probe.Printed.Should().Equal(error == 0 ? ["0 10 0", "0 3 7"] : [$"{error} 3 2", $"{error} 3 2"]);
+    }
+
+    // VB6's box holds 65,535 characters of these, so it has no row for this.
+    [AvaloniaFact]
+    public void A_position_inside_a_longer_text_is_taken()
+    {
+        using var probe = new Probe("""
+            Text1.Text = String(70000, "x")
+            Text1.SelStart = Len(Text1.Text)
+            Debug.Print CStr(Text1.SelStart)
+            Text1.SelStart = 0 : Text1.SelLength = Len(Text1.Text)
+            Debug.Print CStr(Text1.SelLength)
+            """);
+        probe.Printed.Should().Equal("70000", "70000");
+    }
+
     [AvaloniaTheory]
     [InlineData("", 5, false, 0, 0, "Text1.Text = \"abcdefgh\"", "abcde", 1)]
     [InlineData("abcdefgh", 0, false, 8, 0, "Text1.MaxLength = 3", "abcdefgh", 0)]
