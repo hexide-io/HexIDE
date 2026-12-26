@@ -19,8 +19,8 @@
 
 ## Implementation (not started)
 
-- [ ] A8, part 1: the chain check over bytes, the manifest and archive readers, and the packer verb.
-- [ ] A8, part 2: the package store, with install, uninstall, the check at start and the shared revocation refresh.
+- [x] A8, part 1: the chain check over bytes, the manifest and archive readers, and the packer verb.
+- [x] A8, part 2: the package store, with install, uninstall, the check at start and the shared revocation refresh.
 - [ ] A8, part 3: the Options page and prompt, with packages as a source of themes and keymaps. It waits for point 15's
   colours, which #7491's owner is adding.
 - [ ] Implement shared manifest/schema validation, inventory verification and transactional installer.

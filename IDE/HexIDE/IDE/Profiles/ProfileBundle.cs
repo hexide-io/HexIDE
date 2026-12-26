@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.PackageFormat;
+using HexIDE.PackageFormat;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Themes;

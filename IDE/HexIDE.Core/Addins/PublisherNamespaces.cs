@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using HexIDE.PackageFormat;
 
 namespace HexIDE.Addins;
 
@@ -16,8 +17,8 @@ namespace HexIDE.Addins;
 /// (null), and today's rule applies to it, with a notice.
 /// </para>
 /// <para>
-/// An entry that isn't a name followed by <c>.</c>, or that is <c>hexide.</c> or under it, grants nothing and is dropped:
-/// <c>hexide/</c> and <c>hexide.</c> are core's whatever a record says. A record whose entries are all dropped issues no
+/// An entry that isn't a name followed by <c>.</c>, or that is <c>hexide.</c>, <c>local.</c> or under either, grants nothing and
+/// is dropped: <c>hexide/</c> and <c>hexide.</c> are core's whatever a record says, and <c>local.</c> is every unsigned package's. A record whose entries are all dropped issues no
 /// namespace at all, so it grants no prefix, rather than falling back to the rule for records without the field.
 /// </para>
 /// </remarks>
@@ -33,9 +34,9 @@ public static partial class PublisherNamespaces
     public static string[]? From(string[]? issued) =>
         issued?.Where(IsUsable).Distinct(StringComparer.Ordinal).ToArray();
 
-    /// <summary>A name followed by <c>.</c>, outside core's reserved namespace.</summary>
+    /// <summary>A name followed by <c>.</c>, outside core's reserved namespace and the one unsigned packages use.</summary>
     public static bool IsUsable(string? ns) =>
-        ns is { Length: > 1 } && Shape().IsMatch(ns) && !IsReserved(ns);
+        ns is { Length: > 1 } && Shape().IsMatch(ns) && !IsReserved(ns) && !ns.StartsWith(PackageId.UnsignedPrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Core's own: <c>hexide.</c> or a namespace under it, compared without regard to case.</summary>
     public static bool IsReserved(string ns) => ns.StartsWith(Reserved, StringComparison.OrdinalIgnoreCase);
