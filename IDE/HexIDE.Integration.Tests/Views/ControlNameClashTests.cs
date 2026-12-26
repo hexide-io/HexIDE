@@ -47,16 +47,40 @@ public class ControlNameClashTests
 
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string _) { } }
 
-    private static (FormEditViewModel vm, FormDefinition form) Designer()
+    private static (FormEditViewModel vm, FormDefinition form) Designer() => Designer(DataForm);
+
+    private static (FormEditViewModel vm, FormDefinition form) Designer(string source)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
-        var form = new FormDeserializer().Deserialize(project, DataForm, new NullSink())!;
+        var form = new FormDeserializer().Deserialize(project, source, new NullSink())!;
         project.AddForm(form);
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
             InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
         var vm = new FormEditViewModel(toolbox, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
             Substitute.For<ISettingsService>(), Naming()).Initialize(form);
         return (vm, form);
+    }
+
+    [AvaloniaFact]
+    public void A_repeated_name_keeps_both_controls_editable_in_the_designer()
+    {
+        // #8003 keeps both designer blocks so the developer can repair the names.
+        var (vm, _) = Designer("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.CommandButton Data1
+               End
+               Begin VB.TextBox DATA1
+               End
+            End
+            Attribute VB_Name = "Form1"
+            """);
+
+        var button = vm.AllComponents.Single(c => c.Name == "Data1");
+        var textBox = vm.AllComponents.Single(c => c.Name == "DATA1");
+        textBox.Instance.SetUntypedProperty(VBProperties.NameProperty, "Text1");
+        button.Name.Should().Be("Data1");
+        textBox.Name.Should().Be("Text1");
     }
 
     private static ComponentInstance Named(FormDefinition form, string name) =>

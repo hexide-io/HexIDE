@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Rad {0}: den maximala kapslingsnivån för kontroller har överskridits med {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Rad {0}: Flera kontroller heter {1} och ingen av dem har egenskapen Index. Precis som i VB6 finns ingen av dem i programmet som körs. Byt namn på dem för att använda dem.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Rad {0}: Flera kontroller heter {1} och ingen av dem har egenskapen Index.",
     "Str.ProjectLoad.PropertyNotSet": "Rad {0}: egenskapen {1} i {2} kunde inte anges.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

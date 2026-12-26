@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Línia {0}: s’ha superat el nivell màxim d’imbricació de controls amb {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Línia {0}: hi ha més d’un control amb el nom {1} i cap no té la propietat Index. Igual que al VB6, el programa en execució no en té cap. Canvieu-los el nom per utilitzar-los.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Línia {0}: hi ha més d’un control amb el nom {1} i cap no té la propietat Index.",
     "Str.ProjectLoad.PropertyNotSet": "Línia {0}: no s’ha pogut definir la propietat {1} de {2}.",
     "Str.ProjectType.StandardEXE": "EXE estàndard",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

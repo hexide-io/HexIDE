@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "{0} eilutė: valdiklis {1} viršijo didžiausią valdiklių įdėjimo lygį.",
+    "Str.ProjectLoad.RepeatedControlName": "{0} eilutė: keli valdikliai pavadinti {1} ir nė vienas neturi ypatybės Index. Kaip ir VB6, veikiančioje programoje jų nėra. Norėdami juos naudoti, pervardykite juos.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "{0} eilutė: keli valdikliai pavadinti {1} ir nė vienas neturi ypatybės Index.",
     "Str.ProjectLoad.PropertyNotSet": "{0} eilutė: nepavyko nustatyti {2} ypatybės {1}.",
     "Str.ProjectType.StandardEXE": "Standartinė EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

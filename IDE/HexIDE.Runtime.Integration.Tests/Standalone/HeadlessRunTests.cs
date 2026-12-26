@@ -43,6 +43,27 @@ public sealed class HeadlessRunTests : IDisposable
         await CheckExit(0, "");
     }
 
+    // #8003 and docs/vb6-fidelity-oracle/two-controls-of-one-name.md.
+    [Theory]
+    [InlineData("VB.CommandButton")]
+    [InlineData("VB.Data")]
+    public async Task A_repeated_control_name_warns_and_the_program_runs_without_either_control(string firstType)
+    {
+        WriteProject("""
+            Load Form1
+            Open "count.txt" For Output As #1
+            Print #1, CStr(Form1.Controls.Count);
+            Close #1
+            Unload Form1
+            """, formCode: "", controls: "   Begin VB.CommandButton Keep\r\n   End\r\n"
+                + $"   Begin {firstType} Data1\r\n   End\r\n"
+                + "   Begin VB.TextBox DATA1\r\n   End\r\n");
+
+        await CheckExit(0, "load warning: Line 8: more than one control is named DATA1, and they have no Index."
+            + " As in VB6, a running program has none of them. Rename them to use them.");
+        File.ReadAllText(Path.Combine(directory, "count.txt")).Should().Be("1");
+    }
+
     // VB6's figures (#8123): docs/vb6-fidelity-oracle/an-images-size-when-its-picture-is-set.md. The 40 x 30 picture's own size is by the same
     // rule, 2540 to the inch of 96 pixels, and not measured.
     [Theory]

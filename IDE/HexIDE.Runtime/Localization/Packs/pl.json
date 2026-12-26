@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Wiersz {0}: przekroczono maksymalny poziom zagnieżdżenia kontrolek dla {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Wiersz {0}: kilka kontrolek ma nazwę {1} i żadna nie ma właściwości Index. Podobnie jak w VB6, uruchomiony program nie zawiera żadnej z nich. Zmień ich nazwy, aby ich użyć.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Wiersz {0}: kilka kontrolek ma nazwę {1} i żadna nie ma właściwości Index.",
     "Str.ProjectLoad.PropertyNotSet": "Wiersz {0}: nie można ustawić właściwości {1} w {2}.",
     "Str.ProjectType.StandardEXE": "Standardowy EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

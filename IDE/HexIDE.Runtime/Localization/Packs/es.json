@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Línea {0}: se ha superado el nivel máximo de anidamiento de controles con {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Línea {0}: hay varios controles con el nombre {1} y ninguno tiene la propiedad Index. Al igual que en VB6, el programa en ejecución no contiene ninguno de ellos. Cámbieles el nombre para utilizarlos.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Línea {0}: hay varios controles con el nombre {1} y ninguno tiene la propiedad Index.",
     "Str.ProjectLoad.PropertyNotSet": "Línea {0}: no se pudo establecer la propiedad {1} en {2}.",
     "Str.ProjectType.StandardEXE": "EXE estándar",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

@@ -3,6 +3,8 @@
   "direction": "rtl",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "שורה {0}: רמת הקינון המרבית של פקדים נחרגה עם {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "שורה {0}: ליותר מפקד אחד יש השם {1}, ואין להם מאפיין Index. כמו ב־VB6, אף אחד מהם אינו קיים בתוכנית בזמן הריצה. יש לשנות את שמותיהם כדי להשתמש בהם.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "שורה {0}: ליותר מפקד אחד יש השם {1}, ואין להם מאפיין Index.",
     "Str.ProjectLoad.PropertyNotSet": "שורה {0}: לא ניתן להגדיר את המאפיין {1} ב־{2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

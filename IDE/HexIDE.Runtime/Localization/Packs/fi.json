@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Rivi {0}: ohjausobjektien suurin sisäkkäisyystaso ylittyi ohjausobjektin {1} kohdalla.",
+    "Str.ProjectLoad.RepeatedControlName": "Rivi {0}: Usean ohjausobjektin nimi on {1}, eikä yhdelläkään niistä ole Index-ominaisuutta. Kuten VB6:ssa, mitään niistä ei ole käynnissä olevassa ohjelmassa. Nimeä ne uudelleen, jotta voit käyttää niitä.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Rivi {0}: Usean ohjausobjektin nimi on {1}, eikä yhdelläkään niistä ole Index-ominaisuutta.",
     "Str.ProjectLoad.PropertyNotSet": "Rivi {0}: ominaisuutta {1} kohteessa {2} ei voitu asettaa.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

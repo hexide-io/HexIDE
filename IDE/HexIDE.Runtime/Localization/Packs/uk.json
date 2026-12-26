@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Рядок {0}: перевищено максимальний рівень вкладеності елементів керування для {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Рядок {0}: кілька елементів керування мають ім’я {1}, і жоден із них не має властивості Index. Як і у VB6, жодного з них немає в запущеній програмі. Перейменуйте їх, щоб використовувати.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Рядок {0}: кілька елементів керування мають ім’я {1}, і жоден із них не має властивості Index.",
     "Str.ProjectLoad.PropertyNotSet": "Рядок {0}: не вдалося встановити властивість {1} у {2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

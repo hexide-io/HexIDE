@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "บรรทัด {0}: เกินระดับการซ้อนสูงสุดของตัวควบคุมที่ {1}",
+    "Str.ProjectLoad.RepeatedControlName": "บรรทัด {0}: มีตัวควบคุมชื่อ {1} มากกว่าหนึ่งตัว และไม่มีตัวใดมีคุณสมบัติ Index โปรแกรมที่กำลังทำงานจะไม่มีตัวควบคุมเหล่านี้ เช่นเดียวกับใน VB6 เปลี่ยนชื่อก่อนหากต้องการใช้งาน",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "บรรทัด {0}: มีตัวควบคุมชื่อ {1} มากกว่าหนึ่งตัว และไม่มีตัวใดมีคุณสมบัติ Index",
     "Str.ProjectLoad.PropertyNotSet": "บรรทัด {0}: ไม่สามารถตั้งค่าคุณสมบัติ {1} ใน {2} ได้",
     "Str.ProjectType.StandardEXE": "EXE มาตรฐาน",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

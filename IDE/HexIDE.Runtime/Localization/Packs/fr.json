@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Ligne {0} : niveau maximal d’imbrication des contrôles dépassé avec {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Ligne {0} : plusieurs contrôles portent le nom {1} et aucun n’a la propriété Index. Comme dans VB6, aucun d’eux n’est présent dans le programme en cours d’exécution. Renommez-les pour pouvoir les utiliser.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Ligne {0} : plusieurs contrôles portent le nom {1} et aucun n’a la propriété Index.",
     "Str.ProjectLoad.PropertyNotSet": "Ligne {0} : la propriété {1} de {2} n’a pas pu être définie.",
     "Str.ProjectType.StandardEXE": "EXE standard",
     "Str.ProjectType.ActiveXEXE": "EXE ActiveX",

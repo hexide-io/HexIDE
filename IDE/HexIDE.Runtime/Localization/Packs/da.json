@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Linje {0}: Det maksimale indlejringsniveau for kontrolelementer er overskredet med {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Linje {0}: Flere kontrolelementer hedder {1}, og ingen af dem har egenskaben Index. Som i VB6 indgår ingen af dem i det kørende program. Omdøb dem for at bruge dem.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Linje {0}: Flere kontrolelementer hedder {1}, og ingen af dem har egenskaben Index.",
     "Str.ProjectLoad.PropertyNotSet": "Linje {0}: Egenskaben {1} i {2} kunne ikke angives.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

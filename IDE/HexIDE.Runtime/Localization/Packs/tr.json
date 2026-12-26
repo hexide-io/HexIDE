@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Satır {0}: {1} ile denetimler için en fazla iç içe geçme düzeyi aşıldı.",
+    "Str.ProjectLoad.RepeatedControlName": "Satır {0}: Birden fazla denetimin adı {1} ve hiçbirinde Index özelliği yok. VB6’da olduğu gibi, çalışan programda bu denetimlerin hiçbiri bulunmaz. Kullanmak için adlarını değiştirin.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Satır {0}: Birden fazla denetimin adı {1} ve hiçbirinde Index özelliği yok.",
     "Str.ProjectLoad.PropertyNotSet": "Satır {0}: {2} içindeki {1} özelliği ayarlanamadı.",
     "Str.ProjectType.StandardEXE": "Standart EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Строка {0}: превышен максимальный уровень вложенности элементов управления для {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Строка {0}: несколько элементов управления имеют имя {1}, и ни у одного нет свойства Index. Как и в VB6, в работающей программе нет ни одного из них. Чтобы использовать эти элементы, переименуйте их.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Строка {0}: несколько элементов управления имеют имя {1}, и ни у одного нет свойства Index.",
     "Str.ProjectLoad.PropertyNotSet": "Строка {0}: не удалось задать свойство {1} в {2}.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

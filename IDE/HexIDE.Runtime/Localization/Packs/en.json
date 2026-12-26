@@ -3,6 +3,8 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Line {0}: Maximum nesting level for controls exceeded with {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Line {0}: more than one control is named {1}, and they have no Index. As in VB6, a running program has none of them. Rename them to use them.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Line {0}: more than one control is named {1}, and they have no Index.",
     "Str.ProjectLoad.PropertyNotSet": "Line {0}: Property {1} in {2} could not be set.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",

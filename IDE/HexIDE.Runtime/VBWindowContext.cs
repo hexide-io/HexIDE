@@ -851,11 +851,16 @@ public class VBWindowContext : IModuleExecutionRoot
         var form = EnsureInstance();
         var module = form.ClassDef;
         HashSet<ProcedureInfo>? ignoredHandlers = null;
+        // A control the running form leaves out has no events, so a procedure of that name is an ordinary one (#8003).
+        var omitted = FormDefinition.Components.FirstOrDefault(c => c.BaseClass is Components.FormComponentClass) is { } root
+            ? Serialization.RepeatedControlNames.ForRuntime(FormDefinition, root) : null;
         foreach (var component in FormDefinition.Components)
         {
             if (component.BaseClass is Components.FormComponentClass)
                 continue;
             var name = component.GetPropertyOrDefault(Components.VBProperties.NameProperty);
+            if (name is not null && omitted?.Contains(name) == true)
+                continue;
             foreach (var ev in component.BaseClass.Events)
             {
                 if (!module.PrePass.Procedures.TryGetValue($"{name}_{ev.Name}", out var procedure) || procedure.IsFunction)
