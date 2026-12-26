@@ -483,10 +483,26 @@ handles SHALL save the client size the drag leaves. That size SHALL be the old o
 grid, which is for controls ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md#dragging-a-forms-edge-in-the-designer-with-a-menu-bar-and-without-2026-12-24-8376-design-time-ide-sp6), #8376).
 Drawing the whole window at the client size put a margin around every running form (#924).
 
+For an ordinary VB6 form, the designer and runtime SHALL divide each saved client edge by 15 twips per pixel and
+round it to the nearest whole layout pixel. The right edge is `ClientLeft + ClientWidth` and the bottom edge is
+`ClientTop + ClientHeight`. The width and height are the differences between the rounded edges. An omitted
+`ClientLeft` or `ClientTop` counts as zero. Opening and saving the form without edits SHALL keep the saved measurements.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md)
+
 #### Scenario: A form saved at 640 by 480 pixels
 - **GIVEN** a form with `ClientWidth = 9600` and `ClientHeight = 7200`
 - **WHEN** it is opened in the designer
 - **THEN** the area its controls are placed in is 640 by 480 pixels, and the frame is drawn around it
+
+#### Scenario: A form saved at 120 DPI opens at 271 by 271 pixels
+- **GIVEN** a form with `ClientLeft = 48`, `ClientTop = 276` and both client dimensions set to 4056 twips
+- **WHEN** it is opened in the designer or run
+- **THEN** its client area is 271 by 271 pixels
+
+#### Scenario: Rounding the client edges gives a smaller area
+- **GIVEN** a form with `ClientLeft = 68`, `ClientTop = 353` and both client dimensions set to 3008 twips
+- **WHEN** it is opened in the designer or run
+- **THEN** its client area is 200 by 200 pixels
 
 #### Scenario: The form caption is wider than its title bar
 - **GIVEN** a framed form whose caption exceeds the space in the title bar

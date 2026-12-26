@@ -74,6 +74,96 @@ public class DesignerClientSizeTests
 
     private static Size ClientOf(FormEditView view) => view.FindControl<DockPanel>("FormClient")!.Bounds.Size;
 
+    private static string SavedRectangle(int left, int top, int extent) => $"""
+        VERSION 5.00
+        Begin VB.Form Form1{" "}
+           Caption         =   "Form1"
+           ClientHeight    =   {extent}
+           ClientLeft      =   {left}
+           ClientTop       =   {top}
+           ClientWidth     =   {extent}
+           ScaleHeight     =   {extent}
+           ScaleWidth      =   {extent}
+        End
+        Attribute VB_Name = "Form1"
+        """;
+
+    // Cases a to d, r and s in docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md.
+    [AvaloniaTheory]
+    [InlineData(60, 345, 4044, 270)]
+    [InlineData(48, 276, 4056, 271)]
+    [InlineData(64, 352, 3007, 201)]
+    [InlineData(68, 353, 3008, 200)]
+    [InlineData(60, 345, 4000, 267)]
+    [InlineData(60, 345, 2000, 133)]
+    public void The_designer_draws_the_client_size_the_saved_edges_give(int left, int top, int extent, int pixels)
+    {
+        var (_, view, window) = Designed(SavedRectangle(left, top, extent));
+        try { ClientOf(view).Should().Be(new Size(pixels, pixels)); }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Moving_the_client_left_edge_redraws_the_width()
+    {
+        // Start at case b. Moving to a whole-pixel left edge gives the width of case o, which has a zero origin.
+        var (vm, view, window) = Designed(SavedRectangle(48, 276, 4056));
+        try
+        {
+            ClientOf(view).Should().Be(new Size(271, 271));
+            vm.Form.Left = 0;
+            Dispatcher.UIThread.RunJobs();
+
+            ClientOf(view).Should().Be(new Size(270, 271));
+            vm.Form.Top = 0;
+            Dispatcher.UIThread.RunJobs();
+
+            ClientOf(view).Should().Be(new Size(270, 270));
+        }
+        finally { window.Close(); }
+    }
+
+    // Case b is drawn 271 high for a saved 270.4. A drag goes on from what's drawn, and saves whole pixels (#8376).
+    [AvaloniaFact]
+    public void Dragging_an_edge_grows_the_size_that_is_drawn()
+    {
+        var (vm, view, window) = Designed(SavedRectangle(48, 276, 4056));
+        try
+        {
+            vm.SelectedComponent = vm.Form;
+            Dispatcher.UIThread.RunJobs();
+            var frameControl = view.FindControl<Control>("FormContainer")!;
+            var adorner = (HexIDE.Controls.ResizeAdorner)Avalonia.Controls.Primitives.AdornerLayer.GetAdorner(frameControl)!;
+            var frame = frameControl.Bounds.Size;
+            string Saved() => new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm").Item1;
+
+            adorner.OnDragStarted!();
+            adorner.Apply(frameControl, 0, 0, frame.Width, frame.Height + 40);
+            Dispatcher.UIThread.RunJobs();
+            ClientOf(view).Should().Be(new Size(271, 311));
+            Saved().Should().Contain("ClientHeight    =   4665").And.Contain("ClientWidth     =   4056", "that side wasn't dragged");
+
+            adorner.Apply(frameControl, 0, 0, frame.Width, frame.Height);
+            adorner.OnDragCompleted!();
+            Saved().Should().Contain("ClientHeight    =   4056", "dragged back, it's as it was");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Saving_an_unedited_form_keeps_its_fractional_client_rectangle()
+    {
+        // Issue #8132 requires HexIDE to preserve the source even though it displays case b at 271 x 271.
+        var source = SavedRectangle(48, 276, 4056) + Environment.NewLine;
+        var (vm, _, window) = Designed(source);
+        try
+        {
+            var (saved, _) = new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm");
+            saved.ReplaceLineEndings("\n").Should().Be(source.ReplaceLineEndings("\n"));
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Opening_an_outer_line_form_preserves_its_unset_client_size()
     {
