@@ -486,11 +486,9 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   binds them ([#4673’s measurements](https://github.com/hexide-io/HexIDE/issues/4673)); VB6 refuses the build, so one in a
   procedure that is never called goes uncaught here.
   UDT-to-Variant assignments remain a divergence from the compile refusals measured for #178.
-- **`LSet` / `RSet`** — named String variables and Variants holding a String or Integer justify their text
-  since #2517. Other target types, unmeasured source conversions and
-  Type, Nothing, control and indexed member targets remain refused as not implemented. Project class-instance
-  member targets instead raise the measured compile error when executed ([#4626](https://github.com/hexide-io/HexIDE/issues/4626)).
-  `LSet` between named plain-data UDT variables now copies the measured aligned layout, including fixed Strings,
+- **`LSet` / `RSet`** — every String or Variant variable, array element and Type's field takes them
+  ([#8404](https://github.com/hexide-io/HexIDE/issues/8404)), and a target VB6 won't compile raises its compile error when executed.
+  `LSet` between plain-data UDTs copies the measured aligned layout, including fixed Strings,
   fixed arrays and nested types ([#2518](https://github.com/hexide-io/HexIDE/issues/2518)). Noncanonical Boolean
   bits remain explicitly not implemented; HexIDE stores Booleans as true/false. RSet between UDTs and
   String/UDT cross-copies remain unmeasured and refused.
