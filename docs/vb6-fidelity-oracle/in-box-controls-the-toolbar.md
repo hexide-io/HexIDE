@@ -872,6 +872,47 @@ The normal list bound without an error in every row.
 **Not measured:** a populated alternate list of a size other than 16 px with no normal list, and an empty list given
 16 × 16 as an alternate to a 16 px list.
 
+### Saved lists of different sizes, a reference by index, and a disabled caption (2026-12-25, #4407, `/make`, native and p-code, SP6)
+
+**The questions.** What the sections above left: lists of two sizes in one saved bar, which a program can't bind; a saved name that fits two lists; alternate lists with no normal one; typed variables and an `As Control` receiver; and a disabled button's caption.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Each form was saved with
+ImageLists of one image each: a red square on 16 by 16 pixels, a blue one on 16 by 16, and a green one on 32 by 32. Button 1 is enabled and button 2 disabled. The pixels were copied from the screen, at rest and with the cursor on a button. Native and p-code logged the same lines.
+
+**Lists of different sizes, saved together, load with no error and are drawn at their own sizes:**
+
+| Saved lists | Button size | What is drawn |
+|---|---|---|
+| normal 16, disabled 32 | 23 × 22 | the enabled button's as usual. The disabled button's green image starts at the usual corner and **runs on past the button's right and bottom edges**, down to the end of the bar |
+| normal 32, disabled 16 | 39 × 38 | the disabled image at the button's usual corner, 3 pixels in and 3 down. It isn't centred |
+| normal 16, hot 32, a flat bar | 23 × 22 | at rest as usual. Hot, the green image from the usual corner, cut off at the button's edge |
+| no normal list, disabled 32 | 23 × 22 | **nothing on the enabled button.** The disabled one as in the first row |
+| no normal list, hot 32, a flat bar | 23 × 22 | nothing at rest, and the hot image under the cursor, cut off the same way |
+
+- **The normal list alone sets the button size.** With none it's 23 × 22, whatever size the others have. (discriminating: disabled 32 with normal 16; rules out the largest list)
+
+**A saved name that fits two lists.** With `LA(0)` and `LA(1)` on the form, `ImageList = "LA(1)"` binds that element, and its image is drawn. `ImageList = "LA"` loads, reads as error 430 and draws nothing, as a missing name does. So a name with no index doesn't pick one.
+
+**Binding at run time:**
+
+| Assignment | Err |
+|---|---|
+| `Set tb.ImageList = il` and `tb.ImageList = il`, with `il As ImageList`: `tb` typed, `As Control`, or `As Object` | 0: bound |
+| `Set c.ImageList = c`, with `c As Control` holding the Toolbar; `c.ImageList = 5` | 35610; 13 |
+| `DisabledImageList` or `HotImageList` set to a filled list of 24 or 32 pixels, with no normal list | 0: bound |
+| then `ImageList` set to one of 16 pixels; or `HotImageList` to one of another size than the disabled list | **380** |
+| `ImageList` set to one of 32, with a 16 normal and a 16 hot list bound | **380**, and both stay |
+| an empty list, 16 by 16, as the alternate of a filled 16 | 35613 |
+
+- **All the lists that are bound must be of one size,** whichever came first, and the normal one is no exception. (discriminating: a 24 alternate, then a normal 16; rules out checking the alternates alone)
+
+**A disabled button's caption is embossed,** as its image is, on a standard and on a flat bar: the text in the 3-D shadow colour, and the same one pixel right and one down in the highlight colour under it. It has no ClearType edges, though the enabled caption beside it has. With an image and a caption, both are embossed.
+
+**A `ButtonHeight` too small for its captions, in a file written by hand:** a flat bar saved with 22 pixels read `ButtonHeight` 38, but drew its buttons 22 high, with no captions. Saved with 38, as VB6 saves it, it drew them. A standard bar drew them either way.
+
+**Not measured:** a pressed or a checked button; an image list with `UseMaskColor` False; other system colours and high contrast.
+
 ### A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)
 
 **The question.** #21's findings list asks, as Q15, whether the order of the lines inside an OCX's `BeginProperty` bag
