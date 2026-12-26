@@ -112,3 +112,38 @@ The others follow the same pattern, with the number at `20` (`10` for L8). L1 an
 and `10  P = 1`.
 
 **Not measured:** where a `GoTo` to such a number lands, and what `Erl` reports for it. These probes were built, not run.
+
+### A colon after the number, a label, and a bare number on the line above (2026-12-25, #8529, `/make`, native and p-code, SP6)
+
+**The question,** for hexide-int: the rows above number the line itself, `30 Next`. Does a number with a colon, `87: Next`, or a label do the same? And a number alone on the line above?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), under en-GB. 52 projects, one for each row and target. In each, a jump from inside the block skips one statement, and the program logs
+what ran and the counter. All of them compiled, and native and p-code logged the same.
+
+| Written | `GoTo` | Closing lines tried |
+|---|---|---|
+| `87: Loop` | `87` | `Loop`, `Loop While k < 3`, `Wend`, `Next k`, `End If`, `End With`, `End Select`, `Else`, `ElseIf`, `Case 2`, `Case Else` |
+| `17` alone, then the plain closing line | `17` | the same 11 |
+| `17` alone, then `Skip: Loop` | `Skip`; `17` | `Loop`, `Next k`, `Wend`, `End If`, `Else`, `End With`, `End Select`, `Case 2` |
+| `10` alone, then `20: Loop` | `10`; `20` | `Loop`, `End If`, `Else` |
+
+**Every jump lands on the closing line, and does what that line does when it's reached from above:**
+
+- **`Loop`, `Loop While`, `Wend` and `Next` go round again.** `k` ended at 3, and at 4 after `Next k`.
+- **`End If`, `End With` and `End Select` leave the block.**
+- **`Else`, `ElseIf`, `Case` and `Case Else` leave the block too.** Their own branch doesn't run. (discriminating: `87: ElseIf k = 1 Then` with `k` at 1, whose branch didn't run; rules out landing on the test.)
+
+**`Erl`,** with an error in the condition of `Loop While 1 / (2 - k) > -5`, and an earlier line numbered 3:
+
+| The lines | `Erl` |
+|---|---|
+| `87: Loop While ...`, and `87 Loop While ...` | 87 |
+| `17`, then `Loop While ...` | 17 |
+| `17`, then `87: Loop While ...` | 87 |
+| `17`, then `Skip: Loop While ...` | 17 |
+| no number on it or right above | 3 |
+
+An error in an ElseIf's condition gives 88 for `88: ElseIf 1 / k > 0 Then`, and 18 for `18` alone above it.
+
+**Not measured:** a jump to one of these from outside its block, or from another branch, with a colon or a bare number.

@@ -1493,6 +1493,7 @@ added afterwards.
 - [Erl: the line number an error reports (2026-10-28, #2528)](erl-the-line-number-an-error-reports.md#erl-the-line-number-an-error-reports-2026-10-28-2528)
 - [A line number on a closing or middle line of a block (2026-10-28, #2529)](a-line-number-on-a-closing-or-middle-line-of-a-block.md#a-line-number-on-a-closing-or-middle-line-of-a-block-2026-10-28-2529)
 - [A line number alone on the line before a closing line (2026-11-28, #5835, SP6)](a-line-number-on-a-closing-or-middle-line-of-a-block.md#a-line-number-alone-on-the-line-before-a-closing-line-2026-11-28-5835-sp6)
+- [A colon after the number, a label, and a bare number on the line above (2026-12-25, #8529, `/make`, native and p-code, SP6)](a-line-number-on-a-closing-or-middle-line-of-a-block.md#a-colon-after-the-number-a-label-and-a-bare-number-on-the-line-above-2026-12-25-8529-make-native-and-p-code-sp6)
 - [A bracketed name that starts with an underscore (2026-11-28, #5831, SP6)](a-bracketed-name-that-starts-with-an-underscore.md#a-bracketed-name-that-starts-with-an-underscore-2026-11-28-5831-sp6)
 - [ObjPtr, StrPtr and VarPtr, by their relations (2026-10-28, #2622)](objptr-strptr-and-varptr-by-their-relations.md#objptr-strptr-and-varptr-by-their-relations-2026-10-28-2622)
 - [The operand shapes and argument counts left (2026-12-22, #7577, SP6)](objptr-strptr-and-varptr-by-their-relations.md#the-operand-shapes-and-argument-counts-left-2026-12-22-7577-sp6)
