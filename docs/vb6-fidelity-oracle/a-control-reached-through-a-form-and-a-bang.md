@@ -72,6 +72,38 @@ Eighteen values, each stored through `f!` and through `f.` with `f As Form`. **T
 - **It means the same at every place in a chain.** HexIDE applied it only after the first name. After any other it was skipped, so
   `k.F!Command1.Caption` was the form's own caption.
 
+### A control array, two bangs in a row, and an argument that starts with a dot (2026-12-25, #8529, `/make`, native and p-code, SP6)
+
+**The question,** for hexide-int, who is writing the parser's rule for a `.` after a space: what do these do?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), under en-GB. 43 projects, one for each row, and the two builds logged the same. `Form1` has the control array `Text1(0)` and
+`Text1(1)`. `c` is a Collection with an object under "k", which has `Take` (a Variant and an optional Long), `Label` and `Col`, a Collection with an object under "m". `c2!k` is itself a Collection.
+
+| Statement | VB6 |
+|---|---|
+| `Form1!Text1(0).SetFocus`, `.Move`, `.Text = "x"`; `With Form1!Text1(1)` | reach that element |
+| `Form1.Controls!Text1(1).Text = "x"`, and `Form1.Controls("Text1")(1)` | the same |
+| `TypeName(Form1!Text1)`, the array alone | `Object` |
+| `x = c2!k!m.Label`, `c2!k!m.Take "x"` | the object under "m" |
+| `c!k.Col!m.Take "x", 5`, `c!k.Col!m.Label = "z"` | the same |
+| **`Call Form1!Text1(0).SetFocus`, `Call c2!k!m.Take("x", 2)`, `Call c!k.Take(.Label, 1)`** | **won't build:** Syntax error |
+
+**Inside `With p`, an argument may start with a dot,** and may be a comparison. `p.N` is 3, and `x` a Long at 3:
+
+| Statement | VB6 |
+|---|---|
+| `c!k.Take .Sub1.Label`, and with `, 1` | `Take` gets the text, and 1 |
+| **`o.Take .N = 3`,** `o` typed or `As Object`; `Take2 .N = 3`, a Sub of the module | **the comparison: the Boolean True.** False for `= 4` |
+| `o.Take .N = 3, 5` | True and 5 |
+| `o.Take x = 3`, `Take2 x = 3`, with no `With` | True, and False for `= 4` |
+| `q.Take .N = 3`, `Take` a public variable holding an object | **won't build:** "Expected procedure, not variable" |
+| `q.Take.N = 7`, no space | assigns |
+| `Take2.N = 3`, `Take2` a Sub, no space | won't build: "Argument not optional" |
+| `o.Take (.N) = 3` | won't build: "Expected Function or variable" |
+
+**So after a space, `.N = 3` is always one argument, a comparison,** whatever `Take` turns out to be. (discriminating: `q.Take .N = 3`, which doesn't build; rules out an assignment to `q.Take.N`.)
+
 ### In HexIDE (#8075, #8210)
 
 `ExpressionExecutor.MemberBang` looks the name up after any member. `FormBangTests` has the rows. Still different:
