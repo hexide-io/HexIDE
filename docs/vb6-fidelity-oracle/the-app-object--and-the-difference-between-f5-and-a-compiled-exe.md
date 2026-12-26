@@ -82,3 +82,25 @@ open in a compiled program. So the probe's own timer can find the box with `Find
 holds with `GetDlgItem`, and close or answer it with `PostMessage`. That needs no person and no view of the
 desktop. It is how "RGB, QBColor and MsgBox's style" was measured, and its probe is the template. Only the F5
 column still needs a person.
+
+### App's other members in a made program (2026-12-25, #8842, `/make`, native and p-code, SP6)
+
+**The question.** `App` has 30 properties. Which type and value do the twelve have that nothing here covers yet?
+
+**The probe.** VB6 SP6 `/make`, a Standard EXE with a `Sub Main`, one property a program, run on the Win10 guest on 2026-12-25 (hexide-vb6). Native code and p-code agree.
+
+| `App.` | Type | Value |
+|---|---|---|
+| `hInstance` | Long | not 0 |
+| `ThreadID` | Long | not 0 |
+| `UnattendedApp` | Boolean | False |
+| `RetainedProject` | Boolean | False |
+| `NonModalAllowed` | Boolean | True |
+| `OLEServerBusyTimeout`, `OLERequestPendingTimeout` | Long | 10000, 5000 |
+| `OLEServerBusyRaiseError` | Boolean | False |
+| `OLEServerBusyMsgText`, `OLERequestPendingMsgText` | String | "" |
+| `OLEServerBusyMsgTitle`, `OLERequestPendingMsgTitle` | String | the program's title |
+
+- **All 30 can be read** in a Standard EXE with no COM server in it, the OLE ones included.
+
+**Not measured:** the same under F5; assigning to the OLE ones; their values in an ActiveX EXE.
