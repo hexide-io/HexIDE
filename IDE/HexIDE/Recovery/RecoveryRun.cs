@@ -122,9 +122,13 @@ public sealed class RecoveryRun
                         document.ReadByteForByte, document.Marked, document.CompanionDiskBaseline));
                 }
 
+                var carried = project.CarriedFiles?.Select((text, t) => new TextRecord(text.Path,
+                    WriteText(projectFolder + "/c" + (t + 1).ToString(CultureInfo.InvariantCulture),
+                        SafeName(text.Content.FileName, "document"), text.Content.Text), text.DiskHash)).ToList();
+
                 records.Add(new(project.Name, project.Path, project.ProjectFileHash,
                     project.Encoding.CodePage, project.Encoding.Utf8Bom, projectFile, documents, project.RenderedAt,
-                    project.Scratch, projectFileEdit, project.ListedBy));
+                    project.Scratch, projectFileEdit, project.ListedBy, carried));
             }
         }
 
@@ -205,6 +209,13 @@ public sealed class RecoveryRun
                 Add(document.Marked switch { true => "marked", false => "unmarked", null => null });
                 AddFile(document.Content);
             }
+            hash.AppendData(BitConverter.GetBytes(project.CarriedFiles?.Count ?? 0));
+            foreach (var text in project.CarriedFiles ?? [])
+            {
+                Add(text.Path);
+                Add(text.DiskHash);
+                AddFile(text.Content);
+            }
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }
@@ -271,7 +282,10 @@ public sealed class RecoveryRun
     internal sealed record ProjectRecord(
         string Name, string? Path, string? ProjectFileHash, int CodePage, bool Utf8Bom, string? ProjectFile,
         IReadOnlyList<DocumentRecord> Documents, string RenderedAt = "", bool Scratch = false, string? ProjectFileEdit = null,
-        string? ListedBy = null);
+        string? ListedBy = null, IReadOnlyList<TextRecord>? CarriedFiles = null);
+
+    /// <summary>A carried file's unsaved text in <see cref="ProjectRecord"/> (#8296).</summary>
+    internal sealed record TextRecord(string Path, string File, string DiskHash);
 
     /// <summary>
     /// A form or module in <see cref="ProjectRecord"/>; <see cref="File"/> is null when it had nothing unsaved.

@@ -229,6 +229,30 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     protected override string ComputeTitle() =>
         document is null ? "" : $"{document.Owner.Name} - {document.Name}";
 
+    /// <summary>A carried file's text, and the encoding a save writes it back in.</summary>
+    internal static (string Text, Vb6TextEncoding Encoding) Read(byte[] bytes)
+    {
+        var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
+        try
+        {
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+        catch (DecoderFallbackException)
+        {
+            // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
+            encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+    }
+
+    /// <summary>What crash recovery keeps of this editor (#8296), or null when it holds nothing unsaved.</summary>
+    internal HexIDE.Recovery.UnsavedText? UnsavedText() =>
+        IsDirty && LoadError is null && document?.AbsolutePath is { } path
+            ? new(path, new HexIDE.Recovery.UnsavedFile(Path.GetFileName(path), Document.Text),
+                HexIDE.IDE.FileHasher.Hash(Vb6TextFile.Encode(savedText, encoding)))
+            : null;
+
     public RelatedDocumentEditorViewModel Initialize(RelatedDocumentDefinition relatedDocument)
     {
         AutoDispose(links);
@@ -244,19 +268,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         {
             try
             {
-                var bytes = RegularFile.ReadAllBytes(path);
-                var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-                encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
-                try
-                {
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
-                catch (DecoderFallbackException)
-                {
-                    // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
-                    encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
+                (savedText, encoding) = Read(RegularFile.ReadAllBytes(path));
             }
             catch (Exception ex)
             {

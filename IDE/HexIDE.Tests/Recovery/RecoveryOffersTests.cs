@@ -1,5 +1,6 @@
 using HexIDE.Tests.Infrastructure;
 using System.IO;
+using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Platform.Storage;
@@ -75,7 +76,9 @@ public sealed class RecoveryOffersTests : IDisposable
             Dock.OpenDocuments.Returns(Tabs);
             Dock.When(d => d.OpenDocument(Arg.Any<BaseEditorWindowViewModel>(), Arg.Any<bool>()))
                 .Do(ci => Tabs.Add(ci.Arg<BaseEditorWindowViewModel>()));
-            Editors = new EditorService(Substitute.For<HexIDE.IDE.IWindowManager>(), new HexIDE.Debugging.RunScope(), Dock, null!, null!, null!, null!, () => Manager,
+            Editors = new EditorService(Substitute.For<HexIDE.IDE.IWindowManager>(), new HexIDE.Debugging.RunScope(), Dock, null!,
+                () => new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(), Windows, Substitute.For<ILocalizationService>(),
+                    Substitute.For<ISettingsService>(), editors: null), null!, null!, () => Manager,
                 Substitute.For<ILocalizationService>(), Bus, () => Service!);
             if (realManager)
                 Manager = new ProjectManager(Editors, Bus);
@@ -295,6 +298,122 @@ public sealed class RecoveryOffersTests : IDisposable
         restored.IsModified.Should().BeTrue();
         project.Name.Should().Be("Test");
         File.ReadAllBytes(vbp).Should().Equal(bytes);
+    }
+
+    // A project that carries docs/notes.md, whose bytes UTF-8 can't read, so its editor reads and writes Latin-1.
+    private static string WriteCarrying(string folder)
+    {
+        var vbp = WriteProject(folder);
+        Directory.CreateDirectory(Path.Join(folder, "docs"));
+        File.WriteAllBytes(Path.Join(folder, "docs", "notes.md"), Encoding.Latin1.GetBytes("caf\u00e9\n"));
+        File.AppendAllText(vbp, "RelatedDoc=docs\\notes.md\r\n");
+        return vbp;
+    }
+
+    private static RelatedDocumentEditorViewModel Notes(Session session)
+    {
+        session.Editors.EditRelatedDocument(session.Project.RelatedDocuments.Single());
+        return session.Tabs.OfType<RelatedDocumentEditorViewModel>().Single();
+    }
+
+    // #8296.
+    [AvaloniaFact]
+    public async Task Typing_in_a_carried_file_is_captured_and_round_trips()
+    {
+        var first = await Opened(WriteCarrying(dir));
+        var tab = Notes(first);
+        first.Service.CaptureUnsavedWork().Should().BeEmpty("nothing is unsaved");
+
+        tab.Document.Insert(0, "Draft: ");
+
+        var capture = first.Service.CaptureUnsavedWork().Single();
+        var text = capture.CarriedFiles!.Single();
+        text.Path.Should().Be(Path.Join(dir, "docs", "notes.md"));
+        text.Content.Should().Be(new UnsavedFile("notes.md", "Draft: caf\u00e9\n"));
+        capture.Documents.Should().OnlyContain(document => document.Content == null);
+        RecoveryRun.Fingerprint([capture with { CarriedFiles = [text with { Content = text.Content with { Text = "later" } }] }])
+            .Should().NotBe(RecoveryRun.Fingerprint([capture]));
+        Crash(first);
+        using var pending = PendingRun.Find(root, null, (_, _) => false, DateTime.UtcNow).Single();
+        pending.Read(pending.Projects.Single()).CarriedFiles.Should().Equal(text);
+
+        await tab.SaveAsync();
+        first.Service.CaptureUnsavedWork().Should().BeEmpty("it's saved");
+        tab.Dispose();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_carried_files_typing_comes_back_unsaved_in_its_editor(bool changedSince, bool moved)
+    {
+        var home = Path.Join(dir, "home");
+        var first = await Opened(WriteCarrying(home));
+        var typed = Notes(first);
+        typed.Document.Insert(0, "Draft: ");
+        Crash(first);
+        typed.Dispose();
+        if (moved)
+        {
+            Directory.Move(home, Path.Join(dir, "away"));
+            home = Path.Join(dir, "away");
+        }
+        var file = Path.Join(home, "docs", "notes.md");
+        if (changedSince)
+            File.AppendAllText(file, "more\n");
+        var bytes = File.ReadAllBytes(file);
+        var second = new Session();
+        await second.Service.OpenProject(Path.Join(home, "Test.vbp"));
+        string? warning = null;
+        answers.Enqueue(dialog =>
+        {
+            warning = dialog.Items.Single().ChangedOnDisk;
+            return Restore(dialog);
+        });
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        shown.Should().ContainSingle();
+        warning.Should().Be(changedSince ? "Str.Dialog.Recovery.ChangedOnDisk: notes.md" : null);
+        var tab = second.Tabs.OfType<RelatedDocumentEditorViewModel>().Single();
+        tab.Document.Text.Should().Be("Draft: caf\u00e9\n");
+        tab.IsModified.Should().BeTrue();
+        File.ReadAllBytes(file).Should().Equal(bytes, "only a save writes it");
+        offers.WaitingCount.Should().Be(0);
+
+        await tab.SaveAsync();
+        File.ReadAllBytes(file).Should().Equal(Encoding.Latin1.GetBytes("Draft: caf\u00e9\n"));
+        tab.Dispose();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_carried_files_backup_goes_when_the_file_says_it_and_stays_when_there_is_nowhere_for_it(bool saved)
+    {
+        var vbp = WriteCarrying(dir);
+        var first = await Opened(vbp);
+        var typed = Notes(first);
+        typed.Document.Insert(0, "Draft: ");
+        Crash(first);
+        if (saved)
+            await typed.SaveAsync();
+        else
+            File.WriteAllLines(vbp, File.ReadAllLines(vbp).Where(line => !line.StartsWith("RelatedDoc=", StringComparison.Ordinal)));
+        typed.Dispose();
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Restore);
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        shown.Should().HaveCount(saved ? 0 : 1);
+        offers.WaitingCount.Should().Be(saved ? 0 : 1);
+        messages.Should().HaveCount(saved ? 0 : 1);
+        second.Tabs.Should().BeEmpty();
     }
 
     [AvaloniaFact]

@@ -45,6 +45,21 @@ Records without pending project-file text SHALL continue to restore their docume
 - **WHEN** the project has no file
 - **THEN** it has no project-file tab and its existing recovery behaviour is unchanged
 
+### Requirement: A carried file's typing SHALL be recovered as an edit
+The IDE SHALL capture the unsaved text of each carried file that is open in its editor, such as a README or a script in
+another language, even when its project has no other unsaved work. Restoring SHALL put the text back in that file's editor,
+marked modified, without writing the file. A carried file SHALL be found by its path, or by its place in the project's folder
+when the project has moved. Text the file already holds SHALL NOT be offered. When the project no longer carries the file, or
+it can't be read, the restore SHALL say so and keep the backup.
+
+#### Scenario: Recovering a README
+- **WHEN** a run ends uncleanly with unsaved typing in a `README.md` the project carries, and the project is opened again
+- **THEN** recovery offers it, and restoring shows the typing in the file's editor with the file unchanged
+
+#### Scenario: The file has been removed from the project
+- **WHEN** the project no longer lists the file at the restore
+- **THEN** HexIDE says that not everything could be restored, and the backup is still waiting
+
 ### Requirement: The backup SHALL stay private to the machine and the user
 The private store SHALL live in the user's local, non-roaming application data, or under the user-data directory
 named at start-up when one is. It SHALL NOT be written in the project's folder or in its user sidecar. Each run's

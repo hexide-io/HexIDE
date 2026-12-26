@@ -25,6 +25,10 @@ namespace HexIDE.Recovery;
 /// The full path of the group file that listed the project, whose folder a save of the project file is judged against
 /// (#6030). Null when no group file did, and in a backup an older build wrote.
 /// </param>
+/// <param name="CarriedFiles">
+/// The unsaved text of each file the project carries, such as a README, that has any (#8296). Null in a backup an older
+/// build wrote.
+/// </param>
 public sealed record UnsavedProject(
     string Name,
     string? Path,
@@ -35,7 +39,16 @@ public sealed record UnsavedProject(
     string RenderedAt = "",
     bool Scratch = false,
     UnsavedFile? ProjectFileEdit = null,
-    string? ListedBy = null);
+    string? ListedBy = null,
+    IReadOnlyList<UnsavedText>? CarriedFiles = null);
+
+/// <summary>The text of a carried file's editor, which is the only place its unsaved typing is (#8296).</summary>
+/// <param name="Path">The file it was read from, which is how a restore finds the carried file again.</param>
+/// <param name="Content">The editor's text, under the file's name.</param>
+/// <param name="DiskHash">
+/// The hash of the file as the editor last read or wrote it, so a restore can say when it has changed since.
+/// </param>
+public sealed record UnsavedText(string Path, UnsavedFile Content, string DiskHash);
 
 /// <summary>A form or module in an <see cref="UnsavedProject"/>.</summary>
 /// <param name="Name">Its name within the project, which is how a restore finds it again.</param>

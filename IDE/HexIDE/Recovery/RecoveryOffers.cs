@@ -128,7 +128,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
             return false;
         var folder = FolderOf(projectPath);
         if (backup.ProjectFile is { } projectFile && !Holds(projectPath, projectFile.Text, backup.Encoding, folder)
-            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding, folder))
+            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding, folder)
+            || backup.CarriedFiles?.Any(text => !HoldsText(text.Path, text.Content.Text, folder)) == true)
             return false;
         foreach (var document in backup.Documents)
         {
@@ -167,6 +168,20 @@ public sealed class RecoveryOffers : IRecoveryOffers
         try
         {
             return MayRead(path, folder) && FileExists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // Whether a carried file already says text, read as its editor reads it (#8296).
+    private static bool HoldsText(string path, string text, string? folder)
+    {
+        try
+        {
+            return MayRead(path, folder) && FileExists(path)
+                && RelatedDocumentEditorViewModel.Read(RegularFile.ReadAllBytes(path)).Text == text;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -231,6 +246,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
         return backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
             && !Holds(projectPath, edit.Text, project.TextEncoding, folder)
+            || backup.CarriedFiles?.Any(text => !HoldsText(CarriedPathIn(project, backup.Path, text.Path), text.Content.Text, folder)) == true
             || backup.Documents.Any(document => Find(project, document) switch
         {
             null => document.Content is not null || document.Path is { } path && ProjectPathReach.Exists(path, folder),
@@ -303,6 +319,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
         if (record.ProjectFileEdit is not null && (opened?.AbsolutePath ?? record.Path) is { } projectPath
             && ChangedSince(projectPath, record.ProjectFileHash, folder))
             changed.Add(Path.GetFileName(projectPath));
+        changed.AddRange((record.CarriedFiles ?? [])
+            .Where(text => ChangedSince(opened is null ? text.Path : CarriedPathIn(opened, record.Path, text.Path), text.DiskHash, folder))
+            .Select(text => Path.GetFileName(text.Path)));
         return new RecoveryItemViewModel(record.Name, origin, backedUp,
             changed.Count > 0
                 ? string.Format(localization.GetString("Str.Dialog.Recovery.ChangedOnDisk"), string.Join(", ", changed))
@@ -386,7 +405,13 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup, unplaced);
             }
             else if (record.Path is null || record.Scratch)
-                restored = await projects.RestoreUnsavedProject(backup, unplaced) is not null;
+            {
+                if (await projects.RestoreUnsavedProject(backup, unplaced) is { } rebuilt)
+                {
+                    restored = true;
+                    OverlayCarried(rebuilt, backup, unplaced);
+                }
+            }
             else
             {
                 await windowManager.MessageBox(string.Format(localization.GetString("Str.Dialog.Recovery.NotFound"),
@@ -444,6 +469,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
             else
                 unplaced.Add(edit.FileName);
         }
+        OverlayCarried(project, backup, unplaced);
         // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
         // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
         foreach (var document in backup.Documents)
@@ -481,6 +507,39 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 unplaced.Add(content.FileName);
         }
         return unplaced.Count == 0;
+    }
+
+    // Puts each carried file's text back in its editor, as unsaved typing. A file the project no longer carries, or can't read,
+    // has no editor to put it in, so it's named in unplaced and the backup stays (#8296).
+    private void OverlayCarried(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced)
+    {
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
+        foreach (var text in backup.CarriedFiles ?? [])
+        {
+            var path = CarriedPathIn(project, backup.Path, text.Path);
+            if (HoldsText(path, text.Content.Text, folder))
+                continue;
+            var carried = project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && SamePath(at, path));
+            if (carried is not null)
+                editors.EditRelatedDocument(carried);
+            if (carried is not null && dock.OpenDocuments.OfType<RelatedDocumentEditorViewModel>()
+                    .FirstOrDefault(tab => tab.RelatedDocument == carried) is { LoadError: null } tab)
+                tab.Document.Text = text.Content.Text;
+            else
+                unplaced.Add(Path.GetFileName(path));
+        }
+    }
+
+    // Where a carried file is now: with its project, when it was in the project's folder and the project has moved.
+    private static string CarriedPathIn(ProjectDefinition project, string? projectWas, string path)
+    {
+        if (projectWas is null || project.AbsolutePath is not { } projectNow || SamePath(projectWas, projectNow)
+            || FolderOf(projectWas) is not { } was || FolderOf(projectNow) is not { } now)
+            return path;
+        var full = LocalPath.FullPath(path);
+        was = Path.TrimEndingDirectorySeparator(was) + Path.DirectorySeparatorChar;
+        return full.StartsWith(was, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            ? Path.Join(now, full[was.Length..]) : path;
     }
 
     private async Task<object?> AddExistingAsync(ProjectDefinition project, UnsavedDocument document, string path)
