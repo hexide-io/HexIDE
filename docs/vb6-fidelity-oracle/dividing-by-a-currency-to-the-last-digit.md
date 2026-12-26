@@ -14,7 +14,7 @@
 | one or both in a Variant | Double, String, Date | the same |
 | one or both in a Variant | **Integer, Long, Byte, Boolean, Single, Currency** | **each side made a Double, then divided** |
 
-- **So `256 / c` with `c` 1.2345 is `207.371405427298` with typed variables and `207.371405427299` with an Integer and a Currency in Variants.** (discriminating: the same numbers, both ways; it's why [the grid](every-operator-over-the-grid.md), which holds everything in Variants, has the 299)
+- **So `256 / c` with `c` 1.2345 is `207.371405427298` with typed variables and `207.371405427299` with an Integer and a Currency in Variants.** (discriminating: the same numbers, both ways; it's why the page `every-operator-over-the-grid.md`, which holds everything in Variants, has the 299)
 - **`*`** beside a Single, a Double, a String or a Date is the exact product, typed and in Variants. Beside a whole number or a Currency the result is a Currency.
 - **`+` and `-`** give a Currency, but beside a Date they're exact when typed, and Double by Double with a Variant in it.
 - **Native code** differs in two places, both typed: `Currency / Currency` fits the exact quotient in 22 of 24 (no rule fits), and `Currency / String` and `Currency * String` go Double by Double.
