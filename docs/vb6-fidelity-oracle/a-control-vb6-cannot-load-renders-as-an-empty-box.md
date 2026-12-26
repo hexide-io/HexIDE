@@ -62,3 +62,32 @@ control was then selected with Tab, and its position and size read from the tool
 - **So its border is a PictureBox's, the sunken one.** The section above calls it both "etched" and "sunken"; it is the
   second. HexIDE's box (#157) is drawn sunken to match, and labelled, which is the divergence argued above.
 
+### A UserControl the project no longer has (2026-12-25, #6916, IDE, SP6)
+
+**The question.** A form places a UserControl of its own project, and the project then loses that module. What are the control and its `Object` when the form runs?
+
+**The probe.** VB6.EXE 6.00.9782 (SP6) in a logged-on console session on a Windows 10 guest (hexide-vb6), a fresh vb6.exe for each project. `Form1` places `Project1.UC1` as `Uc`, and its Form_Load logs `TypeName`, `Left`, `Tag`, `.Object` and a member of the control's own, `Val7`, read through `As Object`.
+
+**With the project open, it can't be lost:**
+
+| Done in the IDE | VB6 |
+|---|---|
+| *Project, Remove UC1.ctl*, with the form's designer never opened | **"Can't remove control or reference; in use",** and it stays |
+| the same, the placement saved with `Index = 0` | the same |
+| UC1 renamed `UC9` in the Properties window, then F5 | the placement follows: `TypeName` is `UC9`, and `.Object.Val7` works |
+
+**If it's gone when the project opens, the form gets a PictureBox:**
+
+| The project file | On opening | At F5 |
+|---|---|---|
+| has no `UserControl=` line | "Errors during load. Refer to '...Form1.log' for details" | the same box again, then the form runs |
+| has the line, but the `.ctl` isn't on the disk | "File not found: '...UC1.ctl'--Continue Loading Project?", then the box above | the same |
+
+- **`Uc` is then a PictureBox to the program too:** `TypeName` is `PictureBox`, `Left` and `Tag` read as saved, and **`.Object` and `Val7` are 438.** (discriminating: `.Object`, 438; rules out an extender with no control behind it)
+- `Uc.Val7` written on the control itself doesn't compile: "Method or data member not found".
+- **`Load Uc(1)` from such an element makes another PictureBox,** with no error.
+- **Saving the form writes `Begin VB.PictureBox Uc` over the placement.** The load-error box comes once more, and nothing else says so. The `_ExtentX` and `_ExtentY` lines go, and the file no longer names `UC1`.
+
+**So no running VB6 program has a placed UserControl with no control behind it.**
+
+**In HexIDE,** by #6916, read on main: such a placement can be reached when a module is deleted from an open project or its root is renamed, and `.Object` is then refused.
