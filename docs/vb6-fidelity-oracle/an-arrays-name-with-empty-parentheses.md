@@ -24,4 +24,4 @@
 | `b = a()` with `b() As Long` and `a() As String` | Can't assign to array |
 | `x = a()`, `Foo a()` with a Variant parameter, for an array of a module's Type | Only user-defined types defined in public object modules can be coerced … |
 
-**HexIDE** at `bcfab6669` has 403 of the 487 rows that run. What it gets wrong is in [#NUMBER](https://github.com/hexide-io/HexIDE/issues/NUMBER).
+**HexIDE** at `bcfab6669` has 403 of the 487 rows that run. What it gets wrong is in [#8819](https://github.com/hexide-io/HexIDE/issues/8819).
