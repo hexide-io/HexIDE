@@ -905,6 +905,7 @@ added afterwards.
 - [Clicks past a Line's ends, at a slope of 1:2 and with a 3-pixel pen (2026-12-01, #163, design-time, IDE, SP6)](the-line-control.md#clicks-past-a-lines-ends-at-a-slope-of-12-and-with-a-3-pixel-pen-2026-12-01-163-design-time-ide-sp6)
 - [A Line saved in a container with a User scale (2026-12-22, #7556, `/make`, native and p-code, SP6)](the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6)
 - [Controls placed in a ControlContainer UserControl are in twips, whatever its scale](the-line-control.md#controls-placed-in-a-controlcontainer-usercontrol-are-in-twips-whatever-its-scale)
+- [On a form with its own scale, saved between whole pixels (2026-12-25, #8132, `/make`, native and p-code, SP6)](the-line-control.md#on-a-form-with-its-own-scale-saved-between-whole-pixels-2026-12-25-8132-make-native-and-p-code-sp6)
 - [Sequential files (2026-10-17, #1145)](sequential-files.md#sequential-files-2026-10-17-1145)
 - [What `Line Input #` and `Input #` can read into (2026-12-23, #7977, `/make`, native and p-code, SP6)](what-line-input-and-input-can-read-into.md#what-line-input--and-input--can-read-into-2026-12-23-7977-make-native-and-p-code-sp6)
 - [The CommonDialog control (2026-10-17, #1084)](the-commondialog-control.md#the-commondialog-control-2026-10-17-1084)
