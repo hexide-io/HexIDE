@@ -3609,6 +3609,37 @@ The rules are measured in [the intrinsic-control default oracle](../../../docs/v
 - **WHEN** Let writes directly to a Line, writes to an Image, or reads the default of an Image holding a picture
 - **THEN** execution refuses with NotImplementedException naming #790
 
+### Requirement: A running Shape exposes its appearance properties
+
+Direct and Object-bound Shape access SHALL read and write BackColor, BorderColor and FillColor as Long
+OLE colours, and BackStyle, BorderStyle, BorderWidth, FillStyle and DrawMode as Integers. A saved Shape
+with these members omitted SHALL read `&H80000005`, `&H80000008`, 0, 0, 1, 1, 1 and 13 respectively.
+The colour range follows the shared OLE colour check. The Integer ranges are 0–1, 0–6, 1–8192, 0–7
+and 1–16 respectively. A Shape SHALL read a saved DrawMode by number, store assignments for readback and
+paint using Copy Pen (13). The saved spelling follows the [DrawMode measurement](../../../docs/vb6-fidelity-oracle/the-line-control.md).
+The measurements are in [#8351](https://github.com/hexide-io/HexIDE/issues/8351) and the
+[Shape defaults oracle](../../../docs/vb6-fidelity-oracle/a-rounded-shapes-corners.md#a-shapes-and-a-lines-defaults-2026-12-22-8006-make-native-and-p-code-sp6).
+
+#### Scenario: Assigning a fractional or invalid value
+- **WHEN** code assigns a value to a Shape appearance property
+- **THEN** conversion to its declared type, including rounding ties to even, SHALL precede the range check
+- **AND** a converted value outside the accepted range SHALL raise 380
+- **AND** a refused value SHALL leave the old value in place
+
+#### Scenario: Assigning Null to FillStyle
+- **WHEN** code assigns Null to a Shape's FillStyle directly or through an Object variable
+- **THEN** the direct store SHALL raise 94 and the Object-bound store SHALL raise 13
+
+#### Scenario: Recolouring a Shape from code
+- **WHEN** code sets FillStyle to Solid and assigns FillColor
+- **THEN** the running Shape SHALL redraw its interior using the assigned colour
+- **AND** changing its fill SHALL leave its other appearance properties alone
+
+#### Scenario: Reading and writing appearance properties by name
+- **WHEN** code uses VbGet, call type 3 or VbLet with `CallByName` on one of the eight appearance properties
+- **THEN** the call SHALL use the same typed value as direct access
+- **AND** an extra argument SHALL raise 385 and a VbLet without a value SHALL raise 446, as measured in the [intrinsic CallByName oracle](../../../docs/vb6-fidelity-oracle/every-name-on-every-intrinsic-control-through-callbyname.md)
+
 ### Requirement: Intrinsic control defaults in output and concatenation
 
 `Print #`, `Debug.Print`, paused Immediate `?` and `&` SHALL read intrinsic control defaults supported in these contexts.

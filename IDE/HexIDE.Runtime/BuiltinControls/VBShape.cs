@@ -76,6 +76,9 @@ public class VBShape : Control
         set => SetValue(BackStyleProperty, value);
     }
 
+    // Like Line, keep the program's mode for readback and paint with Copy Pen (#8351).
+    internal int? DrawMode { get; set; } = 13;
+
     static VBShape()
     {
         AffectsRender<VBShape>(ShapeTypeProperty,

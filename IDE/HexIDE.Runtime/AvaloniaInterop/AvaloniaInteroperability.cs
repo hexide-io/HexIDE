@@ -305,6 +305,14 @@ public static class AvaloniaInteroperability
         Register<VBLine, BorderStyles>(VBProperties.ShapeBorderStyleProperty, VBLine.BorderStyleProperty);
         Register<VBLine, VBColor>(VBProperties.BorderColorProperty, VBLine.BorderColorProperty);
         Register<VBLine, int>(VBProperties.DrawModeProperty, VBLine.DrawModeProperty);
+
+        Register<VBShape, VBColor>(VBProperties.BackColorProperty, VBShape.BackColorProperty);
+        Register<VBShape, BackStyles>(VBProperties.BackStyleProperty, VBShape.BackStyleProperty);
+        Register<VBShape, BorderStyles>(VBProperties.ShapeBorderStyleProperty, VBShape.BorderStyleProperty);
+        Register<VBShape, double>(VBProperties.BorderWidthProperty, VBShape.BorderWidthProperty);
+        Register<VBShape, VBColor>(VBProperties.FillColorProperty, VBShape.FillColorProperty);
+        Register<VBShape, FillStyles>(VBProperties.FillStyleProperty, VBShape.FillStyleProperty);
+        Register<VBShape, int>(VBProperties.DrawModeProperty, s => s.DrawMode!.Value, (s, v) => s.DrawMode = v);
     }
 
     private static VBColor ToVbColor(IBrush? brush)
@@ -452,6 +460,8 @@ public static class AvaloniaInteroperability
         }
         if (control is VBLine line && LineMembers.TrySet(line, property, value) is { } lineMember)
             return lineMember;
+        if (control is VBShape shape && ShapeMembers.TrySet(shape, property, value))
+            return true;
         if (MenuMembers.IsMenu(control) && MenuMembers.TrySet(control, property, value) is { } menuMember)
             return menuMember;
 
@@ -740,12 +750,8 @@ public static class AvaloniaInteroperability
             value = new Vb6Value(mouseIcon);
             return true;
         }
-        // Only the read is measured for Shape (#2070); keep its unmeasured assignment behaviour unchanged.
-        if (c is VBShape shape && ReferenceEquals(property, VBProperties.BackColorProperty))
-        {
-            value = new Vb6Value((long)shape.BackColor.ToOle());
-            return true;
-        }
+        if (c is VBShape shape && ShapeMembers.TryGet(shape, property, out value) is { } shapeMember)
+            return shapeMember;
         if (c is VBLine line && LineMembers.TryGet(line, property, out value) is { } lineMember)
             return lineMember;
         if (MenuMembers.IsMenu(c) && MenuMembers.TryGet(c, property, out value) is { } menuMember)

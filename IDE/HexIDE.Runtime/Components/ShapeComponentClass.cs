@@ -1,11 +1,19 @@
 using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;
 
 public class ShapeComponentClass : ComponentBaseClass
 {
+    static ShapeComponentClass()
+    {
+        // Window and Window Text (#8006, a-rounded-shapes-corners.md).
+        BackColorProperty.OverrideDefault<ShapeComponentClass>(VBColor.FromSystemColor(VbSystemColor.Window));
+        BorderColorProperty.OverrideDefault<ShapeComponentClass>(VBColor.FromSystemColor(VbSystemColor.Windowtext));
+    }
+
     public ShapeComponentClass() : base([BackColorProperty, BackStyleProperty, ShapeProperty, BorderWidthProperty, FillColorProperty, BorderColorProperty, ShapeBorderStyleProperty, FillStyleProperty])
     {
     }
@@ -28,6 +36,7 @@ public class ShapeComponentClass : ComponentBaseClass
             FillStyle = instance.GetPropertyOrDefault(FillStyleProperty),
             BackColor = instance.GetPropertyOrDefault(BackColorProperty),
             BackStyle = instance.GetPropertyOrDefault(BackStyleProperty),
+            DrawMode = AvaloniaInterop.ShapeMembers.SavedDrawMode(instance),
         };
     }
 
