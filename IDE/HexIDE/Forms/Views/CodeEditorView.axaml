@@ -183,7 +183,7 @@
                                           ExecutingCommand="{CompiledBinding SaveFormAs}" />
                 </input:CommandManager.CommandBindings>
                 <textEditing:TextEditor.ContextFlyout>
-                    <MenuFlyout>
+                    <MenuFlyout Opening="OnMenuOpening">
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Cut}"   utils:MenuUtils.MenuIcon="{StaticResource Geo.Cut}"   Command="{x:Static vb:ApplicationCommands.CutCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Copy}"  utils:MenuUtils.MenuIcon="{StaticResource Geo.Copy}"  Command="{x:Static vb:ApplicationCommands.CopyCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Paste}" utils:MenuUtils.MenuIcon="{StaticResource Geo.Paste}" Command="{x:Static vb:ApplicationCommands.PasteCommand}" />
@@ -199,6 +199,12 @@
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.InsertFile}" Command="{x:Static vb:ApplicationCommands.InsertFileCommand}" />
                         <Separator />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.ToggleBreakpoint}" utils:MenuUtils.MenuIcon="{StaticResource Geo.Togglebreakpoint}" Command="{x:Static vb:ApplicationCommands.ToggleBreakpointCommand}" />
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.AddWatch}" Command="{x:Static vb:ApplicationCommands.AddWatchCommand}" />
+                        <!-- While a program is stopped, as in VB6's menu (measured, #8493). -->
+                        <MenuItem x:Name="QuickWatchItem" Header="{DynamicResource Str.CodeEditor.Context.QuickWatch}" Command="{x:Static vb:ApplicationCommands.QuickWatchCommand}" IsVisible="False" />
+                        <MenuItem x:Name="RunToCursorItem" Header="{DynamicResource Str.CodeEditor.Context.RunToCursor}" Command="{x:Static vb:ApplicationCommands.RunToCursorCommand}" IsVisible="False" />
+                        <MenuItem x:Name="SetNextStatementItem" Header="{DynamicResource Str.CodeEditor.Context.SetNextStatement}" Command="{x:Static vb:ApplicationCommands.SetNextStatementCommand}" IsVisible="False" />
+                        <MenuItem x:Name="ShowNextStatementItem" Header="{DynamicResource Str.CodeEditor.Context.ShowNextStatement}" Command="{x:Static vb:ApplicationCommands.ShowNextStatementCommand}" IsVisible="False" />
                         <Separator />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.ToggleFold}" Command="{x:Static vb:ApplicationCommands.ToggleFoldCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Bookmarks}">

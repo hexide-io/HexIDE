@@ -293,6 +293,29 @@ to determine its availability.
 - **AND** Down selects the first enabled visible item, or Up selects the last
 - **AND** reopening the menu by keyboard selects its first enabled visible item
 
+### Requirement: The right-click menu works on what was clicked
+A right-click in the code window, or in a carried file's, SHALL move the caret to what was clicked before the menu opens, as the
+menu's commands work at the caret (#8521).
+
+#### Scenario: Right-clicking away from the caret
+- **WHEN** the developer right-clicks text outside the selection
+- **THEN** the caret moves to it and any selection is cleared
+- **AND** a click past the end of a line gives its end, one below the text gives the end of the text, and one in a margin gives the
+  start of its line
+
+#### Scenario: Right-clicking the selection
+- **WHEN** the developer right-clicks inside the selection
+- **THEN** the selection and the caret stay as they are
+
+#### Scenario: Opening the menu by keyboard
+- **WHEN** the developer opens the menu with the menu key
+- **THEN** the caret stays where it is
+
+#### Scenario: Right-clicking while a program is stopped
+- **WHEN** the menu opens while a program is stopped
+- **THEN** it offers Quick Watch, Run To Cursor, Set Next Statement and Show Next Statement, which it hides otherwise
+- **AND** it offers Add Watch whether or not a program is stopped (#8493)
+
 ### Requirement: Syntax keywords match regardless of case
 The editor SHALL apply the VB6 syntax definition's keyword colours regardless of keyword casing. Standalone `End` and every `END_*` block terminator from the MIT lexer SHALL receive the `Keyword` colour in every theme.
 

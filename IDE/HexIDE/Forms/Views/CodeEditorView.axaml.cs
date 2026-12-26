@@ -260,6 +260,7 @@ public partial class CodeEditorView : UserControl
         // active, but not when that command cannot run or when MainView is not in the route, so the panel
         // is removed rather than left to a gesture race. The event follows OnApplyTemplate, where it is made.
         TextEditor.TemplateApplied += (_, _) => TextEditor.SearchPanel?.Uninstall();
+        RightClickCaret.Attach(TextEditor);
 
         TextEditor.TextChanged += TextChanged;
         TextEditor.TextChanged += OnTextChangedForFolding;
@@ -3334,6 +3335,14 @@ public partial class CodeEditorView : UserControl
     }
 
     private string? GetWordUnderCaret() => WordAt(TextEditor.CaretOffset);
+
+    // The debugger's own commands are in the way until a program has stopped.
+    private void OnMenuOpening(object? sender, EventArgs e)
+    {
+        var stopped = _debugController?.State == HexIDE.Runtime.Debugging.DebugState.Paused || _externalDebugger?.Stop is not null;
+        foreach (var item in new[] { QuickWatchItem, RunToCursorItem, SetNextStatementItem, ShowNextStatementItem })
+            item.IsVisible = stopped;
+    }
 
     // The VB6 identifier (letters / digits / underscore) spanning a document offset, or null if the offset isn't on
     // one. Shared by Rename (caret offset) and the break-mode data tip (pointer offset).

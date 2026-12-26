@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -108,6 +109,79 @@ public class CodeWindowClickTests
         }
 
         public void Dispose() { display.Dispose(); lenses.Dispose(); Window.Close(); Vm.Dispose(); }
+    }
+
+    // #8521: the menu's commands work at the caret, so Toggle Breakpoint took another line's breakpoint away.
+    [AvaloniaTheory]
+    [InlineData("text", 4, 0, 4)]
+    [InlineData("text", 18, 60, 19)]   // past the end of the line
+    [InlineData("numbers", 4, 0, 1)]
+    public async Task A_right_click_moves_the_caret_to_what_was_clicked(string target, int column, int right, int toColumn)
+    {
+        using var scene = new Scene();
+        scene.Editor.TextArea.Caret.Position = new TextViewPosition(2, 3);
+        scene.Editor.Select(20, 5);
+        scene.Editor.CaretOffset = 25;
+        var opened = 0;
+        ((MenuFlyout)scene.Editor.ContextFlyout!).Opened += (_, _) => opened = scene.Editor.TextArea.Caret.Line;
+        var control = scene.Target(target);
+        var at = Point.Parse(scene.Point(control, 6, column)) + new Point(right, 0);
+
+        await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(control, "click",
+            FormattableString.Invariant($"{at.X},{at.Y} right")));
+        scene.Render();
+
+        (scene.Editor.TextArea.Caret.Line, scene.Editor.TextArea.Caret.Column).Should().Be((6, toColumn));
+        scene.Editor.SelectionLength.Should().Be(0);
+        opened.Should().Be(6, "the caret has moved by the time the menu is there");
+    }
+
+    [AvaloniaFact]
+    public async Task A_right_click_inside_the_selection_leaves_it()
+    {
+        using var scene = new Scene();
+        var start = scene.Editor.Document.GetOffset(6, 3);
+        scene.Editor.CaretOffset = start + 8;
+        scene.Editor.Select(start, 8);
+        var caret = scene.Editor.CaretOffset;
+        var text = scene.Target("text");
+
+        await UiAutomationDriver.FinishAsync(await UiAutomationDriver.InteractAsync(text, "click", scene.Point(text, 6, 6) + " right"));
+        scene.Render();
+
+        (scene.Editor.SelectionStart, scene.Editor.SelectionLength, scene.Editor.CaretOffset).Should().Be((start, 8, caret));
+        ((MenuFlyout)scene.Editor.ContextFlyout!).IsOpen.Should().BeTrue();
+    }
+
+    [AvaloniaFact]
+    public void The_menu_key_leaves_the_caret()
+    {
+        using var scene = new Scene();
+        scene.Editor.CaretOffset = 25;
+        scene.Editor.TextArea.TextView.RaiseEvent(new ContextRequestedEventArgs());
+        scene.Render();
+        scene.Editor.CaretOffset.Should().Be(25);
+        ((MenuFlyout)scene.Editor.ContextFlyout!).IsOpen.Should().BeTrue();
+    }
+
+    // docs/vb6-fidelity-oracle/the-vb6-ide-while-a-program-is-stopped.md: these are in VB6's menu while stopped (#8493).
+    [AvaloniaTheory]
+    [InlineData(DebugState.Stopped, false)]
+    [InlineData(DebugState.Running, false)]
+    [InlineData(DebugState.Paused, true)]
+    public void The_menu_has_the_debuggers_commands_while_a_program_is_stopped(DebugState state, bool shown)
+    {
+        using var scene = new Scene();
+        scene.Vm.DebugController.State.Returns(state);
+        scene.Editor.TextArea.TextView.RaiseEvent(new ContextRequestedEventArgs());
+        scene.Render();
+
+        var visible = ((MenuFlyout)scene.Editor.ContextFlyout!).Items.OfType<MenuItem>().Where(item => item.IsVisible)
+            .Select(item => item.Command).ToArray();
+        visible.Should().Contain(ApplicationCommands.AddWatchCommand);
+        foreach (var command in new[] { ApplicationCommands.QuickWatchCommand, ApplicationCommands.RunToCursorCommand,
+                     ApplicationCommands.SetNextStatementCommand, ApplicationCommands.ShowNextStatementCommand })
+            visible.Contains(command).Should().Be(shown, command.Name);
     }
 
     [AvaloniaTheory]
