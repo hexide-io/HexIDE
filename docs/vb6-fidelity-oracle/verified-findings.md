@@ -458,6 +458,10 @@ These are all the cases where such a week 1 starts in December and the new year 
 years it reads 1 (discriminating: 31 December 2001 with Monday weeks, which is 1; rules out every week 1 that starts in
 December going wrong). Microsoft's VBA documentation warns of it for a year's last Monday. It isn't only Mondays.
 
+**It isn't leap years, but every fourth year** (2026-12-25, hexide-vb6, native and p-code the same). The same check over 305 year ends, 1590 to 1610, 1790 to 1810, 1890 to 2110, 2190 to 2210 and 2390 to 2410, found it at the end of every
+year that leaves 3 when divided by 4, and of no other: three dates each time, 29, 30 and 31 December, each with the first day of the week it falls on. (discriminating: 1899, 2099 and 2199, which come before 1900, 2100 and 2200, no leap years;
+rules out "before a leap year".)
+
 **HexIDE should give 1 there:** 53 is a mistake VB6 made, not what it meant (the Fidelity Principle).
 
 **Each first day, and arguments out of range.** `d` is 5 January 2000, a Wednesday:
