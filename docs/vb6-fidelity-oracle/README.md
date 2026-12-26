@@ -811,6 +811,7 @@ added afterwards.
 - [A control's position at run time (2026-10-14, #933)](a-controls-position-at-run-time.md#a-controls-position-at-run-time-2026-10-14-933)
 - [Mouse events (2026-10-14, #974)](mouse-events.md#mouse-events-2026-10-14-974)
 - [Mouse events: a transparent Label takes the pointer across its whole rectangle (2026-11-19, #4966, SP6)](mouse-events.md#a-transparent-label-takes-the-pointer-across-its-whole-rectangle-2026-11-19-4966-sp6)
+- [A press on a control's border raises nothing (2026-12-25, #8069, `/make`, native and p-code, SP6)](mouse-events.md#a-press-on-a-controls-border-raises-nothing-2026-12-25-8069-make-native-and-p-code-sp6)
 - [A click with real input: where Click and DblClick fall (2026-10-22, #1364)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-click-with-real-input-where-click-and-dblclick-fall-2026-10-22-1364)
 - [A right and a middle click on a control (2026-11-20, #4965, SP6)](a-click-with-real-input-where-click-and-dblclick-fall.md#a-right-and-a-middle-click-on-a-control-2026-11-20-4965-sp6)
 - [A UserControl's own members, bare and behind `UserControl.` (2026-12-23, #7123, #8207, `/make`, native and p-code, SP6)](a-usercontrols-own-members.md)
