@@ -90,6 +90,22 @@ for a checkbox list.
 **So the value becomes a Single first, and is truncated after.** The nearest Single to 652.99999 is 653, and to 1201.99999 is 1202.
 121.99999 has one of its own, just below 122.
 
+### `Left` and `Top` that cross a whole twip as a Single (2026-12-25, #7773, `/make`, native and p-code, SP6)
+
+**The question.** The table above has a `Width` and a `Height` that become a whole number as a Single, but its `Left`, 121.99999, doesn't. Does a `Left` that does cross go the same way?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. A form in twips, one in pixels and one in inches, each saved with these controls,
+and read after `ScaleMode = 1`. Native and p-code logged the same lines.
+
+| In the file | On the twips form | On the pixel form, and on the inch form |
+|---|---|---|
+| a CommandButton's `Left` and `Top`, both 652.99999 | 653, 653 | **653, 653** |
+| a TextBox's `Left`, 652.9999; its `Top`, 1652.99999 | 653; 1653 | **652**; 1653 |
+| a CommandButton's `Left`, 652.5; its `Top`, 653.5 | 652; 654 | 652; 653 |
+
+**The same rule: the value becomes a Single first, and is then rounded on a twips form and cut on the others.** The nearest Single to 652.99999 is 653, and 652.9999 has one of its own. (discriminating: the first two rows on the pixel form; rules out cutting the number as it's written)
+
 ### A ScaleMode VB6 doesn't have, can't read, or is given twice
 
 A twips-sized form (4500 × 9300) with a CommandButton at `Left = 121.5` and a plain ListBox at `Height = 652.9`. Rounding gives 122
