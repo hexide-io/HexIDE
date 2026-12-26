@@ -1426,6 +1426,7 @@ added afterwards.
 - [The hidden methods early-bound, `Set` on its scalars, `Parent` assigned, and a Timer in a UserControl (2026-12-22, #7704, SP6)](what-a-timer-has-at-run-time.md#the-hidden-methods-early-bound-set-on-its-scalars-parent-assigned-and-a-timer-in-a-usercontrol-2026-12-22-7704-sp6)
 - [A hidden method's arguments, a property with empty parentheses, and `Set` through a bang (2026-12-22, #7704, SP6)](what-a-timer-has-at-run-time.md#a-hidden-methods-arguments-a-property-with-empty-parentheses-and-set-through-a-bang-2026-12-22-7704-sp6)
 - [A tick that waits while the Timer is turned off (2026-12-24, #8328, `/make`, native and p-code, SP6)](what-a-timer-has-at-run-time.md#a-tick-that-waits-while-the-timer-is-turned-off-2026-12-24-8328-make-native-and-p-code-sp6)
+- [`Parent` written by its bare name (2026-12-25, #7704, `/make`, native and p-code, SP6)](what-a-timer-has-at-run-time.md#parent-written-by-its-bare-name-2026-12-25-7704-make-native-and-p-code-sp6)
 - [Where a Timer's icon draws in the designer, over or under a CommandButton (2026-12-08, #6536, design-time, IDE, SP6)](where-a-timers-icon-draws-in-the-designer.md#where-a-timers-icon-draws-in-the-designer-over-or-under-a-commandbutton-2026-12-08-6536-design-time-ide-sp6)
 - [A watch and its context, in the IDE's Watches window (2026-10-27, #2290)](a-watch-and-its-context.md#a-watch-and-its-context-in-the-ides-watches-window-2026-10-27-2290)
 - [View > Last Position (2026-11-21, #69, design-time, IDE, SP6)](view-last-position.md#view--last-position-2026-11-21-69-design-time-ide-sp6)
