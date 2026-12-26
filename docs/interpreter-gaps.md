@@ -72,8 +72,12 @@
   measured compile error as the statement runs. ScaleX/ScaleY invalid argument counts raise compile errors
   early-bound and 450 late-bound. Form and PictureBox Line ends follow the current container scale and origin
   ([#5530](https://github.com/hexide-io/HexIDE/issues/5530)).
-  Loading Lines saved in User-scale PictureBoxes or other unmeasured modes, and positions in containers
-  without a runtime scale mapping, remain refused ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)). Drawing on a UserControl is [#5515](https://github.com/hexide-io/HexIDE/issues/5515).
+  A Line saved in a User-scale form or PictureBox loads from the saved origin and extents, using one twip per unit
+  on an axis with no saved extent. A saved zero extent and a designer Line's scale with an origin still refuse.
+  A Line directly on a UserControl's own designer keeps its existing units, and VB6's behaviour there is unmeasured.
+  [#7556 measurements](vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
+  Other unmeasured Line modes and positions in containers without a runtime scale mapping remain refused
+  ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)). Drawing on a UserControl is [#5515](https://github.com/hexide-io/HexIDE/issues/5515).
 
 - **Clipboard text is partial (#1156):** Clear, SetText, GetText and GetFormat(vbCFText) use the host clipboard.
   RTF text, the measured `vbCFLink` results and queries over the formats supplied by text and RTF are implemented

@@ -5165,7 +5165,12 @@ The centimetre precision and binding rows are measured in [#4693](https://github
 ScaleMode, User included, adding the container's ScaleLeft and ScaleTop. A write SHALL take the origin off and
 store whole twips. The saved scale SHALL be used to convert the saved ends to twips at load. These rows are
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
-Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused (#7556).
+When loading a Line saved on a User-scale form or PictureBox, the runtime SHALL subtract the saved origin and
+multiply each endpoint coordinate by the client twips per unit on its axis, including on an axis with a negative
+extent. It SHALL work the quotient and the product in Single precision, use one twip per unit on an axis with
+no saved extent, and round the result to whole twips, half to even. Explicitly saved zero extents, a container
+with no client area and other unmeasured Line modes SHALL remain refused.
+[SP6 measurements for #7556](../../../docs/vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17

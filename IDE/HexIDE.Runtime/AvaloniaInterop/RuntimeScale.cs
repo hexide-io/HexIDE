@@ -94,7 +94,9 @@ internal sealed class RuntimeScale
 
     internal VBScaleMode CurrentMode => mode;
 
-    internal bool UsesSavedFormUserScale => savedMapping && owner is (Window or MdiChildFrame) && mode == VBScaleMode.User;
+    internal bool UsesSavedUserScale => savedMapping && mode == VBScaleMode.User;
+
+    internal bool UsesSavedFormUserScale => UsesSavedUserScale && owner is (Window or MdiChildFrame);
 
     private static double ClientTwips(Control control, bool vertical) => (control switch
     {
@@ -107,10 +109,13 @@ internal sealed class RuntimeScale
 
     // #5162: whole twips (half to even), then whole pixels, then the measured border.
     internal static double PictureClientPixels(VBPictureBox box, bool vertical) =>
-        Math.Round(Math.Round((vertical ? box.Height : box.Width) * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)
-            / VBScaleModeExtensions.PixelToTwips) - (vertical
-                ? box.ClientInset.Top + box.ClientInset.Bottom
-                : box.ClientInset.Left + box.ClientInset.Right);
+        PictureClientPixels(vertical ? box.Height : box.Width, vertical
+            ? box.ClientInset.Top + box.ClientInset.Bottom
+            : box.ClientInset.Left + box.ClientInset.Right);
+
+    internal static double PictureClientPixels(double pixels, double inset) =>
+        Math.Round(Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)
+            / VBScaleModeExtensions.PixelToTwips) - inset;
 
     public double Origin(bool vertical)
     {
