@@ -197,6 +197,7 @@ public sealed record ParamInfo(
     bool DeclaredObject = false)
 {
     internal VB6Parser.FieldLengthContext? FixedStringLength { get; init; }
+    internal bool DeclaresCollection { get; init; }
 }
 
 /// <summary>

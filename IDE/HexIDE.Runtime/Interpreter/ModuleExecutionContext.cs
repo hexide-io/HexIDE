@@ -58,7 +58,7 @@ public class ModuleExecutionContext
             // classes and for an interface-typed slot given a non-implementer. Nothing always stores (its Value
             // is null); measured intrinsic and common controls are checked by their runtime class too.
             CheckObjectStore(value, value.Value is VbCollectionEnumerator
-                ? state.DeclaredViewOf(loc) : state.DeclaredClassOf(loc), ctx);
+                ? state.DeclaredViewOf(loc) : state.StoreClassOf(loc), ctx);
             state[loc] = value;
             return true;
         }
@@ -223,6 +223,12 @@ public class ModuleExecutionContext
             return;
         state.MarkSpecificReadView(loc);
         state.MarkValue(loc);
+    }
+
+    internal void SetStoreClass(ExecutionEnvironment env, string name, string? className)
+    {
+        if (className is not null && env.TryGetOwnVariableLocation(name, out var loc))
+            state.SetStoreClass(loc, className);
     }
 
     internal void SetReceiverReadView(ExecutionEnvironment env, string name, string? view)

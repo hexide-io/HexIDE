@@ -2758,7 +2758,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn);
                 if (!proc.ReturnType.IsArray && returnedDef is null)
+                {
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
+                    // One declared as a project class or a Collection checks what it's given, as a Dim does (measured, #7955).
+                    if (scalarReturn is null)
+                        ExecutionContext.SetStoreClass(callee, proc.Name, proc.ReturnsObject && !proc.ReturnsVariant ? "Collection"
+                            : proc.ReturnUdtTypeName is { } resultName ? CheckedClassFor(resultName) : null);
+                }
                 hasReturnSlot = true;
             }
             if (proc.Body != null || proc.Declaration != null)
@@ -3285,6 +3291,24 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
 
+    // A Collection reads and stores by the same declaration as a Dim's (measured, #7955).
+    private string? ParameterView(ParamInfo p) =>
+        !p.IsArray && (p.DeclaresCollection || p.TypeName is { } name && ExpressionExecutor.IsCollectionType(name))
+            ? "Collection" : DeclaredReceiverView(p.TypeName);
+
+    /// <summary>
+    /// The class that a Function's result declared with this name is held to: Collection, or a class of the project, with the project's
+    /// name before it or without. A UserControl's isn't measured, so it's left out, and so is a class named as one of VB's own general
+    /// kinds, `Control` or `Form`, which a variable takes for that kind.
+    /// </summary>
+    private string? CheckedClassFor(string typeName)
+    {
+        if (ExpressionExecutor.IsCollectionType(typeName)) return "Collection";
+        var dot = typeName.IndexOf('.');
+        var name = dot >= 0 && typeName.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase) ? typeName[(dot + 1)..] : typeName;
+        return ProjectClassFor(name) is { HostedControl: false } module && GenericReceiverView(module.Name) is null ? module.Name : null;
+    }
+
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
         List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
     {
@@ -3450,7 +3474,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     var stored = DeclaredSlotType(p) is { } dt
                         ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
                         : CopyForStore(passed);
-                    var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
+                    var parameterView = ParameterView(p);
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
                         declaredClass: parameterView);
                     MarkParameterSlot(p, callee);

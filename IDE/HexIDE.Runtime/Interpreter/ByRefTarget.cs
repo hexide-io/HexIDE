@@ -96,7 +96,7 @@ public sealed record SlotRef(ExecutionState State, int Location) : IByRefTarget
             value = VbNumeric.CoerceOnStore(value, declared, null);
         if (FixedStringWidth is { } width)
             value = FixedLengthString.Store(value, width);
-        ModuleExecutionContext.CheckObjectStore(value, State.DeclaredClassOf(Location));
+        ModuleExecutionContext.CheckObjectStore(value, State.StoreClassOf(Location));
         State[Location] = value;
     }
 }
