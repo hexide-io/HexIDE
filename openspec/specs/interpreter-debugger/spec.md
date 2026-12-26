@@ -697,13 +697,41 @@ F8 is measured in [the oracle](../../../docs/vb6-fidelity-oracle/where-step-into
 - **WHEN** stepping reaches `Dim a As Integer: a = 5`
 - **THEN** it pauses once on that line, before the assignment
 
+### Requirement: The lines that close a block or divide it are stop positions
+
+A step, a breakpoint and Run To Cursor SHALL stop on `Next`, `Loop`, `Loop While` and `Loop Until`, `Wend`, `ElseIf`, `Else`, `Case`,
+`End If`, `End Select` and `End With` each time a run comes to that line, as the VB6 IDE does (#8254). The stops are measured in
+[the oracle](../../../docs/vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md).
+
+#### Scenario: Step round a loop
+- **WHEN** stepping goes round a `For`, a `For Each`, or a `Do` that asks at its `Loop`
+- **THEN** it stops on the closing line, and then on the first line of the body, and not on the loop's first line again
+- **AND** a `Do While`, a `Do Until` or a `While` is stopped on again after its `Loop` or `Wend`, since it asks again there
+
+#### Scenario: Step through a branch
+- **WHEN** the branch that ran has ended, or none was taken
+- **THEN** the next stop is `End If` or `End Select`, with no stop on the branches after it
+- **AND** each `ElseIf` and `Case` that is tried is a stop, and so is the `Else` that runs
+
+#### Scenario: Leave a block early
+- **WHEN** an `Exit For`, an `Exit Do`, an `Exit Sub` or a `GoTo` leaves a block
+- **THEN** its closing line isn't a stop
+
+#### Scenario: Several statements on one line
+- **WHEN** stepping reaches `If a = 1 Then b = 3: a = 2`
+- **THEN** the test and each statement after `Then` is a stop of its own
+- **AND** a loop written on one line doesn't stop on its `Loop` or `Wend`
+
+#### Scenario: Break into a loop with nothing in it
+- **WHEN** Ctrl+Break stops a `Do` and `Loop` with nothing between them
+- **THEN** the current statement shown is the `Loop`
+
 ### Requirement: Procedure boundary stop positions
 
-The interpreter debugger SHALL honour breakpoints on Sub declarations before
-executing their bodies, and on Sub, Function and Property Get natural End lines after the last statement and before returning.
-A step from the last statement of a called Sub or Function SHALL stop on its End line; the following step
-SHALL reach the caller's next line. These positions retain the callee's frame until return (#2172).
-Property Get's End line SHALL remain breakpoint-only.
+The interpreter debugger SHALL stop on the declaration line of a Sub, a Function or a Property before executing its body, and on
+its natural End line after the last statement and before returning, in a module, a class or a form, for a breakpoint and for Step
+Into (#2172, #8254). A step from the last statement of a called procedure SHALL stop on its End line; the following step
+SHALL reach the caller's next line. These positions retain the callee's frame until return.
 
 #### Scenario: Break on a procedure's natural End line
 - **WHEN** a procedure finishes its last statement with a breakpoint on its End line

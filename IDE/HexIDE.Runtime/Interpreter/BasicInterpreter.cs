@@ -2788,17 +2788,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 try
                 {
                     await executor.HoistDeclaredLocals(proc);
-                    // #5295: Step Into a directly called standard-module Sub stops at its declaration (measured:
-                    // docs/vb6-fidelity-oracle/where-step-into-stops-around-dim-static-const-and-redim.md).
-                    // #4449's entry rule stays unchanged. Functions, Properties and class/form Subs, including
-                    // Class_Initialize and Class_Terminate, keep today's rule: their direct entry is unmeasured.
-                    if (!justFixed && proc.Declaration is VB6Parser.SubStmtContext declaration)
+                    // Step Into stops at the declaration of whatever a statement calls: a Sub, a Function or a Property, in a
+                    // module or a class, Class_Initialize and Class_Terminate included. So does a breakpoint there (measured,
+                    // #5295 and #8254). An event handler's entry has #4449's rule.
+                    if (!justFixed && proc.Declaration is { } declaration)
                         await executor.ProcedureBoundary(declaration.Start.Line, breakpointOnly: true, entry: true,
-                            stepEntry: !isEntry && owner.Kind == InterpreterModuleKind.Standard ||
-                                isEntry && (me is null ||
+                            stepEntry: !isEntry || me is null ||
                                 !(InStartupDispatch && owner.Kind != InterpreterModuleKind.Form) &&
                                 (proc.Name.Equals(owner.FormEventName("Load"), StringComparison.OrdinalIgnoreCase) ||
-                                 proc.Name.Equals(owner.FormEventName("Initialize"), StringComparison.OrdinalIgnoreCase))));
+                                 proc.Name.Equals(owner.FormEventName("Initialize"), StringComparison.OrdinalIgnoreCase)));
                     if (proc.Body is { } procedureBody)
                         await executor.Execute(procedureBody);
                     // A handler the last statement raised finishes inside the call, as it does in VB6, before the caller
@@ -2807,8 +2805,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         await events.WaitForRaised();
                     // Startup procedures stop on End as event handlers do (#4449, #4619).
                     if ((proc.Body == null || executor.ReachedProcedureEnd) && proc.Declaration is { } ending)
-                        await executor.ProcedureBoundary(ending.Stop.Line,
-                            breakpointOnly: ending is VB6Parser.PropertyGetStmtContext);
+                        await executor.ProcedureBoundary(ending.Stop.Line);
                 }
                 // Searched from the top, where the frame almost always is: Remove searched from the bottom, which made a
                 // return N calls deep cost N (#3250).
