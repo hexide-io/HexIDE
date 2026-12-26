@@ -108,6 +108,8 @@ form's own row.
 - **`Text1.Move` with 7 and 7** gives 150 x 285, and a TextBox holding text has the same floor.
 - **IntegralHeight snaps a ListBox's height to whole items** as it resizes: 495 read back as 450 after a change of
   Width. So does a FileListBox's: 495 became 480.
+  Both read so before the Width changed, from the assignment to Height itself, which
+  [the page on lists](a-lists-height-fits-whole-rows.md) measured on 2026-12-25 (#7864).
 
 **The form.** `Me.Width = 7: Me.Height = 7` gave 2040 x 585, with a ScaleHeight of 0, on the console, with Windows 10's
 frame. In the probe runner's session, with the classic frame, it gave 1680 x 405. So a form's floor is the window
