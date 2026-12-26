@@ -255,3 +255,32 @@ first section couldn't get, because its rig double-clicked the row and this one 
 
 **Not measured:** PropertyPages and its line, MouseIcon, Palette; what the designer says when a refused combination is chosen
 in the window; StandardSize on a page whose ScaleMode isn't twips.
+
+### Its Font, scale, MouseIcon, Palette and PropertyPages lines (2026-12-25, #7574, IDE, SP6)
+
+**The question.** The saved block above doesn't have a Font, `ScaleLeft`, `ScaleTop`, `MouseIcon` or `Palette`. Where does VB6 write those?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. A hand-written `UCL.ctl` had these lines in a jumbled order, with an icon and a
+256-colour bitmap in `UCL.ctx`. It loaded with no message. A comment line was added in its code, and Ctrl+S saved it.
+
+**Saved, in this order:** `ClientHeight`, `ClientLeft`, `ClientTop`, `ClientWidth`, the `Font` block, `KeyPreview`, `MouseIcon`, `MousePointer`, `Palette`, `PaletteMode`, `ScaleHeight`, `ScaleLeft`, `ScaleMode`, `ScaleTop`, `ScaleWidth`.
+
+- **One alphabetical list, with the Font block in its place in it,** by its name. (discriminating: `Font` between `ClientWidth` and `KeyPreview`; rules out blocks before or after the plain lines)
+- **`MouseIcon` and `Palette` point into the `.ctx`,** at 0000 and 10CA, in the order of the list.
+- `PaletteMode = 2  'Custom` and `MousePointer = 99  'Custom` were kept, and so was `ScaleMode = 0  'User` with its four numbers.
+
+**PropertyPages is a list in the `.ctx`.** In the Properties window it reads (None), and its button opens *Connect Property Pages*: the project's own pages, then StandardFont, StandardColor, StandardPicture and StandardDataFormat, each with a check box, and two buttons for the order. In a project with a page `Pg1`, saved by Ctrl+S:
+
+| Ticked, then OK | `UCL.ctl` | `UCL.ctx` |
+|---|---|---|
+| Pg1 | `PropertyPages   =   "UCL.ctx":0000`, between `ClientWidth` and `ScaleHeight` | `01 00 00 00`, `04 00`, "Pg1", `00` |
+| Pg1 and StandardFont | the same line | a count of 2, then Pg1, then StandardFont |
+| the same, StandardFont moved up | the same line | StandardFont, then Pg1 |
+| StandardColor and StandardPicture | the same line | those two |
+| nothing, on the second row's saved files | no line | no `.ctx` was left |
+| Pg1, then Esc | no line | none |
+
+- **The record is a four-byte count, then for each page a two-byte length and its name,** in the dialog's order. The length counts the zero byte that ends the name. There's no `lt` header, as a picture's record has.
+- **The pages are stored by name,** the project's own and the standard ones alike.
+
+**Not measured:** the Font, scale, `MouseIcon` and `Palette` set through the Properties window; a page that has been renamed or removed since.
