@@ -615,3 +615,24 @@ GridLineWidth, FormatString, the Font block, OLEDropMode
 ### In HexIDE
 
 HexIDE doesn't model the MSFlexGrid (#1099). The designer draws it as an empty box (#157), and running a form that holds one is refused, as for any control HexIDE can't create (#857).
+
+### `KeyPress` for letters outside plain English (2026-12-25, #7866, #8074, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, real keys on the Win10 guest on 2026-12-25 (hexide-vb6): code page 1252, seven keyboard layouts, an MSFlexGrid beside a TextBox and a RichTextBox. 25 presses, native code and p-code alike.
+
+**The grid gets the same `KeyDown`, `KeyPress` and `KeyUp` as a TextBox, in the same order and with the same numbers.**
+
+| Key | Layout | `KeyAscii` in all three |
+|---|---|---|
+| `é` | UK and US-International with AltGr+E, US-International with `'` and then E, French | 233 |
+| `ä`, `ß` | US-International with AltGr+Q, German | 228, 223 |
+| `ñ` | US-International with AltGr+N, Spanish | 241 |
+| `£`, `€`, `á` | UK | 163, 128, 225 |
+| **`а`, `ж`** | **Russian** | **224, 230:** the letter's byte in code page 1251, not `?` |
+| `é`, `ä`, `ñ`, `£`, `€`, `œ` | sent as Unicode, UK layout | their bytes in code page 1252 |
+| `а`, `ж`, `あ` | sent as Unicode, UK layout | 63, `?` |
+
+- A letter sent as Unicode has `KeyCode` 231 in `KeyDown` and `KeyUp`.
+- **The TextBox then shows `à` and `æ` for the Russian letters,** and the RichTextBox `?`.
+
+**Not measured:** what an editing program writes into the cell, since the grid shows no text of its own accord.
