@@ -362,19 +362,31 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     {
         private readonly Either<ValueType, ValueTypePrimitive> type;
         private readonly bool array;
+        // What `type` holds, for comparing: the array's element type when that's an array too, else the primitive. An Either finds
+        // how to compare its parts by reflection over every loaded type, which cost a start up to 0.8 s (#6997).
+        private readonly ValueType? innerArray;
+        private readonly ValueTypePrimitive primitive;
 
         public ValueType(ValueTypePrimitive primitive, bool array)
         {
             this.type = primitive;
+            this.primitive = primitive;
             this.array = array;
         }
 
         public ValueType(ValueType innerType, bool array)
         {
             if (!innerType.IsArray)
+            {
                 this.type = innerType.Type;
+                this.innerArray = innerType.innerArray;
+                this.primitive = innerType.primitive;
+            }
             else
+            {
                 this.type = innerType;
+                this.innerArray = innerType;
+            }
             this.array = array;
         }
 
@@ -413,7 +425,8 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
         /// <summary>A blank argument slot. See <see cref="ValueTypePrimitive.Missing"/>.</summary>
         public static readonly ValueType Missing = new ValueType(ValueTypePrimitive.Missing, false);
 
-        protected bool Equals(ValueType other) => type.Equals(other.type) && array == other.array;
+        protected bool Equals(ValueType other) =>
+            primitive == other.primitive && array == other.array && Equals(innerArray, other.innerArray);
 
         public override bool Equals(object? obj)
         {
@@ -423,7 +436,7 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
             return Equals((ValueType)obj);
         }
 
-        public override int GetHashCode() => HashCode.Combine(type, array);
+        public override int GetHashCode() => HashCode.Combine(primitive, array, innerArray);
 
         public static bool operator ==(ValueType? left, ValueType? right) => Equals(left, right);
 
