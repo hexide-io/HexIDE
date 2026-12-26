@@ -59,8 +59,20 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
             ActiveControl = next;
         var previous = focusedControl;
         focusedControl = null;
+        // An element that is unloaded before its LostFocus comes has none (measured, #7978).
         if (previous is not null)
-            PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
+        {
+            var member = FormControls.TryOf(previous, out _);
+            PressOrder.Raise(() => previous.ExecuteSubIf(ComponentBaseClass.LostFocusEvent, () => !member || FormControls.TryOf(previous, out _)));
+        }
+    }
+
+    /// <summary>The control with the focus can't have it any more, and no other can: the form has no active control (measured, #7978).</summary>
+    internal void LoseActiveControl()
+    {
+        BlurControl();
+        ActiveControl = nativeFocusControl = null;
+        FocusManager?.Focus(null, NavigationMethod.Unspecified, KeyModifiers.None);
     }
 
     internal void RestoreControlFocus()

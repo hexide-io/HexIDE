@@ -141,7 +141,7 @@ internal static class UserControlKeys
 
     // A hidden Frame or PictureBox stays visible to Avalonia, so that what it holds keeps running (VBVisibility). Neither it nor
     // anything in it answers a key or takes the focus.
-    private static bool Shows(Control control)
+    internal static bool Shows(Control control)
     {
         if (!control.IsEffectivelyVisible)
             return false;

@@ -270,6 +270,92 @@ internal static class FocusMoves
         return false;
     }
 
+    /// <summary>
+    /// Runs <paramref name="change"/>, which may take the focus from the control that has it: its <c>Enabled</c> or <c>Visible</c>, a
+    /// container's, or its <c>Unload</c> (#7978). The focus then goes on inside the statement, to the next control in the tab order that
+    /// can have it, and round to the first. With none, no control is active and the form has the focus, until a change makes a control
+    /// able to have it: that one gets it, TabStop or not, the first in the order where a container brings several. LostFocus and GotFocus
+    /// come after the running handler, and an unloaded control has no LostFocus (measured, SP6, native and p-code;
+    /// docs/vb6-fidelity-oracle/setfocus.md).
+    /// </summary>
+    /// <remarks>
+    /// Only the case where nothing else has a say: the form is the active one and no MDI form or child, and there is no Validate to ask.
+    /// Those have rules of their own in VB6. They, and a UserControl with the focus, are left as they were.
+    /// </remarks>
+    internal static T Changing<T>(Control changed, Func<T> change, bool unload = false)
+    {
+        if (changed.FindLogicalAncestorOfType<IFormView>() is not VBFormRuntime { IsShown: true, HeldBy: null } form
+            || form.Context is not { IsMdiForm: false, Program: { } program } context || !ReferenceEquals(program.ActiveForm, context.FormInstance)
+            || !ReferenceEquals(Memberships(changed).FirstOrDefault().Context, context) || AskedIn(context).Count > 0)
+            return change();
+        if (form.ActiveControl is not { } from)
+        {
+            var made = change();
+            if (!unload && form.ActiveControl is null && Focused(form) is null && Order(form.Context, c => c == changed || changed.IsLogicalAncestorOf(c)).FirstOrDefault() is { } able)
+                using (context.Events.Posting())
+                {
+                    context.BlurForm();
+                    able.Focus();
+                }
+            return made;
+        }
+        if (from != changed && !changed.IsLogicalAncestorOf(from) || from is VBUserControl || !ReferenceEquals(Focused(from), from)
+            || !ReferenceEquals(Memberships(from).FirstOrDefault().Context, context))
+            return change();
+
+        // An unloaded control has no place in the order to go on from.
+        var next = unload ? NextStop(from) : null;
+        var hold = PressOrder.Hold();
+        try
+        {
+            T done;
+            using (unload ? PressOrder.Drop() : null)
+            {
+                done = change();
+                if (unload)
+                    form.BlurControl();
+            }
+            if (unload || !CanKeep(from))
+            {
+                if ((next ?? NextStop(from)) is { } target)
+                    using (context.Events.Posting())
+                        target.Focus();
+                else
+                {
+                    form.LoseActiveControl();
+                    PressOrder.Raise(() => context.FocusFormWithoutControl());
+                }
+            }
+            return done;
+        }
+        finally
+        {
+            using (context.Events.Posting())
+                hold.Dispose();
+        }
+    }
+
+    // The control Tab would reach: the next in the order with a stop that can have the focus, and round to the first. An option
+    // button hands it to the next of its group, which has no stop of its own while another is on (measured).
+    private static Control? NextStop(Control from)
+    {
+        if (!FormControls.TryOf(from, out var form))
+            return null;
+        var order = form.All.Where(c => ReferenceEquals(c, from) || TakesFocus(c) && CanKeep(c)
+                && (TabOrder.GetTabStop(c) || c is VBOptionButton option && from is VBOptionButton && ReferenceEquals(option.Parent, from.Parent)))
+            .OrderBy(TabOrder.Get).ToList();
+        return order.Count < 2 ? null : order[(order.IndexOf(from) + 1) % order.Count];
+    }
+
+    private static IEnumerable<Control> Order(VBWindowContext context, Func<Control, bool> where) =>
+        (context.FormInstance?.Controls?.All ?? []).Where(c => where(c) && TakesFocus(c) && CanKeep(c)).OrderBy(TabOrder.Get);
+
+    // As CanTake, and in no hidden container, which Avalonia still calls visible.
+    private static bool CanKeep(Control c) => CanTake(c) && UserControlKeys.Shows(c);
+
+    private static bool TakesFocus(Control c) => c.Focusable && (!UserControlMembers.IsUserControl(c) || UserControlMembers.HasTabStop(c))
+        && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar or VBMenu);
+
     // Asks each in turn, and runs allowed if none refuses, saying whether the answer came late, from a handler that waited.
     private static void Ask(Moves moves, List<(Control Control, ControlEvents.Handler Handler)> asked, Action<bool> allowed)
     {
