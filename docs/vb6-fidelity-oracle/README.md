@@ -1218,6 +1218,8 @@ added afterwards.
 - [A Function declared with a type character (2026-10-27, #740)](a-function-declared-with-a-type-character.md#a-function-declared-with-a-type-character-2026-10-27-740)
 - [A name read with a type character (2026-10-27, #742)](a-name-read-with-a-type-character.md#a-name-read-with-a-type-character-2026-10-27-742)
 - [A member used on something that is not an object (2026-10-27, #257)](a-member-used-on-something-that-is-not-an-object.md#a-member-used-on-something-that-is-not-an-object-2026-10-27-257)
+- [An array or an Error value where a value is wanted (2026-12-25, `/make`, native and p-code, SP6)](an-array-or-an-error-value-where-a-value-is-wanted.md#an-array-or-an-error-value-where-a-value-is-wanted-2026-12-25-make-native-and-p-code-sp6)
+- [`Is`, and an object parameter, given what isn't an object (2026-12-25, `/make`, native and p-code, SP6)](an-array-or-an-error-value-where-a-value-is-wanted.md#is-and-an-object-parameter-given-what-isnt-an-object-2026-12-25-make-native-and-p-code-sp6)
 - [A compare argument, and when it is checked (2026-10-27, #881)](a-compare-argument-and-when-it-is-checked.md#a-compare-argument-and-when-it-is-checked-2026-10-27-881)
 - [A standard module's Property procedures (2026-10-27, #977)](a-standard-modules-property-procedures.md#a-standard-modules-property-procedures-2026-10-27-977)
 - [A control's Font object (2026-10-27, #934)](a-controls-font-object.md#a-controls-font-object-2026-10-27-934)
