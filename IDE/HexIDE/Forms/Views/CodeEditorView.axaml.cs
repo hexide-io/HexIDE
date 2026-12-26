@@ -758,6 +758,7 @@ public partial class CodeEditorView : UserControl
             // Use Tunnel routing so we intercept Enter BEFORE AvaloniaEdit's
             // TextArea.OnKeyDown inserts a default newline.
             TextEditor.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            TextEditor.TextArea.AddHandler(KeyUpEvent, OnEditorKeyUp, handledEventsToo: true);
             // And once the text area has handled a key, or something has taken it first: on the editor, an ancestor
             // of the text area, so it runs after the library's own handling whatever order its handlers were added
             // in (#273 task 4.3 review).
@@ -1048,6 +1049,7 @@ public partial class CodeEditorView : UserControl
         TextEditor.TextArea.TextEntered  -= OnTextEntered;
         TextEditor.TextArea.TextEntering -= OnTextEntering;
         TextEditor.TextArea.RemoveHandler(KeyDownEvent, OnEditorKeyDown);
+        TextEditor.TextArea.RemoveHandler(KeyUpEvent, OnEditorKeyUp);
         TextEditor.RemoveHandler(KeyDownEvent, OnEditorKeyHandled);
         _stepRightFrom = -1;
         _onTypeGeneration++;
@@ -1933,9 +1935,17 @@ public partial class CodeEditorView : UserControl
     // ── IntelliSense completion ──────────────────────────────────────────────
 
     private bool _lastPositionTextChanged;
+    private bool _completionSpacePending;
+    private bool _refusedCompletionSpace;
 
     private void OnTextEntering(object? sender, TextInputEventArgs e)
     {
+        if ((_completionSpacePending || _refusedCompletionSpace) && e.Text == " ")
+        {
+            _refusedCompletionSpace = false;
+            e.Handled = true;
+            return;
+        }
         _lastPositionTextChanged = false;
         if (e.Text is { Length: > 0 }) ArmTypedEdit();
         if (e.Text is { Length: > 0 })
@@ -2139,13 +2149,15 @@ public partial class CodeEditorView : UserControl
         if (!_resetPromptArmed)
             return;
         // One key can make several changes. Leave the arm set until a change needs the prompt.
-        if (IsWithinEditableLines(e.Offset, e.RemovalLength, out var mayChangeLineCount)
-            && (mayChangeLineCount
-                || CodeBufferText.LineBreaks(e.RemovedText.Text) == CodeBufferText.LineBreaks(e.InsertedText.Text)))
+        if (CanEditWithoutReset(e.Offset, e.RemovalLength, e.RemovedText.Text, e.InsertedText.Text))
             return;
         _resetPromptArmed = false;
         StartResetPrompt();
     }
+
+    private bool CanEditWithoutReset(int offset, int length, string removed, string inserted) =>
+        IsWithinEditableLines(offset, length, out var mayChangeLineCount)
+        && (mayChangeLineCount || CodeBufferText.LineBreaks(removed) == CodeBufferText.LineBreaks(inserted));
 
     private bool IsWithinEditableLines(int offset, int length, out bool mayChangeLineCount)
     {
@@ -2163,14 +2175,98 @@ public partial class CodeEditorView : UserControl
     {
         if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return;
-        var owner = _splitOwner ?? this;
-        owner._resetPromptOpen = true;
-        owner._languageFeatures?.CloseCompletionAndChoices();
-        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        BeginResetPrompt();
         _preEditBody = vm.BufferBody;
         // Kept relative to the code, like the code itself: the header can change length before the answer comes.
         _preEditCaret = TextEditor.CaretOffset - vm.BufferPrefixLength;
         _ = ShowResetPromptAsync(vm);
+    }
+
+    private CodeEditorView BeginResetPrompt()
+    {
+        var owner = _splitOwner ?? this;
+        owner._resetPromptOpen = true;
+        owner._languageFeatures?.CloseCompletionAndChoices();
+        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        return owner;
+    }
+
+    private bool TryDeferCompletion(CodeEditorViewModel vm, TextDocument document, IReadOnlyList<CompletionEdit> edits,
+        int mainOffset, Key key, Func<int, bool> apply)
+    {
+        if (IsResetPromptOpen || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
+            return false;
+        var keyText = key switch { Key.Return => "\n", Key.Space => " ", _ => null };
+        var mirrors = CompletionMirrors(edits).ToArray();
+        if ((keyText is null || CanEditWithoutReset(mainOffset, 0, "", keyText))
+            && !edits.Any(NeedsReset) && !mirrors.Any(NeedsReset))
+            return false;
+
+        ApplyCompletionAfterResetAsync(vm, document, key, apply, linked: mirrors.Length > 0).ListenErrors();
+        return true;
+
+        bool NeedsReset(CompletionEdit edit) => (edit.Length != 0 || edit.Text.Length != 0 || edit.RemovedText is { Length: > 0 })
+            && !CanEditWithoutReset(edit.Offset, edit.Length, edit.RemovedText ?? document.GetText(edit.Offset, edit.Length), edit.Text);
+    }
+
+    private IEnumerable<CompletionEdit> CompletionMirrors(IReadOnlyList<CompletionEdit> edits)
+    {
+        var owner = _splitOwner ?? this;
+        // A snippet in either pane still links fields in the shared document. Server links only copy from the active pane.
+        var mirrors = CompletionSnippet.CompletionMirrors(owner.TextEditor.TextArea, edits);
+        if (owner._secondPane is { } second)
+            mirrors = mirrors.Concat(CompletionSnippet.CompletionMirrors(second.TextEditor.TextArea, edits));
+        return mirrors.Concat((owner._activePane ?? owner)._linkedEditing?.CompletionMirrors(edits) ?? []);
+    }
+
+    private async Task ApplyCompletionAfterResetAsync(CodeEditorViewModel vm, TextDocument document, Key key, Func<int, bool> apply, bool linked)
+    {
+        var body = vm.BufferBody;
+        var version = document.Version;
+        var prefix = vm.BufferPrefixLength;
+        // OK clears the stop before the edit lands. Keep the definition in sync if that stop was taking code edits.
+        var updatesDefinition = vm.WritesCodeThroughAtCurrentStop;
+        var owner = BeginResetPrompt();
+        // Some input paths deliver the space as a separate TextInput even when KeyDown was handled.
+        _completionSpacePending = key == Key.Space;
+        try
+        {
+            var reset = await vm.ConfirmResetWhileRunningAsync(
+                TopLevel.GetTopLevel(this) is Window { IsVisible: true, WindowState: not WindowState.Minimized } window ? window : null);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _completionSpacePending = false;
+                if (!reset)
+                {
+                    owner._languageFeatures?.EndSnippet();
+                    owner._secondPane?._languageFeatures?.EndSnippet();
+                    return;
+                }
+                if (DataContext != vm || TextEditor.Document != document || vm.BufferBody != body)
+                    return;
+                // A header refresh ends the links between fields. The person agreed to all of them changing, not to one of them.
+                if (linked && document.Version.CompareAge(version) != 0)
+                    return;
+
+                using var input = TrackTypedEdits();
+                // Only the header can move the accepted ranges. Keep the popup gate held through the write (#7678),
+                // so a snippet starts its fields without showing a choice picker over the reset.
+                if (!apply(vm.BufferPrefixLength - prefix))
+                    return;
+                var area = TextEditor.TextArea;
+                if (key == Key.Return)
+                    area.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Return });
+                else if (key == Key.Space)
+                    area.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = " " });
+                if (updatesDefinition)
+                    vm.FlushCodeToDefinition(onlyWhereAhead: true);
+            });
+        }
+        finally
+        {
+            _completionSpacePending = false;
+            owner._resetPromptOpen = false;
+        }
     }
 
     /// <summary>
@@ -2312,6 +2408,7 @@ public partial class CodeEditorView : UserControl
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
+        _refusedCompletionSpace = false;
         if ((AvaloniaEditCommands.DeleteLine.Gesture?.Matches(e) == true && RefuseProtectedLineDeletion())
             || (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && RefuseProtectedIndent()))
         {
@@ -2439,6 +2536,12 @@ public partial class CodeEditorView : UserControl
                 }
             }
         }
+    }
+
+    private void OnEditorKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space)
+            _refusedCompletionSpace = false;
     }
 
     private string EnterFallbackIndent(CodeEditorViewModel vm, int offset, int length)
@@ -3084,6 +3187,9 @@ public partial class CodeEditorView : UserControl
     private sealed class CodeWindowCompletionRules(CodeEditorView view, CodeEditorViewModel vm) : IEditorCompletionRules
     {
         public bool IsCompletionBlocked() => view.IsResetPromptOpen;
+        public bool TryDeferCompletion(TextDocument document, IReadOnlyList<CompletionEdit> edits, int mainOffset,
+            Key key, Func<int, bool> apply) => view.TryDeferCompletion(vm, document, edits, mainOffset, key, apply);
+        public void OnCompletionRefused(Key key) => view._refusedCompletionSpace = key == Key.Space;
         public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;

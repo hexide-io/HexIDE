@@ -273,6 +273,9 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
             area.PopStackedInputHandler(handler);
     }
 
+    internal static IEnumerable<CompletionEdit> CompletionMirrors(TextArea area, IReadOnlyList<CompletionEdit> edits) =>
+        area.StackedInputHandlers.OfType<Navigation>().SelectMany(handler => handler.CompletionMirrors(edits));
+
     public void Activate(TextArea area, int offset, Func<bool>? isCompletionBlocked = null)
     {
         var context = new InsertionContext(area, offset) { InsertionPosition = offset + Text.Length };
@@ -308,15 +311,16 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
         }
         var choices = groups.Select(group => group.FirstOrDefault(stop => stop.Choices is not null)?.Choices).ToArray();
         area.PushStackedInputHandler(new Navigation(area, context, final, index => nested is null
-            ? choices[index] : nested.Select(index), isCompletionBlocked));
+            ? choices[index] : nested.Select(index), nested, isCompletionBlocked));
     }
 
     // Flat AvaloniaEdit links end the whole session when any inner anchor is deleted. Nested fields
     // instead retire just that field, and propagate inner edits before copying their enclosing fields.
     private sealed class NestedLinks
     {
-        private readonly TextArea _area;
-        private readonly InsertionContext _context;
+        private readonly TextDocument _document;
+        private readonly InsertionContext? _context;
+        private readonly Action<Element.Occurrence, string>? _previewMirror;
         private bool _attached;
         private bool _copying;
         private Element.Occurrence? _copyTarget;
@@ -333,31 +337,58 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
         public NestedLinks(InsertionContext context, Stop[][] groups, int offset)
         {
             _context = context;
-            _area = context.TextArea;
+            _document = context.Document;
             Elements = groups.Select(group => new Element(this, group, groups.SelectMany(value => value).ToArray(), offset)).ToArray();
+        }
+
+        private NestedLinks(NestedLinks original, TextDocument copy,
+            Dictionary<Element.Occurrence, ISegment> originals, Action<Element.Occurrence, string> previewMirror)
+        {
+            _document = copy;
+            _selectedNumber = original._selectedNumber;
+            _previewMirror = previewMirror;
+            Elements = original.Elements.Select(element => new Element(this, element, originals)).ToArray();
+        }
+
+        public IReadOnlyList<CompletionEdit> CompletionMirrors(IReadOnlyList<CompletionEdit> edits)
+        {
+            if (!Elements.Any(element => element.IsEditable && element.Occurrences.Count > 1)) return [];
+            // Copy the live occurrences. Nested fields can retire or update their enclosing fields during an edit.
+            var copy = new TextDocument(_document.CreateSnapshot());
+            var originals = new Dictionary<Element.Occurrence, ISegment>(ReferenceEqualityComparer.Instance);
+            var writes = new List<CompletionEdit>();
+            var preview = new NestedLinks(this, copy, originals, (mirror, text) =>
+            {
+                var original = originals[mirror];
+                writes.Add(new(original.Offset, original.Length, text, copy.GetText(mirror.Segment)));
+            });
+            preview.Attach();
+            try { ApplyPreviewEdits(copy, edits); }
+            finally { preview.Detach(); }
+            return writes;
         }
 
         private void Attach()
         {
             if (_attached) return;
             _attached = true;
-            TextDocumentWeakEventManager.Changing.AddHandler(_area.Document, Changing);
-            TextDocumentWeakEventManager.TextChanged.AddHandler(_area.Document, TextChanged);
+            TextDocumentWeakEventManager.Changing.AddHandler(_document, Changing);
+            TextDocumentWeakEventManager.TextChanged.AddHandler(_document, TextChanged);
         }
 
         private void Detach()
         {
             if (!_attached) return;
             _attached = false;
-            TextDocumentWeakEventManager.Changing.RemoveHandler(_area.Document, Changing);
-            TextDocumentWeakEventManager.TextChanged.RemoveHandler(_area.Document, TextChanged);
+            TextDocumentWeakEventManager.Changing.RemoveHandler(_document, Changing);
+            TextDocumentWeakEventManager.TextChanged.RemoveHandler(_document, TextChanged);
         }
 
         private void Changing(object? sender, DocumentChangeEventArgs e)
         {
-            if (!_area.Document.UndoStack.AcceptChanges)
+            if (!_document.UndoStack.AcceptChanges)
             {
-                _context.Deactivate(new SnippetEventArgs(DeactivateReason.Deleted));
+                _context?.Deactivate(new SnippetEventArgs(DeactivateReason.Deleted));
                 return;
             }
             var selectedElement = Elements.First(element => element.Number == _selectedNumber);
@@ -411,12 +442,13 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
             {
                 foreach (var element in Elements.Where(element => element.IsEditable).OrderByDescending(element => element.Depth))
                 {
-                    var value = _area.Document.GetText(element.Segment);
+                    var value = _document.GetText(element.Segment);
                     foreach (var mirror in element.Occurrences.Skip(1).OrderByDescending(occurrence => occurrence.Segment.Offset))
-                        if (_area.Document.GetText(mirror.Segment) != value)
+                        if (_document.GetText(mirror.Segment) != value)
                         {
                             _copyTarget = mirror;
-                            _area.Document.Replace(mirror.Segment.Offset, mirror.Segment.Length, value);
+                            _previewMirror?.Invoke(mirror, value);
+                            _document.Replace(mirror.Segment.Offset, mirror.Segment.Length, value);
                         }
                 }
             }
@@ -449,12 +481,8 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
                 Choices = stops.FirstOrDefault(stop => stop.Choices is not null)?.Choices;
                 Occurrences = stops.OrderBy(stop => ReferenceEquals(stop, primary) ? 0 : 1).Select(stop =>
                 {
-                    var start = owner._area.Document.CreateAnchor(offset + stop.Offset);
-                    start.MovementType = AnchorMovementType.BeforeInsertion;
-                    start.SurviveDeletion = true;
-                    var end = owner._area.Document.CreateAnchor(offset + stop.Offset + stop.Length);
-                    end.MovementType = AnchorMovementType.AfterInsertion;
-                    end.SurviveDeletion = true;
+                    var start = Anchor(owner._document, offset + stop.Offset, AnchorMovementType.BeforeInsertion, true);
+                    var end = Anchor(owner._document, offset + stop.Offset + stop.Length, AnchorMovementType.AfterInsertion, true);
                     return new Occurrence(start, end, stop.Parent);
                 }).ToList();
 
@@ -462,13 +490,46 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
                     && child.Offset >= stop.Offset && child.Offset + child.Length <= stop.Offset + stop.Length);
             }
 
+            public Element(NestedLinks owner, Element original, Dictionary<Occurrence, ISegment> originals)
+            {
+                _owner = owner;
+                Number = original.Number;
+                Parents = original.Parents;
+                Choices = original.Choices;
+                IsEditable = original.IsEditable;
+                Occurrences = original.Occurrences.Select(occurrence =>
+                {
+                    var copy = new Occurrence(
+                        Anchor(owner._document, occurrence.Start.Offset, occurrence.Start.MovementType, true),
+                        Anchor(owner._document, occurrence.End.Offset, occurrence.End.MovementType, true),
+                        occurrence.Parent);
+                    originals.Add(copy, occurrence.Segment);
+                    return copy;
+                }).ToList();
+            }
+
             public void OnInsertionCompleted() => _owner.Attach();
             public void Deactivate(SnippetEventArgs e) => _owner.Detach();
         }
     }
 
+    private static TextAnchor Anchor(TextDocument document, int offset, AnchorMovementType movement, bool survivesDeletion)
+    {
+        var anchor = document.CreateAnchor(offset);
+        anchor.MovementType = movement;
+        anchor.SurviveDeletion = survivesDeletion;
+        return anchor;
+    }
+
+    private static void ApplyPreviewEdits(TextDocument document, IReadOnlyList<CompletionEdit> edits)
+    {
+        using (document.RunUpdate())
+            foreach (var edit in edits.Reverse())
+                document.Replace(edit.Offset, edit.Length, edit.Text);
+    }
+
     // AvaloniaEdit provides linked editing, but its default handler visits buffer order and wraps on Tab.
-    private sealed class Navigation(TextArea area, InsertionContext context, TextAnchor final, Func<int, string[]?> choices,
+    private sealed class Navigation(TextArea area, InsertionContext context, TextAnchor final, Func<int, string[]?> choices, NestedLinks? nested,
         Func<bool>? isCompletionBlocked) : TextAreaStackedInputHandler(area)
     {
         private int _index;
@@ -476,6 +537,51 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
         private CompletionWindow? _choices;
         public CompletionWindow? ChoiceWindow => _choices;
         private IActiveElement[] Elements => context.ActiveElements.Where(element => element.IsEditable).ToArray();
+
+        public IEnumerable<CompletionEdit> CompletionMirrors(IReadOnlyList<CompletionEdit> edits)
+        {
+            if (nested is not null) return nested.CompletionMirrors(edits);
+            if (context.ActiveElements.All(element => element.IsEditable)) return [];
+
+            var copy = new TextDocument(context.Document.CreateSnapshot());
+            var fields = new List<(IActiveElement Element, TextAnchor Start, TextAnchor End,
+                List<(ISegment Original, AnchorSegment Copy)> Mirrors)>();
+            // Link registers the editable source followed by its mirrors. Read their live segments, including
+            // mirrors that have already grown since the snippet was inserted.
+            foreach (var element in context.ActiveElements)
+            {
+                var segment = element.Segment;
+                var start = Anchor(copy, segment.Offset, AnchorMovementType.BeforeInsertion, !element.IsEditable);
+                var end = Anchor(copy, segment.EndOffset,
+                    element.IsEditable ? AnchorMovementType.AfterInsertion : AnchorMovementType.BeforeInsertion,
+                    !element.IsEditable);
+                if (element.IsEditable)
+                    fields.Add((element, start, end, []));
+                else
+                    fields[^1].Mirrors.Add((segment, new AnchorSegment(start, end)));
+            }
+            ApplyPreviewEdits(copy, edits);
+            if (fields.Any(field => field.Start.IsDeleted || field.End.IsDeleted)) return [];
+
+            var writes = new List<CompletionEdit>();
+            foreach (var (element, start, end, mirrors) in fields)
+            {
+                var source = new SimpleSegment(start.Offset, Math.Max(0, end.Offset - start.Offset));
+                var text = copy.GetText(source);
+                if (text == ((IReplaceableActiveElement)element).Text) continue;
+                foreach (var (original, mirror) in mirrors)
+                {
+                    if (SimpleSegment.GetOverlap(mirror, source) != SimpleSegment.Invalid) continue;
+                    var removed = copy.GetText(mirror);
+                    if (removed == text)
+                        continue;
+                    writes.Add(new(original.Offset, original.Length, text, removed));
+                    copy.Replace(mirror.Offset, mirror.Length, text);
+                }
+                if (fields.Any(field => field.Start.IsDeleted || field.End.IsDeleted)) break;
+            }
+            return writes;
+        }
 
         public override void Attach()
         {
