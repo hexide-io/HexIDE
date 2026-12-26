@@ -246,3 +246,110 @@ logged, line by line:
 - a multi-dimensional claim;
 - a negative count;
 - the IDE's own run.
+
+## What `Put` writes for comparisons, arithmetic and calls, and odd values read back by `Get` (2026-12-25, #7579, `/make`, native and p-code, SP6)
+
+**The question.** "An expression is written by its static type" above, a Variant's with its type first and a typed value bare. Which is a comparison, an operator with one Variant side, or a late-bound call? And what does `Get`
+do with bits no VB6 program would write: a Boolean of 2, a Date past 9999, a Decimal of scale 29?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. Each expression was written alone to an empty Binary file with
+`Put #1, , <expression>`, and the file's bytes were read back. `v` and `w` are Variants holding the Integer 1, `i` and `j` Integers 1 and 2, `s` a String "a", `cur` a Currency 1.5, `dt` a Date, `k` a class with
+`N As Integer` and `V` a Variant, `o2` the same object `As Object`, `e` a Variant holding `CVErr(7)`. `FnV`, `FnI` and `FnS` are Functions returning a Variant, an Integer and a String. Native and p-code logged the same lines but
+for the one row marked below.
+
+**Written as a Variant,** its two-byte type first:
+
+| Expression | Bytes |
+|---|---|
+| `v > 0` | `0B 00 FF FF` |
+| `v = w` | `0B 00 FF FF` |
+| `Not v` | `02 00 FE FF` |
+| `v And 1` | `02 00 01 00` |
+| `(v = 1) And (j = 2)` | `0B 00 FF FF` |
+| `v \ j` | `02 00 00 00` |
+| `v Mod 2` | `02 00 01 00` |
+| `v ^ 2` | `05 00 00 00 00 00 00 00 F0 3F` |
+| `-v` | `02 00 FF FF` |
+| `FnV(1)` | `02 00 01 00` |
+| `k.V` | `02 00 04 00` |
+| `o2.N` | `02 00 03 00` |
+| `i + v` | `02 00 02 00` |
+| `CVErr(5)` | `0A 00 05 00 0A 80` |
+| `e` | `0A 00 07 00 0A 80` |
+| `(v)` | `02 00 01 00` |
+
+**Written bare:**
+
+| Expression | Bytes |
+|---|---|
+| `Timer > 0` | `FF FF` |
+| `i = 1` | `FF FF` |
+| `1 < 2` | `FF FF` |
+| `s = "a"` | `FF FF` |
+| `s Like "a*"` | `FF FF` |
+| `o Is Nothing` | `FF FF` |
+| `TypeOf k Is K1` | `FF FF` |
+| `Not i` | `FE FF` |
+| `Not (i = 1)` | `00 00` |
+| `i And 1` | `01 00` |
+| `(i = 1) And (j = 2)` | `FF FF` |
+| `i / j` | `00 00 00 00 00 00 E0 3F` |
+| `i \ j` | `00 00` |
+| `i Mod j` | `01 00` |
+| `i ^ 2` | `00 00 00 00 00 00 F0 3F` |
+| `i & j` | `31 32` |
+| `s & s` | `61 61` |
+| `s + s` | `61 61` |
+| `-i` | `FF FF` |
+| `i * 1.5` | `00 00 00 00 00 00 F8 3F` |
+| `i * 2&` | `02 00 00 00` |
+| `cur * 2` | `30 75 00 00 00 00 00 00` |
+| `dt + 1` | `00 00 00 00 00 5F E2 40` |
+| `dt - dt` | `00 00 00 00 00 00 00 00` |
+| `FnI(1)` | `01 00` |
+| `FnS(1)` | `31` |
+| `k.N` | `03 00` |
+| `IsEmpty(v)` | `00 00` |
+| `InStr("ab", "b")` | `02 00 00 00` |
+| `Rnd > 2` | `00 00` |
+| `Len(s) > 0` | `FF FF` |
+| `arr(1) > 0` | `00 00` |
+| `i Xor 1` | `00 00` |
+| `(i)` | `01 00` |
+
+- **An operator with a Variant on either side gives a Variant, a comparison included.** With typed values on both sides a comparison is a Boolean, two bytes. (discriminating: `v > 0`; rules out every comparison being a Boolean)
+- **A late-bound member is a Variant** even where the member itself is an Integer. (discriminating: `o2.N` beside `k.N`; rules out the member's own type deciding)
+- **`Timer > 0` is a Boolean,** `FF FF`.
+- **An Error Variant is written,** as type 10 and four bytes.
+- `v + s`, 1 plus "a", raised 13. What it left in the file wasn't logged.
+
+**A Boolean of 2.** `Get` into a Boolean from `02 00` raised nothing. `CInt` of it gave 2, `CStr` "True", and `Put` wrote `02 00` again.
+- **Copied to a Variant, native code keeps the 2 and p-code makes it True:** `Put` of that Variant wrote `0B 00 02 00` from native code and `0B 00 FF FF` from p-code.
+- **Read straight into a Variant, from `0B 00 02 00`, it stays 2 in both builds:** `CInt` 2, `= True` False, `CInt(Not v)` -3, and `Put` wrote the same four bytes. `CInt` of a Boolean set from that Variant gave 2 too.
+
+**Dates outside the years 100 to 9999.** `Get` raised nothing for any of them. One statement a cell:
+
+| Serial read | `CDbl(d)` | `CStr(d)` | `Year(d)` | `CDbl(d + 1)` | `d > #1/1/2000#` | `Put` writes |
+|---|---|---|---|---|---|---|
+| 8,000,000 | 8000000 | error 5 | error 5 | error 6 | True | the same 8 bytes |
+| -700,000 | -700000 | error 5 | error 5 | error 6 | False | the same 8 bytes |
+| 2,958,145.5 | 2958145.5 | 14/02/9999 12:00:00 | 9999 | 2958146.5 | True | the same 8 bytes |
+
+The last row is a Date in range, for comparison. `Format$` with "yyyy-mm-dd" raised 5 for the first two as `CStr` did.
+
+**Decimals of scale past 28.** `Get` into a Variant raised nothing and `TypeName` gave Decimal. Each holds 5 with the scale in the first column:
+
+| Scale read | `CStr(v)` | `CDbl(v)` | `CStr(v + 0)` | `CStr(v * 10)` | `v = 0` | `Put` writes |
+|---|---|---|---|---|---|---|
+| 28 | 0.0000000000000000000000000005 | 5E-28 | 0.0000000000000000000000000005 | 0.000000000000000000000000005 | False | the same 18 bytes |
+| 29 | error 5 | error 5 | error 5 | 0.0000000000000000000000000005 | False | the same 18 bytes |
+| 255 | error 5 | error 5 | 50 | 0 | False | the same 18 bytes |
+
+**So `Get` checks none of these: it keeps the bits, `Put` writes them back, and the error comes from what is done with the value next.** The arithmetic of a Decimal past scale 28 has no rule here. (no rule fits)
+
+**`#ERROR n#` read by `Input #` into a Variant** was measured before: `#ERROR 13#` gives an Error 13, in [Write # and Input #](write--and-input.md).
+
+**Not measured:** an array expression or an object; `Get` of a Variant whose type isn't one of VB6's; a Currency or Single with odd bits.
+
+**In HexIDE,** by #7579, read on main `66f87bf26`: `Get` refuses these Booleans, Dates, Decimals and Error Variants, and `Put` refuses an expression whose type HexIDE doesn't know.
