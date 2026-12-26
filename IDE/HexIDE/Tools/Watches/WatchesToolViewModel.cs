@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Collections.Generic;
 using System;
 using System.Linq;
@@ -44,8 +45,15 @@ public partial class WatchesToolViewModel : Tool
     [Notify] [AlsoNotify(nameof(SelectedRow))] private object? _selectedItem;
     public WatchRowViewModel? SelectedRow => SelectedItem as WatchRowViewModel;
 
-    public ICommand EditWatchCommand { get; }
-    public ICommand DeleteWatchCommand { get; }
+    public ICommand AddWatchCommand { get; }
+    public IRelayCommand EditWatchCommand { get; }
+    public IRelayCommand DeleteWatchCommand { get; }
+
+    private void OnSelectedItemChanged()
+    {
+        EditWatchCommand.NotifyCanExecuteChanged();
+        DeleteWatchCommand.NotifyCanExecuteChanged();
+    }
 
     /// <summary>The backing watch store — used by the MCP <c>add_watch</c>/<c>get_watches</c> tools and tests.</summary>
     public WatchService Service => _watchService;
@@ -63,8 +71,10 @@ public partial class WatchesToolViewModel : Tool
         CanPin = false;
         CanClose = true;
 
-        EditWatchCommand = new AsyncRelayCommand(EditSelected);
-        DeleteWatchCommand = new RelayCommand(DeleteSelected);
+        // With no watch selected, VB6's menu here offers Add Watch alone (measured, #8486).
+        AddWatchCommand = new AsyncRelayCommand(() => OpenAddWatchDialog());
+        EditWatchCommand = new AsyncRelayCommand(EditSelected, () => SelectedRow is not null);
+        DeleteWatchCommand = new RelayCommand(DeleteSelected, () => SelectedRow is not null);
 
         RebuildRows();
         localization.LanguageChanged += () =>
@@ -77,19 +87,21 @@ public partial class WatchesToolViewModel : Tool
         };
         // The controller raises Stopped/Continued on the interpreter's own (UI-thread) execution, so we are on the UI
         // thread and the walk is frozen — the async watch eval completes synchronously against the paused frame.
-        watchService.Watches.CollectionChanged += (_, _) =>
+        watchService.Watches.CollectionChanged += (_, change) =>
         {
             if (showingExternal) return;
-            RebuildRows();
+            if (!RefreshEdited(change))
+                RebuildRows();
             if (_debug.State == DebugState.Paused)
                 EvaluateAll();
         };
         debugController.Stopped += _ => EvaluateAll();
         debugController.Continued += () => Blank();
-        ExternalService.Watches.CollectionChanged += (_, _) =>
+        ExternalService.Watches.CollectionChanged += (_, change) =>
         {
             if (!showingExternal) return;
-            RebuildRows();
+            if (!RefreshEdited(change))
+                RebuildRows();
             RefreshExternal(force: true);
         };
         if (externalDebugger is not null) externalDebugger.Changed += () => RefreshExternal();
@@ -100,6 +112,27 @@ public partial class WatchesToolViewModel : Tool
         => _watchService.Watches.Select(w => new WatchRowViewModel(w, _localization))
             .OrderBy(row => row.Context, StringComparer.Ordinal)
             .ThenBy(row => row.Expression, StringComparer.Ordinal);
+
+    // An edited watch keeps its row, so it stays selected with the keyboard on it and Delete works on it, as in VB6
+    // (measured, #8486). It moves only where its new context or expression sorts elsewhere.
+    private bool RefreshEdited(NotifyCollectionChangedEventArgs change)
+    {
+        if (change is not { Action: NotifyCollectionChangedAction.Replace, NewItems: [WatchExpression watch] }
+            || Rows.FirstOrDefault(row => ReferenceEquals(row.Watch, watch)) is not { } edited)
+            return false;
+        edited.RefreshDefinition();
+        if (showingExternal)
+            return true;
+        var from = Rows.IndexOf(edited);
+        var to = BuildInterpreterRows().ToList().FindIndex(row => ReferenceEquals(row.Watch, watch));
+        if (from != to)
+        {
+            var selected = SelectedItem;
+            Rows.Move(from, to);
+            SelectedItem = selected;
+        }
+        return true;
+    }
 
     private void RebuildRows()
     {
@@ -173,15 +206,71 @@ public partial class WatchesToolViewModel : Tool
         => (showingExternal ? externalDebugger?.SelectedFrame?.GetProperty("name").GetString() : _debug.GetLocals()?.WatchContext)
             ?? WatchExpression.AllProceduresContext;
 
-    /// <summary>Open the Add Watch dialog (optionally pre-filled — QuickWatch passes the caret/selected expression).</summary>
-    public async Task OpenAddWatchDialog(string? presetExpression = null)
+    /// <summary>Open the Add Watch dialog. True when a watch was added, which is then the selected row.</summary>
+    public async Task<bool> OpenAddWatchDialog(string? presetExpression = null)
     {
         var context = CurrentContext();
         WatchContextModule[] modules = [];
         if (!showingExternal && DialogContextSource is { } source)
             (modules, context) = await source.ReadAsync(context);
-        await _windowManager.ShowDialog(new AddWatchDialogViewModel(
+        return await ShowAdding(new AddWatchDialogViewModel(
             _localization, ActiveService, context, presetExpression, expressionOnly: showingExternal, modules: modules));
+    }
+
+    /// <summary>
+    /// Quick Watch: show what an expression in the code is worth now, and offer to go on watching it. With none, or with text
+    /// that isn't one, it says so (measured, #8481). True when a watch was added, which is then the selected row.
+    /// </summary>
+    public async Task<bool> QuickWatch(string? expression)
+    {
+        expression = expression?.Trim();
+        if (string.IsNullOrEmpty(expression))
+            return await Say("Str.CodeEditor.Msg.NoWatchExpression");
+        var context = CurrentContext();
+        string value;
+        if (showingExternal)
+            value = await ReadExternalAsync(expression);
+        else
+        {
+            if (DialogContextSource is { } source)
+                context = (await source.ReadAsync(context)).Context;
+            var result = await _debug.EvaluateScopedWatchAsync(expression, context);
+            if (result is { Malformed: true } || result is null && expression.AsSpan().ContainsAny('\r', '\n'))
+                return await Say("Str.CodeEditor.Msg.InvalidWatchExpression");
+            value = result is null ? _localization.GetString("Str.Tool.Watches.OutOfContext") : ValueText.Of(result);
+        }
+        var watch = new WatchExpression(expression, WatchType.Expression, context);
+        var shown = context == WatchExpression.AllProceduresContext ? _localization.GetString("Str.Dialog.AddWatch.AllContext")
+            : context == WatchExpression.AllModulesContext ? _localization.GetString("Str.Dialog.AddWatch.AllModules") : context;
+        return await ShowAdding(new QuickWatchDialogViewModel(_localization, ActiveService, watch, shown, value));
+
+        async Task<bool> Say(string message)
+        {
+            await _windowManager.MessageBox(_localization.GetString(message), buttons: MessageBoxButtons.Ok);
+            return false;
+        }
+    }
+
+    private async Task<string> ReadExternalAsync(string expression)
+    {
+        if (externalDebugger is not { CanEvaluate: true, Stop: { } stop, SelectedFrame: { } frame })
+            return _localization.GetString("Str.Tool.Watches.OutOfContext");
+        try
+        {
+            return ValueText.OneLine((await externalDebugger.EvaluateWatchAsync(stop, frame.GetProperty("id").GetInt32(), expression)).Value);
+        }
+        catch (Exception exception) { return ValueText.OneLine(exception.Message); }
+    }
+
+    // VB6 leaves the watch it has just added selected (measured, #8481).
+    private async Task<bool> ShowAdding(IDialog dialog)
+    {
+        var service = ActiveService;
+        var before = service.Watches.Count;
+        if (!await _windowManager.ShowDialog(dialog) || service.Watches.Count == before)
+            return false;
+        SelectedItem = Rows.FirstOrDefault(row => ReferenceEquals(row.Watch, service.Watches[^1]));
+        return true;
     }
 
     /// <summary>Open the Edit Watch dialog for the selected row.</summary>

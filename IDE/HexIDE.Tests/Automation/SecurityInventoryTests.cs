@@ -38,6 +38,7 @@ public class SecurityInventoryTests
         ["PrintSetupViewModel"] = "sets PDF page defaults for the session",
         ["ProcedureAttributesViewModel"] = "edits a procedure's attributes",
         ["ProjectPropertiesViewModel"] = "edits the project's properties",
+        ["QuickWatchDialogViewModel"] = "shows an expression's value and offers to watch it",
         ["RecoveryDialogViewModel"] = "restores or discards recovered edits",
         ["ReferencesViewModel"] = "edits the project's references; no code runs on choosing one",
         ["RuntimeErrorViewModel"] = "reports a running program's error",

@@ -46,6 +46,8 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="{DynamicResource Str.Menu.Edit.Delete}" IsVisible="{CompiledBinding IsEditing}"
+                    Command="{CompiledBinding DeleteCommand}" MinWidth="84" />
             <Button Content="{DynamicResource Str.Dialog.AddWatch.Cancel}"
                     Command="{CompiledBinding CancelCommand}" MinWidth="84" IsCancel="True" />
             <Button Content="{DynamicResource Str.Dialog.AddWatch.Ok}"

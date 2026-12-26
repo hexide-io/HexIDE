@@ -624,6 +624,8 @@
     "Str.CodeEditor.Msg.RenameUnsavedChanges": "Nevar pārdēvēt {0}: ir nesaglabātas izmaiņas. Saglabājiet un mēģiniet vēlreiz.",
     "Str.CodeEditor.Msg.RenamedInModules": "Pārdēvēts {0} moduļos",
     "Str.CodeEditor.Msg.BreakpointNotAllowed": "Šajā rindā nevar iestatīt pārtraukumpunktu",
+    "Str.CodeEditor.Msg.NoWatchExpression": "Nav atlasīta novērojamā izteiksme",
+    "Str.CodeEditor.Msg.InvalidWatchExpression": "Atlasītā novērojamā izteiksme nav derīga",
     "Str.CodeEditor.Msg.NoMarkOnReadOnlyText": "{0}. rinda ir tikai lasāms teksts, kuru maina tikai IDE, tāpēc tajā nevar iestatīt pārtraukumpunktu vai grāmatzīmi.",
     "Str.CodeEditor.Dialog.InsertFileTitle": "Ievietot failu",
     "Str.CodeEditor.Dialog.RenamePrompt": "Jaunais nosaukums:",

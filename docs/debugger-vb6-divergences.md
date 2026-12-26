@@ -283,15 +283,26 @@ it is still a leaf labelled Font (#7571; VB6's rows are in D7).
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
 
-### D10. Locals tree expansion is preserved across a step (P8) — RESOLVED
-- **VB6:** expanded nodes stay expanded as you step, so you can watch one field evolve.
+### D10. Locals tree expansion is preserved across a step and F5 (P8) — RESOLVED
+- **VB6:** expanded nodes stay expanded as you step, and over F5 to the next stop, so you can watch one field evolve. End
+  forgets them (measured 2026-12-24).
 - **HexIDE:** (P8) the tree is still rebuilt on every `Stopped`, but `LocalsToolViewModel.Refresh` now SNAPSHOTS the
   expanded node paths (the chain of `Expression` names, walking only already-realized subtrees) before the rebuild
   and re-expands matching paths after — so expansion survives a step. `TreeViewItem.IsExpanded` binds TwoWay to a new
-  `LocalsVariableNode.IsExpanded`.
+  `LocalsVariableNode.IsExpanded`. F5 used to close every row, since going on cleared the tree before the snapshot
+  ([#8475](https://github.com/hexide-io/HexIDE/issues/8475)); it is now taken first.
 - **Residual:** a node whose path changes (renamed/re-shaped) between breaks isn't matched (collapses) — acceptable,
   since its identity genuinely changed.
 - **Status:** **resolved** (P8). Regression-guarded in `LocalsToolViewModelTests`.
+
+### D43. Quick Watch takes a member with what it belongs to
+- **VB6:** with nothing selected, Quick Watch takes the word at the caret alone. With the caret in `Amount` of `c.Amount` its box says
+  `Amount` and `<Expression not defined in context>` ([measured](vb6-fidelity-oracle/a-watch-and-its-context.md#what-quick-watch-looks-at-2026-12-24-8481-ide-sp6)).
+- **HexIDE:** takes `c.Amount`, and `mItems(i).Price` whole for the caret in `Price`. The caret in `c` still gives `c`.
+- **Also:** VB6's box runs a function in the expression, and `Fn(2)` was called once each time. HexIDE's says it doesn't call one, as
+  its watches do. For the caret on a keyword, such as `For`, VB6 says "Selected watch expression invalid". HexIDE's box opens with
+  `<Expression not defined in context>`, since its parser takes the word as a name.
+- **Status:** **by design** ([#8481](https://github.com/hexide-io/HexIDE/issues/8481)).
 
 ### D11. Module-level `Const`s appear under the root as variables
 - **VB6:** the Locals window does not list module-level `Const`s (or `Enum` members).

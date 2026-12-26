@@ -44,6 +44,9 @@ public partial class LocalsToolViewModel : Tool
             if (showingReady) ContextLabel = ReadyContext;
         };
 
+        // Ahead of the handler that clears the tree, which it reads.
+        debugController.Continued += () => RememberOpenRows(debugController.IsSessionActive);
+
         // Update synchronously: the controller raises Stopped/Continued from the interpreter's own (UI-thread)
         // execution, so we are already on the UI thread — same contract the CodeEditorView current-line bridge relies on.
         debugController.Stopped += _ => Refresh(debugController);
@@ -69,6 +72,18 @@ public partial class LocalsToolViewModel : Tool
         }
     }
 
+    // The paths of the rows left open when the program went on, until it stops again.
+    private readonly HashSet<string> leftOpen = new(StringComparer.Ordinal);
+
+    // F5 to the next stop keeps the rows that were open, and End forgets them, as in VB6 (measured, #8475).
+    private void RememberOpenRows(bool sameRun)
+    {
+        if (sameRun)
+            CollectExpanded(Roots, string.Empty, leftOpen);
+        else
+            leftOpen.Clear();
+    }
+
     // Rebuild the tree from the paused frame, PRESERVING which nodes were expanded (D10): snapshot the expanded
     // paths from the old tree, rebuild, then re-expand matching paths. The lazy child providers keep the rebuild
     // cheap — only realized (expanded) subtrees are walked.
@@ -81,7 +96,8 @@ public partial class LocalsToolViewModel : Tool
             return;
         }
 
-        var expanded = new HashSet<string>(StringComparer.Ordinal);
+        var expanded = new HashSet<string>(leftOpen, StringComparer.Ordinal);
+        leftOpen.Clear();
         CollectExpanded(Roots, string.Empty, expanded);
 
         showingReady = false;

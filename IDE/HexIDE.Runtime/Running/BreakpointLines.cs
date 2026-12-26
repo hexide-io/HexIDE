@@ -8,6 +8,23 @@ namespace HexIDE.Runtime.Running;
 
 internal static class BreakpointLines
 {
+    // A blank line, or one with only a comment, which no program ever reaches: VB6 refuses both (measured, #8494,
+    // docs/vb6-fidelity-oracle/the-vb6-ide-while-a-program-is-stopped.md).
+    internal static bool HoldsNoCode(string text, int line)
+    {
+        if (line < 1) return false;
+        var rest = text.AsSpan();
+        while (--line > 0)
+        {
+            var end = rest.IndexOf('\n');
+            if (end < 0) return false;
+            rest = rest[(end + 1)..];
+        }
+        var stop = rest.IndexOf('\n');
+        var code = (stop < 0 ? rest : rest[..stop]).Trim();
+        return code.IsEmpty || code[0] == '\'';
+    }
+
     // VB6 SP6 (#5296), docs/vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md.
     // Read the editor's text without compiling it. The lexer's NEWLINE token ends a logical line, so a continued
     // declaration is considered at its first line and a colon in a string or comment is never a separator.

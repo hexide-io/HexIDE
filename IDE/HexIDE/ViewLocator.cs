@@ -74,6 +74,7 @@ public class ViewLocator : IDataTemplate
         Register<ServerChatToolsPageViewModel, ServerChatToolsPageView>();
         Register<ExportPreviewDialogViewModel, ExportPreviewDialog>();
         Register<AddWatchDialogViewModel, AddWatchDialog>();
+        Register<QuickWatchDialogViewModel, QuickWatchDialog>();
         Register<TrustChainViewModel, TrustChainView>();
         Register<RuntimeErrorViewModel, RuntimeErrorView>();
         Register<LocalsToolViewModel, LocalsToolView>();

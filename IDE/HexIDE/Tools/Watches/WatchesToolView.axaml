@@ -31,6 +31,8 @@
                 <ContextMenu>
                     <MenuItem Header="{DynamicResource Str.Tool.Watches.Menu.Edit}"
                               Command="{CompiledBinding EditWatchCommand}" />
+                    <MenuItem Header="{DynamicResource Str.Menu.Debug.AddWatch}"
+                              Command="{CompiledBinding AddWatchCommand}" />
                     <MenuItem Header="{DynamicResource Str.Tool.Watches.Menu.Delete}"
                               Command="{CompiledBinding DeleteWatchCommand}" />
                 </ContextMenu>

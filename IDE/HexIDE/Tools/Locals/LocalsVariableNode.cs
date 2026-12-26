@@ -49,7 +49,9 @@ public sealed partial class LocalsVariableNode
         ? string.Format(_localization.GetString("Str.Tool.Locals.MoreElements"), _node.TruncatedRemaining)
         : _node.Name;
 
-    public string Value => _node.Value;
+    /// <summary>The Value column, on one line (<see cref="ValueText"/>).</summary>
+    public string Value => _value ??= ValueText.OneLine(_node.Value);
+    private string? _value;
     public string TypeName => _node.TypeName;
     public bool HasChildren => remote is { Reference: > 0 } || _node.HasChildren;
 

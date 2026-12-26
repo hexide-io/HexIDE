@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="420" d:DesignHeight="240"
+             x:DataType="vm:QuickWatchDialogViewModel"
+             x:Class="HexIDE.Forms.Views.QuickWatchDialog">
+    <StackPanel Margin="16" Spacing="12" Width="400">
+
+        <TextBlock Text="{CompiledBinding Title}" FontSize="15" FontWeight="Bold" />
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Str.Tool.Watches.Column.Context}" />
+            <TextBlock Name="WatchContext" Text="{CompiledBinding Context}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <!-- Read-only boxes rather than labels, so a long one can be scrolled and either can be copied. -->
+        <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Str.Tool.Watches.Column.Expression}" />
+            <TextBox Name="WatchedExpression" Text="{CompiledBinding Expression, Mode=OneWay}" IsReadOnly="True"
+                     AutomationProperties.Name="{DynamicResource Str.Tool.Watches.Column.Expression}" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+            <TextBlock Text="{DynamicResource Str.Tool.Watches.Column.Value}" />
+            <TextBox Name="WatchedValue" Text="{CompiledBinding Value, Mode=OneWay}" IsReadOnly="True"
+                     AutomationProperties.Name="{DynamicResource Str.Tool.Watches.Column.Value}" />
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="{DynamicResource Str.Dialog.AddWatch.Cancel}"
+                    Command="{CompiledBinding CancelCommand}" MinWidth="84" IsCancel="True" />
+            <Button Classes="dialogInitialFocus" Content="{DynamicResource Str.Tool.Project.Menu.Add}"
+                    Command="{CompiledBinding AddCommand}" MinWidth="84" IsDefault="True" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
