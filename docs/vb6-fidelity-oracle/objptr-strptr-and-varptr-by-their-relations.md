@@ -169,3 +169,26 @@ The section above has `VarPtr(lg + 1)` the same twice. Its two calls were read a
 | `StrPtr(Nothing)` | compile error, "Invalid use of object" |
 | `StrPtr` of a Collection variable; of a Type | compile errors, "Argument not optional"; "Type mismatch" |
 | three arguments | compile error, "Wrong number of arguments or invalid property assignment" |
+
+### A whole dynamic array, and a ByRef field while its record is assigned over (2026-12-25, #7708, `/make`, native and p-code, SP6)
+
+**The questions.** `VarPtr(a)` of a whole array is a compile error above. Is it so for a dynamic one? And a field passed ByRef keeps its place when the whole record is assigned over, but what does the parameter read then?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. Native and p-code logged the same lines.
+
+| Expression | Result |
+|---|---|
+| `VarPtr(a)`, `a()` a dynamic array of Integer, Long, Double, Byte, String or Variant, after `ReDim a(3)` | compile error, "Type mismatch" |
+
+`P r.b, r.s, r, o` calls `Private Sub P(x As Long, t As String, r As R, o As R)`, with `r` holding 2 and "one", and `o` 12 and "two":
+
+| In `P` | `x`, `t` | `r.b`, `r.s` | `VarPtr(x) = VarPtr(r.b)` |
+|---|---|---|---|
+| at the start | 2, "one" | 2, "one" | True |
+| after `r = o` | **12, "two"** | 12, "two" | True |
+| after `x = 99`, `t = "set"` | 99, "set" | 99, "set" | not read |
+
+**A ByRef field is the record's own storage,** so assigning the whole record changes what the parameter reads, for a Long and for a String. (discriminating: the second row; rules out the parameter keeping the value it was called with)
+
+**Not measured:** a field of a record in an array; an object field.
