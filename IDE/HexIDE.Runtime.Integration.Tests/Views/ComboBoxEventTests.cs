@@ -305,6 +305,140 @@ public class ComboBoxEventTests
             ("Down", ["  Combo2 Click li=0 text=[apple]"]),
         ]);
 
+    private const string MouseForm = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientHeight    =   6000
+           ClientWidth     =   7000
+           ScaleHeight     =   6000
+           ScaleWidth      =   7000
+           Begin VB.Frame Frame1
+              Height          =   2400
+              Left            =   3300
+              Top             =   120
+              Width           =   3300
+              Begin VB.ComboBox InFrame
+                 Height          =   315
+                 Left            =   240
+                 Style           =   2
+                 Top             =   300
+                 Width           =   2415
+              End
+           End
+           Begin VB.PictureBox Picture1
+              Height          =   2400
+              Left            =   3300
+              ScaleHeight     =   2340
+              ScaleWidth      =   3240
+              Top             =   3000
+              Width           =   3300
+              Begin VB.ComboBox InPicture
+                 Height          =   315
+                 Left            =   240
+                 Style           =   2
+                 Top             =   300
+                 Width           =   2415
+              End
+           End
+           Begin VB.ComboBox OnForm
+              Height          =   315
+              Left            =   240
+              Style           =   0
+              Top             =   420
+              Width           =   2415
+           End
+           Begin VB.ComboBox AList
+              Height          =   315
+              Left            =   240
+              Style           =   2
+              Top             =   3300
+              Width           =   2415
+           End
+        End
+        Attribute VB_Name = "Form1"
+        Private Sub Form_Load()
+            Dim i As Integer
+            For i = 1 To 6
+                OnForm.AddItem i: AList.AddItem i: InFrame.AddItem i: InPicture.AddItem i
+            Next
+        End Sub
+        Private Sub Form_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Form MouseDown " & Button
+        End Sub
+        Private Sub Form_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Form MouseUp " & Button
+        End Sub
+        Private Sub Form_Click()
+            Debug.Print "Form Click"
+        End Sub
+        Private Sub Frame1_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Frame1 MouseDown " & Button
+        End Sub
+        Private Sub Frame1_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Frame1 MouseUp " & Button
+        End Sub
+        Private Sub Frame1_Click()
+            Debug.Print "Frame1 Click"
+        End Sub
+        Private Sub Picture1_MouseDown(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Picture1 MouseDown " & Button
+        End Sub
+        Private Sub Picture1_MouseUp(Button As Integer, Shift As Integer, X As Single, Y As Single)
+            Debug.Print "Picture1 MouseUp " & Button
+        End Sub
+        Private Sub Picture1_Click()
+            Debug.Print "Picture1 Click"
+        End Sub
+        Private Sub OnForm_Click()
+            Debug.Print "OnForm Click " & OnForm.ListIndex
+        End Sub
+        Private Sub OnForm_DropDown()
+            Debug.Print "OnForm DropDown"
+        End Sub
+        Private Sub AList_Click()
+            Debug.Print "AList Click " & AList.ListIndex
+        End Sub
+        Private Sub AList_DropDown()
+            Debug.Print "AList DropDown"
+        End Sub
+        Private Sub InFrame_Click()
+            Debug.Print "InFrame Click " & InFrame.ListIndex
+        End Sub
+        Private Sub InFrame_DropDown()
+            Debug.Print "InFrame DropDown"
+        End Sub
+        Private Sub InPicture_Click()
+            Debug.Print "InPicture Click " & InPicture.ListIndex
+        End Sub
+        Private Sub InPicture_DropDown()
+            Debug.Print "InPicture DropDown"
+        End Sub
+
+        """;
+
+    // vb6.exe's own log, SP6 with real clicks on 2026-12-25 (#8472): the open list is a window of its own, and what it's on hears
+    // nothing of it. The bare form's click at the end shows that the handlers are there.
+    [AvaloniaFact]
+    public void Picking_from_an_open_list_raises_no_mouse_event_of_what_the_ComboBox_is_on()
+    {
+        using var run = Start(MouseForm);
+
+        foreach (var name in new[] { "OnForm", "AList", "InFrame", "InPicture" })
+        {
+            Perform(run, name, "click arrow");
+            Perform(run, name, "click item 2");
+        }
+        run.Window.MouseDown(new Point(100, 380), MouseButton.Left);
+        run.Window.MouseUp(new Point(100, 380), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(
+            "OnForm DropDown", "OnForm Click 2", "AList DropDown", "AList Click 2",
+            "InFrame DropDown", "InFrame Click 2", "InPicture DropDown", "InPicture Click 2",
+            "Form MouseDown 1", "Form MouseUp 1", "Form Click");
+    }
+
     private const string SelectSecondItem = "X.AddItem \"apple\": X.AddItem \"Banana\": X.ListIndex = 1";
     private const string TextWithOneItem = "X.AddItem \"apple\": X.Text = \"zz\"";
 

@@ -206,15 +206,8 @@ public static class AttachedEvents
     {
         string EventName(string name) => context?.FormEventName(name) ?? $"Form_{name}";
 
-        bool OverTheForm(object? source)
-        {
-            if (MessageBoxFormHold.IsInputHeld(client))
-                return false;
-            for (var visual = source as Visual; visual is not null && !ReferenceEquals(visual, client); visual = visual.GetVisualParent())
-                if (visual is Control candidate && VBProps.GetName(candidate) is not null)
-                    return false;
-            return source is not null;
-        }
+        // An open list's items are in a window of their own, whose events come here through the ComboBox. They aren't the form's (#8472).
+        bool OverTheForm(object? source) => !MessageBoxFormHold.IsInputHeld(client) && OwnsThePointerEvent(client, source);
         void Handler(PointerEventArgs e, EventClass eventClass)
         {
             if (OverTheForm(e.Source) && client.FindLogicalAncestorOfType<IModuleExecutionRoot>() is { } root)
