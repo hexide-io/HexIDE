@@ -1018,6 +1018,7 @@ added afterwards.
 - [VB_Ext_KEY on a form survives VB6's save (2026-10-26, #1117, design-time)](vb-ext-key-on-a-form-survives-vb6s-save.md#vb_ext_key-on-a-form-survives-vb6s-save-2026-10-26-1117-design-time)
 - [ReDim Preserve (2026-10-22, #1459)](redim-preserve.md#redim-preserve-2026-10-22-1459)
 - [When `ReDim`, `ReDim Preserve` and `Erase` let go of an array's objects (2026-12-22, `/make`, native and p-code, SP6)](redim-preserve.md#when-redim-redim-preserve-and-erase-let-go-of-an-arrays-objects-2026-12-22-make-native-and-p-code-sp6)
+- [The lower bound of an array in a Variant (2026-12-25, `/make`, native and p-code, SP6)](redim-preserve.md#the-lower-bound-of-an-array-in-a-variant-2026-12-25-make-native-and-p-code-sp6)
 - [IIf and Choose (2026-10-22, #1461, #1464)](iif-and-choose.md#iif-and-choose-2026-10-22-1461-1464)
 - [Where the Format commands put a control (2026-10-22, #929, design-time)](where-the-format-commands-put-a-control.md#where-the-format-commands-put-a-control-2026-10-22-929-design-time)
 - [Named arguments (2026-10-22, #1465)](named-arguments.md#named-arguments-2026-10-22-1465)
