@@ -202,6 +202,24 @@ public class RunEngineSeamTests
         _runner.RunningProject.Should().BeNull();
     }
 
+    // #8483: New Project while a program was stopped left it running with no project.
+    [AvaloniaFact]
+    public void The_run_ends_when_its_project_is_unloaded_and_not_when_another_is()
+    {
+        _runner.RunStartupProject();
+        _runner.IsRunning.Should().BeTrue();
+
+        _projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(TestHelpers.CreateProject("Library"));
+        _runner.IsRunning.Should().BeTrue();
+        _runner.RunningProject.Should().BeSameAs(_project);
+
+        _projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(_project);
+        _runner.IsRunning.Should().BeFalse();
+        _runner.RunningProject.Should().BeNull();
+        _runFailures.Should().BeEmpty();
+        _debugger.Received().Stop();
+    }
+
     [AvaloniaFact]
     public void A_clean_end_tears_the_run_down_and_reports_nothing()
     {

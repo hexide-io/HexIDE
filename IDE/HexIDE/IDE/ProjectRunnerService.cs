@@ -295,6 +295,14 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // The code editor raises this when the user confirms VB6's "reset your project?" prompt after editing while
         // running (routed via the bus so the editor doesn't take a cyclic dependency on this service).
         eventBus.Subscribe<EndProjectRequestedEvent>(_ => EndProject());
+
+        // A program can't outlive its project: New, Open and Remove Project, and a reload from the file, end the run once the
+        // project goes. That's after the question about saving, so Cancel there leaves the program as it was (#8483).
+        projectManager.ProjectUnloaded += project =>
+        {
+            if (ReferenceEquals(RunningProject, project))
+                EndProject();
+        };
     }
 
     private void OnIsRunningChanged() => CommandManager.InvalidateRequerySuggested();
