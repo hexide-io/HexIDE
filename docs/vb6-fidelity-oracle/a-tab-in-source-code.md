@@ -44,3 +44,24 @@ is no exception, so the running program never sees it.
 a character that takes two bytes.
 
 **HexIDE** keeps a tab in a string literal as a tab, so `Len` and `InStr` answer differently from VB6.
+
+### In the IDE, in a comment, and on a save (2026-12-25, #7687, IDE, SP6)
+
+**The questions.** What does the IDE make of a tab when it opens a module, and what does it write back? Is a tab in a comment treated the same?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. A module with a tab in each of the places below was opened, a comment line
+was added below its last procedure, and Ctrl+S saved it. The file's bytes were read. In a second run the module was only opened, and *Save Project* chosen.
+
+| In the file | Saved after the edit |
+|---|---|
+| a leading tab, before `Dim s As String` | 8 spaces |
+| a tab between the statement and its comment | spaces to the same column |
+| `s = "a<tab>b"` with the tab as the 11th character | 6 spaces, inside the literal |
+| `s = "x" <tab>& "y"`, between two parts of a statement | one space: `"x" & "y"` |
+| `' a<tab>whole<tab>line`, a comment | 5 spaces and 3: to columns 9 and 17 |
+| `Rem r<tab>m` | 3 spaces |
+
+- **A module that is edited and saved has no tab left.** Each became spaces to the next stop, 8 wide, as in `/make`, in a comment as in code. Between two parts of a statement VB6 then puts its own single space.
+- **A module that isn't edited isn't written,** and kept all 11 of its tabs through *Save Project*.
+
+**Not measured:** a tab after a character that takes two bytes; a tab typed or pasted in the code window; the *Tab Width* option at another number.

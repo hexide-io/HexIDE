@@ -689,6 +689,7 @@ added afterwards.
 - [Type characters on call statements, members as file numbers and For counters, and bang-key punctuation (2026-12-16, #7209, `/make`, native and p-code, SP6)](five-statement-shapes-vb6-compiles-from-the-corpus.md#type-characters-on-call-statements-members-as-file-numbers-and-for-counters-and-bang-key-punctuation-2026-12-16-7209-make-native-and-p-code-sp6)
 - [A bang key holding `]`, a tab or a Windows-1252 letter (2026-12-22, #7252, `/make`, native and p-code, SP6)](five-statement-shapes-vb6-compiles-from-the-corpus.md#a-bang-key-holding--a-tab-or-a-windows-1252-letter-2026-12-22-7252-make-native-and-p-code-sp6)
 - [A tab in source code becomes spaces, 8 wide (2026-12-22, #7687, `/make`, native and p-code, SP6)](a-tab-in-source-code.md#a-tab-in-source-code-becomes-spaces-8-wide-2026-12-22-7687-make-native-and-p-code-sp6)
+- [In the IDE, in a comment, and on a save (2026-12-25, #7687, IDE, SP6)](a-tab-in-source-code.md#in-the-ide-in-a-comment-and-on-a-save-2026-12-25-7687-ide-sp6)
 - [Enums (2026-09-03)](enums.md#enums-2026-09-03)
 - [An Enum member whose bracketed name holds a dot (2026-11-28, #5833, SP6)](enums.md#an-enum-member-whose-bracketed-name-holds-a-dot-2026-11-28-5833-sp6)
 - [What a bracketed Enum member holds, and what reading it gives (2026-11-30, #5833, SP6)](enums.md#what-a-bracketed-enum-member-holds-and-what-reading-it-gives-2026-11-30-5833-sp6)
