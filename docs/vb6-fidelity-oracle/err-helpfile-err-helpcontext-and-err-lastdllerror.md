@@ -29,3 +29,22 @@ Measured on vb6.exe SP6, every row built native and as p-code, which logged the 
 | `Raise 5, , , h.hlp` | `HelpFile [h.hlp] HelpContext 1000005` |
 | `Raise 5, , , , 9` | `HelpFile [] HelpContext 9` |
 | `App.HelpFile []` |  |
+
+## Err.HelpContext when the error has a description of its own (2026-12-25, `/make`, native and p-code, SP6)
+
+**The probe.** VB6 SP6 `/make`, each EXE run on the Win10 guest on 2026-12-25 (hexide-vb6). Native code and p-code agree in every row. 39 numbers from 3 to 65535, five ways each, and ten negative ones.
+
+**The section above has 1000095 for `Err.Raise 1000`. That's only so without a description.** With one, it's 1000000 plus the number, as for VB6's own errors.
+
+| | 3 to 513 | 999, 1000, 1001, 5000, 31999 and up |
+|---|---|---|
+| `Err.Raise n`, `Error n` | 1000000 + n | **1000095** |
+| `Err.Raise n, , "own text"` | 1000000 + n | **1000000 + n** |
+| `Err.Raise n, , , , 7` | 7 | 7 |
+| `Err.Number = n` | 0 | 0 |
+
+- **So does a number VB6 has no text for:** 100, 500, 512 and 513 read "Application-defined or object-defined error" and still give 1000100 and so on. The line lies somewhere between 513 and 999. (scope: nothing between them was tried)
+- **Negative numbers** (`vbObjectError + n`, -1, -5): 1000440, with a description and without. `&H80070005` becomes error 70 with 1000070, and `&H800A000D` 13 with 1000013.
+- `Err.HelpFile` stays `""` throughout.
+
+**HexIDE** at `6b3fbd8ec` gives 1000095 for every number without a text of VB6's own, so 100, 500, 512 and 513 differ, and 999 and up with a description.
