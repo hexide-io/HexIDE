@@ -197,6 +197,10 @@ Stepping from that stop retains the ordinary gate rules; its VB6 behavior remain
 - **AND** Step Into and Step Over SHALL leave the IDE in front and retain that window for a later Continue
 - **AND** ending or starting the run SHALL forget the window
 
+#### Scenario: A program stops after its project was closed
+- **WHEN** a program stops whose project isn't open any more
+- **THEN** its code SHALL NOT be opened, since nothing would ask about or save what's typed there (#8983)
+
 #### Scenario: A step returns to event idle
 - **WHEN** Step Into, Step Over or Step Out runs off the outermost event handler
 - **THEN** break-mode chrome clears and frozen events are released

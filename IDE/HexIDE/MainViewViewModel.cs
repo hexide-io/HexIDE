@@ -2760,7 +2760,9 @@ public partial class MainViewViewModel : ObservableObject
         // The project that is running, which is not always the startup one — RunProject takes a project, and
         // a group's other project may hold a module of the same name.
         var project = projectRunnerService.RunningProject ?? projectManager.StartupProject;
-        if (project is null)
+        // A program can go on after its project was closed (#8483). Its code isn't opened then: what's typed there, nothing asks about
+        // on closing, and neither Save Project nor the crash backup has it (#8983).
+        if (project is null || !projectManager.LoadedProjects.Contains(project))
             return;
         var form = project.Forms.FirstOrDefault(f => string.Equals(f.Name, module, StringComparison.OrdinalIgnoreCase));
         if (form is not null)
