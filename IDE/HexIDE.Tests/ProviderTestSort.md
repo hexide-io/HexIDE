@@ -47,6 +47,7 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/MarkThroughSaveTests.cs` | split |
 | `IDE/UserFileWriteFailureTests.cs` | split |
 | `IDE/Vb6ToolchainDiagnosticsTests.cs` | split |
+| `IDE/Vb6ToolchainReadTests.cs` | split |
 | `IDE/Vb6ToolchainReplacementTests.cs` | split |
 | `IDE/Vb6ToolchainSwitchTests.cs` | split |
 | `IDE/WindowsRightsOnSaveTests.cs` | split |

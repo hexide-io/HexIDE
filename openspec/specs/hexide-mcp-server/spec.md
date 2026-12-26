@@ -1454,7 +1454,8 @@ A Make waiting on the question about code from outside this computer SHALL be re
 a second, naming up to five of the files and where each came from, and how many there are when there are more. One waiting
 on the question about a program folder on another computer SHALL be reported the same way, naming the folder, and so SHALL
 one waiting on the question about a program outside its project's folder, naming each file, or on the one about a project
-file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
+file's compiler switches, giving them, or on the one about files on another computer that the build would open, naming the
+first ten (#7806). The reply SHALL say that the decision is the person's, and SHALL NOT
 say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
 open SHALL say that, and SHALL NOT say the person declined.
 

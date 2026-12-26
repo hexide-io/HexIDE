@@ -103,6 +103,19 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return busy();
         });
 
+    private static List<string> Leading(string projectFile, IReadOnlyList<string> files) =>
+        [.. files.Select(file => NetworkOutputConsent.Leads(projectFile, file)).Distinct(HexIDE.IO.HostFilePath.Comparer)];
+
+    // A message box doesn't scroll, so only the first few are named, each on a line that nothing in it can end.
+    private static string Listed(IReadOnlyList<string> files, string before, string between)
+    {
+        const int most = 10;
+        var lines = files.Take(most).Select(file => before + CodeTrust.Shown(file, most: 300)).ToList();
+        if (files.Count > most)
+            lines.Add(before + "…");
+        return string.Join(between, lines);
+    }
+
     // A Make refused while another build runs says why, as File > Make's packaged route does (#7549), so automation that
     // started it from the menu isn't left with no outcome (#7550).
     private static bool RefuseMake(ProjectDefinition project)
@@ -165,6 +178,30 @@ public class Vb6ToolchainService : IVb6ToolchainService
             return default;
         }
 
+        // What the build would open on another computer, whatever HexIDE opened (#7806). Code there is refused before anything is
+        // asked, as the load refused it. The rest is asked about below.
+        ToolchainReads reads;
+        try
+        {
+            reads = toolchain.ReadsElsewhere(projectFile);
+        }
+        catch (Exception ex)
+        {
+            await ReportThrownAsync(ex, project, make);
+            return default;
+        }
+        if (reads.Refused.Count > 0)
+        {
+            Log.Warning("Not building {Project}: {Count} of the files it compiles aren't on this computer", project.Name, reads.Refused.Count);
+            make?.NotMade("the project file names code on another computer, a device or a file stream, which HexIDE doesn't open, so "
+                + $"nothing was built ({Listed(reads.Refused, "", ", ")})", true);
+            await windowManager.MessageBox(
+                string.Format(_localization.GetString("Str.Dialog.BuildReads.Refused"), CodeTrust.Shown(project.Name),
+                    Listed(reads.Refused, "  • ", "\n")),
+                _localization.GetString("Str.Vb6Toolchain.BuildFailedTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return default;
+        }
+
         // A build that may run the project's code asks about code from outside this computer first, and a No builds nothing
         // (#6812). Run with VB6 asked before it came here, whatever the toolchain declares, since it starts the program; a Yes
         // there is remembered, so this asks again only about a file that arrived since.
@@ -215,6 +252,23 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 return default;
             }
             make?.Reached(MakeOutcomes.Stage.Started);
+        }
+
+        // Each file on another computer that the build opens is asked about once for the project, in one question, and a Yes is kept
+        // (#7806). Nothing has touched any of them.
+        var elsewhere = Leading(projectFile, reads.ToAgree);
+        var unagreed = elsewhere.Where(file => !networkOutput.AllowsRead(projectFile, file)).ToList();
+        if (unagreed.Count > 0)
+        {
+            make?.AskingReads(unagreed);
+            if (!await windowManager.ShowDialog(ProgramPlacesViewModel.ForReads(project.Name, unagreed, _localization)))
+            {
+                make?.NotMade("permission to open files on another computer for the build was declined", false);
+                return default;
+            }
+            make?.Reached(MakeOutcomes.Stage.Started);
+            foreach (var file in unagreed)
+                networkOutput.GrantRead(projectFile, file);
         }
 
         // The program's name comes from the project. VB6 writes it where a path there points when it builds in place, and
@@ -333,10 +387,17 @@ public class Vb6ToolchainService : IVb6ToolchainService
                     throw new InvalidOperationException(
                         $"{project.Name}'s project file has changed since it was opened, and gives VB6 other compiler or linker switches than "
                         + "the project does here, so nothing was built. Open the project again, or save it, and build it again.");
+                // The same for the files it opens elsewhere, which work not yet saved can add to.
+                if (source.IsCopy && toolchain.ReadsElsewhere(source.ProjectFile) is var copied
+                    && (copied.Refused.Count > 0 || copied.ToAgree.Except(reads.ToAgree, HexIDE.IO.HostFilePath.Comparer).Any()))
+                    throw new InvalidOperationException(
+                        $"{project.Name}'s unsaved work names files on another computer that its saved files don't, so nothing was built. "
+                        + "Save the project and build it again.");
                 make?.Reached(MakeOutcomes.Stage.Writing);
                 var request = new ToolchainBuildRequest(project, source.ProjectFile, exePath, null, path => recovery = path)
                 {
                     AgreedSwitches = switches,
+                    AgreedReads = reads.ToAgree,
                     CopiedMembers = source.CopiedMembers,
                 };
 
@@ -344,6 +405,11 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 // file there unseen. Judged again before it's read, too: the folder can have become a link since the
                 // question, or a file come that nobody agreed to replace. Nothing goes between this and the build.
                 var moved = places.Judge(projectFile, exePath) != place;
+                // A link on the way to a file it opens elsewhere can have been pointed at another one since the question too.
+                if (!Leading(projectFile, reads.ToAgree).SequenceEqual(elsewhere, HexIDE.IO.HostFilePath.Comparer))
+                    throw new InvalidOperationException(
+                        $"where some of the files {project.Name} opens on another computer lead has changed since they were agreed to, so "
+                        + "nothing was built. Build it again.");
                 before = !moved && FileExists(exePath) ? new ProgramBefore(true, HashOf(exePath)) : new ProgramBefore(false, null);
                 changed = moved || before.Existed && !exists;
                 outcome = changed ? null : await toolchain.BuildAsync(request);

@@ -143,6 +143,15 @@ public interface IProjectToolchain
     IReadOnlyList<string> SwitchesToAgree(string projectFile) => [];
 
     /// <summary>
+    /// The files on another computer that a build of <paramref name="projectFile"/> would open, asked of a toolchain that builds the
+    /// project in place (<see cref="BuildInput"/>), which hands it paths the IDE hasn't opened. The IDE builds nothing while
+    /// <see cref="ToolchainReads.Refused"/> holds any. It shows the person <see cref="ToolchainReads.ToAgree"/> and asks, keeps a Yes
+    /// for that project and file, and gives the list as <see cref="ToolchainBuildRequest.AgreedReads"/>. Finding them must not touch
+    /// any of them. When it can't tell, it throws, and nothing is built.
+    /// </summary>
+    ToolchainReads ReadsElsewhere(string projectFile) => ToolchainReads.None;
+
+    /// <summary>
     /// Builds <see cref="ToolchainBuildRequest.Project"/> into <see cref="ToolchainBuildRequest.Program"/>, or returns null
     /// when the build was stopped for running too long. It throws when it can't build at all.
     /// </summary>
@@ -195,6 +204,18 @@ public enum ToolchainBuildInput
     PackagedCopy = 1,
 }
 
+/// <summary>
+/// The files on another computer that a build would open, each by its full path as the project gives it (#7806). One reached through
+/// a link is given by the link, and the IDE follows it.
+/// </summary>
+/// <param name="Refused">The project's code, which the IDE doesn't open from another computer, so it isn't built from one.</param>
+/// <param name="ToAgree">Anything else, such as a library or a resource, which the person is asked about.</param>
+public sealed record ToolchainReads(IReadOnlyList<string> Refused, IReadOnlyList<string> ToAgree)
+{
+    /// <summary>A build that opens nothing on another computer.</summary>
+    public static ToolchainReads None { get; } = new([], []);
+}
+
 /// <summary>What a toolchain is asked to build (#6812).</summary>
 /// <param name="Project">The project.</param>
 /// <param name="ProjectFile">
@@ -215,6 +236,12 @@ public sealed record ToolchainBuildRequest(ProjectDefinition Project, string Pro
     /// any refuses to build a project file that holds others.
     /// </summary>
     public IReadOnlyList<string> AgreedSwitches { get; init; } = [];
+
+    /// <summary>
+    /// The files on another computer that the person agreed the build may open, as <see cref="IProjectToolchain.ReadsElsewhere"/> gave
+    /// them. A toolchain that gives any refuses to build a project file that names others.
+    /// </summary>
+    public IReadOnlyList<string> AgreedReads { get; init; } = [];
 
     /// <summary>
     /// When <see cref="ProjectFile"/> is a copy holding work not yet saved (#749), each file it names in place of a member's own:

@@ -653,6 +653,38 @@ read them again as the build starts, and SHALL build nothing if they aren't the 
 - **WHEN** the project file's switches are changed between the answer and the build
 - **THEN** nothing is built, and a message says so
 
+### Requirement: A build SHALL NOT open files on another computer that nobody agreed to
+VB6 opens what a project file names whether or not HexIDE did, and opening a file on another computer offers that computer the
+person's sign-in (#7806). A toolchain that builds the project in place SHALL say which files its build would open on another
+computer, following links and touching none of them, and SHALL give the project's code apart from the rest. While any of the code
+is there, or is a device or a file stream, the build SHALL be refused before anything is asked, naming it. The rest SHALL be listed
+in one security prompt with No the default, each by where it leads. It SHALL say that opening them offers that computer the person's
+sign-in, and that whoever controls it decides what goes into the program, then and later. A Yes SHALL be kept in the profile for that project and each
+file, and Options SHALL list it so it can be forgotten. A file on the share the project was opened from isn't on another computer.
+The toolchain SHALL look again as the build starts, and SHALL build nothing if a file it finds wasn't agreed to, whoever called it.
+
+A VB6 build opens every member, `Designer=`, `RelatedDoc=`, `ResFile32=`, the library on a `Reference=` or `Object=` line,
+`CompatibleEXE32=` unless `CompatibleMode` is 0, and the binary files a form, control or designer cites
+([VB6 SP6](../../../docs/vb6-fidelity-oracle/which-paths-in-a-project-vb6-opens.md)). A line HexIDE doesn't know SHALL count too when
+its value names another computer.
+
+#### Scenario: A resource file on a share
+- **WHEN** a project whose `ResFile32=` names a share is made with VB6, started with it, or built by F5
+- **THEN** one question gives the file's path, and a No builds nothing and contacts nobody
+- **AND** after a Yes, the next build of that project doesn't ask about that file
+
+#### Scenario: A module on another computer
+- **WHEN** a project names a module there, which HexIDE didn't open when the project loaded
+- **THEN** the build is refused, and the message names the module
+
+#### Scenario: A line VB6 doesn't open
+- **WHEN** only `HelpFile=`, `IconForm=` or a `Reference=` to another project names a share
+- **THEN** the project is built with no question about it
+
+#### Scenario: The files changed after the answer
+- **WHEN** the project file names another such file, or a link leads somewhere else, by the time the build starts
+- **THEN** nothing is built, and a message says so
+
 ### Requirement: A VB6 build SHALL stop when its project file can't be read for certain
 HexIDE works out which program a VB6 build makes, and where, from the project file VB6 is given. Before any question about the build,
 and again as the build starts, it SHALL read that file strictly, and SHALL build nothing, saying which line stopped it (#8426, #8458), when:

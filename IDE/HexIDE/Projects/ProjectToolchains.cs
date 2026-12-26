@@ -327,6 +327,23 @@ internal sealed class ProjectToolchains
             }
         }
 
+        // Fails closed, as SwitchesToAgree does.
+        public ToolchainReads ReadsElsewhere(string projectFile)
+        {
+            try
+            {
+                return Inner.ReadsElsewhere(projectFile) is { } reads
+                    ? new ToolchainReads(reads.Refused ?? [], reads.ToAgree ?? [])
+                    : ToolchainReads.None;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Project toolchains: ReadsElsewhere threw in the toolchain {Toolchain} of {Addin} ({AddinId}); nothing is built",
+                    registration.Id, registration.Owner.Title, registration.Owner.Id);
+                throw;
+            }
+        }
+
         public async Task<ToolchainResult?> BuildAsync(ToolchainBuildRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);

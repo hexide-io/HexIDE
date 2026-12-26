@@ -12,6 +12,9 @@ internal enum KeptConsentKind
     /// <summary>Make and Run with VB6 may make the program in a folder on another computer, or outside the project's folder on
     /// this one, and start it from there.</summary>
     Run,
+
+    /// <summary>A build may open a file on another computer (#7806).</summary>
+    Read,
 }
 
 /// <summary>
