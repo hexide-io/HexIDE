@@ -273,9 +273,23 @@ public partial class MainView : UserControl
         }, DispatcherPriority.Background);
     }
 
+    private void FocusOnceAnswered(object? sender, EventArgs e)
+    {
+        if (sender is Window window) window.Activated -= FocusOnceAnswered;
+        Dispatcher.UIThread.Post(TryFocusDockable, DispatcherPriority.Background);
+    }
+
     private void TryFocusDockable()
     {
         if (_pendingFocus is not { } dockable) return;
+        // The dialog over this window keeps the keyboard. Avalonia gives it to any control that asks, one behind a dialog too, and
+        // what was typed at a question then went into the code (#8514). The request waits for the answer.
+        if (TopLevel.GetTopLevel(this) is Window window && WindowManager.IsUnderADialog(window))
+        {
+            window.Activated -= FocusOnceAnswered;
+            window.Activated += FocusOnceAnswered;
+            return;
+        }
         if (_pendingOnlyIfLost && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
             && !ReferenceEquals(focused, this))
         {

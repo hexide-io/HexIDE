@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
@@ -104,15 +105,15 @@ public sealed class WindowStateService : IWindowStateService
         _settings.Window = (_normalBounds ?? _settings.Window) with { State = state };
     }
 
-    public void RestoreWindowState(Window mainWindow)
+    public Task RestoreWindowState(Window mainWindow)
     {
         var position = new PixelPoint(_settings.Window.X, _settings.Window.Y);
         var screen = mainWindow.Screens.ScreenFromPoint(position) ?? mainWindow.Screens.Primary;
-        RestoreWindowState(mainWindow, screen?.WorkingArea, screen?.Scaling ?? 1,
+        return RestoreWindowState(mainWindow, screen?.WorkingArea, screen?.Scaling ?? 1,
             WindowFrameMeasurement.Measure(mainWindow));
     }
 
-    internal void RestoreWindowState(Window mainWindow, PixelRect? workingArea, double scaling,
+    internal Task RestoreWindowState(Window mainWindow, PixelRect? workingArea, double scaling,
         (Size Outer, PixelRect OuterBounds, PixelRect DrawnBounds)? measuredFrame = null)
     {
         var w = _settings.Window;
@@ -160,13 +161,14 @@ public sealed class WindowStateService : IWindowStateService
             // native restore rectangle has the saved size before the maximize request.
             mainWindow.UpdateLayout();
             // Some platforms acknowledge the resize asynchronously (headless models X11).
-            Dispatcher.UIThread.Post(() =>
+            return Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (mainWindow.IsVisible && mainWindow.WindowState == WindowState.Normal)
                     mainWindow.WindowState = WindowState.Maximized;
-            }, DispatcherPriority.Background);
+            }, DispatcherPriority.Background).GetTask();
         }
         // Minimized: open as Normal — don't launch minimized
+        return Task.CompletedTask;
     }
 
     public void SaveLayoutManifest(LayoutManifest manifest) =>
