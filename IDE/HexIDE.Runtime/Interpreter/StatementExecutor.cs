@@ -316,7 +316,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // Set Next Statement (P7b) — TOP-LEVEL-BODY granularity only. `_bodyStmts` is this frame's procedure body's
     // top-level statements (set by ExecuteProcedureBody); `_setNextTargetPc` is a pending pc repoint the loop applies
-    // after its gate; `_suspendedAtTopLevel` is true only while paused AT the top-level gate (false at a nested
+    // after its gate, or after a Stop or Debug.Assert that paused inside its own statement; `_suspendedAtTopLevel` is true only while paused AT the top-level gate (false at a nested
     // If/For/Do block gate), so a move is refused when paused inside a nested construct.
     private VB6Parser.BlockStmtContext[]? _bodyStmts;
     private Dictionary<string, int>? bodyLabels;
@@ -7927,7 +7927,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         LeaveHandler();
                         return flow;   // Exit Sub/Function/Property — leave the body
                     }
-                    pc++;
+                    // Stop and Debug.Assert pause inside their own statement, so a Set Next Statement made there applies
+                    // now, with no pause at the target: VB6 runs it on the next F8 or F5, a Stop on the last line
+                    // included (measured, #8468).
+                    retry = _setNextTargetPc is not null;
+                    pc = _setNextTargetPc ?? pc + 1;
+                    _setNextTargetPc = null;
                 }
                 catch (Exception ex) when (interpreter.MarkUnimplementedFault(ex)) { throw; }
                 finally

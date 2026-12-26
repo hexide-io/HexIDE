@@ -56,6 +56,69 @@ public class SetNextStatementTests : BaseVBTestFixture
         debug.Select(v => v.Value).Should().Equal(1, 1, 2);   // 1 re-printed, then 2
     }
 
+    // #8468: docs/vb6-fidelity-oracle/the-vb6-ide-while-a-program-is-stopped.md, "Set Next Statement from a Stop".
+    // Debug.Assert pauses as Stop does; VB6 was asked about Stop.
+    [Theory]
+    [InlineData("Stop")]
+    [InlineData("Debug.Assert False")]
+    public async Task SetNext_from_a_Stop_on_the_last_line_runs_from_the_target(string stops)
+    {
+        var (vb, dbg) = NewDebuggable($"Go\nSub Go()\nDebug.Print 1\nDebug.Print 2\n{stops}\nEnd Sub\n", "M");
+        var stop = NextStop(dbg);
+        var run = vb.Execute();
+        (await stop.Guarded()).Line.Should().Be(5);
+
+        dbg.SetNextStatement("M", 4).Should().BeTrue();
+        var again = NextStop(dbg);
+        dbg.Continue();
+        (await again.Guarded()).Line.Should().Be(5, "it runs on to the same line again");
+        debug.Select(v => v.Value).Should().Equal(1, 2, 2);
+
+        dbg.Continue();
+        await run.Guarded();
+        debug.Select(v => v.Value).Should().Equal(1, 2, 2);
+    }
+
+    [Theory]
+    [InlineData("Stop")]
+    [InlineData("Debug.Assert False")]
+    public async Task SetNext_from_a_Stop_then_Step_Into_runs_the_target_and_stops_after_it(string stops)
+    {
+        var (vb, dbg) = NewDebuggable(
+            $"Go\nSub Go()\nDebug.Print 1\nDebug.Print 2\n{stops}\nDebug.Print 3\nEnd Sub\n", "M");
+        var stop = NextStop(dbg);
+        var run = vb.Execute();
+        (await stop.Guarded()).Line.Should().Be(5);
+
+        dbg.SetNextStatement("M", 3).Should().BeTrue();
+        var next = NextStop(dbg);
+        dbg.StepInto();
+        (await next.Guarded()).Line.Should().Be(4, "line 3 ran, with no stop on line 6 first");
+        debug.Select(v => v.Value).Should().Equal(1, 2, 1);
+
+        dbg.SetNextStatement("M", 6).Should().BeTrue();
+        dbg.Continue();
+        await run.Guarded();
+        debug.Select(v => v.Value).Should().Equal(1, 2, 1, 3);
+    }
+
+    [Fact]
+    public async Task Continuing_from_a_Stop_with_no_move_goes_on_to_the_next_line()
+    {
+        var (vb, dbg) = NewDebuggable("Go\nSub Go()\nDebug.Print 1\nStop\nDebug.Print 2\nEnd Sub\n", "M");
+        dbg.SetBreakpoints("M", [5]);
+        var stop = NextStop(dbg);
+        var run = vb.Execute();
+        (await stop.Guarded()).Line.Should().Be(4);
+
+        var next = NextStop(dbg);
+        dbg.Continue();
+        (await next.Guarded()).Line.Should().Be(5, "a breakpoint on the line after a Stop still pauses");
+        dbg.Continue();
+        await run.Guarded();
+        debug.Select(v => v.Value).Should().Equal(1, 2);
+    }
+
     [Fact]
     public async Task SetNext_NestedTarget_Refused_TopLevelTarget_Accepted()
     {
