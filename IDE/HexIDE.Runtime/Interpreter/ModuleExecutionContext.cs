@@ -216,6 +216,13 @@ public class ModuleExecutionContext
         env.DefineVariable(name, loc);
     }
 
+    /// <summary>Makes a variable that no statement declares, on its first use.</summary>
+    internal void AllocUndeclared(ExecutionEnvironment env, string name, Vb6Value value, Vb6Value.ValueType? type = null)
+    {
+        AllocVariable(env, name, value, type);
+        env.OwnUndeclared(name);
+    }
+
     internal void AllocNamedControl(ExecutionEnvironment env, string name, Vb6Value value)
     {
         AllocVariable(env, name, value);

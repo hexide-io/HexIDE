@@ -1721,7 +1721,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     if (currentModule.PrePass.RequireVariableDefinitions || interpreter.SuppressImplicitDeclaration)
                         throw new VBVariableNotDefinedException(hinted);
                     var declared = BaseTypeMapper.Map(hint);
-                    interpreter.ExecutionContext.AllocVariable(env, hinted, new Vb6Value(declared), declared);
+                    interpreter.ExecutionContext.AllocUndeclared(env, hinted, new Vb6Value(declared), declared);
                     return (await interpreter.ReadVariable(env, hinted)).Value;
                 }
                 throw new NotImplementedException($"`{varOrProcCall.GetText()}` is not implemented: a type character on a name that is not a variable (#742)");

@@ -2703,6 +2703,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // BindParameters) then the body's own Dim locals (appended by the StatementExecutor in declaration order).
         // NOT the return-name (its hold transfers to the caller) and NOT ByRef params (they alias the caller slot).
         var ownedSlots = new List<int>();
+        callee.OwnedSlots = ownedSlots;
         callee.ReturnName = proc.IsFunction ? proc.Name : null;
         callee.ReturnsVariant = proc.ReturnsVariant;
         bool countMe = me is not null && !IsLifecycleHook(proc.Name);
@@ -2780,6 +2781,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // suspended chain.
                 activationStack.Add(executor);
                 executor.SetFrameDepth(activationStack.Count);   // captured per-frame depth (1 = outermost proc)
+                if (executor.Statics is { } kept && proc.Declaration is { } procedure && StaticLocals.IsStaticProcedure(procedure) == true)
+                {
+                    callee.KeptBy = (kept, procedure);
+                    kept.BindUndeclared(procedure, callee);
+                }
                 // Every Dim in the body, allocated BEFORE the body runs: in VB6 a Dim is a declaration, not
                 // an executable statement, so the local exists for the whole invocation. Reading one before
                 // its Dim line is legal and yields the declared type's zero — where previously the name
@@ -2883,20 +2889,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             {
                 foreach (var slot in refSlots)
                     ExecutionContext.State.ReleaseRef(slot);
-                // Scope-exit release: this activation's owned holds (ByVal params + Dim locals, Dim locals among
-                // themselves in declaration order), then Me. In a `finally` so an unhandled-error unwind still
+                // Scope-exit release: this activation's owned holds (ByVal params, Dim locals and undeclared ones), then
+                // Me. In a `finally` so an unhandled-error unwind still
                 // terminates locals (faithful stack teardown). The return object is deliberately NOT released here on
                 // the NORMAL path — its hold transfers to the caller. But on an ERROR exit (the body threw, so no
                 // caller adopts it), release the return-name slot too, or a `Set F = New T` before a fault leaks.
-                // A procedure's scalar locals, Variants and object references, are released before its arrays, each in
-                // declaration order (measured, #970: `Dim a(0) As Foo, o` terminates o's object first, and two arrays or
-                // two scalars go in the order they were declared).
+                List<int>? holding = null;
                 foreach (var slot in ownedSlots)
-                    if (!ExecutionContext.State.IsDeclaredArray(slot))
-                        await ReleaseRef(ExecutionContext.State[slot]);
-                foreach (var slot in ownedSlots)
-                    if (ExecutionContext.State.IsDeclaredArray(slot))
-                        await ReleaseRef(ExecutionContext.State[slot]);
+                    if (ExecutionContext.State[slot].Value is not (null or string or ValueType))
+                        (holding ??= []).Add(slot);
+                if (holding is { Count: > 1 })
+                    holding = LocalReleaseOrder.Of(holding, callee.variableToLocation, proc.Declaration as Antlr4.Runtime.ParserRuleContext);
+                foreach (var slot in holding ?? [])
+                    await ReleaseRef(ExecutionContext.State[slot]);
                 if (holdsMe && me is { } m2)
                     await ReleaseRef(m2);
                 if (!completed && hasReturnSlot && ExecutionContext.TryGetVariable(callee, proc.Name, out var orphan))
@@ -3491,6 +3496,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (!p.IsArray)
                     ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
                 MarkParameterSlot(p, callee);
+                // Left out, it's the procedure's own, ByRef or not (measured, #8014).
+                if (callee.TryGetOwnVariableLocation(p.Name, out var own))
+                    ownedSlots.Add(own);
             }
             else
             {

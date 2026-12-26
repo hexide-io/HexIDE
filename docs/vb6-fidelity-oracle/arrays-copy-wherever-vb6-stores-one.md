@@ -46,10 +46,10 @@ the caller's array and its fixedness; an untyped parameter ReDims by the Variant
   descends into an array. A local object array's objects now terminate at `End Sub`, an overwritten element releases
   what it held, a For Each variable holds its element and is emptied when the loop runs out, and an array a Function
   returns is released at the end of the caller's statement, after whatever stored it has taken its copy. At `End Sub`
-  the scalar locals go before the arrays, as below.
-- **Where a reference is left uncounted**, the error is towards a late Terminate, never an early one: `Erase` of a
-  fixed Variant array doesn't release the objects in it (#7929, measured below), and a module-level array's objects wait for the end of
-  the program, as before. A `ReDim` releases them since #8106.
+  the locals go in the order of their names, as below.
+- **Where a reference is left uncounted**, the error is towards a late Terminate, never an early one: a module-level
+  array's objects wait for the end of the program, as before. A `ReDim` releases them since #8106, and `Erase` of a fixed Variant
+  array since #7929.
 - **A ByRef `v As Variant` given an array** shares the caller's slot, as an untyped `v` does. Given a typed scalar it
   shares that slot too, since #1001 measured it (below).
 - **An untyped or Variant parameter's ReDim** takes the Variant rule, read from the parameter rather than the shared
@@ -80,8 +80,8 @@ Four more projects, each built as native code and as p-code, the two agreeing on
 | `Dim p As Foo, a(0) As Foo`; `Dim a(0) As Foo, p As Foo` | `p`'s, then the array's, both ways round |
 | `Dim p As Foo, q As Foo`; `Dim a(0) As Foo, b(0) As Foo` | in declaration order |
 
-So a procedure releases its scalar locals, Variants and object references alike, before its arrays, each group in
-declaration order. Not run: a Variant local holding an array, which HexIDE puts with the scalars, by its slot.
+This was read as scalars before arrays, each group in declaration order. **It's neither: the order is set by the names**
+(measured 2026-12-24, [the order a procedure's locals let go of their objects](the-order-a-procedures-locals-let-go-of-their-objects.md)). `Dim z(0) As K, a` lets the array's go first.
 
 **A ByRef `As Variant` given a scalar is written back.** `Sub S(v As Variant): v = 5` gives 5 to a caller's Variant
 holding 1, and to a caller's `Dim n As Integer` too, which compiles; `Sub U(v): v = 6` gives 6 and leaves `n` an
@@ -106,7 +106,8 @@ member has no location to share. A store into a Const named directly, `MK = 2`, 
 constant not permitted" (measured), and is #1003.
 
 **HexIDE, after the review.** Every row above is pinned. A For Each that runs out empties its variable and releases
-what it held; `End Sub` releases scalar locals before arrays. The ByRef `As Variant` scalar is #1001's, apart from #970.
+what it held; `End Sub` releases locals and arrays in
+[the order of their names](the-order-a-procedures-locals-let-go-of-their-objects.md). The ByRef `As Variant` scalar is #1001's, apart from #970.
 
 ### When ReDim and Erase let an array's objects go (2026-12-23, #7929, `/make`, native and p-code, SP6)
 
@@ -129,5 +130,5 @@ what it held; `End Sub` releases scalar locals before arrays. The ByRef `As Vari
 So `ReDim` and `Erase` release what they throw away before the next statement runs. An object goes when its last reference
 does, whatever kind of array held it.
 
-HexIDE releases on `ReDim Preserve`, on `Erase` of an Object array and as a procedure ends. After a plain `ReDim`, or `Erase` of a
-fixed Variant array, `Class_Terminate` never ran, not even when the program ended ([#7929](https://github.com/hexide-io/HexIDE/issues/7929)).
+HexIDE does the same in every row, since #8106 for a plain `ReDim` and
+[#7929](https://github.com/hexide-io/HexIDE/issues/7929) for `Erase` of a fixed Variant array.

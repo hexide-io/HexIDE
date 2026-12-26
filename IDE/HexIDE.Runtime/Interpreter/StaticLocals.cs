@@ -17,6 +17,27 @@ internal sealed class StaticLocals
 {
     private readonly Dictionary<VB6Parser.VariableSubStmtContext, int> slots = new();
 
+    // A Static procedure's undeclared variables have no declaration to be found by, so they go by its node and their name.
+    private readonly List<(object Procedure, string Name, int Slot)> undeclared = [];
+
+    internal void AddUndeclared(object procedure, string name, int slot) => undeclared.Add((procedure, name, slot));
+
+    internal bool TryGetUndeclared(object procedure, string name, out int slot)
+    {
+        var at = undeclared.FindIndex(kept => ReferenceEquals(kept.Procedure, procedure)
+            && kept.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        slot = at < 0 ? 0 : undeclared[at].Slot;
+        return at >= 0;
+    }
+
+    /// <summary>Gives a new call of a Static procedure the undeclared variables its earlier calls made.</summary>
+    internal void BindUndeclared(object procedure, ExecutionEnvironment call)
+    {
+        foreach (var kept in undeclared)
+            if (ReferenceEquals(kept.Procedure, procedure))
+                call.DefineVariable(kept.Name, kept.Slot);
+    }
+
     public bool TryGet(VB6Parser.VariableSubStmtContext declaration, out int slot) => slots.TryGetValue(declaration, out slot);
 
     public void Add(VB6Parser.VariableSubStmtContext declaration, int slot) => slots[declaration] = slot;
@@ -33,6 +54,9 @@ internal sealed class StaticLocals
         var ordered = new List<int>(declarations.Count);
         foreach (var declaration in declarations)
             ordered.Add(slots[declaration]);
+        // The order of the undeclared ones isn't measured. They follow, in the order they were made.
+        foreach (var kept in undeclared)
+            ordered.Add(kept.Slot);
         return ordered;
     }
 
@@ -45,16 +69,19 @@ internal sealed class StaticLocals
         if (local.Parent?.Parent is VB6Parser.VariableStmtContext { } statement && statement.STATIC() != null)
             return true;
         for (var node = local.Parent; node != null; node = node.Parent)
-        {
-            switch (node)
-            {
-                case VB6Parser.SubStmtContext sub: return sub.STATIC() != null;
-                case VB6Parser.FunctionStmtContext function: return function.STATIC() != null;
-                case VB6Parser.PropertyGetStmtContext get: return get.STATIC() != null;
-                case VB6Parser.PropertyLetStmtContext let: return let.STATIC() != null;
-                case VB6Parser.PropertySetStmtContext set: return set.STATIC() != null;
-            }
-        }
+            if (IsStaticProcedure(node) is { } isStatic)
+                return isStatic;
         return false;
     }
+
+    /// <summary>Whether a procedure is declared <c>Static</c>, or null for a node that isn't a procedure.</summary>
+    internal static bool? IsStaticProcedure(object? node) => node switch
+    {
+        VB6Parser.SubStmtContext sub => sub.STATIC() != null,
+        VB6Parser.FunctionStmtContext function => function.STATIC() != null,
+        VB6Parser.PropertyGetStmtContext get => get.STATIC() != null,
+        VB6Parser.PropertyLetStmtContext let => let.STATIC() != null,
+        VB6Parser.PropertySetStmtContext set => set.STATIC() != null,
+        _ => null,
+    };
 }

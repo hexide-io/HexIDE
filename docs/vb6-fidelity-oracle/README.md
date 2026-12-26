@@ -1696,6 +1696,7 @@ added afterwards.
 - [Names a procedure or a variable can't have (2026-12-23)](names-a-procedure-or-a-variable-cant-have.md#names-a-procedure-or-a-variable-cant-have-2026-12-23)
 - [A label on a statement inside a block (2026-12-23, #8047, SP6)](a-label-on-a-closing-or-middle-line-of-a-block.md#a-label-on-a-statement-inside-a-block-2026-12-23-8047-sp6)
 - [When a `With`'s own object goes, if the `With` is left early (2026-12-23, #8047, SP6)](class_terminate-lifecycle.md#when-a-withs-own-object-goes-if-the-with-is-left-early-2026-12-23-8047-sp6)
+- [The order a procedure's locals let go of their objects (2026-12-24, #8014, #7929, `/make`, native and p-code, SP6)](the-order-a-procedures-locals-let-go-of-their-objects.md#the-order-a-procedures-locals-let-go-of-their-objects-2026-12-24-8014-7929-make-native-and-p-code-sp6)
 - [A picture assigned without Set: Picture, Icon, MouseIcon and DragIcon (2026-12-23, #7928, `/make`, native and p-code, SP6)](a-picture-assigned-without-set.md#a-picture-assigned-without-set-2026-12-23-7928)
 - [Text with a currency symbol (2026-12-23, #8231)](a-string-in-arithmetic.md#text-with-a-currency-symbol-2026-12-23-8231)
 - [The order a statement evaluates its parts in (2026-12-24, #8271)](the-order-a-statement-evaluates-its-parts-in.md#the-order-a-statement-evaluates-its-parts-in-2026-12-24-8271)
