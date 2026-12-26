@@ -86,12 +86,18 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     }
     public bool CanFormatDocument => DocumentUri is { } uri && lspClient.SupportsCapability(uri, "documentFormattingProvider");
     public bool CanFormatSelection => SelectionLength > 0 && DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri);
+    // As the file indents (#8327), so formatting doesn't turn a file's tabs into spaces, or its two spaces into four.
+    private FormattingOptions Formatting =>
+        TextIndentation.Of(Document, settings.TabWidth) is { } own ? new(own.Size, own.Spaces) : new(settings.TabWidth, true);
     public Task<TextEdit[]> RequestFormattingAsync(CancellationToken ct = default) =>
         CanFormatDocument && DocumentUri is { } uri
-            ? lspClient.RequestFormattingAsync(uri, new FormattingOptions(settings.TabWidth, true), ct) : Task.FromResult<TextEdit[]>([]);
+            ? lspClient.RequestFormattingAsync(uri, Formatting with { InsertFinalNewline = EndsWithALineEnd ? true : null }, ct)
+            : Task.FromResult<TextEdit[]>([]);
+    // A server may drop the file's last line end unless it's asked to have one: the JSON server does (#8339).
+    private bool EndsWithALineEnd => Document is { TextLength: > 0 } text && text.GetCharAt(text.TextLength - 1) is '\n' or '\r';
     public Task<TextEdit[]> RequestRangeFormattingAsync(HexIDE.Lsp.Messages.Range range, CancellationToken ct = default) =>
         DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri)
-            ? lspClient.RequestRangeFormattingAsync(uri, range, new FormattingOptions(settings.TabWidth, true), ct) : Task.FromResult<TextEdit[]>([]);
+            ? lspClient.RequestRangeFormattingAsync(uri, range, Formatting, ct) : Task.FromResult<TextEdit[]>([]);
 
     private string? GetCapableDocumentUri(string capability) =>
         DocumentUri is { } uri && lspClient.SupportsCapability(uri, capability) ? uri : null;

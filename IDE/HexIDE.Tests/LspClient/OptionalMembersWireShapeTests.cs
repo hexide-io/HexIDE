@@ -64,6 +64,7 @@ public class OptionalMembersWireShapeTests
     [InlineData("DocumentHighlight", "kind")]
     [InlineData("WorkspaceEdit", "changes")]
     [InlineData("FormattingOptions", "trimTrailingWhitespace")]
+    [InlineData("FormattingOptions", "insertFinalNewline")]
     [InlineData("DocumentLink", "target")]
     [InlineData("DocumentLink", "tooltip")]
     [InlineData("TextDocumentClientCapabilities", "documentLink")]
@@ -125,6 +126,15 @@ public class OptionalMembersWireShapeTests
     {
         using var frame = await FrameAsync(new FormattingOptions(4, true, trim));
         frame.RootElement.GetProperty("params").GetProperty("trimTrailingWhitespace").GetBoolean().Should().Be(trim);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FormattingPreservesAnExplicitFinalNewline(bool insert)
+    {
+        using var frame = await FrameAsync(new FormattingOptions(4, true, InsertFinalNewline: insert));
+        frame.RootElement.GetProperty("params").GetProperty("insertFinalNewline").GetBoolean().Should().Be(insert);
     }
 
     [Fact]

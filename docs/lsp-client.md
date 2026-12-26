@@ -1503,7 +1503,9 @@ once per capability per connection. These routing notes also appear in exported 
 The editor flushes its debounced document change before requesting completion (for both letters and
 advertised triggers) or signature help, so the server receives the current typed text first (#2227).
 Document formatting (including format-on-save) sends the editor’s Tab Width as `options.tabSize`
-and `insertSpaces: true`, matching the editor’s conversion of tabs to spaces (#2669).
+and `insertSpaces: true`, matching the editor’s conversion of tabs to spaces (#2669). A carried file sends what its
+own lines indent with instead, and those two only when nothing in it says (#8327). It also sends
+`insertFinalNewline: true` when the file ends with a line end, since a server may drop it otherwise (#8339).
 Wire tests cover widths 2 and 8 with both `insertSpaces` values; editor delegation tests cover
 both widths with spaces. Format Selection appears beside Format Document in the code editor's
 context menu. It requires a nonempty selection and a claimant advertising
