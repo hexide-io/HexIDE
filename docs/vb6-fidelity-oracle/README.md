@@ -1616,6 +1616,7 @@ added afterwards.
 - [A UserControl's own PropertyBag (2026-11-23, #4741, SP6)](a-usercontrols-own-propertybag.md#a-usercontrols-own-propertybag-2026-11-23-4741-sp6)
 - [The order a form's save writes a project UserControl's instance in (2026-11-28, #5844, IDE, SP6)](a-usercontrols-own-propertybag.md#the-order-a-forms-save-writes-a-project-usercontrols-instance-in-2026-11-28-5844-ide-sp6)
 - [A saved Font block written to a standalone PropertyBag (2026-12-22, #7585, `/make`, native and p-code, SP6)](a-usercontrols-own-propertybag.md#a-saved-font-block-written-to-a-standalone-propertybag-2026-12-22-7585-make-native-and-p-code-sp6)
+- [What the IDE writes for each type, and the lines that point into the `.frx` (2026-12-25, #4741, IDE, SP6)](a-usercontrols-own-propertybag.md#what-the-ide-writes-for-each-type-and-the-lines-that-point-into-the-frx-2026-12-25-4741-ide-sp6)
 - [The `Date` and `Time` statements (2026-11-18, #4681, SP6)](the-date-and-time-statements.md#the-date-and-time-statements-2026-11-18-4681-sp6)
 - [`_NewEnum`, and a class that makes itself enumerable (2026-11-18, #4679, SP6)](collection.md#_newenum-and-a-class-that-makes-itself-enumerable-2026-11-18-4679-sp6)
 - [A parameter or a function's result is held to its class too (2026-12-23, `/make`, native and p-code, SP6)](collection.md#a-parameter-or-a-functions-result-is-held-to-its-class-too-2026-12-23-make-native-and-p-code-sp6)

@@ -212,7 +212,7 @@ rules out name order for the control's own properties.
 
 - **An F5 run with the form open in the designer,** where a design-time instance of the control is live. These IDE
   rows come from `/runexit`, which never opened a designer.
-- **What the IDE writes to the `.frm`** for each type when it saves. The rows above read lines written by hand.
+- **What the IDE writes to the `.frm`** for each type when it saves. The rows above read lines written by hand. Since measured, in the last section of this page.
 - **Other saved shapes:** a line that points into the `.frx` (`"Form1.frx":0000`), any `BeginProperty` block but the
   Font, and a Font block with lines missing.
 - **The bag of an instance added at run time,** which raises `InitProperties` instead.
@@ -248,3 +248,53 @@ The two builds agreed.
   `Ambient.Font` as the default it was written.
 
 **Not measured:** the same in the IDE, where `/runexit` waited on something and never ran the project.
+
+### What the IDE writes for each type, and the lines that point into the `.frx` (2026-12-25, #4741, IDE, SP6)
+
+**The questions.** What does VB6 itself write to the `.frm` for each type a UserControl's `WriteProperties` can write? Which go in the `.frx`, and how does each read back?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. `x1` is a project UserControl whose `WriteProperties` wrote one value of each kind
+below. The form was opened in its designer and saved with Ctrl+S. Then the saved files were opened again in a fresh vb6.exe, and `ReadProperties` logged what it got.
+
+| Written | In `x1`'s block | Read back |
+|---|---|---|
+| a bitmap, an icon, an empty picture | `Pic = "Form1.frx":0000`, and so on | the same Picture |
+| a StdFont | a `BeginProperty Fn2 {0BE35203-...}` block | the same Font |
+| a Byte array | `Byt = "Form1.frx":0258` | the same array |
+| a disconnected ADODB.Recordset | `Rst = "Form1.frx":027B` | the Recordset, with its row |
+| `Empty` | `Emt = ""` | **an empty String** |
+| `Nothing`; a value equal to its default | no line | 327 |
+| `#1/2/2003 4:05:06 AM#` | `Dat = 37623.1702083333` | **a Decimal** |
+| `CCur(1.2345)`; `CDec("12345678901234567890")` | as it's written | Currency; Decimal |
+| `0.1`; `CSng(0.1)` | `0.1` | **a Currency,** both |
+| `1E+100`; 70000; `CByte(7)` | `1E+100`; `70000`; `7` | Double; Long; Integer |
+| `True` | `Boo = -1  'True` | Integer -1 |
+| `"a"`, a tab, `"b"`; `say "hi"` | the tab as it is; `"say ""hi"""` | the same |
+| 3,000 letters | `Lon = $"Form1.frx":03D7` | the same |
+| `"one"`, a line break, `"two"` | `Crl = $"Form1.frx":0F93` | the same |
+| U+30B4 and `x` | `Uni = "?x"` | `?x` |
+| `"a"`, `Chr$(0)`, `"b"` | `Nul0 = "a"` | **`a`,** cut at the zero |
+
+- **A `$` before the file's name marks a String kept in the `.frx`:** one with a line break, or a long one. Where "long" starts wasn't tried.
+- **Reading back follows the table of saved lines above,** so a Date, a Double and a Boolean each change type on the way.
+
+**Refused while saving,** though a standalone bag takes the first two:
+
+| Written | Error in `WriteProperties` |
+|---|---|
+| `CVErr(5)` | 13, "Type mismatch" |
+| `Null` | `&H80070057`, "The parameter is incorrect" |
+| a Scripting.Dictionary | `&H80004002`, "No such interface supported" |
+| a name with a space in it | 331, "Invalid property name" |
+
+`WriteProperties` ran twice: once before the save, where only the last two failed and the Dictionary's error was 330, and once for the save.
+
+**The records in the `.frx`** each start with a four-byte length of what follows:
+- **a picture:** StdPicture's CLSID, `6C 74 00 00`, a four-byte length and the picture's file, as in a standalone bag;
+- **the Byte array of 1, 0 and 255:** the CLSID `{B1E87400-01F9-11D0-B3DE-00A0C90F2731}`, then `11 00`, the type; `01 00`; the count, `03 00 00 00`; the lower bound, `00 00 00 00`; and the bytes;
+- **the Recordset:** its CLSID and what it saves;
+- **a String:** its characters, in ANSI, with no CLSID.
+
+**Names that aren't Strings, and argument counts,** in a made EXE, native code and p-code alike: `ReadProperty(5)` and `ReadProperty(5#)` find what `WriteProperty 5` wrote, and `True` finds `True`. Null is 94, Empty 5 and `CVErr(5)` 13. Late-bound, `ReadProperty()` and three arguments are 450, and an unknown member is 438. That's as in a standalone bag.
+
+**Not measured:** a UserControl from another project or an OCX; where a String gets long enough for the `.frx`; an instance added at run time.
