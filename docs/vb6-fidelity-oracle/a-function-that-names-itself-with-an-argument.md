@@ -15,7 +15,7 @@
 | `UBound(F)` | reads the result |
 
 - **`As Variant`,** `ReDim F(3)` is "Invalid ReDim".
-- **`F(1) = 9` and `x = F(1)` in a Function `As Variant` or `As Collection` call `F` again,** whatever the result holds. `F.Item(1)` reads the result.
+- **`F(1) = 9` and `x = F(1)` in a Function `As Variant` or `As Collection` call `F` again,** whatever the result holds, and so does `Show F(1)`. `F.Item(1)` reads the result. (`F(1) = 9` in a Function `As Collection` with a parameter doesn't compile: "Argument not optional".)
 
 **Only the bare name reads. Everything else calls:**
 
