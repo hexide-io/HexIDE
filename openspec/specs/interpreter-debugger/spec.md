@@ -361,6 +361,12 @@ count SHALL still prompt.
 Procedures that are already executing keep their existing code. The reset prompt gives the developer
 a way to apply other edits by restarting the project.
 
+#### Scenario: Typing on while the prompt opens
+- **WHEN** the edit that opens the prompt is followed by more keys, a Space, Enter or Escape among them
+- **THEN** none of them answers it, and a key answers it once a second has passed without one, when pressed anew
+- **AND** a key that does nothing in the prompt, such as a letter, starts that second anew
+- **AND** the mouse answers it at once
+
 #### Scenario: Completion in a code window that opens the reset prompt
 - **WHEN** an edit in either pane opens the reset prompt
 - **THEN** both panes close completion lists and snippet choice pickers and discard pending completion replies
