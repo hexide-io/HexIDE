@@ -1371,6 +1371,7 @@
     "Str.Addins.DuplicateId": "추가 기능을 로드할 수 없습니다. ID '{0}'은(는) 패키지 폴더 '{1}'에서 이미 사용 중입니다.",
     "Str.Addins.FileOutsidePackage": "추가 기능을 로드할 수 없습니다. '{0}'이(가) 추가 기능의 자체 폴더 안에 없거나 링크를 통해 연결됩니다.",
     "Str.Addins.CouldNotBeChecked": "추가 기능을 로드할 수 없습니다. 추가 기능을 확인하지 못했습니다. {0}",
+    "Str.Addins.NoManifest": "추가 기능을 로드할 수 없습니다. 해당 폴더에 addin.json이 없습니다.",
     "Str.Addins.FolderElsewhere": "추가 기능을 로드할 수 없습니다. 해당 폴더가 다른 컴퓨터로 연결되거나 따라갈 수 없는 링크입니다: {0}",
     "Str.Addins.ReservedAssemblyName": "추가 기능을 로드할 수 없습니다. 어셈블리 이름 '{0}'은(는) HexIDE 자체 어셈블리용으로 예약되어 있습니다.",
     "Str.Addins.ReservedId": "추가 기능을 로드할 수 없습니다. ID '{0}'은(는) HexIDE 자체 추가 기능용으로 예약되어 있습니다.",

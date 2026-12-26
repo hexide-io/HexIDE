@@ -1405,6 +1405,7 @@
     "Str.Addins.DuplicateId": "Impossible de charger le complément : l’identifiant « {0} » est déjà utilisé par le dossier de paquet « {1} ».",
     "Str.Addins.FileOutsidePackage": "Impossible de charger le complément : « {0} » n’est pas dans son propre dossier ou est atteint par un lien.",
     "Str.Addins.CouldNotBeChecked": "Impossible de charger le complément : il n’a pas pu être vérifié. {0}",
+    "Str.Addins.NoManifest": "Impossible de charger le complément : son dossier ne contient pas de fichier addin.json.",
     "Str.Addins.FolderElsewhere": "Impossible de charger le complément : son dossier est un lien qui mène à un autre ordinateur ou qui ne peut pas être suivi : {0}",
     "Str.Addins.ReservedAssemblyName": "Impossible de charger le complément : le nom d’assembly « {0} » est réservé aux assemblys propres à HexIDE.",
     "Str.Addins.ReservedId": "Impossible de charger le complément : l’identifiant « {0} » est réservé aux compléments propres à HexIDE.",

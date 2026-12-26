@@ -331,10 +331,25 @@ outside the guard; the SDK-reachable LSP messages live in `Lsp/Messages/AddinMes
 
 Only the maintainer can sign **first-party** add-ins. The signing key is a release secret, and a clone
 cannot rebuild the signed packages. That does not stop you working on an add-in. A Debug build loads
-**unsigned** add-ins when you enable two settings:
+**unsigned** add-ins when you give them a folder and enable two settings:
 
-1. Start the IDE with `--developer-mode`. This only works in a Debug build.
-2. Tick **Options → Developer → Load unsigned add-in packages**, then restart.
+1. Put your add-in's files in a folder of their own under `addins`, beside the HexIDE executable, such as
+   `IDE/HexIDE.Desktop/bin/Debug/net11.0/addins/acme.wordcount/`. The folder needs an `addin.json`, and this is enough
+   while you're developing:
+
+   ```json
+   {
+     "id": "acme.wordcount",
+     "title": "Word Count",
+     "version": "1.0.0",
+     "entry": "WordCount.dll",
+     "files": []
+   }
+   ```
+
+   `entry` is the assembly that holds your `IAddin`. The packer writes the rest, the list of files included, when you sign.
+2. Start the IDE with `--developer-mode`. This only works in a Debug build.
+3. Tick **Options → Developer → Load unsigned add-in packages**, then restart. HexIDE asks before it loads the add-in.
 
 AI Chat loads unsigned this way under its own id, `com.hexide.aichat`.
 

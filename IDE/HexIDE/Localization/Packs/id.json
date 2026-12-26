@@ -1371,6 +1371,7 @@
     "Str.Addins.DuplicateId": "Tidak dapat memuat add-in: ID '{0}' sudah digunakan oleh folder paket '{1}'.",
     "Str.Addins.FileOutsidePackage": "Tidak dapat memuat add-in: '{0}' tidak berada di dalam foldernya sendiri, atau dicapai melalui tautan.",
     "Str.Addins.CouldNotBeChecked": "Tidak dapat memuat add-in: add-in tidak dapat diperiksa. {0}",
+    "Str.Addins.NoManifest": "Tidak dapat memuat add-in: tidak ada addin.json di foldernya.",
     "Str.Addins.FolderElsewhere": "Tidak dapat memuat add-in: foldernya adalah tautan yang mengarah ke komputer lain, atau yang tidak dapat diikuti: {0}",
     "Str.Addins.ReservedAssemblyName": "Tidak dapat memuat add-in: nama rakitan '{0}' dicadangkan untuk rakitan milik HexIDE sendiri.",
     "Str.Addins.ReservedId": "Tidak dapat memuat add-in: ID '{0}' dicadangkan untuk add-in milik HexIDE sendiri.",

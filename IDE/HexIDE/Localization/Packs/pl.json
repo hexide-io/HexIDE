@@ -1371,6 +1371,7 @@
     "Str.Addins.DuplicateId": "Nie można załadować dodatku: identyfikator „{0}” jest już używany przez folder pakietu „{1}”.",
     "Str.Addins.FileOutsidePackage": "Nie można załadować dodatku: „{0}” nie znajduje się w jego własnym folderze lub prowadzi do niego łącze.",
     "Str.Addins.CouldNotBeChecked": "Nie można załadować dodatku: nie udało się go sprawdzić. {0}",
+    "Str.Addins.NoManifest": "Nie można załadować dodatku: w jego folderze nie ma pliku addin.json.",
     "Str.Addins.FolderElsewhere": "Nie można załadować dodatku: jego folder jest łączem, które prowadzi do innego komputera lub za którym nie można podążyć: {0}",
     "Str.Addins.ReservedAssemblyName": "Nie można załadować dodatku: nazwa zestawu „{0}” jest zarezerwowana dla własnych zestawów HexIDE.",
     "Str.Addins.ReservedId": "Nie można załadować dodatku: identyfikator „{0}” jest zarezerwowany dla własnych dodatków HexIDE.",

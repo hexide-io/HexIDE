@@ -1342,6 +1342,7 @@
     "Str.Addins.DuplicateId": "Nije moguće učitati dodatak: identifikator „{0}” već koristi fascikla paketa „{1}”.",
     "Str.Addins.FileOutsidePackage": "Nije moguće učitati dodatak: „{0}” nije u njegovoj sopstvenoj fascikli ili se do njega dolazi preko veze.",
     "Str.Addins.CouldNotBeChecked": "Nije moguće učitati dodatak: nije bilo moguće proveriti ga. {0}",
+    "Str.Addins.NoManifest": "Dodatak ne može da se učita: u njegovoj fascikli nema datoteke addin.json.",
     "Str.Addins.FolderElsewhere": "Dodatak ne može da se učita: njegova fascikla je veza koja vodi na drugi računar ili koja ne može da se prati: {0}",
     "Str.Addins.ReservedAssemblyName": "Nije moguće učitati dodatak: naziv sklopa „{0}” je rezervisan za sopstvene sklopove programa HexIDE.",
     "Str.Addins.ReservedId": "Nije moguće učitati dodatak: identifikator „{0}” je rezervisan za sopstvene dodatke programa HexIDE.",

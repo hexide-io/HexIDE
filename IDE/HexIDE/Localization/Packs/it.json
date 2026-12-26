@@ -1371,6 +1371,7 @@
     "Str.Addins.DuplicateId": "Impossibile caricare il componente aggiuntivo: l’ID «{0}» è già utilizzato dalla cartella del pacchetto «{1}».",
     "Str.Addins.FileOutsidePackage": "Impossibile caricare il componente aggiuntivo: «{0}» non si trova nella sua cartella o è raggiunto tramite un collegamento.",
     "Str.Addins.CouldNotBeChecked": "Impossibile caricare il componente aggiuntivo: non è stato possibile controllarlo. {0}",
+    "Str.Addins.NoManifest": "Impossibile caricare il componente aggiuntivo: nella sua cartella non c'è un file addin.json.",
     "Str.Addins.FolderElsewhere": "Impossibile caricare il componente aggiuntivo: la sua cartella è un collegamento che porta a un altro computer o che non può essere seguito: {0}",
     "Str.Addins.ReservedAssemblyName": "Impossibile caricare il componente aggiuntivo: il nome di assembly «{0}» è riservato agli assembly di HexIDE.",
     "Str.Addins.ReservedId": "Impossibile caricare il componente aggiuntivo: l’ID «{0}» è riservato ai componenti aggiuntivi di HexIDE.",

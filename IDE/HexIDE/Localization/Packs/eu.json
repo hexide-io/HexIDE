@@ -1347,6 +1347,7 @@
     "Str.Addins.DuplicateId": "Ezin da gehigarria kargatu: '{1}' pakete-karpetak dagoeneko erabiltzen du '{0}' identifikatzailea.",
     "Str.Addins.FileOutsidePackage": "Ezin da gehigarria kargatu: '{0}' ez dago bere karpetan, edo esteka baten bidez iristen da.",
     "Str.Addins.CouldNotBeChecked": "Ezin da gehigarria kargatu: ezin izan da egiaztatu. {0}",
+    "Str.Addins.NoManifest": "Ezin da gehigarria kargatu: ez dago addin.json fitxategirik haren karpetan.",
     "Str.Addins.FolderElsewhere": "Ezin da gehigarria kargatu: haren karpeta beste ordenagailu batera daraman esteka bat da, edo ezin zaio jarraitu: {0}",
     "Str.Addins.ReservedAssemblyName": "Ezin da gehigarria kargatu: '{0}' muntaia-izena HexIDE-ren muntaia propioetarako gordeta dago.",
     "Str.Addins.ReservedId": "Ezin da gehigarria kargatu: '{0}' identifikatzailea HexIDE-ren gehigarri propioetarako gordeta dago.",

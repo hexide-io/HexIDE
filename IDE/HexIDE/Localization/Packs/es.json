@@ -1405,6 +1405,7 @@
     "Str.Addins.DuplicateId": "No se puede cargar el complemento: la carpeta del paquete «{1}» ya utiliza el identificador «{0}».",
     "Str.Addins.FileOutsidePackage": "No se puede cargar el complemento: «{0}» no está dentro de su propia carpeta o se accede a él a través de un vínculo.",
     "Str.Addins.CouldNotBeChecked": "No se puede cargar el complemento: no se pudo comprobar. {0}",
+    "Str.Addins.NoManifest": "No se puede cargar el complemento: no hay ningún addin.json en su carpeta.",
     "Str.Addins.FolderElsewhere": "No se puede cargar el complemento: su carpeta es un vínculo que lleva a otro equipo o que no se puede seguir: {0}",
     "Str.Addins.ReservedAssemblyName": "No se puede cargar el complemento: el nombre de ensamblado «{0}» está reservado para los ensamblados propios de HexIDE.",
     "Str.Addins.ReservedId": "No se puede cargar el complemento: el identificador «{0}» está reservado para los complementos propios de HexIDE.",

@@ -151,7 +151,9 @@ public sealed class PackageLinkTests : IDisposable
 
         registry.LoadAll(Substitute.For<IHexIdeHost>());
 
-        registry.GetAll().Should().BeEmpty();
+        // Developer mode is on here, and lists the folder (#8334): for its missing manifest, not for the link.
+        registry.GetAll().Should().ContainSingle().Which.LoadError.Should().BeEquivalentTo(new AddinMessage("Str.Addins.NoManifest"));
+        registry.GetStatus(Package).Should().Be(AddinStatus.Error);
     }
 
     private string Link(string place, bool folder)

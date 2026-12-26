@@ -1381,6 +1381,7 @@
     "Str.Addins.DuplicateId": "A bővítmény nem tölthető be: a(z) „{0}” azonosítót már a(z) „{1}” csomagmappa használja.",
     "Str.Addins.FileOutsidePackage": "A bővítmény nem tölthető be: a(z) „{0}” nincs a saját mappájában, vagy hivatkozáson keresztül érhető el.",
     "Str.Addins.CouldNotBeChecked": "A bővítmény nem tölthető be: nem sikerült ellenőrizni. {0}",
+    "Str.Addins.NoManifest": "A bővítmény nem tölthető be: a mappájában nincs addin.json.",
     "Str.Addins.FolderElsewhere": "A bővítmény nem tölthető be: a mappája olyan hivatkozás, amely másik számítógépre vezet, vagy amely nem követhető: {0}",
     "Str.Addins.ReservedAssemblyName": "A bővítmény nem tölthető be: a(z) „{0}” szerelvénynév a HexIDE saját szerelvényei számára van fenntartva.",
     "Str.Addins.ReservedId": "A bővítmény nem tölthető be: a(z) „{0}” azonosító a HexIDE saját bővítményei számára van fenntartva.",

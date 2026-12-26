@@ -1372,6 +1372,7 @@
     "Str.Addins.DuplicateId": "Apuohjelmaa ei voi ladata: tunnus ”{0}” on jo pakettikansion ”{1}” käytössä.",
     "Str.Addins.FileOutsidePackage": "Apuohjelmaa ei voi ladata: ”{0}” ei ole sen omassa kansiossa tai siihen päästään linkin kautta.",
     "Str.Addins.CouldNotBeChecked": "Apuohjelmaa ei voi ladata: sitä ei voitu tarkistaa. {0}",
+    "Str.Addins.NoManifest": "Apuohjelmaa ei voi ladata: sen kansiossa ei ole tiedostoa addin.json.",
     "Str.Addins.FolderElsewhere": "Apuohjelmaa ei voi ladata: sen kansio on linkki, joka johtaa toiseen tietokoneeseen tai jota ei voi seurata: {0}",
     "Str.Addins.ReservedAssemblyName": "Apuohjelmaa ei voi ladata: kokoonpanon nimi ”{0}” on varattu HexIDE:n omille kokoonpanoille.",
     "Str.Addins.ReservedId": "Apuohjelmaa ei voi ladata: tunnus ”{0}” on varattu HexIDE:n omille apuohjelmille.",

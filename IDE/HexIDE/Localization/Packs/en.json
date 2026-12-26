@@ -1381,6 +1381,7 @@
     "Str.Addins.DuplicateId": "Cannot load add-in: id '{0}' is already held by package folder '{1}'.",
     "Str.Addins.FileOutsidePackage": "Cannot load add-in: '{0}' is not inside its own folder, or is reached through a link.",
     "Str.Addins.CouldNotBeChecked": "Cannot load add-in: it couldn't be checked. {0}",
+    "Str.Addins.NoManifest": "Cannot load add-in: there's no addin.json in its folder.",
     "Str.Addins.FolderElsewhere": "Cannot load add-in: its folder is a link that leads to another computer, or that can't be followed: {0}",
     "Str.Addins.ReservedAssemblyName": "Cannot load add-in: its assembly name '{0}' is reserved for HexIDE's own assemblies.",
     "Str.Addins.ReservedId": "Cannot load add-in: id '{0}' is reserved for HexIDE's own add-ins.",

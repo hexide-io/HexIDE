@@ -283,6 +283,11 @@ never be mistaken for a verified add-in.
 - **WHEN** an unsigned package is present and the opt-in is not active
 - **THEN** it does not load
 
+#### Scenario: A folder with no manifest
+- **WHEN** a folder under `addins` holds no `addin.json`
+- **THEN** in developer mode it is listed with the add-ins, and says that the file is missing
+- **AND** outside developer mode it is left out of the list, and the log says why
+
 #### Scenario: An unsigned build with the opt-in on
 - **WHEN** the package is compatible, and developer mode and the unsigned opt-in are both active
 - **THEN** the package loads and is marked as an unsigned developer build wherever it is shown
