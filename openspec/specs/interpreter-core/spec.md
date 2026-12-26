@@ -3009,8 +3009,31 @@ its Drive SHALL read an empty string, and setting Drive SHALL raise 68. The meas
 
 #### Scenario: A program assigns a filename with a folder and pattern
 
-- **WHEN** FileName assigns a valid absolute folder and a different wildcard pattern
-- **THEN** PathChange runs before PatternChange, and the list holds filenames matching the new pattern
+- **WHEN** FileName assigns a valid folder and a different wildcard or semicolon pattern
+- **THEN** a relative folder resolves from the FileListBox's Path
+- **AND** the folder, the pattern, the list and any selection are in place before PathChange runs, and PatternChange follows it
+
+#### Scenario: A program assigns a folder to FileName
+
+- **WHEN** FileName names an existing folder
+- **THEN** Path changes to that folder and Pattern is preserved
+
+#### Scenario: A program assigns a file to FileName
+
+- **WHEN** FileName names an existing file
+- **THEN** Pattern takes its assigned name and the file is selected if it is listed
+
+#### Scenario: A program assigns a blank or invalid FileName or Pattern
+
+The FileListBox SHALL validate assignments before changing its path, pattern, list or selection
+([#8002](https://github.com/hexide-io/HexIDE/issues/8002)).
+
+- **WHEN** either property is assigned only spaces or an empty string
+- **THEN** the list and selection stay as they are and no event runs
+- **WHEN** FileName names a missing file, folder or drive
+- **THEN** it raises 53, 76 or 68 respectively and preserves the previous state
+- **WHEN** Pattern contains a path separator or colon, has 260 or more characters after trimming trailing spaces, or has an empty mask after a semicolon
+- **THEN** it raises 380 and preserves the previous state
 
 #### Scenario: The lists order their names
 
