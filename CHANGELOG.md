@@ -11,6 +11,1361 @@ there isn't one yet. Anything may change between 0.x releases.
 New entries are written one file per change in [`changelog.d/`](changelog.d/README.md), and gathered here at
 each release by `scripts/changelog-gather.sh` (#1375).
 
+## [0.12.0] — 2026-12-28
+
+### Added
+
+- **Ctrl+. opens the quick fixes for the line the caret is on** (#8899), on a Mac too. Before, they were only in the code window's
+  right-click menu, and the caret had to stand inside the problem. They come from a language server that offers them; HexIDE's own
+  VB6 server has none. If you've given Ctrl+. to another command, it stays there.
+
+- **Edit and Continue through a debug adapter that applies saved edits** (#7616, #7502). A launch file, or an add-in's
+  launch, can set `appliesSavedEditsOnResume`. While such a session is stopped, an edit lands without the reset prompt,
+  and before each resume HexIDE saves the modules edited at that stop, as Save does, and says so in Immediate. A module
+  it can't save without asking holds the resume, and so does a No to running code from outside this computer, which is
+  asked about before anything is saved or sent. An adapter's refusal of the edits leaves the program stopped and asks
+  the reset prompt.
+
+- **Run engines can offer Edit and Continue at individual stops** (#7615). Breakpoints follow
+  edited lines when execution resumes. Immediate names any procedures the engine restarts or explains why
+  an edit was refused. The reset prompt then lets you end the run or stay paused, keeping your edits either way.
+
+- **A retro look for the IDE** (#7491). Choose Retro under Options → Environment → Look, and at the next start HexIDE's own buttons,
+  menus, lists, boxes and scroll bars have the raised and sunken edges Windows 95 gave VB6. It goes with any colour theme, and shows
+  best on the two new greys below. Document
+  tabs, tool windows' title bars, grids and the code editor keep the standard look for now. So does everything that asks whether to
+  trust something, and the forms you design and run don't change. If a look ever makes the IDE unusable, start it with `--look none`.
+- **Two new colour themes, Classic 2000 and Classic 95** (#7491): the Classic colours over the grey of those versions of Windows.
+  Choose one under Options → Environment → Theme.
+
+- **Make and start with a toolchain from the Run menu** (#7482). Use Start Once With for one run, or F5 Runs
+  to keep the choice for this project in your profile. If the toolchain becomes unavailable, HexIDE keeps
+  the choice and F5 uses the IDE's run engine where available.
+
+- **File > Make remembers the project's toolchain** (#7448). Choose it under **Make Uses**, or build with any
+  offered toolchain for one build under **Make With**. HexIDE keeps the choice in your profile.
+
+- **Automation is told which procedures a run was started without** (#7297). F5 starts a program that has a syntax error
+  inside a procedure's body, and the error waits for that procedure's first call. `run_project` now lists each such
+  procedure with its module, line and error, so the halt isn't a surprise. The IDE itself still says nothing, as VB6
+  doesn't. A run engine can report the list through the new `RunStart.DeferredUntilFirstCall`.
+
+- **`With New` supports ordinary forms** (#7121). The block creates a separate instance and releases its
+  reference at `End With`. A form that was loaded stays in `Forms` until it is unloaded.
+
+- **`HexIDE.Standalone --headless` says where a program stopped** (#6609). After the line saying what the error was, it writes
+  a second one: `at: module Module1, procedure Main, line 4`. The first line hasn't changed. Where HexIDE doesn't know the place,
+  it says so.
+
+- **The log says which revocation list HexIDE started with,** the bundled one or the last one it fetched, and when it was
+  issued (#308).
+
+### Changed
+
+- **Make with VB6 stops when an `ExeName32` or `Path32` line comes after a section heading, and says which line** (#8458). VB6
+  writes both above the first heading, so a project file that it saved builds as before.
+
+- **Make with VB6 stops when a project file's lines can't be read for certain, and says which line** (#8426). A project file
+  that VB6 saved builds as before.
+
+- **A made program that has lost its `.dll` says so** (#8319). HexIDE makes a program as two files, such as `Book.exe` and
+  `Book.dll`, and it needs both. Copied without the second, it now names the missing file and says to keep the two together.
+  Before, it said only "Couldn't find any project in" and a path.
+
+- **A save changes only the lines you edited, as VB6's does** (#8260). Format on Save is now off. It used to
+  re-indent the rest of the file on the first save, and strip the spaces from its blank lines. Updating turns it
+  off too, unless your settings file already has it on: 0.1.0 and 0.2.0 wrote it there without being asked. To
+  turn it on or off, use **Format on Save** in **Tools > Options > Editor > General**. Format Document
+  (Shift+Alt+F) works as before.
+
+- **In Debug builds' automation server, a reply about an open security prompt names the first five files and says how many there
+  are** (#8048). It named every one, which was a very long reply for a big project. The prompt still lists them all.
+
+- **Language servers and debug adapters no longer find programs in the project's folder**
+  ([#7867](https://github.com/hexide-io/HexIDE/issues/7867)).
+- **Arguments HexIDE fills in are quoted.** `{workspaceDir}` and `{workspaceUri}` each reach a server as one argument, whatever the
+  project's folder is called. A few folder names stop a server that starts through a shell, with a reason that says what to change.
+
+- **Building with VB6 asks first when the project file gives its compiler or linker switches that HexIDE doesn't know**
+  ([#7834](https://github.com/hexide-io/HexIDE/issues/7834)). It shows them as written, before every build. The ones it knows name
+  no file, such as `/LARGEADDRESSAWARE` and `/SUBSYSTEM:CONSOLE`, are passed on as before.
+
+- **Make Project Group, and making or starting a program with VB6, ask before they make a program outside the project's
+  folder** ([#7834](https://github.com/hexide-io/HexIDE/issues/7834)). They
+  make it where the project file says, and now show the full path first. Folders inside the open group's folder aren't asked
+  about, and a Yes is remembered for that project and folder until you forget it in **Tools > Options > Outside project
+  folders**. Make Project Group also asks before it replaces a file that HexIDE didn't make there itself, in the same question,
+  before the first program is built.
+
+- **The add-in packer refuses an id the package format doesn't allow** (#7823). An id is one to four parts separated by dots, such as
+  `com.acme.tools`, each in lower case. The packer says which part is wrong, and signs nothing.
+
+- **A module that isn't a VB6 file can't be renamed in HexIDE** (#7797), because nothing in it says its name. Add Module is refused
+  in a project that holds only such files, because nothing says what a new one looks like. Adding an existing file still works.
+
+- **Alt+F5 opens Run → Start Once With** in the Default and VB6 keymaps (#7635), while it has a choice that can run.
+  Make with VB6 and Start with VB6 are retired. A saved shortcut for either is dropped, so the key does what it does
+  without it, and the status bar says once that it was retired and where the action is now: File → Make With or
+  Run → Start Once With. Both submenus display their active shortcut.
+
+- **The interpreter reports a refused fix in Immediate** (#7615). If a deferred procedure still cannot
+  compile after an edit, or the edit changes something the interpreter cannot apply, the debugger stays
+  paused and offers the reset prompt. Undoing the refused edit restores the original compile error.
+  Continue, steps, and Run To Cursor in automation report the reason and where the program is still
+  paused. While a step runs, further typing asks the usual reset question. A refused Run To Cursor no
+  longer leaves its target to stop a later resume.
+
+- **The IDE's own frames are drawn by a bevel of HexIDE's own** (#7491). Nothing moves. The fill of a frame that has one, such as
+  the status bar or the monitor in the Form Layout window, now starts on a whole pixel instead of a blended one, so its edge can
+  differ by a pixel. `HexIDE.Chrome` holds the control, for a look that will draw its edges.
+
+- **One in-place build at a time** (#7482). While a toolchain builds a project in place, HexIDE refuses a
+  second Make with VB6, Start with VB6 or make and start with a status bar message. F5, where it makes and
+  starts, and Start Once With's make and start entries are greyed until the first build has started its program.
+
+- **The interpreter explains why a native `Declare` call stops** (#7132). The refusal names the procedure, its library and any alias. An unresolved unqualified call also explains when an unread reference may supply the procedure.
+
+- **An add-in signed under a HexIDE root that has been retired says what will fix it** (#6360). It's still refused. The
+  message now says its publisher needs to sign it again and release a new version, where before it suggested checking a
+  newer HexIDE.
+
+- **The first F5 asks which launch to use when only add-in launches can run the project and at least two do** (#6238).
+  The chooser shows the applicable launches and selects the project's own add-in's first eligible launch when offered.
+  F5 remembers the answer. A single default launch's status notice stays visible as the adapter starts.
+
+- **AI Chat uses a provider's own key variable only with that provider.** `ANTHROPIC_API_KEY` is for
+  `https://api.anthropic.com`, and `OPENAI_API_KEY` for `https://api.openai.com`. For any other service, set
+  `HEXIDE_AI_API_KEY`, or `apiKey` in `chat-settings.json`.
+- **AI Chat shows a redirect from a service as an error** and doesn't follow it. If a service has moved, put its new address
+  in `chat-settings.json`.
+
+- **HexIDE's own questions keep HexIDE's own words, whichever profile is chosen.** So do its messages about them and the settings
+  beside them. Your own translations still apply, and so does a product's own name.
+
+- **The question about compiler switches names the project on a line of its own and counts the switches.** The question about where
+  programs go counts its programs and files too, and says when files would be replaced as well.
+
+### Fixed
+
+- **A program that goes on after its project was closed no longer opens that project's code when it stops** (#8983). What was typed there was
+  lost when HexIDE closed, unless you had pressed Ctrl+S: nothing asked about it, and the crash backup didn't have it.
+
+- **HexIDE starts with a profile that brings a theme** (#8818). On Windows and Linux, such a profile ended HexIDE before its
+  window opened. A profile's theme needs a `name`, and a profile whose theme has none is refused with a message that names the
+  file. The signing keys in About have HexIDE's own colours under any theme that doesn't come with HexIDE.
+
+- **Saving keeps a file's permissions** (#8753). On Linux and macOS that's except for what your account's umask takes away from any new
+  file, and for an access list of the file's own. On Windows it's the rights that a file has of its own. The same goes for a recovery copy.
+
+- **HexIDE no longer closes when you go back to a code tab whose file has got shorter** (#8746). It happened if you had text
+  selected near the end, and another program, or a Replace All over the whole project, shortened the file while another tab was
+  in front. The selection is now cleared if it no longer fits the text.
+
+- **Recover Unsaved Work no longer replaces changes you haven't saved** (#8722). If you chose Decide Later, typed on, and
+  restored the backup afterwards, what you had typed was gone. A file with unsaved changes now keeps them, HexIDE names it,
+  and the backup stays listed. Save the file, and you can restore it.
+
+- **Recover Unsaved Work no longer loses edits in a project that was never saved** (#8639). A form or module you had added from
+  disk came back without its unsaved edits if you had renamed it or its file was gone, and the backup was deleted. The edits
+  now come back. If something can't be restored, HexIDE names the file and keeps the backup.
+
+- **A form with git's conflict marks in its designer part is no longer read as if they weren't there** (#8613). HexIDE opened it, or took it over
+  the form you had open, and the next save dropped the marks and one side of the merge. It now says the form can't be read and leaves the file
+  alone. The same goes for a UserControl and a property page. Marks in the code stay as they were.
+
+- **Switching git branches no longer throws away an unsaved module** (#8607). If you had an unsaved edit in a module or class, and
+  switched to a branch that doesn't have that file and back again, HexIDE read the file again without asking, and the edit was gone.
+  It now asks whether to reload the file or keep your changes. A module without unsaved edits now takes the version that came back even
+  when its window is closed.
+
+- **A program made with File > Make is asked before Windows shuts down or signs out, and on Quit on a Mac** (#8606). Its forms'
+  `QueryUnload` and `Unload` run as they do in VB6, so it can offer to save. It used to close at once, and what it hadn't saved was
+  lost.
+- **A made program keeps all it printed to a file it still has open** (#8606), when Windows shuts down and when an error it doesn't
+  handle ends it. The last lines, often the ones that say what went wrong, used to be lost.
+
+- **Undo no longer freezes HexIDE when a box selection covers a member's folded attribute lines** (#8598). Typing in the other half of a split
+  window froze it too, and a rename or a reload from disk could end it. The box now becomes a plain caret before such a change.
+
+- **Find Next after Ctrl+A no longer leaves all the code selected** (#8577). The match wasn't selected, so the next letter you typed replaced the
+  whole module. Any long selection with a match near the end did the same, and Replace changed nothing.
+
+- **HexIDE no longer closes when a copy or a changed shortcut can't be kept** (#8566). While another program holds the
+  clipboard, Copy in the Object Browser, the Protocol Inspector, the Language Servers report and the trust chain now says so in
+  the status bar, and copying or pasting in a running program's RichTextBox does nothing. When the shortcuts file can't be
+  written, Options stays open on the Keymap page with the reason, and nothing else in the dialog has been changed.
+
+- **A program made with File > Make brings its project's resource file along** (#8564). `LoadResString`, `LoadResPicture`
+  and `LoadResData` failed with error 326 in a made program once it was on another computer. If the resource file is
+  missing or can't be read, Make stops and says so, and a program made earlier stays as it was. **Make your program again** if it
+  uses a resource file.
+- **After saving a project in another folder, its resource file is still found** (#8564), without opening the project again.
+
+- **Ctrl+Z in a file you've just opened from the project no longer empties it** (#8559). In a README or any other file the project carries,
+  undoing with nothing typed took the file's own text away, and a save then wrote an empty file.
+
+- **A form file that's been cut off, or lacks an `End`, no longer opens without its code** (#8558). HexIDE opened such a form with its controls
+  and without its first procedures, or with no code at all, and saving it lost them for good. It now says the form can't be read and leaves
+  the file alone, as VB6 does. When another program writes such a file over a form, a UserControl or a property page that's open, HexIDE
+  keeps the one it has.
+
+- **Printing no longer ends a program that can't print** (#8551). Where no font can print the text, or the document can't be
+  saved, the program gets VB6's error 482, "Printer error", and its own handler runs. It used to stop, and what it hadn't saved
+  was lost. A document that can't be saved stays open, so a handler that tries again gets 482 again rather than taking it as
+  printed. A program made with File > Make can't save a printed document yet, so it always gets 482 when it has printed.
+- **Printing works where Arial isn't installed, as on most Linux machines** (#8551). The page is drawn in the font its text
+  was already measured in: Liberation Sans, or what the system gives for it.
+
+- **A form you've saved is reloaded without a question when another program changes it** (#8548), such as VB6 with the same
+  project open. If the form had been edited in the designer, HexIDE said it had unsaved changes. Choosing **Keep My Changes**
+  and saving again then wrote over the other program's work. UserControls and property pages did the same. An edit you
+  haven't saved still gets the question.
+
+- **A save HexIDE itself fails at now says so** (#8541). When HexIDE couldn't write a form, Save, Close Project and Exit all did
+  nothing you could see, and crash recovery stopped keeping copies of your other unsaved files too. A message now names the file,
+  closing asks first as it does for any unsaved file, and the other files keep their copies.
+
+- **Undoing a control's Tag leaves a form that can still be saved** (#8541). Undo threw an error, and from then on nothing
+  designed on that form could be saved or backed up, and nothing said so. An Undo now puts a property back to "not set" where
+  nothing had set it, so the form's file is the one from before the change, for every property.
+
+- **A save asks before it writes over a file that changed on disk** (#8538). If you switched the git branch or saved a form or module
+  in another editor while your program was running, Ctrl+S wrote HexIDE's version over it without a word. HexIDE now asks: Reload from
+  Disk, Keep My Changes, or Cancel. It also
+  notices a file that another editor saves by renaming the old one away, which it used to miss.
+
+- **A made program finds what it saved beside itself** (#8525). In a program made with **File > Make**, `App.Path` is now
+  the folder the program is in, as in VB6. It was a temporary folder, a new one at every start, so a file saved there was
+  never found again. Make your programs again to get this. What an older one saved may still be in your Temp folder, in
+  folders named like `tmpa1b2c3.tmp`.
+
+- **After a run, what you type goes where the caret is** (#8517). Pressing Enter higher up in the code than the caret was as the
+  run started made the caret jump back down, and the next thing typed went into another procedure.
+
+- **A property you are still typing is no longer lost** (#8501). Typing a button's caption and pressing Ctrl+S saved the form without
+  it, and closing HexIDE then didn't ask. Enter, or a click elsewhere, avoided it. Now a save, a close and an exit count what you
+  have typed so far, and so do Start and Make.
+
+- **Making a DLL or control project says where to build it: File > Make With > VB6 compiler** (#8474). The message still named
+  the menu command from before.
+
+- **A save Windows refuses now says so** (#8465). When a file was read-only, or another program had it open, or its folder
+  couldn't be written in, Save did nothing you could see, and Exit with Yes left the window open without a word. One message now
+  names the file and the reason. Your edit stays open, as it did before.
+
+- **A procedure that takes an interface can be given a variable declared as the class** (#8422): `Render sq`, with `Sub Render(s As IShape)` and
+  `sq As Square`. `s.Draw` raised error 461. When Square had a public `Draw` of its own, that one ran instead of `IShape_Draw`.
+
+- **An Enum can use a member of an earlier Enum that's built on a `Const`** (#8398), as VB6 allows: `Third = Second + 1`, where `Second` follows
+  `First = WM_USER + 1`. The program was refused with "Constant expression required".
+
+- **A watch on a local variable shows its value** (#8397). Add Watch and Quick Watch start on the procedure your caret is in, as
+  in VB6. They started on "(All Procedures)" before a run, where a local variable has no value.
+- **The Watches window's Value column is wide enough to read** (#8397). It cut off `<Expression not defined in context>`.
+
+- **A form can close while a `WithEvents` variable of its own still holds a control** (#8378), such as one made with `Controls.Add`. The program stopped
+  with "is used after Form1 has unloaded", at `Set Form1 = Nothing` or as it ended.
+
+- **A form with a menu shows whole in the designer** (#8376). The menu bar covered the form's last 20 pixels, so a button at
+  the bottom was cut in half. The form is now drawn taller by the menu bar, as in VB6.
+- **A form takes the size you drag it to** (#8376), as in VB6. It went to the grid, up to 7 pixels smaller. Controls still go to the grid.
+
+- **A class or a form that listens to a form hears its events** (#8368), as in VB6. With `Private WithEvents frm As Form` and `Set frm = Form1`,
+  `frm_Resize`, `frm_Load`, `frm_QueryUnload` and the rest never ran, and nothing said so. So a resizer written as a class moved nothing.
+
+- **Double-clicking a form in the designer opens its code** (#8356), at `Form_Load` for a new form, as in VB6. It did nothing
+  unless you double-clicked a control. If the form or control already has an event procedure, that one opens, and no other is added.
+
+- **AI Chat reads its settings each time you send** (#8344), so a key you've just put in `chat-settings.json` is used without
+  closing the panel. A message that couldn't be sent goes back in the box.
+- **A mistake in `chat-settings.json` stops AI Chat from sending, and it says where** (#8344). The same goes for a
+  setting it doesn't know, such as `baseurl` for `baseUrl`.
+
+- **AI Chat's New starts a new conversation** (#8343). It emptied the panel, but the next message still sent everything
+  said before, and the old conversation was back at the next start. A reply still arriving is now stopped first, and the
+  old conversation is kept in a file of its own, `chat-history-` with the date and time, in HexIDE's settings folder.
+- **A conversation in AI Chat belongs to the service it was held with** (#8343). When the settings come to name another
+  service, your next message starts a new conversation, as New does. A model on your own computer can go on with any
+  conversation, and a change of model doesn't start one.
+
+- **AI Chat's Apply asks before it replaces a file** (#8342). Applying a code block takes the place of everything in the
+  file, and a reply often shows just one procedure. The question names the file, and the block goes to that file even if
+  you've moved to another tab since. After a no, nothing is written and the assistant is told.
+
+- **A running list shows whole letters** (#8332). In VB6's default font, a ListBox, a DirListBox, a FileListBox and a Simple
+  Combo cut the bottoms off letters such as g, p and y.
+
+- **A Timer stops when it's turned off** (#8328). If it came due while the code that sets `Enabled = False` was running, it ticked once more,
+  so a stopwatch could show the wrong time when it was stopped.
+
+- **After a program ends, you can type straight away** (#8308). The keyboard went nowhere, or to the Properties window, so
+  what was typed after End, the Stop button or closing the form was lost. It now goes back to the code window with the caret
+  where it was, as in VB6. The Immediate window and the Project Explorer keep it if they had it.
+- **Cancel in the reset prompt gives the code window the keyboard back** (#8255), as other message boxes over the IDE now do.
+
+- **A larger module's procedures are listed.** When HexIDE took more than two seconds to read a module, its procedure
+  list held only `(Declarations)`, and Outline and Go to Definition stayed empty, until you edited the module. They now
+  fill in as soon as the module has been read.
+
+- **Typing and pasting work straight after you redo a cut or a delete** (#8301). They did nothing until you moved the
+  caret, and so did Backspace and Delete. Select All and then typing or pasting works in a module with no code yet, too.
+
+- **Cut, Copy, Paste, Undo and Redo on the toolbar work when you click them** (#8293), in the code window and the form
+  designer. The click used to take the keyboard focus away from what the button was meant to act on, so nothing happened
+  and the buttons went grey. No toolbar button takes the focus now.
+
+- **You can type straight after clearing a code window with Ctrl+A and Delete** (#8291). The caret was left in the
+  protected `Attribute` line at the top, so nothing typed went in until it was moved. Backspace and Cut did the same.
+
+- **Pressing End and then Enter no longer swaps the word just typed for another one** (#8290). With the completion list open,
+  End went to the last entry in the list, and Enter put that entry in. Home and End now close the list and move the caret,
+  as in VB6. Tab no longer replaces a word that the list doesn't know.
+
+- **In the Menu Editor, Next puts the caret in Caption** (#8287), as VB6 does, so you can type a whole menu without the
+  mouse. It stayed in Name, and the next item's caption became its name.
+
+- **A project file's tab can no longer be lost by floating it** (#8286). Closing the floated window took the tab and its
+  unsaved text away, and it couldn't be opened again. Editors now stay in the main window, as code windows already did.
+- **Signing out of Windows waits for unsaved project text and twinBASIC sources too** (#8286), as it does for forms and
+  modules.
+
+- **HexIDE asks before it closes a README or other carried file with unsaved changes** (#8285). Closing the tab, closing
+  the project or leaving HexIDE used to throw the changes away without a word. The tab now asks whether to save, and
+  the file is listed with your forms and modules when you close the project or leave. If the save fails, HexIDE says why
+  and keeps the tab open. A carried file's tab no longer offers **Float**: closing the floated window lost the tab.
+
+- **Undo works straight after you delete a control in the form designer** (#8284). So do Paste after Cut, and a second
+  Undo after the first. The control that went took the keyboard focus with it, so Ctrl+Z and Ctrl+V did nothing and the
+  toolbar's buttons were grey until you clicked the form.
+
+- **A form with a control that has no property lines runs** (#8275), as in VB6. `Begin VB.Timer Timer1` straight before its `End` was a "Syntax error"
+  for the whole form.
+
+- **On Windows, Ctrl+Break stops a loop that never calls `DoEvents`** (#8263). HexIDE freezes while such a loop runs, and
+  Ctrl+Break used to do nothing, so the only way out was to end HexIDE and lose any unsaved edits. Now it pauses inside the
+  loop, as in VB6, and HexIDE answers again. The Break button still can't be clicked during such a loop, and on a Mac or
+  Linux the loop still can't be stopped.
+
+- **`Refresh` works on a Label, a TextBox and the other controls that draw themselves** (#8259). `Label1.Refresh` used to
+  end the program, so a long calculation that shows its progress in a label couldn't run. On an Image, a Shape, a Line or
+  a transparent Label it raises the form's or PictureBox's `Paint`, as in VB6. `CallByName` takes it too.
+- **`Refresh` works on a FileListBox, a DirListBox and a DriveListBox too** (#8259). It lists what the disk has now, so a program can
+  show a file it has just written. It used to end the program.
+
+- **`True` stored in a `Byte` is 255, as in VB6** ([#8238](https://github.com/hexide-io/HexIDE/issues/8238)). `b = True`, `flags(i) = (x > 3)` and
+  `CByte(True)` raised error 6, and a `Const` declared `As Byte = True` stopped its module from loading.
+- **A number past the last date, stored in a `Date` or given to `CDate`, is error 13 when it comes from a `Variant`**
+  ([#8238](https://github.com/hexide-io/HexIDE/issues/8238)). It was error 6 for a `Currency` or a `Long`, and always for `CDate`.
+
+- **Code that unchecks or greys a CheckBox raises its Click** (#8237), as VB6 does for every change of its `Value`. Only checking an
+  unchecked one did, so what a program does in `Check1_Click` was skipped after `Check1.Value = 0`.
+
+- **Text with the currency symbol is a number** (#8231). `CCur("£12.50")`, arithmetic, a comparison or a store raised 13 for it,
+  except into a Long, and `IsNumeric` said False. The symbol is the one in the computer's regional settings.
+  Where those settings give money its own separators, as Swiss French ones do, either pair is read, and a space counts where the
+  thousands separator is a no-break space. Text is read up to its first NUL, so a part-filled fixed-length String is a number too.
+
+- **MouseDown, MouseUp and MouseMove on a DirListBox and a FileListBox give X and Y from inside the control's edge** (#8228), as VB6 does,
+  and so does a flat ListBox. They were up to 45 twips too large.
+
+- **`k.F!Command1.Caption` is the button's caption** (#8210), read or set. HexIDE skipped a `!` anywhere but after the first name, so it
+  read and changed the form's own caption. `Form1.Controls!Label1.Tag` works too (#7617).
+
+- **A Type's Variant field takes any value after it has held an array** (#8203). `rec.Data = 6` ended the program with "Can't assign to array".
+
+- **An optional argument declared `As Object`, `As Form`, `As Control` or `As Collection`, or as a class or form of the project's, is
+  Nothing when it's left out, as in VB6** (#8198). It was treated as missing, so `Set mParent = Parent` raised error 424, passing it on
+  to another procedure ended the program, and `IsMissing` said True.
+
+- **A procedure can change an element of an array inside a Variant** (#8197). After `Swap x(0), x(1)(1)`, one value was there twice.
+
+- **A twinBASIC project's linked files are safe to have open in HexIDE** (#8157). twinBASIC BETA 1064 can keep a
+  file outside the `.twinproj`, which then holds only its path. HexIDE showed that path as if it were the source,
+  and saving an edit to it broke the link in twinBASIC. 0.11.0 has this fault. A linked file now opens empty and
+  read-only, and says where it's kept. HexIDE doesn't open the file itself yet. Editing the project's other
+  sources leaves every link as it was. Synchronizing the source folder leaves linked files out, and says so.
+
+- **Going back to a twinBASIC source's tab no longer closes HexIDE** (#8151). Opening two sources from a
+  `.twinproj` and clicking back to the first closed the IDE, and unsaved work with it. An Office module's tab
+  and a project file's text did the same. 0.11.0 has this fault.
+
+- **A click just above or below the text of a combo box puts the caret down again** in a running program. It opened the list, because the part you type in was only as high as its line of text. Only the button opens the list now, as in VB6 ([#8140](https://github.com/hexide-io/HexIDE/issues/8140)).
+
+- **A ListBox scrolls by whole rows, as VB6's does** (#8139). The selected row could stop one row too low, partly hidden, with
+  `TopIndex` one less than VB6's and no Scroll event. The mouse wheel now moves 3 rows a notch, or 3 columns. A list with
+  `MultiSelect` answers its scroll bar, and raises Scroll.
+- **Letters typed into a ListBox find what they find in VB6** (#8139). Pressing one letter again and again goes from item to
+  item. In a sorted list, letters typed within two seconds of each other look for an item that starts with all of them. The
+  item found is scrolled into view, and Click comes even when it's the item already selected.
+- **A ListBox with `IntegralHeight` False can scroll to its last row** (#8139), and a click on a row cut in half shows the whole row.
+
+- **A program run with `--headless` reads a picture's real size** (#8123). Every loaded picture was one pixel by one, so an `Image` shrank
+  to nothing and `Picture.Width` was wrong. On a Linux machine without `libfontconfig1`, where no picture can be read, a program that
+  loads one now says which library is missing.
+
+- **`Len(Text1)` is the length of the text, not 40** (#8112). A control given to a function, a condition, a `Select Case`, a loop, a subscript or a
+  typed parameter now stands for its default property, as in VB6: a TextBox's `Text`, a CheckBox's `Value`, a Label's `Caption` and so on.
+  Most of these worked on the control's internal type name instead, and said nothing, so `If Len(Text1) = 0 Then` was never true.
+- **An object variable that holds `Nothing` is error 91 where a value is wanted** (#8112), and a form is 450. `Len` of `Nothing` was 0, `Trim`
+  of it an empty string, and two object variables that were both `Nothing` were equal under `=`.
+
+- **`Set box = Nothing` in a procedure given `Text1` no longer takes `Text1` off the form** (#8106). Nor does setting `box` to another
+  control, or anything else a procedure does to its own parameter. `Me` stays as it is too.
+- **An object put in a parameter goes when the call ends** (#8106), as in VB6, whatever the caller gave. When that was a control or a number, its
+  `Class_Terminate` never ran.
+- **`P (c)` gives P the value of c's default member** (#8106), and raises 438 when its class has none, as in VB6. HexIDE gave it `c`. What
+  a Variant holds is still given as it is, as in `For Each v In shapes: Draw (v)`.
+- **A procedure whose parameter is declared as an interface can be given a function's result** (#8106). The program stopped at the first member it used.
+- **`ReDim` lets go of what the variable held** (#8106): an object in a Variant, or the objects in an array. Their `Class_Terminate` never ran.
+
+- **A sorted ListView orders newly added items before a program reads one by index or key** (#8101).
+  A program can change `SortOrder` or `SortKey` while `Sorted` is True. The change sorts the list
+  immediately once it has painted since the last add.
+
+- **HScrollBar and VScrollBar raise `Scroll` as their thumbs move** (#8082). Programs can read the new
+  `Value` during the drag, and `Change` runs once on release if the value differs from the start.
+
+- **A number, date or True can go in an MSFlexGrid's cell** ([#8079](https://github.com/hexide-io/HexIDE/issues/8079)).
+  `Grid1.TextMatrix(1, 1) = 5` ended the program, since only text got through. A cell now holds any value as `CStr` writes
+  it, as in VB6, and a row or column can be given as `"1"` or `1.5`.
+
+- **A program can set and call another form's controls with `!`** (#8075). `f!Command1.Caption = "x"` raised 424.
+
+- **ListView columns accept widths such as 1500 twips.** `ColumnHeaders.Add` and `Width` assignment use the
+  measured VB6 rounding, and `Left` sums the resulting widths. [#8071](https://github.com/hexide-io/HexIDE/issues/8071)
+- **`For Each` walks ListView items, column headers and subitems, and TreeView nodes in Index order.** Adding or
+  removing an item in the loop raises error 35606 at `Next`, as in VB6, and `Clear` ends the loop. [#8071](https://github.com/hexide-io/HexIDE/issues/8071)
+
+- **A flat TextBox's `MouseDown`, `MouseUp` and `MouseMove` give the right X and Y** (#8067). Both were 30 twips too small.
+
+- **A startup form that hides itself in its Load stays hidden** (#8066), as in VB6: `Me.Hide` or `Visible = False` there, or in
+  Initialize. Such a program starts in the background, or behind its splash form. The form came up anyway before.
+- **A Timer ticks on a form that's loaded but not shown** (#8066). It waited for the form's first `Show`.
+- **`Me.Show` in a form's own Load no longer runs its Activate and GotFocus there** (#8066). They come once Load has ended, or at a
+  `DoEvents`, as in VB6.
+- **A Timer stops with its form** (#8066): after `Unload` and a new `Load`, `Controls.Remove`, or `End`. It could tick on.
+
+- **Escape and Enter work in a running form's open menu when the form has a Cancel or a default button** (#8065). Escape pressed Cancel, which on
+  most dialogs closes the form, and Enter pressed OK. The menu stayed open. After a menu was opened by mouse, a second Escape
+  pressed Cancel too.
+
+- **Fixed stray underscores in the Font and Size labels in Options → Editor → Formatting** (#8060). In English, Alt+F and Alt+S now focus the corresponding fields.
+
+- **Tab passes a ListBox or an editable ComboBox whose `TabStop` is False** (#8058), whether that was saved in the form or set
+  in code. Tab went to the items or the edit box all the same.
+- **Tab and Shift+Tab leave a combo you can type in, and a ListBox, with one press** (#8026). Tab stayed in a Simple Combo that
+  showed its items, and Shift+Tab stayed in either kind of editable combo. Shift+Tab into a
+  list with nothing selected works with the arrow keys too.
+
+- **In Debug builds' automation server, `press_key` and `type_text`'s keyboard mode type no text for a key the window handled**
+  (#8048), as a person's key press doesn't. A menu that took a letter also had it typed into the text box behind it.
+
+- **`GoTo` reaches a label inside a loop from the same loop** (#8047). `If skip Then GoTo NextOne`, with `NextOne:` on a statement further down
+  the loop, stopped the program with "Label not defined". It works now in every kind of loop, and in an `If`, a `Case` or a `With`, and so
+  does a jump out of an inner loop to a label in the one round it.
+- **`Resume NextOne` goes back into the loop that raised the error** (#8047), and carries on from the label.
+- **A jump into a block from outside it says so** (#8047). HexIDE doesn't support that yet (#8062), and it said "Label not defined" about a label you could see.
+
+- **A procedure given a Type's array, such as `Sort rec.Items`, now changes that array** (#8045). It worked on a
+  copy, so what it stored, or a `ReDim` or `Erase` it did, was lost with no error.
+
+- **A letter pressed in a running form's open menu chooses the menu's item** (#8037). With the menu opened by mouse, it could click a button on
+  the form that had the same letter.
+- **Opening a menu no longer raises `LostFocus` and `GotFocus`** (#8037). In VB6 a menu never takes the focus.
+
+- **Running programs can read and set `ToolTipText` on ProgressBar, Slider, ListView, TreeView, TabStrip, Toolbar and placed
+  UserControls** (#8034). ListView, TreeView and placed UserControls now show quoted tips saved in the form. A Slider
+  keeps the program's hover tip separate from its drag tip, and Toolbar buttons still show their own tips.
+
+- **Tab into a text box no longer selects its text** (#8025). The next letter typed used to replace everything in the box. It now goes in at the
+  caret, as in VB6.
+- **A text box keeps its selection when the focus leaves** (#8027), so a Copy button that reads `Text1.SelText` gets the text. The selection
+  isn't drawn meanwhile unless `HideSelection` is False.
+- **Clicking a Toolbar's button leaves the focus where it was** (#8030), so `ActiveControl` in `ButtonClick` is the box being worked in. A click on an UpDown does too.
+- **A first click into a combo box's edit box selects all its text** (#8032), as Tab already did.
+
+- **A module's own Private Types and Enums are used everywhere in it** (#8021, #7981). A Type's field, a Function's result and
+  `MyEnum.Member` took another module's declaration of the same name, whichever was loaded last, with its wrong types and values.
+- **A Type's field or a Function's result can name another module's Type, or a library's Enum** (#8021), as in
+  `As Module2.Point` and `As VbMsgBoxResult`.
+
+- **`Randomize` with a String uses the number in it** (#8020), as in VB6. `Randomize Text1.Text` gave the same sequence
+  whatever was typed.
+
+- **A control you cut and paste keeps its name, so its code still runs** ([#8013](https://github.com/hexide-io/HexIDE/issues/8013)).
+  `cmdOK` came back as `Command1`, which left `cmdOK_Click` with nothing to run it, and a Frame's buttons could come back with
+  each other's names. A control pasted into another form keeps its name there too, unless it's taken. An element of a control
+  array keeps its Index, or takes the lowest free one.
+
+- **A project whose file doesn't say where to start runs from its `Sub Main`, as it does in VB6**
+  ([#8012](https://github.com/hexide-io/HexIDE/issues/8012)). That's a project with a module, no form and no `Startup=` line,
+  or one whose `Startup=` names a form it no longer has. HexIDE refused to run either. A save leaves the line as it was.
+
+- **Undoing a control drawn or pasted in a Frame, a PictureBox or an SSTab takes it out of the saved form too**
+  ([#8009](https://github.com/hexide-io/HexIDE/issues/8009)). It left the canvas but was still saved, and drawing another gave
+  the form two controls of one name.
+
+- **`FileCopy` gives the copy the source file's date** (#8005), over a file that's there already and from a read-only source too. It
+  gave the time of the copying.
+- **`Kill`, `MkDir`, `RmDir`, `ChDir`, `ChDrive`, `SetAttr`, `FileCopy`, `Name` and `FileDateTime` raise 94 for a Null path** (#8005), and
+  `Kill` 13 for an Empty one, as in VB6. With a folder's path that ends in a backslash, `FileCopy` raises 76, `FileLen` and
+  `FileDateTime` raise 53, and `Name` can give a folder its new name.
+
+- **`Format` follows VB6 on masks with text in them** (#8001). `Format(5551234567#, "(000) 000-0000")` is
+  `(555) 123-4567`, `Format(5, "0 metres")` is `5 metres` and `Format(Now, "hh:nn:00")` is the time. They printed
+  `(5551234567`, `5 me+0` and `hh:nn:46379`.
+- **`Format` of Null or Empty is an empty string** (#8001), and text that isn't a number comes back as it is:
+  `Format("n/a", "Currency")` is `n/a`. Both raised error 13.
+- **`Format` handles empty sections, and numbers that round to zero, as VB6 does** (#8001). `Format(-5, "$#,##0;;zero")` is
+  `-$5`, where it printed nothing, and `Format(-0.001, "0.00")` is `0.00`, not `-0.00`.
+- **`Format`, `FormatNumber`, `FormatCurrency` and `FormatPercent` write numbers of any size** (#8001). A large one could
+  stop the program, and a scientific mask was ignored past about 7.9E+28.
+
+- **`Array` starts at 1 in a module with `Option Base 1`** (#7999), as in VB6. It started at 0, so `a(1)` was the second
+  element. `VBA.Array`, `Split` and `Filter` still start at 0, as VB6's do.
+
+- **Parameters and results declared as in-box enums or OLE Automation scalar types now use the
+  declared type** (#7994). An omitted optional argument gets that type's default. Return assignments
+  and ByVal arguments convert to it. Variables typed by `DefObj` now read object members late-bound,
+  including variables created on first use.
+
+- **An Error value given where a library function takes a number is error 13** (#7992), as in VB6. `UBound(b, CVErr(1))`
+  gave the array's bound, and `RGB`, `QBColor`, `Partition`, `StrComp`, `InStr`, `Filter`, `Error`, `FormatNumber` and
+  `FormatDateTime` used the Error value's number too.
+
+- **A colon at the end of a block's last line no longer makes a program slow to start** (#7988). One `x = 1:` before
+  an `End Sub`, `End If`, `Next` or the like made HexIDE read the whole module twice. A module of 3,600 lines took
+  7 seconds to load, and now takes under one.
+
+- **Date literals are read as VB6 reads them** (#7986). `#2 Jan#` was 1 January 2002, and is 2 January of this year. `#10.30#` was a
+  day in October, and is 10:30. `#10:30 P#` and `#2 Sept 2003#` were refused, and work. A weekday, as in `#Tue, Jan 2, 2001#`, was
+  accepted, and is a syntax error as in VB6.
+
+- **A plain decimal String stored in a Currency keeps all four decimal places** (#7985). It rounds ties to even like `CCur`
+  and accepts both ends of the Currency range. A hexadecimal or octal String stored in an Integer uses
+  the Integer width, so `"&HFFFF"` and `"&O177777"` store -1.
+
+- **A program can read a file into an array or a Type** (#7977). `Line Input #1, lines(i)` and `Input #1, rec.Name` stopped it before.
+
+- **`\` and `Mod` raise error 6 for a value too big for a Long** (#7972). `9000000000 Mod 7` gave 5 and `1E30 Mod 3`
+  gave 1, where VB6 raises Overflow. The smallest Long or Integer `Mod -1` is 6 too, unless it's in a Variant, and the
+  smallest Integer in a Variant `\ -1` is now a Long 32768.
+- **A minus sign before a Decimal keeps it a Decimal, with every digit** (#7972). `-CDec("79228162514264337593543950335")`
+  became a Double and lost its last 14 digits.
+
+- **In `Kill` and `Dir`, `?` no longer matches a dot** (#7971). `Kill "???.txt"` deleted `a.b.txt`, and `Kill "????????"` deleted
+  `log1.txt`, which VB6 keeps. On Linux, `Kill "readme"` no longer deletes `README` as well when both are there.
+
+- **A menu item's `Enabled` is its own, whatever the menu above it is** ([#7970](https://github.com/hexide-io/HexIDE/issues/7970)). It read False under a disabled menu,
+  and a menu's or a Timer's read False on a disabled form. Setting `Checked` to False on a menu with sub-items no longer raises
+  an error, and setting it to True on a menu on the bar does, as in VB6.
+
+- **A call that comes after a colon is no longer skipped** (#7969). In `Case vbKeyF1: ShowHelp: KeyCode = 0`,
+  HexIDE took `ShowHelp:` for a line label and never called it, with no message. The same went for the first call
+  after `Else:`, `Do:`, `While …:`, `With …:` or `For …:`, and for one that ended its line with a colon. It's now a
+  label only at the start of a line, as in VB6.
+- **`Else:` on a single line is no longer read as part of the statement before it** (#7969). `If x Then Bar Else: Foo`
+  gave `Else` to `Bar` as an argument, ran `Foo` when x was True, and ran nothing when it was False. `Else` is no longer
+  taken for a value or an argument anywhere, as in VB6.
+
+- **A negative `Width` or `Height` is error 380** ([#7967](https://github.com/hexide-io/HexIDE/issues/7967)). A TextBox, PictureBox,
+  Frame, ListBox and most other controls took it as their smallest size and said nothing. Now the size stays as it was and
+  the program sees "Invalid property value", as in VB6. A CommandButton, a Label and a form already did this.
+- **`Form_Resize` runs once when a program makes a form smaller than Windows allows**
+  ([#7967](https://github.com/hexide-io/HexIDE/issues/7967)). It ran twice, first with a `ScaleWidth` of 0. The form now takes its
+  smallest size first, as in VB6.
+
+- **`Kill` with a folder and no file name no longer deletes the folder's files** (#7956). `Kill App.Path & "\" & sName` with an
+  empty `sName` deleted every normal file in the program's folder, with no error. Under F5 that's the project's folder. It now
+  raises 53, "File not found", as VB6 does, and touches nothing.
+
+- **`Load Text1(1)` puts the new control last in the tab order** ([#7954](https://github.com/hexide-io/HexIDE/issues/7954)). It took the first element's `TabIndex`, so the
+  Tab key visited the controls in the wrong order. A loaded TextBox also keeps the first one's `MaxLength` and `Locked`.
+
+- **A click raises `MouseDown` before `LostFocus` and `GotFocus`** (#7948), as in VB6. They came the other way round. `ActiveControl` is
+  already the new control in the old one's `LostFocus`.
+- **A `GotFocus` handler that selects a text box's whole text keeps it selected through a click** (#7948). The click used to clear it.
+
+- **A control's `Validate` event runs** (#7947). It's raised before a person leaves the control by a click, Tab, an arrow or an
+  access key. Setting `Cancel` keeps the focus there, and what they clicked does nothing: a button, a Toolbar's button, a tab or a list.
+  `CausesValidation` works in the form file, and in code on the standard controls, so a Cancel button with it off skips the check.
+  `ValidateControls` works too, and raises error 380 when a check cancels. Closing a form never asks.
+- **Alt and a button's letter moves the focus to the button** (#7947), and to a CheckBox or an OptionButton the same way.
+- **Tab no longer goes into a running form's menu bar** (#7947).
+
+- **`Select Case` uses the right types for `Collection.Count`, expression results and numeric Variants** (#7946).
+  It could take the wrong branch for division against text, `Chr` concatenation, or Currency and Single values
+  compared with Double. Multiplying `Collection.Count` or a typed comparison result now raises Overflow where VB6 does.
+
+- **Saving a form no longer moves an OLE container ahead of its Labels** ([#7943](https://github.com/hexide-io/HexIDE/issues/7943)).
+  VB6 keeps an OLE container with the Labels, Images, Shapes and Lines, under every control that has a window. HexIDE
+  counted it as having one, so a save put it first in the file, and the designer and a running form drew it on top.
+
+- **Typing £, € or an accented character raises KeyPress in a running program** (#7939), with the code VB6 gives it. A handler
+  can refuse the character with 0 or change it. Before, such a character went in without KeyPress. Not on a machine with a
+  double-byte code page, such as Japanese, where it's as it was.
+- **A TextBox inside a UserControl does what its KeyPress says** (#7939). A character set to 0 or changed there was typed as it
+  came. The form's `KeyPreview` now also sees a control of the form's placed in a UserControl.
+
+- **Opening and saving an SSTab form preserves its saved tab pictures and `.frx` offsets** (#7937).
+  The designer adds an empty picture for a tab only once you show another tab, or draw the SSTab.
+
+- **A form with a great many toolbars or deeply nested property blocks no longer takes minutes to open, nor a `.vbp` with a
+  long `ExeName32` line to make** ([#7932](https://github.com/hexide-io/HexIDE/issues/7932),
+  [#7933](https://github.com/hexide-io/HexIDE/issues/7933), [#7934](https://github.com/hexide-io/HexIDE/issues/7934)).
+  An ordinary project was never slow, and each is read as it was.
+
+- **`ComboBox.Clear` also empties the displayed text** (#7931). It clears the list and selection without raising `Change` or `Click`, as measured in VB6.
+
+- **`Picture1.Picture = LoadPicture(...)`, without `Set`, loads the picture** (#7928). It stopped the program. An Image's works through
+  its form and through a variable too, and so does `DragIcon` for both.
+
+- **Functions and property getters declared as an Enum return a `Long`** (#7927).
+  Assignments to the return name use `Long` conversion, so `2.6` becomes `3` and the procedure
+  can catch a conversion error in its own error handler.
+
+- **A project's own function or property getter wins when a library constant has the same name** (#7925).
+  A bare `vbRed` calls an in-scope `Function vbRed()` and a class can read its own `Property Get Color`
+  by its bare name.
+
+- **A procedure can change a variable you pass it with its module's name** (#7920). `Bump Module2.G` passed a copy, so whatever
+  `Bump` did to its ByRef parameter was lost with no error, where `Bump G` worked. The same goes for a String, an array or its
+  element, an object variable, a Type and a Type's field.
+- **A Type's field passed ByRef stays that field when the whole record is replaced** (#7920). With `Fix R.X`, where `Fix` does
+  `R = Other`, the parameter went on naming the old record, and what was stored through it was lost.
+- **`Bump R.X&` changes the field** (#7920), as `Bump R.X` does. The type character made it a copy.
+- **`Get #1, , o` and `Put #1, , o` are VB6's compile error for a variable declared `As Object`** (#7920), as they were for one
+  declared as a class. `Get` could leave a number in an object variable.
+- **`Module1.G` no longer reads another module's `G`** (#7920) when Module1 has none, and `Project1.G` no longer reads the
+  procedure's own `G` when two modules export one. Both are VB6's compile error.
+
+- **Very large Currency literals report "Syntax error"** (#7914). The interpreter now gives the same
+  diagnostic for `1E+30@` as it does for smaller values outside Currency's range.
+
+- **`ReDim` and `Erase` of a variable that isn't an array are refused, as in VB6** (#7913). `ReDim n(3)` with
+  `Dim n As Long` ran and set `n` to 0. It's now "Expected array", and nothing is changed. Through an untyped
+  parameter it's error 13, and the caller's variable keeps its value. `Erase` of a Variant that holds no array is
+  error 13 too, which a program can trap.
+
+- **Comparing a Date with a number no longer stops the program** (#7912). `If d = 0 Then`, the usual test for a Date that was
+  never set, raised error 13, and so did a Date beside a Boolean or Empty. A Date now compares by its serial, as in VB6. `Null < 5`
+  and the other ordering comparisons with Null give Null, as `=` already did, where they raised 13 too. A Date's negative and its
+  `Abs` stay a Date, and a Date read as a Currency or a Decimal keeps its value, where `CCur(d)` and `c = d` gave 0.
+
+- **Moving an undersized control at run time applies its measured minimum size** ([#7911](https://github.com/hexide-io/HexIDE/issues/7911)).
+  This covers TextBox, CommandButton, CheckBox, HScrollBar and the default ComboBox, even when assigning
+  Left or Top to its current value. A TextBox saved at 81 twips wide on a Pixel form reads 5.4 pixels
+  on load and 10 pixels after it moves.
+
+- **Using a member a class doesn't have, through an `Object` or a Variant, raises VB6's error 438** (#7910). Reading one was a
+  compile error that ended the program, even under `On Error Resume Next`. Setting or calling one raised 461.
+- **A class's Private variables and Friend properties can't be reached through an `Object` or a Variant** (#7910). They raise 438 too,
+  and used to be read and set in silence.
+- **Storing to a class's property that has no `Let` uses what its `Get` returns** (#7910), as VB6 does: the returned object's default
+  member takes the value. A Function works the same way. It raised 461 and stored nothing.
+- **`Call .Method` inside a `With` finds the object** (#7910). It raised 91.
+- **`c.Name` no longer reaches another module's variable called `Name`** (#7910) when the class has none. It's VB6's compile error, as
+  setting or calling a member that isn't there now is.
+
+- **A Label's and a Frame's access key works on a running form** (#7908). Alt+N on `&Name:` moves the focus to the next control the
+  Tab key would stop at, as in VB6, and clicks it if that's a CommandButton or a CheckBox. It did nothing before.
+- **A control answers to every letter its caption marks** (#7908): Alt+O and Alt+W on `&One &Wide`, and Alt+K on `Hex_&Kit`. A letter
+  that two controls share goes from one to the next and clicks neither, as in VB6.
+- **A CommandButton's or CheckBox's own access key gives it the focus after its Click** (#7908), as in VB6.
+
+- **"Not modified" no longer counts as a revocation check that worked when HexIDE had asked for the whole list** (#7905). A
+  broken proxy can answer that way. Options now says the check failed, and the list in use stays.
+
+- **An add-in that couldn't be checked at start is listed in Options with the reason** (#7904). It used to go missing, with only
+  a line in the log. One locked file could do that to every add-in from another publisher until HexIDE was restarted. Now it
+  affects only the add-ins checked while the file is locked.
+
+- **An add-in's mistake no longer ends HexIDE** (#7890). An exception in an add-in's menu item, command or event handler
+  closed HexIDE, with any unsaved work. Now HexIDE catches it and carries on, and the add-in's page in Options says what
+  failed. The same goes for an add-in's project templates, and for its tool windows when HexIDE asks them for their width.
+
+- **A `For` loop can count in an array's element or a field of one** (#7884): `For k(1) = 1 To 3` and `For a(1).N = 1 To 3`, closed by
+  `Next`, `Next k(1)` or a list such as `Next k(1), i`. The form or module with such a loop didn't load, and the editor marked it
+  as an error. Each `Next` steps the element its index names at the time, as in VB6.
+
+- **Ordinary AutoRedraw forms keep drawing beyond the client area** (#7862). `Point` reads the kept pixels, and resizing
+  reveals them. PictureBoxes keep their largest client area and discard drawing beyond it. Assigning
+  `BackColor` wipes the drawing, as VB6 does: on a PictureBox always, and on a form when the colour changes.
+- **A PictureBox's `Picture` stays when `Cls` clears the drawing over it** (#7862). The background colour used to
+  cover it.
+
+- **`Set Form1.Picture1.Picture = LoadPicture(...)` sets the picture** (#7858). `Set` of a control's `Picture`, `Font` or
+  `DragIcon` through its form, `Me` or `Form1.Controls(...)` raised error 91 and changed nothing. Only the control's own name
+  worked.
+- **`LoadPicture("")` clears a picture** (#7942), and so do `LoadPicture(vbNullString)` and `LoadPicture` of an empty Variant. They
+  stopped the program.
+
+- **The Properties window keeps its selected property** (#7855). It stays selected when another control is
+  selected, and while the list is filtered. The first click in the window, coming from the designer, is no longer lost.
+
+- **A language server's command is announced once, not again on later starts**
+  ([#7851](https://github.com/hexide-io/HexIDE/issues/7851)). HexIDE remembers the commands it has announced
+  in `lsp-servers-seen.json`, but the startup load, the Language Servers window and the add-ins' servers each wrote back only
+  what they knew, so whichever saved last dropped the others' records.
+
+- **The Properties window shows which property is selected** (#7844). The selected property's name is drawn in
+  the highlight colours, as VB6 does. A read-only value stays grey.
+
+- **`Select Case` compares the result of `Round`, `RTrim`, `StrConv`, `MidB`, `DateDiff` and five more functions as VB6
+  does** (#7843). `Select Case RTrim("10")` with `Case Is > 9` took the Else.
+- **`Load Form2.Cmd(1)` and `Unload Form2.Cmd(1)` use Form2's control array** (#7852). In a form with a `Cmd` array of its
+  own, they loaded into that form or unloaded from it. In a standard module they stopped the program.
+- **An Open or Save dialog moves the program's current folder to the file's, as VB6's does** (#7870). `Open
+  CommonDialog1.FileTitle For Output` wrote the file in the project's folder, whatever folder was picked.
+- **`Next` adds the step to what the loop's body left in the counter, whatever the counter's type** (#7845). A Double, Single,
+  Currency or Date counter ignored a change the body made, so the loop ran the wrong number of times.
+- **`WeekdayName` starts the week where the regional setting does, as VB6 does** (#7846). `WeekdayName(1)` was Sunday
+  everywhere. `vbUseSystemDayOfWeek` is no longer read as Sunday either. `TimeSerial` and `DateSerial` raise Overflow for a
+  part past an Integer.
+- **`DatePart("ww")` and `Format(…, "ww")` use `FirstDayOfWeek` and `FirstWeekOfYear`** (#7877). They counted from Sunday
+  and 1 January whatever the program asked for, so an ISO week number was wrong on Sundays, and in some years on every day.
+- **`Space`, `String` and `Mid` raise error 5 for a negative count or length** (#7874). They gave an empty String. So does
+  the `Mid` statement for a negative length, and `Abs` of the smallest Integer or Long raises Overflow.
+
+- **A program can move and resize an MDI child form** ([#7839](https://github.com/hexide-io/HexIDE/issues/7839)). `Left`, `Top`, `Width`, `Height` and `Move` work from the MDI form's corner, and a new size raises Resize during the statement, on a hidden child too.
+- **An MDI child with a fixed border, or none, opens at the size it was saved with,** and with its own frame ([#8146](https://github.com/hexide-io/HexIDE/issues/8146)). It was given a sizable form's.
+
+- **`Shell` with a command that starts with a Tab raises 5, as VB6 does** (#7829). It used to skip the Tab and run the
+  program. A command now ends at a NUL. A form given as the command raises 450, and an empty name in quotes, a program that needs
+  elevation and a command line past Windows' limit raise 5, where each stopped the program as not implemented.
+
+- **Storing an Error value, such as `CVErr(5)`, where it doesn't fit is error 13, which `On Error` can handle**
+  ([#7827](https://github.com/hexide-io/HexIDE/issues/7827)). It stopped the program for a typed variable, array element, field,
+  parameter or function result, for a control's or a form's property, and for `CVDate`. As in VB6, what was there before is kept.
+- **A control's `Move` moves nothing when one of its arguments is wrong** ([#7827](https://github.com/hexide-io/HexIDE/issues/7827)).
+  `Text1.Move 200, "abc"` moved the control to 200 before it raised error 13. `Null` for `Top`,
+  `Width` or `Height` is now error 13 there, instead of 94.
+
+- **An add-in you turn off stops hearing about your projects, files and runs at once** (#7803), as does one whose consent you
+  withdraw. It used to go on hearing until HexIDE restarted.
+
+- **An add-in's project opens when no VB6 support is loaded** ([#7798](https://github.com/hexide-io/HexIDE/issues/7798)). Its modules
+  open as plain text, and can be edited, saved, reloaded and recovered.
+
+- **An add-in's project keeps each file's own text** ([#7797](https://github.com/hexide-io/HexIDE/issues/7797)). HexIDE read every
+  module an add-in listed as a VB6 file, so saving one in another language wrote a VB6 line into it, and an accented letter typed
+  into a UTF-8 file was saved in the Windows code page. A module is now a VB6 file only where its text begins as one does, or its
+  add-in says so. Any other is plain text: UTF-8 where it's valid UTF-8, and otherwise saved as it was read. A UTF-16 file opens
+  read-only, with a reason.
+
+- **A form whose `ScaleMode` VB6 refuses, such as `99`, now says so as it opens, and a save asks for a new file**
+  ([#7791](https://github.com/hexide-io/HexIDE/issues/7791)). VB6 logs an error too, and won't build it. HexIDE opened it without
+  a word and saved over the original.
+
+- **A control in a UserControl no longer draws past the UserControl's edge** (#7790), whether it was saved there or
+  moved there with `Set .Container`. It was drawn over whatever was beside it. VB6 clips it at the edge.
+
+- **Escape closes the IDE's own message boxes** (#7776). It answers as the close box does: Cancel where there is one, or OK
+  on a box with nothing else. A Yes/No box still waits for an answer. Before, only a program's own boxes did this.
+
+- **A control in a Frame loads a fractional position or size as whole twips**, as VB6 does
+  ([#7771](https://github.com/hexide-io/HexIDE/issues/7771)).
+- **A ListBox in a Frame or a PictureBox fits whole rows when it loads, and so does one saved 2 to 7 pixels high**
+  ([#7772](https://github.com/hexide-io/HexIDE/issues/7772)). VB6 fits both. HexIDE kept the file's height.
+- **A form whose file gives its ScaleMode twice, or one VB6 doesn't have, loads its controls' fractional positions as VB6's
+  IDE does** ([#7773](https://github.com/hexide-io/HexIDE/issues/7773)).
+
+- **Saving a form measured in characters, inches, millimetres or centimetres no longer changes its ScaleHeight and ScaleWidth
+  when nobody resized it** ([#7769](https://github.com/hexide-io/HexIDE/issues/7769)). After a resize they are written with
+  three decimals, as VB6 writes them.
+
+- **Options → Add-Ins no longer calls a refused add-in's publisher "Unsigned (developer build)"** (#7757). It now says "Not
+  verified", since such an add-in can be signed, only not under a root HexIDE trusts.
+- **The consent prompt's warning is true of every unverified add-in** (#7787). It said an add-in was not signed even when
+  the line above named the root it was signed under. It now says HexIDE can't verify who made the add-in.
+
+- **Queued focus events from an unloaded form no longer reach it after a reload** (#7748). Both
+  ordinary forms and MDI children discard the old window's posted LostFocus and Deactivate, so
+  those handlers can no longer change a freshly loaded form's caption. The reloaded form's own events run.
+
+- **Restoring unsaved work in a project that was moved after a crash warns when its files have changed on disk since**
+  ([#7739](https://github.com/hexide-io/HexIDE/issues/7739)). HexIDE looked for them in the old folder, so it never warned.
+  It also warns about a form's binary file when the add-in that reads the project was off as the backup was taken.
+
+- **Automation is told when a Make waits on the question about code from outside this computer** (#7715).
+  `invoke_menu_item` used to give no reply until the caller gave up. It now says a security prompt is open and names the
+  files, as `run_project` does. It does the same for the question about a program folder on another computer. A Make
+  refused because another such question was already open no longer says that the developer declined it.
+
+- **A checkbox or two-column ListBox, or one in another supported font, fits whole rows when its saved Height is fractional**,
+  as VB6 does ([#7707](https://github.com/hexide-io/HexIDE/issues/7707)). So does one on a form whose scale isn't twips. Only
+  a plain list in the default font on a twips form did.
+- **A fractional position or size on a form or PictureBox measured in points, characters, inches, millimetres or centimetres
+  loads as whole twips**, dropping the fraction as VB6 does ([#7707](https://github.com/hexide-io/HexIDE/issues/7707)).
+
+- **F5's runner notices fit at 800 DIPs, including beside the automation indicator** (#7706). The status bar
+  shows the unavailable profile runner first, then names the default launch and points to Run > F5 Runs.
+  Each notice gets 10 seconds. A newer status message, a different startup project, a stored F5 choice
+  or the launch's withdrawal can cancel the pending default notice.
+
+- **`run_project` lists a project's runners once when F5 would ask which to use** (#7705). For a project no run engine
+  runs, the refusal listed them twice, in two different orders, and said twice to pass one as `runner`.
+
+- **F5 can start an add-in's project when the IDE's run engine declines it** (#7702). The usual default is the
+  owning add-in's first debug launch that claims the project, and Run > F5 Runs checks that launch.
+
+- **UserControls read the measured Ambient values in an MDIForm's Toolbar and inside a ControlContainer on a form** (#7699).
+  Toolbar-hosted UserControls also read UIDead. A direct read of Ambient.Palette.hPal raises the VB6 automation
+  error, and VarType and IsNumeric read the zero handle of a Picture made with an empty LoadPicture().
+
+- **`Date` and `Time` assignments read control defaults and report VB6's errors** (#7696).
+  A whole user-defined Type raises a compile error. A default member that needs an argument
+  raises error 449 before it runs. A callable default Sub runs once, then the assignment
+  raises error 13.
+
+- **Animation, Toolbar and MonthView now read `Enabled` as False under a disabled container** (#7691).
+  A MonthView also honours Boolean `Enabled` assignments. Once its containers are enabled, the control
+  reads back its own setting.
+
+- **`run_project` reports an add-in launch that ends during startup as ended** (#7683).
+  When the adapter refuses to launch, the reply includes its error message.
+
+- **Cancel at the reset prompt restores the code when a completion snippet was being filled in** (#7678). The snippet's
+  linked fields used to rewrite what had just been restored. In either pane of a split code window, Cancel now ends the
+  snippet first. After OK, the snippet can still be filled in.
+
+- **A form's own variable or property that holds a control reads late-bound through `As Form`** (#7677), as the
+  form's named controls do. With `Public AliasLabel As Label` in `Form1` and `Dim fm As Form`, `fm.AliasLabel.Tag`
+  is a Variant. Through `As Form1` it stays early-bound.
+- **`Form1.Controls!Label1.Tag` reads the control's `Tag`** (#7617, #7677) instead of raising error 438.
+
+- **A saved form can recover its default size from an undersized client dimension** (#7675). A sizable, titled
+  twips form with no menu or outer geometry uses the whole default client rectangle for `ClientWidth` of 1 twip
+  or less or `ClientHeight` of 0 twips or less. A negative client dimension outside that case reports a load error
+  that names the form, property and saved value.
+
+- **Crash recovery warns when a designer's companion file changed on disk** (#7668). The warning names
+  the form, UserControl, or property page even when its designer text stayed the same.
+
+- **No completion list or snippet choice list is left open over the code after VB6's reset prompt** (#7654). Typing
+  while a program runs closes them when the prompt opens, in either half of a split code window, and a completion that
+  was still being fetched is dropped.
+
+- **Running programs use Windows decimal and grouping separators on Windows** (#7648). Under ar-SA,
+  `CStr(1.5)` writes `1.5` and `CDbl("1.5")` reads it back as 1.5, matching VB6.
+
+- **A form whose saved `StartUpPosition` isn't a whole number, such as `99.0`, refuses to run** (#7645).
+  It was reported at load, and then ran as if the line were missing. VB6 doesn't load such a form.
+
+- **Form files read and save numeric properties across locales** ([#7644](https://github.com/hexide-io/HexIDE/issues/7644)).
+  Loading keeps saved integers such as `MultiLine = -1` typed. Only a Font block's `Size` and a Line's
+  `X1`, `X2`, `Y1` and `Y2` accept the program locale's decimal separator as well as a period.
+  An unreadable font size or an undefined startup position produces a load diagnostic and keeps its source text.
+  Saves write modelled numbers with a period and an ASCII minus sign, and write font sizes in fixed-point form.
+
+- **Windowless UserControl array elements keep `Extender.ZOrder 0` from their creation Resize** (#7641).
+  The element starts at the back of its plane and can move to the front of that plane during `Load`.
+
+- **Toolchains with the same caption now have distinct menu entries** (#7638). Make With, Make Uses, Start Once With and
+  F5 Runs add each one's id, or its add-in's name when they come from different add-ins. Automation reaches each by the
+  header it shows, slashes included.
+
+- **`TypeName` and `VarType` of an array of controls or forms are `Object()` and 8201, as in VB6** (#7633).
+  They were `Variant()` and 8204.
+
+- **A `Type` can hold a control or one of the project's forms in a field of that class** (#7624, #3924). Fields such as
+  `lb As Label` or `f As Form1` used to stop the program as not implemented. They now take `Set` and read
+  early-bound, however the object arrived. An object of another class raises error 13, and only `OLE` fields still refuse.
+- **`Set` works into a `Type`'s array field declared with `VB.`** (#7624), such as `c(0) As VB.Control` or
+  `l(0) As VB.Label`. It used to raise error 13.
+- **`CallByName` with call type 3 returns a Variant, as it does with `VbGet`** (#7624, #7677). This covers a
+  ComboBox's `List` and a class's public field, and a Label's `Tag` can now be read with 3 as well.
+
+- **Forms saved with an out-of-range `StartUpPosition` now report which form and value stopped the run** (#7622).
+  Retrying F5 leaves no stray window. Desktop and single-view forms also close if window setup fails after allocation.
+
+- **`run_project` respects F5's make-and-start choice** (#7614). When the chosen toolchain is installed, the
+  tool leaves the project idle and points to its Start Once With menu item and the available debug runners.
+  When the toolchain is unavailable, the tool reports the choice by name and falls back to the IDE's engine
+  where available.
+
+- **The Debug-build automation server shows configured language servers before they connect** (#7608).
+  `get_lsp_capture_state` lists each server's state and any last-step detail, and `list_lsp_messages` explains
+  when a server is configured but has no connection. The automation server is absent from release builds.
+
+- **Carried UpDown and DTPicker controls read supported layout property names in any case** (#7596).
+  A form with `left` or `top` applies the saved position when it runs. UpDown also applies `visible`
+  and `orientation` in any case.
+
+- **A carried control saved in a Toolbar's control that can't hold it refuses instead of running on the form**
+  (#7594). An UpDown inside a CommandButton on a Toolbar, for example, is now named with its saved container
+  before anything is placed, as it already was outside a Toolbar. VB6's designer doesn't write such a file.
+
+- **ImageList and FlatScrollBar accept more property assignments from running programs** (#7588).
+  ImageList accepts a form's Icon in ListImages.Add and treats keys as case-sensitive. FlatScrollBar
+  accepts a form's Icon as MouseIcon and raises trappable error 450 when a late-bound Refresh call
+  supplies an argument. The remaining conversion and control-member refusals are tracked in #7700.
+
+- **Running VB6 programs can change a form's or intrinsic control's font through its Font object** (part of #7585).
+  Assignments to Size, Bold, Italic, Underline, Strikethrough, Weight and Charset support the measured values.
+  Changes reach every control sharing that Font. Assigning Nothing with Set to a form's Font raises error 380.
+- **`Font.Size = 9` and `Font.Size = 12` give a size the font has, as `FontSize` does** (part of #7585). In MS Sans Serif, 9
+  now reads 8.25. It read 9, a size VB6 never gives that font.
+
+- **A parameterless project `Left` declared `As String` no longer blocks a call to the library's `Left` or `Left$` with two positional arguments** (#7582). A bare `Left` still calls the project's function, and one with no `As` clause raises error 13 given arguments, as in VB6.
+- **In-box constants retain their fixed types** (#7582). `Select Case` now compares `FormatDateTime` results as text when a typed date is formatted with `vbShortDate` or `vbLongDate`, just as it does with a literal format.
+
+- **A running UserControl reads Ambient colours and Font from its host** (#7581).
+  A UserControl drawn in another UserControl's `.ctl` reads its host's values. On an SSTab page or in a
+  Toolbar on an ordinary form it reads the form's values. `Ambient.Palette` returns a Picture with a zero
+  handle. Unmeasured Ambient reads still refuse (#7699).
+
+- **`ObjPtr`, `StrPtr` and `VarPtr` support more VB6 operands** (#7577). They now handle the measured
+  Variant cases, String conversions, array strides and Type field offsets, and report the measured
+  errors for invalid calls. `VarPtr` keeps a ByRef field's identity across whole-record assignments,
+  and releases local Type identity ranges when the call returns. The returned Long identities remain
+  synthetic. Remaining unmeasured cases are tracked in [#7708](https://github.com/hexide-io/HexIDE/issues/7708).
+
+- **The References dialog shows each library's language and region** (#7576). For example, a German
+  type library reads `German/Germany`. When a library's LCID cannot identify a locale, the dialog shows
+  the hexadecimal LCID.
+
+- **`CallByName` works on every in-box control HexIDE runs, and on a form's own Public members** ([#7569](https://github.com/hexide-io/HexIDE/issues/7569)).
+  It stopped the program for anything but a TextBox, ListBox, ComboBox, PictureBox or form. It now gives VB6's answer, or VB6's
+  error for a name the control doesn't have. A few members, such as `Refresh`, still stop the program with a message.
+- **`o.Caption = True` through an `Object` or `Control` stores `-1`, as in VB6** ([#7569](https://github.com/hexide-io/HexIDE/issues/7569)). It stored `True`. The
+  same goes for every text property, and giving one `Null` that way is now error 13 instead of 94.
+
+- **Timers and scroll bars report VB6's errors for members they don't have** (#7568). A method call on a
+  Timer, an absent Timer member, and a scroll bar's `BackColor` or `ForeColor` raise error 438, which a
+  program can trap; they used to stop it as not implemented. `Set` on a Timer's `Parent` raises 383
+  through an object variable, and on its other properties 438.
+
+- **Let into a standard-module Variant property with no Let now reaches the returned object's default member** (#7567).
+  A parameterless Get used without indexes, given a value that isn't an object, follows the measured assignment and
+  run-time errors of an `Object` variable. An object on the right stays refused (#7692).
+
+- **Saved SSTab tab bitmaps appear at run time, in the form designer, and in Preview Form** (#7566).
+  They draw at their own size beside the caption. Preview Form reports any saved tab picture it
+  cannot draw.
+
+- **Unloading a runtime-loaded UserControl array element runs its lifecycle events** (#7560, #7710). A shown
+  element raises Hide before Terminate. An element left hidden or unloaded before its first Show raises Terminate
+  alone. UserControls it contains tear down after the outer element.
+
+- **`Date` and `Time` assignments raise VB6's errors for more operands** (#7557). A class with
+  no default member raises 438, a Form or Collection raises 450, and a default returning a type
+  other than Date or String raises 13. The statements read the measured control defaults, convert
+  odd-byte Strings by their complete characters, and raise 13 for Missing and additional numeric
+  Variant types. A value that converts raises 70 (Permission denied).
+
+- **Crash recovery restores changes held only in a designer's companion file** (#7553). This includes edits to a form, UserControl or property page whose designer text stayed the same.
+
+- **Running forms read their saved `Tag`** (#7551). Ordinary forms, MDI children and MDI parent
+  forms can read it during their load event and afterwards.
+
+- **File > Make reports the outcome of in-place builds to automation** (#7550). The `invoke_menu_item`
+  reply names the program and its size, explains why nothing was made, or says which file Make is asking to replace.
+
+- **A form refused during preparation now closes its window** (#7544). This covers desktop and
+  single-view startup forms and forms opened by a running program.
+
+- **Run → F5 Runs offers In the IDE when a run engine supports the startup project** (#7540).
+  A stored In the IDE choice stays visible and checked if the engine becomes unavailable.
+
+- **Assigning a control’s `Tag` stores a String** (#7539). For example, `Label1.Tag = 5` reads back as
+  `"5"` and `TypeName(Label1.Tag)` returns `String`.
+- **Early-bound reads of a control’s String properties keep their declared type** (#7539, #7564).
+  `Select Case Label1.Caption` and `Select Case Label1.Tag` compare as they do for a String variable.
+  TextBox text and selected text, and ComboBox and ListBox text and items use the same rule.
+- **Late-bound member reads return Variants** (#7539, #7564). This includes `As Object`, `As Control`,
+  and `As Variant` variables, controls read through `Controls(name)`, `Controls.Item(name)`, `!name` on a held `Controls` collection, or `For Each`,
+  and named or indexed controls through `As Form`. Control-array groups follow the binding of their lookup.
+  `ByVal` parameters and Function results declared `As Control` or `As Form` carry their declared view, as do
+  `As Control` fields and array elements and `As Form` array elements passed `ByRef`.
+  A control-array group held as `Object` or `Variant` reads late through both its default index and `.Item`.
+  `CallByName` with `VbGet` returns a Variant, including ComboBox text, indexed list items and
+  class members declared as Integer.
+- **Object member reads use the binding of the slot’s declaration** (#7539). A variable, parameter,
+  field, array element or Function result declared as a specific class reads early-bound, including
+  `As New`, `WithEvents` and omitted optional parameters. Reads through `Object`, `Variant`, `Control`,
+  a ParamArray element or a Collection item are late-bound, as are named controls reached through
+  `As Form`. Indexing a Function's array result directly also reads late-bound, regardless of the
+  declared element class.
+  A read whose declaration HexIDE does not recognize keeps its earlier binding. Assigning a
+  Variant that holds a `Label()` to an `As Object()` Function is tracked in
+  [#7677](https://github.com/hexide-io/HexIDE/issues/7677).
+  A Variant holding an object array copies into any declared dynamic object array, including a
+  field in a `Type`. The copy uses the destination's binding and unset elements copy as `Nothing`.
+- **Some code that ran now raises an error, as it does in VB6** (#7539):
+  - A control or form reached late-bound takes no named arguments, so `Controls("Text1").Move Left:=100` raises
+    error 448. Through a variable declared `As TextBox` it works.
+  - `If Label1.Tag = 1` raises error 13 when `Tag` holds text such as `"True"`, because `Tag` is a String.
+  - `Set` of a form into an `As Control` array element raises error 13.
+
+- **An UpDown or a FlatScrollBar reads `Enabled` as False under a disabled container** (#7537), including
+  during `Form_Load`. Once every container above it is enabled, the control reads back its own setting.
+
+- **Overlapping carried controls stack in saved file order on ordinary running forms** (#7536). When
+  the controls load in their saved container, the first block is on top within its plane. Project
+  UserControls saved as windowless stay behind windowed controls, so an overlapping UpDown or
+  CommandButton receives the click.
+
+- **A form refuses to run when a placed project UserControl's `.ctl` did not load** (#7534). The refusal
+  names the control and its project-qualified type before the form's Initialize event runs. On an MDI form,
+  its MDI-shape refusal still comes first. The designer still
+  shows the placeholder.
+
+- **Carried controls use their saved containers on MDI children and inside aligned PictureBoxes on MDI forms** (#7528).
+  They keep their container-relative positions and return the saved owner from `Container`. A load refusal names
+  the saved container when HexIDE cannot create the control there. During Load, contained controls raise their
+  events in the declaring form, including the buddy TextBox's Change before the UpDown's.
+
+- **Carried controls run inside their saved containers on ordinary forms** (#7504). They draw at their
+  saved offsets, move and hide with the container, and expose it through `Container`, including in
+  containers inside a Toolbar. Saved controls raise events in the declaring form's code during `Form_Load`
+  and after `Set Container` moves them into a project UserControl. Windowed controls read `Visible` as
+  `False` until the form is shown, including when their container's child host is still being set up.
+  If a saved container cannot host its carried controls, the form names each affected control and its
+  immediate container before placing anything. Winsock and Inet refusals name their saved containers
+  and point to #6394 and #6395.
+
+- **Unmodelled controls carried directly on an MDI form use the ordinary form loader when `Align` is absent or `0`**
+  (#7500). If HexIDE cannot create the control, the refusal names the control before Initialize.
+
+- **A running VB6 MDI child's menus take over the MDI form's menu bar while the child is active** (#7499).
+  If the child hides all its menus, the bar disappears and the workspace gains the space at the next message.
+  Menu commands and shortcuts run in the active child's module.
+  [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/blob/main/docs/vb6-fidelity-oracle/menus-at-run-time-and-the-menu-bar.md#an-mdi-childs-menu-bar-2026-11-21-4946-sp6).
+
+- **MDI forms run with a StatusBar alone on the top, left or right edge** (#7495). A bar without a saved
+  `Align` goes on top. A side bar keeps its saved width and follows the edge as the form resizes.
+- **MDI forms load with a PictureBox on the right edge** (#7495). It fills the height left by a top and a
+  bottom box, or stands alone. The boxes must be empty. Three boxes can be saved in right–bottom–top or
+  top–bottom–right order.
+  Resizing isn't implemented for these forms yet (#7725). A size assigned by code refuses. A person who resizes or
+  maximizes the form finds it put back, and the Immediate window says why once in a run.
+
+- **Running MDI forms can load supported controls such as ProgressBar and ListView inside aligned PictureBoxes** (#7494).
+  The controls keep their saved positions relative to the PictureBox, and their Click handlers run in the MDI form.
+
+- **`run_project` follows F5's runner choice** (#7492). If F5 would ask, the tool lists the runners and accepts a
+  `runner` name for one start. Successful replies name the runner. This affects the embedded automation server in
+  Debug builds only. Release builds exclude this server.
+
+- **Opening a form no longer warns about a runnable Toolbar holding controls at Align 0, 3 or 4** (#7467).
+  MDI child forms and unsupported layouts identifiable from the saved properties still warn.
+
+- **Left- and right-aligned VB6 Toolbars on ordinary forms can wrap buttons and be hidden or shown**
+  (part of [#7432](https://github.com/hexide-io/HexIDE/issues/7432)). Measured layouts include captioned
+  buttons, flat styling, one overflowing row with wrapping disabled, and a side Toolbar below an empty
+  top Toolbar. Changes that would leave those layouts refuse before moving either bar or changing its buttons.
+
+- **The question about code from outside this computer says what it comes before** (#7413, #6914). Before a Make whose
+  build may run the code, it asks whether to build, and says that a Yes also lets the code run for the session. A
+  member whose path leads off this computer is listed as not checked, where it used to be listed as marked as
+  downloaded, though nothing had read a mark.
+
+- **`Load` and `Unload` work for an element of a Toolbar control array on an ordinary form** (#7400). A new element starts
+  hidden and joins the outside of the stack on its edge, top or bottom. `Load` still refuses a template whose buttons have
+  wrapped or changed, or which has images. A hidden element can be shown again beside a visible one,
+  unless two on that edge have been hidden at once.
+
+- **A wrapping Toolbar reports the measured separator and placeholder rows after a form narrows**
+  ([#7399](https://github.com/hexide-io/HexIDE/issues/7399)). In the measured 120-pixel layouts, a separator or
+  placeholder inside the second row takes a short row of its own. A last separator that overflows the first
+  row stays on it. Layouts VB6 wasn't measured in refuse. Button positions and bar height follow the
+  [VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/pull/7682).
+
+- **Empty flat MSCOMCTL Toolbars on ordinary forms load at the measured sizes** (#7268). Bars with
+  26-, 32-, or 48-pixel saved button heights report their measured `Height` and `ButtonHeight`.
+  A lone bottom-aligned bar with a saved 22-pixel button height meets the bottom of the client area.
+  Unmeasured sizes draw two pixels taller than the rounded saved button height from 26 pixels up.
+  Any other shape still refuses these reads: an array element, a bar holding a control or sharing its edge, or
+  one on a form that isn't in twips.
+
+- **MDI child forms can be hidden and shown again** (#7256). `Hide` and `Visible = False` leave the
+  child loaded and give activation to the most recently active visible child. Showing it again
+  raises Resize and returns it to the end of the Window list. A few cases VB6 wasn't measured in still
+  refuse (#7744).
+
+- **Tabs in VB6 source strings and bracketed bang keys expand to eight-column tab stops** (#7252).
+  This also applies to `Declare` library and alias names and conditional compilation literals.
+  A tab after a multibyte character on the same line raises a not-implemented error (#7687), and so does one
+  inside a literal typed in the Immediate window or a watch.
+  The interpreter and language server now end an adjacent `![...]` key at the first closing
+  bracket, even between double quotes.
+
+- **A `With New` block inside a single-line `If` releases its object at `End With`** (#7121). `Class_Terminate` ran
+  only once the whole line had finished.
+
+- **In Debug builds' automation server, `interact expand` raises a context menu's `Opening` event** (#7068).
+  An add-in can fill the menu before it opens. If its handler cancels, the menu stays closed and the reply says why.
+  This server is exclusive to Debug builds.
+
+- **Crash recovery reads a form's companion text outside ASCII as opening its project does** (#6953).
+
+- **More of a UserControl's Extender works at run time** (part of #6899). It calls the control's own
+  Enabled property, returns a Picture for the default DragIcon, and accepts Move, ZOrder,
+  ShowWhatsThis and Drag 0. Missing Cancel, Default and data-binding members report error 438.
+
+- **A StatusBar's MouseIcon and Enabled save where VB6 writes them** (#6861). After the Panels block the order is
+  MousePointer, Enabled, Font, MouseIcon and OLEDropMode, as VB6 SP6 saves them. A carried MouseIcon used to move
+  to the start of the block, and Enabled went before Panels.
+
+- **Debug builds' automation server marks unreadable form properties read-only** (#6798).
+  `get_form_controls` keeps any carried file text, otherwise shows the Properties window's `(binary)`
+  value, and explains which properties could not be read from the form's companion file.
+  `set_control_property` refuses those properties without changing the form. Release builds exclude this server.
+
+- **Text outside ASCII with a line break loads, runs and saves in a form's `.frx`** (#6771). A caption,
+  tooltip, tag, ComboBox text or TextBox text holding one goes to a record of the form's code page bytes,
+  as VB6 does, where HexIDE used to stop the run and refuse the save.
+
+- **MultiSelect ListBoxes fit their loaded height to whole rows, and Simple Combos widen when their width
+  rounds below 26 pixels** (Part of [#6665](https://github.com/hexide-io/HexIDE/issues/6665)). This applies to
+  form-level controls on twips forms in MS Sans Serif 8.25 with a 3-D border. ListBoxes fit rows with
+  `Columns = 0` and `IntegralHeight` enabled. Simple Combos apply the minimum on load and on direct
+  Width assignments. At load, both size rules use the last readable line rounded to whole twips. A size the
+  rule changes saves in whole twips, by Save As after a refused duplicate; one it leaves keeps its line until
+  edited, as any fractional position does.
+- **Single-select ListBoxes now fit fractional heights to whole rows too** (Part of
+  [#6665](https://github.com/hexide-io/HexIDE/issues/6665)). A plain list with the same settings loads
+  and saves `Height = 1000.5` as 840 twips.
+
+- **VB6 UserControls load and save measured sizes when geometry lines are omitted** (#6229).
+  The measured controls directly on a twips UserControl get their default dimensions, and a project
+  UserControl placed directly on a twips form defaults to 3000 × 1125 twips when both size lines are absent.
+
+- **A module that stalls HexIDE's reading of it no longer hangs the code window** (#6180). A short but deeply nested `#If`,
+  such as one with 100 calls inside each other, kept the window from answering for more than 20 seconds as the module opened.
+  HexIDE now waits up to 10 seconds, then goes on without greying that module's inactive branches. The same limit covers
+  colouring brackets by depth and listing a module's declarations. What was skipped is tried again at an edit once a minute
+  has passed.
+
+- **Add-ins in folders that differ only in case are told apart wherever the add-ins folder tells them apart**
+  ([#6094](https://github.com/hexide-io/HexIDE/issues/6094)). HexIDE went by the operating system, so on a case-sensitive
+  macOS volume or Windows folder, turning off a refused duplicate in `addins/a` turned off the loaded add-in in `addins/A`.
+
+- **Sorted ListBox and ComboBox items now sort when the form runs** (#5132). ItemData follows its
+  item in a ListBox and stays at its saved index in a ComboBox. Designer previews show file order.
+
+- **A control whose saved `Left` only starts with a number, such as `1.5.2` or `5-`, sits where VB6 puts it**
+  ([#4988](https://github.com/hexide-io/HexIDE/issues/4988)). HexIDE put it at the left edge. The text is kept until the control
+  moves.
+- **A `Left` too big for VB6, such as `-1e39`, is reported and left unset**
+  ([#4988](https://github.com/hexide-io/HexIDE/issues/4988)). HexIDE put the control there.
+
+- **Running TextBoxes raise more of their measured keyboard events** (#2325). Punctuation sends
+  KeyDown and KeyUp, and additional Ctrl+letter and Ctrl+punctuation chords send writable KeyPress.
+  Ctrl+Enter sends KeyPress 10 before the line break in a multi-line TextBox, even when the form has a Default button.
+  Shift+Enter and Shift+Esc raise their key events, and Ctrl+Tab raises KeyDown and KeyUp while
+  keeping the TextBox focused, including on an SSTab page. [TextBox measurements](https://github.com/hexide-io/HexIDE/blob/main/docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md), [SSTab measurements](https://github.com/hexide-io/HexIDE/blob/main/docs/vb6-fidelity-oracle/in-box-controls-the-sstab.md#events-with-real-input)
+
+- **Top-aligned AutoSize PictureBoxes keep the form's width** (#922). On ordinary forms their height
+  fits the picture at load and when refitted by code, and the aligned layout moves with it.
+  `Set Picture = Nothing` clears the picture and preserves the box's size.
+
+- **Making or starting a project with VB6 builds what the editor shows** (#749), from File > Make, Make With, F5 and
+  Start Once With. With anything unsaved, a hidden copy of the project file is written
+  beside it for the build, holding the unsaved forms and modules, and removed afterwards. Nothing of yours is written, and
+  an error in an unsaved module marks its own line. A project set to increase its version at each build asks first, then
+  builds its saved files.
+
+- **A model or a language server on this computer is reached directly when a proxy is set.** It used to fail. This is for AI
+  Chat with an address such as `http://localhost:11434/v1`, and for a language server at a `ws://localhost` address.
+
+- **A program made with File > Make unpacks into a new folder of its own at each start.**
+
+- **A project that names very many files opens its code windows sooner,** where you've added a language server for its language.
+
+- **A form whose tab count is out of range opens at once,** and a program with a grid of any number of rows starts at once.
+
+### Security
+
+- **The question about making a program on another computer shows the folder's real name** (#7965). Characters that hide or
+  reverse text are left out, so a project can't make one folder read as another.
+
+- **A downloaded designer, UserDocument or resource file is asked about before VB6 builds it** (#7964). HexIDE doesn't open
+  these, and used to leave them out of the question. A language server or an external debugger you've attached waits for the
+  answer too. HexIDE's own F5 runs no code from them, so it doesn't ask.
+
+- **The question before downloaded code runs shows every file it covers, however many** (#7962). It now says what a Yes does
+  and how many files it covers first, and then lists them. A long list scrolls, and Yes and No stay in view.
+
+- **Six more places check where a path leads before they touch it** (#7922). Each could contact another computer through a
+  link, or a path that names one: the question about downloaded code, a project's `Reference=` paths and its `ResFile32=`
+  file, saving one file of a project that has no project file yet, the error for a profile's refused link, and a path with
+  `..` after a link. A resource file that's off this computer, and off the share its project was opened from, is no longer
+  read.
+
+- **The Language & Debug Servers window no longer shows a password written into a server's WebSocket address**
+  ([#7917](https://github.com/hexide-io/HexIDE/issues/7917)). The server's row reads `<redacted>` in its place, and a password
+  holding a `/`, `?` or `#` is hidden there and in the log, the protocol capture and an exported conversation.
+- **The question before opening an address a language server asks for shows the host in ASCII**
+  ([#7917](https://github.com/hexide-io/HexIDE/issues/7917)), so a host in look-alike letters doesn't read as the one it imitates.
+
+- **An add-in folder that is a link to another computer is no longer opened at every start, on Windows**
+  ([#7882](https://github.com/hexide-io/HexIDE/issues/7882)). The add-in is refused, and its row in Options says where the link leads.
+  A link to a folder on this computer still loads.
+
+- **More characters that show nothing are caught** ([#7835](https://github.com/hexide-io/HexIDE/issues/7835)): the Hangul fillers, the
+  variation selectors and a few others, wherever HexIDE leaves out or refuses hidden text, such as a publisher's name. The fillers stay
+  allowed inside a syllable spelled out in letters, and a variation selector after a character Unicode gives other forms.
+
+- **A theme can no longer hide HexIDE's trust warnings** ([#7825](https://github.com/hexide-io/HexIDE/issues/7825)). Every
+  colour in those dialogs came from the active theme, so one from somebody else could make "This add-in is NOT signed" the
+  colour of its background while Allow still worked. Under a theme HexIDE didn't ship, whatever asks about trust, shows it or
+  says the IDE is being driven now uses HexIDE's own light or dark colours. Add-in windows, AI Chat's
+  included, do the same under such a theme, because they can ask for approval too. A theme's borders are also limited to 8
+  wide.
+
+- **A web link in a hover shows its address and asks before the browser opens it** (#7807). It used to open at once, and a
+  hover shows only the label the language server gave it. The question now shows the address that will open, so a language
+  server can't hide part of it, reorder it or add a line of its own.
+
+- **An add-in package holding a link is refused before any of its files is read** (#7804). HexIDE already refused one whose
+  entry or assemblies were links, but only after reading the package, which reached whatever the link named. This
+  happened at every start, for refused packages too.
+- **A theme, keymap or translation file that is a link is no longer opened** (#7804), as in a profile bundle. The log names
+  it. If you keep such files elsewhere and link to them, link their folder instead, or copy the files.
+
+- **Text that shows nothing can't hide in what HexIDE asks you or gives AI Chat** (#7800). Checks for invisible characters
+  missed the tag characters, which a person doesn't see and a language model reads. The question that asks whether AI Chat
+  may call a language server's tool now shows them as escapes. A language server's text reaches the assistant without them,
+  its reason for a failed call included. The code-trust questions leave them out, and a branded build's names and a
+  publisher's name are refused if they hold one.
+
+- **Offering or restoring a crashed project's unsaved work no longer follows a new link to another computer**
+  ([#7737](https://github.com/hexide-io/HexIDE/issues/7737)). If a folder the work came from has since become a link to a
+  share, HexIDE no longer reads through it to compare files, nor writes the recovered files to it. The work is still kept.
+
+- **A control library can only put its own reference in your project**
+  ([#7735](https://github.com/hexide-io/HexIDE/issues/7735)). HexIDE now checks a library's GUID, version and file name once, as it
+  registers, and writes the project's and the form's `Object` lines itself. Before, it copied whatever line the library gave. Only
+  HexIDE's own libraries can register today.
+
+- **A language server asking about a device or a file stream by a short folder name, or about anything below a file HexIDE
+  refused to open, gets no answer and causes no read** ([#7713](https://github.com/hexide-io/HexIDE/issues/7713)). #7658
+  settled this only for a path spelled as the project file had it.
+
+- **F5 never takes another add-in's launch for the project's own, or for the one you chose** (#7702). An add-in whose id
+  began with the owner's id and a `/` could be started as the project's default, and two add-ins' launches could share one
+  remembered choice. The add-in's id and the launch's title are now compared separately. A choice kept earlier that could
+  name either launch is forgotten, and F5 asks again.
+
+- **A language server asking about a path that is itself a refused device or file stream no longer has HexIDE read
+  it** ([#7658](https://github.com/hexide-io/HexIDE/issues/7658)). The answer expanded the path first, which read
+  its attributes wherever the path held a `~`. The path stayed on this computer, so no other computer was contacted.
+  A path that names a refused one is now judged by its text alone. One test class now loads refused paths of every kind
+  through a project, a group, an add-in's project, crash recovery, code trust and the language-server reach, and
+  checks that no read it can see names one.
+
+- **A credential in a language server's endpoint or command line no longer reaches the IDE's log** (#7652). A
+  WebSocket endpoint's user name, password and parameter values read `<redacted>` wherever HexIDE names it: the
+  log, the Language & Debug Servers window, the protocol capture and an exported conversation. A launched server's
+  arguments are logged at Debug only; the log is kept at Information unless `HEXIDE_LOG_LEVEL` says otherwise.
+
+- **Code crash recovery puts back from a backup stays downloaded code** (#7619). A downloaded module edited and not
+  saved when HexIDE stopped, whose file was gone by the restore, came back as local code: it ran without asking, and
+  its save wrote no mark. A backup now records whether each file's code was to keep its mark, and code put back from it
+  is asked about until it is allowed to run, with a mark written onto the file a save gives it.
+
+- **A Make can no longer write over a program while another build starts it** (#7549). While Start with VB6 or a make
+  and start built a project in place, File > Make of another project, aimed at the same program, could write over it.
+  HexIDE then started that program and recorded it as the build's own, which spared it the replace question. Every
+  build now holds one guard, so a second build is refused with a status bar message until the first has started its
+  program. A project saved under a new name while it builds keeps its record under the file that was built.
+
+- **An add-in whose entry assembly takes a name HexIDE grants its internals to is refused** (#7526). Such a name,
+  `HexIDE.Desktop` for one, let an add-in compile against the IDE's internal members with no reflection needed. The
+  add-in now fails to load, with a message naming the assembly, before its consent is asked. HexIDE's own add-ins,
+  signed with its first-party key, are exempt.
+
+- **A save keeps a downloaded file's mark until its code is allowed to run** (#7511). Saving, or saving under a new
+  name, used to write a new file with no mark, so one edit let a downloaded module run without asking in the next
+  session. The mark now goes onto the new file before it replaces the old one, and a mark that can't be written refuses
+  the save and says why. A Yes to running the code removes the mark from the files it named, as Windows' Unblock does,
+  and the question says so; a No, a Yes to a language server, and `HexIDE.Standalone --allow-downloaded` leave it.
+
+- **A language server you attached waits for a project's code-trust answer** (#7484, #6907). While any file of a
+  project's code came from outside this computer and hasn't been allowed, or its project file names a member HexIDE
+  refused to open, a language server that isn't HexIDE's own is neither started for it nor told about its documents,
+  folders or watched files, even in a place the server asked to watch itself (#7632). HexIDE asks once as a document
+  of the project opens. HexIDE's own VB6 server serves the project throughout, and is recognised by the server HexIDE
+  located, not by its name.
+
+- **`HexIDE.Standalone` no longer runs a project's sources that came from outside this computer unasked** (#7015). The
+  IDE asks before running such code, and the runner can't ask. So given a project whose code files are marked as
+  downloaded, a project packed as a `.dll` included, in a window or with `--headless`, it names them and runs nothing
+  unless it's also given `--allow-downloaded`. A headless run exits with 6. A made program is unaffected.
+
+- **An add-in can no longer set the lock keys a running program reads** (#7001). `IRunningProgram.SetLockKey` is
+  gone from the add-in API; reading them with `ReadLockKey` stays. Only Debug builds' automation server sets them, through
+  `IProgramAutomation`, which no add-in can obtain.
+
+- **An unsigned add-in in developer mode no longer loads a file from outside its own folder**
+  ([#6416](https://github.com/hexide-io/HexIDE/issues/6416)). Its entry, or an assembly it lists, could name a path above the
+  folder, on another drive or on another computer, or go through a link. Such a package is now refused before its entry is
+  opened, and its row in Options names the file. Signed add-ins were already refused for such a path; one that goes
+  through a link inside the package is now refused too.
+
+- **On Windows, a path that a language server, debug adapter, launch file or downloaded project supplies no longer
+  makes HexIDE contact another computer** (#6131). A generated workspace file whose path runs through a link to a share
+  is refused before the link is opened. A server's request to watch a folder on a share is refused, unless an open
+  project is on that share. Stack frame and breakpoint paths, and a synchronized source folder, no longer have short
+  names (such as `PROGRA~1`) expanded through such a link.
+
+- **A group's project restored on its own by Recover Unsaved Work still asks before it's saved outside the group's folder**
+  ([#6030](https://github.com/hexide-io/HexIDE/issues/6030)). HexIDE asks before saving a project that a group file lists
+  outside its own folder, but forgot which group that was when the IDE ended, so after a crash the save went ahead unasked.
+  The backup now keeps the group.
+
+- **Every action in the release workflow is pinned by commit, and only the job that creates the release can write to
+  the repository** (#5853). Before, the jobs that build the downloads, the signing tool and the first-party add-ins used
+  their actions by tag, and two that only read the repository had a token that could write to it.
+
+- **An add-in's control can't become a container, a form or a menu after it registers**
+  ([#5748](https://github.com/hexide-io/HexIDE/issues/5748)). Only an add-in HexIDE allows may register one of those, and that
+  was checked once, but the designer and automation asked the control again each time. They now keep its first answer.
+- **An add-in's control can't register under a name that isn't a type name, or save under one it didn't register**
+  ([#5609](https://github.com/hexide-io/HexIDE/issues/5609)). A name with a line break would have written lines of its own into a
+  form's file, and one with a leading space passed the check that keeps `VB` for HexIDE's own controls.
+
+- **A made program can't take a Windows device's name, such as `NUL.exe`**
+  ([#5629](https://github.com/hexide-io/HexIDE/issues/5629)). On Windows 10 such a file name is the device itself in any
+  folder, so nothing would be written there. `ExeName32` naming one is now refused, as one with a path in it is. A form or
+  module named `CON` or `AUX`, which VB6 allows, still makes, on Windows 10 too: its file is `_CON.bas`.
+
+- **Turning an add-in off, or revoking its consent, now ends the debug session it started**
+  ([#3198](https://github.com/hexide-io/HexIDE/issues/3198)). The session, with its debug adapter, went on until its program
+  ended. It now ends as Run > End ends it, even while it's still starting, and Immediate says why. A session started from a
+  launch file, or by another add-in, goes on.
+
+- **HexIDE asks before a debug launch file starts a program you haven't agreed to** (#1209). **Run > Start External Debug
+  Session** shows the program, every argument, the folder and the environment, and says when one leads to another
+  computer. A Yes is kept for that launch file, and HexIDE asks again when the command changes.
+
+- **A revocation list dated more than a day in the future is refused** (#315). HexIDE keeps the newest list it has seen, so a
+  single false one dated years ahead, signed with a stolen root key, would have kept every later list out for good. The packer
+  won't sign one either.
+
+- **A mistake in a revocation list can't undo an earlier revocation, or pass for a working check** (#315). HexIDE now takes
+  a signed list wholly or not at all. One it can't read in full is refused, the list it already had stays in force, and
+  Options says the check failed. In 0.11.0, such a list could replace a good one, revoke less than it said, and
+  be reported as checked. No list published so far has such a mistake, so no revocation was missed.
+- **An add-in whose publisher or signer record has no valid id is refused** (#315), since a revocation by id could never
+  reach it. No such record has been issued.
+- **HexIDE won't fetch a revocation list over 4 MiB** (#315). The list is fetched before any add-in loads, and its size was
+  unlimited.
+- **The packer won't sign a revocation list HexIDE would refuse,** including one with a misspelt field, an id that couldn't
+  match, or a set given twice (#315).
+
+- **Add-in verification compares a package's file names exactly** (#314). On Linux, a file added after signing could pass
+  as a listed one when only its case differed, or when its name held a backslash. A package listing two names that differ
+  only by case is refused, and `hexide-pack` won't make one.
+- **Every key in an add-in's signing chain must be a P-256 key with nothing after it** (#314), and a key's fingerprint no
+  longer depends on how the key was encoded.
+
+- **A link at a very long path is seen as one on Windows.** HexIDE refuses a link inside an add-in's package,
+  a theme, keymap or translation file that is one, and a printed-documents folder that is one. A link whose path has 260 characters or
+  more was missed.
+
 ## [0.11.0] — 2026-12-21
 
 ### Added
@@ -9807,7 +11162,8 @@ binary could not be identified.
   native payloads for every platform SkiaSharp ships, so the Windows archive carried Linux binaries and
   the download was six times larger than it needed to be.
 
-[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/hexide-io/HexIDE/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/hexide-io/HexIDE/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/hexide-io/HexIDE/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/hexide-io/HexIDE/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/hexide-io/HexIDE/compare/v0.8.0...v0.9.0

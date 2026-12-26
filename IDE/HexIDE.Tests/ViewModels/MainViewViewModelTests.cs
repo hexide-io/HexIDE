@@ -2573,6 +2573,37 @@ public class MainViewViewModelTests : IDisposable
         startup.Modules.Should().BeEmpty();
     }
 
+    // A program goes on when its project is closed (#8483), and can stop after that. Nothing asks about what's typed in a window of a
+    // project that isn't open, and nothing saves it.
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void A_stop_opens_code_only_while_its_project_is_open(bool open, bool inForm)
+    {
+        var running = TestHelpers.CreateProject("Running");
+        var form = new FormDefinition(running, HexIDE.Runtime.Components.FormComponentClass.Instance, "Form1");
+        var module = new ModuleDefinition(running, "Module1", ModuleKind.StandardModule);
+        running.AddForm(form);
+        running.AddModule(module);
+        var other = TestHelpers.CreateProject("Other");
+        _projectManager.LoadedProjects.Returns(open ? [running, other] : [other]);
+        _projectManager.StartupProject.Returns(other);
+        _runnerService.RunningProject.Returns(running);
+        var stop = new HexIDE.Runtime.Debugging.StoppedInfo(HexIDE.Runtime.Debugging.StopReason.Breakpoint, inForm ? "Form1" : "Module1", 3);
+        var debug = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
+        debug.CurrentStop.Returns(stop);
+        var editors = Substitute.For<IEditorService>();
+        var sut = Build(_runnerService, editor: editors, debug: debug);
+
+        debug.Stopped += Raise.Event<System.Action<HexIDE.Runtime.Debugging.StoppedInfo>>(stop);
+        sut.ShowNextStatement();
+
+        editors.Received(open && inForm ? 2 : 0).EditCode(form);
+        editors.Received(open && !inForm ? 2 : 0).EditCode(module);
+    }
+
     [Vb6Format]
     [AvaloniaTheory]
     [InlineData(false)]
