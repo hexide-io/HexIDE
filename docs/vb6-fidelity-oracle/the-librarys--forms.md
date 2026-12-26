@@ -39,7 +39,7 @@ there should do.
   raises the same error.
 - **Where the plain form turns a Null into a String** (`Format`), the `$` form does the same.
 
-Not probed: `Command$`, `Date$`, `Time$`, `Dir$`, `Input$` and `InputB$`. HexIDE refuses those, along with any other
+`Command$`, `Date$`, `Time$`, `Dir$`, `Input$` and `InputB$` have sections of their own further down. HexIDE refused those then, along with any other
 `$` on a library name these rows don't cover, naming #742.
 
 **In HexIDE (#1071).** A call written with a `$` is looked up without it, as the earlier entry measured:
@@ -302,6 +302,40 @@ Both builds logged the same.
 - **`Time$` and `Date$` need no `VBA.` in front:** each is a String, `12:15:05` and `12-23-2026`.
 - **`Replace$` compiles,** alone and as `VBA.Replace$`, and is a String. `VBA.Int$(2.5)` is "Type-declaration character does not match
   declared data type".
+
+### Command$, Dir$, Input$ and InputB$, and Date$ and Time$ assigned to (2026-12-25, `/make`, native and p-code, SP6)
+
+**The question.** The first section left `Command$`, `Dir$`, `Input$` and `InputB$` unprobed. And what does an assignment to `Date$` or `Time$` make of bad text?
+
+**The probe.** Each expression alone under `On Error Resume Next`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6). The two builds
+logged the same 70 lines. File 7 held `abcdefghijkl`, read from the start.
+
+| Expression | Result |
+|---|---|
+| `Command$`, `Command$()`, `Command`, `Command()` | a String, empty with no arguments given |
+| `Dir$("C:\Windows\win.ini")` | `win.ini` |
+| `Dir$` after that, which is the next match | an empty String |
+| `Dir$()` once more | error 5 |
+| `Dir$("nosuch.xyz")`, a folder or a drive that isn't there | an empty String |
+| `Dir$(App.Path & "\d*.txt")`, then `Dir$` | `d1.txt`, then `d2.txt` |
+| `Input$(2, #7)`, `Input$(1, 7)`, `Input(1, #7)` | Strings, the next characters. The `#` can be left out |
+| `Input$(0, #7)` | an empty String |
+| `Input$(99, #7)`, more than is left | error 62 |
+| `Input$(-1, #7)` | error 5 |
+| `Input$(1, #44)`, not open | error 52 |
+| `LenB(InputB$(2, #7))` | 2 |
+
+| Assignment | Error |
+|---|---|
+| `Date$ = "abc"`, `Date$ = ""`, `Time$ = "abc"`, `Time$ = "25:00"` | **5** |
+| `Date = "abc"`, `Time = "abc"` | 13 |
+| `Date$ = "13-32-2026"` | 70 |
+| `Date$ = Date$`, `Time$ = Time$`, `Date = Date`, `Time = Time` | 70: the program had no right to set the clock |
+
+- **`Date$` and `Time$` as statements raise 5 for text that can't be read,** and `Date` and `Time` raise 13.
+- `Date$ = "13-32-2026"` was refused for want of the right, and not as a bad date. What a program with the right gets wasn't tried.
+
+**Not measured:** `Command$` with arguments; a program allowed to set the clock.
 
 ## `Date$`, `Time$` and other names with a type character and no brackets (2026-12-23, #8138, `/make`, native and p-code, SP6)
 
