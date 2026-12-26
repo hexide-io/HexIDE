@@ -144,6 +144,34 @@ Also in both form saves, and not explained here: `ClientLeft` 60 became 225 and 
 a project UserControl, and counts a menu as windowed, so a menu block moves ahead of a Label. The branch without a
 UserControl keeps menus in their slots (#6925).
 
+### Where a save puts a library control beside a project UserControl (2026-12-25, #6932, design-time, IDE, SP6)
+
+**The question.** "The windowless controls are written last" above came from Labels and a windowless project UserControl. Is a control from an OCX sorted the same way, and does it need a project UserControl on the form?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. A form's children were written in this order: a Label `L1`, the library
+control `X1`, an Image `I1`, a project UserControl `uc1`, a CommandButton `Command1`, and a menu `mnuA`. Shift+F7 opened the designer, and Ctrl+S saved. The same form without `uc1` was saved too.
+
+| `X1` | Saved, with `uc1` | Saved, without it |
+|---|---|---|
+| `MCI.MMControl`, MCI32.OCX | **X1**, uc1, Command1, L1, I1, mnuA | **X1**, Command1, L1, I1, mnuA |
+| `MSHierarchicalFlexGridLib.MSHFlexGrid`, MSHFLXGD.OCX | **X1**, uc1, Command1, L1, I1, mnuA | **X1**, Command1, L1, I1, mnuA |
+| `PicClip.PictureClip`, PICCLP32.OCX | **X1**, uc1, Command1, L1, I1, mnuA | **X1**, Command1, L1, I1, mnuA |
+| `SysInfoLib.SysInfo`, SYSINFO.OCX | **X1**, uc1, Command1, L1, I1, mnuA | **X1**, Command1, L1, I1, mnuA |
+| `WMPLibCtl.WindowsMediaPlayer`, wmp.dll | uc1, Command1, L1, **X1**, I1, mnuA | Command1, L1, **X1**, I1, mnuA |
+
+- **The controls with a window go first, then the ones without, and then the menus. Each group keeps the file's order.** So a windowed library control written after a Label moves ahead of it.
+  (discriminating: `X1` after `L1` in the file and before it in four of the five saves; rules out keeping each child's place)
+- **It doesn't take a project UserControl.** The same form without one is sorted the same way.
+- **The WindowsMediaPlayer control counts as windowless,** and is saved between the Label and the Image. PictureClip and SysInfo, which show nothing in a running form, count as windowed.
+- **The registry doesn't tell them apart.** `MiscStatus\1` is 131473 for both MMControl and WindowsMediaPlayer.
+
+**A first load can fail.** The first time this guest's VB6 opened a project with MCI32, PICCLP32, SYSINFO or wmp.dll, with elevation off, it said "Error accessing the system registry" and "Class MCI.MMControl of control X1 was not a loaded control class". The
+next open of a project with the same control was clean, and the table is from those.
+
+**Not measured:** a save with the designer never opened; a library control inside a Frame or a PictureBox; another windowless library control.
+
+**In HexIDE,** by #6932: a control it doesn't model keeps its place among the children, whichever group VB6 would put it in.
+
 ### Not measured here
 
 - ClipBehavior, HitBehavior, MaskColor and MaskPicture: what a transparent control shows and where it takes clicks.
