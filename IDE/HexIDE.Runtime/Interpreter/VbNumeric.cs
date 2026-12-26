@@ -461,6 +461,23 @@ public static class VbNumeric
         return Narrow(v, target, ctx);
     }
 
+    /// <summary>
+    /// The same for a value that reaches a member of a class or a form through an object: a Public variable, an argument or a
+    /// Property Let's value. COM converts it there. Null is 13 and not 94, and a Date takes a String as a date only, never as the
+    /// number it holds, and is 6 past its range and not 13 (measured, #8211). The rest is as a store has it.
+    /// </summary>
+    internal static Vb6Value CoerceThroughObject(Vb6Value v, VT target, ParserRuleContext? ctx)
+    {
+        v = ObjectAsValue.Scalar(v, ctx);
+        if (v.IsNull)
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        if (target == VT.Date && v.Type == VT.String && !v.IsOddByteString && !VB6BuiltIns.TryReadDate(((string)v.Value!).Trim(), out _))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        if (target == VT.Date && v.Type != VT.AutomationUnsignedLong && Vb6Value.TryNumericToDouble(v, out var serial) && !VbDate.InRange(serial))
+            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        return CoerceOnStore(v, target, ctx);
+    }
+
     /// <summary>True if <paramref name="t"/> is a subtype a DECLARED variable can hold, and therefore one
     /// <see cref="CoerceOnStore"/> can target. Excludes Variant/Empty (no declared type at all), Object,
     /// UDT and arrays, whose slots are replaced wholesale rather than coerced.</summary>

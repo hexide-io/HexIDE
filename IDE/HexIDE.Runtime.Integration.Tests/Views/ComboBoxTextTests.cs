@@ -79,10 +79,10 @@ public class ComboBoxTextTests
     [InlineData("Combo1", "X.Text = \"Ban\"", "[Ban] -1 0")]
     [InlineData("Combo1", "X.Text = \"\"", "[] -1 0")]
     [InlineData("Combo1", "X.Text = 5", "[5] -1 0")]
-    [InlineData("Combo1", "X.Text = Null", "[Combo1] -1 13")]
+    [InlineData("Combo1", "X.Text = Null", "[Combo1] -1 94")]
     [InlineData("Combo1", "X.ListIndex = 0", "[apple] 0 0")]
     [InlineData("Combo2", "X.Text = \"Banana\"", "[Banana] -1 0")]
-    [InlineData("Combo2", "X.Text = Null", "[Combo2] -1 13")]
+    [InlineData("Combo2", "X.Text = Null", "[Combo2] -1 94")]
     [InlineData("Combo2", "X.ListIndex = 0", "[apple] 0 0")]
     public async Task Text_is_the_edit_box_s_and_an_item_s_text_selects_nothing(string control, string statement, string expected)
     {

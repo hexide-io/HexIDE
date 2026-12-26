@@ -43,7 +43,8 @@ No rule here says which String properties take Null as 13.
 
 **Explained for ToolTipText (2026-12-23, #7569, SP6, native and p-code).** The probe above went through `o As Object`, and late-bound every
 property tried takes Null as 13, Caption and Tag included. Named directly, `Label1.ToolTipText = Null` is **94**, as they are
-([the measurements](every-name-on-every-intrinsic-control-through-callbyname.md)). A ComboBox's `Text` wasn't run again.
+([the measurements](every-name-on-every-intrinsic-control-through-callbyname.md)). A ComboBox's `Text` is 94 by
+name too ([#8211's rows](true-null-and-a-date-into-a-member-through-an-object.md)).
 
 **In HexIDE (#1403):**
 - ToolTipText is declared on the five it was missing from, the CommandButton, TextBox, ComboBox, ListBox and Frame. So

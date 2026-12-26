@@ -261,10 +261,9 @@ public static class AvaloniaInteroperability
 
         Register<VBCommandButton, bool>(VBProperties.CommandValueProperty, _ => false, (button, value) =>
         {
-            // Only the True assignment is measured (#2065); keep refusing False until it is measured.
-            if (!value)
-                throw new VBRunTimeException(VBStandardError.MethodOrDataMemberNotFound, "Value");
-            button.ExecuteSub(ComponentBaseClass.ClickEvent);
+            // False does nothing, and Value reads False after either (measured, #2065, #8000).
+            if (value)
+                button.ExecuteSub(ComponentBaseClass.ClickEvent);
         });
 
         Register<VBLabel, string>(VBProperties.CaptionProperty, label => label.Text ?? "", LabelAutoSize.Caption);

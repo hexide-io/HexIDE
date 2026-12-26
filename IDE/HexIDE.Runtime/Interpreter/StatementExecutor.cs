@@ -3273,6 +3273,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (RuntimeScale.IsConversion(member) && reference.Value is Control control && RuntimeScale.Of(control) is not null)
             return new ValueTask<Vb6Value>(RuntimeScale.ConvertUnits(control, member, args, lateBound));
+        // Through an object, Null is 13 as Move's Left, and 94 by the control's or the form's own name (measured, #8211).
+        if (lateBound && args is [{ IsNull: true }, ..] && member.Equals("Move", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         return reference.CallAsync(member, args, ModalOwner());
     }
 
@@ -4279,6 +4282,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             return default;
                         RefuseLetIntoObject(oldFieldLet, context.implicitCallStmt_InStmt().GetText(), context, fieldView);
                     }
+                    if (BasicInterpreter.IsLateBound(variable)
+                        && interpreter.ExecutionContext.State.DeclaredTypeOf(fieldSlot) is { } fieldType)
+                        value = VbNumeric.CoerceThroughObject(value, fieldType, context);
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
                     await interpreter.ReleaseRef(oldFieldLet);

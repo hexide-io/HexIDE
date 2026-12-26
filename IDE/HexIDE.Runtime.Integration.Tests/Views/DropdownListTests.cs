@@ -112,7 +112,7 @@ public class DropdownListTests
     [InlineData("Combo1.Text = \"\"", new[] { "[] -1 383" })]
     [InlineData("Combo1.Text = \"cherry\"", new[] { "Click 2", "[cherry] 2 0" })]
     [InlineData("Combo1.ListIndex = 0", new[] { "Click 0", "[apple] 0 0" })]
-    [InlineData("Combo1.Text = Null", new[] { "[] -1 13" })]
+    [InlineData("Combo1.Text = Null", new[] { "[] -1 94" })]
     [InlineData("Combo1.Text = 5", new[] { "[] -1 383" })]
     public void A_Dropdown_List_s_Text_selects_the_item_it_names_or_is_383(string statement, string[] expected)
     {

@@ -226,6 +226,9 @@ internal static class FormMembers
             throw new NotImplementedException("Refresh used as a value is not implemented (#991)");
         if (name.Equals("Cls", StringComparison.OrdinalIgnoreCase))
             throw RuntimeDrawing.Refused("Cls used as a value");
+        // Through an object, Null is 13 as Left too (measured, #8211).
+        if (lateBound && args is [{ IsNull: true }, ..] && name.Equals("Move", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var owner = Owner(form, name);
         return RuntimeScale.IsConversion(name)
             ? RuntimeScale.ConvertUnits(owner, name, args, lateBound)

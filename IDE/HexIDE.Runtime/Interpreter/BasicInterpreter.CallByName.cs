@@ -168,7 +168,8 @@ public partial class BasicInterpreter
         }
         if (memberArgs.Count > procedure.Parameters.Count && !procedure.Parameters.Any(p => p.ParamArray))
             throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-        return await RunProcedure(obj.ClassDef, procedure, memberArgs, obj.InstanceEnv, receiver, callerFrames)
+        // CallByName reaches a member as an object does, whatever its first argument is declared as (#8211).
+        return await RunProcedure(obj.ClassDef, procedure, memberArgs, obj.InstanceEnv, receiver.AsVariant(), callerFrames)
             ?? new Vb6Value(Vb6Value.ValueType.EmptyVariant);
     }
 
@@ -209,6 +210,8 @@ public partial class BasicInterpreter
                 throw new NotImplementedException("CallByName VbLet on an object variable is not implemented (#7723)");
             }
             value = ObjectAsValue.Scalar(await ResolveDefaultMember(value, callerFrames: callerFrames), null);
+            if (slot.Scalar is { } type)
+                value = VbNumeric.CoerceThroughObject(value, type, null);
         }
 
         var stored = CopyForStore(value);

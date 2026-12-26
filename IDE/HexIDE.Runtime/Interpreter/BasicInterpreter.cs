@@ -2730,7 +2730,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     holdsMe = true;
                 }
             }
-            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
+            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies,
+                throughObject: me is { } receiver && IsLateBound(receiver));
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -3286,7 +3287,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
-        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
+        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool throughObject = false)
     {
         // With the index left out, the sole argument is the assigned value (#6616).
         if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
@@ -3447,8 +3448,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // that will not convert raises in the caller (measured, #874: `B "abc"` with `ByVal x As Boolean` is
                     // 13 at the call, `S 5` with `ByVal x As String` is "5", `D "1/2/2000"` As Date is that date, and
                     // `NI "12"` As Integer is 12, which Narrow read as 0).
+                    // Through an object, COM converts it, which differs for Null and for a Date (#8211).
                     var stored = DeclaredSlotType(p) is { } dt
-                        ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
+                        ? (throughObject ? VbNumeric.CoerceThroughObject(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext)
+                            : VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext)).CopyString()
                         : CopyForStore(passed);
                     var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
