@@ -371,3 +371,36 @@ Placed at 128, 127, 1507 by 708:
 **A trap in a form written by hand.** VB6 saves `_ExtentX` and `_ExtentY` for each UserControl on a form. Without them the control's own Width and Height start at 0, so `UserControl.Width = 3000` gave a control 3000 by 0. The first run of this probe did that.
 
 **In HexIDE before #7123** most of the bare names became new variables, and nearly all of those behind `UserControl.` were refused.
+
+## `UserControl` as a value, and `Me` beside it (2026-12-25, #7589, `/make`, native and p-code, SP6)
+
+**The question.** Inside a UserControl's own code, `UserControl.ScaleWidth` reads a member. Can `UserControl` itself be stored, passed or tested, and what does `Me` give instead?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. The statement is in a Public Sub of the
+UserControl `U1`, 1500 by 1000 twips, which holds a TextBox `Tx`. Native and p-code logged the same lines.
+
+| Statement | VB6 |
+|---|---|
+| `Set o = UserControl`, `o As Object`; `Set v = UserControl`, `v` a Variant | compile error, "Invalid use of base class name" |
+| `TypeName(UserControl)`; `Array(UserControl)`; `Tk UserControl`, a Sub taking an Object | the same |
+| `CallByName(UserControl, "ScaleWidth", VbGet)` | the same |
+| `UserControl Is Nothing` | False |
+| `With UserControl`, `.ScaleWidth` | 1500 |
+| `UserControl.Name`; `UserControl.Controls.Count` | U1; 1 |
+| `UserControl.UserControl` | compile error, "Method or data member not found" |
+| `Set o = Me` | the control: `TypeName(o)` is U1 |
+| `Me.ScaleWidth`, early-bound | compile error, "Method or data member not found" |
+| `o.ScaleWidth`, with `o` set to `Me` | 438 |
+| `Me.Pub`, a Public variable of the control's | works |
+| `Tx.Container`; `Tx.Parent` | the control itself: `Is Me` is True for both |
+
+- **`UserControl` isn't a value.** It goes before a dot, after `With`, and beside `Is`, and nothing keeps a reference to it. (scope: the rows above)
+- **`Me` is the control's own class,** with the members its code declares and none of the base class's, early-bound or late.
+
+**`RightToLeft` on this guest,** which has no right-to-left language installed: a form saved with `RightToLeft = -1` read False, and `Ambient.RightToLeft` False with it. Setting it True at run time raised nothing and left both
+False. So these rows can't say what `Ambient.RightToLeft` gives on a right-to-left form.
+
+**Not measured:** `Ambient.RightToLeft` on a system with a right-to-left language; the same statements in a PropertyPage.
+
+**In HexIDE,** by #7589, read on main `66f87bf26`: these uses of `UserControl` are refused at run time, naming #4693.
