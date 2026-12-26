@@ -1158,6 +1158,7 @@ added afterwards.
 - [A form's Controls collection, and TypeOf on a control (2026-10-23, #1060)](a-forms-controls-collection-and-typeof-on-a-control.md#a-forms-controls-collection-and-typeof-on-a-control-2026-10-23-1060)
 - [GotFocus and LostFocus on each control, and Enabled saved False (2026-10-23, #1101)](gotfocus-and-lostfocus-on-each-control-and-enabled-saved-false.md#gotfocus-and-lostfocus-on-each-control-and-enabled-saved-false-2026-10-23-1101)
 - [Tab and the arrow keys among option buttons (2026-10-23, #1583)](tab-and-the-arrow-keys-among-option-buttons.md#tab-and-the-arrow-keys-among-option-buttons-2026-10-23-1583)
+- [`Value = False` takes an option button off the Tab key (2026-12-25, #8226, `/make`, native and p-code, SP6)](tab-and-the-arrow-keys-among-option-buttons.md#value--false-takes-an-option-button-off-the-tab-key-2026-12-25-8226-make-native-and-p-code-sp6)
 - [Where the arrow keys go from a button (2026-10-23, #1625)](where-the-arrow-keys-go-from-a-button.md#where-the-arrow-keys-go-from-a-button-2026-10-23-1625)
 - [Conditional compilation (2026-10-23, #1112)](conditional-compilation.md#conditional-compilation-2026-10-23-1112)
 - [A built-in redefined, and a module's `#Const` against a project argument (2026-11-18, #4821, SP6)](conditional-compilation.md#a-built-in-redefined-and-a-modules-const-against-a-project-argument-2026-11-18-4821-sp6)

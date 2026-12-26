@@ -88,3 +88,62 @@ The last two, and the order an arrow follows, are measured in "Where the arrow k
 - **The arrow keys** did nothing on an option button. They follow VB6 since #1625: "Where the arrow keys go from a
   button" has the rule.
 
+### `Value = False` takes an option button off the Tab key (2026-12-25, #8226, `/make`, native and p-code, SP6)
+
+**The question.** A program sets an option button's `Value` to False, and Tab then passes over the button. Does setting `Value` change its `TabStop`? What happens in a
+group of three, by code, by a click and by an arrow key?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. The form was loaded afresh for each row. `Os` stands alone on
+the form, between two TextBoxes. A, B and C are in a Frame, between two more. After each step every option's `TabStop` was read. Then the focus was put on
+the TextBox before and Tab pressed, and on the one after and Shift+Tab pressed, with real keys. Native and p-code logged the same lines.
+
+**One option button alone:**
+
+| What was done | `TabStop` | Tab goes to |
+|---|---|---|
+| nothing, saved unselected | yes | Os |
+| `Os.Value = False` | no | the TextBox after it |
+| `Os.Value = True` | yes | Os |
+| `True`, then `False` | no | the TextBox after it |
+| a click, then `Os.Value = False` | no | the TextBox after it |
+| nothing, saved selected | yes | Os |
+| saved selected, then `Os.Value = False` | no | the TextBox after it |
+| `Os.Value = False`, then `Os.TabStop = True` | yes | Os |
+| `Os.TabStop = False` alone | no | the TextBox after it |
+
+**Three in a Frame.** The selected one is in bold:
+
+| What was done last | `TabStop` of each | Tab goes to | Shift+Tab goes to |
+|---|---|---|---|
+| nothing, saved with none selected | A yes, B yes, C yes | A | A |
+| `A.Value = False` | A no, B yes, C yes | B | B |
+| `B.Value = False` | A yes, B no, C yes | A | A |
+| all three set to `False` | A no, B no, C no | past the group | past the group |
+| `B.Value = True` | A no, **B** yes, C no | B | B |
+| B `True`, then B `False` | A no, B no, C no | past the group | past the group |
+| B `True`, B `False`, C `True` | A no, B no, **C** yes | C | C |
+| a click on B | A no, **B** yes, C no | B | B |
+| a click on B, then B `False` | A no, B no, C no | past the group | past the group |
+| a click on B, then C `True` | A no, B no, **C** yes | C | C |
+| Down from A, which selects B | A no, **B** yes, C no | B | B |
+| the same, then C `True`, C `False` | A no, B no, C no | past the group | past the group |
+| `B.SetFocus` | A no, **B** yes, C no | B | B |
+| nothing, saved with B selected | A no, **B** yes, C no | B | B |
+| saved with B selected, then B `False` | A no, B no, C no | past the group | past the group |
+| saved with B selected, then A `False` | A no, **B** yes, C no | B | B |
+| B `True`, then `A.TabStop = True` | A yes, **B** yes, C no | A | A |
+| B `True`, then `B.TabStop = False` | A no, **B** no, C no | past the group | past the group |
+
+**What the rows say:**
+- **`Value = False` sets that button's own `TabStop` to False,** and leaves the others alone, whether or not it was selected.
+- **Selecting an option sets its `TabStop` to True and the others' to False,** by code, a click, an arrow key or `SetFocus` alike.
+- **Tab goes by `TabStop` and nothing else.** It stops at the first option in the group whose `TabStop` is True, going forwards or backwards. With none True, it passes the
+  whole group. (discriminating: B `True`, then `A.TabStop = True`; rules out Tab going to the selected one)
+- **So a group whose selection the program clears can't be reached with Tab,** until something sets a `TabStop` or a `Value` to True again. A group *saved* with none
+  selected can, because every `TabStop` in it is still True.
+- **Landing on an option with Tab selects it,** as the section above found. Here `Os` and A were clicked by it wherever they were unselected.
+
+**Not measured:** two groups in one container; an option disabled or hidden; `TabStop` saved as False in the file.
+
+**In HexIDE,** by #8226, on 2026-12-23: Tab stops at an option whose `Value` the program set to False, selects it and raises its Click.
