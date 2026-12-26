@@ -24,5 +24,9 @@ internal static class TrustAnchors
     /// writes them. <b>Not trust anchors:</b> nothing verifies against them, and a package signed under one is refused. They
     /// only let the refusal say that its publisher needs to sign it again (#6360). Replacing <c>hexide-root.pub</c> adds the
     /// old root's fingerprint here.</summary>
-    public static IReadOnlyList<string> RetiredRootFingerprints { get; } = [];
+    public static IReadOnlyList<string> RetiredRootFingerprints { get; } =
+    [
+        // The alpha root, up to 0.11.0 (#4109).
+        "DF36 B067 BF3A C047 CC28 B9E4 D5D4 B323 A491 84D4 C28E B0ED F9E8 9928 89D3 F491",
+    ];
 }

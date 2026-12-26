@@ -56,7 +56,7 @@ Repository evidence available for review:
 
 - [Add-in trust](../../openspec/specs/addin-trust/spec.md) already requires a complete inventory,
   offline signature verification, exact-build consent, re-verification before loading, first-party key
-  pinning, revocation and compatibility checks before trust. Schema 2 is current in that contract.
+  pinning, revocation and compatibility checks before trust. Schema 3 is current in that contract, raised from 2 with the v1 root (#4109).
 - [Add-in system](../../openspec/specs/addin-system/spec.md) owns host APIs, contribution removal,
   lifecycle and dependency isolation. Packaging does not replace those responsibilities.
 - [Capability declaration proposal](../../openspec/changes/2026-10-26-addin-capability-declarations/proposal.md)

@@ -12,7 +12,7 @@ namespace HexIDE.Addins;
 /// </summary>
 public sealed record AddinManifest
 {
-    public const int CurrentSchema = 2;
+    public const int CurrentSchema = 3;
     // Omitted schema remains legacy; only the packer opts into the current format.
     [JsonPropertyName("schema")]           public int Schema { get; init; } = 1;
     [JsonExtensionData] public Dictionary<string, JsonElement>? Unrecognized { get; set; }

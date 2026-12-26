@@ -133,6 +133,11 @@ each release by `scripts/changelog-gather.sh` (#1375).
   The chooser shows the applicable launches and selects the project's own add-in's first eligible launch when offered.
   F5 remembers the answer. A single default launch's status notice stays visible as the adapter starts.
 
+- **Packages are now format 3, the `schema` in `addin.json`** (#5897). The number rises with the v1 signing root
+  (#4109). HexIDE v0.3.0 and later, given a package in a newer format than they know, say the add-in needs a newer
+  HexIDE instead of calling it untrusted. A publisher who repacks with this packer should raise the minimum HexIDE
+  their release notes give. `PackageFormatTests` pins the files and record fields each format number covers.
+
 - **AI Chat uses a provider's own key variable only with that provider.** `ANTHROPIC_API_KEY` is for
   `https://api.anthropic.com`, and `OPENAI_API_KEY` for `https://api.openai.com`. For any other service, set
   `HEXIDE_AI_API_KEY`, or `apiKey` in `chat-settings.json`.
@@ -1331,6 +1336,12 @@ each release by `scripts/changelog-gather.sh` (#1375).
   ([#5629](https://github.com/hexide-io/HexIDE/issues/5629)). On Windows 10 such a file name is the device itself in any
   folder, so nothing would be written there. `ExeName32` naming one is now refused, as one with a path in it is. A form or
   module named `CON` or `AUX`, which VB6 allows, still makes, on Windows 10 too: its file is `_CON.bas`.
+
+- **HexIDE now trusts the v1 signing root, made offline, in place of the alpha chain** (#4109). TRUST.md gives the new
+  root and first-party fingerprints. Add-ins signed under the alpha chain no longer load: a third-party publisher
+  re-packs under a record issued through HexIDE.Publishers, and RDCore's release for this version is re-packed. Builds
+  from before this one can't verify the revocation lists hexide.io publishes from now on, so they stop receiving new
+  revocations. Updating HexIDE is the advice.
 
 - **Turning an add-in off, or revoking its consent, now ends the debug session it started**
   ([#3198](https://github.com/hexide-io/HexIDE/issues/3198)). The session, with its debug adapter, went on until its program
