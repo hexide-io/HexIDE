@@ -34,6 +34,8 @@ they make the security boundary.
       with it; the `run-engine` delta's scenarios as tests. `StartFailed` and `run_project` await the start. In a pull
       request of its own, before 2.1, with the in-process engine behind it.
 - [ ] 2.5 A crash, a hang and a killed IDE, each as a test with the runner in a separate process.
+      With #9077's keys, which end the whole process today (a RichTextBox: Right at the end of the text, then Backspace),
+      only the program ends: HexIDE stays open and says what happened, and unsaved code is as it was.
 - [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a limit on the amount (a test prints without
       end, and the IDE stays usable and keeps its memory), a schema check on every message, reverse
       requests refused, and a test for each runner-to-IDE message in decision 4's table.
