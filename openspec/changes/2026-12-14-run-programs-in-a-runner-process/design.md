@@ -146,10 +146,20 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     it (the advisor's review of this design).
   - **The handle values travel on the runner's command line,** as `--channel <in>,<out>`. On Linux and macOS they're the
     descriptor numbers.
-  - **The runner checks each before use.** It must be a pipe: `GetFileType` gives `FILE_TYPE_PIPE`, or `fstat` gives a
-    FIFO. Anything else is closed and ignored, and the runner exits.
+  - **The runner checks each before use.** It must be a pipe: .NET 11's `SafeFileHandle.Type` says `Pipe`. Anything else is
+    closed and ignored, and the runner exits.
+    - **Measured** (2026-12-27, .NET 11.0.100, on Windows, Linux and macOS): from the number alone it says `Pipe` for the
+      channel, `RegularFile` for a file and `CharacterDevice` for the null device.
   - **Before any program code runs,** the runner clears inheritance on both: `SetHandleInformation` without
-    `HANDLE_FLAG_INHERIT`, or `FD_CLOEXEC`. So a program's `Shell` launch can't inherit the channel.
+    `HANDLE_FLAG_INHERIT`, or `ioctl` with `FIOCLEX`. So a program's `Shell` launch can't inherit the channel.
+    - **Measured** (the same): a child that's started with every handle handed on, by `CreateProcessW` with inheritance on or
+      by `system()`, has both ends before the call and neither after it.
+    - `ioctl` and not `fcntl`: `fcntl` takes a variable number of arguments, and those are passed another way on Apple's
+      processors (reasoned, not tried). `FIOCLEX` needs no third one.
+  - **The end of the channel ends the runner,** from a thread of its own that does nothing but read, and by ending the
+    process outright rather than by leaving it in order, which a hanging program could hold up.
+    - **Measured** (the same): with the main thread in an endless loop, the process was gone 1 to 8 ms after the IDE's end
+      was closed. A program that hangs inside a native call wasn't tried.
   - **The runner's standard input, output and error** point at `NUL`, or `/dev/null`, before any program code runs, so a
     program's write to them goes nowhere.
   - **The runner's own diagnostics,** an unhandled exception's stack for example, go to a log file of its own in
