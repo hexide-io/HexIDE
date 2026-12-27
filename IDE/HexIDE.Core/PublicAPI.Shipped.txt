@@ -1424,7 +1424,7 @@ HexIDE.Runtime.Serialization.SerializedProjectGroup.UnknownLines.init -> void
 abstract HexIDE.Runtime.Components.PropertyClass.BoxedDefaultValue(HexIDE.Runtime.Components.IComponentClass! componentClass) -> object?
 abstract HexIDE.Runtime.Components.PropertyClass.BoxedDefaultValue<TComponent>() -> object?
 abstract HexIDE.Runtime.Components.PropertyClass.PropertyType.get -> System.Type!
-const HexIDE.Addins.AddinManifest.CurrentSchema = 2 -> int
+const HexIDE.Addins.AddinManifest.CurrentSchema = 3 -> int
 const HexIDE.Addins.ConsentDecisions.Allow = "allow" -> string!
 const HexIDE.Addins.ConsentDecisions.Block = "block" -> string!
 const HexIDE.Addins.PublisherNamespaces.Reserved = "hexide." -> string!

@@ -25,8 +25,8 @@ space-separated groups of four.
 
 | Anchor | SHA-256 fingerprint |
 |--------|---------------------|
-| **HexIDE root** | `DF36 B067 BF3A C047 CC28 B9E4 D5D4 B323 A491 84D4 C28E B0ED F9E8 9928 89D3 F491` |
-| **First-party publisher** (`com.hexide.firstparty`) | `7929 689A 38A1 DF58 9869 3FD3 2B67 1249 909C 99D5 C7F6 6092 22D4 FB35 7312 B4C8` |
+| **HexIDE root** | `699C 1342 BDEA AAA8 1225 5012 B54A 7E18 2805 B827 3469 3732 EF75 B0B0 1DAE 10F1` |
+| **First-party publisher** (`com.hexide.firstparty`) | `02B0 55B8 4BC3 8DC8 0B93 8A4F C0D8 97DE 6177 2EB1 1C8A 3135 5E89 8AE5 C882 C209` |
 
 ## The revocation list HexIDE fetches
 
@@ -141,6 +141,12 @@ signed under a root it doesn't carry, and shows that root's fingerprint, so a us
 [canonical fingerprints](#canonical-fingerprints) a newer release publishes. HexIDE shows the fingerprint only when the
 add-in's chain really verifies under that key, and never trusts it. When the root is one HexIDE has retired, the message
 says so instead, and that the add-in's publisher needs to sign it again. A newer HexIDE won't trust that root either.
+
+A package also records its format, as `schema` in `addin.json`. A HexIDE older than that format refuses the add-in as
+needing a newer HexIDE, not as untrusted. So when you repack with a newer packer, check whether the number rose
+(`AddinManifest.CurrentSchema`, and the packer's changelog), and if it did, raise the minimum HexIDE your release notes
+give. The packer README's [package format number](IDE/HexIDE.AddinPacker/README.md#the-package-format-number) section
+says when it rises.
 
 Publish your add-in signing key's fingerprint somewhere users already trust you (your website, repo, or
 release notes). A user can then compare it against the **Publisher** row in HexIDE's trust inspector.

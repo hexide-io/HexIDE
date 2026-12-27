@@ -1,27 +1,28 @@
-# DEVELOPMENT trust chain — DO NOT use for release
+# The first-party trust chain: public records only
 
-This folder holds a **development-only** signing chain used to package and verify the
-first-party bundled add-ins (AI Chat, TestAddin) during local builds. Package tests generate their own
-ephemeral chains rather than trusting these records.
+This folder holds the public half of HexIDE's v1 signing chain (#4109). The first-party bundled add-ins (AI Chat,
+TestAddin) are packed with these records, and HexIDE embeds copies of both public keys.
 
 ```
-root.key            root PRIVATE key (dev)         — signs the intermediate record
-intermediate.key    intermediate PRIVATE key (dev) — signs publisher records
-firstparty.key      first-party publisher PRIVATE key (dev) — signs add-in manifests at build
-intermediate.json   intermediate record  + intermediate.sig (signed by root)
-publisher.json      first-party publisher record + publisher.sig (signed by intermediate)
-hexide-root.pub     root PUBLIC key — a copy is embedded in HexIDE at IDE/HexIDE/Addins/Trust/
+hexide-root.pub          root PUBLIC key; a copy is embedded in HexIDE at IDE/HexIDE/Addins/Trust/
+hexide-firstparty.pub    first-party publisher PUBLIC key; a copy is embedded there too
+intermediate.json/.sig   intermediate record, signed by the root
+publisher.json/.sig      first-party publisher record, signed by the intermediate
 ```
 
-The HexIDE app embeds `hexide-root.pub` as its baked-in root of trust and verifies every
-package against it (see `HexIDE.Addins.PackageVerifier`).
+HexIDE verifies every package against the embedded root (see `HexIDE.Addins.PackageVerifier`).
 
-**The signed records are exact bytes.** `intermediate.json` and `publisher.json` were signed over CRLF, and
-`.gitattributes` stores and checks them out unchanged (`-text`) on every OS. Don't re-save them in an editor.
-`CommittedFirstPartyChainTests` verifies them against the root and first-party keys the IDE embeds (#4529).
+**No private key belongs here.** The root and intermediate keys are kept offline. The first-party key is a release
+secret that only `publish.yml`'s signing job reads (#4740). So a clone has no `firstparty.key`: it builds cleanly and
+bundles no first-party add-ins, and CI packs them with a throwaway chain of its own. A `firstparty.key` left here from
+the alpha chain makes the Desktop build fail, because `pack` refuses a key that `publisher.json` doesn't name (#5318).
+Remove it.
+
+**The signed records are exact bytes.** `.gitattributes` stores and checks out `intermediate.json` and `publisher.json`
+unchanged (`-text`) on every OS. Don't re-save them in an editor. `CommittedFirstPartyChainTests` verifies them against
+the root and first-party keys the IDE embeds (#4529).
 
 ## Release tooling
 
-`genkeys <dir>` produces development identities only. For explicit release identities, separate
-private-key outputs, and the complete root rotation file checklist, see the
-[packer README](../README.md). The public records in this folder remain the development chain until that rotation.
+`genkeys <dir>` makes a development chain in a folder of your choice. For release identities, separate private-key
+outputs and the root rotation checklist, see the [packer README](../README.md).

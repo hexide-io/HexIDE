@@ -1,6 +1,9 @@
 {
   "publisherId": "com.hexide.firstparty",
   "displayName": "HexIDE (First-Party)",
-  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWktrmdcBX4JRf2vBZ0LkufhdhXgctCV/X7vMUDKv\u002BMTeS3jKIdDRiQ2lM2pJ6OMFtRK1yMogMqAE4\u002BXG\u002Bp7jQw==",
-  "intermediateId": "hexide-marketplace-dev"
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEVlXy5NiLOFXK1CVgW7uBGzAbvfZWcciUC5kGG1zDwM/YPSEiWUn\u002BqbTwLGvp9yDkXl7VHhfroStI9oeETx7Q4w==",
+  "intermediateId": "hexide-marketplace",
+  "namespaces": [
+    "vb."
+  ]
 }
