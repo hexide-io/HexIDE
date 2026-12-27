@@ -27,7 +27,7 @@ they make the security boundary.
 - [ ] 2.3 The IDE starts a runner per bitness, keeps it warm, sends a `hexide/` run request carrying the in-memory project
       written to a run folder, the region and the start options, and ends a silent runner by the process handle it keeps.
       The runner comes from one place in HexIDE's folder, starts with that folder as the current one, and gets no
-      `HEXIDE_*` variable.
+      `HEXIDE_*` variable but `HEXIDE_NO_CONNECTIONS`, which a test sets and reads back in a program.
       Behind a setting, off by default. The starter is a service in `RunEngineServices`, and the Basic provider's one engine
       uses it (decision 9). A run that needs the debugger stays in the IDE's process until section 3, and says so.
 - [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`, and takes `RunPreparation`'s overload

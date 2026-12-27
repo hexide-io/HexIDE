@@ -209,6 +209,8 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - Its own folder is the current one as it starts. It takes the project's `CurDir` only once its own libraries are loaded,
     or a DLL lying in the project's folder could be loaded in place of one of HexIDE's.
   - Its environment has none of the `HEXIDE_*` variables: nothing that names the automation port or a session.
+    - **(12-27) One is passed on: `HEXIDE_NO_CONNECTIONS`,** which keeps a program's Winsock control from connecting anywhere. Without it a program under F5 would connect where a test host's
+      doesn't. It only takes something away.
   - **`--channel` is an option only of the runner under its own name,** with no program inside. A made program is the same
     file, and its command line is its program's `Command$` (`MadeProgramLaunch.IsRunner` tells them apart today).
 - **Every message the runner can send, and what it can make the IDE do:**
