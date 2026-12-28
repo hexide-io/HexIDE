@@ -25,6 +25,15 @@ public class DataTipTests
     public void ResolvedValue_ShowsIdentifierEqualsValue()
         => CodeEditorView.DataTipText("x", Ok("42")).Should().Be("x = 42");
 
+    // #8478: a string of 8,192 lines gave a tip as tall as the window.
+    [AvaloniaFact]
+    public void A_long_value_of_many_lines_is_cut_to_one()
+    {
+        var tip = CodeEditorView.DataTipText("s", Ok(string.Concat(Enumerable.Repeat("some text\r\n", 8192))))!;
+        tip.Should().StartWith("s = some text  some text").And.EndWith("…").And.NotContainAny("\r", "\n");
+        tip.Length.Should().BeLessThan(130);
+    }
+
     [AvaloniaFact]
     public void EvaluationError_ShowsNoTip()
         => CodeEditorView.DataTipText("Foo", Err("Sub or Function not defined")).Should().BeNull();

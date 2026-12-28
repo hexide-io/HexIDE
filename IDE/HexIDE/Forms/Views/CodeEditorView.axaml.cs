@@ -23,6 +23,7 @@ using AvaloniaEdit.Folding;
 using AvaloniaEdit.Highlighting;
 using HexIDE.Bookmarks;
 using HexIDE.Controls;
+using HexIDE.Debugging;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Lsp.Messages;
 using HexIDE.Language;
@@ -430,6 +431,7 @@ public partial class CodeEditorView : UserControl
 
     public void Outdent()
     {
+        if (CompletionSnippet.GoBackAField(TextEditor.TextArea)) return;
         if (RefuseProtectedIndent()) return;
         ArmResetPrompt();
         ((HexIDE.Controls.TextEditing.TextArea)TextEditor.TextArea).Indent(backwards: true);
@@ -696,14 +698,22 @@ public partial class CodeEditorView : UserControl
                 _externalDebugger.Changed += _onExternalDebugChanged;
                 _onExternalDebugChanged();
             }
-            _onDebugStopped = info => ShowCurrentStatement(vm, info);
+            // A value tip is about the statement it was opened at, so it goes when the program moves (#8411), and when a line in
+            // the Immediate window can have changed the value. A step raises no Continued, only the next Stopped.
+            _onDebugStopped = info =>
+            {
+                DismissHover();
+                ShowCurrentStatement(vm, info);
+            };
             _onDebugContinued = () =>
             {
+                DismissHover();
                 _editableLines = null;
                 _currentLineRenderer?.SetLine(null);
             };
             _debugController.Stopped += _onDebugStopped;
             _debugController.Continued += _onDebugContinued;
+            _debugController.ValuesChanged += DismissHover;
             if (_splitOwner is null)
             {
                 _onResumeRefused = _ =>
@@ -1027,6 +1037,7 @@ public partial class CodeEditorView : UserControl
             _onExternalDebugChanged = null;
             if (_onDebugStopped is not null) _debugController.Stopped -= _onDebugStopped;
             if (_onDebugContinued is not null) _debugController.Continued -= _onDebugContinued;
+            _debugController.ValuesChanged -= DismissHover;
             if (_onResumeRefused is not null) _debugController.ResumeRefused -= _onResumeRefused;
             _debugController = null;
             _onDebugStopped = null;
@@ -1758,7 +1769,7 @@ public partial class CodeEditorView : UserControl
             var value = await debugger.EvaluateHoverAsync(word, token);
             if (token.IsCancellationRequested) return;
             if (value is null) { CloseTip(); return; }
-            ToolTip.SetTip(TextEditor, $"{word} = {value}");
+            ToolTip.SetTip(TextEditor, $"{word} = {ValueText.OneLine(value, ValueText.LongestTip)}");
             ToolTip.SetIsOpen(TextEditor, true);
         }
         catch (OperationCanceledException) { }
@@ -1802,7 +1813,8 @@ public partial class CodeEditorView : UserControl
     /// an out-of-scope name, or an evaluation error yields no tip rather than an error string in the editor. Pure +
     /// internal so the show/suppress decision is unit-testable without a live view.</summary>
     internal static string? DataTipText(string? word, HexIDE.Runtime.Debugging.DebugEvalResult? result)
-        => string.IsNullOrEmpty(word) || result is not { Ok: true } r ? null : $"{word} = {r.Display}";
+        => string.IsNullOrEmpty(word) || result is not { Ok: true } r ? null
+            : $"{word} = {ValueText.OneLine(r.Display, ValueText.LongestTip)}";
 
     /// <summary>Closes the editor's tip and clears its text.</summary>
     /// <remarks>

@@ -65,11 +65,11 @@ public class ChangeCoalescerTests
         var c = Sut(clock);
         c.Notify("a.bas");
         c.Notify("a.bas");
-        c.Notify("A.BAS"); // same path, different case
+        c.Notify("A.BAS"); // the same path where the host ignores case
 
         clock.Advance(400);
         c.TryDrain(out var batch).Should().BeTrue();
-        batch.Should().HaveCount(1);
+        batch.Should().HaveCount(OperatingSystem.IsWindows() ? 1 : 2);
     }
 
     [Fact]

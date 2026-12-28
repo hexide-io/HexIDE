@@ -152,4 +152,7 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 public sealed record NoEngineStartup(ProjectDefinition Project, IReadOnlyList<HexIDE.Debugging.ContributedDebugLaunch> Launches)
 {
     internal IReadOnlyList<string> MakeAndStartHeaders { get; init; } = [];
+
+    /// <summary>What the launches are called in a language, or null for their plain names.</summary>
+    internal Func<HexIDE.Localization.ILocalizationService, HexIDE.Debugging.RunnerNames>? NamesIn { get; init; }
 }

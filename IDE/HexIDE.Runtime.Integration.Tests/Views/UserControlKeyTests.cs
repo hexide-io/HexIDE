@@ -76,8 +76,8 @@ public partial class UserControlKeyTests
         {
         }
 
-        private static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
-            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings, string outerCode)
+        internal static FormDefinition BuildForm(string settings, string formCode, string controlCode, string child, bool plain,
+            string? blocks, string formSettings, IReadOnlyDictionary<int, byte[]>? frxBlobs, string controlName, string? innerCode, string formType, string? outerSettings = null, string outerCode = "")
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             var registry = new Dictionary<string, ComponentBaseClass>();

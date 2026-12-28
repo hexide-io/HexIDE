@@ -472,6 +472,25 @@ internal static class DesignerClassCalls
         return false;
     }
 
+    internal static (double Width, double Height)? ClientSizeOf(ComponentInstance root)
+    {
+        if (Positions is not { } positions)
+            return null;
+        try
+        {
+            if (positions.ClientSize(root) is not { } size)
+                return null;
+            if (double.IsFinite(size.Width) && size.Width >= 0 && double.IsFinite(size.Height) && size.Height >= 0)
+                return size;
+            Failed(positions, nameof(IDesignPositions), null);
+        }
+        catch (Exception ex)
+        {
+            Failed(positions, nameof(IDesignPositions), ex);
+        }
+        return null;
+    }
+
     private static IDesignPositions? Positions => Addins.AddinDesignPositionService.For(Avalonia.Application.Current);
 
     private static bool IsSize(PropertyClass property) =>

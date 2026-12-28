@@ -250,8 +250,8 @@
                             </Menu.Styles>
                         </Menu>
                         <DockPanel x:Name="FormClient"
-                                   Width="{CompiledBinding Form.Width}"
-                                   Height="{CompiledBinding Form.Height}"
+                                   Width="{CompiledBinding ClientWidth}"
+                                   Height="{CompiledBinding ClientHeight}"
                                    Background="{CompiledBinding Form.BackColor}">
                             <Border x:Name="GridPatternBorder" DoubleTapped="OnFormDoubleTapped">
                                 <Border.Background>

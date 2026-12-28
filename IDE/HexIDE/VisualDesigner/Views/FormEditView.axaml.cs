@@ -431,18 +431,22 @@ public partial class FormEditView : UserControl
                         // VB6 gives a form the size it's dragged to, and keeps the grid for its controls (measured, #8376).
                         SnapGridUtils.SetSnapToGrid(adorner, false);
                         // The handles sit on the frame, as VB6's do, and drag the frame's size. The form's Width and
-                        // Height are its client's (#924), and grow by what the frame does, in whole pixels, as VB6's do.
-                        Size frame = default, client = default;
+                        // Height are its client's (#924), and grow by what the frame does, in whole pixels, as VB6's do. A side
+                        // that's dragged grows from the size it's drawn with, and one that isn't keeps what the file says (#8132).
+                        Size frame = default, saved = default, drawn = default;
                         adorner.OnDragStarted = () =>
                         {
                             frame = FormContainer.Bounds.Size;
-                            client = new Size(vm.Form.Width, vm.Form.Height);
+                            saved = new Size(vm.Form.Width, vm.Form.Height);
+                            drawn = new Size(vm.ClientWidth, vm.ClientHeight);
                             vm.BeginDrag([vm.Form]);
                         };
                         adorner.ApplySize = dragged =>
                         {
-                            vm.Form.Width = Math.Max(1, client.Width + Math.Round(dragged.Width - frame.Width));
-                            vm.Form.Height = Math.Max(1, client.Height + Math.Round(dragged.Height - frame.Height));
+                            vm.Form.Width = Grown(saved.Width, drawn.Width, Math.Round(dragged.Width - frame.Width));
+                            vm.Form.Height = Grown(saved.Height, drawn.Height, Math.Round(dragged.Height - frame.Height));
+
+                            static double Grown(double saved, double drawn, double by) => by == 0 ? saved : Math.Max(1, drawn + by);
                         };
                         adorner.OnDragCompleted = () => vm.EndDrag();
                         AdornerLayer.SetAdorner(FormContainer, adorner);

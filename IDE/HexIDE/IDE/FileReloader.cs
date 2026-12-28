@@ -67,12 +67,16 @@ public sealed class FileReloader(
         if (!announce)
             return;
         eventBus.Publish(new FileReloadedFromDiskEvent(t.SourcePath));
+        Announce(t.SourcePath, t.Form?.Name ?? t.Module?.Name ?? Path.GetFileName(t.SourcePath));
+    }
 
-        var name = t.Form?.Name ?? t.Module?.Name ?? Path.GetFileName(t.SourcePath);
+    /// <summary>Says in the status bar that a file was read again.</summary>
+    internal void Announce(string path, string name)
+    {
         statusBar.SetTemporaryMessage(
             string.Format(localization.GetString("Str.StatusBar.FileReloaded"), name),
             TimeSpan.FromSeconds(4));
 
-        Log.Information("FileWatcher: reloaded {Path} from disk", t.SourcePath);
+        Log.Information("FileWatcher: reloaded {Path} from disk", path);
     }
 }

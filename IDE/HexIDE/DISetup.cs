@@ -282,6 +282,17 @@ public partial class DISetup
                     contributed, toolchainBuilder, externalDebugger, archives,
                     debugLaunches, runChoices, statusBar, trust, new HexIDE.Debugging.RunnerQuestion(windows, localization), projects);
             })
+            .Bind<RelatedDocumentEditorViewModel>().To(ctx =>
+            {
+                // Built here, not composed: its optional debugger would double Pure.DI's search (#4204). A new one each time, as before.
+                ctx.Inject<ILspClient>(out var lspClient);
+                ctx.Inject<IWindowManager>(out var windowManager);
+                ctx.Inject<ILocalizationService>(out var localization);
+                ctx.Inject<ISettingsService>(out var settings);
+                ctx.Inject<Func<IEditorService>>(out var editors);
+                ctx.Inject<ExternalDebugService>(out var externalDebugger);
+                return new RelatedDocumentEditorViewModel(lspClient, windowManager, localization, settings, editors, externalDebugger);
+            })
             .Bind<NewProjectViewModel>().To(ctx =>
             {
                 // Built here, not composed: its optional template service would double Pure.DI's search (#4204). A new one
@@ -422,6 +433,7 @@ public partial class DISetup
                 ctx.Inject<ILocalizationService>(out var localization);
                 return new UserSidecarService(bookmarks, breakpoints, projectManager, runChoices)
                 {
+                    RecoveryRoot = UserDataPath.For("project-recovery"),
                     Choose = candidates => ProjectLocalStateChoice.Ask(windows, localization, candidates),
                     // Posted: the service calls this under its lock, from whichever thread is saving.
                     Unavailable = (project, statePath) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>

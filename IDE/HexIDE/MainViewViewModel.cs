@@ -828,16 +828,6 @@ public partial class MainViewViewModel : ObservableObject
         /// view's pointer handler instead.</summary>
         public event Action? LayoutChanged;
 
-        private async Task CloseProjectFile(ProjectFileDocumentViewModel file)
-        {
-            if (await file.ConfirmCloseAsync()) CloseDockable(file);
-        }
-
-        private async Task CloseArchive(ArchiveDocumentViewModel archive)
-        {
-            if (await archive.ConfirmCloseAsync()) CloseDockable(archive);
-        }
-
         internal Func<CodeEditorViewModel, Task>? SharedCodeClosing { get; set; }
         private readonly HashSet<CodeEditorViewModel> closingCode = [];
         private bool skipSharedQuestion;
@@ -866,27 +856,31 @@ public partial class MainViewViewModel : ObservableObject
             }
         }
 
-        private readonly List<RelatedDocumentEditorViewModel> closingCarried = [];
+        private readonly List<(IDockable Tab, Func<Task<bool>> Confirm)> closing = [];
 
-        // One question at a time: Close all tabs closes each tab without waiting for the last, and a prompt over a prompt
-        // would leave the first to be answered last. Cancel keeps every tab still waiting, as it keeps the one it names.
-        private async Task CloseCarried(RelatedDocumentEditorViewModel editor)
+        // One question at a time, whichever kind of file it's about (#8413): Close all tabs closes each tab without waiting for
+        // the last, and a prompt over a prompt would leave the first to be answered last. Cancel keeps every tab still waiting,
+        // as it keeps the one it names.
+        private async Task CloseOnceConfirmed(IDockable tab, Func<Task<bool>> confirm)
         {
-            if (closingCarried.Contains(editor)) return;
-            closingCarried.Add(editor);
-            if (closingCarried.Count > 1) return;
+            if (closing.Exists(waiting => ReferenceEquals(waiting.Tab, tab))) return;
+            closing.Add((tab, confirm));
+            if (closing.Count > 1) return;
             try
             {
-                while (closingCarried.Count > 0 && await closingCarried[0].ConfirmCloseAsync())
+                // One that went while it waited, with its project say, has nothing left to ask about.
+                while (closing.Count > 0 && (!IsThere(closing[0].Tab) || await closing[0].Confirm()))
                 {
-                    if (closingCarried[0].IsOpen) CloseWithoutSharedQuestion(closingCarried[0]);
-                    closingCarried.RemoveAt(0);
+                    if (IsThere(closing[0].Tab)) CloseWithoutSharedQuestion(closing[0].Tab);
+                    closing.RemoveAt(0);
                 }
             }
             finally
             {
-                closingCarried.Clear();
+                closing.Clear();
             }
+
+            static bool IsThere(IDockable tab) => tab.Owner is IDock { VisibleDockables: { } tabs } && tabs.Contains(tab);
         }
 
         public override void CloseDockable(IDockable? dockable)
@@ -898,17 +892,17 @@ public partial class MainViewViewModel : ObservableObject
             }
             if (!skipSharedQuestion && dockable is RelatedDocumentEditorViewModel { IsDirty: true } carried)
             {
-                CloseCarried(carried).ListenErrors();
+                CloseOnceConfirmed(carried, carried.ConfirmCloseAsync).ListenErrors();
                 return;
             }
             if (dockable is ArchiveDocumentViewModel archive && (archive.IsModified || archive.Saving))
             {
-                CloseArchive(archive).ListenErrors();
+                CloseOnceConfirmed(archive, archive.ConfirmCloseAsync).ListenErrors();
                 return;
             }
             if (dockable is ProjectFileDocumentViewModel file && (file.IsModified || file.Applying))
             {
-                CloseProjectFile(file).ListenErrors();
+                CloseOnceConfirmed(file, file.ConfirmCloseAsync).ListenErrors();
                 return;
             }
             if (dockable == null) return; // Dock's close command can lose its parameter during teardown.
@@ -1066,13 +1060,17 @@ public partial class MainViewViewModel : ObservableObject
             else if (dd.ActiveDockable is null || !dd.VisibleDockables!.Contains(dd.ActiveDockable))
                 dd.ActiveDockable = dd.VisibleDockables!.FirstOrDefault();
 
-            // MIDDLE — document on top, bottom tools stacked below.
+            // MIDDLE — document on top, bottom tools side by side in a row below it.
             var middleChildren = new List<IDockable> { DocumentDock };
-            foreach (var s in OpenIn(DockRegion.Bottom))
+            var bottomStates = OpenIn(DockRegion.Bottom).Where(s => toolsByKey.GetValueOrDefault(s.Key) is Tool).ToArray();
+            if (bottomStates.Length > 0)
             {
-                if (toolsByKey.GetValueOrDefault(s.Key) is not Tool t) continue;
+                // One height for all of them: the greatest saved, so that no window comes back lower than it was.
+                var row = MakeBottomRow(bottomStates.Max(s => s.Proportion));
+                row.VisibleDockables = CreateList(Interleave(bottomStates
+                    .Select(s => (IDockable)MakeToolDock((Tool)toolsByKey[s.Key], Alignment.Bottom, null)).ToList()));
                 middleChildren.Add(new ProportionalDockSplitter());
-                middleChildren.Add(MakeToolDock(t, Alignment.Bottom, s.Proportion ?? 0.3));
+                middleChildren.Add(row);
             }
             MiddleDock = new ProportionalDock
             {
@@ -1280,6 +1278,19 @@ public partial class MainViewViewModel : ObservableObject
             return dock;
         }
 
+        // The bottom tools' home: side by side under the documents, each at the row's full height, as VB6 opens its debugger
+        // windows (measured, #8495). One under another, four of them had a row or two each. A saved height of 0 or none is the usual one.
+        private ProportionalDock MakeBottomRow(double? height) => new()
+        {
+            Orientation = Orientation.Horizontal,
+            Proportion = height is > 0 ? height.Value : LayoutManifest.DefaultBottomHeight,
+            CanClose = false,
+            CanFloat = false,
+            IsCollapsable = false,
+            Context = LayoutManifest.BottomRow,
+            VisibleDockables = CreateList<IDockable>(),
+        };
+
         private IToolDock MakeToolDock(Tool tool, Alignment alignment, double? proportion)
         {
             var d = CreateToolDock();
@@ -1412,6 +1423,9 @@ public partial class MainViewViewModel : ObservableObject
                 var ctx = parent.Context as string;
                 if (ctx == nameof(RightDock))
                     return (DockRegion.Right, ToolDockIndex(parent, td), prop);
+                // Its share of the height is what a manifest with no split tree goes by. The tree has its width.
+                if (ctx == LayoutManifest.BottomRow)
+                    return (DockRegion.Bottom, ToolDockIndex(parent, td), double.IsNaN(parent.Proportion) ? null : parent.Proportion);
                 if (ctx == nameof(MiddleDock))
                     return (DockRegion.Bottom, ToolDockIndex(parent, td), prop);
             }
@@ -1555,8 +1569,8 @@ public partial class MainViewViewModel : ObservableObject
                     if (parent.Context as string == nameof(MiddleDock)
                         && parent.VisibleDockables?.OfType<IDocumentDock>().FirstOrDefault() is { } documents)
                     {
-                        var shares = parent.VisibleDockables.OfType<IToolDock>()
-                            .Where(d => d.VisibleDockables?.Count > 0).Sum(d => d.Proportion);
+                        var shares = parent.VisibleDockables.Where(d => d is not IDocumentDock
+                            && Find<IToolDock>(d, t => t.VisibleDockables?.Count > 0) != null).Sum(d => d.Proportion);
                         if (double.IsFinite(shares) && shares < 1) ApplyProportion(documents, 1 - shares);
                     }
                 InitDockable(path[^1].Parent, path[^1].Parent.Owner);
@@ -1635,10 +1649,38 @@ public partial class MainViewViewModel : ObservableObject
                 {
                     if (Find<IProportionalDock>(layout, d => (d.Context as string) == nameof(MiddleDock)) is not { } mid)
                         return;
-                    var td = MakeToolDock(tool, Alignment.Bottom, proportion ?? FairProportion(mid) ?? 0.3);
-                    InsertToolDock(mid, td, order, documentFirst: true);
-                    InitDockable(td, mid);
-                    FocusDockable(td, tool);
+                    var row = Find<IProportionalDock>(mid, d => (d.Context as string) == LayoutManifest.BottomRow);
+                    var stack = row is null ? mid.VisibleDockables?.OfType<IToolDock>().ToArray() ?? [] : [];
+                    // One tool docked there by hand gets a row round it at its own height.
+                    if (stack.Length == 1 && mid.VisibleDockables!.IndexOf(stack[0]) is var at)
+                    {
+                        row = MakeBottomRow(stack[0].Proportion);
+                        row.VisibleDockables!.Add(stack[0]);
+                        ApplyProportion(stack[0], double.NaN);
+                        mid.VisibleDockables[at] = row;
+                    }
+                    // Several stacked under each other by hand stay a stack.
+                    else if (stack.Length > 1)
+                    {
+                        var stacked = MakeToolDock(tool, Alignment.Bottom, proportion ?? FairProportion(mid) ?? LayoutManifest.DefaultBottomHeight);
+                        InsertToolDock(mid, stacked, order, documentFirst: true);
+                        InitDockable(stacked, mid);
+                        FocusDockable(stacked, tool);
+                        break;
+                    }
+                    var beside = MakeToolDock(tool, Alignment.Bottom, row is null ? null : FairProportion(row));
+                    if (row is null)
+                    {
+                        row = MakeBottomRow(proportion);
+                        ReserveProportion(mid, row.Proportion);
+                        mid.VisibleDockables ??= CreateList<IDockable>();
+                        mid.VisibleDockables.Add(new ProportionalDockSplitter());
+                        mid.VisibleDockables.Add(row);
+                    }
+                    InsertToolDock(row, beside, RowOrderOf(beside), documentFirst: false, RowOrderOf);
+                    // After adding the tool, so that Dock doesn't keep the row as empty.
+                    InitDockable(row, mid);
+                    FocusDockable(beside, tool);
                     break;
                 }
             }
@@ -1681,14 +1723,14 @@ public partial class MainViewViewModel : ObservableObject
         }
 
         // Insert a single-tool dock into a stack at its home-order position, with a separating splitter.
-        private void InsertToolDock(IDock container, IToolDock td, int order, bool documentFirst)
+        private void InsertToolDock(IDock container, IToolDock td, int order, bool documentFirst, Func<IToolDock, int>? orderOf = null)
         {
             container.VisibleDockables ??= CreateList<IDockable>();
             var list = container.VisibleDockables;
 
             int idx = list.Count;
             for (int i = 0; i < list.Count; i++)
-                if (list[i] is IToolDock ex && HomeOrderOf(ex) > order) { idx = i; break; }
+                if (list[i] is IToolDock ex && (orderOf ?? HomeOrderOf)(ex) > order) { idx = i; break; }
 
             // Never insert ahead of the editor DocumentDock in the middle region.
             if (documentFirst && idx == 0 && list.Count > 0 && list[0] is IDocumentDock)
@@ -1761,6 +1803,11 @@ public partial class MainViewViewModel : ObservableObject
                 if (ReferenceEquals(kv.Value, dockable)) return kv.Key;
             return null;
         }
+
+        // A window's place in the row at the bottom. The saved order won't do: it's an index among the windows that were open, so one
+        // that was open alone before a restart would stay in front of every other (#8495).
+        private int RowOrderOf(IToolDock dock) => dock.ActiveDockable is { } active && KeyOf(active) is { } key
+            ? LayoutManifest.PlaceInBottomRow(key) : int.MaxValue;
 
         private int HomeOrderOf(IDockable dockable) =>
             dockable is IToolDock { ActiveDockable: { } active } && KeyOf(active) is { } k
@@ -2703,29 +2750,24 @@ public partial class MainViewViewModel : ObservableObject
     }
 
     // Debug → Add Watch: open the Add Watch dialog (new, empty). Edit Watch (Ctrl+W): re-open it for the Watches
-    // window's selected row. Quick Watch (Shift+F9): open it pre-filled with the identifier under the caret.
-    public void AddWatch() => Watches.OpenAddWatchDialog().ListenErrors();
+    // window's selected row. Quick Watch (Shift+F9): show what the selection, or the name at the caret, is worth. Adding a
+    // watch from either opens the Watches window, as in VB6 (measured, #8481).
+    public void AddWatch() => ShowWatchesAfter(Watches.OpenAddWatchDialog()).ListenErrors();
     public void EditWatch() => Watches.EditSelected().ListenErrors();
 
     public void QuickWatch()
     {
-        string? expr = documentDockService.ActiveDocument is HexIDE.Forms.ViewModels.CodeEditorViewModel code
-            ? IdentifierAt(code.Document.Text, code.CaretOffset)
+        var expression = documentDockService.ActiveDocument is HexIDE.Forms.ViewModels.CodeEditorViewModel code
+            ? code.SelectionLength > 0 ? code.Document.GetText(code.SelectionStart, code.SelectionLength)
+                : Debugging.WatchedName.At(code.Document.Text, code.CaretOffset)
             : null;
-        Watches.OpenAddWatchDialog(string.IsNullOrWhiteSpace(expr) ? null : expr).ListenErrors();
+        ShowWatchesAfter(Watches.QuickWatch(expression)).ListenErrors();
     }
 
-    // The run of identifier characters (letters / digits / _ / .) surrounding an offset — the word under the caret,
-    // including a simple member access like "obj.Field". Null when the caret isn't on an identifier.
-    private static string? IdentifierAt(string text, int offset)
+    private async Task ShowWatchesAfter(Task<bool> adding)
     {
-        if (string.IsNullOrEmpty(text) || offset < 0 || offset > text.Length)
-            return null;
-        static bool IsIdent(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '.';
-        int start = offset, end = offset;
-        while (start > 0 && IsIdent(text[start - 1])) start--;
-        while (end < text.Length && IsIdent(text[end])) end++;
-        return end > start ? text[start..end] : null;
+        if (await adding)
+            OpenWatchesTool();
     }
 
     // Toggle a breakpoint on the active code editor's caret line (1-based), through the editor so a read-only line

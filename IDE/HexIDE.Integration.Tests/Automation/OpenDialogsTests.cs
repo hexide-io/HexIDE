@@ -368,23 +368,23 @@ public class OpenDialogsTests
         try
         {
             OpenDialogs.Among([ide, tool]).Should().BeEmpty();
-            PropertyRowCommitTests.SavedFormDecision([ide, tool]).Should().Be(HexIDE.IDE.ReloadDecision.CleanReload);
+            HexIDE.IDE.FileWatcherService.EditUnderWay([ide, tool]).Should().BeFalse();
         }
         finally { tool.Close(); ide.Close(); }
     }
 
-    // A dialog such as the Menu Editor applies its edits on OK, and a reload under it would drop them (#8548).
+    // A dialog such as the Menu Editor applies its edits on OK, and a reload under it would drop them (#8579).
     [AvaloniaFact]
-    public void A_saved_form_isnt_reloaded_without_a_question_under_an_open_dialog()
+    public void A_change_outside_waits_for_an_open_dialog()
     {
         var ide = Shown(new Window(), "HexIDE");
         var dialog = Dialog("Menu Editor", ide);
         try
         {
-            PropertyRowCommitTests.SavedFormDecision([ide, dialog]).Should().Be(HexIDE.IDE.ReloadDecision.Conflict);
+            HexIDE.IDE.FileWatcherService.EditUnderWay([ide, dialog]).Should().BeTrue();
         }
         finally { dialog.Close(); }
-        PropertyRowCommitTests.SavedFormDecision([ide]).Should().Be(HexIDE.IDE.ReloadDecision.CleanReload);
+        HexIDE.IDE.FileWatcherService.EditUnderWay([ide]).Should().BeFalse();
         ide.Close();
     }
 }

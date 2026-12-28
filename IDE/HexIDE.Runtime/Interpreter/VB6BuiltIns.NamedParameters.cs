@@ -182,21 +182,12 @@ public partial class VB6BuiltIns
     // are "Argument in ParamArray may not be named" (measured; Switch with #1560).
     private static readonly HashSet<string> NamedIsAParamArray = new(StringComparer.OrdinalIgnoreCase) { "Array", "Choose", "Switch", "CallByName" };
 
-    // A blank slot is missing syntax; a supplied Optional Variant can hold Missing as a value (#1512).
-    internal sealed class IntrinsicArgumentValues(int capacity) : List<Vb6Value>(capacity)
+    internal sealed class IntrinsicArgumentValues(int capacity) : CallArgumentValues(capacity)
     {
-        internal HashSet<int> Omitted { get; } = new();
         internal long? LenVariableSize { get; set; }
         internal int? FixedStringByteLength { get; set; }
         internal long? PointerIdentity { get; set; }
         internal bool PointerOperandIsVariable { get; set; }
-
-        internal void AddArgument(Vb6Value value, bool omitted)
-        {
-            if (omitted)
-                Omitted.Add(Count);
-            Add(value);
-        }
     }
 
     // Known maxima and required positions are checked together (#741, #1512).

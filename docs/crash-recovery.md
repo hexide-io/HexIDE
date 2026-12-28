@@ -30,6 +30,10 @@ The copy is taken every five seconds, and written only when it has changed, so a
 It is kept as UTF-8 whatever the document's code page, since a backup must not refuse a character. The code page is
 recorded, and a restored document is saved in it as usual.
 
+**If the copy can't be written,** as when the disk is full, the status bar says "Unsaved work isn't backed up", and hovering over it
+gives the reason ([#8591](https://github.com/hexide-io/HexIDE/issues/8591)). HexIDE goes on trying, and the notice goes once it
+works. Until then, save often.
+
 ## Where it lives
 
 ```text
@@ -84,8 +88,9 @@ Older records use the same file-name lookup; a record with no rendered file name
 
 ## The dialog
 
-Each row is a project: its name, where its work came from, and when the copy was taken. The buttons act on the row that's
-selected.
+Each row is a project: its name, where its work came from, when the copy was taken, and which of its files it holds unsaved work
+of. One project can be there twice, as after two HexIDEs that had it open ended together
+([#8734](https://github.com/hexide-io/HexIDE/issues/8734)). The buttons act on the row that's selected.
 
 | Button | What it does |
 |---|---|
@@ -94,9 +99,10 @@ selected.
 | **Decide Later** | Closes the dialog and keeps the copy, under File → Recover Unsaved Work. HexIDE offers it again as before. |
 
 **"Changed on disk since then"** names files that differ from the version HexIDE last read or saved before taking
-the copy. Restoring puts the copy in the IDE in place of the newer file's content, and your next save would write
-it over the file. Restore only when the copy is the version you want. If you aren't sure, make a copy of the file on disk
-first, then restore and look.
+the copy. Restoring puts the copy in the IDE in place of the newer file's content, and leaves the file as it is. Your next
+save asks before it writes over that file: **Reload from Disk** takes the newer file and drops your restored text, **Keep My Changes** writes yours, and
+**Cancel** saves nothing ([#8863](https://github.com/hexide-io/HexIDE/issues/8863)). To put the two together, cancel, and copy
+what you need from the file.
 
 The warning names a designer document if its source file or companion changed on disk. A backup from an older
 build, or one with no recorded companion baseline, checks only the source file. See [#7668](https://github.com/hexide-io/HexIDE/issues/7668). If the project has been
@@ -105,8 +111,7 @@ moved, its files are checked where they are now ([#7739](https://github.com/hexi
 ## What a restore does
 
 **The work comes back unsaved.** Its files on disk are not touched until you save. Open a form or module from the Project window
-to see it. A module's tab may show no `*` at first ([#8610](https://github.com/hexide-io/HexIDE/issues/8610)), but its text
-isn't on disk yet, and closing HexIDE asks about it.
+to see it. Its tab has a `*`, since its text isn't on disk yet.
 
 **The copy is deleted once it's restored,** and HexIDE keeps a new one of whatever is still unsaved. So save once you've looked.
 
@@ -116,9 +121,15 @@ isn't on disk yet, and closing HexIDE asks about it.
   the restore leaves it alone and names it, and the copy stays under File → Recover Unsaved Work. Save the document
   first, then choose Restore again. The copy's text then takes its place in HexIDE as an unsaved change, and the file keeps
   what you saved until you save again ([#8722](https://github.com/hexide-io/HexIDE/issues/8722)).
+- **A document you'd saved as another file,** with the project itself not saved yet, goes back to that file, and keeps its place in
+  the project. If HexIDE can't read that file, or the project's own file has changed since, the document stays with its old file.
+  HexIDE then names the other one, and the copy stays under File → Recover Unsaved Work
+  ([#8688](https://github.com/hexide-io/HexIDE/issues/8688)).
 - **Pending `.vbp` text** opens in the project-file tab, marked modified. It does not apply settings or write the file. Save that tab to validate and apply it through the usual outside-change and unsaved-change questions, or discard it. A copy already held by the disk is left alone.
 - **A never-saved project** comes back as it was: a project with no file, holding its documents.
-- **A saved project's other settings are not restored.** Rendered settings such as a changed startup object or reference are not applied. Pending project-file text is offered as an edit for you to save or discard.
+- **A saved project starts with the form it started with before,** unless its project file has changed since
+  ([#8864](https://github.com/hexide-io/HexIDE/issues/8864)).
+- **Its other settings are not restored.** Rendered settings such as a changed reference are not applied. Pending project-file text is offered as an edit for you to save or discard.
 
 **A form with accented or other non-English text in its `.frx`** can't always be restored. Recovery reads such text in the
 recorded ANSI code page when the backup records that the designer

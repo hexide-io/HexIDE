@@ -1643,3 +1643,27 @@ bits. Anything else is refused with that one message, and the dialog stays open.
 left VB6 running. They were re-run with Enter sent through `SendKeys`, which doesn't wait. In the cases where OK was
 accepted, a second Enter meant for the message box reached the code window and added a blank line above the
 function; no attribute line was touched.
+
+### Which member `VB_UserMemId` makes the default, by where the line stands (2026-12-23, #8029, `/make`, native and p-code, SP6)
+
+**The question.** Does the line have to stand right under its procedure, and does the name in it matter?
+
+**The probe.** `w` is a new `C1`, and each row does `n = w` with `n As Long`, with `w` declared `As C1` and then `As Object`. Both builds and both bindings agree in every row.
+
+| In the class | `n = w` |
+|---|---|
+| `Attribute Value.VB_UserMemId = 0` right under `Public Property Get Value()` | 42, its value |
+| a blank line before it | 438 |
+| a comment before it | 438 |
+| a statement before it | 438 |
+| `Attribute B1.VB_UserMemId = 0` under `Public Function A1()`, with a `B1` in the class too | `A1`'s value |
+| `Attribute Zz.VB_UserMemId = 0` under `A1`, with no `Zz` | `A1`'s value |
+| `Attribute V.VB_UserMemId = 0` under `Public V As Long` | 438 |
+| `Attribute V.VB_VarUserMemId = 0` under `Public V As Long` | `V`'s value |
+| `Attribute V.VB_VarUserMemId = 0` above `Public V As Long` | 438 |
+
+**The rule:** it's the one this page has for every member attribute. A procedure's line counts by its place, and a variable's by its name, in the unbroken run right under the declaration. An `Attribute` line anywhere else does nothing, and VB6 says nothing about it.
+
+**In HexIDE,** the line counted anywhere in the procedure, and by its name, so the fifth row gave `B1`'s value ([#8029](https://github.com/hexide-io/HexIDE/issues/8029)).
+
+**Not measured:** the same shapes for `VB_UserMemId = -4`, `For Each`'s member. HexIDE follows the same rule there.

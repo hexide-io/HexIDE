@@ -25,13 +25,18 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </summary>
 internal static class TabOrder
 {
-    /// <summary>Whether the control has a TabIndex: every control VB6 gives one that HexIDE runs.</summary>
+    /// <summary>Whether the control has a TabIndex: every control VB6 gives one that HexIDE runs. An Image, Shape, Line, Timer, menu or CommonDialog has none.</summary>
     public static bool HasTabIndex(Control c) =>
+        UsesFormKeyOrder(c) || c is VBToolbar or VBTreeView or VBListView or VBTabStrip or VBRichTextBox or VBMaskEdBox
+            or VBMSFlexGrid or VBFlatScrollBar or VBImageCombo or VBMonthView or VBOLE;
+
+    // #7880 measured the indices. Keep the existing candidates for the form's own keyboard routing.
+    internal static bool UsesFormKeyOrder(Control c) =>
         UserControlMembers.HasTabIndex(c) || c is VBCheckBox or VBComboBox or VBCommandButton or VBFrame or VBScrollBar or VBLabel or VBListBox or VBOptionButton
             or VBPictureBox or VBTextBox or VBProgressBar or VBSlider or VBStatusBar or VBSSTab or VBUpDown or VBAnimation or VBDTPicker;
 
-    /// <summary>Whether the control has a TabStop: those with a TabIndex but the Label, the Frame and the ProgressBar.</summary>
-    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : HasTabIndex(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
+    /// <summary>Whether to use the control's TabStop in initial focus selection and the shared bindings.</summary>
+    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : UsesFormKeyOrder(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
 
     public static int Get(Control c) => KeyboardNavigation.GetTabIndex(c);
 

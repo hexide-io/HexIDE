@@ -636,7 +636,7 @@ public sealed partial class ContributedProjects
     /// Builds the project for what the add-in read, its modules loaded from their files as a .vbp's are. A member that
     /// cannot be read, or whose name another member has, is left out and named in the returned problems.
     /// </summary>
-    internal async Task<(ProjectDefinition Project, IReadOnlyList<string> Problems)> BuildAsync(
+    internal async Task<(ProjectDefinition Project, IReadOnlyList<string> Problems, IReadOnlyList<MissingControl> MissingControls)> BuildAsync(
         string path, AddinProjectContent content, ContributedProjectType type, Vb6TextEncoding hostAnsi,
         Action<string, byte[]>? fileRead, ILocalizationService localization)
     {
@@ -660,6 +660,7 @@ public sealed partial class ContributedProjects
         project.SetReferences(content.References.Select(ToVbReference));
 
         var problems = new List<string>();
+        var missingControls = new List<MissingControl>();
         foreach (var component in content.Components)
         {
             var guid = $"{{{component.Guid.ToString().ToUpperInvariant()}}}";
@@ -674,7 +675,7 @@ public sealed partial class ContributedProjects
         {
             try
             {
-                await AddMemberAsync(project, member, hostAnsi, fileRead, localization, problems);
+                await AddMemberAsync(project, member, hostAnsi, fileRead, localization, problems, missingControls);
             }
             catch (MemberLeftOutException ex)
             {
@@ -704,20 +705,22 @@ public sealed partial class ContributedProjects
         // Its members are read and written by the format registered for their kind: VB6's, for an .rdproj of VB6 files
         // (#3411 slice 10b-3), except each module that isn't one. Its forms and its file stay its type's.
         project.Format = FormatForMembers(project) ?? PlainModuleFormat.Instance;
-        return (project, problems);
+        return (project, problems, missingControls);
     }
 
     /// <summary>
     /// Adds a member as a .vbp's is loaded. One already in the project at the same path is not added again.
     /// </summary>
     /// <param name="readProblems">Told what a form that did load had wrong with it.</param>
+    /// <param name="missingControls">Told which controls of such a form HexIDE doesn't have.</param>
     /// <returns>The module, form or other file added, or null when the project had it already.</returns>
     /// <exception cref="MemberNameTakenException">
     /// Another member has its name, which VB6 refuses as <c>Name conflicts with existing module</c>: it is left out.
     /// </exception>
     /// <exception cref="MemberLeftOutException">The project may not reach it (<see cref="MayOpen"/>): it is left out.</exception>
     internal async Task<object?> AddMemberAsync(ProjectDefinition project, AddinProjectMember member, Vb6TextEncoding hostAnsi,
-        Action<string, byte[]>? fileRead, ILocalizationService localization, ICollection<string>? readProblems = null)
+        Action<string, byte[]>? fileRead, ILocalizationService localization, ICollection<string>? readProblems = null,
+        ICollection<MissingControl>? missingControls = null)
     {
         if (!Path.IsPathFullyQualified(member.Path))
             throw new ArgumentException($"'{member.Path}' is not a full path.");
@@ -736,7 +739,7 @@ public sealed partial class ContributedProjects
             return document;
         }
         if (member.Kind is AddinMemberKind.Form or AddinMemberKind.UserControl or AddinMemberKind.PropertyPage)
-            return await AddDesignerFileAsync(project, member, hostAnsi, fileRead, localization, readProblems);
+            return await AddDesignerFileAsync(project, member, hostAnsi, fileRead, localization, readProblems, missingControls);
 
         // A document module is kept as a class module with its header as it came: it is the host document's code,
         // for reading and editing, and nothing runs or instantiates it.
@@ -790,7 +793,8 @@ public sealed partial class ContributedProjects
 
     // Reads the text before the companion, as a .vbp's forms are: the text says how the companion divides.
     private async Task<object> AddDesignerFileAsync(ProjectDefinition project, AddinProjectMember member, Vb6TextEncoding hostAnsi,
-        Action<string, byte[]>? fileRead, ILocalizationService localization, ICollection<string>? readProblems)
+        Action<string, byte[]>? fileRead, ILocalizationService localization, ICollection<string>? readProblems,
+        ICollection<MissingControl>? missingControls)
     {
         var path = member.Path;
         // Set on every project a contributed type opened, the only ones that reach here.
@@ -823,6 +827,8 @@ public sealed partial class ContributedProjects
             fileRead?.Invoke(companionPath!, companion);
         foreach (var problem in problems.Errors)
             readProblems?.Add($"{path}: {problem}");
+        foreach (var control in problems.MissingControls)
+            missingControls?.Add(control);
         designer.AbsolutePath = path;
         if (member.Kind == AddinMemberKind.Form)
         {

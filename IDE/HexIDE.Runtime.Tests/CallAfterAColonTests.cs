@@ -288,7 +288,8 @@ public class CallAfterAColonTests : BaseVBTestFixture
         AssertDebugLog([]);
     }
 
-    // Where the debugger can stop: on the call, and inside what it calls.
+    // Where the debugger can stop: on the Case, on the call, and inside what it calls. The breakpoint is on the first statement of its
+    // line, so what follows the call doesn't pause for it (VB6 SP6, 2026-12-24, #8254).
     [Fact]
     public async Task Stepping_goes_into_it()
     {
@@ -301,11 +302,12 @@ public class CallAfterAColonTests : BaseVBTestFixture
 
         stop = NextStop(dbg);
         dbg.StepInto();
-        (await stop.Guarded()).Line.Should().Be(7);
+        (await stop.Guarded()).Line.Should().Be(4);
+        AssertDebugLog([]);
 
         stop = NextStop(dbg);
-        dbg.Continue();
-        (await stop.Guarded()).Line.Should().Be(4);
+        dbg.StepInto();
+        (await stop.Guarded()).Line.Should().Be(7);
 
         dbg.Continue();
         await run.Guarded();

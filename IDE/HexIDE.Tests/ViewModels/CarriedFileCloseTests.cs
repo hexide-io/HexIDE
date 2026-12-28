@@ -263,6 +263,73 @@ public class CarriedFileCloseTests : IDisposable
         prompts.Should().HaveCount(3, "a tab kept by Cancel asks again when it is closed again");
     }
 
+    // The .vbp's own tab asked at the same moment as a carried file's (#8413).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Close_all_asks_about_the_project_file_and_a_carried_file_one_after_the_other(bool cancel)
+    {
+        await OpenCleanProject();
+        var carried = Open("a.txt");
+        var file = new ProjectFileDocumentViewModel(new ProjectFileSource(project), null, service);
+        dock.OpenDocument(file);
+        file.Document.Insert(file.Document.TextLength, "Typed=1\r\n");
+        file.IsModified.Should().BeTrue();
+        var open = new List<TaskCompletionSource<bool>>();
+        var prompts = new List<SaveChangesViewModel>();
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            prompts.Add((SaveChangesViewModel)call.Arg<IDialog>());
+            open.Add(new TaskCompletionSource<bool>());
+            return open[^1].Task;
+        });
+
+        factory.CloseAllDockables(carried);
+
+        prompts.Should().ContainSingle("the next question waits for this one's answer").Which.ChangedFiles.Single().Name
+            .Should().Be(file.Title);
+        prompts[0].No();
+        open[0].SetResult(!cancel);
+        await Eventually(() => prompts.Count == (cancel ? 1 : 2));
+        if (cancel)
+        {
+            dock.OpenDocuments.Should().Equal(carried, file);
+            file.IsModified.Should().BeTrue();
+            carried.IsDirty.Should().BeTrue();
+            return;
+        }
+        dock.OpenDocuments.Should().Equal(carried);
+        prompts[1].ChangedFiles.Single().Name.Should().Be("a.txt");
+        prompts[1].No();
+        open[1].SetResult(true);
+        await Eventually(() => dock.OpenDocuments.Count == 0);
+    }
+
+    [AvaloniaFact]
+    public async Task A_tab_that_went_while_it_waited_is_asked_nothing()
+    {
+        var first = Open("a.txt");
+        var second = Open("b.txt");
+        var third = Open("c.txt");
+        var answer = new TaskCompletionSource<bool>();
+        var prompts = new List<SaveChangesViewModel>();
+        windows.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            prompts.Add((SaveChangesViewModel)call.Arg<IDialog>());
+            return prompts.Count == 1 ? answer.Task : Task.FromResult(false);
+        });
+        factory.CloseAllDockables(first);
+
+        factory.CloseWithoutSharedQuestion(second);
+        prompts[0].No();
+        answer.SetResult(true);
+        await Eventually(() => prompts.Count == 2);
+
+        prompts[1].ChangedFiles.Single().Name.Should().Be("a.txt");
+        dock.OpenDocuments.Should().Equal(first);
+        third.IsDirty.Should().BeTrue("No saved nothing");
+    }
+
     private static async Task Eventually(Func<bool> done)
     {
         for (var i = 0; i < 200 && !done(); i++)

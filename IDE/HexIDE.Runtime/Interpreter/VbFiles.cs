@@ -80,7 +80,10 @@ internal enum VbAccess
 /// </summary>
 /// <remarks>
 /// <para>Input files share a 512-byte read buffer across the text and byte reads (#4944). Binary reads use the
-/// live file. Locks hold only within the program: another process is not kept out.</para>
+/// live file. An <c>Open</c>'s lock clause also reaches the system, so it holds against other programs (#8723): on Windows as
+/// VB6's does. Elsewhere only <c>Lock Read Write</c> does, against programs that ask, as .NET's lock for one program is the only one there.
+/// Two programs that append at once both keep their lines, where VB6's write over each other's (<see cref="SharedAppendStream"/>).
+/// The <c>Lock</c> statement holds within the program alone.</para>
 /// <para>A relative path is resolved against the project's folder until the program changes directory with
 /// <c>ChDir</c>, and against that directory after it. Chosen, not measured: VB6 resolves against <c>CurDir</c> (measured),
 /// which is the project's folder when the project was opened from Explorer, the usual case. The IDE's own working
@@ -106,7 +109,7 @@ internal sealed partial class VbFiles
         public int Position { get; set; }
         // Where a read stopped at a Ctrl+Z, which Seek then answers oddly (see SeekPosition), until a Seek statement.
         public int? CtrlZAt { get; set; }
-        public FileStream? Output { get; init; }
+        public Stream? Output { get; init; }
         // An Append file's length when it was opened. Seek counts from 1 there, not from the end, until a Seek statement.
         public long AppendOrigin { get; set; }
         // The print column, counted from 0 at the start of a line: where a comma's next zone is measured from.
@@ -144,9 +147,9 @@ internal sealed partial class VbFiles
     }
 
     /// <summary>
-    /// Opens a file. For Binary and Random, <paramref name="access"/> is the <c>Access</c> clause, null where there is none,
-    /// <paramref name="share"/> what the <c>Lock</c> clause lets another handle do, and <paramref name="recordLength"/> a
-    /// Random file's <c>Len</c>.
+    /// Opens a file. <paramref name="share"/> is what the <c>Lock</c> clause lets another handle do, in this program or any
+    /// other. For Binary and Random, <paramref name="access"/> is the <c>Access</c> clause, null where there is none, and
+    /// <paramref name="recordLength"/> a Random file's <c>Len</c>.
     /// </summary>
     public void Open(string path, VbFileMode mode, bool locked, int number, VbAccess? access = null,
         VbAccess share = VbAccess.ReadWrite, int recordLength = 128)
@@ -173,9 +176,9 @@ internal sealed partial class VbFiles
         {
             open[number] = mode switch
             {
-                VbFileMode.Input => new OpenFile(full, mode, locked) { Input = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, bufferSize: 0) },
-                VbFileMode.Append => Appending(full, locked),
-                _ => new OpenFile(full, mode, locked) { Output = new FileStream(full, FileMode.Create, FileAccess.Write, FileShare.Read) },
+                VbFileMode.Input => new OpenFile(full, mode, locked) { Input = new FileStream(full, FileMode.Open, FileAccess.Read, ToFileShare(share), bufferSize: 0) },
+                VbFileMode.Append => Appending(full, locked, share),
+                _ => new OpenFile(full, mode, locked) { Output = new FileStream(full, FileMode.Create, FileAccess.Write, ToFileShare(share)) },
             };
         }
         catch (FileNotFoundException)
@@ -192,16 +195,21 @@ internal sealed partial class VbFiles
         }
         catch (IOException)
         {
-            // Held by another program. Not measured: 70 is what VB6 is documented to raise for a sharing violation.
+            // Another program has it, and does what the lock would deny or doesn't share what this needs (measured, #8723).
             throw new VBRunTimeException(VBStandardError.PermissionDenied);
         }
     }
 
     // Opened at its end, but not in FileMode.Append, which refuses a seek before the end: VB6's `Seek #n, 1` on an Append
-    // file writes over the first byte (measured, #1645).
-    private static OpenFile Appending(string full, bool locked)
+    // file writes over the first byte (measured, #1645). VB6 asks for reading too, and makes do with writing (measured, #8723).
+    private static OpenFile Appending(string full, bool locked, VbAccess share)
     {
-        var stream = new FileStream(full, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
+        if ((share & VbAccess.Write) != 0)
+        {
+            var shared = new SharedAppendStream(full, ToFileShare(share));
+            return new OpenFile(full, VbFileMode.Append, locked) { Output = shared, AppendOrigin = shared.Position };
+        }
+        var stream = new FileStream(full, FileMode.OpenOrCreate, FileAccess.Write, ToFileShare(share));
         stream.Seek(0, SeekOrigin.End);
         return new OpenFile(full, VbFileMode.Append, locked) { Output = stream, AppendOrigin = stream.Length };
     }

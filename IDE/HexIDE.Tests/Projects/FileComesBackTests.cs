@@ -11,8 +11,9 @@ namespace HexIDE.Tests.Projects;
 
 /// <summary>
 /// A module's file goes away and comes back, as when git switches to a branch that doesn't have it and back again. The file
-/// watcher forgets a file that's gone, and then took an edited module for an unedited one: it read the file again, and the
-/// unsaved work, its undo steps and its crash backup went without a question (#8607).
+/// watcher forgot a file that was gone, and then took an edited module for an unedited one: it read the file again, and the
+/// unsaved work, its undo steps and its crash backup went without a question (#8607). A save in the moment before the watcher
+/// had looked wrote over what had come back (#8595). It no longer forgets one.
 /// </summary>
 public sealed class FileComesBackTests : IDisposable
 {
@@ -64,12 +65,12 @@ public sealed class FileComesBackTests : IDisposable
 
     private string FileOf(string name) => Path.Join(directory, name);
 
-    private async Task<ModuleDefinition> Open(string file, bool window)
+    private async Task<ModuleDefinition> Open(string file, bool window, bool withName = true, string lineEnd = "\r\n")
     {
-        File.WriteAllText(FileOf("Module1.bas"), "Attribute VB_Name = \"Module1\"\r\nPublic Sub Eins()\r\nEnd Sub\r\n");
-        File.WriteAllText(FileOf("Class1.cls"), "VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\nAttribute VB_Name = \"Class1\"\r\n"
+        File.WriteAllText(FileOf("Module1.bas"), ((withName ? "Attribute VB_Name = \"Module1\"\r\n" : "") + "Public Sub Eins()\r\nEnd Sub\r\n").Replace("\r\n", lineEnd));
+        File.WriteAllText(FileOf("Class1.cls"), ("VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\nAttribute VB_Name = \"Class1\"\r\n"
             + "Attribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = True\r\nAttribute VB_PredeclaredId = False\r\n"
-            + "Attribute VB_Exposed = False\r\nPublic Sub Eins()\r\nEnd Sub\r\n");
+            + "Attribute VB_Exposed = False\r\nPublic Sub Eins()\r\nEnd Sub\r\n").Replace("\r\n", lineEnd));
         File.WriteAllText(FileOf("P.vbp"), "Type=Exe\r\nModule=Module1; Module1.bas\r\nClass=Class1; Class1.cls\r\nStartup=\"Sub Main\"\r\nName=\"P\"\r\n");
         await service.OpenProject(FileOf("P.vbp"));
         var module = loaded.Single().Modules.Single(module => module.Name == Path.GetFileNameWithoutExtension(file));
@@ -114,6 +115,32 @@ public sealed class FileComesBackTests : IDisposable
         return until();
     }
 
+    // A save writes CRLF, so the file never held what a save would write, and HexIDE asked about modules nobody had touched (#8578).
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", false, false)]
+    [InlineData("Module1.bas", false, true)]
+    [InlineData("Module1.bas", true, false)]
+    [InlineData("Module1.bas", true, true)]
+    [InlineData("Class1.cls", false, false)]
+    [InlineData("Class1.cls", false, true)]
+    [InlineData("Class1.cls", true, false)]
+    [InlineData("Class1.cls", true, true)]
+    public async Task A_module_with_LF_line_ends_is_asked_about_only_once_its_edited(string file, bool window, bool edited)
+    {
+        var module = await Open(file, window, lineEnd: "\n");
+        using var watcher = Watch();
+        if (edited)
+            Type(module);
+
+        File.AppendAllText(FileOf(file), Theirs.Replace("\r\n", "\n"));
+        (await Wait(() => edited ? questions.Count > 0 : module.Code.Contains(Theirs))).Should().BeTrue();
+
+        questions.Should().HaveCount(edited ? 1 : 0);
+        module.Code.Contains(Theirs).Should().Be(!edited);
+        module.Code.EndsWith(Edit).Should().Be(edited);
+        answered.SetResult();
+    }
+
     private string? BackupOf(string file) => service.CaptureUnsavedWork().SelectMany(project => project.Documents)
         .SingleOrDefault(document => document.Path == FileOf(file))?.Content?.Text;
 
@@ -122,28 +149,82 @@ public sealed class FileComesBackTests : IDisposable
     [InlineData("Module1.bas", false)]
     [InlineData("Class1.cls", true)]
     [InlineData("Class1.cls", false)]
-    public async Task An_edited_module_whose_file_goes_and_comes_back_is_asked_about_and_kept(string file, bool window)
+    public async Task An_edited_module_whose_file_comes_back_changed_is_asked_about_and_kept(string file, bool window)
     {
         var module = await Open(file, window);
         using var watcher = Watch();
         Type(module);
-        var bytes = File.ReadAllBytes(FileOf(file));
+        byte[] bytes = [.. File.ReadAllBytes(FileOf(file)), .. System.Text.Encoding.ASCII.GetBytes(Theirs)];
 
-        File.Delete(FileOf(file));
-        (await Wait(() => known.TryGet(FileOf(file)) is null)).Should().BeTrue("a file that's gone is forgotten");
+        GoneForAWhile(watcher, file);
         File.WriteAllBytes(FileOf(file), bytes);
         (await Wait(() => questions.Count > 0)).Should().BeTrue();
 
         module.Code.Should().EndWith(Edit, "the question isn't answered yet");
         BackupOf(file).Should().EndWith(Edit, "nor is the backup given up before the answer");
         answered.SetResult();
-        await Wait(() => known.TryGet(FileOf(file)) is not null);
+        await Wait(() => known.Matches(FileOf(file), bytes));
 
         questions.Should().ContainSingle().Which.Should().Equal(module.Name);
         module.Code.Should().EndWith(Edit);
         service.HasUnsavedChanges(module).Should().BeTrue();
         BackupOf(file).Should().EndWith(Edit);
         File.ReadAllBytes(FileOf(file)).Should().Equal(bytes);
+    }
+
+    // To another branch and back: the file is what it was, so there's nothing to choose between.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", true)]
+    [InlineData("Module1.bas", false)]
+    [InlineData("Class1.cls", true)]
+    [InlineData("Class1.cls", false)]
+    public async Task One_that_comes_back_as_it_was_keeps_the_edit_without_a_question(string file, bool window)
+    {
+        var module = await Open(file, window);
+        using var watcher = Watch();
+        Type(module);
+        var bytes = File.ReadAllBytes(FileOf(file));
+
+        GoneForAWhile(watcher, file);
+        File.WriteAllBytes(FileOf(file), bytes);
+        watcher.ProcessBatch([FileOf(file)]);
+        await Wait(() => false, 700);
+
+        module.Code.Should().EndWith(Edit);
+        service.HasUnsavedChanges(module).Should().BeTrue();
+        BackupOf(file).Should().EndWith(Edit);
+        (await service.SaveModule(module, saveAs: false)).Should().BeTrue();
+        File.ReadAllText(FileOf(file)).Should().EndWith(Edit);
+        questions.Should().BeEmpty();
+    }
+
+    // The watcher needs a moment to notice a file, and a save can come first.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas")]
+    [InlineData("Class1.cls")]
+    public async Task A_save_before_the_watcher_has_looked_asks_about_what_came_back(string file)
+    {
+        var module = await Open(file, window: true);
+        using var watcher = Watch();
+        Type(module);
+        var text = File.ReadAllText(FileOf(file));
+
+        GoneForAWhile(watcher, file);
+        File.WriteAllText(FileOf(file), text + Theirs);
+        var saving = service.SaveModule(module, saveAs: false);
+
+        questions.Should().ContainSingle().Which.Should().Equal(file);
+        File.ReadAllText(FileOf(file)).Should().EndWith(Theirs, "the question isn't answered yet");
+        answered.SetResult();
+        (await saving).Should().BeTrue();
+        File.ReadAllText(FileOf(file)).Should().EndWith(Edit);
+    }
+
+    // Gone for so long that the watcher has looked, and found nothing there.
+    private void GoneForAWhile(FileWatcherService watcher, string file)
+    {
+        File.Delete(FileOf(file));
+        watcher.ProcessBatch([FileOf(file)]);
     }
 
     // With no window open it kept its old text, and the next edit and save wrote that over what had come back.
@@ -158,8 +239,7 @@ public sealed class FileComesBackTests : IDisposable
         using var watcher = Watch();
         var text = File.ReadAllText(FileOf(file));
 
-        File.Delete(FileOf(file));
-        (await Wait(() => known.TryGet(FileOf(file)) is null)).Should().BeTrue();
+        GoneForAWhile(watcher, file);
         File.WriteAllText(FileOf(file), text + Theirs);
 
         (await Wait(() => module.Code.EndsWith(Theirs, StringComparison.Ordinal))).Should().BeTrue();
@@ -167,6 +247,25 @@ public sealed class FileComesBackTests : IDisposable
         await service.SaveProject(loaded.Single(), saveAs: false);
         File.ReadAllText(FileOf(file)).Should().Be(text + Theirs);
         questions.Should().BeEmpty();
+    }
+
+    // A save would put the missing name line in, so what HexIDE would write never matches such a file, edited or not.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task One_that_a_save_would_write_differently_counts_as_unedited_too(bool gone)
+    {
+        var module = await Open("Module1.bas", window: false, withName: false);
+        using var watcher = Watch();
+        service.HasUnsavedChanges(module).Should().BeFalse();
+        var text = File.ReadAllText(FileOf("Module1.bas"));
+
+        if (gone) GoneForAWhile(watcher, "Module1.bas");
+        File.WriteAllText(FileOf("Module1.bas"), text + Theirs);
+
+        (await Wait(() => module.Code.EndsWith(Theirs, StringComparison.Ordinal) || questions.Count > 0)).Should().BeTrue();
+        questions.Should().BeEmpty();
+        module.Code.Should().EndWith(Theirs);
     }
 
     [AvaloniaFact]

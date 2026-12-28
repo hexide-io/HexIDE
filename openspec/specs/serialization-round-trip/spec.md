@@ -84,6 +84,30 @@ citations from controls that will be written.
 - **WHEN** any root contains a level-25 TabStrip whose saved tabs would fail validation
 - **THEN** the nesting walk drops the TabStrip and validation checks the retained controls
 
+### Requirement: Report repeated control names when loading a form
+
+The loader SHALL group the control blocks in a saved `VB.Form` by name, ignoring case, across all
+containers. For each repeated name whose blocks all lack an `Index`, it SHALL report one localized
+diagnostic at the second block's `Begin` line, using the name as written there. The designer SHALL
+retain the blocks so the developer can rename them and save the form. See the [VB6 measurements](../../../docs/vb6-fidelity-oracle/two-controls-of-one-name.md)
+and [#8003](https://github.com/hexide-io/HexIDE/issues/8003).
+
+#### Scenario: Leaf controls share an unindexed name
+
+- **WHEN** the matching blocks have no child controls and none is a menu
+- **THEN** the diagnostic says that the running program omits all controls with that name
+- **AND** the running form leaves them out of its visual tree, its Controls collection and its named members
+- **AND** the surviving controls keep their positions, relative stacking and tab order
+- **AND** an event procedure of that name is an ordinary procedure
+- **AND** a save writes every one of those controls back
+
+#### Scenario: A repeated name includes a menu, a container with children, or an Index
+
+- **WHEN** a matching block is a menu or contains another control
+- **THEN** the running form uses its existing loading rules
+- **AND** if none of the matching blocks has an Index, the diagnostic reports the repeated name
+- **AND** a name with at least one explicit Index follows the existing loading rules without a repeated-name diagnostic
+
 ### Requirement: Protect designer modules that loaded with errors
 
 For a UserControl or PropertyPage that loaded with errors, Save and Save As SHALL ask for a new
@@ -357,6 +381,21 @@ allow the operation to proceed. This requirement describes a HexIDE addition, no
 - **WHEN** a directory save targets an existing source, companion or project file
 - **THEN** the replacement question names that file
 - **AND** No or cancellation leaves every destination and the project's document paths unchanged
+
+### Requirement: A Save As SHALL NOT take another member's file
+Where a Save As chooses a file that another form or module of the same project has, or that the same save writes for another, the
+IDE SHALL refuse it before writing anything, in one message that names the file and that member (#8584). A designer's companion
+SHALL count as its file. The refusal SHALL come after the question about replacing an existing file, as VB6's "already exists in
+project" does. A file that another open project has SHALL stay a shared one, with its own questions.
+
+#### Scenario: Module1 saved as Module2.bas
+- **GIVEN** a project with Module1 and Module2, each with its file
+- **WHEN** the user saves Module1 as `Module2.bas` and answers Yes to replacing it
+- **THEN** one message says that `Module2.bas` is Module2's file, no file has changed, and Module1 keeps its own
+
+#### Scenario: Two new modules given one name
+- **WHEN** Save Project asks where to save two new modules, and the user gives both the same file
+- **THEN** the save refuses it and writes nothing
 
 ### Requirement: New member save pickers suggest the measured directory
 A save picker for a pathless form or module SHALL suggest its owning saved project's directory.
@@ -1108,6 +1147,15 @@ and companion record bytes. [#6858](https://github.com/hexide-io/HexIDE/issues/6
 - **THEN** the file opens without unsaved changes
 - **AND** every line ending is CRLF when HexIDE saves it
 
+#### Scenario: The developer is told that line ends changed
+
+- **GIVEN** an open project with LF-only files
+- **WHEN** a save first writes some of them, with CRLF
+- **THEN** a message names those files and says why, after they are written (#8336)
+- **AND** it comes once for a project, also when that is opened again in a later session
+- **AND** a save on the way out, as the project or HexIDE closes, leaves it to another save
+- **AND** an automation caller gets it in every such reply, and no message box
+
 #### Scenario: A companion record contains an LF byte
 
 - **WHEN** HexIDE saves a form with a companion record containing an LF byte
@@ -1342,6 +1390,18 @@ message instead. An automation caller SHALL receive the failure in its reply, wi
 - **GIVEN** two edited modules, the second open in another program that lets nobody write it
 - **WHEN** the user saves the project
 - **THEN** the first is saved, the message names only the second, and the second stays marked as unsaved
+
+### Requirement: A close SHALL NOT discard a change the save it offered left out
+
+A close, an exit or a reload that offers to save SHALL NOT go on when a file the user chose to save was left out because the IDE
+can't reproduce it (#8837). One message SHALL name it, and the project SHALL stay open with the change. Answering No SHALL still
+go on without it.
+
+#### Scenario: Closing a project whose form has lost its .frx
+
+- **GIVEN** a form with a picture whose `.frx` is missing, and a change made in its designer
+- **WHEN** the user closes the project and answers Yes to saving the changes
+- **THEN** the other files are saved, one message names the form, and the project stays open with the change
 
 ### Requirement: Recognised project lines SHALL retain their read order
 
@@ -1806,10 +1866,12 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 ### Requirement: A save asks before it writes over a form or module changed outside
 
 A save SHALL ask, with the dialog a project file gets, before it writes an edited form or module whose file or companion holds other
-bytes than HexIDE last read or wrote (#8538). It SHALL ask once for all of a save's files. It SHALL NOT ask where it doesn't know what
-it last read, where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
+bytes than HexIDE last read or wrote (#8538). A file it knows nothing about SHALL count as changed where the save would replace or
+delete what it holds (#8595), and what it knows SHALL outlast the file's absence. It SHALL ask once for all of a save's files. It
+SHALL NOT ask where the disk holds what it would write, or where another question covers the file. One with nothing unsaved SHALL be
 left as it is on disk. Keep My Changes SHALL hold for the bytes the file held when it was asked about: that save SHALL NOT ask about
-them again, and SHALL ask where the file holds others by the time it's written.
+them again, and SHALL ask where the file holds others by the time it's written. The same SHALL go for a project file, and for a
+file that several open projects share: a save SHALL repeat its checks after its questions, until none of them has anything to ask.
 
 #### Scenario: Save during a run
 
@@ -1823,6 +1885,42 @@ them again, and SHALL ask where the file holds others by the time it's written.
 - **GIVEN** a save that was answered with Keep My Changes, and then asks something else
 - **WHEN** the file changes again while that question is open
 - **THEN** the save asks about the file again before it writes it
+
+#### Scenario: Names that differ only in case
+
+- **GIVEN** a project on Linux with the edited modules `Werte.bas` and `werte.bas`
+- **WHEN** the user saves it and answers each question with Keep My Changes
+- **THEN** neither file is asked about twice, and each gets its own text
+
+#### Scenario: A second change before the write
+
+- **GIVEN** a save that was answered with Keep My Changes, and then asks something else
+- **WHEN** the file changes again while that question is open
+- **THEN** the save asks about the file again before it writes it
+
+#### Scenario: A file that was gone comes back changed
+
+- **GIVEN** a module with an unsaved edit, whose file was deleted by a switch to another git branch
+- **WHEN** the file comes back with other contents, and the user saves before the file watcher has looked
+- **THEN** the save asks about it before it writes
+
+#### Scenario: A companion file that the form doesn't name
+
+- **GIVEN** a form without pictures, and a `.frx` of its name beside it that it doesn't refer to
+- **WHEN** the user edits the form's code and saves it
+- **THEN** nothing is asked, and the `.frx` stays as it is
+
+#### Scenario: The project file changes during a question about a module
+
+- **GIVEN** an edited project whose save is asking about a module
+- **WHEN** another program changes the `.vbp` before the user answers
+- **THEN** the save asks about the `.vbp` next, and Cancel there leaves both files as they are
+
+#### Scenario: A shared file changes during its own question
+
+- **GIVEN** a module that two open projects share, whose save is asking whether to replace a version from outside
+- **WHEN** another program changes the file once more, and the user answers Yes
+- **THEN** the save asks again about the version that's there now
 
 #### Scenario: Names that differ only in case
 

@@ -147,7 +147,9 @@ public sealed class PackagedProjectFileTests : IDisposable
 
         // The program's own, each its folder, its command line, and the package's copy of the resource file.
         string[] itsOwn = [nameof(AppInfo.Path), nameof(AppInfo.CommandLine), nameof(AppInfo.ResourceFilePath)];
-        foreach (var told in typeof(AppInfo).GetProperties().Where(p => p.GetMethod is { IsStatic: false, IsPublic: true }))
+        // Whether another copy of the program is running comes from the run, so the project gives it no value.
+        foreach (var told in typeof(AppInfo).GetProperties().Where(p => p.GetMethod is { IsStatic: false, IsPublic: true }
+                     && p.Name != nameof(AppInfo.HasPreviousInstance)))
         {
             told.GetValue(before).Should().NotBeEquivalentTo(told.GetValue(AppInfo.None), "{0} needs a value here, to be compared", told.Name);
             if (!itsOwn.Contains(told.Name))

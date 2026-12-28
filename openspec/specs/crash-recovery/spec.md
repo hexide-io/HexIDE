@@ -6,8 +6,8 @@ close that discards edits without asking. The IDE keeps a private copy of what h
 project's own files, and offers it back the next time it can be placed: at start for a project that was never saved,
 and when the project is opened for one that was.
 
-> Unsaved text in a carried file isn't backed up yet, nor, by reading, is a twinBASIC source's
-> ([#8296](https://github.com/hexide-io/HexIDE/issues/8296)). The requirements below are what it should do.
+> By reading, a twinBASIC source's unsaved text isn't backed up yet ([#8354](https://github.com/hexide-io/HexIDE/issues/8354)). The
+> requirements below are what it should do.
 
 ## Requirements
 
@@ -30,6 +30,19 @@ A VB6 developer expects the file on disk to be what they last saved. A backup el
 - **WHEN** the developer works in a new project and saves nothing
 - **THEN** the text of each of its documents is backed up
 
+### Requirement: A backup that can't be written SHALL be visible
+While unsaved work can't be backed up, the status bar SHALL say so and give the reason, until a backup succeeds or nothing is
+unsaved (#8591). It SHALL NOT interrupt typing with a dialog. The log SHALL give each reason once. A failed backup SHALL leave the
+last good one in place, and no files of its own.
+
+#### Scenario: The disk is full
+- **WHEN** a module has unsaved text, and the disk that holds the backups has no room left
+- **THEN** the status bar says that unsaved work isn't backed up, with the system's reason on hover
+
+#### Scenario: There is room again
+- **WHEN** a later backup succeeds
+- **THEN** the status bar no longer says so
+
 ### Requirement: Pending project-file text SHALL be recovered as an edit
 The IDE SHALL capture a modified VB6 `.vbp` tab's text separately from the project model's rendered file,
 even when the project has no other unsaved work. Restoring SHALL open that text through the project-file editor,
@@ -44,6 +57,30 @@ Records without pending project-file text SHALL continue to restore their docume
 #### Scenario: Project without a file
 - **WHEN** the project has no file
 - **THEN** it has no project-file tab and its existing recovery behaviour is unchanged
+
+### Requirement: A carried file's typing SHALL be recovered as an edit
+The IDE SHALL capture the unsaved text of each carried file that is open in its editor, such as a README or a script in
+another language, even when its project has no other unsaved work. Restoring SHALL put the text back in that file's editor,
+marked modified, without writing the file. A carried file SHALL be found by its path, or by its place in the project's folder
+when the project has moved. Text the file already holds SHALL NOT be offered. When the project no longer carries the file, or
+it can't be read, the restore SHALL say so and keep the backup. So it SHALL where the file's editor holds other unsaved text, which stays.
+
+#### Scenario: Recovering a README
+- **WHEN** a run ends uncleanly with unsaved typing in a `README.md` the project carries, and the project is opened again
+- **THEN** recovery offers it, and restoring shows the typing in the file's editor with the file unchanged
+
+#### Scenario: The file changed after the crash
+- **WHEN** somebody else changed the `README.md` after the crash, and its typing is restored and saved
+- **THEN** HexIDE asks before it writes over their change, as it does when the file changes while it's open
+- **AND** it still asks when HexIDE ended uncleanly once more in between
+
+#### Scenario: The file has been removed from the project
+- **WHEN** the project no longer lists the file at the restore
+- **THEN** HexIDE says that not everything could be restored, and the backup is still waiting
+
+#### Scenario: Something else was typed in the file since
+- **WHEN** the project was opened, its `README.md` was edited, and the backup's text of it is restored
+- **THEN** the editor keeps the edit, HexIDE names the file, and the backup is still waiting
 
 ### Requirement: The backup SHALL stay private to the machine and the user
 The private store SHALL live in the user's local, non-roaming application data, or under the user-data directory
@@ -141,10 +178,15 @@ name on an unsaved or scratch record SHALL retain its existing offer behavior (#
 
 ### Requirement: Restoring a saved project SHALL bring back its documents
 Restoring a saved project's work SHALL put each backed-up document's content in place of what was opened, unsaved, and
-SHALL add back any document the project no longer holds. Its other settings, such as its startup object, SHALL NOT be
-restored. A backup holding nothing the opened project's files don't SHALL NOT be offered, and SHALL be deleted.
+SHALL add back any document the project no longer holds. The project SHALL start with the form it started with at the crash
+(#8864), or at `Sub Main` where somebody had chosen that, unless its file has changed since. Its other settings, such as its references, SHALL NOT be restored. A backup holding
+nothing the opened project's files don't SHALL NOT be offered, and SHALL be deleted. A startup form alone is no reason to offer one.
 
 Such a backup is what a crash in the moment a project loads leaves, and every answer to it changes nothing.
+
+#### Scenario: The startup form was renamed
+- **WHEN** the startup form was saved under a new name and the project wasn't, and the work is restored
+- **THEN** the project starts with that form
 
 #### Scenario: A backup the files already hold
 - **WHEN** a project is opened whose backup matches its files on disk, with designer documents compared by their
@@ -162,7 +204,9 @@ Such a backup is what a crash in the moment a project loads leaves, and every an
 ### Requirement: A restore SHALL NOT replace unsaved work
 A document in the open project with unsaved changes that somebody made, and that doesn't hold the backup's content already,
 SHALL keep them, and so SHALL text typed in the project file's own tab. What is typed in an open window SHALL count. The rest
-of the backup SHALL be restored, the developer SHALL be told which files weren't, and the backup SHALL stay.
+of the backup SHALL be restored, the developer SHALL be told which files weren't, and the backup SHALL stay. For these files the
+message SHALL say that their unsaved changes were in the way, and that saving them and restoring again brings the backup's text
+(#8728). It SHALL NOT say so of a file left out for another reason.
 
 Those changes have no other copy, and a restore can't be undone. The backup does have one, so it can wait.
 
@@ -178,6 +222,78 @@ Those changes have no other copy, and a restore can't be undone. The backup does
 #### Scenario: A form that opening itself changed
 - **WHEN** a form's two names disagree, so that opening its project changes it, and nothing else has changed it since
 - **THEN** a backup's content is put in its place, as in any other form
+
+### Requirement: Restoring a saved project SHALL find each document by its file
+A backed-up document SHALL be put into the member that has its file, and SHALL give that member its name. By its name alone it
+SHALL be matched only where it had no file, or where its file is no longer there. Work that had no file SHALL never be put into
+a member that has one.
+
+A name can have changed since the last save, and another file's member can have it by now.
+
+#### Scenario: A renamed member
+- **WHEN** a member was renamed before the crash, and its project is restored
+- **THEN** the project holds it once, under its new name and with its file
+
+#### Scenario: A new member with a removed one's name
+- **WHEN** a member was removed from the project, a new one was given its name, and neither was saved
+- **THEN** the new one comes back with no file, in place of the removed one, whose file stays as it is
+
+#### Scenario: The project file changed after the crash
+- **WHEN** a backed-up document needs the name of a member it isn't, and the project file has changed since the backup
+- **THEN** that member stays, the developer is told that not all could be restored, and the backup is kept
+
+#### Scenario: A document saved as another file
+- **WHEN** a document was saved as another file, perhaps under a new name, and the IDE died before its project was saved
+- **THEN** opening the project offers the work, and restoring it points the member the project lists at that file, unsaved
+- **AND** the member keeps its place in the project and stays its startup form
+
+#### Scenario: A document that can't take its other file
+- **WHEN** that member has unsaved work, the other file can't be read, or the project file has changed since the backup
+- **THEN** the member stays as it is, the developer is told which file it was, and the backup is kept
+
+#### Scenario: A document saved over the file of a removed one
+- **WHEN** a member was taken out of the project, another was saved over its file, and the project wasn't saved
+- **THEN** opening the project offers the work, and after a restore the project holds that other member once, with that file
+
+#### Scenario: A module renamed after the crash
+- **WHEN** another program gives an unchanged module a new name, in its file and in the project file, before the restore
+- **THEN** the module keeps that name
+
+#### Scenario: A member whose file is gone
+- **WHEN** a document comes back as a new member because its file is gone
+- **THEN** the project file names it once, and no longer names the file that isn't there
+
+### Requirement: Restoring a saved project SHALL change it in one step
+A restore SHALL read every file it needs before it changes the project. From its first change on, it SHALL NOT wait for anything
+or ask anything. It SHALL NOT leave two members with one name, which VB6 refuses: a document whose name stays taken SHALL wait
+in its backup, and the developer SHALL be told which file it is.
+
+An answer or some typing in the middle of a restore could leave the project half restored.
+
+#### Scenario: Two members that changed names with each other
+- **WHEN** two members had each other's name at the crash, and the backup of one can't be read
+- **THEN** both keep the names they have, both files are named, and the backup is kept
+
+#### Scenario: A removed member that opening itself changed
+- **WHEN** a member has to go because another has its name now, and opening the project alone has changed it
+- **THEN** it goes without a question
+
+### Requirement: A save SHALL ask before restored work goes over a newer file
+Restored work SHALL count as based on its file as the backup saw it (#8863). Where the file on disk is another version by then, the
+next save SHALL ask before it writes over it, as a save does for a file that changed while its project was open. A document with
+nothing unsaved in the backup SHALL count as read when the project was opened.
+
+#### Scenario: Somebody changed the module after the crash
+- **WHEN** a module's unsaved text is restored, and another program had changed the module's file after the crash
+- **THEN** the next save asks whether to reload the file, write over it or cancel, and Cancel writes nothing
+
+#### Scenario: Somebody changed the project file under text typed in its tab
+- **WHEN** text typed in the project file's own tab is restored, and another program had changed that file after the tab was opened
+- **THEN** saving the tab asks before it writes over the file (#8868)
+
+#### Scenario: The file is as the backup saw it
+- **WHEN** the file was changed and put back before the save
+- **THEN** the save asks nothing
 
 ### Requirement: Restoring a never-saved project SHALL lose none of its unsaved text
 Restoring a project that was never saved SHALL put each unsaved text into it, and SHALL delete the backup only once all of them
@@ -260,7 +376,8 @@ already exists for external-change detection.
 
 ### Requirement: Pending recovery SHALL stay reachable
 The IDE SHALL list every run whose work is waiting to be recovered, from the File menu, and SHALL let the developer
-restore or discard each one.
+restore or discard each one. Each SHALL say when it was backed up, to the second, and which documents it holds unsaved work of, so
+that two of one project can be told apart (#8734).
 
 A project that is never reopened would otherwise keep its recovered work out of sight indefinitely. Deleting it
 unasked would destroy the developer's work, which is the one thing this capability must never do.

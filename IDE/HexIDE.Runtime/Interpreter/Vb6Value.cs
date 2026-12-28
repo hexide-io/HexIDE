@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Media;
 using HexIDE.Runtime.BuiltinTypes;
@@ -246,16 +247,29 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
         new($"{operation} with an odd-byte String is not implemented (#1510).");
 
     // #4576 / the-byte-string-functions.md: pair bytes without an encoding fallback for lone surrogates.
-    internal static Vb6Value FromStringBytes(byte[] bytes)
+    internal static Vb6Value FromStringBytes(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length % 2 != 0) return new(ValueType.OddByteString, bytes);
+        if (bytes.Length % 2 != 0) return new(ValueType.OddByteString, bytes.ToArray());
         var chars = new char[bytes.Length / 2];
-        for (var i = 0; i < chars.Length; i++)
-            chars[i] = (char)(bytes[2 * i] | bytes[2 * i + 1] << 8);
+        bytes.CopyTo(MemoryMarshal.AsBytes(chars.AsSpan()));
         return new Vb6Value(new string(chars));
     }
 
     internal byte[] StringBytes() => IsOddByteString ? (byte[])Value! : OrdinaryStringBytes((string)Value!);
+
+    /// <summary>A Byte array as the String of its bytes, which is what VB6 stores into a String (measured, #8828). One never dimensioned
+    /// is "", and one with more dimensions than one doesn't convert. Any other value is given back as it is.</summary>
+    internal static Vb6Value BytesAsText(Vb6Value value) =>
+        !value.Type.IsArray || value.Value is not VBArray { ElementType: var element } array || element != ValueType.Byte ? value
+        : array.Rank switch
+        {
+            0 => new Vb6Value(""),
+            1 => FromStringBytes([.. array.EnumerateElements().Select(each => (byte)each.Value!)]),
+            _ => throw new VBRunTimeException(VBStandardError.TypeMismatch),
+        };
+
+    /// <summary>This String without a last byte that's only half a character.</summary>
+    internal Vb6Value WholeCharacters() => IsOddByteString ? FromStringBytes(StringBytes()[..^1]) : this;
 
     private static byte[] OrdinaryStringBytes(string text)
     {
@@ -362,19 +376,31 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     {
         private readonly Either<ValueType, ValueTypePrimitive> type;
         private readonly bool array;
+        // What `type` holds, for comparing: the array's element type when that's an array too, else the primitive. An Either finds
+        // how to compare its parts by reflection over every loaded type, which cost a start up to 0.8 s (#6997).
+        private readonly ValueType? innerArray;
+        private readonly ValueTypePrimitive primitive;
 
         public ValueType(ValueTypePrimitive primitive, bool array)
         {
             this.type = primitive;
+            this.primitive = primitive;
             this.array = array;
         }
 
         public ValueType(ValueType innerType, bool array)
         {
             if (!innerType.IsArray)
+            {
                 this.type = innerType.Type;
+                this.innerArray = innerType.innerArray;
+                this.primitive = innerType.primitive;
+            }
             else
+            {
                 this.type = innerType;
+                this.innerArray = innerType;
+            }
             this.array = array;
         }
 
@@ -413,7 +439,8 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
         /// <summary>A blank argument slot. See <see cref="ValueTypePrimitive.Missing"/>.</summary>
         public static readonly ValueType Missing = new ValueType(ValueTypePrimitive.Missing, false);
 
-        protected bool Equals(ValueType other) => type.Equals(other.type) && array == other.array;
+        protected bool Equals(ValueType other) =>
+            primitive == other.primitive && array == other.array && Equals(innerArray, other.innerArray);
 
         public override bool Equals(object? obj)
         {
@@ -423,7 +450,7 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
             return Equals((ValueType)obj);
         }
 
-        public override int GetHashCode() => HashCode.Combine(type, array);
+        public override int GetHashCode() => HashCode.Combine(primitive, array, innerArray);
 
         public static bool operator ==(ValueType? left, ValueType? right) => Equals(left, right);
 
@@ -912,7 +939,7 @@ public class VBArray
         // Integer (measured). elementType is null for `Dim a()` and for Array()/Split() results, which are
         // Variant arrays and take the value unchanged.
         if (elementType is { } et && VbNumeric.IsDeclarableScalar(et))
-            val = VbNumeric.CoerceOnStore(val, et, null);
+            val = VbNumeric.CoerceOnDeclaredStore(val, et, null);
         // An element that is itself an array, one of whose elements a call holds, can't be replaced until it returns
         // (measured, #8197).
         else if (((object[])arr)[index[^1] - bounds[^1].lbound] is Vb6Value { Value: VBArray { ByRefLockCount: > 0 } })
@@ -1012,6 +1039,8 @@ public class VBArray
         while (true)
         {
             yield return GetValue(idx);
+            if (bounds.Count != n)
+                yield break;                 // a Class_Terminate erased the array its object is going from
             int d = 0;
             while (d < n)
             {

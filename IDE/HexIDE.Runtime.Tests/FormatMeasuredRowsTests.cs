@@ -1104,7 +1104,7 @@ public class FormatMeasuredRowsTests : BaseVBTestFixture
     {
         var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-GB").Clone();
         culture.NumberFormat.CurrencySymbol = symbol;
-        using var locale = VbLocale.Use(culture);
+        using var locale = VbLocale.Use(culture, "", (_, _) => null);   // without Windows' settings, whose symbol is the pound
         await Run("Debug.Print Format(1234.5, \"Currency\")\n");
         AssertDebugLog([expected]);
     }

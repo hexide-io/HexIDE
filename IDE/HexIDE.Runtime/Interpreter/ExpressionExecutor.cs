@@ -458,7 +458,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private static readonly IReadOnlyList<VB6Parser.ArgCallContext?> noArguments = [];
 
     // Shared by every call through the same argument list, so read-only: a caller that changed it would change every later call.
-    private static IReadOnlyList<VB6Parser.ArgCallContext?> ArgSlots(VB6Parser.ArgsCallContext? context) =>
+    internal static IReadOnlyList<VB6Parser.ArgCallContext?> ArgSlots(VB6Parser.ArgsCallContext? context) =>
         context is null ? noArguments : argumentSlots.GetValue(context, ReadArgSlots);
 
     private static IReadOnlyList<VB6Parser.ArgCallContext?> ReadArgSlots(VB6Parser.ArgsCallContext context)
@@ -493,17 +493,39 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         return slots.ToArray();
     }
 
-    public async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
+    public Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null) =>
+        EvaluateCallArgs(context, beforeLast, preserveOmissions: false);
+
+    internal Task<List<Vb6Value>> EvaluateIndexArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null) =>
+        EvaluateCallArgs(context, beforeLast, preserveOmissions: true);
+
+    /// <summary>
+    /// The indexes of what may be an object, each with the variable it names: a default member takes its index <c>ByRef</c>
+    /// unless it says otherwise, so <c>MakeBag()(v)</c> can write to <c>v</c>, as <c>b.Item(v)</c> does (#8357, measured).
+    /// </summary>
+    internal async Task<List<Vb6Value>> EvaluateDefaultMemberArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
     {
-        List<Vb6Value> callArgs = new();
+        foreach (var slot in ArgSlots(context))
+            if (slot?.valueStmt() is VB6Parser.VsAssignContext || slot?.BYREF() is not null || slot?.PARAMARRAY() is not null)
+                return await EvaluateIndexArgs(context, beforeLast);
+        return CallArgumentValues.FromCallArgs(await ResolveCallArgs(context, beforeLast));
+    }
+
+    private async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast,
+        bool preserveOmissions)
+    {
         var slots = ArgSlots(context);
+        List<Vb6Value> callArgs = preserveOmissions ? new CallArgumentValues(slots.Count) : new(slots.Count);
         foreach (var arg in slots)
         {
             if (beforeLast is not null && callArgs.Count == slots.Count - 1)
                 await beforeLast();
             if (arg is null)
             {
-                callArgs.Add(Vb6Value.Missing);
+                if (callArgs is CallArgumentValues values)
+                    values.AddArgument(Vb6Value.Missing, omitted: true);
+                else
+                    callArgs.Add(Vb6Value.Missing);
                 continue;
             }
             if (arg.BYREF() != null)
@@ -945,7 +967,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var source = target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
         if (source is null || await NamedCallArgs(context) is not { } args)
         {
-            var positional = await EvaluateCallArgs(context);
+            var positional = await EvaluateCallArgs(context, beforeLast: null, preserveOmissions: target is VbCollection);
             // #4741: a Long array declared as such is a compile error as the name in WriteProperty.
             if (target is VbPropertyBag && VbPropertyBag.IsEarlyBound(reference)
                 && member.Equals("WriteProperty", StringComparison.OrdinalIgnoreCase) && positional.Count is 2 or 3
@@ -966,10 +988,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (!source.TryGetParameters(member, out var names, out var required))
             throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#1474)");
         var arranged = await NamedArguments.Arrange(args, names, i => i < required);
-        var values = new List<Vb6Value>(arranged.Count);
-        foreach (var arg in arranged)
-            values.Add(arg.Value);
-        return values;
+        return CallArgumentValues.FromCallArgs(arranged);
     }
 
     /// <summary>
@@ -1721,7 +1740,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     if (currentModule.PrePass.RequireVariableDefinitions || interpreter.SuppressImplicitDeclaration)
                         throw new VBVariableNotDefinedException(hinted);
                     var declared = BaseTypeMapper.Map(hint);
-                    interpreter.ExecutionContext.AllocVariable(env, hinted, new Vb6Value(declared), declared);
+                    interpreter.ExecutionContext.AllocUndeclared(env, hinted, new Vb6Value(declared), declared);
                     return (await interpreter.ReadVariable(env, hinted)).Value;
                 }
                 throw new NotImplementedException($"`{varOrProcCall.GetText()}` is not implemented: a type character on a name that is not a variable (#742)");
@@ -1914,7 +1933,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         foreach (var bang in tail.dictionaryCallStmt())
             value = await Bang(value, bang);
         if (tail.argsCall() is { } args)
-            value = await IndexResult(value, await EvaluateCallArgs(args), tail);
+            value = await IndexResult(value, await EvaluateDefaultMemberArgs(args), tail);
         return value;
     }
 
@@ -2120,7 +2139,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     };
 
     /// <summary>The <c>$</c> forms read with no parentheses, as a variable is: measured for each.</summary>
-    private static readonly HashSet<string> BareDollarForms = new(StringComparer.OrdinalIgnoreCase) { "Command", "CurDir", "Dir" };
+    private static readonly HashSet<string> BareDollarForms = new(StringComparer.OrdinalIgnoreCase) { "Command", "CurDir", "Dir", "Error" };
 
     /// <summary>Library functions on which VB6 refuses a <c>$</c> at compile time (measured).</summary>
     private static readonly HashSet<string> DollarRefused = new(StringComparer.OrdinalIgnoreCase)
@@ -2202,7 +2221,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var evaluated = new List<Vb6Value>[groups.Count - 1];
             for (var g = groups.Count - 1; g >= 1; g--)
                 evaluated[g - 1] = groups[g] is { } group
-                    ? await executor.EvaluateCallArgs(group)
+                    ? await executor.EvaluateDefaultMemberArgs(group)
                     : throw new NotImplementedException($"an empty index group, as in {ctx.GetText()}, is not implemented (#1476)");
             values = evaluated;
         }
@@ -2271,7 +2290,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (value.Value is ImageComboItems)
             return ImageComboItem(value, indices);
         if (value.Value is VbObject)
-            return await interpreter.CallDefaultMember(value, [.. indices.Select(v => new CallArg(v, null))], ctx, stmtFrames, this);
+            return await interpreter.CallDefaultMember(value, CallArgumentValues.ToIndexArgs(indices), ctx, stmtFrames, this);
         if (value.Type == Vb6Value.ValueType.Object)
             throw new NotImplementedException(value.Value is null
                 ? $"indexing Nothing, as in {ctx.GetText()}, is not implemented: what VB6 raises is unmeasured (#1476)"
@@ -2497,7 +2516,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 RefuseMismatchedCharacter(procedure, ownHint);
             if (IndexesItsResult(procedure, argsCtx))
             {
-                var index = await EvaluateCallArgs(argsCtx, beforeLast);
+                var index = await EvaluateDefaultMemberArgs(argsCtx, beforeLast);
                 var whole = await interpreter.RunNamed(owner, procedure, [], env, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
                 return await IndexResult(AsDirectFunctionIndex(procedure, whole), index, procOrArrayCall);
@@ -2538,7 +2557,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private static Vb6Value DollarResult(Vb6Value result, Antlr4.Runtime.ParserRuleContext ctx) =>
         result.IsNull
             ? throw new VBRunTimeException(ctx, VBStandardError.InvalidUseOfNull)
-            : new Vb6Value(VbDisplay.ToText(result)).AsFixedType();
+            : result.IsOddByteString ? result.AsFixedType() : new Vb6Value(VbDisplay.ToText(result)).AsFixedType();
 
     /// <summary>
     /// A field of an object, given an index: <c>Form1.Text1(0)</c>, a control array named through its form, picks its
@@ -2560,7 +2579,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         }
         if (field.Value is not ControlArrayGroup group)
             throw new NotImplementedException(
-                $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#1435)");
+                $"{obj.ClassName}.{name}(...) is not implemented: only a control array is indexed through its object (#8369)");
         if (indexes.Count != 1)
             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
         var element = ReadControlArrayElement(group, indexes[0], ctx);
@@ -2684,7 +2703,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             // These four are the invisible control's extender, answered by the shared control bindings.
         }
-        else if (variable.Value is ICSharpAsyncProxy proxy)
+        else if (variable.Value is ICSharpAsyncProxy proxy
+            && !(variable.Value is Control tabControl && MemberArgs(member) is null
+                && MemberName(member).Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+                && TabOrder.HasTabIndex(tabControl)))
             return await AsBound(variable, MemberName(member), async () =>
                 await interpreter.CallProxy(proxy, MemberName(member), await EvaluateMemberArgs(variable, MemberName(member), MemberArgs(member)))
                     ?? throw new VBSubOrFunctionNotDefinedException(MemberName(member)));
@@ -2717,7 +2739,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(method, MemberArgs(member)))
                 {
-                    var index = await EvaluateCallArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateDefaultMemberArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, method, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(AsDirectFunctionIndex(method, whole), index, ctx);
@@ -2734,7 +2756,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (IndexesItsResult(getter, MemberArgs(member)))
                 {
-                    var index = await EvaluateCallArgs(MemberArgs(member), beforeLast);
+                    var index = await EvaluateDefaultMemberArgs(MemberArgs(member), beforeLast);
                     var whole = await interpreter.RunProcedure(vobj.ClassDef, getter, [], vobj.InstanceEnv, variable, stmtFrames)
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return await IndexResult(whole, index, ctx);
@@ -3140,7 +3162,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 captureReference = null;
                 if (MemberArgs(m) is { } first)
                 {
-                    var args = await EvaluateCallArgs(first);
+                    var args = current.Value is VBArray ? await EvaluateIndexArgs(first) : await EvaluateDefaultMemberArgs(first);
                     if (bag.DeclaredTypeOf(fieldName) == Vb6Value.ValueType.Long)
                         throw new VBCompileErrorException("Expected array");
                     current = await IndexUdtField(current, args, ctx);
@@ -3148,7 +3170,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 // Empty groups have no new measurement here; retain the existing first-group read for them.
                 if (groups.All(group => group is not null))
                     foreach (var args in groups.Skip(1))
-                        current = await IndexUdtField(current, await EvaluateCallArgs(args), ctx);
+                        current = await IndexUdtField(current, await EvaluateDefaultMemberArgs(args), ctx);
             }
             if (BangOf(m) is not null)
             {
@@ -3229,10 +3251,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary><c>&amp;</c> on two values, as <see cref="VisitVsAmp"/> and an <c>#If</c>'s expression apply it.</summary>
     internal static Vb6Value Concatenate(Vb6Value leftValue, Vb6Value rightValue)
     {
+        // A Variant holding a Byte array joins as the String of its bytes. The array's own name doesn't compile there (measured, #8828).
+        if (leftValue is { HeldAsVariant: true, Type.IsArray: true })
+            leftValue = Vb6Value.BytesAsText(leftValue).AsVariant();
+        if (rightValue is { HeldAsVariant: true, Type.IsArray: true })
+            rightValue = Vb6Value.BytesAsText(rightValue).AsVariant();
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
         {
             static byte[] Bytes(Vb6Value v) => v.IsNull || v.Type == Vb6Value.ValueType.EmptyVariant ? []
                 : v.IsOddByteString || v.Type == Vb6Value.ValueType.String ? v.StringBytes()
+                : v.Value is IConvertible ? new Vb6Value(AmpString(v)).StringBytes()   // a number or True as its text (measured, #8828)
                 : throw Vb6Value.OddBytesNotImplemented("Concatenation (&)");
             var byteJoined = Vb6Value.FromStringBytes([.. Bytes(leftValue), .. Bytes(rightValue)]);
             if (leftValue.IsNull || rightValue.IsNull) return byteJoined;

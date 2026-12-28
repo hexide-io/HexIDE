@@ -154,12 +154,16 @@ internal sealed class PendingRun : IDisposable
                         document.Companion is { } companion ? Path.GetFileName(companion) : null,
                         document.Companion is { } bytes ? File.ReadAllBytes(Inside(bytes)) : null)
                     : null,
-                document.DiskHash, document.ReadByteForByte, document.Marked, document.CompanionDiskBaseline)),
+                document.DiskHash, document.ReadByteForByte, document.Marked, document.CompanionDiskBaseline, document.ListedAs)),
         ],
         project.RenderedAt,
         project.Scratch,
         project.ProjectFileEdit is { } edit ? new UnsavedFile(Path.GetFileName(edit), ReadText(edit)) : null,
-        project.ListedBy);
+        project.ListedBy,
+        project.CarriedFiles?.Select(text => new UnsavedText(text.Path,
+            new UnsavedFile(Path.GetFileName(text.File), ReadText(text.File)), text.DiskHash)).ToList(),
+        project.ProjectFileEditBase,
+        project.Startup);
 
     /// <summary>
     /// <paramref name="project"/> has been restored or discarded. Once nothing in the run is left waiting, its folder goes.

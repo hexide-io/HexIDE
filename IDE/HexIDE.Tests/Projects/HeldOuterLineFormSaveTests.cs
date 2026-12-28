@@ -65,7 +65,7 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
     }
 
     internal static (ProjectService Service, IProjectManager Manager, IDocumentDockService Dock) CreateService(
-        IWindowManager windows, ILocalizationService localization, IEventBus events, ILspClient? lsp = null)
+        IWindowManager windows, ILocalizationService localization, IEventBus events, ILspClient? lsp = null, FileBaselineStore? known = null)
     {
         var loaded = new List<ProjectDefinition>();
         var manager = Substitute.For<IProjectManager>();
@@ -79,7 +79,7 @@ public sealed class HeldOuterLineFormSaveTests : IDisposable
         var service = new ProjectService(
             () => throw new InvalidOperationException("new-project dialog must not be reached"),
             windows, events, manager, Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
-            sidecar, new FileBaselineStore(), localization,
+            sidecar, known ?? new FileBaselineStore(), localization,
             new HeaderRefresher(events, dock, new BreakpointService(), new BookmarkService()), InBoxRegistry.Create(),
             lspClient: lsp is null ? null : () => lsp);
 

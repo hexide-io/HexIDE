@@ -93,6 +93,10 @@ public partial class ProjectService
             companionPath is null ? null : baselineStore.TryGet(companionPath)?.Hash));
     }
 
+    /// <inheritdoc/>
+    public (string? File, string? Companion)? VersionReadFrom(object member) =>
+        copyBaselines.TryGetValue(member, out var baseline) ? (baseline.Disk, baseline.CompanionDisk) : null;
+
     private bool CopyMatches(object member, string rendered, byte[]? companion) =>
         copyBaselines.TryGetValue(member, out var baseline)
         && baseline.Render == FileHasher.Hash(rendered)
@@ -103,21 +107,22 @@ public partial class ProjectService
     private static string? DiskHash(string path, string? ownerFolder) =>
         CompanionReachable(path, ownerFolder) && File.Exists(path) ? FileHasher.Hash(RegularFile.ReadAllBytes(path)) : null;
 
-    private bool CopyDiskChanged(object member, string path)
+    private bool CopyDiskChanged(object member, string path, Dictionary<string, string?> kept)
     {
-        if (!copyBaselines.TryGetValue(member, out var baseline))
-            return true;
-        try
+        copyBaselines.TryGetValue(member, out var baseline);
+        return CopyOnDisk(member, path).Any(file => (kept.TryGetValue(file.Path, out var asked) ? asked
+            : baseline is null ? "unknown" : file.Path == path ? baseline.Disk : baseline.CompanionDisk) != file.Now);
+    }
+
+    // A shared file and its companion as they are on disk now: the hash of what each holds, and null for one that isn't there.
+    private List<(string Path, string? Now)> CopyOnDisk(object member, string path)
+    {
+        var folder = ChosenFilesDirectory(MemberProject(member));
+        return [.. new[] { path, CompanionPathOf(MemberProject(member), path) }.OfType<string>().Select(file =>
         {
-            var folder = ChosenFilesDirectory(MemberProject(member));
-            return baseline.Disk != DiskHash(path, folder)
-                   || (CompanionPathOf(MemberProject(member), path) is { } companionPath
-                       && baseline.CompanionDisk != DiskHash(companionPath, folder));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return true;
-        }
+            try { return (file, DiskHash(file, folder)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return (file, Unreadable); }
+        })];
     }
 
     private Task<MessageBoxResult> SharedQuestion(string key, params object[] values) => windowManager.MessageBox(
@@ -126,8 +131,10 @@ public partial class ProjectService
 
     private sealed class SharedFileSaveRefusal(string message) : InvalidOperationException(message);
 
-    private async Task ResolveSharedSaves(List<Destination> destinations, bool interactive)
+    // Says whether anything was asked.
+    private async Task<bool> ResolveSharedSaves(List<Destination> destinations, bool interactive, Dictionary<string, string?> kept)
     {
+        var asked = false;
         foreach (var group in destinations.Where(d => d.Document is FormDefinition or ModuleDefinition)
                      // By text, expanding short names only where the walk keeps the path on this computer or on the share the
                      // project's own folder is on, never a share the path names itself. GetFullPath expanded a short name
@@ -156,6 +163,7 @@ public partial class ProjectService
                         vm.ChangedFiles.Add(row);
                         vm.SelectedFiles.Add(row);
                     }
+                    asked = true;
                     while (true)
                     {
                         await windowManager.MessageBox(
@@ -179,17 +187,24 @@ public partial class ProjectService
             {
                 if (!interactive)
                     throw new SharedFileSaveRefusal($"Cannot save shared file '{destination.Path}': updating other projects' copies requires consent.");
-                if (CopyDiskChanged(destination.Document, destination.Path)
+                if (!CopyDiskChanged(destination.Document, destination.Path, kept))
+                    continue;
+                var now = CopyOnDisk(destination.Document, destination.Path);
+                asked = true;
                     // Expanded only where the walk keeps it on this computer or its project's share: the copy can lead through a
                     // folder that has since become a link to another computer, which GetFullPath would follow to expand a short
                     // name, and only to show the path (#6908).
-                    && await SharedQuestion("Str.Dialog.SharedFile.DiskChanged", HexIDE.IO.LocalPath.ExpandedIfLocal(
+                if (await SharedQuestion("Str.Dialog.SharedFile.DiskChanged", HexIDE.IO.LocalPath.ExpandedIfLocal(
                             HexIDE.IO.LocalPath.FullPath(destination.Path),
                             HexIDE.IO.LocalPath.ShareOf(ChosenFilesDirectory(MemberProject(destination.Document)))),
                         MemberProject(destination.Document).Name) != MessageBoxResult.Yes)
                     destinations.Remove(destination);
+                else
+                    foreach (var file in now)
+                        kept[file.Path] = file.Now;
             }
         }
+        return asked;
     }
 
     private async Task UpdateSharedCopies(Destination written)
@@ -210,5 +225,6 @@ public partial class ProjectService
                 continue;
             await ReloadMember(member, new DeserializeErrorSink(localization));
         }
+        await SettleNames([.. copies.OfType<ModuleDefinition>()]);
     }
 }

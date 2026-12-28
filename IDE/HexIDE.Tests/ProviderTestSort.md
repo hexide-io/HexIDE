@@ -36,10 +36,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Corpus/ProjectSmokeService.cs` | split |
 | `Corpus/ProjectSmokeServiceTests.cs` | split |
 | `DebugAdapter/DebuggerCompositionTests.cs` | split |
+| `DebugAdapter/ExternalDebugServiceTests.cs` | split |
 | `DebugAdapter/RunEngineSeamTests.cs` | split |
 | `DebugAdapter/RunFormIconTests.cs` | split |
 | `DebugAdapter/RunWithTests.cs` | split |
 | `DebugAdapter/SavedEditsResumeTests.cs` | split |
+| `Debugging/ImmediateAssignmentTests.cs` | split |
 | `IDE/CodeTrustTests.cs` | split |
 | `IDE/DocumentContentRoundTripTests.cs` | split |
 | `IDE/FileWatcherServiceTests.cs` | split |
@@ -97,6 +99,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/ContributedModuleTextTests.cs` | split |
 | `Projects/ContributedProjectFileTests.cs` | split |
 | `Projects/ContributedProjectTests.cs` | split |
+| `Projects/DamagedProjectFileTests.cs` | split |
 | `Projects/DesignerHalfSaveTests.cs` | split |
 | `Projects/DocumentSavedAnnouncementTests.cs` | split |
 | `Projects/DuplicateProjectOpenTests.cs` | split |
@@ -113,6 +116,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/KeptLineTrustTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
 | `Projects/LanguageServerReachTests.cs` | split |
+| `Projects/LineEndsAreSaidTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
 | `Projects/MDIFormFileTests.cs` | split |
 | `Projects/MadeNamesStayInsideTests.cs` | split |
@@ -143,6 +147,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/ProjectOffersTests.cs` | split |
 | `Projects/QuotedFormTextSaveTests.cs` | split |
 | `Projects/RefusedPathGuardTests.cs` | split |
+| `Projects/ReloadedCopiesAndNamesTests.cs` | split |
 | `Projects/RemoveDocumentTests.cs` | split |
 | `Projects/SaveOutsideFolderTests.cs` | split |
 | `Projects/SaveRecordsTheHeaderTests.cs` | split |

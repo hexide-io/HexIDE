@@ -652,6 +652,32 @@ The rows are measured in [an omitted argument declared as an object type](../../
 - **WHEN** an Optional parameter with no type, or declared As Variant, is left out
 - **THEN** `IsMissing` of it is True
 
+### Requirement: Forwarding a missing Variant
+
+A procedure call SHALL use an Optional parameter's default only when its argument position is blank or
+absent. A supplied Missing Variant SHALL reach a Variant parameter intact, with ordinary ByRef semantics.
+The measured scalar parameters SHALL raise error 13 and the measured object parameters SHALL raise error
+424 when given Missing. [VB6 SP6 measurements, native and p-code](https://github.com/hexide-io/HexIDE/issues/8186).
+
+#### Scenario: Passing the missing value on
+- **WHEN** an omitted Optional Variant is passed to a required Variant, an Optional Variant with a default, or a Property Let value parameter declared as Variant
+- **THEN** `IsMissing` is True and `TypeName` is "Error" in the receiving procedure
+- **AND** a write of 3 through a ByRef parameter replaces the caller's Missing with 3
+
+#### Scenario: An optional index on a default member
+- **WHEN** a default member's argument position is blank or absent, including on an object returned by a call
+- **THEN** the index takes its declared default
+- **AND** supplying a Missing Variant in the same position passes it through to a Variant index
+
+#### Scenario: A Collection receives Missing
+- **WHEN** Collection Add receives Missing as its item
+- **THEN** the item is added and `IsMissing` of the item is True
+- **AND** Missing as the index of Item, the default member or Remove raises error 5
+
+#### Scenario: Keeping a choice or array element
+- **WHEN** IIf, Choose or Switch selects a supplied Missing Variant, or Array receives one as an element
+- **THEN** the choice or element is Missing
+
 ### Requirement: Parameterized source-class default members
 
 The interpreter SHALL route arguments on a source-class instance to its default Function/Get on a read
@@ -1396,6 +1422,17 @@ checks first. This does not extend to reproducing VB6's *defects*, which is a se
 - **THEN** Next reads the variable back and adds the step, giving passes 1, 3, 5, 7, 9 and leaving 11
 - **AND** resetting the counter to 0 at 3 in `For i = 1 To 3` repeats 1, 2, 3 until execution exits
 
+#### Scenario: A Variant For counter is its own limit or step
+- **WHEN** a Variant counter is also the loop's limit or step, in brackets or not, or is reached as one by another ByRef name (#8420)
+- **THEN** the loop's type is settled first, the start is stored next, and the limit and the step are read as numbers last, so `For v = 1 To v` runs once
+- **AND** `For v = 1 To v + 0` uses the value from before the loop, as does a counter of any other type
+
+#### Scenario: A For header raises under On Error Resume Next
+- **WHEN** a header's start, limit or step raises, and the program carries on into the loop (#8420)
+- **THEN** neither the limit nor the step is kept from that run, and Next uses those of the last header that worked, or 0
+- **AND** a Variant counter without such a header raises 92 at Next, and holds the start if only text in the limit or the step raised
+- **AND** Null in a header raises 94
+
 #### Scenario: A For body leaves a Variant counter holding something else
 - **WHEN** the body leaves a Variant counter holding a String, a Boolean, Empty, a Date or a Decimal (#7845)
 - **THEN** Next adds the step to the Double the String spells, to -1 or 0 for the Boolean, to 0 for Empty, and to the Date or Decimal
@@ -1799,6 +1836,29 @@ variable as it was SHALL release nothing (measured, native and p-code, #8106).
 - **WHEN** a Variant holds the only reference to an object and `ReDim v(2)` runs
 - **THEN** the object's Class_Terminate runs before the next statement
 - **AND** `ReDim v(-1)`, which raises 9, leaves the object in `v`
+
+### Requirement: Erase SHALL release what an array holds
+Erase SHALL release each object, Collection or array an array's elements hold, first to last, before the next statement, whatever the element type. The array
+SHALL still have its bounds meanwhile. A Variant element SHALL be Empty by the time its object is released, and an array of objects SHALL keep its elements until
+all are released (measured, native and p-code, #7929).
+
+#### Scenario: Erase of a fixed Variant array
+- **WHEN** `Dim v(2)` holds three objects and `Erase v` runs
+- **THEN** each object's Class_Terminate runs in turn before the next statement
+- **AND** `UBound(v)`, read from one of them, is 2
+
+### Requirement: A procedure SHALL release its variables' objects when it ends
+A procedure SHALL release the objects its locals and ByVal parameters hold as it ends, by an error too, and an undeclared variable's as a declared one's.
+The order SHALL be VB6's, which depends on the names and not on where they're declared (measured, native and p-code, #8014). A procedure declared Static
+SHALL keep its undeclared variables for the next call, as it keeps the declared ones.
+
+#### Scenario: An undeclared variable holds the only reference
+- **WHEN** a Sub in a module with no Option Explicit runs `Set o = New K` and ends
+- **THEN** K's Class_Terminate runs before the caller's next statement
+
+#### Scenario: Declaration order doesn't matter
+- **WHEN** a Sub declares `Dim d2 As K` and then `Dim d1 As K`, and both hold an object as it ends
+- **THEN** d1's object is released first, as when they are declared the other way round
 
 ### Requirement: Empty parentheses SHALL preserve a declared whole array
 A declared array named with empty parentheses SHALL evaluate as the whole array. Array parameters and
@@ -3009,8 +3069,31 @@ its Drive SHALL read an empty string, and setting Drive SHALL raise 68. The meas
 
 #### Scenario: A program assigns a filename with a folder and pattern
 
-- **WHEN** FileName assigns a valid absolute folder and a different wildcard pattern
-- **THEN** PathChange runs before PatternChange, and the list holds filenames matching the new pattern
+- **WHEN** FileName assigns a valid folder and a different wildcard or semicolon pattern
+- **THEN** a relative folder resolves from the FileListBox's Path
+- **AND** the folder, the pattern, the list and any selection are in place before PathChange runs, and PatternChange follows it
+
+#### Scenario: A program assigns a folder to FileName
+
+- **WHEN** FileName names an existing folder
+- **THEN** Path changes to that folder and Pattern is preserved
+
+#### Scenario: A program assigns a file to FileName
+
+- **WHEN** FileName names an existing file
+- **THEN** Pattern takes its assigned name and the file is selected if it is listed
+
+#### Scenario: A program assigns a blank or invalid FileName or Pattern
+
+The FileListBox SHALL validate assignments before changing its path, pattern, list or selection
+([#8002](https://github.com/hexide-io/HexIDE/issues/8002)).
+
+- **WHEN** either property is assigned only spaces or an empty string
+- **THEN** the list and selection stay as they are and no event runs
+- **WHEN** FileName names a missing file, folder or drive
+- **THEN** it raises 53, 76 or 68 respectively and preserves the previous state
+- **WHEN** Pattern contains a path separator or colon, has 260 or more characters after trimming trailing spaces, or has an empty mask after a semicolon
+- **THEN** it raises 380 and preserves the previous state
 
 #### Scenario: The lists order their names
 
@@ -3551,6 +3634,11 @@ existing measured behaviour.
 - **THEN** it raises error 13 and nothing moves (#7827)
 - **AND** a value past a Long in twips raises 6, and a negative width or height 5, with nothing moved
 
+#### Scenario: Missing and Error on typed stores
+- **WHEN** an omitted Optional Variant or CVErr(5) is assigned to a declared String, Byte, Integer, Long, Single, Double, Currency, Date or Boolean variable, an array element, a Type field, a function result, or through a ByRef parameter of one of those types
+- **THEN** the store raises error 13 and preserves the previous value ([VB6 SP6 measurements](https://github.com/hexide-io/HexIDE/issues/8186))
+- **AND** a Variant destination keeps the supplied value
+
 #### Scenario: Constructing an Error value
 - **WHEN** CVErr receives 1.5 or 2.5
 - **THEN** it returns Error 2
@@ -3608,6 +3696,37 @@ The rules are measured in [the intrinsic-control default oracle](../../../docs/v
 #### Scenario: Unsupported Line and Image defaults
 - **WHEN** Let writes directly to a Line, writes to an Image, or reads the default of an Image holding a picture
 - **THEN** execution refuses with NotImplementedException naming #790
+
+### Requirement: A running Shape exposes its appearance properties
+
+Direct and Object-bound Shape access SHALL read and write BackColor, BorderColor and FillColor as Long
+OLE colours, and BackStyle, BorderStyle, BorderWidth, FillStyle and DrawMode as Integers. A saved Shape
+with these members omitted SHALL read `&H80000005`, `&H80000008`, 0, 0, 1, 1, 1 and 13 respectively.
+The colour range follows the shared OLE colour check. The Integer ranges are 0–1, 0–6, 1–8192, 0–7
+and 1–16 respectively. A Shape SHALL read a saved DrawMode by number, store assignments for readback and
+paint using Copy Pen (13). The saved spelling follows the [DrawMode measurement](../../../docs/vb6-fidelity-oracle/the-line-control.md).
+The measurements are in [#8351](https://github.com/hexide-io/HexIDE/issues/8351) and the
+[Shape defaults oracle](../../../docs/vb6-fidelity-oracle/a-rounded-shapes-corners.md#a-shapes-and-a-lines-defaults-2026-12-22-8006-make-native-and-p-code-sp6).
+
+#### Scenario: Assigning a fractional or invalid value
+- **WHEN** code assigns a value to a Shape appearance property
+- **THEN** conversion to its declared type, including rounding ties to even, SHALL precede the range check
+- **AND** a converted value outside the accepted range SHALL raise 380
+- **AND** a refused value SHALL leave the old value in place
+
+#### Scenario: Assigning Null to FillStyle
+- **WHEN** code assigns Null to a Shape's FillStyle directly or through an Object variable
+- **THEN** the direct store SHALL raise 94 and the Object-bound store SHALL raise 13
+
+#### Scenario: Recolouring a Shape from code
+- **WHEN** code sets FillStyle to Solid and assigns FillColor
+- **THEN** the running Shape SHALL redraw its interior using the assigned colour
+- **AND** changing its fill SHALL leave its other appearance properties alone
+
+#### Scenario: Reading and writing appearance properties by name
+- **WHEN** code uses VbGet, call type 3 or VbLet with `CallByName` on one of the eight appearance properties
+- **THEN** the call SHALL use the same typed value as direct access
+- **AND** an extra argument SHALL raise 385 and a VbLet without a value SHALL raise 446, as measured in the [intrinsic CallByName oracle](../../../docs/vb6-fidelity-oracle/every-name-on-every-intrinsic-control-through-callbyname.md)
 
 ### Requirement: Intrinsic control defaults in output and concatenation
 
@@ -3883,6 +4002,25 @@ and file-failure semantics SHALL fail explicitly as not implemented.
 - **THEN** LogMode changes from Long 1 to Long 3 and LogPath remains empty
 - **AND** no operating-system event is written
 
+### Requirement: A date's mask SHALL follow the program's locale
+In `Format`, a mask's `ddddd` SHALL be the short date and `dddddd` the long one, and `/` and `:` outside quotes and without a
+backslash SHALL be the locale's date and time separators. `"Medium Date"` SHALL have the form VB6 has for the language. VB6 was
+measured under 258 regional settings ([#8678](https://github.com/hexide-io/HexIDE/issues/8678)).
+
+#### Scenario: A date in Germany
+- **WHEN** `Format(#3/5/2026#, mask)` runs under de-DE
+- **THEN** `"dd/mm/yyyy"` gives `05.03.2026`, `"ddddd"` the same and `"Medium Date"` gives `05. Mrz. 26`
+- **AND** `"dd\/mm\/yyyy"` gives `05/03/2026`
+
+#### Scenario: More than six letters
+- **WHEN** a mask has seven `d`s in a row
+- **THEN** they SHALL be the long date and then the day
+
+#### Scenario: Names in a mask
+- **WHEN** a mask has `dddd` or `mmmm` under ja-JP, ko-KR or a Chinese locale
+- **THEN** the names SHALL be English
+- **AND** under pl-PL and ru-RU a month after its day SHALL be declined, as in `5 marca`
+
 ### Requirement: FormatDateTime SHALL use the program's locale
 `FormatDateTime(Expression, [NamedFormat])` SHALL return a String using `VbLocale`: omitted or 0
 uses CStr's general date rendering, 1 the long date, 2 the short date, 3 the long time, and
@@ -3906,6 +4044,26 @@ With typed arguments the result SHALL be a fixed String.
 - **GIVEN** `vbShortDate` and `vbLongDate` are fixed Long constants
 - **WHEN** `FormatDateTime(#1/10/2000#, vbShortDate)` or `FormatDateTime(#1/10/2000#, vbLongDate)` supplies a selector in the measured en-GB regional settings
 - **THEN** `Case Is < 5` converts 5 to a String and matches without an error. [SP6 measurements](../../../docs/vb6-fidelity-oracle/a-typed-selector-and-a-variant-one.md#a-built-in-constants-type-and-formatdatetime-given-one-2026-12-22-7582-sp6)
+
+### Requirement: Money and figures SHALL follow the regional settings
+`FormatCurrency` and `Format` with `"Currency"` SHALL put the currency symbol, its space, and the minus or parentheses where the
+regional settings have them, with their number of decimals. `FormatNumber` and `FormatPercent` SHALL follow the settings for a
+negative number. VB6 was measured under 258 languages and with each setting alone
+([#8680](https://github.com/hexide-io/HexIDE/issues/8680)).
+
+#### Scenario: An amount in Germany
+- **WHEN** `FormatCurrency(-1254.25)` runs under de-DE
+- **THEN** it returns `-1.254,25 €`
+
+#### Scenario: A debt in the United States, on Windows
+- **WHEN** `FormatCurrency(-1254.25)` runs under en-US
+- **THEN** it returns `($1,254.25)`
+- **AND** with `vbFalse` for UseParensForNegativeNumbers it returns `-$1,254.25`
+
+#### Scenario: Groups of two sizes
+- **WHEN** `FormatNumber(1254.25)` runs under en-IN, whose groups are three and then twos
+- **THEN** it returns `1254.25`
+- **AND** with `vbTrue` for GroupDigits it returns `1,254.25`
 
 ### Requirement: Calendar reads of a Date SHALL check its serial range
 
@@ -4109,6 +4267,31 @@ its numeric or String result. An object, array or Type result SHALL raise the no
 [Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
 [Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
 
+### Requirement: A lock clause in Open SHALL hold against other programs
+On Windows an `Open` SHALL deny other programs reading, writing or both as its lock clause says, and SHALL leave them both where it has
+none or `Shared`, in all five modes. It SHALL raise 70 while another program already does what the clause denies, or doesn't share what
+the file is opened for. All of it was measured ([#8723](https://github.com/hexide-io/HexIDE/issues/8723)). Elsewhere a lock is advisory:
+`Lock Read Write` SHALL hold between programs that ask for one, HexIDE's own among them, and `Lock Read` and `Lock Write` hold against nobody.
+
+#### Scenario: Two programs append to one log
+- **WHEN** another program has `log.txt` open to write and shares reading and writing
+- **THEN** `Open "log.txt" For Append As #1` opens it
+- **AND** with both programs on one computer, whatever either prints goes to the end of the file as it is when it's written out, whole
+  lines at a time, so none is lost or broken
+
+VB6 goes on from where the file ended at the `Open`, and the last to close writes over the other's lines (measured). That isn't copied.
+Two computers that append to one file on a server haven't been tried ([#8859](https://github.com/hexide-io/HexIDE/issues/8859)).
+
+#### Scenario: A file kept for one program
+- **WHEN** a program has run `Open "book.dat" For Binary Lock Read Write As #1`
+- **THEN** another program's attempt to read `book.dat` fails
+- **AND** a second HexIDE program's `Open` of it raises 70
+
+#### Scenario: A program that shares only reading
+- **WHEN** another program reads a file and shares only reading
+- **THEN** `Open` for Binary without an `Access` clause opens it to read
+- **AND** `Open` for Output or Append raises 70
+
 ### Requirement: File locks within a program
 
 The interpreter SHALL implement Lock and Unlock for a whole file, a single record, an inclusive
@@ -4157,9 +4340,64 @@ These outcomes are measured on vb6.exe SP6, native and p-code ([#2623](https://g
 - **WHEN** `s` is `"abcdef"` and `MidB(s, 2, 2) = "X"` runs
 - **THEN** its character units are 22625, 0, 99, 100, 101, 102
 
+#### Scenario: An element or a field is written where it is
+- **WHEN** `Mid(a(1), 2, 2) = "XY"`, `Mid(rec.Name, 2, 2) = "XY"` or, inside `With recs(1)`, `Mid(.Name, 2, 2) = "XY"` runs, and the
+  target holds `"abcdef"`
+- **THEN** it holds `"aXYdef"`, and the subscripts, the start, the length and the replacement were each worked out once, in that order
+
+#### Scenario: A target VB6 won't compile
+- **WHEN** the target is a number, a Date, a Boolean, a property, an object's Public variable or a function's result
+- **THEN** the statement raises VB6's compile error, "Type mismatch" for the first three and "Variable required" for the rest
+  ([#8404](https://github.com/hexide-io/HexIDE/issues/8404))
+
 #### Scenario: A Null target is preserved
 - **WHEN** `v` holds Null and `Mid$(v, 1, 1) = "9"` runs
 - **THEN** error 94 is raised and `v` remains Null
+
+### Requirement: Run-time controls share one TabIndex order
+
+A form SHALL include each control it can load or create that has a TabIndex in one order across supported
+containers and control arrays. This includes Toolbar, TreeView, ListView, TabStrip, ProgressBar, StatusBar, Slider,
+UpDown, FlatScrollBar, RichTextBox, MaskEdBox, MSFlexGrid, MonthView, DTPicker, Animation, SSTab and OLE
+when they can load in their saved containers. A Toolbar or MonthView saved inside a Frame directly on a
+form still prevents loading (#1088, #1095). ImageList and CommonDialog have no place in the order. A placed
+UserControl's extender SHALL determine its own participation. ImageCombo's internal control model SHALL
+accept TabIndex while the ImageCombo collection model's F5 refusal applies.
+
+Code SHALL read the saved TabIndex and be able to move a control using its TabIndex, including through an Object
+reference. Assigning a different place SHALL move intervening controls one place, and a place past the end SHALL
+move the control last. Tab navigation, access keys and initial focus SHALL keep their existing eligibility rules.
+A control with a TabIndex created by `Controls.Add` SHALL take the next index in the same order, including
+inside a supported container. This applies to the measured `MSComctlLib.TreeCtrl.2` ProgID as well as
+the intrinsic controls. `Controls.Remove` SHALL close the vacated place.
+See the [VB6 SP6 measurements and saved-control evidence](https://github.com/hexide-io/HexIDE/issues/7880) and
+[TabIndex and TabStop at run time](../../../docs/vb6-fidelity-oracle/tabindex-and-tabstop-at-run-time.md).
+
+#### Scenario: A Toolbar and TreeView occupy saved places
+- **GIVEN** TreeView, Text1, Toolbar, Text2, Text3(0) and Command1 have saved indices 0 through 5
+- **WHEN** Text2 assigns its existing index to itself
+- **THEN** all six indices retain their saved values
+- **WHEN** Text2 is moved to 1
+- **THEN** Text1 and Toolbar move to 2 and 3
+
+#### Scenario: A control saved without a TabIndex line
+- **WHEN** a form's file gives three controls the indices 0 to 2 and a ListView none
+- **THEN** the ListView takes index 3 and the others keep theirs, also after code assigns one of them its own index
+
+#### Scenario: A loaded control array element takes the final place
+- **WHEN** code loads a new TextBox, Label, CommandButton, Frame, CheckBox, ListBox or TreeView array element on the measured form
+- **THEN** it takes the next index after all controls with a TabIndex
+- **WHEN** code moves another control past it and unloads the element
+- **THEN** the control after it takes the vacated index
+
+#### Scenario: An added control moves within the form's order
+- **GIVEN** twelve controls occupy indexes 0 through 11
+- **WHEN** code adds a TextBox through `Controls.Add`
+- **THEN** it takes index 12
+- **WHEN** code sets the added control's index to 0
+- **THEN** the other controls move up by one
+- **WHEN** code sets the added control's index to 99
+- **THEN** it takes index 12 and the other controls return to their original places
 
 ### Requirement: A startup form hidden before its start ends stays hidden
 
@@ -4989,6 +5227,32 @@ state and saved form values.
 - **THEN** both search methods are marked HexIde and not persisted
 - **AND** the Object Browser describes them with the shared HexIDE extension localisation key
 
+### Requirement: StrConv gives the bytes of a text, and the text of bytes
+
+`StrConv` with `vbFromUnicode` SHALL give a String of the text's bytes in the ANSI code page, and with `vbUnicode` the text that a String's or a
+Byte array's bytes are in it. A LocaleID SHALL pick that locale's code page. The String MAY hold an odd number of bytes, and SHALL keep them in a
+variable, an element, a field, a Byte array, a String or Variant parameter and a Function's result.
+
+#### Scenario: To bytes and back
+- **WHEN** a program stores `StrConv("ABC", vbFromUnicode)` into a Byte array, and then `StrConv(b, vbUnicode)` into a String
+- **THEN** the array holds 65, 66 and 67, from 0 to 2, and the String is "ABC"
+
+#### Scenario: A procedure that takes bytes
+- **WHEN** a program passes `StrConv(s, vbFromUnicode)` to a parameter `b() As Byte`
+- **THEN** the procedure gets the bytes of `s`
+
+[What VB6 does (#8828)](https://github.com/hexide-io/HexIDE/blob/main/docs/vb6-fidelity-oracle/text-to-bytes-and-back.md)
+
+### Requirement: A Byte array is the String of its bytes
+
+A one-dimensional Byte array stored into a String SHALL give the String of its bytes, and one never dimensioned the empty String. `CStr`, `Left`,
+`Right`, `Mid`, the case and trim functions, `StrReverse`, `Replace`, `Split`, `LeftB`, `RightB` and `MidB` SHALL take one the same way, and so
+SHALL `&` with a Variant that holds one, `Print #` and `Write #`. The other text functions SHALL raise 13, as in VB6.
+
+#### Scenario: Bytes into a String
+- **WHEN** `s = b` runs with `b` holding 65, 0, 66 and 0
+- **THEN** `s` is "AB"
+
 ### Requirement: Fixed-length scalar String storage
 The interpreter SHALL allocate module, local and Static scalar `String * N` variables with N NUL
 characters. Each store SHALL convert to String, truncate on the right or pad on the right with spaces
@@ -5079,9 +5343,25 @@ implemented pending measurements. Types containing array fields SHALL use the pa
 - **THEN** the descriptor replaces its bounds, whether previously allocated or not
 - **AND** elements use the target's own width and the array remains dynamic
 
+### Requirement: LSet and RSet put text at one end of a String and keep its length
+`LSet` and `RSet` SHALL write the value's text, as `CStr` gives it, to the left or the right of any String or Variant variable, array
+element or Type's field, padded with spaces or cut to the target's own length. Null, as the value or in the target, SHALL be 94, an
+Error value or an array 13, and an object with no default member 438, each leaving the target as it was. The value SHALL be worked
+out before the target's subscripts, as p-code does. Measured on vb6.exe SP6
+([#8404](https://github.com/hexide-io/HexIDE/issues/8404), [#2517](https://github.com/hexide-io/HexIDE/issues/2517)).
+
+#### Scenario: An element of an array of Types
+- **WHEN** `recs(1).Name` holds `"abcdef"` and `RSet recs(1).Name = 12.5` runs
+- **THEN** it holds `"  12.5"`
+
+#### Scenario: A target that isn't text
+- **WHEN** the target is a number, a Date or a Boolean
+- **THEN** the statement raises VB6's compile error, "LSet allowed only on strings and user-defined types" or "RSet allowed only on
+  strings"
+
 ### Requirement: LSet between plain-data user-defined types
 
-The interpreter SHALL execute `LSet target = source` between named plain-data UDT variables by
+The interpreter SHALL execute `LSet target = source` between plain-data UDT variables, array elements and fields by
 copying the smaller in-memory size and preserving the target tail, using the layout and encodings
 measured in [#2518](https://github.com/hexide-io/HexIDE/issues/2518) (native and p-code, including
 measuring PR #4241).
@@ -5165,7 +5445,12 @@ The centimetre precision and binding rows are measured in [#4693](https://github
 ScaleMode, User included, adding the container's ScaleLeft and ScaleTop. A write SHALL take the origin off and
 store whole twips. The saved scale SHALL be used to convert the saved ends to twips at load. These rows are
 measured in [#5530](https://github.com/hexide-io/HexIDE/issues/5530).
-Loading Lines saved in User-scale PictureBoxes and other unmeasured Line modes SHALL remain refused (#7556).
+When loading a Line saved on a User-scale form or PictureBox, the runtime SHALL subtract the saved origin and
+multiply each endpoint coordinate by the client twips per unit on its axis, including on an axis with a negative
+extent. It SHALL work the quotient and the product in Single precision, use one twip per unit on an axis with
+no saved extent, and round the result to whole twips, half to even. Explicitly saved zero extents, a container
+with no client area and other unmeasured Line modes SHALL remain refused.
+[SP6 measurements for #7556](../../../docs/vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17

@@ -54,19 +54,17 @@ public partial class VB6BuiltIns
     /// <summary>
     /// Error(n) is n's text (VbErrorMessages). Measured: n is read as CLng reads it, so 65535.5 is 65536, and past 65535 it
     /// is 6, as past a Long; any negative number, True included, is "Application-defined or object-defined error". Null is
-    /// 94, an array 13, and Empty is 0, whose text is "". Error with no number is the text of the error Err holds: its
-    /// Description, or where it has none its number's, so after <c>Err.Number = 6</c> it is "Overflow".
+    /// 94, an array 13, and Empty is 0, whose text is "". Error with no number, or with the number that Err holds, is the text
+    /// of that error: its Description, or where nothing has set one its number's, so after <c>Err.Number = 6</c> it is "Overflow".
     /// </summary>
     private static string ErrorText(VB6BuiltIns self, IReadOnlyList<Vb6Value> a)
     {
+        var err = self.ErrObject?.Invoke();
         if (!Supplied(a, 0))
-        {
-            var err = self.ErrObject?.Invoke();
-            return err is null ? "" : err.Description.Length > 0 ? err.Description : VbErrorMessages.For(err.Number);
-        }
+            return err?.Text ?? "";
         var number = CompareArgument(a[0]);
         if (number > 65535)
             throw new VBRunTimeException(VBStandardError.Overflow);
-        return VbErrorMessages.For(number);
+        return number == err?.Number ? err.Text : VbErrorMessages.For(number);
     }
 }

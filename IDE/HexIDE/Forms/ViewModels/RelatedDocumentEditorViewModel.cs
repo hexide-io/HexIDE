@@ -36,7 +36,8 @@ namespace HexIDE.Forms.ViewModels;
 /// </para>
 /// </summary>
 public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindowManager windowManager,
-    ILocalizationService localization, ISettingsService settings, Func<IEditorService>? editors)
+    ILocalizationService localization, ISettingsService settings, Func<IEditorService>? editors,
+    HexIDE.Debugging.ExternalDebugService? externalDebugger = null)
     : BaseEditorWindowViewModel, ISearchableDocument, IOutlineDocument, IEditorNavigationQueries
 {
     internal event EventHandler? LinksRefreshed;
@@ -51,6 +52,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }, ct);
 
     internal ISettingsService Settings => settings;
+    internal HexIDE.Debugging.ExternalDebugService? ExternalDebugger => externalDebugger;
     internal ILspClient LanguageClient => lspClient;
     public string? DocumentUri => session is { IsOpen: true } open ? open.Uri : null;
 
@@ -86,12 +88,18 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     }
     public bool CanFormatDocument => DocumentUri is { } uri && lspClient.SupportsCapability(uri, "documentFormattingProvider");
     public bool CanFormatSelection => SelectionLength > 0 && DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri);
+    // As the file indents (#8327), so formatting doesn't turn a file's tabs into spaces, or its two spaces into four.
+    private FormattingOptions Formatting =>
+        TextIndentation.Of(Document, settings.TabWidth) is { } own ? new(own.Size, own.Spaces) : new(settings.TabWidth, true);
     public Task<TextEdit[]> RequestFormattingAsync(CancellationToken ct = default) =>
         CanFormatDocument && DocumentUri is { } uri
-            ? lspClient.RequestFormattingAsync(uri, new FormattingOptions(settings.TabWidth, true), ct) : Task.FromResult<TextEdit[]>([]);
+            ? lspClient.RequestFormattingAsync(uri, Formatting with { InsertFinalNewline = EndsWithALineEnd ? true : null }, ct)
+            : Task.FromResult<TextEdit[]>([]);
+    // A server may drop the file's last line end unless it's asked to have one: the JSON server does (#8339).
+    private bool EndsWithALineEnd => Document is { TextLength: > 0 } text && text.GetCharAt(text.TextLength - 1) is '\n' or '\r';
     public Task<TextEdit[]> RequestRangeFormattingAsync(HexIDE.Lsp.Messages.Range range, CancellationToken ct = default) =>
         DocumentUri is { } uri && lspClient.SupportsRangeFormatting(uri)
-            ? lspClient.RequestRangeFormattingAsync(uri, range, new FormattingOptions(settings.TabWidth, true), ct) : Task.FromResult<TextEdit[]>([]);
+            ? lspClient.RequestRangeFormattingAsync(uri, range, Formatting, ct) : Task.FromResult<TextEdit[]>([]);
 
     private string? GetCapableDocumentUri(string capability) =>
         DocumentUri is { } uri && lspClient.SupportsCapability(uri, capability) ? uri : null;
@@ -168,7 +176,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
     private RelatedDocumentDefinition? document;
     private Vb6TextEncoding encoding = Vb6TextEncoding.Utf8;
-    private string savedText = string.Empty;
+
+    // The text the file was last seen to hold, or was given by a save. Null once an edit was kept over another version of the file:
+    // nothing that's here is in it then.
+    private string? savedText = string.Empty;
 
     /// <summary>
     /// This document's conversation with the language layer, once it has one.
@@ -229,34 +240,54 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     protected override string ComputeTitle() =>
         document is null ? "" : $"{document.Owner.Name} - {document.Name}";
 
+    /// <summary>A carried file's text, and the encoding a save writes it back in.</summary>
+    internal static (string Text, Vb6TextEncoding Encoding) Read(byte[] bytes)
+    {
+        var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+        var encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
+        try
+        {
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+        catch (DecoderFallbackException)
+        {
+            // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
+            encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
+            return (Vb6TextFile.Decode(bytes, encoding), encoding);
+        }
+    }
+
+    /// <summary>What crash recovery keeps of this editor (#8296), or null when it holds nothing unsaved.</summary>
+    internal HexIDE.Recovery.UnsavedText? UnsavedText() =>
+        IsDirty && LoadError is null && document?.AbsolutePath is { } path
+            ? new(path, new HexIDE.Recovery.UnsavedFile(Path.GetFileName(path), Document.Text), diskHash)
+            : null;
+
+    /// <summary>
+    /// Puts back what crash recovery kept (#8296), with the version of the file it was typed over: the file can have changed after the
+    /// crash, and a save asks before it writes over that (#8288). A backup that names no version counts as typed over the file as it is.
+    /// </summary>
+    internal void Restore(string text, string? typedOver)
+    {
+        Document.Text = text;
+        diskHash = typedOver ?? diskHash;
+    }
+
     public RelatedDocumentEditorViewModel Initialize(RelatedDocumentDefinition relatedDocument)
     {
         AutoDispose(links);
         document = relatedDocument;
-        // As a code window and a designer: closing a floated document's window took its tab, and the text in it, away.
-        CanFloat = false;
 
         // Judged before it's asked about: the document's folder can have become a link to another computer since the
         // project loaded, and File.Exists goes through it (#7147). Only restoring a session's tabs judged it before.
-        var folder = relatedDocument.Owner.AbsolutePath is { } projectFile
-            ? Path.GetDirectoryName(LocalPath.FullPath(projectFile)) : null;
+        var folder = ProjectFolder(relatedDocument);
         if (relatedDocument.AbsolutePath is { } path && ProjectPathReach.Exists(path, folder))
         {
             try
             {
                 var bytes = RegularFile.ReadAllBytes(path);
-                var marked = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
-                encoding = Vb6TextEncoding.Utf8 with { Utf8Bom = marked };
-                try
-                {
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
-                catch (DecoderFallbackException)
-                {
-                    // Latin-1 maps each byte back to itself, including bytes UTF-8 cannot read.
-                    encoding = Vb6TextEncoding.Latin1 with { Utf8Bom = marked };
-                    savedText = Vb6TextFile.Decode(bytes, encoding);
-                }
+                (savedText, encoding) = Read(bytes);
+                diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
             }
             catch (Exception ex)
             {
@@ -277,7 +308,11 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         Document.Text = savedText;
         // Not an edit: Ctrl+Z took it back and left the file empty (#8559).
         Document.UndoStack.ClearAll();
-        Document.TextChanged += (_, _) => IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);
+        Document.TextChanged += (_, _) =>
+        {
+            givenUp = null;
+            CompareWithSaved();
+        };
         OpenToLanguageLayer();
         Title = ComputeTitle();
         return this;
@@ -383,16 +418,71 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
     public async Task SaveAsync()
     {
-        if (document?.AbsolutePath is not { } path || LoadError is not null) return;
-
-        var text = Document.Text;
-        if (string.Equals(text, savedText, StringComparison.Ordinal)) return;
+        if (document is not { AbsolutePath: { } first } || LoadError is not null || !IsDirty) return;
 
         // Encode before touching the file: an edit the original encoding cannot hold must not lose bytes.
+        await EncodeAsync(Document.Text);
+
+        // After the encoding, so nothing is asked about a write that couldn't happen. With no gate, nothing has judged
+        // where the file leads, so it isn't written (#6015).
+        if (WriteGate is not { } gate)
+        {
+            Log.Warning("Did not save {Path}: its editor has no write gate, so nothing decides whether it may be written there",
+                first);
+            await windowManager.MessageBox(
+                string.Format(localization.GetString("Str.Dialog.CarriedFile.NoWriteGate"), document.Name),
+                HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            return;
+        }
+        // Either question can be up for as long as the developer likes, and the tab can close or its file move meanwhile. So after one,
+        // where the save would land and what's there are both judged again, until neither has anything to ask (#8288).
+        string path, text;
         byte[] bytes;
+        for (var refused = false; ; refused = true)
+        {
+            var asked = false;
+            DiskAgreement agreement;
+            do
+            {
+                if (closed || document.AbsolutePath is not { } now || !await gate(document, now)) return;
+                path = now;
+                agreement = await AgreeBeforeSavingAsync();
+                if (agreement is not (DiskAgreement.Agreed or DiskAgreement.AgreedAfterAsking)) return;
+                asked |= agreement is DiskAgreement.AgreedAfterAsking;
+            } while (agreement is DiskAgreement.AgreedAfterAsking || document.AbsolutePath != path);
+
+            // Nothing waits from here to the write. What's saved is what's here now, as the language server is told, in the encoding
+            // the file has now. That can be nothing, where an edit was undone meanwhile.
+            if (!IsDirty) return;
+            text = Document.Text;
+            bytes = await EncodeAsync(text);
+
+            // Another program can still write the file before the new text is in its place. That's a change like any other, so it's
+            // looked at like one (#8413).
+            if (AtomicFileWriter.WriteRecoverableBytes(path, bytes, found => HexIDE.IDE.FileHasher.Hash(found) == diskHash)) break;
+
+            // Refused again with nothing to ask, the look and the writer don't see the same file, and wouldn't the next time either.
+            if (refused && !asked)
+                throw new IOException(string.Format(localization.GetString("Str.Archive.SaveChanged"), document.Name));
+        }
+
+        savedText = text;
+        diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
+        givenUp = null;
+        IsDirty = false;
+        Log.Debug("Saved related document {Path}", path);
+
+        // After the bytes are on disk, not before: a server that re-reads the file on being told must find
+        // what was written, and one that is handed the text should be handed what was written too.
+        if (session is { } open) await open.NotifySavedAsync();
+    }
+
+    // Says why before it throws, where the file's encoding can't hold the text. Otherwise it has finished when it returns.
+    private async Task<byte[]> EncodeAsync(string text)
+    {
         try
         {
-            bytes = Vb6TextFile.EncodeDocument(document.Name, text, encoding);
+            return Vb6TextFile.EncodeDocument(document!.Name, text, encoding);
         }
         catch (SourceEncodingRefusal refusal)
         {
@@ -405,30 +495,6 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
                 HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
-
-        // After the encoding, so nothing is asked about a write that couldn't happen. With no gate, nothing has judged
-        // where the file leads, so it isn't written (#6015).
-        if (WriteGate is not { } gate)
-        {
-            Log.Warning("Did not save {Path}: its editor has no write gate, so nothing decides whether it may be written there",
-                path);
-            await windowManager.MessageBox(
-                string.Format(localization.GetString("Str.Dialog.CarriedFile.NoWriteGate"), document.Name),
-                HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
-            return;
-        }
-        if (!await gate(document, path))
-            return;
-
-        AtomicFileWriter.WriteRecoverableBytes(path, bytes);
-
-        savedText = text;
-        IsDirty = false;
-        Log.Debug("Saved related document {Path}", path);
-
-        // After the bytes are on disk, not before: a server that re-reads the file on being told must find
-        // what was written, and one that is handed the text should be handed what was written too.
-        if (session is { } open) await open.NotifySavedAsync();
     }
 
     /// <summary>

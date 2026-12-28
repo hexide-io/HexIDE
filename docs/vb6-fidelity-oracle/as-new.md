@@ -59,7 +59,7 @@ Every object made terminates when the procedure ends.
 | `Set p = o`, `Set o = Nothing`, then `o.Go` | `p` keeps the first; `o` gets a new one; `p Is o` is False |
 | `Clear o`, a Sub doing `Set x = Nothing` on its ByRef `x As C1` | the caller's object terminates there; **in the callee `x Is Nothing` is True**; back in the caller, the next use makes a new one |
 | the same with the parameter named `o`, as the caller's variable is | the same: True in the callee |
-| `Dim a As New C1, b As New C1`, using `b` then `a` | each made on its use; they terminate in declaration order, `a` then `b` |
+| `Dim a As New C1, b As New C1`, using `b` then `a` | each made on its use; they terminate `a` then `b`, [the order of their names](the-order-a-procedures-locals-let-go-of-their-objects.md) |
 | `Dim q As New C1` inside a loop run three times, `q.Go` each pass | one object, reached all three times |
 
 So a ByRef parameter reads the Nothing its caller's variable holds: the `As New` belongs to the name it was declared with.

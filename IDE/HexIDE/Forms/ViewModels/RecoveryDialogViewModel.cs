@@ -115,17 +115,17 @@ public sealed class RecoveryDialogViewModel : ObservableObject, IDialog
 /// <param name="Key">The caller's own handle on the work.</param>
 public sealed record RecoveryItemViewModel(string Name, string Origin, string BackedUp, string? ChangedOnDisk, object Key)
 {
+    /// <summary>What it holds unsaved work of, or null when that's only the project's settings (#8734).</summary>
+    public string? Holds { get; init; }
+
     /// <summary>Why the backup waits for its project type, or null when it can be restored.</summary>
     public string? WaitingForType { get; init; }
 
     public bool CanRestore => WaitingForType is null;
 
     /// <summary>What a screen reader announces for the row: everything it shows, in order.</summary>
-    public string AccessibleName => WaitingForType is { } reason ? $"{Details}, {reason}" : Details;
-
-    private string Details => ChangedOnDisk is null
-        ? $"{Name}, {Origin}, {BackedUp}"
-        : $"{Name}, {Origin}, {BackedUp}, {ChangedOnDisk}";
+    public string AccessibleName =>
+        string.Join(", ", new[] { Name, Origin, BackedUp, Holds, ChangedOnDisk, WaitingForType }.OfType<string>());
 
     public override string ToString() => AccessibleName;
 }

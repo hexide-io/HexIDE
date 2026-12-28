@@ -73,6 +73,7 @@ public interface IProjectFileFormat : IFormFileFormat
     /// project's own file, which comes back in the result.
     /// </param>
     /// <param name="problems">Told what stopped a member loading. A project file that can't be read at all throws.</param>
+    /// <exception cref="UnreadableProjectFileException">The file holds no project, or git's marks of an unfinished merge.</exception>
     Task<ProjectFileRead> ReadProjectAsync(string path, Vb6TextEncoding hostAnsi, Action<string, byte[]>? fileRead,
         IDeserializeErrorSink problems);
 

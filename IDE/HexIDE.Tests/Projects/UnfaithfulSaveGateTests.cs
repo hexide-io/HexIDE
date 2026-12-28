@@ -207,12 +207,15 @@ public class UnfaithfulSaveGateTests : IDisposable
             + "   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
         text = text.ReplaceLineEndings(lineEnding);
         await svc.OpenProject(Stage(text));
+        requestedKeys.Clear(); // Opening looks texts up as well, with no box.
         var form = loaded.Single().Forms.Single();
         form.UpdateCode(form.Code + "' edited code\r\n");
 
         await svc.SaveProject(loaded.Single(), saveAs: false);
 
-        warningsShown.Should().Be(0);
+        // Only the notice that LF became CRLF (#8336), which comes once the files are written.
+        requestedKeys.Should().Equal(lineEnding == "\n" ? ["Str.Dialog.LineEndsChanged"] : Array.Empty<string>());
+        warningsShown.Should().Be(requestedKeys.Count);
         (await File.ReadAllTextAsync(Path.Join(dir, "Form1.frm"),
             TestContext.Current.CancellationToken)).Should().Contain("' edited code");
     }

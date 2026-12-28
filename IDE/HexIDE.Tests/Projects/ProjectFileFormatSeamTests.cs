@@ -392,8 +392,11 @@ public class ProjectFileFormatSeamTests : IdeCompositionTestBase
         var baseline = new FileBaselineStore();
         baseline.Record(_bas, "module Module1 as Module1.bas: one");
         _format.Stamp = stamp;
+        // Where the two agree there's no edit, whatever else is said. Where they don't, the save prompt's own record decides.
+        var projects = Substitute.For<IProjectService>();
+        projects.HasUnsavedChanges(module).Returns(true);
 
-        new DirtyDetector(baseline, Substitute.For<IProjectService>())
+        new DirtyDetector(baseline, projects)
             .Classify(new WatchedFileTarget(_bas, null, module, null, null))
             .Should().Be(expected);
     }

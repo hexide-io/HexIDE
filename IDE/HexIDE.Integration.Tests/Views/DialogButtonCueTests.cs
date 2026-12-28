@@ -93,7 +93,7 @@ public class DialogButtonCueTests
     {
         var views = new[]
         {
-            "SaveChangesView", "FindReplaceView", "AddWatchDialog", "ComponentsView",
+            "SaveChangesView", "FindReplaceView", "AddWatchDialog", "QuickWatchDialog", "ComponentsView",
             "RecoveryDialogView", "RuntimeErrorView", "ReferencesView", "ProjectPropertiesView",
             "FileConflictView", "AddProcedureView", "LanguageRevertGateView", "AddinConsentDialog",
             "WorkspaceArtifactConsentView", "ExportPreviewDialog", "TrustChainView", "MenuEditorView",
@@ -236,6 +236,7 @@ public class DialogButtonCueTests
             ("NewProjectRecent", null, "first"),
             ("FindReplaceView", "Str.Dialog.FindReplace.Button.FindNext", "text"),
             ("AddWatchDialog", "Str.Dialog.AddWatch.Ok", "text"),
+            ("QuickWatchDialog", "Str.Tool.Project.Menu.Add", "default"),
             ("ComponentsView", "Str.Dialog.Components.Ok", "default"),
             ("OptionsView", "Str.Options.Shell.Buttons.Ok", "default"),
             ("RecoveryDialogView", "Str.Dialog.Recovery.Button.Restore", "default"),

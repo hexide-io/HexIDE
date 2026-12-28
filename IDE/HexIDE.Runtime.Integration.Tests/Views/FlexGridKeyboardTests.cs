@@ -8,10 +8,17 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Runtime;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Runtime.Running;
+using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
 
@@ -141,6 +148,295 @@ public class FlexGridKeyboardTests
         root.Grid.Model.Text.Should().Be("unchanged");
     }
 
+    // #7866: Enter and a letter were measured on the grid (in-box-controls-the-msflexgrid.md).
+    // Other rows are reasoned from the measured codes in key-events-keydown-keypress-and-keyup.md.
+    // Backspace, Escape and Enter have no TextInput on the Windows route. Shift is held for the A row.
+    [AvaloniaTheory]
+    [InlineData(Key.D1, "1", 49, 49)]
+    [InlineData(Key.A, "a", 65, 97)]
+    [InlineData(Key.A, "A", 65, 65, RawInputModifiers.Shift)]
+    [InlineData(Key.Space, " ", 32, 32)]
+    [InlineData(Key.Escape, null, 27, 27)]
+    [InlineData(Key.Delete, null, 46, null)]
+    [InlineData(Key.F2, null, 113, null)]
+    [InlineData(Key.Enter, null, 13, 13)]
+    public void Grid_and_list_raise_the_same_events_for_non_navigation_keys(Key key, string? text, int code, int? ascii,
+        RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        using var run = new FormRun();
+        var shift = modifiers == RawInputModifiers.Shift ? 1 : 0;
+        var expected = new List<string> { $"D{code}/{shift}" };
+        if (ascii is { } value) expected.Add($"P{value}");
+        expected.Add($"U{code}/{shift}");
+
+        run.List.Focus().Should().BeTrue();
+        run.Key(key, text, modifiers);
+        var listLog = run.Log.ToArray();
+        run.Log.Clear();
+
+        run.Grid.Focus().Should().BeTrue();
+        run.Grid.Model.Text = "unchanged";
+        run.Key(key, text, modifiers);
+        run.Log.Should().Equal(expected).And.Equal(listLog);
+        run.Grid.Model.Text.Should().Be("unchanged");
+        (run.Grid.Model.Row, run.Grid.Model.Col, run.Grid.Model.RowSel, run.Grid.Model.ColSel).Should().Be((1, 1, 1, 1));
+    }
+
+    // Reasoned from the UK keyboard sweep in key-events-keydown-keypress-and-keyup.md (#7866).
+    // The OEM key supplies KeyCode. Shift changes the character delivered by TextInput.
+    [AvaloniaTheory]
+    [InlineData(Key.OemPlus, 187, "=", "+")]
+    [InlineData(Key.OemOpenBrackets, 219, "[", "{")]
+    [InlineData(Key.OemCloseBrackets, 221, "]", "}")]
+    [InlineData(Key.OemSemicolon, 186, ";", ":")]
+    [InlineData(Key.Oem3, 192, "'", "@")]
+    [InlineData(Key.Oem8, 223, "`", "¬")]
+    [InlineData(Key.Oem7, 222, "#", "~")]
+    [InlineData(Key.OemComma, 188, ",", "<")]
+    [InlineData(Key.OemPeriod, 190, ".", ">")]
+    [InlineData(Key.OemQuestion, 191, "/", "?")]
+    [InlineData(Key.Oem5, 220, "\\", "|")]
+    public void Punctuation_uses_the_same_key_code_with_and_without_Shift(Key key, int code, string plain, string shifted)
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(key, plain);
+        run.Log.Should().Equal($"D{code}/0", $"P{(int)plain[0]}", $"U{code}/0");
+
+        run.Log.Clear();
+        run.Key(key, shifted, RawInputModifiers.Shift);
+        // As in round 1, incoming ANSI conversion is unmeasured. Shift+` still has KeyDown and KeyUp.
+        run.Log.Should().Equal(shifted[0] > 127
+            ? [$"D{code}/1", $"U{code}/1"]
+            : [$"D{code}/1", $"P{(int)shifted[0]}", $"U{code}/1"]);
+    }
+
+    // Reasoned from the Ctrl+Tab row in key-events-keydown-keypress-and-keyup.md (#7866).
+    [AvaloniaFact]
+    public void Control_Tab_delivers_key_codes_and_keeps_grid_focus()
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(Key.Tab, null, RawInputModifiers.Control);
+        run.Grid.IsFocused.Should().BeTrue();
+        run.Log.Should().Equal("D9/2", "U9/2");
+    }
+
+    // Reasoned from the TextBox keyboard sweep in key-events-keydown-keypress-and-keyup.md (#7866).
+    // Most of these ASCII control characters are filtered out before TextInput on Windows.
+    // Ctrl+Backspace's DEL can reach TextInput and must still raise only one KeyPress.
+    [AvaloniaTheory]
+    [InlineData(Key.Enter, RawInputModifiers.Shift, 13, 1, 13)]
+    [InlineData(Key.Enter, RawInputModifiers.Control, 13, 2, 10)]
+    [InlineData(Key.Escape, RawInputModifiers.Shift, 27, 1, 27)]
+    [InlineData(Key.Back, RawInputModifiers.Control, 8, 2, 127)]
+    [InlineData(Key.Back, RawInputModifiers.Control, 8, 2, 127, "\x7f")]
+    [InlineData(Key.OemOpenBrackets, RawInputModifiers.Control, 219, 2, 27)]
+    [InlineData(Key.OemCloseBrackets, RawInputModifiers.Control, 221, 2, 29)]
+    [InlineData(Key.Oem7, RawInputModifiers.Control, 222, 2, 28)]
+    [InlineData(Key.Oem5, RawInputModifiers.Control, 220, 2, 28)]
+    public void Modified_grid_keys_deliver_control_characters(Key key, RawInputModifiers modifiers, int code, int shift, int ascii,
+        string? text = null)
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(key, text, modifiers);
+        run.Log.Should().Equal($"D{code}/{shift}", $"P{ascii}", $"U{code}/{shift}");
+    }
+
+    // Reasoned from the A to Z row in key-events-keydown-keypress-and-keyup.md (#7866).
+    public static TheoryData<Key, int, int> ControlLetters => new(Enumerable.Range(0, 26)
+        .Select(offset => (Key.A + offset, 65 + offset, 1 + offset)));
+
+    [AvaloniaTheory]
+    [MemberData(nameof(ControlLetters))]
+    public void Control_letters_deliver_their_control_character(Key key, int code, int ascii)
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(key, null, RawInputModifiers.Control);
+        run.Log.Should().Equal($"D{code}/2", $"P{ascii}", $"U{code}/2");
+    }
+
+    // The ListBox expectations pin upstream/main's input path. The grid codes are reasoned from
+    // the keyboard sweep in key-events-keydown-keypress-and-keyup.md (#7866).
+    [AvaloniaTheory]
+    [InlineData(Key.OemMinus, "-", 189, 45, "P45")]
+    [InlineData(Key.Back, null, 8, 8, "D8/0", "U8/0")]
+    public void Minus_and_Backspace_keep_the_grid_events_and_the_ListBoxs_original_events(Key key, string? text,
+        int code, int ascii, params string[] listEvents)
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(key, text);
+        run.Log.Should().Equal($"D{code}/0", $"P{ascii}", $"U{code}/0");
+
+        run.Log.Clear();
+        run.List.Focus().Should().BeTrue();
+        run.Key(key, text);
+        run.Log.Should().Equal(listEvents);
+    }
+
+    // Reasoned for the grid from the measured form-first delivery and ByRef filtering in key-events-keydown-keypress-and-keyup.md.
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(49)]
+    public void KeyPreview_delivers_the_form_event_first_and_can_filter_or_replace_KeyAscii(int replacement)
+    {
+        using var run = new FormRun(preview: true, previewReplacement: replacement);
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(Key.A, "a");
+        run.Log.Should().Equal(replacement == 0
+            ? ["FD65/0", "D65/0", "FP97", "FU65/0", "U65/0"]
+            : ["FD65/0", "D65/0", "FP97", "P49", "FU65/0", "U65/0"]);
+    }
+
+    // #7866: a program uses KeyPress to edit the cell. Digit codes are reasoned from the shared keyboard oracle.
+    [AvaloniaFact]
+    public void A_KeyPress_handler_can_edit_the_cell()
+    {
+        using var run = new FormRun(gridKeyPress: "If KeyAscii >= 32 Then Grid1.Text = Grid1.Text & Chr(KeyAscii)");
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(Key.D1, "1");
+        run.Key(Key.D2, "2");
+        run.Grid.Model.Text.Should().Be("12");
+    }
+
+    // The grid does not edit on a letter (the MSFlexGrid oracle). The same rule for a changed KeyAscii is reasoned (#7866).
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(98)]
+    [InlineData(128)]
+    public void The_grid_does_not_apply_the_KeyAscii_returned_by_its_handler(int replacement)
+    {
+        using var run = new FormRun(gridKeyPress: $"KeyAscii = {replacement}");
+        run.Grid.Focus().Should().BeTrue();
+        run.Grid.Model.Text = "unchanged";
+        run.Key(Key.A, "a");
+        run.Log.Should().Equal("D65/0", "P97", "U65/0");
+        run.Grid.Model.Text.Should().Be("unchanged");
+    }
+
+    [AvaloniaFact]
+    public void A_character_key_leaves_KeyDown_unhandled()
+    {
+        using var root = new Root();
+        var handled = new List<bool>();
+        root.AddHandler(InputElement.KeyDownEvent, (_, e) => handled.Add(e.Handled),
+            RoutingStrategies.Bubble, handledEventsToo: true);
+        // This stands in for Windows, where Avalonia drops the following WM_CHAR if KeyDown was handled (#7866).
+        root.Key(Key.A, text: "a");
+        handled.Should().Equal(false);
+    }
+
+    // #7866 leaves incoming ANSI conversion unmeasured. The ignored input must let the program keep running.
+    [AvaloniaFact]
+    public void Unsupported_text_is_ignored_and_the_next_key_reaches_the_grid()
+    {
+        using var run = new FormRun();
+        run.Grid.Focus().Should().BeTrue();
+        run.Grid.Model.Text = "unchanged";
+        run.Window.KeyTextInput("é");
+        run.Key(Key.A, "a");
+        run.Log.Should().Equal("D65/0", "P97", "U65/0");
+        run.Grid.Model.Text.Should().Be("unchanged");
+    }
+
+    // Reasoned from the leading Index in control-arrays.md and the key events in in-box-controls-the-msflexgrid.md.
+    [AvaloniaFact]
+    public void An_array_elements_key_events_take_Index_first()
+    {
+        using var run = new FormRun(index: 3);
+        run.Grid.Focus().Should().BeTrue();
+        run.Key(Key.D1, "1");
+        run.Log.Should().Equal("3:D49/0", "3:P49", "3:U49/0");
+    }
+
+    private sealed class FormRun : IDisposable
+    {
+        public VBFormRuntime Window { get; }
+        public VBMSFlexGrid Grid { get; }
+        public VBListBox List { get; }
+        public List<string> Log { get; } = [];
+        private readonly List<Exception> faults = [];
+
+        public FormRun(bool preview = false, int? previewReplacement = null, string gridKeyPress = "", int? index = null)
+        {
+            var source = $"""
+                VERSION 5.00
+                Begin VB.Form Form1
+                    ClientHeight = 3000
+                    ClientWidth = 6000
+                    KeyPreview = {(preview ? -1 : 0)}
+                    Begin MSFlexGridLib.MSFlexGrid Grid1
+                        Height = 1500
+                        Width = 2400
+                        TabIndex = 0
+                        {(index is { } i ? $"Index = {i}" : "")}
+                    End
+                    Begin VB.ListBox List1
+                        Height = 1500
+                        Width = 2400
+                        Left = 2500
+                        TabIndex = 1
+                    End
+                End
+                Attribute VB_Name = "Form1"
+                {Handlers("Form", "\"F\" & ", press: previewReplacement is { } value ? $"KeyAscii = {value}" : "")}
+                {Handlers("Grid1", index is null ? "" : "Index & \":\" & ", index is not null, gridKeyPress)}
+                {Handlers("List1", "")}
+                """;
+            var project = new ProjectDefinition(VBProjectType.EXE, "P");
+            var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new UserControlKeyTests.Sink())!;
+            project.AddForm(form);
+            VBLoader.RunForm(form, CancellationToken.None, out var window);
+            Window = window;
+            VBDebugConsole.Output += Log.Add;
+            VBWindowContext.Faulted += Faulted;
+            Dispatcher.UIThread.RunJobs();
+            Grid = Window.GetVisualDescendants().OfType<VBMSFlexGrid>().Single();
+            List = Window.GetVisualDescendants().OfType<VBListBox>().Single();
+        }
+
+        private static string Handlers(string name, string logPrefix, bool indexed = false, string press = "")
+        {
+            var index = indexed ? "Index As Integer, " : "";
+            return $"""
+                Private Sub {name}_KeyDown({index}KeyCode As Integer, Shift As Integer)
+                    Debug.Print {logPrefix}"D" & KeyCode & "/" & Shift
+                End Sub
+                Private Sub {name}_KeyPress({index}KeyAscii As Integer)
+                    Debug.Print {logPrefix}"P" & KeyAscii
+                    {press}
+                End Sub
+                Private Sub {name}_KeyUp({index}KeyCode As Integer, Shift As Integer)
+                    Debug.Print {logPrefix}"U" & KeyCode & "/" & Shift
+                End Sub
+                """;
+        }
+
+        public void Key(Key key, string? text, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            Window.KeyPress(key, modifiers, PhysicalKey.None, null);
+            if (text is not null) Window.KeyTextInput(text);
+            Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
+            Dispatcher.UIThread.RunJobs();
+            faults.Should().BeEmpty();
+        }
+
+        private void Faulted(VBWindowContext context, Exception error)
+        {
+            if (ReferenceEquals(context, Window.Context)) faults.Add(error);
+        }
+
+        public void Dispose()
+        {
+            Window.Close();
+            VBDebugConsole.Output -= Log.Add;
+            VBWindowContext.Faulted -= Faulted;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -176,14 +472,6 @@ public class FlexGridKeyboardTests
         if (empty) root.Grid.Model.Rows = 0;
         else root.Grid.Model.Row = 0;
         Action input = () => root.Key(Key.Down);
-        input.Should().Throw<NotImplementedException>();
-    }
-
-    [AvaloniaFact]
-    public void Text_outside_the_recorded_letter_refuses()
-    {
-        using var root = new Root();
-        Action input = () => root.Key(Key.B, text: "b");
         input.Should().Throw<NotImplementedException>();
     }
 

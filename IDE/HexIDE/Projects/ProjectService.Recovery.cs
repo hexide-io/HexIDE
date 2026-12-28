@@ -22,6 +22,7 @@ public partial class ProjectService
         if (document.Content is not { } content || !ApplyRecovered(form, content, document.Encoding, document.ReadByteForByte))
             return false;
         KeepRecoveredMark(form, document);
+        BaseOnBackup(form, form.Owner, form.AbsolutePath, document);
         return true;
     }
 
@@ -30,8 +31,35 @@ public partial class ProjectService
     {
         if (document.Content is not { } content || !ApplyRecovered(module, content, document.Encoding, document.ReadByteForByte))
             return false;
+        // Matched by its file, so its name can be one it was given since the last save (#8570). A form's is in its text.
+        module.Name = document.Name;
         KeepRecoveredMark(module, document);
+        BaseOnBackup(module, module.Owner, module.AbsolutePath, document);
         return true;
+    }
+
+    // Restored work was done on the file as the backup saw it, not as this session has just opened it. Where somebody has changed
+    // the file in between, the next save then asks before it writes over that, as any save does (#8863), and another backup taken
+    // meanwhile still says that the file has changed.
+    private void BaseOnBackup(object member, ProjectDefinition project, string? path, UnsavedDocument document)
+    {
+        if (path is null)
+            return;
+        var beside = CompanionPathOf(project, path);
+        var companion = document.CompanionDiskBaseline is { } known
+            && string.Equals(Path.GetFileName(beside), known.FileName, StringComparison.OrdinalIgnoreCase) ? known.Hash : null;
+        Base(path, document.DiskHash);
+        if (beside is not null)
+            Base(beside, companion);
+        // A file that another open project holds as well has a question of its own.
+        if (copyBaselines.TryGetValue(member, out var copy))
+            copyBaselines.AddOrUpdate(member, copy with { Disk = document.DiskHash ?? copy.Disk, CompanionDisk = companion ?? copy.CompanionDisk });
+
+        void Base(string file, string? hash)
+        {
+            if (hash is not null && baselineStore.TryGet(file) is { } now && now.Hash != hash)
+                baselineStore.Record(file, now with { Hash = hash, Length = FileBaselineStore.UnknownLength });
+        }
     }
 
     // Code put back from a backup taken while it was to keep a download mark is downloaded code again (#7619), whatever
@@ -151,6 +179,67 @@ public partial class ProjectService
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Tuple<string, string?>> changedByOpening = new();
 
     /// <inheritdoc/>
+    public async Task<ReadMember?> ReadMovedFile(DocumentIdentity member, UnsavedDocument document)
+    {
+        var errors = new DeserializeErrorSink(localization);
+        if (member.Form is { } form)
+            return await ReadFormAgain(form, errors, document.Path) is not { } read ? null : new(read.Name, () =>
+            {
+                read.Put();
+                eventBus.Publish(new FormMovedEvent(form));
+                return form;
+            });
+        var module = member.Module!;
+        return await ReadModuleAgain(module, errors, document.Path) is not { } put ? null : new(document.Name, () =>
+        {
+            put();
+            // It can have been renamed as well. A form's name comes with its text.
+            module.Name = document.Name;
+            eventBus.Publish(new ModuleMovedEvent(module));
+            return module;
+        });
+    }
+
+    /// <inheritdoc/>
+    public async Task<ReadMember?> ReadUnlistedFile(ProjectDefinition project, UnsavedDocument document)
+    {
+        // Its backed-up text gives it its own name straight afterwards, so only without one does the file's have to be free.
+        var nameMustBeFree = document.Content is null;
+        if (document.Kind == "Form")
+        {
+            var (name, adopt) = await ReadExistingForm(project, document.Path!);
+            return name is null ? null : new(name, () => adopt(nameMustBeFree).Document);
+        }
+        if (!Enum.TryParse<ModuleKind>(document.Kind, out var kind))
+            return null;
+        var read = await ReadExistingModule(project, document.Path!, kind);
+        return new(read.Name, () => read.Adopt(nameMustBeFree).Document);
+    }
+
+    /// <inheritdoc/>
+    public bool CanReadRecovered(ProjectDefinition project, UnsavedDocument document) => document.Content is not { } content
+        || (document.Kind == "Form"
+            ? ReadRecoveredForm(project, content, document.Encoding, document.ReadByteForByte) is not null
+            : Enum.TryParse<ModuleKind>(document.Kind, out var kind) && ApplyRecovered(
+                new ModuleDefinition(project, document.Name, kind), content, document.Encoding, document.ReadByteForByte));
+
+    // The file the project on disk lists for a member that has been saved as another one since, and the project file that was true
+    // of. The next one a save writes lists the new file (#8688).
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Tuple<string, string?>> listedAs = new();
+
+    private string? ProjectFileHashOf(ProjectDefinition project) =>
+        project.AbsolutePath is { } path ? baselineStore.TryGet(path)?.Hash : null;
+
+    private void KeepListing(object member, ProjectDefinition project, string? from, string to)
+    {
+        if (from is not null && !HexIDE.IO.HostFilePath.Comparer.Equals(from, to) && ListedAs(member, project) is null)
+            listedAs.AddOrUpdate(member, Tuple.Create(from, ProjectFileHashOf(project)));
+    }
+
+    private string? ListedAs(object member, ProjectDefinition project) =>
+        listedAs.TryGetValue(member, out var listed) && listed.Item2 == ProjectFileHashOf(project) ? listed.Item1 : null;
+
+    /// <inheritdoc/>
     public bool HasUnsavedWork(FormDefinition form) =>
         HasUnsavedChanges(form) && !IsAsOpened(form, form.AbsolutePath, path => RenderForm(form, path));
 
@@ -216,6 +305,7 @@ public partial class ProjectService
             // Before the project says it has the form, since whoever hears that asks what may be told about it (#7906).
             KeepRecoveredMark(form, document);
             project.AddForm(form);
+            ForgetLineOf(project, document);
             return form;
         }
 
@@ -225,7 +315,20 @@ public partial class ProjectService
         if (!ApplyRecovered(module, document))
             return null;
         project.AddModule(module);
+        ForgetLineOf(project, document);
         return module;
+    }
+
+    // The load kept the line of a file it didn't find. The member back in its place has a line of its own (#8689). Only of a file
+    // that is missing: one the load refused keeps its line. Compared by text alone, since the other lines can be refused ones.
+    private void ForgetLineOf(ProjectDefinition project, UnsavedDocument document)
+    {
+        if (document.Path is not { } path || project.ItemLinesDirectory is not { } folder
+            || !HexIDE.IO.ProjectPathReach.MayRead(HexIDE.IO.LocalPath.FullPath(path), folder) || FileExists(path))
+            return;
+        var full = HexIDE.IO.LocalPath.FullPath(path);
+        ForgetKeptLines(project, line => KeptLinePath(line) is { } kept && Vb6ProjectPaths.ResolveMemberPath(folder, kept) is { } named
+            && HexIDE.IO.HostFilePath.Comparer.Equals(HexIDE.IO.LocalPath.FullPath(named), full));
     }
 
     /// <inheritdoc/>
@@ -313,6 +416,10 @@ public partial class ProjectService
                     RecordRead(path, bytes);
             }, errorSink);
 
+            // Here, while the lines can still be told: their folder is about to go.
+            foreach (var document in backup.Documents.Where(d => d.Content is not null))
+                ForgetLineOf(project, document);
+
             project.AbsolutePath = null;
             project.ItemLinesDirectory = null;
             project.WorkingDirectory = null;
@@ -367,10 +474,7 @@ public partial class ProjectService
                 }
                 else if (project.Modules.FirstOrDefault(m => m.Kind.ToString() == document.Kind && IsAt(m, m.AbsolutePath, path)) is { } module
                     && ApplyRecovered(module, document))
-                {
-                    module.Name = document.Name;
                     placed.Add(document);
-                }
             }
             // The rest has no file to be read from any more, or none that may be read.
             foreach (var document in backup.Documents)

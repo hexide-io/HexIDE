@@ -54,7 +54,7 @@ public class WindowsNumberLocaleTests : BaseVBTestFixture
         {
             0x8000000e => decimalSeparator,
             0x8000000f => groupSeparator,
-            _ => throw new ArgumentOutOfRangeException(nameof(type)),
+            _ => null,   // the separators alone, without the settings for money and figures
         });
 
         await CheckExpression(expression, expected);
@@ -83,7 +83,7 @@ public class WindowsNumberLocaleTests : BaseVBTestFixture
             {
                 0x0e => decimalSeparator,
                 0x0f => groupSeparator,
-                _ => throw new ArgumentOutOfRangeException(nameof(type)),
+                _ => null,   // the separators alone, without the settings for money and figures
             };
         });
 

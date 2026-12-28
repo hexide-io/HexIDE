@@ -11,6 +11,12 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// </summary>
 internal sealed class ProviderDesignPositions : IDesignPositions
 {
+    public (double Width, double Height)? ClientSize(ComponentInstance root)
+    {
+        var client = FormClientRectangle.For(root);
+        return (client.Width, client.Height);
+    }
+
     public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
         PropertyClass property, double pixels)
     {
@@ -55,7 +61,8 @@ internal sealed class ProviderDesignPositions : IDesignPositions
     {
         try
         {
-            return LineComponentClass.TwipsPerUnit(line, form);
+            // The contract's units are positive, so an axis that runs backwards has no answer in it.
+            return LineComponentClass.TwipsPerUnit(line, form) is { X: > 0, Y: > 0 } units ? units : null;
         }
         catch (NotImplementedException)
         {

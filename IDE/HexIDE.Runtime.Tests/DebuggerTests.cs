@@ -566,9 +566,9 @@ public class DebuggerTests : BaseVBTestFixture
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task StepInto_ClassSub_KeepsFirstStatementStop(bool initialize)
+    public async Task StepInto_ClassSub_StopsAtItsDeclaration(bool initialize)
     {
-        // #5295: main's stops, not a VB6 measurement. Class methods and lifecycle Subs remain unmeasured.
+        // #8254, measured: docs/vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md.
         var (vb, dbg) = NewDebuggable(
             "Dim c As C\nSet c = New C\nc.Go\nDebug.Print \"after\"\n", "M",
             ("C", initialize
@@ -583,7 +583,7 @@ public class DebuggerTests : BaseVBTestFixture
         dbg.StepInto();
         var info = await next.Guarded();
         info.Module.Should().Be("C");
-        info.Line.Should().Be(2);
+        info.Line.Should().Be(1);
         info.Reason.Should().Be(StopReason.Step);
         debug.Should().BeEmpty();
 
@@ -608,7 +608,10 @@ public class DebuggerTests : BaseVBTestFixture
 
         var s2 = NextStop(dbg);
         dbg.StepInto();
-        var inAnswer = await s2.Guarded();
+        (await s2.Guarded()).Line.Should().Be(2, "its declaration is a stop (#8254)");
+        var s3 = NextStop(dbg);
+        dbg.StepInto();
+        var inAnswer = await s3.Guarded();
         inAnswer.Line.Should().Be(5, "the first statement, after the two attribute lines");
         inAnswer.Reason.Should().Be(StopReason.Step);
 

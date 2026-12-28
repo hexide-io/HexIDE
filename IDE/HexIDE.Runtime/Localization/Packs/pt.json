@@ -3,7 +3,11 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Linha {0}: nível máximo de aninhamento de controlos excedido com {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Linha {0}: há vários controlos com o nome {1} e nenhum tem a propriedade Index. Tal como no VB6, nenhum deles está presente no programa em execução. Altere os nomes para os poder utilizar.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Linha {0}: há vários controlos com o nome {1} e nenhum tem a propriedade Index.",
     "Str.ProjectLoad.PropertyNotSet": "Linha {0}: não foi possível definir a propriedade {1} em {2}.",
+    "Str.ProjectLoad.LineNotRead": "Não foi possível ler esta linha do ficheiro de projeto: {0}",
+    "Str.ProjectLoad.StillBuilds": "O VB6 ainda pode compilar o projeto.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
     "Str.ProjectType.ActiveXDLL": "ActiveX DLL",

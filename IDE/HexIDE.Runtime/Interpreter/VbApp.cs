@@ -22,6 +22,9 @@ namespace HexIDE.Runtime.Interpreter;
 /// separator (VB6 keeps none).
 /// </param>
 /// <param name="ProjectName">The project Name, independently of the application Title (#1483).</param>
+/// <param name="HasPreviousInstance">
+/// Whether a made program was running already when this one started (#8695). Never under F5, as in VB6.
+/// </param>
 public record AppInfo(
     string Title = "",
     string ExeName = "",
@@ -38,7 +41,8 @@ public record AppInfo(
     string CommandLine = "",
     string? ProjectName = null,
     bool HasProjectHelpFile = false,
-    string? ResourceFilePath = null)
+    string? ResourceFilePath = null,
+    bool HasPreviousInstance = false)
 {
     /// <summary>A program with no project behind it — the test harness and the bare interpreter.</summary>
     public static readonly AppInfo None = new();
@@ -80,7 +84,8 @@ public record AppInfo(
             CommandLine: project.PreSectionValue("Command32") ?? "",
             ProjectName: project.Name,
             HasProjectHelpFile: !string.IsNullOrEmpty(project.PreSectionValue("HelpFile")),
-            ResourceFilePath: Win32Resources.PathFor(project));
+            ResourceFilePath: Win32Resources.PathFor(project),
+            HasPreviousInstance: Making.MadeProgramLaunch.HasPreviousInstance(project));
     }
 
     private static int? PreSectionInt(ProjectElements.ProjectDefinition project, string key)
@@ -221,8 +226,7 @@ public class VbApp(AppInfo info) : ICSharpProxy, ICSharpPropertyBag
             case "legaltrademarks": value = info.LegalTrademarks; return true;
             case "comments": value = info.Comments; return true;
 
-            // False under F5 in VB6: the IDE runs one instance of your program. Measured.
-            case "previnstance": value = false; return true;
+            case "previnstance": value = info.HasPreviousInstance; return true;
 
             default: value = default; return false;
         }

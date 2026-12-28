@@ -13,6 +13,16 @@ public partial class ImmediateToolView : UserControl
         // Tunnel so we own Enter before AvaloniaEdit inserts its newline: on a non-blank line, Enter EVALUATES
         // the line and prints the result below (VB6's Immediate window), rather than just breaking the line.
         Editor.AddHandler(KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
+        // A new view's caret is in front of what was printed before it was made. VB6's stays after the output (#8443).
+        Editor.DocumentChanged += (_, _) => Editor.CaretOffset = Editor.Document?.TextLength ?? 0;
+        Loaded += ShowCaret;
+
+        // Once: coming back to the window's tab later leaves it scrolled as it was.
+        void ShowCaret(object? sender, RoutedEventArgs e)
+        {
+            Loaded -= ShowCaret;
+            Editor.TextArea.Caret.BringCaretToView();
+        }
     }
 
     private async void OnEditorKeyDown(object? sender, KeyEventArgs e)

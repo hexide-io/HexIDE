@@ -340,8 +340,10 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
     // Two launches may differ only in case, or share a name; a first match would start another adapter than the one named.
     [AvaloniaTheory]
     [InlineData("DEBUG (from Adapters)", 1, null)]
-    [InlineData("debug (from adapters)", null, "matches 2 offered runners without regard to case")]
-    [InlineData("Profile (from Adapters)", null, "2 offered runners are named 'Profile (from Adapters)'")]
+    [InlineData("debug (from adapters)", null, "fits 2 offered runners, so it doesn't say which. Pass one's id as 'runner': 'adapters/Debug' for Debug (from Adapters); 'adapters/DEBUG' for DEBUG (from Adapters)")]
+    [InlineData("Profile (from Adapters)", null, "'adapters/Profile' for Profile (from Adapters); 'adapters/Profile2' for Profile (from Adapters)")]
+    [InlineData("adapters/Profile2", 3, null)]
+    [InlineData("adapters/debug", null, "is not an offered runner")]
     public async Task Run_project_starts_only_the_runner_its_name_picks_out(string name, int? started, string? refusal)
     {
         var runner = Substitute.For<IProjectRunnerService>();

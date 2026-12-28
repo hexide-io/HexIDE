@@ -97,6 +97,15 @@ whose sole statement is a `Dim` declaration.
 - **THEN** the IDE shows “Breakpoint not allowed on this line” with its default title and an OK button
 - **AND** no breakpoint is set
 
+### Requirement: Interpreter breakpoints on lines with no code
+The interpreter's run engine SHALL refuse a new breakpoint on a blank line and on a line with only a comment, `Rem` included
+(measured, #8494).
+
+#### Scenario: Pressing F9 on a blank line or a comment
+- **WHEN** the developer presses F9 on a blank line, or on one with only a comment, with no breakpoint on that line
+- **THEN** the IDE shows “Breakpoint not allowed on this line”, as for a local `Dim`
+- **AND** no breakpoint is set
+
 ### Requirement: Open-window breakpoints follow statements through edits
 
 In an open code window, breakpoints SHALL follow their statements through document changes, preserving
@@ -219,6 +228,16 @@ Stepping from that stop retains the ordinary gate rules; its VB6 behavior remain
 - **THEN** the suspended execution is unwound and the project is reset
 - **AND** no `Class_Terminate` handlers run, matching VB6's `End`
 
+### Requirement: A run SHALL end with its project
+The IDE SHALL end the run once the project it's running is unloaded. VB6 greys these commands instead while a program is stopped
+(measured, #8483).
+
+#### Scenario: Replacing or removing the project during a run
+- **WHEN** a program is running or paused, in HexIDE's interpreter or an add-in's debugger, and the developer chooses New Project, Open Project, a
+  recent project or Remove Project
+- **THEN** the run SHALL end after any question about saving is answered, as the project is unloaded
+- **AND** Cancel at that question SHALL leave the program as it was
+
 ### Requirement: A fresh run SHALL be isolated from prior execution
 A walk suspended at a time-slice yield SHALL abort before executing its statement if the run ended or the debug
 session changed. The runner SHALL accept static fault and `End` notifications only from interpreters tagged with
@@ -303,6 +322,20 @@ Locals is the primary inspection surface, showing what is in scope where executi
 - **WHEN** the developer expands an array, a user-defined type, or an object instance
 - **THEN** its elements or fields are shown, guarded against cycles and bounded in depth
 
+#### Scenario: Going on to the next stop
+- **WHEN** the program goes on, by a step or by F5, and stops again in the same run
+- **THEN** the rows the developer had opened SHALL be open (measured, #8475)
+- **AND** End SHALL forget them
+
+#### Scenario: A value of many lines
+- **WHEN** a value in Locals, in Watches or in a data tip is long or has line breaks in it
+- **THEN** it SHALL be shown on one line, cut to a length that can be read there (measured for Locals and Watches, #8478)
+- **AND** the Immediate window and the automation tools SHALL give it whole
+
+#### Scenario: A watched string
+- **WHEN** a watch's value is a String
+- **THEN** the Watches window SHALL show it in quotes, as Locals does (measured, #8481)
+
 #### Scenario: Expanding a control whose property cannot be read
 - **WHEN** the developer expands a control one of whose listed properties raises when read
 - **THEN** that property is listed with the raised error's own description in angle brackets, and the member's declared
@@ -341,6 +374,11 @@ The Immediate window is VB6's primary interactive debugging surface. It is a sin
 #### Scenario: Assigning to a variable
 - **WHEN** the developer types an assignment or a `Set` statement and presses Enter while paused
 - **THEN** it is executed and the paused program's state is changed
+- **AND** Locals and Watches show the new values without a step
+
+#### Scenario: Opening the window after a run
+- **WHEN** the Immediate window is opened after a program has printed to it
+- **THEN** its caret is after the output, in view, so what's typed doesn't land in the output
 
 #### Scenario: Calling a user procedure
 - **WHEN** the entered expression calls a user-defined `Sub` or `Function`
@@ -418,6 +456,15 @@ The shared routed Debug commands SHALL follow their handler guards: Toggle Break
 - **WHEN** a watch row is selected or selection is cleared, including when the rows are rebuilt
 - **THEN** Edit Watch refreshes its enablement without requiring a focus change
 
+#### Scenario: The Watches window's menu
+- **WHEN** the developer right-clicks in the Watches window
+- **THEN** Add Watch SHALL be offered, and Edit Watch and Delete Watch SHALL be greyed with no watch selected (measured, #8486)
+
+#### Scenario: Editing a watch
+- **WHEN** the developer edits a watch
+- **THEN** the dialog SHALL also offer Delete, which removes the watch (measured, #8486)
+- **AND** the edited watch SHALL stay selected in the Watches window after OK
+
 ### Requirement: Set Next Statement is scoped to the running project
 The interpreter's Set Next Statement menu handler SHALL refuse a document outside the running project,
 or a request with no running project, before passing its module name to the debug controller. Refusal
@@ -459,8 +506,17 @@ The debugger SHALL evaluate watched expressions at each break, and SHALL support
 Watches persist an expression across breaks, so the developer does not re-type it, and can turn a value change into a breakpoint.
 
 #### Scenario: Adding a watch
-- **WHEN** the developer chooses Debug ▸ Add Watch, or presses Shift+F9 with the caret on an identifier
-- **THEN** the Add Watch dialog opens, pre-filled with that identifier where one was under the caret
+- **WHEN** the developer chooses Debug ▸ Add Watch and presses OK
+- **THEN** the watch SHALL be added, the Watches window SHALL open if it was closed, and the new watch SHALL be the selected row
+  (measured, #8481)
+
+#### Scenario: Quick Watch
+- **WHEN** the developer presses Shift+F9, or chooses Debug ▸ Quick Watch
+- **THEN** a Quick Watch box SHALL show the expression, its context and its value now, or `<Out of context>` when no program is
+  paused (measured, #8481)
+- **AND** the expression SHALL be the selection, or with none the name the caret is in or beside, with what it's a member of
+- **AND** Add SHALL be the box's default button, and SHALL add the watch as Add Watch's OK does
+- **AND** with no expression, or with text that isn't one, a message SHALL say so and no box SHALL open
 
 #### Scenario: Choosing a watch context
 - **WHEN** the developer adds or edits an interpreter watch
@@ -580,6 +636,12 @@ Data tips let a developer read state without opening a window or typing an expre
 - **WHEN** the hovered word does not resolve to an evaluable expression
 - **THEN** no data tip is shown
 
+#### Scenario: Going on with a value tip open
+- **GIVEN** a tip shows a variable's value
+- **WHEN** the developer steps, continues or ends the program, or runs a line in the Immediate window, without moving the mouse
+- **THEN** the tip closes by the next stop at the latest, so it never shows an earlier value there
+- **AND** the next move of the mouse over the variable shows its value of that moment
+
 ### Requirement: The debugger's line numbers SHALL be the code window's
 Each document a run loads SHALL be given to the interpreter as its whole text, as the code window holds it,
 header included, so that the line a statement starts on in the interpreter is the line it is shown on in the
@@ -697,13 +759,41 @@ F8 is measured in [the oracle](../../../docs/vb6-fidelity-oracle/where-step-into
 - **WHEN** stepping reaches `Dim a As Integer: a = 5`
 - **THEN** it pauses once on that line, before the assignment
 
+### Requirement: The lines that close a block or divide it are stop positions
+
+A step, a breakpoint and Run To Cursor SHALL stop on `Next`, `Loop`, `Loop While` and `Loop Until`, `Wend`, `ElseIf`, `Else`, `Case`,
+`End If`, `End Select` and `End With` each time a run comes to that line, as the VB6 IDE does (#8254). The stops are measured in
+[the oracle](../../../docs/vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md).
+
+#### Scenario: Step round a loop
+- **WHEN** stepping goes round a `For`, a `For Each`, or a `Do` that asks at its `Loop`
+- **THEN** it stops on the closing line, and then on the first line of the body, and not on the loop's first line again
+- **AND** a `Do While`, a `Do Until` or a `While` is stopped on again after its `Loop` or `Wend`, since it asks again there
+
+#### Scenario: Step through a branch
+- **WHEN** the branch that ran has ended, or none was taken
+- **THEN** the next stop is `End If` or `End Select`, with no stop on the branches after it
+- **AND** each `ElseIf` and `Case` that is tried is a stop, and so is the `Else` that runs
+
+#### Scenario: Leave a block early
+- **WHEN** an `Exit For`, an `Exit Do`, an `Exit Sub` or a `GoTo` leaves a block
+- **THEN** its closing line isn't a stop
+
+#### Scenario: Several statements on one line
+- **WHEN** stepping reaches `If a = 1 Then b = 3: a = 2`
+- **THEN** the test and each statement after `Then` is a stop of its own
+- **AND** a loop written on one line doesn't stop on its `Loop` or `Wend`
+
+#### Scenario: Break into a loop with nothing in it
+- **WHEN** Ctrl+Break stops a `Do` and `Loop` with nothing between them
+- **THEN** the current statement shown is the `Loop`
+
 ### Requirement: Procedure boundary stop positions
 
-The interpreter debugger SHALL honour breakpoints on Sub declarations before
-executing their bodies, and on Sub, Function and Property Get natural End lines after the last statement and before returning.
-A step from the last statement of a called Sub or Function SHALL stop on its End line; the following step
-SHALL reach the caller's next line. These positions retain the callee's frame until return (#2172).
-Property Get's End line SHALL remain breakpoint-only.
+The interpreter debugger SHALL stop on the declaration line of a Sub, a Function or a Property before executing its body, and on
+its natural End line after the last statement and before returning, in a module, a class or a form, for a breakpoint and for Step
+Into (#2172, #8254). A step from the last statement of a called procedure SHALL stop on its End line; the following step
+SHALL reach the caller's next line. These positions retain the callee's frame until return.
 
 #### Scenario: Break on a procedure's natural End line
 - **WHEN** a procedure finishes its last statement with a breakpoint on its End line

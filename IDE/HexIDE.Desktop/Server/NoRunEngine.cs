@@ -43,9 +43,11 @@ internal static class NoRunEngine
 
     private static string WithLaunches(NoEngineStartup none, ILocalizationService strings, bool listed)
     {
-        var names = none.Launches.Select(launch => HexIDE.Debugging.RunnerQuestion.NameOf(launch, strings)).ToArray();
+        var called = none.NamesIn?.Invoke(strings);
+        var names = none.Launches.Select(launch => called?[launch] ?? RunnerQuestion.NameOf(launch, strings)).ToArray();
         var menu = MenuPathOf(strings, "Str.Menu.Run", "Str.Menu.Run.StartWith");
-        var paths = string.Join(" or ", names.Select(name => $"'{menu}/{MenuPath.StripAccessKey(name)}'"));
+        var paths = string.Join(" or ", none.Launches.Select(launch =>
+            $"'{menu}/{MenuPath.StripAccessKey(called?.HeaderOf(launch) ?? RunnerQuestion.NameOf(launch, strings))}'"));
         return (listed ? $"invoke_menu_item starts one too, with {paths}."
                 : $"Pass {string.Join(" or ", names.Select(name => $"'{name}'"))} as 'runner' to run_project, or call invoke_menu_item with {paths}.")
                + " get_debug_state then follows that session.";

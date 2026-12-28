@@ -130,13 +130,19 @@ public class PropertyBox : TemplatedControl
     }
 
     /// <summary>
-    /// Whether <paramref name="textBox"/> is a row's and can hold text its property doesn't. A colour's or a list's box always
-    /// can: it's bound to a value of its own type, so its text isn't compared, and it takes an equal value without a change.
+    /// Whether <paramref name="textBox"/> is a row's and holds text its property doesn't. A colour's box and a list's write
+    /// their value in a way of their own, so theirs is compared with that. One that only has the keyboard holds nothing (#8579).
     /// </summary>
-    internal static bool MayHoldTyped(TextBox textBox) => !textBox.IsReadOnly
-        && textBox.FindLogicalAncestorOfType<PropertyBox>() is { } box
-        && (textBox.FindLogicalAncestorOfType<TemplatedControl>() != box
-            || (textBox.Text ?? "") != (Convert.ToString(box.Object, CultureInfo.CurrentCulture) ?? ""));
+    internal static bool MayHoldTyped(TextBox textBox)
+    {
+        if (textBox.IsReadOnly || textBox.FindLogicalAncestorOfType<PropertyBox>() is not { } box)
+            return false;
+        var text = textBox.Text ?? "";
+        if (textBox.FindLogicalAncestorOfType<PropertyColorBox>() is { } colour)
+            return !VBColor.TryParse(text, out var typed) || typed != colour.Color;
+        return text != ((textBox.FindLogicalAncestorOfType<PropertyStringListBox>() is { } list ? list.ElementsAsText
+            : Convert.ToString(box.Object, CultureInfo.CurrentCulture)) ?? "");
+    }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {

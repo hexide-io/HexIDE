@@ -28,6 +28,91 @@ Restricting detection to open tabs would leave the dangerous case uncovered. A b
 the developer is not currently looking at, and those are precisely the ones whose staleness goes unnoticed
 until a save destroys the change.
 
+### Requirement: A carried file SHALL be followed while it is open
+The IDE SHALL detect a change made outside it to a file the project carries, such as a `README.md` or a `.py`, from when
+the file is opened in an editor, wherever the project keeps it. With nothing unsaved in it, its editor SHALL take the new
+text by itself, replacing only what differs. With an unsaved edit, it SHALL be asked about with the other conflicts.
+
+A closed one isn't followed. HexIDE holds no copy of it to go stale, and opening it reads the file. A folder that's watched for a
+carried file alone SHALL have nothing else in it read.
+
+Once an edit is kept over a version of the file, nothing in the editor SHALL count as saved until the file is seen to hold it, or a
+save writes it. An edit undone to a text that was kept over is unsaved too, since the file can have changed again or gone.
+
+After every answer the editor SHALL look at the file again, until the text in it was made from what the file holds, or was kept over
+that. A version SHALL be told by what the file holds, so HexIDE's own writes need no other mark. A file that can't be read just now
+SHALL count as unknown: the edit and the question it's owed stay, and the IDE looks again for a while.
+
+#### Scenario: git changes an open README
+- **WHEN** an open carried file with nothing unsaved in it changes on disk
+- **THEN** its editor shows the new text, without a question, and the caret stays with the text it was in
+
+#### Scenario: An edited carried file changes
+- **WHEN** an open carried file with an unsaved edit changes on disk
+- **THEN** the developer chooses between the file and the edit, and the file isn't written until a save
+
+#### Scenario: The answer covers what was asked
+- **WHEN** the file changes again while its question is up, or another project's editor of it holds an edit made since the change
+- **THEN** Keep My Changes accepts only the version the question was about, and neither answer touches the other editor
+- **AND** the later version is asked about too, unless it holds the text that's in the editor
+
+#### Scenario: The edit grows while its question is up
+- **WHEN** the text in the editor has changed since the question was put, and the answer is Reload from Disk
+- **THEN** nothing is discarded, and the developer is asked about the text as it is now
+
+#### Scenario: The edit is undone while its question waits
+- **WHEN** the question waits for HexIDE's window, and the edit is undone to the text the file last held
+- **THEN** the editor takes the file's text, with no question
+
+#### Scenario: Reload is chosen and the file can't be read
+- **WHEN** the answer is Reload from Disk, and another program has the file locked, or has deleted it to write it again
+- **THEN** the text stays until the file can be read, and the editor takes it then without a second question
+- **AND** where something was typed meanwhile, or the developer saves, the text isn't given up any more
+
+#### Scenario: Another program holds the file open
+- **WHEN** a carried file that changed can't be read yet
+- **THEN** its editor keeps its text, and takes the change or asks about it once the file can be read
+
+#### Scenario: The question is closed without an answer
+- **WHEN** the developer chooses Cancel, presses Escape, or closes it with its X
+- **THEN** the edit stays, and the next save asks
+- **AND** the same version doesn't bring the question back by itself, and a later one does
+
+#### Scenario: A carried file changes while an edit can be half done
+- **WHEN** an open carried file changes while a dialog is open, a property's text is typed and not entered, or a control is being dragged
+- **THEN** its editor takes the change, or asks about it, once that is over
+
+#### Scenario: A file one project compiles and another carries
+- **WHEN** both hold an unsaved edit of it and it changes on disk
+- **THEN** neither edit is discarded until the developer chooses
+
+### Requirement: Saving a carried file SHALL ask before it replaces an outside change
+Where a carried file is not as its editor last read or wrote it, saving SHALL ask first: Reload from Disk, Keep My Changes,
+or Cancel, which leaves the file and the edit as they are. It SHALL ask whether or not changes are being watched, since a
+save is where one would be lost. A file that is gone SHALL be written without a question.
+
+#### Scenario: A save finds the file changed
+- **WHEN** a carried file is saved after another program changed it
+- **THEN** nothing is written until the developer chooses Keep My Changes
+
+#### Scenario: The file changes again while the question is up
+- **WHEN** the developer keeps their edit and the file has changed once more
+- **THEN** the save asks about that change too
+
+#### Scenario: The file changes in the last moment of a save
+- **WHEN** another program writes the file after the save has looked at it, and before the new text is in its place
+- **THEN** the save asks about that change like any other, and the file is as the other program left it until then
+
+#### Scenario: A save meets a question that's already there
+- **WHEN** a carried file is saved while the question about its change is on the screen
+- **THEN** the one answer is for both, and no second question is asked
+- **AND** a question that was still waiting for the window is asked by the save instead, and so is any that follows it
+
+#### Scenario: The tab closes, or the file moves, while its save waits
+- **WHEN** a save is waiting for an answer and the editor closes
+- **THEN** nothing is written, and the save ends
+- **AND** where the file moved instead, the save is judged again and lands where the file is now
+
 ### Requirement: Reloading a file includes its binary companion
 A companion binary SHALL be re-read with the file that owns it, since the two are one unit and reconciling
 either alone leaves them disagreeing.
@@ -109,14 +194,94 @@ SHALL present the conflict and let the developer choose to take the disk version
 - **WHEN** a form, UserControl or property page was edited in the designer and saved, and its file changes externally
 - **THEN** the change is adopted silently, although the designer can still undo the saved edit
 - **AND** an edit, an Undo or a Redo that leaves the designer different from what was saved makes it a conflict
-- **AND** it stays a conflict while an edit can be half done, with a dialog open, a property's text typed and not entered,
-  or a control being dragged
+
+#### Scenario: An edit that can be half done
+- **WHEN** a file changes externally while a dialog is open, a property's text is typed and not entered, or a control is
+  being dragged (#8579)
+- **THEN** nothing is reloaded or asked until that is over, and the change is then judged like any other
+- **AND** what was accepted, entered or moved by then is an unsaved edit
 
 #### Scenario: Keeping local edits
 - **WHEN** the developer chooses to keep their edits
 - **THEN** the disk content is not applied, and the same change does not prompt again
 
+#### Scenario: The file changes again while the question is open
+- **WHEN** a file changes again before the developer answers with Keep My Changes
+- **THEN** the answer counts for the version the file had when the question opened
+- **AND** the later version is a question of its own, from the watcher or from a save that comes first
+
+#### Scenario: One version, one question
+- **WHEN** a file is written again with the same contents while the question about them is open
+- **THEN** the developer isn't asked about them a second time
+
+#### Scenario: Choosing neither
+- **WHEN** the developer chooses Cancel, presses Escape, or closes the question with its X (#8635)
+- **THEN** nothing is reloaded or written, and the next save of each file asks before it writes over the disk version
+- **AND** the version that was asked about does not bring this question back, and a later one does, also one that came while
+  the question was open
+
 Both versions are somebody's work and the IDE has no basis for choosing.
+
+### Requirement: Each project's copy of a changed file SHALL be judged on its own
+Where several loaded projects list the changed file, each has its own copy of it (#2756). The IDE SHALL reload every copy
+without unsaved edits, and SHALL ask about the others, naming each with its project (#8741). A copy left behind by No to
+updating it SHALL be asked about too, since its text is in no file any more. A copy that can't be read again SHALL NOT keep
+the others from it.
+
+#### Scenario: Neither project has unsaved edits
+- **GIVEN** a group whose two projects list one module
+- **WHEN** another program changes its file
+- **THEN** both copies hold the new text, and a later save from either asks nothing about that change
+
+#### Scenario: One project has unsaved edits
+- **WHEN** another program changes a shared file that only the second project has edited
+- **THEN** the first project's copy is reloaded, and the developer is asked about the second's alone
+- **AND** after Keep, a save of it still asks before it writes over what the other program wrote
+
+#### Scenario: The file changes again while the question is open
+- **WHEN** a shared file that was asked about changes once more before the answer
+- **THEN** the developer is asked about the new version next, and Keep speaks only for the one it was asked about
+
+#### Scenario: Neither choice for a shared file
+- **WHEN** the question about a shared file is closed with neither choice made (#8635)
+- **THEN** that version doesn't bring it back for the copies it was about, and a save of each asks before it writes over the file
+
+#### Scenario: Half of the copies are read when an edit begins
+- **WHEN** an edit that can be half done begins after one project's copy was read, and before the others were judged
+- **THEN** no other copy is reloaded without a question, and what was still to be asked is asked once the edit is over
+
+### Requirement: A module read again SHALL take the name in its file
+A checkout, a merge or VB6 can rename a module in its file. Reading the file again SHALL take that name, whichever way it
+came to be read again: silently, by Reload, or by updating another project's copy (#8587). The project, its tabs, its line
+in the project file, and its breakpoints and bookmarks SHALL follow. Where the project can't use the name, because a form or module has it or it isn't a valid
+one, the module SHALL keep its own and count as unsaved, and the IDE SHALL say so. Files that changed together SHALL all be
+read before a name is refused. A project whose file on disk already holds what a save would write SHALL NOT count as unsaved.
+
+#### Scenario: Renamed by another program
+- **WHEN** the file of a loaded class changes, and its `Attribute VB_Name` with it
+- **THEN** the project calls the class by the new name, and a later save keeps that name in the file
+
+#### Scenario: Reload over a rename that wasn't saved
+- **WHEN** a module was renamed in the IDE and not saved, its file changes, and the developer chooses Reload
+- **THEN** the module has the name in the file again
+
+#### Scenario: The name is taken
+- **WHEN** a module's file changes to a name that another module of the project has
+- **THEN** the rest of the file is taken, the module keeps its name and shows as unsaved, and a message says that the next
+  save writes that name into the file
+- **AND** the message waits, as the question about changed files does, until HexIDE's window is active, and it comes after that
+  question, whose answer can set the name free
+
+#### Scenario: A name passed on
+- **WHEN** one change renames `Two` to `Three` and `One` to `Two`, in two files
+- **THEN** both modules have the names in their files, whichever was read first
+- **AND** where an edit that can be half done has the second file wait, the first one's name waits with it
+
+#### Scenario: The project file was changed as well
+- **WHEN** a checkout renames a module in its file and in the project file
+- **THEN** closing the project doesn't ask to save it
+- **WHEN** only the module's file was renamed
+- **THEN** the project counts as unsaved, since its line for the module has the old name
 
 ### Requirement: Conflicts arising together are presented once
 Multiple conflicts arising together SHALL be presented once rather than one at a time.
@@ -142,10 +307,16 @@ comparing against the bytes on disk.
 - **WHEN** an externally changed file has been edited in the IDE
 - **THEN** it is treated as a conflict
 
-#### Scenario: An edited file that goes away and comes back
+#### Scenario: An edited file that goes away and comes back as it was
 - **GIVEN** a form or module with an unsaved edit, open or not
-- **WHEN** its file is deleted, and later comes back, as when a git branch without it is checked out and left again (#8607)
-- **THEN** it is treated as a conflict, even where the file holds what it held before
+- **WHEN** its file is deleted, and later comes back with the same contents, as when a git branch without it is checked out and
+  left again (#8607)
+- **THEN** nothing is asked, since nothing on disk has changed, and the edit and its crash backup stay
+
+#### Scenario: An edited file that goes away and comes back changed
+- **GIVEN** a form or module with an unsaved edit, open or not
+- **WHEN** its file is deleted, and later comes back with other contents
+- **THEN** it is treated as a conflict
 - **AND** the edit and its crash backup stay until the developer has answered
 
 #### Scenario: An unedited file that goes away and comes back changed
@@ -210,4 +381,5 @@ read.
 #### Scenario: Turning watching off
 - **WHEN** the developer disables external-change watching
 - **THEN** no reloads or prompts occur
+- **AND** saving a file that changed outside the IDE still asks first, where its save asks at all
 

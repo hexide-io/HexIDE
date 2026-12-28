@@ -381,6 +381,92 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(Read(path), "codeBookmarks", "Form1").Should().Equal(2);
     }
 
+    [Vb6Format]
+    [Fact]
+    public async Task Earlier_versions_go_to_a_folder_of_HexIDEs_own_and_the_projects_stays_clean()
+    {
+        var own = Path.Combine(_root, "profile", "project-recovery");
+        var project = Project();
+        var twin = Project();
+        twin.AbsolutePath = Elsewhere(project);
+        var bookmarks = new BookmarkService();
+        var sidecar = new UserSidecarService(bookmarks, new BreakpointService(), projectManager) { Debounce = debounce.Wait, RecoveryRoot = own };
+        await sidecar.LoadAsync(project);
+        await sidecar.LoadAsync(twin);
+        byte[]? before = null;
+        for (var line = 1; line <= 8; line++)
+        {
+            if (line == 8) before = File.ReadAllBytes(SidecarOf(project));
+            bookmarks.SetBookmarks(Form1(project), [line]);
+            await sidecar.SaveAsync(project);
+        }
+        bookmarks.SetBookmarks(Form1(twin), [1]);
+        await sidecar.SaveAsync(twin);
+        bookmarks.SetBookmarks(Form1(twin), [2]);
+        await sidecar.SaveAsync(twin);
+
+        Directory.GetFiles(Path.GetDirectoryName(project.AbsolutePath)!, "*.recovery").Should().BeEmpty();
+        Directory.GetFiles(Path.GetDirectoryName(twin.AbsolutePath)!, "*.recovery").Should().BeEmpty();
+        var kept = Directory.GetDirectories(own).Select(folder => Directory.GetFiles(folder, "*.user.hexproj.*.recovery")).OrderBy(files => files.Length).ToArray();
+        kept.Select(files => files.Length).Should().Equal([1, 5], "each project has a folder, and the five newest versions stay");
+        kept[1].Select(File.ReadAllBytes).Should().ContainEquivalentOf(before);
+        Lines(Read(SidecarOf(project)), "codeBookmarks", "Form1").Should().Equal(8);
+    }
+
+    // Only the names a save gives are its to delete, and a clock set back mustn't make the newest copy the oldest.
+    [Vb6Format]
+    [Fact]
+    public async Task Pruning_leaves_a_file_of_someone_elses_and_the_copy_just_made()
+    {
+        var own = Path.Combine(_root, "profile", "project-recovery");
+        var project = Project();
+        var bookmarks = new BookmarkService();
+        var sidecar = new UserSidecarService(bookmarks, new BreakpointService(), projectManager) { Debounce = debounce.Wait, RecoveryRoot = own };
+        await sidecar.LoadAsync(project);
+        async Task Save(int line)
+        {
+            bookmarks.SetBookmarks(Form1(project), [line]);
+            await sidecar.SaveAsync(project);
+        }
+        for (var line = 1; line <= 6; line++) await Save(line);
+        var folder = Directory.GetDirectories(own).Single();
+        string[] mine = [.. new[] { ".mine.recovery", ".recovery", "..recovery" }.Select(end => Path.Combine(folder, Path.GetFileName(SidecarOf(project)) + end))];
+        foreach (var file in mine)
+        {
+            File.WriteAllText(file, "mine");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddYears(-1));
+        }
+        foreach (var copy in Directory.GetFiles(folder).Except(mine))
+            File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddDays(1));
+        var before = File.ReadAllBytes(SidecarOf(project));
+
+        await Save(7);
+
+        mine.Should().OnlyContain(file => File.Exists(file));
+        Directory.GetFiles(folder).Select(File.ReadAllBytes).Should().ContainEquivalentOf(before);
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task A_version_that_cannot_be_kept_there_leaves_the_sidecar_as_it_was()
+    {
+        // A file where the folder would go.
+        var own = Path.Combine(_root, "not-a-folder");
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(own, "");
+        var project = Project();
+        var bookmarks = new BookmarkService();
+        var sidecar = new UserSidecarService(bookmarks, new BreakpointService(), projectManager) { Debounce = debounce.Wait, RecoveryRoot = own };
+        await sidecar.LoadAsync(project);
+        bookmarks.SetBookmarks(Form1(project), [1]);
+        await sidecar.SaveAsync(project);
+        var before = File.ReadAllBytes(SidecarOf(project));
+        bookmarks.SetBookmarks(Form1(project), [2]);
+        await sidecar.SaveAsync(project);
+
+        File.ReadAllBytes(SidecarOf(project)).Should().Equal(before);
+    }
+
     // What F5 runs is kept in the user's profile by the project file's path, never in the sidecar, which a download can
     // carry (#5922).
     private string Profile => Path.Combine(_root, "profile");

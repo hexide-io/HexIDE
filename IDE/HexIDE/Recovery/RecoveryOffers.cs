@@ -128,7 +128,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
             return false;
         var folder = FolderOf(projectPath);
         if (backup.ProjectFile is { } projectFile && !Holds(projectPath, projectFile.Text, backup.Encoding, folder)
-            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding, folder))
+            || backup.ProjectFileEdit is { } edit && !Holds(projectPath, edit.Text, backup.Encoding, folder)
+            || backup.CarriedFiles?.Any(text => !HoldsText(text.Path, text.Content.Text, folder)) == true)
             return false;
         foreach (var document in backup.Documents)
         {
@@ -167,6 +168,20 @@ public sealed class RecoveryOffers : IRecoveryOffers
         try
         {
             return MayRead(path, folder) && FileExists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // Whether a carried file already says text, read as its editor reads it (#8296).
+    private static bool HoldsText(string path, string text, string? folder)
+    {
+        try
+        {
+            return MayRead(path, folder) && FileExists(path)
+                && RelatedDocumentEditorViewModel.Read(RegularFile.ReadAllBytes(path)).Text == text;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -229,15 +244,26 @@ public sealed class RecoveryOffers : IRecoveryOffers
         // computer, and File.Exists goes through it (#7147). One that leads off this computer is left unasked, and counts
         // as absent: the restore's overlay refuses it too, so restoring wouldn't bring it back.
         var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
-        return backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
-            && !Holds(projectPath, edit.Text, project.TextEncoding, folder)
-            || backup.Documents.Any(document => Find(project, document) switch
+        if (backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
+            && !Holds(projectPath, edit.Text, project.TextEncoding, folder))
+            return true;
+        if (backup.CarriedFiles?.Any(text => !HoldsText(PlaceNow(text.Path, backup.Path, project)!, text.Content.Text, folder)) == true)
+            return true;
+        var documents = DocumentsNow(project, backup);
+        var held = Match(project, documents.Select(Backed.Of));
+        foreach (var (document, target) in documents.Zip(held))
         {
-            null => document.Content is not null || document.Path is { } path && ProjectPathReach.Exists(path, folder),
-            FormDefinition form => document.Content is { } content && !projects.RecoveredMatches(form, content),
-            ModuleDefinition module => document.Content is { } content && !projects.RecoveredMatches(module, content),
-            _ => false,
-        });
+            if (target switch
+                {
+                    null => document.Content is not null || document.Path is { } path && ProjectPathReach.Exists(path, folder),
+                    FormDefinition form => document.Content is { } content && !projects.RecoveredMatches(form, content),
+                    ModuleDefinition module => document.Content is { } content ? !projects.RecoveredMatches(module, content) : HasAnOlderName(module, document, project, backup),
+                    _ => false,
+                })
+                return true;
+        }
+        // One saved over the file of a member that had been taken out is there already, and so is its old self.
+        return RemovedBefore(project, backup, held).Exists(member => documents.Exists(document => IsInTheWayOf(member, document, folder)));
     }
 
     /// <summary>Finds and claims the runs that ended uncleanly, once a session.</summary>
@@ -294,25 +320,47 @@ public sealed class RecoveryOffers : IRecoveryOffers
                 ? string.Format(localization.GetString("Str.Dialog.Recovery.MovedFrom"), Path.GetDirectoryName(record.Path))
                 : string.Format(localization.GetString("Str.Dialog.Recovery.From"), Path.GetDirectoryName(record.Path));
         var backedUp = string.Format(localization.GetString("Str.Dialog.Recovery.BackedUp"),
-            w.Run.SavedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "");
+            w.Run.SavedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "");
         // With the project open, its own files are the ones a restore covers and the next save replaces, and a moved
         // project's are no longer where the backup recorded them (#7739).
         var folder = (opened?.AbsolutePath ?? record.Path) is { } own ? FolderOf(own) : null;
-        var changed = record.Documents.Where(d => ChangedSince(d, opened is null ? d.Path : PathIn(opened, d.Kind, d.Name) ?? d.Path, folder))
-            .Select(d => d.Name).ToList();
+        var places = record.Documents.Select(d => d.Path);
+        if (opened is not null)
+        {
+            var backed = record.Documents.Select(d => new Backed(d.Kind, d.Name, PlaceNow(d.Path, record.Path, opened))).ToList();
+            places = backed.Zip(Match(opened, backed), (document, member) => PathOf(member) ?? document.Path);
+        }
+        var changed = record.Documents.Zip(places).Where(pair => ChangedSince(pair.First, pair.Second, folder))
+            .Select(pair => pair.First.Name).ToList();
         if (record.ProjectFileEdit is not null && (opened?.AbsolutePath ?? record.Path) is { } projectPath
-            && ChangedSince(projectPath, record.ProjectFileHash, folder))
+            && ChangedSince(projectPath, record.ProjectFileEditBase ?? record.ProjectFileHash, folder))
             changed.Add(Path.GetFileName(projectPath));
+        changed.AddRange((record.CarriedFiles ?? [])
+            .Where(text => ChangedSince(opened is null ? text.Path : PlaceNow(text.Path, record.Path, opened)!, text.DiskHash, folder))
+            .Select(text => Path.GetFileName(text.Path)));
         return new RecoveryItemViewModel(record.Name, origin, backedUp,
             changed.Count > 0
                 ? string.Format(localization.GetString("Str.Dialog.Recovery.ChangedOnDisk"), string.Join(", ", changed))
                 : null,
             w)
         {
+            Holds = Holding(record) is { Length: > 0 } names ? string.Format(localization.GetString("Str.Dialog.Recovery.Holds"), names) : null,
             WaitingForType = CanRestore(record) ? null
                 : string.Format(localization.GetString("Str.Dialog.Recovery.WaitingForType"),
                     Path.GetFileName(record.Path is not null && !record.Scratch ? record.Path : record.RenderedAt)),
         };
+    }
+
+    // The names of the documents with unsaved work, which is what tells two backups of one project apart (#8734).
+    private string Holding(RecoveryRun.ProjectRecord record)
+    {
+        const int shown = 8;
+        var names = record.Documents.Where(document => document.File is not null).Select(document => document.Name).ToList();
+        if (record.ProjectFileEdit is { } edit)
+            names.Add(Path.GetFileName(edit));
+        names.AddRange((record.CarriedFiles ?? []).Select(text => Path.GetFileName(text.Path)));
+        return names.Count <= shown + 1 ? string.Join(", ", names)
+            : string.Join(", ", names.Take(shown).Append(string.Format(localization.GetString("Str.Dialog.SaveOutside.More"), names.Count - shown)));
     }
 
     // A backed-up document whose file has changed on disk since the backup: restoring puts the backup in the IDE
@@ -367,10 +415,11 @@ public sealed class RecoveryOffers : IRecoveryOffers
         waiting.Remove(w);
         var restored = false;
         var unplaced = new List<string>();
+        var inTheWay = new List<string>();
         try
         {
             if (opened is not null)
-                restored = await OverlayAsync(opened, backup, unplaced);
+                restored = await OverlayAsync(opened, backup, unplaced, inTheWay);
             // A saved project's path is one the person opened and has now asked to open again, so it is opened as they left
             // it. A scratch one is HexIDE's own, so it is judged first, and restored as unsaved if it leads away (#7737).
             else if (record.Path is { } path && (!record.Scratch || MayRead(path, FolderOf(path))) && FileExists(path))
@@ -383,10 +432,16 @@ public sealed class RecoveryOffers : IRecoveryOffers
                         projects.RecoveredListing(path, groupFile);
                     await projects.OpenProject(path);
                 }
-                restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup, unplaced);
+                restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup, unplaced, inTheWay);
             }
             else if (record.Path is null || record.Scratch)
-                restored = await projects.RestoreUnsavedProject(backup, unplaced) is not null;
+            {
+                if (await projects.RestoreUnsavedProject(backup, unplaced) is { } rebuilt)
+                {
+                    restored = true;
+                    OverlayCarried(rebuilt, backup, unplaced, inTheWay);
+                }
+            }
             else
             {
                 await windowManager.MessageBox(string.Format(localization.GetString("Str.Dialog.Recovery.NotFound"),
@@ -400,6 +455,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
         {
             Log.Warning(ex, "Crash recovery could not restore {Project}", record.Name);
             unplaced.Clear();
+            inTheWay.Clear();
         }
         catch (OperationCanceledException)
         {
@@ -409,16 +465,16 @@ public sealed class RecoveryOffers : IRecoveryOffers
         if (!restored)
         {
             waiting.Add(w);
-            await Failed(unplaced.Count > 0 ? string.Join(", ", unplaced) : record.Name);
+            await Failed(unplaced.Count + inTheWay.Count > 0 ? string.Join(", ", unplaced) : record.Name, string.Join(", ", inTheWay));
             return false;
         }
-        if (unplaced.Count > 0)
+        if (unplaced.Count + inTheWay.Count > 0)
         {
             // The backup is the only place that has these, so it stays, for the File menu (#8639). It's off this list, though: the
             // project is open now, and a second Restore would open it again.
-            Log.Warning("Crash recovery kept the backup of {Project}: {Files} found no place in it", record.Name, unplaced);
+            Log.Warning("Crash recovery kept the backup of {Project}: {Files} found no place in it", record.Name, unplaced.Concat(inTheWay));
             waiting.Add(w);
-            await Failed(string.Join(", ", unplaced));
+            await Failed(string.Join(", ", unplaced), string.Join(", ", inTheWay));
             return true;
         }
         Resolve(w);
@@ -427,12 +483,63 @@ public sealed class RecoveryOffers : IRecoveryOffers
 
     // Puts each backed-up document into the open project, and adds back any it no longer holds, except to a contributed
     // project, whose membership is its add-in's: a document it no longer lists is left out, and the overlay isn't whole. Nor is it
-    // where a document has unsaved changes, which stay. The files left out are named in unplaced.
-    private async Task<bool> OverlayAsync(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced)
+    // where a document has unsaved changes, which stay. Those are named in inTheWay, since the developer can save them and try
+    // again (#8728), and the other files left out in unplaced.
+    //
+    // It reads every file first, then works out what can go where, and only then changes anything. From the first change on,
+    // nothing waits or asks: nobody can type or answer in the middle of it, and it's never left half done.
+    private async Task<bool> OverlayAsync(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced,
+        ICollection<string> inTheWay)
     {
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
+        var documents = DocumentsNow(project, backup);
+        var files = await ReadFilesAsync();
+
         // What's typed in an open window counts as unsaved too, so it's handed over first, as it is for a backup.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent { OnlyWhereAhead = true });
-        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
+        // Matched again, since reading let the project change.
+        var held = Match(project, documents.Select(Backed.Of));
+        var gone = RemovedBefore(project, backup, held);
+        var places = new List<Place>();
+        var settled = new List<Place>();
+        for (var i = 0; i < documents.Count; i++)
+        {
+            var (document, match, read) = (documents[i], held[i], held[i] is null ? files[i] : new FileRead(false));
+            if (match is not null && (document.Content is { } text ? Matches(match, text) : !HasAnOlderName(match, document, project, backup)))
+            {
+                var name = match is FormDefinition form ? form.Name : ((ModuleDefinition)match).Name;
+                settled.Add(new Place(document, match, null, name, document.Content?.FileName ?? Path.GetFileName(document.Path!)));
+                continue;
+            }
+            if (match is null && document.Content is null && !read.IsThere)
+                continue;
+            var member = match ?? read.Moved?.Definition;
+            var place = new Place(document, member, read.File, document.Content is null && read.File is { } file ? file.Name : document.Name,
+                document.Content?.FileName ?? Path.GetFileName(document.Path!));
+            // Text whose own file isn't a form or module any more comes back with no file. One that can't be read just now waits.
+            var canGo = (read.Moved is null || read.File is not null && gone.Contains(read.Moved)) && !read.Failed
+                && (document.Content is not null || read.File is not null || match is not null)
+                && (member is null ? project.Offers.ChangesMembership : !HasWork(member)) && projects.CanReadRecovered(project, document);
+            if (canGo)
+                places.Add(place);
+            else if (member is not null && HasWork(member))
+                // Its own file, which is the one to save, and not one it was saved as since.
+                inTheWay.Add(PathOf(member) is { } memberFile ? Path.GetFileName(memberFile) : place.FileName);
+            else
+                unplaced.Add(place.FileName);
+        }
+        // Never taken out for another one: this is the only member there is of a document whose other file couldn't be used.
+        gone.RemoveAll(member => files.Exists(read => read.Moved == member));
+
+        // Two members can't have one name: VB6 refuses a project like that. Those about to be put in place give up theirs, and one
+        // that had been taken out of the project goes. Any other keeps its own, and then what needs that name waits: one with
+        // unsaved work, one that holds its backup already, and one that waits itself (#8570, #8722).
+        while (places.Find(place => !CanHaveItsName(place)) is { } stuck)
+        {
+            places.Remove(stuck);
+            unplaced.Add(stuck.FileName);
+        }
+
         if (backup.ProjectFileEdit is { } edit && project.AbsolutePath is { } projectPath
             && !Holds(projectPath, edit.Text, project.TextEncoding, folder))
         {
@@ -440,72 +547,269 @@ public sealed class RecoveryOffers : IRecoveryOffers
             var tab = dock.OpenDocuments.OfType<ProjectFileDocumentViewModel>()
                 .FirstOrDefault(tab => tab.Source.Owner == project);
             if (tab is { IsReadOnlyDocument: false } && (!tab.IsModified || tab.Document.Text == edit.Text))
-                tab.Document.Text = edit.Text;
+                tab.Restore(edit.Text, backup.ProjectFileEditBase ?? backup.ProjectFileHash);
             else
-                unplaced.Add(edit.FileName);
+                (tab is { IsReadOnlyDocument: false } ? inTheWay : unplaced).Add(edit.FileName);
         }
-        // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
-        // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
-        foreach (var document in backup.Documents)
+        OverlayCarried(project, backup, unplaced, inTheWay);
+        // One that had been taken out goes where a document in the backup has its name, or is what became of it.
+        foreach (var (member, place) in gone.Where(member => !GivesUpItsName(member) && !HasWork(member.Definition))
+            .Select(member => (member, settled.Concat(places).FirstOrDefault(place => IsInTheWayOf(member, place.Document, folder) || member.IsNamed(place.Name))))
+            .Where(pair => pair.Item2 is not null).ToList())
         {
-            var target = Find(project, document);
-            if (target is null && project.Offers.ChangesMembership && document.Path is { } path
-                && ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) && FileExists(path))
-                target = await AddExistingAsync(project, document, path);
-            if (document.Content is not { } content)
-                continue;
-            if (target is null)
-            {
-                if (projects.AddRecovered(project, document) is null)
-                    unplaced.Add(content.FileName);
-                continue;
-            }
-
-            var form = target as FormDefinition;
-            var module = target as ModuleDefinition;
-            if (form is not null ? projects.RecoveredMatches(form, content) : projects.RecoveredMatches(module!, content))
-                continue;
-            if (form is not null ? projects.HasUnsavedWork(form) : projects.HasUnsavedWork(module!))
-            {
-                unplaced.Add(content.FileName);
-                continue;
-            }
-            var replaced = false;
-            await reloader.ReplaceAsync(
-                WatchedFileTarget.For(form?.AbsolutePath ?? module?.AbsolutePath ?? document.Name, form, module, dock.OpenDocuments),
-                () => Task.FromResult(replaced = form is not null
-                    ? projects.ApplyRecovered(form, document)
-                    : projects.ApplyRecovered(module!, document)),
-                announce: false);
-            if (!replaced)
-                unplaced.Add(content.FileName);
+            var starts = member.Form is { } old && project.StartupForm == old;
+            projects.TakeOut(member);
+            if (starts && place!.Member is FormDefinition now)
+                project.StartupForm = now;
         }
-        return unplaced.Count == 0;
+        // The ones it holds go first, since one of them can still have the name of one to add.
+        foreach (var place in places.OrderBy(place => place.Member is null))
+        {
+            if (!await PutAsync(place))
+                unplaced.Add(place.FileName);
+        }
+        // The project file names its startup form, and the form can have another name since (#8864). A project file that somebody
+        // changed since the crash says what they want.
+        if (backup.Startup is { } starting && IsAsBackedUp(project, backup))
+        {
+            // No form can have that name.
+            if (starting == Vb6ProjectPaths.SubMainStartup)
+                project.StartsAtSubMain = true;
+            else if (settled.Concat(places).FirstOrDefault(place => place.Member is FormDefinition
+                && string.Equals(place.Document.Name, starting, StringComparison.OrdinalIgnoreCase))?.Member is FormDefinition starter)
+                project.StartupForm = starter;
+        }
+        // What was worked out above rules this out. Should it happen all the same, the restore isn't called done.
+        foreach (var place in places.Concat(settled).Where(place => Holders(place).Count > 0 && !unplaced.Contains(place.FileName)))
+            unplaced.Add(place.FileName);
+        return unplaced.Count + inTheWay.Count == 0;
+
+        async Task<List<FileRead>> ReadFilesAsync()
+        {
+            var matches = Match(project, documents.Select(Backed.Of));
+            var removed = RemovedBefore(project, backup, matches);
+            var reads = new List<FileRead>();
+            foreach (var (document, match) in documents.Zip(matches))
+            {
+                // A document's folder can have become a link to another computer, which the load refused and File.Exists follows.
+                // Judge where it leads first, and restore one that leaves as a missing file is restored (#6908).
+                if (match is not null || !project.Offers.ChangesMembership || document.Path is not { } path
+                    || !ProjectPathReach.MayRead(LocalPath.FullPath(path), folder) || !FileExists(path))
+                {
+                    reads.Add(new FileRead(false));
+                    continue;
+                }
+                // Saved as another file since the project was. The member it was goes over to that file, and so keeps its place in
+                // the project and stays its startup form (#8688).
+                var moved = removed.Find(member => Became(member, document, folder));
+                if (moved is not null)
+                    removed.Remove(moved);
+                try
+                {
+                    reads.Add(new FileRead(true, moved, moved is null
+                        ? await projects.ReadUnlistedFile(project, document)
+                        : await projects.ReadMovedFile(moved, document)));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Log.Warning(ex, "Crash recovery could not read {Path}", path);
+                    reads.Add(new FileRead(true, moved, Failed: true));
+                }
+            }
+            return reads;
+        }
+
+        bool Matches(object member, UnsavedFile content) => member is FormDefinition form
+            ? projects.RecoveredMatches(form, content) : projects.RecoveredMatches((ModuleDefinition)member, content);
+
+        bool HasWork(object member) => member is FormDefinition form
+            ? projects.HasUnsavedWork(form) : projects.HasUnsavedWork((ModuleDefinition)member);
+
+        bool CanHaveItsName(Place place) =>
+            !places.Exists(other => other != place && string.Equals(other.Name, place.Name, StringComparison.OrdinalIgnoreCase))
+            && Holders(place).TrueForAll(holder => GivesUpItsName(holder) || gone.Contains(holder) && !HasWork(holder.Definition));
+
+        bool GivesUpItsName(DocumentIdentity member) => places.Exists(place => place.Member == member.Definition);
+
+        // The other members that have the name now.
+        List<DocumentIdentity> Holders(Place place) => DocumentLookup.DocumentsOf(project)
+            .Where(member => member.IsNamed(place.Name) && member.Definition != place.Member).ToList();
+
+        // Awaits only what is done already.
+        async Task<bool> PutAsync(Place place)
+        {
+            var isNew = place.Member is null;
+            if (isNew)
+            {
+                place.Member = place.File is { } unlisted ? unlisted.Put() : projects.AddRecovered(project, place.Document);
+                if (place.Member is null || place.File is null)
+                    return place.Member is not null;
+            }
+            var form = place.Member as FormDefinition;
+            var module = place.Member as ModuleDefinition;
+            var put = true;
+            await reloader.ReplaceAsync(
+                WatchedFileTarget.For(form?.AbsolutePath ?? module?.AbsolutePath ?? place.Document.Name, form, module, dock.OpenDocuments),
+                () =>
+                {
+                    if (!isNew)
+                        place.File?.Put();
+                    if (place.Document.Content is { } content && !Matches(place.Member!, content))
+                        put = form is not null ? projects.ApplyRecovered(form, place.Document) : projects.ApplyRecovered(module!, place.Document);
+                    else if (module is not null)
+                        module.Name = place.Name;
+                    return Task.FromResult(put);
+                },
+                announce: false);
+            return put;
+        }
     }
 
-    private async Task<object?> AddExistingAsync(ProjectDefinition project, UnsavedDocument document, string path)
+    // Puts each carried file's text back in its editor, as unsaved typing (#8296). One the project no longer carries, or can't read, has
+    // no editor to put it in, and is named in unplaced. One whose editor holds other unsaved text keeps that (#8722), and is named in
+    // inTheWay.
+    private void OverlayCarried(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced, ICollection<string> inTheWay)
     {
-        if (document.Kind == "Form")
-            return (await projects.AddExistingForm(project, path)).Document;
-        return Enum.TryParse<ModuleKind>(document.Kind, out var kind)
-            ? (await projects.AddExistingModule(project, path, kind)).Document
-            : null;
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
+        foreach (var text in backup.CarriedFiles ?? [])
+        {
+            var path = PlaceNow(text.Path, backup.Path, project)!;
+            if (HoldsText(path, text.Content.Text, folder))
+                continue;
+            var carried = project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && SamePath(at, path));
+            if (carried is not null)
+                editors.EditRelatedDocument(carried);
+            var tab = carried is null ? null
+                : dock.OpenDocuments.OfType<RelatedDocumentEditorViewModel>().FirstOrDefault(tab => tab.RelatedDocument == carried);
+            if (tab is not { LoadError: null })
+                unplaced.Add(Path.GetFileName(path));
+            else if (tab.IsDirty && tab.Document.Text != text.Content.Text)
+                inTheWay.Add(Path.GetFileName(path));
+            else
+                tab.Restore(text.Content.Text, text.DiskHash);
+        }
     }
 
-    private static object? Find(ProjectDefinition project, UnsavedDocument document) => Find(project, document.Kind, document.Name);
+    // A module opens under the name its project file has for its file, which is an older one where another module was saved over
+    // that file since. A form's name is in its file. A project file that somebody changed since has the name they gave it.
+    private bool HasAnOlderName(object member, UnsavedDocument document, ProjectDefinition project, UnsavedProject backup) =>
+        member is ModuleDefinition module && !string.Equals(module.Name, document.Name, StringComparison.OrdinalIgnoreCase)
+        && IsAsBackedUp(project, backup);
 
-    private static object? Find(ProjectDefinition project, string kind, string name) =>
-        kind == "Form"
-            ? project.Forms.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))
-            : project.Modules.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)
-                && m.Kind.ToString() == kind);
+    // Whether document is what became of member, which its project lists by the file it had before. An older build's backup doesn't
+    // say which file that is, so its name has to do.
+    private static bool Became(DocumentIdentity member, UnsavedDocument document, string? folder) => KindOf(member.Definition) == document.Kind
+        && (document.ListedAs is { } listed ? SameFile(listed, PathOf(member.Definition)!, folder) : member.IsNamed(document.Name));
 
-    private static string? PathIn(ProjectDefinition project, string kind, string name) => Find(project, kind, name) switch
+    // Two members can't have one name, and one document can't be two members.
+    private static bool IsInTheWayOf(DocumentIdentity member, UnsavedDocument document, string? folder) =>
+        member.IsNamed(document.Name) || Became(member, document, folder);
+
+    // A file a restore needs: whether it's there, the member the project lists for it under another file, and what was read. None is
+    // read where it isn't a form or module, and Failed says that it couldn't be read at all.
+    private sealed record FileRead(bool IsThere, DocumentIdentity? Moved = null, ReadMember? File = null, bool Failed = false);
+
+    // Where a backed-up document goes: into Member, or into the project as a new one, and the name it has there.
+    private sealed class Place(UnsavedDocument document, object? member, ReadMember? file, string name, string fileName)
+    {
+        public UnsavedDocument Document { get; } = document;
+        public object? Member { get; set; } = member;
+        public ReadMember? File { get; } = file;
+        public string Name { get; } = name;
+        public string FileName { get; } = fileName;
+    }
+
+    // What a backed-up document is matched by, from the backup or from the run's record of it, with the place its file has now.
+    private readonly record struct Backed(string Kind, string Name, string? Path)
+    {
+        public static Backed Of(UnsavedDocument document) => new(document.Kind, document.Name, document.Path);
+    }
+
+    // The backup's documents, each with the place its file has now.
+    private static List<UnsavedDocument> DocumentsNow(ProjectDefinition project, UnsavedProject backup) =>
+        backup.Documents.Select(document => document with
+        {
+            Path = PlaceNow(document.Path, backup.Path, project),
+            ListedAs = PlaceNow(document.ListedAs, backup.Path, project),
+        }).ToList();
+
+    /// <summary>
+    /// Which of <paramref name="project"/>'s documents each backed-up one is, in their order, with null for one it doesn't hold.
+    /// By its file, for a name can have changed since the last save, and can be another file's by now: matched by name, a renamed
+    /// module came back beside its old self, and a new one went over the file of the module that had its name (#8570).
+    /// </summary>
+    private static object?[] Match(ProjectDefinition project, IEnumerable<Backed> documents)
+    {
+        var backed = documents.ToList();
+        var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
+        var left = project.Forms.Cast<object>().Concat(project.Modules).ToList();
+        var matches = new object?[backed.Count];
+
+        Claim((document, member) => document.Path is { } path && PathOf(member) is { } now && SameFile(path, now, folder));
+        Claim((document, member) => document.Path is null && PathOf(member) is null && SameName(document, member));
+        // A file moved or renamed on disk since, whose project now names it there: its name is all that's left to go by.
+        Claim((document, member) => document.Path is { } path && SameName(document, member) && MayRead(path, folder) && !FileExists(path));
+        return matches;
+
+        void Claim(Func<Backed, object, bool> isIt)
+        {
+            for (var i = 0; i < backed.Count; i++)
+            {
+                if (matches[i] is not null || left.Find(member => KindOf(member) == backed[i].Kind && isIt(backed[i], member)) is not { } found)
+                    continue;
+                matches[i] = found;
+                left.Remove(found);
+            }
+        }
+
+        static bool SameName(Backed document, object member) =>
+            string.Equals(document.Name, (member as FormDefinition)?.Name ?? ((ModuleDefinition)member).Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string KindOf(object member) => member is ModuleDefinition module ? module.Kind.ToString() : "Form";
+
+    private static string? PathOf(object? member) => member switch
     {
         FormDefinition form => form.AbsolutePath,
         ModuleDefinition module => module.AbsolutePath,
         _ => null,
     };
+
+    // By text, with a short name expanded only on this computer or on the open project's own share: a path from the backup can be one
+    // the load has refused.
+    private static bool SameFile(string a, string b, string? folder)
+    {
+        var share = LocalPath.ShareOf(folder);
+        return HostFilePath.Comparer.Equals(LocalPath.Comparable(a, share), LocalPath.Comparable(b, share));
+    }
+
+    // Where a backed-up file is now, when its project has moved from the path given: at the same place in the project's folder
+    // (#7739). Worked out from the text alone, since asking for a relative path can ask the file system about both.
+    private static string? PlaceNow(string? path, string? from, ProjectDefinition project)
+    {
+        if (path is null || from is null || project.AbsolutePath is not { } to || SameFile(from, to, FolderOf(to))
+            || Path.GetDirectoryName(from) is not { Length: > 0 } old || Path.GetDirectoryName(to) is not { Length: > 0 } now)
+            return path;
+        var inside = Path.TrimEndingDirectorySeparator(old) + Path.DirectorySeparatorChar;
+        return path.StartsWith(inside, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            ? Path.Join(now, path[inside.Length..])
+            : path;
+    }
+
+    // The members that had been taken out of the project when the backup was taken, which its file on disk still lists. Only while that
+    // file is the one the backup was taken over: one that has changed since can list a member somebody added to it.
+    private List<DocumentIdentity> RemovedBefore(ProjectDefinition project, UnsavedProject backup, object?[] held)
+    {
+        if (!project.Offers.ChangesMembership || !IsAsBackedUp(project, backup))
+            return [];
+        return project.Forms.Where(form => form.AbsolutePath is not null && !held.Contains(form)).Select(DocumentIdentity.For)
+            .Concat(project.Modules.Where(module => module.AbsolutePath is not null && !held.Contains(module)).Select(DocumentIdentity.For))
+            .ToList();
+    }
+
+    // Whether the project's file is the one the backup was taken over.
+    private bool IsAsBackedUp(ProjectDefinition project, UnsavedProject backup) =>
+        backup.ProjectFileHash is { } hash && project.AbsolutePath is { } path && baselineStore.TryGet(path)?.Hash == hash;
 
     private async Task<bool> DiscardAsync(Waiting w)
     {
@@ -532,8 +836,10 @@ public sealed class RecoveryOffers : IRecoveryOffers
         }
     }
 
-    private Task Failed(string project) => windowManager.MessageBox(
-        string.Format(localization.GetString("Str.Dialog.Recovery.Failed"), project),
+    // Saving first helps only where unsaved changes were in the way (#8728).
+    private Task Failed(string files, string inTheWay = "") => windowManager.MessageBox(
+        string.Join("\n\n", new[] { ("Str.Dialog.Recovery.Unsaved", inTheWay), ("Str.Dialog.Recovery.Failed", files) }
+            .Where(part => part.Item2.Length > 0).Select(part => string.Format(localization.GetString(part.Item1), part.Item2))),
         localization.GetString("Str.Dialog.Recovery.Title"), icon: MessageBoxIcon.Warning);
 
     private ProjectDefinition? LoadedAt(string path) =>

@@ -287,6 +287,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         if (member.Kind == PrePass.DefaultMemberKind.Property
             && obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Let is { } letter)
         {
+            // The assigned value follows the indexes, including any trailing Optional ones the call leaves out.
+            var indexCount = letter.Parameters.Count - 1;
+            if (args.Count < indexCount && !NamedArguments.Any(args)
+                && letter.Parameters.Skip(args.Count).Take(indexCount - args.Count).All(p => p.Optional))
+            {
+                while (args.Count < indexCount)
+                    args.Add(new CallArg(Vb6Value.Missing, null, Omitted: true));
+            }
             args.Add(new CallArg(assigned, null));
             await RunProcedure(obj.ClassDef, letter, args, obj.InstanceEnv, value, frames);
             return;
@@ -424,7 +432,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             throw new VBCompileErrorException(let
                 ? "Can't assign to read-only property"
                 : "Wrong number of arguments or invalid property assignment");
-        return await indexer.IndexResult(field, [.. args.Select(a => a.Value)], ctx);
+        return await indexer.IndexResult(field, CallArgumentValues.FromCallArgs(args), ctx);
     }
 
     /// <summary>
@@ -463,7 +471,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     internal async Task<Vb6Value?> CallProxy(ICSharpProxy proxy, string name, List<Vb6Value> args)
     {
-        foreach (var arg in args) arg.RefuseOddBytes(name);
+        // A Collection keeps a String of an odd number of bytes as it is (measured, #8828).
+        var keepsFirst = proxy is VbCollection && name.Equals("Add", StringComparison.OrdinalIgnoreCase);
+        for (var i = keepsFirst ? 1 : 0; i < args.Count; i++) args[i].RefuseOddBytes(name);
         if (proxy is VbErr && name.Equals("Raise", StringComparison.OrdinalIgnoreCase))
             for (var i = 0; i < Math.Min(3, args.Count); i++)
                 args[i] = await ResolveDefaultMember(args[i]);
@@ -2703,6 +2713,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // BindParameters) then the body's own Dim locals (appended by the StatementExecutor in declaration order).
         // NOT the return-name (its hold transfers to the caller) and NOT ByRef params (they alias the caller slot).
         var ownedSlots = new List<int>();
+        callee.OwnedSlots = ownedSlots;
         callee.ReturnName = proc.IsFunction ? proc.Name : null;
         callee.ReturnsVariant = proc.ReturnsVariant;
         bool countMe = me is not null && !IsLifecycleHook(proc.Name);
@@ -2730,7 +2741,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     holdsMe = true;
                 }
             }
-            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies);
+            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry);
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -2780,6 +2791,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // suspended chain.
                 activationStack.Add(executor);
                 executor.SetFrameDepth(activationStack.Count);   // captured per-frame depth (1 = outermost proc)
+                if (executor.Statics is { } kept && proc.Declaration is { } procedure && StaticLocals.IsStaticProcedure(procedure) == true)
+                {
+                    callee.KeptBy = (kept, procedure);
+                    kept.BindUndeclared(procedure, callee);
+                }
                 // Every Dim in the body, allocated BEFORE the body runs: in VB6 a Dim is a declaration, not
                 // an executable statement, so the local exists for the whole invocation. Reading one before
                 // its Dim line is legal and yields the declared type's zero — where previously the name
@@ -2788,17 +2804,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 try
                 {
                     await executor.HoistDeclaredLocals(proc);
-                    // #5295: Step Into a directly called standard-module Sub stops at its declaration (measured:
-                    // docs/vb6-fidelity-oracle/where-step-into-stops-around-dim-static-const-and-redim.md).
-                    // #4449's entry rule stays unchanged. Functions, Properties and class/form Subs, including
-                    // Class_Initialize and Class_Terminate, keep today's rule: their direct entry is unmeasured.
-                    if (!justFixed && proc.Declaration is VB6Parser.SubStmtContext declaration)
+                    // Step Into stops at the declaration of whatever a statement calls: a Sub, a Function or a Property, in a
+                    // module or a class, Class_Initialize and Class_Terminate included. So does a breakpoint there (measured,
+                    // #5295 and #8254). An event handler's entry has #4449's rule.
+                    if (!justFixed && proc.Declaration is { } declaration)
                         await executor.ProcedureBoundary(declaration.Start.Line, breakpointOnly: true, entry: true,
-                            stepEntry: !isEntry && owner.Kind == InterpreterModuleKind.Standard ||
-                                isEntry && (me is null ||
+                            stepEntry: !isEntry || me is null ||
                                 !(InStartupDispatch && owner.Kind != InterpreterModuleKind.Form) &&
                                 (proc.Name.Equals(owner.FormEventName("Load"), StringComparison.OrdinalIgnoreCase) ||
-                                 proc.Name.Equals(owner.FormEventName("Initialize"), StringComparison.OrdinalIgnoreCase))));
+                                 proc.Name.Equals(owner.FormEventName("Initialize"), StringComparison.OrdinalIgnoreCase)));
                     if (proc.Body is { } procedureBody)
                         await executor.Execute(procedureBody);
                     // A handler the last statement raised finishes inside the call, as it does in VB6, before the caller
@@ -2807,8 +2821,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         await events.WaitForRaised();
                     // Startup procedures stop on End as event handlers do (#4449, #4619).
                     if ((proc.Body == null || executor.ReachedProcedureEnd) && proc.Declaration is { } ending)
-                        await executor.ProcedureBoundary(ending.Stop.Line,
-                            breakpointOnly: ending is VB6Parser.PropertyGetStmtContext);
+                        await executor.ProcedureBoundary(ending.Stop.Line);
                 }
                 // Searched from the top, where the frame almost always is: Remove searched from the bottom, which made a
                 // return N calls deep cost N (#3250).
@@ -2883,20 +2896,19 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             {
                 foreach (var slot in refSlots)
                     ExecutionContext.State.ReleaseRef(slot);
-                // Scope-exit release: this activation's owned holds (ByVal params + Dim locals, Dim locals among
-                // themselves in declaration order), then Me. In a `finally` so an unhandled-error unwind still
+                // Scope-exit release: this activation's owned holds (ByVal params, Dim locals and undeclared ones), then
+                // Me. In a `finally` so an unhandled-error unwind still
                 // terminates locals (faithful stack teardown). The return object is deliberately NOT released here on
                 // the NORMAL path — its hold transfers to the caller. But on an ERROR exit (the body threw, so no
                 // caller adopts it), release the return-name slot too, or a `Set F = New T` before a fault leaks.
-                // A procedure's scalar locals, Variants and object references, are released before its arrays, each in
-                // declaration order (measured, #970: `Dim a(0) As Foo, o` terminates o's object first, and two arrays or
-                // two scalars go in the order they were declared).
+                List<int>? holding = null;
                 foreach (var slot in ownedSlots)
-                    if (!ExecutionContext.State.IsDeclaredArray(slot))
-                        await ReleaseRef(ExecutionContext.State[slot]);
-                foreach (var slot in ownedSlots)
-                    if (ExecutionContext.State.IsDeclaredArray(slot))
-                        await ReleaseRef(ExecutionContext.State[slot]);
+                    if (ExecutionContext.State[slot].Value is not (null or string or ValueType))
+                        (holding ??= []).Add(slot);
+                if (holding is { Count: > 1 })
+                    holding = LocalReleaseOrder.Of(holding, callee.variableToLocation, proc.Declaration as Antlr4.Runtime.ParserRuleContext);
+                foreach (var slot in holding ?? [])
+                    await ReleaseRef(ExecutionContext.State[slot]);
                 if (holdsMe && me is { } m2)
                     await ReleaseRef(m2);
                 if (!completed && hasReturnSlot && ExecutionContext.TryGetVariable(callee, proc.Name, out var orphan))
@@ -3286,13 +3298,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     }
 
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
-        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies)
+        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool isEntry)
     {
         // With the index left out, the sole argument is the assigned value (#6616).
         if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
-            args = [new CallArg(Vb6Value.Missing, null), args[0]];
+            args = [new CallArg(Vb6Value.Missing, null, Omitted: true), args[0]];
 
-        foreach (var arg in args) arg.Value.RefuseOddBytes("Argument to " + proc.Name);
+        // A String or a Variant parameter takes such a String whole, and so does a ParamArray (measured, #8828).
+        for (var i = 0; i < args.Count; i++)
+            if (!(i < proc.Parameters.Count ? proc.Parameters[i].TakesHalfCharacters : proc.Parameters is [.., { ParamArray: true }]))
+                args[i].Value.RefuseOddBytes("Argument to " + proc.Name);
         // VB6 refuses a call with too few arguments before it runs, so this comes before any error from converting one (#8112).
         for (var left = args.Count; left < proc.Parameters.Count; left++)
             if (proc.Parameters[left] is { Optional: false, ParamArray: false } required)
@@ -3338,12 +3353,25 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (p.ByRef && !p.IsArray && GenericReceiverView(p.TypeName) is { } receiverView)
                 callee.SetByRefReceiverView(p.Name, receiverView);
 
+            var supplied = i < args.Count && !args[i].Omitted;
+            if (supplied && args[i].Value.IsMissing)
+            {
+                if (!isEntry && (p.DeclaredObject || NamesObjectType(p)))
+                    throw new VBRunTimeException(VBStandardError.ObjectRequired);
+                // Event arguments and conversions outside the measured types keep their old binding (#8186).
+                supplied = !isEntry && !p.IsArray && (p.ReadsAsVariant
+                    || DeclaredSlotType(p) is { } slotType && VbNumeric.ErrorStoreRaisesTypeMismatch(slotType));
+            }
             // A blank slot at this position (`Foo 1, , 3`) occupies it only so the arguments after it bind
             // correctly. It is NOT a value: fall through to the Optional branch so the parameter takes its
             // declared default, exactly as if the caller had stopped short.
-            if (i < args.Count && !args[i].Value.IsMissing)
+            if (supplied)
             {
                 var arg = args[i];
+                // An expression's String goes into a Byte array parameter as its bytes: `Checksum StrConv(s, vbFromUnicode)`. A variable's
+                // doesn't compile in VB6 (measured, #8828).
+                if (p.IsByteArray && arg is { Location: null, Ref: null } && (arg.Value.IsOddByteString || arg.Value.Type == Vb6Value.ValueType.String))
+                    arg = arg with { Value = VB6BuiltIns.StringBytes(arg.Value) };
                 IByRefTarget? fixedTarget = arg.Location is { } fixedSlot
                     && ExecutionContext.State.FixedStringWidthOf(fixedSlot) is not null
                     ? new SlotRef(ExecutionContext.State, fixedSlot) : arg.Ref;
@@ -3403,7 +3431,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // A control and Me aren't variables, so there is nothing to share (#8106).
                 bool aliasable = p.ByRef && arg.Location is { } shared && !ExecutionContext.State.IsValue(shared)
                     && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
-                        || byRefType == arg.Value.Type);
+                        || byRefType == arg.Value.Type
+                        || byRefType == Vb6Value.ValueType.String && arg.Value.IsOddByteString);
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
                 // for the whole call: given to a ByRef parameter of its type, or an untyped or Variant one. One of another type
                 // is VB6's compile error "ByRef argument type mismatch" (measured), and is copied here, as a variable is.
@@ -3442,13 +3471,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     var passed = p.DeclaredType is { } declared && VbNumeric.IsDeclarableScalar(declared)
                         ? ObjectAsValue.Scalar(await ResolveDefaultMember(arg.Value), proc.Body as Antlr4.Runtime.ParserRuleContext)
                         : arg.Value;
-                    passed.RefuseOddBytes("Argument to " + proc.Name);
+                    if (!p.TakesHalfCharacters) passed.RefuseOddBytes("Argument to " + proc.Name);
                     // Converted as a store into a variable of the type converts, before the procedure runs, so a value
                     // that will not convert raises in the caller (measured, #874: `B "abc"` with `ByVal x As Boolean` is
                     // 13 at the call, `S 5` with `ByVal x As String` is "5", `D "1/2/2000"` As Date is that date, and
                     // `NI "12"` As Integer is 12, which Narrow read as 0).
                     var stored = DeclaredSlotType(p) is { } dt
-                        ? VbNumeric.CoerceOnStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
+                        ? VbNumeric.CoerceOnDeclaredStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
                         : CopyForStore(passed);
                     var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
@@ -3491,6 +3520,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (!p.IsArray)
                     ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
                 MarkParameterSlot(p, callee);
+                // Left out, it's the procedure's own, ByRef or not (measured, #8014).
+                if (callee.TryGetOwnVariableLocation(p.Name, out var own))
+                    ownedSlots.Add(own);
             }
             else
             {

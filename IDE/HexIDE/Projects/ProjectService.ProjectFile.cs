@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -11,9 +12,18 @@ namespace HexIDE.Projects;
 
 public partial class ProjectService
 {
-    // False means refusal or Reload; Cancel throws, as the other save paths do.
     internal Task<bool> ApplyProjectFileText(ProjectDefinition project, string text, byte[] originalBytes,
-        Func<Task<bool>> confirmReplacingModel) => WithSaveRefusals(async () =>
+        Func<Task<bool>> confirmReplacingModel) =>
+        ApplyProjectFileText(project, text, originalBytes, _ => confirmReplacingModel());
+
+    internal Task<bool> ApplyProjectFileText(ProjectDefinition project, string text, byte[] originalBytes,
+        Func<IReadOnlyList<string>, Task<bool>> confirmReplacingModel) =>
+        ApplyProjectFileText(project, text, FileHasher.Hash(originalBytes), confirmReplacingModel);
+
+    // False means refusal or Reload; Cancel throws, as the other save paths do. The confirmation is given the names of what
+    // the text takes out of the project.
+    private Task<bool> ApplyProjectFileText(ProjectDefinition project, string text, string baseHash,
+        Func<IReadOnlyList<string>, Task<bool>> confirmReplacingModel) => WithSaveRefusals(async () =>
     {
         if (project.FormFormat is not null || project.ProjectFileWriter is not null
             || ProjectFileSource.ChosenPath(project) is not { } path
@@ -26,22 +36,31 @@ public partial class ProjectService
             return false;
 
         var errors = new DeserializeErrorSink(localization);
-        var proposed = await FormatOf(project).ReadProjectTextAsync(path, text, project.TextEncoding, HostAnsi, errors);
-        if (errors.Errors.Count > 0)
+        ProjectFileRead proposed;
+        try
         {
-            await windowManager.MessageBox(localization.GetString("Str.ProjectLoad.Heading") + "\n"
-                + string.Join("\n", errors.Errors), icon: MessageBoxIcon.Warning);
+            proposed = await FormatOf(project).ReadProjectTextAsync(path, text, project.TextEncoding, HostAnsi, errors);
+        }
+        catch (UnreadableProjectFileException unreadable)
+        {
+            await SayUnreadable(unreadable);
+            return false;
+        }
+        // A control HexIDE doesn't have is no reason to refuse the text: the open project has it too, and keeps it (#8706).
+        if (ProjectLoadReport.Text(localization, errors.Errors, []) is { } report)
+        {
+            await windowManager.MessageBox(report, icon: MessageBoxIcon.Warning);
             return false;
         }
 
-        if (DiffersFromRead(path, originalBytes) && await ChooseProjectFileReload(path))
+        if (DiffersFromRead(path, baseHash) && await ChooseProjectFileReload(path))
         {
             await ReopenFromDisk(project, path);
             return false;
         }
 
         eventBus.Publish(new HexIDE.Events.ApplyAllUnsavedChangesEvent());
-        if (IsDirty(project) && !await confirmReplacingModel())
+        if (IsDirty(project) && !await confirmReplacingModel(Leaving(project, proposed.Project)))
             throw new OperationCanceledException();
 
         // Reopen asks about the members before this callback can write. In particular, Cancel there
@@ -58,6 +77,46 @@ public partial class ProjectService
         return true;
     });
 
+    /// <summary>
+    /// What is in <paramref name="project"/> and not in the project its new text describes, by name: a form or module added
+    /// since the file was read, most likely, or a file the project carries. One with no file yet can't be in any text. The file
+    /// stands beside the name, because a module saved under another name since is still in the text under its old one.
+    /// </summary>
+    private static List<string> Leaving(ProjectDefinition project, ProjectDefinition proposed)
+    {
+        var kept = proposed.Forms.Select(form => form.AbsolutePath)
+            .Concat(proposed.Modules.Select(module => module.AbsolutePath))
+            .Concat(proposed.RelatedDocuments.Select(document => document.AbsolutePath))
+            .OfType<string>().ToList();
+        bool Leaves(string? path) => path is null || !kept.Any(other => HostFilePath.Equals(path, other));
+        static string Shown(string name, string? path) =>
+            path is null || Path.GetFileName(path) == name ? name : $"{name} ({Path.GetFileName(path)})";
+        return
+        [
+            .. project.Forms.Where(form => Leaves(form.AbsolutePath)).Select(form => Shown(form.Name, form.AbsolutePath)),
+            .. project.Modules.Where(module => Leaves(module.AbsolutePath)).Select(module => Shown(module.Name, module.AbsolutePath)),
+            .. project.RelatedDocuments.Where(document => document.AbsolutePath is { } path && Leaves(path))
+                .Select(document => Shown(document.Name, document.AbsolutePath)),
+        ];
+    }
+
+    // The question spoke of settings alone, and a module added meanwhile left the project without a word (#8513).
+    private async Task<bool> ConfirmReplacingModel(ProjectDefinition project, IReadOnlyList<string> leaving)
+    {
+        const int maxShown = 10;
+        var question = string.Format(localization.GetString("Str.ProjectFile.ReplaceModel"), project.Name);
+        if (leaving.Count > 0)
+        {
+            var names = leaving.Take(maxShown).ToList();
+            if (leaving.Count > maxShown)
+                names.Add(string.Format(localization.GetString("Str.ProjectLoad.MoreControls"), leaving.Count - maxShown));
+            question = string.Format(localization.GetString("Str.ProjectFile.Leaving"), project.Name, string.Join("\n", names))
+                + "\n\n" + question;
+        }
+        return await windowManager.MessageBox(question, buttons: MessageBoxButtons.OkCancel, icon: MessageBoxIcon.Warning)
+            == MessageBoxResult.Ok;
+    }
+
     public async Task<bool> SaveProjectFileText(ProjectFileDocumentViewModel tab)
     {
         if (tab.IsReadOnlyDocument || tab.Source.Owner is not ProjectDefinition project) return false;
@@ -65,10 +124,8 @@ public partial class ProjectService
         var text = tab.Document.Text;
         return await tab.DuringApply(async () =>
         {
-            var applied = await ApplyProjectFileText(project, text, tab.OriginalBytes,
-                async () => await windowManager.MessageBox(
-                    string.Format(localization.GetString("Str.ProjectFile.ReplaceModel"), project.Name),
-                    buttons: MessageBoxButtons.OkCancel, icon: MessageBoxIcon.Warning) == MessageBoxResult.Ok);
+            var applied = await ApplyProjectFileText(project, text, tab.BaseHash,
+                leaving => ConfirmReplacingModel(project, leaving));
             // Reload also returns false. A reader refusal leaves the original project loaded and the edit intact.
             if (projectManager.LoadedProjects.FirstOrDefault(p => p.AbsolutePath == path) is { } reopened
                 && !ReferenceEquals(project, reopened))
@@ -115,9 +172,9 @@ public partial class ProjectService
             if (!await ConfirmProjectFileClose(tab)) throw new OperationCanceledException();
     }
 
-    private static bool DiffersFromRead(string path, byte[] originalBytes)
+    private static bool DiffersFromRead(string path, string baseHash)
     {
-        try { return !RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(originalBytes); }
+        try { return FileHasher.Hash(RegularFile.ReadAllBytes(path)) != baseHash; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
     }
 

@@ -24,10 +24,15 @@ internal sealed class StartupProjectOpen
 
     public void Attach(Window window, ContributedProjects types, Func<Task> consent)
     {
-        // First-load consent needs the shown window as its owner, in Release as well as Debug.
+        // First-load consent needs the shown window as its owner, in Release as well as Debug, and that window at its place (#8514).
         window.Opened += async (_, _) =>
         {
-            try { await consent(); }
+            try
+            {
+                if (window is MainWindow main && !await main.Placed)
+                    return;
+                await consent();
+            }
             catch (Exception ex) { Serilog.Log.Error(ex, "Add-in consent pass failed"); }
             finally { _consented.TrySetResult(); }
         };

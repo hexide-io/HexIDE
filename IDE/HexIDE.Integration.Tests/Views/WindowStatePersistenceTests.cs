@@ -68,7 +68,7 @@ public class WindowStatePersistenceTests
         {
             window.SetRenderScaling(1.5);
             settings.Window = new WindowData("Maximized", 240, 160, 860, 640);
-            service.RestoreWindowState(window);
+            _ = service.RestoreWindowState(window);
             await WaitUntil(() => window.WindowState == WindowState.Maximized,
                 "the restored window should maximize");
             window.WindowState.Should().Be(WindowState.Maximized);
@@ -113,10 +113,12 @@ public class WindowStatePersistenceTests
                     sizeAtMaximize = window.ClientSize;
             };
             settings.Window = new WindowData("Maximized", 240, 160, 860, 640);
-            service.RestoreWindowState(window);
+            var restored = service.RestoreWindowState(window);
+            restored.IsCompleted.Should().BeFalse("the start waits for the maximizing too (#8514)");
             service.TrackWindowState(window);
             await WaitUntil(() => sizeAtMaximize.HasValue,
                 "the maximize request should capture the client size");
+            await restored;
             // Headless has no native restore rectangle: observe the client size at the maximize request.
             sizeAtMaximize.Should().Be(new Size(860, 640));
             settings.Window.Should().Be(new WindowData("Maximized", 240, 160, 860, 640));
@@ -156,7 +158,7 @@ public class WindowStatePersistenceTests
             window.MinWidth = 640;
             window.MinHeight = 480;
             settings.Window = fresh ? WindowData.Default : new WindowData("Maximized", x, y, width, height);
-            service.RestoreWindowState(window, new PixelRect(0, 0, 1920, 1080), 1.5);
+            _ = service.RestoreWindowState(window, new PixelRect(0, 0, 1920, 1080), 1.5);
             await WaitUntil(() => window.WindowState == WindowState.Maximized,
                 "the restored window should maximize");
             window.WindowState.Should().Be(WindowState.Maximized);

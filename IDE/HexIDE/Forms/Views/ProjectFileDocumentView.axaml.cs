@@ -13,19 +13,14 @@ public partial class ProjectFileDocumentView : UserControl
 {
     private ProjectFileDocumentViewModel? model;
     private bool syncing;
-    public DelegateCommand Undo { get; }
-    public DelegateCommand Redo { get; }
     public ProjectFileDocumentView()
     {
-        Undo = new DelegateCommand(() => this.FindControl<TextEditor>("Editor")!.Undo(),
-            () => this.FindControl<TextEditor>("Editor") is { IsReadOnly: false, CanUndo: true });
-        Redo = new DelegateCommand(() => this.FindControl<TextEditor>("Editor")!.Redo(),
-            () => this.FindControl<TextEditor>("Editor") is { IsReadOnly: false, CanRedo: true });
         AvaloniaXamlLoader.Load(this);
         // Only while it's on screen. The dock gives a kept view its context back before the editor's own Document
         // binding has run, and attaching binds it again once that has (#8151).
         DataContextChanged += (_, _) => { if (this.IsAttachedToVisualTree()) BindModel(); };
         var editor = this.FindControl<TextEditor>("Editor")!;
+        PlainEditorCommands.Bind(editor);
         editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
             if (!syncing && model != null) model.CaretOffset = editor.CaretOffset;

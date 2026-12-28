@@ -403,11 +403,25 @@ public static class VbNumeric
     public static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
         CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true);
 
+    // These types reject both Error and Missing on a declared store, and Missing as an argument (#8186).
+    internal static bool ErrorStoreRaisesTypeMismatch(VT target) =>
+        target == VT.String || target == VT.Integer || target == VT.Long || target == VT.Byte
+        || target == VT.Single || target == VT.Double || target == VT.Currency || target == VT.Date || target == VT.Boolean;
+
+    internal static Vb6Value CoerceOnDeclaredStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
+        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true, declaredStore: true);
+
     // A late-bound CommonDialog Color write retains its unmeasured UInt refusal, including default members (#4513).
-    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong)
+    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong) =>
+        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong, declaredStore: false);
+
+    private static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong,
+        bool declaredStore)
     {
         if (v.IsOddByteString)
             return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
+        if (declaredStore && v.IsMissing && ErrorStoreRaisesTypeMismatch(target))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
         if (v.Type == VT.Error)
             throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
@@ -433,7 +447,7 @@ public static class VbNumeric
         if (target == VT.String)
         {
             if (v.Value is VBArray { ElementType: var element } && element == VT.Byte)
-                throw new NotImplementedException("Byte-array-to-String assignment is not implemented (#1510).");
+                return Vb6Value.BytesAsText(v);
             return new Vb6Value(VbDisplay.ToText(v));
         }
         if (target == VT.Boolean)

@@ -79,6 +79,41 @@ public sealed class MadeProgramFolderTests : IDisposable
         File.Exists(Path.Combine(sources, "starts.txt")).Should().BeTrue();
     }
 
+    // App.Path is read, not used: when it was empty, a program's file went into the drive's root (#8804).
+    [AvaloniaTheory]
+    [InlineData(".", "Made.vbp")]
+    [InlineData(".", "./Made.vbp")]
+    [InlineData(".", "../Project/Made.vbp")]
+    [InlineData("..", "Project/Made.vbp")]
+    [InlineData("..", null)]
+    public async Task App_Path_is_a_full_path_however_the_project_is_named(string startedIn, string? given)
+    {
+        var sources = Sources("Project", CountsItsStarts, startsAtSubMain: true);
+        ZipFile.CreateFromDirectory(sources, Path.Combine(directory, "Made.dll"));
+        var before = Environment.CurrentDirectory;
+        try
+        {
+            Environment.CurrentDirectory = Path.GetFullPath(Path.Combine(sources, startedIn));
+
+            // Null stands for an archive, which is beside its program and not in the project's folder.
+            var project = await Load(given ?? "Made.dll", program: null);
+
+            Interpreter.AppInfo.FromProject(project).Path.Should().Be(given is null ? directory : sources);
+        }
+        finally
+        {
+            Environment.CurrentDirectory = before;
+        }
+    }
+
+    [Fact]
+    public void A_full_path_keeps_a_short_name_as_it_was_typed()
+    {
+        var typed = Path.Combine(directory, "PROJEC~1", "x", "..", "Made.vbp");
+        Program.FullPath(typed).Should().Be(Path.Combine(directory, "PROJEC~1", "Made.vbp"));
+        Path.IsPathFullyQualified(Program.FullPath(directory[..1] + ":Made.vbp")).Should().BeTrue();
+    }
+
     // What the project carries was unpacked, and is still read from there.
     [AvaloniaFact]
     public async Task The_projects_own_files_are_still_the_unpacked_ones()

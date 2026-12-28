@@ -92,9 +92,10 @@ During the session:
   See the [DAP invalidated event definition](https://microsoft.github.io/debug-adapter-protocol/specification#Events_Invalidated)
   for these refresh hints.
 - A stop opens Call Stack and Locals. When the source is already part of a loaded IDE project, its code
-  window is revealed and marks the current line. The amber execution highlight and Show Next Statement
+  window is revealed and marks the current line. A file the project carries, such as a `.py`, does the same in its
+  text editor, which has no breakpoint margin yet (#8331). The amber execution highlight and Show Next Statement
   continue to identify the top frame even when inspecting a caller. Sources outside loaded projects are not opened automatically.
-- Adapter output and failures appear in Immediate. Breakpoint verification appears in the gutter. A launch failure or End
+- Adapter output and failures appear in Immediate, except output the adapter marks as telemetry, which isn't for you (#8330). Breakpoint verification appears in the gutter. A launch failure or End
   returns the IDE to its normal interpreter run commands. Closing the IDE also releases the adapter.
 - While stopped, type an Immediate command and press Enter to evaluate it in the selected Call Stack frame.
   The line is sent unchanged with DAP's `repl` context: expression/statement syntax and permitted side effects
@@ -299,7 +300,8 @@ A choice made since in a HexIDE from before #7702 stands over the launch kept he
 kept in the `.user.hexproj` sidecar, which sits beside the project where a download can carry it: a shipped sidecar's
 `runWith` would choose F5's runner for the user (#5922). One an older version wrote there is left in place, unread.
 **Run > Start Once With** runs a launch once without changing what F5 runs, and is shown while an add-in offers a launch
-for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone.
+for the startup project. F5 Runs is also shown while the project has a choice whose launch is gone. Launches that look alike,
+because two add-ins have the same name or use the same title, each show their add-in's id after the add-in's name.
 
 If a stored launch choice is gone, because its add-in was removed or turned off, or no longer runs the project, F5 runs the
 project in the IDE and the status bar says so. The choice stays, for when the add-in is back, and shows under F5 Runs as

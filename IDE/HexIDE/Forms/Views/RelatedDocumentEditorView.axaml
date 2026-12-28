@@ -61,6 +61,10 @@
                                      Padding="10,2,0,2">
                 <avaloniaEdit:TextEditor.ContextFlyout>
                     <MenuFlyout>
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Cut}" Command="{x:Static vb:ApplicationCommands.CutCommand}" />
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Copy}" Command="{x:Static vb:ApplicationCommands.CopyCommand}" />
+                        <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Paste}" Command="{x:Static vb:ApplicationCommands.PasteCommand}" />
+                        <Separator />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.GoToDefinition}" Command="{x:Static vb:ApplicationCommands.GoToDefinitionCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.GoToDeclaration}" Command="{x:Static vb:ApplicationCommands.GoToDeclarationCommand}" />
                         <MenuItem Header="{DynamicResource Str.CodeEditor.Context.FormatDocument}" Command="{x:Static vb:ApplicationCommands.FormatDocumentCommand}" />

@@ -1062,12 +1062,35 @@ public class CodeEditorViewModelTests : IDisposable
     {
         var form = TestHelpers.CreateForm(name: "Form1");
         var vm = CreateSut().Initialize(form);
+        _projectService.ClearReceivedCalls();
         var original = vm.Document.Text;
         vm.Document.Insert(vm.Document.TextLength, "' edited");
         vm.IsModified.Should().BeTrue();
         _projectService.DidNotReceive().HasUnsavedChanges(form);
         vm.Document.Text = original;
         vm.IsModified.Should().BeFalse();
+    }
+
+    // Put back after a crash, or added and never saved (#8610).
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void A_window_opens_marked_where_its_document_has_unsaved_work(bool isForm, bool unsaved)
+    {
+        var form = TestHelpers.CreateForm(name: "Form1");
+        var module = new ModuleDefinition(form.Owner, "Module1", ModuleKind.StandardModule);
+        _projectService.HasUnsavedChanges(form).Returns(unsaved);
+        _projectService.HasUnsavedChanges(module).Returns(unsaved);
+
+        var vm = isForm ? CreateSut().Initialize(form) : CreateSut().Initialize(module);
+
+        vm.IsModified.Should().Be(unsaved);
+        // One that closes with unsaved work keeps its language-server session for as long as its project is open.
+        _projectService.HasUnsavedChanges(form).Returns(false);
+        _projectService.HasUnsavedChanges(module).Returns(false);
     }
 
     [Vb6Format]

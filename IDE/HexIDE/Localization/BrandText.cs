@@ -160,6 +160,7 @@ internal static partial class BrandText
         "Str.Designer.ReadOnly.Banner",
         "Str.CodeEditor.FileNotSaved.Banner",
         "Str.ProjectLoad.ActiveXDocuments",
+        "Str.ProjectLoad.MissingControls",
         "Str.TranslationEditor.ProtectedTrust",
     };
 

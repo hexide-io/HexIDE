@@ -705,6 +705,7 @@ HexIDE.Runtime.Components.IControlLibrary.Version.get -> string!
 HexIDE.Runtime.Components.IControlLibraryContents
 HexIDE.Runtime.Components.IControlLibraryContents.Types.get -> System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Components.LibraryType!>!
 HexIDE.Runtime.Components.IDesignPositions
+HexIDE.Runtime.Components.IDesignPositions.ClientSize(HexIDE.Runtime.Components.ComponentInstance! root) -> (double Width, double Height)?
 HexIDE.Runtime.Components.IDesignPositions.LineTwipsPerUnit(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! line) -> (double X, double Y)?
 HexIDE.Runtime.Components.IDesignPositions.Shown(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! component, HexIDE.Runtime.Components.PropertyClass! property, double pixels) -> (double Value, string! Unit, string? Text)
 HexIDE.Runtime.Components.IDesignPositions.ToPixels(HexIDE.Runtime.ProjectElements.FormDefinition! form, HexIDE.Runtime.Components.ComponentInstance! component, HexIDE.Runtime.Components.PropertyClass! property, double value) -> double?
@@ -767,6 +768,8 @@ HexIDE.Runtime.Debugging.DebugEvalResult.Deconstruct(out bool Ok, out string! Di
 HexIDE.Runtime.Debugging.DebugEvalResult.Display.get -> string!
 HexIDE.Runtime.Debugging.DebugEvalResult.Display.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Equals(HexIDE.Runtime.Debugging.DebugEvalResult? other) -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Malformed.get -> bool
+HexIDE.Runtime.Debugging.DebugEvalResult.Malformed.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Node.get -> HexIDE.Runtime.Debugging.DebugNode!
 HexIDE.Runtime.Debugging.DebugEvalResult.Node.init -> void
 HexIDE.Runtime.Debugging.DebugEvalResult.Ok.get -> bool
@@ -843,6 +846,7 @@ HexIDE.Runtime.Debugging.IDebugController.StepOut() -> void
 HexIDE.Runtime.Debugging.IDebugController.StepOver() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stop() -> void
 HexIDE.Runtime.Debugging.IDebugController.Stopped -> System.Action<HexIDE.Runtime.Debugging.StoppedInfo>?
+HexIDE.Runtime.Debugging.IDebugController.ValuesChanged -> System.Action?
 HexIDE.Runtime.Debugging.ResumeRefusal
 HexIDE.Runtime.Debugging.ResumeRefusal.<Clone>$() -> HexIDE.Runtime.Debugging.ResumeRefusal!
 HexIDE.Runtime.Debugging.ResumeRefusal.Deconstruct(out string! Reason, out string? Module, out int Line) -> void
@@ -917,6 +921,7 @@ HexIDE.Runtime.ProjectElements.RefusedPath.Where.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Where.init -> void
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.get -> string!
 HexIDE.Runtime.ProjectElements.RefusedPath.Written.init -> void
+HexIDE.Runtime.Serialization.IDeserializeErrorSink.LogKept(string! key, string! fallback, params object![]! arguments) -> void
 const HexIDE.Addins.PackageVerification.PackageRootFile = "root.pub" -> string!
 const HexIDE.Addins.RevocationList.MaxBytes = 4194304 -> int
 override HexIDE.Addins.AddinLook.Equals(object? obj) -> bool

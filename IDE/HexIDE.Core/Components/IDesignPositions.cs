@@ -53,4 +53,10 @@ public interface IDesignPositions
     /// units were twips, and refuses to move it (#5759).
     /// </summary>
     (double X, double Y)? LineTwipsPerUnit(FormDefinition form, ComponentInstance line);
+
+    /// <summary>
+    /// The width and height in pixels at which the designer draws <paramref name="root"/>'s client area, or null to
+    /// draw it at the model size.
+    /// </summary>
+    (double Width, double Height)? ClientSize(ComponentInstance root) => null;
 }

@@ -85,9 +85,42 @@ public sealed class RecoveryRun
 
     /// <summary>
     /// Replaces the run's backup with <paramref name="projects"/>. With nothing unsaved, the record says so and the
-    /// earlier captures go.
+    /// earlier captures go. One that fails leaves the earlier backup, and nothing of its own: on a full disk, a new folder with
+    /// every try would take what little room comes free (#8591).
     /// </summary>
     public void Write(IReadOnlyList<UnsavedProject> projects, DateTime savedAt)
+    {
+        try
+        {
+            WriteCapture(projects, savedAt);
+        }
+        catch when (projects.Count > 0)
+        {
+            if (DeleteUnused("s" + captures.ToString(CultureInfo.InvariantCulture)))
+                captures--;
+            throw;
+        }
+    }
+
+    // Not where run.json names it, or can't say: then it's the backup.
+    private bool DeleteUnused(string capture)
+    {
+        try
+        {
+            if (Read(Folder)?.Capture == capture)
+                return false;
+            var folder = Path.Combine(Folder, capture);
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    private void WriteCapture(IReadOnlyList<UnsavedProject> projects, DateTime savedAt)
     {
         string? capture = null;
         var records = new List<ProjectRecord>();
@@ -119,12 +152,16 @@ public sealed class RecoveryRun
                     }
                     documents.Add(new(document.Name, document.Kind, document.Path,
                         document.Encoding.CodePage, document.Encoding.Utf8Bom, text, companion, document.DiskHash,
-                        document.ReadByteForByte, document.Marked, document.CompanionDiskBaseline));
+                        document.ReadByteForByte, document.Marked, document.CompanionDiskBaseline, document.ListedAs));
                 }
+
+                var carried = project.CarriedFiles?.Select((text, t) => new TextRecord(text.Path,
+                    WriteText(projectFolder + "/c" + (t + 1).ToString(CultureInfo.InvariantCulture),
+                        SafeName(text.Content.FileName, "document"), text.Content.Text), text.DiskHash)).ToList();
 
                 records.Add(new(project.Name, project.Path, project.ProjectFileHash,
                     project.Encoding.CodePage, project.Encoding.Utf8Bom, projectFile, documents, project.RenderedAt,
-                    project.Scratch, projectFileEdit, project.ListedBy));
+                    project.Scratch, projectFileEdit, project.ListedBy, carried, project.ProjectFileEditBase, project.Startup));
             }
         }
 
@@ -189,6 +226,8 @@ public sealed class RecoveryRun
             Add(project.ListedBy);
             AddFile(project.ProjectFile);
             AddFile(project.ProjectFileEdit);
+            Add(project.ProjectFileEditBase);
+            Add(project.Startup);
             hash.AppendData(BitConverter.GetBytes(project.Documents.Count));
             foreach (var document in project.Documents)
             {
@@ -199,11 +238,19 @@ public sealed class RecoveryRun
                 Add(document.DiskHash);
                 Add(document.CompanionDiskBaseline?.FileName);
                 Add(document.CompanionDiskBaseline?.Hash);
+                Add(document.ListedAs);
                 // Whether a restore may decode the companion (#6953): a capture differing only here is written again.
                 Add(document.ReadByteForByte switch { false => "read", true => "byte for byte", null => null });
                 // Whether a restore takes the code as downloaded (#7619): a capture differing only here is written again.
                 Add(document.Marked switch { true => "marked", false => "unmarked", null => null });
                 AddFile(document.Content);
+            }
+            hash.AppendData(BitConverter.GetBytes(project.CarriedFiles?.Count ?? 0));
+            foreach (var text in project.CarriedFiles ?? [])
+            {
+                Add(text.Path);
+                Add(text.DiskHash);
+                AddFile(text.Content);
             }
         }
         return Convert.ToHexString(hash.GetHashAndReset());
@@ -271,14 +318,20 @@ public sealed class RecoveryRun
     internal sealed record ProjectRecord(
         string Name, string? Path, string? ProjectFileHash, int CodePage, bool Utf8Bom, string? ProjectFile,
         IReadOnlyList<DocumentRecord> Documents, string RenderedAt = "", bool Scratch = false, string? ProjectFileEdit = null,
-        string? ListedBy = null);
+        string? ListedBy = null, IReadOnlyList<TextRecord>? CarriedFiles = null,
+        string? ProjectFileEditBase = null, string? Startup = null);
+
+    /// <summary>A carried file's unsaved text in <see cref="ProjectRecord"/> (#8296).</summary>
+    internal sealed record TextRecord(string Path, string File, string? DiskHash);
 
     /// <summary>
     /// A form or module in <see cref="ProjectRecord"/>; <see cref="File"/> is null when it had nothing unsaved.
     /// <see cref="Marked"/> is null in a record an older build wrote, which doesn't say (#7619).
     /// <see cref="CompanionDiskBaseline"/> is null when no companion baseline was recorded (#7668).
+    /// <see cref="ListedAs"/> is null when the project lists it by its own file, or the record doesn't say (#8688).
     /// </summary>
     internal sealed record DocumentRecord(
         string Name, string Kind, string? Path, int CodePage, bool Utf8Bom, string? File, string? Companion,
-        string? DiskHash = null, bool? ReadByteForByte = null, bool? Marked = null, CompanionBaseline? CompanionDiskBaseline = null);
+        string? DiskHash = null, bool? ReadByteForByte = null, bool? Marked = null, CompanionBaseline? CompanionDiskBaseline = null,
+        string? ListedAs = null);
 }

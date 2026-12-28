@@ -30,7 +30,8 @@ public partial class VB6BuiltIns
     }
 
     // #2515: measured en-GB, native and p-code. Keep the 256-digit anomaly explicit rather than
-    // inferring a storage-width rule from a single observation.
+    // inferring a storage-width rule from a single observation. #8680: what the regional settings decide, measured one setting at
+    // a time and under 258 languages.
     private static Vb6Value FormatFigure(IReadOnlyList<Vb6Value> a, string kind)
     {
         if (!Supplied(a, 0) || a.Count > 5)
@@ -40,32 +41,92 @@ public partial class VB6BuiltIns
         if (digits == -2 || (kind == "Currency" && digits == 256)) throw InvalidCall();
         if (digits < -2 || (digits > 99 && digits != 256))
             throw new NotImplementedException("Formatting with this number of decimal digits is not implemented yet");
-        bool leading = FigureFlag(a, 2, true);
-        bool parens = FigureFlag(a, 3, false);
-        bool grouping = FigureFlag(a, 4, true);
+        var nf = VbLocale.Current.NumberFormat;
+        var settings = VbLocale.CurrentFigures;
+        bool money = kind == "Currency";
+        bool leading = FigureFlag(a, 2) ?? settings?.LeadingZero ?? true;
+        bool? parens = FigureFlag(a, 3);
+        bool? grouping = FigureFlag(a, 4);
         if (a[0].IsNull || a[0].Type == Vb6Value.ValueType.EmptyVariant) return new Vb6Value("");
         if (NonFinite(a[0]) is { } spelled) return new Vb6Value(spelled);
         var value = FigureOf(a[0]);
-        var nf = VbLocale.Current.NumberFormat;
-        string mask = (grouping ? "#,##" : "") + (leading || kind == "Percent" ? "0" : "#");
-        int width = digits == -1 ? 2 : digits == 256 ? 0 : digits;
+        int group = GroupSize(money ? nf.CurrencyGroupSizes : nf.NumberGroupSizes, grouping);
+        string mask = (group > 0 ? "#,##" : "") + (leading ? "0" : "#");
+        // Off Windows ICU has three places for a number, where every one of Windows' settings has two.
+        int width = digits == -1 ? money ? nf.CurrencyDecimalDigits : settings?.Digits ?? 2 : digits == 256 ? 0 : digits;
         if (width > 0) mask += "." + new string('0', width);
         if (kind == "Percent") value = value with { Exponent = value.Exponent + 2 };
         bool negative = value.Negative && !new NumericMask(mask).Shown(value).IsZero;
-        string number = FormatPlainNumeric(value with { Negative = false }, mask);
+        string number = FormatPlainNumeric(value with { Negative = false }, mask, money
+            ? new Separation(nf.CurrencyDecimalSeparator, nf.CurrencyGroupSeparator, group)
+            : new Separation(nf.NumberDecimalSeparator, nf.NumberGroupSeparator, group));
         if (digits == 256) number += nf.NumberDecimalSeparator;
-        string result = (kind == "Currency" ? nf.CurrencySymbol : "") + number
-            + (kind == "Percent" ? "%" : "");
-        return new Vb6Value(negative ? parens ? "(" + result + ")" : nf.NegativeSign + result : result);
+        if (money) return new Vb6Value(WithSymbol(number, negative, parens));
+        string percent = kind == "Percent" ? "%" : "";
+        // Asked for parentheses or against them, a call has its way. A minus behind the number stands before the percent sign.
+        return new Vb6Value(!negative ? number + percent
+            : (parens == true ? 0 : parens == false && nf.NumberNegativePattern == 0 ? 1 : nf.NumberNegativePattern) switch
+            {
+                0 => "(" + number + percent + ")",
+                2 => "- " + number + percent,
+                3 => number + "-" + percent,
+                4 => number + " -" + percent,
+                _ => "-" + number + percent,
+            });
     }
 
-    private static bool FigureFlag(IReadOnlyList<Vb6Value> a, int index, bool defaultValue)
+    /// <summary>
+    /// The size of a number's groups, or 0 for none. VB6 groups by a setting with one size alone: India's three and then twos give
+    /// it no groups, unless the call asks for them, and then they're the first size (measured).
+    /// </summary>
+    private static int GroupSize(int[] setting, bool? asked) =>
+        asked == false || setting.Length == 0 || setting.Length > 1 && asked is null ? 0 : setting[0];
+
+    /// <summary>
+    /// An amount with the currency symbol where the regional settings have it, and its minus or parentheses. The forms' numbers are
+    /// Windows' own, which .NET shares. Asked for parentheses, or against them, the symbol keeps its place and its space. (All
+    /// sixteen measured, #8680.)
+    /// </summary>
+    private static string WithSymbol(string number, bool negative, bool? parens)
     {
-        if (!Supplied(a, index)) return defaultValue;
+        var nf = VbLocale.Current.NumberFormat;
+        var symbol = nf.CurrencySymbol;
+        if (!negative)
+            return nf.CurrencyPositivePattern switch
+            {
+                0 => symbol + number, 1 => number + symbol, 2 => symbol + " " + number, _ => number + " " + symbol,
+            };
+        int form = nf.CurrencyNegativePattern;
+        if (parens == true)
+            form = form switch { <= 3 => 0, <= 7 => 4, 9 or 11 or 12 or 14 or 16 => 14, _ => 15 };
+        else if (parens == false)
+            form = form switch { 0 => nf.NumberNegativePattern >= 3 ? 3 : 1, 4 => 5, 14 => 9, 15 => 8, _ => form };
+        return form switch
+        {
+            0 => $"({symbol}{number})", 1 => $"-{symbol}{number}", 2 => $"{symbol}-{number}", 3 => $"{symbol}{number}-",
+            4 => $"({number}{symbol})", 5 => $"-{number}{symbol}", 6 => $"{number}-{symbol}", 7 => $"{number}{symbol}-",
+            8 => $"-{number} {symbol}", 9 => $"-{symbol} {number}", 10 => $"{number} {symbol}-", 11 => $"{symbol} {number}-",
+            12 => $"{symbol} -{number}", 13 => $"{number}- {symbol}", 14 => $"({symbol} {number})", 15 => $"({number} {symbol})",
+            _ => $"{symbol}- {number}",
+        };
+    }
+
+    // "Currency" has the settings' decimals and symbol, but a number's separators, and always groups of three (measured, #8680).
+    private static string FormatNamedCurrency(Figure value)
+    {
+        int places = VbLocale.Current.NumberFormat.CurrencyDecimalDigits;
+        string mask = "#,##0" + (places > 0 ? "." + new string('0', places) : "");
+        return WithSymbol(FormatPlainNumeric(value with { Negative = false }, mask),
+            value.Negative && !new NumericMask(mask).Shown(value).IsZero, parens: null);
+    }
+
+    private static bool? FigureFlag(IReadOnlyList<Vb6Value> a, int index)
+    {
+        if (!Supplied(a, index)) return null;
         int flag = Convert.ToInt32(NumericArgument(a[index], Vb6Value.ValueType.Integer).Value);
         return flag switch
         {
-            -2 => defaultValue, -1 => true, 0 => false, 5 => throw InvalidCall(),
+            -2 => null, -1 => true, 0 => false, 5 => throw InvalidCall(),
             _ => throw new NotImplementedException("Formatting with this tri-state value is not implemented yet"),
         };
     }
@@ -129,14 +190,16 @@ public partial class VB6BuiltIns
             case "standard":       return new Vb6Value(FormatPlainNumeric(FigureOf(v), "#,##0.00"));
             case "percent":        return new Vb6Value(FormatPlainNumeric(FigureOf(v), "0.00%"));
             case "scientific":     return new Vb6Value(FormatScientific(FigureOf(v), "0.00E+00", exponentAt: 4));
-            case "currency":       return new Vb6Value(FormatPlainNumeric(FigureOf(v), "#,##0.00", cc.NumberFormat.CurrencySymbol));
+            case "currency":       return new Vb6Value(FormatNamedCurrency(FigureOf(v)));
             // Named date/time formats resolve through the current culture's patterns (locale-dependent).
             case "general date":   return new Vb6Value(VbDisplay.ToText(new Vb6Value(DateOf(v))));
             case "long date":      return new Vb6Value(DateOf(v).Instant.ToString("D", cc));
-            case "medium date":    return new Vb6Value(DateOf(v).Instant.ToString("dd-MMM-yy", cc));
+            case "medium date":    return new Vb6Value(FormatDate(DateOf(v).Instant, MediumDateMask(cc), 1, 1, ownNames: true));
             case "short date":     return new Vb6Value(DateOf(v).Instant.ToString("d", cc));
             case "long time":      return new Vb6Value(DateOf(v).Instant.ToString("T", cc));
-            case "medium time":    return new Vb6Value(DateOf(v).Instant.ToString("hh:mm tt", cc));
+            // The setting's AM or PM comes first where its own time has it first, as in Korean.
+            case "medium time":    return new Vb6Value(DateOf(v).Instant.ToString(
+                cc.DateTimeFormat.LongTimePattern.StartsWith('t') ? "tt hh:mm" : "hh:mm tt", cc));
             case "short time":     return new Vb6Value(DateOf(v).Instant.ToString("HH:mm", cc));
             // Boolean named formats (nonzero / True -> the first word).
             case "yes/no":         return new Vb6Value(ToBoolNum(v) ? "Yes" : "No");
@@ -241,13 +304,49 @@ public partial class VB6BuiltIns
 
     // ---- date/time ----
 
-    // Custom date mask. Tokens (case-insensitive): d/dd/ddd/dddd, m/mm/mmm/mmmm, y/yy/yyyy, h/hh, n/nn, s/ss,
+    /// <summary>
+    /// "Medium Date" as a mask. VB6 has a list by language, and it follows nothing in the settings: measured in all 258 that
+    /// Windows has, 239 are the first form (#8685). Thai's Buddhist year is left out, as every date here is Gregorian (#779).
+    /// </summary>
+    private static string MediumDateMask(CultureInfo culture) => culture.Name switch
+    {
+        "pt-BR" => @"dd\/mmm\/yy",
+        "zh-CN" => "yy-mm-dd",
+        _ => culture.TwoLetterISOLanguageName switch
+        {
+            "de" => "dd. mmm. yy",
+            "cs" => "dd.mmm yyyy",
+            "nb" or "nn" or "no" => "dd.mm.yyyy",
+            "sv" => @"dd\/mm yyyy",
+            "ja" => "yy-mm-dd",
+            "ko" => "yy년 m월 d일",
+            _ => "dd-mmm-yy",
+        },
+    };
+
+    /// <summary>
+    /// A short month as VB6 writes it: Windows' own without the dot that ends it, "mar" for es-ES's "mar.". Thai keeps its dots.
+    /// (Measured in 258 languages, #8685.)
+    /// </summary>
+    private static string ShortMonth(DateTimeFormatInfo dates, int month)
+    {
+        var name = dates.GetAbbreviatedMonthName(month);
+        return name.EndsWith('.') && VbLocale.Current.TwoLetterISOLanguageName != "th" ? name[..^1] : name;
+    }
+
+    // Custom date mask. Tokens (case-insensitive): d to dddddd, m/mm/mmm/mmmm, y/yy/yyyy, h/hh, n/nn, s/ss,
     // w/ww, q, c, ttttt, plus AMPM · AM/PM · am/pm · A/P · a/p. Pinned against vb6.exe: 'h' is 24-hour unless an AM/PM
     // token is present; 'm'/'mm' right after an 'h'/'hh' token means MINUTE (else month); 'n' is always minute;
-    // 'w' uses the vbSunday base; 'y' alone is the day of the year.
-    private static string FormatDate(DateTime dt, string mask, int fdow, int firstWeek)
+    // 'w' uses the vbSunday base; 'y' alone is the day of the year. '/' and ':' are the setting's own separators, ddddd its
+    // short date and dddddd its long one (#8678, #8682).
+    private static string FormatDate(DateTime dt, string mask, int fdow, int firstWeek, bool ownNames = false)
     {
         var dfi = VbLocale.Current.DateTimeFormat;
+        // A mask's names are English in Japanese, Korean and Chinese, where "Long Date" and MonthName have their own. Polish and
+        // Russian decline a month's name after its day, "5 marca", and no other language does (measured in 258).
+        string language = VbLocale.Current.TwoLetterISOLanguageName;
+        var names = !ownNames && language is "ja" or "ko" or "zh" ? DateTimeFormatInfo.InvariantInfo : dfi;
+        bool declines = language is "pl" or "ru", afterDay = false;
         bool ampm = ContainsAmPm(mask);
         var sb = new StringBuilder();
         bool afterHour = false;   // set by h/hh, survives literals — drives the m-is-minute rule
@@ -269,13 +368,20 @@ public partial class VB6BuiltIns
             switch (lc)
             {
                 case 'd':
-                    sb.Append(run >= 4 ? dfi.GetDayName(dt.DayOfWeek)
-                        : run == 3 ? dfi.GetAbbreviatedDayName(dt.DayOfWeek)
-                        : dt.Day.ToString(run == 2 ? "00" : "0"));
-                    afterHour = false; break;
+                    // Six at most: a seventh starts again, so "ddddddd" is the long date and the day (measured).
+                    run = Math.Min(run, 6);
+                    sb.Append(run switch
+                    {
+                        6 => dt.ToString("D", VbLocale.Current),
+                        5 => dt.ToString("d", VbLocale.Current),
+                        4 => names.GetDayName(dt.DayOfWeek),
+                        3 => names.GetAbbreviatedDayName(dt.DayOfWeek),
+                        _ => dt.Day.ToString(run == 2 ? "00" : "0"),
+                    });
+                    afterHour = false; afterDay = run <= 2; i += run; continue;
                 case 'm':
-                    if (run >= 4) sb.Append(dfi.GetMonthName(dt.Month));
-                    else if (run == 3) sb.Append(dfi.GetAbbreviatedMonthName(dt.Month));
+                    if (run >= 4) sb.Append(declines && afterDay ? names.MonthGenitiveNames[dt.Month - 1] : names.GetMonthName(dt.Month));
+                    else if (run == 3) sb.Append(ShortMonth(names, dt.Month));
                     else sb.Append((afterHour ? dt.Minute : dt.Month).ToString(run == 2 ? "00" : "0"));
                     afterHour = false; break;
                 case 'y':
@@ -302,9 +408,12 @@ public partial class VB6BuiltIns
                 case 'c':
                     sb.Append(VbDisplay.ToText(new Vb6Value(VbDate.FromDateTime(dt))));   // as General Date and CStr (measured)
                     afterHour = false; break;
+                case '/': sb.Append(dfi.DateSeparator); i++; continue;
+                case ':': sb.Append(dfi.TimeSeparator); i++; continue;
                 default:
-                    sb.Append(c); i++; continue;   // literal char (separators etc.) — preserves afterHour
+                    sb.Append(c); i++; continue;   // literal char — preserves afterHour, as the separators do
             }
+            afterDay = false;
             i += run;
         }
         return sb.ToString();
@@ -576,9 +685,8 @@ public partial class VB6BuiltIns
         /// <summary>The power of ten it changes the number by.</summary>
         public int Scale { get; }
 
-        public NumericMask(string section, string prefix = "")
+        public NumericMask(string section)
         {
-            foreach (char c in prefix) parts.Add((Text, c));
             bool point = false;
             int commas = 0, percents = 0;   // commas since the last integer placeholder
             for (int i = 0; i < section.Length; i++)
@@ -618,10 +726,12 @@ public partial class VB6BuiltIns
         /// <summary>
         /// The text for a number <see cref="Shown"/> gave. Before an exponent, <paramref name="written"/> is how many digits
         /// the number has to show: a '#' in front of the point is then a '0', and one after it shows a zero among those.
+        /// <paramref name="separation"/> is a figure's own, else a number's separators and groups of three.
         /// </summary>
-        public string Render(Figure shown, int? written = null)
+        public string Render(Figure shown, int? written = null, Separation? separation = null)
         {
             var nf = VbLocale.Current.NumberFormat;
+            var (decimalPoint, groupSeparator, size) = separation ?? new Separation(nf.NumberDecimalSeparator, nf.NumberGroupSeparator, 3);
             // Past the digits the number has, a mask gets zeros, on either side of the point (measured, #2118).
             int total = Math.Max(shown.IsZero ? 0 : shown.Exponent + 1, written is null ? padded : Integers), left = Integers, place = 0;
             int places = Places;
@@ -637,7 +747,7 @@ public partial class VB6BuiltIns
                 for (; total > down; total--)
                 {
                     sb.Append(shown.At(total - 1));
-                    if (grouped && total > 1 && (total - 1) % 3 == 0) sb.Append(nf.NumberGroupSeparator);
+                    if (grouped && total > 1 && (total - 1) % size == 0) sb.Append(groupSeparator);
                 }
             }
 
@@ -649,7 +759,7 @@ public partial class VB6BuiltIns
                 else if (kind == '.')
                 {
                     Whole(0);
-                    sb.Append(nf.NumberDecimalSeparator);   // even with no digit after it: 5 under "0.##" is "5." (measured)
+                    sb.Append(decimalPoint);   // even with no digit after it: 5 under "0.##" is "5." (measured)
                     point = true;
                 }
                 else if (!point) Whole(--left);
@@ -659,11 +769,12 @@ public partial class VB6BuiltIns
         }
     }
 
-    // The prefix is text, whatever is in it: a locale's currency symbol can hold a mask's own characters, as "kr." does.
-    private static string FormatPlainNumeric(Figure value, string section, string prefix = "")
+    private readonly record struct Separation(string Decimal, string Group, int Size);
+
+    private static string FormatPlainNumeric(Figure value, string section, Separation? separation = null)
     {
-        var mask = new NumericMask(section, prefix);
-        return mask.Render(mask.Shown(value));
+        var mask = new NumericMask(section);
+        return mask.Render(mask.Shown(value), separation: separation);
     }
 
     /// <summary>

@@ -267,6 +267,17 @@ internal sealed record CompletionSnippet(string Text, IReadOnlyList<CompletionSn
         area.StackedInputHandlers.OfType<Navigation>().Select(handler => handler.ChoiceWindow)
             .OfType<CompletionWindow>().Where(window => window.IsOpen);
 
+    /// <summary>
+    /// Goes back to the field before in the snippet that's being filled in, as Shift+Tab does there. False where there's none. Outdent
+    /// has that key too, and its command takes it before the snippet sees it.
+    /// </summary>
+    internal static bool GoBackAField(TextArea area)
+    {
+        if (area.StackedInputHandlers.OfType<Navigation>().FirstOrDefault() is not { } fields) return false;
+        fields.OnPreviewKeyDown(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab, KeyModifiers = KeyModifiers.Shift });
+        return true;
+    }
+
     internal static void Deactivate(TextArea area)
     {
         foreach (var handler in area.StackedInputHandlers.OfType<Navigation>().ToArray())

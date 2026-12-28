@@ -26,6 +26,24 @@ public sealed class HeadlessRunTests : IDisposable
         File.ReadAllText(Path.Combine(directory, "result.txt")).Should().Be($"[{expected}]");
     }
 
+    // The IDE names such a line as it opens the project, and goes on (#8508).
+    [Theory]
+    [InlineData("Hello")]
+    [InlineData("=======")]
+    [InlineData("Type=Wrong")]
+    public async Task A_line_of_the_project_file_that_cant_be_read_stops_nothing(string line)
+    {
+        WriteProject("""
+            Open "result.txt" For Output As #1
+            Print #1, "ran";
+            Close #1
+            """);
+        File.AppendAllText(Directory.GetFiles(directory, "*.vbp").Single(), $"\r\n{line}\r\n");
+
+        await CheckExit(0, "");
+        File.ReadAllText(Path.Combine(directory, "result.txt")).Should().Be("ran");
+    }
+
     [Fact]
     public async Task End_exits_successfully_before_the_next_statement()
     {
@@ -41,6 +59,27 @@ public sealed class HeadlessRunTests : IDisposable
         WriteProject("Load Form1", formCode: "");
 
         await CheckExit(0, "");
+    }
+
+    // #8003 and docs/vb6-fidelity-oracle/two-controls-of-one-name.md.
+    [Theory]
+    [InlineData("VB.CommandButton")]
+    [InlineData("VB.Data")]
+    public async Task A_repeated_control_name_warns_and_the_program_runs_without_either_control(string firstType)
+    {
+        WriteProject("""
+            Load Form1
+            Open "count.txt" For Output As #1
+            Print #1, CStr(Form1.Controls.Count);
+            Close #1
+            Unload Form1
+            """, formCode: "", controls: "   Begin VB.CommandButton Keep\r\n   End\r\n"
+                + $"   Begin {firstType} Data1\r\n   End\r\n"
+                + "   Begin VB.TextBox DATA1\r\n   End\r\n");
+
+        await CheckExit(0, "load warning: Line 8: more than one control is named DATA1, and they have no Index."
+            + " As in VB6, a running program has none of them. Rename them to use them.");
+        File.ReadAllText(Path.Combine(directory, "count.txt")).Should().Be("1");
     }
 
     // VB6's figures (#8123): docs/vb6-fidelity-oracle/an-images-size-when-its-picture-is-set.md. The 40 x 30 picture's own size is by the same
@@ -293,6 +332,34 @@ public sealed class HeadlessRunTests : IDisposable
             File.WriteAllText(Path.Combine(directory, "Source", "Form1.frm"),
                 "VERSION 5.00\r\nBegin VB.Form Form1\r\n   Caption = \"Test\"\r\n" + controls + "End\r\nAttribute VB_Name = \"Form1\"\r\n" +
                 formCode.ReplaceLineEndings("\r\n") + "\r\n");
+    }
+
+    // Two processes, with one log open at the same time (#8762). VB6's would write over each other's lines.
+    [Fact]
+    public async Task Two_programs_that_append_to_one_log_keep_every_line()
+    {
+        WriteProject("""
+            Dim i As Integer, other As String
+            other = IIf(Command$ = "A", "B", "A")
+            Open "log.txt" For Append As #1
+            Open Command$ & ".txt" For Output As #2
+            Close #2
+            Do While Dir$(other & ".txt") = ""
+            Loop
+            For i = 1 To 3000
+                Print #1, Command$; i;
+                Print #1, String$(i Mod 90, Command$)
+                If i Mod 500 = 0 Then Close #1: Open "log.txt" For Append As #1
+            Next
+            Close #1
+            """);
+
+        await Task.WhenAll(CheckExit(0, "", "A"), CheckExit(0, "", "B"));
+
+        var lines = File.ReadAllLines(Path.Combine(directory, "log.txt"));
+        lines.Should().HaveCount(6000);
+        foreach (var program in "AB")
+            lines.Where(line => line[0] == program).Should().Equal(Enumerable.Range(1, 3000).Select(i => $"{program} {i} {new string(program, i % 90)}"));
     }
 
     // A program that an error stopped: what it was, then where, each on its own line.

@@ -311,3 +311,28 @@ it was. (discriminating: Properties; rules out giving it back to whatever had it
 
 **Not measured:** the form's close box, the toolbar's End button, the reset prompt, a designer with no code window open, and the Watch, Object
 Browser and Call Stack windows.
+
+## Where the keyboard is after a form is opened from the Project window (2026-12-24, #8390, IDE, SP6)
+
+**The question.** A form is opened from the Project window, or brought back from there. Does the form have the keyboard, or does the Project
+window keep it?
+
+**The probe.** SP6's IDE (6.00.9782) on the oracle VM (Windows 10), one fresh vb6.exe per case, driven with real keys and clicks and read
+from screenshots. The project had one form, with its code window open behind. Ctrl+E tells the two apart: it opens the Menu Editor when a
+form has the keyboard.
+
+| Step | Ctrl+E |
+|---|---|
+| Select the form in the Project window and press Enter. Its designer wasn't open. | opens the Menu Editor |
+| Click the form's row once, with its designer open and in front | nothing |
+| Then double-click the row | opens the Menu Editor |
+
+A double-click with the designer not open yet showed it with an active title bar. Ctrl+E wasn't tried straight after that one.
+
+**What the rows say:** opening a form gives it the keyboard, and so does bringing back one that's open. One click in the tree takes the keyboard
+to the tree, and the Menu Editor isn't available from there, though the form is in front.
+
+**Seen on the way:** Ctrl+Z after a form's edge was dragged didn't undo it. The keyboard went to the Properties window, with the value of
+(Name) selected.
+
+**Not measured:** the View Object button, Shift+F7, a UserControl, and a form with a control selected.

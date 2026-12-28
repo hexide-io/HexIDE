@@ -3,7 +3,11 @@
   "direction": "rtl",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "السطر {0}: تم تجاوز الحد الأقصى لمستوى تداخل عناصر التحكم مع {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "السطر {0}: أكثر من عنصر تحكم يحمل الاسم {1} ولا توجد لها خاصية Index. كما في VB6، لا يظهر أيّ منها في البرنامج قيد التشغيل. غيّر أسماءها لاستخدامها.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "السطر {0}: أكثر من عنصر تحكم يحمل الاسم {1} ولا توجد لها خاصية Index.",
     "Str.ProjectLoad.PropertyNotSet": "السطر {0}: تعذر تعيين الخاصية {1} في {2}.",
+    "Str.ProjectLoad.LineNotRead": "تعذّرت قراءة هذا السطر في ملف المشروع: {0}",
+    "Str.ProjectLoad.StillBuilds": "لا يزال بإمكان VB6 إنشاء المشروع.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
     "Str.ProjectType.ActiveXDLL": "ActiveX DLL",

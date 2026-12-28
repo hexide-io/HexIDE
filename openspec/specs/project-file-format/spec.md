@@ -137,6 +137,68 @@ including when the developer picked its current file (#4505).
 - **WHEN** the developer picks the current project file and agrees to replace it
 - **THEN** Save As writes it without a second outside-change question
 
+### Requirement: A project file that holds no project SHALL NOT be opened
+HexIDE SHALL refuse a project file in which no line can be read as one of a project's, such as an empty one, and one that holds a mark
+git leaves of an unfinished merge (`<<<<<<<`, `|||||||` or `>>>>>>>`), and SHALL say which it is (#8508). It SHALL leave the file
+as it is. Opened, the first would show as an empty project and the second as a mixture of both sides, and the next save would hide
+the damage. VB6 refuses the first too. At each mark it asks whether to go on, drops the line under the mark, and its next save writes
+one side without the marks (measured, SP6).
+
+A line that can't be read in a file that holds a project SHALL be named as the project opens, and SHALL be kept by a save. It
+SHALL NOT stop anything: not a run without a window, and not a save from the project file's own tab. An unknown `Type=` SHALL be
+named the same way, and the project opens as a Standard EXE.
+
+#### Scenario: An empty project file
+- **WHEN** the developer opens a `.vbp` of 0 bytes
+- **THEN** a message says that it's empty or damaged, no project opens, and the file isn't changed
+
+#### Scenario: An unfinished merge
+- **WHEN** the developer opens a `.vbp` in which git has marked two versions of a line
+- **THEN** a message gives the line of the first mark and says what to do, and no project opens
+
+#### Scenario: A line that can't be read
+- **GIVEN** a `.vbp` with a line `Hello` in it that is otherwise whole
+- **WHEN** the developer opens it, changes its title in the project file's own tab, and saves
+- **THEN** the message names the line, the save goes through, and `Hello` is still in the file
+
+#### Scenario: One project of a group
+- **WHEN** a group is opened that lists such a project
+- **THEN** the group's other projects open, and a save of the group goes on naming the one that didn't
+
+#### Scenario: A reload
+- **GIVEN** an open project whose file has become such a one
+- **WHEN** a save finds the change and the developer chooses Reload
+- **THEN** the message comes, and the open project stays open with its unsaved changes
+
+#### Scenario: Unsaved work after a crash
+- **GIVEN** a backup of a project whose file can no longer be opened
+- **WHEN** the developer restores it
+- **THEN** nothing is restored, and the backup stays on offer until the file has been mended
+
+#### Scenario: A file without a Type line
+- **WHEN** a `.vbp` without `Type=` is opened that is otherwise whole
+- **THEN** it opens as a Standard EXE without a message, as in VB6
+
+### Requirement: A project save SHALL NOT bring back a deleted member that the project file no longer names
+A project save that leaves the project file as it is on disk SHALL NOT write a member with nothing unsaved whose file is gone and
+which that file no longer names, as after a switch to a git branch that deleted it (#8586). It SHALL write one whose file is gone and
+which the project file, as the save leaves it, still names: HexIDE may hold the last copy. A project file that can't be read counts as
+naming it. A member with an unsaved edit SHALL be written.
+
+#### Scenario: A branch without the module
+- **GIVEN** an open project with nothing unsaved
+- **WHEN** git switches to a branch that has neither `Module2.bas` nor its line in the `.vbp`, and the developer saves the project
+- **THEN** no `Module2.bas` is written, and the `.vbp` stays as the branch has it
+
+#### Scenario: Only the file was deleted
+- **WHEN** `Module2.bas` is deleted, the `.vbp` still names it, and the developer saves the project
+- **THEN** `Module2.bas` is written again
+
+#### Scenario: Keep My Changes
+- **GIVEN** a project with a change of its own, and a branch that has removed `Module2.bas` and its line
+- **WHEN** a save asks about the `.vbp`, and the developer chooses Keep My Changes
+- **THEN** the `.vbp` names `Module2.bas` again, and the file is written with it
+
 ### Requirement: File pickers SHALL use the owning type's file names and format's extensions
 Save As SHALL offer the project's type's `FileNames`, matching its contributor and format when one contributor registers
 several types. The first pattern SHALL supply the default extension and suggested name; a whole-name entry SHALL itself

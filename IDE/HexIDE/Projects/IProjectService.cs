@@ -20,6 +20,9 @@ public interface IProjectService
     Task UnloadProject(ProjectDefinition project);
     /// <summary>Removes a form or module from its project, offering to save unsaved changes first.</summary>
     Task RemoveDocument(DocumentIdentity document);
+
+    /// <summary>Takes a form or module out of its project without asking about its changes, which the caller has looked at.</summary>
+    void TakeOut(DocumentIdentity document);
     Task OpenProject();
     Task OpenProject(string path);
     Task SaveProject(ProjectDefinition project, bool saveAs);
@@ -127,6 +130,18 @@ public interface IProjectService
     Task<bool> ReloadModuleFromDisk(ModuleDefinition module);
 
     /// <summary>
+    /// Gives those of <paramref name="readAgain"/> the names in their files that couldn't have them when they were read and can
+    /// now, since another module has given its name up (#8587). Returns the ones whose name still isn't free. They keep their own.
+    /// </summary>
+    Task<IReadOnlyCollection<ModuleDefinition>> TakeNamesSetFree(IReadOnlyCollection<ModuleDefinition> readAgain);
+
+    /// <summary>
+    /// <see cref="TakeNamesSetFree"/>, and then says which of <paramref name="readAgain"/> keep another name than their files
+    /// have. For whoever has read files again, once nothing that could set a name free is still to come.
+    /// </summary>
+    Task SettleNames(IReadOnlyCollection<ModuleDefinition> readAgain);
+
+    /// <summary>
     /// True when saving <paramref name="form"/> would change what is on disk — i.e. the in-memory model
     /// holds edits that have not been written. The form is rendered through the very serializer its save
     /// path uses and compared against the baseline recorded at load/save/reload, so the answer cannot
@@ -145,6 +160,12 @@ public interface IProjectService
     /// The file watcher then neither asks about it nor reloads it (#8538).
     /// </summary>
     bool IsToBeReloaded(object member);
+
+    /// <summary>
+    /// The version of its file, and of its companion, that a form or module was last read from or written as: the hash of what each
+    /// held, null for one that wasn't there. Each project's copy of a shared file has its own (#2756). Null for a member that has none.
+    /// </summary>
+    (string? File, string? Companion)? VersionReadFrom(object member);
 
     /// <summary>The project-file counterpart, using the save prompt's dirty check.</summary>
     bool HasUnsavedChanges(ProjectDefinition project);
@@ -208,6 +229,21 @@ public interface IProjectService
     /// this session has seen for itself stands.
     /// </summary>
     void RecoveredListing(string projectFile, string groupFile);
+
+    /// <summary>
+    /// Reads the file that <paramref name="document"/> had been saved as when its backup was taken, for <paramref name="member"/>,
+    /// which the project lists by the file it had before (#8688). Null when it isn't one. Nothing changes until it's put in place.
+    /// </summary>
+    Task<HexIDE.Recovery.ReadMember?> ReadMovedFile(DocumentIdentity member, HexIDE.Recovery.UnsavedDocument document);
+
+    /// <summary>
+    /// Reads the file of <paramref name="document"/>, which <paramref name="project"/> doesn't list. Null when it isn't one.
+    /// Nothing changes until it's put in place.
+    /// </summary>
+    Task<HexIDE.Recovery.ReadMember?> ReadUnlistedFile(ProjectDefinition project, HexIDE.Recovery.UnsavedDocument document);
+
+    /// <summary>Whether <paramref name="document"/>'s backed-up content can be read as what it is, or it has none.</summary>
+    bool CanReadRecovered(ProjectDefinition project, HexIDE.Recovery.UnsavedDocument document);
 
     /// <summary>
     /// Adds a recovered form or module that <paramref name="project"/> doesn't have, with no file, and returns it. Null

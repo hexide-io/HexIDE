@@ -35,6 +35,7 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
         AttachedEvents.AttachMouse<VBMSFlexGrid>(AttachedEvents.DblClick.InPlaceOfMouseDown, mouseMove: false);
         PointerPressedEvent.AddClassHandler<VBMSFlexGrid>((grid, _) => grid.FinishPress());
         AttachedEvents.AttachClick<VBMSFlexGrid>();
+        ControlKeyEvents.Attach<VBMSFlexGrid>();
     }
 
     private void SelectAtPress(PointerPressedEventArgs e)

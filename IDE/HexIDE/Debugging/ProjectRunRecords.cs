@@ -9,8 +9,8 @@ namespace HexIDE.Debugging;
 
 /// <summary>
 /// What HexIDE remembers about running a project, for this user (#5922): what F5 runs (<see cref="RunWith"/>) and the
-/// program Run with VB6 last made (<see cref="LastRunExe"/>). Kept by the project file's full path, so the same project
-/// saved somewhere else starts again.
+/// program Run with VB6 last made (<see cref="LastRunExe"/>). It also remembers that a save has said it changes line ends
+/// (#8336). Kept by the project file's full path, so the same project saved somewhere else starts again.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -137,6 +137,11 @@ public sealed class ProjectRunRecords
                 .Concat(made).TakeLast(MadeFilesKept)]);
     }
 
+    /// <summary>Whether the developer has been told that a save gives this project's files CRLF line ends (#8336).</summary>
+    internal bool SaidLineEnds(string projectFile) => Read(projectFile)?.SaidLineEnds == true;
+
+    internal void RecordSaidLineEnds(string projectFile) => Change(projectFile, record => record.SaidLineEnds = true);
+
     private const int MadeFilesKept = 16;
 
     private static string? HashOf(string file)
@@ -250,6 +255,9 @@ public sealed class ProjectRunRecords
 
         [JsonPropertyName("lastMade")]
         public IReadOnlyList<MadeFile>? LastMade { get; set; }
+
+        [JsonPropertyName("saidLineEnds")]
+        public bool? SaidLineEnds { get; set; }
 
         /// <summary>What a later build added, written back as it was read.</summary>
         [JsonExtensionData]

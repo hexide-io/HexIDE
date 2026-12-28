@@ -12,12 +12,14 @@ public sealed class SaveRewriteReport
     internal void Record(string whole, IReadOnlyList<TextChange> changes, IReadOnlyRegionWriter writer)
     {
         foreach (var change in changes)
-        {
-            if (writer.DescribeSaveRewrite(whole, change) is not { } sentence)
-                continue;
-            var note = " " + sentence;
-            if (!notes.Contains(note))
-                notes.Add(note);
-        }
+            if (writer.DescribeSaveRewrite(whole, change) is { } sentence)
+                Add(sentence);
+    }
+
+    internal void Add(string sentence)
+    {
+        var note = " " + sentence;
+        if (!notes.Contains(note))
+            notes.Add(note);
     }
 }

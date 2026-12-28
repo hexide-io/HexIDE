@@ -62,7 +62,7 @@ public class NegativeSizeSaveTests : IDisposable
             Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(),
             sidecar,
-            new FileBaselineStore(),
+            known,
             localization,
             refresher ?? new HeaderRefresher(new EventBus(), dock, new BreakpointService(), new BookmarkService()),
             InBoxRegistry.Create());
@@ -86,10 +86,13 @@ public class NegativeSizeSaveTests : IDisposable
         var form = new FormDeserializer().Deserialize(project, source, NullSink.Instance)!;
         form.AbsolutePath = Path.Join(dir, "Form1.frm");
         File.WriteAllText(form.AbsolutePath, source);
+        known.Record(form.AbsolutePath, File.ReadAllBytes(form.AbsolutePath));   // as opening the project does
         project.AddForm(form);
         loaded.Add(project);
         return (project, form, source);
     }
+
+    private readonly FileBaselineStore known = new();
 
     [Fact]
     public async Task Opening_a_saved_project_shows_the_diagnostic_and_keeps_the_original()

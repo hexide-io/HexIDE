@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             xmlns:vb="clr-namespace:HexIDE"
              xmlns:edit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
              x:Class="HexIDE.Forms.Views.ArchiveDocumentView"
              x:DataType="vm:ArchiveDocumentViewModel">
@@ -12,6 +13,14 @@
         <edit:TextEditor Name="Editor" Document="{CompiledBinding Document}" IsReadOnly="{CompiledBinding IsReadOnlyDocument}"
                          FontFamily="Consolas,Courier New,Monospace" FontSize="13"
                          ShowLineNumbers="True" HorizontalScrollBarVisibility="Auto"
-                         VerticalScrollBarVisibility="Auto" />
+                         VerticalScrollBarVisibility="Auto">
+            <edit:TextEditor.ContextFlyout>
+                <MenuFlyout>
+                    <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Cut}" Command="{x:Static vb:ApplicationCommands.CutCommand}" />
+                    <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Copy}" Command="{x:Static vb:ApplicationCommands.CopyCommand}" />
+                    <MenuItem Header="{DynamicResource Str.CodeEditor.Context.Paste}" Command="{x:Static vb:ApplicationCommands.PasteCommand}" />
+                </MenuFlyout>
+            </edit:TextEditor.ContextFlyout>
+        </edit:TextEditor>
     </DockPanel>
 </UserControl>

@@ -320,7 +320,8 @@ public sealed class QuotedFormTextSaveTests : IDisposable
     [InlineData(false)]
     public async Task A_contributed_project_uses_the_check_only_with_the_vb6_writer(bool builtInWriter)
     {
-        var (service, manager, _) = CreateService(windows, localization, events);
+        var known = new FileBaselineStore();
+        var (service, manager, _) = CreateService(windows, localization, events, known: known);
         var vb6 = new Vb6ProjectFileFormat();
         var ownWriter = Substitute.For<IFormFileFormat>();
         ownWriter.RenderForm(Arg.Any<FormDefinition>(), "Form1.frm").Returns(call =>
@@ -344,6 +345,7 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         var path = Path.Join(directory, "Form1.frm");
         var form = vb6.ReadForm(project, File.ReadAllText(path), null, Substitute.For<IDeserializeErrorSink>())!;
         form.AbsolutePath = path;
+        known.Record(path, File.ReadAllBytes(path));   // as opening the project does
         project.AddForm(form);
         EditCaption(form, InvalidCaption);
         var files = SnapshotProject();

@@ -53,7 +53,7 @@ internal sealed class LayoutSaveRedirect : IDisposable
             owner.Write(() => inner.SaveNamedLayouts(layouts));
         public void TrackWindowState(Window mainWindow) => inner.TrackWindowState(mainWindow);
         public void SaveWindowState(Window mainWindow) => inner.SaveWindowState(mainWindow);
-        public void RestoreWindowState(Window mainWindow) => inner.RestoreWindowState(mainWindow);
+        public Task RestoreWindowState(Window mainWindow) => inner.RestoreWindowState(mainWindow);
         public void SaveLayoutManifest(LayoutManifest manifest) => owner.Write(() => inner.SaveLayoutManifest(manifest));
         public void SaveLayoutManifestJson(string json) => owner.Write(() => inner.SaveLayoutManifestJson(json));
         public LayoutManifest? LoadLayoutManifest() => inner.LoadLayoutManifest();

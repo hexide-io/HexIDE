@@ -34,6 +34,9 @@ public sealed record WatchedFileTarget(
 {
     public bool IsOpen => CodeEditor is not null || Designer is not null;
 
+    /// <summary>The project whose copy this is, where several loaded projects have the file (#2756); null for a file of one.</summary>
+    public string? SharingProject { get; init; }
+
     /// <summary>
     /// <paramref name="form"/> or <paramref name="module"/> with whichever code window and designer
     /// <paramref name="openDocuments"/> holds for it.
@@ -62,9 +65,9 @@ public sealed record WatchedFileTarget(
 /// a module is compared against the on-disk baseline, and a form — whose serialized layout+code cannot be
 /// hashed against a buffer — is compared render-to-render via <see cref="IProjectService"/>.
 /// All view access happens on the UI thread (the watcher dispatches there before calling this).
+/// An edit that can be half done shows in none of these: the watcher waits for it before it asks (#8579).
 /// </summary>
-/// <param name="editUnderWay">Whether an edit can be half done anywhere in the IDE, so no comparison would show it.</param>
-public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectService projectService, Func<bool>? editUnderWay = null)
+public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectService projectService)
 {
 
     public ReloadDecision Classify(WatchedFileTarget t)
@@ -105,24 +108,28 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
                 ? ReloadDecision.Conflict
                 : ReloadDecision.CleanReload;
 
-        var baseline = baselineStore.TryGet(t.SourcePath);
-        if (baseline is null)
-            // Forgotten while the file was gone, as on a git branch that doesn't have it. A code window that agrees with the
-            // model says nothing about unsaved work: crash recovery copies its text there every few seconds. So the save
-            // prompt's own record is asked first (#8607).
-            return projectService.HasUnsavedChanges(module) ? ReloadDecision.Conflict : ReloadDecision.CleanReload;
+        // A module that a save would write back byte for byte as it was read has no edit. Where the bytes differ, HexIDE may only
+        // write such a file differently, one without its name line, so the save prompt's own record decides (#8595). It's asked
+        // too where nothing is known: a code window that agrees with the model says nothing about unsaved work, since crash
+        // recovery copies its text there every few seconds (#8607).
+        return WouldWriteWhatWasRead(t.SourcePath, module) || !projectService.HasUnsavedChanges(module)
+            ? ReloadDecision.CleanReload
+            : ReloadDecision.Conflict;
+    }
+
+    private bool WouldWriteWhatWasRead(string path, ModuleDefinition module)
+    {
+        if (baselineStore.TryGet(path) is not { } baseline)
+            return false;
         // Rebuild header + body as a save writes it, in the file's retained encoding (including its BOM).
-        var modelOnDisk = ProjectFormats.Of(module.Owner, module).RenderModule(module, System.IO.Path.GetFileName(t.SourcePath)).Text;
+        var modelOnDisk = ProjectFormats.Of(module.Owner, module).RenderModule(module, System.IO.Path.GetFileName(path)).Text;
         try
         {
-            return string.Equals(FileHasher.Hash(Vb6TextFile.Encode(modelOnDisk, module.TextEncoding)),
-                baseline.Hash, StringComparison.Ordinal)
-                ? ReloadDecision.CleanReload
-                : ReloadDecision.Conflict;
+            return string.Equals(FileHasher.Hash(Vb6TextFile.Encode(modelOnDisk, module.TextEncoding)), baseline.Hash, StringComparison.Ordinal);
         }
         catch (EncoderFallbackException)
         {
-            return ReloadDecision.Conflict; // an edit the source encoding cannot hold is still an unsaved edit
+            return false; // an edit the source encoding cannot hold is still an unsaved edit
         }
     }
 
@@ -152,13 +159,10 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
     /// set, so only the list of controls can be ahead of it. With <see cref="IProjectService.HasUnsavedChanges(FormDefinition)"/>
     /// this is what the designer's own tab shows as modified.
     /// <para>
-    /// <b>Where that can miss an edit, being able to undo still counts,</b> so none is dropped without a question: while one
-    /// is under way, a drag that hasn't moved anything yet included, and for a form an add-in writes, whose writer can refuse
-    /// to render it. The project service then repeats the last answer it had.
+    /// <b>For a form an add-in writes, being able to undo still counts,</b> so no edit is dropped without a question: its
+    /// writer can refuse to render it, and the project service then repeats the last answer it had.
     /// </para>
     /// </remarks>
-    private bool LayoutAheadOfModel(FormEditViewModel? designer) => designer is not null
-        && (designer.HasComponentsNotInModel
-            || (designer.CanUndo && (designer.IsDragging || designer.FormDefinition?.Owner.FormFormat is not null
-                || editUnderWay?.Invoke() == true)));
+    private static bool LayoutAheadOfModel(FormEditViewModel? designer) => designer is not null
+        && (designer.HasComponentsNotInModel || (designer.CanUndo && designer.FormDefinition?.Owner.FormFormat is not null));
 }

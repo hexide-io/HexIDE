@@ -2,9 +2,11 @@ using Avalonia.Platform.Storage;
 using HexIDE.Forms.ViewModels;
 using HexIDE.Infrastructure;
 using HexIDE.Localization;
+using HexIDE.Recovery;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Making;
 using HexIDE.Runtime.Serialization;
+using HexIDE.Sidecar;
 using static HexIDE.Tests.Projects.HeldOuterLineFormSaveTests;
 
 namespace HexIDE.Tests.Projects;
@@ -383,6 +385,168 @@ public sealed class FailedSaveTests : IDisposable
         asked.Should().ContainSingle().Which.Should().Contain("Form1");
         closeWindow.Received(1).Invoke();
         Boxes().Should().BeEmpty();
+    }
+
+    // --- A member HexIDE can't reproduce, so that the save leaves it out (#8837) ---
+
+    private const string NotReproduced = "Str.Dialog.UnfaithfulSave.Body.One";
+
+    // Its picture is in a .frx that isn't there, so writing it would lose the picture.
+    private async Task<(ProjectService Service, IProjectManager Manager, ProjectDefinition Project)> OpenWithAMissingPicture(string kind)
+    {
+        var (root, file, line) = kind == "form" ? ("Form", "Shown.frm", "Form=Shown.frm") : ("UserControl", "Shown.ctl", "UserControl=Shown.ctl");
+        File.WriteAllText(FileOf(file), $"""
+            VERSION 5.00
+            Begin VB.{root} Shown
+               ClientHeight    =   3015
+               ClientWidth     =   4560
+               ScaleHeight     =   3015
+               ScaleWidth      =   4560
+               Begin VB.PictureBox Picture1
+                  Height          =   495
+                  Left            =   120
+                  Picture         =   "{Path.ChangeExtension(file, kind == "form" ? ".frx" : ".ctx")}":0000
+                  Top             =   120
+                  Width           =   1215
+               End
+            End
+            Attribute VB_Name = "Shown"
+            Attribute VB_GlobalNameSpace = False
+            Attribute VB_Creatable = {(kind == "form" ? "False" : "True")}
+            Attribute VB_PredeclaredId = {(kind == "form" ? "True" : "False")}
+            Attribute VB_Exposed = False
+            """.ReplaceLineEndings("\r\n") + "\r\n");
+        File.WriteAllText(FileOf("Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n" + Source);
+        File.WriteAllText(FileOf("P.vbp"), $"Type=Exe\r\n{line}\r\nModule=Module1; Module1.bas\r\nName=\"P\"\r\n");
+        // The real manager: one that never lets a project go would keep every project open.
+        var events = new EventBus();
+        var dock = Substitute.For<IDocumentDockService>();
+        dock.OpenDocuments.Returns(new List<BaseEditorWindowViewModel>());
+        var manager = new ProjectManager(Substitute.For<IEditorService>(), events);
+        var service = new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
+            Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),
+            new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: dock);
+        await service.OpenProject(FileOf("P.vbp"));
+        var project = manager.LoadedProjects.Single();
+        PartOf(project).CanSaveFaithfully.Should().BeFalse("the test is about one HexIDE can't reproduce");
+        windows.ClearReceivedCalls();
+        return (service, manager, project);
+    }
+
+    private static FormDefinition PartOf(ProjectDefinition project) =>
+        project.Forms.SingleOrDefault() ?? project.Modules.Single(module => module.Name == "Shown").FormPart!;
+
+    // What the designer does: it takes a change to such a form, under a banner that says it won't be saved.
+    private static void AddLabel(ProjectDefinition project) =>
+        PartOf(project).UpdateComponents([.. PartOf(project).Components, new ComponentInstance(LabelComponentClass.Instance, "Label1")]);
+
+    private static bool HasLabel(ProjectDefinition project) => PartOf(project).Components.Any(component => component.BaseClass is LabelComponentClass);
+
+    private async Task Close(string route, ProjectService service, ProjectDefinition project)
+    {
+        switch (route)
+        {
+            case "exit":
+                await MainWindowClose.ConfirmThenCloseAsync(Substitute.For<IProjectRunnerService>(), service, () => false,
+                    () => Task.CompletedTask, forceCloseWithoutPrompt: false, closeWindow);
+                break;
+            case "close":
+                await service.UnloadAllProjects();
+                break;
+            case "close one":
+                await service.UnloadProject(project);
+                break;
+            case "project file text":
+                await service.ApplyProjectFileText(project, File.ReadAllText(FileOf("P.vbp")) + "Title=\"New\"\r\n",
+                    File.ReadAllBytes(FileOf("P.vbp")), () => Task.FromResult(true));
+                break;
+            default:
+                project.Name = "Ours";
+                File.AppendAllText(FileOf("P.vbp"), "Title=\"Theirs\"\r\n");
+                windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(call =>
+                {
+                    call.Arg<FileConflictViewModel>().ReloadAll();
+                    return true;
+                });
+                await service.SaveProject(project, saveAs: false);
+                break;
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("form", "close")]
+    [InlineData("form", "close one")]
+    [InlineData("form", "exit")]
+    [InlineData("form", "reload")]
+    [InlineData("form", "project file text")]
+    [InlineData("UserControl", "close one")]
+    [InlineData("UserControl", "exit")]
+    public async Task Closing_with_Yes_stays_open_while_a_change_can_t_be_saved(string kind, string route)
+    {
+        var (service, manager, project) = await OpenWithAMissingPicture(kind);
+        AddLabel(project);
+        Edit(project, "Module1");
+        var file = FileOf(kind == "form" ? "Shown.frm" : "Shown.ctl");
+        var before = File.ReadAllBytes(file);
+
+        var close = () => Close(route, service, project);
+
+        if (route == "exit")
+            await close();
+        else
+            await close.Should().ThrowAsync<OperationCanceledException>();
+        closeWindow.DidNotReceive().Invoke();
+        manager.LoadedProjects.Should().HaveCount(1);
+        ReferenceEquals(manager.LoadedProjects.Single(), project).Should().BeTrue("it isn't opened again either");
+        HasLabel(project).Should().BeTrue();
+        File.ReadAllBytes(file).Should().Equal(before);
+        File.ReadAllText(FileOf("Module1.bas")).Should().Contain("Debug.Print 1", "what can be saved is");
+        File.ReadAllText(FileOf("P.vbp")).Should().NotContain("Title=\"New\"");
+        Boxes().Should().ContainSingle().Which.Should().StartWith(NotReproduced);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("close")]
+    [InlineData("close one")]
+    [InlineData("exit")]
+    [InlineData("reload")]
+    [InlineData("project file text")]
+    public async Task Closing_with_No_goes_on_without_the_change(string route)
+    {
+        var (service, manager, project) = await OpenWithAMissingPicture("form");
+        AddLabel(project);
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            call.Arg<SaveChangesViewModel>().No();
+            return true;
+        });
+
+        if (route == "reload")
+            // The save that found the change saves nothing. The project is opened again.
+            await FluentActions.Awaiting(() => Close(route, service, project)).Should().ThrowAsync<OperationCanceledException>();
+        else
+            await Close(route, service, project);
+
+        manager.LoadedProjects.Contains(project).Should().BeFalse();
+        manager.LoadedProjects.Should().HaveCount(route is "reload" or "project file text" ? 1 : 0);
+        // The save that finds the project file changed names the form by itself.
+        Boxes().Should().HaveCount(route == "reload" ? 1 : 0);
+    }
+
+    // Its code window takes no typing. A restore can still put back what was typed while the .frx was there.
+    [AvaloniaFact]
+    public async Task Code_that_a_restore_put_into_such_a_form_isn_t_lost_on_closing()
+    {
+        var (service, manager, project) = await OpenWithAMissingPicture("form");
+        var form = project.Forms.Single();
+        var text = File.ReadAllText(FileOf("Shown.frm"));
+        service.ApplyRecovered(form, new UnsavedFile("Shown.frm", text + "Public Sub Typed()\r\nEnd Sub\r\n")).Should().BeTrue();
+
+        var close = () => service.UnloadProject(project);
+
+        await close.Should().ThrowAsync<OperationCanceledException>();
+        manager.LoadedProjects.Should().ContainSingle().Which.Forms.Single().Code.Should().Contain("Typed");
+        Boxes().Should().ContainSingle().Which.Should().StartWith(NotReproduced);
     }
 
     [AvaloniaFact]

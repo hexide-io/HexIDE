@@ -39,6 +39,8 @@ internal static class UserControlContainers
             toolbar.RefuseUnmeasuredLayoutChange();
         old.Children.Remove(control);
         uc.ContainerHost.Children.Add(control);
+        if (control is VBLine line)
+            line.UseTwips();
         Register(control, uc);
         return true;
     }

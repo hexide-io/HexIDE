@@ -156,6 +156,9 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             box.MaxLength = firstBox.MaxLength;
             box.IsReadOnly = firstBox.IsReadOnly;
         }
+        // Nor is a Shape's DrawMode, which its form file keeps as text (#8351).
+        if (control is VBShape shape && templateControl is VBShape firstShape)
+            shape.DrawMode = firstShape.DrawMode;
         // Its form file's RDCore members, as the template had them when it was placed (#4967).
         AvaloniaInterop.RDCoreMembers.ApplyFormFile(control, tmpl, VBProps.GetRDCoreAdditions(parent));
         if (control is VBCommonDialog dialog && elements[templateIndex] is VBCommonDialog sourceDialog)
@@ -216,8 +219,9 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             control.Height = tmpl.GetPropertyOrDefault(VBProperties.HeightProperty);
         }
         // A Line lays itself out from the template's endpoints, in the template's container's scale (#163).
-        if (control is VBLine line && elements.TryGetValue(templateIndex, out var first) && first is VBLine { TwipsPerUnit: { } scale })
-            line.Resolve(scale);
+        if (control is VBLine line && elements.TryGetValue(templateIndex, out var first)
+            && first is VBLine { TwipsPerUnit: { } scale } templateLine)
+            line.Resolve(scale, templateLine.SavedOrigin);
         // Under every control of its plane already there, where VB6 puts a loaded CommandButton (measured, #1497). A
         // project UserControl's plane is its .ctl's Windowless setting, as when the form placed its template (#7631).
         if (!placedBeforeEvents)
