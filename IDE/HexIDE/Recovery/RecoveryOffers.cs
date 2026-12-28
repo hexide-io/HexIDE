@@ -511,7 +511,8 @@ public sealed class RecoveryOffers : IRecoveryOffers
     {
         var answer = await windowManager.MessageBox(
             string.Format(localization.GetString("Str.Dialog.Recovery.DiscardConfirm"), w.Record.Name),
-            localization.GetString("Str.Dialog.Recovery.Title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            localization.GetString("Str.Dialog.Recovery.Title"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault);
         if (answer != MessageBoxResult.Yes)
             return false;
         Resolve(w);

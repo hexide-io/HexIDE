@@ -264,7 +264,8 @@ public sealed class ArchiveProjectService
         if (operation == ArchiveStructureOperation.Delete)
         {
             if (await windows.MessageBox(string.Format(localization.GetString("Str.Archive.DeletePrompt"), entry.Name),
-                caption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != MessageBoxResult.Yes) return null;
+                caption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes) return null;
         }
         else
         {

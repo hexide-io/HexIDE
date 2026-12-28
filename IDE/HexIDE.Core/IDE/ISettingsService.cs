@@ -192,8 +192,16 @@ public interface ISettingsService : INotifyPropertyChanged
     /// </summary>
     WindowData Window { get; set; }
 
-    /// <summary>Resolved settings: the user's whole object, otherwise the profile's, otherwise null.</summary>
+    /// <summary>
+    /// The user's own settings for a server, or null. A profile's aren't among them.
+    /// </summary>
     JsonElement? GetLanguageServerSettings(string id);
+
+    /// <summary>
+    /// The profile's settings for a server, as far as its add-in names them by the JSON Pointers in <paramref name="named"/>.
+    /// Null when the profile has none for it.
+    /// </summary>
+    ProfileServerSettings? GetProfileLanguageServerSettings(string id, IReadOnlyCollection<string> named);
     bool HasLanguageServerSettings(string id);
     /// <summary>Stores a user object and raises PropertyChanged for LanguageServerSettings.</summary>
     void SetLanguageServerSettings(string id, JsonElement settings);

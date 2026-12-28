@@ -32,9 +32,9 @@ public class MakeOutcomesTests : IDisposable
         localization.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         windows.MessageBox(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>())
             .ReturnsForAnyArgs(unanswered.Task);
-        // Agree to replacement so this test reaches the behavior it checks (#4505).
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
-            layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
+        // Agree to replacing the program so a test reaches the behavior it checks (#4505). The files beside it are asked about apart.
+        windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.FilePicker.ReplaceExisting")), buttons: MessageBoxButtons.YesNo,
+            icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
     }
 
     public void Dispose() => Directory.Delete(ide, true);
@@ -134,7 +134,7 @@ public class MakeOutcomesTests : IDisposable
         var first = await Ended(MakeOutcomes.Latest!);
         // The second Make finds the first's archive and asks before replacing it (#2504); answer Yes, as a user would.
         windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.Tool.ProtocolInspector.ReplaceFiles")), Arg.Any<string?>(),
-            MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>()).Returns(MessageBoxResult.Yes);
+            MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
         await Make(Service());
         var second = await Ended(MakeOutcomes.Latest!);
 
@@ -159,7 +159,7 @@ public class MakeOutcomesTests : IDisposable
         await Make(Service());
         await Ended(MakeOutcomes.Latest!);
         windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.Tool.ProtocolInspector.ReplaceFiles")), Arg.Any<string?>(),
-            MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>()).Returns(MessageBoxResult.No);
+            MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.No);
 
         Func<Task> second = () => Make(Service());
         await second.Should().ThrowAsync<OperationCanceledException>();

@@ -3,6 +3,8 @@ HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.get -> string?
 HexIDE.Addins.AddinInfo.UnrecognisedRootFingerprint.init -> void
 HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.get -> bool
 HexIDE.Addins.AddinInfo.UnrecognisedRootIsRetired.init -> void
+HexIDE.Addins.AddinLanguageServer.ProfileSettings.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+HexIDE.Addins.AddinLanguageServer.ProfileSettings.init -> void
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.get -> bool
 HexIDE.Addins.AddinLaunchConfiguration.AppliesSavedEditsOnResume.init -> void
 HexIDE.Addins.AddinLook

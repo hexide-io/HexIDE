@@ -781,6 +781,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         if (formDefinition is null)
             return;
         Populate(formDefinition.Components);
+        // The root's view model is a new one, and the view binds the caption, the size and the colour through it (#8636).
+        OnPropertyChanged(new PropertyChangedEventArgs(nameof(Form)));
 
         SelectedComponent = Form;
         UndoStack.Clear();

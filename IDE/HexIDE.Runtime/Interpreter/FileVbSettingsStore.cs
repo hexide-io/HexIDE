@@ -93,12 +93,34 @@ public sealed class FileVbSettingsStore(string path) : IVbSettingsStore
         return new JsonObject { ["values"] = values, ["keys"] = keys };
     }
 
-    // Written beside the file and moved over it, so a program stopped mid-write leaves the settings it had, not half a file.
+    // Written beside the file and moved over it, so a program stopped mid-write leaves the settings it had, not half a file. Not
+    // flushed to the disk, as AtomicFileWriter's files are: a program may save settings in a loop.
     private void Save(InMemoryVbSettingsStore store)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(FilePath))!);
-        var temporary = FilePath + ".tmp";
-        File.WriteAllText(temporary, Write(store.Root).ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temporary, FilePath, overwrite: true);
+        var temporary = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var writer = new StreamWriter(temporary, NewFile()))
+                writer.Write(Write(store.Root).ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporary, FilePath, overwrite: true);
+        }
+        finally
+        {
+            // A cleanup refusal must not hide the write error the program is given.
+            try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    // On Linux and macOS the new file is made with the old one's permissions, less the umask's (#8753). The first one is for this
+    // account alone, as a user's part of the registry is.
+    private FileStreamOptions NewFile()
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = File.Exists(FilePath)
+                ? File.GetUnixFileMode(FilePath) & (UnixFileMode)0b111_111_111
+                : UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return options;
     }
 }

@@ -1319,12 +1319,32 @@ assertion would be guarding against nothing.
 ### Contributed server settings
 
 An add-in's contributed servers keep their settings in the user's `settings.json`, under
-`languageServerSettings` keyed by server id (#4307). A profile's settings-defaults payload may supply
-objects under that same key. Resolution is per id: a user's object replaces the profile's object whole,
-otherwise the profile supplies the default, otherwise the add-in's own entry `settings` (#4255) applies,
-otherwise settings are absent. Writes never change a profile
-or use an add-in's data folder. Profile settings defaults were already read for other settings; this
-adds the server-settings key to that existing path.
+`languageServerSettings` keyed by server id (#4307). Resolution is per id: a user's object is used whole. Without one, the
+add-in's own entry `settings` (#4255) apply, with what a profile may add to them, and otherwise settings are absent.
+Writes never change a profile or use an add-in's data folder.
+
+**What a profile may add is what the add-in names.** A profile's settings-defaults payload can hold objects under that same
+key. HexIDE takes the values the add-in lists in `AddinLanguageServer.ProfileSettings`:
+
+```csharp
+new AddinLanguageServer(entry)
+{
+    ProfileSettings = ["/myserver/hints/enabled", "/myserver/formatting/indent"],
+}
+```
+
+- Each is a JSON Pointer into the server's settings object, with `~1` for a slash in a name and `~0` for a tilde. Names are
+  matched exactly, capitals included. A registration with something else throws `ArgumentException`.
+- A value is text, a number, `true`, `false`, `null` or a list of those. An object is never taken, so name each setting in it.
+- They're meant for settings of taste, such as hints or formatting. Leave the others to the user.
+- An add-in that names none gets nothing from a profile. What is left out is logged by name, without its value.
+- When the user has written `settings` for the server in `lsp-servers.json`, a profile adds nothing to them.
+- If the profile's object for the server holds text that can't be read (half of a surrogate pair), nothing in it is used, and the
+  log and the Language & Debug Servers window say so.
+
+An add-in that also has to run in a HexIDE without this member asks for it by name,
+`typeof(AddinLanguageServer).GetProperty("ProfileSettings")?.SetValue(server, names)`. Written in an initializer instead, the
+method that holds it can't run there at all.
 
 `IAddinServerConnection.GetSettings()` returns this connection's resolved object or `null`.
 `SetSettingsAsync(JsonElement, CancellationToken)` accepts only an object, saves it in the user's layer,
@@ -1334,9 +1354,9 @@ a write throws `ObjectDisposedException` without saving. `workspace/configuratio
 through the same section and dotted-path reader as file entries; missing paths return `null`.
 
 Tools → Options → Add-Ins → the add-in lists its servers by display name with read-only, indented JSON.
-A profile-supplied object is labelled **(default)** and absent settings **(none)**. **Reset** is enabled
+Settings from the add-in or a profile are labelled **(default)** and absent ones **(none)**. **Reset** is enabled
 only with a user object: it removes that object immediately, independently of Options' OK/Cancel,
-and notifies a running server with its fallback (the profile object, then the entry's, or `{}` when none exists).
+and notifies a running server with its fallback (the entry's settings with the profile's values, or `{}` when there are none).
 Scripted peers in `AddinServerRegistrationTests` check configuration answers and received notifications;
 `OptionsViewIntegrationTests` checks the rendered JSON and Reset button. The live RDCore add-in check
 follows once it calls `SetSettingsAsync`.

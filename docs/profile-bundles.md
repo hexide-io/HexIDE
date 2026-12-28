@@ -129,7 +129,7 @@ using filenames as selection names alongside the reserved Default and VB6 choice
 `avares://` embedded resources against a hard-coded available-set array; a third party cannot ship a standalone theme pack today (#413), though a profile bundle can carry one (below). Language packs are the
 partial exception and the useful one: `LocalizationService` merges disk-backed per-locale overrides over
 the embedded pack on every apply, with change notification, orphan-key rejection and placeholder
-validation. That is a working embedded-plus-disk-override layer a profile loader could extend rather than
+validation, which allows a width or a format in a placeholder only where English has it. That is a working embedded-plus-disk-override layer a profile loader could extend rather than
 invent.
 
 Embedded discovery is constrained by `avares://`, which has no trim- or AOT-safe directory enumeration.
@@ -410,8 +410,9 @@ The personality APIs have been replaced by `IProfileService`; the removed flag r
 a translated replacement diagnostic before a window opens. The settings adapter accepts a validated snapshot and layers explicitly present saved
 properties above profile defaults, then uses the existing settings reader and value validation. Properties omitted from both
 layers retain host defaults. Loading and saving unrelated edits do not copy profile defaults into
-the user settings file. `languageServerSettings` defaults are JSON objects keyed by server id; each
-id's whole user object wins over its profile default (#4307). Add-in writes and Options resets affect
+the user settings file. `languageServerSettings` defaults are JSON objects keyed by server id. A server gets only the values
+its add-in names for profiles (`AddinLanguageServer.ProfileSettings`), and the user's own object for an id takes the place of
+all of them (#4307). Add-in writes and Options resets affect
 only the user's layer. `ProfileSettingsTests` cover this internal seam. The theme adapter reads the
 snapshot's existing `ThemePackRecord` format, ahead of the profile's `activeTheme` default and below an
 explicit saved theme choice (including Classic). Known invalid colours reject the bundle before any

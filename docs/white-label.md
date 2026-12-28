@@ -155,7 +155,9 @@ Every file a profile names is a path inside its folder. A `settingsDefaults` fil
   `isEditToolbarVisible`, `isDebugToolbarVisible`, `isFormEditorToolbarVisible`, `isMinimapVisible`,
   `showInlayHints`, `showCodeLenses`, `colorBracketsByDepth`, `showIndentGuides`, `isStickyScrollEnabled` and
   `rdcoreWin64OnlySetOnWindows` (RDCore constants only, default false);
-- `languageServerSettings`, an object keyed by server id whose values are JSON objects.
+- `languageServerSettings`, an object keyed by server id whose values are JSON objects. A server gets only the settings its add-in
+  names for profiles, and the log names the rest. For any other setting, ship an add-in that registers the server with the
+  settings you want in its entry ([Contributed server settings](lsp-client.md#contributed-server-settings)).
 
 The following settings are never settable by a profile:
 

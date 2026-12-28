@@ -626,7 +626,8 @@ public partial class ProtocolInspectorToolViewModel : Document
             if (existing.Length > 0 && await _windows.MessageBox(
                     Format("Str.Tool.ProtocolInspector.ReplaceFiles", string.Join(Environment.NewLine, existing)),
                     _localization.GetString("Str.Tool.ProtocolInspector.Export"),
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != MessageBoxResult.Yes)
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
                 return;
 
             Write(chosen, export.Messages);

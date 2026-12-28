@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Linq;
 using Dock.Model.Mvvm.Controls;
 using HexIDE.Events;
@@ -28,6 +29,7 @@ public partial class FormLayoutToolViewModel : Tool
     private double _canvasWidth;
     private double _canvasHeight;
     private ComponentInstance? _rootComponent;
+    private FormDefinition? _form;
 
     public FormLayoutToolViewModel(IDocumentDockService documentDockService, IEventBus eventBus,
         ILocalizationService localization)
@@ -71,6 +73,12 @@ public partial class FormLayoutToolViewModel : Tool
 
     public void UpdateFromForm(FormDefinition? form)
     {
+        if (_form != null)
+            _form.PropertyChanged -= OnFormPropertyChanged;
+        _form = form;
+        if (_form != null)
+            _form.PropertyChanged += OnFormPropertyChanged;
+
         if (_rootComponent != null)
             _rootComponent.OnComponentPropertyChanged -= OnRootPropertyChanged;
 
@@ -84,6 +92,13 @@ public partial class FormLayoutToolViewModel : Tool
         HasForm = _rootComponent != null;
         FormName = _rootComponent?.GetPropertyOrDefault(VBProperties.NameProperty) ?? "";
         RecalculateThumb();
+    }
+
+    // A reload from disk gives the form new components, its root among them (#8636).
+    private void OnFormPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(FormDefinition.Components) && !ReferenceEquals(_form?.Components.FirstOrDefault(), _rootComponent))
+            UpdateFromForm(_form);
     }
 
     private void OnRootPropertyChanged(ComponentInstance instance, PropertyClass property)

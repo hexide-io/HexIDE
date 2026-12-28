@@ -67,7 +67,8 @@ public sealed class MemberAttributesFollowARenameTests : IDisposable
 
     private ProjectService MakeService()
     {
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
+        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault)
             .Returns(MessageBoxResult.Yes);
         var projectManager = Substitute.For<IProjectManager>();
         projectManager.LoadedProjects.Returns(_ => loaded);

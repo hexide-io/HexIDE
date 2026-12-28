@@ -124,6 +124,9 @@ public sealed class LanguageServerContributions(
         var commands = new Dictionary<string, AddinClientCommand>(server.ClientCommands, StringComparer.Ordinal);
         CheckCommands(server.CommandPrefix, commands);
         CheckNamespaces(server.MessagePrefix, server.CommandPrefix, publisherNamespaces, origin);
+        var named = server.ProfileSettings.ToArray();
+        foreach (var pointer in named)
+            _ = ProfileServerSettings.PathOf(pointer);
         if (server.BeforeLaunchTimeout <= TimeSpan.Zero || server.BeforeLaunchTimeout > AddinLanguageServer.MaxBeforeLaunchTimeout)
             throw new ArgumentException(
                 $"The wait for a gate before launch must be positive and at most {AddinLanguageServer.MaxBeforeLaunchTimeout}.",
@@ -187,6 +190,8 @@ public sealed class LanguageServerContributions(
                 + "and its publisher's record names no namespaces, so the prefix isn't checked against its publisher. "
                 + "Records issued before v1 don't carry them.", false));
 
+        var fallback = WithProfile(id, named, made.Settings, origin, overlaid, problems);
+
         // What was worth saying about an entry that is used all the same: a launch command not run before, a misspelt field.
         router.ReportContributionProblems(id, problems);
 
@@ -201,8 +206,8 @@ public sealed class LanguageServerContributions(
                 : null,
             Origin = origin,
             AddinId = originId,
-            // The user's object, then the profile's default, then what the add-in's own entry carries (#4255).
-            Settings = settings.GetLanguageServerSettings(id) ?? made.Settings,
+            // The user's object, then what the add-in's own entry carries (#4255) with what the profile may add to it.
+            Settings = settings.GetLanguageServerSettings(id) ?? fallback,
             CreateClient = claimed.Count == 0 && commands.Count == 0 && afterStart is null ? made.CreateClient : () =>
             {
                 var client = made.CreateClient();
@@ -224,13 +229,42 @@ public sealed class LanguageServerContributions(
         };
 
         logger.LogInformation("{Origin} contributes the language server '{Id}'.", origin ?? "An add-in", id);
-        var added = new AddinServerConnection(router.Add(registration), server.MessagePrefix, logger, settings, router, codeEditorActions, made.Settings)
+        var added = new AddinServerConnection(router.Add(registration), server.MessagePrefix, logger, settings, router, codeEditorActions, fallback)
         {
             // The adjustment outlives the server it was layered over, and waits for the next one (#6215).
             Withdrawn = holdsReservedId && Overlays.ContainsKey(id) ? () => ReportWaiting(id) : null,
         };
         connection.SetResult(added);
         return added;
+    }
+
+    // The entry's settings with the profile's values for those the add-in names. What the user wrote for this server in the
+    // configuration is their own, so a profile adds nothing to it.
+    private JsonElement? WithProfile(string id, string[] named, JsonElement? own, string? origin, bool overlaid,
+        List<LanguageServerConfigProblem> problems)
+    {
+        if (overlaid && Overlays[id].Written is { } written && written.TryGetProperty("settings", out _)
+            || settings.GetProfileLanguageServerSettings(id, named) is not { } supplied)
+            return own;
+        if (supplied.Unreadable)
+        {
+            var unreadable = new LanguageServerConfigProblem(id,
+                $"The profile's settings for '{id}' contain text that can't be read, so none of them are used.", false)
+                .WithDetails("ProfileSettingsUnreadable", id);
+            problems.Add(unreadable);
+            logger.LogWarning("{Problem}", unreadable.Message);
+        }
+        if (supplied.LeftOut is { Count: > 0 } left)
+            logger.LogWarning("The profile has {Count} setting(s) for the language server '{Id}' that {Origin} doesn't let a profile supply. "
+                + "They are left out: {Names}", left.Count, id, origin ?? "its add-in", string.Join(", ", left.Take(5).Select(ForLog)));
+        return supplied.Over(own);
+
+        // The profile's own text: escaped, then cut off, so that it stays within its line.
+        static string ForLog(string name)
+        {
+            var text = JsonEncodedText.Encode(name).ToString();
+            return text.Length > 100 ? text[..100] + "..." : text;
+        }
     }
 
     // The add-in's gate, for as long as it said at most. Not by its token alone: a gate that never looks at it would
@@ -391,12 +425,13 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
     private readonly LspClientRegistry _router;
     private readonly IAddinCodeEditorActions? _codeEditorActions;
 
-    private readonly JsonElement? _entrySettings;
+    // What applies while the user has no settings of their own for the server.
+    private readonly JsonElement? _fallback;
 
     internal AddinServerConnection(LspClientRegistry.Contribution contribution, string? prefix, ILogger logger, ISettingsService settings, LspClientRegistry router,
-        IAddinCodeEditorActions? codeEditorActions, JsonElement? entrySettings = null)
+        IAddinCodeEditorActions? codeEditorActions, JsonElement? fallback = null)
     {
-        _entrySettings = entrySettings?.Clone();
+        _fallback = fallback?.Clone();
         _contribution = contribution;
         _prefix = prefix;
         _logger = logger;
@@ -405,7 +440,7 @@ public sealed class AddinServerConnection : IAddinServerConnection, IAsyncDispos
         _codeEditorActions = codeEditorActions;
     }
 
-    public JsonElement? GetSettings() => _settings.GetLanguageServerSettings(Id) ?? _entrySettings?.Clone();
+    public JsonElement? GetSettings() => _settings.GetLanguageServerSettings(Id) ?? _fallback?.Clone();
 
     public async Task SetSettingsAsync(JsonElement settings, CancellationToken cancellationToken = default)
     {

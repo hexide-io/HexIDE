@@ -183,7 +183,8 @@ public class SourceEncodingPersistenceTests : IDisposable
             reader.ReadToEnd().Should().Contain("Public Sub Original()");
 
         module.UpdateCode(module.Code.Replace("Original", "SecondBuild"));
-        windowManager.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
+        windowManager.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault)
             .Returns(MessageBoxResult.Yes);
         await svc.MakeProject(project);
 

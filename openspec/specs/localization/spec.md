@@ -491,8 +491,8 @@ with the id `hexide.basic`.
 ### Requirement: An area is refused whole
 Before merging anything, the IDE SHALL refuse the whole area for any key outside its grant, not starting `Str.`, held
 by the IDE's canonical pack or by another area, or with blank English. It SHALL also refuse it for a language-file key
-its own `en.json` lacks, and for a translation whose placeholders differ from its English. Each refusal SHALL be logged
-naming both owners.
+its own `en.json` lacks, and for a translation whose placeholders differ from its English, or have a width or a format
+that English doesn't give them. Each refusal SHALL be logged naming both owners.
 
 #### Scenario: An area that names an IDE key
 - **WHEN** an area's English holds `Str.Menu.File` beside keys of its own

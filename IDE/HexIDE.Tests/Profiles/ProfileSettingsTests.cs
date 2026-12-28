@@ -97,9 +97,13 @@ public sealed class ProfileSettingsTests : IDisposable
     {
         const string defaults = """{"languageServerSettings":{"one":{"rdcore":{"enabled":true,"extra":1}},"two":{"n":2}}}""";
         var settings = Create(defaults);
-        settings.GetLanguageServerSettings("one")!.Value.GetProperty("rdcore").GetProperty("extra").GetInt32().Should().Be(1);
+        JsonElement? Supplied(HexIDE.IDE.SettingsService from, string id, params string[] named) =>
+            from.GetProfileLanguageServerSettings(id, named)?.Over(null);
+        Supplied(settings, "one", "/rdcore/extra")!.Value.GetProperty("rdcore").GetProperty("extra").GetInt32().Should().Be(1);
+        settings.GetLanguageServerSettings("one").Should().BeNull("whoever reads the user's settings can save them as the user's");
         settings.HasLanguageServerSettings("one").Should().BeFalse();
         settings.GetLanguageServerSettings("missing").Should().BeNull();
+        settings.GetProfileLanguageServerSettings("missing", ["/n"]).Should().BeNull();
         var changes = new List<string?>();
         settings.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
         using (var value = JsonDocument.Parse("""{"rdcore":{"enabled":false}}"""))
@@ -108,7 +112,8 @@ public sealed class ProfileSettingsTests : IDisposable
         var loaded = Create(defaults);
         loaded.HasLanguageServerSettings("one").Should().BeTrue();
         loaded.GetLanguageServerSettings("one")!.Value.GetProperty("rdcore").TryGetProperty("extra", out _).Should().BeFalse();
-        loaded.GetLanguageServerSettings("two")!.Value.GetProperty("n").GetInt32().Should().Be(2);
+        loaded.GetLanguageServerSettings("two").Should().BeNull();
+        Supplied(loaded, "two", "/n")!.Value.GetProperty("n").GetInt32().Should().Be(2);
         using (var saved = JsonDocument.Parse(File.ReadAllText(SettingsPath)))
             saved.RootElement.GetProperty("languageServerSettings").TryGetProperty("two", out _).Should().BeFalse();
         settings.SetLanguageServerSettings("other", JsonDocument.Parse("{}").RootElement);
@@ -117,7 +122,8 @@ public sealed class ProfileSettingsTests : IDisposable
         File.ReadAllText(Path.Combine(root, "defaults.json")).Should().Be(defaults);
         loaded = Create(defaults);
         loaded.HasLanguageServerSettings("one").Should().BeFalse();
-        loaded.GetLanguageServerSettings("one")!.Value.GetProperty("rdcore").GetProperty("enabled").GetBoolean().Should().BeTrue();
+        loaded.GetLanguageServerSettings("one").Should().BeNull();
+        Supplied(loaded, "one", "/rdcore/enabled")!.Value.GetProperty("rdcore").GetProperty("enabled").GetBoolean().Should().BeTrue();
         loaded.HasLanguageServerSettings("other").Should().BeTrue();
         File.ReadAllText(Path.Combine(root, "defaults.json")).Should().Be(defaults);
     }

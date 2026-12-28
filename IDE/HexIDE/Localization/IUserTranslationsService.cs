@@ -44,7 +44,7 @@ public interface IUserTranslationsService
     /// <summary>
     /// True if <paramref name="candidate"/> preserves the integer-index placeholder set of the canonical
     /// (<c>en</c>) value for <paramref name="canonicalKey"/>. A key absent from <c>en</c> imposes no
-    /// placeholder requirement.
+    /// placeholder requirement. A width or a format in a placeholder must be one that <c>en</c> gives it.
     /// </summary>
     bool PreservesPlaceholders(string canonicalKey, string candidate);
 

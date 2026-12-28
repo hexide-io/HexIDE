@@ -126,7 +126,8 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var tab = tabs.Single();
         var before = File.ReadAllBytes(path);
         var answer = new TaskCompletionSource<MessageBoxResult>();
-        windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+        windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault)
             .Returns(call =>
             {
                 call.ArgAt<string>(0).Should().Contain("Main.twin");
@@ -180,7 +181,8 @@ public sealed class ArchiveProjectStructureTests : IDisposable
         var name = new TaskCompletionSource<string?>();
         var answer = new TaskCompletionSource<MessageBoxResult>();
         windows.InputBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>()).Returns(name.Task);
-        windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning).Returns(answer.Task);
+        windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(answer.Task);
         if (operation == "folder") model.SelectedItem = Node("Sources");
         var pending = Command(operation);
         pending.IsCompleted.Should().BeFalse();
@@ -262,7 +264,8 @@ public sealed class ArchiveProjectStructureTests : IDisposable
             await explorer.RenameArchive();
             tab.Title.Should().Be("Helpers.twin");
             explorer.SelectedItem = Find("Helpers.twin");
-            windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning).Returns(MessageBoxResult.Yes);
+            windows.MessageBox(Arg.Any<string>(), "Str.Archive.Delete", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
             await explorer.DeleteArchive();
             c.DocumentDockService.OpenDocuments.Should().NotContain(tab);
             explorer.SelectedItem.Should().BeOfType<ArchiveTreeNode>().Which.Name.Should().Be("Sources");

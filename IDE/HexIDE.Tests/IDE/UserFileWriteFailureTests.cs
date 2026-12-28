@@ -122,8 +122,8 @@ public sealed class UserFileWriteFailureTests : IDisposable
             : [clearedPicture ? "Form1.frx" : name];
         foreach (var file in existing)
             File.WriteAllText(Target(file), "user data");
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
-            .Returns(answer);
+        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(answer);
 
         Func<Task> save = () => service.SaveProjectToDirectory(project, root);
         if (answer == MessageBoxResult.Yes)
@@ -151,7 +151,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
             project.AbsolutePath.Should().BeNull();
         }
         await windows.Received(1).MessageBox("Replace these existing files?\n" + string.Join(Environment.NewLine, existing.Select(Target)),
-            buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
+            buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
     }
 
     [Vb6Format]
@@ -162,8 +162,8 @@ public sealed class UserFileWriteFailureTests : IDisposable
     [InlineData("Project1.vbp")]
     public async Task ProjectSavePreservesEachTargetOnPartialWrite(string name)
     {
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
-            .Returns(MessageBoxResult.Yes);
+        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
         var service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
@@ -235,8 +235,8 @@ public sealed class UserFileWriteFailureTests : IDisposable
         windows.MessageBox(default!).ReturnsForAnyArgs(MessageBoxResult.Yes);
         var target = Target(name);
         Fail(target);
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
-            .Returns(MessageBoxResult.Yes);
+        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
         var service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
@@ -273,8 +273,8 @@ public sealed class UserFileWriteFailureTests : IDisposable
         File.WriteAllText(Target("Made.dll"), "user archive");
         File.WriteAllText(Target("Made.exe"), "user executable");
         windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(Target("Made.exe"));
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
-            .Returns(answer);
+        windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Replace these existing files?")), buttons: MessageBoxButtons.YesNo,
+            icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(answer);
 
         Func<Task> make = () => service.MakeProject(new ProjectDefinition(VBProjectType.EXE, "Project1"));
         if (answer == MessageBoxResult.Yes)
@@ -291,7 +291,7 @@ public sealed class UserFileWriteFailureTests : IDisposable
             File.ReadAllText(Target("Made.exe")).Should().Be("user executable");
         }
         await windows.Received(1).MessageBox("Replace these existing files?\n" + Target("Made.dll"),
-            buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning);
+            buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
     }
 
     [Vb6Format]

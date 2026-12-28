@@ -36,6 +36,7 @@ public sealed class RecoveryOffersTests : IDisposable
     private readonly List<string> messages = [];
     private readonly Queue<Func<RecoveryDialogViewModel, Task>> answers = new();
     private MessageBoxResult confirm = MessageBoxResult.Yes;
+    private MessageBoxLayout confirmLayout;
 
     public RecoveryOffersTests()
     {
@@ -117,6 +118,7 @@ public sealed class RecoveryOffersTests : IDisposable
         windows.MessageBox(default!).ReturnsForAnyArgs(ci =>
         {
             messages.Add(ci.ArgAt<string>(0));
+            if (ci.ArgAt<MessageBoxButtons>(2) == MessageBoxButtons.YesNo) confirmLayout = ci.ArgAt<MessageBoxLayout>(5);
             return Task.FromResult(ci.ArgAt<MessageBoxButtons>(2) == MessageBoxButtons.YesNo ? confirm : MessageBoxResult.Ok);
         });
 
@@ -1135,6 +1137,7 @@ public sealed class RecoveryOffersTests : IDisposable
         await offers.OfferForAsync(second.Project);
 
         messages.Should().ContainSingle(m => m.StartsWith("Str.Dialog.Recovery.DiscardConfirm"));
+        confirmLayout.Should().Be(MessageBoxLayout.SecondButtonDefault, "Enter mustn't throw away the only copy (#8511)");
         shown.Single().Items.Should().ContainSingle("a discard not confirmed leaves the work on the list");
         Directory.Exists(run).Should().BeTrue();
 
