@@ -69,7 +69,7 @@ public class ParserWarmupTests
             finished.SetResult(report);
             return report;
         });
-        using var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(
+        using var rpc = new JsonRpc(new LspMessageHandler(
             c2s.Writer.AsStream(), s2c.Reader.AsStream(), new SystemTextJsonFormatter()));
         rpc.StartListening();
         try

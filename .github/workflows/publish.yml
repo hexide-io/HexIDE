@@ -491,8 +491,10 @@ jobs:
             # Renaming HexIDE.Desktop -> HexIDE invalidates the linker's ad-hoc signature, and an
             # arm64 Mach-O with a broken or absent signature is killed outright (SIGKILL) on Apple
             # Silicon regardless of quarantine. Managed assemblies are signed too: a .dll is a PE
-            # file, not Mach-O, so the Mach-O test alone would skip them.
-            find "$SRC" -type f \( -name '*.dylib' -o -name '*.so' -o -name '*.dll' -o -perm +111 \) -print0 |
+            # file, not Mach-O, so the Mach-O test alone would skip them. The add-ins are left as they are: each has
+            # its publisher's signature, and the bundle's seal covers them as resources. What codesign adds to a .dll
+            # is kept in extended attributes, and an unpacked "._" file of them makes HexIDE refuse the add-in (#9190).
+            find "$SRC" -path "$SRC/addins" -prune -o -type f \( -name '*.dylib' -o -name '*.so' -o -name '*.dll' -o -perm +111 \) -print0 |
               while IFS= read -r -d '' f; do
                 if [ "${f##*.}" = dll ] || file -b "$f" | grep -q '^Mach-O'; then
                   codesign --force --timestamp=none --sign - "$f" >/dev/null 2>&1 || true
@@ -634,6 +636,17 @@ jobs:
         run: |
           tar -czf ./bin/hexide-${{ matrix.name }}.tar.gz -C ./bin/fdd-app HexIDE.app
           tar -czf ./bin/hexide-${{ matrix.name }}-selfcontained.tar.gz -C ./bin/sc-app HexIDE.app
+          # Read with Python, because macOS's own tar doesn't list "._" files. Outside the add-ins they stay: they carry
+          # the assemblies' signatures, and without them the seal is broken once macOS's tar has unpacked it (#9190).
+          python3 - ./bin/hexide-${{ matrix.name }}.tar.gz ./bin/hexide-${{ matrix.name }}-selfcontained.tar.gz <<'PY'
+          import sys, tarfile
+          for archive in sys.argv[1:]:
+              names = tarfile.open(archive).getnames()
+              extra = [name for name in names if "/addins/" in name and name.rsplit("/", 1)[-1].startswith("._")]
+              if extra:
+                  sys.exit(f"::error::{archive} holds {', '.join(extra)}, so HexIDE would refuse the add-in")
+              print(f"{archive}: {sum('/addins/' in name for name in names)} names among the add-ins, none starts with ._")
+          PY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

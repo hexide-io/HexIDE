@@ -293,6 +293,29 @@ to determine its availability.
 - **AND** Down selects the first enabled visible item, or Up selects the last
 - **AND** reopening the menu by keyboard selects its first enabled visible item
 
+### Requirement: The right-click menu works on what was clicked
+A right-click in the code window, or in a carried file's, SHALL move the caret to what was clicked before the menu opens, as the
+menu's commands work at the caret (#8521).
+
+#### Scenario: Right-clicking away from the caret
+- **WHEN** the developer right-clicks text outside the selection
+- **THEN** the caret moves to it and any selection is cleared
+- **AND** a click past the end of a line gives its end, one below the text gives the end of the text, and one in a margin gives the
+  start of its line
+
+#### Scenario: Right-clicking the selection
+- **WHEN** the developer right-clicks inside the selection
+- **THEN** the selection and the caret stay as they are
+
+#### Scenario: Opening the menu by keyboard
+- **WHEN** the developer opens the menu with the menu key
+- **THEN** the caret stays where it is
+
+#### Scenario: Right-clicking while a program is stopped
+- **WHEN** the menu opens while a program is stopped
+- **THEN** it offers Quick Watch, Run To Cursor, Set Next Statement and Show Next Statement, which it hides otherwise
+- **AND** it offers Add Watch whether or not a program is stopped (#8493)
+
 ### Requirement: Syntax keywords match regardless of case
 The editor SHALL apply the VB6 syntax definition's keyword colours regardless of keyword casing. Standalone `End` and every `END_*` block terminator from the MIT lexer SHALL receive the `Keyword` colour in every theme.
 
@@ -1157,6 +1180,8 @@ closer keyword prefixes such as `Next i`, `Loop While x` and `End If ' comment`,
 an enclosing procedure boundary. A module-level `#If` SHALL be allowed to enclose procedures.
 Body statements and comments SHALL NOT hide an existing closer.
 
+A closer ahead that is indented less than the opener, and that a block around it needs, SHALL count as that block's (#8408).
+
 #### Scenario: Add a line to an existing procedure
 - **WHEN** Enter is pressed at the end of `Sub Foo()` above a body and `End Sub`
 - **THEN** a line break is inserted without a second `End Sub`
@@ -1165,6 +1190,25 @@ Body statements and comments SHALL NOT hide an existing closer.
 #### Scenario: A nested block is closed but its parent is not
 - **WHEN** Enter is pressed at an opener whose only following closer belongs to a nested block
 - **THEN** auto-close inserts the parent's missing closer
+
+#### Scenario: A block typed inside one of its kind
+- **WHEN** `If b Then` is typed inside an `If a Then` that has its `End If`
+- **THEN** it gets an `End If` of its own, and its body is indented under it
+
+### Requirement: A closing line typed by hand SHALL take the place of the one that was added
+
+VB6 closes only a procedure, so somebody who knows it types `End If` and `Next` themselves (#8408). On Enter after a closing
+line, where the next line is the one auto-close added for the same block, the typed one SHALL stay and the added one SHALL go.
+The typed line SHALL take its indentation, and the caret SHALL go to a new line below at that indentation. It SHALL be one undo
+step. A closing line that was there before, that belongs to another block or that has been changed since SHALL stay.
+
+#### Scenario: Typing End If and Next i
+- **WHEN** a `For` with an `If` in it is typed with its own `End If` and `Next i`
+- **THEN** each is there once, at its opener's indentation, and `Next i` keeps its variable
+
+#### Scenario: Next closes two loops
+- **WHEN** `Next j, i` is typed in the inner of two loops
+- **THEN** both added `Next` lines go
 
 ### Requirement: Indentation guides
 

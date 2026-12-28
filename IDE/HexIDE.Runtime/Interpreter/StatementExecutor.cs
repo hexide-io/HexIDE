@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Tree;
@@ -843,7 +844,37 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitDateStmt(VB6Parser.DateStmtContext context)
     {
-        return await AssignClock(context.valueStmt());
+        return context.DOLLAR() is null ? await AssignClock(context.valueStmt()) : await AssignClockText(context.valueStmt(), ClockDate());
+    }
+
+    // What `Date$ =` takes: three numbers with one separator, which aren't checked before the right to set the clock is. And
+    // `Time$ =`: an hour, with its minute and second or without, checked at once. Measured on SP6, native and p-code (#8790).
+    [GeneratedRegex(@"^ *[0-9]{1,2}([-/])[0-9]{1,2}\1[0-9]{1,4} *\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ClockDate();
+
+    [GeneratedRegex(@"^ *([01]?[0-9]|2[0-3])(:[0-5]?[0-9]){0,2} *\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ClockTime();
+
+    /// <summary><c>Date$ = x</c> and <c>Time$ = x</c>: <paramref name="context"/>'s value is stored in a String, and text of any other form
+    /// than theirs is 5, where <c>Date = x</c> raises 13 (#8790).</summary>
+    private async Task<ControlFlow> AssignClockText(VB6Parser.ValueStmtContext context, Regex form)
+    {
+        if (context is VB6Parser.VsLiteralContext literal && literal.literal()?.NOTHING() != null)
+            throw new VBCompileErrorException("Invalid use of object");
+        var value = await expressionExecutor.EvaluateValueFast(context);
+        if (value.Value is VbUdt)
+            throw new VBCompileErrorException(VBCompileErrorException.UserDefinedTypeVariantCoercion);
+        if (value.Value is VBArray && IsDeclaredArrayVariable(context))
+            throw new VBCompileErrorException("Type mismatch");
+        if (value.Type == Vb6Value.ValueType.Control && value.Value is Control control)
+            VBProps.RefuseIfRemoved(control);
+        if (value.Value is VbObject { ClassDef.PrePass.DeclaresDefaultMember: true })
+            value = await interpreter.ReadDefaultMemberOnce(value, stmtFrames);
+        value = ObjectAsValue.Scalar(value, context);
+        value.RefuseOddBytes("Date$ and Time$ assignment");
+        var text = (string)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, context).Value!;
+        // As AssignClock, this never sets the clock (#4681).
+        throw new VBRunTimeException(context, form.IsMatch(text) ? VBStandardError.PermissionDenied : VBStandardError.InvalidProcedureCall);
     }
 
     private async Task<ControlFlow> AssignClock(VB6Parser.ValueStmtContext context)
@@ -1038,6 +1069,20 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBCompileErrorException($"Invalid ParamArray use ({name})");
     }
 
+    // `q(2) = 5` and `Set q(2) = o` where q holds neither an array nor an object, once the index is worked out (#8052). A
+    // name declared as a scalar type stays VB6's compile error "Expected array", and so do a constant and a Function's own name here.
+    private void RefuseIndexOnNoObject(string name, ParserRuleContext context)
+    {
+        if (!string.Equals(currentEnv.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && currentEnv.TryGetVariableLocation(name, out var location)
+            && !interpreter.ExecutionContext.State.IsConstant(location)
+            && (currentEnv.VariantParameters.Contains(name)   // which can share a caller's scalar slot
+                || !(interpreter.ExecutionContext.State.DeclaredTypeOf(location) is { } declared && VbNumeric.IsDeclarableScalar(declared)))
+            && interpreter.ExecutionContext.TryGetVariable(currentEnv, name, out var held)
+            && ExpressionExecutor.IndexError(held) is { } error)
+            throw new VBRunTimeException(context, error);
+    }
+
     // ReDim of a name declared a scalar or an object is VB6's compile error "Expected array". One reached through an untyped
     // parameter is 13 as the statement runs, and the caller keeps its value (both measured, #7913). Raised before anything is
     // stored: storing the new array gave the variable its type's zero.
@@ -1083,20 +1128,42 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // array keeps its bounds with every element reset to default. Both mutate the array in place (oracle-verified).
         foreach (var vs in context.valueStmt())
         {
-            var name = vs.GetText();
-            RefuseConstantTarget(name, "Expected array");
-            RefuseParamArray(name);
+            // `a`, `a%`, `a()` and `a%()` are all the array a (measured, #8817, #8819).
+            var whole = vs is VB6Parser.VsICSContext named ? WholeName(named.implicitCallStmt_InStmt()) : null;
+            var name = whole?.Name ?? vs.GetText();
+            var holder = currentEnv;
+            // `Erase Module1.a`, by the module's name (measured, #8819).
+            if (whole is null && vs is VB6Parser.VsICSContext { } qualified
+                && qualified.implicitCallStmt_InStmt().iCS_S_MembersCall() is { } chain && chain.dictionaryCallStmt() is null
+                && TryResolveModuleReceiver(chain.iCS_S_VariableOrProcedureCall()?.GetText(), chain.iCS_S_MemberCall(), out var owner, out var first)
+                && chain.iCS_S_MemberCall() is var members && members.Length == first + 1 && !MemberHasArgs(members[first])
+                && owner.Module!.PrePass.PublicVariables.Contains(UdtFieldName(members[first])))
+            {
+                name = UdtFieldName(members[first]);
+                holder = owner.Module.ModuleEnv;
+                whole = (name, members[first].iCS_S_VariableOrProcedureCall()?.typeHint() ?? members[first].iCS_S_ProcedureOrArrayCall()?.typeHint());
+            }
+            var isInScope = ReferenceEquals(holder, currentEnv);
+            if (isInScope)
+            {
+                RefuseConstantTarget(name, "Expected array");
+                RefuseParamArray(name);
+            }
             Vb6Value v;
-            if (vs is VB6Parser.VsICSContext field && await UdtArrayField(field.implicitCallStmt_InStmt()) is { } arrayField)
+            if (whole is null && vs is VB6Parser.VsICSContext field && await UdtArrayField(field.implicitCallStmt_InStmt()) is { } arrayField)
                 v = arrayField.Read();
+            else if (await IsArrayThroughObject(vs))
+                continue;
             // Looked at, not read: a read would make the object of a name declared As New.
-            else if (!interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out v))
+            else if (!interpreter.ExecutionContext.TryInspectVariable(holder, name, out v))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + name + " is not declared");
+            if (whole?.Hint is { } hint && holder.TryGetVariableLocation(name, out var hinted))
+                expressionExecutor.RefuseMismatchedVariableCharacter(hinted, v, hint);
             if (!v.Type.IsArray || v.Value is not VBArray arr)
             {
                 // A Variant that holds no array is 13 (measured, #7913). An As Object parameter is read as one, and isn't one.
-                if (!currentEnv.ObjectParameters.Contains(name) && (currentEnv.VariantParameters.Contains(name)
-                    || currentEnv.TryGetVariableLocation(name, out var location) && interpreter.ExecutionContext.State.IsVariant(location)))
+                if (!(isInScope && currentEnv.ObjectParameters.Contains(name)) && (isInScope && currentEnv.VariantParameters.Contains(name)
+                    || holder.TryGetVariableLocation(name, out var location) && interpreter.ExecutionContext.State.IsVariant(location)))
                     throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                 throw new VBCompileErrorException($"Expected array ({name})");
             }
@@ -1358,6 +1425,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             ? await expressionExecutor.EvaluateValueFast(baseExpr)
             : WithTargetOrError(context);   // `Call .Method(args)` inside a With
         var identifier = context.ambiguousIdentifier().CachedText();
+        await expressionExecutor.RequireObjectHeld(value, context.argsCall(), context);
 
         // A user class-instance method call (`Call obj.Method(args)`) — dispatch into the interpreter on the instance
         // (Me bound, args by-ref-capable), exactly as the bare-call path (VisitICS_B_MemberProcedureCall) does. Without
@@ -3317,10 +3385,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // return one. Neither reads an object's default member: Nothing, or an object held by a Variant, is refused as the
     // wrong value rather than given 438 (measured, #1588).
     private bool IntoArray(VB6Parser.LetStmtContext context) =>
-        context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } target && target.dictionaryCallStmt() is null
-        && target.GetText() is { } name
+        WholeName(context.implicitCallStmt_InStmt()) is { Name: var name }
         && ((checkedArrayReturn is not null && string.Equals(name, procName, StringComparison.OrdinalIgnoreCase))
             || (currentEnv.TryGetVariableLocation(name, out var location) && interpreter.ExecutionContext.State.IsDeclaredArray(location)));
+
+    // A target that's written as a whole variable, with its type character if it has one. An array can have its empty parentheses as well.
+    private static (string Name, VB6Parser.TypeHintContext? Hint)? WholeName(VB6Parser.ImplicitCallStmt_InStmtContext target)
+    {
+        if (target.iCS_S_VariableOrProcedureCall() is { } bare)
+            return bare.dictionaryCallStmt() is null ? (bare.ambiguousIdentifier().CachedText(), bare.typeHint()) : null;
+        return target.iCS_S_ProcedureOrArrayCall() is { } parenthesised && HasEmptyParentheses(parenthesised)
+            ? (parenthesised.ambiguousIdentifier().CachedText(), parenthesised.typeHint()) : null;
+    }
+
+    private static bool HasEmptyParentheses(VB6Parser.ICS_S_ProcedureOrArrayCallContext call) =>
+        call.ambiguousIdentifier() is not null && call.argsCall().Length == 0 && call.LPAREN().Length == 1 && call.dictionaryCallStmt() is null;
 
     private static readonly Vb6Value.ValueType ByteArray = new(Vb6Value.ValueType.Byte, true);
 
@@ -3359,8 +3438,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // while compiling, as against a Variant that happens to hold an array.
     private bool IsDeclaredArrayVariable(VB6Parser.ValueStmtContext valueStmt) =>
         valueStmt is VB6Parser.VsICSContext ics
-        && ics.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } bare
-        && IsOwnDeclaration(bare.ambiguousIdentifier().CachedText(), out var location)
+        && WholeName(ics.implicitCallStmt_InStmt()) is { Name: var name }
+        && IsOwnDeclaration(name, out var location)
         && interpreter.ExecutionContext.State.IsDeclaredArray(location);
 
     // A name this procedure declared itself, or one the module declared, whose slot therefore says how it was declared. A
@@ -3402,12 +3481,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     }
 
     // Object-default assignment is off the scalar assignment's recursive frame (#2827).
-    private bool TryLetIntoObject(Vb6Value oldLet, Vb6Value value, int letSlot, string identifier, ParserRuleContext context)
+    /// <param name="letView">The type <paramref name="oldLet"/> was declared as, or null.</param>
+    private bool TryLetIntoObject(Vb6Value oldLet, Vb6Value value, string? letView, string identifier, ParserRuleContext context)
     {
         if (oldLet.Type == Vb6Value.ValueType.Object || oldLet.Type == Vb6Value.ValueType.Control
             || oldLet.Type == Vb6Value.ValueType.CSharpProxyObject)
             value.RefuseOddBytes("Object default assignment");
-        var letView = interpreter.ExecutionContext.State.DeclaredViewOf(letSlot);
         RefuseEarlyBoundLet(letView);
         if (TrySetInBoxDefaultValue(oldLet, value))
             return true;
@@ -3438,7 +3517,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return true;
         }
         if (ControlMembers.DefaultMember(oldLet) is { } defaultMember
-            && (oldLet.Value is not (VBShape or VBLine) || string.Equals(letView, "Object", StringComparison.OrdinalIgnoreCase))
             && ControlMembers.TryWrite(oldLet, defaultMember, null, value))
             return true;
         RefuseLetIntoObject(oldLet, identifier, context, letView);
@@ -3835,12 +3913,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var indexed = target.iCS_S_ProcedureOrArrayCall();
         var name = bare?.ambiguousIdentifier()?.GetText() ?? indexed?.ambiguousIdentifier()?.GetText();
         // A variable in scope comes first, and in a form's code the form's own members, as on a read (#822).
-        if (name is null || bare?.typeHint() is not null || bare?.dictionaryCallStmt() is not null
-            || indexed?.typeHint() is not null || indexed?.dictionaryCallStmt() is not null
+        if (name is null || bare?.dictionaryCallStmt() is not null || indexed?.dictionaryCallStmt() is not null
             || indexed?.argsCall().Length > 1 || currentEnv.TryGetVariableLocation(name, out _)
             || FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, name, out _, out _)
             || !interpreter.TryResolveProperty(name, currentModule, out var owner, out var property))
             return false;
+        // A character on its name is checked, as on a variable's (measured, #8817).
+        if ((bare?.typeHint() ?? indexed?.typeHint()) is { } hint)
+            ExpressionExecutor.RefuseMismatchedStorageCharacter(property.Get is { } get ? get.ReturnsVariant ? (Vb6Value.ValueType?)null : get.ReturnType
+                : (property.Let ?? property.Set)?.Parameters.LastOrDefault()?.DeclaredType, hint);
         await StoreModuleProperty(owner, property, indexed?.argsCall().FirstOrDefault(), value, reference, context);
         return true;
     }
@@ -3977,6 +4058,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!found) return false;
             old = previous;
         }
+        if ((member.iCS_S_VariableOrProcedureCall()?.typeHint() ?? member.iCS_S_ProcedureOrArrayCall()?.typeHint()) is { } hint
+            && module.ModuleEnv.TryGetVariableLocation(name, out var hinted))
+            expressionExecutor.RefuseMismatchedVariableCharacter(hinted, old, hint);
         if (MemberHasArgs(member))
         {
             // Only the single index group of a Public array is measured here; leave other targets alone.
@@ -3984,22 +4068,30 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 || member.iCS_S_ProcedureOrArrayCall() is not { } call || call.argsCall().Length != 1)
                 return false;
             var indices = await expressionExecutor.ResolveSubscripts(await expressionExecutor.EvaluateCallArgs(call.argsCall(0)));
+            Vb6Value previous;
             try
             {
-                var previous = array.GetValue(indices);
-                array.SetValue(indices, interpreter.CopyForStore(value));
-                await interpreter.ReleaseRef(previous);
+                previous = array.GetValue(indices);
             }
             catch (IndexOutOfRangeException)
             {
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
             }
+            if (await LetIntoElementObject(old, array, previous, value, call, context))
+                return true;
+            array.SetValue(indices, interpreter.CopyForStore(value));
+            await interpreter.ReleaseRef(previous);
             return true;
         }
         if (old.Value is VBArray)
             return false; // Whole-array qualified stores are outside these measurements.
-        if (!reference && IsObjectReference(old))
-            return false; // Let into a qualified object variable is not measured by these issues.
+        // `M.o = 5` sets the default member of what an object variable holds, as `o = 5` does. A Variant takes the value (measured, #790).
+        if (!reference && module.ModuleEnv.TryGetVariableLocation(name, out var held)
+            && interpreter.ExecutionContext.State is var state && !state.IsVariant(held)
+            && (await LetClassDefault(old, value, interpreter.ProjectClassFor(state.DeclaredClassOf(held) ?? "") is not null, context,
+                    state.DeclaredViewOf(held))
+                || TryLetIntoObject(old, value, state.DeclaredViewOf(held), name, context)))
+            return true;
         if (reference)
         {
             // Publish before releasing: Class_Terminate observes the new slot, as for a bare Set.
@@ -4067,9 +4159,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (EndsInBang(target))
             return await LetIntoBangElement(target, value);
 
-        if (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } varOrProcCall)
+        // `a() = b` is `a = b` where a is a declared array (measured, #8819). Into anything else, those parentheses aren't this.
+        if (WholeName(context.implicitCallStmt_InStmt()) is var (wholeName, wholeHint)
+            && (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is not null || IntoArray(context)))
         {
-            var identifier = currentModule.PrePass.ResolveEnumMemberName(varOrProcCall.ambiguousIdentifier().CachedText());
+            var identifier = currentModule.PrePass.ResolveEnumMemberName(wholeName);
             // Filling an event result must not read its unmeasured incoming value (#1099).
             var state = interpreter.ExecutionContext.State;
             if (currentEnv.TryGetVariableLocation(identifier, out var resultSlot) && state.IsUnmeasuredInput(resultSlot)
@@ -4099,7 +4193,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // used to raise Err 424 on it. (#171)
                 if (currentModule.PrePass.RequireVariableDefinitions)
                     throw new VBVariableNotDefinedException(identifier);
-                if (varOrProcCall.typeHint() is { } implicitHint)
+                if (wholeHint is { } implicitHint)
                 {
                     var type = BaseTypeMapper.Map(implicitHint);
                     interpreter.ExecutionContext.AllocUndeclared(currentEnv, identifier, new Vb6Value(type), type);
@@ -4108,10 +4202,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     AllocImplicitVariant(identifier);
                 interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out oldLet);
             }
-            if (varOrProcCall.typeHint() is { } hint
-                && currentEnv.TryGetVariableLocation(identifier, out var hintedSlot)
-                && interpreter.ExecutionContext.State.DeclaredTypeOf(hintedSlot) != BaseTypeMapper.Map(hint))
-                throw new VBCompileErrorException("Type-declaration character does not match declared data type");
+            if (wholeHint is { } hint && currentEnv.TryGetVariableLocation(identifier, out var hintedSlot))
+                expressionExecutor.RefuseMismatchedVariableCharacter(hintedSlot, oldLet, hint);
             if (oldLet.Value is VBSSTab)
                 return default;
 
@@ -4129,7 +4221,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && (await LetClassDefault(oldLet, value,
                         interpreter.ProjectClassFor(interpreter.ExecutionContext.State.DeclaredClassOf(letSlot) ?? "") is not null, context,
                         interpreter.ExecutionContext.State.DeclaredViewOf(letSlot))
-                    || TryLetIntoObject(oldLet, value, letSlot, identifier, context)))
+                    || TryLetIntoObject(oldLet, value, interpreter.ExecutionContext.State.DeclaredViewOf(letSlot), identifier, context)))
                 return default;
             VBArray? objectArrayDestination = null;
             if (checkedArrayReturn is { } declaredReturn && string.Equals(identifier, procName, StringComparison.OrdinalIgnoreCase))
@@ -4295,7 +4387,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
 
             ExpressionExecutor.RequireMemberReceiver(variable, context);
+            await expressionExecutor.RequireObjectHeld(variable, MemberHasArgs(members[0]) ? members[0].iCS_S_ProcedureOrArrayCall()!.argsCall(0) : null, context);
 
+            if (await LetIntoItem(variable, members[0], value, context))
+                return default;
             var assignedMember = UdtFieldName(members[0]);
             // `f!Text1.Text = x`, with Text1 a control array: the array has no Text (measured, #8075).
             if (variable.Value is ControlArrayGroup && ExpressionExecutor.IsLateBoundMemberRead(variable))
@@ -4311,7 +4406,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 if (variable.Value is not VbObject vobj)
                     throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-                if (await LetLateBoundMember(variable, vobj, members[0], value, context)
+                if (await StoreThroughMember(variable, vobj, members[0], value, isSet: false, context)
+                    || await LetLateBoundMember(variable, vobj, members[0], value, context)
                     || await LetEarlyBoundMember(variable, vobj, members[0], value, context))
                     return default;
                 if (MemberHasArgs(members[0]))
@@ -4361,6 +4457,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             catch (VBRunTimeException) { }
                         }
                     }
+                    if (await LetIntoIndexed(variable, vobj, members[0], value, context))
+                        return default;
                     if (vobj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(variable)
                         && interpreter.ExecutionContext.TryInspectVariable(vobj.InstanceEnv, indexedName, out var controlField)
                         && ExpressionExecutor.IsEarlyBoundTextBoxField(variable, controlField))
@@ -4389,9 +4487,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         RefuseEarlyBoundLet(fieldView);
                         if (await LetClassDefault(oldFieldLet, value,
                                 interpreter.ProjectClassFor(interpreter.ExecutionContext.State.DeclaredClassOf(fieldSlot) ?? "") is not null, context,
-                                fieldView))
+                                fieldView)
+                            || LetIntoMember(variable, fieldSlot, oldFieldLet, value, context))
                             return default;
-                        RefuseLetIntoObject(oldFieldLet, context.implicitCallStmt_InStmt().GetText(), context, fieldView);
                     }
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
@@ -4573,14 +4671,25 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new NotImplementedException();
 
             if (procedureOrArrayCall.argsCall().Length == 0)
-                throw new NotImplementedException();
+            {
+                // Declared with a type of its own, it's no array (measured, #8819). What a Variant or a Function does here is another matter.
+                if (HasEmptyParentheses(procedureOrArrayCall)
+                    && procedureOrArrayCall.ambiguousIdentifier().CachedText() is { } scalar
+                    && !string.Equals(currentEnv.ReturnName, scalar, StringComparison.OrdinalIgnoreCase)
+                    && currentEnv.TryGetVariableLocation(scalar, out var scalarSlot)
+                    && !interpreter.ExecutionContext.State.IsVariant(scalarSlot)
+                    && interpreter.ExecutionContext.State.DeclaredTypeOf(scalarSlot) is { IsArray: false } declared
+                    && declared != Vb6Value.ValueType.Object)
+                    throw new VBCompileErrorException($"Expected array ({scalar})");
+                throw new NotImplementedException($"storing into {procedureOrArrayCall.GetText()} is not implemented: it isn't an array");
+            }
             if (procedureOrArrayCall.argsCall().Length > 1)
                 throw new NotImplementedException($"storing into {procedureOrArrayCall.GetText()} is not implemented (#1476)");
 
             var identifier = procedureOrArrayCall.ambiguousIdentifier().CachedText() ?? throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Null variable name");
 
-            if (procedureOrArrayCall.typeHint() != null)
-                throw new NotImplementedException();
+            if (procedureOrArrayCall.typeHint() is { } elementHint)
+                RefuseMismatchedElementCharacter(identifier, elementHint);
 
             // `b(v) = 5` can write to `v` as well, where b's default member takes it ByRef (#8357). An array's subscripts can't.
             var intoArray = interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out var holding)
@@ -4600,6 +4709,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 panels.Item(indexes).SetText(value);
                 return default;
             }
+            if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: ControlArrayGroup } controlArray))
+            {
+                LetIntoElement(controlArray, indexes, value, context);
+                return default;
+            }
             if (!string.Equals(currentEnv.ReturnName, identifier, StringComparison.OrdinalIgnoreCase)
                 && await interpreter.ReadVariable(currentEnv, identifier) is (true, var receiver)
                 && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
@@ -4609,6 +4723,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
+            RefuseIndexOnNoObject(identifier, context);
             var indexesAsInt = await expressionExecutor.ResolveSubscripts(indexes);
 
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var array))
@@ -4631,9 +4746,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             // An object element holding a class with a default member hands the value to it, and keeps the object (#4694).
             // Outside the try, so the Let's own code is not read as a subscript out of range.
-            if (array.Type == new Vb6Value.ValueType(Vb6Value.ValueType.Object, true)
-                && await LetClassDefault(oldElement, value, interpreter.ProjectClassFor(arr.DeclaredClass ?? "") is not null, context,
-                    arr.DeclaredClass))
+            if (await LetIntoElementObject(array, arr, oldElement, value, procedureOrArrayCall, context))
                 return default;
             arr.SetValue(indexesAsInt, interpreter.CopyForStore(value));
             await interpreter.ReleaseRef(oldElement);
@@ -4644,6 +4757,30 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             throw new NotImplementedException($"{context.implicitCallStmt_InStmt()} is not supported");
         }
+    }
+
+    // `a$(1) = "x"` stores as `a(1) = "x"` does, once the character is the array's own (measured, #8817). The other names that can stand
+    // there are each VB6's compile error.
+    private void RefuseMismatchedElementCharacter(string name, VB6Parser.TypeHintContext hint)
+    {
+        if (!string.Equals(currentEnv.ReturnName, name, StringComparison.OrdinalIgnoreCase)
+            && currentEnv.TryGetVariableLocation(name, out var slot)
+            && interpreter.ExecutionContext.TryInspectVariable(currentEnv, name, out var held))
+        {
+            expressionExecutor.RefuseMismatchedVariableCharacter(slot, held, hint);
+            return;
+        }
+        if (interpreter.TryResolveProcedure(name, currentModule, out _, out var procedure))
+        {
+            if (!procedure.IsFunction)
+                throw new VBCompileErrorException(ExpressionExecutor.TypeCharacterMismatch);
+            ExpressionExecutor.RefuseMismatchedCharacter(procedure, hint);
+            if (!procedure.ReturnsObject)
+                throw new VBCompileErrorException("Function call on left-hand side of assignment must return Variant or Object");
+        }
+        else if (!VbIntrinsicNames.IsIntrinsic(name) && interpreter.GlobalMember(name) is null)
+            throw new VBSubOrFunctionNotDefinedException(name);
+        throw new NotImplementedException($"storing into {name}{hint.GetText()}(...) is not implemented: it isn't an array");
     }
 
     // `f!Text1 = x`, `k.F!Text1 = x` and `!Text1 = x` inside a With: the name after `!` is what's assigned to.
@@ -4706,12 +4843,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             oldElement = inner.GetValue(at);
-            inner.SetValue(at, interpreter.CopyForStore(value));
         }
         catch (IndexOutOfRangeException)
         {
             throw new VBRunTimeException(call, VBStandardError.SubscriptOutOfRange);
         }
+        if (await LetIntoElementObject(holder, inner, oldElement, value, call, context))
+            return ControlFlow.Nothing;
+        inner.SetValue(at, interpreter.CopyForStore(value));
         await interpreter.ReleaseRef(oldElement);
         return ControlFlow.Nothing;
     }
@@ -5798,6 +5937,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             if (!objectValue)
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
+            if (setLead && chainMembers.Length == 1 && target.Value is Control)
+                VB6ControlMembers.RefuseUnlisted(target, UdtFieldName(chainMembers[0]), VB6ControlMembers.Access.Set);
+            if (setLead)
+                await expressionExecutor.RequireObjectHeld(target,
+                    MemberHasArgs(chainMembers[0]) ? chainMembers[0].iCS_S_ProcedureOrArrayCall()!.argsCall(0) : null, context);
             if (setLead && target.Value is VBListView or ListViewItem or ListViewTextObject
                 && chainMembers.Length == 1
                 && !MemberHasArgs(chainMembers[0])
@@ -5932,15 +6076,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var name = UdtFieldName(member);
                 if (MemberHasArgs(member))
                 {
-                    if (!udtBag.TryInspect(name, out var field)
-                        || member.iCS_S_ProcedureOrArrayCall() is not { } call || call.argsCall().Length != 1)
+                    if (!udtBag.TryInspect(name, out var field) || member.iCS_S_ProcedureOrArrayCall() is not { } call)
                         throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
-                    if (field.Value is not VBArray array)
+                    var groups = ExpressionExecutor.ParenGroups(call);
+                    if (groups.Count > 1 || (udtBag.IsObjectField(name) || udtBag.IsVariantField(name)) && field.Value is not VBArray)
                     {
-                        if (udtBag.IsVariantField(name) && field.Type == Vb6Value.ValueType.EmptyVariant)
-                            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
-                        throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
+                        // Read, not looked at, so one declared As New is made.
+                        udtBag.TryGet(name, out field);
+                        await SetThroughField(field, groups, value, context);
+                        return default;
                     }
+                    if (field.Value is not VBArray array)
+                        throw new NotImplementedException("Set through this Type field is not implemented (#3924)");
                     if (array.ElementType != Vb6Value.ValueType.Object && array.ElementType != Vb6Value.ValueType.EmptyVariant)
                     {
                         if (array.ElementType == Vb6Value.ValueType.Integer && !udtBag.IsVariantField(name))
@@ -6018,6 +6165,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (!setLead || target.Value is not VbObject targetObj)
                 throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
             var setMember = chainMembers[^1];
+            if (await StoreThroughMember(target, targetObj, setMember, value, isSet: true, context))
+                return default;
             await RefuseLateBoundSet(target, targetObj, setMember, context);
             await RefuseEarlyBoundSet(target, targetObj, setMember, context);
             if (MemberHasArgs(setMember))
@@ -6088,6 +6237,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // load-bearing: a ship held ONLY by the array would otherwise drop to RefCount 0 (and Terminate) the moment
         // the local that created it goes out of scope. (Array elements are not scope-released, so their objects
         // leak at program end — a documented divergence, like module globals; VB6 would terminate them.)
+        if (context.implicitCallStmt_InStmt().iCS_S_ProcedureOrArrayCall() is { } setThrough
+            && await SetThroughIndex(setThrough, value, context))
+            return ControlFlow.Nothing;
         if (context.implicitCallStmt_InStmt().iCS_S_ProcedureOrArrayCall() is { } arrCall
             && arrCall.baseType() == null && arrCall.iCS_S_NestedProcedureCall() == null
             && arrCall.typeHint() == null && arrCall.dictionaryCallStmt() == null
@@ -6099,6 +6251,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // `Set c(1) = x`, a Collection's item, is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, setIndexes, VbCollection.ItemAssignment.SetIndex);
+            RefuseIndexOnNoObject(identifier, context);
             var indexes = await expressionExecutor.ResolveSubscripts(setIndexes);
             if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, identifier, out var arrayVal))
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + identifier + " is not declared");
@@ -6146,7 +6299,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitTimeStmt(VB6Parser.TimeStmtContext context)
     {
-        return await AssignClock(context.valueStmt());
+        return context.DOLLAR() is null ? await AssignClock(context.valueStmt()) : await AssignClockText(context.valueStmt(), ClockTime());
     }
 
     public override async Task<ControlFlow> VisitUnloadStmt(VB6Parser.UnloadStmtContext context)
@@ -7271,6 +7424,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         await interpreter.LetDefaultMember(target, callArgs, value, ctx, stmtFrames, expressionExecutor);
                         return;
                     }
+                    // `t.v(2)(3) = 6`, where the first index gives an object (#8369).
+                    if (last && group > 0 && i == members.Length - 1 && target.Value is VbObject or VbCollection)
+                    {
+                        await StoreAtIndex(target, await expressionExecutor.ResolveCallArgs(groups[group]), value, isSet: false, copied: false, ctx);
+                        return;
+                    }
                     if (last && group == 0 && i == members.Length - 1 && bag.IsVariantField(fieldName)
                         && target.Value is VbObject obj
                         && (obj.ClassDef.PrePass.DefaultMember is not { } defaultMember
@@ -7290,16 +7449,19 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     if (target.Value is VBArray array)
                     {
                         var indices = await expressionExecutor.ResolveSubscripts(args);
+                        Vb6Value previous;
                         try
                         {
-                            var previous = array.GetValue(indices);
-                            array.SetValue(indices, interpreter.CopyForStore(value));
-                            await interpreter.ReleaseRef(previous);
+                            previous = array.GetValue(indices);
                         }
                         catch (IndexOutOfRangeException)
                         {
                             throw new VBRunTimeException(ctx, VBStandardError.SubscriptOutOfRange);
                         }
+                        if (await LetIntoElementObject(target, array, previous, value, member, ctx))
+                            return;
+                        array.SetValue(indices, interpreter.CopyForStore(value));
+                        await interpreter.ReleaseRef(previous);
                         return;
                     }
                     if (target.Value is VbCollection && target.HeldAsVariant)
@@ -7361,18 +7523,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 if (bag.IsObjectField(fieldName))
                 {
-                    // #3924: Let writes the held TextBox/StdFont default, preserving the reference.
-                    if (field.Value is VBTextBox textBox)
-                    {
-                        AvaloniaInteroperability.TrySet(textBox, VBProperties.TextProperty, value);
-                        return;
-                    }
+                    // #3924: Let writes the held control's or StdFont's default, preserving the reference.
                     if (field.Value is ControlFont font)
                     {
                         font.TrySetProperty("Name", value);
                         return;
                     }
-                    RefuseLetIntoObject(field, fieldName, ctx);
+                    if (TryLetIntoObject(field.ViewedAs(bag.DeclaredObjectClassOf(fieldName)), value, null, fieldName, ctx))
+                        return;
                 }
                 bag.TrySet(fieldName, field.Value is VBArray && !bag.IsVariantField(fieldName)
                     ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value), ctx);
@@ -7516,6 +7674,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             : WithTargetOrError(context);
         if (context.iCS_S_MemberCall() is { } withReceiver)
             value = await expressionExecutor.ResolveMemberChain(value, [withReceiver], 0, context);
+        await expressionExecutor.RequireObjectHeld(value, context.argsCall(), context);
         if (value.Value is VbPrinter printer && identifier.Equals("Print", StringComparison.OrdinalIgnoreCase))
         {
             var target = printer.BeginPrint();

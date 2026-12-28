@@ -159,6 +159,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal ValueTask<Vb6Value> ReadDefaultMemberInParentheses(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, null, callerFrames, allowObjectResult: true);
 
+    /// <summary>An operand's default member's value, an object too when that's what it is, for the operator to answer.</summary>
+    internal ValueTask<Vb6Value> ReadDefaultMemberOfOperand(Vb6Value value, string? use, Stack<List<Vb6Value>> callerFrames) =>
+        ResolveObjectDefaultMember(value, use, callerFrames, allowObjectResult: true);
+
+    internal static NotImplementedException NestedDefaultMember() => new("Nested default members are unmeasured (#174)");
+
+    internal static bool IsObjectResult(Vb6Value result) => result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
+        || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing;
+
     private async ValueTask<Vb6Value> ResolveObjectDefaultMember(Vb6Value value, string? use,
         Stack<List<Vb6Value>>? callerFrames, bool allowObjectResult = false)
     {
@@ -207,9 +216,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
             result = returned ?? throw new NotImplementedException("A default member without a value is not implemented (#174)");
         }
-        if (!allowObjectResult && (result.Type == Vb6Value.ValueType.Object || result.Type == Vb6Value.ValueType.Control
-            || result.Type == Vb6Value.ValueType.CSharpProxyObject || result.Type == Vb6Value.ValueType.Nothing))
-            throw new NotImplementedException("Nested default members are unmeasured (#174)");
+        if (!allowObjectResult && IsObjectResult(result))
+            throw NestedDefaultMember();
         // A late-bound read gives a Variant; an early-bound read keeps the member's declared type (#174).
         return IsLateBound(value) ? result.AsVariant() : result;
     }
@@ -246,6 +254,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return BuiltInDefaultMember(value, args, ctx, let: false);
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments on a class without a default member are unmeasured (#4906)");
+        if (DefaultThroughInterface(value, obj)?.Get is { } implemented)
+            return await RunProcedure(obj.ClassDef, implemented, args, obj.InstanceEnv, value, frames)
+                ?? throw new NotImplementedException("A default member without a value is unmeasured (#4906)");
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Sub)
@@ -282,6 +293,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments assigned to a class without a default Property Let are unmeasured (#4906)");
+        if (DefaultThroughInterface(value, obj)?.Let is { } implemented)
+        {
+            await RunProcedure(obj.ClassDef, implemented, [.. args, new CallArg(assigned, null)], obj.InstanceEnv, value, frames);
+            return;
+        }
         if (obj.ClassDef.PrePass.DefaultMember is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Property
@@ -376,6 +392,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         throw new VBRunTimeException(ctx, IsLateBound(value)
             ? VBStandardError.ObjectNotACollection : VBStandardError.ObjectRequired);
     }
+
+    // Through a variable declared as an interface, the default member is the interface's: `ib(1)` runs `IBag_Item` (measured, #8369).
+    private PropertyInfo? DefaultThroughInterface(Vb6Value value, VbObject obj) =>
+        !IsLateBound(value) && ProjectClassFor(value.DeclaredAs ?? "") is { } view && !ReferenceEquals(view, obj.ClassDef)
+            && view.PrePass.DefaultMember is { Kind: PrePass.DefaultMemberKind.Property } byDefault
+            ? obj.ClassDef.PrePass.Properties.GetValueOrDefault(VbInterface.MangledName(view.Name, byDefault.Name)) : null;
 
     private static bool UsesBuiltInDefault(Vb6Value value) =>
         value.Value is not VbObject
@@ -2837,8 +2859,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // Coerce the function's value to its declared return type (banker's round + range-check).
                     ? (proc.Body is { } body && VbNumeric.IsCoreNumeric(proc.ReturnType) ? VbNumeric.Narrow(rv, proc.ReturnType, body) : rv)
                     : SeedDeclaredReturnValue(proc, returnedDef, returnsEnum, aliasReturn);
-            // A Function or Property Get declared as a scalar or an Enum returns a typed value, and an untyped, Variant or
-            // Object one a Variant's (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
+            // A Function or Property Get declared as a scalar or an Enum returns a typed value, an untyped or Variant one a Variant's, and
+            // an Object one is late-bound (measured: #987, `F() * 7000` with `F` As Integer returning 5 is 6, and `FV() * 7000`
             // is 35000; #1005, `GetColor()` As an Enum is a typed Long, and `GetObj().P` As Object is late-bound). A class,
             // UDT, array or Collection return keeps its value; a project class return reads through its declared view (#4601).
             if (ret is { } returned)
@@ -2847,7 +2869,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
-                    : proc.ReturnsVariant ? returned.AsVariant()
+                    // As an Object variable reads: Nothing beside an operator is 91, where a Variant's is 13 (measured, #8795).
+                    : proc.ReturnsVariant ? proc.ReturnsObject ? returned.AsVariantSubtype().ViewedAs("Object") : returned.AsVariant()
                     // The generic Control return view binds list members late, as an Object result does (#5135).
                     : returned.Type == Vb6Value.ValueType.Control && GenericReceiverView(proc.ReturnUdtTypeName) == "Control"
                         ? returned.ViewedFromSlot("Control")

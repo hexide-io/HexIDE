@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <Using Include="AwesomeAssertions" />
+    <Using Include="HexIDE.Lsp" />
     <Using Include="Xunit" />
   </ItemGroup>
 
@@ -38,6 +39,9 @@
   <ItemGroup>
     <!-- One cleanup per test class: xunit v3 never calls Dispose beside DisposeAsync (#3411 slice 10b-3). -->
     <Compile Include="..\..\IDE\HexIDE.Tests\Infrastructure\TestClassCleanupTests.cs" Link="Infrastructure\TestClassCleanupTests.cs" />
+    <!-- The tests' clients read as the IDE's does, each through buffers of its own: with StreamJsonRpc's own handler a connection
+         that closes can spoil another one's messages (#7853). -->
+    <Compile Include="..\..\IDE\HexIDE.Lsp\LspMessageHandler.cs" Link="Infrastructure\LspMessageHandler.cs" />
     <!-- Use the same source and predicate count for both lexers (#5537). -->
     <Compile Include="..\..\IDE\HexIDE.Runtime.Tests\LexerPredicateProbe.cs" Link="Infrastructure\LexerPredicateProbe.cs" />
   </ItemGroup>

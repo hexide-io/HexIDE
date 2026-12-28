@@ -261,6 +261,7 @@ public partial class CodeEditorView : UserControl
         // active, but not when that command cannot run or when MainView is not in the route, so the panel
         // is removed rather than left to a gesture race. The event follows OnApplyTemplate, where it is made.
         TextEditor.TemplateApplied += (_, _) => TextEditor.SearchPanel?.Uninstall();
+        RightClickCaret.Attach(TextEditor);
 
         TextEditor.TextChanged += TextChanged;
         TextEditor.TextChanged += OnTextChangedForFolding;
@@ -768,6 +769,7 @@ public partial class CodeEditorView : UserControl
             // Use Tunnel routing so we intercept Enter BEFORE AvaloniaEdit's
             // TextArea.OnKeyDown inserts a default newline.
             TextEditor.TextArea.AddHandler(KeyDownEvent, OnEditorKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            TextEditor.TextArea.AddHandler(KeyUpEvent, OnEditorKeyUp, handledEventsToo: true);
             // And once the text area has handled a key, or something has taken it first: on the editor, an ancestor
             // of the text area, so it runs after the library's own handling whatever order its handlers were added
             // in (#273 task 4.3 review).
@@ -1059,6 +1061,7 @@ public partial class CodeEditorView : UserControl
         TextEditor.TextArea.TextEntered  -= OnTextEntered;
         TextEditor.TextArea.TextEntering -= OnTextEntering;
         TextEditor.TextArea.RemoveHandler(KeyDownEvent, OnEditorKeyDown);
+        TextEditor.TextArea.RemoveHandler(KeyUpEvent, OnEditorKeyUp);
         TextEditor.RemoveHandler(KeyDownEvent, OnEditorKeyHandled);
         _stepRightFrom = -1;
         _onTypeGeneration++;
@@ -1945,9 +1948,17 @@ public partial class CodeEditorView : UserControl
     // ── IntelliSense completion ──────────────────────────────────────────────
 
     private bool _lastPositionTextChanged;
+    private bool _completionSpacePending;
+    private bool _refusedCompletionSpace;
 
     private void OnTextEntering(object? sender, TextInputEventArgs e)
     {
+        if ((_completionSpacePending || _refusedCompletionSpace) && e.Text == " ")
+        {
+            _refusedCompletionSpace = false;
+            e.Handled = true;
+            return;
+        }
         _lastPositionTextChanged = false;
         if (e.Text is { Length: > 0 }) ArmTypedEdit();
         if (e.Text is { Length: > 0 })
@@ -2151,13 +2162,15 @@ public partial class CodeEditorView : UserControl
         if (!_resetPromptArmed)
             return;
         // One key can make several changes. Leave the arm set until a change needs the prompt.
-        if (IsWithinEditableLines(e.Offset, e.RemovalLength, out var mayChangeLineCount)
-            && (mayChangeLineCount
-                || CodeBufferText.LineBreaks(e.RemovedText.Text) == CodeBufferText.LineBreaks(e.InsertedText.Text)))
+        if (CanEditWithoutReset(e.Offset, e.RemovalLength, e.RemovedText.Text, e.InsertedText.Text))
             return;
         _resetPromptArmed = false;
         StartResetPrompt();
     }
+
+    private bool CanEditWithoutReset(int offset, int length, string removed, string inserted) =>
+        IsWithinEditableLines(offset, length, out var mayChangeLineCount)
+        && (mayChangeLineCount || CodeBufferText.LineBreaks(removed) == CodeBufferText.LineBreaks(inserted));
 
     private bool IsWithinEditableLines(int offset, int length, out bool mayChangeLineCount)
     {
@@ -2175,14 +2188,98 @@ public partial class CodeEditorView : UserControl
     {
         if (IsResetPromptOpen || DataContext is not CodeEditorViewModel vm || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
             return;
-        var owner = _splitOwner ?? this;
-        owner._resetPromptOpen = true;
-        owner._languageFeatures?.CloseCompletionAndChoices();
-        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        BeginResetPrompt();
         _preEditBody = vm.BufferBody;
         // Kept relative to the code, like the code itself: the header can change length before the answer comes.
         _preEditCaret = TextEditor.CaretOffset - vm.BufferPrefixLength;
         _ = ShowResetPromptAsync(vm);
+    }
+
+    private CodeEditorView BeginResetPrompt()
+    {
+        var owner = _splitOwner ?? this;
+        owner._resetPromptOpen = true;
+        owner._languageFeatures?.CloseCompletionAndChoices();
+        owner._secondPane?._languageFeatures?.CloseCompletionAndChoices();
+        return owner;
+    }
+
+    private bool TryDeferCompletion(CodeEditorViewModel vm, TextDocument document, IReadOnlyList<CompletionEdit> edits,
+        int mainOffset, Key key, Func<int, bool> apply)
+    {
+        if (IsResetPromptOpen || !vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)
+            return false;
+        var keyText = key switch { Key.Return => "\n", Key.Space => " ", _ => null };
+        var mirrors = CompletionMirrors(edits).ToArray();
+        if ((keyText is null || CanEditWithoutReset(mainOffset, 0, "", keyText))
+            && !edits.Any(NeedsReset) && !mirrors.Any(NeedsReset))
+            return false;
+
+        ApplyCompletionAfterResetAsync(vm, document, key, apply, linked: mirrors.Length > 0).ListenErrors();
+        return true;
+
+        bool NeedsReset(CompletionEdit edit) => (edit.Length != 0 || edit.Text.Length != 0 || edit.RemovedText is { Length: > 0 })
+            && !CanEditWithoutReset(edit.Offset, edit.Length, edit.RemovedText ?? document.GetText(edit.Offset, edit.Length), edit.Text);
+    }
+
+    private IEnumerable<CompletionEdit> CompletionMirrors(IReadOnlyList<CompletionEdit> edits)
+    {
+        var owner = _splitOwner ?? this;
+        // A snippet in either pane still links fields in the shared document. Server links only copy from the active pane.
+        var mirrors = CompletionSnippet.CompletionMirrors(owner.TextEditor.TextArea, edits);
+        if (owner._secondPane is { } second)
+            mirrors = mirrors.Concat(CompletionSnippet.CompletionMirrors(second.TextEditor.TextArea, edits));
+        return mirrors.Concat((owner._activePane ?? owner)._linkedEditing?.CompletionMirrors(edits) ?? []);
+    }
+
+    private async Task ApplyCompletionAfterResetAsync(CodeEditorViewModel vm, TextDocument document, Key key, Func<int, bool> apply, bool linked)
+    {
+        var body = vm.BufferBody;
+        var version = document.Version;
+        var prefix = vm.BufferPrefixLength;
+        // OK clears the stop before the edit lands. Keep the definition in sync if that stop was taking code edits.
+        var updatesDefinition = vm.WritesCodeThroughAtCurrentStop;
+        var owner = BeginResetPrompt();
+        // Some input paths deliver the space as a separate TextInput even when KeyDown was handled.
+        _completionSpacePending = key == Key.Space;
+        try
+        {
+            var reset = await vm.ConfirmResetWhileRunningAsync(
+                TopLevel.GetTopLevel(this) is Window { IsVisible: true, WindowState: not WindowState.Minimized } window ? window : null);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _completionSpacePending = false;
+                if (!reset)
+                {
+                    owner._languageFeatures?.EndSnippet();
+                    owner._secondPane?._languageFeatures?.EndSnippet();
+                    return;
+                }
+                if (DataContext != vm || TextEditor.Document != document || vm.BufferBody != body)
+                    return;
+                // A header refresh ends the links between fields. The person agreed to all of them changing, not to one of them.
+                if (linked && document.Version.CompareAge(version) != 0)
+                    return;
+
+                using var input = TrackTypedEdits();
+                // Only the header can move the accepted ranges. Keep the popup gate held through the write (#7678),
+                // so a snippet starts its fields without showing a choice picker over the reset.
+                if (!apply(vm.BufferPrefixLength - prefix))
+                    return;
+                var area = TextEditor.TextArea;
+                if (key == Key.Return)
+                    area.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Return });
+                else if (key == Key.Space)
+                    area.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = " " });
+                if (updatesDefinition)
+                    vm.FlushCodeToDefinition(onlyWhereAhead: true);
+            });
+        }
+        finally
+        {
+            _completionSpacePending = false;
+            owner._resetPromptOpen = false;
+        }
     }
 
     /// <summary>
@@ -2324,6 +2421,7 @@ public partial class CodeEditorView : UserControl
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
+        _refusedCompletionSpace = false;
         if ((AvaloniaEditCommands.DeleteLine.Gesture?.Matches(e) == true && RefuseProtectedLineDeletion())
             || (e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && RefuseProtectedIndent()))
         {
@@ -2453,6 +2551,12 @@ public partial class CodeEditorView : UserControl
         }
     }
 
+    private void OnEditorKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Space)
+            _refusedCompletionSpace = false;
+    }
+
     private string EnterFallbackIndent(CodeEditorViewModel vm, int offset, int length)
     {
         var doc = TextEditor.Document;
@@ -2502,7 +2606,14 @@ public partial class CodeEditorView : UserControl
 
         var closer = VbAutoCloseProvider.GetClosingStatement(logicalLine);
         Log.Debug("[auto-close] Logical line: '{LogicalLine}', closer: {Closer}", logicalLine, closer ?? "(null)");
-        return (startLine, closer is not null && !HasMatchingCloser(doc, lastLine, closer) ? closer : null);
+        string Physical(int index)
+        {
+            var line = doc.GetLineByNumber(index + 1);
+            return doc.GetText(line.Offset, line.Length);
+        }
+        var open = closer is not null && (MatchingCloser(doc, lastLine, closer) is not { } match
+            || VbAutoCloseProvider.ClosesABlockAround(closer, Physical, doc.LineCount, startLine - 1, match - 1));
+        return (startLine, open ? closer : null);
     }
 
     private async Task FormatTypedCharacterAsync(CodeEditorViewModel vm, string trigger, string? fallbackIndent = null)
@@ -2665,6 +2776,17 @@ public partial class CodeEditorView : UserControl
                 var updatedLine = doc.GetLineByNumber(currentLineNumber);
                 var updatedLineText = doc.GetText(updatedLine.Offset, updatedLine.Length);
                 var indent = VbAutoCloseProvider.GetIndentation(updatedLineText);
+
+                // The developer closed the block by hand, as VB6 has them do, so the line HexIDE added for it goes (#8408).
+                var closed = run is null && vm is not null ? BlocksClosedBy(vm, updatedLine) : null;
+                while (closed is { } by && AddedCloserBelow(vm!, updatedLine, by.Closer, by.Openers) is { } added)
+                {
+                    var place = VbAutoCloseProvider.GetIndentation(doc.GetText(added.Offset, added.Length));
+                    doc.Remove(updatedLine.EndOffset, added.EndOffset - updatedLine.EndOffset);
+                    doc.Replace(updatedLine.Offset, indent.Length, place);
+                    adjustedCaretOffset += place.Length - indent.Length;
+                    indent = place;
+                }
                 var bodyIndent = VbAutoCloseProvider.GetBodyIndent(indent, TextEditor.Options.IndentationSize);
                 var addCloser = closer is not null;
                 var insertText = addCloser ? newline + bodyIndent + newline + indent + closer : newline + indent;
@@ -2675,6 +2797,7 @@ public partial class CodeEditorView : UserControl
                 {
                     var lineBreak = placed.Tail.StartsWith("\r\n", StringComparison.Ordinal) ? 2 : 1;
                     caret.Offset = addCloser ? placed.TailStart + lineBreak + bodyIndent.Length : placed.End;
+                    if (addCloser) vm.ClosersAdded[doc.GetLineByOffset(placed.End)] = updatedLine;
                     return true;
                 }
 
@@ -2692,6 +2815,7 @@ public partial class CodeEditorView : UserControl
 
                     doc.Insert(adjustedCaretOffset, insertText);
                     caret.Offset = adjustedCaretOffset + newline.Length + bodyIndent.Length;
+                    if (vm is not null) vm.ClosersAdded[doc.GetLineByOffset(adjustedCaretOffset + insertText.Length)] = updatedLine;
                 }
             }
             finally
@@ -2708,6 +2832,34 @@ public partial class CodeEditorView : UserControl
         }
     }
 
+    /// <summary>
+    /// The lines that open the blocks <paramref name="typed"/> closes, and what closes each. Null where it closes none, and where HexIDE
+    /// added it: Enter on that one closes nothing by hand.
+    /// </summary>
+    private static (string Closer, DocumentLine[] Openers)? BlocksClosedBy(CodeEditorViewModel vm, DocumentLine typed)
+    {
+        foreach (var gone in vm.ClosersAdded.Keys.Where(line => line.IsDeleted).ToArray())
+            vm.ClosersAdded.Remove(gone);
+        if (vm.ClosersAdded.Count == 0 || vm.ClosersAdded.ContainsKey(typed))
+            return null;
+        var doc = vm.Document;
+        string Line(int index)
+        {
+            var line = doc.GetLineByNumber(index + 1);
+            return doc.GetText(line.Offset, line.Length);
+        }
+        return VbAutoCloseProvider.OpenersClosedBy(Line, typed.LineNumber - 1) is { } closed
+            ? (closed.Closer, [.. closed.Openers.Select(index => doc.GetLineByNumber(index + 1))]) : null;
+    }
+
+    /// <summary>
+    /// The line below <paramref name="typed"/>, where HexIDE added it for one of <paramref name="openers"/>, and it's still just
+    /// <paramref name="closer"/>.
+    /// </summary>
+    private static DocumentLine? AddedCloserBelow(CodeEditorViewModel vm, DocumentLine typed, string closer, DocumentLine[] openers) =>
+        typed.NextLine is { } below && vm.ClosersAdded.TryGetValue(below, out var opener) && openers.Contains(opener)
+            && vm.Document.GetText(below.Offset, below.Length).Trim() == closer ? below : null;
+
     private void InsertNewlineWithIndent(TextDocument doc, int caretOffset, string currentLineText, string newline)
     {
         var indent = VbAutoCloseProvider.GetIndentation(currentLineText);
@@ -2717,10 +2869,10 @@ public partial class CodeEditorView : UserControl
     }
 
     /// <summary>
-    /// Looks past the body for a closer, counting nested blocks of the same kind.
+    /// Looks past the body for a closer, counting nested blocks of the same kind, and gives its line.
     /// A different procedure cannot supply the missing closer.
     /// </summary>
-    private static bool HasMatchingCloser(TextDocument doc, int currentLineNumber, string closer)
+    private static int? MatchingCloser(TextDocument doc, int currentLineNumber, string closer)
     {
         string CodeOn(DocumentLine line)
         {
@@ -2759,18 +2911,18 @@ public partial class CodeEditorView : UserControl
             if (closingPattern.IsMatch(text))
             {
                 if (--depth == 0)
-                    return true;
+                    return i;
                 continue;
             }
 
             var nestedCloser = VbAutoCloseProvider.GetClosingStatement(text);
             if ((insideProcedure || closer != "#End If")
                 && (nestedCloser is "End Sub" or "End Function" or "End Property" || procedureEnd.IsMatch(text)))
-                return false;
+                return null;
             if (nestedCloser == closer)
                 depth++;
         }
-        return false;
+        return null;
     }
 
     // ── A member's run follows its line (#273 tasks 4.5 and 4.5a) ─────────────────────────────────────────
@@ -3096,6 +3248,14 @@ public partial class CodeEditorView : UserControl
     private sealed class CodeWindowCompletionRules(CodeEditorView view, CodeEditorViewModel vm) : IEditorCompletionRules
     {
         public bool IsCompletionBlocked() => view.IsResetPromptOpen;
+        public bool TryDeferCompletion(TextDocument document, IReadOnlyList<CompletionEdit> edits, int mainOffset,
+            Key key, Func<int, bool> apply) => view.TryDeferCompletion(vm, document, edits, mainOffset, key, apply);
+        public bool OnCompletionRefused(Key key)
+        {
+            if (!view.IsResetPromptOpen && (!vm.IsProjectRunning || vm.TakesEditsAtCurrentStop)) return false;
+            view._refusedCompletionSpace = key == Key.Space;
+            return true;
+        }
         public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;
@@ -3346,6 +3506,14 @@ public partial class CodeEditorView : UserControl
     }
 
     private string? GetWordUnderCaret() => WordAt(TextEditor.CaretOffset);
+
+    // The debugger's own commands are in the way until a program has stopped.
+    private void OnMenuOpening(object? sender, EventArgs e)
+    {
+        var stopped = _debugController?.State == HexIDE.Runtime.Debugging.DebugState.Paused || _externalDebugger?.Stop is not null;
+        foreach (var item in new[] { QuickWatchItem, RunToCursorItem, SetNextStatementItem, ShowNextStatementItem })
+            item.IsVisible = stopped;
+    }
 
     // The VB6 identifier (letters / digits / underscore) spanning a document offset, or null if the offset isn't on
     // one. Shared by Rename (caret offset) and the break-mode data tip (pointer offset).

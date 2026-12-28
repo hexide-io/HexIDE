@@ -196,6 +196,24 @@ The positive controls:
 - **The Timer's `Left` and `Top`** are the exception the list's dump flagged: they're answered, with 393, as
   `a-controls-position-at-run-time.md` already records.
 
+### The same for a form's names, and for a store and a call (2026-12-24, #7909, SP6, `/make`, native and p-code)
+
+**The probe.** 19 classes, all but Data and OLE, each passed as `o As Object`. The names were 452: those of every intrinsic class's list, 25 of a
+form's own, such as `KeyPreview`, `WindowState`, `Hide` and `Show`, and every property of the other libraries' controls that HexIDE knows. Each control
+was given each name its own list leaves out, three ways: `x = o.Name`, `o.Name = 1` and `o.Name` alone. That's 7,711 pairs, and the two builds agreed.
+
+| Name | Read | Stored to | Called |
+|---|---|---|---|
+| 7,707 of them | 438 | 438 | 438 |
+| the Timer's `Left` and `Top` | 393 | 382 | 438 |
+| **a Menu's `NegotiatePosition` and `Shortcut`** | **393** | **382** | 438 |
+
+- **The Menu's two are new here.** Its list leaves them out, as the Timer's leaves out `Left` and `Top`. All four can be set at design time only.
+- **`Line`, `Circle`, `PSet`, `Scale` and `Point`** aren't in this run, since `o.Line` doesn't parse. The table above has the first four.
+- **`v = o.Clear()` is 438 on a ListBox as well,** though `o.Clear` alone runs there, and so are `v = o.AddItem("x")` and `v = o.RemoveItem(0)`
+  (2026-12-25, one more program, native and p-code). A PictureBox, a TextBox and a Timer, which have none of the three, give the same.
+- **HexIDE** gave the right answer for 7,648 of them before #7909. Of the other 63, 23 read and stored a value, such as `ForeColor` on a CommandButton,
+  32 stopped the program, and eight gave another error or none. Now it matches on all of them.
+
 **Not measured:**
-- **Names in no intrinsic class's list,** other than `Foo` above: a Form's own `Hide` or `Show`, say.
 - **Writes and calls** of the unlisted names, until 2026-12-22: [Every name a control's list leaves out, written and called](callbyname.md#every-name-a-controls-list-leaves-out-written-and-called-and-the-hidden-methods-2026-12-22-7569-make-native-and-p-code-sp6) has them.

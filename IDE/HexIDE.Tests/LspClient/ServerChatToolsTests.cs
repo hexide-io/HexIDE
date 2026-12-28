@@ -608,7 +608,7 @@ internal sealed class ChatToolPipe : IAsyncDisposable
         {
             try { await _pipe.WaitForConnectionAsync(_stop.Token); }
             catch (OperationCanceledException) { return null; }
-            var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(_pipe, _pipe, new SystemTextJsonFormatter()), server);
+            var rpc = new JsonRpc(new LspMessageHandler(_pipe, _pipe, new SystemTextJsonFormatter()), server);
             rpc.StartListening();
             return rpc;
         });

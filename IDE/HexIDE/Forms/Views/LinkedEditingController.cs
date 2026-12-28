@@ -169,18 +169,47 @@ internal sealed class LinkedEditingController : IDisposable
         pending?.Cancel();
         if (ranges.Length == 0) return;
         source = AtCaret();
-        if (!settings.LinkedEditing || !available() || !editor.Document.UndoStack.AcceptChanges || source < 0
-            || ranges.Any(r => refusesTyping(r.Start.Offset, r.End.Offset - r.Start.Offset))
-            || e.Offset < ranges[source].Start.Offset || e.Offset + e.RemovalLength > ranges[source].End.Offset)
+        if (!CanMirror(source) || e.Offset < ranges[source].Start.Offset || e.Offset + e.RemovalLength > ranges[source].End.Offset)
         { End(); return; }
         var range = ranges[source];
         var text = editor.Document.GetText(range.Start.Offset, range.End.Offset - range.Start.Offset);
         var next = text.Remove(e.Offset - range.Start.Offset, e.RemovalLength).Insert(e.Offset - range.Start.Offset, e.InsertedText.Text);
+        if (!MatchesPattern(next)) End();
+    }
+
+    private bool CanMirror(int active) => active >= 0 && settings.LinkedEditing && available()
+        && editor.Document.UndoStack.AcceptChanges && !ranges.Any(r => refusesTyping(r.Start.Offset, r.End.Offset - r.Start.Offset));
+
+    private bool MatchesPattern(string text)
+    {
         try
         {
-            if (pattern is not null && !pattern.IsMatch(next)) End();
+            return pattern is null || pattern.IsMatch(text);
         }
-        catch (RegexMatchTimeoutException) { End(); }
+        catch (RegexMatchTimeoutException) { return false; }
+    }
+
+    internal IEnumerable<CompletionEdit> CompletionMirrors(IReadOnlyList<CompletionEdit> edits)
+    {
+        var active = AtCaret();
+        if (copying || !CanMirror(active)) yield break;
+        var (start, end) = ranges[active];
+        var text = editor.Document.GetText(start.Offset, end.Offset - start.Offset);
+        var changed = false;
+        // The document raises TextChanged once at the end of the completion's update. An edit outside the
+        // source or a word that fails the pattern ends the link before that event can copy anything.
+        foreach (var edit in edits.Reverse())
+        {
+            if (edit.Length == 0 && edit.Text.Length == 0) continue;
+            var relative = edit.Offset - start.Offset;
+            if (relative < 0 || relative + edit.Length > text.Length) yield break;
+            text = text.Remove(relative, edit.Length).Insert(relative, edit.Text);
+            if (!MatchesPattern(text)) yield break;
+            changed = true;
+        }
+        if (!changed) yield break;
+        foreach (var (mirrorStart, mirrorEnd) in ranges.Where((_, i) => i != active))
+            yield return new CompletionEdit(mirrorStart.Offset, mirrorEnd.Offset - mirrorStart.Offset, text);
     }
 
     private void TextChanged(object? sender, EventArgs e)

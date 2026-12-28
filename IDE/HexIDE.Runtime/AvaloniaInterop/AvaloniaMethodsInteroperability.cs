@@ -91,6 +91,8 @@ public static class AvaloniaMethodsInteroperability
     private static Vb6Value Call(Control c, string method, IReadOnlyList<Vb6Value> args, Vb6Value? receiver)
     {
         VBProps.RefuseIfRemoved(c);
+        if (receiver is { } control)
+            VB6ControlMembers.RefuseUnlisted(control, method, VB6ControlMembers.Access.Call, args.Count);
         if (c is VBOLE ole)
             return OleMembers.Call(ole, method, args);
         if (RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
@@ -265,7 +267,11 @@ public static class AvaloniaMethodsInteroperability
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
-        // Other controls' omitted arguments, and Move with none at all, retain their unmeasured refusal.
+        // #7584 extends the gap rule to the other measured control types before any geometry is set.
+        if (ControlMethodParameters.HasMeasuredMove(c) && args.Count is 3 or 4 && !args[0].IsMissing
+            && args.Skip(1).SkipWhile(a => !a.IsMissing).Any(a => !a.IsMissing))
+            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+        // Unmeasured omissions, and Move with none at all, retain their refusal.
         if (args.Count is 0 or > 4 || args.Any(a => a.IsMissing))
             throw new NotImplementedException($"The Move method with {args.Count} arguments, or with one omitted, is not implemented");
         for (var i = 0; i < args.Count; i++)

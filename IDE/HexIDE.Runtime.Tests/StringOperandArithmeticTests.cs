@@ -151,16 +151,57 @@ public class StringOperandArithmeticTests : BaseVBTestFixture
         (await Cell("v = \"1e400\" * 1")).Should().Be("Empty:  Err 6");
     }
 
-    // ── the one shape refused ─────────────────────────────────────────────────
+    // ── a Boolean over a String, which reads the String as a Boolean (#8743) ──
 
     [Theory]
-    [InlineData("v = True \\ \"6\"")]
-    [InlineData("v = True Mod \"6\"")]
-    public async Task A_Boolean_divided_by_a_String_is_refused_rather_than_answered_wrongly(string statement)
+    [InlineData("7")]
+    [InlineData("1")]
+    [InlineData("2")]
+    [InlineData("-1")]
+    [InlineData("3")]
+    [InlineData("100")]
+    [InlineData("0.4")]
+    [InlineData("0.6")]
+    [InlineData("1.5")]
+    [InlineData("32768")]
+    [InlineData("1e10")]
+    [InlineData("True")]
+    [InlineData("&H10")]
+    public async Task A_Boolean_over_text_that_is_not_zero_is_a_Boolean(string text)
     {
-        // Measured: VB6 gives the Boolean True for `True \ "6"` and False for `True Mod "6"`. Read as a Double, the String
-        // would give a Long 0, so HexIDE stops there instead.
-        var act = () => Cell(statement);
-        (await act.Should().ThrowAsync<NotImplementedException>()).Which.Message.Should().Contain("#1047");
+        (await Cell($"v = True \\ \"{text}\"")).Should().Be("Boolean: True Err 0");
+        (await Cell($"v = True Mod \"{text}\"")).Should().Be("Boolean: False Err 0");
+        (await Cell($"v = False \\ \"{text}\"")).Should().Be("Boolean: False Err 0");
+        (await Cell($"v = False Mod \"{text}\"")).Should().Be("Boolean: False Err 0");
+    }
+
+    [Theory]
+    [InlineData("0", 11)]
+    [InlineData("abc", 13)]
+    [InlineData("", 13)]
+    public async Task A_Boolean_over_other_text_is_an_error(string text, int error)
+    {
+        foreach (var left in new[] { "True", "False" })
+            foreach (var op in new[] { "\\", "Mod" })
+                (await Cell($"v = {left} {op} \"{text}\"")).Should().Be($"Empty:  Err {error}");
+    }
+
+    [Theory]
+    [InlineData("v = t \\ s", "Boolean: True")]
+    [InlineData("v = t Mod s", "Boolean: False")]
+    [InlineData("v = (n = 0) \\ s", "Boolean: True")]
+    [InlineData("v = tv \\ s", "Long: 0")]
+    [InlineData("v = tv Mod s", "Long: -1")]
+    [InlineData("v = t \\ sv", "Long: 0")]
+    [InlineData("v = t Mod sv", "Long: -1")]
+    [InlineData("v = s \\ t", "Long: -7")]
+    [InlineData("v = s Mod t", "Long: 0")]
+    [InlineData("v = \"100000\" \\ t", "Long: -100000")]
+    public async Task Only_a_typed_Boolean_over_typed_text_gives_one(string statement, string expected)
+    {
+        await Run($"Go\nSub Go()\nDim t As Boolean, s As String, tv As Variant, sv As Variant, v As Variant, n As Integer\n"
+            + $"t = True: s = \"7\": tv = t: sv = s\n{statement}\nDebug.Print TypeName(v) & \": \" & v\nEnd Sub\n");
+
+        AssertDebugLog([new Vb6Value(expected)]);
     }
 }

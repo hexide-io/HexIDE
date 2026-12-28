@@ -229,12 +229,31 @@ public partial class VB6BuiltIns
     // 0-29/30-99 split. The locale's calendar carries that window: its DateTimeFormat's, which is Gregorian for a
     // program, not CultureInfo.Calendar, which under th-TH would put 30 in the Buddhist year 2530. Four-digit years
     // pass through.
+    // The months are carried into the year first, and the year they give is the one that is read (measured for 308 dates, #8744):
+    // DateSerial(100, 0, 1) is December of the year 99, which is 1999, DateSerial(99, 13, 1) is the year 100, and a year below 0
+    // counts back from 2000. A January reached from below is counted as the thirteenth month of the year before, which is what
+    // makes DateSerial(101, -11, 1) 1 January 2000 and not the year 100.
     private static Vb6Value DateSerial(int year, int month, int day)
     {
-        if (year is >= 0 and <= 99) year = VbLocale.Current.DateTimeFormat.Calendar.ToFourDigitYear(year);
-        try { return new Vb6Value(VbDate.FromDateTime(new DateTime(year, 1, 1).AddMonths(month - 1).AddDays(day - 1))); }
+        if (month > 12)
+        {
+            year += (month - 1) / 12;
+            month = (month - 1) % 12 + 1;
+        }
+        else if (month < 1)
+        {
+            var back = 1 + (1 - month) / 12;
+            year -= back;
+            month += back * 12;
+        }
+        year = year < 0 ? year + 2000 : year <= 99 ? VbLocale.Current.DateTimeFormat.Calendar.ToFourDigitYear(year) : year;
+        try { return DateInRange(new DateTime(year, 1, 1).AddMonths(month - 1).AddDays(day - 1)); }
         catch (ArgumentOutOfRangeException) { throw InvalidCall(); }
     }
+
+    // A Date can't be before 1 January 100, where a DateTime can (measured, #8744).
+    private static Vb6Value DateInRange(DateTime date) =>
+        date.Year >= 100 ? new Vb6Value(VbDate.FromDateTime(date)) : throw InvalidCall();
 
     // DateAdd's count is cut toward zero, as Fix cuts it, and held as a Long: DateAdd("s", 0.6, d), ("d", -0.6, d) and
     // ("yyyy", -0.6, d) count 0, ("h", -1.6, d) counts -1, and 2147483648 is Overflow (measured, #783).
@@ -288,13 +307,15 @@ public partial class VB6BuiltIns
         };
         if (Math.Abs(months) > 12L * 10000)
             throw InvalidCall();
-        try { return new Vb6Value(VbDate.FromDateTime(date.Instant.AddMonths((int)months))); }
+        try { return DateInRange(date.Instant.AddMonths((int)months)); }
         catch (ArgumentOutOfRangeException) { throw InvalidCall(); }
     }
 
-    // TimeSerial builds a time by adding h/m/s to the epoch. Its three Integers can't leave the Date range.
+    // The seconds as a part of a day, sign included: TimeSerial(-2, 0, 0) is -0.0833, two hours to take away, and not the moment
+    // two hours before the epoch, whose serial is -1.9167 (measured to the bit for 600 calls, #8720). Its three Integers can't
+    // leave the Date range.
     private static Vb6Value TimeSerial(int h, int m, int s) =>
-        new(VbDate.FromDateTime(Epoch.AddHours(h).AddMinutes(m).AddSeconds(s)));
+        new(new VbDate((h * 3600 + m * 60 + s) / 86400.0));
 
     // Boundary-counting: floor each operand to the interval, then subtract (verified vs vb6.exe).
     private static long DateDiff(string iv, DateTime d1, DateTime d2, int fdow) => iv switch
