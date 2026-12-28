@@ -282,7 +282,7 @@ public class AddinCodeEditorCommandTests
             accepting = Task.Run(async () =>
             {
                 await pipe.WaitForConnectionAsync(Token);
-                rpc = new JsonRpc(new HeaderDelimitedMessageHandler(pipe, pipe, new SystemTextJsonFormatter()), Peer);
+                rpc = new JsonRpc(new LspMessageHandler(pipe, pipe, new SystemTextJsonFormatter()), Peer);
                 rpc.StartListening();
             });
             Router = new LspClientRegistry([], logs.CreateLogger<LspClientRegistry>());

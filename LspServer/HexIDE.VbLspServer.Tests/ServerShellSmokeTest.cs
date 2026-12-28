@@ -24,7 +24,7 @@ public class ServerShellSmokeTest
         var server = LspServerHost.Create(c2s.Reader.AsStream(), s2c.Writer.AsStream());
         var loop = server.Run();
 
-        var handler = new HeaderDelimitedMessageHandler(
+        var handler = new LspMessageHandler(
             c2s.Writer.AsStream(),  // client writes requests here (server reads them)
             s2c.Reader.AsStream(),  // client reads responses here (server wrote them)
             new SystemTextJsonFormatter());
