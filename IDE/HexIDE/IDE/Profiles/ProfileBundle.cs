@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.PackageFormat;
+using HexIDE.PackageFormat;
 using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Themes;
@@ -172,7 +172,7 @@ internal static class ProfileBundleLoader
                 "requireVariableDeclaration" or "autoListMembers" or "listMembersAsYouType" or "linkedEditing" or "autoQuickInfo" or "autoIndent"
                     or "showInlineValues" or "formatOnSave" or "showGrid" or "alignToGrid" or "promptForProjectOnStartup"
                     or "isStandardToolbarVisible" or "isEditToolbarVisible" or "isDebugToolbarVisible"
-                    or "isFormEditorToolbarVisible" or "isMinimapVisible" or "showInlayHints" or "showCodeLenses"
+                    or "isFormEditorToolbarVisible" or "isMinimapVisible" or "showInlayHints" or "showCodeLenses" or "showQuickFixBulb"
                     or "colorBracketsByDepth" or "showIndentGuides" or "isStickyScrollEnabled"
                     or "rdcoreWin64OnlySetOnWindows" =>
                     kind is JsonValueKind.True or JsonValueKind.False,

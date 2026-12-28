@@ -208,6 +208,38 @@ options {
         return TokenStream.LT(name) == context.Start;
     }
 
+    // Lines that look like an assignment and are calls given a comparison. Inside a With, a space before a dot ends the callee, so
+    // `o.Take .N = 3` and `Take .N = 3` pass whether .N is 3 (measured, #8737).
+    // Print and Debug's Assert are never assigned to: `Debug.Print (x) = 3` and `Pic.Print (x) = 3` print whether x is 3 (measured, #8840).
+    private bool CallWithComparisonAhead(ParserRuleContext context)
+    {
+        if (PrintAhead() || TokenStream.LA(2) == DOT && string.Equals(TokenStream.LT(1).Text, "Debug", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(TokenStream.LT(3).Text, "Assert", StringComparison.OrdinalIgnoreCase))
+            return true;
+        // `Let .N = 3` says that it assigns.
+        return WithArgumentComparisonAhead(context) || TokenStream.LA(1) != LET && InsideWith(context)
+            && LastChainDot(FirstName(TokenStream.Index), out _, out _, out var end) >= 0 && TypeAt(end) == WS && TypeAt(Next(end)) == DOT;
+    }
+
+    // Print, alone or after a dot of the chain that starts here, unless an `=` follows it at once or it's in brackets: that's a field with the name.
+    private bool PrintAhead()
+    {
+        var at = TokenStream.Index;
+        while (TypeAt(at) is not (WS or EQ or NEWLINE or COLON or TokenConstants.EOF))
+        {
+            if (TypeAt(at) == PRINT)
+            {
+                at = Next(at);
+                return TypeAt(at) != EQ && (TypeAt(at) != WS || TypeAt(Next(at)) != EQ);
+            }
+            if (TypeAt(at) == L_SQUARE_BRACKET)
+                while (TypeAt(at) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) at = Next(at);
+            else if (TypeAt(at) != LPAREN) at = Next(at);
+            else if (!SkipParentheses(ref at)) return false;
+        }
+        return false;
+    }
+
     // After an indexed With argument, the measured '=' belongs to the argument expression (#5866).
     private bool WithArgumentComparisonAhead(ParserRuleContext context)
     {
@@ -230,7 +262,7 @@ options {
 
     // Keep the existing adjacent-item parse for a bare `!key.Member` in an output list.
     private bool WithBangMemberAhead(ParserRuleContext context) =>
-        context.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
+        GoesOnAfterBang(context.Parent)
         && (context.Parent.Parent is not VsICSContext { Parent: OutputList_ExpressionContext } || BangIndexAndMemberAhead())
         && InsideWith(context);
 
@@ -270,15 +302,166 @@ options {
         return TokenStream.LA(i) == DOT;
     }
 
-    private static bool IndexedBangAllowed(ParserRuleContext context) =>
-        context.Parent is ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext or ICS_S_DictionaryCallContext
-        && context.Parent.Parent is ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext }
-            or ICS_S_MembersCallContext { Parent: ImplicitCallStmt_InStmtContext { Parent: LetStmtContext or VsICSContext } }
-        && (context.Parent is not ICS_S_DictionaryCallContext || InsideWith(context));
+    // Where a bang goes on like any other expression: in what is read, stored into or called, and in a With's object. `Call c!k!m.Take(1)` is
+    // VB6's syntax error (measured, #8735).
+    private static bool GoesOnAfterBang(RuleContext call) => call is ImplicitCallStmt_InStmtContext
+        { Parent: LetStmtContext or VsICSContext or WithStmtContext or ICS_B_MemberProcedureCallContext };
+
+    private static bool IndexedBangAllowed(ParserRuleContext context) => context.Parent switch
+    {
+        ICS_S_DictionaryCallContext bare => InsideWith(context) && (GoesOnAfterBang(bare.Parent) || GoesOnAfterBang(bare.Parent.Parent)),
+        ICS_S_VariableOrProcedureCallContext or ICS_S_ProcedureOrArrayCallContext => context.Parent.Parent switch
+        {
+            ICS_S_MembersCallContext chain => GoesOnAfterBang(chain.Parent),
+            ICS_S_MemberCallContext member => GoesOnAfterBang(member.Parent.Parent),
+            var call => GoesOnAfterBang(call),
+        },
+        _ => false,
+    };
+
+    // A second bang, but not at the end of what is assigned to, which is unmeasured.
+    private static bool SecondBangAllowed(ParserRuleContext context) => context.Parent.Parent switch
+    {
+        ICS_S_MembersCallContext chain => GoesOnAfterBang(chain.Parent),
+        ICS_S_MemberCallContext member => member.Parent.Parent.Parent is not LetStmtContext && GoesOnAfterBang(member.Parent.Parent),
+        var call => call.Parent is not LetStmtContext && GoesOnAfterBang(call),
+    };
+
+    // Where a statement's receiver ends: in `a.b(1).Clear x`, before `.Clear`. SLL predicts without the statement around
+    // it, so it read `Err.Clear` as one member chain, found no dot left for the call, and the whole module was parsed again in LL
+    // (#8499). `at` is the token index of a chain's first name. This gives the index of the last dot after it, 0 when no dot
+    // follows, and -1 for a shape it doesn't know, which keeps the prediction ANTLR makes. Every caller asks from the chain's start,
+    // so all of one chain's decisions agree.
+    private int LastChainDot(int at, out int segments, out bool indexed) => LastChainDot(at, out segments, out indexed, out _);
+
+    // `end` is the index of the token that ends the chain, where it is known.
+    private int LastChainDot(int at, out int segments, out bool indexed, out int end)
+    {
+        var names = Atn.NextTokens(Atn.ruleToStartState[RULE_ambiguousIdentifier]);
+        var hints = Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]);
+        var last = 0;
+        segments = 0;
+        indexed = false;
+        end = at;
+        while (true)
+        {
+            if (TypeAt(at) is PSET or CIRCLE or SCALE) at = Next(at);
+            else
+            {
+                if (TypeAt(at) == L_SQUARE_BRACKET || !names.Contains(TypeAt(at))) return -1;
+                do at = Next(at);
+                while (names.Contains(TypeAt(at)));
+            }
+            // `F!List1` looks a name up in F. Only a `!` with no name after it is F's own type.
+            if (TypeAt(at) == EXCLAMATIONMARK && (TypeAt(Next(at)) == L_SQUARE_BRACKET || names.Contains(TypeAt(Next(at))))) return -1;
+            if (hints.Contains(TypeAt(at))) at = Next(at);
+            segments++;
+            var called = TypeAt(at) == LPAREN;
+            if (called && last == 0) indexed = true;
+            while (TypeAt(at) == LPAREN)
+                if (!SkipParentheses(ref at)) return -1;
+            var next = TypeAt(at);
+            end = at;
+            if (next is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
+            if (next == WS)
+            {
+                var after = TypeAt(Next(at));
+                if (after is EXCLAMATIONMARK or BRACKETED_BANG_KEY) return -1;
+                if (after == LPAREN)
+                {
+                    // `a.b (1)` has an argument. `a.b (1).c` and `a.b (1)(2)` could be an index, so they stay as they were.
+                    var past = Next(at);
+                    if (!SkipParentheses(ref past)) return -1;
+                    if (TypeAt(past) == WS) past = Next(past);
+                    return TypeAt(past) is DOT or LPAREN or EXCLAMATIONMARK or BRACKETED_BANG_KEY ? -1 : last;
+                }
+                // The dot of `a.b .c` starts an argument. `a.b(1) .c` has its arguments.
+                return called && after == DOT ? -1 : last;
+            }
+            if (next != DOT) return last;
+            last = at;
+            at = Next(at);
+            if (TypeAt(at) == WS && ContinuedAt(at)) at = Next(at);
+        }
+    }
+
+    // An index counts hidden tokens too, such as the space of a line continued before a dot. The parser and LA don't see them.
+    private int Next(int index)
+    {
+        do index++;
+        while (TokenAt(index) is { Channel: not TokenConstants.DefaultChannel });
+        return index;
+    }
+
+    // The token at an index, or null past the end. LA reads the stream that far.
+    private IToken TokenAt(int index)
+    {
+        if (index >= TokenStream.Size) TokenStream.LA(index - TokenStream.Index + 1);
+        return index < TokenStream.Size ? TokenStream.Get(index) : null;
+    }
+
+    private int TypeAt(int index) => TokenAt(index)?.Type ?? TokenConstants.EOF;
+
+    // LA and LT count from the current token, which is 1, and have no 0.
+    private bool ContinuedAt(int index)
+    {
+        var offset = index < TokenStream.Index ? 0 : 1;
+        for (var at = Math.Min(index, TokenStream.Index); at < Math.Max(index, TokenStream.Index); at = Next(at))
+            offset += index < TokenStream.Index ? -1 : 1;
+        return MemberContinuationBefore(offset);
+    }
+
+    private bool SkipParentheses(ref int at)
+    {
+        var depth = 0;
+        do
+        {
+            var token = TypeAt(at);
+            if (token is TokenConstants.EOF or NEWLINE) return false;
+            at = Next(at);
+            if (token == LPAREN) depth++;
+            if (token == RPAREN) depth--;
+        } while (depth > 0);
+        return true;
+    }
+
+    // The statements that call a member of a receiver.
+    private static bool CallsMember(RuleContext statement) => statement is ICS_B_MemberProcedureCallContext
+        or ECS_MemberProcedureCallContext or LineStmtContext or PsetStmtContext or CircleStmtContext or ScaleStmtContext;
+
+    // `Err.Clear` and `Call a(1).Clear`: a receiver of one name, or one name with an index, and then the member called (#8499).
+    private bool StatementReceiverAhead(ParserRuleContext context, bool indexed) =>
+        CallsMember(context.Parent) && LastChainDot(TokenStream.Index, out var segments, out var withIndex) > 0
+        && segments == 2 && withIndex == indexed;
+
+    // The dot of the member a statement calls isn't its receiver's: the second of `a.b.Clear` (#8499).
+    private bool AtStatementCalleeDot(ICS_S_MembersCallContext context) =>
+        context.Parent is ImplicitCallStmt_InStmtContext call && CallsMember(call.Parent) && DotAhead() is > 0 and var dot
+        && LastChainDot(FirstName(context.Start.TokenIndex), out _, out _) == dot;
+
+    // In a With block `.Clear` has no receiver of its own (#8499).
+    private bool ReceiverlessCallAhead(ICS_B_MemberProcedureCallContext context) =>
+        DotAhead() is > 0 and var dot && LastChainDot(FirstName(dot), out _, out _) == 0;
+
+    // `ReDim b(5)`: a bare name, whose new bounds follow (#8499).
+    private bool RedimNameAhead(ParserRuleContext context) =>
+        context.Parent is RedimSubStmtContext && LastChainDot(TokenStream.Index, out _, out _) == 0;
+
+    // The index of a dot that comes next, or 0.
+    private int DotAhead() => TypeAt(TokenStream.Index) == DOT ? TokenStream.Index : 0;
+
+    // The first name of a chain that starts at a token, which in a With block is a dot.
+    private int FirstName(int at)
+    {
+        if (TypeAt(at) == WS) at = Next(at);
+        if (TypeAt(at) == DOT) at = Next(at);
+        return TypeAt(at) == WS && ContinuedAt(at) ? Next(at) : at;
+    }
 
     // Prefer a complete simple call in SLL, but leave a following member/dictionary selector attached.
-    private bool StandaloneCallAhead()
+    private bool StandaloneCallAhead(ParserRuleContext context)
     {
+        if (context.Parent is RedimSubStmtContext) return false;
         var i = 2;
         if (Atn.NextTokens(Atn.ruleToStartState[RULE_typeHint]).Contains(TokenStream.LA(i))) i++;
         if (TokenStream.LA(i) == WS) i++;
@@ -359,7 +542,13 @@ options {
     {
         for (var parent = context; parent != null; parent = parent.Parent as ParserRuleContext)
         {
-            if (parent is RedimSubStmtContext) return false;
+            if (parent is SubscriptsContext) break;   // a call inside the bounds: `ReDim b(a.Size(n))`
+            if (parent is RedimSubStmtContext)
+            {
+                // `ReDim a.b(1).c(5)`: only the last name is bare (#8499).
+                if (LastChainDot(TokenStream.Index, out _, out _) <= 0) return false;
+                break;
+            }
             if (parent is BlockStmtContext) break;
         }
         var i = 2;
@@ -420,6 +609,27 @@ options {
         }
         return TokenStream.LA(i) is POW or MULT or DIV or IDIV or MOD or NEQ or LT or GT or LEQ or GEQ
             or LIKE or IS or AND or OR or XOR or EQV or IMP;
+    }
+
+    // Between module elements, only moduleBody owns the separator. Otherwise SLL can let block
+    // consume it and return from the module before the next procedure (#6212).
+    private bool AtModuleBodyEnd()
+    {
+        // Advance one token at a time: LA(i) rescans the buffered tokens for each i.
+        var input = TokenStream;
+        var start = input.Index;
+        var marker = input.Mark();
+        try
+        {
+            while (input.LA(1) is WS or COLON or NEWLINE)
+                input.Consume();
+            return input.LA(1) is TokenConstants.EOF or MACRO_ELSEIF or MACRO_ELSE or MACRO_END_IF;
+        }
+        finally
+        {
+            input.Seek(start);
+            input.Release(marker);
+        }
     }
 
     // A colon before an apostrophe or a spaced Rem stays visible. Only take it at the module's end
@@ -577,7 +787,7 @@ cp_ControlIdentifier
 
 // A module block has no closing line for a trailing number to stand before (#5835).
 moduleBlock
-    : block {$block.ctx.trailingLineNumbers() is null}?
+    : block ({AtModuleBodyEnd()}? blockSep)? {$block.ctx.trailingLineNumbers() is null}?
     ;
 
 attributeStmt
@@ -590,8 +800,7 @@ block
       | lineSep (emptyLineNumber blockSep)* lineHead? blockStmt
       )*
       (lineSep trailingLineNumbers)?
-      blockSep?
-    | trailingLineNumbers blockSep?
+    | trailingLineNumbers
     ;
 
 // A number can be the last line of a body, or its only line (#5835). Leave the final separator for the closer.
@@ -667,7 +876,7 @@ blockStmt
     | scaleStmt
    | psetStmt
    | circleStmt
-    | {!WithArgumentComparisonAhead($ctx)}? letStmt
+    | {!CallWithComparisonAhead($ctx)}? letStmt
     | lineInputStmt
     | lineLabel
     | loadStmt
@@ -994,15 +1203,9 @@ openStmt
     )?
     ;
 
-// #7133: the hash and array name are one FILENUMBER token; the subscript follows it.
+// `#` and any expression, or the expression alone (measured, #8787).
 fileNumber
     : valueStmt
-    | name=FILENUMBER {char.IsLetter($name.text[1]) && (char.IsLetterOrDigit($name.text[^1]) || $name.text[^1] == '_')}?
-      LPAREN WS? index=valueStmt WS? RPAREN
-    | (owner=FILENUMBER {char.IsLetter($owner.text[1]) && (char.IsLetterOrDigit($owner.text[^1]) || $owner.text[^1] == '_')}?
-      | HASH) iCS_S_MemberCall+
-      {System.Array.TrueForAll($ctx.iCS_S_MemberCall(), m => m.Start.Type == DOT && m.continuedMemberWhitespace() == null
-         && m.iCS_S_VariableOrProcedureCall() is { } field && field.typeHint() == null && field.dictionaryCallStmt() == null)}?
     ;
 
 outputList
@@ -1202,8 +1405,10 @@ graphicsKeywordName
     : SCALE | CIRCLE | PSET
     ;
 
+// The object ends before any operator, and the type at its name, so what follows is the expression around them:
+// `TypeOf c Is TextBox Or b` is (TypeOf c Is TextBox) Or b (measured, #8831). p is ANTLR's own precedence of the reference, above every operator's.
 typeOfStmt
-    : TYPEOF WS valueStmt (WS IS WS type_)?
+    : TYPEOF WS valueStmt<p=100> WS? IS WS type_
     ;
 
 unloadStmt
@@ -1236,6 +1441,8 @@ valueStmt
     | valueStmt WS? XOR WS? valueStmt                                          # vsXor
     | valueStmt WS? EQV WS? valueStmt                                          # vsEqv
     | valueStmt WS? IMP WS? valueStmt                                          # vsImp
+    // A file number, which takes every operator with it: `#i + 1`. VbFileNumberSyntax says where VB6 has one (#8787).
+    | HASH WS? valueStmt                                                       # vsFileNumber
     | implicitCallStmt_InStmt                                                  # vsICS
     | midStmt                                                                  # vsMid
     ;
@@ -1306,15 +1513,16 @@ iCS_B_ProcedureCall
 
 // Without WS, only a parenthesised argument is admitted; keep the parentheses as an expression (#1064).
 iCS_B_MemberProcedureCall
-    : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
+    : ({WithRelativeCallReceiverAhead($ctx)}? iCS_S_MemberCall | {!ReceiverlessCallAhead($ctx)}? implicitCallStmt_InStmt)? DOT continuedMemberWhitespace?
         (PRINT (WS? outputList)?
         | {TokenStream.LA(1) != PRINT && OrdinaryLineCallAhead()}? ambiguousIdentifier typeHint? ((WS | {TokenStream.LA(1) == LPAREN}?) argsCall)? dictionaryCallStmt?)
     ;
 
 // Prefer bare names in SLL, without splitting calls or member chains (#3248).
 implicitCallStmt_InStmt
-    : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
-    | {StandaloneCallAhead()}? iCS_S_ProcedureOrArrayCall
+    : {MemberPrintReceiverAhead($ctx) || MemberCallWithIndexedArgumentAhead($ctx) || StatementReceiverAhead($ctx, false)
+      || RedimNameAhead($ctx) || OutputBareNameAhead(true)}? iCS_S_VariableOrProcedureCall
+    | {StandaloneCallAhead($ctx) || StatementReceiverAhead($ctx, true)}? iCS_S_ProcedureOrArrayCall
     | {!IndexedWithBangOutputMemberAhead($ctx)}? iCS_S_DictionaryCall
     | iCS_S_MembersCall
     | iCS_S_VariableOrProcedureCall
@@ -1340,7 +1548,7 @@ iCS_S_NestedProcedureCall
 
 iCS_S_MembersCall
     : (iCS_S_VariableOrProcedureCall | iCS_S_ProcedureOrArrayCall)?
-        ({!AtAdjacentPrintOutputDot($ctx) && !AtIndexedWithCallCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
+        ({!AtAdjacentPrintOutputDot($ctx) && !AtIndexedWithCallCalleeDot($ctx) && !AtStatementCalleeDot($ctx)}? iCS_S_MemberCall)+ dictionaryCallStmt?
     | {WithBangMemberAhead($ctx)}? iCS_S_DictionaryCall {TokenStream.LA(1) == DOT}? iCS_S_MemberCall+
     ;
 
@@ -1350,7 +1558,7 @@ iCS_S_MemberCall
     ;
 
 iCS_S_DictionaryCall
-    : dictionaryCallStmt
+    : dictionaryCallStmt dictionaryCallTail?
     ;
 
 // atomic call statements ----------------------------------
@@ -1374,9 +1582,9 @@ continuedMemberWhitespace
     : {MemberContinuationBefore(1)}? WS
     ;
 
-// #5875 measures reads of a chain. Keep assignment targets and dot-member segments on their existing rules.
+// One bang after another, and an index on what the last gives (measured, #5875, #8735).
 dictionaryCallTail
-    : {$ctx.Parent.Parent.Parent is VsICSContext}? dictionaryCallStmt+ (WS? LPAREN WS? argsCall WS? RPAREN)?
+    : {SecondBangAllowed($ctx)}? dictionaryCallStmt+ (WS? LPAREN WS? argsCall WS? RPAREN)?
     ;
 
 // atomic rules for statements
@@ -1504,7 +1712,6 @@ literal
     : COLORLITERAL
     | DATELITERAL
     | doubleLiteral
-    | FILENUMBER
     | integerLiteral
     | octalLiteral
     | STRINGLITERAL

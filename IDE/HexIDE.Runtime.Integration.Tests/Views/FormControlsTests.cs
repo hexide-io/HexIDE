@@ -310,6 +310,188 @@ public class FormControlsTests
 
     // ── what it holds, and in what order ─────────────────────────────────────────────────────────────────
 
+    // The two hand-written forms from #8004, measured in VB6 SP6 native and p-code.
+    private const string MixedControls = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 6000
+           ClientHeight = 4500
+           Begin VB.Timer Tm1
+           End
+           Begin VB.CommandButton A
+           End
+           Begin VB.Label L
+              Index = 0
+           End
+           Begin VB.Shape Sh1
+           End
+           Begin VB.TextBox T
+              Index = 0
+           End
+           Begin VB.Line Ln1
+           End
+           Begin VB.Image I
+              Index = 0
+           End
+           Begin VB.Frame F
+              Begin VB.Label LF
+              End
+              Begin VB.OptionButton O
+                 Index = 0
+              End
+              Begin VB.Image IF1
+              End
+              Begin VB.Timer TmF
+              End
+              Begin VB.Shape ShF
+              End
+              Begin VB.CheckBox CF
+              End
+           End
+           Begin VB.PictureBox P
+              Begin VB.Label LP
+              End
+              Begin VB.TextBox TP
+              End
+              Begin VB.Line LnP
+              End
+           End
+           Begin VB.ListBox K
+           End
+           Begin VB.Label L
+              Index = 1
+           End
+           Begin VB.HScrollBar H
+           End
+           Begin VB.TextBox T
+              Index = 1
+           End
+           Begin VB.Label Lx
+           End
+           Begin VB.Timer Tm9
+              Index = 0
+           End
+           Begin VB.CommandButton C
+           End
+           Begin VB.Menu mFile
+              Caption = "File"
+              Begin VB.Menu mOpen
+                 Caption = "Open"
+              End
+              Begin VB.Menu mArr
+                 Caption = "Recent"
+                 Index = 0
+              End
+           End
+           Begin VB.Menu mHelp
+              Caption = "Help"
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    private const string NonSequentialArrays = """
+        VERSION 5.00
+        Begin VB.Form Form1
+           ClientWidth = 6000
+           ClientHeight = 4500
+           Begin VB.Label X1
+           End
+           Begin VB.TextBox X2
+           End
+           Begin VB.Label X3
+              Index = 5
+           End
+           Begin VB.TextBox X4
+           End
+           Begin VB.Label X3
+              Index = 2
+           End
+           Begin VB.Image X5
+           End
+           Begin VB.TextBox X6
+              Index = 7
+           End
+           Begin VB.Line X7
+           End
+           Begin VB.TextBox X6
+              Index = 1
+           End
+           Begin VB.OLE X9
+           End
+           Begin VB.DriveListBox X10
+              Height = 315
+              Width = 1455
+           End
+        End
+        Attribute VB_Name = "Form1"
+
+        """;
+
+    private const string LoadMixedControls = "Load T(2): Load L(2): Load I(1): Load O(1): Load Tm9(1): Load mArr(1)";
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Mixed_controls_keep_the_measured_order_through_run_time_changes(bool byPosition)
+    {
+        var printed = Printed($"""
+            Dim ctl As Object, added As Object, position As Integer, names As String
+            GoSub ReadControls
+            {LoadMixedControls}
+            GoSub ReadControls
+            Unload T(2): Load T(3): Load L(3)
+            GoSub ReadControls
+            Set added = Controls.Add("VB.Label", "D1")
+            Set added = Controls.Add("VB.TextBox", "D2")
+            Set added = Controls.Add("VB.Label", "D3", P)
+            GoSub ReadControls
+            A.ZOrder 0: C.ZOrder 1: L(0).ZOrder 0: Lx.ZOrder 1
+            GoSub ReadControls
+            Exit Sub
+            {ReadControls(byPosition)}
+            """, MixedControls);
+
+        const string initial = "Tm1 A T(0) F O(0) TmF CF LF IF1 ShF P TP LP LnP K H T(1) Tm9(0) C L(0) Sh1 Ln1 I(0) L(1) Lx mFile mOpen mArr(0) mHelp";
+        const string reloaded = initial + " L(2) I(1) O(1) Tm9(1) mArr(1) T(3) L(3)";
+        const string added = reloaded + " D1 D2 D3";
+        printed.Should().Equal(initial, initial + " T(2) L(2) I(1) O(1) Tm9(1) mArr(1)", reloaded, added, added);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Array_elements_keep_their_block_order_in_each_group(bool byPosition)
+    {
+        Printed($"""
+            Dim ctl As Object, position As Integer, names As String
+            GoSub ReadControls
+            Exit Sub
+            {ReadControls(byPosition)}
+            """, NonSequentialArrays).Should().Equal("X2 X4 X6(7) X6(1) X10 X1 X3(5) X3(2) X5 X7 X9");
+    }
+
+    private static string ReadControls(bool byPosition)
+    {
+        var loop = byPosition
+            ? "For position = 0 To Me.Controls.Count - 1\nSet ctl = Me.Controls(position)"
+            : "For Each ctl In Me.Controls";
+        return $"""
+        ReadControls:
+            names = ""
+            {loop}
+                names = names & " " & ctl.Name
+                Select Case ctl.Name
+                    Case "T", "L", "I", "O", "Tm9", "mArr", "X3", "X6"
+                        names = names & "(" & ctl.Index & ")"
+                End Select
+            Next
+            Debug.Print Trim$(names)
+            Return
+        """;
+    }
+
     [AvaloniaFact]
     public void For_Each_reaches_every_control_in_the_order_the_file_holds_them_menus_and_each_array_element_included()
     {
@@ -726,6 +908,14 @@ public class FormControlsTests
     [InlineData("Form1", "With p\nx = !Text1(0).Top\nEnd With\nDebug.Print x & \" \" & TypeName(x)", "120 Single")]
     [InlineData("Form1", "With p\n!Text1(0) = \"a\"\nEnd With\nDebug.Print p.Text1(0).Text", "a")]
     [InlineData("Object", "With p\n!Text1(0).Top = 300\nEnd With\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    // Measured on 2026-12-25 (#8735).
+    [InlineData("Form", "p!Text1(0).Move 0, 300\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form", "With p!Text1(0)\n.Text = \"x\"\nEnd With\nDebug.Print p.Text1(0).Text", "x")]
+    [InlineData("Form", "p.Controls!Text1(0).Text = \"x\"\nDebug.Print p.Text1(0).Text", "x")]
+    [InlineData("Form1", "p!Text1(0).Move 0, 300\nDebug.Print CStr(p.Text1(0).Top)", "300")]
+    [InlineData("Form1", "With p!Text1(0)\n.Text = \"x\"\nEnd With\nDebug.Print p.Text1(0).Text", "x")]
+    [InlineData("Form1", "p.Controls!Text1(0).Text = \"x\"\nDebug.Print p.Text1(0).Text", "x")]
+    [InlineData("Form1", "Form1!Text1(0).Text = \"x\"\nWith Form1!Text1(0)\nDebug.Print .Text\nEnd With", "x")]
     public void Form_bang_indexes_the_named_control_array(string parameterType, string statement, string expected)
     {
         Printed("Probe Me", BangArrayDesigner, $"""
@@ -735,6 +925,33 @@ public class FormControlsTests
                 {statement}
             End Sub
             """).Should().Equal(expected);
+    }
+
+    // VB6 SP6, native and p-code alike (#8846).
+    [AvaloniaTheory]
+    [InlineData("Form1!List1(0).AddItem \"x\"")]
+    [InlineData("Form1!List1(0).AddItem (\"x\")")]
+    [InlineData("Form1!List1(0).AddItem \"x\", 0")]
+    [InlineData("With Form1\n!List1(0).AddItem \"x\"\nEnd With")]
+    [InlineData("With Form1!List1(0)\n.AddItem \"x\"\nEnd With")]
+    [InlineData("Dim o As Object\nSet o = Form1\no!List1(0).AddItem \"x\"")]
+    public void A_method_of_an_element_reached_by_a_bang_takes_arguments(string statement)
+    {
+        const string designer = """
+            VERSION 5.00
+            Begin VB.Form Form1
+               Begin VB.ListBox List1
+                  Height = 900
+                  Index = 0
+                  TabIndex = 0
+                  Width = 1200
+               End
+            End
+            Attribute VB_Name = "Form1"
+
+            """;
+        Printed("Probe", designer, $"Public Sub Probe()\n{statement}\nDebug.Print Form1.List1(0).ListCount & \" \" & Form1.List1(0).List(0)\nEnd Sub\n")
+            .Should().Equal("1 x");
     }
 
     // A number is an index as CInt makes one, so 2.5 is 2. A String is an index only when it starts with a digit: VB6 reads

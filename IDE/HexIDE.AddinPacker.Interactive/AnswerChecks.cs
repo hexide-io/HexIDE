@@ -37,7 +37,7 @@ public static class AnswerChecks
                 var bad = namespaces.FirstOrDefault(ns => !PublisherNamespaces.IsUsable(ns));
                 return bad is null ? null
                     : $"'{bad}' isn't a namespace that can be issued: one is a name followed by '.', such as 'acme.', "
-                      + $"and '{PublisherNamespaces.Reserved}' is HexIDE's own";
+                      + $"and nobody can be issued '{PublisherNamespaces.Reserved}' or '{PackageId.UnsignedPrefix}'";
             case OptionKind.HexideVersion:
                 return Version.TryParse(value, out _) ? null : "expected a version such as 0.7.0";
             case OptionKind.ExistingFile:
@@ -58,6 +58,10 @@ public static class AnswerChecks
             case OptionKind.FileInSource:
                 return answerOf("src") is not { } src || File.Exists(Path.Combine(src, value)) ? null
                     : $"there's no '{value}' in '{src}'";
+            case OptionKind.PackageFile:
+                if (!string.Equals(Path.GetExtension(value), PackageArchive.Extension, StringComparison.OrdinalIgnoreCase))
+                    return $"expected a file name ending in {PackageArchive.Extension}";
+                return Path.Exists(value) ? $"'{value}' is there already" : null;
             case OptionKind.KeyFolder:
                 return KeyFolderProblem(value);
             case OptionKind.Capability:

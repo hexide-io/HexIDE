@@ -153,7 +153,7 @@ Every file a profile names is a path inside its folder. A `settingsDefaults` fil
 - `true` or `false` for `requireVariableDeclaration`, `autoListMembers`, `listMembersAsYouType`, `linkedEditing` (off by default), `showInlineValues`, `autoQuickInfo`, `autoIndent`,
   `formatOnSave`, `showGrid`, `alignToGrid`, `promptForProjectOnStartup`, `isStandardToolbarVisible`,
   `isEditToolbarVisible`, `isDebugToolbarVisible`, `isFormEditorToolbarVisible`, `isMinimapVisible`,
-  `showInlayHints`, `showCodeLenses`, `colorBracketsByDepth`, `showIndentGuides`, `isStickyScrollEnabled` and
+  `showInlayHints`, `showCodeLenses`, `showQuickFixBulb`, `colorBracketsByDepth`, `showIndentGuides`, `isStickyScrollEnabled` and
   `rdcoreWin64OnlySetOnWindows` (RDCore constants only, default false);
 - `languageServerSettings`, an object keyed by server id whose values are JSON objects. A server gets only the settings its add-in
   names for profiles, and the log names the rest. For any other setting, ship an add-in that registers the server with the

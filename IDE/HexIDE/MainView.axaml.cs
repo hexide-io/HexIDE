@@ -148,6 +148,23 @@ public partial class MainView : UserControl
     private bool CanOpenSubmenu(string name, Action<MainViewViewModel> refresh) =>
         DataContext is MainViewViewModel vm && _menuRenderer?.CanOpenSubmenu(name, () => refresh(vm)) == true;
 
+    private void CanViewCode(object? sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = DataContext is MainViewViewModel vm && vm.ViewCodeCommand.CanExecute(FromProjectExplorer(e));
+        e.Handled = true;
+    }
+
+    private void ViewCode(object? sender, ExecutedRoutedEventArgs e)
+    {
+        if (DataContext is not MainViewViewModel vm) return;
+        _executingViewCode = true;
+        try { vm.ViewCodeCommand.Execute(FromProjectExplorer(e)); }
+        finally { _executingViewCode = false; }
+    }
+
+    private static bool FromProjectExplorer(RoutedEventArgs e) =>
+        (e.Source as Visual)?.FindAncestorOfType<ProjectToolView>(includeSelf: true) is not null;
+
     private void FocusPausedIde()
     {
         if (TopLevel.GetTopLevel(this) is not Window window) return;
@@ -172,6 +189,7 @@ public partial class MainView : UserControl
     private MainViewViewModel? _focusOwner;
     private IDockable? _pendingFocus;
     private int _focusRequest;
+    private bool _executingViewCode;
     private bool _pendingOnlyIfLost;
     private Tool? _keyboardTool;
 
@@ -231,6 +249,7 @@ public partial class MainView : UserControl
     {
         QueueDockableFocus(dockable is CodeEditorViewModel or FormEditViewModel or ImmediateToolViewModel or ProjectToolViewModel
             or PropertiesToolViewModel or ObjectBrowserToolViewModel
+            || _executingViewCode && dockable is ArchiveDocumentViewModel or ProjectFileDocumentViewModel or RelatedDocumentEditorViewModel
             || reactivating && dockable is LanguageServersToolViewModel or DiagnosticsToolViewModel or ProtocolInspectorToolViewModel
             ? dockable : null);
     }
@@ -316,7 +335,8 @@ public partial class MainView : UserControl
         {
             CodeEditorView code => code.ActiveTextArea,
             FormEditView designer => designer.FormContainer,
-            ImmediateToolView => children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
+            ImmediateToolView or ArchiveDocumentView or ProjectFileDocumentView or RelatedDocumentEditorView =>
+                children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
             ProjectToolView => children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
                 ?? children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsEffectivelyVisible),
             PropertiesToolView => children.OfType<ListBoxItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)

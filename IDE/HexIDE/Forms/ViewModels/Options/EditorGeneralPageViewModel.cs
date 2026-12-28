@@ -27,6 +27,7 @@ public partial class EditorGeneralPageViewModel : ObservableObject, IOptionsPage
     [ObservableProperty] private bool _showInlayHints;
     [ObservableProperty] private bool _showInlineValues;
     [ObservableProperty] private bool _showCodeLenses;
+    [ObservableProperty] private bool _showQuickFixBulb;
     [ObservableProperty] private bool _showIndentGuides;
     [ObservableProperty] private bool _colorBracketsByDepth;
     [ObservableProperty] private bool _isStickyScrollEnabled;
@@ -45,6 +46,7 @@ public partial class EditorGeneralPageViewModel : ObservableObject, IOptionsPage
         ShowInlayHints = _settings.ShowInlayHints;
         ShowInlineValues = _settings.ShowInlineValues;
         ShowCodeLenses = _settings.ShowCodeLenses;
+        ShowQuickFixBulb = _settings.ShowQuickFixBulb;
         ShowIndentGuides = _settings.ShowIndentGuides;
         ColorBracketsByDepth = _settings.ColorBracketsByDepth;
         IsStickyScrollEnabled = _settings.IsStickyScrollEnabled;
@@ -64,6 +66,7 @@ public partial class EditorGeneralPageViewModel : ObservableObject, IOptionsPage
         _settings.ShowInlayHints = ShowInlayHints;
         _settings.ShowInlineValues = ShowInlineValues;
         _settings.ShowCodeLenses = ShowCodeLenses;
+        _settings.ShowQuickFixBulb = ShowQuickFixBulb;
         _settings.ShowIndentGuides = ShowIndentGuides;
         _settings.ColorBracketsByDepth = ColorBracketsByDepth;
         _settings.IsStickyScrollEnabled = IsStickyScrollEnabled;
@@ -83,6 +86,7 @@ public partial class EditorGeneralPageViewModel : ObservableObject, IOptionsPage
         ShowInlayHints = SettingsDefaults.ShowInlayHints;
         ShowInlineValues = SettingsDefaults.ShowInlineValues;
         ShowCodeLenses = SettingsDefaults.ShowCodeLenses;
+        ShowQuickFixBulb = SettingsDefaults.ShowQuickFixBulb;
         ShowIndentGuides = SettingsDefaults.ShowIndentGuides;
         ColorBracketsByDepth = SettingsDefaults.ColorBracketsByDepth;
         IsStickyScrollEnabled = SettingsDefaults.IsStickyScrollEnabled;

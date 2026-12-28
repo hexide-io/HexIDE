@@ -1115,8 +1115,8 @@ public class MDIChildRuntimeTests
         foreach (var child in new[] { "Form1", "o" })
         foreach (var hidden in new[] { false, true })
         {
-            // #7839's odd and bad arguments probe. Through an Object VB6 gives 13 for the first
-            // argument's Null too, which HexIDE doesn't. It follows the #1474 named-argument rules (named-arguments.md).
+            // #7839's odd and bad arguments probe. Through an Object VB6 gives 13 for the first argument's Null too (#8211).
+            // It follows the #1474 named-argument rules (named-arguments.md).
             data.Add(child, hidden, "Move 600, 900, -10, 2400", ProbeBounds, false, 5);
             data.Add(child, hidden, "Move 600, 900, 3000, -10", ProbeBounds, false, 5);
             data.Add(child, hidden, "Move 3E+9", ProbeBounds, false, 6);
@@ -1125,7 +1125,7 @@ public class MDIChildRuntimeTests
             data.Add(child, hidden, "Move 600, Null", ProbeBounds, false, 13);
             data.Add(child, hidden, "Move 600, 600, Null", ProbeBounds, false, 13);
             data.Add(child, hidden, "Move 600, 600, 3000, Null", ProbeBounds, false, 13);
-            data.Add(child, hidden, "Move Null", ProbeBounds, false, 94);
+            data.Add(child, hidden, "Move Null", ProbeBounds, false, child == "o" ? 13 : 94);
             data.Add(child, hidden, "Move 600, , 3000", ProbeBounds, false, 448);
             data.Add(child, hidden, "Move 600, 900, , 2400", ProbeBounds, false, 448);
             data.Add(child, hidden, "Move 600.5, 900.5, 3000.5, 2400.5", "600|900|3000|2400", true, 0);
@@ -1194,7 +1194,7 @@ public class MDIChildRuntimeTests
             ("Left = 300", MoveWhileMinimized), ("Top = 200", MoveWhileMinimized),
             ("Width = 3000", MoveWhileMinimized), ("Height = 2400", MoveWhileMinimized),
             ("Move 100, 150", MoveWhileMinimized), ("Move 60, 75, 2000, 1800", MoveWhileMinimized),
-            ("Move \"x\"", "13"), ("Move Null", "94"), ("Move 600, Null", "13"),
+            ("Move \"x\"", "13"), ("Move Null", child == "o" ? "13" : "94"), ("Move 600, Null", "13"),
             ("Move 600, , 3000", "448|Named argument not found"),
             ("Move 600, 900, , 2400", "448|Named argument not found"),
             ("Move 600, 900, -10, 2400", MoveWhileMinimized), ("Move 3E+9", MoveWhileMinimized),

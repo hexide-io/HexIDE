@@ -40,6 +40,7 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
     private bool leaveUndecided;         // Cancel, Escape or the X
     private TaskCompletionSource? held;   // keeps a conflict question open until it's set
     private bool boxFails;
+    private bool watches;   // has the watcher know each project's files, and follow their folders
 
     public ReloadedCopiesAndNamesTests()
     {
@@ -77,7 +78,7 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
             InBoxRegistry.Create(), documents: documents, outsideSaves: outsideSaves);
         // Off, so it watches no folder: each test hands it the files that changed.
         var settings = Substitute.For<ISettingsService>();
-        settings.ReloadFilesChangedOutsideIde.Returns(false);
+        settings.ReloadFilesChangedOutsideIde.Returns(_ => watches);
         var clock = Substitute.For<HexIDE.IDE.IClock>();
         clock.UtcNow.Returns(_ => DateTime.UtcNow);
         watcher = new FileWatcherService(manager, documents, Substitute.For<IProjectRunnerService>(), settings, known, service,
@@ -112,7 +113,7 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
     private string Shared(string extension) => Path.Join(root, "Shared." + extension);
 
     /// <summary>Two projects of a group that share one file, as in <see cref="SharedFileSaveTests"/>.</summary>
-    private async Task<object[]> OpenShared(string extension, string? alsoInP1 = null)
+    private async Task<object[]> OpenShared(string extension, string? alsoInP1 = null, bool spelledOtherwise = false)
     {
         if (alsoInP1 is not null) File.WriteAllText(FileOf(alsoInP1, "bas"), Source("bas", alsoInP1, "'original"));
         File.WriteAllText(Shared(extension), Source(extension, "Shared", "'original"));
@@ -120,7 +121,7 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
         {
             Directory.CreateDirectory(Path.Join(root, name));
             File.WriteAllText(Path.Join(root, name, name + ".vbp"),
-                $"Type=Exe\r\n{Line(extension, "Shared", "..\\Shared." + extension)}\r\n"
+                $"Type=Exe\r\n{Line(extension, "Shared", (spelledOtherwise && name == "P2" ? "..\\SHARED." : "..\\Shared.") + extension)}\r\n"
                 + (alsoInP1 is not null && name == "P1" ? Line("bas", alsoInP1, $"..\\{alsoInP1}.bas") + "\r\n" : "")
                 + $"Name=\"{name}\"\r\n");
         }
@@ -205,6 +206,24 @@ public sealed class ReloadedCopiesAndNamesTests : IDisposable
         copies.Should().OnlyContain(copy => Code(copy).Contains("'theirs"));
         copies.Should().OnlyContain(copy => !Dirty(copy));
         conflicts.Should().BeEmpty("neither project had anything unsaved");
+    }
+
+    public static bool NamesIgnoreCase => !OperatingSystem.IsLinux();
+
+    // The table of companions took the second spelling for another file, so each copy was asked about at every change (#8931).
+    [AvaloniaTheory(Skip = "Two files on Linux", SkipUnless = nameof(NamesIgnoreCase))]
+    [MemberData(nameof(Kinds))]
+    public async Task Copies_whose_projects_spell_the_file_differently_take_an_outside_change(string extension)
+    {
+        watches = true;
+        var copies = await OpenShared(extension, spelledOtherwise: true);
+
+        Outside(Shared(extension), Source(extension, "Shared", "'theirs"));
+        await Changed(Shared(extension));
+
+        conflicts.Should().BeEmpty("neither project had anything unsaved");
+        copies.Should().OnlyContain(copy => Code(copy).Contains("'theirs"));
+        copies.Should().OnlyContain(copy => !Dirty(copy));
     }
 
     [AvaloniaTheory]

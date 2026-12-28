@@ -37,6 +37,7 @@ public class SetFileContentDescriptionTests
         Tool.Parameters.Single(p => p.Name == "content").Description
             .Should().Contain("What get_file_content returns, edited")
             .And.Contain("every member's Attribute lines as the document has them")
-            .And.Contain("The code alone is accepted too");
+            .And.Contain("For VB6's own files the code alone is accepted too")
+            .And.Contain("A form of an add-in's own format takes only the whole file");
     }
 }

@@ -380,7 +380,7 @@ public static class PackageSigner
     {
         if (namespaces?.FirstOrDefault(ns => !PublisherNamespaces.IsUsable(ns)) is { } bad)
             throw new ArgumentException($"'{bad}' is not a namespace that can be issued: one is a name followed by '.', "
-                + $"such as 'rdcore.', and '{PublisherNamespaces.Reserved}' is HexIDE's own");
+                + $"such as 'rdcore.', and nobody can be issued '{PublisherNamespaces.Reserved}' or '{PackageId.UnsignedPrefix}'");
     }
 
     // Reads back what was written and checks the chain again, so a write that went wrong can't pass for an issued record.
@@ -549,7 +549,7 @@ public static class PackageSigner
     // Every package carries the root its chain was signed under, as root.pub, so a HexIDE that doesn't carry that root
     // can say which one it is (#5316). The trust folder's hexide-root.pub has to be the root that signed its intermediate,
     // or HexIDE would name a root the chain doesn't lead to: refused before anything is written.
-    private static void RequireRootOfTheIntermediate(string trust)
+    internal static void RequireRootOfTheIntermediate(string trust)
     {
         var rootPath = Path.Combine(trust, "hexide-root.pub");
         var intermediatePath = Path.Combine(trust, "intermediate.json");
@@ -579,7 +579,7 @@ public static class PackageSigner
     // trusting that record refuses, and nothing would fail until someone tried to load one (#4109). Checked before the
     // output is read or anything is written. The match is a signature the record's key accepts, imported and checked as
     // the IDE does, so pack refuses exactly what the IDE would: a record may encode the same key in other valid bytes.
-    private static void RequireKeyOfTheRecord(string trust, string keyPath)
+    internal static void RequireKeyOfTheRecord(string trust, string keyPath)
     {
         var recordPath = Path.Combine(trust, "publisher.json");
         if (!File.Exists(keyPath))
@@ -633,15 +633,20 @@ public static class PackageSigner
     // a file named in another case on a case-insensitive disk. Neither message echoes the key.
     private static void RequireKeyNotPacked(PackRequest r, string keyPath)
     {
-        var key = Path.GetFullPath(keyPath);
-        var keyText = File.ReadAllText(keyPath).Trim();
-        byte[][] forms = [Encoding.UTF8.GetBytes(keyText), Encoding.Unicode.GetBytes(keyText)];
         var named = new List<string> { r.Entry };
         named.AddRange(r.Include);
         if (!string.IsNullOrEmpty(r.Logo)) named.Add(r.Logo);
+        RequireKeyNotPacked(r.SrcDir, named, keyPath);
+    }
+
+    internal static void RequireKeyNotPacked(string source, IEnumerable<string> named, string keyPath)
+    {
+        var key = Path.GetFullPath(keyPath);
+        var keyText = File.ReadAllText(keyPath).Trim();
+        byte[][] forms = [Encoding.UTF8.GetBytes(keyText), Encoding.Unicode.GetBytes(keyText)];
         foreach (var name in named)
         {
-            var path = Path.GetFullPath(Path.Combine(r.SrcDir, name.Replace('\\', '/')));
+            var path = Path.GetFullPath(Path.Combine(source, name.Replace('\\', '/')));
             if (string.Equals(path, key, StringComparison.OrdinalIgnoreCase)
                 || (File.Exists(path) && File.ReadAllBytes(path) is var bytes && forms.Any(form => bytes.AsSpan().IndexOf(form) >= 0)))
                 throw new InvalidOperationException($"'{name}' is, or holds, your private key '{keyPath}', and it's named as a "

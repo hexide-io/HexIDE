@@ -278,7 +278,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         [Description("A form, module or class, as get_project_info lists them, found in every loaded project without "
                      + "regard to case. A name two documents share is refused, and the reply lists them.")]
         string name,
-        [Description("What get_file_content returns, edited: the whole file with its header and every member's Attribute lines as the document has them. The code alone is accepted too, and the document's own header is kept in front of it.")]
+        [Description("What get_file_content returns, edited: the whole file with its header and every member's Attribute lines as the document has them. For VB6's own files the code alone is accepted too, and the document's own header is kept in front of it. A form of an add-in's own format takes only the whole file, header unchanged.")]
         string content,
         [Description("The project the document is in, as get_project_info names it, for a group that holds two "
                      + "documents of one name; omit it otherwise.")]
@@ -1702,7 +1702,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private string NothingRunning(string refusal) => NoEngineNote() is { } none ? $"{refusal}. {none}" : refusal;
 
     [McpServerTool(Name = "get_last_runtime_error")]
-    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project and shutdown_ide both close open dialogs, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing. 'parserDetail' holds the parser's explanation and position and is omitted for errors from other sources.")]
+    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project and shutdown_ide both close open dialogs, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. For an external debug session's error, the message is the debugger's own and 'module' is the source file's path. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing. 'parserDetail' holds the parser's explanation and position and is omitted for errors from other sources.")]
     public async Task<RuntimeErrorResult> GetLastRuntimeErrorAsync(CancellationToken ct)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
@@ -2824,7 +2824,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             if (!external.IsActive || external.State is HexIDE.Dap.DapSessionState.Ended or HexIDE.Dap.DapSessionState.Faulted
                 || held is not null || external.IsAskingBeforeResume
                 || !external.IsBusy && !external.RunToCursorPending && (failure is not null ||
-                external.Stop is not null && external.Stop != before && external.Frames.Count > 0))
+                external.Stop is not null && external.Stop != before && external.Frames.Count > 0 &&
+                (external.Stop.Reason != "exception" || external.Error is not null)))
                 completed.TrySetResult();
         }
         void Failed(string message) { failure = message; Changed(); }
@@ -2859,7 +2860,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ? "The program ended."
                 : external.Stop is not null && (external.Stop != before || failure is not null)
                     ? location is not null
-                        ? $"Paused at {location} ({external.Stop.Reason})."
+                        ? $"Paused at {location} ({external.Stop.Reason})." + (external.Error is { } error ? $" The debugger said: {error.Text}" : "")
                         : "Paused; the adapter supplied no source location."
                     : $"Running; no pause within {wait.TotalSeconds:0} s.";
             return failure is null ? new MutateResult(true, null, state +
@@ -2894,6 +2895,30 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private static string RaisedNote(RunOutcome outcome) =>
         outcome.NewError is { } error ? $" It raised {error}; get_last_runtime_error has it." : "";
 
+    // A step with nothing running, which a contributed launch starts. Its reply is a step's where the program stopped, and run_project's
+    // where it hasn't come to that.
+    private async Task<MutateResult> StepFromStartAsync(HexIDE.Debugging.ExternalDebugService external, string name, Action start,
+        CancellationToken ct)
+    {
+        MutateResult? refused = null;
+        var began = false;
+        var reply = await AwaitExternalStopAsync(external, () =>
+        {
+            refused = StartFailure(start);
+            began = external.IsActive;
+            return refused;
+        }, LaunchReplyWait, ct);
+        if (refused is not null || external.Stop is not null) return reply;
+        // The adapter's fault can reach the state before the start reports it.
+        var failure = reply.Error
+            ?? (external.State == DapSessionState.Faulted ? external.SessionFaultMessage ?? "The debug session faulted." : null);
+        if (failure is not null)
+            return new MutateResult(false, $"'{name}' failed to run. {failure}");
+        if (external.IsActive && external.State == DapSessionState.Starting)
+            return new MutateResult(true, null, $"'{name}' is still starting. get_debug_state says where it is.");
+        return began ? reply : new MutateResult(false, $"'{name}' hasn't started yet. get_debug_state says when it has.");
+    }
+
     /// <summary>Starts a step and replies with where it paused.</summary>
     /// <remarks>
     /// A statement that takes longer than <see cref="StepReplyWait"/> is reported as still running, which is also
@@ -2901,6 +2926,23 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// </remarks>
     private async Task<MutateResult> StepAndReportAsync(Func<bool> can, Action start, CancellationToken ct)
     {
+        var outside = await Dispatcher.UIThread.InvokeAsync<Task<MutateResult>?>(() =>
+        {
+            var service = ctx.ProjectRunnerService;
+            if (service.IsRunning) return null;
+            if (service.GetStartupRunners() is { Asks: true })
+                return Task.FromResult(new MutateResult(false, "This project runs more than one way, and F8 would ask which. Choose one "
+                    + "under Run/F5 Runs with invoke_menu_item, then step again. Nothing was started."));
+            var (launch, refusal) = service.StepFromIdle;
+            if (refusal is not null)
+                return Task.FromResult(new MutateResult(false, refusal));
+            if (launch is null || ctx.RootViewModel.ExternalDebugger is not { } external) return null;
+            ctx.RootViewModel.RuntimeErrors.Clear();
+            return StepFromStartAsync(external, RunnerQuestion.NameOf(launch, ctx.Localization), start, ct);
+        });
+        if (outside is not null)
+            return await outside;
+
         var (refused, outcome) = await StartAndAwaitStopAsync(
             () => can() ? StartFailure(start) : new MutateResult(false,
                 ctx.RootViewModel.ExternalDebugger?.IsActive == true
@@ -2919,7 +2961,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "step_into")]
-    [Description("Step Into (F8): from design mode, starts the project and breaks at the first executed statement; while paused, executes the next statement and breaks (descending into any called Sub/Function); while running, breaks at the next statement. From idle break mode, or after stepping off an outermost handler, it waits for the next event and stops at its declaration before any statement. External sessions send the command to the debug adapter and report its next stop (source file path and line), running or ended after up to 2 s; adapter refusals report the message and whether inspection was kept. The reply's 'note' says where it paused (module, line counted from the top of the file as the code window numbers it, and reason) or, when no pause comes within 2 s, whether the program is still running or has ended. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed.")]
+    [Description("Step Into (F8): from design mode, starts the project and breaks at the first executed statement; a debugger an add-in brings starts it when F5 would, if it can stop there; while paused, executes the next statement and breaks (descending into any called Sub/Function); while running, breaks at the next statement. From idle break mode, or after stepping off an outermost handler, it waits for the next event and stops at its declaration before any statement. External sessions send the command to the debug adapter and report its next stop (source file path and line), running or ended after up to 2 s; adapter refusals report the message and whether inspection was kept. The reply's 'note' says where it paused (module, line counted from the top of the file as the code window numbers it, and reason) or, when no pause comes within 2 s, whether the program is still running or has ended. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed.")]
     public Task<MutateResult> StepIntoAsync(CancellationToken ct) =>
         StepAndReportAsync(() => ctx.ProjectRunnerService.CanStepIntoProject, () => ctx.ProjectRunnerService.StepIntoProject(), ct);
 
@@ -3052,7 +3094,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     [DescribesEnum(typeof(DebugState))]
     [DescribesEnum(typeof(StopReason))]
     [DescribesEnum(typeof(HexIDE.Dap.DapSessionState), "Created", "Stopped")]
-    [Description("Returns the current or most recent session's debug state. Interpreter states: Running/Paused/Stopped. External states: Starting/Running/Paused (adapter Stopped)/Ended/Faulted; running is true only for Starting, Running or Paused, even during adapter cleanup. When paused, module and 1-based line locate the break, counted from the file top, header included, as the code window numbers it. Interpreter module is a module name and project names its running project. External module is the adapter's source file path, project is absent; set_next_statement takes a module name, not that path. stopReason is Breakpoint (breakpoint or Run To Cursor), Watch (a break watch), Step (step completed), StopStatement (VB6 Stop), Assertion (failed Debug.Assert), Pause (requested break), or RuntimeError (an unhandled error, or a compile error met during the run, Debug chosen). External reasons map breakpoint/function breakpoint to Breakpoint, data breakpoint to Watch, step/goto to Step, pause to Pause, exception to RuntimeError; unknown reasons give null. adapterStopReason retains the external adapter's raw reason. Both reasons are null unless Paused. Idle Break has null module and line; note says there is no current statement. 'note' says when no run engine runs the startup project. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed.")]
+    [Description("Returns the current or most recent session's debug state. Interpreter states: Running/Paused/Stopped. External states: Starting/Running/Paused (adapter Stopped)/Ended/Faulted; running is true only for Starting, Running or Paused, even during adapter cleanup. When paused, module and 1-based line locate the break, counted from the file top, header included, as the code window numbers it. Interpreter module is a module name and project names its running project. External module is the adapter's source file path, project is absent; set_next_statement takes a module name, not that path. stopReason is Breakpoint (breakpoint or Run To Cursor), Watch (a break watch), Step (step completed), StopStatement (VB6 Stop), Assertion (failed Debug.Assert), Pause (requested break), or RuntimeError (an unhandled error, or a compile error met during the run, Debug chosen). External reasons map breakpoint/function breakpoint to Breakpoint, data breakpoint to Watch, step/goto to Step, pause to Pause, exception to RuntimeError; unknown reasons give null. adapterStopReason retains the external adapter's raw reason. Both reasons are null unless Paused. At an external stop on an error, 'error' is what the debugger says of it, once it has said it. Idle Break has null module and line; note says there is no current statement. 'note' says when no run engine runs the startup project. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed.")]
     public async Task<DebugStateResult> GetDebugStateAsync(CancellationToken ct)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
@@ -3081,7 +3123,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     frame.ValueKind == System.Text.Json.JsonValueKind.Object && frame.TryGetProperty("source", out var source)
                         && source.TryGetProperty("path", out var path) ? path.GetString() : null,
                     frame.ValueKind == System.Text.Json.JsonValueKind.Object ? frame.GetProperty("line").GetInt32() : null,
-                    AdapterStopReason: reason, Note: ctx.ProjectRunnerService.CodeEditNote()?.TrimStart());
+                    AdapterStopReason: reason, Error: external.Error?.Text, Note: ctx.ProjectRunnerService.CodeEditNote()?.TrimStart());
             }
             var stop = ctx.DebugController.CurrentStop;
             // A controller that has no session reads Running until its first run ends: it starts there so the
@@ -4866,8 +4908,11 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                     MenuCommandRefusal.Describe(found, path, () => FocusedElementName(window)));
 
             startsExternal = window.DataContext is MainViewViewModel root && ReferenceEquals(command, root.StartExternalDebugCommand);
+            // The status bar says it to a person, so it's still invoked (#8927).
+            var refusesStep = command == ApplicationCommands.StepIntoCommand || command == ApplicationCommands.StepOverCommand
+                || command == ApplicationCommands.StepOutCommand ? ctx.ProjectRunnerService.StepFromIdle.Refusal : null;
             var note = UiSaveFeedback.Execute(command, found.CommandParameter, $"Invoked '{found.Header ?? path}'.");
-            return new MutateResult(true, null, note);
+            return refusesStep is null ? new MutateResult(true, null, note) : new MutateResult(false, refusesStep);
         });
         invoked = invoked with { Note = await documentSave.AfterAsync(invoked.Note, ct) };
         // Make runs on after its command returns, and said how it ended only in its own message box (#2671).
@@ -5609,7 +5654,9 @@ internal record BreakpointsResult(string? Project, string? Document, string? Uri
 /// </param>
 internal record DebugStateResult(
     bool Running, string State, string? StopReason, string? Module, int? Line, string? Project = null,
-    string? AdapterStopReason = null, string? Note = null);
+    string? AdapterStopReason = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Error = null, string? Note = null);
 
 internal record LocalsResult(bool Success, string? Error, string? Context, LocalsRow[]? Locals, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Project = null, string? Note = null);
 

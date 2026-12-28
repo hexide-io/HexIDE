@@ -194,6 +194,7 @@ public class NavigationAccessKeyTests
     }
 
     [Theory]
+    [InlineData("edit.quickfixes")]
     [InlineData("edit.refactor")]
     [InlineData("edit.sourceactions")]
     public void EditCodeActionLabelsUseAFreeAccessKey(string id)
@@ -233,7 +234,7 @@ public class NavigationAccessKeyTests
 
     // These menus use their own collision guard instead of English marker-count parity.
     internal static readonly HashSet<string> CollisionPolicyKeys = LatinMenuKeys()
-        .Concat(["Str.Menu.Edit.Refactor", "Str.Menu.Edit.SourceActions", "Str.Menu.Edit.TypeHierarchy"]).ToHashSet();
+        .Concat(["Str.Menu.Edit.QuickFixes", "Str.Menu.Edit.Refactor", "Str.Menu.Edit.SourceActions", "Str.Menu.Edit.TypeHierarchy"]).ToHashSet();
 
     private static IEnumerable<string> LatinMenuKeys() =>
         MenuLabelGroups(true, "view").Concat(MenuLabelGroups(false, "view")).SelectMany(keys => keys);

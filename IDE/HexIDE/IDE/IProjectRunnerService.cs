@@ -61,6 +61,13 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     void BreakCurrentProject();
     void ContinueProject();
     void StepIntoProject();
+
+    /// <summary>
+    /// What a step starts with nothing running (#8927): an add-in's launch, or the IDE's own engine when both are null. Refusal is
+    /// why it starts nothing although it isn't disabled, in the words the status bar has then. Neither says anything where a step asks
+    /// which runner to use first.
+    /// </summary>
+    (ContributedDebugLaunch? Launch, string? Refusal) StepFromIdle => default;
     void StepOverProject();
     void StepOutProject();
     void RunToCursorProject(DocumentIdentity document, int line);

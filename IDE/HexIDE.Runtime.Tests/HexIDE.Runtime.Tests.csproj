@@ -9,7 +9,22 @@
         <IsPackable>false</IsPackable>
         <OutputType>Exe</OutputType>
         <IsTestProject>true</IsTestProject>
+        <!-- These classes run side by side and allocate so much that the ordinary collector stopped the whole process about 20 times a second,
+             for 65 to 100 % of the time (#5449). Main's 22,953 tests, one run each, Windows, 2026-12-26:
+                 36 processors: 1,071 s and 1.0 GB at most as it was, 305 s and 1.8 GB with 4 heaps, 291 s and 2.8 GB with 8
+                  4 processors:   869 s and 0.65 GB at most as it was, 574 s and 1.1 GB with 4 heaps
+             And v0.12.0's 22,904 tests on Linux with 4 processors, about what CI has, two runs each:
+                 183 and 206 s and 1.3 GB as it was, 116 and 128 s and 1.6 GB with 4 heaps, 128 and 158 s and 2.1 GB with 2
+             Debugger tests that ran out of their 15 s in some whole runs haven't in any with this. That's likely the cause, but not proven.
+             The other suites hardly pause, since they run one test at a time. DOTNET_gcServer=0 turns it off for a run. -->
+        <ServerGarbageCollection>true</ServerGarbageCollection>
     </PropertyGroup>
+
+    <!-- At most 4 heaps, for the memory. Unless told not to, their threads stay on the first 4 processors, in every process. -->
+    <ItemGroup>
+        <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
+        <RuntimeHostConfigurationOption Include="System.GC.NoAffinitize" Value="true" />
+    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="AwesomeAssertions" />

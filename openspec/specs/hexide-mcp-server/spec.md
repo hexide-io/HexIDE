@@ -989,7 +989,9 @@ counted from the top of the file, header included. Reading a document's content 
 whether or not it is open. Writing content SHALL NOT be refused for being in the shape reading returned — the
 whole file with its header unchanged, or the code alone — which leaves the existing refusal of a document the
 IDE will not save in force for its own reason. A refused whole replacement SHALL report a changed header first,
-then each member whose Attribute lines are changed, added or removed, in the same reply.
+then each member whose Attribute lines are changed, added or removed, in the same reply. For a form whose header isn't one
+VB6 writes, as an add-in's own format gives it, only the whole file with that header unchanged SHALL be accepted, since the
+code alone can't be told from a changed header there.
 
 A caller that has never seen the IDE cannot know which of a document's several names a bare `uri` field holds,
 and a name that is only unique within a project is ambiguous the moment a group is open. A read whose result
@@ -1016,6 +1018,10 @@ that names more than one tab SHALL be refused; a caller MAY select code or desig
 - **WHEN** a client reads the content of a form the IDE will save, and writes the same text back
 - **THEN** the write succeeds and the form is unchanged, but for a member's attribute line naming another name than
   its member's, which the save writes with its member's name, as the form's own Save does
+
+#### Scenario: Writing an add-in's form with its design changed
+- **WHEN** a client submits the file of a form in an add-in's own format, with its design changed
+- **THEN** the write is refused without changing the document, and the reply asks for the whole file with its header as it was read
 
 #### Scenario: A replacement changes both the header and a member's Attribute lines
 - **WHEN** a client submits a whole file with both its header and a member's Attribute lines changed
@@ -1464,7 +1470,8 @@ A Make waiting on the question about code from outside this computer SHALL be re
 a second, naming up to five of the files and where each came from, and how many there are when there are more. One waiting
 on the question about a program folder on another computer SHALL be reported the same way, naming the folder, and so SHALL
 one waiting on the question about a program outside its project's folder, naming each file, or on the one about a project
-file's compiler switches, giving them. The reply SHALL say that the decision is the person's, and SHALL NOT
+file's compiler switches, giving them, or on the one about files on another computer that the build would open, naming the
+first ten (#7806). The reply SHALL say that the decision is the person's, and SHALL NOT
 say how to answer it (#7715). A Make refused because another question about code from outside this computer is already
 open SHALL say that, and SHALL NOT say the person declined.
 

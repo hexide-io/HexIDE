@@ -203,6 +203,9 @@ public sealed record ParamInfo(
         && (IsArray ? IsByteArray : ReadsAsVariant || DeclaredType == Vb6Value.ValueType.String);
 
     internal bool IsByteArray => IsArray && DeclaredType == new Vb6Value.ValueType(Vb6Value.ValueType.Byte, true);
+
+    /// <summary>Whether it is declared <c>As Collection</c>, which <see cref="TypeName"/> doesn't say: it's a base type to the grammar.</summary>
+    internal bool DeclaredCollection { get; init; }
 }
 
 /// <summary>
@@ -217,6 +220,21 @@ public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarge
     Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
 {
     internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
+
+    /// <summary>For an argument of <c>RaiseEvent</c> that isn't a variable, what the event's handlers share.</summary>
+    internal SharedArgument? Shared { get; init; }
+}
+
+/// <summary>
+/// The slot the handlers of one event share for an argument that isn't a variable, <c>RaiseEvent Tick(False)</c>. The first to take it
+/// ByRef makes it, in the parameter's type, and the ones after it find what that one left there (measured, #8018).
+/// </summary>
+internal sealed class SharedArgument
+{
+    internal int? Slot { get; set; }
+
+    /// <summary>Whether the slot holds what it is given, as a parameter's own does, so it's let go of once the event is over.</summary>
+    internal bool Owned { get; set; }
 }
 
 // A blank slot is missing syntax; a supplied Optional Variant can hold Missing as a value (#1512).

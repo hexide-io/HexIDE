@@ -27,13 +27,16 @@ public class DapConnectionTests
         public Stream Input { get; }
         public Stream Output { get; }
         public DapConnection Client { get; }
+        /// <summary>The client's next write waits for this and then fails, as a pipe does whose reader has gone (#8355).</summary>
+        public TaskCompletionSource? NextWriteFails { get; set; }
+        public TaskCompletionSource WriteHeld { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Peer(DapConnectionOptions? options = null, bool slowClientWrites = false, DapCapture? capture = null)
         {
             Input = _fromClient.Reader.AsStream();
             Output = _toClient.Writer.AsStream();
             Stream outgoing = _fromClient.Writer.AsStream();
-            Client = new(_toClient.Reader.AsStream(), slowClientWrites ? new YieldingOutput(outgoing) : outgoing, options, capture);
+            Client = new(_toClient.Reader.AsStream(), new BreakingOutput(this, slowClientWrites ? new YieldingOutput(outgoing) : outgoing), options, capture);
         }
 
         public Task<DapResponse> Request(string command, JsonElement? arguments = null, CancellationToken? cancellationToken = null, TimeSpan? requestTimeout = null)
@@ -80,6 +83,57 @@ public class DapConnectionTests
             Input.Dispose();
             Output.Dispose();
         }
+    }
+
+    private sealed class BreakingOutput(Peer peer, Stream inner) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken token = default)
+        {
+            if (peer.NextWriteFails is { } release)
+            {
+                peer.WriteHeld.TrySetResult();
+                await release.Task.WaitAsync(token);
+                throw new IOException("The pipe is being closed.");
+            }
+            await inner.WriteAsync(buffer, token);
+        }
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
+    }
+
+    // #8355: the adapter wrote its answer, and went, before it read the request after.
+    [Fact]
+    public async Task What_the_adapter_wrote_is_still_read_after_a_write_to_it_fails()
+    {
+        await using var peer = new Peer();
+        var first = peer.Request("launch");
+        var launch = await peer.Receive();
+        peer.NextWriteFails = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = peer.Request("threads");
+        await peer.WriteHeld.Task.WaitAsync(Patience, TestContext.Current.CancellationToken);
+        peer.NextWriteFails.SetResult();
+        await ((Func<Task>)(() => second)).Should().ThrowAsync<IOException>().WithMessage("The pipe is being closed.");
+
+        await peer.Send("""{"seq":7,"type":"request","command":"runInTerminal"}""");
+        await peer.Reply(launch, """{"answered":true}""");
+        await peer.Send("""{"seq":8,"type":"event","event":"terminated"}""");
+        await peer.Output.DisposeAsync();
+
+        (await first.WaitAsync(Patience, TestContext.Current.CancellationToken)).Body!.Value.GetProperty("answered").GetBoolean().Should().BeTrue();
+        (await peer.Client.Events.ReadAsync(TestContext.Current.CancellationToken)).Event.Should().Be("terminated");
+        (await peer.Client.Completion.WaitAsync(Patience, TestContext.Current.CancellationToken))!.Message
+            .Should().StartWith("Writing a DAP frame failed", "that came first, and the end of the output only followed it");
+        await ((Func<Task>)(() => peer.Request("threads"))).Should().ThrowAsync<IOException>().WithMessage("DAP connection is closed.");
     }
 
     [Fact]

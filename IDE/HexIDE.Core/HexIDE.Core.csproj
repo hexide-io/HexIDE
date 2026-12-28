@@ -16,6 +16,10 @@
         <GlobalAnalyzerConfigFiles Include="PublicAPI.globalconfig" />
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="..\Shared\HiddenText.cs" Link="Shared\HiddenText.cs" />
+    </ItemGroup>
+
     <!-- The host-code-page probe is compiled only in Debug; keep its API guard in that configuration. -->
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <AdditionalFiles Include="PublicAPI.Debug/PublicAPI.Shipped.txt" />

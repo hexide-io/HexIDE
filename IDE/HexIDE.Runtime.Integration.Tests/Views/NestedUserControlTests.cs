@@ -263,7 +263,7 @@ public partial class UserControlKeyTests
             var placement = project.Modules.Single(m => m.Name == "Branch").FormPart!.Components
                 .First(c => c.BaseClass is UserControlComponentClass);
             var preview = (VBUserControl)((UserControlComponentClass)placement.BaseClass).InstantiateForDesigner(placement);
-            ((Canvas)((Grid)preview.Child!).Children[0]).Children.Count.Should().Be(0);
+            ((Canvas)((Grid)((Decorator)preview.Child!).Child!).Children[0]).Children.Count.Should().Be(0);
             var start = () => VBLoader.PrepareForm(form, new VBWindowContext(new Library()), _ => { }, null);
             start.Should().Throw<NotImplementedException>().WithMessage("*Branch9 (p6584.Branch) exceeds HexIDE's UserControl expansion limit*");
 

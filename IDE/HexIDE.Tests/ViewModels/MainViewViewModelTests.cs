@@ -356,6 +356,47 @@ public class MainViewViewModelTests : IDisposable
             Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
     }
 
+    // F8 stops at the program's first line a moment after it said what it starts, and the bar was cleared then (#8927).
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_notice_of_a_start_is_still_there_when_the_program_stops_at_once(int stops)
+    {
+        var debug = Substitute.For<HexIDE.Runtime.Debugging.IDebugController>();
+        var status = new StatusBarService(_localization);
+        var sut = Build(_runnerService, debug: debug, statusBar: status);
+        _runnerService.IsRunning.Returns(true);
+        void Runs()
+        {
+            debug.State.Returns(HexIDE.Runtime.Debugging.DebugState.Running);
+            debug.Continued += Raise.Event<Action>();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+        void Stops()
+        {
+            debug.State.Returns(HexIDE.Runtime.Debugging.DebugState.Paused);
+            debug.Stopped += Raise.Event<Action<HexIDE.Runtime.Debugging.StoppedInfo>>(new HexIDE.Runtime.Debugging.StoppedInfo(
+                HexIDE.Runtime.Debugging.StopReason.Step, "Module1", 3));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
+        var idle = status.Message;
+        try
+        {
+            Runs();
+            var running = status.Message;
+            status.SetTemporaryMessage("started here instead", TimeSpan.FromMinutes(5));
+            for (var i = 0; i < stops; i++) Stops();
+            status.Message.Should().Be("started here instead");
+
+            Runs();
+            status.Message.Should().Be(running).And.NotBe(idle);
+            Stops();
+            status.Message.Should().Be(idle);
+        }
+        finally { status.ClearMessage(); }
+        GC.KeepAlive(sut);
+    }
+
     [AvaloniaFact]
     public void Failed_breakpoint_condition_is_visible_in_the_status_bar_until_continue()
     {
@@ -1415,6 +1456,86 @@ public class MainViewViewModelTests : IDisposable
             sut.WindowTitle.Should().Be(sut.Title);
             status.Should().Be("Ready");
             changed.Should().Contain(nameof(sut.Title)).And.Contain(nameof(sut.WindowTitle));
+        }
+        finally
+        {
+            await external.StopAsync();
+            await run;
+            System.IO.Directory.Delete(directory, true);
+        }
+    }
+
+    // A debugger from outside stopped the program on an error (#8922). A person sees which, whose it is, and what they can do.
+    [AvaloniaTheory]
+    [InlineData("Continue")]
+    [InlineData("End")]
+    [InlineData("Debug")]
+    public async Task An_outside_debuggers_error_is_shown_and_answered(string answer) => await WithOutsideErrorAsync(async (sut, _, dialogs) =>
+    {
+        var (dialog, answered) = dialogs.Should().ContainSingle().Subject;
+        dialog.Title.Should().Be("Error from fixture");
+        dialog.ErrorText.Should().Be("ZeroDivisionError: division by zero");
+        dialog.RefusesPersonClose.Should().BeTrue();
+        (dialog.CanContinue(null), dialog.CanEnd(null), dialog.CanDebug(null), dialog.CanHelp(null)).Should().Be((true, true, true, false));
+        sut.Immediate.Document.Text.Should().Be("ZeroDivisionError: division by zero\n");
+        var last = sut.RuntimeErrors.Last!.Value;
+        last.Message.Should().Be("ZeroDivisionError: division by zero");
+        last.Where!.Value.Line.Should().Be(6);
+        System.IO.Path.GetFileName(last.Where.Value.Module).Should().Be("Callee.bas");
+
+        typeof(HexIDE.Forms.ViewModels.RuntimeErrorViewModel).GetMethod(answer)!.Invoke(dialog, null);
+        await answered;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+        _runnerService.Received(answer == "Continue" ? 1 : 0).ContinueProject();
+        _runnerService.Received(answer == "End" ? 1 : 0).EndProject();
+    });
+
+    [AvaloniaTheory]
+    [InlineData("next")]
+    [InlineData("End")]
+    public async Task An_outside_debuggers_error_goes_with_its_stop(string past) => await WithOutsideErrorAsync(async (sut, external, dialogs) =>
+    {
+        var (_, answered) = dialogs.Should().ContainSingle().Subject;
+        answered.IsCompleted.Should().BeFalse();
+
+        await (past == "End" ? external.StopAsync() : external.CommandAsync(past));
+
+        (await answered.WaitAsync(System.TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Should().BeFalse();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        _runnerService.DidNotReceive().ContinueProject();
+        _runnerService.DidNotReceive().EndProject();
+        sut.RuntimeErrors.Last!.Value.Message.Should().Be("ZeroDivisionError: division by zero", "it's kept once the dialog has gone");
+        dialogs.Should().ContainSingle().Which.Dialog.ProgramGoesOn.Should().BeTrue("the IDE doesn't come forward over the program");
+        closings.Should().Be(1, "a session changes many times on its way, and a closing window is asked once");
+    });
+
+    private int closings;
+
+    private async Task WithOutsideErrorAsync(System.Func<MainViewViewModel, HexIDE.Debugging.ExternalDebugService,
+        List<(HexIDE.Forms.ViewModels.RuntimeErrorViewModel Dialog, Task<bool> Answered)>, Task> test)
+    {
+        var directory = System.IO.Directory.CreateTempSubdirectory("hexide-outside-error-").FullName;
+        await using var log = new ConversationLog();
+        _localization.GetString("Str.Debug.External.ErrorTitle").Returns("Error from {0}");
+        _runnerService.CanContinueProject.Returns(true);
+        _runnerService.CanEndProject.Returns(true);
+        var dialogs = new List<(HexIDE.Forms.ViewModels.RuntimeErrorViewModel, Task<bool>)>();
+        _windowManager.ShowDialog(Arg.Any<IDialog>()).Returns(call =>
+        {
+            var answered = new TaskCompletionSource<bool>();
+            var dialog = (HexIDE.Forms.ViewModels.RuntimeErrorViewModel)call.Arg<IDialog>();
+            dialog.CloseRequested += answer => { closings++; answered.TrySetResult(answer); };
+            dialogs.Add((dialog, answered.Task));
+            return answered.Task;
+        });
+        var external = new HexIDE.Debugging.ExternalDebugService(log, _localization) { ErrorInfoWait = System.TimeSpan.FromMinutes(1) };
+        var sut = Build(_runnerService, external: external);
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "error-stop"));
+        try
+        {
+            await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.Error is not null && external.CanEvaluate);
+            await test(sut, external, dialogs);
         }
         finally
         {

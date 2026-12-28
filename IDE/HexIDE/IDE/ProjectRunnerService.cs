@@ -122,8 +122,13 @@ public partial class ProjectRunnerService : IProjectRunnerService
         }
     }
 
-    // The engine sets its own debugger's trapping (#5616): the IDE's controller is a forwarder.
-    private void ApplyErrorTrapping() => runEngine.ErrorTrapping = errorTrapping;
+    // The engine sets its own debugger's trapping (#5616): the IDE's controller is a forwarder. A debugger from outside gets the
+    // filters its launch names (#8925).
+    private void ApplyErrorTrapping()
+    {
+        runEngine.ErrorTrapping = errorTrapping;
+        if (externalDebugger is not null) externalDebugger.ErrorTrapping = errorTrapping;
+    }
 
     // Raises a failure event, with where its error was raised readable while the handlers run (#955).
     private void Report(Action<string>? failed, RunFailure failure, ProjectDefinition project)
@@ -524,7 +529,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         var engineRuns = runEngine.Runs(startupProject);
         // One set of answers for this F5: whether to ask, and which launch is the default, both go by it.
         var claims = debugLaunches?.AskOnce(startupProject);
-        if (AsksForRunner(startupProject, engineRuns, claims)) return;
+        if (AsksForRunner(startupProject, engineRuns, claims, StartDefaultProject)) return;
         if (runChoices?.GetMakeAndStart(startupProject) is { } choice)
         {
             var wasBuilding = toolchainBuilder?.IsBuilding == true;
@@ -600,7 +605,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     // The first F5 in a project two runners can run asks which to use, and keeps the answer as Run > F5 Runs does
     // (#5917, #6238). Cancel keeps nothing, so the next F5 asks again. The start that follows is F5's with a
     // stored choice, so the project, the launch's answer and the code's trust are checked again then.
-    private bool AsksForRunner(ProjectDefinition project, bool engineRuns, Predicate<ContributedDebugLaunch>? claims)
+    private bool AsksForRunner(ProjectDefinition project, bool engineRuns, Predicate<ContributedDebugLaunch>? claims, Action start)
     {
         if (runnerQuestion is null || debugLaunches is null || claims is null || runChoices is null) return false;
         if (runnerQuestion.IsAsking) return true;
@@ -617,7 +622,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
             if (await runnerQuestion.AskAsync(project.Name, launches, engineRuns, NamesFor(project)) is not { } answer) return;
             runChoices.Set(project, answer.Launch?.Key);
             if (!ReferenceEquals(projectManager.StartupProject, project) || IsRunning) return;
-            StartDefaultProject();
+            start();
             NoticeProfileRunnerUnavailable(project, unavailableProfileRunner);
         }
     }
@@ -638,15 +643,15 @@ public partial class ProjectRunnerService : IProjectRunnerService
         StartContributedLaunch(launch, project, noticeDefault: false);
 
     private void StartContributedLaunch(ContributedDebugLaunch launch, ProjectDefinition project, bool noticeDefault,
-        string? unavailableProfileRunner = null)
+        string? unavailableProfileRunner = null, bool stopAtStart = false)
     {
         if (debugLaunches is null || archives?.IsActive == true || IsRunning) return;
-        if (AskFirst(project, () => StartContributedLaunch(launch, project, noticeDefault, unavailableProfileRunner)))
+        if (AskFirst(project, () => StartContributedLaunch(launch, project, noticeDefault, unavailableProfileRunner, stopAtStart)))
             return;
         externalDebugger?.ClearSessionResult();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         externalProject = project;
-        debugLaunches.StartAsync(launch, project).ListenErrors();
+        debugLaunches.StartAsync(launch, project, stopAtStart).ListenErrors();
         // Entering the external run state updates the status bar before the start asks for its configuration.
         if (noticeDefault) NoticeDefault(project, launch, unavailableProfileRunner);
     }
@@ -729,13 +734,69 @@ public partial class ProjectRunnerService : IProjectRunnerService
         debugController.Pause();
     }
 
+    // A step with nothing running starts what F5 would, stopped where its code begins, after the questions F5 asks (#8927).
+    private void StartStepping()
+    {
+        if (archives?.IsActive == true || projectManager.StartupProject is not { } project) return;
+        var engineRuns = runEngine.Runs(project);
+        var claims = debugLaunches?.AskOnce(project);
+        if (AsksForRunner(project, engineRuns, claims, StartStepping)) return;
+        var (launch, notice) = StepStart(project, engineRuns, claims, out var unavailableProfileRunner);
+        if (launch is not null)
+        {
+            StartContributedLaunch(launch, project, noticeDefault: true, unavailableProfileRunner, stopAtStart: true);
+            return;
+        }
+        if (engineRuns) RunProject(project, stepInto: true);
+        // After the run, as entering it updates the status bar.
+        if (notice is not null) statusBar?.SetTemporaryMessage(notice, RunNoticeDuration);
+        else NoticeProfileRunnerUnavailable(project, unavailableProfileRunner);
+    }
+
+    /// <summary>The launch a step starts, or null for the IDE's own engine if that runs the project, with what the status bar is
+    /// to say when it isn't what F5 would start.</summary>
+    private (ContributedDebugLaunch? Launch, string? Notice) StepStart(ProjectDefinition project, bool engineRuns,
+        Predicate<ContributedDebugLaunch>? claims, out string? unavailableProfileRunner)
+    {
+        unavailableProfileRunner = null;
+        string runner;
+        if (runChoices?.GetMakeAndStart(project) is { } choice)
+        {
+            // What a compiler made isn't followed by any debugger, so stepping has always been the engine's.
+            if (engineRuns) return default;
+            TryFindInstalledToolchain(project, choice, out var toolchain);
+            runner = MakeAndStartToolchains.Caption(localization, toolchain, choice.Toolchain);
+        }
+        else if (LaunchChosenFor(project, engineRuns, claims, out unavailableProfileRunner, out _) is { } launch)
+        {
+            if (launch.Launch.StopAtStartArguments is not null) return (launch, null);
+            runner = NamesFor(project)[launch];
+        }
+        else return default;
+        return (null, string.Format(localization.GetString(engineRuns ? "Str.Debug.StepIn.InTheIde" : "Str.Debug.StepIn.Cannot"), runner));
+    }
+
+    /// <inheritdoc />
+    public (ContributedDebugLaunch? Launch, string? Refusal) StepFromIdle
+    {
+        get
+        {
+            if (archives?.IsActive == true || IsRunning || projectManager.StartupProject is not { } project) return default;
+            // Which one it is comes from the answer.
+            if (GetStartupRunners() is { Asks: true }) return default;
+            var engineRuns = runEngine.Runs(project);
+            var (launch, notice) = StepStart(project, engineRuns, debugLaunches?.AskOnce(project), out _);
+            return (launch, engineRuns ? null : notice);
+        }
+    }
+
     public void StepIntoProject()
     {
         if (externalDebugger?.IsActive == true) { _ = externalDebugger.CommandAsync("stepIn"); return; }
         // F8 (Step Into), VB6-faithful: from idle it starts the project and breaks at the first executed
         // statement; while paused it steps one statement; while running-not-paused it breaks at the next.
         if (!IsRunning)
-            RunStartupProject(stepInto: true);
+            StartStepping();
         else if (debugController.State == DebugState.Paused)
             ResumeInBox(debugController.StepInto);
         else
@@ -748,7 +809,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // Shift+F8 (Step Over): while paused, run any called procedure to completion and break at the next
         // statement in the current frame. From idle/running it behaves like Step Into (start-and-step / break next).
         if (!IsRunning)
-            RunStartupProject(stepInto: true);
+            StartStepping();
         else if (debugController.State == DebugState.Paused)
             ResumeInBox(debugController.StepOver);
         else
@@ -761,7 +822,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // Ctrl+Shift+F8 (Step Out): while paused, run until the current procedure returns and break in its caller.
         // From idle/running it behaves like Step Into (start-and-step / break next).
         if (!IsRunning)
-            RunStartupProject(stepInto: true);
+            StartStepping();
         else if (debugController.State == DebugState.Paused)
             ResumeInBox(debugController.StepOut);
         else
@@ -900,8 +961,10 @@ public partial class ProjectRunnerService : IProjectRunnerService
     public bool CanContinueProject => externalDebugger?.IsActive == true
         ? !externalDebugger.IsBusy && externalDebugger.State == Dap.DapSessionState.Stopped && externalDebugger.ThreadId is not null
         : IsRunning && debugController.State == DebugState.Paused;
-    // F8 works from idle (start-and-step, needs a startup project) or any running/paused state.
-    public bool CanStepIntoProject => externalDebugger?.IsActive == true ? CanContinueProject : CanRunStartupProject || IsRunning;
+    // F8 works from idle (start-and-step, needs a startup project) or any running/paused state. From idle it's also enabled where
+    // only a debugger that can't stop at the start runs the project, and then says so (#8927).
+    public bool CanStepIntoProject => externalDebugger?.IsActive == true ? CanContinueProject
+        : CanRunStartupProject || CanStartDefaultProject || IsRunning;
     public bool CanStepOverProject => CanStepIntoProject;
     public bool CanStepOutProject => CanStepIntoProject
         && (externalDebugger?.IsActive == true || debugController.CurrentStop is not { HasStatement: false });

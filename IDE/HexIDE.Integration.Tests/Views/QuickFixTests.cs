@@ -91,7 +91,8 @@ public class QuickFixTests : IDisposable
         menu.Header.Should().Be("Quick Fi_xes");
         menu.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
         for (var i = 0; i < 10 && menu.Items.Count != 2; i++) await Task.Yield();
-        await client.Received(1).RequestCodeActionsAsync(uri, diagnostic.Range,
+        var caret = diagnostic.Range.Start;
+        await client.Received(1).RequestCodeActionsAsync(uri, new HexIDE.Lsp.Messages.Range(caret, caret),
             Arg.Is<Diagnostic[]>(ds => ds.Length == 1 && ds[0] == diagnostic), Arg.Any<CancellationToken>());
         menu.Items.Cast<MenuItem>().Select(item => item.Header).Should().Equal("Same display name", "Same display name");
         ((MenuItem)((MenuItem)menu.Items[1]!).Items[0]!).Header.Should().Be("Fix it — Save first");

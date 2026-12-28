@@ -18,8 +18,10 @@ public sealed partial class ExternalDebugService
     /// As <see cref="StartAsync(Func{CancellationToken, Task{DapLaunchConfiguration}})"/>, for a launch an add-in contributed,
     /// whose session ends if the launch is taken out.
     /// </summary>
-    internal Task StartAsync(ContributedDebugLaunch launch, Func<CancellationToken, Task<DapLaunchConfiguration>> configure) =>
-        StartAsync(configure, abandonOnEnd: true, launch);
+    /// <param name="stopsAtStart">Whether the configuration asks the adapter to stop the program where its code begins (#8927).</param>
+    internal Task StartAsync(ContributedDebugLaunch launch, Func<CancellationToken, Task<DapLaunchConfiguration>> configure,
+        bool stopsAtStart = false) =>
+        StartAsync(configure, abandonOnEnd: true, launch, stopsAtStart);
 
     /// <summary>
     /// Ends the session this launch started, as End does, and says why (#3198). One with no adapter yet is refused, as a start

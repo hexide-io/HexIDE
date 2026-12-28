@@ -21,6 +21,12 @@ public sealed record DapLaunchConfiguration
     /// </summary>
     public bool AppliesSavedEditsOnResume { get; init; }
 
+    /// <summary>
+    /// The launch file's <c>exceptionFilters</c>, or an add-in's <see cref="HexIDE.Addins.AddinLaunchConfiguration.ExceptionFilters"/>:
+    /// which of the adapter's filters go with the Error Trapping choices in Options (#8925).
+    /// </summary>
+    public HexIDE.Addins.AddinExceptionFilters? ExceptionFilters { get; init; }
+
     public static async Task<DapLaunchConfiguration> ReadAsync(string file, CancellationToken token = default)
     {
         // Every path here is made full by text. GetFullPath would expand a short name by asking the disk, through any link on
@@ -64,6 +70,7 @@ public sealed record DapLaunchConfiguration
             Executable = HexIDE.IO.LocalPath.FullPath(configuration.Executable, directory),
             WorkingDirectory = HexIDE.IO.LocalPath.FullPath(configuration.WorkingDirectory ?? ".", directory),
             Breakpoints = sources,
+            ExceptionFilters = Checked(configuration.ExceptionFilters),
         };
     }
 
@@ -96,8 +103,16 @@ public sealed record DapLaunchConfiguration
             AdapterId = contributed.AdapterId,
             Launch = contributed.Launch.Clone(),
             AppliesSavedEditsOnResume = contributed.AppliesSavedEditsOnResume,
+            ExceptionFilters = Checked(contributed.ExceptionFilters),
         };
     }
+
+    // Copied, as an add-in could change its lists while the session runs.
+    private static HexIDE.Addins.AddinExceptionFilters? Checked(HexIDE.Addins.AddinExceptionFilters? filters) => filters is null ? null
+        : new() { All = Named(filters.All), Unhandled = Named(filters.Unhandled) };
+
+    private static string[]? Named(IReadOnlyList<string>? filters) => filters?.Any(string.IsNullOrWhiteSpace) == true
+        ? throw new InvalidDataException("An exception filter needs a name.") : filters?.ToArray();
 
     public DapProcessOptions ProcessOptions(DapCapture capture) => new(Executable)
     {

@@ -143,6 +143,8 @@ public static class AvaloniaInteroperability
             (w, value) => FormPosition.Write(w, false, value));
         Register<Window, double>(VBProperties.TopProperty, w => FormPosition.Read(w, true) / VBScaleModeExtensions.PixelToTwips,
             (w, value) => FormPosition.Write(w, true, value));
+        Register<VBUserControl, double>(VBProperties.LeftProperty, w => Canvas.GetLeft(w).OrZero(), (c, left) => c.SetRuntimeLeft(left));
+        Register<VBUserControl, double>(VBProperties.TopProperty, w => Canvas.GetTop(w).OrZero(), (c, top) => c.SetRuntimeTop(top));
         Register<Control, double>(VBProperties.LeftProperty, w => Canvas.GetLeft(w).OrZero(), Canvas.SetLeft);
         Register<Control, double>(VBProperties.TopProperty, w => Canvas.GetTop(w).OrZero(), Canvas.SetTop);
         Register<VBUserControl, double>(VBProperties.WidthProperty, c => c.Width, (c, width) => c.SetRuntimeWidth(width));
@@ -161,6 +163,7 @@ public static class AvaloniaInteroperability
             AttachedProperties.SetMousePointer(control, value);
         });
         Register<Control, bool, FlowDirection>(VBProperties.RightToLeftProperty, Visual.FlowDirectionProperty, x => x ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, x => x == FlowDirection.RightToLeft);
+        Register<VBUserControl, double>(VBProperties.HeightProperty, c => c.Height, (c, height) => c.SetRuntimeHeight(height));
         Register<Control, double>(VBProperties.HeightProperty, Layoutable.HeightProperty);
         // Not Visual.IsVisibleProperty: hiding a CONTAINER that way unrealises everything inside it, and an
         // unrealised control dispatches no events at all. See VBVisibility.
@@ -251,10 +254,9 @@ public static class AvaloniaInteroperability
 
         Register<VBCommandButton, bool>(VBProperties.CommandValueProperty, _ => false, (button, value) =>
         {
-            // Only the True assignment is measured (#2065); keep refusing False until it is measured.
-            if (!value)
-                throw new VBRunTimeException(VBStandardError.MethodOrDataMemberNotFound, "Value");
-            button.ExecuteSub(ComponentBaseClass.ClickEvent);
+            // False does nothing, and Value reads False after either (measured, #2065, #8000).
+            if (value)
+                button.ExecuteSub(ComponentBaseClass.ClickEvent);
         });
 
         Register<VBLabel, string>(VBProperties.CaptionProperty, label => label.Text ?? "", LabelAutoSize.Caption);
@@ -466,6 +468,8 @@ public static class AvaloniaInteroperability
                 if (control is VBPictureBox picture && (MdiFormLayout.Of(picture)?.TryAssign(picture, property, converted) == true
                     || FormPictureBoxLayout.Of(picture)?.TryAssign(picture, property, converted) == true))
                     return true;
+                if (!fromMove && control is VBStatusBar barWithLayout && barWithLayout.FormLayout?.TryAssign(property, converted) == true)
+                    return true;
                 if (property == VBProperties.VisibleProperty && MdiFormLayout.OfBar(control) is { } mdi)
                 {
                     mdi.SetBarVisible(control, (bool)converted!);
@@ -508,6 +512,8 @@ public static class AvaloniaInteroperability
                 {
                     AttachedProperties.ClearUnreadableCompanionProperty(control, property.Name);
                     prop.SetUntyped(control, converted);
+                    if (property == VBProperties.LeftProperty && control is VBStatusBar movedBar)
+                        movedBar.FormLayout?.RecordManualPlacement();
                     ControlPositions.EnforceOtherDimension(control, property);
                     if (!fromMove && (ReferenceEquals(property, VBProperties.LeftProperty)
                         || ReferenceEquals(property, VBProperties.TopProperty)))

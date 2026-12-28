@@ -166,8 +166,9 @@ public static partial class PropertyText
     };
 
     /// <summary>The order the Properties window lists a component's properties in, by name.</summary>
+    /// <remarks>A root has no Index row, an MDIForm's included, for which VB6 was measured (#5887).</remarks>
     public static IEnumerable<PropertyClass> InWindowOrder(IComponentClass type) =>
-        (type.PinnedTypeName() is "VB.Form" or "VB.UserControl" or "VB.PropertyPage"
+        (type.PinnedRole() == ComponentRole.Form
             ? type.Properties : type.Properties.Append(VBProperties.DesignIndexProperty)).OrderBy(p => p.Name);
 
     /// <summary>

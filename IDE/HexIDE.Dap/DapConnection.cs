@@ -30,6 +30,9 @@ public sealed class DapConnection : IAsyncDisposable
     // #4580 measured debugpy 1.8.22 sending its trailing event immediately, but waiting for stdin EOF
     // before ending stdout. Give it 250 ms of quiet, bounded by the caller's drain timeout.
     private static readonly TimeSpan DisconnectQuietWindow = TimeSpan.FromMilliseconds(250);
+    // How long a connection that can no longer be written to is still read (#8355). An adapter that has gone closes its output,
+    // which ends the reading at once, so this bounds only one that closed its input and lives on.
+    private static readonly TimeSpan ReadAfterFailedWrite = TimeSpan.FromSeconds(2);
 
     /// <param name="input">Adapter output; must support cancellation or be unblocked by disposal.</param>
     /// <param name="output">Adapter input; must support cancellation or be unblocked by disposal.</param>
@@ -139,8 +142,7 @@ public sealed class DapConnection : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            lock (_sync)
-                if (_closed) throw new IOException("DAP connection is closed.", _failure);
+            lock (_sync) ThrowIfClosed();
             if (sentAt is not null) return null;
             throw new TimeoutException($"Debug adapter did not complete '{command}' within {timeout}.");
         }
@@ -173,6 +175,8 @@ public sealed class DapConnection : IAsyncDisposable
     /// <summary>Enqueues a local barrier behind events already read, for the final consumer to acknowledge.</summary>
     public async Task QueueDeliveryBarrierAsync()
     {
+        // After a failed write, more may still be read than has been: only the end of the reading is past all of it (#8355).
+        lock (_sync) ThrowIfClosed();
         var delivered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await _events.Writer.WriteAsync(new(0, "", JsonSerializer.SerializeToElement(new { }))
             { DeliveryBarrier = delivered }, _lifetime.Token).ConfigureAwait(false);
@@ -181,7 +185,7 @@ public sealed class DapConnection : IAsyncDisposable
 
     private void ThrowIfClosed()
     {
-        if (_closed) throw new IOException("DAP connection is closed.", _failure);
+        if (_closed || _failure is not null) throw new IOException("DAP connection is closed.", _failure);
     }
 
     private async Task WriteAsync(byte[] body, CancellationToken token)
@@ -192,9 +196,30 @@ public sealed class DapConnection : IAsyncDisposable
         try { await DapFraming.WriteAsync(_output, body, token).ConfigureAwait(false); }
         catch (Exception ex)
         {
-            Close(new IOException("Writing a DAP frame failed; the connection cannot be reused.", ex));
+            var failure = new IOException("Writing a DAP frame failed; the connection cannot be reused.", ex);
+            if (ex is IOException && !ReferenceEquals(_input, _output)) StopWriting(failure);
+            else Close(failure);
             throw;
         }
+    }
+
+    // An adapter that has gone breaks the pipe it read from, while what it wrote before it went is still in the other one, such as
+    // that the program has ended, or why the launch was refused. So nothing more is written, and that is read first (#8355).
+    private void StopWriting(IOException failure)
+    {
+        lock (_sync)
+        {
+            if (_closed || _failure is not null) return;
+            _failure = failure;
+        }
+        _ = CloseAfterReadingAsync(failure);
+    }
+
+    private async Task CloseAfterReadingAsync(IOException failure)
+    {
+        try { await Task.Delay(ReadAfterFailedWrite, _lifetime.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) { } // The reading has ended, and closed the connection.
+        Close(failure);
     }
 
     private async Task<Exception?> ReadLoopAsync()
@@ -238,7 +263,9 @@ public sealed class DapConnection : IAsyncDisposable
                     case "request":
                         var reverseCommand = Text(message, "command");
                         RecordFrame();
-                        await RejectReverseRequestAsync(sequence, reverseCommand).ConfigureAwait(false);
+                        // One that can't be answered, as the adapter reads no more, doesn't end the reading of what else it said.
+                        try { await RejectReverseRequestAsync(sequence, reverseCommand).ConfigureAwait(false); }
+                        catch (IOException) when (HasStoppedWriting()) { }
                         break;
                     default:
                         throw new InvalidDataException("Unknown DAP message type.");
@@ -292,13 +319,19 @@ public sealed class DapConnection : IAsyncDisposable
         value.TryGetInt32(out var number) && number >= 0 ? number
             : throw new InvalidDataException($"DAP message has no valid '{field}' integer.");
 
+    private bool HasStoppedWriting()
+    {
+        lock (_sync) return !_closed && _failure is not null;
+    }
+
     private void Close(Exception? failure)
     {
         lock (_sync)
         {
             if (_closed) return;
             _closed = true;
-            _failure = failure;
+            // A write that failed first is the cause, and not the end of the input that was read after it.
+            failure = _failure ??= failure;
             foreach (var pending in _pending.Values)
                 pending.Reply.TrySetException(new IOException("DAP connection closed before its response arrived.", failure));
             _pending.Clear();

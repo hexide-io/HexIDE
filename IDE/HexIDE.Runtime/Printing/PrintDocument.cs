@@ -71,7 +71,7 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
     {
         var font = Resolve(style, metrics.Substitute);
         using var skiaFont = new SKFont(font.Typeface, style.Pixels);
-        var glyphs = skiaFont.GetGlyphs(text);
+        var glyphs = skiaFont.GetGlyphs(PrinterTextMetrics.WholeCharacters(text));
         if (glyphs.Contains((ushort)0))
             throw VbPrinter.Failed($"The font '{font.Typeface.FamilyName}' has no character for part of this text.");
         return (font, glyphs);
@@ -79,6 +79,7 @@ internal sealed class PrintDocument(Func<PrinterTextStyle, IPdfFontSource> fontS
 
     internal int Draw(string text, int x, int baseline, PrinterTextStyle style, SKColor color, IPrinterFontMetrics metrics)
     {
+        text = PrinterTextMetrics.WholeCharacters(text);
         var (font, glyphs) = Glyphs(text, style, metrics);
         var offsets = new int[glyphs.Length];
         var advance = metrics.Measure(text, offsets);

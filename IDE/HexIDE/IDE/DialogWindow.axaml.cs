@@ -1,6 +1,5 @@
 using System;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 
 namespace HexIDE.IDE;
 
@@ -12,9 +11,10 @@ public partial class DialogWindow : Window
         IdeDialogChrome.Apply(this);
     }
 
-    protected override void OnLoaded(RoutedEventArgs e)
+    // Not as it loads, which comes later: what the dialog is about can be over by then, and nobody would hear it asking to close (#8922).
+    protected override void OnOpened(EventArgs e)
     {
-        base.OnLoaded(e);
+        base.OnOpened(e);
         if (DataContext is IDialog dialog)
         {
             dialog.CloseRequested += CloseRequested;
@@ -34,9 +34,9 @@ public partial class DialogWindow : Window
         this.Close(dialogResult);
     }
 
-    protected override void OnUnloaded(RoutedEventArgs e)
+    protected override void OnClosed(EventArgs e)
     {
-        base.OnUnloaded(e);
+        base.OnClosed(e);
         if (DataContext is IDialog dialog)
         {
             dialog.CloseRequested -= CloseRequested;

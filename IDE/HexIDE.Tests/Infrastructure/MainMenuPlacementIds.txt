@@ -61,6 +61,7 @@ edit.bookmarks.next
 edit.bookmarks.previous
 edit.bookmarks.separator3
 edit.bookmarks.clearall
+edit.quickfixes
 edit.refactor
 edit.sourceactions
 view

@@ -12,12 +12,13 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.Printing;
 
 namespace HexIDE.Runtime.AvaloniaInterop;
 
 // #988: docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md and the coordinate-system page.
 // State belongs to the running object, not the designer. #991 separates the kept picture from the window.
-internal sealed class RuntimeDrawing
+internal sealed partial class RuntimeDrawing
 {
     private static readonly ConditionalWeakTable<Control, RuntimeDrawing> drawings = new();
     private readonly DrawingHandles handles;
@@ -73,6 +74,7 @@ internal sealed class RuntimeDrawing
             host.Background = Brushes.Transparent;
             bitmap?.Dispose();
             bitmap = null;
+            CloseFont();
         };
         host.AttachedToVisualTree += (_, _) => Republish();
     }
@@ -120,6 +122,7 @@ internal sealed class RuntimeDrawing
         if (Of(owner) is not { } drawing) return false;
         switch (name.ToUpperInvariant())
         {
+            case "HDC" when owner is VBUserControl: return false;
             case "HDC": throw new NotImplementedException("Assigning PictureBox.hDC is unmeasured and not implemented (#4915)");
             case "AUTOREDRAW":
                 var enabled = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
@@ -148,8 +151,8 @@ internal sealed class RuntimeDrawing
                 if (owner is not VBPictureBox && drawing.Background() == before || drawing.pixels.Data.Length == 0)
                     return true;
                 drawing.EnsureSurface();
-                Array.Clear(drawing.pixels.Data);
-                Array.Clear(drawing.keptPixels.Data);
+                drawing.pixels.Clear();
+                drawing.keptPixels.Clear();
                 drawing.Changed();
                 return true;
             default: return drawing.state.TrySet(name, value);
@@ -158,15 +161,18 @@ internal sealed class RuntimeDrawing
 
     internal static bool IsMethod(string name) => name.Equals("Cls", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Point", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("Refresh", StringComparison.OrdinalIgnoreCase);
+        || name.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
+        || IsMeasure(name);
 
     internal static Vb6Value Call(Control owner, string name, IReadOnlyList<Vb6Value> args)
     {
         var drawing = Of(owner) ?? throw Refused(name + " on this object");
+        if (IsMeasure(name))
+            return drawing.MeasureText(name, args);
         if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
         {
             drawing.EnsureSurface();
-            Array.Clear(drawing.pixels.Data);
+            drawing.pixels.Clear();
             drawing.pixels.CopyFrom(drawing.keptPixels, drawing.pixels.Width, drawing.pixels.Height);
             drawing.dirty = true;
             drawing.Publish();
@@ -191,6 +197,14 @@ internal sealed class RuntimeDrawing
                 ? -1 : ToOle(drawing.ReadPixel(x, y))));
         }
         throw Refused(name + " with this argument count");
+    }
+
+    /// <summary>Takes away what was drawn, as a new BackColor does on a UserControl (measured, #7123).</summary>
+    internal void Clear()
+    {
+        if (pixels.Data.Length == 0) return;
+        ClearPixels();
+        Changed();
     }
 
     private int PointPixel(Vb6Value value, bool vertical)
@@ -445,6 +459,7 @@ internal sealed class RuntimeDrawing
     private int Foreground() => PropertyColor(VBProperties.ForeColorProperty);
     private int PropertyColor(PropertyClass property)
     {
+        if (owner is VBUserControl control) return MethodColor(control.ReadOwn(property.Name));
         if (!AvaloniaInteroperability.TryGet(owner, property, out var value)) throw Refused(property.Name);
         return MethodColor(value);
     }
@@ -469,7 +484,8 @@ internal sealed class RuntimeDrawing
     {
         var layer = autoRedraw ? keptPixels : pixels;
         var colour = x < layer.Width && y < layer.Height ? layer[x, y] : 0;
-        return colour == 0 ? Background() : colour;
+        // A letter's edge covers a part of its pixel, and the background shows through the rest.
+        return colour >>> 24 == 255 ? colour : Beneath(colour, Background());
     }
 
     private void Put(int x, int y, int colour)
@@ -477,13 +493,16 @@ internal sealed class RuntimeDrawing
         if (x < 0 || y < 0 || x >= width || y >= height) return;
         if (x < pixels.Width && y < pixels.Height) pixels[x, y] = colour;
         if (!autoRedraw) return;
-        if (x >= keptPixels.Width || y >= keptPixels.Height)
-        {
-            var w = x < keptPixels.Width ? keptPixels.Width : Math.Min(width, Math.Max(x + 1, keptPixels.Width * 2));
-            var h = y < keptPixels.Height ? keptPixels.Height : Math.Min(height, Math.Max(y + 1, keptPixels.Height * 2));
-            keptPixels.Resize(w, h);
-        }
+        GrowKept(x, y);
         keptPixels[x, y] = colour;
+    }
+
+    private void GrowKept(int x, int y)
+    {
+        if (x < keptPixels.Width && y < keptPixels.Height) return;
+        var w = x < keptPixels.Width ? keptPixels.Width : Math.Min(width, Math.Max(x + 1, keptPixels.Width * 2));
+        var h = y < keptPixels.Height ? keptPixels.Height : Math.Min(height, Math.Max(y + 1, keptPixels.Height * 2));
+        keptPixels.Resize(w, h);
     }
 
     private void Line(int x1, int y1, int x2, int y2, int colour)
@@ -558,6 +577,7 @@ internal sealed class RuntimeDrawing
         {
             VBPictureBox box => (box.Width - box.ClientInset.Left - box.ClientInset.Right,
                 box.Height - box.ClientInset.Top - box.ClientInset.Bottom),
+            VBUserControl control => (Math.Max(0, control.OwnSize.Width - 2 * control.ClientInset), Math.Max(0, control.OwnSize.Height - 2 * control.ClientInset)),
             Window window => (ControlPositions.ClientPixels(window, false), ControlPositions.ClientPixels(window, true)),
             MdiChildFrame { DrawingClientSize: var client } => (Math.Floor(client.Width), Math.Floor(client.Height)),
             _ => throw new InvalidOperationException($"Unsupported owner type {owner.GetType().FullName} for a drawing surface."),
@@ -598,8 +618,8 @@ internal sealed class RuntimeDrawing
     private void ClearPixels()
     {
         // Zero is a pixel with nothing drawn on it. The background shows there, and so does a Picture, which Cls keeps (measured).
-        Array.Clear(pixels.Data);
-        if (autoRedraw) Array.Clear(keptPixels.Data);
+        pixels.Clear();
+        if (autoRedraw) keptPixels.Clear();
     }
 
     private sealed class PixelBuffer
@@ -608,10 +628,70 @@ internal sealed class RuntimeDrawing
         internal int Height { get; private set; }
         internal int[] Data { get; private set; } = [];
 
+        /// <summary>The same picture at the screen's own scale, for what's shown: from the first text on it until it's cleared, on a display
+        /// at another scale than 100%. A program reads the one above, whose pixels are VB6's.</summary>
+        internal int[]? Sharp { get; private set; }
+        internal double SharpScale { get; private set; } = 1;
+        internal int SharpWidth => Edge(Width);
+        internal int SharpHeight => Edge(Height);
+
         internal int this[int x, int y]
         {
             get => Data[y * Width + x];
-            set => Data[y * Width + x] = value;
+            set
+            {
+                Data[y * Width + x] = value;
+                if (Sharp is not null) Enlarge(x, y, value);
+            }
+        }
+
+        // The first of the sharp picture's pixels that show pixel n, as enlarging without smoothing picks them.
+        internal int Edge(int n) => (int)Math.Ceiling(n * SharpScale - 0.5);
+
+        private void Enlarge(int x, int y, int value)
+        {
+            var (left, across) = (Edge(x), Edge(x + 1) - Edge(x));
+            for (var row = Edge(y); row < Edge(y + 1); row++)
+                Array.Fill(Sharp!, value, row * SharpWidth + left, across);
+        }
+
+        /// <summary>Lays a colour over a pixel: in this picture alone where the sharp one gets the letter in its own way.</summary>
+        internal void Blend(int x, int y, int colour, int coverage, bool alone)
+        {
+            var value = Over(this[x, y], colour, coverage);
+            if (alone) Data[y * Width + x] = value;
+            else this[x, y] = value;
+        }
+
+        internal void BlendSharp(TextMask mask, int left, int top, int colour)
+        {
+            for (var row = Math.Max(0, -top); row < mask.Height && top + row < SharpHeight; row++)
+            for (var column = Math.Max(0, -left); column < mask.Width && left + column < SharpWidth; column++)
+            {
+                ref var pixel = ref Sharp![(top + row) * SharpWidth + left + column];
+                pixel = Over(pixel, colour, mask.Coverage[row * mask.Width + column]);
+            }
+        }
+
+        internal void Sharpen(double scale)
+        {
+            if (Sharp is not null) return;
+            SharpScale = scale;
+            Sharp = new int[checked(SharpWidth * SharpHeight)];
+            EnlargeAll(Width, Height);
+        }
+
+        private void EnlargeAll(int width, int height)
+        {
+            for (var y = 0; y < Math.Min(height, Height); y++)
+            for (var x = 0; x < Math.Min(width, Width); x++)
+                Enlarge(x, y, Data[y * Width + x]);
+        }
+
+        internal void Clear()
+        {
+            Array.Clear(Data);
+            Sharp = null;
         }
 
         internal void Resize(int width, int height)
@@ -619,13 +699,27 @@ internal sealed class RuntimeDrawing
             if (width == Width && height == Height) return;
             var resized = new int[checked(width * height)];
             CopyRows(Data, Width, Height, resized, width, height, width, height);
+            if (Sharp is not null)
+            {
+                var sharp = new int[checked(Edge(width) * Edge(height))];
+                CopyRows(Sharp, SharpWidth, SharpHeight, sharp, Edge(width), Edge(height), Edge(width), Edge(height));
+                Sharp = sharp;
+            }
             Data = resized;
             Width = width;
             Height = height;
         }
 
-        internal void CopyFrom(PixelBuffer source, int width, int height) =>
+        internal void CopyFrom(PixelBuffer source, int width, int height)
+        {
             CopyRows(source.Data, source.Width, source.Height, Data, Width, Height, width, height);
+            if (source.Sharp is not null && Sharp is null)
+                Sharpen(source.SharpScale);
+            if (source.Sharp is not null && source.SharpScale == SharpScale)
+                CopyRows(source.Sharp, source.SharpWidth, source.SharpHeight, Sharp!, SharpWidth, SharpHeight, Edge(width), Edge(height));
+            else if (Sharp is not null)
+                EnlargeAll(Math.Min(width, source.Width), Math.Min(height, source.Height));
+        }
 
         private static void CopyRows(int[] source, int sourceWidth, int sourceHeight, int[] destination,
             int destinationWidth, int destinationHeight, int width, int height)
@@ -698,32 +792,38 @@ internal sealed class RuntimeDrawing
     private void Publish()
     {
         if (bitmapWidth == 0 || bitmapHeight == 0) return;
-        if (bitmap is not null && bitmap.PixelSize != new PixelSize(bitmapWidth, bitmapHeight))
+        var (shown, across, down, stride) = pixels.Sharp is { } sharp
+            ? (sharp, pixels.Edge(bitmapWidth), pixels.Edge(bitmapHeight), pixels.SharpWidth)
+            : (pixels.Data, bitmapWidth, bitmapHeight, pixels.Width);
+        var scale = pixels.Sharp is null ? 1 : pixels.SharpScale;
+        if (bitmap is not null && bitmap.PixelSize != new PixelSize(across, down))
         {
             bitmap.Dispose();
             bitmap = null;
         }
         if (bitmap is null)
         {
-            bitmap = new WriteableBitmap(new PixelSize(bitmapWidth, bitmapHeight), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            bitmap = new WriteableBitmap(new PixelSize(across, down), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             dirty = true;
         }
         if (dirty)
         {
             using var buffer = bitmap.Lock();
-            for (var y = 0; y < bitmapHeight; y++)
-                Marshal.Copy(pixels.Data, y * pixels.Width, IntPtr.Add(buffer.Address, y * buffer.RowBytes), bitmapWidth);
+            for (var y = 0; y < down; y++)
+                Marshal.Copy(shown, y * stride, IntPtr.Add(buffer.Address, y * buffer.RowBytes), across);
             dirty = false;
         }
         host.Background = new ImageBrush(bitmap)
         {
-            // One bitmap pixel covers one DIP.
-            DestinationRect = new RelativeRect(0, 0, bitmapWidth, bitmapHeight, RelativeUnit.Absolute),
+            // One bitmap pixel covers one DIP, and one of a sharp picture's the screen's own pixel.
+            DestinationRect = new RelativeRect(0, 0, across / scale, down / scale, RelativeUnit.Absolute),
             Stretch = Stretch.Fill,
             AlignmentX = AlignmentX.Left,
             AlignmentY = AlignmentY.Top,
         };
-        RenderOptions.SetBitmapInterpolationMode(host, BitmapInterpolationMode.None);
+        // A sharp picture made on a display with another scale is smoothed on this one.
+        RenderOptions.SetBitmapInterpolationMode(host,
+            scale == 1 || scale == ScreenScale() ? BitmapInterpolationMode.None : BitmapInterpolationMode.HighQuality);
         host.InvalidateVisual();
     }
 }

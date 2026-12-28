@@ -41,6 +41,29 @@ public class ExternalDebugServiceTests
         service.IsActive.Should().BeFalse();
     }
 
+    // #8355: End, or the program's own end, can come between a start's last two requests.
+    [AvaloniaFact]
+    public async Task Ending_a_session_as_its_start_asks_for_the_threads_is_not_a_failure()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "hexide-end-at-threads-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        await using var capture = new ConversationLog();
+        var service = new ExternalDebugService(capture);
+        var failures = new List<string>();
+        service.Failed += failures.Add;
+        var asked = false;
+        service.BeforeStartupThreads = started => { asked = true; _ = service.StopAsync(); };
+        try
+        {
+            await service.StartUnaskedAsync(await Configuration(directory, "start-running")).WaitAsync(Patience, Token);
+
+            asked.Should().BeTrue();
+            failures.Should().BeEmpty();
+            service.State.Should().Be(DapSessionState.Ended);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
     [AvaloniaFact]
     public async Task Evaluate_returns_output_printed_while_the_dispatcher_is_busy()
     {

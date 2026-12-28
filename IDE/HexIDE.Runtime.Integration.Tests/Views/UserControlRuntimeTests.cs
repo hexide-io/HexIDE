@@ -71,7 +71,11 @@ public class UserControlRuntimeTests
         var uc = (VBUserControl)run.Named("uc1");
         if (settings.Length == 0)
             uc.AccessKey(113);
-        ((Panel)uc.Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(transparent ? (byte)0 : (byte)255);
+        // A transparent one has none, so that a click on it is the form's (#7936).
+        if (transparent)
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeNull();
+        else
+            ((Panel)((Decorator)uc.Child!).Child!).Background.Should().BeAssignableTo<ISolidColorBrush>().Which.Color.A.Should().Be(255);
     }
 
     // #1631 part C: vb6.exe SP6 native/p-code, issuecomment-6425849231.
@@ -133,7 +137,10 @@ public class UserControlRuntimeTests
         using var run = new Run("Windowless = -1", plain: true, blocks:
             Block("VB.TextBox", "Text1", 0) + Block("P.Dial", "uc1", 1)
             + Block("VB.CommandButton", "Command1", 2) + Block("P.Plain", "ucPlain", 3));
-        run.Context.FormInstance!.Controls!.All.Select(VBProps.GetName).Should().Equal("Text1", "Command1", "ucPlain", "uc1");
+        // By position, as a program reads it: the list the runtime itself walks is in the file's order (#8004).
+        var controls = run.Context.FormInstance!.Controls!;
+        Enumerable.Range(0, 4).Select(i => VBProps.GetName((Control)controls.Item([new Vb6Value(i)]).Value!))
+            .Should().Equal("Text1", "Command1", "ucPlain", "uc1");
     }
 
     // #4337: vb6.exe SP6 native/p-code measurements in the issue's first comment (oracle PR #4341).

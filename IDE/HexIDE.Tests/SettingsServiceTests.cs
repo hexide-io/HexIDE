@@ -333,6 +333,7 @@ public class SettingsServiceTests : IDisposable
     [InlineData(nameof(SettingsService.IsFormEditorToolbarVisible), true)]
     [InlineData(nameof(SettingsService.IsMinimapVisible), false)]
     [InlineData(nameof(SettingsService.ColorBracketsByDepth), false)]
+    [InlineData(nameof(SettingsService.ShowQuickFixBulb), false)]
     [InlineData("IsStickyScrollEnabled", false)]
     [InlineData("StickyScrollDepth", 5)]
     public void Save_PreservesOtherInstancesChanges(string propertyName, object value)
@@ -348,6 +349,21 @@ public class SettingsServiceTests : IDisposable
         var reloaded = CreateSut();
         property.GetValue(reloaded).Should().Be(value);
         reloaded.Window.Should().Be(second.Window);
+    }
+
+    [Fact]
+    public void QuickFixBulb_OptionsLoadSaveAndRestoreDefaults()
+    {
+        var settings = CreateSut();
+        settings.ShowQuickFixBulb.Should().BeTrue();
+        settings.ShowQuickFixBulb = false;
+        var page = new HexIDE.Forms.ViewModels.Options.EditorGeneralPageViewModel(settings);
+        page.ShowQuickFixBulb.Should().BeFalse();
+        page.RestoreDefaults();
+        page.ShowQuickFixBulb.Should().BeTrue();
+        settings.ShowQuickFixBulb.Should().BeFalse("reset previews until Apply");
+        page.SaveToSettings();
+        CreateSut().ShowQuickFixBulb.Should().BeTrue();
     }
 
     [Fact]

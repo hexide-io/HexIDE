@@ -56,18 +56,6 @@ public class BangChainTests : BaseVBTestFixture
         members.iCS_S_MemberCall().Should().ContainSingle().Which.GetText().Should().Be(".Top");
     }
 
-    [Fact]
-    public async Task An_unmeasured_single_bang_index_on_a_collection_item_is_refused()
-    {
-        Func<Task> run = () => Run("""
-            Dim c As New Collection, item As New Collection, result As Variant
-            item.Add 9, "z"
-            c.Add item, "x"
-            result = c!x("z")
-            """);
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#6965*");
-    }
-
     [Theory]
     [InlineData("!Text1(0).Top", new[] { "!Text1(0).Top" })]
     [InlineData("!Text1.Top", new[] { "!Text1", ".Top" })]

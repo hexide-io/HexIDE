@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -6,22 +7,61 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using AvaloniaEdit.Document;
 using HexIDE.Forms.ViewModels;
-using HexIDE.Lsp;
 using HexIDE.Utils;
 
 namespace HexIDE.Forms.Views;
 
 public partial class CodeEditorView
 {
-    // Where the last request was made that has no answer yet.
-    private sealed record FixesAsked(int Caret, ITextSourceVersion Version);
-    private FixesAsked? _fixesAsked;
+    private QuickFixBulb? _quickFixBulb;
     private MenuFlyout? _quickFixes;
 
-    /// <summary>Opens the quick fixes for the caret's line at the caret: the key's way to what the context menu lists.</summary>
-    public void ShowQuickFixes() => ShowQuickFixesAsync().ListenErrors();
+    // Where the last request for the list was made that has no answer yet.
+    private sealed record FixesAsked(int Caret, ITextSourceVersion Version);
+    private FixesAsked? _fixesAsked;
+
+    // Enter was the last key pressed here, and is still down.
+    private bool _enterIsDown;
+    private void NoteKeyDown(object? sender, KeyEventArgs e) => _enterIsDown = e.Key == Key.Enter;
+    private void NoteKeyUp(object? sender, KeyEventArgs e) => _enterIsDown &= e.Key != Key.Enter;
+
+    internal QuickFixBulb? QuickFixBulb => _quickFixBulb;
+
+    private void AttachQuickFixBulb(CodeEditorViewModel vm)
+    {
+        _quickFixBulb = new QuickFixBulb(TextEditor, QuickFixLayer, StickyHeaders, vm, ShowQuickFixes);
+        // On the whole view: the command takes its keys on their way to the editor.
+        AddHandler(KeyDownEvent, NoteKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, NoteKeyUp, RoutingStrategies.Tunnel);
+    }
+
+    private void DetachQuickFixBulb()
+    {
+        RemoveHandler(KeyDownEvent, NoteKeyDown);
+        RemoveHandler(KeyUpEvent, NoteKeyUp);
+        _quickFixes?.Hide();
+        _quickFixBulb?.Dispose();
+        _quickFixBulb = null;
+    }
+
+    /// <summary>Opens the quick fixes for the caret's line, at the caret. The key's, the bulb's and the Edit menu's.</summary>
+    public void ShowQuickFixes()
+    {
+        if (TextEditor.TextArea.IsKeyboardFocusWithin)
+        {
+            ShowQuickFixesAsync().ListenErrors();
+            return;
+        }
+        // The menu still has the keyboard, and closes only after this. The list opens for whoever is in the code.
+        Dispatcher.UIThread.Post(() =>
+        {
+            TextEditor.TextArea.Focus();
+            ShowQuickFixesAsync().ListenErrors();
+        });
+    }
 
     internal async Task ShowQuickFixesAsync()
     {
@@ -30,22 +70,15 @@ public partial class CodeEditorView
         if (_fixesAsked == mine) return;   // the key again, before the answer came
         _fixesAsked = mine;
         var members = _completionWindow;
-
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        IReadOnlyList<MenuItem> items;
+        MenuItem? first = null;
         try
         {
-            var servers = (await vm.RequestLineCodeActionsAsync(mine.Caret)).GroupBy(action => action.Server).ToList();
-            foreach (var server in servers)
-            {
-                // Nothing to open first, so that Enter takes a fix: a server's name stands above its fixes, where there is more than one.
-                if (servers.Count > 1)
-                    flyout.Items.Add(new MenuItem { Header = AsCaption(server.First().ServerDisplayName ?? server.Key), IsEnabled = false });
-                foreach (var action in server) flyout.Items.Add(FixItem(vm, action));
-            }
+            (items, first) = CodeActionMenu.Fixes(vm, await vm.RequestCodeActionsAsync(mine.Caret));
         }
         catch (Exception ex)
         {
-            flyout.Items.Add(new MenuItem { Header = AsCaption(ex.Message), IsEnabled = false });
+            items = [new MenuItem { Header = ex.Message.Replace("_", "__"), IsEnabled = false }];
         }
 
         if (!ReferenceEquals(_fixesAsked, mine)) return;   // asked for another place since
@@ -56,11 +89,13 @@ public partial class CodeEditorView
         // Nor is somebody who has opened the member list since: an Enter meant for that would apply a fix.
         if (_completionWindow is not null && !ReferenceEquals(_completionWindow, members)) return;
 
-        if (flyout.Items.Count == 0) flyout.Items.Add(new MenuItem { Header = vm.NoCodeActionsMenuLabel, IsEnabled = false });
-        PutQuickFixAnchorAtCaret();
+        if (items.Count == 0) items = [new MenuItem { Header = vm.NoCodeActionsMenuLabel, IsEnabled = false }];
+        var flyout = new KeyboardMenuFlyout(_enterIsDown) { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var item in items) flyout.Items.Add(item);
+        PutAnchorAtCaret();
         flyout.Closed += (_, _) =>
         {
-            TextEditor.TextArea.RemoveHandler(KeyDownEvent, OnKeyWithNothingToChoose);
+            RemoveHandler(KeyDownEvent, OnKeyWithNothingToChoose);
             if (!ReferenceEquals(_quickFixes, flyout)) return;
             _quickFixes = null;
             TextEditor.TextArea.Focus();
@@ -72,49 +107,35 @@ public partial class CodeEditorView
         flyout.ShowAt(QuickFixAnchor);
         if (!flyout.IsOpen) return;
         // Opening it has moved the focus to whatever comes next, which can be outside it. So it's put in its place only now.
-        if (flyout.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEnabled) is { } first)
+        if (first is not null)
         {
             first.Focus(NavigationMethod.Directional);
             return;
         }
         TextEditor.TextArea.Focus();
-        TextEditor.TextArea.AddHandler(KeyDownEvent, OnKeyWithNothingToChoose, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnKeyWithNothingToChoose, RoutingStrategies.Tunnel);
     }
 
     // With nothing to choose the keyboard stays in the code, and the next key takes the message away. Esc does no more than that.
+    // The keys that brought it, held down, would only bring it again: somebody who presses them anew starts with Ctrl or Alt.
     private void OnKeyWithNothingToChoose(object? sender, KeyEventArgs e)
     {
+        if (ApplicationCommands.QuickFixCommand.Gestures.Any(gesture => gesture.Matches(e)))
+        {
+            e.Handled = true;
+            return;
+        }
         _quickFixes?.Hide();
         e.Handled = e.Key == Key.Escape;
     }
 
-    private static MenuItem FixItem(CodeEditorViewModel vm, OfferedCodeAction action)
+    private void PutAnchorAtCaret()
     {
-        var item = new MenuItem
-        {
-            Header = AsCaption(action.DisabledReason is { } reason ? $"{action.Title} — {reason}" : action.Title),
-            IsEnabled = action.DisabledReason is null
-        };
-        item.Click += async (_, _) =>
-        {
-            try
-            {
-                if (await vm.ApplyCodeActionAsync(action) is { } refusal) await vm.ShowRefusalAsync(refusal);
-            }
-            catch (Exception ex) { await vm.ShowRefusalAsync(ex.Message); }
-        };
-        return item;
-    }
-
-    // A menu takes a text's first underscore for an access key, and a fix can name a variable that has one.
-    private static string AsCaption(string text) => text.Replace("_", "__");
-
-    private void PutQuickFixAnchorAtCaret()
-    {
-        var (area, view) = (TextEditor.TextArea, TextEditor.TextArea.TextView);
+        var area = TextEditor.TextArea;
         area.Caret.BringCaretToView();
         UpdateLayout();
         var caret = area.Caret.CalculateCaretRectangle();
+        var view = area.TextView;
         var origin = view.TranslatePoint(default, QuickFixLayer) ?? default;
         QuickFixAnchor.Height = caret.Height;
         Canvas.SetLeft(QuickFixAnchor, origin.X + caret.X - view.HorizontalOffset);

@@ -108,3 +108,93 @@ In MS Sans Serif 8.25, in twips:
 - a user scale;
 - the Printer object;
 - the console session.
+
+## Print on a form, second sitting: columns, scales, mixed fonts and where the ink lands (2026-12-25, #989, `/make`, native and p-code, SP6, Windows 10)
+
+**The question.** Before building `Print`, #989 needed what the first sitting left out: a list with fonts mixed, a scale of the program's own,
+`Spc`, `Tab` and a tab character from anywhere on the line, `FontTransparent`, and which pixels a letter covers.
+
+**The probe.** 41 form programs, each built both ways, on a form of 6000 by 4500 twips with `AutoRedraw` True and a white `BackColor`, in
+session 0. Each case starts with `Cls` in MS Sans Serif 8.25 and logs `CurrentX, CurrentY`, or finds the ink with `Point`. The two builds
+logged the same.
+
+### Columns, zones and tabs
+
+MS Sans Serif 8.25 has a column of 5 pixels, so a zone is 70 and a tab stop 40. `a` is 6 pixels wide and `x` 5.
+
+| Statement | CurrentX, CurrentY |
+|---|---|
+| `Print "a"; Spc(2); "x";` | 375, 0: the 6 pixels of `a` count as two columns, and two more make 20 |
+| `Print "a"; Spc(-1); "x";` | 225, 0: a negative count is 0, and the started column is still finished |
+| `Print "ab"; Tab(4); "x";`; with `Tab(3)` | 300, 0; 225, 195: 10 pixels is behind the 12 of `ab` |
+| `Print vbTab & "x";`; `Print "a" & vbTab & "x";`; nine `a` first | 675; 675; 1275: the next stop |
+| from CurrentX 975, `Print , "a";`; from 990; from 1020 | 1140; **2190**; 2190 |
+| from CurrentX 990, `Print Spc(0); "a";` | 1140 |
+| from CurrentX -500 or -1500, `Print , "a";`; `Print Spc(1); "a";` from -500 | 1140; 165: short of 0 there are no columns |
+| from CurrentX -1500, `Print vbTab & "a";` | -510: the stop at -40, not at -80 |
+| `Print Tab(300); "a";`; `Tab(40000)`; `Spc(Null)` | 22515, 0; error 6; error 94 |
+
+- **Everything counts whole columns, a started one as one.** From 990 twips, 66 pixels, the 14th column has begun, so `,` goes to the third zone.
+- **A tab stop goes by pixels,** and rounds towards 0.
+
+### A scale of the program's own
+
+**A new line puts `CurrentX` at 0 in the program's units, wherever `ScaleLeft` has that,** and columns, zones and tab stops count from there.
+
+| Scale, and statement | CurrentX, CurrentY |
+|---|---|
+| `Scale (100, 100)-(200, 300)`, `Print "a";`, then `Print` | 101.5, 100, then **0**, 108.6667: a line below, and off the form to the left |
+| `ScaleLeft = -500: ScaleTop = 200`, `Print "a"` | **-5**, 395: 0 is at 500 twips, which is 33 whole pixels |
+| `ScaleLeft = -500`, `Print Tab(3); "a";`; `Print , "a";` | 235; 1135 |
+| `ScaleLeft = -500: CurrentX = 200`, `Print Tab(2); "a";` | 160, 195: behind |
+| `Scale (0, 1000)-(1000, 0)`, from 500, 500, `Print "a";`; `TextHeight("abc")` | 515, 500; -43.3333 |
+| `Scale (1000, 0)-(0, 1000)`, from 500, 500, `Print "a";`; `TextWidth("abc")` | 485, 500; -45: text runs to the right all the same |
+| the same, `CurrentX = 0`, `Print "a", "b";` | -190 |
+
+- **Print moves in whole pixels from the nearest one:** from 7, 8 twips `Print "a";` ends at 90, 15. `Print "";` leaves 7, 8 as they are.
+
+### Fonts
+
+| Case | Result |
+|---|---|
+| `FontSize = 24`, `Print "a";`, `FontSize = 8.25`, `Print` | 0, 195: a new line is as high as the font in use then. The other way round it's 555 |
+| bold 8.25: `TextWidth("Hello")`; italic; both | 435; 360; 435. Printing it goes as far |
+| `Print ,` in bold | 1260: bold's own column of 6 pixels |
+| Arial 24: `TextWidth("AVAVAV")`; `"A"`; `"V"` | **1740**; 315; 315: the pairs are kerned |
+| Arial 12: `"Hello, World"`; Times New Roman 14 italic: `"fjord"`; Courier New 10: `"iiiWWW"` | 1260; 525; 720 |
+| `TextWidth(String$(2978, "W"))`, 32,758 pixels; of 2979; of 5957 | 491370; error 6; error 6 |
+| of 5958, 65,538 pixels | **30**: the width is an Integer that starts again at 0. A wrong number, so HexIDE raises 6 |
+| `Print String$(2979, "W");`; `TextHeight(String$(3000, vbCr))` | 491535, 0; 585195: neither has that limit |
+| Arial 24, the ink of `AVAVAV`; of the six letters printed one by one | 0,6 to 116,28; to 126,28: it's drawn kerned too |
+| Arial 24: `"To"`, `"T"`, `"o"`; `"11"`, `"1"` | 480, 285, 255; 510, 270 |
+| `TextWidth(True)`; `1.5`; `-1`; `Chr$(1)` | 330; 225; 135; 45 |
+
+### Which pixels
+
+| Case | The ink, left, top to right, bottom, in pixels |
+|---|---|
+| `H` in 8.25; bold; italic | 1,2 to 6,10; to 7,10; 2,2 to 11,10 |
+| `HH` underlined; two spaces underlined; `H`, a tab, `H` underlined | 0,2 to 15,12; 0,12 to 5,12; 0,2 to 47,12: the line runs through the tab |
+| `H`, `,`, `H` underlined | the gap between zones has no line |
+| `HH` struck through | the line is row 8 |
+| `DrawMode = 7`, `DrawWidth = 5`, `DrawStyle = 2` | as without them |
+
+- **With `FontTransparent` False,** `BackColor` fills each text's cell: its width by `TextHeight`. In bold it's one pixel wider, and in italic six. A tab
+  inside the text is filled, and the gap of a `,` or a `Spc` isn't.
+- **Arial's edges were in ClearType's colours,** as Windows was set.
+
+### The whole list first
+
+**An error in a list prints none of it.** `Print "a"; 1 / 0; "b";` under `On Error Resume Next` leaves `CurrentX` at 0 and the form empty.
+
+`Print ("a"); ("b");` prints both. `Print ;` does nothing. `o.Print "a"; "b";` with `o As Object` prints as `Print` does, and `o.TextWidth()` is error 450.
+**`.Print` inside a `With` doesn't compile:** "Method or data member not found", for `.Print`, `.Print "a"` and `.Print ("a")`, and "Syntax error" for a
+list with separators. With an Object it's error 438. `Picture1.Print` inside the same `With` is fine.
+
+### In HexIDE (#989)
+
+**Beside VB6's window at 100%,** a page with six fonts stands on the same pixels, and its table in MS Sans Serif is the same in every pixel. On a scaled display
+Windows enlarges VB6's picture. HexIDE draws the letters at the screen's own scale, and `Point` still reads the pixels above.
+
+All of the above but: the edges are grey and not in ClearType's colours, off Windows a font is measured as the one that takes its place, and `.Print` inside
+a `With` prints. `Print` on an MDI form is refused, unmeasured.

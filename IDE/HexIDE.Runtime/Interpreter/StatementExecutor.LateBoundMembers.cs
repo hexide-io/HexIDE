@@ -30,13 +30,20 @@ public partial class StatementExecutor
         Vb6Value value, ParserRuleContext context)
     {
         var name = UdtFieldName(member);
+        // A Let without room for the index leaves it to what a Get without parameters gives, as having no Let does (measured, #8230).
+        var accessors = obj.ClassDef.PrePass.Properties.GetValueOrDefault(name);
+        var lets = PlacedUserControlMembers.IsPublic(accessors?.Let);
         if (!FoundByName(receiver, obj, name)
-            || PlacedUserControlMembers.IsPublic(obj.ClassDef.PrePass.Properties.GetValueOrDefault(name)?.Let))
+            || lets && !(MemberHasArgs(member) && accessors is { Let.Parameters.Count: 1, Get.Parameters.Count: 0 }))
             return false;
         if (obj.ClassDef.PrePass.PublicVariables.Contains(name))
         {
-            await RefuseIndexedScalar(obj, member, name, context);
-            return false;
+            // An index goes to the object the variable holds, as one given to a Get's result does (measured, #8230).
+            if (!MemberHasArgs(member) || member.iCS_S_ProcedureOrArrayCall().argsCall() is not [var fieldIndex]
+                || await interpreter.ReadVariable(obj.InstanceEnv, name) is not (true, var kept))
+                return false;
+            await LetIntoResult(kept, null, await expressionExecutor.ResolveCallArgs(fieldIndex), value, late: true, null, member.GetText(), context);
+            return true;
         }
 
         // With no Let to take the value, the Get is run for an object whose default member can.
@@ -201,6 +208,13 @@ public partial class StatementExecutor
                 await again();
             throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         }
+        // A Collection's Item can't be assigned (measured, #8230).
+        if (late && left.Count > 0 && held.Value is VbCollection)
+        {
+            if (again is not null)
+                await again();
+            throw new VBRunTimeException(context, VBStandardError.ObjectNotACollection);
+        }
         if (obj is null || seen!.PrePass.DefaultMember is not { Kind: PrePass.DefaultMemberKind.Property } byDefault)
         {
             if (left.Count > 0 && view is not null && !late)
@@ -271,12 +285,15 @@ public partial class StatementExecutor
         ParserRuleContext context)
     {
         if (MemberHasArgs(member) && await interpreter.ReadVariable(obj.InstanceEnv, name) is (true, var held)
-            && held.Value is not VBArray && !IsObjectReference(held) && held.Type != Vb6Value.ValueType.Nothing)
+            && !IsObjectReference(held) && held.Type != Vb6Value.ValueType.Nothing)
             throw new VBRunTimeException(context, VBStandardError.ObjectNotACollection);
     }
 
     // Not a member reached through an interface, whose own name is another one.
+    // A form's or a placed UserControl's own members are found the same way (measured, #8230). What every form or control has isn't.
     private static bool FoundByName(Vb6Value receiver, VbObject obj, string name) =>
-        PlacedUserControlMembers.IsLateBoundClass(receiver, obj)
+        (PlacedUserControlMembers.IsLateBoundClass(receiver, obj)
+            || obj.ClassDef is ({ Kind: InterpreterModuleKind.Form } or { HostedControl: true }) and var form && BasicInterpreter.CallsLateBound(receiver)
+                && (form.PrePass.Properties.ContainsKey(name) || form.PrePass.PublicVariables.Contains(name)))
         && string.Equals(VbInterface.ResolveMember(receiver, obj, name), name, StringComparison.OrdinalIgnoreCase);
 }

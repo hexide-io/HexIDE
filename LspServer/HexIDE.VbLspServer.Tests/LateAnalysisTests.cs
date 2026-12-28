@@ -108,9 +108,11 @@ internal sealed class HeldStore(string held, bool fails = false) : DocumentStore
     public int MostAtOnce => Volatile.Read(ref mostAtOnce);
     public void Release() => released.TrySetResult();
 
-    // While the text is held, nothing can finish, so a short budget only saves the test time. Afterwards nothing is
-    // slow on purpose, so a long one keeps a busy machine from deciding the outcome.
-    private TimeSpan Budget => released.Task.IsCompleted ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(20);
+    // While the text is held, nothing can finish, so a short budget saves the test time. It has to outlast the start of a
+    // thread, though: a parse that couldn't begin within it never begins, and then nothing is held. At 20 ms that made 13 of
+    // 40 runs on a busy machine red (#8971). Once released, nothing is slow on purpose, so a long one keeps a busy machine
+    // from deciding the outcome.
+    private TimeSpan Budget => released.Task.IsCompleted ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(500);
 
     protected override Task<(List<LspDiagnostic> Diagnostics, VisualBasic6Parser.StartRuleContext? Tree)?>
         AnalyzeAsync(string source, VbCompilationContext? compilation, ParseSlot slot) =>

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using HexIDE.Addins;
 using HexIDE.Dap;
 using HexIDE.Runtime.ProjectElements;
@@ -89,6 +90,13 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         ArgumentException.ThrowIfNullOrWhiteSpace(origin);
         if (launch.CreateConfigurationAsync is null || launch.Claims is null)
             throw new ArgumentException("A launch needs what makes its configuration, and what says which projects it runs.", nameof(launch));
+        if (launch.StopAtStartArguments is { } arguments)
+        {
+            if (arguments.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("A launch's StopAtStartArguments are a JSON object.", nameof(launch));
+            // The add-in can dispose the document it comes from.
+            launch = launch with { StopAtStartArguments = arguments.Clone() };
+        }
 
         var contributed = new ContributedDebugLaunch(ContributedDebugLaunch.KeyOf(originId, launch.Title), origin, launch)
         {
@@ -211,6 +219,14 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
         }
     }
 
+    // Each of the added members, in place of one with the same name.
+    private static JsonElement With(JsonElement launch, JsonElement added)
+    {
+        var members = new Dictionary<string, JsonElement>();
+        foreach (var member in launch.EnumerateObject().Concat(added.EnumerateObject())) members[member.Name] = member.Value;
+        return JsonSerializer.SerializeToElement(members);
+    }
+
     /// <summary>
     /// Starts an External Debug Session for the project with this launch's configuration, made now. A configuration
     /// that fails to be made, or is refused, ends the start as a launch file that fails does.
@@ -221,7 +237,8 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
     /// anything is started: an add-in disabled or revoked meanwhile starts nothing, and the start fails naming it. From when
     /// it starts, the session ends if the launch is taken out.
     /// </remarks>
-    public Task StartAsync(ContributedDebugLaunch launch, ProjectDefinition project)
+    /// <param name="stopAtStart">Whether the program is to stop where its code begins, for a launch that has the arguments for it (#8927).</param>
+    public Task StartAsync(ContributedDebugLaunch launch, ProjectDefinition project, bool stopAtStart = false)
     {
         ArgumentNullException.ThrowIfNull(launch);
         ArgumentNullException.ThrowIfNull(project);
@@ -236,7 +253,9 @@ public sealed class DebugLaunchService(ExternalDebugService debugger, ILogger<De
             launch.CheckTrust?.Invoke();
             var made = await launch.Launch.CreateConfigurationAsync(described, token);
             launch.CheckTrust?.Invoke();
-            return DapLaunchConfiguration.FromContributed(made);
-        });
+            var configuration = DapLaunchConfiguration.FromContributed(made);
+            return stopAtStart && launch.Launch.StopAtStartArguments is { } arguments
+                ? configuration with { Launch = With(configuration.Launch, arguments) } : configuration;
+        }, stopAtStart);
     }
 }

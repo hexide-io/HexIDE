@@ -509,6 +509,8 @@ public class PrePass : VB6BaseVisitor<object?>
             var name = subStmt.ambiguousIdentifier().GetText();
             DeclareModuleName(name, kind: ModuleNameKind.Variable);
             WithEventsNames.Add(name);
+            if (context.visibility()?.PUBLIC() != null)
+                PublicVariables.Add(name);
             if (subStmt.asTypeClause()?.type()?.GetText().ToUpperInvariant() is "FORM" or "VB.FORM" or "MDIFORM" or "VB.MDIFORM")
                 FormWithEventsNames.Add(name);
             rootEnv.DefineVariable(name, state.Alloc(Vb6Value.Nothing));
@@ -1275,7 +1277,10 @@ public class PrePass : VB6BaseVisitor<object?>
                 TypeName: NamedType(arg.asTypeClause()),
                 DeclaredObject: arg.LPAREN() == null
                     && (DeclaresObject(arg.asTypeClause()) || defaultType == Vb6Value.ValueType.Object))
-            { FixedStringLength = arg.asTypeClause()?.fieldLength() });
+            {
+                FixedStringLength = arg.asTypeClause()?.fieldLength(),
+                DeclaredCollection = arg.LPAREN() == null && arg.asTypeClause()?.type()?.baseType()?.COLLECTION() != null,
+            });
         }
         return result;
     }

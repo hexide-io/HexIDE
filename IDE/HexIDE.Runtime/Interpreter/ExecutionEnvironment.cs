@@ -99,6 +99,16 @@ public class ExecutionEnvironment
     internal string? ReturnName { get; set; }
     internal bool ReturnsVariant { get; set; }
 
+    // The call this is the environment of, for what its parameters and its result are declared as (#8229).
+    private BasicInterpreter? interpreter;
+    private ProcedureInfo? procedure;
+    private ModuleInfo? procedureOwner;
+
+    internal void Runs(BasicInterpreter by, ProcedureInfo proc, ModuleInfo owner) =>
+        (interpreter, procedure, procedureOwner) = (by, proc, owner);
+
+    internal ObjectType? ObjectTypeOf(string name) => procedure is null ? null : interpreter!.ObjectTypeOf(name, procedure, procedureOwner!);
+
     // Only RunProcedure enables ownership; a clone never inherits another activation's slots.
     internal List<int>? AllocatedSlots { get; set; }
 

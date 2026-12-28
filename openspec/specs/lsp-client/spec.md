@@ -10,6 +10,10 @@ contract rather than direct calls into a parser is that the backend is expected 
 own syntactic server today, and the seam exists so an external backend with deeper analysis can take over
 later without the editor noticing.
 
+Two things aren't yet as written under *A lightbulb where a line has a quick fix*. Problems that a server published for an older text
+count as the new text's, even where it names their version (#8978). And a server that never answers can keep the bulb away for what
+another server publishes after that (#8980).
+
 ## Requirements
 
 ### Requirement: Document links in both editors
@@ -315,10 +319,13 @@ It SHALL omit the member when the configuration is absent or null and preserve a
 
 ### Requirement: User-requested server code actions
 
-When the user opens Quick Fixes on a diagnostic in the code window, the client SHALL request code actions,
+When the user opens Quick Fixes in the code window, from a menu, with the key or on the lightbulb, the client
+SHALL request code actions with `context.only: ["quickfix"]`,
 sending each capable claimant the range of its own first diagnostic under the caret and only
-that claimant’s diagnostics there, including opaque data unchanged. A claimant with no diagnostic under
-the caret SHALL NOT receive a Quick Fixes request. It SHALL group answers by server display name, show disabled
+that claimant’s diagnostics there, including opaque data unchanged. Where a claimant has none under the caret, its nearest on
+the caret's line SHALL stand in, with those that share a place with it. What another claimant or a compiler has reported there
+SHALL make no difference to that (#8977). A claimant with none of its own on the line
+SHALL NOT receive a Quick Fixes request. It SHALL group answers by server display name, show disabled
 reasons without allowing selection, and declare literal, data, disabled and edit-resolution support,
 including diagnostic data preservation. Distinct
 server ids SHALL remain separate groups even when their display names match. It SHALL compute no fixes itself.
@@ -342,7 +349,13 @@ the LSP 3.17 base kinds, retaining resolve support for `edit`. HexIDE SHALL comp
 - **WHEN** two capable claimants publish diagnostics with different ranges containing the caret
 - **AND** the user opens Quick Fixes
 - **THEN** each request carries that server’s own first diagnostic range and only its diagnostics
-- **AND** a claimant without a diagnostic under the caret receives no request
+- **AND** a claimant without a diagnostic on the caret's line receives no request
+
+#### Scenario: A compiler's error lies over the whole line
+
+- **WHEN** VB6 has reported an error for the caret's line, and a server has a diagnostic elsewhere on that line
+- **AND** the user opens Quick Fixes
+- **THEN** the server is asked about its diagnostic, as without the error
 
 #### Scenario: Selecting a lazy edit with a command
 
@@ -357,22 +370,67 @@ the LSP 3.17 base kinds, retaining resolve support for `edit`. HexIDE SHALL comp
 - **WHEN** a rename client command supplies a URI and zero-based position
 - **THEN** the URI comparer identifies the loaded document and HexIDE opens its existing rename flow at that position, including prepareRename before the prompt
 
-#### Scenario: No user request or no applicable fix
+#### Scenario: No applicable fix
 
-- **WHEN** the user has not opened Quick Fixes
-- **THEN** no code-action request is sent in the background
-- **AND** opening an empty list or choosing an action without an edit or command reports that no applicable fix was supplied
+- **WHEN** the user opens Quick Fixes where no server has one, or chooses an action without an edit or command
+- **THEN** the client reports that no applicable fix was supplied
+
+### Requirement: A lightbulb where a line has a quick fix
+
+The code window SHALL show a lightbulb after the end of the caret's line while a server has a quick fix for that line, and only
+then. It SHALL cover no code and move none. Where the window has no room behind the line, the bulb SHALL stand at the window's edge
+in the row above, or else in the row below, where that row leaves the place free, and otherwise nowhere. A fix that its server
+marked as disabled SHALL NOT count.
+
+To know, the client SHALL ask by itself, within these limits:
+- only once the caret has rested, in the window that has the keyboard focus and isn't read-only, on a line with a diagnostic from a
+  server that offers code actions, and with diagnostics that belong to the text as it is;
+- with `context.triggerKind: 2` and `context.only: ["quickfix"]`, and a server only about its own diagnostics, which it has
+  published since the last change;
+- one request at a time to each server: the next SHALL wait until that server has answered the last, a cancelled one included;
+- not twice in a row about the same text and the same diagnostics, whatever the server publishes meanwhile, unless the server put the
+  last question off, and no more than four times in a row about one place in the same text;
+- it SHALL cancel the request and take the bulb away when the caret leaves the line or the text changes;
+- in a window without the keyboard focus, where it doesn't ask, it SHALL take the bulb away when the line has no such diagnostic any more.
+
+It SHALL only ever ask. Nothing SHALL be applied, resolved or run before somebody chooses a fix. A server that is slow, fails or
+says nothing SHALL cost nothing: no message, no wait, and no other server's bulb.
+`ShowQuickFixBulb`, on by default, SHALL turn off the bulb and these requests with it.
+
+#### Scenario: The caret comes to rest on a line with a fix
+- **WHEN** the caret rests on a line with a problem that a server has a quick fix for
+- **THEN** a lightbulb stands after the end of that line
+- **AND** a click on it opens the same list as the key does
+
+#### Scenario: Stepping through the lines
+- **WHEN** the caret moves on before it has rested
+- **THEN** no request is sent for the lines it passed
+
+#### Scenario: One server hangs
+- **WHEN** two servers have a problem on the line, and one of them never answers
+- **THEN** the other's fix still brings up the bulb
 
 ### Requirement: Quick fixes from the keyboard
 
-Ctrl+., on macOS too, SHALL open the quick fixes as one list at the caret of the code window (#8899), for the diagnostics
-under the caret or else the nearest one on its line. The list SHALL start at the first fix that can be applied. With several
-servers, each one's name SHALL stand above its fixes. Where nothing can be fixed, the list SHALL say so.
+Ctrl+., on macOS too, Alt+Enter and Quick Fixes in the Edit menu SHALL open the quick fixes at the caret as one list, with nothing to
+open first. With more than one server, each one's name SHALL stand above its fixes and SHALL NOT be choosable. The list SHALL start at the first fix that
+can be applied and that its server marked `isPreferred`, or else at the first that can be applied, so that Enter takes it. The mouse
+SHALL choose an entry only by moving or by a click, since the list can open right under it (#8970). Esc SHALL
+close it, and the keyboard focus SHALL be back in the code either way. Where nothing can be fixed, the list SHALL say so, and the
+next key SHALL take that message away (#8899). The keys that opened the list SHALL choose nothing from it when they are pressed again
+or held down, and SHALL leave the message where it is.
 
-#### Scenario: The key on a line with a problem
+#### Scenario: The preferred fix is not the first
+- **WHEN** a server sends three fixes and marks the second one preferred, and the user presses Ctrl+. and Enter
+- **THEN** the second one is applied
 
-- **WHEN** the caret is on a line with a problem, though not in it, and the user presses Ctrl+. and Enter
-- **THEN** the first fix for that problem is applied, and nothing is typed
+#### Scenario: Alt+Enter is held down
+- **WHEN** the user holds Alt+Enter down until the list is open, and lets go of Alt first
+- **THEN** no fix is applied until Enter has been let go and pressed again
+
+#### Scenario: The list opens under a resting mouse
+- **WHEN** the user presses Ctrl+. and Enter, and the list opened with its second fix under the mouse, which nobody has moved
+- **THEN** the first one is applied
 
 #### Scenario: The user went on before the answer came
 
@@ -386,8 +444,8 @@ servers, each one's name SHALL stand above its fixes. Where nothing can be fixed
 
 #### Scenario: The key belongs to another command
 
-- **WHEN** a keymap, a profile or a shortcut of the user's own gives that key to another command
-- **THEN** it stays with that command, and the quick fixes have no key
+- **WHEN** a keymap, a profile or a shortcut of the user's own gives one of these keys to another command
+- **THEN** it stays with that command
 
 ### Requirement: Expand and shrink selection commands
 The code window SHALL expose localized Expand Selection and Shrink Selection context-menu and

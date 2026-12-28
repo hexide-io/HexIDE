@@ -33,8 +33,8 @@ internal static class FormMembers
 
     /// <summary>
     /// The form a bare name in <paramref name="env"/>'s procedure belongs to, and VB6's Form member of that name.
-    /// A placed UserControl uses the same lookup for its own coordinate names (#4693); other class names and
-    /// names outside a form or UserControl keep their existing resolution.
+    /// A UserControl uses the same lookup for its own members (#7123); names outside a form or a UserControl keep
+    /// their existing resolution.
     /// </summary>
     public static bool TryBare(ModuleExecutionContext context, ExecutionEnvironment env, string name,
         out VbObject form, out VB6FormMembers.Member member)
@@ -44,13 +44,17 @@ internal static class FormMembers
         if (!context.TryInspectVariable(env, "Me", out var me)
             || me.Value is not VbObject owner
             || !(owner is { ClassDef.Kind: InterpreterModuleKind.Form, FormWindow: not null }
-                 || owner is { ClassDef.HostedControl: true, UserControlHost: not null } && IsCoordinateMember(name))
+                 // Most projects give a control a BackColor or a Refresh of its own, which is what the bare name then means (measured, #7123).
+                 || owner is { ClassDef.HostedControl: true, UserControlHost: not null } && !Declares(owner, name))
             || !IsMember(owner, name, out member))
             return false;
         form = owner;
         owner.Interpreter?.NoteMemberAccess(owner, name);
         return true;
     }
+
+    private static bool Declares(VbObject control, string name) =>
+        control.ClassDef.PrePass.Procedures.ContainsKey(name) || control.ClassDef.PrePass.Properties.ContainsKey(name);
 
     internal static bool IsCoordinateMember(string name) => name.ToUpperInvariant() is
         "SCALEMODE" or "SCALELEFT" or "SCALETOP" or "SCALEWIDTH" or "SCALEHEIGHT" or "SCALEX" or "SCALEY";
@@ -70,7 +74,8 @@ internal static class FormMembers
     /// <summary>Whether VB6's Form has a member of this name.</summary>
     public static bool IsMember(string name, out VB6FormMembers.Member member) => VB6FormMembers.TryGet(name, out member);
 
-    internal static bool IsMember(VbObject form, string name, out VB6FormMembers.Member member) => form.ClassDef.IsMdiForm
+    internal static bool IsMember(VbObject form, string name, out VB6FormMembers.Member member) => form.ClassDef.HostedControl
+        ? VB6FormMembers.TryGetUserControl(name, out member) : form.ClassDef.IsMdiForm
         ? VB6FormMembers.TryGetMdiForm(name, out member)
         : IsMember(name, out member);
 
@@ -84,6 +89,8 @@ internal static class FormMembers
     /// <summary>Read a property of the form, or refuse it as not implemented where VB6 has it and HexIDE doesn't.</summary>
     public static Vb6Value Read(VbObject form, string name)
     {
+        if (form.UserControlHost is { } own)
+            return own.ReadOwn(name);
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm)
         {
@@ -116,15 +123,13 @@ internal static class FormMembers
             if (FormRoot.View(window)?.Context.FormDefinition is not { } definition)
                 throw new NotImplementedException($"Reading {form.ClassName}'s MouseIcon is not implemented without its form file (#6489)");
             var root = VBLoader.FormComponentOf(definition);
-            return new Vb6Value(form.FormMouseIconPicture = root.GetPropertyOrDefault(FormDeserializer.SavedMouseIconLineProperty)
-                ? ReadSavedMouseIcon(form, root)
-                : new PanelPicture([]) { EmptyHandleMeasured = true });
+            return new Vb6Value(form.FormMouseIconPicture = SavedMouseIcon(form, root));
         }
         // A form's Name is its module's, read-only at run time: no property of the window holds it.
         if (IsName(name))
             return new Vb6Value(form.ClassName);
         if (string.Equals(name, "ActiveControl", StringComparison.OrdinalIgnoreCase) && window is IRuntimeFormView runtime)
-            return runtime.ActiveControl is { } control ? new Vb6Value(control).ViewedAs("Control") : Vb6Value.Nothing;
+            return runtime is { Context.LettingGoOfFocus: false, ActiveControl: { } control } ? new Vb6Value(control).ViewedAs("Control") : Vb6Value.Nothing;
         if (IsControls(name) && form.Controls is { } controls)
             return new Vb6Value(controls);
         if (RuntimeDrawing.TryGet(window, name, out var drawingValue))
@@ -163,6 +168,11 @@ internal static class FormMembers
         if (lateBound && !form.ClassDef.IsMdiForm)
             value = VB6ControlMembers.LateBoundText(value,
                 name.ToUpperInvariant() is "CAPTION" or "TAG" or "FONTNAME" or "LINKTOPIC");
+        if (form.UserControlHost is { } own)
+        {
+            own.WriteOwn(name, value);
+            return;
+        }
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm && name.Equals("AutoShowChildren", StringComparison.OrdinalIgnoreCase))
         {
@@ -226,9 +236,13 @@ internal static class FormMembers
             throw new NotImplementedException("Refresh used as a value is not implemented (#991)");
         if (name.Equals("Cls", StringComparison.OrdinalIgnoreCase))
             throw RuntimeDrawing.Refused("Cls used as a value");
+        // Through an object, Null is 13 as Left too (measured, #8211).
+        if (lateBound && args is [{ IsNull: true }, ..] && name.Equals("Move", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var owner = Owner(form, name);
         return RuntimeScale.IsConversion(name)
             ? RuntimeScale.ConvertUnits(owner, name, args, lateBound)
+            : form.UserControlHost is { } own ? own.CallOwn(name, args)
             : owner.Call(name, args);
     }
 
@@ -272,6 +286,11 @@ internal static class FormMembers
         form.FormIconPicture = picture;
     }
 
+    /// <summary>The MouseIcon a form's or a UserControl's file has, or an empty picture.</summary>
+    internal static PanelPicture SavedMouseIcon(VbObject form, ComponentInstance root) =>
+        root.GetPropertyOrDefault(FormDeserializer.SavedMouseIconLineProperty)
+            ? ReadSavedMouseIcon(form, root) : new PanelPicture([]) { EmptyHandleMeasured = true };
+
     private static PanelPicture ReadSavedMouseIcon(VbObject form, ComponentInstance root)
     {
         NotImplementedException Refused() =>
@@ -297,9 +316,9 @@ internal static class FormMembers
         }
     }
 
-    private static void WriteMouseIcon(VbObject form, Vb6Value value, bool directOperand)
+    internal static void WriteMouseIcon(VbObject form, Vb6Value value, bool directOperand)
     {
-        if (form.BuiltInMembersFor("MouseIcon") is null)
+        if (form.UserControlHost is null && form.BuiltInMembersFor("MouseIcon") is null)
             throw new NotImplementedException("Setting a form's MouseIcon without a window is not implemented (#6489)");
         // Oracle PR #6477: a Collection and a form raise 13, and Nothing gives an empty Picture.
         if (value.Value is VbCollection or VbObject { ClassDef.Kind: InterpreterModuleKind.Form })

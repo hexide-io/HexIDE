@@ -921,6 +921,37 @@ public class DesignPositionsTests : IDisposable
         shown.Text.Should().BeNull();
     }
 
+    // #8923: on an add-in's form a typed position was refused, and in a container it was taken as twips: 120 became 8 pixels.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_position_on_an_add_ins_own_form_is_shown_and_typed_in_pixels(bool inContainer)
+    {
+        var holder = new ComponentInstance(FrameComponentClass.Instance, "Frame1");
+        var control = new ComponentInstance(CommandButtonComponentClass.Instance, "Command1");
+        control.SetProperty(VBProperties.WidthProperty, 80);
+        if (inContainer)
+            control.SetContainer(holder);
+        var addins = new FormDefinition(form.Owner,
+            [new ComponentInstance(StandInFormClass.Instance, "Window1"), holder, control], "")
+        {
+            AbsolutePath = Path.Join(form.Owner.WorkingDirectory, "hexide-8923-" + Guid.NewGuid() + ".sform"),
+        };
+        form.Owner.AddForm(addins);
+        writer.SaveForm(addins, false, interactive: false, rewrites: Arg.Any<SaveRewriteReport>()).Returns(true);
+        Open(addins);
+        var window = Window();
+        var width = Row(window, "Width");
+
+        width.Value.Should().Be(80d);
+        width.Value = "120";
+        control.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(120);
+
+        var row = (await Tools().GetFormControlsAsync("Window1", controlName: "Command1")).Properties!.Single(p => p.Name == "Width");
+        (row.Value, row.Note).Should().Be(("120", "in pixels, as the Properties window shows it"));
+    }
+
     [AvaloniaTheory]
     [InlineData("", 144, 1.3125, 5.3125)]
     [InlineData("      ScaleLeft = 10\r\n", 1, 1, 5)]

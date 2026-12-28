@@ -67,6 +67,20 @@ resumes, as RDCore's does (#7616). It changes what an edit made while the progra
 program only through the adapter** below. Only a launch sets it: the launch file you choose here, or an add-in's launch.
 A project file can't, and opening a project never starts a session.
 
+`exceptionFilters` says which of the debugger's own filters go with **Error Trapping** in Options (#8925):
+
+```json
+"exceptionFilters": { "all": ["raised", "uncaught"], "unhandled": ["uncaught"] }
+```
+
+- **`all`** is sent for Break on All Errors, and **`unhandled`** for Break in Class Module and Break on Unhandled Errors: when the
+  session starts, and again when you change the option during it.
+- **The names are the debugger's.** It lists them in the `exceptionBreakpointFilters` of its answer to `initialize`. Debuggers name
+  them differently, so HexIDE can't guess. A name the debugger doesn't list is left out, and the log says so.
+- **Without `exceptionFilters`, or without one of the two,** the filters the debugger marks as its default are sent. With Break on All
+  Errors chosen, Immediate then says that the option has no effect in the session. It says so too if the debugger lacks the filter
+  that makes the difference. An empty list sends none at all.
+
 During the session:
 
 - F5 continues a stopped program. Break requests a pause, End disconnects and cleans up the adapter, and
@@ -97,6 +111,9 @@ During the session:
   continue to identify the top frame even when inspecting a caller. Sources outside loaded projects are not opened automatically.
 - Adapter output and failures appear in Immediate, except output the adapter marks as telemetry, which isn't for you (#8330). Breakpoint verification appears in the gutter. A launch failure or End
   returns the IDE to its normal interpreter run commands. Closing the IDE also releases the adapter.
+- When the debugger stops the program on an error, a dialog shows the error as the debugger tells it, and its title says which debugger
+  that is (#8922). **Continue** lets the program go on, **End** ends it, and **Debug** leaves it stopped at the line. Some debuggers run
+  the line again on Continue, so the same error can come straight back. Immediate has the error's text too.
 - While stopped, type an Immediate command and press Enter to evaluate it in the selected Call Stack frame.
   The line is sent unchanged with DAP's `repl` context: expression/statement syntax and permitted side effects
   belong to the adapter. For example, an adapter may accept `? callerValue` and `callerValue = 99`.
@@ -251,8 +268,23 @@ while running.
 An add-in can contribute a launch through `IHexIdeHost.RegisterDebugLaunch`: an `AddinDebugLaunch` with a title, which
 projects it runs (`Claims`), and what makes its configuration for a run (`CreateConfigurationAsync`). The configuration,
 an `AddinLaunchConfiguration`, holds a launch file's fields without its breakpoints: the executable, arguments, working
-directory, environment, adapter id, `launch` arguments, and `AppliesSavedEditsOnResume`. Its executable and working directory are fully qualified,
+directory, environment, adapter id, `launch` arguments, `AppliesSavedEditsOnResume` and `ExceptionFilters`. Its executable and working directory are fully qualified,
 since there is no file for them to be relative to; the working directory is the executable's folder when none is given.
+
+**F8 starts the project with it too, if the debugger can stop where the program's code begins** (#8927). DAP leaves that to each
+debugger's launch arguments, so the registration says which they are:
+
+```csharp
+new AddinDebugLaunch("Acme")
+{
+    CreateConfigurationAsync = MakeConfigurationAsync,
+    StopAtStartArguments = JsonSerializer.SerializeToElement(new { stopOnEntry = true }),
+}
+```
+
+HexIDE sets them in the configuration's `launch` arguments, in place of any of the same name, when someone presses F8, Shift+F8 or
+Ctrl+Shift+F8 with nothing running. Without them, F8 starts the project in the IDE where that runs it too, and otherwise starts
+nothing. The status bar says so either way.
 
 The project is described to the add-in as `IProjectAccess` describes it, with its `StartupObject` too: `"Sub Main"`, the
 startup form's name, or null. Its `HexIdeSection` is the project file's `[HexIDE]` section as it was read when the

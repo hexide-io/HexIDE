@@ -73,6 +73,58 @@ public sealed class QuotedFormTextSaveTests : IDisposable
         windows.Received(1).MessageBox("Localized " + string.Format(Message, places), Arg.Any<string>(),
             MessageBoxButtons.Ok, MessageBoxIcon.Warning);
 
+    // #7916 and docs/vb6-fidelity-oracle/a-textboxs-multiline-and-scrollbars.md.
+    [Theory]
+    [InlineData("   Begin VB.TextBox Text1\r\n      MultiLine = -1\r\n      Text = \"First line\r\nSecond line\"\r\n   End",
+        "Line 10: Property Text in Text1 could not be loaded.")]
+    [InlineData("   garbage", "Line 8: Syntax error: property garbage in Form1 was missing an '='.")]
+    public async Task Save_project_leaves_a_refused_form_byte_for_byte(string damaged, string diagnostic)
+    {
+        var projectPath = WriteProject(directory, "P");
+        var path = Path.Join(directory, "Form1.frm");
+        File.WriteAllText(path, FormSource + damaged + "\r\nEnd\r\nAttribute VB_Name = \"Form1\"");
+        var original = Snapshot(path);
+        localization.GetString("Str.ProjectLoad.ParseFailed").Returns("Failed to parse form file: {0}");
+        var (service, manager, _) = CreateService(windows, localization, events);
+
+        await service.OpenProject(projectPath);
+        var project = manager.LoadedProjects.Single();
+        await service.SaveProject(project, false);
+
+        CheckUnwritten([original]);
+        project.Forms.Select(form => form.Name).Should().Equal("Form2");
+        File.ReadAllText(projectPath).Should().Contain("Form=Form1.frm");
+        await windows.Received().MessageBox(Arg.Is<string>(message => message.Contains("Failed to parse form file: " + diagnostic)),
+            Arg.Any<string>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>());
+    }
+
+    // #7916 round two. This UTF-8 text is also decodable as ANSI, so it needs the project record.
+    [Fact]
+    public async Task Save_project_keeps_the_encoding_records_of_refused_members()
+    {
+        var projectPath = WriteProject(directory, "P");
+        var path = Path.Join(directory, "Form1.frm");
+        var damaged = FormSource + "   Tag = \"café\r\nEnd\r\nAttribute VB_Name = \"Form1\"";
+        File.WriteAllText(path, damaged);
+        File.AppendAllText(projectPath, "Form=MissingWithRecord.frm\r\nForm=MissingWithoutRecord.frm\r\n\r\n"
+            + "[HexIDE]\r\nForm1.frm=utf-8\r\nMissingWithRecord.frm=utf-8\r\n");
+        var original = Snapshot(path);
+
+        var (service, manager, _) = CreateService(windows, localization, events);
+        await service.OpenProject(projectPath);
+        await service.SaveProject(manager.LoadedProjects.Single(), false);
+
+        CheckUnwritten([original]);
+        File.ReadAllText(projectPath).Should().Contain("Form1.frm=utf-8").And.Contain("MissingWithRecord.frm=utf-8")
+            .And.NotContain("MissingWithoutRecord.frm=utf-8");
+
+        File.WriteAllText(path, damaged.Replace("café", "café\"", StringComparison.Ordinal));
+        var (reopen, reopenedManager, _) = CreateService(windows, localization, new EventBus());
+        await reopen.OpenProject(projectPath);
+        var form = reopenedManager.LoadedProjects.Single().Forms.Single(form => form.Name == "Form1");
+        form.Components[0].GetPropertyOrDefault(VBProperties.TagProperty).Should().Be("café");
+    }
+
     [AvaloniaTheory]
     [InlineData("project")]
     [InlineData("all")]

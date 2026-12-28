@@ -13,7 +13,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// </summary>
 /// <remarks>
 /// A head starts its line: a number, a label and its colon, or both, as <c>lineHead</c> takes them. After a colon on the
-/// same line, as in <c>x = 1: End Sub</c>, there is no head.
+/// same line, as in <c>x = 1: End Sub</c>, there is no head. A number alone on the line above is the End's too (#8739).
 /// </remarks>
 internal static class ProcedureEndHeads
 {
@@ -43,7 +43,7 @@ internal static class ProcedureEndHeads
         _ => null,
     };
 
-    // Whether the End at i follows a head that starts its line: `90 `, `Done: ` or `90 Done: `.
+    // Whether the End at i follows a head that starts its line, `90 `, `Done: ` or `90 Done: `, or has a number alone above it.
     private static bool Headed(IList<IToken> tokens, int i)
     {
         var p = SkipBack(tokens, i - 1);
@@ -61,7 +61,17 @@ internal static class ProcedureEndHeads
             p = SkipBack(tokens, p - 1);
             headed = true;
         }
-        return headed && (p < 0 || tokens[p].Type == VB6Lexer.NEWLINE);
+        return (p < 0 || tokens[p].Type == VB6Lexer.NEWLINE) && (headed || NumberAloneAbove(tokens, p));
+    }
+
+    private static bool NumberAloneAbove(IList<IToken> tokens, int p)
+    {
+        while (p >= 0 && (tokens[p].Type is VB6Lexer.WS or VB6Lexer.NEWLINE or VB6Lexer.COLON || tokens[p].Channel != TokenConstants.DefaultChannel))
+            p--;
+        if (p < 0 || tokens[p].Type != VB6Lexer.INTEGERLITERAL)
+            return false;
+        p = SkipBack(tokens, p - 1);
+        return p < 0 || tokens[p].Type == VB6Lexer.NEWLINE;
     }
 
     private static int SkipBack(IList<IToken> tokens, int p)

@@ -20,8 +20,8 @@ public partial class MainWindow : Window
     internal Func<Task>? Place { get; set; }
 
     /// <summary>
-    /// Done once the window is where it belongs, or where it stays if <see cref="Place"/> failed. False when it was closed
-    /// meanwhile, and nothing is to be asked over it.
+    /// Done once the window is where it belongs, or where it stays if <see cref="Place"/> failed, and the start has begun. False
+    /// when it was closed meanwhile, and nothing is to be asked over it.
     /// </summary>
     internal Task<bool> Placed => placed.Task;
 
@@ -61,11 +61,15 @@ public partial class MainWindow : Window
             // A window in the wrong place is still one to work in.
             Log.Error(ex, "The window's saved place and state couldn't be applied");
         }
+        try
+        {
+            if (!closed)
+                MainView.WindowInitialized();
+        }
         finally
         {
+            // After the start, which opens New Project: what waits here can ask about an add-in at once, and the later one is in front.
             placed.SetResult(!closed);
         }
-        if (!closed)
-            MainView.WindowInitialized();
     }
 }

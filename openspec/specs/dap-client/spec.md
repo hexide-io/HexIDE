@@ -97,7 +97,9 @@ queued events on the same stream.
 
 ### Requirement: Connection failure and disposal
 
-EOF, malformed input and failed writes SHALL close the connection and fail pending work.
+EOF and malformed input SHALL close the connection and fail pending work. After a failed write nothing more SHALL be
+written, and what the adapter had written SHALL still be read, until its output ends or two seconds pass; then the
+connection SHALL close, with the failed write as its cause.
 Disposal SHALL settle pending requests with `IOException` and release owned streams; repeated disposal SHALL be safe.
 
 #### Scenario: Cancellation interrupts a frame write
@@ -111,6 +113,10 @@ Disposal SHALL settle pending requests with `IOException` and release owned stre
 - **AND** the write throws `ObjectDisposedException`
 - **THEN** the request fails with `IOException`
 - **AND** queued requests fail without writing another frame
+
+#### Scenario: The adapter goes before it reads a request
+- **WHEN** a request can't be written, and the adapter's answer to an earlier one is still unread
+- **THEN** the earlier request completes with that answer, and events after it are delivered
 
 #### Scenario: The adapter disappears
 
@@ -242,7 +248,7 @@ in exported bodies. Document URI paths SHALL use the URI policy without a second
 
 ### Requirement: Asynchronous launch configuration
 The client SHALL provide a single-launch session that initializes an external adapter, waits for initialized,
-configures source breakpoints and advertised default exception filters, and sends configurationDone only
+configures source breakpoints and exception filters, and sends configurationDone only
 when supported. It SHALL permit launch responses to follow configuration and release ownership on startup
 failure or cancellation within a bounded startup deadline.
 
@@ -259,6 +265,24 @@ failure or cancellation within a bounded startup deadline.
 - **WHEN** the adapter sends initialized but defers its launch response until configurationDone
 - **THEN** the client configures breakpoints and completes the handshake without waiting for launch first
 - **AND** breakpoint verification responses remain available to the caller
+
+### Requirement: The Error Trapping option in an external session
+A launch SHALL be able to name the adapter's exception filters for stopping at every error, and those for stopping only at an unhandled
+one. The IDE SHALL send the first for Break on All Errors, and the second for the other two choices, at the start and at each change of
+the option during the session. Where a launch names none the adapter offers, the adapter's defaults SHALL be sent.
+
+#### Scenario: Changing the option while the program is stopped
+- **WHEN** the person changes from Break on Unhandled Errors to Break on All Errors during a session whose launch names filters for both
+- **THEN** the filters for every error are sent at once, and the program stays stopped
+
+#### Scenario: A debugger that can't stop at every error
+- **WHEN** Break on All Errors is chosen, and the launch names no filter for it that the adapter offers
+- **THEN** one line in Immediate says that the option has no effect in this session, and names the debugger
+- **AND** it does so too where the debugger lacks a named filter, and those left are no more than an unhandled error's
+
+#### Scenario: The debugger refuses a change
+- **WHEN** the adapter refuses the filters during the session
+- **THEN** its reason is reported, and the session goes on
 
 ### Requirement: Source breakpoint line compatibility
 
@@ -303,6 +327,10 @@ on failure. An unanswered disconnect SHALL end after a bounded quiet wait with a
 #### Scenario: Adapter remains alive after program termination
 - **WHEN** the program terminates but the adapter still awaits disconnect
 - **THEN** the session reports the program ended and can explicitly disconnect and await owned cleanup
+
+#### Scenario: The program ends while a request is on its way
+- **WHEN** the adapter says that the program has ended, and is gone before a request reaches it
+- **THEN** the session has ended, and no failure is reported
 
 #### Scenario: An adapter never answers disconnect
 - **WHEN** the reply wait expires without a disconnect response
@@ -506,13 +534,41 @@ the user can set it back.
 - **THEN** the interpreter runs, a status message says why, and the choice stays
 
 ### Requirement: Scope of the F5 launch choice
-Run > Start Once With SHALL run a contributed launch once without changing what F5 runs. Only F5 and Run >
-Start SHALL follow the choice: stepping in from idle, Run To Cursor, Restart and Start With Full Compile SHALL
-stay the interpreter's.
+Run > Start Once With SHALL run a contributed launch once without changing what F5 runs. F5, Run > Start and stepping
+from idle SHALL follow the choice. Run To Cursor, Restart and Start With Full Compile SHALL stay the interpreter's.
 
 #### Scenario: Starting once with a contributed launch
 - **WHEN** the user selects a contributed launch under Run > Start Once With
 - **THEN** Run > Start Once With runs that launch once without changing what F5 runs
+
+### Requirement: Stepping from idle with a contributed launch
+A contributed launch SHALL be able to say which launch arguments make its debugger stop where the program's code begins. With
+nothing running, Step Into, Step Over and Step Out SHALL start the launch F5 would start, after F5's questions, with those
+arguments set over its own.
+
+#### Scenario: A debugger that can stop at the start
+- **GIVEN** F5 would start a launch that has arguments for the stop
+- **WHEN** the person presses F8 with nothing running
+- **THEN** the program starts with them, and its first stop is shown like any other
+
+#### Scenario: Only a debugger that can't stop at the start runs the project
+- **GIVEN** F5 would start a launch without such arguments, and the interpreter doesn't run the project
+- **WHEN** the person presses F8 with nothing running
+- **THEN** nothing starts, and the status bar says why and that F5 starts it
+
+#### Scenario: The interpreter runs the project too
+- **GIVEN** F5 would start a launch without such arguments, and the interpreter runs the project
+- **WHEN** the person presses F8 with nothing running
+- **THEN** the interpreter starts it and stops where its code begins, and the status bar says that this run is in the IDE
+- **AND** that notice stays up through the stop
+
+#### Scenario: Nothing runs the project
+- **WHEN** neither the interpreter nor a contributed launch runs the startup project
+- **THEN** the step commands are disabled
+
+#### Scenario: The debugger doesn't stop
+- **WHEN** the program ends without having stopped, though F8 started it with the arguments for the stop
+- **THEN** one line in Immediate says so, and names the debugger
 
 ### Requirement: Contributed launch eligibility and F5 enablement
 Whether a launch runs the project SHALL be asked when the Run menu opens or a run starts. For F5's enabled
@@ -582,6 +638,36 @@ locals. Unrelated session notifications SHALL preserve selection.
 #### Scenario: Resume and stop again
 - **WHEN** a selected caller's inspection overlaps a resume and a new stop
 - **THEN** the old selection and inspection expire and the new stop selects its top frame
+
+### Requirement: A stop on an error says which error
+When an external session stops with the reason `exception`, the IDE SHALL show the run-time error dialog with what the debugger
+says of the error, and SHALL name the debugger in the dialog's title. The dialog SHALL offer Continue, End and Debug. The same text
+SHALL go into Immediate, and into the last run-time error that the automation tools report.
+
+#### Scenario: Answering the dialog
+- **WHEN** the person chooses Continue, End or Debug
+- **THEN** the program is resumed, the session is ended, or the program stays stopped at the line
+
+#### Scenario: The program goes on without an answer
+- **WHEN** the program leaves the stop or the session ends while the dialog is open
+- **THEN** the dialog closes, and neither resumes nor ends anything
+
+### Requirement: Where the text of an external error comes from
+The text SHALL be the message in the adapter's answer to `exceptionInfo`, with its `exceptionId` in front unless the message holds it.
+Without that answer, the text SHALL be the stop's own `text` and `description`, each said once. The IDE SHALL wait about a second at most
+for the answer. The text SHALL be shown as plain text, without control or hidden characters, and SHALL be cut at 1,000 characters.
+
+#### Scenario: A debugger that sends the name and the message apart
+- **WHEN** a stop has the text `ZeroDivisionError` and the description `division by zero`, and the adapter has no `exceptionInfo`
+- **THEN** the dialog says `ZeroDivisionError: division by zero`
+
+#### Scenario: A debugger that says nothing
+- **WHEN** neither the stop nor the adapter says anything of the error
+- **THEN** the dialog says that the program stopped on an error, and that the debugger didn't say which one
+
+#### Scenario: An answer that comes too late
+- **WHEN** the program has left the stop before the adapter answers
+- **THEN** no dialog is shown for it
 
 ### Requirement: The stopped line is marked in the file's editor
 When an external session stops in a file of a loaded project, that file's editor SHALL mark the line and scroll to it,

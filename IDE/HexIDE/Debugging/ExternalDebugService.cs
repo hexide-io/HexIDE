@@ -30,6 +30,8 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     private Task? stopping;
     private long endStarted;
     private bool resumePending;
+    // The program was to stop where its code begins, and hasn't stopped yet (#8927).
+    private bool awaitsFirstStop;
     private long inspectionVersion;
     private long selectionVersion;
     public bool HasSessionResult { get; private set; }
@@ -41,6 +43,9 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         IsCurrent(stop) && SelectedFrame is not null;
     public DapSessionState State { get; private set; } = DapSessionState.Ended;
     internal string? SessionFaultMessage => session?.Snapshot.Failure?.Message;
+
+    /// <summary>Where the session itself is stopped, which <see cref="Stop"/> follows once the UI thread gets to it.</summary>
+    internal DapStop? SessionStop => session?.Snapshot.Stop;
     public DapStop? Stop { get; private set; }
     public int? ThreadId { get; private set; }
     public IReadOnlyList<JsonElement> Frames { get; private set; } = [];
@@ -167,9 +172,10 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
         StartAsync(configure, abandonOnEnd: true);
 
     private async Task StartAsync(Func<CancellationToken, Task<DapLaunchConfiguration>> configure, bool abandonOnEnd,
-        ContributedDebugLaunch? launch = null)
+        ContributedDebugLaunch? launch = null, bool stopsAtStart = false)
     {
         if (IsActive) return;
+        awaitsFirstStop = stopsAtStart;
         // Before the configuration is asked for, so a launch taken out from then on ends this session (#3198).
         startedBy = launch;
         startRefused = false;
@@ -210,7 +216,10 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             var current = session;
             var sources = InitializeBreakpoints(configuration.Breakpoints);
             reader = ReadAsync(current);
-            var replies = await current.LaunchAsync(configuration.AdapterId, configuration.Launch, sources, cancellation.Token);
+            exceptionFilters = configuration.ExceptionFilters;
+            var trapping = errorTrapping;
+            var replies = await current.LaunchAsync(configuration.AdapterId, configuration.Launch, sources, cancellation.Token,
+                FiltersFor(trapping));
             for (var index = 0; index < replies.Count; index++)
                 ApplyBreakpointReply(breakpointSources[sources[index].Path], sources[index].Lines, replies[index]);
             breakpointsReady = true;
@@ -218,6 +227,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             Connection = Connection with { Capabilities = current.Capabilities };
             if (current.Snapshot.State is DapSessionState.Running or DapSessionState.Stopped)
             {
+                FollowErrorTrapping(current, trapping);
                 BeforeStartupThreads?.Invoke(current);
                 try
                 {
@@ -241,6 +251,9 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             reportExit = true;
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        // Ended while a request of the start was still on its way, by the person or by the program, so whatever became of that
+        // request is not a failure (#8355).
+        catch (Exception) when (cancellation.IsCancellationRequested && session?.Snapshot.State == DapSessionState.Ended) { }
         catch (Exception) when (startRefused) { } // Said already, as the launch was taken out.
         catch (DapBreakpointConditionException exception)
         {
@@ -284,6 +297,10 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             cancellation = null;
             IsActive = IsBusy = IsEvaluating = resumePending = AppliesSavedEditsOnResume = IsAskingBeforeResume = false;
             Stop = null;
+            Error = null;
+            exceptionFilters = null;
+            filtersSent = null;
+            filtersReady = false;
             ThreadId = null;
             ClearInspection();
             ResetBreakpoints();
@@ -351,6 +368,8 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
                     {
                         if (Stop != update.Snapshot.Stop && !refusedResume) ClearInspection();
                         Stop = update.Snapshot.Stop;
+                        ForgetPassedError();
+                        if (Stop is not null) awaitsFirstStop = false;
                     }
                     resumePending = update.Snapshot.ResumePending;
                     if (Stop?.ThreadId is { } thread) ThreadId = thread;
@@ -376,11 +395,25 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
                     if (Stop is { } stop)
                     {
                         if (update.Event?.Event is "stopped" or "invalidated" || refusedResume && Frames.Count == 0)
-                            _ = InspectAsync(current, stop, selectedId);
+                        {
+                            inspecting = InspectAsync(current, stop, selectedId);
+                            if (update.Event?.Event == "stopped" && stop.Reason == "exception")
+                                _ = ReportErrorAsync(current, stop);
+                        }
                         else if (refusedResume && Variables.Count == 0 && SelectedFrame is { } frame)
                             _ = RefreshSelectedFrameAsync(current, stop, frame.GetProperty("id").GetInt32());
                     }
-                    if (update.Event?.Event == "terminated") _ = StopAsync();
+                    if (update.Event?.Event == "terminated")
+                    {
+                        // Whoever pressed F8 would otherwise see a program come and go, with nothing to tell why.
+                        if (awaitsFirstStop && stopping is null)
+                        {
+                            var strings = localization ?? new LocalizationService();
+                            Output?.Invoke(string.Format(strings.GetString("Str.Debug.External.DidNotStop"), DebuggerName(strings)) + "\n");
+                        }
+                        awaitsFirstStop = false;
+                        _ = StopAsync();
+                    }
                 }
             });
         }

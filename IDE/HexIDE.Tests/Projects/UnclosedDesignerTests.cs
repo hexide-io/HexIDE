@@ -108,7 +108,8 @@ public sealed class UnclosedDesignerTests : IDisposable
         var (service, project) = await Open("Form=Form1.frm");
 
         project.Forms.Should().BeEmpty();
-        told.Should().Contain(message => message.Contains("Str.ProjectLoad.InvalidForm"));
+        // Where the next line isn't one a block can hold, the reader says which it was, as VB6 does (#7916).
+        told.Should().Contain(message => message.Contains("Str.ProjectLoad.InvalidForm") || message.Contains("Str.ProjectLoad.ParseFailed"));
         await service.SaveProject(project, saveAs: false);
         File.ReadAllText(path).Should().Be(text);
         File.ReadAllText(Path.Join(directory.FullName, "P.vbp")).Should().Contain("Form=Form1.frm");

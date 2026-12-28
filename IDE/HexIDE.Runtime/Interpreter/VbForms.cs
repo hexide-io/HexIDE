@@ -42,8 +42,9 @@ public sealed class VbForms(BasicInterpreter interpreter) : ICSharpAsyncProxy
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var position = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value);
         var loaded = Loaded;
+        // VB6 reads members of Forms(i) late-bound (#8110).
         return position >= 0 && position < loaded.Count
-            ? Vb6Value.NewObject(loaded[position])
+            ? Vb6Value.NewObject(loaded[position]).AsVariant()
             : throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
     }
 
@@ -60,7 +61,7 @@ public sealed class VbForms(BasicInterpreter interpreter) : ICSharpAsyncProxy
     {
         if (cursor.Position < cursor.Forms.Length)
         {
-            item = Vb6Value.NewObject(cursor.Forms[cursor.Position++]);
+            item = Vb6Value.NewObject(cursor.Forms[cursor.Position++]).AsVariant();
             return true;
         }
         item = default;
@@ -73,7 +74,7 @@ public sealed class VbForms(BasicInterpreter interpreter) : ICSharpAsyncProxy
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args) =>
         Task.FromResult<Vb6Value?>(method.ToLowerInvariant() switch
         {
-            "count" when args.Count == 0 => new Vb6Value(Count),
+            "count" when args.Count == 0 => new Vb6Value(Count).AsVariant(),
             "count" => throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment),
             "item" => Item(args),
             // Late-bound, Add raised 424 where Remove raised 438 (measured; recorded, not explained).

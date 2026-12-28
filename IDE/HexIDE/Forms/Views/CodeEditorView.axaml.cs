@@ -576,6 +576,8 @@ public partial class CodeEditorView : UserControl
             codeLenses = new CodeLensDisplay(TextEditor, CodeLensLayer, vm.CreateCodeLensSession(),
                 command => vm.RunCodeLensAsync(command).ListenErrors());
 
+            AttachQuickFixBulb(vm);
+
             _inlayHintRenderer = new InlayHintRenderer(TextEditor);
             TextEditor.TextArea.TextView.ElementGenerators.Add(_inlayHintRenderer);
             _inlineValues = vm.CreateInlineValueSession(hints => _inlayHintRenderer?.SetInlineValues(hints));
@@ -880,6 +882,7 @@ public partial class CodeEditorView : UserControl
     {
         _markerService?.SetMarkers(markers);
         _colorizer?.SetMarkers(markers);
+        _quickFixBulb?.LookAgain();
     }
 
     private void VmOnFocusWindowRequest()
@@ -954,6 +957,7 @@ public partial class CodeEditorView : UserControl
 
         TextEditor.TextArea.TextView.VisualLinesChanged -= OnInlineValueViewportChanged;
         TextEditor.TextArea.TextView.ScrollOffsetChanged -= OnInlineValueViewportChanged;
+        DetachQuickFixBulb();
         _inlineValues?.Dispose();
         _inlineValues = null;
         ++_inlayRevision;
@@ -3400,23 +3404,7 @@ public partial class CodeEditorView : UserControl
             foreach (var group in actions.GroupBy(a => a.Server))
             {
                 var server = new MenuItem { Header = group.First().ServerDisplayName ?? group.Key };
-                foreach (var action in group)
-                {
-                    var item = new MenuItem
-                    {
-                        Header = action.DisabledReason is { } reason ? $"{action.Title} — {reason}" : action.Title,
-                        IsEnabled = action.DisabledReason is null
-                    };
-                    item.Click += async (_, _) =>
-                    {
-                        try
-                        {
-                            if (await vm.ApplyCodeActionAsync(action) is { } refusal) await vm.ShowRefusalAsync(refusal);
-                        }
-                        catch (Exception ex) { await vm.ShowRefusalAsync(ex.Message); }
-                    };
-                    server.Items.Add(item);
-                }
+                foreach (var action in group) server.Items.Add(CodeActionMenu.Item(vm, action));
                 QuickFixesMenu.Items.Add(server);
             }
             if (actions.Length == 0)
@@ -3454,23 +3442,7 @@ public partial class CodeEditorView : UserControl
                 foreach (var group in filtered.GroupBy(a => a.Server))
                 {
                     var server = new MenuItem { Header = group.First().ServerDisplayName ?? group.Key };
-                    foreach (var action in group)
-                    {
-                        var item = new MenuItem
-                        {
-                            Header = action.DisabledReason is { } reason ? $"{action.Title} — {reason}" : action.Title,
-                            IsEnabled = action.DisabledReason is null
-                        };
-                        item.Click += async (_, _) =>
-                        {
-                            try
-                            {
-                                if (await vm.ApplyCodeActionAsync(action) is { } refusal) await vm.ShowRefusalAsync(refusal);
-                            }
-                            catch (Exception ex) { await vm.ShowRefusalAsync(ex.Message); }
-                        };
-                        server.Items.Add(item);
-                    }
+                    foreach (var action in group) server.Items.Add(CodeActionMenu.Item(vm, action));
                     menu.Items.Add(server);
                 }
             }

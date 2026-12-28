@@ -17,7 +17,8 @@ namespace HexIDE.Runtime.Tests;
 /// would only read back the states the first had built, so the comparison would prove nothing.
 /// <para>It runs on its own, in the collection of parser-cost tests. Parsing every input four times over fresh DFAs
 /// takes up to about a minute and allocates heavily. While it ran beside the rest of the suite, #5449's debugger test
-/// timed out in two of three runs of HexIDE.Runtime.Tests (2026-12-14), which fits #5449's GC pauses but wasn't shown to be them.</para>
+/// timed out in two of three runs of HexIDE.Runtime.Tests (2026-12-14), which fits #5449's GC pauses but wasn't shown to be them.
+/// The project uses the server collector since, which pauses far less.</para>
 /// </remarks>
 [Collection(typeof(ParserPredictionCollection))]
 public class CachedSllPredictionTests

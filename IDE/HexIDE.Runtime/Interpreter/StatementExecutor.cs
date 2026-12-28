@@ -36,6 +36,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // created per procedure call, so a callee starts with an empty With scope (VB6: a `With` does not extend into
     // a called procedure; a leading `.X` in the callee is Error 91) and re-entrancy can't cross-contaminate.
     private readonly Stack<Vb6Value> withTargets = new();
+    // The arrays that each With in this procedure holds, until its End With, until it's entered again, or until the procedure ends.
+    // Jumping out of it, with GoTo, Exit For or an error, lets go of nothing (measured, #7944).
+    private Dictionary<VB6Parser.WithStmtContext, IReadOnlyList<VBArray>>? heldByWith;
 
     // Each For statement's limit and step as this activation last evaluated them: VB6's loop state, kept per call and zero
     // at its start. Only a For whose header raised under Resume Next ever reads them (see RunUninitialisedFor).
@@ -801,6 +804,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBVariableNotDefinedException(name);
             AllocImplicitVariant(name);
         }
+        ModuleExecutionContext.RefuseLockedArrayStore(old, null);
         interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, interpreter.CopyForStore(value));
         await interpreter.ReleaseRef(old);
     }
@@ -1167,8 +1171,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
                 throw new VBCompileErrorException($"Expected array ({name})");
             }
-            // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
-            if (arr.IsLocked)
+            // An array one of whose elements a running call or a With holds is locked (measured, #1455, #7944). A fixed one is only while
+            // a For Each walks it: a call's parameter and a With see its elements cleared.
+            if (arr.IsDynamic ? arr.IsLocked : arr.LockCount > arr.ByRefLockCount)
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             // The objects go first to last while the array is still there, so a Class_Terminate can read its bounds and the
             // elements after its own. A Variant element is Empty by the time its object goes, and an object's own array is as it
@@ -1200,7 +1205,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (arr.IsDynamic)
                     arr.Free();
                 else
-                    arr.ResetElements();
+                    arr.ResetElements(null);
             }
         }
         return ControlFlow.Nothing;
@@ -1289,6 +1294,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw RuntimeDrawing.Refused("Late-bound " + method);
         if (target.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             return await interpreter.Loading(() => form.BuiltInMembersFor(method)!);
+        if (target.Value is VbObject { ClassDef.HostedControl: true, UserControlHost: { } own })
+            return own;
+        if (target.Value is VBUserControl.RootObject root)
+            return root.Owner;
+        if (target.Value is VBUserControl)
+            throw RuntimeDrawing.Refused(method + " on a UserControl from outside it");
         if (target.Value is Control control)
             return control;
         throw new VBCompileErrorException("Method not valid without suitable object");
@@ -1447,7 +1458,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return ControlFlow.Nothing;
             }
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
-                && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+                && BasicInterpreter.CallsLateBound(value)
                 && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             FormMembers.RefuseEarlyBoundFormOnlyMember(vobj, identifier, value);
@@ -1526,9 +1537,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         DeclaredOtherThanAnArray(context.implicitCallStmt_InStmt(), refuseScalar: true);
 
         Vb6Value collection;
+        bool isCopy;
         try
         {
-            collection = await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
+            (collection, isCopy) = await expressionExecutor.EvaluateWalked(context.implicitCallStmt_InStmt());
             // #6404: a form passed as Object enumerates its Controls collection.
             if (collection.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form)
             {
@@ -1716,7 +1728,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
 
         // Share the ByRef element lock (#1455): every exit, including a propagated jump or error, must release it.
-        array.LockCount++;
+        // An array reached through an object is copied, so nothing the body does to the object's own shows in the loop (measured,
+        // #7998). The copy's objects are held to the end of the loop; VB6 holds them to the end of the procedure.
+        if (isCopy && array.FixedStringWidth is null)
+        {
+            var copy = interpreter.CopyForStore(collection);
+            stmtFrames.Peek().Add(copy);
+            return await RunArrayForEach(context, varName, null, ((VBArray)copy.Value!).EnumerateElements().GetEnumerator(), atBody: false);
+        }
+        interpreter.ExecutionContext.State.LockArrayForEach(array);
         return await RunArrayForEach(context, varName, array, array.EnumerateElements().GetEnumerator(), atBody: false);
     }
 
@@ -1728,12 +1748,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             + "declaration is unavailable (#969): " + context.implicitCallStmt_InStmt().GetText() + ".");
 
     private async Task<ControlFlow> RunArrayForEach(VB6Parser.ForEachStmtContext context, string varName,
-        VBArray array, IEnumerator<Vb6Value> iterator, bool atBody)
+        VBArray? locked, IEnumerator<Vb6Value> iterator, bool atBody)
     {
         void EndEnumeration()
         {
             iterator.Dispose();
-            array.LockCount--;
+            if (locked is not null)
+                interpreter.ExecutionContext.State.UnlockArrayForEach(locked);
         }
 
         var suspended = false;
@@ -1750,7 +1771,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     interpreter.ExecutionContext.TryInspectVariable(currentEnv, varName, out var previous);
                     var bound = interpreter.CopyForStore(iterator.Current);
                     interpreter.AddRef(bound);
-                    interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, bound);
+                    try
+                    {
+                        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, varName, bound);
+                    }
+                    catch
+                    {
+                        await interpreter.ReleaseRef(bound);
+                        throw;
+                    }
                     await interpreter.ReleaseRef(previous);
                 }
                 atBody = false;
@@ -1774,7 +1803,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
-            await SuspendConstruct(ex, () => RunArrayForEach(context, varName, array, iterator, atBody: true), default, EndEnumeration);
+            await SuspendConstruct(ex, () => RunArrayForEach(context, varName, locked, iterator, atBody: true), default, EndEnumeration);
             suspended = true;
             throw;
         }
@@ -1977,6 +2006,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     && interpreter.ExecutionContext.State.IsVariant(slot))
                 {
                     interpreter.ExecutionContext.TryGetVariable(obj.InstanceEnv, member.Name, out var old);
+                    ModuleExecutionContext.RefuseLockedArrayStore(old, context);
                     interpreter.ExecutionContext.TryUpdateVariable(obj.InstanceEnv, member.Name, interpreter.CopyForStore(value));
                     await interpreter.ReleaseRef(old);
                     return true;
@@ -3464,6 +3494,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (RuntimeScale.IsConversion(member) && reference.Value is Control control && RuntimeScale.Of(control) is not null)
             return new ValueTask<Vb6Value>(RuntimeScale.ConvertUnits(control, member, args, lateBound));
+        // Through an object, Null is 13 as Move's Left, and 94 by the control's or the form's own name (measured, #8211).
+        if (lateBound && args is [{ IsNull: true }, ..] && member.Equals("Move", StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         return reference.CallAsync(member, args, ModalOwner());
     }
 
@@ -4083,6 +4116,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             await interpreter.ReleaseRef(previous);
             return true;
         }
+        ModuleExecutionContext.RefuseLockedArrayStore(old, null);
         if (old.Value is VBArray)
             return false; // Whole-array qualified stores are outside these measurements.
         // `M.o = 5` sets the default member of what an object variable holds, as `o = 5` does. A Variant takes the value (measured, #790).
@@ -4258,6 +4292,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     throw new VBCompileErrorException("Type mismatch");
                 throw new VBCompileErrorException("Can't assign or coerce array of fixed-length string or user-defined type to Variant");
             }
+            // Check before copying, since the copy takes references to the objects it holds.
+            ModuleExecutionContext.RefuseLockedArrayStore(oldLet, context);
             var stored = objectArrayDestination is not null ? interpreter.CopyObjectArrayForStore((VBArray)value.Value!, objectArrayDestination)
                 : IntoArray(context) ? interpreter.CopyDeclaredArrayForStore(value) : interpreter.CopyForStore(value);
             if (objectArrayDestination is null && IntoArray(context) && stored.Value is VBArray storedArray)
@@ -4330,9 +4366,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // `Screen.MousePointer = x`, where nothing the program declares is named Screen (#2431).
                 if (!leadFound && interpreter.UnclaimedLibraryObject(identifier) is { } libraryObject)
                     (leadFound, variable) = (true, libraryObject);
-                // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816).
-                if (!leadFound && identifier.Equals("Font", StringComparison.OrdinalIgnoreCase)
+                // A bare Font in form code is Me.Font, including on the left of a member assignment (#6816). So is any object of a UserControl's
+                // own, such as Parent (#7123).
+                if (!leadFound
                     && FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, identifier, out var form, out var member)
+                    && (form.ClassDef.HostedControl || identifier.Equals("Font", StringComparison.OrdinalIgnoreCase))
                     && member.CanGet && member.RequiredArgs == 0)
                     (leadFound, variable) = (true, await interpreter.Loading((Form: form, Name: identifier),
                         static s => FormMembers.Read(s.Form, s.Name)));
@@ -4349,7 +4387,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             else if (membersCall.iCS_S_DictionaryCall() is { } withBang)
             {
                 identifier = "<With>";
-                variable = await expressionExecutor.ReadWithFormBang(withBang);
+                variable = await expressionExecutor.ReadWithBang(withBang);
             }
             else
             {
@@ -4491,6 +4529,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             || LetIntoMember(variable, fieldSlot, oldFieldLet, value, context))
                             return default;
                     }
+                    ModuleExecutionContext.RefuseLockedArrayStore(oldFieldLet, context);
+                    if (BasicInterpreter.IsLateBound(variable)
+                        && interpreter.ExecutionContext.State.DeclaredTypeOf(fieldSlot) is { } fieldType)
+                        value = VbNumeric.CoerceThroughObject(value, fieldType, context);
                     interpreter.ExecutionContext.TryUpdateVariable(vobj.InstanceEnv, fieldName, interpreter.CopyForStore(value));
                     // A field that held an object, now overwritten by a scalar via Let, drops that reference.
                     await interpreter.ReleaseRef(oldFieldLet);
@@ -5097,16 +5139,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     /// <summary>
     /// <c>Print #</c> (#1145), formatted as <see cref="VbPrint"/> says, which <c>Debug.Print</c> shares (#1380).
-    /// A bare Print is refused as the form's Print method, which is not implemented yet (#993, #989).
+    /// A bare Print is the form's own (#993, #989).
     /// </summary>
     public override async Task<ControlFlow> VisitPrintStmt(VB6Parser.PrintStmtContext context)
     {
         // Bare Print belongs to this form, as Me.Print does (#993). Outside forms its VB6 behaviour is unmeasured.
-        if (context.fileNumber() is not { } fileNumber || !fileNumber.GetText().StartsWith('#'))
+        if (context.fileNumber() is not { } fileNumber || fileNumber.valueStmt() is not VB6Parser.VsFileNumberContext)
         {
-            // Refused in Me.Print's words, but not by calling the method with no arguments: an output list is not an
-            // argument list, and when #989 implements Print it must receive this one, or a bare Print would print a
-            // blank line where VB6 prints the text.
+            if (currentModule.Kind == InterpreterModuleKind.Form
+                && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) && me.Value is VbObject form
+                && await interpreter.Loading(form, static f => f.BuiltInMembersFor("Print")) is { } window
+                && await PrintOnSurface(window, BarePrintList(context)))
+                return ControlFlow.Nothing;
             if (currentModule.Kind == InterpreterModuleKind.Form)
                 throw new NotImplementedException($"The Print method is not implemented for {currentModule.Name}");
             throw new NotImplementedException("Bare Print in a standard or class module is not implemented; VB6 behaviour is unmeasured (#993)");
@@ -5116,6 +5160,21 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         files.Column(number);   // 52 or 54 before anything is evaluated
         await PrintList(context.outputList()?.children, new FileTarget(files, number), printed: null);
         return ControlFlow.Nothing;
+    }
+
+    // `Print "a", "b"` reads as `Print #1, "b"` does, so its first item stands where a file number would.
+    private static IList<IParseTree>? BarePrintList(VB6Parser.PrintStmtContext context) => context.fileNumber() is { } first
+        ? [first, context.COMMA(), .. context.outputList()?.children ?? []] : context.outputList()?.children;
+
+    // `Print`, `Form1.Print` and `Picture1.Print` (#989). VB6 reads the whole list before it draws any of it (measured).
+    private async ValueTask<bool> PrintOnSurface(Control surface, IList<IParseTree>? list)
+    {
+        if (RuntimeDrawing.Of(surface) is not { TakesPrint: true } drawing)
+            return false;
+        var whole = new PrintedTextLayout.Whole();
+        await PrintList(list, whole, printed: null);
+        drawing.Print(whole);
+        return true;
     }
 
     private sealed class FileTarget(VbFiles files, int number) : VbPrint.ITarget
@@ -5145,13 +5204,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                     await PrintItem(item.valueStmt());
                     joined = false;
                     break;
-                case VB6Parser.ArgCallContext argument when IsPrintPosition(argument.valueStmt(), out var isSpc, out var count):
-                    await PrintPosition(target, isSpc, count);
-                    joined = false;
-                    break;
                 case VB6Parser.ArgCallContext argument:
-                    await PrintItem(argument.valueStmt());
-                    joined = false;
+                    await PrintArgument(argument.valueStmt());
+                    break;
+                case VB6Parser.FileNumberContext first:
+                    await PrintArgument(first.valueStmt());
                     break;
                 case ITerminalNode { Symbol.Type: VB6Parser.SEMICOLON }:
                     joined = true;
@@ -5165,20 +5222,27 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (!joined)
             target.EndLine();
 
+        async Task PrintArgument(VB6Parser.ValueStmtContext argument)
+        {
+            if (IsPrintPosition(argument, out var isSpc, out var count))
+                await PrintPosition(target, isSpc, count);
+            else
+                await PrintItem(argument);
+            joined = false;
+        }
+
         async Task PrintItem(VB6Parser.ValueStmtContext expression)
         {
             var value = await expressionExecutor.EvaluateScalarFast(expression);
             // A file takes a Byte array as the String of its bytes, and of an odd number of them the whole characters (measured, #8828).
             if (target is FileTarget)
                 value = Vb6Value.BytesAsText(value).WholeCharacters();
-            var operation = target is PrinterTextLayout.Target ? "Printer.Print" : printed is not null ? "Debug.Print" : "Print #";
+            var operation = target is PrintedTextLayout.Target ? "Printer.Print" : target is PrintedTextLayout.Whole ? "Print" : printed is not null ? "Debug.Print" : "Print #";
             value.RefuseOddBytes(operation);
-            if (printed is not null)
-            {
-                // An object prints its default member, and one with none is 438 (ObjectAsValue).
+            // An object prints its default member, and one with none is 438 (ObjectAsValue).
+            if (printed is not null || target is PrintedTextLayout.Whole)
                 value = ObjectAsValue.Scalar(value, expression);
-                printed(value);
-            }
+            printed?.Invoke(value);
             VbPrint.Item(target, value);
         }
     }
@@ -5223,7 +5287,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     // Line Input needs the #, where Open and Close take a number without one.
     private static void RequireHash(VB6Parser.FileNumberContext number, string statement)
     {
-        if (!number.GetText().StartsWith('#'))
+        if (number.valueStmt() is not VB6Parser.VsFileNumberContext)
             throw new NotImplementedException($"{statement} without a # file number is not implemented");
     }
 
@@ -5240,7 +5304,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // flow to every sink — a later handler sees an earlier one's write-back (multicast shares ByRef args).
         // Evaluated even when no sink is bound: VB6 evaluates RaiseEvent arg expressions regardless (oracle-
         // verified — a side-effecting arg still runs), then the no-sink case is a dispatch no-op.
-        var args = context.argsCall() is { } ac ? await expressionExecutor.ResolveCallArgs(ac) : new List<CallArg>();
+        var args = context.argsCall() is { } ac ? await expressionExecutor.ResolveCallArgs(ac) : [];
         // An event's arguments cannot be named: `RaiseEvent E(b:=1, a:=2)` and `RaiseEvent E(1, b:=5)` are VB6's "Syntax
         // error" (measured, #1465).
         if (NamedArguments.Any(args))
@@ -5248,27 +5312,49 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (source.Sinks.Count == 0)
             return ControlFlow.Nothing;
 
+        // What isn't a variable gets a slot the handlers share, as a variable's own is (measured, #8018).
+        for (var i = 0; i < args.Count; i++)
+            if (args[i].Ref is null && (args[i].Location is not { } slot || interpreter.ExecutionContext.State.IsValue(slot)))
+                args[i] = args[i] with { Location = null, Shared = new SharedArgument() };
+
         // Dispatch synchronously, in ATTACH order, to {varName}_{eventName} on each bound listener instance.
-        // Snapshot first — a handler may attach/detach mid-dispatch. Skip a Terminated listener or a missing
+        // The list is read as the event goes round it: a handler may attach/detach mid-dispatch, and what it does counts from
+        // that moment (measured, #8018). Skip a listener that has gone or a missing
         // handler (an event with no matching handler is a silent no-op).
         // A class event at the root stays on the unmeasured ownership path, even with a form as its listener (#4744).
         var walk = interpreter.Events?.Current;
         var previousEventInstance = walk?.EventInstance;
         if (walk is not null && previousEventInstance is null)
             walk.EventInstance = source;
+        List<Vb6Value>? heldToTheEnd = null;
         try
         {
-            foreach (var sink in source.Sinks.ToList())
+            for (var next = source.NextSink(0); next is { } sink; next = source.NextSink(sink.Attachment))
             {
-                if (sink.Listener.Value is not VbObject listener || listener.Terminated)
+                // A variable As Form hears the events every form has, and none the form declares (measured, #8368).
+                if (sink.Listener.Value is not VbObject { CanHear: true } listener
+                    || listener.ClassDef.PrePass.FormWithEventsNames.Contains(sink.VarName))
                     continue;
                 if (listener.ClassDef.PrePass.Procedures.TryGetValue(sink.VarName + "_" + eventName, out var handler))
                 {
+                    // A fixed-length String goes in ByRef as a copy, which the last handler has stored back (measured, #8018).
+                    var first = sink.ControlIndex is null ? 0 : 1;
+                    for (var i = 0; i < args.Count && first + i < handler.Parameters.Count; i++)
+                        if (handler.Parameters[first + i].ByRef && FixedStringNow(args[i]) is { } text)
+                            args[i] = args[i] with { Value = text };
                     IReadOnlyList<CallArg> handlerArgs = sink.ControlIndex is { } index
                         ? [new CallArg(new Vb6Value(index), null), .. args]
                         : args;
-                    await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
-                        isEntry: true);
+                    var held = HoldArguments(handler, handlerArgs, ref heldToTheEnd);
+                    try
+                    {
+                        await interpreter.RunProcedure(listener.ClassDef, handler, handlerArgs, listener.InstanceEnv, sink.Listener, stmtFrames,
+                            isEntry: true);
+                    }
+                    finally
+                    {
+                        await ReleaseEach(held);
+                    }
                 }
             }
         }
@@ -5276,8 +5362,81 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             if (walk is not null)
                 walk.EventInstance = previousEventInstance;
+            foreach (var arg in args)
+                if (arg.Shared is { Slot: { } slot } shared)
+                {
+                    if (shared.Owned)
+                        (heldToTheEnd ??= []).Add(interpreter.ExecutionContext.State[slot]);
+                    interpreter.ExecutionContext.State.Free(slot);
+                }
+            await ReleaseEach(heldToTheEnd);
         }
         return ControlFlow.Nothing;
+    }
+
+    // An object a handler is given ByRef lasts until that handler returns, even where the handler lets go of it. A `New` one belongs to
+    // the event from then on, not to the statement, so it can end before the next handler runs (both measured, #8018). One in a variable
+    // of a class's own type, given to an As Object parameter, lasts until the event is over: VB6 stores the parameter back only then.
+    private List<Vb6Value>? HoldArguments(ProcedureInfo handler, IReadOnlyList<CallArg> args, ref List<Vb6Value>? toTheEnd)
+    {
+        var state = interpreter.ExecutionContext.State;
+        List<Vb6Value>? held = null;
+        for (var i = 0; i < args.Count && i < handler.Parameters.Count; i++)
+        {
+            if (!handler.Parameters[i].ByRef)
+                continue;
+            var value = args[i].Ref is { } target ? target.Read()
+                : (args[i].Shared?.Slot ?? args[i].Location) is { } slot && state.TryRead(slot, out var now) ? now : args[i].Value;
+            if (value.Value is not (VbObject or VbCollection))
+                continue;
+            if (handler.Parameters[i].DeclaredObject && DeclaredClassOf(args[i]) is not (null or "Object"))
+                (toTheEnd ??= []).Add(value);
+            else
+                (held ??= []).Add(value);
+            if (args[i].Shared is not { Slot: null } || !TakeFromStatement(value))
+                interpreter.AddRef(value);
+        }
+        return held;
+    }
+
+    // An error in one's Class_Terminate doesn't keep the rest. The first is raised once they've gone.
+    private async Task ReleaseEach(List<Vb6Value>? values)
+    {
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? first = null;
+        foreach (var value in values ?? [])
+            try
+            {
+                await interpreter.ReleaseRef(value);
+            }
+            catch (Exception e)
+            {
+                first ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e);
+            }
+        first?.Throw();
+    }
+
+    // What a fixed-length String passed as an argument holds now: a variable, an array's element or a Type's field. Null for anything else.
+    private Vb6Value? FixedStringNow(CallArg arg) =>
+        arg.Ref is { FixedStringWidth: not null } target ? target.Read()
+        : arg is { Ref: null, Location: { } slot } && interpreter.ExecutionContext.State.FixedStringWidthOf(slot) is not null
+            ? interpreter.ExecutionContext.State[slot] : (Vb6Value?)null;
+
+    private string? DeclaredClassOf(CallArg arg) => arg.Ref switch
+    {
+        ArrayElementRef element => element.Array.DeclaredClass,
+        UdtFieldRef field => field.Bag.DeclaredObjectClassOf(field.Name),
+        _ => arg.Location is { } slot ? interpreter.ExecutionContext.State.DeclaredClassOf(slot) : null,
+    };
+
+    // The statement's own hold on an object made in it, handed over rather than let go of at its end.
+    private bool TakeFromStatement(Vb6Value value)
+    {
+        if (!stmtFrames.TryPeek(out var frame))
+            return false;
+        var index = frame.FindIndex(temporary => ReferenceEquals(temporary.Value, value.Value));
+        if (index >= 0)
+            frame.RemoveAt(index);
+        return index >= 0;
     }
 
     public override async Task<ControlFlow> VisitRandomizeStmt(VB6Parser.RandomizeStmtContext context)
@@ -5754,6 +5913,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 // Other built-in object properties (`Set Picture = ...`, #995) retain their refusal.
                 if (FormMembers.TryBare(interpreter.ExecutionContext, currentEnv, id, out var form, out _))
                 {
+                    if (form.UserControlHost is { } own && id.Equals("Font", StringComparison.OrdinalIgnoreCase))
+                    {
+                        ControlFont.Set(own, value);
+                        return default;
+                    }
                     if (id.Equals("Font", StringComparison.OrdinalIgnoreCase) && ControlFont.HandlesFormSet(value))
                     {
                         await interpreter.Loading((Form: form, Value: value),
@@ -5799,6 +5963,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && lst.InstanceEnv.TryGetVariableLocation(id, out var fieldLoc)
                 && curLoc == fieldLoc)
                 evtListener = lst;
+            // First, as from outside the class (StoreField): one of another kind is 13 whatever else is wrong with it.
+            if (evtListener != null)
+                interpreter.CheckListened(evtListener, id, value, context);
             // A control held in a form's WithEvents variable hears its events too (#1556), but a control array element can't
             // be held (459, measured), and a class module's variable holding one is not implemented.
             IModuleExecutionRoot? evtRoot = null;
@@ -5816,13 +5983,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // protects `Set x = x` / aliased assignment, and (since a `New` RHS already ran its Initialize during
             // eval) makes the new object's Initialize precede the old object's Terminate.
             interpreter.AddRef(value);
-            // Unadvise the OLD source's event connection BEFORE releasing it (VB6 unadvise-then-release): a
-            // Class_Terminate triggered by the release must not still see the sink this Set is removing (else a
-            // RaiseEvent during the old source's teardown would reach the just-detached listener).
-            if (evtListener != null && oldVal.Value is VbObject oldSrc)
-                oldSrc.RemoveSink(evtListener, id);
-            if (evtListener != null && oldVal.Value is Control oldControl)
-                ControlEvents.Unadvise(oldControl, evtListener, id);
             // Assign the new reference to the slot BEFORE releasing the old one (oracle-verified): a Class_Terminate
             // fired by the release observes the NEW value — `g` points to the new object, not the dying old one — and
             // a reassignment of the slot inside that Terminate is not clobbered by a late slot-write.
@@ -5837,6 +5997,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 await interpreter.ReleaseRef(value);
                 throw;
             }
+            // Unadvise the OLD source's event connection BEFORE releasing it (VB6 unadvise-then-release): a
+            // Class_Terminate triggered by the release must not still see the sink this Set is removing (else a
+            // RaiseEvent during the old source's teardown would reach the just-detached listener). A Set that is refused, above,
+            // leaves the old connection as it was (measured, #8018).
+            if (evtListener != null && oldVal.Value is VbObject oldSrc)
+                oldSrc.RemoveSink(evtListener, id);
+            if (evtListener != null && oldVal.Value is Control oldControl)
+                ControlEvents.Unadvise(oldControl, evtListener, id);
             // Advise the new source (RaiseEvent on it now reaches this listener).
             if (evtListener != null && value.Value is VbObject newSrc)
                 newSrc.AddSink(new EventSink(evtMe, id));
@@ -6150,6 +6318,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 ControlFont.Set(userControl.Owner, value);
                 return default;
             }
+            if (setLead && target.Value is VBUserControl.RootObject ownRoot
+                && !UdtFieldName(chainMembers[^1]).Equals("Font", StringComparison.OrdinalIgnoreCase))
+            {
+                ownRoot.Owner.SetOwn(UdtFieldName(chainMembers[^1]), value);
+                return default;
+            }
             if (setLead && target.Value is Control containerTarget
                 && UdtFieldName(chainMembers[^1]).Equals("Container", StringComparison.OrdinalIgnoreCase))
             {
@@ -6226,9 +6400,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 throw BasicInterpreter.NoSuchMember(target, targetObj, fieldName, context);
             }
-            interpreter.AddRef(value);
-            interpreter.ExecutionContext.TryUpdateVariable(targetObj.InstanceEnv, fieldName, value);   // slot first (see above)
-            await interpreter.ReleaseRef(oldField);
+            await interpreter.StoreField(targetObj, fieldName, oldField, value, context);
             return ControlFlow.Nothing;
         }
 
@@ -6719,6 +6891,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 interpreter.ExecutionContext.AllocVariable(currentEnv, name, Vb6Value.Nothing);
                 var view = interpreter.DeclaredReceiverView(subStmt.asTypeClause()?.type()?.GetText());
                 interpreter.ExecutionContext.SetReceiverReadView(currentEnv, name, view);
+                if (currentEnv.TryGetOwnVariableLocation(name, out var slot))
+                {
+                    // Only what it's declared as goes in, as into any variable: 13 for a class, a form or a control of another kind.
+                    // And a procedure given it ByRef gets a copy, so it can't change what this one listens to (both measured, #8018).
+                    if (view is not null)
+                        interpreter.ExecutionContext.State.DeclareClass(slot, view);
+                    interpreter.ExecutionContext.State.MarkValue(slot);
+                }
             }
             else if (context.DIM() != null || context.visibility() != null || Statics is not null)
                 await DeclareLocal(subStmt);
@@ -7299,7 +7479,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitWidthStmt(VB6Parser.WidthStmtContext context)
     {
-        if (!context.fileNumber().GetText().StartsWith('#'))
+        if (context.fileNumber().valueStmt() is not VB6Parser.VsFileNumberContext)
             throw new NotImplementedException("Width without a file number is not implemented");
         var number = await FileNumber(context.fileNumber());
         var value = await expressionExecutor.EvaluateValueFast(context.valueStmt());
@@ -7328,6 +7508,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         // Push the target so leading-dot members resolve against it, pop in finally.
         Vb6Value target;
+        IReadOnlyList<VBArray> held = [];
         try
         {
             // The With New lifetime of MDI forms and children is still unmeasured (#7121).
@@ -7336,9 +7517,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && interpreter.Modules.TryGet(newName, out var newDef) && newDef.Kind == InterpreterModuleKind.Form
                 && (newDef.IsMdiForm || interpreter.Forms?.IsMdiChild(newDef) == true))
                 throw new NotImplementedException($"With New {newName} is not implemented: its MDI lifetime is unmeasured (#7121)");
-            target = context.NEW() != null
-                ? await expressionExecutor.CreateNewObject(context.implicitCallStmt_InStmt(), context)
-                : await expressionExecutor.EvaluateValueFast(context.implicitCallStmt_InStmt());
+            if (context.NEW() != null)
+                target = await expressionExecutor.CreateNewObject(context.implicitCallStmt_InStmt(), context);
+            else
+                (target, held) = await expressionExecutor.EvaluateWithTarget(context.implicitCallStmt_InStmt());
             target.RefuseOddBytes("With");
             if (target.Value is DebugProxy)
                 throw new VBCompileErrorException("Syntax error");
@@ -7348,12 +7530,37 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // Resume Next goes on into the body with no object, so every leading-dot member raises 91 (measured, #839).
             CaptureError(ex);
             target = Vb6Value.Nothing;
+            held = [];
         }
-        return await RunWithBody(context, target);
+        return await RunWithBody(context, target, held);
     }
 
-    private async Task<ControlFlow> RunWithBody(VB6Parser.WithStmtContext context, Vb6Value target)
+    private void HoldForWith(VB6Parser.WithStmtContext context, IReadOnlyList<VBArray> arrays)
     {
+        LetGoOfWith(context);
+        if (arrays.Count == 0) return;
+        ByRefArrayLocks.Change(arrays, 1);
+        (heldByWith ??= [])[context] = arrays;
+    }
+
+    private void LetGoOfWith(VB6Parser.WithStmtContext context)
+    {
+        if (heldByWith is not null && heldByWith.Remove(context, out var arrays))
+            ByRefArrayLocks.Change(arrays, -1);
+    }
+
+    /// <summary>The procedure has ended, and with it every With that was jumped out of.</summary>
+    internal void LetGoOfWiths()
+    {
+        if (heldByWith is null) return;
+        foreach (var arrays in heldByWith.Values)
+            ByRefArrayLocks.Change(arrays, -1);
+        heldByWith = null;
+    }
+
+    private async Task<ControlFlow> RunWithBody(VB6Parser.WithStmtContext context, Vb6Value target, IReadOnlyList<VBArray> held)
+    {
+        HoldForWith(context, held);
         withTargets.Push(target);
         try
         {
@@ -7367,13 +7574,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
-            await SuspendConstruct(ex, () => RunWithBody(context, target), target);
+            await SuspendConstruct(ex, () => RunWithBody(context, target, held), target);
             throw;
         }
         finally
         {
             withTargets.Pop();
         }
+        LetGoOfWith(context);
         return ControlFlow.Nothing;
     }
 
@@ -7703,7 +7911,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             // Both form classes accept the Print statement through Object despite its absence from VB6.OLB (#6632).
             if (vobj.ClassDef.Kind == InterpreterModuleKind.Form
-                && string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+                && BasicInterpreter.CallsLateBound(value)
                 && !identifier.Equals("Print", StringComparison.OrdinalIgnoreCase)
                 && !FormMembers.IsMember(vobj, identifier, out _))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
@@ -7715,9 +7923,18 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 : throw BasicInterpreter.NoSuchMember(value, vobj, identifier, context);
         }
 
+        if (RuntimeDrawing.IsPrint(identifier) && value.Value is Control surface
+            && await PrintOnSurface(surface, context.argsCall()?.children ?? context.outputList()?.children))
+            return ControlFlow.Nothing;
+
         // Debug.Print reads its list as Print # does, items and separators in order (#1380).
         if (value.Value is DebugProxy debug && identifier.Equals("Print", StringComparison.OrdinalIgnoreCase))
         {
+            // VB6 compiles a file number at the head of a longer list, and nowhere else in one (measured, #8787). Where it prints then
+            // wasn't asked.
+            if (context.argsCall()?.argCall() is [{ } first, _, ..] && first.valueStmt() is VB6Parser.VsFileNumberContext
+                || context.outputList()?.outputList_Expression() is [{ } head, _, ..] && head.valueStmt() is VB6Parser.VsFileNumberContext)
+                throw new NotImplementedException("Debug.Print to a file number is not implemented");
             if (context.argsCall() is { } list)
                 await PrintList(list.children, debug, debug.Printed);
             else if (context.outputList() is { } output)
@@ -7859,6 +8076,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && formMember.IsMethod)
         {
             var callArgs = await expressionExecutor.EvaluateMemberArgs(Vb6Value.NewObject(form), subName, context.argsCall());
+            if (form.UserControlHost is { } own)
+            {
+                own.CallOwn(subName, callArgs);
+                return ControlFlow.Nothing;
+            }
             // Loaded first, then called, so a modal Show can wait (#822).
             var window = await interpreter.Loading((Form: form, Name: subName), static s => s.Form.BuiltInMembersFor(s.Name));
             await window!.CallAsync(subName, callArgs, ModalOwner());
@@ -8292,9 +8514,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             while (pending.Count > 0)
             {
                 var node = pending.Pop();
-                // #5835 measured parsing only. Do not let a number with no statement in its block change Erl.
-                if (node is VB6Parser.TrailingLineNumbersContext)
-                    continue;
                 if (node is VB6Parser.LineNumberContext number)
                 {
                     if (long.TryParse(number.GetText(), out var n))
@@ -8506,6 +8725,23 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ParserRuleContext, HashSet<string>> ClosingHeads = new();
 
+    // The names a closing line has: the number and the label at its head, and the numbers alone on the lines above it, which the parser
+    // leaves at the end of the block. `17` above `Next` is Next's, as `17 Next` is (measured for every closing line, #8739).
+    private static IEnumerable<string> NamesOf(IParseTree head)
+    {
+        if (head is VB6Parser.TrailingLineNumbersContext numbers)
+        {
+            foreach (var each in numbers.emptyLineNumber())
+                yield return each.lineNumber().GetText();
+            yield break;
+        }
+        var line = (VB6Parser.LineHeadContext)head;
+        if (line.lineNumber() is { } number)
+            yield return number.GetText();
+        if (line.lineLabel() is { } label)
+            yield return label.labelName().GetText();
+    }
+
     // The names a construct's closing heads give, numbers and labels alike: every head in it outside its blocks.
     private static HashSet<string> ClosingLabelsOf(ParserRuleContext? construct)
     {
@@ -8515,19 +8751,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var head in HeadsOutsideBlocks(c))
-            {
-                if (head.lineNumber() is { } number)
-                    names.Add(number.GetText());
-                if (head.lineLabel() is { } label)
-                    names.Add(label.labelName().GetText());
-            }
+                names.UnionWith(NamesOf(head));
             return names;
         });
     }
 
     private static readonly HashSet<string> NoNames = new();
 
-    private static IEnumerable<VB6Parser.LineHeadContext> HeadsOutsideBlocks(IParseTree root)
+    private static IEnumerable<IParseTree> HeadsOutsideBlocks(IParseTree root)
     {
         var pending = new Stack<IParseTree>();
         for (var i = root.ChildCount - 1; i >= 0; i--)
@@ -8535,11 +8766,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         while (pending.Count > 0)
         {
             var node = pending.Pop();
-            if (node is VB6Parser.BlockContext)
-                continue;
-            if (node is VB6Parser.LineHeadContext head)
+            if (node is VB6Parser.BlockContext block)
             {
-                yield return head;
+                if (block.trailingLineNumbers() is { } numbers)
+                    yield return numbers;
+                continue;
+            }
+            if (node is VB6Parser.LineHeadContext)
+            {
+                yield return node;
                 continue;
             }
             for (var i = node.ChildCount - 1; i >= 0; i--)
@@ -8592,13 +8827,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         while (pending.Count > 0)
         {
             var node = pending.Pop();
-            if (node is VB6Parser.LineHeadContext head && node.Parent is not VB6Parser.BlockContext
-                && !ReferenceEquals(NearestConstruct(head), construct))
+            if ((node is VB6Parser.LineHeadContext && node.Parent is not VB6Parser.BlockContext || node is VB6Parser.TrailingLineNumbersContext)
+                && !ReferenceEquals(NearestConstruct(node), construct))
             {
-                if (head.lineNumber() is { } number)
-                    yield return number.GetText();
-                if (head.lineLabel() is { } label)
-                    yield return label.labelName().GetText();
+                foreach (var name in NamesOf(node))
+                    yield return name;
                 continue;
             }
             for (var i = 0; i < node.ChildCount; i++)

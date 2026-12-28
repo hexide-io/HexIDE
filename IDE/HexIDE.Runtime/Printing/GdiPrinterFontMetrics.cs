@@ -6,7 +6,8 @@ using System.Runtime.InteropServices;
 namespace HexIDE.Runtime.Printing;
 
 // GDI's text metrics and explicit kerning pairs match Microsoft Print to PDF's measured advances
-// at the corresponding negative pixel height (oracle PR #7271, Font sizes).
+// at the corresponding negative pixel height (oracle PR #7271, Font sizes). A form's TextWidth has the pairs in it too: AVAVAV in Arial 24
+// is 1740 twips, where A and V are 315 each (#989).
 internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
 {
     private readonly nint dc;
@@ -23,7 +24,7 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
         try
         {
             font = CreateFontW(-style.Pixels, 0, 0, 0, style.Bold ? 700 : 400, style.Italic ? 1u : 0u,
-                0, 0, 0, 0, 0, 0, 0, style.Family);
+                style.Underline ? 1u : 0u, style.StrikeOut ? 1u : 0u, style.Charset, 0, 0, AntialiasedQuality, 0, style.Family);
             if (font == 0)
                 throw new Win32Exception();
             previous = SelectObject(dc, font);
@@ -33,6 +34,8 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
             Height = metrics.Height;
             Ascent = metrics.Ascent;
             ColumnWidth = Math.Max(1, metrics.AverageWidth);
+            Overhang = metrics.Overhang;
+            Scales = (metrics.PitchAndFamily & (VectorFont | TrueTypeFont)) != 0;
 
             var count = GetKerningPairsW(dc, 0, null);
             if (count != 0)
@@ -56,6 +59,8 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
     public int Height { get; }
     public int Ascent { get; }
     public int ColumnWidth { get; }
+    public int Overhang { get; }
+    public bool Scales { get; }
 
     public int Measure(string text, int[]? offsets)
     {
@@ -84,6 +89,44 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
         return extent.Width + adjustment;
     }
 
+    public TextMask Render(string text, int[] starts, int width)
+    {
+        // GDI wants what each UTF-16 unit moves on by, and the second half of a pair moves nothing.
+        var advances = new int[text.Length];
+        var glyph = 0;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (index > 0 && char.IsSurrogatePair(text[index - 1], text[index]))
+                continue;
+            advances[index] = (glyph + 1 < starts.Length ? starts[glyph + 1] : width) - starts[glyph];
+            glyph++;
+        }
+
+        var left = Height;
+        var header = new BitmapHeader { Size = Marshal.SizeOf<BitmapHeader>(), Width = width + 2 * left, Height = -Height, Planes = 1, BitCount = 32 };
+        var bitmap = CreateDIBSection(dc, in header, 0, out var bits, 0, 0);
+        if (bitmap == 0)
+            throw new Win32Exception();
+        var before = SelectObject(dc, bitmap);
+        try
+        {
+            // White on the section's black, so a channel is how much of the pixel is covered.
+            _ = SetBkMode(dc, Transparent);
+            _ = SetTextColor(dc, 0xFFFFFF);
+            if (!ExtTextOutW(dc, left, 0, 0, 0, text, (uint)text.Length, advances))
+                throw new Win32Exception();
+            GdiFlush();
+            var pixels = new int[header.Width * Height];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            return new TextMask(left, header.Width, Height, Array.ConvertAll(pixels, pixel => (byte)(pixel >> 8)));
+        }
+        finally
+        {
+            SelectObject(dc, before);
+            DeleteObject(bitmap);
+        }
+    }
+
     public void Dispose()
     {
         if (previous is not (0 or -1))
@@ -107,6 +150,30 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
     [StructLayout(LayoutKind.Sequential)]
     private struct KerningPair { public ushort First, Second; public int Amount; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapHeader
+    {
+        public int Size, Width, Height;
+        public short Planes, BitCount;
+        public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ColorsUsed, ColorsImportant;
+    }
+
+    private const int Transparent = 1;
+    private const byte VectorFont = 2, TrueTypeFont = 4;
+    private const uint AntialiasedQuality = 4;
+
+    [LibraryImport("gdi32.dll", SetLastError = true)]
+    private static partial nint CreateDIBSection(nint dc, in BitmapHeader header, uint usage, out nint bits, nint section, uint offset);
+    [LibraryImport("gdi32.dll")]
+    private static partial int SetBkMode(nint dc, int mode);
+    [LibraryImport("gdi32.dll")]
+    private static partial uint SetTextColor(nint dc, uint color);
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GdiFlush();
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ExtTextOutW(nint dc, int x, int y, uint options, nint rectangle, string text, uint count, int[] advances);
     [LibraryImport("gdi32.dll", SetLastError = true)]
     private static partial nint CreateCompatibleDC(nint dc);
     [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]

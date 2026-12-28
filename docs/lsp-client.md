@@ -2468,13 +2468,27 @@ responses are ignored. No range request is sent (#2054).
 
 ## Code actions on request
 
-With the caret inside a current diagnostic, open **Quick Fixes** in the code window’s context menu
-(#453). Only opening that list sends `textDocument/codeAction`, to every document claimant advertising
+With the caret on a line that has a diagnostic, open **Quick Fixes** in the code window’s context menu
+(#453), or press Ctrl+. or Alt+Enter, or click the lightbulb, or choose **Edit > Quick Fixes**. That sends `textDocument/codeAction`, with
+`context.only: ["quickfix"]`, to every document claimant advertising
 `codeActionProvider` that has a diagnostic under the caret, with that server’s own first diagnostic
-range and only its diagnostics there, including their opaque data (#3120). A server with no diagnostic
-under the caret is not asked, matching the lone-server behaviour. It sends nothing in the background.
-Ctrl+. sends the same request and opens the answers as one list at the caret, and there a problem anywhere on
-the caret's line will do: the nearest one, where none is under the caret (#8899). It's Ctrl on macOS too, which keeps Cmd+. for itself.
+range and only its diagnostics there, including their opaque data (#3120). Where a server has none under the caret, its nearest
+on the line stands in. That goes for each server by itself: a compile error from VB6 lies over the whole line, and hides no server's
+fix (#8977). A server with none of its own on the line is not asked, matching the lone-server behaviour.
+From the key and the bulb the fixes come as one list, which starts at the first that its server marks `isPreferred`.
+It's Ctrl+. on macOS too, which keeps Cmd+. for itself.
+
+**The lightbulb** stands after the end of the caret's line while a server has a fix for it. To know, HexIDE asks by itself once the
+caret has rested for 400 ms on a line with a diagnostic, in a window that isn't read-only: the same request, with `context.triggerKind: 2`. A server gets one such
+request at a time, and the next waits for its answer to the last, a cancelled one included. After a change it gets none before it has
+published diagnostics again: it's busy with the new text until then, and a fix for the old one may not fit. Nor is it asked twice in a row about the same text and
+the same diagnostics, and no more than four times in a row about one place in the same text, so a server that publishes whenever it's asked isn't asked
+without end. A server that doesn't
+publish again after a change, or answers that nothing has changed, gives no bulb from then on, though the key still asks it. A disabled action doesn't count, and
+neither does one of another kind from a server that ignores `only`. Nothing is resolved, applied or run before somebody chooses,
+and a server that fails only means no bulb. *Tools, Options, Editor General, Show a lightbulb where there is a quick fix* turns off
+the bulb and these requests.
+
 Answers are grouped by server id with display names as headers, so servers with equal names remain separate. Disabled actions show their reason and cannot
 be selected. An empty answer or an action with neither edit nor command explains that no applicable fix
 was supplied.

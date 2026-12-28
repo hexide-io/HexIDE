@@ -403,6 +403,8 @@ public class RunWithTests : IdeCompositionTestBase
     [AvaloniaTheory]
     [InlineData("named", "session", "paused", "Paused")]
     [InlineData("stored", "start-ended", "ended", "Ended")]
+    [InlineData("stored", "start-ended-at-once", "ended", "Ended")]
+    [InlineData("stored", "start-ended-gone", "ended", "Ended")]
     [InlineData("add-in default", "start-running", "started and is running", "Running")]
     [InlineData("profile default", "session", "paused", "Paused")]
     [InlineData("stored", "exit", "failed to run", "Faulted")]
@@ -427,8 +429,8 @@ public class RunWithTests : IdeCompositionTestBase
         List<(string[] Runners, string Chosen)> asked = [];
         var runner = AskingRunner(Answering(-1, asked), launches, debugger: debugger);
         var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
-        // Left out here until #8367 brings it back: a program that ends while HexIDE is still asking for its threads, which HexIDE
-        // can report as a failed run (#8355). This one ends once HexIDE has them.
+        // This one ends once HexIDE has its threads. The two others end while it's still asking for them, which was reported as a
+        // failed run (#8355).
         if (mode == "start-ended") debugger.Changed += EndOnceStarted;
         void EndOnceStarted()
         {
@@ -1031,7 +1033,7 @@ public class RunWithTests : IdeCompositionTestBase
         _runner.CanStartDefaultProject.Should().Be(starts);
         _runner.CanRunStartupProject.Should().BeFalse("HexIDE's interpreter runs only the projects it read itself");
         _runner.CanStartDefaultProjectWithFullCompile.Should().BeFalse();
-        _runner.CanStepIntoProject.Should().BeFalse("F8 from idle starts the interpreter");
+        _runner.CanStepIntoProject.Should().Be(starts, "F8 from idle starts what F5 does, or says why it can't (#8927)");
         _runner.CanRunToCursor.Should().BeFalse();
     }
 

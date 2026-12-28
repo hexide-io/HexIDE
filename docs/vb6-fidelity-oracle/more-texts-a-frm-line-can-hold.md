@@ -244,6 +244,55 @@ The last is the odd one: the font's name is lost and nobody is told. A `garbage`
 - **`Caption =` and `Nonsense = 5`** load, and so do the two with quotes inside. Those read as somebody meant them: `He said "hi"`.
 - **A line with no `=`** is passed over by the designer. The program doesn't run: "Syntax error".
 
-**Not measured:** a `MultiLine` box's text; a third-party control's properties; what the IDE does with such a form, where the page on
+**Not measured:** a `MultiLine` box's text; what the IDE does with such a form, where the page on
 [a form that loaded with errors](a-property-named-twice-and-a-measurement-vb6-cant-set-in-a-frm.md#what-vb6-does-when-you-save-a-form-that-loaded-with-errors)
 says what a save keeps.
+
+### The same in a property bag, a UserControl, a library control, a citation and a comment (2026-12-24, #7916, `/make`, p-code, SP6)
+
+**The question.** Does the rule above, that only a comment may follow a closing quote, hold for a citation of the companion file, inside a
+`BeginProperty` block, and for a UserControl's own properties? What does a commented-out property do, and a line that only starts like `End`?
+
+**The probe.** 33 projects like those above. Some add a TabStrip with one tab, or a UserControl of the project's own that saves a text
+property, `Cap`. The form's `.frx` holds one text, `ABC`, at 0. Each EXE also wrote the tab's caption, and the UserControl's `Tag` and `Cap`.
+
+| Line | Where | VB6 |
+|---|---|---|
+| `Text = "Form1.frx":0000 def` | TextBox | refused: property def in Text1 was missing an '='. |
+| `Text = "Form1.frx":0000 "def"` | TextBox | refused: Text1 has a quoted string where the property name should be. |
+| `Text = "Form1.frx":0000  'note` | TextBox | loads `ABC` |
+| `Caption = "abc" 'was "Form1.frx":0002` | Label | loads `abc`, and the TextBox's citation at 0 still loads `ABC` |
+| `Name = "Arial" def` | Font block | refused: property def in Font was missing an '='. |
+| `Name = "Arial" 'x`, and `'x "y"` | Font block | loads as Arial |
+| `Name = "` | Font block | loads, as MS Sans Serif at the block's size |
+| `Caption = "abc" def`; `garbage` | the tab's block | refused: property def, or garbage, in Tab1 was missing an '='. |
+| `Caption = "abc` | the tab's block | **loads, and the tab's caption is empty** |
+| `Tag = "abc`; `Tag = "abc" def` | the UserControl | refused, as on a Label |
+| `Cap = "own` | the UserControl | refused: Property Cap in UC1 could not be loaded. |
+| `Cap = "own" def` | the UserControl | **loads as `own`** |
+| `' note = 5`; `' Caption = "`; `' Caption = "zz"` | a Label, a Font block and a tab | a comment: loads, and changes nothing |
+| `Endless`; `Beginning`; an `EndProperty` with no block open | Label | refused: property Endless in Label1 was missing an '='. |
+| `Endless = 5`; `Beginning = 5` | Label | refused: The property name Endless in Label1 is invalid. |
+| `End x` | Label | refused: the file could not be loaded |
+| `End 'of it` | Label | ends the Label's block, and the next control loads |
+
+**A library's controls** (2026-12-24, 55 more projects, `/make`, p-code), `MSCOMCTL.OCX`, `COMDLG32.OCX`, `TABCTL32.OCX` and `RICHTX32.OCX`. `x` is a value that loads when it's
+written properly:
+
+| Line | Tried on | VB6 |
+|---|---|---|
+| `P = "x` | a TreeView's `PathSeparator` and `Tag`, a CommonDialog's `FileName`, an SSTab's `TabCaption(0)` and `Tab(0).Control(0)`, a RichTextBox's `TextRTF` | refused: Property P in X1 could not be loaded. |
+| `Bogus = "x`, a property it doesn't have | a TreeView, a Label | refused, the same. `Bogus = "x"` loads on the TreeView |
+| `P = "x" def` | the same, but `Tag` | **loads as `x`** |
+| `Tag = "x" def` | a TreeView | refused: property def in X1 was missing an '='. |
+| `P = "x" 'a "note"` | all of them | loads as `x` |
+| `Text = "x`, `Caption = "x`, `Key = "x` | a StatusBar's Panel, a Toolbar's Button | **loads, and the property is empty** |
+| the same with ` def` after a closed text | those, and a ListView's ColumnHeader | refused, and names the block: property def in Panel1 was missing an '='. |
+| `Name = "Courier New` in its Font block, or no `Name` at all | a TreeView | loads, as **Arial** at the block's size. A Label with no `Name` there gets MS Sans Serif |
+| `Text = $"Form1.frx":ZZ` | a TextBox | refused: Property Text in X1 must be a quoted string |
+| `Text = $"Form1.frx`; `Text = "Form1.frx" 0000` | a TextBox | refused: could not be loaded; property 0000 in X1 was missing an '='. |
+
+**So there are three rules, and they don't depend on which property it is:**
+- **A text left open refuses the form,** on any property of any control.
+- **Inside a property block it's lost instead,** with nothing said: the property is empty, and a Font has a default name.
+- **Something after a closed text refuses the form too,** but on a library control's or a UserControl's *own* property VB6 ignores it. `Tag` isn't one of those: VB keeps it.

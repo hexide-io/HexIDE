@@ -97,6 +97,11 @@ public class DesignerRootPropertiesTests
         Listed(designer).Should().BeSubsetOf(Vb6PropertyPage);
     }
 
+    // VB6's Properties window lists no Index row for an MDIForm (measured, #5887, issuecomment-7268948373).
+    [AvaloniaFact]
+    public void An_MDIForm_has_no_Index_row() =>
+        PropertyText.InWindowOrder(MDIFormRootClass.Instance).Should().NotContain(VBProperties.DesignIndexProperty);
+
     // #1970 and #1596: the form lists its measured MousePointer and BorderStyle properties.
     [AvaloniaFact]
     public void A_form_keeps_its_list()

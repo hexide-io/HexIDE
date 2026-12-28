@@ -97,9 +97,10 @@ public static class FrxDeserializer
     /// </remarks>
     public static IEnumerable<int> CitedOffsets(string citingSource)
     {
-        foreach (var line in SourceLines.Split(citingSource))
+        foreach (var raw in SourceLines.Split(citingSource))
         {
-            if (!IsFrxReference(line)) continue;
+            if (!IsFrxReference(raw)) continue;
+            var line = VbFrmFormatDeserializer.WithoutPropertyComment(raw);
             if (Citation(line) is { } citation)
             {
                 yield return citation.Offset;
@@ -152,10 +153,7 @@ public static class FrxDeserializer
             if (at < 0) continue;
             var start = line.LastIndexOf('"', at);
             var digits = at + marker.Length;
-            var end = digits;
-            while (end < line.Length && char.IsAsciiHexDigit(line[end])) end++;
-            if (start < 0 || end == digits
-                || !int.TryParse(line.AsSpan(digits, end - digits), System.Globalization.NumberStyles.HexNumber, null, out var offset))
+            if (start < 0 || !ReadCitationOffset(line, digits, out var end, out var offset))
                 return null;
             return (start, end - start, offset);
         }
@@ -163,6 +161,24 @@ public static class FrxDeserializer
     }
 
     private static readonly string[] CitationMarkers = [".frx\":", ".ctx\":", ".pgx\":"];
+
+    internal static int CitationEnd(string text, int closingQuote)
+    {
+        var digits = closingQuote + 2;
+        return digits <= text.Length && text[closingQuote + 1] == ':'
+            && CitationMarkers.Any(marker => text.AsSpan(0, digits).EndsWith(marker, StringComparison.OrdinalIgnoreCase))
+            && ReadCitationOffset(text, digits, out var end, out _) ? end : -1;
+    }
+
+    private static bool ReadCitationOffset(string line, int digits, out int end, out int offset)
+    {
+        end = digits;
+        while (end < line.Length && char.IsAsciiHexDigit(line[end])) end++;
+        return int.TryParse(line.AsSpan(digits, end - digits), System.Globalization.NumberStyles.HexNumber, null, out offset);
+    }
+
+    internal static (int Start, int Length, int Offset)? CitationInDesignerLine(string line) =>
+        IsFrxReference(line) ? Citation(VbFrmFormatDeserializer.WithoutPropertyComment(line)) : null;
 
     /// <summary>Returns true if the property value looks like a binary resource reference (.frx/.ctx/.pgx).</summary>
     public static bool IsFrxReference(string value)

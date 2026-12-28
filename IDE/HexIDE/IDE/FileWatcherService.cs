@@ -28,6 +28,7 @@ namespace HexIDE.IDE;
 /// Watches the directories of loaded projects for external changes to component files
 /// (<c>.frm/.ctl/.pag/.bas/.cls</c> and their binary companions), and to the carried files open in an editor, and
 /// reloads them. A clean file reloads silently, and one with unsaved edits is asked about.
+/// A project's members are watched whatever their extension, with the companion an add-in's format names for each form (#8931).
 /// <para>
 /// FileSystemWatcher callbacks (background threads) only feed the <see cref="ChangeCoalescer"/>. A polling
 /// timer drains coalesced batches, reads/compares against the <see cref="IFileBaselineStore"/> to drop the
@@ -95,6 +96,10 @@ public sealed class FileWatcherService : IFileWatcherService
     private readonly Dictionary<string, (FileSystemWatcher Watcher, int RefCount)> watchers =
         new(HostFilePath.Comparer);
     private readonly Dictionary<ProjectDefinition, HashSet<string>> projectDirectories = new();
+
+    // Each loaded project's member files, and the companions an add-in's format names for them, by path as a watcher reports it,
+    // with the member's own file. Replaced whole on the UI thread, and read by the watchers' threads.
+    private volatile Dictionary<string, string> members = new(StringComparer.OrdinalIgnoreCase);
     private readonly System.Timers.Timer timer;
     private volatile bool disposed;
 
@@ -228,6 +233,7 @@ public sealed class FileWatcherService : IFileWatcherService
             foreach (var dir in directories)
                 ReleaseDirectory(dir);
         }
+        FindMembers();
     }
 
     private void OnPathChanged(object? sender, PropertyChangedEventArgs e)
@@ -280,6 +286,7 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         if (!settings.ReloadFilesChangedOutsideIde)
             return;
+        FindMembers();
         // Each folder is judged by the walk before anything asks about it (#6906). A member's folder that became a link to a
         // share after the project loaded passed the load-time refusal, and asking whether it exists, or watching it,
         // contacted that host on the next save. A project opened from a share still watches folders on that share.
@@ -331,6 +338,32 @@ public sealed class FileWatcherService : IFileWatcherService
             .Concat(project.Modules.Select(m => m.AbsolutePath))
             .Append(project.AbsolutePath)
             .Select(path => DirectoryOf(path, share)).OfType<string>();
+    }
+
+    private void FindMembers()
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var project in projectDirectories.Keys)
+        {
+            var share = ShareOf(project);
+            foreach (var form in project.Forms)
+                Add(form.AbsolutePath, hasDesigner: true);
+            foreach (var module in project.Modules)
+                Add(module.AbsolutePath, module.FormPart is not null);
+
+            void Add(string? path, bool hasDesigner)
+            {
+                if (path is null || AsReported(path) is not { } file)
+                    return;
+                found[file] = file;
+                // Beside the form, and none of the project's own files: the format's wrapper has judged it (ContributedFormFormat).
+                if (hasDesigner && project.FormFormat?.CompanionPath(path) is { } named && AsReported(named) is { } companion)
+                    found.TryAdd(companion, file);
+            }
+
+            string? AsReported(string path) => DirectoryOf(path, share) is { } directory ? Path.Join(directory, Path.GetFileName(path)) : null;
+        }
+        members = found;
     }
 
     private void ReleaseDirectory(string dir)
@@ -457,10 +490,10 @@ public sealed class FileWatcherService : IFileWatcherService
 
     private bool IsWatchedFile(string path) => IsSourceFile(path) || carriedPaths.Contains(path);
 
-    private static bool IsSourceFile(string path)
+    private bool IsSourceFile(string path)
     {
         var ext = Path.GetExtension(path);
-        return SourceExtensions.Contains(ext) || CompanionExtensions.Contains(ext);
+        return SourceExtensions.Contains(ext) || CompanionExtensions.Contains(ext) || members.ContainsKey(path);
     }
 
     // ── Polling / batch processing ──────────────────────────────
@@ -716,7 +749,7 @@ public sealed class FileWatcherService : IFileWatcherService
     }
 
     // The companion is judged as the read is: its folder can have become a link since the project was opened (#7147).
-    private static IEnumerable<string> FilesOf(WatchedFileTarget target) =>
+    private IEnumerable<string> FilesOf(WatchedFileTarget target) =>
         CompanionOf(target.SourcePath) is { } companion && ExistsHere(companion) ? [target.SourcePath, companion] : [target.SourcePath];
 
     internal Task KeepConflictsAsync(IReadOnlyList<WatchedFileTarget> targets)
@@ -785,14 +818,20 @@ public sealed class FileWatcherService : IFileWatcherService
         && version != new FileVersion(baselineStore.TryGet(target.SourcePath)?.Hash,
             CompanionOf(target.SourcePath) is { } companion ? baselineStore.TryGet(companion)?.Hash : null);
 
-    private static string? CompanionOf(string sourcePath) =>
-        Path.GetExtension(sourcePath).ToLowerInvariant() switch
+    private string? CompanionOf(string sourcePath)
+    {
+        foreach (var (file, member) in members)
+            // A file that two projects spell differently is no companion of itself.
+            if (!string.Equals(file, member, StringComparison.OrdinalIgnoreCase) && string.Equals(member, sourcePath, StringComparison.OrdinalIgnoreCase))
+                return file;
+        return Path.GetExtension(sourcePath).ToLowerInvariant() switch
         {
             ".frm" => Path.ChangeExtension(sourcePath, ".frx"),
             ".ctl" => Path.ChangeExtension(sourcePath, ".ctx"),
             ".pag" => Path.ChangeExtension(sourcePath, ".pgx"),
             _ => null,
         };
+    }
 
     // Every loaded copy of the file: each project that lists it has its own (#2756, #8741).
     private List<WatchedFileTarget> LocateTargets(string sourcePath)
@@ -812,8 +851,8 @@ public sealed class FileWatcherService : IFileWatcherService
         })];
     }
 
-    private static string ToOwnerSourcePath(string path) =>
-        Path.GetExtension(path).ToLowerInvariant() switch
+    private string ToOwnerSourcePath(string path) =>
+        members.TryGetValue(path, out var member) ? member : Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".frx" => Path.ChangeExtension(path, ".frm"),
             ".ctx" => Path.ChangeExtension(path, ".ctl"),

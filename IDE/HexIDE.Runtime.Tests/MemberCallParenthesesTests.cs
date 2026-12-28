@@ -155,4 +155,32 @@ public class MemberCallParenthesesTests : BaseVBTestFixture
 
         AssertDebugLog([.. expected.Select(value => value is string name ? new Vb6Value(name) : new Vb6Value((long)value))]);
     }
+
+    // Measured on VB6 SP6 (#8630), native and p-code alike: a space before the dot always starts an argument inside a With.
+    [Theory]
+    [InlineData("o.Take .Sub1.Label", "inner 0")]
+    [InlineData("o.Take .Sub1.Label, 1", "inner 1")]
+    [InlineData("o.Inner.Take .Sub1.Label", "inner 0")]
+    [InlineData("o.Take .Label", "outer 0")]
+    [InlineData("o.Take 1, .N", "1 3")]
+    [InlineData("o.Take v:=.Sub1.Label", "inner 0")]
+    [InlineData("o.Take .Sub1.Label & .Label", "innerouter 0")]
+    [InlineData("Call o.Take(.Sub1.Label)", "inner 0")]
+    [InlineData("o.Take _\n(.Sub1.Label)", "inner 0")]
+    [InlineData("If True Then o.Take .Sub1.Label Else o.Take .Label", "inner 0")]
+    [InlineData("If False Then o.Take .Sub1.Label Else o.Take .Label", "outer 0")]
+    [InlineData(".Sub1.Echo .Sub1.Label", "echo inner")]
+    [InlineData("c.Add .Sub1.Label\nDebug.Print c(1)", "inner")]
+    // A line continuation counts as no space, so the dot carries on the expression above it.
+    [InlineData("o.Inner _\n    .Inner _\n    .Take .Sub1.Label", "inner 0")]
+    public async Task A_With_member_after_a_space_is_the_argument(string call, string shown)
+    {
+        await RunClasses("Dim p As New Part, o As New Taker, c As New Collection\nSet p.Sub1 = New Part\np.Label = \"outer\"\np.N = 3\np.Sub1.Label = \"inner\"\n"
+                + $"With p\n{call}\nEnd With\n",
+            ("Part", "Public Label As String\nPublic N As Long\nPublic Sub1 As Part\nPublic Sub Echo(ByVal v As Variant)\nDebug.Print \"echo \" & v\nEnd Sub\n"),
+            ("Taker", "Public Sub Take(ByVal v As Variant, Optional ByVal n As Long)\nDebug.Print v & \" \" & n\nEnd Sub\n"
+                + "Public Property Get Inner() As Taker\nSet Inner = Me\nEnd Property\n"));
+
+        AssertDebugLog([shown]);
+    }
 }

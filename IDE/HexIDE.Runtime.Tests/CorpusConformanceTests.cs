@@ -337,14 +337,13 @@ public class CorpusConformanceTests
         //   models the constraint at the other end of the same construct.
         ["separator-with-declarations/hashendif-trailing-colon"] = "DIRECTIVE-NOT-LINE-SCOPED",
 
-        // FILENUMBER-IS-A-GENERAL-LITERAL (1) — NOT a continuation defect.
+        // FILENUMBER-IS-A-VALUE-HERE (1) — NOT a continuation defect.
         //   A continuation can never occur inside a token, so `#1/1/ _` leaves an unterminated date
         //   literal. HexIDE does not splice it either — DATELITERAL correctly fails. It accepts because the
-        //   wreckage RELEXES as arithmetic: `#1` matches FILENUMBER, and `literal` lists FILENUMBER as an
-        //   alternative, making a file number a legal operand anywhere an expression may appear. Parser
-        //   fix: a dedicated rule used only by the file-I/O statements — but any narrowing must keep
-        //   `Print #1, "a": Print #2, "b"` green, which reaches `#1` through that same alternative.
-        ["gap-fill/date-literal-split-by-continuation"] = "FILENUMBER-IS-A-GENERAL-LITERAL",
+        //   wreckage RELEXES as a file number, `#` and arithmetic, which the grammar takes wherever a value
+        //   goes (#8787). The language server refuses one that VB6 has no place for, and the interpreter
+        //   refuses it when the statement runs.
+        ["gap-fill/date-literal-split-by-continuation"] = "FILENUMBER-IS-A-VALUE-HERE",
 
         // CONTINUATION-NOT-SUPPRESSED-IN-ENUM-BODY (1) — recommend NOT fixing.
         //   A measured overturn worth reading twice: continuations are honoured in Const, Type, Declare,

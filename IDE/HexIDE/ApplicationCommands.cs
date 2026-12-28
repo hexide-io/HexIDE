@@ -26,7 +26,10 @@ public class ApplicationCommands
     public static readonly RoutedCommand SaveProjectAsCommand = new RoutedCommand(nameof(SaveProjectAsCommand));
     public static readonly RoutedCommand SaveCommand = new RoutedCommand(nameof(SaveCommand), new KeyGesture(Key.S, GetPlatformCommandKey()));
     public static readonly RoutedCommand SaveAsCommand = new RoutedCommand(nameof(SaveAsCommand));
-    public static readonly RoutedCommand ViewCodeCommand = new RoutedCommand(nameof(ViewCodeCommand), new KeyGesture(Key.F7));
+    public static readonly RoutedCommand ViewCodeCommand = new RoutedCommand(nameof(ViewCodeCommand), new KeyGesture(Key.F7))
+    {
+        RouteGestureFromSource = true
+    };
     public static readonly RoutedCommand ViewObjectCommand = new RoutedCommand(nameof(ViewObjectCommand), new KeyGesture(Key.F7, KeyModifiers.Shift));
     public static readonly RoutedCommand OpenImmediateCommand = new RoutedCommand(nameof(OpenImmediateCommand), new KeyGesture(Key.G, GetPlatformCommandKey()));
     public static readonly RoutedCommand OpenLocalsCommand = new RoutedCommand(nameof(OpenLocalsCommand));
@@ -91,7 +94,8 @@ public class ApplicationCommands
     public static readonly RoutedCommand GoToDeclarationCommand = new RoutedCommand(nameof(GoToDeclarationCommand), new KeyGesture(Key.F12, GetPlatformCommandKey()));
     public static readonly RoutedCommand RenameSymbolCommand = new RoutedCommand(nameof(RenameSymbolCommand));
     // Ctrl on macOS as well: a real Cmd+. never reaches the code window there, since macOS takes it for "cancel".
-    public static readonly RoutedCommand QuickFixCommand = new RoutedCommand(nameof(QuickFixCommand), new KeyGesture(Key.OemPeriod, KeyModifiers.Control));
+    // Alt+Enter too: on Linux, IBus takes Ctrl+. for its emoji picker. Two keys, so not in Default.json, as F12's isn't.
+    public static readonly RoutedCommand QuickFixCommand = AlsoOn(new RoutedCommand(nameof(QuickFixCommand), new KeyGesture(Key.OemPeriod, KeyModifiers.Control)), new KeyGesture(Key.Enter, KeyModifiers.Alt));
     public static readonly RoutedCommand ExpandSelectionCommand = new RoutedCommand(nameof(ExpandSelectionCommand));
     public static readonly RoutedCommand ShrinkSelectionCommand = new RoutedCommand(nameof(ShrinkSelectionCommand));
     public static readonly RoutedCommand FormatSelectionCommand = new RoutedCommand(nameof(FormatSelectionCommand));

@@ -74,8 +74,10 @@ The numbers read were 9, except:
 - **The `Forms` and `Controls` collections are looked up late too.** `Controls.Count` and `Forms.Count` give a Variant, where a control
   array's `Arr.Count` is a typed Integer. `(discriminating: `Forms.Count`; rules out every `Count` being typed)`
 - **`Font.Size` is a Currency, and `FontSize` a Single.**
-- **Two rows don't decide it:** a typed Single and a Variant give the same four answers for 15 and for 270, so `Screen.TwipsPerPixelX` and
-  `TextWidth` could be either.
+- **Two rows don't decide it:** a typed Single and a Variant give the same four answers for 15 and for 270, so from these `Screen.TwipsPerPixelX`
+  and `TextWidth` could be either.
+- **`Screen.TwipsPerPixelX` is typed.** With `by As Byte` holding 9, `Select Case Screen.TwipsPerPixelX * by` takes `Case Is > "9"`, natively and
+  as p-code (2026-12-23, one of 900 random rows). A Variant 135 would compare with "9" as text, and not be taken. `TextWidth` is still open.
 
 ### Sixteen properties, by name and through `As Object`
 

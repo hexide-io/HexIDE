@@ -24,6 +24,10 @@ namespace HexIDE.IDE;
 /// be the render less the code. A render that doesn't end with the code isn't written.
 /// </para>
 /// <para>
+/// <b>What it can't write it refuses, by throwing, and never leaves out.</b> The form then stays unsaved, and the developer is told why. A
+/// control or a value left out without a word counts as saved, and nobody learns that the file doesn't have it.
+/// </para>
+/// <para>
 /// <b>A form this can't reproduce is refused when it's read,</b> by marking it with
 /// <see cref="FormDefinition.MarkUnfaithfulToSave"/>, and <see cref="UnfaithfulSaveCause.RefusedByFormat"/> where none of
 /// the other causes is the reason. The designer and the code window then open it read-only, and a save leaves its file

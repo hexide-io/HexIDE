@@ -681,7 +681,7 @@ public class VBArray
         new(Vb6Value.ValueType.EmptyVariant, [(0, elements.Length - 1)]) { aliases = elements };
 
     /// <summary>
-    /// How many running calls hold an element ByRef (#1455), plus For Each loops walking this array (#1460).
+    /// How many running calls and Withs hold an element (#1455, #7944), plus For Each loops walking this array (#1460).
     /// While any does, ReDim and Erase raise 10 (<see cref="IsLocked"/>). The ByRef path also refuses stores into
     /// a variable holding the array.
     /// </summary>
@@ -846,19 +846,46 @@ public class VBArray
         array = [];
     }
 
-    /// <summary>Erase of a fixed array keeps its bounds and gives every element a fresh default value.</summary>
-    public void ResetElements() => ResetLevel(array);
+    /// <summary>
+    /// Erase of a fixed array, which keeps its bounds. Every element goes to its default in place: a record keeps its identity, since a
+    /// ByRef parameter or a With may be on it, and reads as a new one (measured, #7944).
+    /// </summary>
+    /// <param name="released">What the elements held, for the caller to release.</param>
+    internal void ResetElements(ICollection<Vb6Value>? released)
+    {
+        // VB6 lets go of the elements with the first subscript going fastest, as For Each goes (measured).
+        if (released is not null && bounds.Count > 1)
+        {
+            foreach (var held in EnumerateElements())
+                if (held.Value is VbUdt record && NewElement().Value is VbUdt empty)
+                    record.Reset(empty, released);
+                else
+                    released.Add(held);
+            released = null;
+        }
+        ResetLevel(array, released);
+    }
 
     private Vb6Value NewElement() => elementDefault?.Invoke()
         ?? (elementType is { } type ? new Vb6Value(type) : Vb6Value.Variant);
 
-    private void ResetLevel(object[] level)
+    private void ResetLevel(object[] level, ICollection<Vb6Value>? released)
     {
         for (int i = 0; i < level.Length; i++)
             if (level[i] is object[] inner)
-                ResetLevel(inner);
+                ResetLevel(inner, released);
             else
-                level[i] = NewElement();
+            {
+                var held = (Vb6Value)level[i];
+                var fresh = NewElement();
+                if (held.Value is VbUdt record && fresh.Value is VbUdt empty)
+                {
+                    record.Reset(empty, released);
+                    continue;
+                }
+                released?.Add(held);
+                level[i] = fresh;
+            }
     }
 
     private object[] CreateArray(int dimension, ref Vb6Value? sample)

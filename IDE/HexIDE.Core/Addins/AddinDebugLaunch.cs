@@ -33,6 +33,17 @@ public sealed record AddinDebugLaunch(string Title)
     public Func<AddinProjectInfo, bool> Claims { get; init; } = _ => true;
 
     /// <summary>
+    /// The launch arguments that make the program stop where its code begins, a JSON object, as in <c>{ "stopOnEntry": true }</c>
+    /// (#8927). Null when the debugger can't do that. F8 starts the program with them: each is set in the configuration's
+    /// <see cref="AddinLaunchConfiguration.Launch"/>, in place of one with the same name.
+    /// </summary>
+    /// <remarks>
+    /// DAP has no name of its own for this, so only whoever brings the debugger can tell. It's part of the registration, as HexIDE
+    /// has to know at any time whether F8 can start the project. The element is copied when the launch is registered.
+    /// </remarks>
+    public JsonElement? StopAtStartArguments { get; init; }
+
+    /// <summary>
     /// The configuration for one run of the project, made when the run starts. The token is cancelled when the user
     /// ends the session before it has started. One that throws ends the run with its message.
     /// </summary>
@@ -74,4 +85,10 @@ public sealed record AddinLaunchConfiguration
     /// may run. A save that can't complete, or a No, leaves the program stopped.
     /// </summary>
     public bool AppliesSavedEditsOnResume { get; init; }
+
+    /// <summary>
+    /// Which of the adapter's exception filters go with the Error Trapping choices in HexIDE's Options (#8925), or null for the
+    /// adapter's own defaults, whatever the choice.
+    /// </summary>
+    public AddinExceptionFilters? ExceptionFilters { get; init; }
 }

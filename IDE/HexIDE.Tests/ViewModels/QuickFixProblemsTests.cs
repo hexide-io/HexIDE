@@ -3,7 +3,7 @@ using HexIDE.Lsp.Messages;
 
 namespace HexIDE.Tests.ViewModels;
 
-/// <summary>Which problems a place's quick fixes are for: those under the caret, or else the nearest on its line.</summary>
+/// <summary>Which problems a place's quick fixes can be for: those on the caret's line, the nearest first.</summary>
 public class QuickFixProblemsTests
 {
     private static Diagnostic Problem(string message, int startLine, int start, int endLine, int end) =>
@@ -16,20 +16,17 @@ public class QuickFixProblemsTests
     ];
 
     [Theory]
-    [InlineData(4, "first")]
-    [InlineData(7, "first")]
-    [InlineData(21, "second")]
-    [InlineData(23, "second,in second")]
-    [InlineData(40, "point")]
-    // Not under one: the nearest on the line, and what shares a place with it.
-    [InlineData(0, "first")]
-    [InlineData(8, "first")]
-    [InlineData(18, "second,in second")]
-    [InlineData(27, "second,in second")]
-    [InlineData(39, "point")]
-    [InlineData(99, "point")]
-    public void Those_under_the_caret_or_else_the_nearest_on_its_line(int character, string expected) =>
-        string.Join(",", QuickFixProblems.At(Line5, new Position(5, character)).Select(p => p.Message)).Should().Be(expected);
+    [InlineData(4, "first,second,in second,point")]
+    [InlineData(21, "second,in second,first,point")]
+    [InlineData(23, "second,in second,first,point")]
+    [InlineData(40, "point,second,in second,first")]
+    [InlineData(0, "first,second,in second,point")]
+    [InlineData(8, "first,second,in second,point")]
+    [InlineData(18, "second,in second,first,point")]
+    [InlineData(39, "point,second,in second,first")]
+    [InlineData(99, "point,second,in second,first")]
+    public void Those_on_the_carets_line_the_nearest_first(int character, string expected) =>
+        string.Join(",", QuickFixProblems.OnLineOf(new Position(5, character), Line5).Select(p => p.Message)).Should().Be(expected);
 
     [Theory]
     [InlineData(2, 9, "")]
@@ -38,9 +35,9 @@ public class QuickFixProblemsTests
     [InlineData(5, 9, "long")]      // after it on its last line
     [InlineData(6, 0, "")]
     public void One_that_goes_over_several_lines_is_on_each(int line, int character, string expected) =>
-        string.Join(",", QuickFixProblems.At([Problem("long", 3, 4, 5, 6)], new Position(line, character)).Select(p => p.Message)).Should().Be(expected);
+        string.Join(",", QuickFixProblems.OnLineOf(new Position(line, character), [Problem("long", 3, 4, 5, 6)]).Select(p => p.Message)).Should().Be(expected);
 
     [Fact]
     public void One_that_ends_with_the_line_before_isn_t_on_this_one() =>
-        QuickFixProblems.At([Problem("line 4", 4, 2, 5, 0)], new Position(5, 3)).Should().BeEmpty();
+        QuickFixProblems.OnLineOf(new Position(5, 3), [Problem("line 4", 4, 2, 5, 0)]).Should().BeEmpty();
 }

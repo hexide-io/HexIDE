@@ -55,6 +55,20 @@ public partial class PrinterPrintTests : BaseVBTestFixture
         AssertDebugLog([new(points), Vb6Value.NewCurrency((decimal)points), new(12f)]);
     }
 
+    [Theory]
+    [InlineData("ChrW$(&HD83D)")]
+    [InlineData("\"a\" & Left$(ChrW$(&HD83D) & ChrW$(&HDE00), 1) & \"b\"")]
+    public async Task Half_a_character_prints_or_raises_an_error_the_program_can_trap(string text)
+    {
+        await Run($"""
+            On Error Resume Next
+            Printer.Print {text};
+            Debug.Print Err.Number = 0 Or Err.Number = 482
+            Printer.KillDoc
+            """);
+        AssertDebugLog([new Vb6Value(true)]);
+    }
+
     [WindowsOnlyTheory]
     [InlineData("8", false, 180, 878, 158)]
     [InlineData("9.25", false, 209, 1015, 185)]

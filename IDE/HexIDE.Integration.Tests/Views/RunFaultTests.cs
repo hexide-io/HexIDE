@@ -219,7 +219,7 @@ public class RunFaultTests
         }
     }
 
-    // A never-called handler must not stop Form_Load; reaching Print uses Me.Print's refusal (#993).
+    // A never-called handler must not stop Form_Load (#993), and a bare Print is the form's own (#989).
     [AvaloniaTheory]
     [InlineData("Print \"hello\"")]
     [InlineData("Print")]
@@ -227,7 +227,7 @@ public class RunFaultTests
     [InlineData("Print \"a\",")]
     [InlineData("Print Spc(2); \"x\"")]
     [InlineData("Me.Print \"hello\"")]
-    public void BarePrint_LoadsUntilReached(string statement)
+    public void BarePrint_PrintsOnItsForm(string statement)
     {
         var run = FormProject("Private Sub Form_Load()\r\nDebug.Print \"loaded\"\r\nEnd Sub\r\n"
             + $"Private Sub Command1_Click()\r\n{statement}\r\nDebug.Print \"after\"\r\nEnd Sub\r\n");
@@ -240,10 +240,8 @@ public class RunFaultTests
             run.Runner.IsRunning.Should().BeTrue();
             printed.Should().Equal("loaded");
             Click(window);
-            run.RunFailed.Should().ContainSingle().Which.Should()
-                .Be($"Not implemented yet: The Print method is not implemented for Form1\n\nat {statement}");
-            printed.Should().Equal("loaded");
-            AssertNothingIsRunning(run);
+            run.RunFailed.Should().BeEmpty();
+            printed.Should().Equal("loaded", "after");
         }
         finally
         {

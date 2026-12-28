@@ -358,9 +358,20 @@ public interface ILspClient : IAsyncDisposable
 
     Task<DocumentHighlight[]?> RequestDocumentHighlightAsync(string uri, Position position, CancellationToken cancellationToken = default);
 
-    /// <summary>Requests server fixes on demand, retaining their origin for resolution and execution.</summary>
+    /// <summary>
+    /// Requests the quick fixes for <paramref name="diagnostics"/>, the nearest first, retaining their origin for resolution and
+    /// execution. A server is only asked about those that are its own: the ones where <paramref name="range"/> starts, and where it
+    /// has none there, its nearest.
+    /// </summary>
     Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
         CancellationToken cancellationToken = default) => Task.FromResult<OfferedCodeAction[]>([]);
+
+    /// <summary>
+    /// Whether a server has a quick fix that can be applied, asked about the same problems as a request for them, and without anybody
+    /// having asked for it. True with the first that has. A server that fails has none, and nothing else comes of it.
+    /// </summary>
+    Task<bool> HasQuickFixAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
+        CancellationToken cancellationToken = default) => Task.FromResult(false);
 
     /// <summary>Requests actions for a selection or caret, optionally restricted to kind hierarchies.</summary>
     Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,

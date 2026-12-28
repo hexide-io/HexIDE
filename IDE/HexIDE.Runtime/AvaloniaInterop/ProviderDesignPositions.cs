@@ -9,6 +9,11 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// control's Left, Top, Width and Height, with <see cref="ControlPositionText"/>'s spelling of a large whole twip, and
 /// <see cref="LineComponentClass.TwipsPerUnit"/> for a Line's endpoints.
 /// </summary>
+/// <remarks>
+/// A form whose window isn't one of VB6's classes is an add-in's, and its positions are the model's pixels. VB6's scales were
+/// looked for there too: none was found on the form, so a typed position was refused, and in a container a typed value was
+/// taken as twips, so a width of 120 became 8 pixels (#8923).
+/// </remarks>
 internal sealed class ProviderDesignPositions : IDesignPositions
 {
     public (double Width, double Height)? ClientSize(ComponentInstance root)
@@ -17,9 +22,19 @@ internal sealed class ProviderDesignPositions : IDesignPositions
         return (client.Width, client.Height);
     }
 
+    private static bool IsVb6s(FormDefinition form)
+    {
+        foreach (var component in form.Components)
+            if (component.BaseClass is FormComponentClass)
+                return true;
+        return false;
+    }
+
     public (double Value, string Unit, string? Text) Shown(FormDefinition form, ComponentInstance component,
         PropertyClass property, double pixels)
     {
+        if (!IsVb6s(form))
+            return (pixels, "pixels", null);
         var value = DesignPositions.Shown(form, component, property, pixels);
         var unit = DesignPositions.Unit(form, component, property);
         // VB6's Properties window spells a large whole twip as its save does (#6141). The IDE applied this rule until #6414.
@@ -46,6 +61,8 @@ internal sealed class ProviderDesignPositions : IDesignPositions
     // A value whose twips aren't finite is refused there by a throw; here it's an answer, so the IDE doesn't log it.
     public double? ToPixels(FormDefinition form, ComponentInstance component, PropertyClass property, double value)
     {
+        if (!IsVb6s(form))
+            return value;
         try
         {
             return DesignPositions.ToPixels(form, component, property, value);
@@ -59,6 +76,8 @@ internal sealed class ProviderDesignPositions : IDesignPositions
     // A scale nobody has measured is refused there by a throw; here it's an answer, so the IDE doesn't log it.
     public (double X, double Y)? LineTwipsPerUnit(FormDefinition form, ComponentInstance line)
     {
+        if (!IsVb6s(form))
+            return null;
         try
         {
             // The contract's units are positive, so an axis that runs backwards has no answer in it.

@@ -17,20 +17,27 @@ public class FileNumberGrammarTests
     [InlineData("#f$")]
     [InlineData("#f")]
     [InlineData("#1")]
-    public void File_number_token_includes_a_names_type_character(string file)
+    [InlineData("#ifile")]
+    [InlineData("#elsewhere")]
+    [InlineData("#endfile")]
+    [InlineData("#constant")]
+    public void The_hash_is_a_token_and_the_name_after_it_is_read_as_any_name(string file)
     {
+        // The name is read with its hash, or #ifile would be #If, and handed back for what may follow it (#8787).
         var tokens = new CommonTokenStream(new VB6Lexer(new AntlrInputStream(file)));
         tokens.Fill();
-        tokens.GetTokens().Where(t => t.Type == VB6Lexer.FILENUMBER).Select(t => t.Text).Should().Equal(file);
+        var read = tokens.GetTokens();
+        (read[0].Type, read[0].Text, read[0].Column).Should().Be((VB6Lexer.HASH, "#", 0));
+        (read[1].Text, read[1].Column, read[1].StartIndex).Should().Be((file[1..].TrimEnd('%', '&', '!', '#', '@', '$'), 1, 1));
     }
 
     [Fact]
-    public void A_digit_file_number_keeps_a_percent_character_separate()
+    public void A_digit_file_number_takes_its_type_character()
     {
         var tokens = new CommonTokenStream(new VB6Lexer(new AntlrInputStream("#1%")));
         tokens.Fill();
         tokens.GetTokens().Take(2).Select(t => (t.Type, t.Text))
-            .Should().Equal((VB6Lexer.FILENUMBER, "#1"), (VB6Lexer.PERCENT, "%"));
+            .Should().Equal((VB6Lexer.HASH, "#"), (VB6Lexer.INTEGERLITERAL, "1%"));
     }
 
     [Theory]
@@ -62,7 +69,7 @@ public class FileNumberGrammarTests
         new SyntaxChecker().Run(source);
         var tokens = new CommonTokenStream(new VB6Lexer(new AntlrInputStream(source)));
         tokens.Fill();
-        tokens.GetTokens().Count(t => t.Type == VB6Lexer.FILENUMBER).Should().Be(files);
+        tokens.GetTokens().Count(t => t.Type == VB6Lexer.HASH).Should().Be(files);
         tokens.GetTokens().Count(t => t.Type == VB6Lexer.DATELITERAL).Should().Be(dates);
     }
 
@@ -113,6 +120,6 @@ public class FileNumberGrammarTests
         tokens.Fill();
         tokens.GetTokens().Where(t => t.Type == VB6Lexer.DATELITERAL).Select(t => t.Text)
             .Should().Equal("#1, 2#");
-        tokens.GetTokens().Should().NotContain(t => t.Type == VB6Lexer.FILENUMBER);
+        tokens.GetTokens().Should().NotContain(t => t.Type == VB6Lexer.HASH);
     }
 }

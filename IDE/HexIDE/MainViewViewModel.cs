@@ -134,6 +134,7 @@ public partial class MainViewViewModel : ObservableObject
 
     public DelegateCommand StartDefaultProjectCommand { get; }
     public DelegateCommand StartExternalDebugCommand { get; }
+    internal DelegateCommand<bool> ViewCodeCommand { get; }
     public DelegateCommand ViewObjectCommand { get; }
     public DelegateCommand OpenPropertiesCommand { get; }
     public DelegateCommand OpenFormLayoutCommand { get; }
@@ -145,6 +146,9 @@ public partial class MainViewViewModel : ObservableObject
     public DelegateCommand StartDefaultProjectWithFullCompileCommand { get; }
 
     public DelegateCommand BreakProjectCommand { get; }
+    public DelegateCommand StepIntoProjectCommand { get; }
+    public DelegateCommand StepOverProjectCommand { get; }
+    public DelegateCommand StepOutProjectCommand { get; }
 
     public DelegateCommand EndProjectCommand { get; }
 
@@ -188,6 +192,7 @@ public partial class MainViewViewModel : ObservableObject
         : projectRunnerService.IsRunning;
 
     private bool _showingExternalRunStatus;
+    private bool _showingBreakStatus;
 
     private void UpdateRunState()
     {
@@ -199,6 +204,8 @@ public partial class MainViewViewModel : ObservableObject
         var externalRunning = running && ExternalDebugger?.IsActive == true;
         var sameExternalRunStatus = _showingExternalRunStatus && externalRunning;
         _showingExternalRunStatus = externalRunning;
+        var sameBreakStatus = _showingBreakStatus && IsInBreakMode;
+        _showingBreakStatus = false;
         if (running)
         {
             var message = localization.GetString("Str.StatusBar.Running");
@@ -211,6 +218,8 @@ public partial class MainViewViewModel : ObservableObject
                 stop.ConditionExpression, stop.Module, stop.Line, error));
         else if (!IsInBreakMode && PrintedDocuments.StatusAfterRun is { } printed)
             StatusBar.SetMessage(printed);   // names the run's latest printed document (#7107)
+        else if (sameBreakStatus || (IsInBreakMode && StatusBar.TryReplaceMessage(localization.GetString("Str.StatusBar.Running"), null)))
+            _showingBreakStatus = true;   // F8's first stop comes at once, and the notice of its start is still to be read (#8927)
         else
             StatusBar.ClearMessage();
     }
@@ -1964,6 +1973,24 @@ public partial class MainViewViewModel : ObservableObject
         ExternalDebugger = externalDebugger;
         StartExternalDebugCommand = new DelegateCommand(() => StartExternalDebugAsync().ListenErrors(),
             () => externalDebugger is not null && !projectRunnerService.IsRunning);
+        // An archive's, a project file's or a carried file's tab is its own code.
+        BaseEditorWindowViewModel? ActiveWithCode(bool fromProjectExplorer) => fromProjectExplorer ? null
+            : documentDockService.ActiveDocument is { } active
+                && (active.OpenDocument is not null || active is ArchiveDocumentViewModel or ProjectFileDocumentViewModel
+                    or RelatedDocumentEditorViewModel) ? active : null;
+        ViewCodeCommand = new DelegateCommand<bool>(fromProjectExplorer =>
+        {
+            if (ActiveWithCode(fromProjectExplorer) is { } active)
+            {
+                if (active.OpenDocument is not { } document) documentDockService.TryActivate<BaseEditorWindowViewModel>(tab => tab == active);
+                else if (document.Module is { } module) editorService.EditCode(module);
+                else editorService.EditCode(document.Form);
+            }
+            else if (projectExplorer.ViewCodeCommand.CanExecute(null)) projectExplorer.ViewCodeCommand.Execute(null);
+        }, fromProjectExplorer => ActiveWithCode(fromProjectExplorer) is not null
+            || projectExplorer.ViewCodeCommand.CanExecute(null));
+        projectExplorer.ViewCodeCommand.CanExecuteChanged += (_, _) => ViewCodeCommand.RaiseCanExecutedChanged();
+        ViewCodeCommand.CanExecuteChanged += (_, _) => CommandManager.InvalidateRequerySuggested();
         ViewObjectCommand = new DelegateCommand(() =>
         {
             if (projectRunnerService.RunningProject is not null) return;
@@ -2057,6 +2084,7 @@ public partial class MainViewViewModel : ObservableObject
         {
             if (e.PropertyName != nameof(IDocumentDockService.ActiveDocument)) return;
             PrintCommand.RaiseCanExecutedChanged();
+            ViewCodeCommand.RaiseCanExecutedChanged();
             if (!ReferenceEquals(previousCode, ActiveCodeDocument)) previousCode?.LeaveLastPositionLine();
             previousCode = ActiveCodeDocument;
         };
@@ -2259,6 +2287,32 @@ public partial class MainViewViewModel : ObservableObject
                 var run = runVersion;
                 Dispatcher.UIThread.Post(() => ReportExternalEditsRefusalAsync(message, run).ListenErrors());
             };
+            // The debugger stopped the program on an error (#8922). It's recorded and written to Immediate before the dialog, which goes when
+            // the program goes on or ends without it.
+            (HexIDE.Debugging.ExternalErrorStop Error, RuntimeErrorViewModel Dialog)? openError = null;
+            async Task ReportExternalErrorAsync(HexIDE.Debugging.ExternalErrorStop error)
+            {
+                RuntimeErrors.Record(error.Text, externalDebugger.CurrentLocation is { } at ? new(new Uri(at.Uri).LocalPath, at.Line) : null);
+                WriteImmediateLine(error.Text);
+                var dialog = new RuntimeErrorViewModel(error.Text, canDebug: true, canContinue: true,
+                    title: string.Format(localization.GetString("Str.Debug.External.ErrorTitle"), error.Debugger));
+                openError = (error, dialog);
+                bool end;
+                try { end = await windowManager.ShowDialog(dialog); }
+                finally { if (openError?.Dialog == dialog) openError = null; }
+                if (externalDebugger.Error != error) return;
+                if (end && projectRunnerService.CanEndProject)
+                    projectRunnerService.EndProject();
+                else if (dialog.Continues && projectRunnerService.CanContinueProject)
+                    projectRunnerService.ContinueProject();
+            }
+            externalDebugger.ErrorStopped += error => ReportExternalErrorAsync(error).ListenErrors();
+            externalDebugger.Changed += () =>
+            {
+                if (openError is not { } open || externalDebugger.Error == open.Error) return;
+                openError = null; // It closes once, however many changes come before it has.
+                open.Dialog.Pass();
+            };
             HexIDE.Dap.DapStop? revealed = null;
             int? revealedFrame = null;
             externalDebugger.Changed += () =>
@@ -2308,6 +2362,9 @@ public partial class MainViewViewModel : ObservableObject
             () => projectRunnerService.CanStartDefaultProject || projectRunnerService.CanContinueProject);
         StartDefaultProjectWithFullCompileCommand = new DelegateCommand(() => projectRunnerService.RunStartupProject(fullCompile: true),
             () => projectRunnerService.CanStartDefaultProjectWithFullCompile);
+        StepIntoProjectCommand = new DelegateCommand(StepInto, () => projectRunnerService.CanStepIntoProject);
+        StepOverProjectCommand = new DelegateCommand(StepOver, () => projectRunnerService.CanStepOverProject);
+        StepOutProjectCommand = new DelegateCommand(StepOut, () => projectRunnerService.CanStepOutProject);
         BreakProjectCommand = new DelegateCommand(projectRunnerService.BreakCurrentProject,
             () => projectRunnerService.CanBreakProject);
         EndProjectCommand = new DelegateCommand(projectRunnerService.EndProject,
