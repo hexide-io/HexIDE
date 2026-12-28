@@ -147,6 +147,16 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
 - **(12-28) Every run has a runner of its own until 2.10 keeps one warm.** Then a run gets a number in `hexide/run`, and whatever
   acts on a program or tells of one repeats it. The runner refuses what's for a run that's over: a `click` that waited would land
   in the next program's form otherwise (hexide-mcp's review).
+- **(12-28) What F5 costs until then,** measured from the key to the program's first `Debug.Print`, on a busy workstation (65% loaded), the runner as it's published and everything from the second F5
+  on. One module had been typed in before each. The IDE is busy while its window doesn't answer.
+
+  | Members | In the IDE's process | The IDE is busy | In its own | The IDE is busy |
+  |---|---|---|---|---|
+  | 5 | 0.15 to 0.24 s | 0.13 to 0.22 s | 2.7 to 3.3 s | 0.02 s |
+  | 400, half of them forms, 85,000 lines | 6.6 to 12.5 s | all of it | 11 to 21 s | 1.0 to 1.1 s |
+
+  - **The start is .NET's.** An empty program takes the runner 2.4 to 5 s from start to exit, and 0.3 s of that is the process. Its code is compiled anew each time, which is what a warm runner saves.
+  - **The IDE's second with 400 members is the copy,** which is written on its own thread. The files could be written on another once what's in them is settled.
 - **Rejected:**
   - a fresh runner per F5 for good, which costs the start-up above on every run;
   - a runner started when a project opens. That could be a setting later.
