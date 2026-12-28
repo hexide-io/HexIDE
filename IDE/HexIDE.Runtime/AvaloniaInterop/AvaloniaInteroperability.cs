@@ -82,17 +82,20 @@ public static class AvaloniaInteroperability
 
     private class AvaloniaBinding<TControl, TProperty> : IAvaloniaBinding
     {
+        private readonly Predicate<TControl>? appliesTo;
         public PropertyClass<TProperty> Property { get; }
         public Func<TControl, TProperty> Getter { get; }
         public Action<TControl, TProperty> Setter { get; }
 
         public AvaloniaBinding(PropertyClass<TProperty> property,
             Func<TControl, TProperty> getter,
-            Action<TControl, TProperty> setter)
+            Action<TControl, TProperty> setter,
+            Predicate<TControl>? appliesTo)
         {
             Property = property;
             Getter = getter;
             Setter = setter;
+            this.appliesTo = appliesTo;
         }
 
         public TProperty Get(TControl control) => Getter(control);
@@ -130,7 +133,7 @@ public static class AvaloniaInteroperability
 
         public bool IsValidControl(Control control)
         {
-            return control is TControl;
+            return control is TControl typed && (appliesTo is null || appliesTo(typed));
         }
     }
 
@@ -198,23 +201,10 @@ public static class AvaloniaInteroperability
         RegisterToolTipText<VBToolbar>();
         RegisterToolTipText<VBUserControl>();
         // TabIndex and TabStop, on the controls VB6 gives them (measured, #1974). A TabIndex set renumbers the form.
-        RegisterTabOrder<VBCommandButton>(tabStop: true);
-        RegisterTabOrder<VBTextBox>(tabStop: true);
-        RegisterTabOrder<VBComboBox>(tabStop: true);
-        RegisterTabOrder<VBListBox>(tabStop: true);
-        RegisterTabOrder<VBCheckBox>(tabStop: true);
-        RegisterTabOrder<VBOptionButton>(tabStop: true);
-        RegisterTabOrder<VBPictureBox>(tabStop: true);
-        RegisterTabOrder<VBScrollBar>(tabStop: true);
-        RegisterTabOrder<VBFrame>(tabStop: false);
-        RegisterTabOrder<VBLabel>(tabStop: false);
-        RegisterTabOrder<VBProgressBar>(tabStop: false);
-        RegisterTabOrder<VBSlider>(tabStop: true);
-        RegisterTabOrder<VBUpDown>(tabStop: true);
-        RegisterTabOrder<VBAnimation>(tabStop: true);
-        RegisterTabOrder<VBDTPicker>(tabStop: true);
-        RegisterTabOrder<VBStatusBar>(tabStop: false);
-        RegisterTabOrder<VBSSTab>(tabStop: true);
+        Register<Control, int>(VBProperties.TabIndexProperty, TabOrder.Get, TabOrder.Set,
+            c => !UserControlMembers.IsUserControl(c) && TabOrder.HasTabIndex(c));
+        Register<Control, bool>(VBProperties.TabStopProperty, TabOrder.GetTabStop, TabOrder.SetTabStop,
+            c => !UserControlMembers.IsUserControl(c) && TabOrder.HasTabStop(c));
         // A Label paints its own BackColor (VBLabel.Render), not the attached one every other control's template
         // draws, so it is bound first: a run-time assignment then paints, and a read gives the form's colour (#795).
         Register<VBLabel, VBColor>(VBProperties.BackColorProperty, VBLabel.BackColorProperty);
@@ -305,6 +295,14 @@ public static class AvaloniaInteroperability
         Register<VBLine, BorderStyles>(VBProperties.ShapeBorderStyleProperty, VBLine.BorderStyleProperty);
         Register<VBLine, VBColor>(VBProperties.BorderColorProperty, VBLine.BorderColorProperty);
         Register<VBLine, int>(VBProperties.DrawModeProperty, VBLine.DrawModeProperty);
+
+        Register<VBShape, VBColor>(VBProperties.BackColorProperty, VBShape.BackColorProperty);
+        Register<VBShape, BackStyles>(VBProperties.BackStyleProperty, VBShape.BackStyleProperty);
+        Register<VBShape, BorderStyles>(VBProperties.ShapeBorderStyleProperty, VBShape.BorderStyleProperty);
+        Register<VBShape, double>(VBProperties.BorderWidthProperty, VBShape.BorderWidthProperty);
+        Register<VBShape, VBColor>(VBProperties.FillColorProperty, VBShape.FillColorProperty);
+        Register<VBShape, FillStyles>(VBProperties.FillStyleProperty, VBShape.FillStyleProperty);
+        Register<VBShape, int>(VBProperties.DrawModeProperty, s => s.DrawMode!.Value, (s, v) => s.DrawMode = v);
     }
 
     private static VBColor ToVbColor(IBrush? brush)
@@ -313,13 +311,6 @@ public static class AvaloniaInteroperability
             return VBColor.Black;
 
         return VBColorAvaloniaExtensions.FromAvaloniaColor(solidColorBrush.Color);
-    }
-
-    private static void RegisterTabOrder<TControl>(bool tabStop) where TControl : Control
-    {
-        Register<TControl, int>(VBProperties.TabIndexProperty, c => TabOrder.Get(c), (c, place) => TabOrder.Set(c, place));
-        if (tabStop)
-            Register<TControl, bool>(VBProperties.TabStopProperty, c => TabOrder.GetTabStop(c), (c, stop) => TabOrder.SetTabStop(c, stop));
     }
 
     // Kept on every control, and a property of those VB6 gives it to.
@@ -340,9 +331,10 @@ public static class AvaloniaInteroperability
 
     private static void Register<TControl, TProperty>(PropertyClass<TProperty> property,
         Func<TControl, TProperty> getter,
-        Action<TControl, TProperty> setter)
+        Action<TControl, TProperty> setter,
+        Predicate<TControl>? appliesTo = null)
     {
-        var binding = new AvaloniaBinding<TControl, TProperty>(property, getter, setter);
+        var binding = new AvaloniaBinding<TControl, TProperty>(property, getter, setter, appliesTo);
         bindings.Add(binding);
         if (!bindingsByProperty.TryGetValue(property, out var prop))
             prop = bindingsByProperty[property] = new();
@@ -452,6 +444,8 @@ public static class AvaloniaInteroperability
         }
         if (control is VBLine line && LineMembers.TrySet(line, property, value) is { } lineMember)
             return lineMember;
+        if (control is VBShape shape && ShapeMembers.TrySet(shape, property, value))
+            return true;
         if (MenuMembers.IsMenu(control) && MenuMembers.TrySet(control, property, value) is { } menuMember)
             return menuMember;
 
@@ -740,12 +734,8 @@ public static class AvaloniaInteroperability
             value = new Vb6Value(mouseIcon);
             return true;
         }
-        // Only the read is measured for Shape (#2070); keep its unmeasured assignment behaviour unchanged.
-        if (c is VBShape shape && ReferenceEquals(property, VBProperties.BackColorProperty))
-        {
-            value = new Vb6Value((long)shape.BackColor.ToOle());
-            return true;
-        }
+        if (c is VBShape shape && ShapeMembers.TryGet(shape, property, out value) is { } shapeMember)
+            return shapeMember;
         if (c is VBLine line && LineMembers.TryGet(line, property, out value) is { } lineMember)
             return lineMember;
         if (MenuMembers.IsMenu(c) && MenuMembers.TryGet(c, property, out value) is { } menuMember)

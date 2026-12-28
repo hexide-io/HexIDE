@@ -11,6 +11,9 @@ namespace HexIDE.IDE;
 /// </summary>
 public sealed class FileBaselineStore : IFileBaselineStore
 {
+    /// <summary>The length of a version of which only the hash is known, as crash recovery's backup keeps it.</summary>
+    internal const long UnknownLength = -1;
+
     private readonly object _lock = new();
     private readonly Dictionary<string, FileBaseline> _baselines = new(StringComparer.OrdinalIgnoreCase);
     private long _epoch;
@@ -59,7 +62,7 @@ public sealed class FileBaselineStore : IFileBaselineStore
         var baseline = TryGet(path);
         if (baseline is null)
             return false;
-        if (baseline.Length != diskContent.LongLength)
+        if (baseline.Length != UnknownLength && baseline.Length != diskContent.LongLength)
             return false;
         return string.Equals(baseline.Hash, FileHasher.Hash(diskContent), StringComparison.Ordinal);
     }

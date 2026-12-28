@@ -191,4 +191,18 @@ public class CarriedFileSaveTests : IDisposable
         File.ReadAllBytes(vm.RelatedDocument!.AbsolutePath!).Should().Equal(original);
         vm.IsDirty.Should().BeTrue();
     }
+
+    // Undo emptied a file that was only opened, and was lit in the menu and the toolbar from the start.
+    [AvaloniaFact]
+    public void Undo_never_takes_back_the_load()
+    {
+        using var vm = Open("one\ntwo\n"u8.ToArray());
+        vm.Document.UndoStack.CanUndo.Should().BeFalse("nothing is typed yet");
+
+        vm.Document.Insert(0, "x");
+        while (vm.Document.UndoStack.CanUndo) vm.Document.UndoStack.Undo();
+
+        vm.Document.Text.Should().Be("one\ntwo\n");
+        vm.IsDirty.Should().BeFalse();
+    }
 }

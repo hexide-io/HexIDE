@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HexIDE.IO;
 
 namespace HexIDE.IDE;
 
@@ -22,7 +23,8 @@ public sealed class ChangeCoalescer
     private readonly TimeSpan _quietPeriod;
     private readonly TimeSpan _maxWait;
     private readonly object _lock = new();
-    private readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase);
+    // By the host's rule for case: on Linux README.md and readme.md are two files, and one would hide the other's change.
+    private readonly HashSet<string> _pending = new(HostFilePath.Comparer);
     private DateTime _lastNotifyUtc;
     private DateTime _burstStartUtc;
 

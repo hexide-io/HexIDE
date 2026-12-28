@@ -173,9 +173,20 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private void LoadPackage(string packageDir, PackageVerificationResult result, bool allowUnsigned, IHexIdeHost host,
         Dictionary<string, string> owners)
     {
-        // A directory without a manifest is simply not an add-in package — ignore it silently.
+        // A directory without a manifest is simply not an add-in package. Somebody writing one is told, though: it's the
+        // first thing they leave out, and the page said that nothing was installed (#8334).
         if (result.Manifest is null && result.Error == "addin.json not found")
+        {
+            if (_devMode.IsEnabled)
+            {
+                var folder = new AddinContext(ShallowInfo(packageDir)) { RefusedAtLoad = true, PackageDirectory = packageDir };
+                _contexts.Add(folder);
+                Refuse(folder, new AddinMessage("Str.Addins.NoManifest"));
+            }
+            else
+                Log.Information("AddinRegistry: {Dir} has no addin.json, so it isn't an add-in — skipped", packageDir);
             return;
+        }
 
         var info = BuildInfo(packageDir, result);
 

@@ -104,11 +104,26 @@ public class AppObjectTests
         info.CommandLine.Should().Be("-v notes.txt");
     }
 
-    [Fact]
-    public async Task App_PrevInstance_is_false()
+    // Always False under F5. A made program's start settles it (PreviousInstanceTests, #8695).
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task App_PrevInstance_is_what_the_programs_start_found(bool found)
     {
-        var log = await Run("Debug.Print App.PrevInstance", Probe);
-        log.Should().ContainSingle().Which.Value.Should().Be(false);
+        var log = await Run("Debug.Print App.PrevInstance", Probe with { HasPreviousInstance = found });
+        log.Should().ContainSingle().Which.Value.Should().Be(found);
+    }
+
+    [Fact]
+    public void App_PrevInstance_comes_from_a_made_programs_start_and_never_from_F5()
+    {
+        var project = ProjectWith("NameKey");
+        AppInfo.FromProject(project).HasPreviousInstance.Should().BeFalse();
+
+        Making.MadeProgramLaunch.SetProgramFolder(project, "/apps", hasPreviousInstance: true);
+
+        AppInfo.FromProject(project).HasPreviousInstance.Should().BeTrue();
+        AppInfo.FromProject(project).Path.Should().Be("/apps");
     }
 
     [Fact]

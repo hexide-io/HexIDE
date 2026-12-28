@@ -29,7 +29,8 @@ public class MissingFormSizeTests
         public void LogError(string error) => throw new InvalidOperationException(error);
     }
 
-    private static string Control(string type, string properties) => $"Begin VB.{type} Control1\r\n{properties}End\r\n";
+    private static string Control(string type, string properties, string name = "Control1") =>
+        $"Begin VB.{type} {name}\r\n{properties}End\r\n";
 
     private static string Font(string name, double size) => FormattableString.Invariant(
         $"BeginProperty Font\r\nName = \"{name}\"\r\nSize = {size}\r\nWeight = 400\r\nItalic = 0\r\nEndProperty\r\n");
@@ -213,7 +214,7 @@ public class MissingFormSizeTests
     public void A_filesystem_list_with_one_size_line_keeps_an_unmeasured_forms_handling(string properties, bool nested)
     {
         var list = Control("FileListBox", "Width = 2000\r\n");
-        var form = Load(properties + (nested ? Control("Frame", "Width = 3000\r\nHeight = 765\r\n" + list) : list));
+        var form = Load(properties + (nested ? Control("Frame", "Width = 3000\r\nHeight = 765\r\n" + list, "Holder1") : list));
         var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.FileListBox", StringComparison.Ordinal))
             .TakeWhile(line => line.Trim() != "End").ToArray();
         Size(form.Components[^1], block, 2000, null);
@@ -224,7 +225,7 @@ public class MissingFormSizeTests
     [InlineData("Frame", "")]
     public void Missing_nested_control_size_loads_and_saves_in_twips(string container, string properties)
     {
-        var form = Load(Client + Control(container, "Width = 1710\r\nHeight = 765\r\n" + properties + Control("CheckBox", "")));
+        var form = Load(Client + Control(container, "Width = 1710\r\nHeight = 765\r\n" + properties + Control("CheckBox", ""), "Holder1"));
         var check = form.Components[2];
         check.Container.Should().BeSameAs(form.Components[1]);
         check.GetPropertyOrDefault(VBProperties.WidthProperty).Should().Be(80);
@@ -290,7 +291,7 @@ public class MissingFormSizeTests
     public void Nested_control_on_a_pixel_form_keeps_its_missing_size()
     {
         var form = Load(PixelClient + PixelScale + Control("Frame",
-            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", "")));
+            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", ""), "Holder1"));
         var check = form.Components[2];
         check.Container.Should().BeSameAs(form.Components[1]);
         var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))
@@ -383,7 +384,7 @@ public class MissingFormSizeTests
     public void Nested_control_on_a_twips_form_with_outer_lines_keeps_its_missing_size()
     {
         var form = Load(OuterWithClientPosition + Control("Frame",
-            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", "")));
+            "Width = 1710\r\nHeight = 765\r\n" + Control("CheckBox", ""), "Holder1"));
         var check = form.Components[2];
         check.Container.Should().BeSameAs(form.Components[1]);
         var block = Save(form).SkipWhile(line => !line.Contains("Begin VB.CheckBox", StringComparison.Ordinal))

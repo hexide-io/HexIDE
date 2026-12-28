@@ -95,6 +95,7 @@ public sealed class DebugController : IDebugGate
     public event Action<StoppedInfo>? Stopped;
     public event Action? Continued;
     public event Action<ResumeRefusal>? ResumeRefused;
+    public event Action? ValuesChanged;
     public event Action? PauseRequested;
 
     /// <summary>Prepare for a fresh run: back to Running, clear paused/aborting state. Breakpoints persist (the
@@ -187,6 +188,15 @@ public sealed class DebugController : IDebugGate
     public ValueTask OnBreakpointPositionAsync(int line, string module, IDebugFrame frame)
         => MatchesBreakpoint(line, module) ? OnStatementAsync(line, module, frame) : ValueTask.CompletedTask;
 
+    public bool HasBreakpoint(int line, string module) => MatchesBreakpoint(line, module);
+
+    public ValueTask OnFollowingStatementAsync(int line, string module, IDebugFrame? frame)
+    {
+        if (_isAborting)
+            throw new StopExecutionSignal();
+        return SlowAsync(line, module, frame, breakpoints: false);
+    }
+
     public ValueTask OnStatementAsync(int line, string module, IDebugFrame? frame)
     {
         if (_isAborting)
@@ -273,7 +283,15 @@ public sealed class DebugController : IDebugGate
     /// caller's (UI) thread while the walk is frozen; the frame rejects user-procedure calls so this can't re-enter
     /// the gate.</summary>
     public async Task<string?> EvaluateAsync(string expression)
-        => _state == DebugState.Paused && _currentFrame is { } f ? await f.EvaluateAsync(expression) : null;
+    {
+        if (_state != DebugState.Paused || _currentFrame is not { } f)
+            return null;
+        var reply = await f.EvaluateAsync(expression);
+        // Whatever the line was: an assignment changes a value, and so can a property it only reads.
+        if (_state == DebugState.Paused && ReferenceEquals(_currentFrame, f))
+            ValuesChanged?.Invoke();
+        return reply;
+    }
 
     /// <summary>Typed Watch evaluation against the paused frame (null when not in Break mode). Same freeze contract
     /// as <see cref="EvaluateAsync"/> — runs on the UI thread while the walk is suspended.</summary>
@@ -288,7 +306,7 @@ public sealed class DebugController : IDebugGate
     public IReadOnlyList<CallStackFrame> GetCallStack()
         => _state == DebugState.Paused && _currentFrame is { } f ? f.GetCallStack() : System.Array.Empty<CallStackFrame>();
 
-    private async ValueTask SlowAsync(int line, string module, IDebugFrame? frame)
+    private async ValueTask SlowAsync(int line, string module, IDebugFrame? frame, bool breakpoints = true)
     {
         // A newcomer arriving while Paused freezes on the resume gate (VB6 Break freezes the whole program).
         while (_state == DebugState.Paused && _resumeGate is { } gate)
@@ -313,7 +331,7 @@ public sealed class DebugController : IDebugGate
 
             bool runToHit = MatchesRunTo(line, module);
 
-            var condition = MatchesBreakpoint(line, module)
+            var condition = breakpoints && MatchesBreakpoint(line, module)
                 ? await EvaluateBreakpointConditionAsync(line, module, frame) : (Hit: false, Expression: (string?)null, Error: (string?)null);
             bool breakpointHit = condition.Hit;
             if (_pauseRequested || StepWantsBreak(frame) || breakpointHit || runToHit || watchTripped)
@@ -356,16 +374,6 @@ public sealed class DebugController : IDebugGate
         var pressed = down && !_breakKeyTaken;
         _breakKeyTaken = down;
         return pressed;
-    }
-
-    public ValueTask OnEmptyLoopAsync(int line, string module, IDebugFrame frame)
-    {
-        if (_state != DebugState.Running || !BreakKeyPressed())
-            return ValueTask.CompletedTask;
-        _pauseRequested = false;
-        _stepMode = StepMode.None;
-        _stepAtNextEvent = false;
-        return SuspendAtBreakAsync(StopReason.Pause, line, module, frame);
     }
 
     private async ValueTask SuspendAtBreakAsync(StopReason reason, int line, string module, IDebugFrame? frame,

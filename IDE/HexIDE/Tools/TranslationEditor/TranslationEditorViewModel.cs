@@ -182,17 +182,19 @@ public partial class TranslationEditorViewModel : Document
         var fromNeutral = CultureCatalog.NeutralOf(fromId);
         var userFrom = Overrides(fromId);
         var userFromNeutral = fromNeutral != fromId ? Overrides(fromNeutral) : EmptyOverrides;
+        var from = _localization.StringsFrom(fromId);
+        var tooltip = ChainTooltips();
         _suppressCommit = true;
         try
         {
             foreach (var row in Rows)
             {
-                row.FromValue = _localization.GetStringFrom(fromId, row.Key);
+                row.FromValue = from(row.Key);
                 row.IsRedFallback = !fromIsEn
                     && !ownChain.Contains(row.Key)
                     && !userFrom.ContainsKey(row.Key)
                     && !userFromNeutral.ContainsKey(row.Key);
-                row.ChainTooltip = BuildChainTooltip(row.Key);
+                row.ChainTooltip = tooltip(row.Key);
             }
         }
         finally { _suppressCommit = false; }
@@ -210,15 +212,17 @@ public partial class TranslationEditorViewModel : Document
     {
         var toId = ToId;
         var overrides = Overrides(toId);
+        var to = _localization.StringsFrom(toId);
+        var tooltip = ChainTooltips();
         _suppressCommit = true;
         try
         {
             foreach (var row in Rows)
             {
-                row.ToValue = _localization.GetStringFrom(toId, row.Key);
+                row.ToValue = to(row.Key);
                 row.IsOverridden = overrides.ContainsKey(row.Key);
                 row.HasValidationError = false;
-                row.ChainTooltip = BuildChainTooltip(row.Key);
+                row.ChainTooltip = tooltip(row.Key);
             }
         }
         finally { _suppressCommit = false; }
@@ -235,7 +239,7 @@ public partial class TranslationEditorViewModel : Document
             row.ToValue = _localization.GetStringFrom(toId, row.Key);
             row.IsOverridden = overrides.ContainsKey(row.Key);
             row.HasValidationError = false;
-            row.ChainTooltip = BuildChainTooltip(row.Key);
+            row.ChainTooltip = ChainTooltips()(row.Key);
         }
         finally { _suppressCommit = false; }
     }
@@ -258,39 +262,39 @@ public partial class TranslationEditorViewModel : Document
     }
 
     /// <summary>A pragmatic multi-line view of the inheritance chain for a key:
-    /// canonical en, the To neutral, the To region, then any user override.</summary>
-    private string BuildChainTooltip(string key)
+    /// canonical en, the To neutral, the To region, then any user override. The languages are looked up once here for all the
+    /// keys the answer is asked for: once per key made every start wait for this window's 1,800 rows (#8808).</summary>
+    private Func<string, string> ChainTooltips()
     {
-        var lines = new List<string>();
         var toId = ToId;
         var neutralId = CultureCatalog.NeutralOf(toId);
-
-        lines.Add($"en: {_localization.GetStringFrom("en", key)}");
-
-        var neutralLang = ToLanguages.FirstOrDefault(l => l.Id == neutralId);
-        var neutralName = neutralLang?.DisplayName ?? neutralId;
-        lines.Add($"{neutralName}: {_localization.GetStringFrom(neutralId, key)}");
-
-        if (toId != neutralId)
-        {
-            var regionName = ToRegion?.DisplayName ?? toId;
-            lines.Add($"{regionName}: {_localization.GetStringFrom(toId, key)}");
-        }
-
+        var neutralName = ToLanguages.FirstOrDefault(l => l.Id == neutralId)?.DisplayName ?? neutralId;
+        var regionName = ToRegion?.DisplayName ?? toId;
+        var english = _localization.StringsFrom("en");
+        var neutral = _localization.StringsFrom(neutralId);
+        var region = toId != neutralId ? _localization.StringsFrom(toId) : null;
         var overrides = Overrides(toId);
-        var overrideValue = overrides.TryGetValue(key, out var ov)
-            ? ov
-            : _localization.GetString("Str.TranslationEditor.Tooltip.None");
-        lines.Add(string.Format(
-            _localization.GetString("Str.TranslationEditor.Tooltip.Override"), overrideValue));
 
-        var row = new TranslationRowViewModel(key);
-        if (row.ProtectedReasonKey is { } reason)
-            lines.Add(_localization.GetString(reason));
-        else if (row.IsProtectedFromProfiles)
-            lines.Add(_localization.GetString("Str.TranslationEditor.ProtectedFromProfiles"));
+        return key =>
+        {
+            var lines = new List<string> { $"en: {english(key)}", $"{neutralName}: {neutral(key)}" };
+            if (region is not null)
+                lines.Add($"{regionName}: {region(key)}");
 
-        return string.Join(Environment.NewLine, lines);
+            var overrideValue = overrides.TryGetValue(key, out var ov)
+                ? ov
+                : _localization.GetString("Str.TranslationEditor.Tooltip.None");
+            lines.Add(string.Format(
+                _localization.GetString("Str.TranslationEditor.Tooltip.Override"), overrideValue));
+
+            var row = new TranslationRowViewModel(key);
+            if (row.ProtectedReasonKey is { } reason)
+                lines.Add(_localization.GetString(reason));
+            else if (row.IsProtectedFromProfiles)
+                lines.Add(_localization.GetString("Str.TranslationEditor.ProtectedFromProfiles"));
+
+            return string.Join(Environment.NewLine, lines);
+        };
     }
 
     // ── Commit (driven by a row's ToValue edit) ──────────────────
@@ -335,7 +339,7 @@ public partial class TranslationEditorViewModel : Document
                 row.ToValue = _localization.GetStringFrom(toId, row.Key);
                 row.IsOverridden = false;
                 row.HasValidationError = false;
-                row.ChainTooltip = BuildChainTooltip(row.Key);
+                row.ChainTooltip = ChainTooltips()(row.Key);
             }
             finally { _suppressCommit = false; }
             StatusMessage = string.Empty;
@@ -355,7 +359,7 @@ public partial class TranslationEditorViewModel : Document
         row.HasValidationError = false;
         row.IsOverridden = true;
         _suppressCommit = true;
-        try { row.ChainTooltip = BuildChainTooltip(row.Key); }
+        try { row.ChainTooltip = ChainTooltips()(row.Key); }
         finally { _suppressCommit = false; }
         StatusMessage = string.Empty;
     }

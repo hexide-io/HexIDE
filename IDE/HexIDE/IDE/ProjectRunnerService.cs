@@ -234,9 +234,12 @@ public partial class ProjectRunnerService : IProjectRunnerService
                 {
                     runScope.End();
                     externalRunTracked = false;
+                    externalProject = null;
                 }
                 RememberExternalStop();
                 PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsRunning)));
+                // The toolbar's End is bound to its command, which asks again on this alone (#8330).
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(CanEndProject)));
                 CommandManager.InvalidateRequerySuggested();
             };
         }
@@ -295,6 +298,15 @@ public partial class ProjectRunnerService : IProjectRunnerService
         // The code editor raises this when the user confirms VB6's "reset your project?" prompt after editing while
         // running (routed via the bus so the editor doesn't take a cyclic dependency on this service).
         eventBus.Subscribe<EndProjectRequestedEvent>(_ => EndProject());
+
+        // A program can't outlive its project: New, Open and Remove Project, and a reload from the file, end the run once the
+        // project goes. That's after the question about saving, so Cancel there leaves the program as it was (#8483).
+        projectManager.ProjectUnloaded += project =>
+        {
+            if (ReferenceEquals(RunningProject, project)
+                || externalDebugger?.IsActive == true && ReferenceEquals(externalProject, project))
+                EndProject();
+        };
     }
 
     private void OnIsRunningChanged() => CommandManager.InvalidateRequerySuggested();
@@ -306,6 +318,9 @@ public partial class ProjectRunnerService : IProjectRunnerService
     }
 
     private bool externalRunTracked;
+
+    // The project an add-in's debugger runs. A session from a launch file has none.
+    private ProjectDefinition? externalProject;
 
     public string? CodeEditNote(bool edit = false) =>
         externalDebugger?.IsActive == true
@@ -540,13 +555,17 @@ public partial class ProjectRunnerService : IProjectRunnerService
         var launches = debugLaunches?.For(project) ?? [];
         var question = runnerQuestion is not null && runChoices is not null
             ? debugLaunches?.RunnersToAsk(project, runChoices, engineRuns, out _, launches) : null;
+        var names = NamesFor(project);
         var runners = new List<(string, ContributedDebugLaunch?)>();
         if (engineRuns)
             runners.Add((RunnerQuestion.NameOf(null, localization), null));
         foreach (var launch in question ?? launches)
-            runners.Add((RunnerQuestion.NameOf(launch, localization), launch));
+            runners.Add((names[launch], launch));
         return (project, runners, runnerQuestion?.IsAsking == true || question is not null);
     }
+
+    private RunnerNames NamesFor(ProjectDefinition project, ILocalizationService? strings = null) =>
+        new(debugLaunches?.Launches ?? [], toolchains?.For(project) ?? [], strings ?? localization);
 
     /// <inheritdoc />
     public (ContributedDebugLaunch? Launch, string? UnavailableKey) GetDefaultRunner(ProjectDefinition project)
@@ -595,7 +614,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
         async Task Ask()
         {
-            if (await runnerQuestion.AskAsync(project.Name, launches, engineRuns) is not { } answer) return;
+            if (await runnerQuestion.AskAsync(project.Name, launches, engineRuns, NamesFor(project)) is not { } answer) return;
             runChoices.Set(project, answer.Launch?.Key);
             if (!ReferenceEquals(projectManager.StartupProject, project) || IsRunning) return;
             StartDefaultProject();
@@ -626,6 +645,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
             return;
         externalDebugger?.ClearSessionResult();
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+        externalProject = project;
         debugLaunches.StartAsync(launch, project).ListenErrors();
         // Entering the external run state updates the status bar before the start asks for its configuration.
         if (noticeDefault) NoticeDefault(project, launch, unavailableProfileRunner);
@@ -901,6 +921,7 @@ public partial class ProjectRunnerService : IProjectRunnerService
     {
         return new NoEngineStartup(project, debugLaunches?.For(project) ?? [])
         {
+            NamesIn = strings => NamesFor(project, strings),
             MakeAndStartHeaders = MakeAndStartToolchains.MenuEntries(toolchains?.For(project) ?? [], localization, debugLaunches?.Launches ?? [])
                 .Where(entry => entry.Toolchain.Availability == ToolchainAvailability.Installed)
                 .Select(entry => entry.Header).ToArray(),

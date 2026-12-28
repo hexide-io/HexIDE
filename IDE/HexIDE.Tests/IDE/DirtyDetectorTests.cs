@@ -48,7 +48,9 @@ public class DirtyDetectorTests
         editor.BufferBody.Should().Be(module.Code);
         module.Code.Should().Contain("' edited");
 
-        new DirtyDetector(baseline, Substitute.For<IProjectService>())
+        var projectService = Substitute.For<IProjectService>();
+        projectService.HasUnsavedChanges(module).Returns(true);
+        new DirtyDetector(baseline, projectService)
             .Classify(new WatchedFileTarget(path, null, module, editor, null))
             .Should().Be(ReloadDecision.Conflict);
     }
@@ -117,17 +119,22 @@ public class DirtyDetectorTests
             .Should().Be(dirty ? ReloadDecision.Conflict : ReloadDecision.CleanReload);
     }
 
-    [Fact]
-    public void NotOpenModule_ModelDiffersFromBaseline_IsConflict()
+    // One without its name line is written with it, so what a save would write differs from the disk with no edit at all (#8595).
+    [Theory]
+    [InlineData(true, ReloadDecision.Conflict)]
+    [InlineData(false, ReloadDecision.CleanReload)]
+    public void NotOpenModule_ModelDiffersFromBaseline_IsJudgedByItsUnsavedEdits(bool unsaved, ReloadDecision expected)
     {
         var baseline = new FileBaselineStore();
         var path = P("a.bas");
         baseline.Record(path, "Public Sub OnDisk()\nEnd Sub"); // last-known disk
-        var module = Module("Public Sub EditedInIde()\nEnd Sub"); // unsaved in-memory edits
+        var module = Module("Public Sub InIde()\nEnd Sub");
+        var projectService = Substitute.For<IProjectService>();
+        projectService.HasUnsavedChanges(module).Returns(unsaved);
 
-        var sut = new DirtyDetector(baseline, Substitute.For<IProjectService>());
+        var sut = new DirtyDetector(baseline, projectService);
         sut.Classify(new WatchedFileTarget(path, null, module, null, null))
-            .Should().Be(ReloadDecision.Conflict);
+            .Should().Be(expected);
     }
 
     // Skipping it left the old text in the project after the file had gone and come back, for the next save to write (#8607).

@@ -18,7 +18,7 @@ internal sealed record RunnerItem(string Header, ContributedDebugLaunch? Launch)
 internal sealed partial class ChooseRunnerViewModel : IDialog
 {
     public ChooseRunnerViewModel(string projectName, IReadOnlyList<ContributedDebugLaunch> launches, bool engineRuns,
-        ILocalizationService localization)
+        ILocalizationService localization, RunnerNames names)
     {
         Title = localization.GetString("Str.Debug.ChooseRunner.Title");
         Prompt = string.Format(localization.GetString("Str.Debug.ChooseRunner.Prompt"), projectName);
@@ -26,7 +26,7 @@ internal sealed partial class ChooseRunnerViewModel : IDialog
         if (engineRuns)
             runners.Add(new RunnerItem(RunnerQuestion.NameOf(null, localization), null));
         foreach (var launch in launches)
-            runners.Add(new RunnerItem(RunnerQuestion.NameOf(launch, localization), launch));
+            runners.Add(new RunnerItem(names[launch], launch));
         Runners = runners;
         selectedRunner = runners[0];
         RunCommand = new DelegateCommand(() => CloseRequested?.Invoke(true));

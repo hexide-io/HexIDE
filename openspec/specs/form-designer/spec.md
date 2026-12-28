@@ -57,6 +57,21 @@ VB6 SP6 refuses an over-deep draw or paste without a visible message. HexIDE sho
 silent no-op reads as a broken tool. See [#5948](https://github.com/hexide-io/HexIDE/issues/5948) and
 [#5942](https://github.com/hexide-io/HexIDE/issues/5942).
 
+### Requirement: An opened form has the keyboard
+
+Opening a form's designer, or bringing back one that's open, SHALL give the form the keyboard, so that the commands for a
+form act on it without a click ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/the-vb6-ides-own-windows-designer-tab-dialog-keys-and-run-mode.md#where-the-keyboard-is-after-a-form-is-opened-from-the-project-window-2026-12-24-8390-ide-sp6), #8390).
+
+#### Scenario: A form opened from the Project window
+- **WHEN** a form is opened by a double-click on its row in the Project window
+- **THEN** the form has the keyboard, and Ctrl+E opens the Menu Editor
+- **AND** Ctrl+Z undoes a resize of the form
+
+#### Scenario: A form brought back from the Project window
+- **GIVEN** a large form whose designer is open and scrolled, with a code window in front
+- **WHEN** the form's row is double-clicked
+- **THEN** the form has the keyboard and is scrolled as it was
+
 ### Requirement: The designer during a run
 
 The IDE SHALL shut out designer tabs and design tools throughout an in-box run, running or paused. It SHALL
@@ -483,10 +498,26 @@ handles SHALL save the client size the drag leaves. That size SHALL be the old o
 grid, which is for controls ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md#dragging-a-forms-edge-in-the-designer-with-a-menu-bar-and-without-2026-12-24-8376-design-time-ide-sp6), #8376).
 Drawing the whole window at the client size put a margin around every running form (#924).
 
+For an ordinary VB6 form, the designer and runtime SHALL divide each saved client edge by 15 twips per pixel and
+round it to the nearest whole layout pixel. The right edge is `ClientLeft + ClientWidth` and the bottom edge is
+`ClientTop + ClientHeight`. The width and height are the differences between the rounded edges. An omitted
+`ClientLeft` or `ClientTop` counts as zero. Opening and saving the form without edits SHALL keep the saved measurements.
+[VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md)
+
 #### Scenario: A form saved at 640 by 480 pixels
 - **GIVEN** a form with `ClientWidth = 9600` and `ClientHeight = 7200`
 - **WHEN** it is opened in the designer
 - **THEN** the area its controls are placed in is 640 by 480 pixels, and the frame is drawn around it
+
+#### Scenario: A form saved at 120 DPI opens at 271 by 271 pixels
+- **GIVEN** a form with `ClientLeft = 48`, `ClientTop = 276` and both client dimensions set to 4056 twips
+- **WHEN** it is opened in the designer or run
+- **THEN** its client area is 271 by 271 pixels
+
+#### Scenario: Rounding the client edges gives a smaller area
+- **GIVEN** a form with `ClientLeft = 68`, `ClientTop = 353` and both client dimensions set to 3008 twips
+- **WHEN** it is opened in the designer or run
+- **THEN** its client area is 200 by 200 pixels
 
 #### Scenario: The form caption is wider than its title bar
 - **GIVEN** a framed form whose caption exceeds the space in the title bar

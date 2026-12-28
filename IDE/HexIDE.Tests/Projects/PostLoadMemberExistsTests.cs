@@ -145,7 +145,7 @@ public sealed class PostLoadMemberExistsTests : IDisposable
     }
 
     [Fact(Skip = Skip, SkipUnless = nameof(CanStandIn))]
-    public void The_watcher_forgets_a_changed_file_through_a_link_off_this_computer_without_asking_about_it()
+    public void The_watcher_leaves_a_changed_file_through_a_link_off_this_computer_without_asking_about_it()
     {
         var path = Through("Module1.bas", "x");
         var baseline = Substitute.For<IFileBaselineStore>();
@@ -153,9 +153,10 @@ public sealed class PostLoadMemberExistsTests : IDisposable
         using var watcher = Watcher(baseline);
         watcher.ProcessBatch([path]);
 
-        // Main asked File.Exists, found the file behind the link and kept its baseline. Forgetting it is what a file that
-        // can't be read gets.
-        baseline.Received().Remove(path);
+        // It once asked File.Exists, which went through the link. What the file held before is still known, as it is of any
+        // file that can't be read (#8595), so a save asks before it writes over another version.
+        baseline.DidNotReceive().Remove(path);
+        baseline.DidNotReceive().Record(Arg.Any<string>(), Arg.Any<byte[]>());
         asked.Should().BeEmpty();
     }
 
@@ -167,6 +168,7 @@ public sealed class PostLoadMemberExistsTests : IDisposable
         var baseline = Substitute.For<IFileBaselineStore>();
 
         using var watcher = Watcher(baseline);
+        watcher.RememberWhatIsAsked([new WatchedFileTarget(form, null, null, null, null)]);
         await watcher.KeepConflictsAsync([new WatchedFileTarget(form, null, null, null, null)]);
 
         baseline.DidNotReceive().Record(Arg.Any<string>(), Arg.Any<byte[]>());

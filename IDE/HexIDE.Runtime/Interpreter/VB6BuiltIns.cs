@@ -189,13 +189,20 @@ public partial class VB6BuiltIns
         for (var i = 0; i < args.Count; i++) CheckOddByteArgument(name, i, args.Count, args[i]);
     }
 
+    // What takes a String of an odd number of bytes as its first argument, and the functions that hand back an argument as it is. Each was
+    // measured (#4576, #8828).
+    private static readonly System.Collections.Generic.HashSet<string> ReadHalfCharacters = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Len", "LenB", "TypeName", "VarType", "IsNull", "StrConv", "AscB", "MidB", "LeftB", "RightB", "CStr", "CVar",
+        "Left", "Right", "Mid", "UCase", "LCase", "Trim", "LTrim", "RTrim", "StrReverse", "Replace", "Split",
+    };
+    private static readonly System.Collections.Generic.HashSet<string> PassHalfCharactersOn = new(StringComparer.OrdinalIgnoreCase)
+        { "IIf", "Choose", "Switch", "Array" };
+
     private static void CheckOddByteArgument(string name, int index, int count, Vb6Value arg)
     {
         if (arg.IsOddByteString
-            && !(index == 0 && (name.Equals("Len", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("LenB", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("TypeName", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("VarType", StringComparison.OrdinalIgnoreCase)))
+            && !(index == 0 && ReadHalfCharacters.Contains(name)) && !PassHalfCharactersOn.Contains(name)
             && !(name.Equals("InStrB", StringComparison.OrdinalIgnoreCase)
                 && (index == (count >= 3 ? 1 : 0) || index == (count >= 3 ? 2 : 1))))
             throw Vb6Value.OddBytesNotImplemented(name);

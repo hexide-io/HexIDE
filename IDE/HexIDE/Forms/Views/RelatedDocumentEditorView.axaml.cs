@@ -22,6 +22,7 @@ public partial class RelatedDocumentEditorView : UserControl
 {
     private EditorLanguageFeatures? _languageFeatures;
     private EditorDocumentLinks? _documentLinks;
+    private HexIDE.Debugging.ExternalStopMark? _stopMark;
     private void RefreshLinks(object? sender, EventArgs args) => _documentLinks?.Refresh();
     internal Task? PendingLanguageRequests => _languageFeatures?.PendingRequests is { IsCompleted: false } pending
         ? pending : null;
@@ -97,10 +98,13 @@ public partial class RelatedDocumentEditorView : UserControl
     private EventHandler? _caretMoved;
     private EventHandler? _selectionChanged;
     private bool _syncingSelection;
+    private System.ComponentModel.PropertyChangedEventHandler? _tabWidthChanged;
+    private ISettingsService? _tabWidthSettings;
 
     public RelatedDocumentEditorView()
     {
         InitializeComponent();
+        PlainEditorCommands.Bind(this.FindControl<TextEditor>("TextEditor")!);
         DataContextChanged += (_, _) => ApplyHighlighting();
 
         // A theme switch re-tints the shared definition, but AvaloniaEdit has already baked the old
@@ -151,6 +155,14 @@ public partial class RelatedDocumentEditorView : UserControl
         OnMarkersChanged(vm.Markers);
 
         AttachCaretSync(editor, vm);
+        PlainEditorCommands.IndentAsTheTextDoes(editor, vm.Settings.TabWidth);
+        _tabWidthChanged = (_, e) =>
+        {
+            if (e.PropertyName == nameof(ISettingsService.TabWidth))
+                PlainEditorCommands.IndentAsTheTextDoes(editor, vm.Settings.TabWidth);
+        };
+        vm.Settings.PropertyChanged += _tabWidthChanged;
+        _tabWidthSettings = vm.Settings;
         _documentLinks = new EditorDocumentLinks(editor, vm.RequestDocumentLinksAsync, vm.FollowDocumentLinkAsync,
             () => _languageFeatures?.Hover?.Dismiss(), position => _languageFeatures?.Hover?.ConfigurePlacement(position));
         vm.LinksRefreshed += RefreshLinks;
@@ -175,6 +187,13 @@ public partial class RelatedDocumentEditorView : UserControl
         editor.TextChanged += _onTextChangedForFolding;
         _foldingEditor = editor;
         ScheduleFolding(editor, vm);
+        if (vm.ExternalDebugger is { } debugger)
+            _stopMark = new(editor, debugger, () => vm.RelatedDocument?.AbsolutePath,
+                vm.RelatedDocument?.Owner.AbsolutePath is { } projectFile ? Path.GetDirectoryName(projectFile) : null, line =>
+                {
+                    OpenFoldsOver(editor.Document.GetLineByNumber(line).Offset);
+                    editor.ScrollToLine(line);
+                });
     }
 
     /// <summary>
@@ -347,21 +366,31 @@ public partial class RelatedDocumentEditorView : UserControl
     /// </summary>
     private void MoveCaret(TextEditor editor, int caret)
     {
-        if (_foldingManager is { } folds)
-            foreach (var fold in folds.GetFoldingsContaining(caret))
-                if (fold.IsFolded && fold.StartOffset < caret && caret <= fold.EndOffset)
-                    fold.IsFolded = false;
+        OpenFoldsOver(caret);
         editor.CaretOffset = caret;
         editor.ScrollToLine(editor.TextArea.Caret.Line);
     }
 
+    private void OpenFoldsOver(int offset)
+    {
+        if (_foldingManager is not { } folds) return;
+        foreach (var fold in folds.GetFoldingsContaining(offset))
+            if (fold.IsFolded && fold.StartOffset < offset && offset <= fold.EndOffset)
+                fold.IsFolded = false;
+    }
+
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _stopMark?.Dispose();
+        _stopMark = null;
         _documentLinks?.Dispose();
         _documentLinks = null;
         if (DataContext is RelatedDocumentEditorViewModel linksOwner) linksOwner.LinksRefreshed -= RefreshLinks;
         _languageFeatures?.Dispose();
         _languageFeatures = null;
+        if (_tabWidthSettings is not null) _tabWidthSettings.PropertyChanged -= _tabWidthChanged;
+        _tabWidthSettings = null;
+        _tabWidthChanged = null;
         _foldCts?.Cancel();
         _foldCts?.Dispose();
         _foldCts = null;

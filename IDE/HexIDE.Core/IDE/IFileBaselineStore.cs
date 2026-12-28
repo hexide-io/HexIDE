@@ -37,7 +37,7 @@ public interface IFileBaselineStore
     /// </summary>
     bool Matches(string path, byte[] diskContent);
 
-    /// <summary>Drops the baseline for <paramref name="path"/> (e.g. on external delete/rename).</summary>
+    /// <summary>Drops the baseline for <paramref name="path"/> (e.g. when the IDE deletes the file or gives it another name).</summary>
     void Remove(string path);
 
     /// <summary>An immutable copy of all baselines — for the future crash-recovery sidecar phase.</summary>

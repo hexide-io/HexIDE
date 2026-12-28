@@ -21,7 +21,10 @@ public class ProjectLoadWarningTests : IDisposable
         localization.GetString(Arg.Any<string>()).Returns(ci => ci.Arg<string>() switch
         {
             "Str.ProjectLoad.MemberNotFound" => "Projektdatei fehlt: {0}",
-            "Str.ProjectLoad.Heading" => "Warnungen:",
+            "Str.ProjectLoad.NotRead" => "Nicht gelesen:",
+            "Str.ProjectLoad.MissingControls" => "Fehlt:\n{0}\nNichts verloren.",
+            "Str.ProjectLoad.StillBuilds" => "VB6 kann es.",
+            "Str.ProjectLoad.MoreControls" => "Noch {0}.",
             "Str.ProjectLoad.MoreWarnings" => "Weitere: {0}",
             "Str.ProjectLoad.UnknownControl" => "Klasse {0}, Steuerelement {1}",
             "Str.ProjectLoad.ActiveXDocuments" => "Übersprungen: {0}",
@@ -31,7 +34,9 @@ public class ProjectLoadWarningTests : IDisposable
 
     public void Dispose() => Directory.Delete(dir, recursive: true);
 
-    private async Task Open(string form, string extra = "")
+    private ProjectDefinition? opened;
+
+    private async Task<ProjectService> Open(string form, string extra = "")
     {
         var token = TestContext.Current.CancellationToken;
         await File.WriteAllTextAsync(Path.Join(dir, "Form1.frm"), form, token);
@@ -39,12 +44,18 @@ public class ProjectLoadWarningTests : IDisposable
         await File.WriteAllTextAsync(path, "Type=Exe\r\nName=\"P\"\r\nForm=Form1.frm\r\n" + extra, token);
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns(new List<ProjectDefinition>());
+        manager.When(m => m.AddProject(Arg.Any<ProjectDefinition>())).Do(call => opened = call.Arg<ProjectDefinition>());
         var service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), manager, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),
             new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
         await service.OpenProject(path);
+        return service;
     }
+
+    private MessageBoxIcon Icon => windows.ReceivedCalls()
+        .Single(c => c.GetMethodInfo().Name == nameof(IWindowManager.MessageBox))
+        .GetArguments().OfType<MessageBoxIcon>().Single();
 
     private string[] Messages => windows.ReceivedCalls()
         .Where(c => c.GetMethodInfo().Name == nameof(IWindowManager.MessageBox))
@@ -55,17 +66,80 @@ public class ProjectLoadWarningTests : IDisposable
     {
         await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\nBegin Vendor.Widget Widget1\r\nEnd\r\nEnd\r\n");
         Messages.Should().ContainSingle().Which.ReplaceLineEndings("\n")
-            .Should().Be("Warnungen:\nKlasse Vendor.Widget, Steuerelement Widget1");
+            .Should().Be("Fehlt:\nForm1: Widget1 (Vendor.Widget)\nNichts verloren.\n\nVB6 kann es.");
+        Icon.Should().Be(MessageBoxIcon.Information);
+    }
+
+    // #8706: a control HexIDE doesn't have used to stand under the same heading as a file that couldn't be read.
+    [Fact]
+    public async Task What_could_not_be_read_comes_before_the_controls_HexIDE_does_not_have()
+    {
+        await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\nBegin Vendor.Widget Widget1\r\nEnd\r\nEnd\r\n", "Form=Missing.frm\r\n");
+        Messages.Should().ContainSingle().Which.ReplaceLineEndings("\n").Should().Be(
+            "Nicht gelesen:\nProjektdatei fehlt: Missing.frm\n\nFehlt:\nForm1: Widget1 (Vendor.Widget)\nNichts verloren.\n\nVB6 kann es.");
+        Icon.Should().Be(MessageBoxIcon.Warning);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_can_still_build_it_stands_with_the_missing_controls_alone(bool vb6)
+    {
+        var text = ProjectLoadReport.Text(localization, [], [new("Form1", "Widget1", "Vendor.Widget")], vb6 ? "VB6 kann es." : null)!;
+        text.Contains("VB6 kann es.").Should().Be(vb6);
+        ProjectLoadReport.Text(localization, ["Missing.frm"], [], "VB6 kann es.").Should().NotContain("VB6");
+    }
+
+    [Fact]
+    public async Task A_control_array_HexIDE_does_not_have_takes_one_line()
+    {
+        var elements = string.Concat(Enumerable.Range(0, 3).Select(i => $"Begin Vendor.Widget Widget1\r\nIndex = {i}\r\nEnd\r\n"));
+        await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\n" + elements + "End\r\n");
+        Messages.Should().ContainSingle().Which.Should().Be("Fehlt:\nForm1: Widget1 (Vendor.Widget)\nNichts verloren.\n\nVB6 kann es.");
+    }
+
+    [Fact]
+    public async Task A_project_with_a_control_HexIDE_does_not_have_still_takes_an_edit_of_its_own_text()
+    {
+        var service = await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\nBegin Vendor.Widget Widget1\r\nEnd\r\nEnd\r\n");
+        var path = Path.Join(dir, "P.vbp");
+        var bytes = await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken);
+        windows.ClearReceivedCalls();
+
+        await service.ApplyProjectFileText(opened!, "Type=Exe\r\nName=\"P\"\r\nForm=Form1.frm\r\nTitle=\"Edited\"\r\n", bytes,
+            () => Task.FromResult(true));
+
+        (await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken)).Should().Contain("Title=\"Edited\"");
     }
 
     [Fact]
     public async Task Warning_limit_formats_the_remaining_count_in_the_current_language()
     {
+        await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\nEnd\r\n",
+            string.Concat(Enumerable.Range(1, 12).Select(i => $"Form=Missing{i}.frm\r\n")));
+        var message = Messages.Should().ContainSingle().Which;
+        message.Should().EndWith("Weitere: 2");
+        message.Should().Contain("Missing10.frm").And.NotContain("Missing11.frm");
+    }
+
+    [Fact]
+    public async Task The_list_of_controls_has_the_same_limit()
+    {
         var children = string.Concat(Enumerable.Range(1, 12).Select(i => $"Begin Vendor.Widget Widget{i}\r\nEnd\r\n"));
         await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\n" + children + "End\r\n");
         var message = Messages.Should().ContainSingle().Which;
-        message.Should().EndWith("Weitere: 2");
-        message.Should().NotContain("Steuerelement Widget11");
+        message.Should().EndWith("Form1: Widget10 (Vendor.Widget)\nNoch 2.\nNichts verloren.\n\nVB6 kann es.").And.NotContain("Widget11");
+    }
+
+    [Fact]
+    public async Task Both_lists_are_shorter_when_there_are_two()
+    {
+        var children = string.Concat(Enumerable.Range(1, 7).Select(i => $"Begin Vendor.Widget Widget{i}\r\nEnd\r\n"));
+        await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\n" + children + "End\r\n",
+            string.Concat(Enumerable.Range(1, 8).Select(i => $"Form=Missing{i}.frm\r\n")));
+        var message = Messages.Should().ContainSingle().Which;
+        message.Should().Contain("Missing5.frm\n\nWeitere: 3\n\n").And.NotContain("Missing6.frm");
+        message.Should().Contain("Widget5 (Vendor.Widget)\nNoch 2.").And.NotContain("Widget6");
     }
 
     [Fact]
@@ -117,7 +191,7 @@ public class ProjectLoadWarningTests : IDisposable
     {
         await Open("VERSION 5.00\r\nBegin VB.Form Form1\r\nEnd\r\n", "Form=Missing.frm\r\n");
         Messages.Should().ContainSingle().Which.ReplaceLineEndings("\n")
-            .Should().Be("Warnungen:\nProjektdatei fehlt: Missing.frm");
+            .Should().Be("Nicht gelesen:\nProjektdatei fehlt: Missing.frm");
     }
 
     [Theory]
@@ -172,7 +246,8 @@ public class ProjectLoadWarningTests : IDisposable
         new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"), source, sink,
             new Dictionary<int, byte[]>());
         sink.Key.Should().Be("Str.ProjectLoad." + suffix);
-        if (first != null) sink.Arguments.Should().Equal(first, second!);
+        if (suffix == "UnknownControl") sink.Arguments.Should().Equal(first!, second!, "Form1");
+        else if (first != null) sink.Arguments.Should().Equal(first, second!);
         else if (suffix == "ParseFailed") sink.Arguments.Should().ContainSingle();
         else sink.Arguments.Should().BeEmpty();
     }
@@ -202,7 +277,7 @@ public class ProjectLoadWarningTests : IDisposable
         else
         {
             sink.Key.Should().Be("Str.ProjectLoad.UnknownControl");
-            sink.Arguments.Should().Equal(warnedType, warned);
+            sink.Arguments.Should().Equal(warnedType, warned, "Form1");
         }
     }
 

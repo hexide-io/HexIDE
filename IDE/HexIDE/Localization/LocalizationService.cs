@@ -208,13 +208,14 @@ public sealed class LocalizationService : ILocalizationService
 
     public string this[string key] => GetString(key);
 
-    public string GetStringFrom(string packId, string key)
+    public string GetStringFrom(string packId, string key) => StringsFrom(packId)(key);
+
+    public Func<string, string> StringsFrom(string packId)
     {
         // TryResolveMap returns the English map on failure, so map is always usable.
         TryResolveMap(packId, out var map, out _);
-        if (map.TryGetValue(key, out var value)) return value;
-        if (English.TryGetValue(key, out var english)) return english;
-        return key;
+        var english = English;
+        return key => map.TryGetValue(key, out var value) || english.TryGetValue(key, out value) ? value : key;
     }
 
     public string? GetPropertyDescription(string propertyName)

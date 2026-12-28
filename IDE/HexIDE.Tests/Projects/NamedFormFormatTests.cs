@@ -30,9 +30,12 @@ public sealed class NamedFormFormatTests : IDisposable
         return new(path, kind);
     }
 
-    private Task<(ProjectDefinition Project, IReadOnlyList<string> Problems)> Build(AddinProjectContent content) =>
-        types.BuildAsync(Path.Join(directory, "Project.probe"), content, types.Find("Project.probe")!,
+    private async Task<(ProjectDefinition Project, IReadOnlyList<string> Problems)> Build(AddinProjectContent content)
+    {
+        var (project, problems, _) = await types.BuildAsync(Path.Join(directory, "Project.probe"), content, types.Find("Project.probe")!,
             new Vb6TextEncoding(1252, false), null, new LocalizationService());
+        return (project, problems);
+    }
 
     [AvaloniaTheory]
     [InlineData(AddinMemberKind.Form, "Form", "frm")]
@@ -58,6 +61,24 @@ public sealed class NamedFormFormatTests : IDisposable
         type.Offers.WritesForms.Should().BeFalse();
         var render = () => project.FormFormat.RenderDesignerHeader(form, "Test." + extension);
         render.Should().Throw<RenderRefusal>();
+    }
+
+    // #8706: a control HexIDE doesn't have isn't something that couldn't be read.
+    [AvaloniaTheory]
+    [InlineData(AddinMemberKind.Form, "Form", "frm")]
+    [InlineData(AddinMemberKind.UserControl, "UserControl", "ctl")]
+    public async Task A_control_HexIDE_does_not_have_is_reported_apart_from_the_problems(AddinMemberKind kind, string root, string extension)
+    {
+        using var registration = types.Register(Type("vb6"), Origin);
+        using var vb6 = Vb6Types.Register(types, new Vb6ProjectFileFormat());
+        var text = $"VERSION 5.00\r\nBegin VB.{root} Test\r\n   Begin Vendor.Widget Widget1 \r\n   End\r\nEnd\r\nAttribute VB_Name = \"Test\"\r\n";
+
+        var (_, problems, missing) = await types.BuildAsync(Path.Join(directory, "Project.probe"),
+            new("Test") { Members = [Member("Test." + extension, kind, text)] }, types.Find("Project.probe")!,
+            new Vb6TextEncoding(1252, false), null, new LocalizationService());
+
+        problems.Should().BeEmpty();
+        missing.Should().Equal(new MissingControl("Test", "Widget1", "Vendor.Widget"));
     }
 
     [AvaloniaFact]

@@ -35,11 +35,12 @@ public partial class ProjectService
     /// <param name="destinations">What the save is about to write.</param>
     /// <param name="interactive">False for an automation caller, which is never asked.</param>
     /// <param name="kept">The hash of each file's bytes that this save's Keep answers were about, by path.</param>
+    /// <returns>Whether anything was asked.</returns>
     /// <exception cref="OperationCanceledException">Cancel, or Reload, which writes nothing either.</exception>
     /// <exception cref="OutsideSaveRefusal">An automation caller's save would write over one.</exception>
-    private async Task ResolveChangedMembers(List<Destination> destinations, bool interactive, Dictionary<string, string> kept)
+    private async Task<bool> ResolveChangedMembers(List<Destination> destinations, bool interactive, Dictionary<string, string?> kept)
     {
-        while (true)
+        for (var asked = false; ; asked = true)
         {
             var changed = destinations.Where(destination => HoldsAnotherVersion(destination, destinations, kept)).ToList();
             if (!interactive && changed.Count > 0)
@@ -52,19 +53,19 @@ public partial class ProjectService
                 changed.Remove(clean);
             }
             if (changed.Count == 0)
-                return;
+                return asked;
 
             var renders = changed.ToDictionary(member => member.Document, Rendered, ReferenceEqualityComparer.Instance);
             // Asked again, so an earlier Reload that still waits for the program to stop no longer counts.
             foreach (var member in changed)
                 toReload.Remove(member.Document);
-            var conflict = new FileConflictViewModel { CanCancel = true };
+            var conflict = new FileConflictViewModel();
             foreach (var member in changed)
                 conflict.Add(Path.GetFileName(member.Path));
             // What's there now is what is asked about, so the watcher doesn't ask about it as well. With any answer but
             // Keep, the next save has to ask again.
             var files = changed.SelectMany(member => ChangedFilesOf(member, kept))
-                .Select(path => (Path: path, Known: baselineStore.TryGet(path)!, Now: RegularFile.ReadAllBytes(path))).ToList();
+                .Select(path => (Path: path, Known: baselineStore.TryGet(path), Now: RegularFile.ReadAllBytes(path))).ToList();
             foreach (var file in files)
                 baselineStore.Record(file.Path, file.Now);
             var keep = false;
@@ -76,7 +77,8 @@ public partial class ProjectService
             {
                 if (!keep)
                     foreach (var file in files)
-                        baselineStore.Record(file.Path, file.Known);
+                        if (file.Known is { } before) baselineStore.Record(file.Path, before);
+                        else baselineStore.Remove(file.Path);
             }
             if (keep)
             {
@@ -94,9 +96,9 @@ public partial class ProjectService
         }
     }
 
-    // Asked only where HexIDE knows what it last read or wrote, and never where the file already holds what would be written.
+    // Never asked where the file already holds what would be written.
     // One that leads outside this computer's own drives is refused just after, and isn't read (#5983, #5998).
-    private bool HoldsAnotherVersion(Destination destination, List<Destination> destinations, Dictionary<string, string> kept)
+    private bool HoldsAnotherVersion(Destination destination, List<Destination> destinations, Dictionary<string, string?> kept)
     {
         if (destination.Document is not (FormDefinition or ModuleDefinition) || destination.Chosen
             || !IsItsOwnFile(MemberPath(destination.Document), destination.Path) || NotLocal(destination, destinations)
@@ -113,9 +115,10 @@ public partial class ProjectService
 
     /// <summary>
     /// A member's file and its companion, those that hold other bytes than HexIDE last read or wrote, or than this save's Keep
-    /// was about. One it can't read, it doesn't count.
+    /// was about. One HexIDE knows nothing about counts where the save would replace what it holds (#8595). One it can't read,
+    /// it doesn't count.
     /// </summary>
-    private IEnumerable<string> ChangedFilesOf(Destination member, Dictionary<string, string> kept)
+    private IEnumerable<string> ChangedFilesOf(Destination member, Dictionary<string, string?> kept)
     {
         var designer = member.Document is FormDefinition || member.Document is ModuleDefinition module && DesignerPartOf(module) is not null;
         var companion = designer ? CompanionPathOf(MemberProject(member.Document), member.Path) : null;
@@ -123,14 +126,27 @@ public partial class ProjectService
         {
             try
             {
-                return baselineStore.TryGet(path) is { } known && File.Exists(path)
-                    && (kept.TryGetValue(path, out var asked) ? asked : known.Hash) != FileHasher.Hash(RegularFile.ReadAllBytes(path));
+                if (!File.Exists(path))
+                    return false;
+                var now = RegularFile.ReadAllBytes(path);
+                return (kept.TryGetValue(path, out var asked) ? asked : baselineStore.TryGet(path)?.Hash) is { } known
+                    ? known != FileHasher.Hash(now) : Replaces(path, now);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return false;
             }
         });
+
+        bool Replaces(string path, byte[] now)
+        {
+            var (text, content) = Rendered(member);
+            if (path == member.Path)
+                return !now.AsSpan().SequenceEqual(Vb6TextFile.EncodeDocument(MemberName(member.Document), text, EncodingOf(member.Document)));
+            // A save deletes a companion that the form named and no longer needs, and leaves alone one it never named.
+            return content is { Length: > 0 } ? !now.AsSpan().SequenceEqual(content)
+                : (member.Document as FormDefinition ?? DesignerPartOf((ModuleDefinition)member.Document))!.CitedCompanionBlobCount != 0;
+        }
     }
 
     private RenderedFile Rendered(Destination member) => member.Document is FormDefinition form
@@ -189,6 +205,7 @@ public partial class ProjectService
                 if (problems.Errors.Count > 0)
                     await windowManager.MessageBox(path + "\n\n" + string.Join("\n", problems.Errors.Take(10)), icon: MessageBoxIcon.Warning);
             }
+        await SettleNames([.. chosen.Select(pair => pair.Key).OfType<ModuleDefinition>()]);
     }
 
     private void ReloadNowStopped(object? sender, PropertyChangedEventArgs e)
@@ -203,13 +220,14 @@ public partial class ProjectService
     private async Task<bool> ReloadMember(object member, DeserializeErrorSink problems)
     {
         var taken = false;
-        var form = member as FormDefinition;
-        var module = member as ModuleDefinition;
-        // Unannounced replacements refresh the views without using a status bar.
-        await new FileReloader(this, eventBus, null!, localization, headerRefresher).ReplaceAsync(
-            WatchedFileTarget.For(MemberPath(member)!, form, module, documents?.OpenDocuments ?? []),
-            async () => taken = form is not null ? await ReloadFormFromDisk(form, problems) : await ReloadModuleFromDisk(module!, problems),
-            announce: false);
+        await RefreshViews(member, async () => taken = member is FormDefinition form
+            ? await ReloadFormFromDisk(form, problems) : await ReloadModuleFromDisk((ModuleDefinition)member, problems));
         return taken;
     }
+
+    // Unannounced replacements refresh the views without using a status bar.
+    private Task RefreshViews(object member, Func<Task<bool>> replace) =>
+        new FileReloader(this, eventBus, null!, localization, headerRefresher).ReplaceAsync(
+            WatchedFileTarget.For(MemberPath(member)!, member as FormDefinition, member as ModuleDefinition, documents?.OpenDocuments ?? []),
+            replace, announce: false);
 }

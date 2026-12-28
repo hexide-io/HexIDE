@@ -3,7 +3,11 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Vrstica {0}: s kontrolnikom {1} je presežena največja raven gnezdenja kontrolnikov.",
+    "Str.ProjectLoad.RepeatedControlName": "Vrstica {0}: več kontrolnikov se imenuje {1} in nobeden nima lastnosti Index. Tako kot v VB6 v zagnanem programu ni nobenega od njih. Če jih želite uporabiti, jih preimenujte.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Vrstica {0}: več kontrolnikov se imenuje {1} in nobeden nima lastnosti Index.",
     "Str.ProjectLoad.PropertyNotSet": "Vrstica {0}: lastnosti {1} v {2} ni bilo mogoče nastaviti.",
+    "Str.ProjectLoad.LineNotRead": "Te vrstice v datoteki projekta ni bilo mogoče prebrati: {0}",
+    "Str.ProjectLoad.StillBuilds": "VB6 lahko projekt še vedno prevede.",
     "Str.ProjectType.StandardEXE": "Standardni EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
     "Str.ProjectType.ActiveXDLL": "ActiveX DLL",

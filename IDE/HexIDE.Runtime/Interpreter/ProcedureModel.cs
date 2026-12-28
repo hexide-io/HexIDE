@@ -197,6 +197,12 @@ public sealed record ParamInfo(
     bool DeclaredObject = false)
 {
     internal VB6Parser.FieldLengthContext? FixedStringLength { get; init; }
+
+    /// <summary>Whether a String of an odd number of bytes can be passed to it (measured, #8828).</summary>
+    internal bool TakesHalfCharacters => ParamArray || !DeclaredObject
+        && (IsArray ? IsByteArray : ReadsAsVariant || DeclaredType == Vb6Value.ValueType.String);
+
+    internal bool IsByteArray => IsArray && DeclaredType == new Vb6Value.ValueType(Vb6Value.ValueType.Byte, true);
 }
 
 /// <summary>
@@ -211,4 +217,40 @@ public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarge
     Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
 {
     internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
+}
+
+// A blank slot is missing syntax; a supplied Optional Variant can hold Missing as a value (#1512).
+internal class CallArgumentValues(int capacity) : List<Vb6Value>(capacity)
+{
+    internal HashSet<int> Omitted { get; } = new();
+
+    // The arguments these values came from, each with the variable it names, for a default member that takes one ByRef (#8357).
+    private IReadOnlyList<CallArg>? named;
+
+    internal void AddArgument(Vb6Value value, bool omitted)
+    {
+        if (omitted)
+            Omitted.Add(Count);
+        Add(value);
+    }
+
+    internal static CallArgumentValues FromCallArgs(IReadOnlyList<CallArg> args, int start = 0)
+    {
+        var values = new CallArgumentValues(args.Count - start);
+        for (var i = start; i < args.Count; i++)
+            values.AddArgument(args[i].Value, args[i].Omitted);
+        values.named = start == 0 ? args : [.. args.Skip(start)];
+        return values;
+    }
+
+    internal static List<CallArg> ToIndexArgs(IReadOnlyList<Vb6Value> values)
+    {
+        if (values is CallArgumentValues { named: { } arguments } && arguments.Count == values.Count)
+            return [.. arguments];
+        var args = new List<CallArg>(values.Count);
+        for (var i = 0; i < values.Count; i++)
+            args.Add(new CallArg(values[i], null,
+                Omitted: values is CallArgumentValues indexed && indexed.Omitted.Contains(i)));
+        return args;
+    }
 }

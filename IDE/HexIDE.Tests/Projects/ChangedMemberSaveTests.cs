@@ -56,10 +56,13 @@ public sealed class ChangedMemberSaveTests : IDisposable
         windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(async call =>
         {
             var question = call.Arg<FileConflictViewModel>();
-            if (!question.CanCancel)   // the watcher's own, which nobody answers here
+            if (question.Files.All(file => Path.GetExtension(file.Name) == ""))   // the watcher's own names members, a save's files
             {
                 watcherAsked.Add([.. question.Files.Select(file => file.Name)]);
-                await new TaskCompletionSource().Task;
+                var chosenThere = false;
+                question.CloseRequested += result => chosenThere = result;
+                await watcherAnswer(question);
+                return chosenThere;
             }
             questions.Add([.. question.Files.Select(file => file.Name)]);
             var chosen = false;
@@ -86,6 +89,9 @@ public sealed class ChangedMemberSaveTests : IDisposable
         ["reload"] = question => question.ReloadAll(),
         ["cancel"] = question => question.Cancel(),
     };
+
+    // The watcher's own question stays open unless a test answers it.
+    private Func<FileConflictViewModel, Task> watcherAnswer = _ => new TaskCompletionSource().Task;
 
     private void Answer(string with) => answer = question =>
     {
@@ -184,6 +190,31 @@ public sealed class ChangedMemberSaveTests : IDisposable
             questions.Should().ContainSingle();
             File.ReadAllBytes(FileOf(file)).Should().Equal(theirs);
         }
+    }
+
+    // Another open project carries the module's file, and its tab was saved. HexIDE wrote that itself, and this project has still
+    // not seen it (#8413).
+    [AvaloniaFact]
+    public async Task What_a_carried_tab_wrote_into_the_same_file_is_asked_about_too()
+    {
+        var module = Member(await Open(), "Module1");
+        var other = new ProjectDefinition(VBProjectType.EXE, "Other") { AbsolutePath = FileOf("Other.vbp") };
+        loaded.Add(other);
+        using var carried = new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(), windows,
+                Substitute.For<ILocalizationService>(), Substitute.For<ISettingsService>(), editors: null)
+            .Initialize(new RelatedDocumentDefinition(other, "Module1.bas", FileOf("Module1.bas")))
+            .WritingAnywhere();
+        var mine = Edit(module);
+        carried.Document.Insert(carried.Document.TextLength, Theirs);
+        await carried.SaveAsync();
+        Answer("cancel");
+
+        var save = () => Save(module);
+
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().ContainSingle().Which.Should().Equal("Module1.bas");
+        Text("Module1.bas").Should().Contain(Theirs).And.NotContain(Ours);
+        CodeOf(module).Should().Be(mine);
     }
 
     [AvaloniaTheory]
@@ -414,6 +445,42 @@ public sealed class ChangedMemberSaveTests : IDisposable
         File.ReadAllText(FileOf("Control1.ctl")).Should().Contain("VB.Label");
     }
 
+    // The project file was checked once, before the questions about its modules.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", "keep")]
+    [InlineData("Module1.bas", "cancel")]
+    [InlineData("P.vbp", "keep")]
+    [InlineData("P.vbp", "cancel")]
+    public async Task A_project_file_that_changes_while_a_question_is_open_is_asked_about_next(string first, string with)
+    {
+        const string later = "Title=\"Später\"\r\n";
+        var project = await Open();
+        project.Name = "Q";
+        Edit(Member(project, "Module1"));
+        File.AppendAllText(FileOf(first), first.EndsWith(".vbp", StringComparison.Ordinal) ? "Description=\"x\"\r\n" : Theirs, Ansi);
+        answer = question =>
+        {
+            if (questions.Count == 1)
+            {
+                File.AppendAllText(FileOf("P.vbp"), later, Ansi);
+                question.KeepAll();
+            }
+            else Answers[with](question);
+            return Task.CompletedTask;
+        };
+
+        var save = () => service.SaveProject(project, saveAs: false);
+        if (with == "keep") await save();
+        else await save.Should().ThrowAsync<OperationCanceledException>();
+
+        questions.Should().HaveCount(2);
+        questions[0].Should().Equal(first);
+        questions[1].Should().Equal("P.vbp");
+        if (with == "keep") Text("P.vbp").Should().Contain("Name=\"Q\"").And.NotContain(later);
+        else Text("P.vbp").Should().Contain(later).And.NotContain("Name=\"Q\"");
+        Text("Module1.bas").Contains(Ours, StringComparison.Ordinal).Should().Be(with == "keep", "a save writes all of it or nothing");
+    }
+
     // ── With the watcher ────────────────────────────────────
 
     private FileWatcherService Watch(IProjectService projects)
@@ -514,17 +581,196 @@ public sealed class ChangedMemberSaveTests : IDisposable
         CodeOf(module).Should().Contain(Theirs);
     }
 
-    [AvaloniaFact]
-    public async Task A_file_renamed_for_good_is_forgotten()
+    // The person answers Keep about the first version, and the file has a second one by then.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", "Module1.bas", 0)]
+    [InlineData("Module1.bas", "Module1.bas", 200)]
+    [InlineData("Form1.frm", "Form1.frm", 0)]
+    [InlineData("Form1.frm", "Form1.frx", 0)]
+    public async Task Keep_in_the_watchers_question_is_about_the_version_it_asked_about(string file, string second, int before)
     {
-        await Open();
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
         using var watcher = Watch(service);
-        known.TryGet(FileOf("Module1.bas")).Should().NotBeNull();
+        var edited = Edit(member);
+        watcherAnswer = async question =>
+        {
+            if (watcherAsked.Count == 1)
+            {
+                ChangeOutside(second);
+                await Task.Delay(before, TestContext.Current.CancellationToken);
+            }
+            question.KeepAll();
+        };
+
+        ChangeOutside(file);
+        await Wait(() => watcherAsked.Count == 2);
+        await Pause(1000);
+
+        watcherAsked.Should().HaveCount(2, "the second version is a question of its own, and asked about once");
+        questions.Should().BeEmpty();
+        CodeOf(member).Should().Be(edited);
+        (await Save(member)).Should().BeTrue();
+        questions.Should().BeEmpty("both versions were asked about");
+        Text(file).Should().Contain(Ours).And.NotContain(Theirs);
+    }
+
+    // Before the watcher has noticed the second version.
+    [AvaloniaFact]
+    public async Task A_save_right_after_that_answer_asks_about_the_later_version()
+    {
+        var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+        Edit(module);
+        var kept = false;
+        watcherAnswer = question =>
+        {
+            ChangeOutside("Module1.bas");
+            question.KeepAll();
+            kept = true;
+            return Task.CompletedTask;
+        };
+        ChangeOutside("Module1.bas");
+        await Wait(() => kept);
+        runner.IsRunning.Returns(true);   // the watcher waits meanwhile
+        Answer("cancel");
+
+        var save = () => Save(module);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        questions.Should().ContainSingle();
+        Text("Module1.bas").Should().Contain(Theirs + Theirs).And.NotContain(Ours);
+    }
+
+    // A second write of the same bytes, or a second notice of the first one, while the question is open.
+    [AvaloniaFact]
+    public async Task The_watcher_asks_about_one_version_once()
+    {
+        var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+        Edit(module);
+        watcherAnswer = async question =>
+        {
+            File.WriteAllBytes(FileOf("Module1.bas"), File.ReadAllBytes(FileOf("Module1.bas")));
+            await Pause(1500);
+            question.KeepAll();
+        };
+
+        ChangeOutside("Module1.bas");
+        await Wait(() => watcherAsked.Count > 0);
+        await Pause(2500);
+
+        watcherAsked.Should().ContainSingle();
+    }
+
+    [AvaloniaFact]
+    public async Task Another_file_in_the_place_of_a_renamed_one_is_asked_about()
+    {
+        var member = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+        Edit(member);
+        Answer("keep");
 
         File.Move(FileOf("Module1.bas"), FileOf("Anderswo.bas"));
-        await Wait(() => known.TryGet(FileOf("Module1.bas")) is null);
+        watcher.ProcessBatch([FileOf("Module1.bas"), FileOf("Anderswo.bas")]);
+        File.WriteAllText(FileOf("Module1.bas"), Theirs, Ansi);
+        await Save(member);
 
-        known.TryGet(FileOf("Module1.bas")).Should().BeNull();
+        questions.Should().ContainSingle().Which.Should().Equal("Module1.bas");
+        Text("Module1.bas").Should().Contain(Ours);
+        Text("Anderswo.bas").Should().NotContain(Ours);
+    }
+
+    private async Task WriteAndLetTheWatcherSee(FileWatcherService watcher, string file, byte[] bytes)
+    {
+        File.WriteAllBytes(FileOf(file), bytes);
+        await Wait(() => watcher.HasPendingChanges);
+        await Wait(() => !watcher.HasPendingChanges);
+        await Pause(100);
+    }
+
+    // Escape, Cancel and the X all give false. It counted as Keep, and the next save then wrote over the change (#8635).
+    [AvaloniaTheory]
+    [InlineData("Module1.bas")]
+    [InlineData("Form1.frm")]
+    [InlineData("Form1.frx")]
+    public async Task The_watchers_question_closed_without_a_choice_decides_nothing(string file)
+    {
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
+        using var watcher = Watch(service);
+        var edited = Edit(member);
+        var before = File.ReadAllBytes(FileOf(file));
+        watcherAnswer = question =>
+        {
+            question.Cancel();
+            return Task.CompletedTask;
+        };
+        ChangeOutside(file);
+        var theirs = File.ReadAllBytes(FileOf(file));
+        await Wait(() => watcherAsked.Count > 0);
+        watcherAsked.Should().ContainSingle();
+        CodeOf(member).Should().Be(edited);
+
+        await WriteAndLetTheWatcherSee(watcher, file, theirs);
+        watcherAsked.Should().ContainSingle("it's still the change that was asked about");
+
+        Answer("cancel");
+        var save = () => Save(member);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().ContainSingle();
+        File.ReadAllBytes(FileOf(file)).Should().Equal(theirs);
+
+        await WriteAndLetTheWatcherSee(watcher, file, before);
+        watcherAsked.Should().ContainSingle("the file is back as HexIDE knows it");
+        await WriteAndLetTheWatcherSee(watcher, file, theirs);
+        watcherAsked.Should().HaveCount(2, "the file changed again since then");
+        await WriteAndLetTheWatcherSee(watcher, file, [.. theirs, .. theirs]);
+        watcherAsked.Should().HaveCount(3);
+        CodeOf(member).Should().Be(edited);
+    }
+
+    [AvaloniaFact]
+    public async Task A_change_made_while_the_watchers_question_is_up_is_asked_about_after_a_cancel()
+    {
+        var module = Member(await Open(), "Module1");
+        using var watcher = Watch(service);
+        var edited = Edit(module);
+        watcherAnswer = question =>
+        {
+            if (watcherAsked.Count == 1)
+                ChangeOutside("Module1.bas");
+            question.Cancel();
+            return Task.CompletedTask;
+        };
+
+        ChangeOutside("Module1.bas");
+        await Wait(() => watcherAsked.Count == 2);
+        await Pause(1000);
+
+        watcherAsked.Should().HaveCount(2, "the second version is a question of its own, and asked about once");
+        CodeOf(module).Should().Be(edited);
+    }
+
+    // The version that was left undecided is still the one on disk, and with the edit gone there's nothing left to decide.
+    [AvaloniaFact]
+    public async Task One_left_undecided_is_reloaded_once_the_edit_is_undone_and_its_file_is_written_again()
+    {
+        var module = (ModuleDefinition)Member(await Open(), "Module1");
+        var before = module.Code;
+        using var watcher = Watch(service);
+        Edit(module);
+        watcherAnswer = question =>
+        {
+            question.Cancel();
+            return Task.CompletedTask;
+        };
+        ChangeOutside("Module1.bas");
+        await Wait(() => watcherAsked.Count > 0);
+
+        module.UpdateCode(before);
+        await WriteAndLetTheWatcherSee(watcher, "Module1.bas", File.ReadAllBytes(FileOf("Module1.bas")));
+
+        module.Code.Should().Contain(Theirs);
+        watcherAsked.Should().ContainSingle();
     }
 
     // The watcher compares with the same record, so the file goes on counting as changed.
@@ -802,6 +1048,12 @@ public sealed class ChangedMemberSaveTests : IDisposable
         var module = Member(await Open(), "Module1");
         using var watcher = Watch(service);
         var edited = Edit(module);
+        // On a slow machine the watcher first looks once the file can be read again, and then it may ask as well.
+        watcherAnswer = question =>
+        {
+            question.Cancel();
+            return Task.CompletedTask;
+        };
         Run(true);
         ChangeOutside("Module1.bas");
         Answer("reload");
@@ -816,7 +1068,6 @@ public sealed class ChangedMemberSaveTests : IDisposable
         await Pause(700);
 
         CodeOf(module).Should().Be(edited);
-        watcherAsked.Should().BeEmpty();
         Answer("cancel");
         await save.Should().ThrowAsync<OperationCanceledException>();
         questions.Should().HaveCount(2);
@@ -920,7 +1171,7 @@ public sealed class ChangedMemberSaveTests : IDisposable
     [InlineData("the same text")]
     [InlineData("a new date")]
     [InlineData("deleted")]
-    [InlineData("nothing known")]
+    [InlineData("the same text, and nothing known")]
     public async Task Nothing_to_lose_is_no_question(string what)
     {
         var project = await Open();
@@ -929,17 +1180,15 @@ public sealed class ChangedMemberSaveTests : IDisposable
         switch (what)
         {
             case "the same text":
+            case "the same text, and nothing known":
                 File.AppendAllText(FileOf("Module1.bas"), Ours, Ansi);
+                if (what.EndsWith("known", StringComparison.Ordinal)) known.Remove(FileOf("Module1.bas"));
                 break;
             case "a new date":
                 File.SetLastWriteTimeUtc(FileOf("Module1.bas"), DateTime.UtcNow.AddHours(1));
                 break;
-            case "deleted":
-                File.Delete(FileOf("Module1.bas"));
-                break;
             default:
-                ChangeOutside("Module1.bas");
-                known.Remove(FileOf("Module1.bas"));
+                File.Delete(FileOf("Module1.bas"));
                 break;
         }
 
@@ -947,6 +1196,77 @@ public sealed class ChangedMemberSaveTests : IDisposable
 
         questions.Should().BeEmpty();
         Text("Module1.bas").Should().Contain(Ours);
+    }
+
+    // Something is there, and HexIDE can't say what it was: it isn't written over without a question (#8595).
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", "Module1", "keep")]
+    [InlineData("Module1.bas", "Module1", "cancel")]
+    [InlineData("Form1.frm", "Form1", "keep")]
+    [InlineData("Form1.frm", "Form1", "cancel")]
+    [InlineData("Form1.frx", "Form1", "keep")]
+    [InlineData("Form1.frx", "Form1", "cancel")]
+    public async Task A_file_it_knows_nothing_about_is_asked_about(string file, string name, string with)
+    {
+        var project = await Open();
+        var member = Member(project, name);
+        Edit(member);
+        var ours = File.ReadAllBytes(FileOf(file));
+        File.WriteAllBytes(FileOf(file), [.. ours, .. "' x\r\n"u8]);
+        var theirs = File.ReadAllBytes(FileOf(file));
+        known.Remove(FileOf(file));
+        Answer(with);
+
+        var save = () => Save(member);
+        if (with == "keep") await save();
+        else
+        {
+            await save.Should().ThrowAsync<OperationCanceledException>();
+            File.ReadAllBytes(FileOf(file)).Should().Equal(theirs);
+            await save.Should().ThrowAsync<OperationCanceledException>("the next save asks again");
+            Answer("keep");
+            await save();
+        }
+
+        questions.Should().HaveCount(with == "keep" ? 1 : 3).And.OnlyContain(asked => asked.SequenceEqual(new[] { name + Path.GetExtension(file).Replace("frx", "frm") }));
+        Text(name + (name == "Form1" ? ".frm" : ".bas")).Should().Contain(Ours);
+        File.ReadAllBytes(FileOf(file)).Should().NotEqual(theirs);
+        if (file.EndsWith(".frx", StringComparison.Ordinal)) File.ReadAllBytes(FileOf(file)).Should().Equal(ours);
+    }
+
+    [AvaloniaFact]
+    public async Task An_automation_callers_save_over_one_it_knows_nothing_about_is_refused()
+    {
+        var project = await Open();
+        var member = Member(project, "Module1");
+        Edit(member);
+        ChangeOutside("Module1.bas");
+        known.Remove(FileOf("Module1.bas"));
+
+        var save = () => Save(member, interactive: false);
+
+        await save.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Module1.bas changed on disk*");
+        Text("Module1.bas").Should().Contain(Theirs).And.NotContain(Ours);
+    }
+
+    // A save leaves such a file alone, so there's nothing to ask about it, whatever is typed in the form.
+    [AvaloniaFact]
+    public async Task A_companion_that_the_form_doesnt_name_is_no_question()
+    {
+        File.WriteAllText(FileOf("Form2.frm"), "VERSION 5.00\r\nBegin VB.Form Form2 \r\n   Caption         =   \"x\"\r\nEnd\r\n"
+            + "Attribute VB_Name = \"Form2\"\r\n", Ansi);
+        File.WriteAllBytes(FileOf("Form2.frx"), [1, 2, 3]);
+        File.WriteAllText(FileOf("Q.vbp"), "Type=Exe\r\nForm=Form2.frm\r\nName=\"Q\"\r\n");
+        await service.OpenProject(FileOf("Q.vbp"));
+        var form = loaded.Single().Forms.Single();
+        Edit(form);
+        known.Remove(FileOf("Form2.frx"));
+
+        await Save(form);
+
+        questions.Should().BeEmpty();
+        Text("Form2.frm").Should().Contain(Ours);
+        File.ReadAllBytes(FileOf("Form2.frx")).Should().Equal(1, 2, 3);
     }
 
     [AvaloniaFact]

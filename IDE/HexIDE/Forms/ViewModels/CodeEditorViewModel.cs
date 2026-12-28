@@ -1122,6 +1122,8 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.Text = bufferPrefix + formElement.Code;
         ClearUndoHistoryAfterLoad();
         PlaceCaretBelowHeader();
+        // It can have unsaved work already: put back after a crash, or never saved (#8610).
+        RefreshModelModified();
 
         InitializeObjectNames();
 
@@ -1164,6 +1166,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.Text = bufferPrefix + moduleElement.Code;
         ClearUndoHistoryAfterLoad();
         PlaceCaretBelowHeader();
+        RefreshModelModified();
 
         // A module with a designer half lists its controls like a form's editor does; one without falls
         // back to "(General)" alone, which is what this used to hardcode.

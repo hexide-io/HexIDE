@@ -228,6 +228,15 @@ Environ's rows compare values rather than print them, since an environment varia
   - After `Err.Raise 11`, `Error` and `Error()` are "Division by zero".
   - After `Err.Raise 1000, , "custom text"`, `Error` is "custom text".
   - After `Err.Clear` and `Err.Number = 6`, `Error` is "Overflow".
+- **Error with the number that Err holds is the same** (2026-12-25, #8836, 18 programs, native and p-code). The rows above all asked while Err
+  held another number, so they missed it. After `Err.Raise 1234, , "Mine"`:
+  - `Error$(1234)`, `Error(1234)`, `Error$(Err)` and `Error$` are "Mine", in another procedure too, and `Error$(53)` is "File not found".
+  - After `Err.Raise 53, , "Mine"`, `Error$(53.2)` and `Error$("53")` are "Mine" too, and after `Err.Clear` the standard text again.
+  - With `Err.Description = ""` after a Raise it's empty. With `Err.Number = 53` alone it's "File not found", while `Err.Description` is empty.
+  - With `Err.Description = "Only"` and no number, `Error$(0)` and `Error$` are empty.
+  - **An error an object raises is no different** (one more program, 26 errors, `/make`, native and p-code). While Err held them, `Error$(294)`
+    after `Clipboard.SetText "x", vbCFLink` was "Invalid DDE Link format", and `Error$(53)` after `LoadPicture` of a missing file was "File not found:"
+    with its path. After `Err.Clear` they were the number's own text: "Application-defined or object-defined error" and "File not found".
 
 ### The text of every error number
 

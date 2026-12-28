@@ -123,13 +123,19 @@ order and each at most once, and run the project on Avalonia's headless platform
 - **THEN** `Command$` returns the project's `Command32`
 
 ### Requirement: Standalone headless console output and exit status
-Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner
-SHALL write one line to stderr for a failure and no stderr for success. Where an error stopped the program, it SHALL
-write a second line saying where, and what isn't known SHALL be said rather than guessed (#6609).
+Stdout SHALL stay empty, including when the program uses `Debug.Print`. The runner SHALL write one
+line to stderr for a failure and no stderr for success without load warnings. Where an error stopped the
+program, the following line SHALL say where, and what isn't known SHALL be said rather than guessed (#6609).
 
 #### Scenario: The program finishes
 - **WHEN** `Sub Main` returns or the program executes `End`
 - **THEN** the runner exits 0
+
+#### Scenario: A saved form has a repeated unindexed control name
+
+- **WHEN** the form reader reports a repeated unindexed name during a headless run
+- **THEN** the runner writes the English diagnostic to stderr with the prefix `load warning:`
+- **AND** the warning does not stop the program or determine its exit status ([#8003](https://github.com/hexide-io/HexIDE/issues/8003))
 
 #### Scenario: The run fails
 - **WHEN** the project fails to load, a compile error is raised, a run-time error goes unhandled, or HexIDE faults
@@ -139,7 +145,7 @@ write a second line saying where, and what isn't known SHALL be said rather than
 
 #### Scenario: The place an error stopped the program
 - **WHEN** the runner exits 1, 2 or 5
-- **THEN** the second line is `at: module <module>, procedure <procedure>, line <n>`, with the line counted from the top of the
+- **THEN** the line after the failure diagnostic is `at: module <module>, procedure <procedure>, line <n>`, with the line counted from the top of the
   module's file and an accessor named as `Total(Get)`
 - **AND** it has `procedure not known` or `outside any procedure` in place of the procedure where that is so, and is
   `at: not known` where the error has no known place

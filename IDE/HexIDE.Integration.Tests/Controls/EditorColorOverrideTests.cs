@@ -102,5 +102,34 @@ public sealed class EditorColorOverrideTests : IDisposable
         finally { Configure(new SettingsService(Path.Combine(_directory, "empty.json")), themes); themes.Apply("Classic"); Application.Current.RequestedThemeVariant = original; }
     }
 
+    // A carried .bas file is highlighted with VB6's own definition, and its view adopts what it's highlighted with.
+    [AvaloniaFact]
+    public void ChosenAndThemeColoursStayWhenVb6sOwnDefinitionIsAdopted()
+    {
+        File.WriteAllText(SettingsPath, """{"editorColorOverrides":{"Dark":{"Keyword":{"foreground":"#123456"}}}}""");
+        var themes = new ThemeService(_directory);
+        var original = Application.Current!.RequestedThemeVariant;
+        static Color Of(string name) => SyntaxHighlightingTheme.Definition.GetNamedColor(name).Foreground!.GetColor(null!)!.Value;
+        try
+        {
+            Configure(new SettingsService(SettingsPath), themes);
+            themes.Apply("Classic");
+            var (lightKeyword, lightString) = (Of("Keyword"), Of("String"));
+            themes.Apply("Dark");
+            var darkString = Of("String");
+
+            SyntaxHighlightingTheme.Adopt(SyntaxHighlightingTheme.Definition);
+            Of("Keyword").Should().Be(Color.Parse("#123456"), "it was chosen in Options");
+            Of("String").Should().Be(darkString);
+
+            themes.Apply("Classic");
+            (Of("Keyword"), Of("String")).Should().Be((lightKeyword, lightString));
+            themes.Apply("Dark");
+            Of("Keyword").Should().Be(Color.Parse("#123456"));
+            Of("String").Should().Be(darkString);
+        }
+        finally { Configure(new SettingsService(Path.Combine(_directory, "empty.json")), themes); themes.Apply("Classic"); Application.Current.RequestedThemeVariant = original; }
+    }
+
     private static AvaloniaEdit.Highlighting.HighlightingColor Keyword => SyntaxHighlightingTheme.Definition.GetNamedColor("Keyword");
 }

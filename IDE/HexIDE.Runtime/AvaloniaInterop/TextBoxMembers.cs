@@ -77,13 +77,13 @@ internal static class TextBoxMembers
         {
             case "selstart":
             {
-                var start = (int)Math.Min(Position(value), TextOf(box).Length);
+                var start = (int)Math.Min(Position(value, box), TextOf(box).Length);
                 Select(box, start, start);
                 return true;
             }
             case "sellength":
             {
-                var length = Position(value);
+                var length = Position(value, box);
                 var (start, _) = Selection(box);
                 Select(box, start, (int)Math.Min(start + length, TextOf(box).Length));
                 return true;
@@ -161,12 +161,15 @@ internal static class TextBoxMembers
         set.AddOrUpdate(box, new Set(start, end, box.SelectionStart, box.SelectionEnd));
     }
 
-    // A SelStart or SelLength: a Long, rounded as an assignment rounds it, 94 for Null and 380 below 0.
-    private static long Position(Vb6Value value)
+    // A SelStart or SelLength: a Long, rounded as an assignment rounds it, 94 for Null, and 380 below 0 or past 65535 (#8010).
+    // VB6's box holds no more text than that. HexIDE's can, so a position within a longer text is taken.
+    private static long Position(Vb6Value value, VBTextBox box)
     {
         if (value.IsNull)
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
         var position = Convert.ToInt64(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value, CultureInfo.InvariantCulture);
-        return position < 0 ? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue) : position;
+        return position < 0 || position > Math.Max(ushort.MaxValue, TextOf(box).Length)
+            ? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue)
+            : position;
     }
 }

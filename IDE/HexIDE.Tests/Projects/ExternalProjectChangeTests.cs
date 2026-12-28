@@ -100,7 +100,7 @@ public sealed class ExternalProjectChangeTests : IDisposable
         await _service.SaveProject(project, saveAs: false);
 
         File.ReadAllText(ProjectFile).Should().Contain("Name=\"Ours\"").And.NotContain("Title=\"Theirs\"");
-        await _windows.Received(1).ShowDialog(Arg.Is<FileConflictViewModel>(c => c.CanCancel && c.Files.Single().Name == "Test.vbp"));
+        await _windows.Received(1).ShowDialog(Arg.Is<FileConflictViewModel>(c => c.Files.Single().Name == "Test.vbp"));
     }
 
     [AvaloniaFact]

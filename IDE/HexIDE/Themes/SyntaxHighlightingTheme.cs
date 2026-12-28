@@ -213,6 +213,10 @@ public static class SyntaxHighlightingTheme
         // stay on whichever palette they were given first.
         EnsureRegistered();
 
+        // A carried .bas or .frm file is highlighted with VB6's own definition, the one every code window shares. It has its colours by
+        // theme and from Options already, and a worked-out palette over them would take those from all code windows.
+        if (ReferenceEquals(definition, _definition)) return;
+
         lock (Gate)
         {
             foreach (var (existing, _) in AdoptedDefinitions)

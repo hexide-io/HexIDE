@@ -16,7 +16,8 @@ public sealed class RunMenuItemViewModel(string header, ICommand command, bool i
     public string Header { get; } = header;
     public ICommand Command { get; } = command;
     public bool IsChecked { get; } = isChecked;
-    internal bool IsToolchain { get; init; }
+    /// <summary>What tells an add-in's launch or toolchain from another that shows the same text: a launch's key, or a toolchain's owner and id in the same form.</summary>
+    internal string? Id { get; init; }
 }
 
 /// <summary>
@@ -79,7 +80,9 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
             var makeAndStart = choices.GetMakeAndStart(project);
             var toolchains = contributed.Toolchains;
             var registered = toolchains.For(project);
-            var buildOptions = MakeAndStartToolchains.MenuEntries(registered, localization, launches.Launches);
+            var allLaunches = launches.Launches;
+            var names = new RunnerNames(allLaunches, registered, localization);
+            var buildOptions = MakeAndStartToolchains.MenuEntries(registered, localization, allLaunches);
             if (offered.Count > 0 || buildOptions.Length > 0 || choices.HasChoice(project))
             {
                 var engineRuns = runEngine.Runs(project);
@@ -90,11 +93,11 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
                         new DelegateCommand(() => choices.Set(project, null)), inIdeChosen));
                 foreach (var launch in offered)
                 {
-                    var header = string.Format(localization.GetString("Str.Menu.Run.RunWith.Launch"), launch.Title, launch.Origin);
+                    var header = names.HeaderOf(launch);
                     Choices.Add(new RunMenuItemViewModel(header,
-                        new DelegateCommand(() => choices.Set(project, launch.Key)), chosen == launch.Key));
+                        new DelegateCommand(() => choices.Set(project, launch.Key)), chosen == launch.Key) { Id = launch.Key });
                     Starts.Add(new RunMenuItemViewModel(header,
-                        new DelegateCommand(() => Start(launch, project), () => !runner.IsRunning)));
+                        new DelegateCommand(() => Start(launch, project), () => !runner.IsRunning)) { Id = launch.Key });
                 }
 
                 // A choice whose launch is gone, or no longer runs the project: shown, checked and disabled.
@@ -114,7 +117,7 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
                     {
                         Choices.Add(new RunMenuItemViewModel(header,
                             new DelegateCommand(() => choices.SetMakeAndStart(project, owner, toolchain.Id), () => installed), isChosen)
-                        { IsToolchain = true });
+                        { Id = ContributedDebugLaunch.KeyOf(owner, toolchain.Id) });
                         chosenToolchainShown |= isChosen;
                     }
                     Starts.Add(new RunMenuItemViewModel(header,
@@ -122,7 +125,7 @@ public sealed class RunWithMenuViewModel : INotifyPropertyChanged
                         {
                             if (ReferenceEquals(projects.StartupProject, project)) runner.StartMakeAndStart(toolchain, project);
                         }, () => installed && !runner.IsRunning && !builder.IsBuilding))
-                    { IsToolchain = true });
+                    { Id = ContributedDebugLaunch.KeyOf(owner, toolchain.Id) });
                 }
 
                 if (makeAndStart is { } missing && !chosenToolchainShown)

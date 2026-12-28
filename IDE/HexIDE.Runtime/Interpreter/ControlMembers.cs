@@ -96,6 +96,12 @@ internal static class ControlMembers
             if (args is not null) return args;
             return evaluateArgs is not null ? await evaluateArgs() : [];
         }
+        // The form owns TabIndex, including for controls that otherwise use their own member table.
+        if (!hasArgs && variable.Value is Control tabControl
+            && memberName.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+            && AvaloniaInteroperability.TryGet(tabControl, VBProperties.TabIndexProperty, out var tabIndex))
+            return tabIndex;
+
         if (variable.Value is VBMSFlexGrid grid)
         {
             VBProps.RefuseIfRemoved(grid);
@@ -266,10 +272,25 @@ internal static class ControlMembers
         throw new VBMethodOrDataMemberNotFoundException(memberIdentifier, variable.Type);
     }
 
+    internal static async ValueTask<bool> TryWriteAsync(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
+    {
+        if (variable.Value is not VBUserControl control || !memberIdentifier.Equals("Visible", StringComparison.OrdinalIgnoreCase))
+            return TryWrite(variable, memberIdentifier, args, value);
+        var previous = control.IsVisible;
+        if (!TryWrite(variable, memberIdentifier, args, value))
+            return false;
+        await control.VisibilityAssigned(previous);
+        return true;
+    }
+
     internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+        if (args is null && memberIdentifier.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+            && AvaloniaInteroperability.TrySet(control, VBProperties.TabIndexProperty, value))
+            return true;
+
         if (MdiFormLayout.OfBar(control) is { } barLayout
             && (memberIdentifier.ToLowerInvariant() is "width" or "left" or "top"
                 || control is VBStatusBar && memberIdentifier.ToLowerInvariant() is "align" or "height"))

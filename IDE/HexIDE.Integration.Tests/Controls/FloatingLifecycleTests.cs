@@ -71,6 +71,10 @@ public class FloatingLifecycleTests : IDisposable
     public Task Debounced_save_preserves_floating_home_proportions() =>
         CheckFloatingHomeProportions(grouped: false, damage: 0, saveBeforeCaptures: true);
 
+    // The bottom windows stand side by side, and their row has the height (#8495).
+    private static IDock RowOf(IDock home) => home.Owner.Should().BeAssignableTo<IProportionalDock>()
+        .Which.Should().Match<IDock>(row => (string?)row.Context == LayoutManifest.BottomRow).And.Subject.As<IDock>();
+
     private async Task CheckFloatingHomeProportions(bool grouped, int damage, bool saveBeforeCaptures)
     {
         await using var owned = new RealComposition();
@@ -132,7 +136,8 @@ public class FloatingLifecycleTests : IDisposable
             var home = (IDock)vm.Immediate.Owner!;
             home.VisibleDockables.Should().Equal(grouped ? [vm.Immediate, vm.Locals] : new IDockable[] { vm.Immediate });
             home.Proportion.Should().BeGreaterThan(0);
-            home.Proportion.Should().BeApproximately(damage == 0 ? 0.10 : 0.3, 0.00001);
+            // Of four saved heights the row takes the tallest.
+            RowOf(home).Proportion.Should().BeApproximately(damage == 0 ? 0.22 : 0.3, 0.00001);
             ((IDockable)home).GetVisibleBounds(out _, out _, out _, out var height);
             height.Should().BeGreaterThan(0);
             foreach (var remaining in layout.Windows?.ToArray() ?? []) ((Window)remaining.Host!).Close();
@@ -204,9 +209,9 @@ public class FloatingLifecycleTests : IDisposable
             vm.OpenWatchesTool();
             var home = (IDock)vm.Immediate.Owner!;
             factory.MoveDockable((IDock)vm.Locals.Owner!, home, vm.Locals, vm.Immediate);
-            home.Proportion = 0.23;
+            RowOf(home).Proportion = 0.23;
             Dispatcher.UIThread.RunJobs();
-            var proportion = home.Proportion;
+            var proportion = RowOf(home).Proportion;
             factory.FloatAllDockables(vm.Immediate);
             Dispatcher.UIThread.RunJobs();
             namedLayouts.Delete("floating-group");
@@ -238,7 +243,7 @@ public class FloatingLifecycleTests : IDisposable
                 vm.Immediate.Owner.Should().BeSameAs(vm.Locals.Owner);
                 var returned = (IDock)vm.Immediate.Owner!;
                 returned.VisibleDockables.Should().Equal(vm.Immediate, vm.Locals);
-                returned.Proportion.Should().BeApproximately(proportion, 0.00001);
+                RowOf(returned).Proportion.Should().BeApproximately(proportion, 0.00001);
                 ((IDockable)returned).GetVisibleBounds(out _, out _, out _, out var height);
                 height.Should().BeGreaterThan(0);
             }

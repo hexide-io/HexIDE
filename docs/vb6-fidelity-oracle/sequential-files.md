@@ -170,7 +170,8 @@ probe used a fresh file, and `As 3` was taken.
     `Input #` can read into").
 - **The divergences:**
   - an Input file is read whole when it opens, so a change another program makes while it is open is not seen;
-  - a `Lock` keeps the file only from this program's own second open, not from another process.
+  - a `Lock` kept the file only from this program's own second open. **Since #8723 it keeps other programs out too,**
+    as measured there.
 - **Chosen, not measured: where a relative path goes.** Against the project's folder, `App.Path`, until the program
   runs `ChDir`, and against that directory after it. VB6 resolves one against `CurDir`, which the row above measured,
   and `CurDir` is the project's folder when the project was opened from Explorer, the usual case. The IDE's own working

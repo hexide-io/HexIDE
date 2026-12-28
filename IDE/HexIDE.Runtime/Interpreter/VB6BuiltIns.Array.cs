@@ -55,23 +55,15 @@ public partial class VB6BuiltIns
     /// A String's bytes, as VB6 makes them when a String is stored into a Byte() (measured, #998): two to a character, low
     /// byte first, from 0, so "ab" is 97 0 98 0, ChrW(256) is 0 1, and "" is a Byte() 0 To -1.
     /// </summary>
-    internal static Vb6Value StringBytes(string text)
-    {
-        var bytes = new List<Vb6Value>(text.Length * 2);
-        foreach (var c in text)
-        {
-            bytes.Add(new Vb6Value((byte)(c & 0xFF)));
-            bytes.Add(new Vb6Value((byte)(c >> 8)));
-        }
-        return MakeArray(Vb6Value.ValueType.Byte, bytes);
-    }
+    internal static Vb6Value StringBytes(Vb6Value text) =>
+        MakeArray(Vb6Value.ValueType.Byte, [.. text.StringBytes().Select(each => new Vb6Value(each))]);
 
     // Split(expr, [delimiter=" "], [limit=-1], [compare]) -> a 0-based String array.
     private static Vb6Value Split(IReadOnlyList<Vb6Value> a, bool compareText)
     {
         if (a.Count < 1) throw InvalidCall();
         var text = Supplied(a, 3) ? IsTextCompare(CompareArgument(a[3]), databaseAsText: true) : compareText;
-        string s = AsStr(a[0]);
+        string s = WholeText(a[0]);
         string delim = Supplied(a, 1) ? AsStr(a[1]) : " ";
         int limit = Supplied(a, 2) ? AsInt(a[2]) : -1;
 
@@ -225,6 +217,6 @@ public partial class VB6BuiltIns
         if (element.Value is VBArray) throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (IsNothing(element))
             throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-        return VbNumeric.CoerceOnStore(element, Vb6Value.ValueType.String, null).WithoutOddBytes("VB6BuiltIns.Array text conversion").Value as string ?? "";
+        return VbNumeric.CoerceOnStore(element, Vb6Value.ValueType.String, null).WholeCharacters().Value as string ?? "";
     }
 }

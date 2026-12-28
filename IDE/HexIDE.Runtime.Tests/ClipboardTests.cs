@@ -204,9 +204,12 @@ public class ClipboardTests : BaseVBTestFixture
             Debug.Print Err.Number
             Debug.Print Err.Description
             Debug.Print Error$(294)
+            Err.Clear
+            Debug.Print Error$(294)
             Debug.Print Clipboard.GetText
             """).Execute();
-        AssertDebugLog([new(294L), new("Invalid DDE Link format"), new("Application-defined or object-defined error"), new("hello")]);
+        AssertDebugLog([new(294L), new("Invalid DDE Link format"), new("Invalid DDE Link format"),
+            new("Application-defined or object-defined error"), new("hello")]);
     }
 
     [Fact]

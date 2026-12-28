@@ -52,8 +52,11 @@ public static class MenuPath
     /// <summary>One entry of a menu, whatever it is made of.</summary>
     private readonly record struct Entry(
         string Header, MenuItem? Item, ICommand? Command, object? Parameter, IEnumerable<object?> Children, bool Visible,
-        bool AllowsLiteralSlash)
+        string? AddinId)
     {
+        /// <summary>Whether an add-in names this entry, as it does its launches and toolchains.</summary>
+        public bool FromAddin => AddinId is not null;
+
         public Result ToResult() => new(Item, null, Header, Command, Parameter);
     }
 
@@ -66,7 +69,7 @@ public static class MenuPath
         IEnumerable<object?> items = menuBarItems;
         MenuItem? parent = null;
         Entry? found = null;
-        Entry? literal = null;
+        Result? literal = null;
         var remainderStart = 0;
         for (var i = 0; i < segments.Length; i++)
         {
@@ -80,29 +83,48 @@ public static class MenuPath
             // without a trailing ellipsis, which says "this opens a dialog" and is not part of the command's
             // name: "Tools/Protocol Inspector" missed the item showing "Protocol Inspector..." (#564). Last, so
             // a menu holding both "Save" and "Save..." still gives each caller the one they spelled.
+            // An add-in names its launches and toolchains, so one of those is matched only by the text it shows, or by its id, and
+            // only when no other fits (#7720).
             var stripped = StripAccessKey(segment);
             var match = entries.FirstOrDefault(e => Named(e, segment)) is { Header: not null } exact
                 ? exact
-                : entries.FirstOrDefault(e => Named(e, stripped)) is { Header: not null } unmarked
+                : entries.FirstOrDefault(e => !e.FromAddin && Named(e, stripped)) is { Header: not null } unmarked
                     ? unmarked
-                    : entries.FirstOrDefault(e => string.Equals(
+                    : entries.FirstOrDefault(e => !e.FromAddin && string.Equals(
                         WithoutEllipsis(e.Header), WithoutEllipsis(stripped), StringComparison.OrdinalIgnoreCase));
+            var where = found is null ? "the menu bar" : $"menu '{found.Value.Header}'";
 
-            // A toolchain header can contain slashes of its own. Keep empty segments in the remainder
+            // Such a header can contain slashes of its own. Keep empty segments in the remainder
             // and use the literal header only if the normal walk cannot resolve the path.
-            if (remainderStart < segments.Length - 1 && entries.Any(e => e.AllowsLiteralSlash))
+            if (remainderStart < segments.Length - 1 && entries.Any(e => e.FromAddin))
             {
                 var remainder = string.Join("/", segments, remainderStart, segments.Length - remainderStart);
-                var fallback = entries.FirstOrDefault(e => e.AllowsLiteralSlash && e.Visible && Named(e, remainder));
-                if (fallback.Header is not null)
-                    literal = fallback;
+                if (Contributed(remainder) is { Length: > 0 } fallbacks)
+                    literal = fallbacks.Length == 1 ? fallbacks[0].ToResult() : Unclear(remainder, fallbacks);
             }
-            var where = found is null ? "the menu bar" : $"menu '{found.Value.Header}'";
+            if ((match.Header is null || match.FromAddin) && Contributed(segment) is { Length: > 0 } contributed)
+            {
+                if (contributed.Length > 1)
+                    return Unclear(segment, contributed);
+                match = contributed[0];
+            }
+
+            // As written, or without regard to case when nothing fits as written.
+            Entry[] Contributed(string text)
+            {
+                var offered = entries.Where(e => e.FromAddin && e.Visible).ToArray();
+                var written = offered.Where(e => e.Header == text || e.AddinId == text).ToArray();
+                return written.Length > 0 ? written : offered.Where(e => Named(e, text)).ToArray();
+            }
+
+            Result Unclear(string text, Entry[] fitting) => new(null,
+                $"'{text}' fits {fitting.Length} items in {where}, so it doesn't say which. Use one's id in its place: "
+                + string.Join("; ", fitting.Select(e => $"'{e.AddinId}' for {e.Header}")) + ".");
 
             if (match.Header is null)
             {
                 if (literal is { } fallback)
-                    return fallback.ToResult();
+                    return fallback;
 
                 var visible = entries.Where(e => e.Visible).Select(e => e.Header).ToList();
                 var holds = visible.Count == 0 ? "It has no items." : $"It holds: {string.Join(", ", visible)}";
@@ -170,10 +192,10 @@ public static class MenuPath
         if (item is null)
             return null;
 
-        var allowsLiteralSlash = item is MakeMenuItemViewModel { IsToolchain: true } or RunMenuItemViewModel { IsToolchain: true };
+        var addinId = item switch { RunMenuItemViewModel run => run.Id, MakeMenuItemViewModel make => make.Id, _ => null };
         if ((item as MenuItem ?? parent?.ContainerFromItem(item) as MenuItem) is { } menuItem)
             return new Entry(HeaderOf(menuItem), menuItem,
-                menuItem.Command, menuItem.CommandParameter, menuItem.Items, menuItem.IsVisible, allowsLiteralSlash);
+                menuItem.Command, menuItem.CommandParameter, menuItem.Items, menuItem.IsVisible, addinId);
 
         var type = item.GetType();
         if (type.GetProperty("Header")?.GetValue(item)?.ToString() is not { } header)
@@ -182,6 +204,6 @@ public static class MenuPath
             type.GetProperty("Command")?.GetValue(item) as ICommand,
             type.GetProperty("CommandParameter")?.GetValue(item),
             type.GetProperty("Items")?.GetValue(item) as IEnumerable<object?> ?? [],
-            Visible: true, AllowsLiteralSlash: allowsLiteralSlash);
+            Visible: true, AddinId: addinId);
     }
 }

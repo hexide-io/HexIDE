@@ -54,7 +54,8 @@ public class Program
             // IDE asks about, unless the caller says it knows what it runs (#7015). A made program runs its own archive,
             // which is the user's own executable, and reads no option at all.
             var (given, allowDownloaded) = RunnerArguments(runner, args);
-            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath, runner: runner);
+            (Project, Error) = Load(given, allowDownloaded, Environment.ProcessPath, runner: runner,
+                hasPreviousInstance: !runner && PreviousInstance.Exists());
             if (given is not null && Project is { } project && !allowDownloaded
                 && RefusedAsDownloaded(project) is { } refusal)
             {
@@ -245,8 +246,9 @@ public class Program
     /// about, as its marks are the system's to act on when it starts the program.
     /// </remarks>
     /// <param name="runner">Whether this is the runner under its own name, which has no archive to miss when it's given nothing.</param>
+    /// <param name="hasPreviousInstance">Whether this made program was running already when it was started (#8695).</param>
     public static (ProjectDefinition? Project, string? Error) Load(string? given, bool allowDownloaded, string? program,
-        Func<string, bool>? isDownloaded = null, bool runner = false)
+        Func<string, bool>? isDownloaded = null, bool runner = false, bool hasPreviousInstance = false)
     {
         var projectPath = given ?? (program is null ? null : MadeProgramLaunch.ArchiveOf(program));
         // This is not a .dll file, but it will look better :wink: :wink:
@@ -261,9 +263,10 @@ public class Program
                     App.ErrorString("Str.MakeProject.FilesApart"), ShownName(program), ShownName(projectPath!))
                 : $"Couldn't find any project in {projectPath}");
 
+        projectPath = FullPath(projectPath);
         // The archive is beside its program, so its folder is the program's. Read before the project's path becomes the
         // unpacked copy's.
-        var programFolder = packed ? Path.GetDirectoryName(Path.GetFullPath(projectPath)) : null;
+        var programFolder = packed ? Path.GetDirectoryName(projectPath) : null;
         if (packed)
         {
             var tempPath = Directory.CreateTempSubdirectory("hexide-program-").FullName;
@@ -280,14 +283,35 @@ public class Program
 
         // The IDE's own loader, so the made program has every form and module F5 had, read in the same code page (#1062).
         // It used to read the forms alone, into a list the run never saw, and no module at all.
-        var project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+        ProjectDefinition project;
+        try
+        {
+            project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+        }
+        catch (HexIDE.IDE.UnreadableProjectFileException unreadable)
+        {
+            return (null, unreadable.Message);
+        }
         if (programFolder is not null)
-            MadeProgramLaunch.SetProgramFolder(project, programFolder);
+            MadeProgramLaunch.SetProgramFolder(project, programFolder, hasPreviousInstance);
         if (!project.StartsAtSubMain && project.StartupForm == null)
             return (null, project.StartupFormName is { } missing
                 ? $"No startup form found: {missing}"
                 : HexIDE.Runtime.Interpreter.BasicInterpreter.NoStartupObject);
         return (project, null);
+    }
+
+    /// <summary>
+    /// The full path of a project the runner is given. App.Path comes from it, and VB6's is always a full one, however the
+    /// program was started. As it came, <c>Book.vbp</c> gave none at all, so the program read and wrote in the drive's root
+    /// (#8804). A short name stays as it was typed, as in VB6
+    /// (docs/vb6-fidelity-oracle/app-path-and-exename-under-f5-and-in-the-made-exe.md).
+    /// </summary>
+    public static string FullPath(string path)
+    {
+        var full = HexIDE.IO.LocalPath.FullPath(path);
+        // "D:Book.vbp" is in drive D's current folder, which only the system knows.
+        return Path.IsPathFullyQualified(full) ? full : Path.GetFullPath(full);
     }
 
     /// <summary>

@@ -73,6 +73,14 @@ HexIDE → Why → Status**.
   while Show's call is already executing. This entry was D37 until 2026-12-22, a number it shared with the GoSub entry
   below.
 
+### D44. New, Open and Remove Project stay available while a program is stopped, and end it
+- **VB6:** greys them, and everything else on File but Exit, while a program is stopped
+  (measured, oracle PR [#8500](https://github.com/hexide-io/HexIDE/pull/8500)).
+- **HexIDE:** leaves them available. Once the question about saving is answered and the project goes, its run ends, whether HexIDE or an
+  add-in's debugger runs it. Cancel leaves the program as it was.
+- **Why:** the developer's next step is one command instead of two, and nothing typed is lost.
+- **Status:** by decision ([#8483](https://github.com/hexide-io/HexIDE/issues/8483)).
+
 ## Edit-and-Continue
 
 ### D1. True E&C waits for an engine that can patch a running program (#7478)
@@ -283,15 +291,28 @@ it is still a leaf labelled Font (#7571; VB6's rows are in D7).
 - **Status:** **by design** (approximation). Arrays are capped at 500 shown elements with a "… N more" marker (a
   visible, non-silent cap).
 
-### D10. Locals tree expansion is preserved across a step (P8) — RESOLVED
-- **VB6:** expanded nodes stay expanded as you step, so you can watch one field evolve.
+### D10. Locals tree expansion is preserved across a step and F5 (P8) — RESOLVED
+- **VB6:** expanded nodes stay expanded as you step, and over F5 to the next stop, so you can watch one field evolve. End
+  forgets them (measured 2026-12-24).
 - **HexIDE:** (P8) the tree is still rebuilt on every `Stopped`, but `LocalsToolViewModel.Refresh` now SNAPSHOTS the
   expanded node paths (the chain of `Expression` names, walking only already-realized subtrees) before the rebuild
   and re-expands matching paths after — so expansion survives a step. `TreeViewItem.IsExpanded` binds TwoWay to a new
-  `LocalsVariableNode.IsExpanded`.
+  `LocalsVariableNode.IsExpanded`. F5 used to close every row, since going on cleared the tree before the snapshot
+  ([#8475](https://github.com/hexide-io/HexIDE/issues/8475)); it is now taken first.
 - **Residual:** a node whose path changes (renamed/re-shaped) between breaks isn't matched (collapses) — acceptable,
   since its identity genuinely changed.
 - **Status:** **resolved** (P8). Regression-guarded in `LocalsToolViewModelTests`.
+
+### D43. Quick Watch takes a member with what it belongs to
+- **VB6:** with nothing selected, Quick Watch takes the word at the caret alone. With the caret in `Amount` of `c.Amount` its box says
+  `Amount` and `<Expression not defined in context>` ([measured](vb6-fidelity-oracle/a-watch-and-its-context.md#what-quick-watch-looks-at-2026-12-24-8481-ide-sp6)).
+- **HexIDE:** takes `c.Amount`, and `mItems(i).Price` whole for the caret in `Price`. The caret in `c` still gives `c`.
+- **Also:** VB6's box runs a function in the expression, and `Fn(2)` was called once each time. HexIDE's says it doesn't call one, as
+  its watches do. For the caret on a keyword, such as `For`, VB6 says "Selected watch expression invalid". HexIDE's box opens with
+  `<Expression not defined in context>`, since its parser takes the word as a name. With the caret beside an operator, as in `v ¦= 4`,
+  VB6 says that too, and HexIDE "No watch expression selected".
+- **The Context leaves out the project:** `Module1.Main`, where VB6's box says `PrjQuick.Module1.Main`. HexIDE's Watches window does the same.
+- **Status:** **by design** ([#8481](https://github.com/hexide-io/HexIDE/issues/8481)).
 
 ### D11. Module-level `Const`s appear under the root as variables
 - **VB6:** the Locals window does not list module-level `Const`s (or `Enum` members).
@@ -437,6 +458,8 @@ recorded in #1866; the dockable pane uses selection/double-click rather than VB6
 - **Not a VB6 limitation — an INTERPRETER one.** Making any line a jump target needs a linearized control-flow graph /
   bytecode instead of tree-walking — a large rewrite that edges into compiler territory (the CST-not-AST /
   approximation-only boundary). Parked as the "CFG-rewrite wall."
+- **From a `Stop` or a failed `Debug.Assert`** the move takes effect at once, on the procedure's last line too, as VB6's does
+  (`Stop` measured, [#8468](https://github.com/hexide-io/HexIDE/issues/8468)).
 - **Status:** **by design** (a real tree-walker limit, not an artificial cap). Run To Cursor (P7a) has no such limit —
   it's a one-shot breakpoint, matched by line at any depth.
 
@@ -505,8 +528,8 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   end (found on a live run).
 - **Why it happened:** as D20. Neither line is a statement of the body.
 - **Status:** **fixed** for these measured boundaries by [#2172](https://github.com/hexide-io/HexIDE/issues/2172).
-  Function/Property declaration stepping and breakpoints, Property Get end stepping, early Exit and Property
-  Let/Set boundaries remain unchanged pending measurement. The interpreter's run engine now refuses a new
+  Since #8254 the declaration and `End` lines of Functions and Properties, and of a class's procedures, are stops too, for a
+  step and for a breakpoint. The interpreter's run engine now refuses a new
   breakpoint on a standalone local `Dim`. F9 shows “Breakpoint not allowed on this line”
   ([#5296](https://github.com/hexide-io/HexIDE/issues/5296),
   [measured in VB6 SP6](vb6-fidelity-oracle/a-breakpoint-on-a-procedures-end-line-or-its-header.md)).
@@ -532,8 +555,7 @@ position, and so does a refused step. What VB6 does with the caret there hasn't 
   **That included Ctrl+Break, until [#8263](https://github.com/hexide-io/HexIDE/issues/8263).** The dispatcher runs the program's
   continuation ahead of input, so a loop with no `DoEvents` freezes the whole IDE, and no key or click gets in. On Windows the
   slice now asks the keyboard whether Ctrl+Break is down while a HexIDE window is in front, and pauses there. A loop with
-  nothing in it reaches no statement, so each of its turns asks as well. It shows as paused on the loop's first line. Which line
-  VB6 shows there isn't measured. On a Mac and on Linux such a loop still can't be stopped. Letting the IDE's own input in is
+  nothing in it pauses on its `Loop`, as in VB6 (#8254). On a Mac and on Linux such a loop still can't be stopped. Letting the IDE's own input in is
   #8272.
   `EventOrderTests` and `RunFaultTests` run with `TimeSliceMs` = -1, which yields at every statement. What remains is
   the granularity: a nested handler finishes before the raiser's next statement, the end of its block, or the return

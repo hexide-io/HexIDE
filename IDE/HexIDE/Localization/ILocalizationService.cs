@@ -61,6 +61,12 @@ public interface ILocalizationService
     string GetStringFrom(string packId, string key);
 
     /// <summary>
+    /// Answers for any key as <see cref="GetStringFrom"/> does for <paramref name="packId"/>, as its texts are now. Finding them
+    /// merges every layer of the pack, so whoever needs many keys of it asks for this once (#8808).
+    /// </summary>
+    Func<string, string> StringsFrom(string packId);
+
+    /// <summary>
     /// Localized property-grid description for a VB6 property (key <c>Str.PropDesc.{name}</c>), or
     /// <c>null</c> if no pack supplies it — callers then fall back to the English text embedded in
     /// <c>HexIDE.Core</c> (whose property <i>names</i> stay English as VB6 API identifiers).

@@ -262,6 +262,8 @@ public partial class PropertiesToolViewModel : Tool
         CategorizedProperties.Add(row);
         SelectedProperty = row;
         CaptureProperties();
+        // Its file can give it another name, when it's read again (#8587).
+        currentDocumentSub = module.ObservePropertyChanged(x => x.Name).Subscribe(row.UpdateValueNoRaise);
     }
 
     private void RenameModule(object? value)
@@ -282,15 +284,7 @@ public partial class PropertiesToolViewModel : Tool
                 throw new DataValidationException(refusal);
             if (module.Name == proposed)
                 return;
-            if (module.FormPart is { } form)
-            {
-                form.Components[0].SetProperty(VBProperties.NameProperty, proposed!);
-                form.NotifyRootPropertiesChanged();
-            }
-            module.Name = proposed!;
-            if (module.FormPart is { } designer)
-                EventBus.Publish(new FormLayoutChangedEvent(designer));
-            EventBus.Publish(new DocumentNameChangedEvent(DocumentIdentity.For(module)));
+            ModuleRename.Apply(module, proposed!, EventBus);
         }
         catch (DataValidationException e)
         {

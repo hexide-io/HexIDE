@@ -12,7 +12,7 @@ internal sealed partial class VbFiles
     // what it doesn't name, so Lock Read allows writing. With no Access clause VB6 asks for reading and writing, then for
     // writing alone, then for reading alone, and takes the first allowed: beside Lock Read a plain Open can only write, and
     // a Get on it is 75 (measured, all twenty pairs of the four Lock clauses, Access Read and Access Write). Nothing allowed is
-    // 70. These locks hold only within the program, as the remarks say.
+    // 70. It's the same beside another program's handle (measured, #8723), where the system decides.
     private void OpenRecords(string full, VbFileMode mode, bool locked, int number, VbAccess? access, VbAccess share, int recordLength)
     {
         VBStandardError? refused = null;
@@ -27,7 +27,7 @@ internal sealed partial class VbFiles
             try
             {
                 // Unbuffered, so another handle on the file reads a Put at once (measured: Put on #2, Get on #1 reads it).
-                stream = new FileStream(full, FileMode.OpenOrCreate, ToFileAccess(candidate), FileShare.ReadWrite, bufferSize: 0);
+                stream = new FileStream(full, FileMode.OpenOrCreate, ToFileAccess(candidate), ToFileShare(share), bufferSize: 0);
             }
             catch (UnauthorizedAccessException)
             {
@@ -41,7 +41,8 @@ internal sealed partial class VbFiles
             }
             catch (IOException)
             {
-                throw new VBRunTimeException(VBStandardError.PermissionDenied);
+                refused ??= VBStandardError.PermissionDenied;   // another program has it: the next candidate may be allowed
+                continue;
             }
             open[number] = new OpenFile(full, mode, locked)
             {
@@ -63,6 +64,14 @@ internal sealed partial class VbFiles
                 return false;
         return true;
     }
+
+    private static FileShare ToFileShare(VbAccess share) => share switch
+    {
+        VbAccess.None => FileShare.None,
+        VbAccess.Read => FileShare.Read,
+        VbAccess.Write => FileShare.Write,
+        _ => FileShare.ReadWrite,
+    };
 
     private static FileAccess ToFileAccess(VbAccess access) => access switch
     {

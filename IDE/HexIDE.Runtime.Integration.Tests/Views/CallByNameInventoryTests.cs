@@ -33,7 +33,6 @@ public sealed class CallByNameInventoryTests : IDisposable
         ["DriveListBox.TopIndex, 4, 1"] = "the measured machine had one drive",
         ["HScrollBar.RightToLeft, 4, 1"] = "VB6 gives 7 on a Windows without right-to-left support",
         ["VScrollBar.RightToLeft, 4, 1"] = "VB6 gives 7 on a Windows without right-to-left support",
-        ["FileListBox.FileName, 4, 1"] = "a file name that isn't in the folder is 53, which HexIDE doesn't check",
     };
 
     // These go when the machine running the test has one drive too, as CI's Linux one has, so they never count as out of date.

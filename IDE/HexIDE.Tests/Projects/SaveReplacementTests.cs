@@ -23,6 +23,7 @@ public sealed class SaveReplacementTests : IDisposable, IClassFixture<Vb6FormatF
     private readonly ProjectService service;
     private readonly ProjectDefinition project = new(VBProjectType.EXE, "Project1");
     private const string Question = "{0} already exists. Do you want to replace it?";
+    private readonly FileBaselineStore known = new();
 
     public SaveReplacementTests()
     {
@@ -30,7 +31,7 @@ public sealed class SaveReplacementTests : IDisposable, IClassFixture<Vb6FormatF
         localization.GetString("Str.FilePicker.ReplaceExisting").Returns(Question);
         service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), manager, Substitute.For<IRecentProjectsService>(),
-            Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
+            Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), known,
             localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
         manager.LoadedProjects.Returns(Array.Empty<ProjectDefinition>());
     }
@@ -165,6 +166,7 @@ public sealed class SaveReplacementTests : IDisposable, IClassFixture<Vb6FormatF
         var form = await service.AddNewForm(project, "Form1", interactive: false);
         form.AbsolutePath = Target("Form1.frm");
         File.WriteAllText(form.AbsolutePath, "original");
+        known.Record(form.AbsolutePath, File.ReadAllBytes(form.AbsolutePath));   // as opening it does
         await service.SaveForm(form, saveAs: false);
         await windows.DidNotReceiveWithAnyArgs().MessageBox(default!);
         await windows.DidNotReceiveWithAnyArgs().SaveFilePickerAsync(default!);

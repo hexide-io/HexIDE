@@ -26,6 +26,8 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     private readonly Extender extender;
     private int extenderSlot;
     private bool hidingAtUnload;
+    private bool shownWithContainer;
+    private bool teardownStarted;
     private readonly FormDefinition definition;
     internal IReadOnlyList<Components.ComponentInstance.UnknownRawProperty> SavedProperties { get; }
     private VbObject? ambientForm;
@@ -96,6 +98,15 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     }
 
     internal Task ResizeAtCreation(VBWindowContext context) => context.ControlEvent("UserControl_Resize");
+
+    internal void ShowWithContainer(Func<bool> when)
+    {
+        Context?.ShowControls();
+        shownWithContainer = true;
+        Context?.RaiseUserControlShow(when);
+    }
+
+    internal void BeginTeardown() => teardownStarted = true;
 
     internal async Task HideAtUnload(VBWindowContext context)
     {
@@ -179,6 +190,24 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
     internal bool LoadedAtRunTime => watchLoadedVisibility;
     internal void WatchLoadedVisibility() => watchLoadedVisibility = true;
 
+    internal async ValueTask VisibilityAssigned(bool previous)
+    {
+        // #6899 measured placements directly on the form. Loaded array elements use their existing Show path.
+        // Their Hide is unmeasured.
+        if (!shownWithContainer || LoadedAtRunTime || teardownStarted || previous == IsVisible
+            || Context is not { } context || !IsOnShownForm())
+            return;
+        if (IsVisible)
+            PostShow(() => IsVisible && IsOnShownForm());
+        else
+            await context.ControlEvent("UserControl_Hide");
+    }
+
+    private bool IsOnShownForm() =>
+        RuntimePaint.Form(this) is { IsShown: true }
+        && ContainerMembers.TryGet(this, "Container", out var container)
+        && container.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form };
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -186,14 +215,22 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         if (watchLoadedVisibility && change.Property == IsVisibleProperty && IsShown())
         {
             // #4337: Show is posted, after the Visible statement returns.
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!IsShown() || Context is not { } context)
-                    return;
-                context.ShowControls();
-                context.RaiseUserControlShow(IsShown);
-            });
+            PostShow(IsShown);
         }
+    }
+
+    private void PostShow(Func<bool> isShown)
+    {
+        if (teardownStarted)
+            return;
+        bool CanShow() => !teardownStarted && isShown();
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!CanShow() || Context is not { } context)
+                return;
+            context.ShowControls();
+            context.RaiseUserControlShow(CanShow);
+        });
     }
 
     private void ApplyBackground()
@@ -284,7 +321,7 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         public bool TrySetProperty(string name, Vb6Value value) => throw new NotImplementedException($"ContainedControls.{name}");
     }
 
-    internal sealed class Extender(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
+    internal sealed class Extender(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag, ICSharpAsyncPropertyBag
     {
         internal const string BeforeSiting = "Extender before the UserControl is sited is not implemented (#6898)";
         internal static NotImplementedException Refused(string use) => new($"{use} is not implemented (#6899)");
@@ -292,18 +329,31 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
         private VbObject Instance => owner.Context!.FormInstance!;
         internal string ClassName => Instance.ClassName;
 
+        // #6899's later calls were made after Show, outside Resize.
+        private bool CanUseShownMembers => owner.shownWithContainer && !owner.LoadedAtRunTime && !owner.teardownStarted
+            && !(owner.Context?.Events.Current is { Name: "UserControl_Resize", EventInstance: { } instance }
+                && ReferenceEquals(instance, Instance));
+
         public void Call(string method, List<Vb6Value> args)
         {
             VBProps.RefuseIfRemoved(owner);
+            // The one whole number given, as an Integer or a Long: VB6's own constants, vbSendToBack among them, are Longs.
+            long? whole = args is [{ Value: var value }]
+                ? value switch { int i => i, long l => l, short s => s, byte b => b, _ => null } : null;
             // #6899 measured Move, ZOrder with 0 or no argument, ShowWhatsThis and Drag 0.
             switch (method.ToLowerInvariant())
             {
                 case "move":
-                case "zorder" when args is [] or [{ Value: 0 }]:
+                case "zorder" when args is [] || whole is 0:
+                    AvaloniaMethodsInteroperability.Call(owner, method, args);
+                    return;
+                case "zorder" when CanUseShownMembers && whole is 1 or 5:
+                case "setfocus" when CanUseShownMembers && args.Count == 0:
+                    UserControlMembers.Check(new Vb6Value(owner), method);
                     AvaloniaMethodsInteroperability.Call(owner, method, args);
                     return;
                 case "showwhatsthis" when args.Count == 0:
-                case "drag" when args is [{ Value: 0 }]:
+                case "drag" when whole is 0:
                     return;
                 default:
                     throw Refused($"Extender.{method}");
@@ -370,6 +420,15 @@ internal sealed class VBUserControl : Decorator, IModuleExecutionRoot
             if (member == "height")
                 owner.ResizeAfterAssignment(height, owner.Height);
             return true;
+        }
+
+        public ValueTask<bool> TrySetPropertyAsync(string name, Vb6Value value)
+        {
+            if (!name.Equals("Visible", StringComparison.OrdinalIgnoreCase))
+                return ValueTask.FromResult(false);
+            if (!CanUseShownMembers || value.Type != Vb6Value.ValueType.Boolean)
+                throw Refused($"Assignment to Extender.{name}");
+            return ControlMembers.TryWriteAsync(new Vb6Value(owner), name, null, value);
         }
 
         private static PropertyClass? PlacementProperty(string name) => name switch

@@ -38,8 +38,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // Each For statement's limit and step as this activation last evaluated them: VB6's loop state, kept per call and zero
     // at its start. Only a For whose header raised under Resume Next ever reads them (see RunUninitialisedFor).
-    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)>? loopState;
-    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step)> forState => loopState ??= new();
+    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step, Vb6Value.ValueType? Type)>? loopState;
+    private Dictionary<VB6Parser.ForNextStmtContext, (double Limit, double Step, Vb6Value.ValueType? Type)> forState => loopState ??= new();
 
     private VB6Parser.ForEachStmtContext? uninitialisedForEach;
 
@@ -219,7 +219,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             VB6Parser.ValueStmtContext tree;
             try { tree = interpreter.ParseValueStmt(expr); }
-            catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error"); }
+            catch (VBCompileErrorException) { return EvalErr(expr, "Syntax error") with { Malformed = true }; }
             var evaluator = new ExpressionExecutor(interpreter, currentEnv, currentModule, withTargets);
             var result = await evaluator.EvaluateValue(tree);
             var node = Debugging.DebugInspector.NodeFor(expr, result, interpreter.ExecutionContext);
@@ -316,7 +316,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // Set Next Statement (P7b) — TOP-LEVEL-BODY granularity only. `_bodyStmts` is this frame's procedure body's
     // top-level statements (set by ExecuteProcedureBody); `_setNextTargetPc` is a pending pc repoint the loop applies
-    // after its gate; `_suspendedAtTopLevel` is true only while paused AT the top-level gate (false at a nested
+    // after its gate, or after a Stop or Debug.Assert that paused inside its own statement; `_suspendedAtTopLevel` is true only while paused AT the top-level gate (false at a nested
     // If/For/Do block gate), so a move is refused when paused inside a nested construct.
     private VB6Parser.BlockStmtContext[]? _bodyStmts;
     private Dictionary<string, int>? bodyLabels;
@@ -520,10 +520,29 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     // The debugger's gate. A pause or a time slice there gives up the thread, which the pump has to be told of, or it would
     // take the suspended handler for one still running and start the next event inside it (#766).
-    private ValueTask DebugGate(Debugging.IDebugGate dbg)
+    // A breakpoint is on the first statement of its line, so what comes after a colon there doesn't pause for it. A step stops on
+    // each (measured, #8254).
+    private ValueTask DebugGate(Debugging.IDebugGate dbg, IToken? start = null)
     {
-        var gate = interpreter.ObserveDebugGate(dbg.OnStatementAsync(currentLine, currentModule.Name, this));
+        var gate = interpreter.ObserveDebugGate(dbg.HasBreakpoint(currentLine, currentModule.Name) && start is not null && FollowsAStatement(start)
+            ? dbg.OnFollowingStatementAsync(currentLine, currentModule.Name, this)
+            : dbg.OnStatementAsync(currentLine, currentModule.Name, this));
         return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
+    }
+
+    // Whether anything but a label or a line number comes before it on its line. A name and a colon are a label, unless the name is a
+    // statement by itself.
+    private static bool FollowsAStatement(IToken start)
+    {
+        if (start.Column <= 0)
+            return false;
+        var before = start.InputStream.GetText(Antlr4.Runtime.Misc.Interval.Of(start.StartIndex - start.Column, start.StartIndex - 1)).Trim();
+        if (before.Length == 0 || before.TrimEnd(':').TrimEnd().All(char.IsAsciiDigit))
+            return false;
+        var name = before[..^1].TrimEnd();
+        return before[^1] != ':' || !name.All(c => char.IsLetterOrDigit(c) || c == '_')
+            || name.ToUpperInvariant() is "BEEP" or "CLOSE" or "DO" or "ELSE" or "END" or "LOOP" or "NEXT" or "RANDOMIZE" or "RESET"
+                or "RESUME" or "RETURN" or "STOP" or "WEND";
     }
 
     // F8 skips Dim/Static/Const (#4326, where-step-into-stops-around-dim-static-const-and-redim oracle).
@@ -543,19 +562,24 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
     }
 
-    // Each turn of a loop with nothing in it. Without this no key could stop one, as it reaches no statement (#8263).
-    private ValueTask EmptyTurn()
+    // The gate at a line that closes a block or divides it, such as Next, Loop, Else and End If, and at a Do While that is asked
+    // again. VB6 stops on each of them, for a step and for a breakpoint alike (measured, #8254). It's also where Ctrl+Break reaches a
+    // loop with nothing in it, which has no statement of its own (#8263).
+    private ValueTask LineGate(IToken start)
     {
         if (interpreter.DebugController is not { } dbg || interpreter.RunningDeclarations)
             return ValueTask.CompletedTask;
-        // The loop is already executing, so Set Next Statement cannot repoint it.
-        _suspendedAtTopLevel = false;
-        var gate = dbg.OnEmptyLoopAsync(currentLine, currentModule.Name, this);
-        if (gate.IsCompletedSuccessfully)
-            return gate;
-        gate = interpreter.ObserveDebugGate(gate);
-        return interpreter.Events is { } events ? events.WhileSuspended(gate) : gate;
+        currentLine = start.Line;
+        _suspendedAtTopLevel = false;   // inside a construct, so Set Next Statement is refused
+        return DebugGate(dbg, start);
     }
+
+    private ValueTask LineGate(ITerminalNode keyword) => LineGate(keyword.Symbol);
+
+    // The Loop or Wend that ends a turn. Where the whole loop is on one line it's no stop of its own, as a Next still is (measured).
+    // With no body it's one all the same, or nothing could pause that loop.
+    private ValueTask LoopGate(ParserRuleContext loop, VB6Parser.BlockContext? body, ITerminalNode closer) =>
+        body is not null && loop.Start.Line == closer.Symbol.Line ? ValueTask.CompletedTask : LineGate(closer);
 
     public override async Task<ControlFlow> VisitBlock(VB6Parser.BlockContext context)
     {
@@ -580,7 +604,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 _suspendedAtTopLevel = false;   // a pause here is inside a nested block — Set Next Statement is refused
                 await (stmt.variableStmt() != null || stmt.constStmt() != null
-                    ? DeclarationGate(dbg) : DebugGate(dbg));
+                    ? DeclarationGate(dbg) : DebugGate(dbg, stmt.Start));
             }
             retry = false;
             erlLine = stmt.Start.Line;
@@ -864,8 +888,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             || value.IsNull || value.Value is VBArray)
             throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         // #7557 / oracle PR #7716: only complete UTF-16 code units take part in clock conversion.
-        if (value.IsOddByteString)
-            value = Vb6Value.FromStringBytes(value.StringBytes()[..^1]);
+        value = value.WholeCharacters();
         if (value.Type != Vb6Value.ValueType.Date && value.Type != Vb6Value.ValueType.String)
             throw new NotImplementedException("Date/Time assignment conversion from this type is not implemented (#7696)");
         _ = VB6BuiltIns.CDate(value);
@@ -912,18 +935,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         var block = context.block();   // optional in the grammar — null for an empty body (VB6: Do/Loop with no body)
         while (true)
         {
-            if (block == null)
-            {
-                await EmptyTurn();
-                continue;
-            }
-            var result = await Visit(block);
+            var result = block == null ? ControlFlow.Nothing : await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
-            if (result == ControlFlow.ContinueDo)
-                continue;
-            if (result != ControlFlow.Nothing)
+            if (result != ControlFlow.Nothing && result != ControlFlow.ContinueDo)
                 return result;
+            await LoopGate(context, block, context.LOOP());
         }
     }
 
@@ -946,10 +963,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
-            else if (block == null)
-                await EmptyTurn();
 
             atTest = false;
+            await LoopGate(context, block, context.LOOP());
             // A condition that raised under Resume Next ends the loop: the next statement is the one after Loop.
             if (await ConditionMet(context.valueStmt(), context) is not { } conditionMet)
                 return ControlFlow.Nothing;
@@ -983,19 +999,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             atBody = false;
             var block = context.block();   // optional in the grammar — null for an empty body
-            if (block == null)
-            {
-                await EmptyTurn();
-                continue;
-            }
-            var result = await Visit(block);
+            var result = block == null ? ControlFlow.Nothing : await Visit(block);
             if (result == ControlFlow.ExitDo)
                 return ControlFlow.Nothing;
-            if (result == ControlFlow.ContinueDo)
-                continue;
-            if (result != ControlFlow.Nothing)
+            if (result != ControlFlow.Nothing && result != ControlFlow.ContinueDo)
                 return result;
-
+            await LoopGate(context, block, context.LOOP());
+            await LineGate(context.Start);   // where it asks again
         }
     }
 
@@ -1093,16 +1103,38 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // An array one of whose elements a running call holds ByRef is locked (measured, #1455).
             if (arr.IsLocked)
                 throw new VBRunTimeException(context, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
-            // Clear the slots before releasing their objects, as a scalar store does (measured, #1482).
-            var released = arr.IsDynamic || arr.ElementType == Vb6Value.ValueType.Object || arr.ElementType == Vb6Value.ValueType.UserDefinedType
-                ? arr.EnumerateElements().ToList() : null;
-            if (arr.IsDynamic)
-                arr.Free();
-            else
-                arr.ResetElements();
-            if (released is not null)
-                foreach (var element in released)
-                    await interpreter.ReleaseRef(element);
+            // The objects go first to last while the array is still there, so a Class_Terminate can read its bounds and the
+            // elements after its own. A Variant element is Empty by the time its object goes, and an object's own array is as it
+            // was until all of them have (measured, #7929).
+            try
+            {
+                if (arr.ElementType == Vb6Value.ValueType.EmptyVariant)
+                {
+                    var objects = new List<int[]>();
+                    foreach (var (index, value) in arr.EnumerateIndexed())
+                        if (value.Value is not (null or string or ValueType))
+                            objects.Add(index);
+                    foreach (var index in objects)
+                    {
+                        // A Class_Terminate may have changed a later element, or erased the array itself.
+                        if (!arr.IsDefined)
+                            break;
+                        var held = arr.GetValue(index);
+                        arr.SetValue(index, Vb6Value.Variant);
+                        await interpreter.ReleaseRef(held);
+                    }
+                }
+                else
+                    await interpreter.ReleaseRef(v);
+            }
+            finally
+            {
+                // Also where a Class_Terminate raises: the array would keep the objects that have gone.
+                if (arr.IsDynamic)
+                    arr.Free();
+                else
+                    arr.ResetElements();
+            }
         }
         return ControlFlow.Nothing;
     }
@@ -1655,14 +1687,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
                 atBody = false;
 
-                if (block == null)
-                    continue;
-                var result = await Visit(block);
+                var result = block == null ? ControlFlow.Nothing : await Visit(block);
                 if (result == ControlFlow.ExitFor)
                     return ControlFlow.Nothing;
                 if (result != ControlFlow.Nothing)
                     return result;
-                erlLine = context.NEXT().Symbol.Line;
+                await LineGate(context.NEXT());
+                if (block != null)
+                    erlLine = context.NEXT().Symbol.Line;
             }
             // A loop that runs out leaves its variable Empty, releasing the last element it held, over an object array and a
             // Long() alike, and even when there was nothing to walk (measured, #970: a variable holding 9 before a For Each
@@ -1761,14 +1793,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 atBody = false;
                 first = false;
 
-                if (block == null)
-                    continue;
-                var result = await Visit(block);
+                var result = block == null ? ControlFlow.Nothing : await Visit(block);
                 if (result == ControlFlow.ExitFor)
                     return ControlFlow.Nothing;
                 if (result != ControlFlow.Nothing)
                     return result;
-                erlLine = context.NEXT().Symbol.Line;
+                await LineGate(context.NEXT());
+                if (block != null)
+                    erlLine = context.NEXT().Symbol.Line;
             }
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
@@ -1974,8 +2006,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("asTypeClause not implemented");
         // Start, limit and step, in that order, each converted into the counter's type as soon as it is evaluated, so one
         // that raises, an overflow among them, stops the rest (measured: a Byte counter's `Step -1` is 6, and `1 To 2.5`
-        // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState). With
-        // no Step clause the step is 1, and is kept as if it had been evaluated.
+        // is `1 To 2` for an Integer one). The limit and step are kept as this activation's loop state (forState), both once the
+        // whole header has been worked out, as p-code keeps them (#8420). With no Step clause the step is 1.
         var counterType = counter is not null && currentEnv.TryGetVariableLocation(variable, out var counterLoc)
             ? interpreter.ExecutionContext.State.DeclaredTypeOf(counterLoc)
             : null;
@@ -1993,12 +2025,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBCompileErrorException("Type mismatch");
             if (counterType == Vb6Value.ValueType.LongLong)
                 throw new NotImplementedException("A LongLong For counter is unmeasured (#1548)");
-            from = await ForBound(context.valueStmt(0), context, counterType);
-            to = await ForBound(context.valueStmt(1), context, counterType);
-            state.Limit = ForNumber(to);
-            forState[context] = state;
-            step = context.valueStmt(2) is { } stepStmt ? await ForBound(stepStmt, context, counterType) : new Vb6Value(1);
-            state.Step = ForNumber(step);
+            if (counterType is null)
+                (from, to, step, state.Type) = await VariantForHeader(context, variable, field);
+            else
+            {
+                from = await ForBound(context.valueStmt(0), context, counterType);
+                to = await ForBound(context.valueStmt(1), context, counterType);
+                step = context.valueStmt(2) is { } stepStmt ? await ForBound(stepStmt, context, counterType) : new Vb6Value(1);
+            }
+            (state.Limit, state.Step) = (ForNumber(to), ForNumber(step));
             forState[context] = state;
         }
         catch (VBRunTimeException ex) when (ResumesNext)
@@ -2012,12 +2047,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw;
         }
 
-        if (resolveCounter is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
-            AllocImplicitVariant(variable);
-
         if (counterType is null || SteppedInItsType(counterType))
         {
-            var type = counterType ?? ForVariantType(from, to, context.valueStmt(2) is null ? null : (Vb6Value?)step, context);
+            var type = counterType ?? state.Type!;
             return await RunForInType(context, variable, field, resolveCounter, type, from, to, step, variant: counterType is null);
         }
 
@@ -2034,6 +2066,42 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // oracle (0 To 10 Step 3 → 12; empty 1 To 3 → 4). An empty body still counts.
         StoreForCounter(variable, field, ForCounterValue(fromL));
         return await RunIntegralFor(context, variable, resolveCounter, fromL, toL, stepL, atBody: false);
+    }
+
+    /// <summary>
+    /// The header of a loop whose counter is a Variant. VB6 works out the start, the limit and the step, and from them the loop's type.
+    /// Then it stores the start, and only then takes the other two as numbers. So a limit or a step that is the counter itself is the
+    /// start, <c>For v = 1 To v</c> runs once, and one that is no number raises 13 with the start already stored (measured, #8420).
+    /// </summary>
+    private async Task<(Vb6Value From, Vb6Value To, Vb6Value Step, Vb6Value.ValueType Type)> VariantForHeader(
+        VB6Parser.ForNextStmtContext context, string variable, IByRefTarget? field)
+    {
+        if (field is null && !interpreter.ExecutionContext.TryInspectVariable(currentEnv, variable, out _))
+            AllocImplicitVariant(variable);
+        var from = await ForBound(context.valueStmt(0), context, counterType: null);
+        var to = await ForOperand(context.valueStmt(1), context);
+        var step = context.valueStmt(2) is { } given ? await ForOperand(given, context) : (Vb6Value?)null;
+        var type = ForVariantType(from, to, step, context);
+        var start = VbNumeric.Narrow(from, type, context).AsVariantSubtype();
+        StoreForCounter(variable, field, start);
+        to = IsForCounter(context.valueStmt(1), context, variable, field) ? start : ForOperandAsNumber(to, context);
+        if (step is { } by)
+            step = IsForCounter(context.valueStmt(2), context, variable, field) ? start : ForOperandAsNumber(by, context);
+        return (from, to, step ?? new Vb6Value(1), type);
+    }
+
+    // Whether a limit or a step is the loop's own counter: by its name or another for the same variable, in brackets or not.
+    private bool IsForCounter(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context, string variable, IByRefTarget? field)
+    {
+        while (bound is VB6Parser.VsStructContext { } bracketed && bracketed.valueStmt() is [var inner])
+            bound = inner;
+        if (bound is not VB6Parser.VsICSContext)
+            return false;
+        var name = bound.GetText();
+        if (field is null)
+            return currentEnv.TryGetVariableLocation(name, out var slot) && currentEnv.TryGetVariableLocation(variable, out var own) && slot == own;
+        var counter = context.withForCounter()?.GetText() ?? context.qualifiedForCounter()?.GetText() ?? context.indexedCounter?.GetText();
+        return name.Equals(counter, StringComparison.OrdinalIgnoreCase);
     }
 
     private UdtFieldRef QualifiedForCounter(VB6Parser.QualifiedForCounterContext context, VB6Parser.QualifiedForCounterContext? next)
@@ -2290,6 +2358,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (atNext)
             {
                 atNext = false;
+                await LineGate(context.NEXT());
                 erlLine = context.NEXT().Symbol.Line;
             }
             else if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
@@ -2333,7 +2402,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // An undeclared `$` counter, and a Next naming an undeclared variable, were not measured.
         if (!declare || type == Vb6Value.ValueType.String)
             throw new NotImplementedException($"`{name}{hint.GetText()}` on a For or Next it does not declare is not implemented (#739)");
-        interpreter.ExecutionContext.AllocVariable(currentEnv, name, new Vb6Value(type), type);
+        interpreter.ExecutionContext.AllocUndeclared(currentEnv, name, new Vb6Value(type), type);
         return name;
     }
 
@@ -2380,13 +2449,16 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         {
             atBody = false;
             if (atNext)
+            {
                 atNext = false;
+                await LineGate(context.NEXT());
+            }
             else if (block == null)
             {
                 // An empty body has no statement of its own at which an abort can reach a Step 0 loop.
                 if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
                     throw new Debugging.StopExecutionSignal();
-                await EmptyTurn();
+                await LineGate(context.NEXT());
             }
             else
             {
@@ -2470,9 +2542,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         return step is { } s ? ForSumType(type, ForOperandType(s.Type), context) : type;
     }
 
-    // A String bound reaches here already read as a Double (ForBound).
     private static Vb6Value.ValueType ForOperandType(Vb6Value.ValueType t) =>
-        t == Vb6Value.ValueType.Boolean || t == Vb6Value.ValueType.EmptyVariant ? Vb6Value.ValueType.Integer : t;
+        t == Vb6Value.ValueType.Boolean || t == Vb6Value.ValueType.EmptyVariant ? Vb6Value.ValueType.Integer
+        : t == Vb6Value.ValueType.String ? Vb6Value.ValueType.Double : t;
 
     // The result table of + for two numeric types (docs/vb6-fidelity-oracle/verified-findings.md, "+ and -"): the wider of the two, except that
     // a Long beside a Single is a Double. A Date beside any number is a Date. A Date beside a Decimal was not measured.
@@ -2505,25 +2577,31 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// counts 1, 1.5 and 2 as Doubles). Anything that is not a number is 13.</summary>
     private async Task<Vb6Value> ForBound(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context, Vb6Value.ValueType? counterType)
     {
+        if (counterType is not { } type || !VbNumeric.IsCoreNumeric(type) && type != Vb6Value.ValueType.Date)
+            return ForOperandAsNumber(await ForOperand(bound, context), context);
+        return VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateScalarFast(bound), type, context);
+    }
+
+    // A bound that the loop's type can be told from: a number, or a String, which counts as a Double whatever it spells.
+    private async Task<Vb6Value> ForOperand(VB6Parser.ValueStmtContext bound, VB6Parser.ForNextStmtContext context)
+    {
         var value = await expressionExecutor.EvaluateScalarFast(bound);
-        if (counterType is { } type && (VbNumeric.IsCoreNumeric(type) || type == Vb6Value.ValueType.Date))
-            return VbNumeric.CoerceOnStore(value, type, context);
-        if (value.Type == Vb6Value.ValueType.String)
-        {
-            try
-            {
-                return new Vb6Value(VB6BuiltIns.ToNum(value));
-            }
-            catch (VBRunTimeException e)
-            {
-                throw new VBRunTimeException(context, e.Error);
-            }
-        }
-        if (value.Type == Vb6Value.ValueType.Boolean || value.Type == Vb6Value.ValueType.EmptyVariant)
+        return value.Type == Vb6Value.ValueType.String || value.Type == Vb6Value.ValueType.Boolean || value.Type == Vb6Value.ValueType.EmptyVariant
+            || Vb6Value.TryNumericToDouble(value, out _) ? value : throw new VBRunTimeException(context, value.IsNull ? VBStandardError.InvalidUseOfNull : VBStandardError.TypeMismatch);
+    }
+
+    private static Vb6Value ForOperandAsNumber(Vb6Value value, VB6Parser.ForNextStmtContext context)
+    {
+        if (value.Type != Vb6Value.ValueType.String)
             return value;
-        return Vb6Value.TryNumericToDouble(value, out _)
-            ? value
-            : throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        try
+        {
+            return new Vb6Value(VB6BuiltIns.ToNum(value));
+        }
+        catch (VBRunTimeException e)
+        {
+            throw new VBRunTimeException(context, e.Error);
+        }
     }
 
     // A bound as a number, for the loop state a header that raised steps by: a Boolean as -1 or 0, Empty as 0, a Date as
@@ -2547,8 +2625,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// <para>
     /// A typed counter's Next carries on with loop state that was never set this time: the counter as the body left it,
     /// plus the step, tested against the limit. A limit or step not evaluated is the value this statement last had in
-    /// this call, or 0 if it has not run before. So a raised step is a <c>Step 0</c>, which loops for ever while the
-    /// counter is within the limit; both compiled forms do that, and so does this. Without a Step clause the step is 1 for
+    /// this call, or 0 if it has not run before. Nor is a limit kept when the step after it raises (#8420). So a raised step is a
+    /// <c>Step 0</c>, which loops for ever while the counter is within that limit, as at 0 on the first run; both compiled forms do
+    /// that, and so does this. Without a Step clause the step is 1 for
     /// an Integer or Long counter. A Byte, Single, Double, Currency or Date counter takes the step this statement last
     /// evaluated, which is 1 after an earlier pass and 0 before one, so `For b = 1 To Boom()` with a Byte `b` at 0 loops
     /// for ever (measured, p-code). A counter of any other type is refused: none was measured.
@@ -2561,12 +2640,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </para>
     /// </summary>
     private async Task<ControlFlow> RunUninitialisedFor(VB6Parser.ForNextStmtContext context, string counter,
-        Func<Task<IByRefTarget>>? resolveCounter, Vb6Value.ValueType? counterType, (double Limit, double Step) state,
+        Func<Task<IByRefTarget>>? resolveCounter, Vb6Value.ValueType? counterType, (double Limit, double Step, Vb6Value.ValueType? Type) state,
         bool atNext = false)
     {
         var block = context.block();
         Func<Task<ControlFlow>> resumeLoop = () => RunUninitialisedFor(context, counter, resolveCounter, counterType, state);
-        var (limit, lastStep) = state;
+        var (limit, lastStep, lastType) = state;
         while (true)
         {
             // The body may be empty, and a Step 0 loop then has no statement of its own at which an abort can reach it.
@@ -2575,6 +2654,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (atNext)
             {
                 atNext = false;
+                await LineGate(context.NEXT());
                 erlLine = context.NEXT().Symbol.Line;
             }
             else if (await RunLoopBodyOnce(block, context.NEXT(), resumeLoop) is { } left)
@@ -2583,7 +2663,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             try
             {
                 var field = resolveCounter is null ? null : await resolveCounter();
-                if ((field is null ? counterType : field.DeclaredType) is not { } type)
+                var declared = field is null ? counterType : field.DeclaredType;
+                // A Variant counter goes on as the loop before left it, where there was one (measured, #8420).
+                if ((declared ?? lastType) is not { } type)
                     throw new VBRunTimeException(context, VBStandardError.ForLoopNotInitialized);
 
                 // In p-code a header that raised still steps by 1 when there is no Step clause, but only for an Integer or
@@ -2591,13 +2673,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 var impliedStep = context.valueStmt(2) is null
                     && (type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Long);
                 var step = impliedStep ? 1 : lastStep;
-                if (SteppedInItsType(type))
+                if (declared is null || SteppedInItsType(type))
                 {
                     // A Single, Double, Currency or Date counter steps in its own type, as an evaluated header's does (#983).
                     var limitValue = VbNumeric.Narrow(new Vb6Value(limit), type, context);
                     var stepValue = VbNumeric.Narrow(new Vb6Value(step), type, context);
                     TryReadForCounter(counter, field, out var held);
-                    var (stored, tested) = ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
+                    var (stored, tested) = declared is null
+                        ? ForNextValue(VariantForCounter(held, context), stepValue.AsVariantSubtype(), context)
+                        : ForNextValue(VbNumeric.Narrow(held, type, context), stepValue, context);
                     StoreForCounter(counter, field, stored, context);
                     var order = VbNumeric.CompareNumbers(tested, limitValue, context);
                     if (step >= 0 ? order > 0 : order < 0)
@@ -2690,8 +2774,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         try
         {
             ret = block == null ? ControlFlow.Nothing : await Visit(block);
-            if (block == null)
-                await EmptyTurn();
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
@@ -2702,6 +2784,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return ControlFlow.Nothing;
         if (ret != ControlFlow.Nothing)
             return ret;
+        await LineGate(next);
         erlLine = next.Symbol.Line;
         return null;
     }
@@ -2897,8 +2980,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitBlockIfThenElse(VB6Parser.BlockIfThenElseContext context)
     {
+        // Whichever branch ran, or none, the statement ends on its End If (measured, #8254).
+        Task<ControlFlow> VisitBranch(VB6Parser.BlockContext? block) => RunBranch(block, context.END_IF());
         if (ResumedBlock(context) is { } resumed)
-            return await Visit(resumed);
+            return await VisitBranch(resumed);
         // A condition that raised under Resume Next enters its own branch, the Then or the ElseIf it was testing (null; see
         // ConditionMet).
         var thenBlock = context.ifBlockStmt().ifBlockBody()?.block();
@@ -2908,20 +2993,27 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         foreach (var elseIf in context.ifElseIfBlockStmt())
         {
             var branch = elseIf.ifBlockBody()?.block();
+            await LineGate(elseIf.Start);
             if (await ConditionMet(elseIf.ifConditionStmt().valueStmt(), elseIf, () => VisitBranch(branch)) is not false)
                 return await VisitBranch(branch);
         }
 
-        if (context.ifElseBlockStmt() is { } elseBlock)
-            return await VisitBranch(elseBlock.ifBlockBody()?.block());
-
-        return default;
+        if (context.ifElseBlockStmt() is not { } elseBlock)
+            return await VisitBranch(null);
+        await LineGate(elseBlock.Start);
+        return await VisitBranch(elseBlock.ifBlockBody()?.block());
     }
 
     // A branch may be empty, and the grammar then gives it no block. A condition that raised enters even an empty one, and
     // runs nothing (measured: `If Boom() > 0 Then` with an empty Then and an Else runs neither, #839).
-    private async Task<ControlFlow> VisitBranch(VB6Parser.BlockContext? block) =>
-        block is null ? ControlFlow.Nothing : await Visit(block);
+    // One that ran to its end comes to the line that closes the construct. One that was left, by an Exit or a GoTo, doesn't.
+    private async Task<ControlFlow> RunBranch(VB6Parser.BlockContext? block, ITerminalNode closer)
+    {
+        var left = block is null ? ControlFlow.Nothing : await Visit(block);
+        if (left == ControlFlow.Nothing)
+            await LineGate(closer);
+        return left;
+    }
 
     /// <summary>
     /// <see cref="ConditionHolds"/>, or null when the condition raised under <c>On Error Resume Next</c>. VB6 goes on at
@@ -2994,6 +3086,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     private async Task<ControlFlow> RunInlineBranch(VB6Parser.InlineIfBodyContext body)
     {
         var stmts = body.blockStmt();
+        var canMove = _suspendedAtTopLevel;   // as at the If itself
         for (var i = ResumeIndex(body); i < stmts.Length; i++)
         {
             var stmt = stmts[i];
@@ -3001,11 +3094,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // of the tail runs (#766), and its fault or End then stops the tail below.
             if (interpreter.Events is { } events)
                 await events.WaitForRaised();
-            // The statements of a joined tail get no pause-gate of their own, so this is the only point at which
-            // an abort can reach them. Without it, `If True Then Text1.Text = "x": Label1.Caption = "Saved"` set the
-            // caption after Text1_Change had faulted and ended the run.
+            // Without this, `If True Then Text1.Text = "x": Label1.Caption = "Saved"` set the caption after Text1_Change had
+            // faulted and ended the run.
             if (interpreter.Ending || interpreter.DebugController is { IsAborting: true })
                 throw new Debugging.StopExecutionSignal();
+            // Each statement after Then or Else is a stop of its own (measured, #8254).
+            await LineGate(stmt.Start);
+            _suspendedAtTopLevel = canMove;   // a Stop here takes a Set Next Statement where the If does (measured, #8468)
             ControlFlow flow;
             while (true)
             {
@@ -3036,6 +3131,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (flow != ControlFlow.Nothing)
                 return flow;
+            // A Set Next Statement made at a Stop on this line leaves the rest of it (measured: `If n = 0 Then Stop: n = n + 10`).
+            if (_setNextTargetPc is not null)
+                break;
         }
         return ControlFlow.Nothing;
     }
@@ -3084,14 +3182,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// Variant. <paramref name="ThroughVariant"/> is a Variant parameter given a variable of that type.
     /// </summary>
     private readonly record struct InputTarget(VB6Parser.ValueStmtContext Context, string? Name, CallArg Arg, Vb6Value.ValueType? Type,
-        bool IsArray = false, bool ThroughVariant = false);
+        bool IsArray = false, bool ThroughVariant = false, bool IsUdt = false);
 
     /// <summary>
     /// Finds where a value read from a file goes: a variable, an array's element or a Type's field, its subscripts worked out
     /// once. Anything else, a property or a class's own Public variable among them, is VB6's compile error "Variable required",
-    /// and an object variable or a whole Type is "Type mismatch" (measured, #7977).
+    /// and an object variable or a whole Type is "Type mismatch" (measured, #7977). <c>Mid</c>, <c>LSet</c> and <c>RSet</c> write to the
+    /// same places (measured, #8404): <paramref name="refusal"/> is the compile error they give instead of Type mismatch, and
+    /// <paramref name="takesUdt"/> is for LSet, which copies a whole Type.
     /// </summary>
-    private async Task<InputTarget> InputTargetOf(VB6Parser.ValueStmtContext context)
+    private async Task<InputTarget> InputTargetOf(VB6Parser.ValueStmtContext context, string refusal = TypeMismatchCompiled,
+        bool takesUdt = false)
     {
         var name = context.GetText();
         if (!System.Text.RegularExpressions.Regex.IsMatch(name, "^[A-Za-z][A-Za-z0-9_]*$"))
@@ -3102,10 +3203,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (arg is { Location: null, Ref: null } && context is VB6Parser.VsICSContext ics
                 && ics.implicitCallStmt_InStmt()?.iCS_S_MembersCall()?.iCS_S_MemberCall() is [.., var last]
                 && last.iCS_S_ProcedureOrArrayCall() is not null)
-                throw new NotImplementedException($"Reading a file into {name} is not implemented: it isn't a variable");
-            (arg, var operand) = RecordOperandOf(context, arg, forGet: true, objectRefused: TypeMismatchCompiled);
+                throw new NotImplementedException($"Writing into {name} is not implemented: it isn't a variable");
+            (arg, var operand) = RecordOperandOf(context, arg, forGet: true, objectRefused: refusal);
             if (operand.Kind == RecordOperandKind.Udt)
-                throw new VBCompileErrorException(TypeMismatchCompiled);
+                return takesUdt ? new InputTarget(context, null, arg, null, IsUdt: true) : throw new VBCompileErrorException(refusal);
             // An element of a typed array that a Variant holds is read for the array's type (measured, #7977).
             if (operand.Kind == RecordOperandKind.Variant && arg.Ref is ArrayElementRef { Array.ElementType: { } element }
                 && VbNumeric.IsDeclarableScalar(element))
@@ -3118,6 +3219,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // An undeclared name is created here, as a store would create it, since a DefType may type it.
         if (!found)
         {
+            if (interpreter.TryResolveProcedure(name, currentModule, out _, out _))
+                throw new VBCompileErrorException(VariableRequired);
             if (currentModule.PrePass.RequireVariableDefinitions)
                 throw new VBVariableNotDefinedException(name);
             AllocImplicitVariant(name);
@@ -3130,11 +3233,17 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         // A Variant takes what is read whatever it holds, an object or an array included (measured, #7977).
         if (declared is null && (throughVariant || located && state.IsVariant(location)))
             return new InputTarget(context, name, default, null);
+        // A control's own name isn't a variable, for its default property either (measured, #8404). Written to, the text took the
+        // control's place. A variable declared as a kind of control is refused here too, which wasn't measured.
+        if (current.Value is Control)
+            throw new VBCompileErrorException(VariableRequired);
         declared ??= current.HasFixedType ? current.Type : null;
         if (current.Value is VBArray)
-            return new InputTarget(context, name, default, declared, IsArray: true);
+            return new InputTarget(context, name, default, declared, IsArray: true, ThroughVariant: throughVariant);
+        if (declared is null && takesUdt && current.Type == Vb6Value.ValueType.UserDefinedType)
+            return new InputTarget(context, name, default, null, IsUdt: true);
         if (declared is null && VbInput.IsOneOf(current.Type, Vb6Value.ValueType.Object, Vb6Value.ValueType.UserDefinedType))
-            throw new VBCompileErrorException(TypeMismatchCompiled);
+            throw new VBCompileErrorException(refusal);
         return new InputTarget(context, name, default, declared, ThroughVariant: throughVariant);
     }
 
@@ -3176,6 +3285,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </summary>
     private Vb6Value ArrayStore(Vb6Value.ValueType declared, Vb6Value value, VB6Parser.LetStmtContext context, string? declaredClass = null, int? fixedStringWidth = null)
     {
+        // A String of an odd number of bytes is one byte each as well: `b = StrConv(s, vbFromUnicode)` (measured, #8828).
+        if (declared == ByteArray && value.IsOddByteString)
+            return VB6BuiltIns.StringBytes(value);
         value.RefuseOddBytes("Array assignment");
         if (value.Value is VBArray sourceStrings && sourceStrings.FixedStringWidth != fixedStringWidth)
         {
@@ -3191,7 +3303,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         if (value.Type == declared)
             return value;
         if (declared == ByteArray && value.Type == Vb6Value.ValueType.String)
-            return VB6BuiltIns.StringBytes((string?)value.Value ?? "");
+            return VB6BuiltIns.StringBytes(value);
         if (value.Type == Vb6Value.ValueType.Object && context.valueStmt() is VB6Parser.VsLiteralContext { } literal
             && literal.literal()?.NOTHING() != null)
             throw new VBCompileErrorException("Invalid use of object");
@@ -3915,6 +4027,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             && ExpressionExecutor.ParenGroups(chain) is { Count: > 1 } chainGroups
             && chain.ambiguousIdentifier() is not null && chain.typeHint() is null && chain.dictionaryCallStmt() is null)
             return await LetIntoIndexChain(context, chain, chainGroups);
+        if (IsMidStatement(context, out var midCall, out var midBytes))
+            return await MidStatement(context, midCall, midBytes);
 
         // A peek, not a read: an event result whose incoming value is unmeasured refuses a read until it's assigned (#1099).
         if (context.implicitCallStmt_InStmt().iCS_S_VariableOrProcedureCall() is { } earlyTarget
@@ -3988,7 +4102,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (varOrProcCall.typeHint() is { } implicitHint)
                 {
                     var type = BaseTypeMapper.Map(implicitHint);
-                    interpreter.ExecutionContext.AllocVariable(currentEnv, identifier, new Vb6Value(type), type);
+                    interpreter.ExecutionContext.AllocUndeclared(currentEnv, identifier, new Vb6Value(type), type);
                 }
                 else
                     AllocImplicitVariant(identifier);
@@ -4416,6 +4530,11 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (throughObject && variable.Value is VBUserControl.RootObject && FormMembers.IsCoordinateMember(memberIdentifier))
                 throw new NotImplementedException($"UserControl.{memberIdentifier} through an Object variable is not implemented (#4693)");
 
+            if (variable.Value is ImageListImage image && memberIdentifier.Equals("Tag", StringComparison.OrdinalIgnoreCase))
+            {
+                await image.SetTag(interpreter, value);
+                return default;
+            }
             // Non-control property bags keep their own path; control bags share ControlMembers.
             if (variable.Value is not Control && variable.Value is ICSharpPropertyBag propertyBag
                 && propertyBag.TrySetProperty(memberIdentifier, value))
@@ -4430,7 +4549,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (control is VBToolbar && membersCall.iCS_S_VariableOrProcedureCall() is not null)
                 VBToolbar.CheckListLet(variable, memberIdentifier, value);
 
-            if (control is VBMSFlexGrid grid)
+            if (control is VBMSFlexGrid grid && !memberIdentifier.Equals("TabIndex", StringComparison.OrdinalIgnoreCase))
             {
                 var gridMember = members[0].iCS_S_ProcedureOrArrayCall();
                 var gridArgs = gridMember is not null && gridMember.argsCall().Length == 1
@@ -4442,7 +4561,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 return default;
             }
 
-            if (ControlMembers.TryWrite(variable, memberIdentifier, null, value))
+            if (await ControlMembers.TryWriteAsync(variable, memberIdentifier, null, value))
                 return default;
             VB6ControlMembers.RefuseUnresolved(variable, UdtFieldName(members[0]));
             throw new VBRunTimeException(context, VBStandardError.MethodOrDataMemberNotFound, $"Variable {identifier} doesn't have member {memberIdentifier}");
@@ -4460,31 +4579,14 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
             var identifier = procedureOrArrayCall.ambiguousIdentifier().CachedText() ?? throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Null variable name");
 
-            // Mid STATEMENT: `Mid(target, start[, length]) = replacement`. It routes HERE (not VisitMidStmt) because
-            // the grammar's letStmt swallows the trailing `= value`, so `Mid(...)` looks like an array-element write.
-            // The $ spellings use the same statement path; MidB counts bytes instead of characters (#2623).
-            var byteMid = string.Equals(identifier, "MidB", StringComparison.OrdinalIgnoreCase);
-            if ((string.Equals(identifier, "Mid", StringComparison.OrdinalIgnoreCase) || byteMid)
-                && (procedureOrArrayCall.typeHint() == null || procedureOrArrayCall.typeHint().GetText() == "$"))
-            {
-                var midArgs = procedureOrArrayCall.argsCall(0).argCall();
-                if (midArgs.Length < 2)
-                    throw new VBRunTimeException(context, VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
-                var targetName = midArgs[0].valueStmt().GetText();
-                RefuseConstantTarget(targetName, VariableRequired);
-                if (!interpreter.ExecutionContext.TryGetVariable(currentEnv, targetName, out var midTarget))
-                    throw new VBRunTimeException(context, VBStandardError.ObjectRequired, "Variable " + targetName + " is not declared");
-                var startVal = await expressionExecutor.EvaluateScalarFast(midArgs[1].valueStmt());
-                Vb6Value? lenVal = midArgs.Length >= 3 ? (Vb6Value?)await expressionExecutor.EvaluateScalarFast(midArgs[2].valueStmt()) : null;
-                interpreter.ExecutionContext.TryUpdateVariable(currentEnv, targetName,
-                    VB6BuiltIns.MidStatementReplace(midTarget, startVal, lenVal, value, byteMid));
-                return default;
-            }
-
             if (procedureOrArrayCall.typeHint() != null)
                 throw new NotImplementedException();
 
-            var indexes = await expressionExecutor.EvaluateCallArgs(procedureOrArrayCall.argsCall(0));
+            // `b(v) = 5` can write to `v` as well, where b's default member takes it ByRef (#8357). An array's subscripts can't.
+            var intoArray = interpreter.ExecutionContext.TryInspectVariable(currentEnv, identifier, out var holding)
+                && holding.Value is VBArray;
+            var indexes = intoArray ? await expressionExecutor.EvaluateIndexArgs(procedureOrArrayCall.argsCall(0))
+                : await expressionExecutor.EvaluateDefaultMemberArgs(procedureOrArrayCall.argsCall(0));
             // A Collection's item is read-only: `c(1) = x` is 424 once the index is found (measured, #1471, #1492).
             if (await interpreter.ReadVariable(currentEnv, identifier) is (true, { Value: VbCollection heldItems } held))
                 throw heldItems.ItemAssigned(held, indexes, VbCollection.ItemAssignment.Index);
@@ -4503,7 +4605,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && (receiver.Value is VbObject or Control or ICSharpProxy || receiver.Value is null
                     && interpreter.ProjectClassFor(receiver.DeclaredAs ?? "") is not null))
             {
-                await interpreter.LetDefaultMember(receiver, [.. indexes.Select(v => new CallArg(v, null))], value,
+                await interpreter.LetDefaultMember(receiver, CallArgumentValues.ToIndexArgs(indexes), value,
                     context, stmtFrames, expressionExecutor, fromVariable: true);
                 return default;
             }
@@ -4572,7 +4674,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         VB6Parser.ICS_S_ProcedureOrArrayCallContext call, IReadOnlyList<VB6Parser.ArgsCallContext?> groups)
     {
         async Task<List<Vb6Value>> Subscripted(VB6Parser.ArgsCallContext? group) => group is not null
-            ? await expressionExecutor.EvaluateCallArgs(group)
+            ? await expressionExecutor.EvaluateDefaultMemberArgs(group)
             : throw new NotImplementedException($"an empty index group, as in {call.GetText()}, is not implemented (#1476)");
 
         var last = await Subscripted(groups[^1]);
@@ -4586,7 +4688,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             holder = await expressionExecutor.IndexResult(holder, subscripts, call);
         if (holder.Value is VbObject)
         {
-            await interpreter.LetDefaultMember(holder, [.. last.Select(v => new CallArg(v, null))], value, context, stmtFrames, expressionExecutor);
+            await interpreter.LetDefaultMember(holder, CallArgumentValues.ToIndexArgs(last), value, context, stmtFrames, expressionExecutor);
             return ControlFlow.Nothing;
         }
         if (holder.Value is not VBArray inner)
@@ -4731,53 +4833,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     public override async Task<ControlFlow> VisitLsetStmt(VB6Parser.LsetStmtContext context)
     {
         return await JustifyString(context.implicitCallStmt_InStmt(), context.valueStmt(), false);
-    }
-
-    private async Task<ControlFlow> JustifyString(VB6Parser.ImplicitCallStmt_InStmtContext target,
-        VB6Parser.ValueStmtContext source, bool right)
-    {
-        if (target.iCS_S_MembersCall() is { } members && members.iCS_S_ProcedureOrArrayCall() is null)
-        {
-            var lead = members.iCS_S_VariableOrProcedureCall();
-            var leadValue = lead is not null
-                ? (await interpreter.ReadVariable(currentEnv, lead.ambiguousIdentifier().CachedText())).Item2
-                : WithTargetOrError(target);
-            if (leadValue.Value is VbObject)
-                throw new VBCompileErrorException(VariableRequired);
-        }
-        if (target.iCS_S_VariableOrProcedureCall() is not { } variable || variable.dictionaryCallStmt() is not null)
-            throw new NotImplementedException("LSet/RSet into this target is not implemented");
-        var name = variable.ambiguousIdentifier().CachedText();
-        RefuseConstantTarget(name, VariableRequired);
-        var (found, oldValue) = await interpreter.ReadVariable(currentEnv, name);
-        if (!found || !currentEnv.TryGetVariableLocation(name, out var slot))
-            throw new NotImplementedException("LSet/RSet into an undeclared target is not implemented");
-        if (!right && oldValue.Value is VbUdt targetUdt)
-        {
-            var sourceValue = await expressionExecutor.EvaluateScalarFast(source);
-            if (sourceValue.Value is not VbUdt sourceUdt)
-                throw new NotImplementedException("LSet between a Type and this source type is not implemented (#2518)");
-            var resultUdt = VbUdtLayout.Overlay(targetUdt, sourceUdt);
-            interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, Vb6Value.NewUdt(resultUdt));
-            return ControlFlow.Nothing;
-        }
-        var declared = interpreter.ExecutionContext.State.DeclaredTypeOf(slot);
-        if (declared is not null && declared != Vb6Value.ValueType.String
-            || oldValue.Type != Vb6Value.ValueType.String && oldValue.Type != Vb6Value.ValueType.Integer)
-            throw new NotImplementedException("LSet/RSet for this target type is not implemented");
-        var value = await expressionExecutor.EvaluateScalarFast(source);
-        if (value.IsNull)
-            throw new VBRunTimeException(source, VBStandardError.InvalidUseOfNull);
-        if (value.Type != Vb6Value.ValueType.String && value.Type != Vb6Value.ValueType.Integer
-            && value.Type != Vb6Value.ValueType.Double && value.Type != Vb6Value.ValueType.Boolean
-            && value.Type != Vb6Value.ValueType.EmptyVariant)
-            throw new NotImplementedException("LSet/RSet conversion from this source type is not implemented");
-        var width = VbDisplay.ToText(oldValue).Length;
-        var text = VbDisplay.ToText(value);
-        // Both statements keep the leftmost characters when the value is too long (#2517).
-        var result = text.Length > width ? text[..width] : right ? text.PadLeft(width) : text.PadRight(width);
-        interpreter.ExecutionContext.TryUpdateVariable(currentEnv, name, new Vb6Value(result));
-        return ControlFlow.Nothing;
     }
 
     // As in PrePass: every directive was applied before the parse (#1112), and a `#` line left is code to vb6.exe.
@@ -4974,6 +5029,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         async Task PrintItem(VB6Parser.ValueStmtContext expression)
         {
             var value = await expressionExecutor.EvaluateScalarFast(expression);
+            // A file takes a Byte array as the String of its bytes, and of an odd number of them the whole characters (measured, #8828).
+            if (target is FileTarget)
+                value = Vb6Value.BytesAsText(value).WholeCharacters();
             var operation = target is PrinterTextLayout.Target ? "Printer.Print" : printed is not null ? "Debug.Print" : "Print #";
             value.RefuseOddBytes(operation);
             if (printed is not null)
@@ -5181,8 +5239,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
 
     public override async Task<ControlFlow> VisitSelectCaseStmt(VB6Parser.SelectCaseStmtContext context)
     {
+        Task<ControlFlow> RunCaseBody(VB6Parser.SC_CaseContext matching) => RunBranch(matching.block(), context.END_SELECT());
         if (ResumedBlock(context) is { } resumed)
-            return await Visit(resumed);
+            return await RunBranch(resumed, context.END_SELECT());
         // A selector that raises under Resume Next skips the whole statement, through the per-statement trap. That is
         // what p-code does every time, and what native code does for a numeric selector whose Cases are constants. Native
         // code otherwise goes on to test the Cases against a selector it never computed, or reaches Case Else for an
@@ -5193,6 +5252,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             throw new NotImplementedException("Select Case with a LongLong selector is unmeasured (#1548)");
         foreach (var @case in context.sC_Case())
         {
+            await LineGate(@case.Start);
             erlLine = @case.Start.Line;
             var cond = @case.sC_Cond();
             if (cond is VB6Parser.CaseCondElseContext)
@@ -5241,6 +5301,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
         }
 
+        await LineGate(context.END_SELECT());
         return ControlFlow.Nothing;
     }
 
@@ -5330,9 +5391,6 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// it throws. This was unreachable while the comparison below never matched anything; widening the
     /// comparison is what exposes it, which is why the two changes belong in one commit.
     /// </para></summary>
-    private async Task<ControlFlow> RunCaseBody(VB6Parser.SC_CaseContext @case)
-        => @case.block() is { } body ? await Visit(body) : ControlFlow.Nothing;
-
     /// <summary>Does a case expression match the selector, by the rule from before #987 measured which selectors are typed?
     /// It still decides every test the measured rules do not (see <see cref="CaseTestMatches"/>), and is right for many of
     /// them, for the reasons below.
@@ -5830,6 +5888,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             }
             if (setLead && (lead.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem || target.Value is VBImageList or ImageListImages or ImageListImage or VBUpDown or ImageComboModel or VBImageCombo or ImageComboItems or ImageComboItem))
             {
+                if (target.Value is ImageListImage image && chainMembers.Length == 1
+                    && UdtFieldName(chainMembers[0]).Equals("Tag", StringComparison.OrdinalIgnoreCase))
+                {
+                    await image.SetTag(interpreter, value);
+                    return default;
+                }
                 if (target.Value is ICSharpPropertyBag bag && bag.TrySetProperty(UdtFieldName(chainMembers[0]), value))
                     return default;
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
@@ -6165,13 +6229,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     {
         if (module.PrePass.DefaultTypeOf(name) is { } defaultType)
         {
-            interpreter.ExecutionContext.AllocVariable(env, name, new Vb6Value(defaultType),
+            interpreter.ExecutionContext.AllocUndeclared(env, name, new Vb6Value(defaultType),
                 VbNumeric.IsDeclarableScalar(defaultType) ? defaultType : null);
             if (defaultType == Vb6Value.ValueType.Object)
                 interpreter.ExecutionContext.SetReceiverReadView(env, name, "Object");
             return;
         }
-        interpreter.ExecutionContext.AllocVariable(env, name, Vb6Value.Variant);
+        interpreter.ExecutionContext.AllocUndeclared(env, name, Vb6Value.Variant);
         if (env.TryGetVariableLocation(name, out var location))
             interpreter.ExecutionContext.State.MarkVariant(location);
     }
@@ -7075,8 +7139,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
-            else
-                await EmptyTurn();
+            await LoopGate(context, context.block(), context.WEND());
+            await LineGate(context.Start);   // where it asks again
         }
     }
 
@@ -7146,6 +7210,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (result != ControlFlow.Nothing)
                     return result;
             }
+            await LineGate(context.END_WITH());
         }
         catch (VBRunTimeException ex) when (HasResumeFrames(ex))
         {
@@ -7216,7 +7281,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                             value, ctx, stmtFrames, expressionExecutor);
                         return;
                     }
-                    var args = await expressionExecutor.EvaluateCallArgs(groups[group]);
+                    var args = await expressionExecutor.EvaluateIndexArgs(groups[group]);
                     if (!last || i != members.Length - 1)
                     {
                         target = await expressionExecutor.IndexUdtField(target, args, ctx);
@@ -7902,7 +7967,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             {
                 _suspendedAtTopLevel = true;   // a pause here is at a top-level statement — Set Next Statement is valid
                 await (stmts[pc].variableStmt() != null || stmts[pc].constStmt() != null
-                    ? DeclarationGate(dbg) : DebugGate(dbg));
+                    ? DeclarationGate(dbg) : DebugGate(dbg, stmts[pc].Start));
             }
             retry = false;
             // Set Next Statement (P7b): apply a pc repoint requested while paused at this top-level gate, so the
@@ -7927,7 +7992,12 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                         LeaveHandler();
                         return flow;   // Exit Sub/Function/Property — leave the body
                     }
-                    pc++;
+                    // Stop and Debug.Assert pause inside their own statement, so a Set Next Statement made there applies
+                    // now, with no pause at the target: VB6 runs it on the next F8 or F5, a Stop on the last line
+                    // included (measured, #8468).
+                    retry = _setNextTargetPc is not null;
+                    pc = _setNextTargetPc ?? pc + 1;
+                    _setNextTargetPc = null;
                 }
                 catch (Exception ex) when (interpreter.MarkUnimplementedFault(ex)) { throw; }
                 finally

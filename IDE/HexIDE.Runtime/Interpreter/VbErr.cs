@@ -41,6 +41,11 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
         }
     }
 
+    /// <summary>What <c>Error$</c> gives for this error (measured, #8836): its description once anything has set it, the empty string
+    /// included, and otherwise its number's text. With number 0 it's empty, whatever the description. A ListView error whose description
+    /// isn't measured (#1085) gives its number's text.</summary>
+    internal string Text => Number == 0 ? "" : descriptionSet && !unmeasuredDescription ? description : VbErrorMessages.For(Number);
+
     public string Source { get; set; } = "";
     public string HelpFile { get; set; } = "";
     public long HelpContext { get; set; }

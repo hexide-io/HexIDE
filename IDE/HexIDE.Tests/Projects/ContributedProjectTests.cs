@@ -123,7 +123,7 @@ public sealed class ContributedProjectTests : IDisposable
         var type = new ContributedProjectType(new AddinProjectType("Projects") { FileNames = ["*.rdproj"] }, "backend", "Backend");
         await fifo.Run(async () =>
         {
-            var (project, problems) = await _types.BuildAsync(ProjectFile,
+            var (project, problems, _) = await _types.BuildAsync(ProjectFile,
                 new AddinProjectContent("Ledger") { Members = [new(path, AddinMemberKind.StandardModule)] },
                 type, Vb6TextEncoding.Ansi, null, strings);
             project.Modules.Should().BeEmpty();
@@ -143,7 +143,7 @@ public sealed class ContributedProjectTests : IDisposable
     public async Task Opened_file_selects_the_predefined_constants_target(string patterns, string fileName, bool rdcore)
     {
         var type = new ContributedProjectType(new AddinProjectType("Projects") { FileNames = patterns.Split(';') }, "backend", "Backend");
-        var (project, problems) = await _types.BuildAsync(Path.Join(_dir, fileName), Content(), type, Vb6TextEncoding.Ansi,
+        var (project, problems, _) = await _types.BuildAsync(Path.Join(_dir, fileName), Content(), type, Vb6TextEncoding.Ansi,
             null, Substitute.For<ILocalizationService>());
         problems.Should().BeEmpty();
         ProjectTargets.Of(project).Should().Be(rdcore ? ProjectTarget.RDCore : ProjectTarget.None);

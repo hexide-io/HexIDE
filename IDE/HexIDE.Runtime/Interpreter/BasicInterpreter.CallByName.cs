@@ -66,8 +66,7 @@ public partial class BasicInterpreter
                 var remove = name.Equals("Remove", StringComparison.OrdinalIgnoreCase);
                 if (!add && !item && !count && !remove)
                     throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-                var values = new List<Vb6Value>();
-                for (var i = 3; i < callArgs.Count; i++) values.Add(callArgs[i].Value);
+                var values = CallArgumentValues.FromCallArgs(callArgs, start: 3);
                 // CallByName's own arity error is 450, not late-bound Count's 451 (#4688).
                 if ((count && values.Count != 0) || (item && values.Count == 0))
                     throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
@@ -156,7 +155,7 @@ public partial class BasicInterpreter
         {
             var missing = procedure.Parameters.Count - memberArgs.Count;
             while (missing-- > 0)
-                memberArgs.Insert(memberArgs.Count - 1, new CallArg(Vb6Value.Missing, null));
+                memberArgs.Insert(memberArgs.Count - 1, new CallArg(Vb6Value.Missing, null, Omitted: true));
         }
 
         for (var i = 0; i < procedure.Parameters.Count; i++)

@@ -26,7 +26,7 @@ internal static class HeadlessRun
         ProjectDefinition project;
         try
         {
-            projectPath = Path.GetFullPath(projectPath);
+            projectPath = Program.FullPath(projectPath);
             project = new ProjectLoader().LoadAsync(projectPath, sink).GetAwaiter().GetResult().Project;
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
@@ -170,5 +170,14 @@ internal static class HeadlessRun
         internal string? Error { get; private set; }
 
         public void LogError(string error) => Error ??= error;
+
+        public void LogError(string key, string fallback, params object[] arguments)
+        {
+            var message = string.Format(fallback, arguments);
+            if (key is RepeatedControlNames.OmittedDiagnostic or RepeatedControlNames.RetainedDiagnostic)
+                Console.Error.WriteLine($"load warning: {message.ReplaceLineEndings(" ")}");
+            else
+                LogError(message);
+        }
     }
 }

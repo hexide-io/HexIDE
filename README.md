@@ -228,11 +228,9 @@ message saying the `llvmpipe` renderer is blacklisted is expected in that case; 
 **Allow**: HexIDE waits for your answer, and without it can't open the project's forms. You can change the answer under
 **System Settings → Privacy & Security → Files & Folders** ([#8747](https://github.com/hexide-io/HexIDE/issues/8747)).
 
-**If the project uses a control HexIDE doesn't have,** a box says "Couldn't properly deserialize the project" when you open it,
-and names the control. That sounds worse than it is: the project is open, the control is kept in the form as it was, and a
-placeholder stands where it goes. But the program can't run without it, and **F5** says so
-([#8706](https://github.com/hexide-io/HexIDE/issues/8706)). [What HexIDE runs](docs/MISSING_LANGUAGE.md) lists the statements,
-functions and objects, one by one.
+**If the project uses a control HexIDE doesn't have,** a box names it when you open the project. The project is open all the
+same: the control is kept in the form as it was, and a placeholder stands where it goes. When you run the project, a form with
+such a control can't open. [What HexIDE runs](docs/MISSING_LANGUAGE.md) lists the statements, functions and objects, one by one.
 
 ### Guides
 

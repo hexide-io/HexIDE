@@ -146,7 +146,7 @@ public sealed class NestedUserControlSerializationTests : IDisposable
         await new ProjectLoader().LoadAsync(path, problems);
 
         problems.Received(1).LogError($"Str.ProjectLoad.{key}", Arg.Any<string>(), name, type, 24, 10_000);
-        problems.DidNotReceive().LogError("Str.ProjectLoad.UnknownControl", Arg.Any<string>(), type, name);
+        problems.ReceivedCalls().Should().NotContain(call => "Str.ProjectLoad.UnknownControl".Equals(call.GetArguments()[0]));
     }
 
     [Fact]

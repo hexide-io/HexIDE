@@ -189,6 +189,7 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
             if (control is VBListView or VBTreeView or VBUserControl)
                 ApplyCarriedToolTipText(instance, control);
             ApplyUnreadableCompanionProperties(instance, control);
+            VBEnabled.UseOwnStateForDrawing(control);
             // Most classes don't model it, so the designer's grid leaves it out and the file's own line is read: any number but 0.
             AttachedProperties.SetCausesValidation(control, instance.TryGetProperty(CausesValidationProperty, out var validates)
                 ? validates : VBLoader.RawDouble(instance, "CausesValidation") is not 0.0);

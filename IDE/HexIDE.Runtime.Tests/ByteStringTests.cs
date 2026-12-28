@@ -168,10 +168,6 @@ public class ByteStringTests : BaseVBTestFixture
 
     [Theory]
     [InlineData("Dim r\nr = ChrB(True)", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = MidB(ChrB(65), 1)", "MidB")]
-    [InlineData("Dim r\nr = LeftB(ChrB(65), 1)", "LeftB")]
-    [InlineData("Dim r\nr = RightB(ChrB(65), 1)", "RightB")]
-    [InlineData("Dim r\nr = ChrB(65) & 1", "Concatenation")]
     [InlineData("Dim r\nr = ChrB(65) <> \"A\"", "<>")]
     [InlineData("Dim r\nr = ChrB(65) > \"A\"", ">")]
     [InlineData("Dim r\nr = ChrB(65) <= \"A\"", "<=")]
@@ -181,9 +177,6 @@ public class ByteStringTests : BaseVBTestFixture
     [InlineData("Dim r\nr = ChrB(65) Like \"A\"", "Like")]
     [InlineData("Dim r As Long\nr = ChrB(65)", "Assignment to Long")]
     [InlineData("Debug.Print ChrB(65)", "Debug.Print")]
-    [InlineData("Dim r\nr = UCase(ChrB(65))", "UCase")]
-    [InlineData("Dim r\nr = CStr(ChrB(65))", "CStr")]
-    [InlineData("Dim r\nr = AscB(ChrB(65))", "AscB")]
     [InlineData("Dim r\nr = MsgBox(ChrB(65))", "MsgBox")]
     [InlineData("Dim r\nr = ChrB(Empty)", "ChrB argument conversion")]
     [InlineData("Dim r\nr = ChrB(#1/1/2000#)", "ChrB argument conversion")]
@@ -200,12 +193,9 @@ public class ByteStringTests : BaseVBTestFixture
     [InlineData("Dim r\nr = ChrB(65) And 1", "Bitwise operation")]
     [InlineData("If ChrB(65) Then Debug.Print 1", "Condition")]
     [InlineData("Select Case ChrB(65)\nCase Else\nEnd Select", "Select Case")]
-    [InlineData("Dim s As String * 5\ns = ChrB(65)", "FixedLengthString")]
-    [InlineData("Dim r\nr = IIf(True, ChrB(65), Empty)", "IIf")]
     [InlineData("Dim s As String\ns = \"abc\"\nMidB(s, 1) = ChrB(65)", "MidB statement")]
     [InlineData("Dim r\nr = Not ChrB(65)", "Not")]
     [InlineData("Dim r\nr = -ChrB(65)", "Negation")]
-    [InlineData("Dim b() As Byte\nb = ChrB(65)", "Array assignment")]
     [InlineData("Dim r\nr = StrPtr(ChrB(65))", "StrPtr")]
     [InlineData("Dim r\nr = VarPtr(ChrB(65))", "VarPtr")]
     [InlineData("Dim r\nr = IsNumeric(ChrB(65))", "IsNumeric")]
@@ -240,8 +230,6 @@ public class ByteStringTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Output", "Print #1, r", "Print #")]
-    [InlineData("Output", "Write #1, r", "Write #")]
     [InlineData("Binary", "Put #1, , r", "Put")]
     public async Task File_output_refuses_at_the_output_operation(string mode, string statement, string operation)
     {
@@ -289,10 +277,8 @@ public class ByteStringTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("ByVal x As String")]
-    [InlineData("ByRef x As String")]
-    [InlineData("ByVal x As Variant")]
-    [InlineData("ParamArray x() As Variant")]
+    [InlineData("ByVal x As Long")]
+    [InlineData("ByVal x As Object")]
     public async Task User_procedure_arguments_remain_explicitly_unimplemented(string parameter)
     {
         var run = () => Run($"Sub Take({parameter})\nEnd Sub\nDim s As String\ns = ChrB(65)\nTake s\n");
@@ -338,22 +324,5 @@ public class ByteStringTests : BaseVBTestFixture
             : ExpressionExecutor.Concatenate(odd, Vb6Value.Null);
         actual.HasFixedType.Should().Be(expected.HasFixedType);
         actual.HeldAsVariant.Should().Be(expected.HeldAsVariant);
-    }
-
-    [Theory]
-    [InlineData("StrConv(\"A\", vbFromUnicode)", "StrConv")]
-    public async Task Deferred_byte_conversions_do_not_claim_the_representation_is_missing(string expression, string operation)
-    {
-        var run = () => Run($"Dim r\nr = {expression}\n");
-        var exception = (await run.Should().ThrowAsync<NotImplementedException>()).Which;
-        exception.Message.Should().Contain(operation).And.Contain("not implemented").And.Contain("#1510")
-            .And.NotContain("has not got").And.NotContain("does not have");
-    }
-
-    [Fact]
-    public async Task Byte_array_to_String_assignment_remains_an_explicit_gap()
-    {
-        var run = () => Run("On Error Resume Next\nDim b(2) As Byte\nb(0) = 65: b(1) = 66: b(2) = 67\nDim s As String\ns = b\n");
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Byte-array-to-String*#1510*");
     }
 }

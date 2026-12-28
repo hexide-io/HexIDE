@@ -40,7 +40,9 @@ public sealed class MaskedEdBoxComponentClass : InBoxComponentClass
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
         // Saved properties are a later slice; none may disappear silently at F5.
-        if (instance.UnknownRawProperties.Any(p => p.Name is not ("_ExtentX" or "_ExtentY" or "_Version")))
+        // The form reader already normalizes the extender's saved TabIndex into the component.
+        if (instance.UnknownRawProperties.Any(p => p.Name is not ("_ExtentX" or "_ExtentY" or "_Version")
+            && !(p.Name.Equals("TabIndex", StringComparison.OrdinalIgnoreCase) && instance.TryGetProperty(VBProperties.TabIndexProperty, out _))))
             throw new NotImplementedException("Loading MaskEdBox saved properties is not implemented (#1098)");
         return new VBMaskEdBox();
     }

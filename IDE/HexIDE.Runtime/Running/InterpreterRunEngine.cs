@@ -206,7 +206,7 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
 
     /// <inheritdoc />
     public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) =>
-        Runs(project) && BreakpointLines.StartsLocalDim(text, line);
+        Runs(project) && (BreakpointLines.HoldsNoCode(text, line) || BreakpointLines.StartsLocalDim(text, line));
 
     /// <inheritdoc />
     /// <remarks>F5's build: a procedure that doesn't parse waits for its first call (#7204).</remarks>
@@ -496,12 +496,13 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
     // As FormComponentClass.InstantiateWindow builds a desktop one, the menu bar included (#1127).
     private HostedFormRoot InstantiateWindow(ComponentInstance instance, bool menuBar)
     {
+        var client = FormClientRectangle.For(instance);
         var hosted = programHost.CreateForm(new HostedFormRequest(
             instance.GetPropertyOrDefault(VBProperties.CaptionProperty) ?? "",
-            instance.GetPropertyOrDefault(VBProperties.WidthProperty),
-            instance.GetPropertyOrDefault(VBProperties.HeightProperty) + (menuBar ? VBLoader.MenuBarHeight : 0),
-            (int)instance.GetPropertyOrDefault(VBProperties.LeftProperty),
-            (int)instance.GetPropertyOrDefault(VBProperties.TopProperty)));
+            client.Width,
+            client.Height + (menuBar ? VBLoader.MenuBarHeight : 0),
+            (int)client.X,
+            (int)client.Y));
         try
         {
             var window = (Control)hosted.Window;

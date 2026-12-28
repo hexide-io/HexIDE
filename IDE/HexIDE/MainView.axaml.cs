@@ -113,6 +113,10 @@ public partial class MainView : UserControl
         var pipe = new HexIDE.Automation.AutomationPipeSection(HexIDE.Automation.Pipe.AutomationLaunch.Current);
         DockPanel.SetDock(pipe, Avalonia.Controls.Dock.Right);
         StatusBarPanel.Children.Insert(2, pipe);
+        // Shows only while unsaved work can't be backed up (#8591).
+        var backup = new HexIDE.Recovery.BackupNoticeSection(HexIDE.Recovery.BackupHealth.Current);
+        DockPanel.SetDock(backup, Avalonia.Controls.Dock.Right);
+        StatusBarPanel.Children.Insert(3, backup);
 #if DEBUG
         // The automation server's section (#2451), left of Ln/Col. Added here rather than in the markup so that it compiles
         // out with the server, and a distributed build carries no hidden section.
@@ -225,7 +229,7 @@ public partial class MainView : UserControl
 
     private void FocusDockable(IDockable dockable, bool reactivating)
     {
-        QueueDockableFocus(dockable is CodeEditorViewModel or ImmediateToolViewModel or ProjectToolViewModel
+        QueueDockableFocus(dockable is CodeEditorViewModel or FormEditViewModel or ImmediateToolViewModel or ProjectToolViewModel
             or PropertiesToolViewModel or ObjectBrowserToolViewModel
             || reactivating && dockable is LanguageServersToolViewModel or DiagnosticsToolViewModel or ProtocolInspectorToolViewModel
             ? dockable : null);
@@ -273,9 +277,23 @@ public partial class MainView : UserControl
         }, DispatcherPriority.Background);
     }
 
+    private void FocusOnceAnswered(object? sender, EventArgs e)
+    {
+        if (sender is Window window) window.Activated -= FocusOnceAnswered;
+        Dispatcher.UIThread.Post(TryFocusDockable, DispatcherPriority.Background);
+    }
+
     private void TryFocusDockable()
     {
         if (_pendingFocus is not { } dockable) return;
+        // The dialog over this window keeps the keyboard. Avalonia gives it to any control that asks, one behind a dialog too, and
+        // what was typed at a question then went into the code (#8514). The request waits for the answer.
+        if (TopLevel.GetTopLevel(this) is Window window && WindowManager.IsUnderADialog(window))
+        {
+            window.Activated -= FocusOnceAnswered;
+            window.Activated += FocusOnceAnswered;
+            return;
+        }
         if (_pendingOnlyIfLost && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused
             && !ReferenceEquals(focused, this))
         {
@@ -297,7 +315,7 @@ public partial class MainView : UserControl
         Control? input = view switch
         {
             CodeEditorView code => code.ActiveTextArea,
-            FormEditView designer when _pendingOnlyIfLost => designer.FormContainer,
+            FormEditView designer => designer.FormContainer,
             ImmediateToolView => children.OfType<TextEditor>().FirstOrDefault()?.TextArea,
             ProjectToolView => children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsSelected && c.IsEffectivelyVisible)
                 ?? children.OfType<TreeViewItem>().FirstOrDefault(c => c.IsEffectivelyVisible),

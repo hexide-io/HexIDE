@@ -860,7 +860,7 @@ public sealed class ContributedProjectFileTests : IDisposable
 
         File.ReadAllText(ProjectFile).Should().Be("ledger\r\n");
         await _windows.Received(1).ShowDialog(Arg.Is<FileConflictViewModel>(conflict =>
-            conflict.CanCancel && conflict.Files.Single().Name == "Ledger.sproj"));
+            conflict.Files.Single().Name == "Ledger.sproj"));
     }
 
     [AvaloniaFact]

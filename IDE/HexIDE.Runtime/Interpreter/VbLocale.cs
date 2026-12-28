@@ -48,6 +48,16 @@ public static class VbLocale
     /// <summary>The cultures <see cref="ForProgram"/> had to change, by the culture they came from.</summary>
     private static readonly ConditionalWeakTable<CultureInfo, CultureInfo> Adapted = new();
 
+    /// <summary>Windows' settings for money and figures, by the program's culture that <see cref="Adapt"/> made with them.</summary>
+    private static readonly ConditionalWeakTable<CultureInfo, WindowsNumberLocale.Figures> FiguresOf = new();
+
+    /// <summary>
+    /// Windows' settings for money and figures under <see cref="Current"/>, or null off Windows. Most are in its NumberFormat too.
+    /// The leading zero has no place there, and ICU's number of decimals isn't Windows'.
+    /// </summary>
+    internal static WindowsNumberLocale.Figures? CurrentFigures =>
+        FiguresOf.TryGetValue(Current, out var figures) ? figures : null;
+
     /// <summary>The locale a host that can't write <see cref="UserRegion.Culture"/> sets here: the standalone runner.</summary>
     private static CultureInfo? hostDefault;
 
@@ -92,8 +102,8 @@ public static class VbLocale
     /// <c>DateTimeFormat.Calendar</c>.
     /// </para>
     /// <para>
-    /// Windows also supplies number separators through NLS, independently of the calendar (#7648).
-    /// Off Windows the number separators come from ICU.
+    /// Windows also supplies number separators through NLS, independently of the calendar (#7648), and how money and figures are
+    /// written (#8680). Off Windows both come from ICU.
     /// </para>
     /// </remarks>
     public static CultureInfo ForProgram(CultureInfo culture) => ForProgram(culture, DateLocaleAppliesTo);
@@ -113,7 +123,7 @@ public static class VbLocale
         && !HasNonbreakingSpaces(culture.DateTimeFormat)
         && !appliesTo(culture)
         && (numbers is null || (numbers.Decimal == culture.NumberFormat.NumberDecimalSeparator
-            && numbers.Group == culture.NumberFormat.NumberGroupSeparator));
+            && numbers.Group == culture.NumberFormat.NumberGroupSeparator && numbers.Figures is null));
 
     private static bool DateLocaleAppliesTo(CultureInfo culture) => OperatingSystem.IsWindows()
         ? WindowsDateLocale.AppliesTo(culture)
@@ -160,10 +170,14 @@ public static class VbLocale
         {
             adapted.NumberFormat.NumberDecimalSeparator = numbers.Decimal;
             adapted.NumberFormat.NumberGroupSeparator = numbers.Group;
+            numbers.Figures?.Apply(adapted.NumberFormat);
         }
         adapted.NumberFormat.NegativeSign = "-";
         adapted.NumberFormat.PositiveSign = "+";
-        return CultureInfo.ReadOnly(adapted);
+        var program = CultureInfo.ReadOnly(adapted);
+        if (numbers?.Figures is { } settings)
+            FiguresOf.Add(program, settings);
+        return program;
     }
 
     private static bool HasNonbreakingSpaces(DateTimeFormatInfo format) =>

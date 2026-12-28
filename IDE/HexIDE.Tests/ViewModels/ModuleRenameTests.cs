@@ -89,6 +89,25 @@ public class ModuleRenameTests
         grid.Properties.Should().BeEmpty();
     }
 
+    // A module read again takes the name in its file, with its row on screen (#8587).
+    [AvaloniaFact]
+    public void The_row_follows_a_name_that_changes_elsewhere()
+    {
+        var (module, other) = (Module(ModuleKind.StandardModule), new ModuleDefinition(project, "Other", ModuleKind.ClassModule));
+        var grid = Grid();
+        bus.Publish(new ModulePropertiesSelectedEvent(module));
+        var row = (PropertyViewModel)grid.Properties.Should().ContainSingle().Subject;
+
+        module.Name = "FromItsFile";
+
+        row.Value.Should().Be("FromItsFile");
+        windows.ReceivedCalls().Should().BeEmpty();
+
+        bus.Publish(new ModulePropertiesSelectedEvent(other));
+        module.Name = "Later";
+        ((PropertyViewModel)grid.Properties[0]).Value.Should().Be("Other");
+    }
+
     [AvaloniaTheory]
     [InlineData("Form1", "Taken: Form1")]
     [InlineData("Other", "Taken: Other")]

@@ -3,6 +3,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Sidecar;
 using HexIDE.Tests.Infrastructure;
@@ -22,6 +23,7 @@ public sealed class SharedFileSaveTests : IDisposable
     private readonly ProjectService service;
     private readonly List<string> questions = [];
     private readonly Queue<MessageBoxResult> answers = new();
+    private Action whileAsking = () => { };
     private string path = "";
     // The shared file sits outside both projects' folders, which a save asks about first (#5920). These tests are about
     // sharing, so the developer has already agreed to it.
@@ -34,11 +36,15 @@ public sealed class SharedFileSaveTests : IDisposable
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() + " {0} {1}");
         strings.GetString("Str.Tool.ProtocolInspector.ReplaceFiles").Returns("Str.Tool.ProtocolInspector.ReplaceFiles {0}");
+        strings.GetString("Str.Dialog.Save.WriteFailed").Returns("Str.Dialog.Save.WriteFailed {0}");
         strings.GetString("Str.Dialog.SharedFile.MultipleModified").Returns("Str.Dialog.SharedFile.MultipleModified {0}");
+        strings.GetString("Str.Dialog.Save.OverAnotherMember").Returns("{0} over {1} of {2}");
+        strings.GetString("Str.FilePicker.ReplaceExisting").Returns("replace {0}");
         windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(),
             Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(call =>
         {
             questions.Add(call.ArgAt<string>(0));
+            whileAsking();
             return call.Arg<MessageBoxButtons>() == MessageBoxButtons.YesNo && answers.Count > 0
                 ? answers.Dequeue() : MessageBoxResult.No;
         });
@@ -99,6 +105,191 @@ public sealed class SharedFileSaveTests : IDisposable
     }
     public static TheoryData<string, int> EachCopy => new() { { "bas", 0 }, { "bas", 1 }, { "cls", 0 }, { "cls", 1 }, { "frm", 0 }, { "frm", 1 } };
     public static TheoryData<string, bool> EachAnswer => new() { { "bas", false }, { "bas", true }, { "cls", false }, { "cls", true }, { "frm", false }, { "frm", true } };
+
+    // --- A file that another member of the same project has isn't a shared one (#8584) ---
+
+    private async Task<ProjectDefinition> OpenAlone()
+    {
+        string Form(string name) => $"VERSION 5.00\r\nBegin VB.Form {name}\r\n   Caption = \"{name}\"\r\n   ClientHeight = 1500\r\n   ClientWidth = 3000\r\nEnd\r\nAttribute VB_Name = \"{name}\"\r\n";
+        foreach (var name in new[] { "Form1", "Form2" })
+            File.WriteAllText(Path.Join(root, name + ".frm"), Form(name));
+        foreach (var name in new[] { "Module1", "Module2" })
+            File.WriteAllText(Path.Join(root, name + ".bas"), $"Attribute VB_Name = \"{name}\"\r\n'{name}\r\n");
+        File.WriteAllText(Path.Join(root, "Alone.vbp"), "Type=Exe\r\nForm=Form1.frm\r\nForm=Form2.frm\r\nModule=Module1; Module1.bas\r\n"
+            + "Module=Module2; Module2.bas\r\nName=\"Alone\"\r\n");
+        await service.OpenProject(Path.Join(root, "Alone.vbp"));
+        questions.Clear();
+        return manager.LoadedProjects.Single();
+    }
+
+    private void Pick(string file) => windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>())
+        .Returns(Path.Join(root, file));
+
+    private Dictionary<string, byte[]> Files() => Directory.GetFiles(root).ToDictionary(file => file, File.ReadAllBytes);
+
+    [Theory]
+    [InlineData("Module1", "Module2.bas", "Module2", false)]
+    [InlineData("Module1", "Module2.bas", "Module2", true)]
+    [InlineData("Module1", "Form2.frm", "Form2", false)]
+    [InlineData("Form1", "Form2.frm", "Form2", false)]
+    [InlineData("Form1", "Form2.frm", "Form2", true)]
+    public async Task Save_as_another_member_s_file_is_refused_and_names_it(string name, string file, string other, bool otherEdited)
+    {
+        var project = await OpenAlone();
+        object member = project.Forms.FirstOrDefault(form => form.Name == name) ?? (object)project.Modules.Single(module => module.Name == name);
+        Type(member, "'mine");
+        if (otherEdited)
+            Type(project.Forms.FirstOrDefault(form => form.Name == other) ?? (object)project.Modules.Single(module => module.Name == other), "'theirs");
+        var before = Files();
+        Pick(file);
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        var save = () => member is FormDefinition form ? service.SaveForm(form, saveAs: true) : service.SaveModule((ModuleDefinition)member, saveAs: true);
+
+        await save.Should().ThrowAsync<MemberOverAnotherRefusal>();
+        questions.Should().Equal($"replace {file}", $"{name} over {file} of {other}");
+        Files().Should().BeEquivalentTo(before);
+        (member is FormDefinition stays ? stays.AbsolutePath : ((ModuleDefinition)member).AbsolutePath)
+            .Should().Be(Path.Join(root, name + (member is FormDefinition ? ".frm" : ".bas")));
+
+        // It still has its own file, and the next save writes that.
+        questions.Clear();
+        await (member is FormDefinition again ? service.SaveForm(again, saveAs: false) : service.SaveModule((ModuleDefinition)member, saveAs: false));
+        questions.Should().BeEmpty();
+        File.ReadAllText(Path.Join(root, name + (member is FormDefinition ? ".frm" : ".bas"))).Should().Contain("'mine");
+        File.ReadAllBytes(Path.Join(root, file)).Should().Equal(before[Path.Join(root, file)]);
+
+        static void Type(object member, string text)
+        {
+            if (member is FormDefinition form) form.UpdateCode(form.Code + text + "\r\n");
+            else ((ModuleDefinition)member).UpdateCode(((ModuleDefinition)member).Code + text + "\r\n");
+        }
+    }
+
+    [Theory]
+    [InlineData("Module1.bas")]
+    [InlineData("Other.bas")]
+    public async Task Save_as_its_own_file_or_one_the_project_doesn_t_have_goes_on(string file)
+    {
+        var project = await OpenAlone();
+        File.WriteAllText(Path.Join(root, "Other.bas"), "'other\r\n");
+        var module = project.Modules.Single(m => m.Name == "Module1");
+        module.UpdateCode("'mine\r\n");
+        Pick(file);
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        (await service.SaveModule(module, saveAs: true)).Should().BeTrue();
+
+        questions.Should().ContainSingle();
+        File.ReadAllText(Path.Join(root, file)).Should().Contain("'mine");
+        module.AbsolutePath.Should().Be(Path.Join(root, file));
+    }
+
+    // Neither has a file yet, so nothing is there that a question about an existing file could be about.
+    [Fact]
+    public async Task Two_new_members_can_t_be_given_one_file_in_the_same_save()
+    {
+        var project = await OpenAlone();
+        foreach (var name in new[] { "New1", "New2" })
+        {
+            var module = new ModuleDefinition(project, name, ModuleKind.StandardModule);
+            project.AddModule(module);
+            module.UpdateCode($"'{name}\r\n");
+        }
+        var before = Files();
+        Pick("New.bas");
+
+        var save = () => service.SaveProject(project, saveAs: false);
+
+        await save.Should().ThrowAsync<MemberOverAnotherRefusal>();
+        questions.Should().Equal("New1 over New.bas of New2");
+        Files().Should().BeEquivalentTo(before);
+        project.Modules.Where(module => module.Name.StartsWith("New")).Should().OnlyContain(module => module.AbsolutePath == null);
+    }
+
+    // Another name, and the companion beside it would still be the other form's.
+    [Fact]
+    public async Task A_form_s_pictures_don_t_go_over_another_form_s()
+    {
+        var project = await OpenAlone();
+        var (one, two) = (project.Forms.Single(form => form.Name == "Form1"), project.Forms.Single(form => form.Name == "Form2"));
+        one.Components[0].SetProperty(VBProperties.IconProperty, "one's icon"u8.ToArray());
+        two.Components[0].SetProperty(VBProperties.IconProperty, "two's icon"u8.ToArray());
+        await service.SaveForm(two, saveAs: false);
+        questions.Clear();
+        var before = Files();
+        Pick("Form2.txt");
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        var save = () => service.SaveForm(one, saveAs: true);
+
+        await save.Should().ThrowAsync<MemberOverAnotherRefusal>();
+        questions[^1].Should().Be("Form1 over Form2.frx of Form2");
+        Files().Should().BeEquivalentTo(before);
+    }
+
+    // Only a file somebody chose counts. A project file can list one twice, and that's no reason not to save what is there.
+    [Fact]
+    public async Task A_project_that_lists_one_file_twice_can_still_be_saved()
+    {
+        File.WriteAllText(Path.Join(root, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n'original\r\n");
+        File.WriteAllText(Path.Join(root, "Twice.vbp"), "Type=Exe\r\nModule=Module1; Module1.bas\r\nModule=Module2; Module1.bas\r\nName=\"Twice\"\r\n");
+        await service.OpenProject(Path.Join(root, "Twice.vbp"));
+        var project = manager.LoadedProjects.Single();
+        project.Modules.Should().HaveCount(2);
+        project.Modules[0].UpdateCode("'mine\r\n");
+
+        (await service.SaveModule(project.Modules[0], saveAs: false)).Should().BeTrue();
+
+        File.ReadAllText(Path.Join(root, "Module1.bas")).Should().Contain("'mine");
+        questions.Should().NotContain(question => question.Contains(" over "));
+    }
+
+    // A project can change while a save is asking about something else.
+    [Fact]
+    public async Task A_file_that_became_another_member_s_while_the_save_was_asking_is_refused_as_well()
+    {
+        await Open("bas");
+        ModuleDefinition Added(ProjectDefinition project, string name)
+        {
+            var module = new ModuleDefinition(project, name, ModuleKind.StandardModule);
+            project.AddModule(module);
+            module.UpdateCode($"'{name}\r\n");
+            return module;
+        }
+        Pick("Theirs.bas");
+        var theirs = Added(manager.LoadedProjects[1], "Theirs");
+        (await service.SaveModule(theirs, saveAs: false)).Should().BeTrue();
+        theirs.UpdateCode("'unsaved\r\n");
+        var (mine, other) = (Added(manager.LoadedProjects[0], "Mine"), Added(manager.LoadedProjects[0], "Other"));
+        questions.Clear();
+        var before = Files();
+        for (var i = 0; i < 4; i++) answers.Enqueue(MessageBoxResult.Yes);
+        whileAsking = () =>
+        {
+            if (questions[^1].StartsWith("Str.Dialog.SharedFile.", StringComparison.Ordinal)) other.AbsolutePath = theirs.AbsolutePath;
+        };
+
+        var save = () => service.SaveModule(mine, saveAs: true);
+
+        await save.Should().ThrowAsync<MemberOverAnotherRefusal>();
+        questions.Should().Contain(question => question.StartsWith("Str.Dialog.SharedFile.")).And.EndWith("Mine over Theirs.bas of Other");
+        Files().Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
+    public async Task Automation_gets_the_refusal_and_no_box()
+    {
+        var project = await OpenAlone();
+        var module = project.Modules.Single(m => m.Name == "Module1");
+        Pick("Module2.bas");
+        answers.Enqueue(MessageBoxResult.Yes);
+
+        var save = () => service.SaveModule(module, saveAs: true, interactive: false);
+
+        (await save.Should().ThrowAsync<MemberOverAnotherRefusal>()).Which.Message.Should().Contain("Module2.bas").And.Contain("the file of Module2");
+        questions.Should().NotContain(question => question.Contains(" over "));
+    }
 
     public static bool NotOnWindows => !OperatingSystem.IsWindows();
 
@@ -189,6 +380,50 @@ public sealed class SharedFileSaveTests : IDisposable
         File.ReadAllText(path).Should().Contain(overwrite ? "'second" : "'first");
         questions.Should().ContainSingle(q => q.StartsWith("Str.Dialog.SharedFile.DiskChanged", StringComparison.Ordinal));
         Dirty(1).Should().Be(!overwrite);
+    }
+
+    private int AskedAboutTheDisk => questions.Count(q => q.StartsWith("Str.Dialog.SharedFile.DiskChanged", StringComparison.Ordinal));
+
+    // The answer is about the version the question was asked about, and not about one that came while it was open.
+    [Theory, MemberData(nameof(EachAnswer))]
+    public async Task A_shared_file_that_changes_while_its_question_is_open_is_asked_about_again(string extension, bool overwrite)
+    {
+        await Open(extension);
+        Edit(0, "mine");
+        File.AppendAllText(path, "'theirs, first\r\n");
+        whileAsking = () =>
+        {
+            if (AskedAboutTheDisk == 1 && !File.ReadAllText(path).Contains("second")) File.AppendAllText(path, "'theirs, second\r\n");
+        };
+        answers.Enqueue(MessageBoxResult.Yes);
+        answers.Enqueue(overwrite ? MessageBoxResult.Yes : MessageBoxResult.No);
+        answers.Enqueue(MessageBoxResult.No);   // the other project's copy
+
+        (await Save(0)).Should().Be(overwrite);
+
+        AskedAboutTheDisk.Should().Be(2);
+        var text = File.ReadAllText(path);
+        if (overwrite) text.Should().Contain("'mine").And.NotContain("theirs");
+        else text.Should().Contain("'theirs, second").And.NotContain("'mine");
+        Dirty(0).Should().Be(!overwrite);
+    }
+
+    // One it can't read counts as changed each time it looks, and the save mustn't ask for ever.
+    [WindowsOnlyFact]
+    public async Task A_shared_file_that_cant_be_read_is_asked_about_once()
+    {
+        await Open("bas");
+        Edit(0, "mine");
+        answers.Enqueue(MessageBoxResult.Yes);
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var save = () => Save(0);
+            await save.Should().ThrowAsync<UnauthorizedAccessException>("the write is refused, and that is said");
+        }
+
+        AskedAboutTheDisk.Should().Be(1);
+        File.ReadAllText(path).Should().Contain("'original");
+        Dirty(0).Should().BeTrue();
     }
 
     public static TheoryData<string, int> EachChoice => new()

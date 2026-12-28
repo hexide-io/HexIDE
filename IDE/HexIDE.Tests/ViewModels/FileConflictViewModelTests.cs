@@ -40,6 +40,18 @@ public class FileConflictViewModelTests
     }
 
     [Fact]
+    public void Cancel_ChoosesNeither_AndFiresCloseRequestedFalse()
+    {
+        bool? received = null;
+        _sut.CloseRequested += value => received = value;
+
+        _sut.Cancel();
+
+        _sut.ReloadChosen.Should().BeFalse();
+        received.Should().BeFalse();
+    }
+
+    [Fact]
     public void Add_AppendsNamedFile()
     {
         _sut.Add("Form1");

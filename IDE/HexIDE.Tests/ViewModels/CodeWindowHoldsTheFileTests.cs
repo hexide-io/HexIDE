@@ -38,6 +38,7 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
     private readonly EventBus bus = new();
     private readonly IDocumentDockService dock = Substitute.For<IDocumentDockService>();
     private readonly HeaderRefresher refresher;
+    private readonly FileBaselineStore known = new();
 
     public CodeWindowHoldsTheFileTests()
     {
@@ -77,7 +78,7 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
             Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(),
             sidecar,
-            new FileBaselineStore(),
+            known,
             Substitute.For<ILocalizationService>(),
             refresher, InBoxRegistry.Create());
     }
@@ -241,6 +242,8 @@ public sealed class CodeWindowHoldsTheFileTests : IDisposable
         File.WriteAllText(path, text);
         var form = new FormDeserializer().Deserialize(project, Decoded(path), NullSink.Instance)!;
         form.AbsolutePath = path;
+        // As opening a project does: a save asks about a file that nobody recorded reading (#8595).
+        known.Record(path, File.ReadAllBytes(path));
         project.AddForm(form);
         return form;
     }

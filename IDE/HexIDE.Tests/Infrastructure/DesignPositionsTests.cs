@@ -864,12 +864,12 @@ public class DesignPositionsTests : IDisposable
 
     // ── The provider's rules ─────────────────────────────────────────────────────────────────────────────────────
 
-    private static FormDefinition PixelForm(ProjectDefinition project) =>
+    private static FormDefinition PixelForm(ProjectDefinition project, string pictureOrigin = "") =>
         new FormDeserializer().Deserialize(project,
             "VERSION 5.00\r\nBegin VB.Form Form2\r\n   ClientHeight = 3090\r\n   ClientWidth = 4680\r\n   ScaleMode = 3\r\n"
             + "   Begin VB.TextBox Text1\r\n      Left = 120\r\n      Top = 120\r\n      Width = 1215\r\n      Height = 495\r\n   End\r\n"
             + "   Begin VB.PictureBox Picture1\r\n      Height = 1500\r\n      Left = 240\r\n      ScaleHeight = 10\r\n"
-            + "      ScaleMode = 0\r\n      ScaleWidth = 10\r\n      Top = 240\r\n      Width = 1500\r\n"
+            + "      ScaleMode = 0\r\n      ScaleWidth = 10\r\n" + pictureOrigin + "      Top = 240\r\n      Width = 1500\r\n"
             + "      Begin VB.Line Line1\r\n         X1 = 1\r\n         X2 = 5\r\n         Y1 = 1\r\n         Y2 = 5\r\n      End\r\n"
             + "   End\r\n"
             + "   Begin VB.Line Line2\r\n      X1 = 10\r\n      X2 = 50\r\n      Y1 = 10\r\n      Y2 = 50\r\n   End\r\n"
@@ -889,8 +889,8 @@ public class DesignPositionsTests : IDisposable
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, 10.5).Should().Be(158 / 15d);
         rules.ToPixels(pixelForm, text, VBProperties.LeftProperty, double.MaxValue).Should().BeNull();
         rules.LineTwipsPerUnit(pixelForm, Named("Line2")).Should().Be((15d, 15d));
-        // A Line in a User-scale PictureBox is a scale HexIDE can't run yet (#4693).
-        rules.LineTwipsPerUnit(pixelForm, Named("Line1")).Should().BeNull();
+        // #7556: each unit is 1440 client twips (1500 less the 60-twip border) divided by the extent of 10.
+        rules.LineTwipsPerUnit(pixelForm, Named("Line1")).Should().Be((144d, 144d));
     }
 
     // The provider spells a control's whole twip from 100000 to 999999 in exponent form, as VB6's window does (#6141), and
@@ -921,18 +921,21 @@ public class DesignPositionsTests : IDisposable
         shown.Text.Should().BeNull();
     }
 
-    [AvaloniaFact]
-    public void The_registered_provider_refuses_a_Line_move_in_a_User_scale_PictureBox()
+    [AvaloniaTheory]
+    [InlineData("", 144, 1.3125, 5.3125)]
+    [InlineData("      ScaleLeft = 10\r\n", 1, 1, 5)]
+    public void The_registered_provider_moves_a_Line_in_a_User_scale_PictureBox_with_no_origin(
+        string origin, double unit, double first, double second)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { WorkingDirectory = Path.GetTempPath() };
-        var pixelForm = PixelForm(project);
+        var pixelForm = PixelForm(project, origin);
         pixelForm.AbsolutePath = Path.Join(project.WorkingDirectory, "hexide-5759-" + Guid.NewGuid() + ".frm");
         project.AddForm(pixelForm);
         Open(pixelForm);
         var userLine = Placed("Line1");
         var pixelLine = Placed("Line2");
 
-        userLine.LineTwipsPerUnit.Should().Be((1, 1));
+        userLine.LineTwipsPerUnit.Should().Be((unit, unit));
         userLine.Left += 3;
         userLine.Top += 3;
         pixelLine.Left += 3;
@@ -944,10 +947,11 @@ public class DesignPositionsTests : IDisposable
         pixelLine.Instance.GetPropertyOrDefault(VBProperties.Y2Property).Should().Be(53);
         log.Reports().Should().BeEmpty();
 
-        userLine.Instance.GetPropertyOrDefault(VBProperties.X1Property).Should().Be(1);
-        userLine.Instance.GetPropertyOrDefault(VBProperties.X2Property).Should().Be(5);
-        userLine.Instance.GetPropertyOrDefault(VBProperties.Y1Property).Should().Be(1);
-        userLine.Instance.GetPropertyOrDefault(VBProperties.Y2Property).Should().Be(5);
+        // #7556: 3 pixels move each end by 45 twips / 144 twips per unit when the designer can use the scale.
+        userLine.Instance.GetPropertyOrDefault(VBProperties.X1Property).Should().Be(first);
+        userLine.Instance.GetPropertyOrDefault(VBProperties.X2Property).Should().Be(second);
+        userLine.Instance.GetPropertyOrDefault(VBProperties.Y1Property).Should().Be(first);
+        userLine.Instance.GetPropertyOrDefault(VBProperties.Y2Property).Should().Be(second);
     }
 
     private sealed class NullSink : IDeserializeErrorSink { public void LogError(string message) { } }

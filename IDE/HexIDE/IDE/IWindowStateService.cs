@@ -42,7 +42,15 @@ public sealed record LayoutManifest(
     public DockLayoutNode? Topology { get; init; }
     public IReadOnlyList<FloatingLayoutState> Floating { get; init; } = [];
 
-    public const int CurrentVersion = 2;
+    /// <summary>3 since the bottom tools stand side by side in a row of their own (#8495).</summary>
+    public const int CurrentVersion = 3;
+    /// <summary>The context of the row under the documents, in the live dock tree and in the saved one.</summary>
+    public const string BottomRow = "BottomDock";
+    public const double DefaultBottomHeight = 0.3;
+
+    /// <summary>Where a window stands in the row at the bottom, by its home order; the last place for one whose home is elsewhere.</summary>
+    internal static int PlaceInBottomRow(string? key) =>
+        Default.Tools.FirstOrDefault(tool => tool.Key == key) is { Region: DockRegion.Bottom } home ? home.Order : int.MaxValue;
     public const double DefaultLeftProportion = 0.06;
     public const double DefaultRightProportion = 0.2155;
 
@@ -76,7 +84,9 @@ public interface IWindowStateService
 
     void TrackWindowState(Window mainWindow);
     void SaveWindowState(Window mainWindow);
-    void RestoreWindowState(Window mainWindow);
+
+    /// <summary>Gives the window its saved place, size and state. Done once all of them are applied.</summary>
+    Task RestoreWindowState(Window mainWindow);
 
     /// <summary>Persist the dock layout manifest to <c>dock-layout.json</c> (atomically).</summary>
     void SaveLayoutManifest(LayoutManifest manifest);

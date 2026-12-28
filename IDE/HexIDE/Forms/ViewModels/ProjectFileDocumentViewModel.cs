@@ -22,6 +22,21 @@ public partial class ProjectFileDocumentViewModel : BaseEditorWindowViewModel, I
     public Task<bool> ConfirmCloseAsync() => Applying ? Task.FromResult(false)
         : projects is null ? Task.FromResult(!IsModified) : projects.ConfirmProjectFileClose(this);
     internal byte[] OriginalBytes => originalBytes;
+    private string? restoredOver;
+
+    /// <summary>The hash of the version of the file that the text was typed over, which a save compares the file with.</summary>
+    internal string BaseHash => restoredOver ?? FileHasher.Hash(originalBytes);
+
+    /// <summary>
+    /// Puts back text from crash recovery's backup. It was typed over the version of the file that <paramref name="baseHash"/>
+    /// names, which can be an older one than was read here (#8868).
+    /// </summary>
+    internal void Restore(string text, string? baseHash)
+    {
+        Document.Text = text;
+        restoredOver = baseHash;
+    }
+
     internal async Task<T> DuringApply<T>(Func<Task<T>> apply)
     {
         Applying = true;
@@ -73,6 +88,7 @@ public partial class ProjectFileDocumentViewModel : BaseEditorWindowViewModel, I
         try
         {
             originalBytes = Source.Path is { } path ? RegularFile.ReadAllBytes(path) : [];
+            restoredOver = null;
             text = Vb6TextFile.Decode(originalBytes, Source.Encoding);
             LoadError = null;
         }

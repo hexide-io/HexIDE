@@ -262,6 +262,29 @@ public sealed class AddProjectGroupTests : IDisposable
         File.ReadAllBytes(path).Should().Equal(bytes);
     }
 
+    // Reload used to close the project before it found that there was nothing to open (#8508).
+    [AvaloniaFact]
+    public async Task A_project_file_that_goes_while_Reload_is_being_chosen_leaves_the_project_open()
+    {
+        var path = WriteProject("Startup");
+        await service.OpenProject(path);
+        var project = manager.StartupProject!;
+        project.Name = "Ours";
+        File.AppendAllText(path, "Title=\"Outside\"\r\n");
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(call =>
+        {
+            call.Arg<FileConflictViewModel>().ReloadAll();
+            File.Delete(path);
+            return Task.FromResult(true);
+        });
+
+        var save = () => service.SaveProject(project, saveAs: false);
+        await save.Should().ThrowAsync<IOException>();
+
+        manager.LoadedProjects.Should().ContainSingle().Which.Should().BeSameAs(project);
+        project.Name.Should().Be("Ours");
+    }
+
     [AvaloniaTheory]
     [InlineData(true, false)]
     [InlineData(false, false)]
@@ -286,9 +309,10 @@ public sealed class AddProjectGroupTests : IDisposable
         {
             var conflict = call.Arg<FileConflictViewModel>();
             conflict.ReloadAll();
-            if (failReopen) File.Delete(path);
             return Task.FromResult(true);
         });
+        // Gone after it was read once more, and just before it's opened. One that goes earlier leaves the project open, as below.
+        if (failReopen) manager.ProjectUnloaded += _ => File.Delete(path);
         var workspace = new ProjectLspWorkspace(() => manager);
         var rootedAt = workspace.Directory;
         var calls = 0;

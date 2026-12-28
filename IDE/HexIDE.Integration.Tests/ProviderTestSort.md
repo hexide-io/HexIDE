@@ -39,7 +39,6 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/InspectPointerTests.cs` | split |
 | `Automation/InteractClickTests.cs` | split |
 | `Automation/OpenDialogsTests.cs` | split |
-| `Automation/PropertyRowCommitTests.cs` | split |
 | `Automation/OuterLineFormAutomationTests.cs` | split |
 | `Automation/PopupPlacementReadinessTests.cs` | split |
 | `Automation/PressKeyWindowInputTests.cs` | split |
@@ -103,6 +102,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/CallHierarchyTests.cs` | split |
 | `Views/CaretAfterARunTests.cs` | split |
 | `Views/CarriedBoxStackingTests.cs` | split |
+| `Views/CarriedFileStopMarkTests.cs` | split |
 | `Views/CarriedPasteTests.cs` | split |
 | `Views/CodeEditorSplitTests.cs` | split |
 | `Views/CodeLensTests.cs` | split |
@@ -146,6 +146,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/FileWatcherReloadTests.cs` | split |
 | `Views/FindReferencesTests.cs` | split |
 | `Views/FlatScrollBarFileTests.cs` | split |
+| `Views/FocusBehindDialogTests.cs` | split |
 | `Views/FontDialogEffectsTests.cs` | split |
 | `Views/FontDialogSizeTests.cs` | split |
 | `Views/ForegroundWindowLifetimeTests.cs` | split |
@@ -217,6 +218,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/SavedListDesignerPictureTests.cs` | split |
 | `Views/ServerApplyEditFocusTests.cs` | split |
 | `Views/ServerApplyEditModifiedTests.cs` | split |
+| `Views/ShapeDesignerTests.cs` | split |
 | `Views/SingleViewFormsTests.cs` | split |
 | `Views/StartupFormFailsToLoadTests.cs` | split |
 | `Views/SubMainFormsTests.cs` | split |

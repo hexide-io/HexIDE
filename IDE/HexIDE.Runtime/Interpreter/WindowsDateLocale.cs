@@ -65,6 +65,7 @@ internal static partial class WindowsDateLocale
         dates.AMDesignator = read(0x28); // LOCALE_S1159
         dates.PMDesignator = read(0x29); // LOCALE_S2359
         dates.LongTimePattern = ManagedPattern(read(0x1003), Era); // LOCALE_STIMEFORMAT
+        dates.TimeSeparator = TimeSeparatorOf(dates.LongTimePattern);
         dates.DateSeparator = read(0x1d); // LOCALE_SDATE
         dates.ShortDatePattern = ManagedPattern(read(0x1f), Era); // LOCALE_SSHORTDATE
         dates.LongDatePattern = ManagedPattern(read(0x20), Era); // LOCALE_SLONGDATE
@@ -82,6 +83,21 @@ internal static partial class WindowsDateLocale
         }
         dates.DayNames = days;
         dates.AbbreviatedDayNames = abbreviated;
+    }
+
+    /// <summary>
+    /// What stands between the hour and the minute: Windows' LOCALE_STIME in 257 of its 258 languages. .NET writes it for every ':'
+    /// in a pattern, so a pattern that has one keeps it. (oc-FR's <c>H'h'mm:ss</c> is the other, whose separator is "h".)
+    /// </summary>
+    internal static string TimeSeparatorOf(string pattern)
+    {
+        if (pattern.Contains(':'))
+            return ":";
+        int hour = pattern.IndexOfAny(['H', 'h']);
+        while (hour >= 0 && hour + 1 < pattern.Length && pattern[hour + 1] == pattern[hour])
+            hour++;
+        int minute = pattern.IndexOf('m');
+        return hour >= 0 && minute > hour + 1 ? pattern[(hour + 1)..minute].Replace("'", "") : ":";
     }
 
     // NLS doubles apostrophes inside literals; .NET escapes them, and treats backslashes as escapes.

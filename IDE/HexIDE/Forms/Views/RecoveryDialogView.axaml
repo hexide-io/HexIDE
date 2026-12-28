@@ -40,6 +40,8 @@
                             <TextBlock FontWeight="Bold" Text="{CompiledBinding Name}" />
                             <TextBlock TextWrapping="Wrap" Text="{CompiledBinding Origin}" />
                             <TextBlock TextWrapping="Wrap" Text="{CompiledBinding BackedUp}" />
+                            <TextBlock TextWrapping="Wrap" Text="{CompiledBinding Holds}"
+                                       IsVisible="{CompiledBinding Holds, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <TextBlock TextWrapping="Wrap" Text="{CompiledBinding ChangedOnDisk}"
                                        IsVisible="{CompiledBinding ChangedOnDisk, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <TextBlock TextWrapping="Wrap" Text="{CompiledBinding WaitingForType}"

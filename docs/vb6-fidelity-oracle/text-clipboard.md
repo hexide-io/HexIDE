@@ -56,7 +56,8 @@ End Function
 **Error 294, from `SetText` with `vbCFLink`** (2026-11-20, #4955, SP6, `/make` native and p-code in session 0, the two agreeing):
 - `SetText "x", vbCFLink` and `SetText "", vbCFLink`, after `SetText "hello"`, each raised **294** with `Err.Description`
   **"Invalid DDE Link format"** and `Err.Source` the project's name. `GetText` read `hello` afterwards.
-- `Error$(294)` reads "Application-defined or object-defined error": the description comes with the raised error only.
+- `Error$(294)` reads "Application-defined or object-defined error" once Err is cleared. While Err holds this 294 it reads "Invalid DDE Link
+  format" (2026-12-25, #8836), as `Error$` does for any number Err holds.
 - `SetText "x", 2` raised 460 with "Invalid Clipboard format".
 
 ### ANSI best-fit conversion and multiple formats

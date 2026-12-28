@@ -134,6 +134,7 @@ public class RunWithTests : IdeCompositionTestBase
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>());
         strings.GetString("Str.Menu.Run.RunWith.Interpreter").Returns("In the IDE");
         strings.GetString("Str.Menu.Run.RunWith.Launch").Returns("{0} (from {1})");
+        strings.GetString("Str.Menu.Run.RunWith.LaunchFromId").Returns("{0} (from {1}, {2})");
         strings.GetString("Str.Debug.RunWith.Default").Returns("F5 runs {0}. Change it under Run > F5 Runs.");
         strings.GetString("Str.Debug.RunWith.Unavailable").Returns("{0} isn't available");
         var runner = TestRunners.WithEngine(_engine, Substitute.For<IEventBus>(), _projects, strings,
@@ -250,6 +251,130 @@ public class RunWithTests : IdeCompositionTestBase
         finally
         {
             answer.SetResult(false);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_lists_distinct_runner_names_and_paths_when_no_engine_runs_the_project()
+    {
+        _project.Offers = ProjectOffers.Nothing;
+        using var first = _launches.Register(new AddinDebugLaunch("Debug")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("nothing should start"),
+        }, "acme.first", "Acme");
+        using var second = _launches.Register(new AddinDebugLaunch("Debug")
+        {
+            CreateConfigurationAsync = (_, _) => throw new InvalidOperationException("nothing should start"),
+        }, "acme.second", "Acme");
+        var runner = AskingRunner(Answering(-1, []));
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+
+        var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken);
+
+        reply.Success.Should().BeFalse();
+        reply.Error.Should().Contain("Available runners: Debug (from Acme, acme.first); Debug (from Acme, acme.second)")
+            .And.Contain("'Run/Start Once With/Debug (from Acme, acme.first)'")
+            .And.Contain("'Run/Start Once With/Debug (from Acme, acme.second)'");
+    }
+
+    [AvaloniaFact]
+    public async Task Run_project_takes_a_full_name_or_an_id_and_refuses_the_shared_short_name()
+    {
+        var debugger = Composition.ExternalDebugger;
+        var launches = new DebugLaunchService(debugger);
+        var started = new List<string>();
+        IDisposable Register(string id) => launches.Register(new AddinDebugLaunch("Debug")
+        {
+            CreateConfigurationAsync = (_, _) =>
+            {
+                started.Add(id);
+                // Pause so the startup threads request cannot race an immediate termination.
+                return Task.FromResult(ExternalDebugServiceTests.Contributed("session"));
+            },
+        }, id, "Acme");
+        using var first = Register("acme.first");
+        using var second = Register("acme.second");
+        var runner = AskingRunner(Answering(-1, []), launches, debugger: debugger);
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+        var ct = TestContext.Current.CancellationToken;
+
+        var refused = await tools.RunProjectAsync(ct, "Debug (from Acme)");
+
+        refused.Success.Should().BeFalse();
+        refused.Error.Should().Contain("Debug (from Acme, acme.first)").And.Contain("Debug (from Acme, acme.second)");
+        started.Should().BeEmpty();
+        foreach (var (id, passed) in new[] { ("acme.first", "Debug (from Acme, acme.first)"), ("acme.second", "acme.second/Debug") })
+        {
+            try
+            {
+                var name = $"Debug (from Acme, {id})";
+                var reply = await tools.RunProjectAsync(ct, passed);
+
+                reply.Success.Should().BeTrue(reply.Error);
+                reply.Note.Should().StartWith($"'{name}' ");
+                started.Last().Should().Be(id);
+                await ExternalDebugServiceTests.WaitFor(debugger, () => debugger.Stop is not null);
+            }
+            finally
+            {
+                await debugger.StopAsync();
+                await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
+            }
+        }
+        started.Should().Equal("acme.first", "acme.second");
+        _choices.HasChoice(_project).Should().BeFalse();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a_b", "ab", false)]
+    [InlineData("a_b", "ab", true)]
+    [InlineData("ab", "a_b", true)]
+    [InlineData("a__b", "ab", true)]
+    [InlineData("a/b", "ab", true)]
+    public Task Run_project_uses_add_in_ids_as_written(string id, string otherId, bool offered) =>
+        CheckNamedLaunch(("Debug", id), ("Debug", otherId), $"Debug (from Acme, {id})", offered);
+
+    private async Task CheckNamedLaunch((string Title, string Id) requested, (string Title, string Id) other, string name, bool offered)
+    {
+        var debugger = Composition.ExternalDebugger;
+        var launches = new DebugLaunchService(debugger);
+        var started = new List<string>();
+        IDisposable Register((string Title, string Id) entry, bool claims) => launches.Register(new AddinDebugLaunch(entry.Title)
+        {
+            Claims = _ => claims,
+            CreateConfigurationAsync = (_, _) =>
+            {
+                started.Add(entry.Id);
+                return Task.FromResult(ExternalDebugServiceTests.Contributed("session"));
+            },
+        }, entry.Id, "Acme");
+        using var first = Register(requested, offered);
+        using var second = Register(other, true);
+        var runner = AskingRunner(Answering(-1, []), launches, debugger: debugger);
+        var tools = NoRunEngineReplySteps.ToolsOver(Composition, runner, _projects);
+
+        try
+        {
+            var reply = await tools.RunProjectAsync(TestContext.Current.CancellationToken, name);
+
+            if (offered)
+            {
+                started.Should().Equal(requested.Id);
+                reply.Success.Should().BeTrue(reply.Error);
+                reply.Note.Should().StartWith($"'{name}' ");
+                await ExternalDebugServiceTests.WaitFor(debugger, () => debugger.Stop is not null);
+            }
+            else
+            {
+                started.Should().BeEmpty();
+                reply.Success.Should().BeFalse();
+                reply.Error.Should().Contain($"'{name}' is not an offered runner");
+            }
+        }
+        finally
+        {
+            await debugger.StopAsync();
+            await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
         }
     }
 
@@ -1082,6 +1207,42 @@ public class RunWithTests : IdeCompositionTestBase
         {
             await debugger.StopAsync();
             await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
+        }
+    }
+
+    // #8483: a program run by an add-in's debugger outlived its project too.
+    [AvaloniaFact]
+    public async Task An_add_in_s_run_ends_when_its_project_is_unloaded_and_not_when_another_is()
+    {
+        _project.ContributedBy = "com.rdcore.hexide";
+        _project.Offers = ProjectOffers.Nothing;
+        var other = TestHelpers.CreateProject("Library");
+        Composition.ProjectManager.AddProject(_project);
+        Composition.ProjectManager.AddProject(other);
+        Composition.ProjectManager.StartupProject = _project;
+        var configuring = new TaskCompletionSource<AddinLaunchConfiguration>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var launch = ((HexIdeHost)Composition.HexIdeHost).RegisterDebugLaunch(new AddinDebugLaunch("RDCore")
+        {
+            CreateConfigurationAsync = (_, token) => configuring.Task.WaitAsync(token),
+        }, new AddinOrigin("com.rdcore.hexide", "RDCore for HexIDE") { IsComposed = true });
+        var debugger = Composition.ExternalDebugger;
+        var root = Composition.Root;
+        try
+        {
+            await Dispatcher.UIThread.InvokeAsync(() => root.StartDefaultProjectCommand.Execute(null));
+            debugger.IsActive.Should().BeTrue();
+
+            Composition.ProjectManager.UnloadProject(other);
+            Dispatcher.UIThread.RunJobs();
+            debugger.IsActive.Should().BeTrue();
+
+            Composition.ProjectManager.UnloadProject(_project);
+            await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
+            debugger.IsActive.Should().BeFalse();
+        }
+        finally
+        {
+            await debugger.StopAsync();
         }
     }
 

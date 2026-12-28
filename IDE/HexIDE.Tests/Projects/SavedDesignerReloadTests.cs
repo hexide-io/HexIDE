@@ -3,7 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
 using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -53,13 +56,15 @@ public class SavedDesignerReloadTests : IDisposable
     /// <summary>As long as <see cref="SavedPicture"/>, so the source's text is the same with either.</summary>
     private static readonly byte[] OtherPicture = [4, 0, 0, 0, 5, 6, 7, 8];
 
-    private static string Source(string begin, string name, string companion) =>
+    private const string Menu = "   Begin VB.Menu mnuFile \r\n      Caption         =   \"File\"\r\n   End\r\n";
+
+    private static string Source(string begin, string name, string companion, string more) =>
         $"VERSION 5.00\r\nBegin {begin} {name} \r\n" +
         "   Begin VB.CommandButton Command1 \r\n      Caption         =   \"One\"\r\n      Height          =   495\r\n" +
         "      Left            =   240\r\n      TabIndex        =   0\r\n      Top             =   240\r\n      Width           =   1215\r\n   End\r\n" +
         "   Begin VB.Image Image1 \r\n      Height          =   255\r\n      Left            =   240\r\n" +
         $"      Picture         =   \"{companion}\":0000\r\n      Top             =   960\r\n      Width           =   255\r\n   End\r\n" +
-        $"End\r\nAttribute VB_Name = \"{name}\"\r\nOption Explicit\r\n";
+        more + $"End\r\nAttribute VB_Name = \"{name}\"\r\nOption Explicit\r\n";
 
     private sealed record Open(ProjectService Service, WatchedFileTarget Target, FormEditViewModel Designer, DirtyDetector Detector)
     {
@@ -74,7 +79,7 @@ public class SavedDesignerReloadTests : IDisposable
     }
 
     /// <summary>A project of one form, UserControl or property page, saved once and then opened in the designer.</summary>
-    private async Task<Open> OpenInDesigner(string kind)
+    private async Task<Open> OpenInDesigner(string kind, string more = "")
     {
         var (begin, name, extension, companion) = kind switch
         {
@@ -83,7 +88,7 @@ public class SavedDesignerReloadTests : IDisposable
             _ => ("VB.PropertyPage", "PropertyPage1", ".pag", ".pgx"),
         };
         var path = Path.Join(dir, name + extension);
-        File.WriteAllText(path, Source(begin, name, name + companion));
+        File.WriteAllText(path, Source(begin, name, name + companion, more));
         File.WriteAllBytes(Path.Join(dir, name + companion), SavedPicture);
         File.WriteAllText(Path.Join(dir, "Test.vbp"), $"Type=Exe\r\n{kind}={name}{extension}\r\nName=\"Test\"\r\n");
 
@@ -109,7 +114,7 @@ public class SavedDesignerReloadTests : IDisposable
     private FormEditViewModel Designer(IProjectService service, FormDefinition form)
     {
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
-        var designer = new FormEditViewModel(toolbox, events, service, null!, null!, Substitute.For<ISettingsService>(),
+        var designer = new FormEditViewModel(toolbox, events, service, null!, windows, Substitute.For<ISettingsService>(),
             Substitute.For<ILocalizationService>()).Initialize(form);
         designers.Add(designer);
         return designer;
@@ -257,50 +262,160 @@ public class SavedDesignerReloadTests : IDisposable
         open.Decision.Should().Be(ReloadDecision.Conflict);
     }
 
-    // Text in an open Menu Editor, or typed into a property row and not entered, is in neither the model nor the undo list.
+    // ── While an edit can be half done (#8579) ──────────────
+
+    private readonly List<string> asked = [];
+    private readonly List<string> reloaded = [];
+
+    /// <summary>The file watcher over <paramref name="open"/>, with <paramref name="shown"/> as the IDE's windows. Its question is answered Keep.</summary>
+    private FileWatcherService Watch(Open open, params Window[] shown)
+    {
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(call =>
+        {
+            asked.AddRange(call.Arg<FileConflictViewModel>().Files.Select(file => file.Name));
+            call.Arg<FileConflictViewModel>().KeepAll();
+            return true;
+        });
+        events.Subscribe<FileReloadedFromDiskEvent>(e => reloaded.Add(Path.GetFileName(e.AbsolutePath)));
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(loaded);
+        var settings = Substitute.For<ISettingsService>();
+        settings.ReloadFilesChangedOutsideIde.Returns(true);
+        var clock = Substitute.For<HexIDE.IDE.IClock>();
+        clock.UtcNow.Returns(_ => DateTime.UtcNow);
+        var documents = Substitute.For<IDocumentDockService>();
+        documents.OpenDocuments.Returns([open.Designer]);
+        return new FileWatcherService(projects, documents, Substitute.For<IProjectRunnerService>(), settings, baselines, open.Service,
+            events, windows, Substitute.For<IStatusBarService>(), Substitute.For<ILocalizationService>(), clock,
+            Substitute.For<IHeaderRefresher>()) { OpenWindows = () => shown };
+    }
+
+    private static async Task Wait(Func<bool> until, int milliseconds = 8000)
+    {
+        for (var over = DateTime.UtcNow.AddMilliseconds(milliseconds); !until() && DateTime.UtcNow < over;)
+        {
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>Changes the button's caption in the file, and gives the watcher more than the time it takes to act on that.</summary>
+    private async Task ChangeOutsideAndSeeNothingHappen(Open open, FileWatcherService watcher)
+    {
+        File.WriteAllText(open.Target.SourcePath, File.ReadAllText(open.Target.SourcePath).Replace("\"One\"", "\"Theirs\""));
+        await Wait(() => watcher.HasPendingChanges);
+        await Wait(() => false, 1200);
+        watcher.HasPendingChanges.Should().BeTrue("the change waits");
+        asked.Should().BeEmpty();
+        reloaded.Should().BeEmpty();
+    }
+
+    private static async Task Settle(FileWatcherService watcher)
+    {
+        await Wait(() => !watcher.HasPendingChanges);
+        watcher.HasPendingChanges.Should().BeFalse();
+        await Wait(() => false, 200);
+    }
+
+    private static string? CaptionOf(Open open, string control) => open.Control(control).GetPropertyOrDefault(VBProperties.CaptionProperty);
+
+    // The reload replaced the menus under the open Menu Editor, and OK then changed the ones that were gone.
     [Vb6Format]
     [AvaloniaTheory]
-    [InlineData("Form")]
-    [InlineData("UserControl")]
-    [InlineData("PropertyPage")]
-    public async Task A_saved_edit_asks_while_another_can_be_half_done(string kind)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_change_outside_waits_until_the_menu_editor_is_closed(bool ok)
     {
-        var open = await OpenInDesigner(kind);
-        var underWay = true;
-        var watched = open with { Detector = new DirtyDetector(baselines, open.Service, () => underWay) };
-        watched.Decision.Should().Be(ReloadDecision.CleanReload, "nothing here can be undone, so it reloads as it always did");
-        Make(Edit.Property, open);
-        await open.Save();
+        var open = await OpenInDesigner("Form", Menu);
+        var (ide, dialog) = (new Window(), new Window());
+        ide.Show();
+        MenuEditorViewModel? editor = null;
+        windows.ShowDialog(Arg.Any<MenuEditorViewModel>()).Returns(async call =>
+        {
+            var chosen = false;
+            editor = call.Arg<MenuEditorViewModel>();
+            editor.CloseRequested += result =>
+            {
+                chosen = result;
+                dialog.Close();
+            };
+            await dialog.ShowDialog(ide);
+            return chosen;
+        });
+        try
+        {
+            using var watcher = Watch(open, ide, dialog);
+            var editing = open.Designer.EditMenu();
+            editor!.FlatMenu[0].Caption = "Datei";
 
-        watched.Decision.Should().Be(ReloadDecision.Conflict);
+            await ChangeOutsideAndSeeNothingHappen(open, watcher);
+            if (ok) editor.Accept();
+            else editor.Cancel();
+            await editing;
+            await Settle(watcher);
 
-        underWay = false;
-        watched.Decision.Should().Be(ReloadDecision.CleanReload);
+            asked.Should().Equal(ok ? ["Form1"] : [], "OK makes it an unsaved edit");
+            CaptionOf(open, "mnuFile").Should().Be(ok ? "Datei" : "File");
+            CaptionOf(open, "Command1").Should().Be(ok ? "One" : "Theirs");
+        }
+        finally
+        {
+            dialog.Close();
+            ide.Close();
+        }
     }
 
     // A reload while the button is held takes the control away from under the pointer, before it has moved as well as after.
     [Vb6Format]
     [AvaloniaTheory]
-    [InlineData("Form")]
-    [InlineData("UserControl")]
-    [InlineData("PropertyPage")]
-    public async Task A_drag_in_a_saved_form_asks_from_the_press_on(string kind)
+    [InlineData("Form", true)]
+    [InlineData("Form", false)]
+    [InlineData("UserControl", true)]
+    [InlineData("PropertyPage", true)]
+    public async Task A_change_outside_waits_until_a_drag_is_over(string kind, bool moved)
     {
         var open = await OpenInDesigner(kind);
-        Make(Edit.Property, open);
-        await open.Save();
+        using var watcher = Watch(open);
         var button = open.Designer.AllComponents.Single(c => c.Instance == open.Control("Command1"));
 
         open.Designer.BeginDrag([button]);
-        open.Unsaved.Should().BeFalse("nothing has moved yet");
-        open.Decision.Should().Be(ReloadDecision.Conflict);
-        button.Left += 20;
-        open.Decision.Should().Be(ReloadDecision.Conflict);
+        await ChangeOutsideAndSeeNothingHappen(open, watcher);
+        if (moved)
+            button.Left += 20;
         open.Designer.EndDrag();
-        open.Decision.Should().Be(ReloadDecision.Conflict, "the move isn't saved");
+        await Settle(watcher);
 
-        await open.Save();
-        open.Decision.Should().Be(ReloadDecision.CleanReload);
+        asked.Should().HaveCount(moved ? 1 : 0);
+        CaptionOf(open, "Command1").Should().Be(moved ? "One" : "Theirs");
+    }
+
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task A_companion_that_changed_alone_isnt_forgotten_while_it_waits()
+    {
+        var open = await OpenInDesigner("Form");
+        var (ide, dialog) = (new Window(), new Window());
+        ide.Show();
+        _ = dialog.ShowDialog(ide);
+        try
+        {
+            using var watcher = Watch(open, ide, dialog);
+            File.WriteAllBytes(Path.ChangeExtension(open.Target.SourcePath, ".frx"), OtherPicture);
+            await Wait(() => watcher.HasPendingChanges);
+            await Wait(() => false, 1200);
+            reloaded.Should().BeEmpty();
+
+            dialog.Close();
+            await Settle(watcher);
+
+            reloaded.Should().Equal("Form1.frm");
+            open.Control("Image1").GetPropertyOrDefault(VBProperties.PictureProperty).Should().BeEquivalentTo(OtherPicture);
+        }
+        finally
+        {
+            dialog.Close();
+            ide.Close();
+        }
     }
 
     // Its writer can refuse, and the project service then repeats the last answer it had (#8548).

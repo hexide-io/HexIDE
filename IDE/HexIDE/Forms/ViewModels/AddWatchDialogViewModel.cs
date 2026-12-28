@@ -112,7 +112,7 @@ public partial class AddWatchDialogViewModel : ObservableObject, IDialog
         : SelectedProcedure is null || Procedures.IndexOf(SelectedProcedure) <= 0 ? SelectedModule.Name
         : $"{SelectedModule.Name}.{SelectedProcedure}";
 
-    [ObservableProperty] private string _expression = string.Empty;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OkCommand))] private string _expression = string.Empty;
     [ObservableProperty] private bool _isExpression = true;
     [ObservableProperty] private bool _isBreakWhenTrue;
     [ObservableProperty] private bool _isBreakWhenChanged;
@@ -122,7 +122,10 @@ public partial class AddWatchDialogViewModel : ObservableObject, IDialog
         IsBreakWhenChanged ? WatchType.BreakWhenChanged :
         WatchType.Expression;
 
-    [RelayCommand]
+    // VB6 answers OK on an empty box with a message and keeps the box (measured, #8486). Here OK waits for an expression.
+    private bool HasExpression => !string.IsNullOrWhiteSpace(Expression);
+
+    [RelayCommand(CanExecute = nameof(HasExpression))]
     private void Ok()
     {
         var expr = Expression?.Trim() ?? string.Empty;
@@ -144,6 +147,17 @@ public partial class AddWatchDialogViewModel : ObservableObject, IDialog
                     _watchService.Watches[i] = _editing;
             }
         }
+        CloseRequested?.Invoke(true);
+    }
+
+    /// <summary>Whether the dialog edits a watch, and so offers Delete, as VB6's Edit Watch does (measured, #8486).</summary>
+    public bool IsEditing => _editing is not null;
+
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void Delete()
+    {
+        if (_editing is not null)
+            _watchService.Remove(_editing);
         CloseRequested?.Invoke(true);
     }
 

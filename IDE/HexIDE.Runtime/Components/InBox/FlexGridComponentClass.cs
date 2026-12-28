@@ -155,6 +155,9 @@ public sealed class FlexGridComponentClass : InBoxComponentClass
             if (name.Equals("_ExtentX", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("_ExtentY", StringComparison.OrdinalIgnoreCase)
                 || name.Equals("_Version", StringComparison.OrdinalIgnoreCase)) continue;
+            // The form loader supplies the saved control-array index to event handlers (#7866).
+            if (name.Equals("Index", StringComparison.OrdinalIgnoreCase)
+                && VBLoader.TryParseControlArrayIndex(instance, out var index) && index is >= 0 and <= short.MaxValue) continue;
             if (!grid.Model.Appearance.ContainsKey(name.ToLowerInvariant())
                 && name.ToLowerInvariant() is not ("rows" or "cols" or "fixedrows" or "fixedcols"
                     or "rowheightmin" or "allowbigselection" or "fillstyle" or "selectionmode"))

@@ -44,8 +44,8 @@ public interface IRecoveryService
 /// </para>
 /// <para>
 /// <b>Never fatal.</b> The backup is a safety net, and a fault in it must not take down the IDE it protects: a folder
-/// that can't be made turns recovery off for the session, and a capture or write that fails is logged and retried at
-/// the next tick.
+/// that can't be made turns recovery off for the session, and a capture or write that fails is retried at the next tick.
+/// The status bar says so until it works again, and the log once for each reason (#8591).
 /// </para>
 /// </remarks>
 public sealed class RecoveryService : IRecoveryService
@@ -59,6 +59,7 @@ public sealed class RecoveryService : IRecoveryService
     private readonly IProjectService projects;
     private readonly IClock clock;
     private readonly Func<RecoveryRun> begin;
+    private readonly BackupHealth health;
     private readonly Lock gate = new();
 
     private RecoveryRun? run;
@@ -70,12 +71,13 @@ public sealed class RecoveryService : IRecoveryService
     private bool keep;
 
     public RecoveryService(IProjectService projects, IClock clock)
-        : this(projects, clock, () => RecoveryRun.Begin(RecoveryPath.Directory, Environment.ProcessId, ProcessStart()))
+        : this(projects, clock, () => RecoveryRun.Begin(RecoveryPath.Directory, Environment.ProcessId, ProcessStart()), BackupHealth.Current)
     {
     }
 
-    internal RecoveryService(IProjectService projects, IClock clock, Func<RecoveryRun> begin)
+    internal RecoveryService(IProjectService projects, IClock clock, Func<RecoveryRun> begin, BackupHealth? health = null)
     {
+        this.health = health ?? new BackupHealth();
         this.projects = projects;
         this.clock = clock;
         this.begin = begin;
@@ -105,6 +107,7 @@ public sealed class RecoveryService : IRecoveryService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             Log.Warning(ex, "Crash recovery is off this session: its folder could not be made");
+            health.Report(ex);
             return false;
         }
     }
@@ -163,7 +166,8 @@ public sealed class RecoveryService : IRecoveryService
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Crash recovery could not capture unsaved work; trying again at the next tick");
+            if (health.Report(ex))
+                Log.Warning(ex, "Crash recovery could not capture unsaved work; trying again every few seconds");
             return Task.CompletedTask;
         }
 
@@ -194,16 +198,18 @@ public sealed class RecoveryService : IRecoveryService
             }
 
             var fingerprint = RecoveryRun.Fingerprint(next);
-            if (fingerprint == written)
-                continue;
             try
             {
-                run!.Write(next, clock.UtcNow);
+                if (fingerprint != written)
+                    run!.Write(next, clock.UtcNow);
                 written = fingerprint;
+                if (health.Report(null))
+                    Log.Information("Crash recovery backs up unsaved work again");
             }
             catch (Exception ex)
             {
-                Log.Warning(ex, "Crash recovery could not write its backup to {Folder}", run!.Folder);
+                if (health.Report(ex))
+                    Log.Warning(ex, "Crash recovery could not write its backup to {Folder}; trying again every few seconds", run!.Folder);
             }
         }
     }

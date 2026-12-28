@@ -3,7 +3,11 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "第 {0} 行：{1} 超出了控件的最大嵌套级别。",
+    "Str.ProjectLoad.RepeatedControlName": "第 {0} 行：多个控件名为 {1}，且均没有 Index 属性。与 VB6 一样，运行中的程序不包含这些控件。请重命名后再使用。",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "第 {0} 行：多个控件名为 {1}，且均没有 Index 属性。",
     "Str.ProjectLoad.PropertyNotSet": "第 {0} 行：无法设置 {2} 的属性 {1}。",
+    "Str.ProjectLoad.LineNotRead": "无法读取工程文件中的这一行：{0}",
+    "Str.ProjectLoad.StillBuilds": "VB6 仍然可以生成该项目。",
     "Str.ProjectType.StandardEXE": "标准 EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
     "Str.ProjectType.ActiveXDLL": "ActiveX DLL",

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using HexIDE.IDE;
 
@@ -13,17 +15,18 @@ public partial class VB6BuiltIns
 {
     private static void RegisterStrings(Dictionary<string, BuiltinFn> d)
     {
-        d["Left"]       = (_, a, _) => NullOrStr(a[0], s => Left(s, AsInt(a[1])));
-        d["Right"]      = (_, a, _) => NullOrStr(a[0], s => Right(s, AsInt(a[1])));
-        d["Mid"]        = (_, a, _) => NullOrStr(a[0], s => Mid(s, AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : (int?)null));
+        d["Left"]       = (_, a, _) => Cut(a[0], s => Left(s, AsInt(a[1])), o => LeftB(BytesOf(o), Pairs(AsInt(a[1]))));
+        d["Right"]      = (_, a, _) => Cut(a[0], s => Right(s, AsInt(a[1])), o => RightB(BytesOf(o), Pairs(AsInt(a[1]))));
+        d["Mid"]        = (_, a, _) => Cut(a[0], s => Mid(s, AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : (int?)null),
+            o => MidB(BytesOf(o), Pairs(AsInt(a[1]) - 1) + 1, Supplied(a, 2) ? Pairs(AsInt(a[2])) : null));
         d["Len"]        = (_, a, _) => a[0].IsOddByteString ? new Vb6Value((long)a[0].StringBytes().Length / 2) : a[0].IsNull ? Vb6Value.Null : a is IntrinsicArgumentValues { LenVariableSize: { } size } ? (a[0].Value is VbUdt && size <= short.MaxValue ? new Vb6Value((int)size) : new Vb6Value(size)) : new Vb6Value((long)AsStr(a[0]).Length);
         d["InStr"]      = (_, a, text) => InStr(a, text);
         d["LenB"]       = (_, a, _) => LenB(a);
         d["AscB"]       = (_, a, _) => AscB(a[0]);
         d["InStrB"]     = (_, a, _) => InStrB(a);
-        d["MidB"]       = (_, a, _) => NullOrBytes(a[0], s => MidB(s, AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : null));
-        d["LeftB"]      = (_, a, _) => NullOrBytes(a[0], s => LeftB(s, AsInt(a[1])));
-        d["RightB"]     = (_, a, _) => NullOrBytes(a[0], s => RightB(s, AsInt(a[1])));
+        d["MidB"]       = (_, a, _) => a[0].IsNull ? Vb6Value.Null : MidB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : null);
+        d["LeftB"]      = (_, a, _) => a[0].IsNull ? Vb6Value.Null : LeftB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]));
+        d["RightB"]     = (_, a, _) => a[0].IsNull ? Vb6Value.Null : RightB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]));
         d["ChrB"]       = (_, a, _) => ChrB(a[0]);
         d["InStrRev"]   = (_, a, text) => InStrRev(a, text);
         d["Replace"]    = (_, a, text) => new Vb6Value(Replace(a, text));
@@ -77,11 +80,13 @@ public partial class VB6BuiltIns
     /// <list type="bullet">
     /// <item>The conversion is read first, as CLng reads it (1.5 is 2), a Null one being 94, and checked before the string:
     /// 1 is upper case, 2 lower and 3 proper, and 0 leaves the string alone. 4 to 32 (wide, narrow, katakana, hiragana)
-    /// are 5 on a Western system, and so are 256, 512, and 64 or 128 with anything else. 64 (vbUnicode) and 128
-    /// (vbFromUnicode) alone are refused: their byte-string conversions remain unimplemented (#1510).</item>
-    /// <item>An LCID Windows does not know is 5, and a Null one 94. A known one, even Turkish, changes nothing.</item>
-    /// <item>A Null string is Null and an array 13; anything else is read as &amp; reads it, so True is "TRUE" in upper
-    /// case.</item>
+    /// are 5 on a Western system, and so are 256, 512, and 64 or 128 with anything else.</item>
+    /// <item>128 (vbFromUnicode) is a String of the text's bytes in the ANSI code page, which can be an odd number of them, and 64
+    /// (vbUnicode) the text that a String's bytes are there (#8828).</item>
+    /// <item>An LCID Windows does not know is 5, and a Null one 94. A known one, even Turkish, changes no case, and gives 64 and 128 its
+    /// own code page.</item>
+    /// <item>A Null string is Null. A Byte array is the String of its bytes, and any other array 13; anything else is read as &amp; reads
+    /// it, so True is "TRUE" in upper case.</item>
     /// <item>The case goes through the ANSI code page: a character it lacks becomes its best fit, or "?" (ı is "I" in upper
     /// case, and 一 is "?"), and a case it lacks is not taken (ƒ stays ƒ, Ƒ not being in 1252). 0 does neither.</item>
     /// <item>Proper case starts a word after Chr(0), a tab, LF, VT, FF, CR or a space, and after nothing else, so
@@ -96,16 +101,39 @@ public partial class VB6BuiltIns
             throw InvalidCall();
         if (Supplied(a, 2))
             CheckLocaleIdentifier(a[2]);
-        if (a[0].Value is VBArray)
+        var text = Vb6Value.BytesAsText(a[0]);
+        if (text.Value is VBArray)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        if (a[0].IsNull)
+        if (text.IsNull)
             return Vb6Value.Null;
-        if (rest != 0)
-            throw new NotImplementedException(
-                "StrConv with vbUnicode or vbFromUnicode is not implemented (#1510).");
-        var s = AsStr(a[0]);
+        if (rest == 64)
+            return new Vb6Value(CodePageOf(a).GetString(BytesOf(text)));
+        if (rest == 128)
+            return Vb6Value.FromStringBytes(InCodePage(AsStr(text.WholeCharacters()), CodePageOf(a)));
+        var s = AsStr(text.WholeCharacters());
         return new Vb6Value(cases == 0 ? s : CaseThroughCodePage(s, (int)cases));
     }
+
+    // The locale's own code page where one is given, and the system's otherwise.
+    private static Encoding CodePageOf(IReadOnlyList<Vb6Value> strConvArguments)
+    {
+        if (!Supplied(strConvArguments, 2) || CompareArgument(strConvArguments[2]) is not (var id and not 0))
+            return AnsiText();
+        var codePage = System.Globalization.CultureInfo.GetCultureInfo((int)id).TextInfo.ANSICodePage;
+        return codePage == 0
+            ? throw new NotImplementedException($"StrConv to bytes by locale {id}, which has no ANSI code page, is not implemented (#1510).")
+            : CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? Encoding.GetEncoding(codePage);
+    }
+
+    // Each half of a surrogate pair is a character to VB6, and a "?" of its own.
+    private static byte[] InCodePage(string text, Encoding codePage) =>
+        text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF')
+            ? [.. text.SelectMany(c => char.IsSurrogate(c) ? "?"u8.ToArray() : codePage.GetBytes([c]))]
+            : codePage.GetBytes(text);
+
+    // In place: a loop of `MidB(s, i, 1)` over a long String mustn't copy it at each turn.
+    private static ReadOnlySpan<byte> BytesOf(Vb6Value text) =>
+        text.IsOddByteString ? text.StringBytes() : MemoryMarshal.AsBytes(AsStr(text).AsSpan());
 
     private static void CheckLocaleIdentifier(Vb6Value lcid)
     {
@@ -137,11 +165,17 @@ public partial class VB6BuiltIns
         return sb.ToString();
     }
 
-    private static Vb6Value NullOrStr(Vb6Value v, Func<string, string> fn) =>
-        v.IsNull ? Vb6Value.Null : new Vb6Value(fn(AsStr(v)));
+    // These take a Byte array as the String of its bytes, where InStr, Asc, Val and StrComp raise 13 for one. All but Left, Right and Mid drop
+    // a last byte that's half a character (measured, #8828).
+    private static Vb6Value NullOrStr(Vb6Value v, Func<string, string> fn) => v.IsNull ? Vb6Value.Null : new Vb6Value(fn(WholeText(v)));
 
-    private static Vb6Value NullOrBytes(Vb6Value v, Func<string, Vb6Value> fn) =>
-        v.IsNull ? Vb6Value.Null : fn(AsStr(v));
+    private static string WholeText(Vb6Value v) => AsStr(Vb6Value.BytesAsText(v).WholeCharacters());
+
+    // Left, Right and Mid of a String with an odd number of bytes count its pairs, and Right counts them from its last byte (measured, #8828).
+    private static Vb6Value Cut(Vb6Value v, Func<string, string> characters, Func<Vb6Value, Vb6Value> pairs) =>
+        v.IsNull ? Vb6Value.Null : Vb6Value.BytesAsText(v) is { IsOddByteString: true } odd ? pairs(odd) : new Vb6Value(characters(WholeText(v)));
+
+    private static int Pairs(int count) => count > int.MaxValue / 2 - 1 ? int.MaxValue - 1 : 2 * count;
 
     private static Vb6Value ChrB(Vb6Value value)
     {
@@ -185,8 +219,8 @@ public partial class VB6BuiltIns
     private static Vb6Value AscB(Vb6Value v)
     {
         if (v.IsNull) throw InvalidUseOfNull();
-        var s = AsStr(v);
-        return s.Length > 0 ? new Vb6Value((byte)s[0]) : throw InvalidCall();
+        var bytes = BytesOf(v);
+        return bytes.Length > 0 ? new Vb6Value(bytes[0]) : throw InvalidCall();
     }
 
     // InStrB([start,] string1, string2[, compare]): the byte at which string2 first starts, at or after the byte start, or 0. A
@@ -199,50 +233,26 @@ public partial class VB6BuiltIns
         if (Supplied(a, 3)) AsInt(a[3]);
         if (a[i].IsNull || a[i + 1].IsNull) return Vb6Value.Null;
         if (start < 1) throw InvalidCall();
-        byte[] Bytes(Vb6Value v) => v.IsOddByteString ? v.StringBytes() : new Vb6Value(AsStr(v)).StringBytes();
-        var s1 = Bytes(a[i]);
-        var s2 = Bytes(a[i + 1]);
-        int bytes = s1.Length, findBytes = s2.Length;
-        if (bytes == 0 || start > bytes) return new Vb6Value(0L);
-        for (var at = start - 1; at + findBytes <= bytes; at++)
-        {
-            var k = 0;
-            while (k < findBytes && s1[at + k] == s2[k])
-                k++;
-            if (k == findBytes)
-                return new Vb6Value((long)at + 1);
-        }
-        return new Vb6Value(0L);
+        var s1 = BytesOf(a[i]);
+        var s2 = BytesOf(a[i + 1]);
+        if (s1.Length == 0 || start > s1.Length) return new Vb6Value(0L);
+        return new Vb6Value(s1[(start - 1)..].IndexOf(s2) is var at and >= 0 ? (long)at + start : 0L);
     }
 
     // MidB, LeftB and RightB: a start below 1 or a negative length is 5, and a length past the end takes what there is.
-    private static Vb6Value MidB(string s, int start, int? length)
+    // An even number of bytes makes an ordinary String, and an odd one keeps its last (#4576).
+    private static Vb6Value MidB(ReadOnlySpan<byte> bytes, int start, int? length)
     {
         if (start < 1 || length < 0) throw InvalidCall();
-        var bytes = 2 * s.Length;
-        if (start > bytes) return "";
-        return ByteSlice(s, start - 1, Math.Min(length ?? bytes, bytes - (start - 1)));
+        if (start > bytes.Length) return "";
+        return Vb6Value.FromStringBytes(bytes.Slice(start - 1, Math.Min(length ?? bytes.Length, bytes.Length - (start - 1))));
     }
 
-    private static Vb6Value LeftB(string s, int length) =>
-        length < 0 ? throw InvalidCall() : ByteSlice(s, 0, Math.Min(length, 2 * s.Length));
+    private static Vb6Value LeftB(ReadOnlySpan<byte> bytes, int length) =>
+        length < 0 ? throw InvalidCall() : Vb6Value.FromStringBytes(bytes[..Math.Min(length, bytes.Length)]);
 
-    private static Vb6Value RightB(string s, int length)
-    {
-        if (length < 0) throw InvalidCall();
-        var take = Math.Min(length, 2 * s.Length);
-        return ByteSlice(s, 2 * s.Length - take, take);
-    }
-
-    private static byte ByteAt(string s, int i) => (byte)(i % 2 == 0 ? s[i / 2] : s[i / 2] >> 8);
-
-    // Pair even results into ordinary Strings; retain the last byte of odd results (#4576).
-    private static Vb6Value ByteSlice(string s, int start, int length)
-    {
-        var bytes = new byte[length];
-        for (var k = 0; k < length; k++) bytes[k] = ByteAt(s, start + k);
-        return Vb6Value.FromStringBytes(bytes);
-    }
+    private static Vb6Value RightB(ReadOnlySpan<byte> bytes, int length) =>
+        length < 0 ? throw InvalidCall() : Vb6Value.FromStringBytes(bytes[^Math.Min(length, bytes.Length)..]);
 
     // How many characters Space and String make: a negative count is 5, and so is 2147483647 (measured, #7874). The most a
     // .NET String holds is 0x3FFFFFDF.
@@ -290,17 +300,10 @@ public partial class VB6BuiltIns
         if (length is { } lv) count = Math.Min(count, AsInt(lv) is var asked and >= 0 ? asked : throw InvalidCall());   // measured, #7874
         if (count <= 0) return new Vb6Value(s);
         var chars = s.ToCharArray();
-        for (int i = 0; i < count; i++)
-        {
-            if (!bytes) chars[from + i] = repl[i];
-            else
-            {
-                // Replace just the addressed byte, keeping its neighbour even for an odd count or offset.
-                int at = from + i;
-                int shift = (at % 2) * 8;
-                chars[at / 2] = (char)((chars[at / 2] & ~(0xff << shift)) | ByteAt(repl, i) << shift);
-            }
-        }
+        if (bytes)
+            MemoryMarshal.AsBytes(repl.AsSpan())[..count].CopyTo(MemoryMarshal.AsBytes(chars.AsSpan())[from..]);
+        else
+            repl.AsSpan(0, count).CopyTo(chars.AsSpan(from));
         return new Vb6Value(new string(chars));
     }
 
@@ -379,7 +382,7 @@ public partial class VB6BuiltIns
     {
         // Replace(expression, find, replace[, start[, count[, compare]]]) — returns from `start` onward.
         var compare = Supplied(a, 5) ? IsTextCompare(CompareArgument(a[5]), databaseAsText: true) : compareText;
-        string s = AsStr(a[0]), find = AsStr(a[1]), repl = AsStr(a[2]);
+        string s = WholeText(a[0]), find = AsStr(a[1]), repl = AsStr(a[2]);
         int start = Supplied(a, 3) ? AsInt(a[3]) : 1;
         int count = Supplied(a, 4) ? AsInt(a[4]) : -1;
         if (start < 1) throw InvalidCall();

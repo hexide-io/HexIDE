@@ -27,6 +27,7 @@ public partial class ArchiveDocumentView : UserControl
         // binding has run, and attaching binds it again once that has (#8151).
         DataContextChanged += (_, _) => { if (this.IsAttachedToVisualTree()) BindModel(); };
         var editor = this.FindControl<TextEditor>("Editor")!;
+        PlainEditorCommands.Bind(editor);
         editor.TextArea.Caret.PositionChanged += (_, _) =>
         {
             if (!syncing && model != null) model.CaretOffset = editor.CaretOffset;
@@ -73,6 +74,7 @@ public partial class ArchiveDocumentView : UserControl
         model = DataContext as ArchiveDocumentViewModel;
         if (model != null)
         {
+            PlainEditorCommands.IndentAsTheTextDoes(this.FindControl<TextEditor>("Editor")!, SettingsDefaults.TabWidth);
             model.PropertyChanged += SyncSelection;
             model.MarkersChanged += OnMarkersChanged;
             ResetMarkers();

@@ -40,43 +40,101 @@ public static class AtomicFileWriter
     public static void WriteRecoverableText(string path, string content) =>
         WriteRecoverableBytes(path, new UTF8Encoding(false, true).GetBytes(content));
 
-    public static void WriteRecoverableBytes(string path, byte[] content)
+    /// <summary>The same, with the previous bytes kept in <paramref name="recoveryFolder"/>, for a file in a folder that isn't HexIDE's
+    /// own. Null keeps them beside it.</summary>
+    internal static void WriteRecoverableText(string path, string content, string? recoveryFolder) =>
+        WriteRecoverableBytes(path, new UTF8Encoding(false, true).GetBytes(content), recoveryFolder, null);
+
+    public static void WriteRecoverableBytes(string path, byte[] content) => WriteRecoverableBytes(path, content, null, null);
+
+    /// <summary>
+    /// As <see cref="WriteRecoverableBytes(string, byte[])"/>, with <paramref name="mayReplace"/> given what the file holds in the
+    /// last moment. Where it says no, nothing is written, the file stays as it is, and this returns false.
+    /// </summary>
+    internal static bool WriteRecoverableBytes(string path, byte[] content, Func<byte[], bool>? mayReplace) =>
+        WriteRecoverableBytes(path, content, null, mayReplace);
+
+    private static bool WriteRecoverableBytes(string path, byte[] content, string? recoveryFolder, Func<byte[], bool>? mayReplace)
     {
-        // Before anything reads the old file: a FIFO would block HasContent's read or the recovery copy's open (#6054).
-        // The destination is left as it is.
+        // What the copies are named after, and lie beside.
+        var kept = recoveryFolder is null ? path : Path.Combine(recoveryFolder, Path.GetFileName(path));
+        string? made = null;
+        // Before anything reads the old file: a FIFO would block the read (#6054). The destination is left as it is.
         HexIDE.IO.RegularFile.ThrowIfIrregular(path);
-        if (File.Exists(path) && !HasContent(path, content))
+        try
         {
-            using var input = File.OpenRead(path);
-            var recovery = RecoveryPath(path);
-            var created = false;
-            try
-            {
-                using var output = FilePermissions.CreateNew(recovery, FilePermissions.Of(input));
-                created = true;
-                input.CopyTo(output);
-                output.Flush(flushToDisk: true);
-            }
-            catch
-            {
-                // A partial recovery copy is not usable. The destination has not been touched.
-                try { if (created) FilePermissions.Delete(recovery); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                throw;
-            }
+            Write(path, stream => stream.Write(content), null, lastLook: () => made = KeepWhatIsReplaced(path, kept, content, mayReplace));
         }
-        WriteAllBytes(path, content);
-        PruneRecoveryCopies(path);
+        catch (ReplacingRefused)
+        {
+            return false;
+        }
+        if (recoveryFolder is null || Directory.Exists(recoveryFolder))
+            PruneRecoveryCopies(kept, made);
+        return true;
     }
 
-    private static bool HasContent(string path, byte[] content) =>
-        new FileInfo(path).Length == content.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(content);
+    private sealed class ReplacingRefused : Exception;
+
+    // Looks again after each copy, until the file still holds what was copied: another program can write it meanwhile, and that
+    // version would be gone from the file and from every copy (#8413).
+    private static string? KeepWhatIsReplaced(string path, string copyBeside, byte[] content, Func<byte[], bool>? mayReplace)
+    {
+        byte[]? kept = null;
+        string? made = null;
+        for (var copies = 0; copies < RecoveryCopiesKept && File.Exists(path); copies++)
+        {
+            using var held = new MemoryStream();
+            FilePermissions.Kept permissions;
+            using (var input = File.OpenRead(path))
+            {
+                permissions = FilePermissions.Of(input);
+                input.CopyTo(held);
+            }
+            var now = held.ToArray();
+            if (kept is not null && now.AsSpan().SequenceEqual(kept)) break;
+            if (mayReplace?.Invoke(now) == false) throw new ReplacingRefused();
+            if (now.AsSpan().SequenceEqual(content)) break;
+            made = CopyForRecovery(copyBeside, now, permissions);
+            kept = now;
+        }
+        return made;
+    }
+
+    private static string CopyForRecovery(string copyBeside, byte[] bytes, FilePermissions.Kept permissions)
+    {
+        if (Path.GetDirectoryName(copyBeside) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
+        var recovery = RecoveryPath(copyBeside);
+        var created = false;
+        try
+        {
+            using var output = FilePermissions.CreateNew(recovery, permissions);
+            created = true;
+            output.Write(bytes);
+            output.Flush(flushToDisk: true);
+            return recovery;
+        }
+        catch
+        {
+            // A partial recovery copy is not usable. The destination has not been touched.
+            try { if (created) FilePermissions.Delete(recovery); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
+    }
 
     // Settings and session state are saved constantly, and each copy would otherwise stay in the user's folder for good.
     // The folder may be a project's, so it is listed without asking a link where it leads (#7215).
-    private static void PruneRecoveryCopies(string path)
+    // Only a name this writer gives is its to delete, and never the copy just made, which a clock set back would date the oldest.
+    private static void PruneRecoveryCopies(string path, string? justMade)
     {
+        var own = Path.GetFileName(path).Length + 1;
+        bool IsOurs(string name) => name.Length == own + 32 + ".recovery".Length && Guid.TryParseExact(name.AsSpan(own, 32), "N", out _);
         foreach (var file in HexIDE.IO.RecoveryCopies.Stale(path, ".", ".recovery", RecoveryCopiesKept))
-            try { FilePermissions.Delete(file.FullName); }
+            try
+            {
+                if (IsOurs(file.Name) && file.Name != Path.GetFileName(justMade))
+                    FilePermissions.Delete(file.FullName);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
     }
@@ -97,7 +155,11 @@ public static class AtomicFileWriter
     // Scoped to the caller's execution context so fault injection cannot affect another save.
     internal static readonly AsyncLocal<Func<string, FileStream>?> OpenStream = new();
 
-    internal static void Write(string path, Action<Stream> write, Func<string, FileStream>? open, Action<string>? beforeReplace = null)
+    /// <param name="beforeReplace">Given the new file once it's complete, to change it. It's made writable for that where it isn't.</param>
+    /// <param name="lastLook">The last thing before the new file is moved into place, for a look at the old one. Where it throws, the
+    /// old one stays.</param>
+    internal static void Write(string path, Action<Stream> write, Func<string, FileStream>? open, Action<string>? beforeReplace = null,
+        Action? lastLook = null)
     {
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
@@ -121,6 +183,7 @@ public static class AtomicFileWriter
                 FilePermissions.Change(tmp, given, beforeReplace);
             if (readOnlyLast)
                 FilePermissions.MakeReadOnlyToItsOwner(tmp);
+            lastLook?.Invoke();
             FilePermissions.Move(tmp, path, given);
         }
         finally

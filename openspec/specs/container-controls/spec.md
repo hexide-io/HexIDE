@@ -100,7 +100,14 @@ controls that happen to overlap it.
 #### Scenario: Disabling a container
 - **WHEN** a container is disabled
 - **THEN** nothing it holds responds to the user
-- **AND** a contained control's Enabled reads False, including through nested containers and Me.Controls
+- **AND** a contained intrinsic control's Enabled reads False, including through nested containers and Me.Controls
+
+#### Scenario: Drawing a control inside a disabled container
+- **WHEN** a running form has a CommandButton, HScrollBar, VScrollBar, Slider, TextBox, ComboBox, ListBox, DriveListBox, DirListBox, FileListBox, UpDown or FlatScrollBar inside a disabled container
+- **THEN** the control and its parts SHALL draw according to the control's own Enabled setting, including inside nested containers
+- **AND** assigning that control's Enabled or loading a supported control-array element SHALL use the same drawing rule
+
+[VB6 SP6 drawing measurements, #7788](https://github.com/hexide-io/HexIDE/issues/7788).
 
 #### Scenario: What has no window keeps its own Enabled
 - **WHEN** a program disables a form, a container or a menu
@@ -117,7 +124,7 @@ controls that happen to overlap it.
 [and for the Animation, Toolbar and MonthView](https://github.com/hexide-io/HexIDE/pull/7716).
 
 #### Scenario: Assigning Enabled inside a disabled container
-- **WHEN** a program assigns a contained control's Enabled while a container above it is disabled
+- **WHEN** a program assigns a contained intrinsic control's Enabled while a container above it is disabled
 - **THEN** its Enabled still reads False
 - **AND** once its containers are enabled it reads its own assigned value
 

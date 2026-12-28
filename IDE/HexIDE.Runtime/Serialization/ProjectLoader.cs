@@ -54,6 +54,7 @@ public sealed partial class ProjectLoader
     }
 
     /// <summary>Load the project at <paramref name="projectPath"/>. Errors short of an unreadable project file go to the sink.</summary>
+    /// <exception cref="UnreadableProjectFileException">The file holds no project, or git's marks of an unfinished merge.</exception>
     public async Task<Result> LoadAsync(string projectPath, IDeserializeErrorSink errorSink)
     {
         var (projectText, projectBytes, projectEncoding, projectByteForByte) = await Vb6TextFile.ReadDocumentAsync(projectPath, null, HostAnsi);
@@ -81,6 +82,10 @@ public sealed partial class ProjectLoader
         if (projectByteForByte)
             readByteForByte.Add(Path.GetFileName(projectPath));
         var serializedProject = projectDeserializer.Deserialize(projectText, errorSink);
+        // Before any member is read. An empty file, or one of anything else, would open as an empty project, and one with git's
+        // marks as a mixture of both sides, and the next save would hide it (#8508).
+        if (serializedProject.MergeMarkAtLine is not null || serializedProject.KnownLineKeys.Count == 0)
+            throw new UnreadableProjectFileException(projectPath, serializedProject.MergeMarkAtLine);
 
         var project = new ProjectDefinition(serializedProject.ProjectType, serializedProject.Name ?? "Project1");
         project.AbsolutePath = projectPath;

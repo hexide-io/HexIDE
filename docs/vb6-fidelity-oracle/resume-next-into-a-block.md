@@ -134,6 +134,9 @@ probe's guard ended the loop after 4 passes:
 3. The result is tested against the limit: to stay at or below it when the step is 0 or more, at or above it otherwise.
 4. A limit or step that was not evaluated is the value the statement last had in this call, or 0 if it has not run
    before. So a raised step is a `Step 0`, which loops for ever while the counter is within the limit.
+   **Narrowed on 2026-12-24 (#8420):** a limit isn't kept either when the step after it raises, so that limit is the last one too, or 0. With `i` at 3,
+   `For i = 1 To 3 Step ""` ends after one turn. The rows above can't show it: 7 is over both limits, and 0 is within both.
+   [A Variant counter that is its own limit](a-variant-for-counter-that-is-its-own-limit.md) has them, and a Variant counter after an earlier good run.
 5. Without a Step clause the step is 1 for an Integer or Long counter. Any other counter's implied step is kept as an
    evaluated one is, so before the statement has run it is 0 (review round one, below).
 

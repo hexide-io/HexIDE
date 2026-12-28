@@ -2,15 +2,21 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using HexIDE.Projects;
 using HexIDE.Runtime.ProjectElements;
 using Serilog;
 
 namespace HexIDE.Runtime.Serialization;
 
-public class ProjectDeserializer
+public partial class ProjectDeserializer
 {
-    private static VBProjectType ProjectTypeFromString(string type)
+    // Git's marks of an unfinished merge, each alone or with a label after a space. Its ======= is a line like any other that
+    // can't be read: it never stands without the others.
+    [GeneratedRegex(@"^(<{7}|\|{7}|>{7})( |$)", RegexOptions.CultureInvariant)]
+    private static partial Regex MergeMark();
+
+    private static VBProjectType ProjectTypeFromString(string type, IDeserializeErrorSink errorSink)
     {
         if (type.Equals("exe", StringComparison.OrdinalIgnoreCase))
             return VBProjectType.EXE;
@@ -21,18 +27,24 @@ public class ProjectDeserializer
         if (type.Equals("control", StringComparison.OrdinalIgnoreCase))
             return VBProjectType.Control;
 
-        Log.Warning("Unknown VB6 project type '{ProjectType}', defaulting to EXE", type);
+        // VB6 says that it's invalid too, and takes it for a Standard EXE (measured, #8508).
+        CantRead($"{SerializedProject.TypeKey}={type}", errorSink);
         return VBProjectType.EXE;
     }
+
+    private static void CantRead(string line, IDeserializeErrorSink errorSink) =>
+        errorSink.LogKept("Str.ProjectLoad.LineNotRead", "This line in the project file couldn't be read: {0}", line);
 
     public SerializedProject Deserialize(string source, IDeserializeErrorSink errorSink)
     {
         SerializedProject project = new();
         var sourceOffset = 0;
         int knownKeyCount = 0;
+        var lineNumber = 0;
 
         foreach (var rawLine in source.Split('\n'))
         {
+            lineNumber++;
             var lineStart = sourceOffset;
             sourceOffset += rawLine.Length + 1;
             var trimmed = rawLine.Trim();
@@ -41,6 +53,12 @@ public class ProjectDeserializer
             if (trimmed.StartsWith('['))
             {
                 project.ExtensionTail = source[lineStart..];
+                foreach (var tailLine in project.ExtensionTail.Split('\n'))
+                {
+                    if (MergeMark().IsMatch(tailLine.Trim()))
+                        project.MergeMarkAtLine ??= lineNumber;
+                    lineNumber++;
+                }
                 break;
             }
 
@@ -81,7 +99,7 @@ public class ProjectDeserializer
             }
             else if (key.Equals(SerializedProject.TypeKey, StringComparison.OrdinalIgnoreCase))
             {
-                project.ProjectType = ProjectTypeFromString(value);
+                project.ProjectType = ProjectTypeFromString(value, errorSink);
                 knownKeyCount++;
             }
             else if (key.Equals(SerializedProject.FormKey, StringComparison.OrdinalIgnoreCase))
@@ -208,6 +226,11 @@ public class ProjectDeserializer
             {
                 // Unknown key — preserve verbatim for round-trip
                 project.UnknownPreSectionLines.Add((knownKeyCount, trimmed));
+                if (MergeMark().IsMatch(trimmed))
+                    project.MergeMarkAtLine ??= lineNumber;
+                // Any key at all is somebody's: VB6 writes FavorPentiumPro(tm)=0 itself, into nearly every project file.
+                else if (parts.Length == 1 || key.Length == 0)
+                    CantRead(trimmed, errorSink);
             }
             if (knownKeyCount > project.KnownLineKeys.Count)
             {
@@ -254,6 +277,8 @@ public class ProjectDeserializer
 
 public class SerializedProject
 {
+    // The first mark that git left of an unfinished merge, counted from 1.
+    public int? MergeMarkAtLine { get; set; }
     // Recognised keys in read order; item lists retain their source slot even if loading reclassifies them.
     public List<string> KnownLineKeys { get; } = new();
     public List<int> FormLineSlots { get; } = new();

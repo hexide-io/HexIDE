@@ -27,6 +27,8 @@ public partial class VB6BuiltIns
         d["CDec"]  = (_, a, _) => NarrowNum(a[0], VT.Decimal);
         d["CBool"] = (_, a, _) => CBool(a[0]);
         d["CStr"]  = (_, a, _) => a[0].IsNull ? throw InvalidUseOfNull()
+            : a[0].IsOddByteString ? a[0]
+            : a[0].Type.IsArray ? VbNumeric.CoerceOnStore(a[0], VT.String, null)   // a Byte array's text (measured, #8828)
             : new Vb6Value(a[0].Type == VT.Error
                 ? "Error " + ((ushort)a[0].Value!).ToString(CultureInfo.InvariantCulture) : AsStr(a[0]));   // no leading space
         d["CDate"] = (_, a, _) => CDate(a[0]);

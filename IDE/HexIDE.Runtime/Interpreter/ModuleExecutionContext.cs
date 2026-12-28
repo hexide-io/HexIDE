@@ -44,7 +44,7 @@ public class ModuleExecutionContext
             if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true } or VbUdt { HoldsLockedVariantArray: true })
                 throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
             if (state.DeclaredTypeOf(loc) is { } declared)
-                value = VbNumeric.CoerceOnStore(value, declared, ctx);
+                value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);
             if (state.FixedStringWidthOf(loc) is { } width)
                 value = FixedLengthString.Store(value, width, ctx);
             // #4864: Control still selects late binding on reads, but these measured non-controls
@@ -214,6 +214,13 @@ public class ModuleExecutionContext
         var loc = state.Alloc(value, declaredType, declaredClass);
         env.AllocatedSlots?.Add(loc);
         env.DefineVariable(name, loc);
+    }
+
+    /// <summary>Makes a variable that no statement declares, on its first use.</summary>
+    internal void AllocUndeclared(ExecutionEnvironment env, string name, Vb6Value value, Vb6Value.ValueType? type = null)
+    {
+        AllocVariable(env, name, value, type);
+        env.OwnUndeclared(name);
     }
 
     internal void AllocNamedControl(ExecutionEnvironment env, string name, Vb6Value value)

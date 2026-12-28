@@ -3,7 +3,11 @@
   "direction": "ltr",
   "strings": {
     "Str.ProjectLoad.NestingLimit": "Regel {0}: het maximale nestingsniveau voor besturingselementen is overschreden met {1}.",
+    "Str.ProjectLoad.RepeatedControlName": "Regel {0}: meerdere besturingselementen heten {1} en geen ervan heeft de eigenschap Index. Net als in VB6 is geen ervan aanwezig in het actieve programma. Geef ze een andere naam om ze te gebruiken.",
+    "Str.ProjectLoad.RepeatedControlNameWithMenuOrChildren": "Regel {0}: meerdere besturingselementen heten {1} en geen ervan heeft de eigenschap Index.",
     "Str.ProjectLoad.PropertyNotSet": "Regel {0}: eigenschap {1} in {2} kon niet worden ingesteld.",
+    "Str.ProjectLoad.LineNotRead": "Deze regel in het projectbestand kon niet worden gelezen: {0}",
+    "Str.ProjectLoad.StillBuilds": "VB6 kan het project nog steeds bouwen.",
     "Str.ProjectType.StandardEXE": "Standard EXE",
     "Str.ProjectType.ActiveXEXE": "ActiveX EXE",
     "Str.ProjectType.ActiveXDLL": "ActiveX DLL",

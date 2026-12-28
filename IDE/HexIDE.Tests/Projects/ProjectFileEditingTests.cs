@@ -29,6 +29,8 @@ public sealed class ProjectFileEditingTests : IDisposable
         documents.OpenDocuments.Returns(tabs);
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString("Str.ProjectFile.ReplaceModel").Returns("Replace unsaved settings for {0}?");
+        strings.GetString("Str.ProjectFile.Leaving").Returns("Leaving {0}:\n{1}");
+        strings.GetString("Str.ProjectLoad.MoreControls").Returns("and {0} more");
         service = new ProjectService(() => throw new InvalidOperationException(), windows,
             events, manager, Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), strings, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), documents: documents);
@@ -172,6 +174,60 @@ public sealed class ProjectFileEditingTests : IDisposable
         if (question == "model")
             await windows.Received().MessageBox("Replace unsaved settings for Unsaved?", Arg.Any<string?>(),
                 MessageBoxButtons.OkCancel, MessageBoxIcon.Warning, Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>());
+    }
+
+    // #8513: a module added since the text was read left the project, and the question spoke only of settings.
+    [AvaloniaTheory]
+    [InlineData("unsaved")]
+    [InlineData("saved")]
+    [InlineData("named")]
+    [InlineData("carried")]
+    [InlineData("many")]
+    [InlineData("moved")]
+    public async Task The_question_names_what_the_text_takes_out_of_the_project(string added)
+    {
+        var tab = await Open();
+        Type(tab);
+        var project = (ProjectDefinition)tab.Source.Owner;
+        var file = Path.Join(directory, added == "carried" ? "Notes.md" : "Added.bas");
+        File.WriteAllText(file, added == "carried" ? "notes" : "Attribute VB_Name = \"Added\"\r\n");
+        if (added == "carried")
+            project.AddRelatedDocument(new RelatedDocumentDefinition(project, "Notes.md", file));
+        for (var i = 1; added == "many" && i <= 12; i++)
+            project.AddModule(new ModuleDefinition(project, "Added" + i, ModuleKind.StandardModule));
+        if (added is "unsaved" or "saved" or "named")
+            project.AddModule(new ModuleDefinition(project, "Added", ModuleKind.StandardModule)
+            {
+                AbsolutePath = added == "unsaved" ? null : file,
+            });
+        // Saved under another name since: the text still names Code.bas, so the file has to tell the two apart.
+        if (added == "moved")
+        {
+            File.Copy(Path.Join(directory, "Code.bas"), Path.Join(directory, "New.bas"));
+            project.Modules.Single().AbsolutePath = Path.Join(directory, "New.bas");
+        }
+        if (added == "named") tab.Document.Insert(tab.Document.TextLength, "Module=Added; Added.bas\r\n");
+        string? asked = null;
+        windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.OkCancel, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(call =>
+        {
+            asked = call.ArgAt<string>(0);
+            return MessageBoxResult.Cancel;
+        });
+
+        await FluentActions.Awaiting(() => tab.SaveAsync()).Should().ThrowAsync<OperationCanceledException>();
+
+        const string settings = "Replace unsaved settings for First?";
+        asked.Should().Be(added switch
+        {
+            "named" => settings,
+            "carried" => "Leaving First:\nNotes.md\n\n" + settings,
+            "many" => "Leaving First:\n" + string.Join("\n", Enumerable.Range(1, 10).Select(i => "Added" + i)) + "\nand 2 more\n\n" + settings,
+            "saved" => "Leaving First:\nAdded (Added.bas)\n\n" + settings,
+            "moved" => "Leaving First:\nCode (New.bas)\n\n" + settings,
+            _ => "Leaving First:\nAdded\n\n" + settings,
+        });
+        manager.LoadedProjects.Should().Contain(project);
     }
 
     [AvaloniaTheory]
