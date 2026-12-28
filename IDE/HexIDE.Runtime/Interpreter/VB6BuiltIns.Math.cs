@@ -41,10 +41,9 @@ public partial class VB6BuiltIns
         // their range, and Tan's asymptote is unreachable in binary floating point.
         d["Exp"]   = (_, a, _) => Finite(Math.Exp(AsDouble(a[0])));
         d["Log"]   = (_, a, _) => { var x = AsDouble(a[0]); if (x <= 0) throw InvalidCall(); return new Vb6Value(Math.Log(x)); };
-        d["Round"] = (_, a, _) => new Vb6Value(RoundHalfEven(AsDouble(a[0]), Supplied(a, 1) ? AsInt(a[1]) : 0));
+        d["Round"] = (_, a, _) => Round(a[0], !Supplied(a, 1) || a[1].Type == VT.EmptyVariant ? 0
+            : a[1].IsNull ? throw InvalidUseOfNull() : AsInt(a[1]));
         d["Rnd"]   = (self, a, _) => new Vb6Value(self.Rnd(Supplied(a, 0) ? (float)AsDouble(a[0]) : 1f));
-        var roundDouble = d["Round"];
-        d["Round"] = (self, a, text) => RoundKeepingType(a, () => roundDouble(self, a, text));
     }
 
     private bool UsesX87Math(double x) =>
@@ -57,22 +56,38 @@ public partial class VB6BuiltIns
         return new Vb6Value(UsesX87Math(x) ? x87(x) : ieee(x));
     }
 
-    // Round keeps a Decimal's, a Currency's and a Single's type (#4085). A Decimal or a Currency rounds its exact value
-    // half to even: Round(CDec(2.345), 2) is 2.34 and Round(CCur(2.345), 2) is 2.34, where the Double 2.345 gives 2.35.
-    // A Single goes through the Double path, as a Double does, and comes back a Single; the measured rows don't separate
-    // that from scaling in Single. Every other argument takes the Double path unchanged, since vb6.exe's result type for
-    // them isn't measured. vb6.exe SP6, native and p-code, on a-double-or-a-single-converted-to-decimal.md (oracle PR
-    // #4017). The Double path is the registration above, reached through the delegate so that it stays the one place
-    // that decides how a Double rounds.
-    private static Vb6Value RoundKeepingType(IReadOnlyList<Vb6Value> a, Func<Vb6Value> roundDouble)
+    // What Round gives for 19 kinds of value with 26 numbers of digits (measured on SP6, native and p-code alike, #8754,
+    // docs/vb6-fidelity-oracle/round-by-the-kind-of-value-and-the-digits.md):
+    // - Fewer digits than 0 is 5, whatever the value. Null is then Null.
+    // - A Double, a Single, a Date and text take 22 digits at most, and 23 is 5. The result is a Double, a Single, a Date and a Double.
+    // - A Decimal and a Currency take any number of digits, keep their type, and round their exact value half to even:
+    //   Round(CDec(2.345), 2) is 2.34, where the Double 2.345 gives 2.35 (#4085).
+    // - A whole number stays as it is, in its own type. True is the Integer -1 and Empty the Integer 0.
+    private static Vb6Value Round(Vb6Value v, int digits)
     {
-        var digits = Supplied(a, 1) ? AsInt(a[1]) : 0;
-        return a[0].Value switch
+        if (digits < 0) throw InvalidCall();
+        if (v.IsNull) return Vb6Value.Null;
+        if (v.Type == VT.EmptyVariant) return new Vb6Value(0);
+        // No Decimal has more than 28 decimals, so more digits change nothing.
+        const int DecimalDigits = 28;
+        switch (v.Value)
         {
-            decimal m when a[0].Type == VT.Currency => Vb6Value.NewCurrency(Math.Round(m, digits, MidpointRounding.ToEven)),
-            decimal m => Vb6Value.NewDecimal(Math.Round(m, digits, MidpointRounding.ToEven)),
-            float => new Vb6Value((float)AsDouble(roundDouble())),
-            _ => roundDouble(),
+            case bool b: return new Vb6Value(b ? -1 : 0);
+            case byte b: return new Vb6Value(b);
+            case int i: return new Vb6Value(i);
+            case long l when v.Type == VT.Long: return new Vb6Value(l);
+            case decimal m:
+                var rounded = Math.Round(m, Math.Min(digits, DecimalDigits), MidpointRounding.ToEven);
+                return v.Type == VT.Currency ? VbNumeric.MakeCurrency(rounded, null) : Vb6Value.NewDecimal(rounded);
+        }
+        var x = AsDouble(v);
+        if (digits > 22) throw InvalidCall();
+        x = RoundHalfEven(x, digits);
+        return v.Value switch
+        {
+            float => new Vb6Value((float)x),
+            VbDate => new Vb6Value(new VbDate(x)),
+            _ => new Vb6Value(x),
         };
     }
 
@@ -112,13 +127,13 @@ public partial class VB6BuiltIns
     // SP6: Round(2.675, 2) is 2.68 (267.5), Round(0.015, 2) is 0.02 (1.5) (PR #4017), and Round(2.345, 2) is 2.35
     // (234.50000000000003), where half to even on the 15-digit Decimal value would give 2.34. .NET 10's
     // Math.Round(double, digits) worked the same way; .NET 11's rounds the exact binary value, giving 2.67 and 0.01.
-    // Digits outside 0-15, and values too big to have a fraction, keep the host's handling, errors included.
+    // More than 15 digits, and values too big to have a fraction, keep the host's handling.
     private static readonly double[] PowersOfTen =
         [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
 
     private static double RoundHalfEven(double x, int digits)
     {
-        if (digits is < 0 or > 15 || !double.IsFinite(x) || Math.Abs(x) >= 1e16)
+        if (digits > 15 || !double.IsFinite(x) || Math.Abs(x) >= 1e16)
             return Math.Round(x, digits, MidpointRounding.ToEven);
         var power = PowersOfTen[digits];
         return Math.Round(x * power, MidpointRounding.ToEven) / power;

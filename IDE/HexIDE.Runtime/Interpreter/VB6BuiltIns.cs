@@ -208,6 +208,8 @@ public partial class VB6BuiltIns
             throw Vb6Value.OddBytesNotImplemented(name);
     }
 
+    private static readonly HashSet<string> RoundsItsArgument = new(StringComparer.OrdinalIgnoreCase) { "Abs", "Int", "Fix", "Round" };
+
     private static Vb6Value ArgumentAsUsed(string name, int index, Vb6Value arg)
     {
         if (!ReadsArgumentValue(name, index)) return arg;
@@ -216,6 +218,9 @@ public partial class VB6BuiltIns
             return arg;
         if (ReadsADefaultMemberIfAny.Contains(name))
             return ObjectAsValue.DefaultMemberIfAny(arg);
+        // Nothing in a Variant is 13 in these four, as in arithmetic, and 91 in every other function (measured, #8795).
+        if (index == 0 && ObjectAsValue.IsNothingInAVariant(arg) && RoundsItsArgument.Contains(name))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         return ObjectAsValue.Scalar(arg, null);
     }
 

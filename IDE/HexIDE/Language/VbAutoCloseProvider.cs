@@ -109,9 +109,16 @@ internal static class VbAutoCloseProvider
     /// <summary>
     /// Given a committed logical line (all continuations joined, trimmed of
     /// trailing whitespace), returns the closing statement that should be
-    /// inserted, or <c>null</c> if the line doesn't open a block.
+    /// inserted, or <c>null</c> if the line leaves no block open. One that closes its own,
+    /// <c>For i = 1 To 3: n = n + i: Next</c>, leaves none.
     /// </summary>
-    public static string? GetClosingStatement(string logicalLine)
+    public static string? GetClosingStatement(string logicalLine) =>
+        OpenedBy(logicalLine) is { } closer && !(logicalLine.Contains(':')
+            && BlockStatements(logicalLine).Where(statement => statement.Closer == closer).Sum(statement => statement.Blocks) <= 0)
+            ? closer : null;
+
+    // The closing statement of the block that a line's first statement opens.
+    private static string? OpenedBy(string logicalLine)
     {
         if (string.IsNullOrWhiteSpace(logicalLine))
             return null;
@@ -136,6 +143,172 @@ internal static class VbAutoCloseProvider
         }
 
         return null;
+    }
+
+    // What closes a block, with whatever may follow it: Next's variables, which can carry their type characters, and Loop's condition.
+    private static readonly Regex RxClosingLine = new(
+        @"^\s*(?<closer>end\s+(sub|function|property|if|select|with|type|enum)|#end\s+if|wend|next(\s+(?<vars>\w[\w%&!#@,\s]*))?|loop(\s+(while|until)\b.*)?)\s*$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// The closing statement a logical line is, as <see cref="GetClosingStatement"/> gives it, and how many blocks it closes:
+    /// <c>Next j, i</c> closes two. Null for any other line.
+    /// </summary>
+    private static (string Closer, int Blocks)? ClosingLine(string logicalLine)
+    {
+        if (RxClosingLine.Match(StripTrailingComment(logicalLine)) is not { Success: true } match)
+            return null;
+        var words = match.Groups["closer"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var closer = words[0].Equals("end", StringComparison.OrdinalIgnoreCase) || words[0][0] == '#' ? $"{words[0]} {words[1]}" : words[0];
+        return (BlockRules.First(rule => rule.Closer.Equals(closer, StringComparison.OrdinalIgnoreCase)).Closer,
+            1 + match.Groups["vars"].Value.Count(c => c == ','));
+    }
+
+    /// <summary>
+    /// The lines that open the blocks which the closing line at <paramref name="lineIndex"/> closes, innermost first, and the closing
+    /// statement of each. <c>Next j, i</c> closes two. A line that's continued counts by its last physical line. Null for any other line.
+    /// </summary>
+    public static (string Closer, IReadOnlyList<int> Openers)? OpenersClosedBy(Func<int, string> getLine, int lineIndex)
+    {
+        if (ClosingLine(AssembleLogicalLine(getLine, lineIndex)) is not { } typed)
+            return null;
+        var openers = new List<int>();
+        var closed = 0;
+        for (var i = FirstOf(lineIndex) - 1; i >= 0; i--)
+        {
+            var last = i;
+            var statements = BlockStatements(AssembleLogicalLine(getLine, i));
+            i = FirstOf(i);
+            for (var at = statements.Count - 1; at >= 0; at--)
+            {
+                var (closer, blocks) = statements[at];
+                if (closer == typed.Closer)
+                {
+                    if (blocks < 0) closed -= blocks;
+                    else if (closed > 0) closed--;
+                    else
+                    {
+                        openers.Add(last);
+                        if (openers.Count == typed.Blocks) return (typed.Closer, openers);
+                    }
+                }
+                else if (closer is "End Sub" or "End Function" or "End Property")
+                    return (typed.Closer, openers);   // the procedure's own first line, or the end of the one before it
+            }
+        }
+        return (typed.Closer, openers);
+
+        int FirstOf(int line)
+        {
+            while (line > 0 && IsContinuationLine(getLine(line - 1)))
+                line--;
+            return line;
+        }
+    }
+
+    // A line number has nothing after it to split at, as a label has.
+    private static readonly Regex RxLineNumber = new(@"^\s*\d+\s+", RegexOptions.Compiled);
+    private static readonly Regex RxIf = new(@"^\s*if\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// The statements on a logical line that open or close a block, from left to right, each by its closing statement: 1 for one that
+    /// opens it, and minus the number of blocks for one that closes them. <c>n = 0: For j = 1 To 3</c> has one.
+    /// </summary>
+    private static List<(string Closer, int Blocks)> BlockStatements(string logicalLine)
+    {
+        var found = new List<(string, int)>();
+        var rest = RxLineNumber.Replace(StripTrailingComment(logicalLine), "");
+        while (true)
+        {
+            // An If is a block only where Then ends the line. Any other keeps what follows on the line to itself, loops included.
+            if (RxIf.IsMatch(rest))
+            {
+                if (OpenedBy(rest) is { } block) found.Add((block, 1));
+                return found;
+            }
+            var colon = -1;
+            var quoted = false;
+            for (var i = 0; i < rest.Length && colon < 0; i++)
+            {
+                if (rest[i] == '"') quoted = !quoted;
+                else if (rest[i] == ':' && !quoted) colon = i;
+            }
+            var statement = colon < 0 ? rest : rest[..colon];
+            if (ClosingLine(statement) is { } closing) found.Add((closing.Closer, -closing.Blocks));
+            else if (OpenedBy(statement) is { } opened) found.Add((opened, 1));
+            if (colon < 0) return found;
+            rest = rest[(colon + 1)..];
+        }
+    }
+
+    /// <summary>How many blocks that <paramref name="closer"/> closes are still open after a line, in its procedure.</summary>
+    private static int OpenBlocks(string closer, Func<int, string> getLine, int lineIndex)
+    {
+        var open = 0;
+        for (var i = lineIndex; i >= 0; i--)
+        {
+            var line = AssembleLogicalLine(getLine, i);
+            while (i > 0 && IsContinuationLine(getLine(i - 1)))
+                i--;
+            if (ClosingLine(line) is { } closing)
+            {
+                if (closing.Closer == closer)
+                    open -= closing.Blocks;
+                else if (closing.Closer is "End Sub" or "End Function" or "End Property")
+                    break;   // the procedure before this one
+            }
+            else if (GetClosingStatement(line) is { } opened)
+            {
+                if (opened == closer)
+                    open++;
+                if (opened is "End Sub" or "End Function" or "End Property")
+                    break;
+            }
+        }
+        return open;
+    }
+
+    /// <summary>
+    /// Whether the closing line at <paramref name="closerIndex"/>, the first one left over below the opener at
+    /// <paramref name="openerIndex"/>, is for a block around that opener: it's indented less, and the blocks around it need all the
+    /// closing lines there are. An <c>If</c> just typed inside another has only the outer one's <c>End If</c> below it.
+    /// </summary>
+    public static bool ClosesABlockAround(string closer, Func<int, string> getLine, int lineCount, int openerIndex, int closerIndex)
+    {
+        if (GetIndentation(getLine(closerIndex)).Length >= GetIndentation(getLine(openerIndex)).Length
+            || OpenBlocks(closer, getLine, openerIndex - 1) is not (> 0 and var around))
+            return false;
+        return ClosersLeft(closer, getLine, lineCount, closerIndex) <= around;
+    }
+
+    /// <summary>How many blocks the closing lines from here on close, in the same procedure, that aren't opened from here on.</summary>
+    private static int ClosersLeft(string closer, Func<int, string> getLine, int lineCount, int from)
+    {
+        int left = 0, nested = 0;
+        for (var i = from; i < lineCount; i++)
+        {
+            while (i + 1 < lineCount && IsContinuationLine(getLine(i)))
+                i++;
+            var line = AssembleLogicalLine(getLine, i);
+            if (ClosingLine(line) is { } closing)
+            {
+                if (closing.Closer == closer)
+                {
+                    left += Math.Max(0, closing.Blocks - nested);
+                    nested = Math.Max(0, nested - closing.Blocks);
+                }
+                else if (closing.Closer is "End Sub" or "End Function" or "End Property")
+                    break;
+            }
+            else if (GetClosingStatement(line) is { } opened)
+            {
+                if (opened == closer)
+                    nested++;
+                if (opened is "End Sub" or "End Function" or "End Property")
+                    break;
+            }
+        }
+        return left;
     }
 
     // ── Logical line helpers ─────────────────────────────────────────────────

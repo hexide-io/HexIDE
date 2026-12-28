@@ -192,4 +192,27 @@ public class DefaultMemberIndexByRefTests : BaseVBTestFixture
             """);
         AssertDebugLog([new Vb6Value(false), new Vb6Value(false)]);
     }
+
+    // The same through a class's own variable, where the index goes on to what it holds (#8369).
+    [Fact]
+    public async Task An_index_through_a_member_keeps_its_blank_and_writes_back()
+    {
+        await RunClasses("""
+            Dim h As New Owner, v As Variant, r As Variant
+            Set h.B = New Bag
+            v = 1
+            r = h.B(v, 2)
+            Debug.Print CStr(v)
+            r = h.B(, 2)
+            Debug.Print CStr(r)
+            """, ("Owner", "Public B As Bag"), ("Bag", """
+            Public Property Get Item(Optional a As Variant = 4, Optional b As Variant = 5) As Variant
+            Attribute Item.VB_UserMemId = 0
+                If IsMissing(a) Then Item = "missing" Else Item = a
+                a = 9
+            End Property
+            """));
+
+        AssertDebugLog([new Vb6Value("9"), new Vb6Value("4")]);
+    }
 }

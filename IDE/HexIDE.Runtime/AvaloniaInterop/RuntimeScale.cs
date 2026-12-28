@@ -130,7 +130,7 @@ internal sealed class RuntimeScale
             : mapping.TwipsPerUnit(vertical)
         : mode == VBScaleMode.Pixel ? twipsPerPixel : Unit(mode, vertical);
 
-    private double Size(bool vertical) => (workspace is { } mdi
+    internal double Size(bool vertical) => (workspace is { } mdi
         ? (vertical ? mdi.ClientSize.Height : mdi.ClientSize.Width) * VBScaleModeExtensions.PixelToTwips
         : clientTwips(vertical)) / TwipsPerUnit(vertical);
 
@@ -145,13 +145,17 @@ internal sealed class RuntimeScale
     {
         value = default;
         if (Of(owner) is not { } scale) return false;
-        switch (name.ToUpperInvariant())
+        var member = name.ToUpperInvariant();
+        switch (member)
         {
             case "SCALEMODE": value = new Vb6Value((int)scale.mode); return true;
             case "SCALELEFT": value = new Vb6Value((float)scale.Origin(false)); return true;
             case "SCALETOP": value = new Vb6Value((float)scale.Origin(true)); return true;
-            case "SCALEWIDTH": value = new Vb6Value((float)scale.Size(false)); return true;
-            case "SCALEHEIGHT": value = new Vb6Value((float)scale.Size(true)); return true;
+            case "SCALEWIDTH":
+            case "SCALEHEIGHT":
+                var vertical = member == "SCALEHEIGHT";
+                value = owner is Window form ? ControlPositions.ScaleSize(form, vertical) : new Vb6Value((float)scale.Size(vertical));
+                return true;
             default: return false;
         }
     }
@@ -238,8 +242,9 @@ internal sealed class RuntimeScale
                 : "Wrong number of arguments or invalid property assignment");
         }
         // #1474: ScaleX on a PictureBox refuses an optional gap, including a positional blank.
-        if (owner is VBPictureBox && name.Equals("ScaleX", StringComparison.OrdinalIgnoreCase)
-            && args.Count > 2 && args[1].IsMissing)
+        // #7584 extends the rule to ScaleX and ScaleY on a form or PictureBox.
+        if ((owner is VBPictureBox || ControlMethodParameters.IsForm(owner))
+            && args.Count == 3 && args[1].IsMissing)
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
         var vertical = name.Equals("ScaleY", StringComparison.OrdinalIgnoreCase);
         var from = args.Count > 1 && !args[1].IsMissing ? Mode(args[1]) : 8;

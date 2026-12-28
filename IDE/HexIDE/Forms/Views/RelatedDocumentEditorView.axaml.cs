@@ -106,6 +106,7 @@ public partial class RelatedDocumentEditorView : UserControl
         InitializeComponent();
         PlainEditorCommands.Bind(this.FindControl<TextEditor>("TextEditor")!);
         DataContextChanged += (_, _) => ApplyHighlighting();
+        RightClickCaret.Attach(this.FindControl<AvaloniaEdit.TextEditor>("TextEditor")!);
 
         // A theme switch re-tints the shared definition, but AvaloniaEdit has already baked the old
         // brushes into the visual lines it built — Redraw is what clears that cache. Same reason the VB6

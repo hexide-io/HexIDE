@@ -245,7 +245,18 @@
                             <Menu.Styles>
                                 <Style Selector="MenuItem" x:DataType="visualDesigner:ComponentInstanceViewModel">
                                     <Setter Property="Header" Value="{CompiledBinding Caption}" />
-                                    <Setter Property="ItemsSource" Value="{CompiledBinding ., Converter={x:Static views:PropertyConverter.Instance}, ConverterParameter={x:Static visualDesigner:MenuPropertyNames.SubItems}}" />
+                                    <Setter Property="HeaderTemplate">
+                                        <DataTemplate x:DataType="x:String">
+                                            <views:DesignerMenuCaption Caption="{CompiledBinding .}" />
+                                        </DataTemplate>
+                                    </Setter>
+                                    <Setter Property="AutomationProperties.Name" Value="{CompiledBinding ShownCaption}" />
+                                    <Setter Property="ItemsSource" Value="{CompiledBinding MenuItems}" />
+                                </Style>
+                                <!-- The IDE's own theme for a Separator is a toolbar's, one pixel wide. -->
+                                <Style Selector="MenuItem:separator /template/ Separator">
+                                    <Setter Property="Width" Value="NaN" />
+                                    <Setter Property="Height" Value="1" />
                                 </Style>
                             </Menu.Styles>
                         </Menu>

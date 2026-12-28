@@ -126,6 +126,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/DesignerInstantiationFailureTests.cs` | split |
 | `Views/DesignerKeyboardNavigationTests.cs` | split |
 | `Views/DesignerLineClickTests.cs` | split |
+| `Views/DesignerMenuTests.cs` | split |
 | `Views/DesignerModifiedMarkerTests.cs` | split |
 | `Views/DesignerModuleReadOnlyTests.cs` | split |
 | `Views/DesignerPictureTests.cs` | split |

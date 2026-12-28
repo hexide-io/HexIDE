@@ -346,4 +346,19 @@ public class VbAutoCloseProviderTests
         var logicalLine = VbAutoCloseProvider.AssembleLogicalLine(i => lines[i], 1);
         VbAutoCloseProvider.GetClosingStatement(logicalLine).Should().Be("End If");
     }
+
+    // #8408: a block that's closed on its own line leaves nothing to close.
+    [Theory]
+    [InlineData("For i = 1 To 3: n = n + i: Next", null)]
+    [InlineData("For i = 1 To 3: n = n + i: Next i ' all of them", null)]
+    [InlineData("    For Each x In c: x.Hide: Next", null)]
+    [InlineData("While a: b = c: Wend", null)]
+    [InlineData("With x: .A = 1: End With", null)]
+    [InlineData("For i = 1 To 3: For j = 1 To 3: n = n + i: Next j, i", null)]
+    [InlineData("For i = 1 To 3: For j = 1 To 3: n = n + i: Next", "Next")]
+    [InlineData("For i = 1 To 3: n = n + i", "Next")]
+    [InlineData("For i = 1 To 3: s = \": Next\"", "Next")]
+    [InlineData("For i = f(a:=1) To 3", "Next")]
+    public void A_block_closed_on_its_own_line_needs_no_closing_line(string line, string? closer) =>
+        VbAutoCloseProvider.GetClosingStatement(line).Should().Be(closer);
 }

@@ -309,6 +309,105 @@ public class ObjectAsValueTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(error)]);
     }
 
+    // Measured on SP6, native and p-code alike (#8795). `v` is a Variant that holds Nothing, `w` another, and `o` an object variable that is
+    // Nothing. 0 stands for no error, and then the result is Null.
+    public static TheoryData<string, long> NothingInAVariant()
+    {
+        var rows = new TheoryData<string, long>();
+        foreach (var op in new[] { "+", "-", "*", "/" })
+            foreach (var expression in new[] { $"Null {op} v", $"v {op} Null" })
+                rows.Add(expression, 0);
+        foreach (var op in new[] { "\\", "Mod", "^", "&", "And", "Or", "Xor", "Eqv", "Imp" })
+            foreach (var expression in new[] { $"Null {op} v", $"v {op} Null" })
+                rows.Add(expression, 13);
+        foreach (var op in new[] { "+", "-", "*", "/", "\\", "Mod", "^", "&", "And", "Or", "Xor", "Eqv", "Imp" })
+        {
+            foreach (var expression in new[] { $"v {op} 1", $"2 {op} v", $"v {op} w", $"v {op} e", $"\"x\" {op} v" })
+                rows.Add(expression, 13);
+            foreach (var expression in new[] { $"o {op} 1", $"1 {op} o", $"o {op} v", $"v {op} o", $"Null {op} o", $"o {op} Null" })
+                rows.Add(expression, 91);
+        }
+        foreach (var expression in new[] { "Not v", "-v", "Abs(v)", "Int(v)", "Fix(v)", "Round(v)" })
+            rows.Add(expression, 13);
+        foreach (var expression in new[]
+                 {
+                     "v = 5", "v = w", "v < 1", "v Like \"x\"", "CStr(v)", "Len(v)", "Val(v)", "Trim(v)", "Sgn(v)", "IIf(v, 1, 2)",
+                     "Not o", "-o", "Abs(o)", "Int(o)", "Fix(o)", "Round(o)", "o = 5",
+                 })
+            rows.Add(expression, 91);
+        // An array's element, a Collection's item and a Function's result are Variants too.
+        foreach (var held in new[] { "a(1)", "c(1)", "F()" })
+        {
+            rows.Add($"{held} + 1", 13);
+            rows.Add($"{held} + Null", 0);
+            rows.Add($"{held} = 1", 91);
+        }
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(NothingInAVariant))]
+    public async Task Nothing_in_a_Variant_is_13_in_arithmetic_and_an_object_variable_s_is_91(string expression, long error)
+    {
+        await Run($"""
+            Sub P()
+                Dim v, w, e, r, a(1), c As New Collection, o As Object
+                Set v = Nothing: Set w = Nothing: Set a(1) = Nothing: c.Add Nothing
+                r = 7
+                On Error Resume Next
+                r = {expression}
+                Debug.Print Err.Number, IsNull(r)
+            End Sub
+            Function F()
+                Set F = Nothing
+            End Function
+            P
+            """);
+
+        AssertDebugLog([new Vb6Value(error), new Vb6Value(error == 0)]);
+    }
+
+    // The same run of rows, with an object in a Variant beside it: no operator asks that object for its value when it stands on the right.
+    [Theory]
+    [InlineData("+")]
+    [InlineData("-")]
+    [InlineData("/")]
+    [InlineData("\\")]
+    [InlineData("Mod")]
+    [InlineData("^")]
+    [InlineData("&")]
+    [InlineData("And")]
+    [InlineData("Or")]
+    [InlineData("Imp")]
+    public async Task Nothing_in_a_Variant_beside_an_object_is_13(string op)
+    {
+        await RunClasses($"""
+            Dim v, c, n, h, r
+            Set v = Nothing: Set c = New Collection: Set n = New Held: n.Value = Null: Set h = New Held: Set h.Value = Nothing
+            On Error Resume Next
+            r = v {op} c
+            Debug.Print Err.Number
+            Err.Clear: r = v {op} n
+            Debug.Print Err.Number
+            Err.Clear: r = v {op} h
+            Debug.Print Err.Number
+            """, ("Held", "Public Value As Variant\nAttribute Value.VB_VarUserMemId = 0\n"));
+
+        AssertDebugLog([new Vb6Value(13L), new Vb6Value(13L), new Vb6Value(13L)]);
+    }
+
+    [Theory]
+    [InlineData("+")]
+    [InlineData("-")]
+    [InlineData("/")]
+    public async Task An_object_to_its_left_is_read_and_Null_gives_Null(string op)
+    {
+        await RunClasses($"Dim v, n, r\nSet v = Nothing: Set n = New Held: n.Value = Null: r = 7\nr = n {op} v\nDebug.Print IsNull(r)\n",
+            ("Held", "Public Value As Variant\nAttribute Value.VB_VarUserMemId = 0\n"));
+
+        AssertDebugLog([new Vb6Value(true)]);
+    }
+
     [Theory]
     [InlineData("Left(v, \"x\")", "Plain", 13L)]
     [InlineData("Left(v, Null)", "Plain", 94L)]
@@ -363,5 +462,17 @@ public class ObjectAsValueTests : BaseVBTestFixture
         var run = () => Run("On Error Resume Next\nDebug.Print TypeName(Debug)\n");
 
         (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*Syntax error");
+    }
+    // A String with an odd number of bytes, as LeftB gives, is refused beside most things (#1510), and that ends the program.
+    [Theory]
+    [InlineData("v & b")]
+    [InlineData("b & v")]
+    [InlineData("v + b")]
+    [InlineData("b + v")]
+    public async Task Nothing_in_a_Variant_is_13_beside_a_String_with_an_odd_number_of_bytes(string expression)
+    {
+        await Run($"Go\nSub Go()\nDim v As Variant, b As String, r As Variant\nSet v = Nothing\nb = LeftB(\"abc\", 3)\nOn Error Resume Next\nr = {expression}\nDebug.Print CStr(Err.Number)\nEnd Sub\n");
+
+        AssertDebugLog([new Vb6Value("13")]);
     }
 }

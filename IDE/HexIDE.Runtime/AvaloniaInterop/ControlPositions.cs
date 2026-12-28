@@ -50,6 +50,10 @@ internal static class ControlPositions
                                   || ReferenceEquals(property, VBProperties.TopProperty)))
             throw new VBRunTimeException(new VBStandardError(VBStandardError.PropertyGetCantBeExecutedAtRunTime.ErrNo,
                 $"'{property.Name}' property cannot be read at run time"));
+        // #8008: the minimized size is only what a program reads. The window keeps the size its layout uses. Left and Top need
+        // nothing, since the window itself moves off the desktop.
+        if (IsSize(property) && control is Window minimized && ReadsMinimizedSize(minimized))
+            return new Vb6Value(IsVertical(property) ? 420f : 2400f);
         // A form's own Width and Height are its outer size, its frame included (#1072).
         if (control is Window form && IsSize(property))
             return new Vb6Value((float)FormFrame.Read(form, IsVertical(property)));
@@ -65,6 +69,10 @@ internal static class ControlPositions
 
     internal static double ToPixels(Control control, PropertyClass property, double value, bool fromMove)
     {
+        // As Move is (#4793), and before the value is judged: a negative size is 384 too, where a text that isn't a number has been 13
+        // already. A form that was never shown takes it (measured, #8008).
+        if (control is Window { IsVisible: true, WindowState: not WindowState.Normal } && IsPosition(property))
+            throw new VBRunTimeException(VBStandardError.FormCantBeMovedOrSized);
         if (IsSize(property) && value < 0 && RefusesNegativeSize(control, property, value))
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         var twips = (value - Origin(control, property)) * TwipsPerUnit(control, property);
@@ -248,13 +256,19 @@ internal static class ControlPositions
     /// </summary>
     public static Vb6Value ScaleSize(Window form, bool vertical)
     {
+        if (ReadsMinimizedSize(form))
+            return new Vb6Value(0f);
+        if (RuntimeScale.Of(form) is { } scale)
+            return new Vb6Value((float)scale.Size(vertical));
         var what = vertical ? "ScaleHeight" : "ScaleWidth";
-        if (RuntimeScale.TryGet(form, what, out var size))
-            return size;
         var canvas = form.GetLogicalDescendants().OfType<Canvas>().FirstOrDefault();
         var mode = canvas is null ? VBScaleMode.Twip : VBProps.GetScaleMode(canvas);
         return new Vb6Value((float)(ClientPixels(form, vertical) * VBScaleModeExtensions.PixelToTwips / TwipsPerUnit(mode, vertical, what)));
     }
+
+    private static bool ReadsMinimizedSize(Window form) =>
+        form is VBFormRuntime { IsVisible: true, WindowState: WindowState.Minimized, Context.IsMdiForm: false }
+        && RuntimeScale.Of(form)?.CurrentMode is >= VBScaleMode.Twip and <= VBScaleMode.Centimiter;
 
     /// <summary>A form's client area across or down, in whole pixels: the window less the menu bar it holds.</summary>
     public static double ClientPixels(Window form, bool vertical) => ClientPixels(form, vertical, null);

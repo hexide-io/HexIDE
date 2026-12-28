@@ -1183,6 +1183,203 @@ each release by `scripts/changelog-gather.sh` (#1375).
 
 ### Security
 
+- **Building someone else's project could write outside its folder without asking.** A VB6 project file names the folder and
+  the file its program is made as, and HexIDE followed it without showing you.
+
+  - **Make Project Group, in 0.8.0 to 0.11.0,** on Windows, macOS and Linux. With its default options, it made each program
+    where the project file said and replaced whatever was there. So a group you had downloaded could replace any file you're
+    able to write, or put a program somewhere Windows starts it when you sign in, such as your Startup folder. In 0.10.0 and
+    0.11.0 it did ask first when the folder was on another computer.
+  - **Make with VB6 and Start with VB6, in every version up to 0.11.0,** on Windows. They could make a new program outside
+    the project's folder without asking. Up to 0.6.2 they didn't ask before replacing a file either. A project file can also
+    hold switches for VB6's compiler and linker, and a switch can name another file for the build to write or replace. HexIDE
+    passed them all on without showing them.
+
+  Opening a project or a group did none of this by itself. It took one of these builds.
+
+  **HexIDE 0.12.0 asks first, with No as the default.** It shows the full path before it makes a program outside the
+  project's and the open group's folders. Make Project Group asks before it replaces a file that HexIDE didn't make there
+  itself. Building with VB6 shows any compiler or linker switch HexIDE doesn't know, and asks before every build that has
+  one. VB6 also reads some project files differently from HexIDE, so a crafted one could have VB6 write its program somewhere
+  other than where HexIDE expected. HexIDE now stops at any line like that, and says which.
+
+  **What to do:** update to 0.12.0. If you've used one of these commands on a project that came from someone else, open its
+  `.vbp` files in a text editor:
+
+  - `Path32` and `ExeName32` name the program's folder and file.
+  - `LinkSwitches` and `C2Switches` hold the switches.
+  - If a name is there twice, VB6 used the last one. If a line looks broken, or a name in it holds an odd character, don't
+    build the project.
+
+  If one of them names a place you didn't expect, look at what's there now. On Windows, look in your Startup folder too:
+  press Windows+R and enter `shell:startup`. HexIDE kept no copy of a file that Make Project Group replaced, so that has to
+  come from a backup.
+
+  Opening a project in 0.12.0 doesn't check these lines. HexIDE checks them when you make or start it with VB6, before
+  anything is built.
+
+- **A project's folder could decide what HexIDE ran when it started a language server (0.2.0 to 0.11.0).** This was possible
+  with a server that you or an add-in had added, set up in either of two ways:
+
+  - **On Windows, a server that starts from a `.cmd` or `.bat`,** as most installed by npm do. HexIDE runs a server in the
+    project's folder, and Windows looked there for the programs the `.cmd` needs before it looked on `PATH`. So a project
+    holding a `node.cmd` or a `node.exe` had it run in place of Node. A debug adapter that starts from a `.cmd` or `.bat` had
+    this fault too, from 0.3.0.
+  - **On Windows, macOS and Linux, a server whose arguments use `{workspaceDir}` or `{workspaceUri}`,** where HexIDE fills in
+    the project's folder. With `{workspaceDir}`, part of the folder's own name could be read as another argument. With either
+    one, for a `.cmd` or `.bat`, or a server started through a shell such as `sh -c`, part of the name could be read as a
+    command to run.
+
+  **What could happen:** something that came with a project could run with your rights as soon as the server started, which
+  can be as soon as you open a file, and HexIDE didn't warn you. You could be affected only if you had a server or an adapter
+  set up in one of those ways, and opened a project from someone you don't trust. The VB6 server that comes with HexIDE isn't
+  affected. We found this ourselves, and we don't know of anyone using it.
+
+  **What 0.12.0 does now:** programs are no longer looked for in the project's folder, and the folder reaches a server as one
+  argument, whatever it's called. Where a shell could still misread the folder's name, HexIDE doesn't start the server, and
+  says why.
+
+  **What to do:** install 0.12.0. Most people have nothing to change. If a server that used to start now doesn't, the reason
+  HexIDE gives names the folder: rename it, or change the server's command as [the language server
+  guide](https://github.com/hexide-io/HexIDE/blob/v0.12.0/docs/language-servers.md) describes. To see whether you had a
+  server like this, look at the command and arguments of each one in **Tools > Language Servers...**.
+
+  **If you can't update yet:** switch such a server off before you open a project from someone you don't trust. In 0.11.0,
+  open **Tools > Language Servers...**, press **Edit** beside the server, type `false` in the box called **enabled**, press
+  **Save**, and restart HexIDE. If an add-in set the server or adapter up, select that add-in in **Tools > Options...** and
+  press **Deactivate** instead.
+
+- **Somebody else's profile could make "No" mean Yes.** A profile is a folder that sets up HexIDE: its theme, its keys, and
+  any of its texts. You use one by starting HexIDE with `--profile`. It could change the words of HexIDE's own security
+  questions, and the words on their buttons too. So a profile made for the purpose could turn "Code that came from the
+  internet or another computer is about to run" into something harmless, and swap Yes and No. You'd press No, and the code
+  would run.
+
+  - **Which versions:** 0.5.0 to 0.11.0. In 0.5.0 it was the question about trusting an add-in. That one has been safe since
+    0.7.0, but the newer questions weren't: running downloaded code, trying out a language server, saving outside the
+    project's folder, making a program on another computer, and AI Chat's requests for permission.
+  - **Who it may have touched:** you, if you've started HexIDE with a profile from somebody else. HexIDE never picks one up
+    by itself, not from a project either, and the four it comes with change no texts. We know of no profile that did this.
+  - **What to do now:** update to 0.12.0. If you did use somebody else's profile and don't fully trust it, look at what you
+    agreed to. Options → Outside project folders lists what your projects may do outside their folders, and Options → Add-Ins
+    the add-ins you allowed.
+  - **In 0.12.0,** a profile can't change the words of any question that only you should answer, nor what the buttons say,
+    the settings in Options that allow something, what HexIDE says when it won't open or start something for your safety, or
+    what tells you that a program is driving the IDE. AI Chat's texts are HexIDE's own too. Your own translations still work.
+
+- **A project made for the purpose could freeze HexIDE as it opened (0.4.0 to 0.11.0).** A form file with an impossible
+  number of tabs in its SSTab was enough. HexIDE had to be forced to close, and unsaved work was lost with it. Nothing was
+  read, sent or run. In 0.12.0 the project opens.
+
+- **If you gave a language server a password or key** in its address or its arguments, and shared a HexIDE log, a protocol
+  export or a copied server card, change that password or key. HexIDE 0.11.0 and earlier wrote them there. 0.12.0 doesn't.
+
+- **AI Chat could send an old conversation to a different AI service.** AI Chat keeps one conversation, and each message went
+  out with everything said before it, to whichever service the settings named by then. So if you talked with a model on your
+  own computer, or with one company's service, and then set another service in `chat-settings.json`, your next message took
+  the earlier conversation with it: what you wrote, the replies, and the code that the assistant had read. **`New` didn't
+  prevent it.** It emptied the panel, and the old conversation was still sent.
+
+  - **Which versions:** all of them, from 0.1.0 to 0.11.0. From 0.7.0, HexIDE asks before your first message to a service,
+    but the question didn't say that earlier messages would go too. If your last yes was to that service, it didn't ask
+    again.
+  - **Who it may have touched:** you, if you've changed `baseUrl` after using AI Chat. If you've only ever used one service,
+    nothing went to any other service, with one exception: a mistake in `chat-settings.json`, or a misspelled `baseUrl`, made
+    AI Chat go on with Anthropic's address. If you had a key set by then, your messages and the open file went there. From
+    0.7.0 that needed a yes to Anthropic, and none to another service since. If the service was a model on your own computer
+    and a proxy was set, what you said, and your key if you had set one, may have gone to the proxy: that's the next part,
+    below.
+  - **What to do now:** update to 0.12.0. The new AI Chat comes with it, in HexIDE's `addins` folder, so don't copy that
+    folder over from an older version. If you did change the service, take it that the new one received everything you'd said
+    until then. Change any password or key that was in that code, and delete the conversation at the service if it lets you.
+    `chat-history.json`, in HexIDE's settings folder (`%AppData%\HexIDE` on Windows, `~/.config/HexIDE` on Linux and macOS),
+    shows what was said. Once 0.12.0 has started a new conversation, look in the file there whose name is `chat-history-`
+    with a date.
+  - **A key could go to the wrong service too.** AI Chat used `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, if one was set on your
+    computer, for whichever service you had chosen. If you had one of them set, without `HEXIDE_AI_API_KEY`, and used AI Chat
+    with a different service, change that key where you got it.
+  - **In 0.12.0,** a conversation belongs to the service it was held with. Your first message to another service starts a new
+    one, and so does `New`. The old conversation stays on your computer, in a file of its own that AI Chat never reads or
+    sends. `ANTHROPIC_API_KEY` goes only to Anthropic and `OPENAI_API_KEY` only to OpenAI; for any other service, set
+    `HEXIDE_AI_API_KEY`. A mistake in `chat-settings.json` stops AI Chat from sending, and it says where, instead of going on
+    with Anthropic's address. A redirect to another address isn't followed.
+
+- **With a proxy set, AI Chat could send what you said to a model on your own computer to the proxy instead.** If your
+  computer is set to use a proxy, as many are at work, HexIDE asked that proxy even for addresses on your own computer, such
+  as `http://localhost:11434`. The message went to the proxy in plain text: the conversation, the file you had open, and your
+  key, if you had set one. The model never got it, so you'd have seen an error, but by then it had been sent. HexIDE didn't
+  ask first, because it took the address to be on your computer.
+
+  - **Which versions:** all of them, from 0.1.0 to 0.11.0.
+  - **Who it may have touched:** you, if all of these are true:
+    - you used AI Chat with a model on your own computer, at an `http://localhost` or `http://127.0.0.1` address;
+    - a proxy was set, by `HTTP_PROXY` or in Windows' settings;
+    - nothing told it to leave local addresses alone. In Windows' settings that's "Don't use the proxy server for local
+      (intranet) addresses". With a variable, it's `NO_PROXY`.
+
+    A proxy set in macOS's own settings normally leaves local addresses alone, and HexIDE doesn't read a Linux desktop's
+    settings, so on those it takes the variable.
+  - **If AI Chat with your local model worked, this didn't happen to you.** It always ended in an error.
+  - **Who could see it:** whoever runs the proxy, and anyone able to listen on the network between you and it. At work that's
+    usually your own company.
+  - **What to do:** update to 0.12.0. If you saw AI Chat fail this way, change the key you had set in `HEXIDE_AI_API_KEY`,
+    `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, or in `chat-settings.json`, and any password that was in the open file.
+  - **Language servers had a smaller form of it.** For one at a `ws://localhost` address, the proxy was given the address and
+    port. Your code and any key in the address went only to a proxy that agreed to pass the connection on, and then answered
+    as a language server itself. Few would. This is for servers you set up yourself with the `websocket` transport, and not
+    for the one that comes with HexIDE.
+  - **In 0.12.0,** HexIDE never uses a proxy for an address on your own computer. What's elsewhere still goes through your
+    proxy, as it should. For AI Chat that's always `https`, so a proxy can't read it unless your company has set up your
+    computer to let it. The same goes for a language server at a `wss://` address, but not at a `ws://` one.
+
+- **Programs you made with File > Make: make them again if you've given them to people.** Both faults below are in the made
+  program, so installing 0.12.0 doesn't mend one you made before. Programs built with the VB6 compiler aren't affected.
+
+  - **A made program could name the folders your project is kept in (0.5.0 to 0.11.0).** `Book.dll` holds a copy of the
+    project file. If your project file names a resource file (`ResFile32`), a folder for VB6's own program (`Path32`), or a
+    form that wasn't there, the copy held the whole way to it, such as `D:\Work\Customer name\Book\res\Book.res`. Anybody you
+    gave the program to can read that. To see whether yours has one, open the `.dll` with a zip tool and read the `.vbp` in
+    it. In 0.12.0, the `.vbp` in there holds only what the program uses, and names no folder.
+  - **On a Linux computer that several people have accounts on, others could read a made program's source, and might have
+    been able to change it before it ran.** The program unpacks itself into the Temp folder when it starts, and that folder
+    was open to them. We've seen this in 0.11.0, and haven't checked earlier versions. We know of nobody who did it. On Linux
+    and the Mac, 0.12.0 makes that folder for the person who starts the program alone.
+
+- **Saving a project could let other accounts on the same computer read its files (0.1.0 to 0.11.0).** When HexIDE saves a
+  file, it writes a new one and puts it in the old one's place. The new one had the permissions of any new file there, not
+  those the old one had:
+
+  - **On Windows,** a file you had closed to others had its folder's permissions again after a save.
+  - **On Linux and macOS,** with the usual settings, a file that only you could read (`600`) could be read by everyone
+    (`644`).
+
+  **Which versions:** 0.1.0 to 0.11.0. We saw it in 0.11.0 on Windows, and on Linux in a build from just before 0.12.0. In
+  the code, each of these versions saves the same way. In 0.1.0 and 0.2.0, a module you saved by itself kept its permissions.
+
+  **Who it may have touched:** you, if you had closed a project's file to other accounts, on a computer that others use too.
+  If you had closed the folder, others couldn't get at the file in it. That goes for a project in your own user folder on
+  Windows or your home folder on Ubuntu too, as both are closed to others.
+
+  **What to do:** update to 0.12.0. Then look at those files' permissions, and set them again: updating doesn't put them
+  back. On Windows they're under **Properties > Security** of the file. On Linux and macOS, `ls -l` shows them.
+
+  **In 0.12.0,** a save keeps a file's permissions. On Windows that means those you set on the file and those it gets from
+  its folder. A few things still change:
+
+  - **On Windows, a file you moved out of a closed folder** to another folder on the same drive looks closed, but it has no
+    permissions of its own: Windows left it those of the old folder. After a save it has those of the folder it's in now. If
+    it should stay closed, close that folder, or set permissions on the file itself.
+  - **On Windows, a file whose own permissions keep even you from moving it** keeps them, but later changes to its folder's
+    permissions may no longer reach it.
+  - **On Linux and macOS,** your account's `umask` still takes away what it takes from any new file, and the file's group
+    becomes your own. If others work with it through a shared group, give it that group again with `chgrp`.
+  - **On Linux and macOS, an access list on the file itself,** set with `setfacl` or `chmod +a`, doesn't come along on a
+    save. So somebody it kept out can read the file afterwards, if its other permissions let them, and somebody it let in
+    can't. On Linux, the file's group may be able to read it too. To keep somebody out for good, close the folder to them, or
+    give the folder an entry that new files take over.
+
+  As before, a file belongs to whoever saved it last.
+
 - **The question about making a program on another computer shows the folder's real name** (#7965). Characters that hide or
   reverse text are left out, so a project can't make one folder read as another.
 

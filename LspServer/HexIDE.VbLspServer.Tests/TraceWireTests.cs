@@ -408,7 +408,7 @@ public class TraceWireTests
             _server = LspServerHost.Create(c2s.Reader.AsStream(), s2c.Writer.AsStream(), store ?? new DocumentStore());
             _loop = _server.Run();
 
-            var handler = new HeaderDelimitedMessageHandler(
+            var handler = new LspMessageHandler(
                 c2s.Writer.AsStream(), s2c.Reader.AsStream(), new SystemTextJsonFormatter());
             Rpc = new JsonRpc(handler);
             Rpc.AddLocalRpcTarget(_client);

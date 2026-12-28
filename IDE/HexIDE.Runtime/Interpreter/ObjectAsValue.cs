@@ -34,7 +34,8 @@ namespace HexIDE.Runtime.Interpreter;
 /// <para>An intrinsic control stands for its default property, measured for the same uses
 /// (docs/vb6-fidelity-oracle/a-control-where-a-value-is-wanted-is-its-default-member.md). One whose default HexIDE doesn't have is
 /// refused, untrappably as a class's is (#790).</para>
-/// <para><c>Nothing</c> has no value to give: 91 in each of these, in every operator but <c>Is</c>, and as a subscript (measured, #8112).</para>
+/// <para><c>Nothing</c> has no value to give: 91 in each of these, in every operator but <c>Is</c>, and as a subscript (measured, #8112).
+/// A Variant that holds it is 13 in arithmetic instead, see <see cref="Operand"/>.</para>
 /// </remarks>
 internal static class ObjectAsValue
 {
@@ -88,6 +89,16 @@ internal static class ObjectAsValue
         Avalonia.Controls.Control => ControlMembers.Default(value),
         _ => value,
     };
+
+    /// <summary>As <see cref="Scalar"/>, but a Variant that holds <c>Nothing</c> comes back as it is, for the operator to answer.</summary>
+    /// <remarks>Measured, native and p-code (#8795): it's 13 in <c>+ - * / \ Mod ^ &amp;</c>, the logical operators and unary minus, and in
+    /// <c>Abs</c>, <c>Int</c>, <c>Fix</c> and <c>Round</c>. Beside Null, <c>+ - * /</c> give Null. An object variable that is Nothing is 91
+    /// everywhere, also beside such a Variant, and so is the Variant in a comparison, <c>Like</c> or any other function.</remarks>
+    public static Vb6Value Operand(Vb6Value value, ParserRuleContext? context) =>
+        IsNothingInAVariant(value) ? value : Scalar(value, context);
+
+    public static bool IsNothingInAVariant(Vb6Value value) =>
+        value is { Value: null, HeldAsVariant: true } && value.Type == Vb6Value.ValueType.Object;
 
     /// <summary>
     /// For <c>VarType</c> and the Is functions, which read an object's default member when it has one, and otherwise

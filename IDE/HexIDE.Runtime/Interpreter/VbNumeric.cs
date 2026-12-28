@@ -231,7 +231,9 @@ public static class VbNumeric
 
     public static Vb6Value IntDivide(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
-        RefuseBooleanOverString(l, r, "\\", ctx);
+        // -1 \ -1 is 1 and 0 \ -1 is 0: as Booleans, what the left side was.
+        if (IsBooleanOverText(l, r, ctx))
+            return l;
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
@@ -251,7 +253,8 @@ public static class VbNumeric
 
     public static Vb6Value Modulo(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
-        RefuseBooleanOverString(l, r, "Mod", ctx);
+        if (IsBooleanOverText(l, r, ctx))
+            return new Vb6Value(false);
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
@@ -288,14 +291,24 @@ public static class VbNumeric
             throw new VBRunTimeException(ctx, VBStandardError.Overflow);
     }
 
-    // A Boolean divided by a String, with \ or Mod, is the one shape where VB6 does not read the String as a Double:
-    // `True \ "6"` is the Boolean True and `True Mod "6"` the Boolean False (measured, native and p-code), though
-    // `"6" \ True` is the Long -6. Read as a Double it would come out a Long 0, a wrong value, so it is refused (#1047).
-    private static void RefuseBooleanOverString(Vb6Value l, Vb6Value r, string op, ParserRuleContext? ctx)
+    // A Boolean divided by a String, with \ or Mod, is the one shape where VB6 does not read the String as a Double. It
+    // reads it as a Boolean, and the result is one: `True \ "7"` is True, `True Mod "7"` False, and "0" is a zero divisor
+    // where "0.4" is not. With a Variant on either side it's a Long, as `"6" \ True` is (measured, native and p-code, #8743).
+    private static bool IsBooleanOverText(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
-        if (l.Type == VT.Boolean && r.Type == VT.String)
-            throw new NotImplementedException(
-                $"A Boolean {op} a String is not implemented: VB6 gives a Boolean there, by a rule not yet measured (#1047).");
+        if (l.Type != VT.Boolean || r.Type != VT.String || HeldByVariant(l, r))
+            return false;
+        r.RefuseOddBytes("Arithmetic");
+        bool divisor;
+        try
+        {
+            divisor = VB6BuiltIns.CBool(r).Value is true;
+        }
+        catch (VBRunTimeException e) when (ctx is not null)
+        {
+            throw new VBRunTimeException(ctx, e.Error);
+        }
+        return divisor ? true : throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
     }
 
     // ===== ^ and unary minus =====
@@ -530,7 +543,7 @@ public static class VbNumeric
     // ===== Currency / Date helpers =====
 
     // Currency is a fixed 4 dp (banker's) with a hardware range; a result outside it is Overflow (Err 6).
-    private static Vb6Value MakeCurrency(decimal value, ParserRuleContext? ctx)
+    internal static Vb6Value MakeCurrency(decimal value, ParserRuleContext? ctx)
     {
         var r = Math.Round(value, 4, MidpointRounding.ToEven);
         if (r < -922_337_203_685_477.5808m || r > 922_337_203_685_477.5807m)

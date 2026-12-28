@@ -315,6 +315,28 @@ These scalar Control stores follow [#4864's SP6 native/p-code measurements](http
 control arrays/elements and parameters retain their existing behaviour pending measurement. Type
 fields follow #3924’s measured checks, and array fields follow #4925’s measured checks. `As Form1` remains outside this slice.
 
+### Requirement: A Let that reaches an intrinsic control SHALL set its default member
+
+However a Let reaches an intrinsic control, the interpreter SHALL set the control's default member and keep the reference: by its name, through its form,
+as an element of a control array, from Controls or Forms, through an object's or a module's variable, a Type's field or an element of an array of
+objects. A Variant holding a control SHALL take the value in its place. Measured in the fidelity oracle's *A control set through its form, a field or an
+array* (#8114, #790).
+
+#### Scenario: Through a form or a control array
+- **WHEN** `Form1.Text1 = 5`, `Me.Text1 = 5`, `Text2(1) = 5` or `Form1.Text2(1) = 5` runs, with `Text2` a control array
+- **THEN** that box's Text is 5
+- **AND** an index with no element raises 340
+
+#### Scenario: An array of objects
+- **WHEN** `a(1) = 5` runs and `a` was declared As Object, As Control or as a control's class
+- **THEN** the default member of the control in `a(1)` is 5, and `a(1)` still holds the control
+- **AND** an element that is Nothing raises 91, and one whose class has no default member raises 438
+
+#### Scenario: Null
+- **WHEN** Null is stored where the control's class is known: its own name, its form, a variable, a Type's field or an array declared as that class
+- **THEN** 94 is raised
+- **AND** 13 is raised through As Object, As Control, As Form or a Variant, and through an object's public variable whatever it is declared as
+
 ### Requirement: Let into an object target checks its declared view during execution
 
 The interpreter SHALL refuse Let into a variable declared As Collection, or as a project class whose default member's first parameter is required, with "Argument not optional" when the statement executes. It SHALL apply the same check to a module property without Let, using the Get's declared type before running the getter. These outcomes are measured in [#4675](https://github.com/hexide-io/HexIDE/issues/4675).
@@ -366,7 +388,7 @@ Type fields declared as Object, Collection, project classes, StdFont, TextBox, C
 #### Scenario: A Set target remains unmeasured
 - **WHEN** Set reaches another scalar field, a fixed-length String field, a non-Integer scalar-array element or a typed scalar array held in a Variant field
 - **THEN** the interpreter SHALL keep the explicit not-implemented refusal naming #3924
-- **AND** successive index groups, indexed object defaults and As New scalar-field Set retain that refusal
+- **AND** an As New scalar-field Set retains that refusal
 
 #### Scenario: A held built-in object receives Let
 - **WHEN** a Let assigns to a held TextBox or StdFont field
@@ -630,6 +652,62 @@ SHALL keep the object itself. Measurements are recorded in
 - **WHEN** a scalar default is a Sub, requires arguments but is given none, returns an object, a typed Function default reaches Format or Abs, or a default reaches a later Format argument
 - **THEN** execution refuses untrappably naming #174
 - **AND** default writes without arguments, array bounds, control-array indexes and synchronous helper reads retain their refusals
+
+### Requirement: An index goes to what the member holds
+
+An index given to a class's or a form's Public variable, or to a Property Get or Function without parameters, SHALL go to what that holds. Through a
+variable declared as the class, an object's default member SHALL take it, an array SHALL give its element, Nothing SHALL raise 91 and any other value 13. A
+member declared with a scalar type SHALL give VB6's compile error.
+
+A store through such an index SHALL change the object that takes it. Where the member holds an array, the index SHALL be checked and the array left as it
+was, since reading the member copies it. `Set q(k) = x` SHALL run the Property Set of the object's default member, however `q` is reached.
+The rule is measured in [an index that goes to what a member holds](../../../docs/vb6-fidelity-oracle/an-index-that-goes-to-what-a-member-holds.md).
+Late-bound reads and Lets don't all follow it yet (#8230).
+
+#### Scenario: A class with a Collection
+- **GIVEN** a class with `Public Children As Collection`, and `h` declared as the class
+- **WHEN** the program reads `h.Children(1)` or `h.Children("key")`
+- **THEN** it gets the Collection's item, and 9 where there is none
+
+#### Scenario: An object put into a collection class
+- **GIVEN** a class whose default member has a Property Set that takes an index
+- **WHEN** the program runs `Set b(k) = x`, `Set h.Held(k) = x`, `Set t.b(k) = x`, `Set bags(0)(k) = x` or `Set MakeBag()(k) = x`
+- **THEN** that Property Set runs with the index and the object
+
+#### Scenario: A store into an array that an object holds
+- **GIVEN** `Public List As Variant` in a class, holding an array of three
+- **WHEN** the program runs `h.List(1) = 5` or `Erase h.List`
+- **THEN** nothing is raised and the array is as it was, and `h.List(9) = 5` raises 9
+
+#### Scenario: A default member without a Set
+- **WHEN** `Set q(k) = x` reaches an object whose default member has no Property Set, or an object without a default member
+- **THEN** the first raises 450 late-bound and gives the compile error "Type mismatch" early-bound, and the second raises 438
+
+### Requirement: An index on a variable that holds no object
+
+A read or a write that names a declared variable and gives it arguments, where it holds neither an array nor an object, SHALL raise a run-time error that
+`On Error` traps: 91 where it holds Nothing, and 13 where it holds any other value, Empty, Null and a missing argument included. The
+arguments, and the value a write stores, SHALL be evaluated first.
+A variable named through its module, as `Module1.v(1)`, doesn't follow this yet (#8206).
+The rule is measured in [an index on a variable that holds no object](../../../docs/vb6-fidelity-oracle/an-index-on-a-variable-that-holds-no-object.md).
+
+#### Scenario: A recordset that never opened
+- **GIVEN** `Dim rs As Object`, holding Nothing, under `On Error Resume Next`
+- **WHEN** the program runs `x = rs("Name")` or `rs("Name") = 5`
+- **THEN** `Err.Number` is 91 and the next statement runs
+
+#### Scenario: A Variant that holds a value
+- **WHEN** the program indexes a Variant holding Empty, Null, a number or a String
+- **THEN** 13 is raised
+
+#### Scenario: A local shares a procedure's name
+- **GIVEN** a local `Hex` or `Twice`, declared As Object, beside VBA's `Hex` or a project Function `Twice`
+- **WHEN** the program runs `x = Hex(255)` or `x = Twice(2)`
+- **THEN** the local claims the name and 91 is raised
+
+#### Scenario: A name that stays as it was
+- **WHEN** a Function gives arguments to its own name, a variable declared with a scalar type is indexed, or a name nothing assigned is
+- **THEN** the Function is called, the compile error "Expected array" is given, and the compile error "Sub or Function not defined" is given
 
 ### Requirement: An omitted object argument is Nothing
 
@@ -1615,15 +1693,20 @@ may not be named", and named IMEStatus "Wrong number of arguments or invalid pro
 
 ### Requirement: Measured control and form named arguments
 
-The interpreter SHALL bind the control/form parameter names measured by
-[#1474](https://github.com/hexide-io/HexIDE/issues/1474) in parameter order. Unknown/repeated names and
-missing required parameters SHALL raise the measured compile errors as the statement executes.
-Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existing method execution refusals.
+The interpreter SHALL bind the measured early-bound control, form and Clipboard names in parameter order.
+It SHALL raise measured compile errors as the statement executes and preserve existing method execution
+refusals. Unmeasured names SHALL remain unimplemented under [#7723](https://github.com/hexide-io/HexIDE/issues/7723).
 
 #### Scenario: Measured method signatures
 - **WHEN** an early-bound control or form method receives named arguments
 - **THEN** ListBox/ComboBox AddItem takes Item/Index and RemoveItem takes Index; TextBox/form Move takes Left/Top/Width/Height; ZOrder takes Position; form TextWidth takes Str; PictureBox ScaleX takes Width/FromScale/ToScale
 - **AND** form TextWidth and form ZOrder execution remain explicitly unimplemented
+- **AND** the additional early-bound control, form and Clipboard methods use the [measured signatures](../../../docs/MISSING_LANGUAGE.md#named-control-and-form-method-arguments-outside-the-baseline-inventory) from [#7584](https://github.com/hexide-io/HexIDE/issues/7584)
+
+#### Scenario: A named call has a compile error
+- **WHEN** an early-bound call uses an unknown or repeated name, or omits a required parameter
+- **THEN** the measured compile error from [#1474](https://github.com/hexide-io/HexIDE/issues/1474) is raised as the statement executes
+- **AND** a named argument to a measured parameterless method raises "Wrong number of arguments or invalid property assignment"
 
 #### Scenario: AddItem evaluates its parameters in order
 - **WHEN** `List1.AddItem Index:=F(1), Item:=F("c")` executes early-bound
@@ -1633,6 +1716,11 @@ Unmeasured names SHALL remain unimplemented. Name binding SHALL preserve existin
 - **WHEN** `Text1.Move 200, Height:=400` executes
 - **THEN** error 448 is raised and no position or size changes
 - **AND** optional gaps in TextBox/form Move and PictureBox ScaleX raise 448 whether named or positional
+- **AND** the same error applies to optional gaps in Move on the other measured controls, and in ScaleX and ScaleY on a form or PictureBox
+
+#### Scenario: A gap reaches the method as an omission
+- **WHEN** a named call to Show, PopupMenu or PaintPicture skips an optional argument before supplying a later one
+- **THEN** binding passes the skipped argument to the existing method dispatch as omitted
 
 #### Scenario: A late-bound control takes no names
 - **WHEN** an Object holding a ListBox executes `o.AddItem Item:="late"`
@@ -2452,6 +2540,17 @@ syntax errors for modules and expressions, and returning null for unparseable st
 #### Scenario: SLL cannot parse an entry
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
 - **THEN** LL reparses from the first token with a fresh nesting guard and the original error policy
+
+### Requirement: A name off a control's list is 438 through an object
+
+Through an `Object`, a `Control`, a Variant or `As Form`, a name that the control's list in VB6's type library leaves out SHALL raise trappable 438,
+whether it's read, stored to or called, and nothing SHALL be stored. That SHALL hold for a name another control has. The Timer's `Left` and `Top`, and
+a Menu's `NegotiatePosition` and `Shortcut`, SHALL raise 393 when read and 382 when stored to. A member that the project's own provider adds SHALL still
+be found. ([measured](../../../docs/vb6-fidelity-oracle/a-controls-name-and-index-at-run-time.md), #7909)
+
+#### Scenario: A CommandButton is asked for a colour it hasn't got
+- **WHEN** a program runs `x = o.ForeColor` or `o.ForeColor = 255`, and `o` is an Object holding a CommandButton
+- **THEN** error 438 is raised, and the button looks the same
 
 ### Requirement: Turning a Timer off SHALL drop its waiting tick
 A Timer that comes due while another handler runs SHALL wait for it, and SHALL NOT raise that `Timer` event if its `Enabled` has been set
@@ -5451,6 +5550,20 @@ extent. It SHALL work the quotient and the product in Single precision, use one 
 no saved extent, and round the result to whole twips, half to even. Explicitly saved zero extents, a container
 with no client area and other unmeasured Line modes SHALL remain refused.
 [SP6 measurements for #7556](../../../docs/vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
+
+#### Scenario: A shown ordinary form minimizes and restores
+
+- **WHEN** code or the window system minimizes a shown ordinary form in a fixed ScaleMode
+- **THEN** the form SHALL raise one Resize in state 1, with Width and Height of 2400 and 420 twips, and ScaleWidth and
+  ScaleHeight both 0
+- **AND** property reads SHALL continue to return those values while the form is shown, minimized and in a fixed ScaleMode
+- **AND** restoring to state 0 SHALL return all four properties to their former values during Resize and afterwards
+- **AND** the minimized readings SHALL leave the client dimensions used for layout intact
+
+The [sizes](../../../docs/vb6-fidelity-oracle/a-forms-resize-activate-and-deactivate.md#minimised-maximised-and-restored-on-five-border-styles-2026-12-22-8008-make-native-and-p-code-sp6) were measured with VB6 SP6.
+User scales, MDI forms and hidden minimized forms keep their previous readings under [#8008](https://github.com/hexide-io/HexIDE/issues/8008).
+For an MDI form that differs from VB6, which reads a scale of 0 by 0
+([measured](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md), [#7725](https://github.com/hexide-io/HexIDE/issues/7725)).
 
 #### Scenario: A pixel-saved UserControl
 - **WHEN** a 2400 by 1800 twip UserControl is saved in pixel mode with a Label at 10, 20, 40 by 17

@@ -18,13 +18,33 @@ public interface ITextClipboard
 }
 
 /// <summary>VB6's text Clipboard surface, measured native and p-code (#1156).</summary>
-public sealed class VbClipboard(IBasicStandardLibrary host) : ICSharpAsyncProxy
+public sealed class VbClipboard(IBasicStandardLibrary host) : ICSharpAsyncProxy, INamedParameterSource
 {
+    // #7584, SP6 native and p-code (oracle PR #7721). GetData and SetData still refuse at execution.
+    bool INamedParameterSource.TryGetParameters(string member, out IReadOnlyList<string> names, out int required)
+    {
+        (IReadOnlyList<string> Names, int Required) signature = member.ToUpperInvariant() switch
+        {
+            "SETTEXT" => (["Str", "Format"], 1),
+            "GETTEXT" => (["Format"], 0),
+            "GETFORMAT" => (["Format"], 1),
+            "GETDATA" => (["Format"], 0),
+            "SETDATA" => (["Picture", "Format"], 1),
+            _ => ([], 0),
+        };
+        (names, required) = signature;
+        return names.Count != 0;
+    }
+
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
         throw new InvalidOperationException("Clipboard calls must be awaited");
 
     public async Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
     {
+        // A control stands for its default member here, as wherever a value is wanted (#790).
+        if (method.ToLowerInvariant() is "gettext" or "settext" or "getformat")
+            for (var i = 0; i < args.Count; i++)
+                args[i] = await ControlMembers.ReadDefaultValue(args[i], "Clipboard." + method);
         switch (method.ToLowerInvariant())
         {
             case "clear":

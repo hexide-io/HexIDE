@@ -5,7 +5,6 @@
 // diagnostics. Converts the packaging / ordering / cadence risks from silent to loud.
 
 using System.Diagnostics;
-using System.IO.Pipelines;
 using System.Text.Json;
 using System.Threading.Channels;
 using StreamJsonRpc;
@@ -39,7 +38,7 @@ public class SpawnRealServerTest
         process.BeginErrorReadLine();
 
         var diagTarget = new DiagTarget();
-        var handler = new HeaderDelimitedMessageHandler(
+        var handler = new LspMessageHandler(
             process.StandardInput.BaseStream,
             process.StandardOutput.BaseStream,
             new SystemTextJsonFormatter());
@@ -166,10 +165,8 @@ public class SpawnRealServerTest
         var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         // The test owns stdin so JSON-RPC teardown cannot close it during the final wire write.
         using var input = process.StandardInput.BaseStream;
-        using var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(
-            PipeWriter.Create(input, new StreamPipeWriterOptions(leaveOpen: true)),
-            PipeReader.Create(process.StandardOutput.BaseStream),
-            new SystemTextJsonFormatter()));
+        using var rpc = new JsonRpc(new LspMessageHandler(
+            new LeftOpen(input), process.StandardOutput.BaseStream, new SystemTextJsonFormatter()));
         rpc.StartListening();
         try
         {
@@ -225,6 +222,24 @@ public class SpawnRealServerTest
                 await process.WaitForExitAsync(TestContext.Current.CancellationToken);
             }
         }
+    }
+
+    // The handler closes the streams it was given, and this one stays open for the test.
+    private sealed class LeftOpen(Stream inner) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            inner.WriteAsync(buffer, cancellationToken);
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
     }
 
     private sealed class DiagTarget

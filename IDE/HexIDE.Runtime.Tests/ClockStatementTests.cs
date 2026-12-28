@@ -9,9 +9,46 @@ namespace HexIDE.Runtime.Tests;
 // Error 91 text: docs/vb6-fidelity-oracle/a-member-used-on-something-that-is-not-an-object.md.
 public class ClockStatementTests : BaseVBTestFixture
 {
+    // SP6 native and p-code under four regional formats: always mm-dd-yyyy, and a 24-hour hh:mm:ss
+    // (docs/vb6-fidelity-oracle/the-librarys--forms.md). Until #8138 a bare Date$ stopped the program, and VBA.Date$ was a Date.
+    [Theory]
+    [InlineData("en-GB")]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("ar-SA")]
+    public async Task Date_and_Time_as_Strings_follow_no_regional_setting(string culture)
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new(culture);
+        try
+        {
+            await Run("""
+                Dim t As String, n As Date
+                Debug.Print TypeName(Date$) & TypeName(Time$) & TypeName(VBA.Date$) & TypeName(VBA.DateTime.Time$) & TypeName(Date$())
+                Debug.Print (Date$ = Format$(Month(Now), "00") & "-" & Format$(Day(Now), "00") & "-" & Year(Now)) & (VBA.Date$ = Date$) & (VBA.DateTime.Date$ = Date$())
+                Debug.Print Len(Date$) & " " & Len(Time$) & " " & Len(Date$ & " " & Time$) & " " & Mid$(Date$, 3, 1) & Mid$(Date$, 6, 1) & Mid$(Time$, 3, 1) & Mid$(Time$, 6, 1)
+                n = Now: t = Time$
+                Debug.Print Abs(CLng(Left$(t, 2)) * 3600& + CLng(Mid$(t, 4, 2)) * 60 + CLng(Right$(t, 2)) - (Hour(n) * 3600& + Minute(n) * 60 + Second(n))) Mod 86399 < 5
+                """);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+        AssertDebugLog([new Vb6Value("StringStringStringStringString"), new Vb6Value("TrueTrueTrue"), new Vb6Value("10 8 19 --::"), new Vb6Value(true)]);
+    }
+
+    [Theory]
+    [InlineData("Timer!", "Single")]
+    [InlineData("Rnd!", "Single")]
+    [InlineData("FreeFile%", "Integer")]
+    [InlineData("Error$", "String")]
+    public async Task A_library_function_read_bare_through_its_own_character(string read, string type)
+    {
+        await Run($"Debug.Print TypeName({read})");
+        AssertDebugLog([new Vb6Value(type)]);
+    }
+
     public static IEnumerable<object[]> MeasuredRows()
     {
-        foreach (var statement in new[] { "Date", "Time", "Date$", "Time$" })
+        foreach (var statement in new[] { "Date", "Time" })
         {
             foreach (var (setup, value, error) in new (string, string, int)[]
             {
@@ -35,7 +72,7 @@ public class ClockStatementTests : BaseVBTestFixture
     // Measurement: https://github.com/hexide-io/HexIDE/pull/4777.
     public static IEnumerable<object[]> AdditionalMeasuredRows()
     {
-        foreach (var statement in new[] { "Date", "Time", "Date$", "Time$" })
+        foreach (var statement in new[] { "Date", "Time" })
             foreach (var (value, error) in new (string, int)[]
             {
                 ("CInt(5)", 13), ("CLng(5)", 13), ("CByte(5)", 13), ("CSng(5)", 13),
@@ -46,6 +83,84 @@ public class ClockStatementTests : BaseVBTestFixture
                 ("CDate(-1)", 70), ("\"1/1/10000\"", 13), ("\"25:00\"", 13)
             })
                 yield return [statement, value, error];
+    }
+
+    // `Date$ = x` and `Time$ = x` store x in a String and read that by a rule of their own. Measured on SP6 on 2026-12-25, native and p-code
+    // alike, unelevated under en-GB: https://github.com/hexide-io/HexIDE/issues/8790. 70 is a value taken, by a program with no right to set the clock.
+    public static TheoryData<string, int, int> TextStatementRows()
+    {
+        var rows = new TheoryData<string, int, int>();
+        void Add(int date, int time, params string[] values)
+        {
+            foreach (var value in values) rows.Add(value, date, time);
+        }
+        Add(94, 94, "Null", "MakeNull()");
+        Add(5, 5, "Empty", "\"\"", "True", "False", "-1", "CSng(0.5)", "CDbl(Date)", "Now", "\"garbage\"", "\"1/1/10000\"", "\"25:00\"", "MakeText(\"abc\")", "MakeText(\"2026-12-22\")");
+        Add(5, 70, "5", "0", "5&", "CByte(5)", "CCur(5)", "CDec(5)", "\"5\"", "MakeLong()");
+        Add(70, 5, "Date", "MakeVariant(Date)", "CStr(Date)", "\"12/31/9999\"", "MakeDate()");
+        Add(13, 13, "CVErr(5)", "Array(1)");
+        Add(91, 91, "ob", "MakeNothing()");
+        Add(438, 438, "MakePlain()");
+        Add(70, 5, "\"12-22-2026\"", "\"1/1/0\"", "\"1/1/99\"", "\"1/1/1752\"", "\"99-99-9999\"", "\"0/0/0\"", "\"2/30/2026\"", "\" 1/1/99 \"");
+        Add(5, 5, "\"12/22-2026\"", "\"12.22.2026\"", "\"2026-12-22\"", "\"1/1\"", "\"1/1/02026\"", "\"22-Dec-2026\"", "\"1/1/2026 1:00\"", "\"1 /1/99\"");
+        Add(5, 70, "\"05\"", "\"5:5\"", "\"23:59:59\"", "\" 5:05 \"");
+        Add(5, 5, "\"24\"", "\"24:00\"", "\"23:60\"", "\"005\"", "\"1:001\"", "\"5:\"", "\":30\"", "\"12:30:15.5\"", "\"12.30\"", "\"12:30 PM\"", "\"10:00:00 PM\"", "\"1a\"", "\"5 :30\"");
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(TextStatementRows))]
+    public async Task The_dollar_statements_read_text_by_their_own_rule(string value, int date, int time)
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new("en-GB");
+        try
+        {
+            await RunClasses($"""
+                Dim ob As Object
+                Function Made(ByVal v As Variant) As Object
+                    Dim c As New ClockAnything
+                    If IsObject(v) Then Set c.Held = v Else c.Held = v
+                    Set Made = c
+                End Function
+                Function MakeNull(): Set MakeNull = Made(Null): End Function
+                Function MakeText(ByVal s As String): Set MakeText = Made(s): End Function
+                Function MakeLong(): Set MakeLong = Made(5&): End Function
+                Function MakeDate(): Set MakeDate = Made(Date): End Function
+                Function MakeNothing(): Set MakeNothing = Made(Nothing): End Function
+                Function MakePlain(): Set MakePlain = New ClockPlain: End Function
+                Function MakeVariant(ByVal v As Variant) As Variant: MakeVariant = v: End Function
+                On Error Resume Next
+                Date$ = {value}
+                Debug.Print Err.Number
+                Err.Clear
+                Time$ = {value}
+                Debug.Print Err.Number
+                """,
+                ("ClockPlain", "Public Tag As Long\n"),
+                ("ClockAnything", """
+                    Public Held As Variant
+                    Public Function Value() As Variant
+                    Attribute Value.VB_UserMemId = 0
+                        If IsObject(Held) Then Set Value = Held Else Value = Held
+                    End Function
+
+                    """));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+        AssertDebugLog([new Vb6Value((long)date), new Vb6Value((long)time)]);
+    }
+
+    [Theory]
+    [InlineData("Date$ = qi", "Type mismatch")]
+    [InlineData("Time$ = qi", "Type mismatch")]
+    [InlineData("Date$ = Nothing", "Invalid use of object")]
+    [InlineData("Time$ = Nothing", "Invalid use of object")]
+    public async Task The_dollar_statements_don_t_compile_with(string statement, string message)
+    {
+        var run = () => Run($"Dim qi(1) As Integer\nOn Error Resume Next\n{statement}\n");
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage($"*{message}*");
     }
 
     [Theory]
@@ -61,10 +176,6 @@ public class ClockStatementTests : BaseVBTestFixture
     [InlineData("Date", "Object")]
     [InlineData("Time", "ClockValue")]
     [InlineData("Time", "Object")]
-    [InlineData("Date$", "ClockValue")]
-    [InlineData("Date$", "Object")]
-    [InlineData("Time$", "ClockValue")]
-    [InlineData("Time$", "Object")]
     public async Task DateDefaultMemberIsRead(string statement, string declaredType)
     {
         await RunClasses($"Dim c As {declaredType}\nSet c = New ClockValue\nOn Error Resume Next\n{statement} = c\nDebug.Print Err.Number",
@@ -92,7 +203,7 @@ public class ClockStatementTests : BaseVBTestFixture
             foreach (var (type, value) in new[] { ("Integer", "5"), ("Double", "5#"), ("Boolean", "True"),
                 ("Variant", "Empty"), ("Variant", "Null") })
                 yield return [statement, type, value];
-        foreach (var statement in new[] { "Date", "Time", "Date$", "Time$" })
+        foreach (var statement in new[] { "Date", "Time" })
             yield return [statement, "Long", "5"];
     }
 
@@ -108,8 +219,6 @@ public class ClockStatementTests : BaseVBTestFixture
     [Theory]
     [InlineData("Date", "Nothing")]
     [InlineData("Time", "Nothing")]
-    [InlineData("Date$", "Nothing")]
-    [InlineData("Time$", "Nothing")]
     [InlineData("Date", "New ClockDate")]
     [InlineData("Time", "New ClockDate")]
     public async Task ObjectDefaultRaises13WithoutReadingASecondDefault(string statement, string value)

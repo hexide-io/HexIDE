@@ -24,8 +24,9 @@ So a state set before the form is shown, in code or in the file, is the state it
 **In HexIDE (#1152):** WindowState reads and writes as above, on a form's window, and a form saved with a WindowState shows
 in it. Bare and qualified reads use the same getter. Resize comes from the window's size changing, except on minimizing:
 that state transition raises Resize explicitly because Avalonia's Windows backend does not report a client resize.
-Duplicate resize notifications while minimized are suppressed. Not reproduced: a minimized window's 2400-twip
-Width, which Avalonia doesn't report, and what a form hidden after being shown reads, which was not measured.
+Duplicate resize notifications while minimized are suppressed. [#8008](https://github.com/hexide-io/HexIDE/issues/8008)
+gives a program the minimized size on shown ordinary forms in a fixed ScaleMode. What a form hidden
+after being shown reads remains unmeasured.
 
 ### A person's maximize, restore, minimize and border drag (2026-10-27, #2389)
 
@@ -55,3 +56,35 @@ those are for moving between the program's own forms. A drag raises Resize as th
 with window contents shown while dragging. The setting-off case was not measured.
 
 **Provenance:** #2389, issuecomment-6450545014; native and p-code logs recorded in PR #2279, commit `d48c00d9`.
+
+### Its position and size, set while it's minimized or maximized (2026-12-25, #8008, `/make`, native and p-code, SP6)
+
+**The question.** Many a `Form_Resize` keeps the form above a smallest size: `If Me.Width < 4500 Then Me.Width = 4500`. Minimized, the form reads 2400
+by 420, so what does that line do?
+
+**It raises 384, "A form can't be moved or sized while minimized or maximized", and changes nothing.** After the restore the form is as it was.
+
+**The probe.** One form, 6000 by 3585 at 1500, 1800, run on the Win10 guest's console. Each statement ran under `On Error Resume Next`, first with the form
+minimized and then with it maximized. Both builds logged the same.
+
+| Statement | Minimized | Maximized |
+|---|---|---|
+| `Me.Width = 4500`, `Me.Height = 3000`, `Me.Left = 300`, `Me.Top = 450` | 384 each | 384 each |
+| `Me.Width = Me.Width` | 384 | 384 |
+| `Me.Move 300, 450` | 384 | 384 |
+| `Me.Width = -10`, which is 380 on a form in its normal state | **384** | **384** |
+| `Me.Width = "x"` | **13** | **13** |
+| after a restore | 6000 by 3585 at 1500, 1800 | the same |
+
+So the value is made a number first, and only then is the state looked at, before the number is judged.
+
+**A form whose file says `WindowState = 1` or `2`:**
+
+| Event | `WindowState = 1` | `WindowState = 2` |
+|---|---|---|
+| Load | state 0, 6000 by 3585 | state 0, 6000 by 3585 |
+| Resize, once | state 1, 2400 by 420 at -480000, -480000, scale 0 by 0 | state 2, 15600 by 11160 at -120, -120 |
+| Activate | the same | the same |
+| after `WindowState = vbNormal` | one Resize, state 0, 6000 by 3585 | the same |
+
+**In HexIDE (#8008):** the same.
