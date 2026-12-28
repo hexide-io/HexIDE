@@ -32,13 +32,21 @@ internal static class NamedArguments
     /// is "Named argument not found", one given twice or naming a parameter a positional argument already filled "Named
     /// argument already specified", a ParamArray "Argument in ParamArray may not be named", a required parameter left out
     /// <paramref name="notOptional"/>, and more positional arguments than parameters "Wrong number of arguments or invalid
-    /// property assignment", as it is with none named.
+    /// property assignment", as it is with none named. An unnamed argument after a named one is the value a Property Let or Set is
+    /// given, which is the last parameter's.
     /// </summary>
+    /// <remarks>
+    /// A call through an object variable is <paramref name="lateBound"/>. VB6 evaluates every argument first, in the order written, and
+    /// then raises 448 for the unknown name, 446 for a ParamArray's, 450 for too many, 449 for fewer than the required parameters, and
+    /// 450 for the rest (measured, #8230).
+    /// </remarks>
     public static async Task<IReadOnlyList<CallArg>> Arrange(IReadOnlyList<CallArg> args, IReadOnlyList<string> parameters,
-        Func<int, bool> isRequired, Func<int, bool>? isParamArray = null, string notOptional = "Argument not optional")
+        Func<int, bool> isRequired, Func<int, bool>? isParamArray = null, string notOptional = "Argument not optional", bool lateBound = false)
     {
         if (!Any(args))
             return args;
+        if (lateBound)
+            args = await EvaluatedAsWritten(args, parameters, isRequired, isParamArray);
         var placed = new CallArg?[parameters.Count];
         var named = 0;
         while (named < args.Count && args[named].Name is null)
@@ -46,23 +54,23 @@ internal static class NamedArguments
         // A ParamArray takes the rest. Positional arguments that reach it leave no parameter a name could fill, so the loop below
         // refuses every named one, and those it took need not be kept.
         if (named > placed.Length && !(placed.Length > 0 && isParamArray?.Invoke(placed.Length - 1) == true))
-            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+            throw Refused("Wrong number of arguments or invalid property assignment");
         for (var i = 0; i < named && i < placed.Length; i++)
             placed[i] = args[i];
         for (var i = named; i < args.Count; i++)
         {
-            var index = IndexOf(parameters, args[i].Name!);
+            var index = args[i].Name is { } name ? IndexOf(parameters, name) : placed.Length - 1;
             if (index < 0)
-                throw new VBCompileErrorException("Named argument not found");
+                throw Refused("Named argument not found");
             if (isParamArray?.Invoke(index) == true)
-                throw new VBCompileErrorException("Argument in ParamArray may not be named");
+                throw Refused("Argument in ParamArray may not be named");
             if (placed[index] is not null)
-                throw new VBCompileErrorException("Named argument already specified");
+                throw Refused("Named argument already specified");
             placed[index] = args[i];
         }
         for (var p = 0; p < placed.Length; p++)
             if (placed[p] is null && isRequired(p))
-                throw new VBCompileErrorException(notOptional);
+                throw Refused(notOptional);
         var last = placed.Length - 1;
         while (last >= 0 && placed[last] is null)
             last--;
@@ -70,6 +78,27 @@ internal static class NamedArguments
         for (var p = 0; p <= last; p++)
             arranged.Add(placed[p] is { Deferred: { } evaluate } ? await evaluate() : placed[p] ?? new CallArg(Vb6Value.Missing, null, Omitted: true));
         return arranged;
+
+        Exception Refused(string compileError) => lateBound
+            ? new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment)
+            : new VBCompileErrorException(compileError);
+    }
+
+    private static async Task<IReadOnlyList<CallArg>> EvaluatedAsWritten(IReadOnlyList<CallArg> args, IReadOnlyList<string> parameters,
+        Func<int, bool> isRequired, Func<int, bool>? isParamArray)
+    {
+        var evaluated = new List<CallArg>(args.Count);
+        foreach (var arg in args)
+            evaluated.Add(arg.Deferred is { } evaluate ? await evaluate() with { Name = arg.Name } : arg);
+        foreach (var arg in args)
+            if (arg.Name is { } name && IndexOf(parameters, name) is var index && (index < 0 || isParamArray?.Invoke(index) == true))
+                throw new VBRunTimeException(index < 0 ? VBStandardError.NamedArgumentNotFound : VBStandardError.ObjectDoesntSupportNamedArguments);
+        var required = 0;
+        for (var p = 0; p < parameters.Count; p++)
+            if (isRequired(p)) required++;
+        if (args.Count < required)
+            throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
+        return evaluated;
     }
 
     private static int IndexOf(IReadOnlyList<string> parameters, string name)

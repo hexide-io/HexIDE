@@ -4,20 +4,16 @@ using HexIDE.Lsp.Messages;
 
 namespace HexIDE.Forms.ViewModels;
 
-/// <summary>Which problems the quick fixes at a place are for.</summary>
+/// <summary>Which problems the quick fixes at a place can be for.</summary>
 internal static class QuickFixProblems
 {
     /// <summary>
-    /// Those under <paramref name="caret"/>. Where there are none, the one on its line that is nearest, and those that share a place
-    /// with that one: the caret needn't be inside a problem to have it fixed.
+    /// Those on the line of <paramref name="caret"/>, the nearest first: the caret needn't be inside a problem to have it fixed.
+    /// Whose they are isn't known here. Which of them a server is asked about, it is for each server by itself.
     /// </summary>
-    internal static Diagnostic[] At(IReadOnlyList<Diagnostic> problems, Position caret)
+    internal static Diagnostic[] OnLineOf(Position caret, IReadOnlyList<Diagnostic> problems)
     {
-        var under = problems.Where(p => Compare(p.Range.Start, caret) <= 0
-            && (Compare(caret, p.Range.End) < 0 || p.Range.Start == p.Range.End && caret == p.Range.Start)).ToArray();
-        if (under.Length > 0) return under;
-        var line = problems.Where(OnLine).OrderBy(Distance).ToArray();
-        return [.. line.Where(p => Compare(p.Range.Start, line[0].Range.End) <= 0 && Compare(line[0].Range.Start, p.Range.End) <= 0)];
+        return [.. problems.Where(OnLine).OrderBy(Distance)];
 
         // One that ends before the line's first character isn't on it.
         bool OnLine(Diagnostic p) => p.Range.Start.Line == caret.Line
@@ -30,7 +26,4 @@ internal static class QuickFixProblems
             return caret.Character < start ? start - caret.Character : caret.Character > end ? caret.Character - end : 0;
         }
     }
-
-    private static int Compare(Position a, Position b) =>
-        a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Character.CompareTo(b.Character);
 }

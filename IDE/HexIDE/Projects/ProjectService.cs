@@ -336,7 +336,8 @@ public partial class ProjectService : IProjectService
     public async Task UnloadAllProjects()
     {
         await ResolveProjectFileTabs();
-        if (projectManager.LoadedProjects.Count == 0)
+        // A group can hold no projects, and goes as any other does.
+        if (projectManager.LoadedProjects.Count == 0 && projectManager.CurrentGroup is null)
         {
             if (archives != null) await archives.Close();
             return;
@@ -777,9 +778,11 @@ public partial class ProjectService : IProjectService
             await windowManager.MessageBox(ex.Message, icon: MessageBoxIcon.Warning);
             return;
         }
-        // Only a module this added: one the project had already keeps its baseline, and with it any unsaved edits.
+        // Only a member this added: one the project had already keeps its baseline, and with it any unsaved edits.
         if (added is ModuleDefinition module)
             SnapshotRenderBaseline(module);
+        else if (added is FormDefinition form)
+            SnapshotRenderBaseline(form);
     }
 
     private async Task RemoveContributedMember(ProjectDefinition project, string path)
@@ -787,19 +790,15 @@ public partial class ProjectService : IProjectService
         switch (ContributedProjects.MemberAt(project, path))
         {
             case ModuleDefinition module:
-                // Unloaded as Remove unloads a .vbp's module: its window closes and the language server lets it go. Its
-                // program has taken it out already, so the one question left is whether edits not yet saved are kept.
-                eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-                if (IsDirty(module)
-                    && await windowManager.MessageBox(
-                        string.Format(localization.GetString("Str.ContributedProject.RemovedWithChanges"), module.Name, project.Name),
-                        buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Question) == MessageBoxResult.Yes)
-                    await SaveModule(module, saveAs: false);
+                // Unloaded as Remove unloads a .vbp's module: its window closes and the language server lets it go.
+                if (!await KeepEditsOfRemoved(module))
+                    break;
                 eventBus.Publish(new ModuleUnloadedEvent(module));
                 project.DeleteModule(module);
                 break;
             case FormDefinition form:
-                // Read-only, so there are no edits to offer to save.
+                if (!await KeepEditsOfRemoved(form))
+                    break;
                 eventBus.Publish(new FormUnloadedEvent(form));
                 project.DeleteForm(form);
                 break;
@@ -807,6 +806,20 @@ public partial class ProjectService : IProjectService
                 project.DeleteRelatedDocument(document);
                 break;
         }
+    }
+
+    // A removed member's program has taken it out already, so the one question left is whether edits not yet saved are kept. False
+    // where they should be and weren't: the member then stays, since nothing else has them. A render that's refused throws, with the
+    // user told, and ends the removal the same way.
+    private async Task<bool> KeepEditsOfRemoved(object member)
+    {
+        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+        if (!MemberDirty(member)
+            || await windowManager.MessageBox(
+                string.Format(localization.GetString("Str.ContributedProject.RemovedWithChanges"), MemberName(member), MemberProject(member).Name),
+                buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Question) != MessageBoxResult.Yes)
+            return true;
+        return member is FormDefinition form ? await SaveForm(form, saveAs: false) : await SaveModule((ModuleDefinition)member, saveAs: false);
     }
 
     private void MoveContributedMember(ProjectDefinition project, string oldPath, string newPath)
@@ -2307,7 +2320,8 @@ public partial class ProjectService : IProjectService
     // own files. Checked here, with the whole path, so a save that would put it anywhere else stops before it writes anything.
     private RenderedFile CompanionHasSomewhere(ProjectDefinition project, string document, string path, RenderedFile rendered) =>
         project.FormFormat is ContributedFormFormat contributed && rendered.Companion is { Length: > 0 } && CompanionPathOf(project, path) is null
-            ? throw contributed.Refused(document, "it rendered a companion, and named nowhere it may go: beside the file, and none of the project's own files")
+            ? throw contributed.Refused(document, "it rendered a companion, and named nowhere it may go: beside the file, none of the project's own files, "
+                + "and no other form's companion")
             : rendered;
 
     /// <summary>Where a designer file's companion goes, as the format that reads the file names it; null where it has none.</summary>
@@ -4207,7 +4221,7 @@ public partial class ProjectService : IProjectService
         }
         catch (RenderRefusal)
         {
-            return LastAnswer(project);
+            return CountsAsChanged(project, project);
         }
         catch (Exception failure)
         {
@@ -4431,10 +4445,28 @@ public partial class ProjectService : IProjectService
 
     // An add-in's project file with unsaved changes when its add-in went, which nobody was asked about.
     private bool StrandedProjectFile(ProjectDefinition project) =>
-        project.ProjectFileWriter is ContributedProjectFile { Type.Withdrawn.IsCancellationRequested: true } && LastAnswer(project);
+        IsRendererGone(project, project) && LastAnswer(project);
 
     private bool LastAnswer(object document) =>
         !letGo.TryGetValue(document, out _) && lastRenders.TryGetValue(document, out var last) && last.Edited;
+
+    // An add-in that's still there refused to render what it rendered before, so the document has changed since, as in CantTell.
+    // The last answer stood here too, and HexIDE quit without asking about a form whose only change was one its format can't
+    // write (#8920). It does stand once the add-in has gone, which says nothing about the document. One that was never
+    // rendered was refused as it opened, and nothing can edit or write it since.
+    private bool CountsAsChanged(object document, ProjectDefinition project)
+    {
+        if (IsRendererGone(document, project) || !lastRenders.TryGetValue(document, out var last))
+            return LastAnswer(document);
+        // Kept as the answer, so that the document is named if the add-in goes now without anybody being asked.
+        if (!last.Edited)
+            lastRenders.AddOrUpdate(document, last with { Edited = true });
+        return true;
+    }
+
+    private static bool IsRendererGone(object document, ProjectDefinition project) => document is ProjectDefinition
+        ? project.ProjectFileWriter is ContributedProjectFile { Type.Withdrawn.IsCancellationRequested: true }
+        : project.FormFormat is ContributedFormFormat { Type.Withdrawn.IsCancellationRequested: true };
 
     /// <summary>Forms and designer files whose unsaved edits the user let go as their add-in was taken out.</summary>
     private readonly ConditionalWeakTable<object, object> letGo = new();
@@ -4566,7 +4598,7 @@ public partial class ProjectService : IProjectService
         }
         catch (RenderRefusal)
         {
-            return LastAnswer(form);
+            return CountsAsChanged(form, form.Owner);
         }
         catch (Exception failure)
         {
@@ -4594,7 +4626,7 @@ public partial class ProjectService : IProjectService
         }
         catch (RenderRefusal)
         {
-            return LastAnswer(module);
+            return CountsAsChanged(module, module.Owner);
         }
         catch (Exception failure)
         {
@@ -4675,14 +4707,18 @@ public partial class ProjectService : IProjectService
         }
         catch (RenderRefusal refusal)
         {
-            RefusedAtRead(form, refusal);
+            RefusedAtRead(form, form, refusal);
         }
     }
 
     // A format that can't render what it has just read can't save it, so the form opens read-only, as if its reader had said
-    // so. Its words go with it where it gave any, and the IDE's own go to the log.
-    private static void RefusedAtRead(FormDefinition designer, RenderRefusal refusal) =>
+    // so. Its words go with it where it gave any, and the IDE's own go to the log. What it rendered before a reload says nothing
+    // about what was read since, and would have the form count as changed.
+    private void RefusedAtRead(object document, FormDefinition designer, RenderRefusal refusal)
+    {
+        lastRenders.Remove(document);
         designer.MarkUnfaithfulToSave(UnfaithfulSaveCause.RefusedByFormat, refusal.AddinWords ?? "");
+    }
 
     /// <inheritdoc cref="SnapshotRenderBaseline(FormDefinition)"/>
     private void SnapshotRenderBaseline(ModuleDefinition module)
@@ -4697,7 +4733,7 @@ public partial class ProjectService : IProjectService
         }
         catch (RenderRefusal refusal) when (DesignerPartOf(module) is { } designerPart)
         {
-            RefusedAtRead(designerPart, refusal);
+            RefusedAtRead(module, designerPart, refusal);
             return;
         }
         RememberCopy(module, path, rendered.Text, rendered.Companion);

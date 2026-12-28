@@ -30,11 +30,19 @@ internal static class PlacedUserControlMembers
 
     internal static Vb6Value Resolve(Vb6Value receiver, string name, Access access)
     {
-        if (LookupInstance(receiver, name) is not { } instance || !HasPublicMember(instance, name, access))
+        if (LookupInstance(receiver, name) is not { } instance)
+            return receiver;
+        // Through an object variable, a Variant or As Control its members are late-bound, as a class's are: found by name first, and
+        // refused for how they're used after (measured, #8230).
+        var lateBound = BasicInterpreter.CallsLateBound(receiver)
+            || string.Equals(receiver.DeclaredAs, "Control", StringComparison.OrdinalIgnoreCase);
+        if (!HasPublicMember(instance, name, access) && !(lateBound && HasPublicProcedure(instance, name)))
             return receiver;
 
         VBProps.RefuseIfRemoved((VBUserControl)receiver.Value!);
-        return Vb6Value.NewObject(instance);
+        // It also takes a value as an object does (measured, #8211).
+        var resolved = Vb6Value.NewObject(instance);
+        return lateBound ? resolved.AsVariant() : resolved;
     }
 
     internal static void RefuseUnexposedMember(Vb6Value reference, VbObject instance, ModuleInfo caller,
@@ -43,7 +51,7 @@ internal static class PlacedUserControlMembers
         if (instance.ClassDef.HostedControl)
         {
             if (instance.ClassDef != caller && RuntimeScale.IsLateBound(reference)
-                && (name is null || !HasPublicMember(instance, name, access)))
+                && (name is null || !HasPublicMember(instance, name, access) && !HasPublicProcedure(instance, name)))
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             return;
         }
@@ -106,6 +114,11 @@ internal static class PlacedUserControlMembers
             ? access != Access.Call && instance.ClassDef.PrePass.PublicVariables.Contains(name)
             : IsPublic(procedure);
     }
+
+    private static bool HasPublicProcedure(VbObject instance, string name) =>
+        IsPublic(instance.ClassDef.PrePass.Procedures.GetValueOrDefault(name))
+        || instance.ClassDef.PrePass.Properties.GetValueOrDefault(name) is { } property
+            && (IsPublic(property.Get) || IsPublic(property.Let) || IsPublic(property.Set));
 
     internal static bool HasPublicEnabledAccessor(VbObject instance, Access access)
     {

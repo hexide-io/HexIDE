@@ -25,7 +25,7 @@ Click and Change logged its name, and each row was read under `On Error Resume N
 | `Text = "cherry"` | Text `cherry`, Change | selects it, `ListIndex` 2, Click |
 | `ListIndex = 0` | Text `apple`, `ListIndex` 0, **Click, and no Change** | Text `apple`, Click |
 | `ListIndex = -1` | Text `""`, Click, no Change | Text `""`, Click |
-| `Text = Null` | Err **13**, not 94; nothing changed | Err 13 |
+| `Text = Null` | Err **13** through an object, and **94** by name; nothing changed | the same |
 | `Text = 5` | Text `5`, Change | Err 383 |
 
 What these show:
@@ -54,7 +54,9 @@ So **a Style 0 or 1 combo's `Text = s` does nothing when `s` is its Text already
 in the edit box, clears the selection and raises Change.
 
 What resisted explanation:
-- **`Text = Null` is 13, Type mismatch,** where a TextBox's `SelText = Null` and the list's `List(Null)` are 94.
+- **`Text = Null` was recorded as 13, Type mismatch,** where a TextBox's `SelText = Null` and the list's `List(Null)` are 94.
+  **Explained on 2026-12-23 (#8211):** 13 is what any property gives through an object. By name, `Combo1.Text = Null` is 94 at each
+  Style, from the form's own code, from a module and through `As ComboBox` ([the rows](true-null-and-a-date-into-a-member-through-an-object.md)).
 
 ### Drawn in the VB6 IDE's designer
 

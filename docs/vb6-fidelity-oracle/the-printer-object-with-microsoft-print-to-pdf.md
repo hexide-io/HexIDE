@@ -1298,3 +1298,28 @@ it sets `ForeColor` to 0. Each row below printed a line in red, ran `EndDoc`, th
 - What `FillColor` &H1000000 or a system colour fills with.
 - `ScaleX` and `ScaleY` on the Printer.
 - Any of this on a form, or in the IDE.
+
+## The Printer's columns and zones from inside a column (2026-12-25, #989, `/make`, native and p-code, SP6, Windows 10)
+
+**The question.** On a form a started column counts as a whole one, so from the last column of a zone a comma skips the next zone. Is it so on the
+Printer, which has shared the form's layout since #989?
+
+**The probe.** One Sub Main program, built both ways, in session 0. Microsoft Print to PDF wrote to a local file, `ScaleMode` was 3, and the document ended with
+`KillDoc`. Arial 8.28: a column of 30 pixels, so a zone of 420 and a tab stop of 240. Each row sets `CurrentX`, prints an "x" after the separator, and
+says where that "x" began. The two builds said the same.
+
+| From `CurrentX` | `Print , "x"` | `Spc(0)`; `Spc(1)` | a tab character |
+|---|---|---|---|
+| 0; -1; -37 | 420 | 0; 30 | 240 |
+| 1 | 420 | **30**; 60 | 240 |
+| 37 | 420 | 60; 90 | 240 |
+| 389; 390 | 420 | 390; 420 | 480 |
+| 391; 400; 419 | **840** | 420; 450 | 480 |
+| 420 | 840 | 420; 450 | 480 |
+| 421 | 840 | 450; 480 | 480 |
+| 810 | 840 | 810; 840 | 960 |
+| 811; 839 | **1260** | 840; 870 | 960 |
+| -600 | 420 | 0; 30 | -240 |
+
+**It's the [form's rule](print-on-a-form-zones-columns-currentx-and-textwidth.md) in every row:** whole columns, a started one as one, none short of 0, and tab stops
+by pixels, rounded towards 0. HexIDE has one layout for both.

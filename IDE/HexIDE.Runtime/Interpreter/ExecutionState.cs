@@ -100,6 +100,8 @@ public class ExecutionState
     public Vb6Value.ValueType? DeclaredTypeOf(int location) =>
         declaredTypes.TryGetValue(location, out var t) ? t : null;
 
+    internal void DeclareClass(int location, string declaredClass) => declaredClasses[location] = declaredClass;
+
     /// <summary>The declared class/interface name of a slot, or null when the slot isn't class-typed.</summary>
     public string? DeclaredClassOf(int location) =>
         DeclaredViewOf(location) is { } name && name is not ("Object" or "Control") ? name : null;
@@ -243,6 +245,22 @@ public class ExecutionState
 
     /// <summary>Whether any call is running with a ByRef parameter given a field or an element, so an array may be locked.</summary>
     public bool HasRefSlots => refSlots.Count > 0;
+
+    private int arrayEnumerations;
+
+    internal bool MayHaveLockedArrays => HasRefSlots || arrayEnumerations > 0;
+
+    internal void LockArrayForEach(VBArray array)
+    {
+        array.LockCount++;
+        arrayEnumerations++;
+    }
+
+    internal void UnlockArrayForEach(VBArray array)
+    {
+        array.LockCount--;
+        arrayEnumerations--;
+    }
 
     /// <summary>
     /// A slot that stands for <paramref name="target"/>, as a ByRef parameter's slot stands for its caller's. It is declared

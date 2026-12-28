@@ -53,6 +53,12 @@ internal sealed partial class ProgramPlacesViewModel : ObservableObject, IDialog
             [.. switches.Select(CodeTrust.Whole)]),
             localization.GetString("Str.Dialog.BuildSwitches.Question"));
 
+    /// <summary>The question about the files on another computer that a build would open
+    /// (<see cref="IProjectToolchain.ReadsElsewhere"/>), each by where it leads, a link followed (#7806).</summary>
+    internal static ProgramPlacesViewModel ForReads(string project, IReadOnlyList<string> files, ILocalizationService localization) =>
+        new(new(string.Format(localization.GetString("Str.Dialog.BuildReads.Heading"), CodeTrust.Shown(project)), Lines(files)),
+            localization.GetString("Str.Dialog.BuildReads.Question"));
+
     // What a line gives the compiler, after its key: each part between spaces or tabs, except inside quotes. A line is shown because
     // it gives something, so it counts as one at least.
     private static int SwitchesIn(string line)

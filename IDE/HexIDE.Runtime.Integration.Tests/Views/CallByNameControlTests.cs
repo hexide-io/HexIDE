@@ -221,7 +221,7 @@ public sealed class CallByNameControlTests : IDisposable
         """, (printed, _) => printed.Should().Equal("True", "True"));
 
     [AvaloniaTheory]
-    [InlineData("v = CallByName(Me, \"TextWidth\", VbMethod, \"abc\")", "TextWidth")]
+    [InlineData("CallByName Me, \"PrintForm\", VbMethod", "PrintForm")]
     public Task Existing_member_gaps_stay_untrappable(string code, string member) => CheckRefusal(code, member);
 
     private async Task CheckRefusal(string code, string? member, string? formHead = null)

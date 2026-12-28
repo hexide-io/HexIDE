@@ -422,6 +422,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         // would send the text from before it and quietly undo the developer's typing. Same reasoning as
         // VBLspClient tracking a document before its own gate.
         if (_open.TryGetValue(uri, out var known)) _open[uri] = known with { Text = text };
+        foreach (var e in _entries) e.ChangedSincePublished[uri] = true;
 
         // No start here: a change to a document nothing has opened is not a reason to launch a server.
         return Task.WhenAll(StartedClaimantsFor(uri).Select(c => c.ChangeDocumentAsync(uri, version, text, cancellationToken)));
@@ -802,15 +803,44 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
     {
         if (!ServerCapabilities.Supports(client.AdvertisedCapabilities, "codeActionProvider")) return [];
         var owner = OwnerOf(client);
-        var ownDiagnostics = _diagnostics.Snapshot()
-            .Where(d => d.Owner == owner && LspDocumentUri.AreSame(d.Uri, uri)
-                && diagnostics.Any(candidate => ReferenceEquals(candidate, d.Diagnostic)))
-            .Select(d => d.Diagnostic).ToArray();
+        var ownDiagnostics = OwnProblems(owner, uri, range.Start, diagnostics);
         if (ownDiagnostics.Length == 0) return [];
         var actions = await client.RequestCodeActionsAsync(uri, ownDiagnostics[0].Range, ownDiagnostics, ct);
         var name = _entries.First(e => ReferenceEquals(e.Client, client)).Registration.DisplayName;
         return actions.Select(action => action with { Server = owner, ServerDisplayName = name }).ToArray();
     }, ct);
+
+    // A server's own problems under the caret. Where it has none there, the first of its own in the order given, which is the nearest,
+    // and those that share a place with it: the range a request names is that first one's. For each server by itself, since
+    // another's can lie over the whole line, as a compile error of VB6's always does.
+    private Diagnostic[] OwnProblems(string owner, string uri, Position caret, Diagnostic[] diagnostics)
+    {
+        var published = _diagnostics.Snapshot().Where(d => d.Owner == owner && LspDocumentUri.AreSame(d.Uri, uri))
+            .Select(d => d.Diagnostic).ToList();
+        var own = diagnostics.Where(d => published.Exists(p => ReferenceEquals(p, d))).ToList();
+        var under = own.Where(d => d.Range.Start == caret || IsBefore(d.Range.Start, caret) && IsBefore(caret, d.Range.End)).ToArray();
+        return under.Length > 0 ? under : [.. own.Where(d => !IsBefore(d.Range.End, own[0].Range.Start) && !IsBefore(own[0].Range.End, d.Range.Start))];
+
+        static bool IsBefore(Position a, Position b) => a.Line < b.Line || a.Line == b.Line && a.Character < b.Character;
+    }
+
+    // Each server by itself, so that one which is slow or fails keeps no other from being heard.
+    public async Task<bool> HasQuickFixAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics, CancellationToken ct = default)
+    {
+        var asked = ClaimantsFor(uri, IsProjectMember(uri))
+            .Where(e => e.Client is { IsRunning: true } c && ServerCapabilities.Supports(c.AdvertisedCapabilities, "codeActionProvider")
+                // Another server's problems can be there first. This one is busy with the new text, and its old ones have no fix now.
+                && !e.ChangedSincePublished.ContainsKey(uri))
+            .Select(async e => OwnProblems(OwnerOf(e.Client!), uri, range.Start, diagnostics) is { Length: > 0 } own
+                && await OpenedOnAsync(e, uri, ct) is { } client && await client.HasQuickFixAsync(uri, own[0].Range, own, ct)).ToList();
+        while (asked.Count > 0)
+        {
+            var answered = await Task.WhenAny(asked);
+            if (await answered) return true;
+            asked.Remove(answered);
+        }
+        return false;
+    }
 
     public Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
         string[]? only, CancellationToken ct = default) => GatherAsync(uri, async client =>
@@ -1836,6 +1866,7 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         {
             // In the order deliveries run, a removal's withdrawal among them: listed here, this comes before it.
             if (!_entries.Contains(from)) return;
+            from.ChangedSincePublished.TryRemove(p.Uri, out _);
             var published = _diagnostics.Record(p.Uri, from.Registration.Id, p.Diagnostics);
             DiagnosticsPublished?.Invoke(this, published);
         });
@@ -1905,6 +1936,9 @@ public sealed class LspClientRegistry : ILspClient, ILanguageConnectionRegistry
         /// with what a request about it waits on (hexide-io/HexIDE#2909).
         /// </summary>
         public readonly ConcurrentDictionary<string, TaskCompletionSource> PendingOpens = new(StringComparer.Ordinal);
+
+        /// <summary>The documents that have changed since this entry's server last published for them.</summary>
+        public readonly ConcurrentDictionary<string, bool> ChangedSincePublished = new(LspDocumentUri.Comparer);
 
         /// <summary>The documents opened on this entry's server, and the client each was opened on (#7484).</summary>
         public readonly ConcurrentDictionary<string, ILspClient> Told = new(StringComparer.Ordinal);

@@ -88,6 +88,7 @@ internal static class MenuHostRegistry
             ["application.ProjectComponentsCommand"] = new("{x:Static vb:ApplicationCommands.ProjectComponentsCommand}", ApplicationCommands.ProjectComponentsCommand, null),
             ["application.ProjectPropertiesCommand"] = new("{x:Static vb:ApplicationCommands.ProjectPropertiesCommand}", ApplicationCommands.ProjectPropertiesCommand, null),
             ["application.ProjectReferencesCommand"] = new("{x:Static vb:ApplicationCommands.ProjectReferencesCommand}", ApplicationCommands.ProjectReferencesCommand, null),
+            ["application.QuickFixCommand"] = new("{x:Static vb:ApplicationCommands.QuickFixCommand}", ApplicationCommands.QuickFixCommand, null),
             ["application.QuickInfoCommand"] = new("{x:Static vb:ApplicationCommands.QuickInfoCommand}", ApplicationCommands.QuickInfoCommand, null),
             ["application.QuickWatchCommand"] = new("{x:Static vb:ApplicationCommands.QuickWatchCommand}", ApplicationCommands.QuickWatchCommand, null),
             ["application.RedoCommand"] = new("{x:Static vb:ApplicationCommands.RedoCommand}", ApplicationCommands.RedoCommand, null),

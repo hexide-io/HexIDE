@@ -381,6 +381,12 @@
         ]
       },
       {
+        "kind": "Command",
+        "id": "edit.quickfixes",
+        "labelKey": "Str.Menu.Edit.QuickFixes",
+        "command": "application.QuickFixCommand"
+      },
+      {
         "kind": "Provider",
         "id": "edit.refactor",
         "labelKey": "Str.Menu.Edit.Refactor",

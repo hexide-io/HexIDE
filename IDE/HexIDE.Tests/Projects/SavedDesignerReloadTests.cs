@@ -418,7 +418,7 @@ public class SavedDesignerReloadTests : IDisposable
         }
     }
 
-    // Its writer can refuse, and the project service then repeats the last answer it had (#8548).
+    // Its writer can leave out what it can't hold, and say nothing, so that nothing counts as unsaved (#8548, #8929).
     [AvaloniaFact]
     public void A_form_an_addin_writes_asks_while_it_can_undo()
     {
@@ -432,7 +432,7 @@ public class SavedDesignerReloadTests : IDisposable
 
         designer.UndoStack.Push(new LockControlsCommand(false, true));
 
-        service.HasUnsavedChanges(form).Should().BeFalse("this service only repeats its last answer");
+        service.HasUnsavedChanges(form).Should().BeFalse("what it wrote is all the service has to compare");
         detector.Classify(target).Should().Be(ReloadDecision.Conflict);
     }
 }

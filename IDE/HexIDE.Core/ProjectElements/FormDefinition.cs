@@ -201,10 +201,11 @@ public partial class FormDefinition : INotifyPropertyChanged
     {
         get
         {
-            // The root, whichever kind it is: a placed UserControl's class is named for its project, never VB's.
+            // The root, whichever kind it is and whoever's: a placed UserControl's class is a control's. It was found by VB6's four
+            // names, so an add-in's own window had to call itself VB.Form (#5887).
             foreach (var c in components)
             {
-                if (c.VBTypeName is "VB.Form" or "VB.UserControl" or "VB.PropertyPage" or "VB.MDIForm")
+                if (c.BaseClass.PinnedRole() == ComponentRole.Form)
                     return c.GetPropertyOrDefault(VBProperties.NameProperty) ?? throw new Exception("Form without a name!");
             }
             throw new Exception("FormDefinition has no form component!");

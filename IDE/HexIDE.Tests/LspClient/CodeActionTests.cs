@@ -53,6 +53,7 @@ public class CodeActionTests : IAsyncDisposable
         peer.Request.Value.GetProperty("range").GetProperty("start").GetProperty("line").GetInt32().Should().Be(2);
         var context = peer.Request.Value.GetProperty("context");
         context.GetProperty("triggerKind").GetInt32().Should().Be(1);
+        context.GetProperty("only").EnumerateArray().Select(v => v.GetString()).Should().Equal("quickfix");
         context.GetProperty("diagnostics")[0].GetProperty("data").GetRawText().Should().Be(data);
         actions[1].DisabledReason.Should().Be("Save first");
     }
@@ -247,6 +248,266 @@ public class CodeActionTests : IAsyncDisposable
         action.ServerDisplayName.Should().Be("RDCore VBA");
     }
 
+    // ── Asked for the lightbulb, and by nobody ──────────────
+
+    [Theory]
+    [InlineData("""[{"title":"Without a kind, as RDCore's"}]""", true)]
+    [InlineData("""[{"title":"Empty kind","kind":""}]""", true)]
+    [InlineData("""[{"title":"Fix","kind":"quickfix"}]""", true)]
+    [InlineData("""[{"title":"Fix","kind":"quickfix.ruff.F401"}]""", true)]
+    [InlineData("""[{"title":"Run","command":"server.fix"}]""", true)]
+    [InlineData("""[{"title":"Unavailable","disabled":{"reason":"Save first"}},{"title":"Fix"}]""", true)]
+    [InlineData("""[{"title":"Unavailable","disabled":{"reason":"Save first"}}]""", false)]
+    [InlineData("""[{"title":"Extract","kind":"refactor.extract"}]""", false)]
+    [InlineData("""[{"title":"Another word","kind":"quickfixes"}]""", false)]
+    [InlineData("[]", false)]
+    [InlineData("null", false)]
+    public async Task OnlyAFixThatCanBeAppliedCounts(string answer, bool expected)
+    {
+        peer.Actions = answer;
+        var sut = await Connect();
+
+        (await sut.HasQuickFixAsync("file:///a.bas", Range, [new Diagnostic(Range, "problem")], TestContext.Current.CancellationToken)).Should().Be(expected);
+
+        peer.Request!.Value.GetProperty("range").Deserialize<HexIDE.Lsp.Messages.Range>().Should().Be(Range);
+        var context = peer.Request.Value.GetProperty("context");
+        context.GetProperty("triggerKind").GetInt32().Should().Be(2, "nobody asked");
+        context.GetProperty("only").EnumerateArray().Select(v => v.GetString()).Should().Equal("quickfix");
+        context.GetProperty("diagnostics")[0].GetProperty("message").GetString().Should().Be("problem");
+        peer.Order.Should().Equal("request");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"not":"a list"}""")]
+    [InlineData("""[{"kind":"quickfix"}]""")]
+    public async Task AServerThatFailsHasNoFixAndNothingIsThrown(string? answer)
+    {
+        peer.Actions = answer ?? "";   // no JSON at all, which the server fails on
+        var sut = await Connect();
+
+        (await sut.HasQuickFixAsync("file:///a.bas", Range, [new Diagnostic(Range, "problem")], TestContext.Current.CancellationToken)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheNextQuestionWaitsForTheServersAnswerToTheLastOneEvenWhenItWasCancelled()
+    {
+        var answer = new TaskCompletionSource();
+        peer.BeforeAnswering = () => answer.Task;
+        var sut = await Connect();
+        var problem = new Diagnostic(Range, "problem");
+        using var moved = new CancellationTokenSource();
+        var first = sut.HasQuickFixAsync("file:///a.bas", Range, [problem], moved.Token);
+        await Eventually(() => peer.Requests == 1);
+        await moved.CancelAsync();
+        (await first).Should().BeFalse();
+
+        var second = sut.HasQuickFixAsync("file:///a.bas", Range, [problem], TestContext.Current.CancellationToken);
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        peer.Requests.Should().Be(1, "the server is still busy with the first");
+        // Somebody's own request waits for nothing.
+        var asked = sut.RequestCodeActionsAsync("file:///a.bas", Range, [problem], TestContext.Current.CancellationToken);
+        await Eventually(() => peer.Requests == 2);
+
+        answer.SetResult();
+        (await second).Should().BeTrue();
+        (await asked).Should().NotBeEmpty();
+        peer.Requests.Should().Be(3);
+    }
+
+    // A server that publishes whenever it's asked has the lightbulb ask again each time.
+    [Fact]
+    public async Task TheSameQuestionIsAskedOnceForTheSameTextAndProblems()
+    {
+        const string uri = "file:///a.bas";
+        var sut = await Connect();
+        await sut.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        Task<bool> Asks(params Diagnostic[] problems) => sut.HasQuickFixAsync(uri, Range, problems, TestContext.Current.CancellationToken);
+        Diagnostic Problem(string text = "problem", int data = 1) => new(Range, text, Data: JsonDocument.Parse(data.ToString()).RootElement);
+
+        (await Asks(Problem())).Should().BeTrue();
+        peer.Actions = "[]";
+        (await Asks(Problem())).Should().BeTrue();
+        peer.Requests.Should().Be(1);
+
+        (await Asks(Problem(data: 2))).Should().BeFalse("the server knows something new about it");
+        (await Asks(Problem(data: 2))).Should().BeFalse();
+        peer.Requests.Should().Be(2);
+        await sut.ChangeDocumentAsync(uri, 2, "changed", TestContext.Current.CancellationToken);
+        await Asks(Problem(data: 2));
+        peer.Requests.Should().Be(3);
+        await sut.RequestCodeActionsAsync(uri, Range, [Problem(data: 2)], TestContext.Current.CancellationToken);
+        peer.Requests.Should().Be(4, "somebody's own request always goes out");
+    }
+
+    // Such a server may also say something new of the problem each time.
+    [Fact]
+    public async Task OnePlaceInOneTextIsAskedAboutFourTimesAtMost()
+    {
+        const string uri = "file:///a.bas";
+        var sut = await Connect();
+        await sut.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        var data = 0;
+        async Task AsksTenTimes(int at)
+        {
+            var place = new HexIDE.Lsp.Messages.Range(new(1, at), new(1, at + 3));
+            for (var i = 0; i < 10; i++)
+                (await sut.HasQuickFixAsync(uri, place, [new Diagnostic(place, "problem", Data: JsonDocument.Parse($"{data++}").RootElement)],
+                    TestContext.Current.CancellationToken)).Should().BeTrue();
+        }
+
+        await AsksTenTimes(1);
+        peer.Requests.Should().Be(4);
+        await AsksTenTimes(5);
+        peer.Requests.Should().Be(8, "another problem, on the same line");
+        await sut.ChangeDocumentAsync(uri, 2, "changed", TestContext.Current.CancellationToken);
+        await AsksTenTimes(5);
+        peer.Requests.Should().Be(12, "another text");
+    }
+
+    [Theory]
+    [InlineData(-32603, 1)]
+    [InlineData(-32800, 4)]
+    [InlineData(-32801, 4)]
+    [InlineData(-32802, 4)]
+    public async Task AServerThatFailsIsAskedAgainOnlyWhereItPutTheQuestionOff(int code, int requests)
+    {
+        peer.BeforeAnswering = () => throw new LocalRpcException("no") { ErrorCode = code };
+        var sut = await Connect();
+
+        for (var i = 0; i < 10; i++)
+            (await sut.HasQuickFixAsync("file:///a.bas", Range, [new Diagnostic(Range, "problem")], TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        peer.Requests.Should().Be(requests);
+    }
+
+    private static async Task Eventually(Func<bool> done)
+    {
+        for (var i = 0; i < 1000 && !done(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
+        done().Should().BeTrue();
+    }
+
+    // One server hangs, one fails, and one has a fix.
+    [Fact]
+    public async Task ServersAreHeardWithoutWaitingForEachOther()
+    {
+        const string uri = "file:///a.bas";
+        var clients = new[] { Offering(), Offering(), Offering() };
+        clients[0].HasQuickFixAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<bool>().Task);
+        clients[1].HasQuickFixAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>()).Returns(false);
+        clients[2].HasQuickFixAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>()).Returns(true);
+        await using var registry = Registry(clients);
+        await registry.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        var problem = new Diagnostic(Range, "problem");
+        foreach (var owner in new[] { "0", "1", "2" }) await registry.InjectDiagnosticsAsync(uri, [problem], owner);
+
+        (await registry.HasQuickFixAsync(uri, Range, [problem], TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).Should().BeTrue();
+    }
+
+    // Another server's problem over the whole line, as VB6's own errors are, changes nothing for this one.
+    [Theory]
+    [InlineData(11, "near")]
+    [InlineData(13, "near,inside")]
+    [InlineData(20, "near,inside")]   // no longer in it, and the nearest with what is at its place
+    [InlineData(22, "near,inside")]
+    [InlineData(1, "far")]
+    [InlineData(3, "far")]
+    public async Task AServerIsAskedAboutItsOwnProblemsAtTheCaretOrElseItsNearest(int caret, string expected)
+    {
+        const string uri = "file:///a.bas";
+        var clients = new[] { Offering(), Offering() };
+        await using var registry = Registry(clients);
+        await registry.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        Diagnostic At(int from, int to, string message) => new(new(new(2, from), new(2, to)), message);
+        var (far, near, inside, others) = (At(0, 3, "far"), At(10, 20, "near"), At(12, 14, "inside"), At(0, 999, "another server's"));
+        await registry.InjectDiagnosticsAsync(uri, [far, near, inside], "0");
+        await registry.InjectDiagnosticsAsync(uri, [others], "1");
+        var place = new HexIDE.Lsp.Messages.Range(new(2, caret), new(2, caret));
+        var onTheLine = caret < 5 ? new[] { others, far, near, inside } : [others, near, inside, far];
+
+        await registry.HasQuickFixAsync(uri, place, onTheLine, TestContext.Current.CancellationToken);
+        await registry.RequestCodeActionsAsync(uri, place, onTheLine, TestContext.Current.CancellationToken);
+
+        var (first, names) = (expected == "far" ? far : near, expected.Split(','));
+        await clients[0].Received(1).HasQuickFixAsync(uri, first.Range,
+            Arg.Is<Diagnostic[]>(own => own.Select(d => d.Message).SequenceEqual(names)), Arg.Any<CancellationToken>());
+        await clients[0].Received(1).RequestCodeActionsAsync(uri, first.Range,
+            Arg.Is<Diagnostic[]>(own => own.Select(d => d.Message).SequenceEqual(names)), Arg.Any<CancellationToken>());
+        await clients[1].Received(1).HasQuickFixAsync(uri, others.Range, Arg.Is<Diagnostic[]>(own => own.SequenceEqual(new[] { others })), Arg.Any<CancellationToken>());
+        await clients[1].Received(1).RequestCodeActionsAsync(uri, others.Range,
+            Arg.Is<Diagnostic[]>(own => own.SequenceEqual(new[] { others })), Arg.Any<CancellationToken>());
+    }
+
+    // The other server is the quicker one. What this one knows is of the text before the change.
+    [Fact]
+    public async Task AfterAChangeAServerIsAskedOnlyOnceItHasPublishedAgain()
+    {
+        const string uri = "file:///a.bas";
+        var clients = new[] { Offering(), Offering() };
+        foreach (var each in clients) each.HasQuickFixAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>()).Returns(true);
+        await using var registry = Registry(clients);
+        await registry.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        var (quick, slow) = (new Diagnostic(Range, "the quick one's"), new Diagnostic(Range, "the slow one's"));
+        void Publishes(int server, params Diagnostic[] problems) =>
+            clients[server].DiagnosticsPublished += Raise.Event<EventHandler<PublishDiagnosticsParams>>(clients[server], new PublishDiagnosticsParams(uri, problems));
+        Task<bool> Asks() => registry.HasQuickFixAsync(uri, Range, [quick, slow], TestContext.Current.CancellationToken);
+        Task Asked(int server, int times) => clients[server].Received(times).HasQuickFixAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>());
+        Publishes(1, slow);
+        (await Asks()).Should().BeTrue();
+
+        await registry.ChangeDocumentAsync(uri, 2, "code, changed", TestContext.Current.CancellationToken);
+        (await Asks()).Should().BeFalse();
+        Publishes(0);
+        (await Asks()).Should().BeFalse("the quick one has no problem there");
+        await Asked(1, 1);
+
+        Publishes(1, slow);
+        (await Asks()).Should().BeTrue();
+        await Asked(1, 2);
+        await Asked(0, 0);
+    }
+
+    [Fact]
+    public async Task AServerWithoutFixesOrWithoutAProblemThereIsntAsked()
+    {
+        const string uri = "file:///a.bas";
+        var clients = new[] { Offering("{}"), Offering() };
+        await using var registry = Registry(clients);
+        await registry.OpenDocumentAsync(uri, "code", TestContext.Current.CancellationToken);
+        var problem = new Diagnostic(Range, "problem");
+        await registry.InjectDiagnosticsAsync(uri, [problem], "0");
+
+        (await registry.HasQuickFixAsync(uri, Range, [problem], TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        foreach (var each in clients)
+            await each.DidNotReceive().HasQuickFixAsync(Arg.Any<string>(), Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task TheFixAServerPrefersIsKnown()
+    {
+        peer.Actions = """[{"title":"A","isPreferred":false},{"title":"B","isPreferred":true},{"title":"C"}]""";
+        var sut = await Connect();
+        (await sut.RequestCodeActionsAsync("file:///a.bas", Range, [], TestContext.Current.CancellationToken))
+            .Select(action => action.IsPreferred).Should().Equal(false, true, false);
+    }
+
+    private static ILspClient Offering(string capabilities = """{"codeActionProvider":true}""")
+    {
+        var offering = Substitute.For<ILspClient>();
+        offering.IsRunning.Returns(true);
+        using var caps = JsonDocument.Parse(capabilities);
+        offering.AdvertisedCapabilities.Returns(caps.RootElement.Clone());
+        offering.RequestCodeActionsAsync(Arg.Any<string>(), Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>()).Returns([]);
+        return offering;
+    }
+
+    // Registered as "0", "1" and so on.
+    private static LspClientRegistry Registry(ILspClient[] clients) => new(
+        [.. clients.Select((each, n) => new LanguageServerRegistration(n.ToString(), "Server " + n, [".bas"], "vb6", () => each))],
+        Substitute.For<ILogger<LspClientRegistry>>());
+
     public async ValueTask DisposeAsync()
     {
         if (client is not null) await client.DisposeAsync();
@@ -267,7 +528,14 @@ public class CodeActionTests : IAsyncDisposable
         [JsonRpcMethod("shutdown")] public object? Shutdown() => null;
         [JsonRpcMethod("exit")] public void Exit() { }
         [JsonRpcMethod("textDocument/codeAction", UseSingleObjectParameterDeserialization = true)]
-        public JsonElement ActionsFor(JsonElement p) { Request = p.Clone(); Order.Add("request"); return Json(Actions); }
+        public async Task<JsonElement> ActionsFor(JsonElement p)
+        {
+            Request = p.Clone(); Order.Add("request"); Requests++;
+            await BeforeAnswering();
+            return Json(Actions);
+        }
+        public volatile int Requests;
+        public Func<Task> BeforeAnswering = () => Task.CompletedTask;
         [JsonRpcMethod("codeAction/resolve", UseSingleObjectParameterDeserialization = true)]
         public JsonElement Resolve(JsonElement p)
         {

@@ -132,6 +132,24 @@ variable, following the [VB6 SP6 measurement in #6404](https://github.com/hexide
 - **AND** the function enumerates `target` with `For Each`
 - **THEN** the loop visits two controls
 
+### Requirement: A form's Controls collection has one order for enumeration and numeric indexing
+
+The interpreter SHALL give `For Each` and `Controls(i)` the same order. At the form level and within each
+container, it SHALL visit saved windowed controls in file order, with each container immediately followed by its
+contents, then saved Labels, Shapes, Lines, Images and OLE containers in file order. Timers count as windowed.
+It SHALL visit menus and their submenus after those controls. [VB6 SP6 measurements in #8004](https://github.com/hexide-io/HexIDE/issues/8004).
+
+#### Scenario: A hand-written form interleaves control kinds
+- **WHEN** a form file puts a Label before a Frame whose own Label precedes a CheckBox
+- **THEN** the order is Frame, CheckBox, the Frame's Label, then the form's Label
+- **AND** each saved array element takes its own block's place within its group
+
+#### Scenario: The running program changes the controls
+- **WHEN** the program loads an array element or adds a control
+- **THEN** it joins the end of the collection, even when added into a container
+- **AND** unloading an element removes it from the order
+- **AND** `ZOrder` leaves the collection order as it was
+
 ### Requirement: For Each reports a failed enumeration to On Error
 
 The interpreter SHALL raise run-time error 438, "Object doesn't support this property or method", when `For Each`
@@ -156,6 +174,35 @@ CommonDialog's existing enumeration restrictions remain unchanged.
 - **THEN** error 340 names that index; under On Error Resume Next the error is recorded and the walk continues at the next index
 - **WHEN** that index is unloaded and reloaded before its turn
 - **THEN** the replacement control is visited
+
+### Requirement: For Each protects the array variable during enumeration
+
+A `Let` or `Set` that would replace an array being walked by `For Each` SHALL raise run-time error 10 and
+preserve the array, following the VB6 SP6 measurements in [#7998](https://github.com/hexide-io/HexIDE/issues/7998). That covers an array
+variable and a Variant holding one, in a procedure, a module or the class's own code, and through a `ByRef` parameter. An array read through
+an object SHALL be copied as the loop starts, so that no store into the object's own array is refused or shows in the loop.
+
+#### Scenario: A nested loop and an aliased destination
+- **GIVEN** an outer `For Each` walking a dynamic array after an inner loop over that array has finished
+- **WHEN** a statement assigns another array to the variable directly or through a ByRef array parameter
+- **THEN** error 10 is raised and the array keeps its bounds and elements
+
+#### Scenario: A Variant contains the array
+- **WHEN** a statement assigns an array, a number, Empty or Nothing to the Variant holding the array being walked
+- **THEN** error 10 is raised and the Variant keeps its array
+
+#### Scenario: The refused value is let go
+- **WHEN** the refused statement made an object for the store
+- **THEN** the object's last reference is released and its `Class_Terminate` runs
+
+#### Scenario: An object's own array
+- **GIVEN** `For Each x In h.V`, where `V` is a Public Variant of the object `h` holds
+- **WHEN** the loop's body stores into `h.V`
+- **THEN** the store succeeds and the loop goes on over the array it started with
+
+#### Scenario: The loop releases the array
+- **WHEN** `For Each` runs to completion or leaves through `Exit For`, `Exit Sub` or an error leaving the procedure
+- **THEN** a subsequent assignment to the array variable succeeds
 
 ### Requirement: Load and Unload SHALL use the control array of the object they name
 
@@ -238,6 +285,28 @@ type, and 6 when it comes from a typed variable or a literal (#8238, the same me
 #### Scenario: The same number both ways
 - **WHEN** a Variant and a Long both hold 3000000, and each is stored in a Date
 - **THEN** the Variant's raises 13 and the Long's raises 6
+
+### Requirement: Numeric member reads retain their measured binding
+
+The interpreter SHALL retain the declared numeric or Boolean type on the measured early-bound reads
+of forms, intrinsic controls, CommonDialog, Screen, App and Err. This includes the measured default
+member, control-array bounds and count, intrinsic Font members and drawing and scale results.
+Late-bound reads SHALL yield Variants, including `Forms.Count` and member reads on `Forms` items.
+[VB6 SP6 measurements for #8110](../../../docs/vb6-fidelity-oracle/a-number-property-read-by-name-has-its-declared-type.md).
+
+#### Scenario: A typed control member
+- **WHEN** `Form1.Text1.MaxLength` holds 9 and is the selector of `Case Is < "10"`
+- **THEN** the Case matches after converting the text to Long
+- **AND** `Form1.Text1.MaxLength * 400000000` raises error 6
+
+#### Scenario: A late-bound control member
+- **WHEN** `o As Object` holds the same TextBox and `o.MaxLength` is the selector of `Case Is < "10"`
+- **THEN** the Case does not match
+
+#### Scenario: A form reached through the Forms collection
+- **WHEN** `Forms(0).BackColor` holds 9 and is the selector of `Case Is < "10"`
+- **THEN** the Case does not match
+- **AND** `(Forms(0).BackColor + 100) * 30000 * 30000` yields a Double
 
 ### Requirement: GoSub and computed branches execute at procedure-level labels
 
@@ -711,9 +780,9 @@ The rule is measured in [an index on a variable that holds no object](../../../d
 
 ### Requirement: An omitted object argument is Nothing
 
-An optional parameter declared As Object, As Form, As Control or As Collection, or as a class or form of the project's, SHALL hold Nothing
-when the caller leaves it out, and `IsMissing` of it SHALL be False. It SHALL then behave as any object variable holding Nothing does: it can
-be Set, passed on and tested. A library's other object types, such as `As TextBox`, are the same in VB6 and are still missing here (#8198).
+An optional parameter declared As Object, As Form, As Control or As Collection, as a class or form of the project's, or as another object
+type of a library's, such as `As TextBox`, SHALL hold Nothing when the caller leaves it out, and `IsMissing` of it SHALL be False. It SHALL
+then behave as any object variable holding Nothing does: it can be Set, passed on and tested.
 The rows are measured in [an omitted argument declared as an object type](../../../docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md#an-omitted-argument-declared-as-an-object-type-2026-12-23-8198-make-native-and-p-code-sp6).
 
 #### Scenario: A parent that wasn't given
@@ -1614,6 +1683,24 @@ by value will run such a program to completion while producing the wrong answer.
 - **WHEN** a parameter is declared by value and the procedure assigns to it
 - **THEN** the caller's variable is unchanged
 
+#### Scenario: An object parameter given another object, or none
+- **WHEN** a parameter declared as a class, an interface, a form, a control, `Collection` or `Object` is given a value it can't hold, by
+  value or by reference ([#8229](https://github.com/hexide-io/HexIDE/issues/8229))
+- **THEN** an object of another type raises 13, and anything that isn't an object raises 424, or 13 when the call goes through an object
+  variable, before the procedure runs
+- **AND** `Nothing` is taken, an interface takes an object that implements it, and what was made for the refused call is released
+- **AND** a `Set` of an object of another type into the parameter, or into a Function's result, raises 13 inside the procedure and leaves
+  what it held, the caller's variable included
+- **AND** `Control` also takes `App`, `Screen`, `Clipboard` and `Printer`
+- **AND** `p(1) = 5` on a parameter `As Collection` raises 424 and leaves the item as it was ([#7955](https://github.com/hexide-io/HexIDE/issues/7955))
+
+#### Scenario: Wrong arguments through an object variable
+- **WHEN** a procedure of the project is called through a Variant, a variable `As Object` or `As Form`, or one `As Control` that holds a
+  UserControl, with too many arguments, too few, or a name no parameter has ([#8230](https://github.com/hexide-io/HexIDE/issues/8230))
+- **THEN** 450, 449 or 448 is raised as the call runs, after every argument is evaluated in the order written, and `On Error` traps it
+- **AND** an index for a member that takes none runs the member and goes to the default member of the object it gives, 451 where it
+  gives something else and 438 where it gives Nothing
+
 #### Scenario: A ParamArray parameter
 - **WHEN** a procedure declared with a ParamArray is called with arguments after its fixed parameters
 - **THEN** the ParamArray is a Variant array from 0 holding those arguments, empty when there are none
@@ -1876,6 +1963,42 @@ for Null in any property. Early binding SHALL store "True" and "False", and rais
 - **WHEN** a program runs `o.Tag = Null`, then `Command1.Tag = Null`
 - **THEN** the first raises 13 and the second 94, and Tag keeps its value
 
+#### Scenario: A list's AddItem
+- **WHEN** a program runs `o.AddItem True` with `o As Object` holding `List1`, then `List1.AddItem True`
+- **THEN** the items added are "-1" and "True", and `o.AddItem Null` raises 13
+
+#### Scenario: Move given Null
+- **WHEN** a program runs `Label1.Move Null` and `Label1.Move 200, Null`, and both through an Object
+- **THEN** the first raises 94 and the other three 13, and nothing moves
+
+### Requirement: A value given to a class's member through an object SHALL be converted as COM converts it
+A `Public` variable, a `Property Let` and a `ByVal` argument of a class, a form's own code or a UserControl, reached through Object,
+Variant or CallByName, SHALL raise 13 for Null where the declared type can't hold it, and SHALL take text for a Date as a date only, not
+as a number, raising 13 otherwise and 6 for a number past the Date range (#8211,
+[measurements](../../../docs/vb6-fidelity-oracle/true-null-and-a-date-into-a-member-through-an-object.md)). A Boolean SHALL stay "True" or "False" in their Strings. Through the class's own
+type, and in the class's own calls, a value SHALL convert as a store does. An argument passed `ByRef` is converted here, where VB6 raises 13.
+
+#### Scenario: Null into a String variable of a class
+- **GIVEN** `k As K1`, `o As Object` holding the same object, and `Public S As String` in K1
+- **WHEN** a program runs `o.S = Null`, then `k.S = Null`
+- **THEN** the first raises 13 and the second 94, and S keeps its value
+
+#### Scenario: A class calling itself
+- **WHEN** a program calls a method through an Object, and that method passes Null to another of its class's methods, by name or through `Me`
+- **THEN** the inner call raises 94
+
+#### Scenario: A number as text
+- **WHEN** `o.T = "7"` runs, with `Public T As Date`
+- **THEN** 13 is raised, where `k.T = "7"` stores 6 January 1900
+
+### Requirement: Clearing a CommandButton's Value SHALL do nothing
+Storing False, or a value that converts to it, in a CommandButton's `Value` SHALL raise nothing and no event, and `Value` SHALL read False
+after any store (#8000, the same measurements).
+
+#### Scenario: Value set to False
+- **WHEN** a program runs `Command1.Value = False`
+- **THEN** no error is raised, `Command1_Click` doesn't run, and the program goes on
+
 ### Requirement: Class member dispatch SHALL respect Private and Friend visibility
 Statement calls, explicit `Call` and expression reads of ordinary class procedures and property getters SHALL
 check visibility as the statement executes. The rules follow the [SP6 native and p-code measurements](../../../docs/vb6-fidelity-oracle/a-classs-private-and-friend-members-called-from-outside.md) for #6826.
@@ -1906,6 +2029,29 @@ procedure puts in it SHALL be released when the call ends, by an error too.
 #### Scenario: An object put in a parameter given a control
 - **WHEN** `P Text1` calls a Sub that runs `Set a = New D` and ends
 - **THEN** D's Class_Terminate runs before the caller's next statement
+
+### Requirement: Passing a field ByRef SHALL lock the arrays indexed on the way to it
+A ByRef argument that aliases a field of an array's element, or an element of that field's array, SHALL lock
+each array indexed on the way to the argument. A `ReDim`, `ReDim Preserve` or `Erase` that would otherwise change
+a locked array SHALL raise error 10 and preserve its contents. The call SHALL release its locks when it exits,
+including on error.
+
+#### Scenario: A field passed through With
+- **WHEN** a call inside `With ua(1)` passes `.L` ByRef and the procedure attempts to resize `ua`
+- **THEN** the resize raises 10, and writing to the parameter updates `ua(1).L` ([VB6 measurements for #7944](../../../docs/vb6-fidelity-oracle/a-udt-field-passed-byref.md#a-field-of-an-arrays-element-passed-byref-locks-the-array-2026-12-23-7944-make-native-and-p-code-sp6))
+
+#### Scenario: A With on an array's element
+- **WHEN** `With ua(1)` is entered, and something resizes or erases `ua`, a dynamic array, before the procedure ends
+- **THEN** it raises 10 until the With's `End With`, and until the end of the procedure where the With was jumped out of
+  ([VB6 measurements](../../../docs/vb6-fidelity-oracle/what-a-with-holds.md))
+
+#### Scenario: Erasing a fixed array
+- **WHEN** a call or a With is on an element of a fixed array, and the array is erased
+- **THEN** the array is cleared, and the parameter or the With reads the cleared element
+
+#### Scenario: A sibling array field remains free
+- **WHEN** a call passes `ua(1).L` ByRef and the procedure resizes `ua(1).A`
+- **THEN** the resize succeeds and writing to the parameter updates `ua(1).L`
 
 ### Requirement: An object in parentheses SHALL be given as its default member
 An argument that is an object in parentheses SHALL be the value of its default member, whatever the parameter is. A class with none SHALL raise 438 at the call,
@@ -2536,6 +2682,10 @@ syntax errors for modules and expressions, and returning null for unparseable st
 #### Scenario: Long concatenations take the fast path
 - **WHEN** a module contains repeated long string concatenations that parse successfully under SLL
 - **THEN** the interpreter uses that tree without performing an LL pass
+
+#### Scenario: A declaration is separated from a procedure
+- **WHEN** a blank or comment line separates a module-level variable or constant declaration from a procedure
+- **THEN** the SLL stage parses the whole separator as part of the module body
 
 #### Scenario: SLL cannot parse an entry
 - **WHEN** SLL cancels parsing a module or Immediate-window entry
@@ -3951,6 +4101,28 @@ form instance using the form lifecycle measured for #822. The caption round trip
 - **THEN** the selected element's `Form_Load` runs once before the statement returns
 - **AND** assigning "second" to `Others(1).Caption` and reading it back gives "second"
 
+### Requirement: An object's events SHALL reach every WithEvents variable that holds it
+A `WithEvents` variable SHALL hear the object it holds, whether its own class or form set it or something outside did: through a typed
+reference, late-bound, or with `CallByName`. What isn't of the declared class, form or control SHALL raise 13 and leave the variable and its
+connection as they were. A procedure given the variable ByRef SHALL get a copy. Listeners SHALL run in the order they connected. The list SHALL be read as the event goes round: one that connects
+during the event SHALL hear it, and one that has let go SHALL NOT. A listener SHALL hear what it raises from its own `Class_Terminate` or
+`Form_Terminate`. A ByRef argument of `RaiseEvent` SHALL be one variable of the event's type that all the listeners share, whatever was
+written there, and an object passed ByRef SHALL last until the handler it was passed to returns.
+
+Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/custom-events--event--raiseevent--withevents.md`, #8018).
+
+#### Scenario: Connected from outside the class
+- **WHEN** a class declares `Public WithEvents A As Source` and a form runs `Set L.A = s`
+- **THEN** `s`'s events SHALL run the class's `A_` handlers until `L.A` is set to something else
+
+#### Scenario: Cancel written as a literal
+- **WHEN** `RaiseEvent Tick(False)` reaches two listeners and the first sets `Cancel` to True
+- **THEN** the second SHALL find `Cancel` True
+
+#### Scenario: Connecting during the event
+- **WHEN** the first listener's handler connects a third
+- **THEN** the third SHALL hear that event, after the second
+
 ### Requirement: A form's events SHALL reach what listens to it
 A `WithEvents` variable declared `As Form` or `As MDIForm`, in a class or a form, SHALL hear the events of the form it holds: the form's own handler
 runs first, then each listener's, the one set last first, with the same ByRef arguments. The listeners SHALL be listed as the event starts, and
@@ -4262,6 +4434,117 @@ form inside its Validate SHALL raise error 365.
 - **THEN** the button has MouseDown and the focus once the handler allows it, and no Click
 - **AND** the next click anywhere is an ordinary one
 
+### Requirement: A UserControl raises its own mouse events
+
+A press on a UserControl's own area SHALL raise UserControl_MouseDown, MouseUp and Click, or DblClick for the second press of a double click, in the
+control's own ScaleMode, for the left, right and middle buttons. A Click SHALL need the press and the release on that area, with nothing over it by then.
+The MouseMove after a release SHALL go to whatever is under the pointer once the handlers have run: any control that has a MouseMove, a UserControl or the
+form. A control whose Enabled is False, or whose BackStyle is 0, SHALL leave a press on its own area to the form,
+and one that is windowless with BackStyle 0 SHALL leave it a press on a Label in it too. In one that has a window, a disabled Label SHALL count as the
+control's own area whatever its BackStyle. Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-mouse-events.md`
+(#7936).
+
+#### Scenario: A control that passes its click on
+
+- **WHEN** `UserControl_Click` runs `RaiseEvent Click` and a person clicks the control
+- **THEN** UserControl_MouseDown, UserControl_MouseUp, UserControl_Click, then the form's handler for its Click run, in that order
+
+#### Scenario: A transparent control
+
+- **WHEN** a person clicks a BackStyle 0 control where there's nothing in it
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run in the form's coordinates, and nothing runs in the control
+
+### Requirement: A UserControl's own members answer to their bare names
+
+In a UserControl's own code a name that is one of its own members SHALL mean that member, with or without `UserControl.` in front, unless a local
+variable, a control or a procedure of the module has the name. A member HexIDE doesn't have SHALL be refused by name, never taken as a new
+variable. Its own Width and Height SHALL be in twips whatever the form's ScaleMode, and whole pixels, while the form and the Extender keep the twips
+they gave. Placed or moved, each of its edges SHALL go to a whole pixel, and given a Width or a Height alone, its size SHALL be rounded instead. A changed
+size in pixels, by `Size` or `Move` too, SHALL raise UserControl_Resize once, before the next statement, and UserControl_Paint later if the control grew
+and AutoRedraw is False. A new size of less than a pixel SHALL raise neither.
+Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207).
+
+#### Scenario: A colour with nothing in front
+
+- **WHEN** a UserControl's code runs `BackColor = vbRed` and declares no BackColor
+- **THEN** the control turns red, and `UserControl.BackColor` reads 255
+
+#### Scenario: A control that keeps its height
+
+- **WHEN** UserControl_Resize sets `Height = 600` and the form sets the control's Height to 2000
+- **THEN** Resize runs twice, the second time inside the first, and the form reads 600
+
+#### Scenario: A width that isn't whole pixels
+
+- **WHEN** the form sets the control's Width to 1111, then to 1112
+- **THEN** Resize runs once, `UserControl.Width` and `ScaleWidth` read 1110, and the form reads 1112
+
+### Requirement: A Shape takes no mouse events
+
+A press, a release or a move over a Shape SHALL raise the events of what is under it: the form, a Frame, a PictureBox or a Label, whichever is drawn on
+top. On a UserControl with BackStyle 0 that has a window a Shape's painted part SHALL be the control's own area. Measured: `docs/vb6-fidelity-oracle/a-click-on-a-shape-or-a-line.md`
+(#7979).
+
+#### Scenario: A board drawn with Shapes
+
+- **WHEN** a person clicks a filled Shape on a form
+- **THEN** Form_MouseDown, Form_MouseUp and Form_Click run, with X and Y on the form
+
+### Requirement: A UserControl gives the focus to its first control
+
+A UserControl that gets the focus from Tab, Shift+Tab, SetFocus or a click on its own area SHALL give it to the first control in it that is a stop for
+Tab, or leave it with the one that has it already. Tab SHALL go through the controls in it, then on to the form's next. The form's ActiveControl SHALL be the
+UserControl, from the move on. A move SHALL raise EnterFocus for each UserControl entered, the innermost first, then the LostFocus and ExitFocus events going
+out, then the GotFocus events going in. A windowless UserControl SHALL raise its EnterFocus after its GotFocus instead. A handler that moves the focus on SHALL
+cut none of a move's events short: those of its own move SHALL follow them. Once the form has unloaded, none SHALL run but the LostFocus and ExitFocus of the
+UserControl that had the focus. Going to another of the program's forms SHALL raise the events going out before Deactivate, and coming back SHALL raise
+EnterFocus before that form's LostFocus and Deactivate, and the GotFocus events after Activate. From one MDI child to another, only the form's own LostFocus
+SHALL come before Deactivate, and the UserControl's own events after the other child's GotFocus. Screen.ActiveControl SHALL be the control the focus is going to
+before the first of these runs, and a handler that moves the focus on while a form comes back SHALL cut none of them short either. In the LostFocus and
+ExitFocus of a form that is unloading, its ActiveControl SHALL be Nothing, and unloading it again SHALL do nothing. Measured: `docs/vb6-fidelity-oracle/the-focus-inside-a-usercontrol.md` (#8063).
+
+#### Scenario: Typing after Tab
+
+- **WHEN** a person presses Tab into a UserControl that holds a TextBox, then types k
+- **THEN** the k is in the TextBox
+
+#### Scenario: From a TextBox to a UserControl
+
+- **WHEN** the focus moves from Text1 to UserControl1, which holds TextA
+- **THEN** UserControl_EnterFocus, Text1_LostFocus, UserControl1_GotFocus and TextA_GotFocus run in that order
+
+#### Scenario: A handler that sends the focus elsewhere
+
+- **WHEN** UserControl1_GotFocus runs `Text2.SetFocus`, on the way from Text1 to UserControl1, which holds TextA
+- **THEN** ActiveControl is Text2 at once
+- **AND** TextA_GotFocus still runs, then TextA_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
+#### Scenario: A handler that moves the focus on as its form comes back
+
+- **WHEN** Form2 is hidden, the focus goes back to TextB in Form1's UserControl1, and UserControl_EnterFocus runs `Form1.Text2.SetFocus`
+- **THEN** Form2's LostFocus and Deactivate, Form1's Activate, UserControl1_GotFocus and TextB_GotFocus still run
+- **AND** then TextB_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
+### Requirement: The focus moves on from a control that can't keep it
+
+When code disables or hides the control with the focus, or a container of it, or unloads it, the focus SHALL go to the next control in the tab
+order that can have it, and round to the first, before the statement ends. LostFocus and GotFocus SHALL come after the running handler, and an
+unloaded control SHALL have no LostFocus. With no control to go to, no control is active and the form SHALL have the focus, with its GotFocus. The
+next statement that lets a control have the focus, by its own or a container's Enabled or Visible, SHALL then give it to that control, whatever its
+TabStop, and to the first in the tab order where a container brings several. So SHALL it on a form shown with no control that can have it. This holds on the active form, when no Validate handler has a say. With one, on a form that isn't the active one, on an MDI form or its child, and for a
+UserControl, VB6 has rules of its own, which aren't built: the focus stays as it was there. Measured: `docs/vb6-fidelity-oracle/setfocus.md` (#7978).
+
+#### Scenario: A button that disables itself
+
+- **WHEN** Command1_Click runs `Command1.Enabled = False` and Text1 is next in the tab order
+- **THEN** ActiveControl is Text1 in the next statement, and Command1_LostFocus and Text1_GotFocus run once the handler has ended
+
+#### Scenario: Every control disabled, then enabled
+
+- **WHEN** Text1 has the focus, and one loop disables every control and a second enables them all
+- **THEN** ActiveControl is Nothing after the first loop
+- **AND** it is the first control that the second loop enabled after that loop
+
 ### Requirement: A click raises MouseDown before the focus events
 
 A click that moves the focus SHALL raise the target's MouseDown, the old control's LostFocus, the new control's GotFocus, then a button's
@@ -4304,6 +4587,38 @@ HelpFile/TaskVisible conversions as not implemented.
 - **AND** IMEStatus returns Long 0 in the no-IME host
 - **AND** assigning App.StartMode raises the read-only compile diagnostic as the statement executes
 
+### Requirement: Print writes text on a form or a PictureBox
+
+`Print`, bare in a form or on a form or a PictureBox, SHALL draw its list at `CurrentX`, `CurrentY` in the object's font and `ForeColor`, and leave them
+behind the last item, or at 0 in the object's own units on the next line. A column SHALL be the font's average character width and a zone 14 columns.
+`TextWidth` and `TextHeight` SHALL give a text's size in the object's scale, as Singles.
+
+#### Scenario: Two columns of text
+- **WHEN** `Print "a", "b"` runs in MS Sans Serif 8.25, from 0, 0
+- **THEN** `b` starts at 1050 twips, and `CurrentX`, `CurrentY` are 0, 195
+
+#### Scenario: Centred text
+- **WHEN** a program sets `CurrentX` to `(ScaleWidth - TextWidth(s)) / 2` and prints `s`
+- **THEN** `s` stands in the middle of the form
+
+#### Scenario: An error in the list
+- **WHEN** an item of the list raises an error
+- **THEN** nothing of the list is drawn, and `CurrentX` and `CurrentY` stay as they were
+
+#### Scenario: FontTransparent is False
+- **WHEN** a text is printed over a drawing with `FontTransparent` False
+- **THEN** the text's cell is filled with `BackColor` first
+
+#### Scenario: A scaled display
+- **WHEN** the display's scale isn't 100%
+- **THEN** letters are drawn at the screen's own scale, and `Point`, `CurrentX` and `TextWidth` answer as at 100%
+
+#### Scenario: An MDI form
+- **WHEN** a program prints on an MDI form
+- **THEN** it's refused as not implemented, since what VB6 draws there isn't measured
+
+[What VB6 does (#989)](../../../docs/vb6-fidelity-oracle/print-on-a-form-zones-columns-currentx-and-textwidth.md)
+
 ### Requirement: Width controls sequential Print item wrapping
 
 The interpreter SHALL implement the `Width #` cases measured in
@@ -4327,44 +4642,42 @@ error 5 for 256 and -1, and error 52 for an unopened number. Zero SHALL remove t
 - **THEN** it SHALL accept the measured width of five without error
 - **AND** no effect in those modes is specified by this measurement
 
-### Requirement: An array element supplies the file number in file statements
+### Requirement: Any expression supplies the file number in file statements
 
-Both grammars SHALL accept a single-subscript array element such as `#arr(0)` as the file number in
-`Open`, `Get`, `Put`, `Input #`, `Line Input #`, `Print #`, `Write #`, `Seek`, `Lock`, `Unlock`,
-`Width #`, and each entry in a `Close` list. The interpreter SHALL evaluate the array element and
-use its value as the file number. An indexed name that resolves to a non-array SHALL raise the
-existing not-implemented error naming [#7133](https://github.com/hexide-io/HexIDE/issues/7133).
+Wherever a file statement takes a file number, both grammars SHALL accept any expression after the `#`, a space between them
+included: a variable with or without its type character, an array element, a member chain, a member of the With, a call, a bang,
+a literal, or operators over them. `#i + 1` SHALL be the number `i + 1`. `Open`, `Close`, `Get`, `Put`, `Seek`, `Lock` and
+`Unlock` SHALL take the expression without a `#` too.
 
-#### Scenario: A Binary file is read through a file number stored in an array
+The interpreter SHALL evaluate the expression once and make it an Integer as a store into one does: 40000 is error 6, Null 94,
+a String that is no number 13, and an object with no default value the error its default read raises. A whole array or a record
+SHALL be the compile error "Type mismatch", unless a Variant holds it, which is error 13.
 
-- **WHEN** `arr(0)` contains an available file number and `Open f For Binary As #arr(0)` opens a file
-- **THEN** `Get #arr(0), , b` reads from that open handle into `b`
+A `#` before a value anywhere else SHALL be a "Syntax error", but for the second argument of `Input` and `InputB`, and for the
+first item of a `Debug.Print` list with more after it. The interpreter SHALL refuse that last one as not implemented: VB6
+compiles it, and what it prints to isn't measured.
 
-#### Scenario: A file is closed through the file numbers stored in two array elements
+#### Scenario: A file is read through a number in a record's array
 
-- **WHEN** `arr(0)` and `arr(1)` contain two open file numbers
-- **THEN** `Close #arr(0), #arr(1)` closes both handles
+- **WHEN** `a.b(1).c` is 7 and `Open f For Input As #a.b(1).c` opens a file
+- **THEN** `Line Input #a.b(1).c, s` reads its first line, and `Close #a.b(1).c` closes it
 
-### Requirement: A direct Type field supplies the file number in file statements
+#### Scenario: A file number is worked out
 
-Both grammars SHALL accept a member such as `#t.n` wherever a file statement takes a file number.
-The interpreter SHALL read the Type variable's field and coerce it using the normal file number rules.
-The interpreter SHALL also read a class property or Public field, a control property, a With-relative
-member (`#.n`) or a nested Type field (`#t.i.n`) as the corresponding expression would read it and coerce
-its numeric or String result. An object, array or Type result SHALL raise the not-implemented error naming #7209.
+- **WHEN** `i` is 6 and a statement names `#i + 1`
+- **THEN** it uses the file open as 7
 
-#### Scenario: A Binary file uses a file number stored in a Type field
+#### Scenario: A number that no file can have
 
-- **WHEN** `t.n` is an Integer field set to FreeFile and `Open f For Binary As #t.n` opens the file
-- **THEN** `Put #t.n, 1, b` writes byte 42, `Get #t.n, 1, b` reads it back, and `Close #t.n` closes the file
+- **WHEN** `Print #n, "x"` runs with 40000 in `n`, a Double
+- **THEN** it raises error 6
 
-#### Scenario: Binary I/O uses a file number read from a member
+#### Scenario: A file number where a value goes
 
-- **WHEN** `h.n`, `t.MaxLength`, `.n` inside With or `t.i.n` supplies the result of FreeFile
-- **THEN** Open, Put, Get and Close SHALL use that file number, and Put after Close SHALL raise 52
+- **WHEN** a statement is `i = #i` or `s = EOF(#1)`
+- **THEN** the editor marks the `#`, and the statement is refused with "Syntax error" when it runs
 
-[Oracle measurements (#7206)](https://github.com/hexide-io/HexIDE/pull/7206)
-[Oracle measurements (#7224)](https://github.com/hexide-io/HexIDE/pull/7224)
+[What VB6 does, native code and p-code (#8787)](https://github.com/hexide-io/HexIDE/issues/8787)
 
 ### Requirement: A lock clause in Open SHALL hold against other programs
 On Windows an `Open` SHALL deny other programs reading, writing or both as its lock clause says, and SHALL leave them both where it has
@@ -5524,7 +5837,7 @@ SHALL use one twip per unit and zero origins. Scale members through an Object ho
 or its placed extender SHALL raise 438 without changing the scale. Set of the bare UserControl base-class name SHALL raise
 "Invalid use of base class name" as the statement runs; other uses of that name as a value retain their behaviour.
 A PictureBox resize SHALL retain origins and units per twip on each axis; an unchanged dimension SHALL retain
-its extent (oracle PR #5212). UserControl drawing remains unmeasured (#5515).
+its extent (oracle PR #5212). A UserControl SHALL draw on itself as a borderless PictureBox of its size does (#5515, measured).
 
 The interpreter and bundled LSP grammars SHALL parse the bare and qualified Scale statement with either
 two points or no arguments. ScaleX and ScaleY SHALL default from HiMetric to the current scale, returning
@@ -5698,9 +6011,9 @@ coordinate system, with the state, syntax, pixels and refusals measured for
 - **WHEN** Circle requests an arc/sector or unequal x/y scale-unit sizes, or drawing uses an unsupported thick pen, DrawStyle other than 0, DrawMode other than 13
   or FillStyle other than 0/1
 - **THEN** execution refuses with NotImplementedException naming #988
-- **AND** late-bound Line/PSet/Circle, FontTransparent assignments, Cls used as a value and unmeasured Cls/Point argument counts refuse likewise
+- **AND** late-bound Line/PSet/Circle, Cls used as a value and unmeasured Cls/Point argument counts refuse likewise
 - **AND** an unrepresentable saved FillColor refuses instead of silently using black
-- **AND** text drawing remains #989; Image and Picture = Image remain #992
+- **AND** Image and Picture = Image remain #992
 
 #### Scenario: AutoRedraw keeps a picture independently of the window
 - **WHEN** a form or PictureBox draws with AutoRedraw True
@@ -6469,6 +6782,41 @@ The resizes VB6 was measured on are [#7725](https://github.com/hexide-io/HexIDE/
 - **THEN** the runtime SHALL keep both scroll bars disabled and report the entire workspace as `ScaleWidth` and `ScaleHeight`
 - **AND** the layout and Resize order on Show and when the parent is widened follow the
   [VB6 SP6 ScrollBars False measurements](../../../docs/vb6-fidelity-oracle/an-mdi-form-with-a-menu-and-aligned-pictureboxes.md#the-resize-order-scrollbars-false-a-toolbar-and-a-statusbar-2026-12-15-5313-7168)
+
+### Requirement: A lone aligned StatusBar follows an ordinary form's client
+
+The runtime SHALL place the only StatusBar on an ordinary form at load if it is a direct child saved with
+`Align` 1 or 2, belongs to no control array, and no other saved control has nonzero alignment. A bottom
+StatusBar may have Toolbars on the top edge. The bar SHALL span the client, below any menu bar, and take
+its top or bottom position from that client. The measurements come from [VB6 SP6, #7861](https://github.com/hexide-io/HexIDE/issues/7861).
+
+#### Scenario: Resize the form with a visible StatusBar
+
+- **WHEN** the form changes size, including in `Form_Load`, by a window-edge drag, or on maximize or restore, or when
+  a posted menu-bar change changes the client height, as exercised in the round-two review of #7861
+- **THEN** `Form_Resize` SHALL read the new client size and the previous bar bounds
+- **AND** the bar SHALL take its new bounds after `Form_Resize` returns, with spring panel widths available on the next statement
+
+#### Scenario: Hide the StatusBar, resize the form, then show the bar
+
+- **WHEN** the bar's own `Visible` is false and the client changes size
+- **THEN** the bar SHALL take the new client width and keep its `Top` until it is shown
+- **AND** showing the bar SHALL place it at its edge immediately, without raising `Form_Resize`
+
+#### Scenario: Assign the StatusBar's alignment or dimensions
+
+- **WHEN** the program assigns `Height` or switches to a supported `Align` of 1 or 2
+- **THEN** the bar SHALL meet the selected edge at its new height while visible, without raising `Form_Resize`
+- **AND** while aligned, assigning `Width` SHALL raise 387 and assigning `Top` SHALL leave the bar in place
+- **AND** assigning `Align` 0 SHALL leave the bar in place and stop subsequent layout until it is aligned again
+- **AND** an assignment to `Height` or a supported `Align` during `Form_Resize` SHALL defer edge layout until the handler returns
+
+#### Scenario: Preserve existing setters for unmeasured placements
+
+- **WHEN** code assigns `Left` or calls `Move` on the StatusBar during `Form_Resize`
+- **THEN** the runtime SHALL keep the placement assigned by that handler
+- **AND** a bottom bar switched to `Align` 1 SHALL leave this layout if there is a top-aligned Toolbar or a Toolbar
+  saved with buttons at any alignment
 
 ### Requirement: Saved aligned Toolbar arrays run on ordinary and MDI forms
 

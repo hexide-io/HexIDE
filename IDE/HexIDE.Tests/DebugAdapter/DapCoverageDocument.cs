@@ -15,7 +15,7 @@ internal static class DapCoverageDocument
         var host = File.ReadAllText(Path.Combine(root, "IDE", "HexIDE", "Debugging", "ExternalDebugService.cs"));
         var connection = File.ReadAllText(Path.Combine(root, "IDE", "HexIDE.Dap", "DapConnection.cs"));
         // Fail closed if reverse dispatch changes: generic rejection is not reverse-request support.
-        if (!Regex.IsMatch(connection, """case "request":\s*var reverseCommand = Text\(message, "command"\);\s*RecordFrame\(\);\s*await RejectReverseRequestAsync\(sequence, reverseCommand\)\.ConfigureAwait\(false\);\s*break;"""))
+        if (!Regex.IsMatch(connection, """case "request":\s*var reverseCommand = Text\(message, "command"\);\s*RecordFrame\(\);\s*(?://[^\n]*\s*)?try \{ await RejectReverseRequestAsync\(sequence, reverseCommand\)\.ConfigureAwait\(false\); \}\s*catch \(IOException\) when \(HasStoppedWriting\(\)\) \{ \}\s*break;"""))
             throw new InvalidDataException("Reverse-request dispatch changed; update coverage extraction.");
         // Configure sends a startup request while watching launch for a refusal (#4160).
         var requests = Matches(session, "(?:Request|Inspect|RequestAsync|RequestUntilQuietAsync|ResumeCoreAsync|Configure)\\([^;]*?\"(?<name>[a-zA-Z]+)\"");

@@ -3,7 +3,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.PackageFormat;
+using HexIDE.PackageFormat;
 using HexIDE.Localization;
 
 namespace HexIDE.IDE.Profiles;
@@ -76,10 +76,10 @@ internal sealed class ProfileManifest(string source)
                 if (!SuiteFields.Contains(property.Name))
                     throw Error(path + "." + property.Name, "UnknownField");
             var package = Text(Required(entry, "package", path), path + ".package");
-            if (!HexIDE.PackageFormat.PackageId.IsValid(package))
+            if (!PackageId.IsValid(package))
                 throw Error(path + ".package", "InvalidId");
             var version = Text(Required(entry, "version", path), path + ".version");
-            if (!PackageNames.IsExactVersion(version))
+            if (!PackageVersion.IsExact(version))
                 throw Error(path + ".version", "InvalidVersion");
             var folder = FileReference(Required(entry, "manifest", path), path + ".manifest");
             if (!packages.Add(package))

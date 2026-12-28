@@ -34,6 +34,8 @@
                               ExecutingCommand="{CompiledBinding OpenOptions}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenProjectExplorerCommand}"
                               ExecutingCommand="{CompiledBinding OpenProjectExplorerTool}" />
+        <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ViewCodeCommand}"
+                              CanExecute="CanViewCode" Executed="ViewCode" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.ViewObjectCommand}"
                               ExecutingCommand="{CompiledBinding ViewObjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.OpenPropertiesCommand}"
@@ -99,11 +101,11 @@
                               ExecutingCommand="{CompiledBinding MakeProjectGroupCommand}" />
 
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.StepIntoCommand}"
-                              ExecutingCommand="{CompiledBinding StepInto}" />
+                              ExecutingCommand="{CompiledBinding StepIntoProjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.StepOverCommand}"
-                              ExecutingCommand="{CompiledBinding StepOver}" />
+                              ExecutingCommand="{CompiledBinding StepOverProjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.StepOutCommand}"
-                              ExecutingCommand="{CompiledBinding StepOut}" />
+                              ExecutingCommand="{CompiledBinding StepOutProjectCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.RunToCursorCommand}"
                               ExecutingCommand="{CompiledBinding RunToCursorCommand}" />
         <input:CommandBinding Command="{x:Static vb:ApplicationCommands.AddWatchCommand}"

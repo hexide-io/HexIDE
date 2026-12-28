@@ -174,6 +174,7 @@ public static class DebugInspector
                 members.Add(ValueNode(varName, varValue, ctx, ancestors, depth + 1, declared));
             }
             kids.AddRange(SortedByName(members));
+            // In the file's order, which isn't the Controls collection's (measured: Me in the Locals window, and #8004).
             kids.AddRange(ItemNodes(formObj.Controls?.All ?? [], ctx, ancestors, depth + 1));
             return kids;
         }) { Repeats = above?.Contains(formObj) == true };

@@ -137,27 +137,27 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
     internal ProjectDefinition? Project { get; set; }
 
     public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
-        Read(problems, forms => forms.ReadForm(project, text, companion, problems));
+        Read(text, problems, forms => forms.ReadForm(project, text, companion, problems));
 
     public FormDefinition? ReadForm(ProjectDefinition project, string text, byte[]? companion, Vb6TextEncoding encoding,
         bool byteForByte, IDeserializeErrorSink problems) =>
-        Read(problems, forms => forms.ReadForm(project, text, companion, encoding, byteForByte, problems));
+        Read(text, problems, forms => forms.ReadForm(project, text, companion, encoding, byteForByte, problems));
 
     public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, IDeserializeErrorSink problems) =>
-        Read(problems, forms => forms.ReadDesignerPart(project, text, companion, problems));
+        Read(text, problems, forms => forms.ReadDesignerPart(project, text, companion, problems));
 
     public FormDefinition? ReadDesignerPart(ProjectDefinition project, string text, byte[]? companion, Vb6TextEncoding encoding,
         bool byteForByte, IDeserializeErrorSink problems) =>
-        Read(problems, forms => forms.ReadDesignerPart(project, text, companion, encoding, byteForByte, problems));
+        Read(text, problems, forms => forms.ReadDesignerPart(project, text, companion, encoding, byteForByte, problems));
 
     FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
-        IDeserializeErrorSink problems) => Read(problems, forms => forms.ReadDesignerPart(module, text, companion, problems));
+        IDeserializeErrorSink problems) => Read(text, problems, forms => forms.ReadDesignerPart(module, text, companion, problems));
 
     FormDefinition? IFormFileReader.ReadDesignerPart(ModuleDefinition module, string text, byte[]? companion,
         Vb6TextEncoding encoding, bool byteForByte, IDeserializeErrorSink problems) =>
-        Read(problems, forms => forms.ReadDesignerPart(module, text, companion, encoding, byteForByte, problems));
+        Read(text, problems, forms => forms.ReadDesignerPart(module, text, companion, encoding, byteForByte, problems));
 
-    private FormDefinition? Read(IDeserializeErrorSink problems, Func<IFormFileReader, FormDefinition?> read)
+    private FormDefinition? Read(string text, IDeserializeErrorSink problems, Func<IFormFileReader, FormDefinition?> read)
     {
         if (type.Withdrawn.IsCancellationRequested)
         {
@@ -188,6 +188,11 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
 
         if (forms is not IFormFileFormat)
             form?.MarkUnfaithfulToSave(UnfaithfulSaveCause.ReadByAddin, $"{type.Origin} read this form, and its project type has nothing that writes one");
+        // What the file has in front of the code, so that the code window and automation have the whole file before anything is rendered: without
+        // it the whole file went in below the design (#8929). An add-in that gives the code otherwise than the file has it gets its header with
+        // the first render.
+        if (form is { DesignerText: null } && text.EndsWith(form.Code, StringComparison.Ordinal))
+            form.RecordDesignerText(HexIDE.Language.CodeBufferText.DesignerHalfOf(text, form.Code));
         return form;
     }
 
@@ -272,11 +277,28 @@ internal sealed class ContributedFormFormat(ContributedProjectType type, ILocali
             Log.Warning(ex, "{Origin} could not name a form's companion", type.Origin);
             return null;
         }
-        if (companion is null || IsBeside(path, companion, ContributedProjects.ShareOf(Project)) && !IsTheProjects(companion))
+        if (companion is null || IsBeside(path, companion, ContributedProjects.ShareOf(Project)) && !IsTheProjects(companion) && IsItsOwn(path, companion))
             return companion;
-        Log.Warning("{Origin} names {Companion} as the companion of {Path}, which isn't beside it or is one of the project's own "
-                    + "files, so it's neither read nor written", type.Origin, companion, path);
+        Log.Warning("{Origin} names {Companion} as the companion of {Path}, which isn't beside it, or is one of the project's own "
+                    + "files or another's companion, so it's neither read nor written", type.Origin, companion, path);
         return null;
+    }
+
+    private readonly Dictionary<string, string> companionOwners = new(HostFilePath.Comparer);
+
+    // A companion goes with the file that had it first, while that's in the project. Two that shared one wrote over each other, and
+    // over a change that another program had made to it and only one of them had read (#8931).
+    private bool IsItsOwn(string path, string companion)
+    {
+        var share = ContributedProjects.ShareOf(Project);
+        var (own, named) = (LocalPath.Comparable(path, share), LocalPath.Comparable(companion, share));
+        lock (companionOwners)
+        {
+            if (companionOwners.TryGetValue(named, out var owner) && !HostFilePath.Comparer.Equals(owner, own) && IsTheProjects(owner))
+                return false;
+            companionOwners[named] = own;
+            return true;
+        }
     }
 
     // In the same folder as the file, and not the file itself. Compared by text, expanded only where the walk keeps a path

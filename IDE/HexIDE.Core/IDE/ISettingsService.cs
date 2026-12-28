@@ -175,6 +175,9 @@ public interface ISettingsService : INotifyPropertyChanged
     bool ShowInlayHints { get; set; }
     bool ShowInlineValues { get; set; }
     bool ShowCodeLenses { get; set; }
+
+    /// <summary>Ask the language servers about the line the caret rests on, and show a lightbulb where one has a quick fix.</summary>
+    bool ShowQuickFixBulb { get; set; }
     bool ColorBracketsByDepth { get; set; }
 
     bool ShowIndentGuides { get; set; }

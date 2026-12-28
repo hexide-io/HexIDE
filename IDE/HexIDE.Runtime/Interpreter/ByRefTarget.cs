@@ -53,21 +53,26 @@ public sealed record ArrayElementRef(VBArray Array, IReadOnlyList<int> Index, bo
 
     public void Write(Vb6Value value) => Array.SetValue(Index, value);
 
-    public void Lock()
+    public void Lock() => ByRefArrayLocks.Change(Through, 1, Array);
+
+    public void Unlock() => ByRefArrayLocks.Change(Through, -1, Array);
+}
+
+/// <summary>
+/// The arrays that a call or a With holds an element of, or something in one. ReDim, ReDim Preserve, Erase and an assignment to one of
+/// them raise 10. A fixed one can still be erased, which clears it in place (measured, #7944).
+/// </summary>
+internal static class ByRefArrayLocks
+{
+    internal static void Change(IReadOnlyList<VBArray> through, int calls, VBArray? elementArray = null)
     {
-        Lock(Array, 1);
-        foreach (var array in Through)
-            Lock(array, 1);
+        if (elementArray is not null)
+            Change(elementArray, calls);
+        foreach (var array in through)
+            Change(array, calls);
     }
 
-    public void Unlock()
-    {
-        Lock(Array, -1);
-        foreach (var array in Through)
-            Lock(array, -1);
-    }
-
-    private static void Lock(VBArray array, int calls)
+    private static void Change(VBArray array, int calls)
     {
         array.LockCount += calls;
         array.ByRefLockCount += calls;

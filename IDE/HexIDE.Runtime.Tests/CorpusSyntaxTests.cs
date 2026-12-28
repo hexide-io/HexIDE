@@ -520,30 +520,6 @@ public class CorpusSyntaxTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("n As Object")]
-    [InlineData("n(1) As Integer")]
-    [InlineData("n As Inner")]
-    public async Task An_object_array_or_Type_field_still_refuses_as_a_file_number(string field)
-    {
-        var run = () => Run($$"""
-            Private Type Inner
-                i As Integer
-            End Type
-            Private Type Outer
-                {{field}}
-            End Type
-
-            Sub Main()
-                Dim t As Outer
-                Close #t.n
-            End Sub
-            Main
-            """);
-
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
-    }
-
-    [Theory]
     [InlineData(HolderProperty, "Next")]
     [InlineData(HolderField, "Next")]
     [InlineData(HolderField, "Next h.n")]
@@ -729,7 +705,7 @@ public class CorpusSyntaxTests : BaseVBTestFixture
                 End Sub
                 Main
                 """);
-            await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#handle(0)*#7133*");
+            await run.Should().ThrowAsync<VBCompileErrorException>();
         }
         finally
         {

@@ -54,16 +54,27 @@ public static class ProjectFormats
 
     /// <summary>The reader of the read-only regions of <paramref name="module"/>, or of the project's other code where that is null.</summary>
     internal static IReadOnlyRegionReader ReaderOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        DesignAbove(project, module) ?? CodeReaderOf(project, module);
+
+    // What the project's format says of the code alone, whatever stands in front of it.
+    internal static IReadOnlyRegionReader CodeReaderOf(ProjectDefinition? project, ModuleDefinition? module) =>
         GuardOf(project, module) is not { } format ? NoReadOnlyRegions.Instance
         : format is PlainModuleFormat ? PlainModuleFormat.Prefix.Reader
         : format.Regions?.Reader ?? NoReadOnlyRegions.Instance;
 
     /// <summary>The rules of the project's format's read-only regions, or null where it has none.</summary>
-    public static IReadOnlyRegionRules? RulesOf(ProjectDefinition? project) => RegionsOf(project)?.Rules;
+    public static IReadOnlyRegionRules? RulesOf(ProjectDefinition? project) => RulesOf(project, null);
 
     /// <summary>The rules of <paramref name="module"/>'s read-only regions, or null where it has none.</summary>
     internal static IReadOnlyRegionRules? RulesOf(ProjectDefinition? project, ModuleDefinition? module) =>
+        (IReadOnlyRegionRules?)DesignAbove(project, module) ?? CodeRulesOf(project, module);
+
+    internal static IReadOnlyRegionRules? CodeRulesOf(ProjectDefinition? project, ModuleDefinition? module) =>
         GuardOf(project, module)?.Regions?.Rules;
+
+    // A form or designer file that an add-in's format reads: its design is the add-in's, and only its code the project's format's.
+    private static DesignAboveCode? DesignAbove(ProjectDefinition? project, ModuleDefinition? module) =>
+        project?.FormFormat is not null && module is null or { FormPart: not null } ? new(project, module) : null;
 
     /// <summary>The writer of the project's format's read-only regions, or null where it has none.</summary>
     public static IReadOnlyRegionWriter? WriterOf(ProjectDefinition? project) => RegionsOf(project)?.Writer;

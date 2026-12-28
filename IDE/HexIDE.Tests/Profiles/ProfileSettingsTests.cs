@@ -57,6 +57,7 @@ public sealed class ProfileSettingsTests : IDisposable
     [Theory]
     [InlineData("showInlayHints", nameof(ISettingsService.ShowInlayHints), "false", "true")]
     [InlineData("showCodeLenses", nameof(ISettingsService.ShowCodeLenses), "false", "true")]
+    [InlineData("showQuickFixBulb", nameof(ISettingsService.ShowQuickFixBulb), "false", "true")]
     [InlineData("colorBracketsByDepth", nameof(ISettingsService.ColorBracketsByDepth), "false", "true")]
     [InlineData("showIndentGuides", nameof(ISettingsService.ShowIndentGuides), "false", "true")]
     [InlineData("isStickyScrollEnabled", nameof(ISettingsService.IsStickyScrollEnabled), "false", "true")]

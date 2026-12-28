@@ -2609,7 +2609,8 @@ public class StringIntrinsicTests : BaseVBTestFixture
                 On Error Resume Next
                 Dim r As Variant
                 Err.Clear
-                r = Environ(200) = ""
+                ' A machine may have 200 variables or more. Measured with fewer.
+                r = (Environ(200) = "") = (Count() < 200)
                 If Err.Number <> 0 Then L "environ-200-is-empty: err " & Err.Number & " " & Err.Description Else L "environ-200-is-empty: " & Show(r)
             End Sub
 

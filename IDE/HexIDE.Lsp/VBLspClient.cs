@@ -2289,10 +2289,67 @@ public sealed class VBLspClient : ILspClient
     }
 
     public Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
-        CancellationToken cancellationToken = default) => RequestCodeActionsAsync(uri, range, diagnostics, null, cancellationToken);
+        CancellationToken cancellationToken = default) => RequestCodeActionsAsync(uri, range, diagnostics, [QuickFix], cancellationToken);
 
-    public async Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
-        string[]? only, CancellationToken cancellationToken = default)
+    public Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
+        string[]? only, CancellationToken cancellationToken = default) =>
+        RequestCodeActionsAsync(uri, range, new CodeActionContext(diagnostics, Only: only), null, cancellationToken);
+
+    private const string QuickFix = "quickfix";
+
+    // The protocol's trigger kind for a request that nobody made, against 1 for one that somebody did.
+    private const int Automatic = 2;
+
+    // The last question nobody asked for, until the server has answered it, cancelled or not.
+    private Task _lastAutomatic = Task.CompletedTask;
+
+    // What was asked last by nobody and got an answer. A server may publish its problems whenever it's asked, and each publication
+    // has the window ask again. Asked counts the questions about one place in one text: what a server says of a problem can also
+    // differ each time, as a number in its data does.
+    private sealed record FixQuestion(string Uri, int Connection, string? Text, HexIDE.Lsp.Messages.Range Place, string Problems);
+    private sealed record FixAnswer(FixQuestion Question, bool HasFix, int Asked);
+    private FixAnswer? _lastFixAnswer;
+    private const int MostFixQuestions = 4;
+
+    public async Task<bool> HasQuickFixAsync(string uri, HexIDE.Lsp.Messages.Range range, Diagnostic[] diagnostics,
+        CancellationToken cancellationToken = default)
+    {
+        if (diagnostics.Length == 0) return false;
+        var question = new FixQuestion(uri, Volatile.Read(ref _connection), _openDocuments.TryGetValue(uri, out var sent) ? sent.Text : null,
+            range, JsonSerializer.Serialize(diagnostics, LspJsonContext.Default.DiagnosticArray));
+        try
+        {
+            // One at a time. A cancelled request ends here at once, and a server that doesn't stop at a cancellation would collect
+            // them while somebody walks down a page of problems.
+            await Task.WhenAny(Volatile.Read(ref _lastAutomatic)).WaitAsync(cancellationToken);
+            if (LastAnswerHere() is { } last && (last.Question == question || last.Asked >= MostFixQuestions)) return last.HasFix;
+            var actions = await RequestCodeActionsAsync(uri, range, new CodeActionContext(diagnostics, Automatic, [QuickFix]),
+                pending => Volatile.Write(ref _lastAutomatic, pending), cancellationToken);
+            // A server may leave the kind out, and an older one may not know `only`.
+            var hasFix = actions.Any(action => action.DisabledReason is null
+                && (string.IsNullOrEmpty(action.Kind) || (action.Kind + ".").StartsWith(QuickFix + ".", StringComparison.Ordinal)));
+            Remember(question, hasFix);
+            return hasFix;
+        }
+        catch (Exception ex)
+        {
+            // One that the server only put off, since its content changed meanwhile or it cancelled the request itself, is still open.
+            var putOff = ex is OperationCanceledException or RemoteInvocationException { ErrorCode: -32801 or -32802 };
+            if (!cancellationToken.IsCancellationRequested && (putOff || ex is RemoteInvocationException))
+                Remember(putOff ? question with { Problems = "" } : question, false);
+            WarnRequestFailedOnce("textDocument/codeAction", ex, cancellationToken);
+            return false;
+        }
+
+        FixAnswer? LastAnswerHere() => Volatile.Read(ref _lastFixAnswer) is { } last
+            && last.Question with { Problems = question.Problems } == question ? last : null;
+
+        void Remember(FixQuestion answered, bool hasFix) =>
+            Volatile.Write(ref _lastFixAnswer, new FixAnswer(answered, hasFix, (LastAnswerHere()?.Asked ?? 0) + 1));
+    }
+
+    private async Task<OfferedCodeAction[]> RequestCodeActionsAsync(string uri, HexIDE.Lsp.Messages.Range range, CodeActionContext context,
+        Action<Task>? requestStarted, CancellationToken cancellationToken)
     {
         if (_rpc is not { } rpc || !_initialized || !CanServe("codeActionProvider")) return [];
         var documentFor = SnapshotSentDocuments();
@@ -2323,11 +2380,12 @@ public sealed class VBLspClient : ILspClient
                 }, documentFor, cmd => ServerCapabilities.DeclaresCommand(AdvertisedCapabilities, cmd.CommandName) || _claimedCommands.ContainsKey(cmd.CommandName),
                 Kind: payload.TryGetProperty("kind", out var kind) ? kind.GetString() : null,
                 IsQuickFix: payload.TryGetProperty("diagnostics", out var fixes) && fixes.ValueKind == JsonValueKind.Array && fixes.GetArrayLength() > 0,
-                IsClaimed: cmd => HasClaimedCommand(cmd.CommandName));
+                IsClaimed: cmd => HasClaimedCommand(cmd.CommandName),
+                IsPreferred: payload.TryGetProperty("isPreferred", out var preferred) && preferred.ValueKind == JsonValueKind.True);
         }
 
         var response = await InvokeRequestAsync<JsonElement?>(rpc, "textDocument/codeAction",
-            new CodeActionParams(new(uri), range, new(diagnostics, Only: only)), cancellationToken, documentUri: uri);
+            new CodeActionParams(new(uri), range, context), cancellationToken, documentUri: uri, requestStarted: requestStarted);
         return response is { ValueKind: JsonValueKind.Array } actions ? actions.EnumerateArray().Select(a => Read(a, true)).ToArray() : [];
     }
 

@@ -253,6 +253,15 @@ sizes SHALL retain existing behaviour within the typed position bounds below. Ne
 - **AND** an automation reply explains that VB6 cannot load a form holding a negative size, naming
   #589 where that was measured, and reports the control's unchanged state, or that no control was created
 
+### Requirement: An add-in's own form is in pixels
+
+On a form whose window isn't one of VB6's classes, the Properties window, the toolbar's readout and automation SHALL show and
+take Left, Top, Width and Height in pixels, as the form holds them, inside a container as on the form.
+
+#### Scenario: A width typed inside an add-in's container
+- **WHEN** a control stands in a container of an add-in's form, and `120` is typed for its Width
+- **THEN** the control is 120 pixels wide, and its row shows 120
+
 ### Requirement: Bound typed designer positions
 
 The Properties window and `set_control_property` SHALL check typed Left, Top, Width and Height as

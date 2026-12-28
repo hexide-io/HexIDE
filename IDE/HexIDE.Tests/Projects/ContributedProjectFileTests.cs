@@ -758,12 +758,30 @@ public sealed class ContributedProjectFileTests : IDisposable
         ProjectFileCopy().Should().Be(copy);
     }
 
+    // #8920, as for a form: a project its writer can't write any more has changed since it was opened.
+    [AvaloniaFact]
+    public async Task A_project_file_whose_writer_throws_counts_as_changed_while_its_add_in_is_there()
+    {
+        var type = Contribute();
+        var project = await Opened();
+        _service.HasUnsavedChanges(project).Should().BeFalse();
+
+        _writer.Throws = new IOException("gone quiet");
+        _service.HasUnsavedChanges(project).Should().BeTrue();
+
+        type.Dispose();
+        Dispatcher.UIThread.RunJobs();
+        _service.HasUnsavedChanges(project).Should().BeFalse("nothing writes it now");
+        await ToldOf("has gone, and these weren't saved");
+    }
+
     [AvaloniaFact]
     public async Task A_writer_that_fails_at_open_is_never_asked_to_write_that_session()
     {
         _writer.Throws = new IOException("not today");
         using var type = Contribute();
         var project = await Opened();
+        _service.HasUnsavedChanges(project).Should().BeFalse("nothing can write it, so it isn't asked about");
         _writer.Throws = null;
         var renders = _writer.Renders;
         await _service.AddNewModule(project, "Extra", ModuleKind.StandardModule);

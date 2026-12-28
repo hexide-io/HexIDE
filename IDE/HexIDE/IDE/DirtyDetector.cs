@@ -159,8 +159,9 @@ public sealed class DirtyDetector(IFileBaselineStore baselineStore, IProjectServ
     /// set, so only the list of controls can be ahead of it. With <see cref="IProjectService.HasUnsavedChanges(FormDefinition)"/>
     /// this is what the designer's own tab shows as modified.
     /// <para>
-    /// <b>For a form an add-in writes, being able to undo still counts,</b> so no edit is dropped without a question: its
-    /// writer can refuse to render it, and the project service then repeats the last answer it had.
+    /// <b>For a form an add-in writes, being able to undo still counts,</b> so no edit is dropped without a question. A writer that
+    /// refuses what it can't hold makes the form count as changed (#8920), but one that leaves it out without a word doesn't, and
+    /// nobody can tell the two apart.
     /// </para>
     /// </remarks>
     private static bool LayoutAheadOfModel(FormEditViewModel? designer) => designer is not null

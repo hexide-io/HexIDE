@@ -362,16 +362,15 @@ public class MDIFormRuntimeTests
 
     // #6632: docs/vb6-fidelity-oracle/which-of-a-forms-members-an-mdi-form-has.md records Print on both forms.
     [AvaloniaTheory]
-    [InlineData("Form1", "o.Print \"x\"")]
-    [InlineData("Form1", "o.Print \"A\"; \"B\"")]
-    [InlineData("MDIForm1", "o.Print \"x\"")]
-    [InlineData("MDIForm1", "o.Print \"A\"; \"B\"")]
-    public void Print_on_a_form_held_in_Object_reaches_the_forms_Print_refusal(string form, string statement)
+    [InlineData("o.Print \"x\"")]
+    [InlineData("o.Print \"A\"; \"B\"")]
+    [InlineData("MDIForm1.Print \"x\"")]
+    public void Print_on_an_MDI_form_is_refused_as_not_measured(string statement)
     {
-        var run = RunWithObject(form, statement);
+        var run = RunWithObject("MDIForm1", statement);
         run.Printed.Should().BeEmpty();
         run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Be($"The Print method is not implemented for {form}");
+            .Which.Message.Should().Be("The Print method is not implemented for MDIForm1");
     }
 
     [AvaloniaFact]
@@ -383,15 +382,14 @@ public class MDIFormRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Form1", "Set v = Form1: v.Print \"x\"")]
-    [InlineData("Form1", "Form1.Print \"x\"")]
-    [InlineData("MDIForm1", "MDIForm1.Print \"x\"")]
-    public void Print_on_a_named_form_or_a_form_held_in_Variant_keeps_its_refusal(string form, string statement)
+    [InlineData("Set v = Form1: v.Print \"x\"")]
+    [InlineData("Form1.Print \"x\"")]
+    [InlineData("o.Print \"x\"")]
+    public void A_plain_form_prints_by_its_name_and_through_a_variable(string statement)
     {
-        var run = RunWithObject(form, statement);
-        run.Printed.Should().BeEmpty();
-        run.Errors.Should().ContainSingle().Which.Should().BeAssignableTo<NotImplementedException>()
-            .Which.Message.Should().Be($"The Print method is not implemented for {form}");
+        var run = RunWithObject("Form1", statement, "Debug.Print Form1.CurrentY > 0");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0", "True");
     }
 
     [AvaloniaTheory]

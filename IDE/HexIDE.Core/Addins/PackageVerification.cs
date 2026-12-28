@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using HexIDE.IO;
+using HexIDE.PackageFormat;
 
 namespace HexIDE.Addins;
 
@@ -116,55 +117,13 @@ public static class PackageVerification
         if (!TryReadText(packageDirectory, "publisher.sig", out var pubSig))           return Untrusted("publisher.sig missing");
         if (!TryReadText(packageDirectory, "addin.sig", out var addinSig))             return Untrusted("addin.sig missing");
 
-        // 1. intermediate record signed by the root. When it isn't, the package may still be signed under a root this
-        // build doesn't carry: a newer HexIDE's, or a forger's own. Verification then goes on under the package's own root
-        // only to tell that apart from a broken chain, and the package is refused either way (#5316).
-        string? unrecognisedRoot = null;
-        try
-        {
-            using var root = PackageCrypto.ImportPublicKey(rootPublicKeyBase64);
-            if (!PackageCrypto.Verify(root, interBytes, interSig))
-            {
-                unrecognisedRoot = UnrecognisedRootFingerprint(packageDirectory, rootPublicKeyBase64, interBytes, interSig);
-                if (unrecognisedRoot is null) return Untrusted("intermediate signature invalid");
-            }
-        }
-        catch (Exception ex) { return Untrusted($"root key error: {ex.Message}"); }
-
-        IntermediateRecord? inter;
-        try { inter = JsonSerializer.Deserialize(interBytes, AddinJsonContext.Default.IntermediateRecord); }
-        catch (Exception ex) { return Untrusted($"intermediate.json unreadable: {ex.Message}"); }
-        if (inter is null || string.IsNullOrEmpty(inter.PublicKey)) return Untrusted("intermediate.json invalid");
-        // Revocation matches ids, so a signed record without a proper one could never be revoked by it (#315). The packer
-        // has never issued one.
-        if (!HexIDE.Addins.PublisherId.IsValid(inter.IntermediateId)) return Untrusted("intermediate.json has no valid intermediateId");
-
-        // 2. publisher record signed by the intermediate.
-        try
-        {
-            using var interKey = PackageCrypto.ImportPublicKey(inter.PublicKey);
-            if (!PackageCrypto.Verify(interKey, pubBytes, pubSig)) return Untrusted("publisher signature invalid");
-        }
-        catch (Exception ex) { return Untrusted($"intermediate key error: {ex.Message}"); }
-
-        PublisherRecord? pub;
-        try { pub = JsonSerializer.Deserialize(pubBytes, AddinJsonContext.Default.PublisherRecord); }
-        catch (Exception ex) { return Untrusted($"publisher.json unreadable: {ex.Message}"); }
-        if (pub is null || string.IsNullOrEmpty(pub.PublicKey)) return Untrusted("publisher.json invalid");
-        if (!HexIDE.Addins.PublisherId.IsValid(pub.PublisherId)) return Untrusted("publisher.json has no valid publisherId");
-
-        if (!string.Equals(pub.IntermediateId, inter.IntermediateId, StringComparison.Ordinal))
-            return Untrusted("publisher record does not reference this intermediate");
-        if (!string.Equals(manifest.PublisherId, pub.PublisherId, StringComparison.Ordinal))
-            return Untrusted("manifest publisherId does not match the publisher record");
-
-        // 3. manifest signed by the publisher.
-        try
-        {
-            using var pubKey = PackageCrypto.ImportPublicKey(pub.PublicKey);
-            if (!PackageCrypto.Verify(pubKey, manifestBytes, addinSig)) return Untrusted("addin signature invalid");
-        }
-        catch (Exception ex) { return Untrusted($"publisher key error: {ex.Message}"); }
+        // 1 to 3. The intermediate is signed by the root, the publisher by the intermediate, and the manifest by the publisher.
+        var (chainError, signed) = SigningChain.Check(
+            new SigningChain.Envelope(manifestBytes, addinSig, pubBytes, pubSig, interBytes, interSig),
+            "addin", manifest.PublisherId, rootPublicKeyBase64,
+            () => TryReadText(packageDirectory, PackageRootFile, out var claimed) ? claimed : null);
+        if (signed is null) return Untrusted(chainError!);
+        var (pub, inter, unrecognisedRoot) = signed;
 
         // 4. integrity: every listed file exists and matches its hash; the entry must be listed.
         var entryListed = false;
@@ -234,7 +193,7 @@ public static class PackageVerification
 
         // First-party is pinned to the publisher's KEY, not the publisherId string: only a package
         // signed by the first-party private key (which only HexIDE holds) matches.
-        var isFirstParty = IsSameKey(pub.PublicKey, firstPartyPublicKeyBase64);
+        var isFirstParty = SigningChain.IsSameKey(pub.PublicKey, firstPartyPublicKeyBase64);
 
         // Logo: honour the manifest's logoPath ONLY when it names a listed (hence hash-verified),
         // in-package, traversal-free file. A logoPath that is rooted, contains "..", or is not in the
@@ -251,15 +210,7 @@ public static class PackageVerification
 
         // The verified signing chain, for the trust-chain inspector. Built only here (a Verified result),
         // from records we just cryptographically checked: every value is an IDE-computed fact.
-        var chain = new TrustChain
-        {
-            BuildVersion = manifest.Version,
-            BuildHash = manifestHash,
-            IsFirstParty = isFirstParty,
-            Publisher = new TrustLink(pub.DisplayName, pub.PublisherId, PackageCrypto.KeyFingerprint(pub.PublicKey)),
-            Intermediate = new TrustLink(inter.DisplayName, inter.IntermediateId, PackageCrypto.KeyFingerprint(inter.PublicKey)),
-            Root = new TrustLink("HexIDE root", "", PackageCrypto.KeyFingerprint(rootPublicKeyBase64!)),
-        };
+        var chain = signed.Describe(manifest.Version, manifestHash, isFirstParty, rootPublicKeyBase64);
 
         return new(PackageVerdict.Verified, manifest, pub.DisplayName, pub.PublisherId, null)
         {
@@ -272,30 +223,6 @@ public static class PackageVerification
             // From the record whose signature was checked above, never from the manifest (#4258).
             PublisherNamespaces = HexIDE.Addins.PublisherNamespaces.From(pub.Namespaces),
         };
-    }
-
-    /// <summary>
-    /// The fingerprint of the package's own root key, when the intermediate's signature verifies under it; otherwise null.
-    /// A forger can copy a real root's public key into a package to borrow its fingerprint, but can't make the signature
-    /// verify under it, so a fingerprint shown here is one the chain really was signed under. The embedded root's own key
-    /// yields null: the signature has already failed under it.
-    /// </summary>
-    private static string? UnrecognisedRootFingerprint(string packageDirectory, string embeddedRoot, byte[] interBytes, string interSig)
-    {
-        if (!TryReadText(packageDirectory, PackageRootFile, out var packageRoot) || string.IsNullOrWhiteSpace(packageRoot))
-            return null;
-        packageRoot = packageRoot.Trim();
-        try
-        {
-            if (string.Equals(PackageCrypto.KeyFingerprint(packageRoot), PackageCrypto.KeyFingerprint(embeddedRoot), StringComparison.Ordinal))
-                return null;
-            using var key = PackageCrypto.ImportPublicKey(packageRoot);
-            return PackageCrypto.Verify(key, interBytes, interSig) ? PackageCrypto.KeyFingerprint(packageRoot) : null;
-        }
-        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
-        {
-            return null;
-        }
     }
 
     /// <summary>
@@ -340,21 +267,6 @@ public static class PackageVerification
     /// <c>:</c>, which names an alternate stream on Windows. Each file then has one spelling, so no two can fold together.</summary>
     private static bool IsNormalised(string rel) =>
         !rel.Contains('\\') && !rel.Contains(':') && rel.Split('/').All(part => part is not ("" or "." or ".."));
-
-    /// <summary>Whether both are the same key, however each was encoded. False when the pinned key is absent or unreadable.</summary>
-    private static bool IsSameKey(string key, string? pinned)
-    {
-        if (string.IsNullOrEmpty(pinned))
-            return false;
-        try
-        {
-            return string.Equals(PackageCrypto.KeyFingerprint(key), PackageCrypto.KeyFingerprint(pinned), StringComparison.Ordinal);
-        }
-        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
-        {
-            return false;
-        }
-    }
 
     private static bool TryReadBytes(string dir, string name, out byte[] bytes)
     {

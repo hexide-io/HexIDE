@@ -11,8 +11,10 @@ public static class Program
     {
         var mode = args[0];
         var startRunning = mode == "start-running";
-        // Says that the program has ended when it's asked to pause, so a test decides when (#8355).
-        var startEnded = mode == "start-ended";
+        // Says that the program has ended when it's asked to pause, so a test decides when. The others say so as soon as it starts, while
+        // HexIDE asks for its threads, and the last also goes, without waiting to be told (#8355).
+        var endsAtOnce = mode is "start-ended-at-once" or "start-ended-gone";
+        var startEnded = mode == "start-ended" || endsAtOnce;
         // Asked for its threads, each writes a lot of output, says the program has ended, and then refuses the request or closes
         // without answering it. The last refuses it while the program runs (#7683).
         var endAtThreads = mode is "start-end-refuse-threads" or "start-end-close" ? mode : null;
@@ -104,6 +106,16 @@ public static class Program
                     : new { };
                 await Send(new { seq = 2, type = "response", request_seq = sequence, command, success = true, body = reply });
                 if (command == "initialize") await Send(new { seq = 3, type = "event", @event = "initialized" });
+                continue;
+            }
+            if (mode == "entry")
+            {
+                await StopAtEntry(request.RootElement);
+                continue;
+            }
+            if (mode.StartsWith("error-", StringComparison.Ordinal))
+            {
+                await StopOnError(mode, request.RootElement);
                 continue;
             }
             if (mode is "exception" or "exception-no-terminate" or "disconnect-late-event" or "disconnect-channel-event" or "disconnect-quiet")
@@ -348,8 +360,11 @@ public static class Program
                         for (var i = 0; i < 20; i++)
                             await Send(new { seq = 45, type = "event", @event = "output", body = new { output = $"chatter {i}\n" } });
                 }
-                if (command == "pause" && startEnded)
+                if (startEnded && command == (endsAtOnce ? "configurationDone" : "pause"))
+                {
                     await Send(new { seq = 4, type = "event", @event = "terminated" });
+                    if (mode == "start-ended-gone") return 0;
+                }
                 if (command == "configurationDone" && !startRunning && !startEnded || command == "next" || mode.StartsWith("run-control", StringComparison.Ordinal) && command is "stepIn" or "stepOut" or "pause" || mode == "run-control" && command == "continue")
                     await Send(new { seq = 4, type = "event", @event = "stopped", body = new { threadId = 1, reason = "breakpoint" } });
                 if (command == "next" && mode.StartsWith("breakpoints", StringComparison.Ordinal))
@@ -410,6 +425,100 @@ public static class Program
             return new { id = line + 100, line = line == 10 ? 11 : line, verified = line != 20, message = line == 20 ? "no executable statement" : "" };
         }).ToArray() }
     });
+
+    private static bool stopsOnEntry;
+
+    /// <summary>
+    /// Prints its launch arguments, then stops at the first line if they say <c>stopOnEntry</c>, as many adapters do, and runs to its
+    /// end if they don't (#8927).
+    /// </summary>
+    private static async Task StopAtEntry(JsonElement request)
+    {
+        var command = request.GetProperty("command").GetString();
+        if (command == "launch")
+        {
+            var arguments = request.GetProperty("arguments");
+            stopsOnEntry = arguments.TryGetProperty("stopOnEntry", out var stop) && stop.ValueKind == JsonValueKind.True;
+            await Send(new { seq = 70, type = "event", @event = "output", body = new { output = $"launch: {arguments.GetRawText()}\n" } });
+        }
+        object reply = command switch
+        {
+            "initialize" => new { supportsConfigurationDoneRequest = true },
+            "threads" => new { threads = new[] { new { id = 1, name = "Main" } } },
+            "stackTrace" => new { stackFrames = new[] { new { id = 7, name = "Main", line = 3, column = 1,
+                source = new { path = Path.GetFullPath("Callee.bas") } } } },
+            "scopes" => new { scopes = Array.Empty<object>() },
+            _ => new { },
+        };
+        await Send(new { seq = 71, type = "response", request_seq = request.GetProperty("seq").GetInt32(), command, success = true, body = reply });
+        if (command == "initialize") await Send(new { seq = 72, type = "event", @event = "initialized" });
+        if (command == "configurationDone" && stopsOnEntry)
+            await Send(new { seq = 73, type = "event", @event = "stopped", body = new { threadId = 1, reason = "entry" } });
+        else if (command is "configurationDone" or "continue")
+            await Send(new { seq = 74, type = "event", @event = "terminated" });
+    }
+
+    private static bool errorStarted;
+    private static bool invalidatedOnce;
+
+    /// <summary>
+    /// A program that stops on an error, and again on the same one at each continue, while a step gets past it (#8922). What the adapter
+    /// says of the error is debugpy's for "error-stop", and for "error-stop-words" only in the stop itself. "error-stop-held" never
+    /// answers exceptionInfo, "error-stop-refused" refuses it, "error-stop-silent" says nothing, and "error-stop-flood" says too much.
+    /// "error-stop-passed" stops elsewhere right behind the error, and "error-stop-invalidated" throws its first answer away.
+    /// "error-filters" offers exception filters, prints the ones it's given, and stays running after a continue (#8925);
+    /// "error-filters-refused" refuses them once the program has started.
+    /// </summary>
+    private static async Task StopOnError(string mode, JsonElement request)
+    {
+        var command = request.GetProperty("command").GetString();
+        var sequence = request.GetProperty("seq").GetInt32();
+        if (command == "exceptionInfo" && mode == "error-stop-held")
+        {
+            await Send(new { seq = 60, type = "event", @event = "output", body = new { output = "info-pending\n" } });
+            return;
+        }
+        if (command == "exceptionInfo" && mode == "error-stop-invalidated" && !invalidatedOnce)
+        {
+            invalidatedOnce = true;
+            await Send(new { seq = 66, type = "event", @event = "invalidated", body = new { areas = new[] { "all" } } });
+        }
+        var silent = mode == "error-stop-silent";
+        var filters = mode.StartsWith("error-filters", StringComparison.Ordinal);
+        if (command == "setExceptionBreakpoints")
+            await Send(new { seq = 65, type = "event", @event = "output", body = new { output =
+                "filters: " + string.Join(",", request.GetProperty("arguments").GetProperty("filters").EnumerateArray()) + "\n" } });
+        errorStarted |= command == "configurationDone";
+        object reply = command switch
+        {
+            "initialize" when filters => new { supportsConfigurationDoneRequest = true, exceptionBreakpointFilters = new object[]
+                { new { filter = "raised", label = "Raised" }, new { filter = "uncaught", label = "Uncaught", @default = true } } },
+            "initialize" => new { supportsConfigurationDoneRequest = true, supportsExceptionInfoRequest = mode != "error-stop-words" && !silent },
+            "threads" => new { threads = new[] { new { id = 1, name = "Main" } } },
+            "stackTrace" => new { stackFrames = new[] { new { id = 7, name = "Main", line = 6, column = 1,
+                source = new { path = Path.GetFullPath("Callee.bas") } } } },
+            "scopes" => new { scopes = Array.Empty<object>() },
+            "exceptionInfo" when mode == "error-stop-flood" => new { exceptionId = "Long\u202e", breakMode = "always",
+                description = "first\r\n\r\nsecond\u0007 " + new string('x', 100_000) },
+            "exceptionInfo" => new { exceptionId = "ZeroDivisionError", breakMode = "always", description = "a longer sentence",
+                details = new { message = "division by zero" } },
+            _ => new { },
+        };
+        await Send(new { seq = 61, type = "response", request_seq = sequence, command,
+            success = !(command == "exceptionInfo" && mode == "error-stop-refused" ||
+                command == "setExceptionBreakpoints" && mode == "error-filters-refused" && errorStarted), message = "fixture refusal", body = reply });
+        if (command == "initialize") await Send(new { seq = 62, type = "event", @event = "initialized" });
+        if (command == "configurationDone" || command == "continue" && !filters)
+        {
+            if (mode == "error-stop-passed")
+                await Send(new { seq = 67, type = "event", @event = "output", body = new { output = "two stops\n" } });
+            await Send(new { seq = 63, type = "event", @event = "stopped", body = silent || mode == "error-stop-invalidated"
+                ? (object)new { threadId = 1, reason = "exception" }
+                : new { threadId = 1, reason = "exception", text = "ZeroDivisionError", description = "division by zero" } });
+        }
+        if (command == "next" || command == "configurationDone" && mode == "error-stop-passed")
+            await Send(new { seq = 64, type = "event", @event = "stopped", body = new { threadId = 1, reason = "step" } });
+    }
 
     private static async Task Send(object value, object? next = null)
     {

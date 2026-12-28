@@ -242,8 +242,8 @@
                 </textEditing:TextEditor.ContextFlyout>
             </textEditing:TextEditor>
             <Canvas x:Name="CodeLensLayer" ClipToBounds="True" />
-            <!-- The place the list of quick fixes opens at: put at the caret first. -->
             <Canvas x:Name="QuickFixLayer" ClipToBounds="True">
+                <!-- Where the list of quick fixes opens: put at the caret first. -->
                 <Border x:Name="QuickFixAnchor" Width="1" IsHitTestVisible="False" />
             </Canvas>
             <StackPanel x:Name="StickyHeaders" VerticalAlignment="Top" ClipToBounds="True" />

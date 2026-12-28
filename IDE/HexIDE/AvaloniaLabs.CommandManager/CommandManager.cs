@@ -231,6 +231,8 @@ public sealed class CommandManager : AvaloniaObject
                             {
                                 // TODO: wpf doesn't set DataContext here as it seems, should we?
                                 parameter = (inputEventArgs.Source as InputElement)?.DataContext;
+                                if (routedCommand.RouteGestureFromSource)
+                                    target = inputEventArgs.Source as IInputElement;
                                 return routedCommand;
                             }
                         }

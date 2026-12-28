@@ -41,7 +41,7 @@
   Font assignments (including unchanged values and shared Font mutations) raise "Font", in file order, during
   Form_Load too, without Paint. PictureBox- and Frame-hosted UserControls read the form's ambients and are notified with the rest (both measured)
   ([#4448 measured table](https://github.com/hexide-io/HexIDE/issues/4448), oracle PR #4630).
-  The remaining UserControl surface and designer/file editing are later work. Part C supplies Container assignment and Count, bottom Align, transparent BackStyle, and measured focus/lifecycle ordering. Align assignments other than 2, BackStyle reads (whose return subtype is unmeasured here), ContainedControls operations other than Count, and UserControl property saving are still refused. Unmeasured conversions of
+  A UserControl's own members, bare and behind `UserControl.`, are measured ([members page](vb6-fidelity-oracle/a-usercontrols-own-members.md)); the rest of VB6's list is refused by name. Part C supplies Container assignment and Count, bottom Align, transparent BackStyle, and measured focus/lifecycle ordering. Align assignments other than 2, ContainedControls operations other than Count, and UserControl property saving are still refused. Unmeasured conversions of
   AccessKeys are explicitly refused, rather than assigned invented VB6 semantics. [#7123](https://github.com/hexide-io/HexIDE/issues/7123)
   tracks the runtime refusals for UserControl members and the unsupported Container and Align assignments.
   [#4337](https://github.com/hexide-io/HexIDE/issues/4337) attaches runtime-loaded array elements, defers
@@ -77,7 +77,7 @@
   A Line directly on a UserControl's own designer keeps its existing units, and VB6's behaviour there is unmeasured.
   [#7556 measurements](vb6-fidelity-oracle/the-line-control.md#a-line-saved-in-a-container-with-a-user-scale-2026-12-22-7556-make-native-and-p-code-sp6).
   Other unmeasured Line modes and positions in containers without a runtime scale mapping remain refused
-  ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)). Drawing on a UserControl is [#5515](https://github.com/hexide-io/HexIDE/issues/5515).
+  ([#7556](https://github.com/hexide-io/HexIDE/issues/7556)).
 
 - **Clipboard text is partial (#1156):** Clear, SetText, GetText and GetFormat(vbCFText) use the host clipboard.
   RTF text, the measured `vbCFLink` results and queries over the formats supplied by text and RTF are implemented
@@ -505,7 +505,7 @@ Now **Deferred**, with the real work named. None needs a bound AST; each is unim
   and member assignment through `Me!Text1`.
   [#6965](https://github.com/hexide-io/HexIDE/issues/6965) indexes a named control array in `p!Text1(0)` or
   `!Text1(0)` inside `With p`. Members and default assignment reach the selected element.
-  A newly parsed index on other bang results stops as not implemented. The existing Collection chains still run.
+  [#8735](https://github.com/hexide-io/HexIDE/issues/8735) and [#8821](https://github.com/hexide-io/HexIDE/issues/8821) let a dot, another bang or an index follow one wherever an expression may stand.
 - **Object-model class features** — `Friend` and same-project qualified `New` are runtime lookups, not
   analysis. **`With New` is done ([#4599](https://github.com/hexide-io/HexIDE/issues/4599)):** creation shares the `New` expression path; the statement frame releases the target at `End With` unless retained elsewhere ([measured lifetime](vb6-fidelity-oracle/class_terminate-lifecycle.md)). **`As New` is done (#435):** the object is made where the variable is first read, through the same request
   and retry that make a form's default instance (#822), including each element of an array `As New` ([#4150](https://github.com/hexide-io/HexIDE/issues/4150), [measured core rules](vb6-fidelity-oracle/as-new.md)). For Each does not make untouched elements; Set to Nothing and Erase release made ones. A Type's field makes its object on first use too (#1488);

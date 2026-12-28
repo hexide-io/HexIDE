@@ -74,6 +74,11 @@ public static class DocumentContent
     /// </remarks>
     public static ContentReplacement Write(DocumentIdentity document, CodeEditorViewModel? editor, string incoming)
     {
+        // A header nobody has seen can't be told from the code in what comes in (#8929).
+        if ((document.Form ?? document.Module?.FormPart) is { DesignerText: null } designed && designed.Owner.FormFormat is not null)
+            return new ContentReplacement(null, "HexIDE can't tell yet where this file's design ends and its code begins, because its add-in gave the "
+                + "code otherwise than the file has it. Change it in the designer or save it, then read it again.", HeaderKept: false);
+
         if (editor is not null)
             return editor.ReplaceContent(incoming);
 

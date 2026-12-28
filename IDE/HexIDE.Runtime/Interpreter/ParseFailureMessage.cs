@@ -48,7 +48,7 @@ internal static class ParseFailureMessage
             }
             // #5884: an unparsable directive survives preprocessing as an ordinary line.
             if (preprocessed && first.Line <= line && (first.Type is VB6Lexer.MACRO_IF or VB6Lexer.MACRO_ELSEIF
-                || first.Text.Equals("#Const", StringComparison.OrdinalIgnoreCase)))
+                || first.Type == VB6Lexer.HASH && types.Length > 1 && types[1] == VB6Lexer.CONST))
                 return (procedure is null ? "Expected: expression" : "Syntax error", first.Line);
             if (procedure is null)
                 continue;

@@ -12,6 +12,13 @@ public sealed record DapStop(Guid SessionId, long Generation, int? ThreadId, str
 {
     // A refused resume expires inspection handles without becoming a new source-reveal location.
     public long NavigationGeneration { get; init; } = Generation;
+    /// <summary>
+    /// What the adapter says of the stop, for a person to read; null when it says nothing. At an error, adapters differ in which
+    /// of the two has its name and which its message (#8922).
+    /// </summary>
+    public string? Text { get; init; }
+    /// <inheritdoc cref="Text"/>
+    public string? Description { get; init; }
 }
 /// <summary>ResumePending invalidates requests while consumers retain the last displayed inspection.</summary>
 public sealed record DapSessionSnapshot(DapSessionState State, DapStop? Stop, Exception? Failure, bool ResumePending = false);
@@ -95,7 +102,8 @@ public sealed class DapSession : IAsyncDisposable
 
     /// <summary>One-based lines and columns, native source paths. Launch arguments are adapter-specific.</summary>
     public async Task<IReadOnlyList<DapResponse>> LaunchAsync(string adapterId, JsonElement arguments,
-        IReadOnlyList<DapSourceBreakpoints> breakpoints, CancellationToken cancellationToken = default)
+        IReadOnlyList<DapSourceBreakpoints> breakpoints, CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? exceptionFilters = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(adapterId);
         if (arguments.ValueKind != JsonValueKind.Object) throw new ArgumentException("Launch arguments must be an object.", nameof(arguments));
@@ -122,6 +130,7 @@ public sealed class DapSession : IAsyncDisposable
         deadline.CancelAfter(_startupTimeout);
         var token = deadline.Token;
         Task<DapResponse>? launch = null;
+        var replies = new List<DapResponse>();
         try
         {
             var initialize = await Request("initialize", new { clientID = "hexide", adapterID = adapterId,
@@ -154,14 +163,10 @@ public sealed class DapSession : IAsyncDisposable
             }
 
             // mock-debug reads the legacy lines field when setting breakpoints (#6219).
-            var replies = new List<DapResponse>();
             foreach (var source in sources)
                 replies.Add(await Configure("setBreakpoints", new { source = new { path = source.Path }, lines = source.Lines,
                     breakpoints = BreakpointArguments(source.Lines, source.Conditions, source.HitConditions, source.LogMessages, source.Condition, source.HitCondition, source.LogMessage) }).ConfigureAwait(false));
-            var filters = Capabilities.TryGetProperty("exceptionBreakpointFilters", out var advertised)
-                ? advertised.EnumerateArray().Where(filter => filter.TryGetProperty("default", out var enabled) && enabled.ValueKind == JsonValueKind.True)
-                    .Select(filter => filter.GetProperty("filter").GetString()).ToArray() : [];
-            if (Capabilities.TryGetProperty("exceptionBreakpointFilters", out _))
+            if (DapExceptionFilters.Choose(Capabilities, exceptionFilters).Send is { } filters)
                 await Configure("setExceptionBreakpoints", new { filters }).ConfigureAwait(false);
             lock (_sync)
                 if (_snapshot.State == DapSessionState.Starting) Change(DapSessionState.Running);
@@ -175,7 +180,11 @@ public sealed class DapSession : IAsyncDisposable
         catch (Exception exception)
         {
             var failure = await RefusalBehindAsync(exception, launch).ConfigureAwait(false);
-            Fail(failure);
+            // An adapter that says the program has ended, and goes, before its last request reached it didn't fail (#8355). Whoever sees
+            // the end may cancel this start before the request has failed, and that is no failure either.
+            var ended = failure is IOException or OperationCanceledException && await HasEndedAsync(failure, token).ConfigureAwait(false);
+            if (ended && failure is IOException) return replies;
+            if (!ended) Fail(failure);
             await DisposeAsync().ConfigureAwait(false);
             if (launch is not null) { try { await launch.ConfigureAwait(false); } catch { /* original failure wins */ } }
             if (!ReferenceEquals(failure, exception)) ExceptionDispatchInfo.Throw(failure);
@@ -191,11 +200,26 @@ public sealed class DapSession : IAsyncDisposable
     private static async Task<Exception> RefusalBehindAsync(Exception exception, Task<DapResponse>? launch)
     {
         // What cancels the start, or closes the connection, finishes the launch as well, so this wait ends.
-        if (launch is null || exception is not OperationCanceledException) return exception;
+        if (launch is null || exception is not (OperationCanceledException or IOException)) return exception;
         try { await launch.ConfigureAwait(false); }
         catch (DapRequestException refusal) { return refusal; }
         catch { /* It has no reason of its own. */ }
         return exception;
+    }
+
+    /// <summary>
+    /// Whether the adapter has said that the program ended, asked where a request came to nothing. After a write that failed the connection
+    /// is closed or closing, so all the adapter said is read first. Nothing is waited for after a cancel: seeing the program end can be
+    /// what cancelled it.
+    /// </summary>
+    private async Task<bool> HasEndedAsync(Exception request, CancellationToken token)
+    {
+        if (request is IOException)
+        {
+            try { await _events.WaitAsync(token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+        }
+        lock (_sync) return _terminated && _snapshot.State == DapSessionState.Ended;
     }
 
     /// <summary>Waits for the update consumer to deliver all events read before this call.</summary>
@@ -264,6 +288,15 @@ public sealed class DapSession : IAsyncDisposable
                 if (value is not null && Supports(capability)) fields[field] = value;
             }
         }).ToArray();
+
+    /// <summary>Replaces the exception filters while the program runs or is stopped, with ones the adapter offers (#8925).</summary>
+    public Task<DapResponse> SetExceptionFiltersAsync(IReadOnlyList<string> filters, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(filters);
+        if (Snapshot.State is not (DapSessionState.Running or DapSessionState.Stopped))
+            throw new InvalidOperationException("The debug session is not active.");
+        return Request("setExceptionBreakpoints", new { filters }, token);
+    }
 
     /// <summary>Execute adapter-specific Immediate syntax in a stopped frame. REPL evaluation may have side effects.</summary>
     public Task<DapResponse> EvaluateAsync(DapStop stop, int frameId, string expression, CancellationToken token = default)
@@ -366,6 +399,8 @@ public sealed class DapSession : IAsyncDisposable
             }
             catch (Exception exception)
             {
+                // The program ended as it was told to go on (#8355).
+                if (await HasEndedAsync(exception, token).ConfigureAwait(false)) return;
                 // Cancellation/timeout cannot establish whether the adapter executed the request.
                 Fail(exception);
                 await DisposeAsync().ConfigureAwait(false);
@@ -453,7 +488,10 @@ public sealed class DapSession : IAsyncDisposable
                                 var body = message.Body;
                                 int? thread = body is { } b && b.TryGetProperty("threadId", out var id) ? id.GetInt32() : null;
                                 var reason = body is { } r && r.TryGetProperty("reason", out var why) ? why.GetString() ?? "unknown" : "unknown";
-                                Change(DapSessionState.Stopped, new(Id, _generation + 1, thread, reason), message: message);
+                                string? Said(string name) => body is { } said && said.TryGetProperty(name, out var words)
+                                    && words.ValueKind == JsonValueKind.String ? words.GetString() : null;
+                                Change(DapSessionState.Stopped, new(Id, _generation + 1, thread, reason)
+                                    { Text = Said("text"), Description = Said("description") }, message: message);
                                 break;
                             case "invalidated" when _snapshot.Stop is { } stop:
                                 // Area/thread/frame hints may narrow a refresh; our single-stop view refreshes in full.
@@ -474,9 +512,10 @@ public sealed class DapSession : IAsyncDisposable
                     Change(DapSessionState.Faulted, failure: failure ?? new IOException("Debug adapter closed before termination."));
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
-        catch (EndOfStreamException) when (Snapshot.State == DapSessionState.Ended)
+        catch (IOException) when (Snapshot.State == DapSessionState.Ended)
         {
-            // The program has already terminated. Raw transport diagnostics remain on ProcessCompletion.
+            // The program has already terminated, so neither the end of the adapter's output nor a write it no longer reads is a
+            // failure (#8355). Raw transport diagnostics remain on ProcessCompletion.
         }
         catch (Exception exception) { Fail(exception); }
         finally

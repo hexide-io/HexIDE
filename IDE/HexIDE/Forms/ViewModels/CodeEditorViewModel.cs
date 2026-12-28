@@ -2180,27 +2180,35 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
 
     internal async Task<OfferedCodeAction[]> RequestCodeActionsAsync(int offset, CancellationToken ct = default)
     {
-        if (LiveDocumentUri is not { } uri || session is null) return [];
-        var location = Document.GetLocation(offset);
-        var position = new Position(location.Line - 1, location.Column - 1);
-        static int Compare(Position a, Position b) => a.Line != b.Line ? a.Line.CompareTo(b.Line) : a.Character.CompareTo(b.Character);
-        var diagnostics = session.Diagnostics.Where(d => Compare(d.Range.Start, position) <= 0
-            && (Compare(position, d.Range.End) < 0 || d.Range.Start == d.Range.End && position == d.Range.Start)).ToArray();
-        if (diagnostics.Length == 0) return [];
+        if (LiveDocumentUri is not { } uri || ProblemsToFix(offset, out var caret) is not { Length: > 0 } diagnostics) return [];
         await FlushDocumentAsync(ct);
-        return await lspClient.RequestCodeActionsAsync(uri, diagnostics[0].Range, diagnostics, ct);
+        return await lspClient.RequestCodeActionsAsync(uri, caret, diagnostics, ct);
     }
 
-    /// <summary>As the context menu's request, for the caret's whole line where no problem is under the caret itself (#8899).</summary>
-    internal async Task<OfferedCodeAction[]> RequestLineCodeActionsAsync(int offset, CancellationToken ct = default)
+    /// <summary>Whether a server has a quick fix for the line of <paramref name="offset"/>, asked for the bulb and for nobody else.</summary>
+    internal async Task<bool> HasQuickFixAsync(int offset, CancellationToken ct = default)
     {
-        if (LiveDocumentUri is not { } uri || session is null) return [];
-        var location = Document.GetLocation(offset);
-        var diagnostics = QuickFixProblems.At(session.Diagnostics, new Position(location.Line - 1, location.Column - 1));
-        if (diagnostics.Length == 0) return [];
+        if (!MayHaveQuickFix(offset) || LiveDocumentUri is not { } uri) return false;
+        var diagnostics = ProblemsToFix(offset, out var caret);
         await FlushDocumentAsync(ct);
-        return await lspClient.RequestCodeActionsAsync(uri, diagnostics[0].Range, diagnostics, ct);
+        return await lspClient.HasQuickFixAsync(uri, caret, diagnostics, ct);
     }
+
+    /// <summary>Whether there is anything to ask a server about for the line of <paramref name="offset"/>, which costs nothing to know.</summary>
+    /// <remarks>What is known of a text that has changed since is no longer its problems. They come with the next diagnostics.</remarks>
+    internal bool MayHaveQuickFix(int offset) => !IsReadOnly && LiveDocumentUri is { } uri && !AwaitingDiagnostics
+        && lspClient.SupportsCapability(uri, "codeActionProvider") && ProblemsToFix(offset, out _).Length > 0;
+
+    private Diagnostic[] ProblemsToFix(int offset, out HexIDE.Lsp.Messages.Range caret)
+    {
+        var location = Document.GetLocation(offset);
+        var at = new Position(location.Line - 1, location.Column - 1);
+        caret = new(at, at);
+        return QuickFixProblems.OnLineOf(at, session?.Diagnostics ?? []);
+    }
+
+    /// <summary>The name of the list of quick fixes, without its access key.</summary>
+    internal string QuickFixesCaption => HexIDE.Automation.MenuPath.StripAccessKey(localization.GetString("Str.CodeEditor.QuickFix.Title"));
 
     internal string NoCodeActionsMenuLabel => localization.GetString("Str.CodeEditor.NoCodeActions");
 

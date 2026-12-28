@@ -11,4 +11,5 @@ public sealed record OfferedCodeAction(string Server, string Title, string? Disa
     string? ServerDisplayName = null,
     string? Kind = null,
     bool IsQuickFix = false,
-    Func<Command, bool>? IsClaimed = null);
+    Func<Command, bool>? IsClaimed = null,
+    bool IsPreferred = false);

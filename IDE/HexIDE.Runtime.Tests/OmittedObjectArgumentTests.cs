@@ -46,6 +46,8 @@ public class OmittedObjectArgumentTests : BaseVBTestFixture
     [InlineData("Optional ByVal p As VB.Control")]
     [InlineData("Optional p As VBA.Collection")]
     [InlineData("Optional ByVal p As VBA.Collection")]
+    [InlineData("Optional p As TextBox")]            // a library's, measured 2026-12-24
+    [InlineData("Optional p As StdFont")]
     public async Task However_the_type_is_written(string parameter)
     {
         await Omitting(parameter, "Set q = p: r = q Is Nothing");

@@ -1409,10 +1409,10 @@ public class FormInstanceTests
     }
 
     [AvaloniaTheory]
-    [InlineData("    Debug.Print TextWidth(\"abc\")", "TextWidth method")]
+    [InlineData("    WhatsThisMode", "WhatsThisMode")]
     public void A_member_VB6s_Form_has_and_HexIDE_lacks_is_refused_as_not_implemented(string statement, string named)
     {
-        // Controls runs since #1060, and CurrentX/Cls since #988. Text output remains #989.
+        // Controls runs since #1060, CurrentX/Cls since #988, and text output since #989.
         var run = RunFormLoad(statement + "\n    Debug.Print \"ran\"");
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
@@ -1420,9 +1420,9 @@ public class FormInstanceTests
         run.Printed.Should().BeEmpty();
     }
 
-    // VB6 parses both spellings (#6921, https://github.com/hexide-io/HexIDE/pull/7035). Text output is #989.
+    // VB6 parses both spellings (#6921, https://github.com/hexide-io/HexIDE/pull/7035).
     [AvaloniaFact]
-    public void Form_Print_without_a_space_reaches_the_same_refusal_as_with_a_space()
+    public void Form_Print_without_a_space_prints_the_same_as_with_a_space()
     {
         static Run Print(string gap) => RunFormLoad($"""
             Dim p As Pt
@@ -1430,6 +1430,7 @@ public class FormInstanceTests
             With p
                 Me.Print{gap}.In1.X;
             End With
+            Debug.Print CurrentX = TextWidth(" 7 ")
             """, ("Module1", ModuleKind.StandardModule, """
             Public Type Inner
                 X As Long
@@ -1439,14 +1440,11 @@ public class FormInstanceTests
             End Type
             """));
 
-        var spaced = Print(" ");
-        var refusal = spaced.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Subject;
-        refusal.Message.Should().Be("The Print method is not implemented for Form1");
-
-        var adjacent = Print("");
-        adjacent.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be(refusal.Message);
-        adjacent.Printed.Should().Equal(spaced.Printed);
+        foreach (var run in new[] { Print(" "), Print("") })
+        {
+            run.Errors.Should().BeEmpty();
+            run.Printed.Should().Equal("True");
+        }
     }
 
     [AvaloniaTheory]

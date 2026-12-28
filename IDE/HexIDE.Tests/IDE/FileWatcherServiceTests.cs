@@ -95,6 +95,25 @@ public class FileWatcherServiceTests : IDisposable
 
     public static bool NotOnWindows => !OperatingSystem.IsWindows();
 
+    // #8931: the watcher knew VB6's extensions only, so an add-in's form changed outside went unnoticed until the next save.
+    [Fact]
+    public void An_add_ins_form_and_the_companion_its_format_names_are_watched()
+    {
+        var (file, design, other) = (FileAt("sample", "Main.sform"), FileAt("sample", "Main.design"), FileAt("sample", "Notes.design"));
+        var format = Substitute.For<IFormFileFormat>();
+        format.CompanionPath(Arg.Any<string>()).Returns(call => Path.ChangeExtension(call.Arg<string>(), ".design"));
+        var project = new ProjectDefinition(VBProjectType.EXE, "P") { AbsolutePath = Path.Combine(root, "sample", "P.sampleproj"), FormFormat = format };
+        project.AddForm(new FormDefinition(project, StandInFormClass.Instance, "Main") { AbsolutePath = file });
+        manager.AddProject(project);
+
+        Change(file);
+        Change(design);
+        Change(other, expected: false);
+
+        manager.UnloadProject(project);
+        Change(file, expected: false);
+    }
+
     [Fact(Skip = "Unix special files", SkipUnless = nameof(NotOnWindows))]
     public async Task Irregular5974_Changed_fifo_is_skipped()
     {

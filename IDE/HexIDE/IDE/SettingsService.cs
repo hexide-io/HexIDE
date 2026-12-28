@@ -149,6 +149,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
     private bool _showInlayHints = SettingsDefaults.ShowInlayHints;
     private bool _showInlineValues = SettingsDefaults.ShowInlineValues;
     private bool _showCodeLenses = SettingsDefaults.ShowCodeLenses;
+    private bool _showQuickFixBulb = SettingsDefaults.ShowQuickFixBulb;
     private bool _showIndentGuides = SettingsDefaults.ShowIndentGuides;
     private bool _isMinimapVisible = SettingsDefaults.IsMinimapVisible;
     private bool _colorBracketsByDepth = SettingsDefaults.ColorBracketsByDepth;
@@ -389,6 +390,12 @@ public partial class SettingsService : ObservableObject, ISettingsService
         set { if (SetProperty(ref _showCodeLenses, value)) Save(); }
     }
 
+    public bool ShowQuickFixBulb
+    {
+        get => _showQuickFixBulb;
+        set { if (SetProperty(ref _showQuickFixBulb, value)) Save(); }
+    }
+
     public bool RDCoreWin64OnlySetOnWindows
     {
         get => _rdcoreWin64OnlySetOnWindows;
@@ -544,6 +551,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
                 ShowInlayHints = _showInlayHints,
                 ShowInlineValues = _showInlineValues,
                 ShowCodeLenses = _showCodeLenses,
+                ShowQuickFixBulb = _showQuickFixBulb,
                 ColorBracketsByDepth = _colorBracketsByDepth,
                 IsStickyScrollEnabled = _isStickyScrollEnabled,
                 StickyScrollDepth = _stickyScrollDepth,
@@ -681,6 +689,7 @@ public partial class SettingsService : ObservableObject, ISettingsService
             _showInlayHints = data.ShowInlayHints;
             _showInlineValues = data.ShowInlineValues;
             _showCodeLenses = data.ShowCodeLenses;
+            _showQuickFixBulb = data.ShowQuickFixBulb;
             _colorBracketsByDepth = data.ColorBracketsByDepth;
             IsStickyScrollEnabled = data.IsStickyScrollEnabled;
             StickyScrollDepth = data.StickyScrollDepth;
@@ -802,6 +811,9 @@ public partial class SettingsService : ObservableObject, ISettingsService
 
         [JsonPropertyName("showCodeLenses")]
         public bool ShowCodeLenses { get; set; } = SettingsDefaults.ShowCodeLenses;
+
+        [JsonPropertyName("showQuickFixBulb")]
+        public bool ShowQuickFixBulb { get; set; } = SettingsDefaults.ShowQuickFixBulb;
 
         [JsonPropertyName("rdcoreWin64OnlySetOnWindows")]
         public bool RDCoreWin64OnlySetOnWindows { get; set; } = SettingsDefaults.RDCoreWin64OnlySetOnWindows;

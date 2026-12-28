@@ -33,5 +33,9 @@ public interface IFormFileReader
         bool byteForByte, IDeserializeErrorSink problems) => ReadDesignerPart(module, text, companion, problems);
 
     /// <summary>The companion file that goes with this form's file, or null when a form of this kind has none.</summary>
+    /// <remarks>
+    /// Beside the form's file, and its alone: one that's a file of the project's, or the companion of another form in it, is neither read
+    /// nor written.
+    /// </remarks>
     string? CompanionPath(string path);
 }

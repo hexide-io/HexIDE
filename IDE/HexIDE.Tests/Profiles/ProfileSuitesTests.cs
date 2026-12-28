@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using HexIDE.IDE.PackageFormat;
+using HexIDE.PackageFormat;
 using HexIDE.IDE.Profiles;
 using HexIDE.Tests.Infrastructure;
 
@@ -91,11 +91,11 @@ public class ProfileSuitesTests
     [Fact]
     public void A_version_over_64_characters_is_refused()
     {
-        var version = "1.0.0-" + new string('a', PackageNames.MaximumVersionLength - 5);
+        var version = "1.0.0-" + new string('a', PackageVersion.MaximumLength - 5);
         Refused($$"""
             "suites":[{"package":"rdcore.addin","version":"{{version}}","manifest":"s"}]
             """, "suites[0].version", "InvalidVersion");
-        PackageNames.IsExactVersion(version[..PackageNames.MaximumVersionLength]).Should().BeTrue();
+        PackageVersion.IsExact(version[..PackageVersion.MaximumLength]).Should().BeTrue();
     }
 
     [Fact]

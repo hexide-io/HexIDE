@@ -17,7 +17,7 @@ internal sealed class DrawingState
     internal int DrawMode { get; private set; }
     internal int FillStyle { get; private set; }
     internal VBColor FillColor { get; private set; }
-    internal bool FontTransparent { get; }
+    internal bool FontTransparent { get; private set; }
 
     internal DrawingState(object owner, int drawWidth, int drawStyle, int drawMode, int fillStyle, VBColor fillColor,
         bool fontTransparent)
@@ -78,7 +78,9 @@ internal sealed class DrawingState
             case "CURRENTX": CurrentX = Twips(value, false); return true;
             case "CURRENTY": CurrentY = Twips(value, true); return true;
             case "FILLCOLOR": FillColor = VBColor.FromOle(AvaloniaInteroperability.OleColor(value)); return true;
-            case "FONTTRANSPARENT": throw RuntimeDrawing.Refused("Setting FontTransparent");
+            case "FONTTRANSPARENT":
+                FontTransparent = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
+                return true;
             case "DRAWWIDTH": case "DRAWSTYLE": case "DRAWMODE": case "FILLSTYLE":
                 var number = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value);
                 var valid = member switch

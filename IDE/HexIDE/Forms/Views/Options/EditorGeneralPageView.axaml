@@ -34,6 +34,7 @@
                 <CheckBox IsChecked="{CompiledBinding ShowInlayHints}" Content="{DynamicResource Str.Options.EditorGeneral.Display.ShowInlayHints}" />
                 <CheckBox IsChecked="{CompiledBinding ShowInlineValues}" Content="{DynamicResource Str.Options.EditorGeneral.Display.ShowInlineValues}" />
                 <CheckBox IsChecked="{CompiledBinding ShowCodeLenses}" Content="{DynamicResource Str.Options.EditorGeneral.Display.ShowCodeLenses}" />
+                <CheckBox IsChecked="{CompiledBinding ShowQuickFixBulb}" Content="{DynamicResource Str.Options.EditorGeneral.Display.ShowQuickFixBulb}" />
                 <CheckBox IsChecked="{CompiledBinding ShowIndentGuides}" Content="{DynamicResource Str.Options.EditorGeneral.Display.ShowIndentGuides}" />
                 <CheckBox IsChecked="{CompiledBinding IsStickyScrollEnabled}" Content="{DynamicResource Str.Options.EditorGeneral.Display.StickyScroll}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">

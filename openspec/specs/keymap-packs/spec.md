@@ -27,6 +27,21 @@ tree and Object Browser its search input (#3393).
 - **THEN** the requested window is shown and its input control receives keyboard focus
 - **AND** invoking the command again after returning to the designer transfers focus again
 
+### Requirement: View Code follows the focused Project Explorer
+When the Project Explorer has keyboard focus, View > Code and its shortcut SHALL use the Explorer's View Code
+command for availability and execution, including during an in-box run. From another tool window, they SHALL
+open the active document's code when it has a code window, return to an open archive source or project file, or use
+the Explorer's View Code command otherwise.
+
+#### Scenario: The Explorer has keyboard focus
+- **WHEN** the developer invokes View Code with a form or module selected in the Explorer
+- **THEN** the selected member's code window opens and its text area receives keyboard focus
+
+#### Scenario: An Explorer selection has no View Code action
+- **GIVEN** the Explorer has keyboard focus
+- **WHEN** the Explorer's View Code button is disabled for the selected row
+- **THEN** View > Code and its shortcut are disabled
+
 ### Requirement: Menu shortcuts transfer keyboard focus
 The commands that open Make With and Start Once With SHALL be available only when the corresponding submenu
 entry is visible in its parent menu and holds at least one enabled choice; otherwise the key SHALL go on to the focused

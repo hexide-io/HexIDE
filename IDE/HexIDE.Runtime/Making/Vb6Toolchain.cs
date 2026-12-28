@@ -106,6 +106,12 @@ internal class Vb6Toolchain : IProjectToolchain
         return Vb6BuildSwitches.Unvouched(projectFile);
     }
 
+    /// <summary>
+    /// What VB6 opens for the project on another computer. It reads the project file itself, so it opens a member that HexIDE
+    /// refused when the project loaded, and lines HexIDE doesn't model (measured, #7806).
+    /// </summary>
+    public ToolchainReads ReadsElsewhere(string projectFile) => Vb6BuildReads.Elsewhere(projectFile);
+
     public Vb6Toolchain()
     {
         var envPath = Environment.GetEnvironmentVariable("VB6_EXE");
@@ -127,6 +133,11 @@ internal class Vb6Toolchain : IProjectToolchain
             throw new InvalidOperationException(
                 "the project file gives VB6 compiler or linker switches that weren't agreed to, or that changed since, so nothing was built.");
         Vb6ProjectLines.CheckProgram(projectFile, request.ProjectFile, request.Program);
+        // And the files it opens elsewhere: a folder on the way to one can have become a link since the question.
+        var reads = ReadsElsewhere(request.ProjectFile);
+        if (reads.Refused.Count > 0 || reads.ToAgree.Except(request.AgreedReads, HexIDE.IO.HostFilePath.Comparer).Any())
+            throw new InvalidOperationException(
+                "building the project would open files on another computer that weren't agreed to, so nothing was built.");
         if (await BuildAndPublishAsync(request.Project, request.ProjectFile, request.Program, request.KeepRecovery) is not { } run)
             return null;
         return run.ExitCode == 0

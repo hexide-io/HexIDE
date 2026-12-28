@@ -297,12 +297,11 @@ public sealed class NamedControlArgumentsTests
     [AvaloniaTheory]
     [InlineData("Me.TextWidth(Str:=F(\"a\"))", "a")]
     [InlineData("TextWidth(Str:=F(\"a\"))", "a")]
-    public void TextWidth_binds_Str_but_keeps_its_unimplemented_execution(string expression, string argument)
+    public void TextWidth_binds_Str(string expression, string argument)
     {
-        var run = RunLoad("Dim w\nw = " + expression);
-        run.Printed.Should().Equal(argument);
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Contain("TextWidth").And.NotContain("named argument");
+        var run = RunLoad("Dim w\nw = " + expression + "\nDebug.Print w = TextWidth(\"a\")");
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(argument, "True");
     }
 
     // #7584, SP6 native and p-code: docs/vb6-fidelity-oracle/named-arguments.md, "Named arguments to the other control and form methods".
@@ -449,13 +448,6 @@ public sealed class NamedControlArgumentsTests
     [InlineData("Picture1.ScaleY(1440, ToScale:=5)")]
     [InlineData("Picture1.ScaleY(1440, , 5)")]
     public void Scale_conversions_raise_448_for_optional_gaps(string expression) => CheckScaleGap(expression);
-
-    [AvaloniaTheory]
-    [InlineData("Form1", "TextHeight")]
-    [InlineData("Picture1", "TextHeight")]
-    [InlineData("Picture1", "TextWidth")]
-    public void Text_metrics_bind_Str_before_the_existing_execution_refusal(string target, string member) =>
-        CheckRefusal($"Dim v\nv = {target}.{member}(Str:=F(\"A\"))", $"Dim v\nv = {target}.{member}(\"A\")", ["A"]);
 
     [AvaloniaFact]
     public void Form_ZOrder_binds_Position_before_the_existing_execution_refusal() =>

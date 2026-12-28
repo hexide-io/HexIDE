@@ -107,7 +107,7 @@ or explicitly excluded with a reason next to the loader's allowlist.
 - `true` or `false` for `requireVariableDeclaration`, `autoListMembers`, `listMembersAsYouType`, `autoQuickInfo`, `autoIndent`,
   `formatOnSave`, `showGrid`, `alignToGrid`, `promptForProjectOnStartup`, `isStandardToolbarVisible`,
   `isEditToolbarVisible`, `isDebugToolbarVisible`, `isFormEditorToolbarVisible`, `isMinimapVisible`,
-  `showInlayHints`, `showCodeLenses`, `colorBracketsByDepth`, `showIndentGuides` and `isStickyScrollEnabled`;
+  `showInlayHints`, `showCodeLenses`, `showQuickFixBulb`, `colorBracketsByDepth`, `showIndentGuides` and `isStickyScrollEnabled`;
 - `languageServerSettings`, an object keyed by server id whose values are JSON objects.
 
 #### Scenario: Settings reserved for user choices or other payloads

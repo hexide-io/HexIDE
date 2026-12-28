@@ -226,6 +226,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         value.HeldAsVariant || string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Whether a call through <paramref name="receiver"/> finds the project's member as it runs: through a Variant, <c>As Object</c>,
+    /// or <c>As Form</c>, which knows only what every form has. VB6 then raises an error for the wrong arguments, where an
+    /// early-bound call doesn't compile (measured, #8230).
+    /// </summary>
+    internal static bool CallsLateBound(Vb6Value receiver) =>
+        IsLateBound(receiver) || string.Equals(receiver.DeclaredAs, "Form", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// What a member that a class or a form doesn't have raises. Late-bound, VB6 finds that out as the statement runs, and
     /// raises 438, which On Error traps (#7910). Early-bound it's VB6's compile error, which is <paramref name="earlyBound"/>.
     /// </summary>
@@ -1256,12 +1264,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var previous = terminatingInstance.Value;
             var scope = new TerminatingInstance(o, previous);
             terminatingInstance.Value = scope;
+            o.Terminating = true;
             try
             {
                 await RunProcedure(o.ClassDef, term, [], o.InstanceEnv, Vb6Value.NewObject(o));
             }
             finally
             {
+                o.Terminating = false;
                 scope.Active = false;
                 terminatingInstance.Value = previous;
             }
@@ -1999,6 +2009,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         finally
         {
+            topLevelExecutor?.LetGoOfWiths();
             topLevelExecutor = null;
             if (Forms is null)
                 await ReleasePredeclaredInstances();
@@ -2512,7 +2523,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             foreach (var (sink, handler) in listeners)
                 // One that has let go by its turn hears nothing, even if it has started listening again (measured).
-                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { Terminated: false } listener)
+                if (form.IsAttached(sink) && sink.Listener.Value is VbObject { CanHear: true } listener)
                     await RunProcedure(listener.ClassDef, handler, callArgs, listener.InstanceEnv, sink.Listener, isEntry: true);
         }
         finally
@@ -2707,8 +2718,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
         // Named arguments go to their parameters, and are evaluated in parameter order (#1465), before anything of the call is
         // set up, so one that raises leaves nothing to undo.
+        var lateBound = me is { } receiver && CallsLateBound(receiver);
         if (NamedArguments.Any(args))
-            args = await ArrangeProcedureArguments(proc, args);
+            args = await ArrangeProcedureArguments(proc, args, lateBound);
 
         var justFixed = false;
         if (proc.DeferredCompile is { } deferred)
@@ -2723,11 +2735,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
 
         // Surplus arguments are VB6's compile error, raised at execution here (#741). Optional slots count;
-        // ParamArray has no maximum. #1476 callers already index parameterless Variant/object results.
-        if (proc.Parameters.Count > 0 && args.Count > proc.Parameters.Count && !proc.Parameters.Any(p => p.ParamArray))
-            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
-        if (proc.Parameters.Count == 0 && args.Count > 0 && !proc.ReturnsVariant && !proc.ReturnsObject)
-            throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
+        // ParamArray has no maximum. #1476 callers already index parameterless Variant/object results. Late-bound it's 450.
+        if (proc.Parameters.Count > 0 && args.Count > proc.Parameters.Count && !proc.Parameters.Any(p => p.ParamArray)
+            || proc.Parameters.Count == 0 && args.Count > 0 && !proc.ReturnsVariant && !proc.ReturnsObject)
+            throw lateBound ? new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment)
+                : new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
 
         var callee = (baseEnv ?? owner.ModuleEnv).CreateProcedureScope();
         callee.AllocatedSlots = new List<int>();
@@ -2738,6 +2750,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         callee.OwnedSlots = ownedSlots;
         callee.ReturnName = proc.IsFunction ? proc.Name : null;
         callee.ReturnsVariant = proc.ReturnsVariant;
+        callee.Runs(this, proc, owner);
         bool countMe = me is not null && !IsLifecycleHook(proc.Name);
         var refSlots = new List<int>();
         var fixedStringCopies = new List<(int Slot, IByRefTarget Target)>();
@@ -2763,7 +2776,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     holdsMe = true;
                 }
             }
-            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry);
+            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry, lateBound,
+                throughObject: me is { } through && IsLateBound(through));
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
             var checkedArrayReturn = proc.CheckedArrayReturn;
@@ -2849,6 +2863,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // return N calls deep cost N (#3250).
                 finally
                 {
+                    executor.LetGoOfWiths();
                     var at = activationStack.LastIndexOf(executor);
                     if (at >= 0)
                         activationStack.RemoveAt(at);
@@ -2957,13 +2972,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return ret;
     }
 
-    private static Task<IReadOnlyList<CallArg>> ArrangeProcedureArguments(ProcedureInfo proc, IReadOnlyList<CallArg> args)
+    private static Task<IReadOnlyList<CallArg>> ArrangeProcedureArguments(ProcedureInfo proc, IReadOnlyList<CallArg> args, bool lateBound = false)
     {
         var names = new List<string>(proc.Parameters.Count);
         foreach (var parameter in proc.Parameters)
             names.Add(parameter.Name);
         return NamedArguments.Arrange(args, names, i => proc.Parameters[i] is { Optional: false, ParamArray: false },
-            i => proc.Parameters[i].ParamArray);
+            i => proc.Parameters[i].ParamArray, lateBound: lateBound);
     }
 
     /// <summary>The zero-value a Function's return slot starts at, honouring its declared return type. A
@@ -3301,7 +3316,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     };
 
     // The project's class or form that a type's name stands for, with or without the project's own before it.
-    private string? ProjectClass(string name)
+    internal string? ProjectClass(string name)
     {
         var dot = name.IndexOf('.');
         var projectType = dot >= 0 && name.AsSpan(0, dot).Equals(ProjectName, StringComparison.OrdinalIgnoreCase)
@@ -3320,8 +3335,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return GenericReceiverView(name) ?? (ControlObjectType.IsIntrinsic(intrinsicName) ? intrinsicName : ControlClassFor(name));
     }
 
+    // A Collection reads and stores by the same declaration as a Dim's (measured, #7955).
+    private string? ParameterView(ParamInfo p) =>
+        !p.IsArray && (p.DeclaredCollection || p.TypeName is { } name && ExpressionExecutor.IsCollectionType(name))
+            ? "Collection" : DeclaredReceiverView(p.TypeName);
+
     private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
-        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool isEntry)
+        List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool isEntry, bool lateBound,
+        bool throughObject)
     {
         // With the index left out, the sole argument is the assigned value (#6616).
         if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
@@ -3334,7 +3355,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // VB6 refuses a call with too few arguments before it runs, so this comes before any error from converting one (#8112).
         for (var left = args.Count; left < proc.Parameters.Count; left++)
             if (proc.Parameters[left] is { Optional: false, ParamArray: false } required)
-                throw ArgumentLeftOut(required, proc);
+                throw lateBound ? new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment)
+                    : ArgumentLeftOut(required, proc);
         for (int i = 0; i < proc.Parameters.Count; i++)
         {
             var p = proc.Parameters[i];
@@ -3379,7 +3401,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             var supplied = i < args.Count && !args[i].Omitted;
             if (supplied && args[i].Value.IsMissing)
             {
-                if (!isEntry && (p.DeclaredObject || NamesObjectType(p)))
+                if (!isEntry && ObjectTypeOf(p, owner) is not null)
                     throw new VBRunTimeException(VBStandardError.ObjectRequired);
                 // Event arguments and conversions outside the measured types keep their old binding (#8186).
                 supplied = !isEntry && !p.IsArray && (p.ReadsAsVariant
@@ -3391,6 +3413,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (supplied)
             {
                 var arg = args[i];
+                if (p.ByRef && arg.Shared?.Slot is { } sharedSlot)
+                    arg = arg with { Value = ExecutionContext.State[sharedSlot], Location = sharedSlot };
                 // An expression's String goes into a Byte array parameter as its bytes: `Checksum StrConv(s, vbFromUnicode)`. A variable's
                 // doesn't compile in VB6 (measured, #8828).
                 if (p.IsByteArray && arg is { Location: null, Ref: null } && (arg.Value.IsOddByteString || arg.Value.Type == Vb6Value.ValueType.String))
@@ -3447,6 +3471,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // `x() As Variant` and to `v As Variant`), raised here as the call runs. A ByVal parameter takes a copy.
                 if (p.ByRef && arg.Location is { } argSlot && ExecutionContext.State.IsParamArray(argSlot))
                     throw new VBCompileErrorException("Invalid ParamArray use");
+                CheckObjectArgument(p, arg.Value, owner, lateBound);
                 // A `v As Variant` shares its argument as an untyped `v` does, whatever the argument holds (measured:
                 // #970 for an array, which is what lets a Variant sort routine sort its caller's array and a ReDim reach
                 // the caller's; #1001 for a scalar, so `v = 5` reaches a caller's Variant, and a caller's `Integer`, which
@@ -3499,10 +3524,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // that will not convert raises in the caller (measured, #874: `B "abc"` with `ByVal x As Boolean` is
                     // 13 at the call, `S 5` with `ByVal x As String` is "5", `D "1/2/2000"` As Date is that date, and
                     // `NI "12"` As Integer is 12, which Narrow read as 0).
+                    // Through an object, COM converts it, which differs for Null and for a Date (#8211).
                     var stored = DeclaredSlotType(p) is { } dt
-                        ? VbNumeric.CoerceOnDeclaredStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext).CopyString()
+                        ? (throughObject ? VbNumeric.CoerceThroughObject(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext)
+                            : VbNumeric.CoerceOnDeclaredStore(passed, dt, proc.Body as Antlr4.Runtime.ParserRuleContext)).CopyString()
                         : CopyForStore(passed);
-                    var parameterView = p.TypeName is { } parameterClassName ? DeclaredReceiverView(parameterClassName) : null;
+                    var parameterView = ParameterView(p);
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
                         declaredClass: parameterView);
                     MarkParameterSlot(p, callee);
@@ -3516,7 +3543,15 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     // procedure sets the parameter to, wherever it can hold an object and whatever it held first (measured, #8106).
                     if (stored.Value is not (VBArray or VbUdt))
                         AddRef(stored);
-                    if (DeclaredSlotType(p) is null && callee.TryGetVariableLocation(p.Name, out var ploc))
+                    var owned = DeclaredSlotType(p) is null;
+                    callee.TryGetVariableLocation(p.Name, out var ploc);
+                    // An event's handlers share it, so it outlives this one (#8018).
+                    if (p.ByRef && arg.Shared is { Slot: null } forAll)
+                    {
+                        callee.AllocatedSlots?.Remove(ploc);
+                        (forAll.Slot, forAll.Owned) = (ploc, owned);
+                    }
+                    else if (owned)
                         ownedSlots.Add(ploc);
                 }
             }
@@ -3528,12 +3563,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md):
                 //   a default    → that value, and IsMissing is False
                 //   a non-Variant declared type → that type's zero, and IsMissing is False
-                //   As Object, or As a class → Nothing, and IsMissing is False (#8198)
+                //   As Object, or As any object type → Nothing, and IsMissing is False (#8198)
                 //   an untyped or As Variant parameter → Missing (#866, native and in the IDE)
                 var value = p.Default != null
                     ? await new ExpressionExecutor(this, callee, owner, new Stack<Vb6Value>()).EvaluateValue(p.Default.valueStmt())
                     : p.DeclaredType is { } declared && declared != Vb6Value.ValueType.EmptyVariant ? new Vb6Value(declared)
-                    : p.DeclaredObject || NamesObjectType(p) ? Vb6Value.Nothing
+                    : ObjectTypeOf(p, owner) is not null ? Vb6Value.Nothing
                     : Vb6Value.Missing;
                 // A default converts into the parameter's type too (measured, #874: `Optional x As String = 5` is "5",
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
@@ -3541,7 +3576,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     value = VbNumeric.CoerceOnStore(value, declaredSlot, proc.Body as Antlr4.Runtime.ParserRuleContext);
                 ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p));
                 if (!p.IsArray)
-                    ExecutionContext.SetReceiverReadView(callee, p.Name, DeclaredReceiverView(p.TypeName));
+                    ExecutionContext.SetReceiverReadView(callee, p.Name, ParameterView(p));
                 MarkParameterSlot(p, callee);
                 // Left out, it's the procedure's own, ByRef or not (measured, #8014).
                 if (callee.TryGetOwnVariableLocation(p.Name, out var own))
@@ -3549,27 +3584,81 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             }
             else
             {
-                throw ArgumentLeftOut(p, proc);
+                // A blank one, as in `o.M , 2`.
+                throw lateBound ? new VBRunTimeException(VBStandardError.TypeMismatch) : ArgumentLeftOut(p, proc);
             }
         }
     }
 
-    // Whether a parameter is declared as a class or a form of the project's, by its name or as `Project1.Thing`, or As Form, As Control
-    // or As Collection. A library's other types aren't covered yet, `As TextBox` included: left out, one is still missing (#8198).
-    private bool NamesObjectType(ParamInfo p)
+    // By the ParamInfo or ProcedureInfo that declares it, since a call asks each time.
+    private readonly Dictionary<object, ObjectType?> objectTypes = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The object type a parameter is declared as, or null when it isn't an object's or isn't known.</summary>
+    private ObjectType? ObjectTypeOf(ParamInfo p, ModuleInfo owner)
     {
-        if (p.IsArray)
-            return false;
-        // `As Collection` is the one type with neither a name nor a scalar type here that doesn't read as a Variant.
-        if (p.TypeName is not { } name)
-            return p.DeclaredType is null && !p.ReadsAsVariant;
-        if (name.ToUpperInvariant() is "FORM" or "VB.FORM" or "CONTROL" or "VB.CONTROL" or "VBA.COLLECTION")
-            return true;
-        if (name.StartsWith(ProjectName + ".", StringComparison.OrdinalIgnoreCase))
-            name = name[(ProjectName.Length + 1)..];
-        return ProjectFormNames.Contains(name)
-            || Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form;
+        // One with a scalar type is an Enum or an alias, which BindParameters resolves into a record of the call's own.
+        if (p.IsArray || p.TypeName is null && !p.DeclaredObject && !p.DeclaredCollection
+            || p.DeclaredType is { } scalar && scalar != Vb6Value.ValueType.EmptyVariant)
+            return null;
+        if (!objectTypes.TryGetValue(p, out var type))
+            objectTypes[p] = type = p.DeclaredObject ? ObjectType.AnyObject : p.DeclaredCollection ? ObjectType.AnyCollection
+                : NamedObjectType(p.TypeName!, owner);
+        return type;
     }
+
+    /// <summary>
+    /// The object type a store into <paramref name="name"/> is held to inside <paramref name="proc"/>: a parameter's, or the result's
+    /// under the procedure's own name. A Set of another class is 13 there and leaves what it held (measured, #8229).
+    /// </summary>
+    internal ObjectType? ObjectTypeOf(string name, ProcedureInfo proc, ModuleInfo owner)
+    {
+        foreach (var p in proc.Parameters)
+            if (p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                return ObjectTypeOf(p, owner);
+        if (!proc.IsFunction || proc.ReturnType.IsArray || !proc.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (!objectTypes.TryGetValue(proc, out var type))
+            objectTypes[proc] = type = proc.ReturnsObject ? proc.ReturnsVariant ? ObjectType.AnyObject : ObjectType.AnyCollection
+                : proc.ReturnUdtTypeName is { } resultType ? NamedObjectType(resultType, owner) : null;
+        return type;
+    }
+
+    private ObjectType? NamedObjectType(string typeName, ModuleInfo owner)
+    {
+        var (qualifier, name) = SplitTypeName(typeName);
+        if (TryResolveType(name, owner, qualifier, out _) || qualifier is null && TryResolveEnum(name, owner, out _))
+            return null;
+        if (qualifier is null && Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
+            return new ObjectType(module.Name, module);
+        if (qualifier is null && ProjectFormNames.Contains(name))
+            return ObjectType.AnyForm;
+        if (TryResolveInBoxEnum(qualifier, name, out _))
+            return null;
+        if (DeclaredReceiverView(typeName) is { } view)
+            return new ObjectType(view);
+        return LibraryClassFor(typeName) is not null ? ObjectType.LibraryClass
+            : VB6InBoxTypes.TryResolve(qualifier, name, out var inbox) && inbox.Scalar is null ? ObjectType.InBox(name) : null;
+    }
+
+    /// <summary>
+    /// Refuses an argument that an object parameter can't take, before the procedure runs (measured, #8229). An object of another
+    /// class is 13. What isn't an object, Empty and Null included, is 424, or 13 through an object variable. Nothing is taken.
+    /// </summary>
+    private void CheckObjectArgument(ParamInfo p, Vb6Value value, ModuleInfo owner, bool lateBound)
+    {
+        if (ObjectTypeOf(p, owner) is not { } type || value.Type == Vb6Value.ValueType.Nothing)
+            return;
+        if (IsNoObject(value))
+            throw new VBRunTimeException(lateBound ? VBStandardError.TypeMismatch : VBStandardError.ObjectRequired);
+        if (!type.Takes(value))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+    }
+
+    /// <summary>Whether a value is anything but an object or Nothing: a number, text, an array, a record, Empty, Null or an Error.</summary>
+    internal static bool IsNoObject(Vb6Value value) =>
+        value.Type.IsArray || VbNumeric.IsDeclarableScalar(value.Type) || value.IsNull || value.Type == Vb6Value.ValueType.EmptyVariant
+        || value.Type == Vb6Value.ValueType.Error || value.Type == Vb6Value.ValueType.Decimal || value.Type == Vb6Value.ValueType.LongLong
+        || value.Type == Vb6Value.ValueType.UserDefinedType;
 
     private static VBCompileErrorException ArgumentLeftOut(ParamInfo parameter, ProcedureInfo proc) =>
         new($"Argument not optional: '{parameter.Name}' in '{proc.Name}'");

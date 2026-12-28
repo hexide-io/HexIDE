@@ -78,6 +78,11 @@ public partial class DrawingMethodsTests
                 Dispatcher.UIThread.RunJobs();
                 inspect?.Invoke(window);
             }
+            catch (Exception e) when (run.Errors.Count > 0)
+            {
+                // A program that stopped early explains the check that failed after it.
+                throw new AggregateException([.. run.Errors, e]);
+            }
             finally
             {
                 window.Close();
@@ -675,7 +680,6 @@ public partial class DrawingMethodsTests
     [InlineData("Me.Cls 1")]
     [InlineData("Debug.Print Point(1)")]
     [InlineData("Debug.Print Picture1.Point(1, 2, 3)")]
-    [InlineData("FontTransparent = False")]
     [InlineData("DrawWidth = 13\nPSet (10, 10)")]
     [InlineData("DrawWidth = 32767\nLine (10, 10)-(20, 20)")]
     [InlineData("DrawStyle = 1\nLine (10, 10)-(20, 20)")]

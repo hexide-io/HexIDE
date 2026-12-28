@@ -53,9 +53,7 @@ public sealed class KeymapServiceTests : IDisposable
         {
             applied.Should().ContainKey(name);
             var expected = string.IsNullOrEmpty(text) ? [] : new[] { KeyGesture.Parse(text) };
-            // These two are Ctrl on macOS as well: it keeps Cmd+Space and Cmd+. for itself.
-            if (OperatingSystem.IsMacOS()
-                && name is not (nameof(ApplicationCommands.CompleteWordCommand) or nameof(ApplicationCommands.QuickFixCommand)))
+            if (OperatingSystem.IsMacOS() && name != nameof(ApplicationCommands.CompleteWordCommand))
             {
                 expected = expected.Select(gesture => new KeyGesture(gesture.Key,
                     gesture.KeyModifiers.HasFlag(KeyModifiers.Control)
@@ -111,7 +109,7 @@ public sealed class KeymapServiceTests : IDisposable
     [InlineData("Default", "\"QuickFixCommand\":\"\"", "")]
     public void QuickFixesGetTheirKeyUnlessItWasGivenToAnotherCommand(string keymap, string overrides, string expected)
     {
-        var gesture = _gestures["QuickFixCommand"].Single();
+        var gesture = _gestures["QuickFixCommand"][0];
         overrides = overrides.Replace("KEY", gesture.ToString());
         File.WriteAllText(Path.Combine(_directory, "Custom.json"),
             """{"name":"Custom","bindings":{"SelectAllCommand":"KEY"}}""".Replace("KEY", gesture.ToString()));

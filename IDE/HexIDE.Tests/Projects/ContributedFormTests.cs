@@ -219,6 +219,9 @@ public sealed class ContributedFormTests : IDisposable
 
     public void Dispose()
     {
+        // A window closed with unsaved text leaves its language-server session to the project (#3476).
+        foreach (var (events, form) in _codeWindows)
+            events.Publish(new FormUnloadedEvent(form));
         try { Directory.Delete(_dir, recursive: true); } catch (IOException) { /* best effort */ }
     }
 
@@ -451,6 +454,92 @@ public sealed class ContributedFormTests : IDisposable
 
         form.Code.Should().Be("first");
         _forms.Reads.Should().ContainSingle();
+    }
+
+    private void AnswerARemovedMember(MessageBoxResult answer) =>
+        _windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.RemovedWithChanges")),
+            Arg.Any<string?>(), Arg.Any<MessageBoxButtons>(), Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>()).Returns(answer);
+
+    private Task AskedAboutARemovedMember(int times) =>
+        _windows.Received(times).MessageBox(Arg.Is<string>(text => text.StartsWith("Str.ContributedProject.RemovedWithChanges Main")),
+            Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), Arg.Any<Avalonia.Controls.Window?>());
+
+    // It went without a question, as when forms could only be read, and the changes with it.
+    [AvaloniaTheory]
+    [InlineData(MessageBoxResult.Yes, "changed")]
+    [InlineData(MessageBoxResult.No, "first")]
+    public async Task An_edited_form_that_leaves_the_project_is_saved_first_if_wanted(MessageBoxResult answer, string code)
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var project = await Opened();
+        var form = project.Forms.Single();
+        form.UpdateCode("changed");
+        AnswerARemovedMember(answer);
+
+        _changes!.MemberRemoved(FormFile);
+        Dispatcher.UIThread.RunJobs();
+
+        await AskedAboutARemovedMember(1);
+        project.Forms.Should().BeEmpty();
+        _events.Received(1).Publish(Arg.Is<FormUnloadedEvent>(e => e.Form == form));
+        File.ReadAllText(FormFile).Should().Be("Main\n" + code);
+    }
+
+    [AvaloniaFact]
+    public async Task A_form_with_nothing_unsaved_leaves_the_project_without_a_question()
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var project = await Opened();
+
+        _changes!.MemberRemoved(FormFile);
+        Dispatcher.UIThread.RunJobs();
+
+        await AskedAboutARemovedMember(0);
+        project.Forms.Should().BeEmpty();
+    }
+
+    // Nothing else has the changes then.
+    [AvaloniaTheory]
+    [InlineData(AddinMemberKind.Form)]
+    [InlineData(AddinMemberKind.UserControl)]
+    public async Task What_should_be_saved_first_and_cannot_be_stays_in_the_project(AddinMemberKind kind)
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, kind));
+        var project = await Opened();
+        if (kind == AddinMemberKind.Form) project.Forms.Single().UpdateCode("changed"); else project.Modules.Single().UpdateCode("changed");
+        AnswerARemovedMember(MessageBoxResult.Yes);
+        _format.Throws = new InvalidOperationException("the gauge is broken");
+
+        _changes!.MemberRemoved(FormFile);
+        Dispatcher.UIThread.RunJobs();
+
+        await AskedAboutARemovedMember(1);
+        await ToldOf("the gauge is broken");
+        project.Forms.Select(form => form.Code).Concat(project.Modules.Select(module => module.Code)).Should().Equal("changed");
+        File.ReadAllText(FormFile).Should().Be("Main\nfirst");
+    }
+
+    // One that joined an open project had no render to be compared with: it counted as changed from the start, or never did.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_form_that_joins_an_open_project_counts_as_changed_only_once_it_is(bool refused)
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var project = await Opened();
+        var other = Path.Join(_dir, "Other.sform");
+        File.WriteAllText(other, "Other\nsecond");
+        if (refused) _format.Throws = new InvalidOperationException("the gauge is broken");
+
+        _changes!.MemberAdded(new(other, AddinMemberKind.Form));
+        Dispatcher.UIThread.RunJobs();
+
+        var added = project.Forms[1];
+        added.CanSaveFaithfully.Should().Be(!refused);
+        _service.HasUnsavedChanges(added).Should().BeFalse();
+        if (refused) return;
+        added.UpdateCode("changed");
+        _service.HasUnsavedChanges(added).Should().BeTrue();
     }
 
     [AvaloniaFact]
@@ -737,6 +826,7 @@ public sealed class ContributedFormTests : IDisposable
         form.CanSaveFaithfully.Should().BeFalse("a format that can't render what it just read can't save it");
         form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.RefusedByFormat);
         form.UnfaithfulSaveReason.Should().Contain("the gauge is broken");
+        _service.HasUnsavedChanges(form).Should().BeFalse("nothing can edit it");
     }
 
     [AvaloniaFact]
@@ -904,7 +994,7 @@ public sealed class ContributedFormTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_form_whose_render_fails_keeps_what_its_last_capture_said()
+    public async Task A_form_whose_render_fails_keeps_its_last_copy_and_counts_as_changed()
     {
         var edited = Path.Join(_dir, "Edited.sform");
         File.WriteAllText(edited, "Edited\nfirst");
@@ -920,10 +1010,52 @@ public sealed class ContributedFormTests : IDisposable
         changed.UpdateCode("changed again");
 
         _service.HasUnsavedChanges(changed).Should().BeTrue("its last capture carried an edit");
-        _service.HasUnsavedChanges(untouched).Should().BeFalse("its last capture carried none");
+        _service.HasUnsavedChanges(untouched).Should().BeTrue("the format rendered it when it opened, so it has changed since");
         var documents = _service.CaptureUnsavedWork().Single().Documents;
         documents.Single(d => d.Name == "Edited").Content!.Text.Should().Be("Edited\nchanged", "the copy from the last capture that could render it");
         documents.Single(d => d.Name == "Main").Content.Should().BeNull();
+    }
+
+    // #8920: a control the format can't write was the form's only change, and HexIDE quit without asking.
+    [AvaloniaFact]
+    public async Task A_form_whose_only_change_its_format_cannot_write_counts_as_changed_until_that_is_undone()
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        _service.HasUnsavedChanges(form).Should().BeFalse();
+
+        _format.Throws = new NotSupportedException("Command1 is a VB.CommandButton, which this format can't hold.");
+        _service.HasUnsavedChanges(form).Should().BeTrue();
+
+        _format.Throws = null;
+        _service.HasUnsavedChanges(form).Should().BeFalse("it renders as its file has it again");
+    }
+
+    [AvaloniaFact]
+    public async Task A_form_whose_only_change_its_format_cannot_write_is_named_when_the_add_in_goes_unasked()
+    {
+        var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        _service.HasUnsavedChanges(form).Should().BeFalse();
+        _format.Throws = new NotSupportedException("Command1 is a VB.CommandButton, which this format can't hold.");
+        _service.HasUnsavedChanges(form).Should().BeTrue();
+
+        type.Dispose();
+        Dispatcher.UIThread.RunJobs();
+
+        await ToldOf("has gone, and these weren't saved");
+        await ToldOf(form.Name);
+    }
+
+    [AvaloniaFact]
+    public async Task A_form_nobody_changed_stays_unchanged_once_its_add_in_has_gone()
+    {
+        var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+
+        type.Dispose();
+
+        _service.HasUnsavedChanges(form).Should().BeFalse("a missing add-in says nothing about the form");
     }
 
     // #7739: the format names the companion, so a capture after the add-in had gone recorded no hash for it, and a change
@@ -975,6 +1107,265 @@ public sealed class ContributedFormTests : IDisposable
 
         _format.Renders.Should().Contain("header Main.sform");
         form.DesignerText.Should().Be("Main\n");
+    }
+
+    // #8929: only a render gave an add-in's form its header, so the whole file, written back to one that was only opened, held its design twice.
+    [AvaloniaFact]
+    public async Task A_form_that_was_only_opened_has_its_whole_file()
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        var document = DocumentIdentity.For(form);
+        var file = File.ReadAllText(FormFile);
+
+        form.DesignerText.Should().Be("Main\n");
+        DocumentContent.Read(document, editor: null).Should().Be(file);
+        _format.Renders.Should().NotContain(render => render.StartsWith("header"), "reading asks the add-in nothing more");
+
+        DocumentContent.Write(document, editor: null, "Main\nchanged").Refusal.Should().BeNull();
+        form.Code.Should().Be("changed");
+        (await _service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        File.ReadAllText(FormFile).Should().Be("Main\nchanged");
+
+        WriteForm("from outside");
+        await _service.ReloadFormFromDisk(form);
+        DocumentContent.Read(document, editor: null).Should().Be("Main\nfrom outside");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_add_in_s_UserControl_has_its_whole_file_too_or_takes_none(bool codeOtherwise)
+    {
+        if (codeOtherwise)
+            _format.Instead = (project, _) => new FormDefinition(project, [new ComponentInstance(Root, "Main")], "the code, but not as it's in the file");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.UserControl));
+        var control = (await Opened()).Modules.Single();
+        var document = DocumentIdentity.For(control);
+
+        var written = DocumentContent.Write(document, editor: null, "Main\nchanged");
+
+        if (codeOtherwise)
+        {
+            written.Refusal.Should().Contain("can't tell yet");
+            return;
+        }
+        written.Refusal.Should().BeNull();
+        control.Code.Should().Be("changed");
+        DocumentContent.Read(document, editor: null).Should().Be("Main\nchanged");
+    }
+
+    // The design in one tag and the code right behind it, whatever the code begins with.
+    private void WriteTagged(string design, string code)
+    {
+        File.WriteAllText(FormFile, design + code);
+        _format.Instead = (project, _) =>
+        {
+            var text = _format.Reads.Concat(_format.DesignerReads).Last().Text;
+            return new FormDefinition(project, [new ComponentInstance(Root, "Main")], text[design.Length..]);
+        };
+        _format.Text = (_, rendered) => design + rendered;
+    }
+
+    private readonly List<(EventBus Events, FormDefinition Form)> _codeWindows = [];
+
+    private HexIDE.Forms.ViewModels.CodeEditorViewModel CodeWindowOf(FormDefinition form)
+    {
+        var strings = new LocalizationService();
+        strings.Apply("en");
+        var events = new EventBus();
+        _codeWindows.Add((events, form));
+        return new HexIDE.Forms.ViewModels.CodeEditorViewModel(_windows, Substitute.For<IEditorService>(), _service,
+            events, Substitute.For<HexIDE.Lsp.ILspClient>(), Substitute.For<ISettingsService>(),
+            Substitute.For<IStatusBarService>(), Substitute.For<IBookmarkService>(), Substitute.For<IBreakpointService>(),
+            Substitute.For<IDebugController>(), Substitute.For<IRunScope>(), strings).Initialize(form);
+    }
+
+    // The guards counted whole lines, so the last line of a design that ends within one was taken for code, and the code was cut (#8929).
+    [AvaloniaTheory]
+    [InlineData("<w>Main</w>")]
+    [InlineData("<w>\r\nMain</w>")]
+    [InlineData("VERSION 1.0\r\n<w>\r\nMain</w>")]
+    public async Task A_design_that_ends_within_a_line_is_read_only_to_its_last_character(string design)
+    {
+        WriteTagged(design, "\r\nfirst");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        form.DesignerText.Should().Be(design);
+        using var editor = CodeWindowOf(form);
+        editor.Document.Text.Should().Be(design + "\r\nfirst");
+
+        for (var at = 0; at < design.Length; at++)
+            editor.ApplyEdits([new HexIDE.Language.TextChange(at, 0, "x")]).Should().NotBeNull($"character {at} of the design");
+        editor.ApplyEdits([new HexIDE.Language.TextChange(design.Length - 1, 1, "")]).Should().NotBeNull();
+        editor.Document.Text.Should().Be(design + "\r\nfirst");
+
+        editor.ApplyEdits([new HexIDE.Language.TextChange(design.Length, 0, " 'x")]).Should().BeNull("the code begins there");
+        editor.BufferBody.Should().Be(" 'x\r\nfirst");
+    }
+
+    [AvaloniaFact]
+    public async Task Code_can_be_typed_below_a_design_that_has_none_and_no_line_break()
+    {
+        WriteTagged("<w>Main</w>", "");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        using var editor = CodeWindowOf(form);
+
+        editor.ApplyEdits([new HexIDE.Language.TextChange(editor.Document.TextLength, 0, "\r\nfirst")]).Should().BeNull();
+
+        editor.BufferBody.Should().Be("\r\nfirst");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("<w>Main</w>", false), InlineData("<w>Main</w>", true)]
+    [InlineData("<w>\r\nMain</w>", false), InlineData("<w>\r\nMain</w>", true)]
+    [InlineData("<w>\r\nMain</w>\r\n", false), InlineData("<w>\r\nMain</w>\r\n", true)]
+    public async Task Automation_changes_the_code_of_such_a_form_and_never_its_design(string design, bool opened)
+    {
+        WriteTagged(design, "\r\nfirst");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        var document = DocumentIdentity.For(form);
+        using var editor = opened ? CodeWindowOf(form) : null;
+
+        foreach (var refused in new[] { design.Replace("Main", "Other") + "\r\nsecond", "second", "\r\nsecond" })
+        {
+            DocumentContent.Write(document, editor, refused).Refusal.Should().Contain("Send the whole file", refused);
+            DocumentContent.Read(document, editor).Should().Be(design + "\r\nfirst");
+        }
+
+        DocumentContent.Write(document, editor, design + "\r\nsecond").Refusal.Should().BeNull();
+        DocumentContent.Read(document, editor).Should().Be(design + "\r\nsecond");
+        (editor?.BufferBody ?? form.Code).Should().Be("\r\nsecond");
+    }
+
+    // What was read comes back with one kind of line end, and a design with another was taken for a changed one (#8929).
+    [AvaloniaTheory]
+    [InlineData("<w>\nMain</w>\n", "one\r\ntwo\r\n", false), InlineData("<w>\nMain</w>\n", "one\r\ntwo\r\n", true)]
+    [InlineData("<w>\r\nMain</w>\r\n", "one\ntwo\n", false), InlineData("<w>\r\nMain</w>\r\n", "one\ntwo\n", true)]
+    // An add-in that takes the code from the next \n on leaves the \r before it with the design.
+    [InlineData("<w>\r\nMain</w>\r", "\none\r\ntwo\r\n", false), InlineData("<w>\r\nMain</w>\r", "\none\r\ntwo\r\n", true)]
+    [InlineData("<w>\nMain</w>\r", "\none\ntwo\n", false), InlineData("<w>\nMain</w>\r", "\none\ntwo\n", true)]
+    [InlineData("<w>Main</w>\r", "\ntwo", false), InlineData("<w>Main</w>\r", "\ntwo", true)]
+    public async Task A_design_and_code_with_line_ends_of_their_own_keep_them(string design, string code, bool opened)
+    {
+        WriteTagged(design, code);
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        var document = DocumentIdentity.For(form);
+        using var editor = opened ? CodeWindowOf(form) : null;
+
+        DocumentContent.Write(document, editor, DocumentContent.Read(document, editor).Replace("two", "three")).Refusal.Should().BeNull();
+
+        DocumentContent.Read(document, editor).Should().Be(design + code.Replace("two", "three"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_line_end_that_is_half_the_design_s_stays_where_it_is(bool opened)
+    {
+        WriteTagged("<w>Main</w>\r", "\nfirst\r\nthird");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        var document = DocumentIdentity.For(form);
+        using var editor = opened ? CodeWindowOf(form) : null;
+
+        DocumentContent.Write(document, editor, "<w>Main</w>first\r\nthird").Refusal.Should().Contain("Send the whole file");
+        DocumentContent.Write(document, editor, "<w>Main</w>\n\nsecond").Refusal.Should().BeNull();
+
+        DocumentContent.Read(document, editor).Should().Be("<w>Main</w>\r\n\r\nsecond");
+        (editor?.BufferBody ?? form.Code).Should().Be("\n\r\nsecond");
+        editor?.ApplyEdits([new HexIDE.Language.TextChange("<w>Main</w>".Length, 2, "")]).Should().NotBeNull("half of it is the design's");
+    }
+
+    // The render from before the reload was still there, which is what makes a refused one a change (#8920).
+    [AvaloniaTheory]
+    [InlineData(AddinMemberKind.Form)]
+    [InlineData(AddinMemberKind.UserControl)]
+    public async Task What_is_read_again_and_cannot_be_rendered_opens_read_only_and_counts_as_unchanged(AddinMemberKind kind)
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, kind));
+        var project = await Opened();
+        bool Unsaved() => kind == AddinMemberKind.Form ? _service.HasUnsavedChanges(project.Forms.Single()) : _service.HasUnsavedChanges(project.Modules.Single());
+        Task<bool> Reload() => kind == AddinMemberKind.Form ? _service.ReloadFormFromDisk(project.Forms.Single()) : _service.ReloadModuleFromDisk(project.Modules.Single());
+        FormDefinition Designed() => project.Forms.SingleOrDefault() ?? project.Modules.Single().FormPart!;
+        Unsaved().Should().BeFalse();
+
+        WriteForm("from outside");
+        _format.Throws = new InvalidOperationException("the gauge is broken");
+        (await Reload()).Should().BeTrue();
+
+        Designed().CanSaveFaithfully.Should().BeFalse();
+        Unsaved().Should().BeFalse("nobody has changed it, and nothing can save it");
+
+        WriteForm("put right");
+        _format.Throws = null;
+        (await Reload()).Should().BeTrue();
+        Designed().CanSaveFaithfully.Should().BeTrue();
+        Unsaved().Should().BeFalse();
+    }
+
+    // One of two that shared it was read again, and the other then wrote what it still had over the change (#8931).
+    [AvaloniaFact]
+    public async Task A_companion_goes_with_the_first_form_that_names_it_and_the_other_opens_read_only()
+    {
+        var other = Path.Join(_dir, "Other.sform");
+        File.WriteAllText(other, "Other\nsecond");
+        _format.CompanionAt = _ => CompanionFile;
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form), new AddinProjectMember(other, AddinMemberKind.Form));
+
+        var project = await Opened();
+
+        var (first, second) = (project.Forms[0], project.Forms[1]);
+        _format.Reads.Select(read => read.Companion?.Length).Should().Equal(3, null);
+        first.CanSaveFaithfully.Should().BeTrue();
+        second.CanSaveFaithfully.Should().BeFalse("what it renders has nowhere to go");
+        first.UpdateCode("changed");
+        (await _service.SaveForm(first, saveAs: false)).Should().BeTrue("it had the companion first");
+        second.UpdateCode("changed");
+        (await _service.SaveForm(second, saveAs: false)).Should().BeFalse();
+
+        // It's free once the first has left the project.
+        project.DeleteForm(first);
+        (await _service.ReloadFormFromDisk(second)).Should().BeTrue();
+        second.CanSaveFaithfully.Should().BeTrue();
+        _format.Reads[^1].Companion.Should().Equal(1, 2, 3);
+    }
+
+    // Its header is one VB6's format knows by itself, so the code alone can be told from it.
+    [AvaloniaFact]
+    public async Task A_vb6_form_in_an_add_in_s_project_takes_the_code_alone_as_a_vbp_s_does()
+    {
+        var frm = Path.Join(_dir, "Real.frm");
+        File.WriteAllText(frm, "VERSION 5.00\r\nBegin VB.Form Real\r\n   Caption         =   \"Real\"\r\nEnd\r\nAttribute VB_Name = \"Real\"\r\nOption Explicit\r\n");
+        using var type = Contribute(new Vb6ProjectFileFormat(), new AddinProjectMember(frm, AddinMemberKind.Form));
+        var form = await OpenedForm();
+        var document = DocumentIdentity.For(form);
+        var header = DocumentContent.Read(document, editor: null).Replace("Option Explicit\r\n", "");
+
+        DocumentContent.Write(document, editor: null, "Private Sub Form_Load()\r\nEnd Sub\r\n").Refusal.Should().BeNull();
+
+        DocumentContent.Read(document, editor: null).Should().Be(header + "Private Sub Form_Load()\r\nEnd Sub\r\n").And.StartWith("VERSION 5.00");
+        DocumentContent.Write(document, editor: null, header.Replace("\"Real\"", "\"Other\"") + "Option Explicit\r\n").Refusal
+            .Should().Contain("change the document's header");
+    }
+
+    [AvaloniaFact]
+    public async Task Where_the_header_cannot_be_told_from_the_file_nothing_is_written()
+    {
+        _format.Instead = (project, _) => new FormDefinition(project, [new ComponentInstance(Root, "Main")], "the code, but not as it's in the file");
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = await OpenedForm();
+
+        form.DesignerText.Should().BeNull();
+        DocumentContent.Write(DocumentIdentity.For(form), editor: null, File.ReadAllText(FormFile)).Refusal.Should().Contain("can't tell yet");
+        form.Code.Should().Be("the code, but not as it's in the file");
+
+        _headers.LayoutChanged(form);
+        DocumentContent.Write(DocumentIdentity.For(form), editor: null, "Main\nchanged").Refusal.Should().BeNull();
+        form.Code.Should().Be("changed");
     }
 
     [AvaloniaFact]
@@ -1140,11 +1531,13 @@ public sealed class ContributedFormTests : IDisposable
         ProductSource.FilesMatching(new Regex(@"\b_?format\s*\.\s*(ReadForm|ReadDesignerPart)\b"))
             .Should().BeEmpty("a project an add-in opened has its forms read by that add-in, on every path that reads one");
 
+    // A window of the add-in's own, under its own name (#5887).
     private static IComponentClass StandInRoot()
     {
         var root = Substitute.For<IComponentClass>();
         root.Name.Returns("Form");
-        root.VBTypeName.Returns("VB.Form");
+        root.VBTypeName.Returns("Sample.Window");
+        root.Role.Returns(ComponentRole.Form);
         return root;
     }
 
@@ -1170,7 +1563,7 @@ public sealed class ContributedFormTests : IDisposable
         {
             DesignerReads.Add((text, companion));
             _text = text;
-            return Read(project);
+            return Instead is { } instead ? instead(project, problems) : Read(project);
         }
 
         public FormDefinition Read(ProjectDefinition project)

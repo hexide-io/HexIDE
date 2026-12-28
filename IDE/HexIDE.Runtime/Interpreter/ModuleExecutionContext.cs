@@ -40,9 +40,13 @@ public class ModuleExecutionContext
 
             // A variable holding an array one of whose elements a running call holds ByRef is locked: `d = e`, and `v = 5` for a
             // Variant holding the array, raise 10 and leave it as it was (measured, #1455). So does replacing a whole record whose
-            // Variant field holds the array (measured, #8197).
-            if (state.HasRefSlots && state[loc].Value is VBArray { IsLocked: true } or VbUdt { HoldsLockedVariantArray: true })
-                throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+            // Variant field holds the array (measured, #8197). For Each also holds the lock against Let and Set (#7998).
+            if (state.MayHaveLockedArrays && state.TryRead(loc, out var current))
+            {
+                RefuseLockedArrayStore(current, ctx);
+                if (current.Value is VbUdt { HoldsLockedVariantArray: true })
+                    throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
+            }
             if (state.DeclaredTypeOf(loc) is { } declared)
                 value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);
             if (state.FixedStringWidthOf(loc) is { } width)
@@ -59,11 +63,19 @@ public class ModuleExecutionContext
             // is null); measured intrinsic and common controls are checked by their runtime class too.
             CheckObjectStore(value, value.Value is VbCollectionEnumerator
                 ? state.DeclaredViewOf(loc) : state.DeclaredClassOf(loc), ctx);
+            if (value.Value is not null && !BasicInterpreter.IsNoObject(value) && env.ObjectTypeOf(name) is { } type && !type.Takes(value))
+                throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
             state[loc] = value;
             return true;
         }
 
         return false;
+    }
+
+    internal static void RefuseLockedArrayStore(Vb6Value current, ParserRuleContext? ctx)
+    {
+        if (current.Value is VBArray { IsLocked: true })
+            throw new VBRunTimeException(ctx, VBStandardError.ThisArrayIsFixedOrTemporarilyLocked);
     }
 
     // Scalar slots and array elements enforce the same object type (measured, #1482).

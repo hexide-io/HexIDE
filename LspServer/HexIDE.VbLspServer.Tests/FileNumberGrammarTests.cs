@@ -44,20 +44,27 @@ public class FileNumberGrammarTests
     [InlineData("#f$")]
     [InlineData("#f")]
     [InlineData("#1")]
-    public void File_number_token_includes_a_names_type_character(string file)
+    [InlineData("#ifile")]
+    [InlineData("#elsewhere")]
+    [InlineData("#endfile")]
+    [InlineData("#constant")]
+    public void The_hash_is_a_token_and_the_name_after_it_is_read_as_any_name(string file)
     {
+        // The name is read with its hash, or #ifile would be #If, and handed back for what may follow it (#8787).
         var tokens = new CommonTokenStream(new VisualBasic6Lexer(new AntlrInputStream(file)));
         tokens.Fill();
-        tokens.GetTokens().Where(t => t.Type == VisualBasic6Lexer.FILENUMBER).Select(t => t.Text).Should().Equal(file);
+        var read = tokens.GetTokens();
+        (read[0].Type, read[0].Text, read[0].Column).Should().Be((VisualBasic6Lexer.HASH, "#", 0));
+        (read[1].Text, read[1].Column, read[1].StartIndex).Should().Be((file[1..].TrimEnd('%', '&', '!', '#', '@', '$'), 1, 1));
     }
 
     [Fact]
-    public void A_digit_file_number_keeps_a_percent_character_separate()
+    public void A_digit_file_number_takes_its_type_character()
     {
         var tokens = new CommonTokenStream(new VisualBasic6Lexer(new AntlrInputStream("#1%")));
         tokens.Fill();
         tokens.GetTokens().Take(2).Select(t => (t.Type, t.Text))
-            .Should().Equal((VisualBasic6Lexer.FILENUMBER, "#1"), (VisualBasic6Lexer.PERCENT, "%"));
+            .Should().Equal((VisualBasic6Lexer.HASH, "#"), (VisualBasic6Lexer.INTEGERLITERAL, "1%"));
     }
 
     [Theory]
@@ -89,7 +96,7 @@ public class FileNumberGrammarTests
         VbDiagnosticsProvider.GetDiagnosticsAndTree(source).Diagnostics.Should().BeEmpty();
         var tokens = new CommonTokenStream(new VisualBasic6Lexer(new AntlrInputStream(source)));
         tokens.Fill();
-        tokens.GetTokens().Count(t => t.Type == VisualBasic6Lexer.FILENUMBER).Should().Be(files);
+        tokens.GetTokens().Count(t => t.Type == VisualBasic6Lexer.HASH).Should().Be(files);
         tokens.GetTokens().Count(t => t.Type == VisualBasic6Lexer.DATELITERAL).Should().Be(dates);
     }
 
@@ -140,6 +147,83 @@ public class FileNumberGrammarTests
         tokens.Fill();
         tokens.GetTokens().Where(t => t.Type == VisualBasic6Lexer.DATELITERAL).Select(t => t.Text)
             .Should().Equal("#1, 2#");
-        tokens.GetTokens().Should().NotContain(t => t.Type == VisualBasic6Lexer.FILENUMBER);
+        tokens.GetTokens().Should().NotContain(t => t.Type == VisualBasic6Lexer.HASH);
     }
+
+    // Each one compiles in vb6.exe SP6, native and p-code (file-number-hashes-and-date-literals.md, #8787).
+    [Theory]
+    [InlineData("a.b(1).c")]
+    [InlineData("a.n.d(2)")]
+    [InlineData("a(1).b(2).c")]
+    [InlineData("a(1, 2)")]
+    [InlineData("a%(1)")]
+    [InlineData("M.v.b(1).c")]
+    [InlineData("Num(1)")]
+    [InlineData("(3 + 4)")]
+    [InlineData("3 + 4")]
+    [InlineData("i-0")]
+    [InlineData("i Mod 10")]
+    [InlineData("-(-7)")]
+    [InlineData("7%")]
+    [InlineData("7#")]
+    [InlineData("7.2")]
+    [InlineData("&H7")]
+    [InlineData("\"7\"")]
+    [InlineData("c(\"k\")")]
+    [InlineData("c!k")]
+    [InlineData("ifile")]
+    [InlineData(" a.b(1).c")]
+    public void Any_expression_may_follow_the_hash(string number)
+    {
+        var (diagnostics, _, report) = VbDiagnosticsProvider.GetDiagnosticsAndTreeReported($"""
+            Sub Main()
+                Open "x" For Random As #{number} Len = 4
+                Print #{number}, "one", 2
+                Close #{number}, #1, 8
+                Line Input #{number}, s
+                Get #{number}, , b
+                Lock #{number}, 1
+                Seek #{number}, 5
+                s = Input(3, #{number})
+                Debug.Print #{number}, "x"
+            End Sub
+            """);
+
+        diagnostics.Should().BeEmpty();
+        // A `!` is read twice wherever it stands, until #8529.
+        if (!number.Contains('!')) report.Prediction.Should().Be(ParsePrediction.Sll, "a module that reads files is parsed once");
+    }
+
+    [Theory]
+    [InlineData("With a", ".b(1).c")]
+    [InlineData("With a.n", ".c")]
+    public void A_member_of_the_With_may_follow_the_hash(string with, string number) =>
+        VbDiagnosticsProvider.GetDiagnostics($"Sub Main()\n{with}\nPrint #{number}, \"one\"\nClose #{number}\nEnd With\nEnd Sub\n").Should().BeEmpty();
+
+    // And vb6.exe says "Syntax error" to each of these.
+    [Theory]
+    [InlineData("i = #i")]
+    [InlineData("s = CStr(#i)")]
+    [InlineData("s = EOF(#a.b(1).c)")]
+    [InlineData("s = LOF(#(7))")]
+    [InlineData("Take #i")]
+    [InlineData("Call Take(#i)")]
+    [InlineData("Debug.Print #i")]
+    [InlineData("Debug.Print \"x\"; #i")]
+    [InlineData("Close ##7")]
+    [InlineData("Print #, \"x\"")]
+    public void A_hash_anywhere_else_is_a_syntax_error(string statement) =>
+        VbDiagnosticsProvider.GetDiagnostics($"Sub Main()\n{statement}\nEnd Sub\n")
+            .Should().Contain(d => d.Severity == 1 && d.Range.Start.Line == 1);
+
+    // A date after the comma, and a bang on either side of it (#8787).
+    [Theory]
+    [InlineData("Print #1, #1/2/2000#")]
+    [InlineData("Print #n, #1/2/2000#; #1/3/2000#")]
+    [InlineData("Input #1, a!b")]
+    [InlineData("Input #a!b, a!b: Close #a!b")]
+    [InlineData("Close #a!b, #a!c")]
+    [InlineData("Close #a!b")]
+    public void What_follows_the_number_is_read_as_before(string statement) =>
+        VbDiagnosticsProvider.GetDiagnostics($"Sub Main()\n{statement}\nEnd Sub\n").Should().BeEmpty();
 }

@@ -184,8 +184,20 @@ public class ProjectSerializer
         // position out. ActiveX Document Dll.vbp is the corpus case: its Name= came back ahead of the
         // HelpFile= and Command32= lines that had preceded it.
         for (var i = 0; i < project.PreservedItemLines.Count; i++)
-            AddKnownLine(Kept(project.PreservedItemLines[i]),
+        {
+            var original = project.PreservedItemLines[i];
+            var kept = Kept(original);
+            AddKnownLine(kept,
                 project.PreservedItemLineSlots.TryGetValue(i, out var slot) ? slot : null);
+            if (SerializedProject.ItemLineFile(original) is { } member
+                && ProjectEncodingRecords.Read(project.ExtensionTail, original.Substring(member.Start, member.Length)) is not null
+                && SerializedProject.ItemLineFile(kept) is { } written)
+            {
+                var path = kept.Substring(written.Start, written.Length);
+                if (!encodingPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
+                    encodingPaths.Add(path);
+            }
+        }
 
         // Startup form name survives even when the form itself couldn't be loaded (missing .frm), so the
         // Startup= line is never dropped. The live StartupForm (if any) takes precedence over the fallback.

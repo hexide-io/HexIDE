@@ -1,25 +1,22 @@
-using System.Collections.Immutable;
-using System.Linq;
-
-namespace HexIDE.IDE.PackageFormat;
+namespace HexIDE.PackageFormat;
 
 /// <summary>
-/// The package format's grammar for a version, which every reader checks before the name reaches anything else:
-/// openspec/changes/2026-11-03-package-format/design.md, A7. An id's (A5) is <see cref="HexIDE.PackageFormat.PackageId"/>.
+/// The package format's grammar for a version, which every reader checks before it reaches anything else
+/// (openspec/changes/2026-11-03-package-format/design.md, A7).
 /// </summary>
-internal static class PackageNames
+public static class PackageVersion
 {
     // Not in A7: a bound of this slice's own, so a pinned version can't be made arbitrarily long (#2904).
-    internal const int MaximumVersionLength = 64;
+    public const int MaximumLength = 64;
 
     /// <summary>
     /// An exact SemVer 2.0 version: <c>MAJOR.MINOR.PATCH</c> with an optional pre-release, lower case only (A7). Build
     /// metadata is refused, since A5's version grammar admits only digits, letters, dots and hyphens. So are ranges,
     /// wildcards and floating names such as <c>latest</c>: a profile pins one version (Jen, 2026-11-03).
     /// </summary>
-    public static bool IsExactVersion(string version)
+    public static bool IsExact(string version)
     {
-        if (version.Length is 0 or > MaximumVersionLength)
+        if (version.Length is 0 or > MaximumLength)
             return false;
         var dash = version.IndexOf('-');
         var core = dash < 0 ? version : version[..dash];
@@ -40,13 +37,4 @@ internal static class PackageNames
     private static bool IsAlphanumericIdentifier(string text) =>
         text.Length > 0 && text.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
         && !text.All(char.IsAsciiDigit);
-}
-
-/// <summary>
-/// The signing envelope's six files, read by name and never by enumerating a folder (A1).
-/// </summary>
-internal static class PackageEnvelope
-{
-    public static ImmutableArray<string> FileNames { get; } =
-        ["package.json", "package.sig", "publisher.json", "publisher.sig", "intermediate.json", "intermediate.sig"];
 }

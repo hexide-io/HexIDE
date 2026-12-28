@@ -10,7 +10,7 @@ using SkiaSharp;
 namespace HexIDE.Runtime.Printing;
 
 /// <summary>The PDF device's identity and the defaults measured on Microsoft Print to PDF (#7107, oracle PR #7240).</summary>
-internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
+internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag, IPrintedTextDevice
 {
     private const double TwipsPerPixel = 2.4;
     private readonly int defaultPaperSize;
@@ -374,10 +374,11 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         : (int)Math.Floor(twips * 5.0 / 12.0 + 0.5);
     private static float ToTwips(int pixels) => (float)Math.Round(pixels * TwipsPerPixel);
 
-    internal int X { get; set; }
+    public int X { get; set; }
+    int IPrintedTextDevice.Start => 0;
     internal bool HasDocument => document is not null;
 
-    internal IPrinterFontMetrics OpenFont() => Metrics.Open(style);
+    public IPrinterFontMetrics OpenFont() => Metrics.Open(style);
 
     private Vb6Value Measure(string name, Vb6Value value)
     {
@@ -386,10 +387,10 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
             throw Refused(name == "textheight" ? "TextHeight" : "TextWidth");
         if (value.IsNull)
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
-        var lines = PrinterTextLayout.Lines(VbDisplay.ToText(value));
+        var lines = PrintedTextLayout.Lines(VbDisplay.ToText(value));
         using var metrics = OpenFont();
         var vertical = name == "textheight";
-        var twips = ToTwips(vertical ? lines.Length * metrics.Height : PrinterTextLayout.Width(lines, metrics));
+        var twips = ToTwips(vertical ? lines.Length * metrics.Height : PrintedTextLayout.Width(lines, metrics));
         var result = new Vb6Value((float)(twips / scale!.TwipsPerUnit(vertical)));
         UseDeviceContext();
         return result;
@@ -598,7 +599,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         if (scale!.Origin(false) != 0 || scale.TwipsPerUnit(false) < 0)
             throw Refused("Print with a ScaleLeft other than 0 or a negative ScaleWidth");
         UsePosition();
-        return new PrinterTextLayout.Target(this);
+        return new PrintedTextLayout.Target(this);
     }
 
     /// <summary>A Print that raised nothing has a page, even one that drew nothing (measured, #7107's second sitting). One that
@@ -623,7 +624,7 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
     }
 
     /// <summary>Raises the printer error for text that no font here can print, before anything is drawn or opened.</summary>
-    internal void Check(string[] parts, IPrinterFontMetrics metrics)
+    public void Check(string[] parts, IPrinterFontMetrics metrics)
     {
         // The document keeps the fonts it finds. One made only to look in goes again when it finds none.
         var looked = document ?? new PrintDocument(program!.PrinterFontSource);
@@ -674,14 +675,16 @@ internal sealed class VbPrinter : ICSharpAsyncProxy, ICSharpPropertyBag
         }
     }
 
-    internal void EndLine(IPrinterFontMetrics metrics)
+    public void EndLine(IPrinterFontMetrics metrics)
     {
         FitLine(metrics);
         X = 0;
         y += metrics.Height;
     }
 
-    internal void Draw(string text, IPrinterFontMetrics metrics)
+    void IPrintedTextDevice.Skip(int x, IPrinterFontMetrics metrics) => X = x;
+
+    public void Draw(string text, IPrinterFontMetrics metrics)
     {
         FitLine(metrics);
         var color = new SKColor((byte)foreColor, (byte)(foreColor >> 8), (byte)(foreColor >> 16));

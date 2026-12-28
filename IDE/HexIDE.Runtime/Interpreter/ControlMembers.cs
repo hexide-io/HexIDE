@@ -39,7 +39,7 @@ internal static class ControlMembers
             return value;
         // A control's own property is read at once. Only an index or a method waits, and a default has neither.
         var read = Read(value, member, null);
-        return read.IsCompleted ? WrapLateBoundDefault(value, read.GetAwaiter().GetResult())
+        return read.IsCompleted ? WrapLateBoundDefault(value, ExpressionExecutor.FixedNumericMember(value.Value, read.GetAwaiter().GetResult()))
             : throw new InvalidOperationException($"{member} wasn't read at once.");
     }
 
@@ -171,6 +171,11 @@ internal static class ControlMembers
             if (RuntimeScale.IsConversion(memberName))
                 return RuntimeScale.ConvertUnits(root.Owner, memberName,
                     evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
+            VBUserControl.CheckOwn(memberName);
+            if (VB6FormMembers.TryGetUserControl(memberName, out var own) && own.IsMethod)
+                return root.Owner.CallOwn(memberName, evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
+            if (hasArgs && FormMembers.IsControls(memberName))
+                return FormMembers.ReadControlsItem(root.Owner.Context!.FormInstance!, await Arguments());
         }
 
         // A CSharp property bag (e.g. Err.Number) resolves its own properties by name.
@@ -236,7 +241,7 @@ internal static class ControlMembers
         if (AvaloniaInterop.SSTabMembers.TryGet(control, memberIdentifier, out var tabValue))
             return tabValue;
 
-        if (RuntimeDrawing.TryGet(control, memberIdentifier, out var drawingMember))
+        if (control is not VBUserControl && RuntimeDrawing.TryGet(control, memberIdentifier, out var drawingMember))
             return drawingMember;
         // An Image's Opacity, in a run that takes RDCore's additions (#4967).
         if (RDCoreMembers.TryGet(control, memberIdentifier, out var rdcoreMember))
@@ -285,7 +290,14 @@ internal static class ControlMembers
         return true;
     }
 
-    internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
+    /// <summary>Writes a control's property. A control that can no longer have the focus after it passes the focus on (#7978).</summary>
+    internal static bool TryWrite(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value) =>
+        (memberIdentifier.Equals("Enabled", StringComparison.OrdinalIgnoreCase) || memberIdentifier.Equals("Visible", StringComparison.OrdinalIgnoreCase))
+            && variable.Value is Control control && FormRoot.View(control) is null
+            ? FocusMoves.Changing(control, () => WriteMember(variable, memberIdentifier, args, value))
+            : WriteMember(variable, memberIdentifier, args, value);
+
+    private static bool WriteMember(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
@@ -340,7 +352,7 @@ internal static class ControlMembers
             }
             if (control is VBListBox list && memberIdentifier.Equals("Selected", StringComparison.OrdinalIgnoreCase))
             {
-                ListMembers.WriteSelected(list, args, value);
+                ListMembers.WriteSelected(list, args, value, IsLateBoundListReference(variable));
                 return true;
             }
         }
@@ -370,7 +382,7 @@ internal static class ControlMembers
         if (SSTabMembers.TrySet(control, memberIdentifier, value))
             return true;
 
-        if (RuntimeDrawing.TrySet(control, memberIdentifier, value))
+        if (control is not VBUserControl && RuntimeDrawing.TrySet(control, memberIdentifier, value))
             return true;
         if (RDCoreMembers.TrySet(control, memberIdentifier, value))
             return true;

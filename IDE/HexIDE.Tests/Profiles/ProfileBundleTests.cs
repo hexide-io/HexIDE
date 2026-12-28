@@ -81,6 +81,7 @@ public class ProfileBundleTests
     [InlineData("stickyScrollDepth", "1.5")]
     [InlineData("showInlayHints", "\"false\"")]
     [InlineData("showCodeLenses", "0")]
+    [InlineData("showQuickFixBulb", "\"yes\"")]
     [InlineData("colorBracketsByDepth", "null")]
     [InlineData("showIndentGuides", "[]")]
     [InlineData("isStickyScrollEnabled", "{}")]

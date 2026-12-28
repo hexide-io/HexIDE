@@ -254,6 +254,57 @@ public class ExternalRunControlTests : IdeCompositionTestBase
         }
     }
 
+    // Options reaches the interpreter and a debugger from outside by one way (#8925).
+    [AvaloniaFact]
+    public void The_Error_Trapping_option_reaches_an_external_session()
+    {
+        var composition = Composition;
+        _ = composition.Root;
+
+        foreach (var choice in new[] { HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnAllErrors, HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnUnhandledErrors })
+        {
+            composition.ProjectRunnerService.ErrorTrapping = choice;
+            composition.ExternalDebugger.ErrorTrapping.Should().Be(choice);
+        }
+    }
+
+    // The reply waits for what the debugger says of the error, so nobody has to look it up (#8922).
+    [AvaloniaFact]
+    public async Task Tools_name_the_error_an_external_session_stops_on()
+    {
+        var composition = Composition;
+        var external = composition.ExternalDebugger;
+        var directory = Directory.CreateTempSubdirectory("hexide-error-tools-").FullName;
+        using var context = new IdeContext(Substitute.For<IProjectManager>(), Substitute.For<IDocumentDockService>(), Substitute.For<ILspClient>(),
+            null!, composition.ProjectRunnerService, null!, null!, null!, null!, composition.DebugController,
+            composition.Root, null!, null!, null!, null!, composition.Capture, null!, composition.LocalizationService, null!);
+        var tools = new HexIdeTools(context);
+        const string text = "ZeroDivisionError: division by zero";
+        var run = external.StartUnaskedAsync(await ExternalDebugServiceTests.Configuration(directory, "error-stop"));
+        try
+        {
+            await ExternalDebugServiceTests.WaitFor(external, () => external.Error is not null && external.CanEvaluate);
+            var state = await tools.GetDebugStateAsync(TestContext.Current.CancellationToken);
+            state.Error.Should().Be(text);
+            state.StopReason.Should().Be("RuntimeError");
+            var error = await tools.GetLastRuntimeErrorAsync(TestContext.Current.CancellationToken);
+            error.Message.Should().Be(text);
+            error.Line.Should().Be(6);
+
+            var again = await tools.ContinueProgramAsync(TestContext.Current.CancellationToken);
+            again.Note.Should().Contain("line 6 (exception)").And.Contain(text);
+            var past = await tools.StepOverAsync(TestContext.Current.CancellationToken);
+            past.Note.Should().Contain("line 6 (step)").And.NotContain(text);
+            JsonSerializer.Serialize(await tools.GetDebugStateAsync(TestContext.Current.CancellationToken)).Should().NotContain("Error");
+        }
+        finally
+        {
+            await external.StopAsync();
+            await run.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            Directory.Delete(directory, true);
+        }
+    }
+
     [Vb6Format]
     [AvaloniaTheory]
     [InlineData("step_into", "stepIn", "run-control")]

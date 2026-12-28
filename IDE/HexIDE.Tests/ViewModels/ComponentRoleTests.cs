@@ -14,7 +14,7 @@ public class ComponentRoleTests
     private sealed class StubClass : IComponentClass
     {
         public string Name => "Stub";
-        public string VBTypeName => Role == ComponentRole.Form ? "VB.Form" : "Test.Stub";
+        public string VBTypeName => "Test.Stub";
         public string ClassName => "Stub";
         public bool IsVisual => true;
         public ComponentRole Role { get; init; }

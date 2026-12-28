@@ -255,16 +255,17 @@ public class FormSwitchOrderTests
         run.Errors.Should().BeEmpty();
     }
 
-    // #3932 second-round regression: preserve main's hide/disable timing, independently of form switches.
+    // The focus goes on inside the statement, and the events come after the handler (measured, #7978, docs/vb6-fidelity-oracle/setfocus.md). The button has
+    // it by then, so its SetFocus raises nothing.
     [AvaloniaTheory]
     [InlineData("HideText", "after hide")]
     [InlineData("DisableText", "after disable")]
-    public void Unavailable_focused_control_loses_focus_before_next_control(string action, string after)
+    public void Unavailable_focused_control_passes_the_focus_on(string action, string after)
     {
         using var run = Start(Form(TextAndButton));
         run.Printed.Should().Contain("Form1 Text1 gotfocus");
-        run.Call(action).Should().Equal("Form1 Text1 lostfocus", after);
-        run.Call("FocusButton").Should().Equal("after setfocus", "Command1 gotfocus");
+        run.Call(action).Should().Equal(after, "Form1 Text1 lostfocus", "Command1 gotfocus");
+        run.Call("FocusButton").Should().Equal("after setfocus");
         run.Errors.Should().BeEmpty();
     }
 

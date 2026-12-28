@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -124,7 +125,8 @@ public class QuickFixKeyTests : IDisposable
         Items.Should().Equal("(Not now — save first)", "Rename my__var", "Other");
         window.FocusManager!.GetFocusedElement().Should().BeSameAs(List!.Items[1], "Enter takes the first that can be applied");
         vm.Document.Text.Should().Be(before);
-        await client.Received(1).RequestCodeActionsAsync(uri, problem.Range,
+        var caret = new Position(problem.Range.Start.Line, 0);
+        await client.Received(1).RequestCodeActionsAsync(uri, new HexIDE.Lsp.Messages.Range(caret, caret),
             Arg.Is<Diagnostic[]>(problems => problems.Length == 1 && ReferenceEquals(problems[0], problem)), Arg.Any<CancellationToken>());
     }
 
@@ -310,6 +312,254 @@ public class QuickFixKeyTests : IDisposable
         editor.TextArea.IsKeyboardFocusWithin.Should().BeTrue();
         vm.Document.UndoStack.Undo();
         vm.Document.Text.Should().Be(before);
+    }
+
+    // The list opens at the caret, and the mouse can lie just there without anybody having touched it (#8970).
+    [AvaloniaTheory]
+    [InlineData(1, 1)]
+    [InlineData(2, 1)]
+    [InlineData(2, 1.5)]
+    public void A_mouse_that_rests_where_the_list_opens_chooses_nothing(int under, double scaling)
+    {
+        window.SetRenderScaling(scaling);
+        Offers(Replaces("One"), Replaces("Two"), Replaces("Three"));
+        PressKey();
+        var there = Middle(under);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Settle();
+        List.Should().BeNull();
+        window.MouseMove(there);
+        Settle();
+
+        PressKey();
+        Settle();
+
+        Middle(under).Should().Be(there, "the entry is under the mouse now");
+        Chosen.Should().Be("One");
+        window.MouseMove(there);   // Windows reports the place once more when a window opens under the mouse
+        Settle();
+        Chosen.Should().Be("One");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Settle();
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    One\r"));
+    }
+
+    [AvaloniaFact]
+    public void A_mouse_that_moves_chooses_what_it_is_over()
+    {
+        Offers(Replaces("One"), Replaces("Two"), Replaces("Three"));
+        PressKey();
+        var (second, third) = (Middle(1), Middle(2));
+
+        window.MouseMove(second);
+        window.MouseMove(second + new Point(3, 0));
+        Settle();
+        Chosen.Should().Be("Two");
+        window.MouseMove(third);
+        Settle();
+        Chosen.Should().Be("Three");
+
+        // The arrow keys go on from there, and the mouse has a say again as soon as it moves.
+        window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null);
+        Settle();
+        Chosen.Should().Be("Two");
+        window.MouseMove(third + new Point(3, 0));
+        Settle();
+        Chosen.Should().Be("Three");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Settle();
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    Three\r"));
+    }
+
+    [AvaloniaFact]
+    public void A_click_takes_the_entry_under_a_mouse_that_hasnt_moved()
+    {
+        Offers(Replaces("One"), Replaces("Two"));
+        PressKey();
+        var second = Middle(1);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        window.MouseMove(second);
+        PressKey();
+        Settle();
+
+        window.MouseDown(second, MouseButton.Left);
+        window.MouseUp(second, MouseButton.Left);
+        Settle();
+
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    Two\r"));
+    }
+
+    // The member list opens at the caret too. It takes a click to choose there, and no more than that.
+    [AvaloniaFact]
+    public async Task Nor_does_the_member_list_follow_a_mouse_that_rests_on_it()
+    {
+        client.RequestCompletionAsync(uri, Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns([new CompletionItem("GreetAll", CompletionItemKind.Function), new CompletionItem("GreetOne", CompletionItemKind.Function)]);
+        CaretTo("\r\nEnd Sub");   // after the word Greet
+        CompletionWindow[] Members() => [.. CodeEditorView.OpenPopupsOf(editor).OfType<CompletionWindow>()];
+        async Task<ListBox> Open()
+        {
+            window.KeyPress(Key.Space, RawInputModifiers.Control, PhysicalKey.Space, null);
+            (await Within(() => Members().Length == 1)).Should().BeTrue();
+            Settle();
+            return Members()[0].CompletionList.ListBox;
+        }
+        Point Second(ListBox list)
+        {
+            var entry = list.ContainerFromIndex(1)!;
+            return entry.TranslatePoint(new Point(entry.Bounds.Width / 2, entry.Bounds.Height / 2), window)!.Value;
+        }
+        var there = Second(await Open());
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Settle();
+        Members().Should().BeEmpty();
+        window.MouseMove(there);
+        Settle();
+
+        var open = await Open();
+
+        Second(open).Should().Be(there);
+        open.ContainerFromIndex(1)!.IsPointerOver.Should().BeTrue();
+        open.SelectedIndex.Should().Be(0);
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        Settle();
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    GreetAll\r"));
+    }
+
+    // Pressed again just as the list comes up, or never let go: a menu takes Enter whatever is held with it.
+    [AvaloniaTheory]
+    [InlineData("still held")]
+    [InlineData("let go and pressed again")]
+    [InlineData("Alt let go first")]
+    [InlineData("Alt let go first, with the keys repeating before")]
+    public async Task The_Enter_that_opened_the_list_chooses_nothing(string how)
+    {
+        var answer = new TaskCompletionSource<OfferedCodeAction[]>();
+        Answers(() => answer.Task);
+        void Enter(RawInputModifiers with) => window.KeyPress(Key.Enter, with, PhysicalKey.Enter, null);
+        void LetGo() => window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Enter(RawInputModifiers.Alt);
+        Settle();
+        if (how == "let go and pressed again") LetGo();
+        answer.SetResult([Replaces("One")]);
+        (await Within(() => List is not null)).Should().BeTrue();
+        Settle();
+
+        if (how != "Alt let go first")
+            for (var i = 0; i < 3; i++) Enter(RawInputModifiers.Alt);
+        if (how.StartsWith("Alt let go"))
+            for (var i = 0; i < 3; i++) Enter(RawInputModifiers.None);
+        Settle();
+
+        vm.Document.Text.Should().Be(before);
+        Items.Should().Equal("One");
+        LetGo();
+        Enter(RawInputModifiers.None);
+        Settle();
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    One\r"));
+    }
+
+    [AvaloniaFact]
+    public async Task Once_the_keys_are_let_go_the_first_Enter_chooses()
+    {
+        var answer = new TaskCompletionSource<OfferedCodeAction[]>();
+        Answers(() => answer.Task);
+        window.KeyPress(Key.Enter, RawInputModifiers.Alt, PhysicalKey.Enter, null);
+        window.KeyRelease(Key.Enter, RawInputModifiers.Alt, PhysicalKey.Enter, null);
+        answer.SetResult([Replaces("One")]);
+        (await Within(() => List is not null)).Should().BeTrue();
+
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Settle();
+
+        vm.Document.Text.Should().Be(before.Replace("    Greet\r", "    One\r"));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(Key.Enter, PhysicalKey.Enter, RawInputModifiers.Alt)]
+    [InlineData(Key.OemPeriod, PhysicalKey.Period, RawInputModifiers.Control)]
+    public void Held_down_with_nothing_to_choose_the_message_stays_and_nothing_is_asked_again(Key key, PhysicalKey physical, RawInputModifiers with)
+    {
+        Offers();
+        window.KeyPress(key, with, physical, null);
+        Settle();
+        var message = List;
+        message.Should().NotBeNull();
+
+        for (var i = 0; i < 3; i++) window.KeyPress(key, with, physical, null);
+        Settle();
+
+        List.Should().BeSameAs(message);
+        asked.Should().Be(1);
+    }
+
+    // VB6 names a line and no place on it, so its error is over all of the line: always under the caret.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_problem_of_somebody_elses_over_the_whole_line_hides_no_fix(bool aServers)
+    {
+        var servers = new[] { Substitute.For<ILspClient>(), Substitute.For<ILspClient>() };
+        using var caps = System.Text.Json.JsonDocument.Parse("""{"codeActionProvider":true}""");
+        foreach (var server in servers)
+        {
+            server.IsRunning.Returns(true);
+            server.AdvertisedCapabilities.Returns(caps.RootElement.Clone());
+        }
+        servers[0].RequestCodeActionsAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>())
+            .Returns([Fix("Fix it")]);
+        servers[0].HasQuickFixAsync(default!, default!, default!, default).ReturnsForAnyArgs(true);
+        await using var registry = new LspClientRegistry([
+            new LanguageServerRegistration("one", "One", [".bas"], "vb6", () => servers[0]),
+            new LanguageServerRegistration("two", "Two", [".bas"], "vb6", () => servers[1])],
+            Substitute.For<Microsoft.Extensions.Logging.ILogger<LspClientRegistry>>());
+        await registry.OpenDocumentAsync(uri, before, TestContext.Current.CancellationToken);
+        var line = problem.Range.Start.Line;
+        var whole = new Diagnostic(new(new(line, 0), new(line, 999)), "Compile error", DiagnosticSeverity.Error);
+        await registry.InjectDiagnosticsAsync(uri, [problem], "one");
+        await registry.InjectDiagnosticsAsync(uri, [whole], aServers ? "two" : "the compiler");
+        client.SupportsCapability(uri, "codeActionProvider").Returns(true);
+        client.RequestCodeActionsAsync(uri, Arg.Any<HexIDE.Lsp.Messages.Range>(), Arg.Any<Diagnostic[]>(), Arg.Any<CancellationToken>())
+            .Returns(call => registry.RequestCodeActionsAsync(uri, call.Arg<HexIDE.Lsp.Messages.Range>(), call.Arg<Diagnostic[]>(), default));
+        client.HasQuickFixAsync(default!, default!, default!, default).ReturnsForAnyArgs(call => registry.HasQuickFixAsync(uri, call.Arg<HexIDE.Lsp.Messages.Range>(), call.Arg<Diagnostic[]>(), default));
+        client.DiagnosticsPublished += Raise.Event<EventHandler<PublishDiagnosticsParams>>(client, new PublishDiagnosticsParams(uri, [whole, problem]));
+        Dispatcher.UIThread.RunJobs();
+
+        (await vm.HasQuickFixAsync(editor.CaretOffset, TestContext.Current.CancellationToken)).Should().BeTrue();
+        PressKey();
+        (await Within(() => List is not null)).Should().BeTrue();
+        Items.Should().Equal("Fix it");
+    }
+
+    private OfferedCodeAction Replaces(string by) => Fix(by, edit: new WorkspaceEdit(new() { [uri] = [new TextEdit(problem.Range, by)] }));
+
+    // What Enter takes, which has to be what is highlighted as well.
+    private string? Chosen
+    {
+        get
+        {
+            var focused = window.FocusManager!.GetFocusedElement() as MenuItem;
+            List!.Items.Cast<MenuItem>().Where(item => item.IsSelected).Should().Equal(focused is null ? [] : [focused]);
+            return focused?.Header as string;
+        }
+    }
+
+    private Point Middle(int entry)
+    {
+        var item = (MenuItem)List!.Items[entry]!;
+        TopLevel.GetTopLevel(item).Should().BeSameAs(window);
+        return item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
+    }
+
+    // What a drawn frame brings with it: the window looks again at what lies under the mouse.
+    private static void Settle()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+        Dispatcher.UIThread.RunJobs();
     }
 
     // Where nothing may be written, the fix that was chosen says so, as from the context menu.

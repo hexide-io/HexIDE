@@ -171,6 +171,13 @@ file and when restoring crash-recovery data alike. A form SHALL be named by what
 - **WHEN** a project type lists a form and supplies only a reader
 - **THEN** the form is in the Project Explorer and opens in the designer, read-only
 
+### Requirement: A form's window is found by its role
+The IDE SHALL take the component whose class has the form role as the form's window, whatever that class is called.
+
+#### Scenario: A window class with a name of its own
+- **WHEN** an add-in's format reads a form whose window class calls itself `Sample.Window`
+- **THEN** the form opens in the designer, as one of VB6's does
+
 ### Requirement: Form reads report omitted forms and problems
 A form that a type with no reader lists, that its reader cannot read, or whose reader throws, SHALL be left out and
 named, with what the reader said, and the project SHALL still open. A form read with problems SHALL join the project
@@ -202,14 +209,41 @@ page can hold it, to keep a copy for crash recovery and to refresh the header ov
 - **WHEN** the user saves a form the IDE read through the supplied format
 - **THEN** the render goes through that format
 
+### Requirement: Files of an add-in's project are watched for changes made outside
+While HexIDE reloads files changed outside it, it SHALL watch the files of every loaded project's members, whatever their
+extension, with the companion a form's format names, and treat a change to either as it does a change to a `.frm`.
+
+#### Scenario: Another program changes a form's companion
+- **WHEN** another program writes the companion of an add-in's form that has no unsaved changes
+- **THEN** the form is read again through its format, and the designer shows it
+
 ### Requirement: Form renders write the companion first and refuse invalid output
 The IDE SHALL write the companion before the text. It SHALL refuse a render that doesn't end with the code it was
 given, because the code window takes the header to be the render less the code, and a companion the format names
-outside its file's folder, which it SHALL NOT read either.
+outside its file's folder, which it SHALL NOT read either. A companion SHALL go with one file: one that is the companion of
+another form in the project already SHALL be neither read nor written, so that a form which needs it opens read-only.
 
 #### Scenario: Saving a form a provider's format renders
 - **WHEN** a project type supplies a format, and the user edits one of its forms and saves
 - **THEN** the format renders the form, and the IDE writes its companion and then its text
+
+#### Scenario: Two forms name one companion
+- **WHEN** a project's forms are read, and the format names the same companion for two of them
+- **THEN** the first is read with it and can be saved, and the second opens read-only
+
+### Requirement: The design in front of a form's code is read-only to its last character
+The code window SHALL show an add-in's form as its file has it, the design first and then the code. The design SHALL be read-only up to
+the character in front of the code, also where the code begins within a line. Automation SHALL replace the code only when it sends the
+document's own design in front of it, whatever line ends that has, and SHALL otherwise be refused. The design and the code SHALL each
+keep their own line ends.
+
+#### Scenario: The design doesn't end with a line break
+- **WHEN** a form's design and its code meet within a line
+- **THEN** nothing can be typed into the design, and text typed right behind it is code
+
+#### Scenario: Automation sends another design, or the code alone
+- **WHEN** automation writes a file whose design isn't the document's, or only code
+- **THEN** nothing changes, and the reply says to send the whole file with only the code changed
 
 ### Requirement: Form format failures keep forms read-only or stop saves
 A form that the format refuses as it reads it, or can't render once read, SHALL open read-only, with
@@ -219,6 +253,16 @@ written and say why.
 #### Scenario: A render the IDE can't write
 - **WHEN** at a save the format throws, or renders text that doesn't end with the form's code
 - **THEN** nothing is written, and the user is told which form and which add-in, with what the add-in said
+
+### Requirement: A form its format can't render counts as changed
+While the add-in is loaded, a form that its format rendered once and can't render now SHALL count as having unsaved changes,
+so that HexIDE marks it and asks before it closes. A form that is read-only because its format couldn't render it once it was
+read, when it was opened or after another program changed it, SHALL NOT count as changed. HexIDE can't tell that a format left something
+out, so a form with something to undo SHALL be asked about before another program's change is taken.
+
+#### Scenario: The only change is one the format can't write
+- **WHEN** the user draws a control that the form's format refuses to write, on a form with no other changes, and quits
+- **THEN** HexIDE asks about the form before it closes
 
 ### Requirement: Unsaved form changes are resolved before an add-in is turned off
 Before an add-in is turned off, or its consent withdrawn, while a form its format writes has unsaved changes, the IDE SHALL
@@ -372,8 +416,8 @@ from any other route, automation and crash recovery included.
 
 ### Requirement: A project-file writer failure stops the save
 A writer that throws SHALL end a save before any file is written, and the user SHALL be told which project and which
-add-in, with what the add-in said. Elsewhere the IDE SHALL keep the last answer and the last crash-recovery copy the writer
-gave.
+add-in, with what the add-in said. Elsewhere the IDE SHALL count the project file as changed while the add-in is loaded,
+unless the writer threw as the project opened, and SHALL keep the last crash-recovery copy the writer gave.
 
 #### Scenario: The project-file writer throws
 - **WHEN** a project-file writer throws during a save
@@ -419,12 +463,17 @@ follow it.
 
 ### Requirement: Reported removals and moves preserve the handling of unsaved edits
 A member removed SHALL be unloaded as Remove unloads one, its window closed and the language server told, after an
-offer to save its unsaved edits.
+offer to save its unsaved edits, those of a form its format writes too. Where the user wants them saved and they can't be, the member SHALL
+stay in the project. A form added to an open project SHALL count as changed only once it is edited.
 A member moved SHALL keep its unsaved edits unsaved, and its window and the language server SHALL take its new name.
 
 #### Scenario: Added then removed
 - **WHEN** the add-in reports a module added and then the same module removed
 - **THEN** the module is not in the project
+
+#### Scenario: The add-in reports that an edited form has left the project
+- **WHEN** the add-in reports a form removed that has unsaved edits, and the user answers Yes
+- **THEN** the form is saved and then unloaded, or stays in the project where the save fails
 
 #### Scenario: The add-in moves a member with unsaved edits
 - **WHEN** the add-in reports that a member with unsaved edits was moved
