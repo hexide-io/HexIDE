@@ -143,7 +143,10 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     couldn't take the End either.
   - The next run starts, and the IDE exits, once the runner before is gone, since that may still be writing a file.
   - A runner that the system tells to go, at a sign-out for instance, ends its program in the same order.
+  - **(12-28)** Windows tells the IDE as well, and the IDE goes quickly. So it ends the program first, before its channel breaks off and cuts the program down with its files open.
   - A last text that couldn't be written, on a full disk for instance, is told as the program's error with the file's name.
+- **(12-28) Until programs can be debugged there,** a start with a breakpoint, a break watch, a step, Run To Cursor or Break on All Errors stays in the IDE's process and says so. Break in Class Module, VB6's and HexIDE's
+  default, doesn't keep a program in the IDE: a program outside stops there only at an error that nothing handles. While it runs, Break and the steps are off (`IEngineRun.IsDebuggable`).
 - **(12-28) Every run has a runner of its own until 2.10 keeps one warm.** Then a run gets a number in `hexide/run`, and whatever
   acts on a program or tells of one repeats it. The runner refuses what's for a run that's over: a `click` that waited would land
   in the next program's form otherwise (hexide-mcp's review).
@@ -189,8 +192,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - **The runner's standard input, output and error** point at `NUL`, or `/dev/null`, before any program code runs, so a
     program's write to them goes nowhere.
   - **The runner's own diagnostics,** an unhandled exception's stack for example, go to a log file of its own in
-    HexIDE's log folder. They never travel on the channel. **(12-28)** That folder is the runner's own for now. The first request
-    may name it later, so that a session's logs are in one place.
+    HexIDE's log folder. They never travel on the channel. **(12-28)** The IDE names the folder in an environment variable, which
+    the runner takes away before any program runs. It has to be there before the first request: the channel itself can fail.
+    The runner belongs to the provider and knows nothing of the IDE's name or folders.
   - It has no name, port or socket, so no other process can connect to it, and the runner opens no listener of its own.
     - **(12-28) .NET opens one in every process:** `dotnet-diagnostic-<number>`, a named pipe on Windows and a socket elsewhere,
       for debuggers and profilers of the same user. The IDE starts the runner with `DOTNET_EnableDiagnostics=0`, which turns it
@@ -226,6 +230,7 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
       - **(12-28)** So the program waits, on its own UI thread, until the IDE has read what it printed. The IDE's UI thread mustn't
         wait for a runner in turn, or both wait for good: it awaits a forwarded call, and never blocks on one. Task 2.6
         has the test.
+      - **(12-28, review)** Messages count too, 1,000 before the window has its turn, since one can have no text.
     - every message is checked against its schema before use;
     - an oversized or malformed message ends the run as a runner failure.
   - The change is reviewed for security before anything is briefed, and its security-labelled slices aren't for Codex.
@@ -359,7 +364,7 @@ made EXE can't differ. The IDE keeps what the IDE shows.
 | The reset prompt for an edit (D2) | IDE | owned by the code window, as now. The runner is paused in break mode when it's asked. #1366 disables every window for the prompt; across processes, the runner's windows are disabled through a `hexide/` request |
 | Pause, then Continue bringing the program's windows back | runner | on `continue`, the runner reactivates its own windows |
 | The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers (decision 4 has the folder's rules). The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch. **(12-28)** The copy's project file is cut down as a made program's is, so it names nothing outside the folder |
-| **(12-28)** A form nobody has edited | IDE → runner | goes as its own file and companion, if they're still what the IDE read. So the runner reads what the IDE read, down to what neither can. Only an edited form is written anew |
+| **(12-28)** A form nobody has edited | IDE → runner | goes as its own file and companion, if they're still what the IDE read. The path is judged first: a folder that has become a link to another computer since is never asked. So the runner reads what the IDE read, down to what neither can. Only an edited form is written anew |
 | **(12-28)** Texts in a companion | IDE → runner | the files are UTF-8 in the copy, and a companion's texts stay bytes of a code page. The project file names it for each form, as a made program's does (#9127). A text that this page can't hold makes the form's companion UTF-8 |
 | **(12-28)** An error's line | runner → IDE | the runner counts lines in the copy, and the code window in what it shows, which can have more or fewer above the code. The request says how many each member has there |
 | **(12-28)** Where the Immediate window stands | IDE → runner | the column its last line ends at, so that `Debug.Print x;` of one run and the next go on as they do in one process |
