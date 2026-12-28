@@ -17,27 +17,27 @@
 off, and with it F5 runs a program in its own process, without debugging. Every one of these is a Claude session's, since
 they make the security boundary.
 
-- [ ] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads and writes DAP on two pipes named by `--channel`, never its
+- [x] 2.1 `HexIDE.Standalone` gains a hosted mode: it reads and writes DAP on two pipes named by `--channel`, never its
       standard streams. Before any program code runs, it checks both are pipes, clears their inheritance, points its
       standard streams at `NUL` or `/dev/null`, and logs its own diagnostics to a file. It exits when its input pipe closes, from
       the reading thread and even while the program hangs, and doesn't listen anywhere. The option exists only in the
       runner under its own name; in a made program it's part of `Command$`. Tests: a closed input ends it; a non-pipe handle is refused; a write to standard output
-      reaches nothing; no named pipe, socket or port is opened.
-- [ ] 2.2 `HexIDE.Dap` gains the adapter side of its framing and connection, tested against its client side.
+      reaches nothing; no named pipe, socket or port is opened, the one .NET opens in every process included.
+- [x] 2.2 `HexIDE.Dap` gains the adapter side of its framing and connection, tested against its client side.
 - [ ] 2.3 The IDE starts a runner per bitness, keeps it warm, sends a `hexide/` run request carrying the in-memory project
       written to a run folder, the region and the start options, and ends a silent runner by the process handle it keeps.
       The runner comes from one place in HexIDE's folder, starts with that folder as the current one, and gets no
-      `HEXIDE_*` variable but `HEXIDE_NO_CONNECTIONS`, which a test sets and reads back in a program.
+      `HEXIDE_*` variable but `HEXIDE_NO_CONNECTIONS`, which a test sets and reads back in a program, and `HEXIDE_PLATFORM`.
       Behind a setting, off by default. The starter is a service in `RunEngineServices`, and the Basic provider's one engine
       uses it (decision 9). A run that needs the debugger stays in the IDE's process until section 3, and says so.
-- [ ] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`, and takes `RunPreparation`'s overload
+- [x] 2.4 `IRunEngine.Prepare` becomes `PrepareAsync(RunRequest, CancellationToken)`, and takes `RunPreparation`'s overload
       with it; the `run-engine` delta's scenarios as tests. `StartFailed` and `run_project` await the start. In a pull
       request of its own, before 2.1, with the in-process engine behind it.
 - [ ] 2.5 A crash, a hang and a killed IDE, each as a test with the runner in a separate process.
       With #9077's keys, which end the whole process today (a RichTextBox: Right at the end of the text, then Backspace),
       only the program ends: HexIDE stays open and says what happened, and unsaved code is as it was.
 - [ ] 2.6 The runner as untrusted (decision 4): a size limit on every frame, a limit on the amount (a test prints without
-      end, and the IDE stays usable and keeps its memory), a schema check on every message, reverse
+      end, and the IDE stays usable and keeps its memory, also while its own UI thread is busy), a schema check on every message, reverse
       requests refused, and a test for each runner-to-IDE message in decision 4's table.
 - [ ] 2.7 The runner started with .NET 11's `InheritedHandles`, and a test that lists its handles on Windows; one that a
       `Shell`ed child holds no handle to the channel; one that starts a runner and other processes together, many times, and
@@ -51,7 +51,7 @@ they make the security boundary.
 - [ ] 2.9 Trust before the runner (decision 4): a No starts no process and writes no folder; a module that changes between
       the Yes and the copy asks again; a project file with lines HexIDE
       doesn't know makes the runner do nothing with them; `--channel` with a project on the command line is refused.
-- [ ] 2.10 A runner is retired after a run the IDE had to ask about, when another project runs next, and after a run that
+- [ ] 2.10 A runner is kept warm between runs, and a run has a number that every message about it repeats (decision 3). It's retired after a run the IDE had to ask about, when another project runs next, and after a run that
       didn't end by itself (decision 3).
 
 ## 3. Debugging over DAP
@@ -71,6 +71,8 @@ they make the security boundary.
 - [ ] 4.3 `IProgramAutomation` in Core, with no HTTP or Avalonia types, handed over only in the automation grant's context;
       `SetLockKey` moved onto it (done with #7001, 2026-12-21); a test that no add-in can obtain it. `IRunningProgram`
       stays for observing, on runner identifiers (security review before merge).
+- [ ] 4.8 The runner's reading loop handles by itself what must always get through (decision 7, point 9). `includeFrame` captures
+      only a window that belongs to the runner's process.
 - [ ] 4.6 The driver code (`IDE/HexIDE/Automation/`) moves to a library with no IDE dependency, which the runner loads.
 - [ ] 4.4 Snapshots in the runner, checked at 150% scaling; input through the runner's Avalonia input; held drags and
       lock-key overrides released on Stop and withdrawal.

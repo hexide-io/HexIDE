@@ -3,7 +3,7 @@
 ## Context
 
 Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `295762776` on 2026-12-26. A paragraph marked
-**(12-26)** is what that second reading changed. Line numbers are the first reading's, and names are given beside them.
+**(12-26)** is what that second reading changed, and one marked **(12-28)** is what building the first part did. Line numbers are the first reading's, and names are given beside them.
 
 **How a program runs today.**
 - F5 reaches `ProjectRunnerService`, which claims the run and sets the debugger up. A run engine then builds the program
@@ -125,7 +125,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - **(12-26, review) This has to hold while the program hangs,** in its own loop, in a box or in a DLL. The thread that
     reads the channel ends the process at once, and runs nothing of the program's: no `Terminate`, no `Unload`. Tests: an
     endless loop, and a call that never returns.
-  - `ProcessStartInfo.KillOnParentExit` (.NET 11) is set as well where the platform has it. It isn't what's relied on.
+  - **(12-28) `ProcessStartInfo.KillOnParentExit` isn't set,** though .NET 11 has it. On Windows it ends the runner's own
+    children too, so what a program started with `Shell` would go with the IDE, which nothing does today. On Linux it leaves
+    them alone, and macOS doesn't have it (measured, .NET 11.0.100).
 - **(12-26, agreed in the security review) A runner is retired as well at the end of a run whose code the IDE had to ask
   about,** when the next run is another project's, and after a run that didn't end by itself: one that was killed, or that
   failed while it was cleaned up.
@@ -134,8 +136,19 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     own project.
   - The usual loop, edit and F5 on one project, keeps its warm runner, which is what `q-6805-warm` was about. A change of
     project costs one start.
+- **(12-28) How a program is ended:**
+  - End, Stop, a new run and closing the IDE all ask the runner first, with `terminate`: the program's files are closed and its
+    windows go, as at the end of a made program. After two seconds the IDE ends the process.
+  - The IDE goes on reading until then, and throws away what comes. A program that waits for somebody to read what it prints
+    couldn't take the End either.
+  - The next run starts, and the IDE exits, once the runner before is gone, since that may still be writing a file.
+  - A runner that the system tells to go, at a sign-out for instance, ends its program in the same order.
+  - A last text that couldn't be written, on a full disk for instance, is told as the program's error with the file's name.
+- **(12-28) Every run has a runner of its own until 2.10 keeps one warm.** Then a run gets a number in `hexide/run`, and whatever
+  acts on a program or tells of one repeats it. The runner refuses what's for a run that's over: a `click` that waited would land
+  in the next program's form otherwise (hexide-mcp's review).
 - **Rejected:**
-  - a fresh runner per F5, which costs the start-up above on every run;
+  - a fresh runner per F5 for good, which costs the start-up above on every run;
   - a runner started when a project opens. That could be a setting later.
 
 ### 4. The channel (Proposed; a security boundary)
@@ -146,10 +159,13 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     it (the advisor's review of this design).
   - **The handle values travel on the runner's command line,** as `--channel <in>,<out>`. On Linux and macOS they're the
     descriptor numbers.
-  - **The runner checks each before use.** It must be a pipe: .NET 11's `SafeFileHandle.Type` says `Pipe`. Anything else is
-    closed and ignored, and the runner exits.
+  - **The runner checks each before use.** It must be a pipe: .NET 11's `SafeFileHandle.Type` says `Pipe`. With anything
+    else the runner exits. **(12-28)** It leaves that open, since a number that isn't the channel's belongs to somebody else in
+    the process.
     - **Measured** (2026-12-27, .NET 11.0.100, on Windows, Linux and macOS): from the number alone it says `Pipe` for the
       channel, `RegularFile` for a file and `CharacterDevice` for the null device.
+    - **(12-28)** It says `Pipe` for a named pipe on Windows and for a FIFO elsewhere too. That's no way in: whoever chooses the
+      command line of a runner starts it, and could as well start any other program.
   - **Before any program code runs,** the runner clears inheritance on both: `SetHandleInformation` without
     `HANDLE_FLAG_INHERIT`, or `ioctl` with `FIOCLEX`. So a program's `Shell` launch can't inherit the channel.
     - **Measured** (the same): a child that's started with every handle handed on, by `CreateProcessW` with inheritance on or
@@ -163,8 +179,14 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - **The runner's standard input, output and error** point at `NUL`, or `/dev/null`, before any program code runs, so a
     program's write to them goes nowhere.
   - **The runner's own diagnostics,** an unhandled exception's stack for example, go to a log file of its own in
-    HexIDE's log folder. They never travel on the channel.
+    HexIDE's log folder. They never travel on the channel. **(12-28)** That folder is the runner's own for now. The first request
+    may name it later, so that a session's logs are in one place.
   - It has no name, port or socket, so no other process can connect to it, and the runner opens no listener of its own.
+    - **(12-28) .NET opens one in every process:** `dotnet-diagnostic-<number>`, a named pipe on Windows and a socket elsewhere,
+      for debuggers and profilers of the same user. The IDE starts the runner with `DOTNET_EnableDiagnostics=0`, which turns it
+      off, and the runner takes the variable out of its environment first, so that a program's own children don't get it.
+  - **(12-28) The IDE's two ends are asynchronous,** so that it can let go of a read or a write that never comes back. A program
+    can keep the channel open by giving its ends to another process, or read nothing.
   - `DapProcess`'s framing and connection are reused. Its `Process.Start` with redirected standard streams isn't, for
     the reason below.
 - **The messages:** DAP's requests and events for debugging, and HexIDE's own requests under a `hexide/` prefix. Those
@@ -184,10 +206,16 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     - The automation forwarding is reachable only through the automation grant (decision 7).
   - **Runner to IDE:** the runner runs the user's program, `Declare` included, so **the IDE treats the runner as
     untrusted** and every message from it as untrusted input. The rules:
-    - every frame has a size limit, larger only for a snapshot's reply;
+    - every frame has a size limit, 1 MiB. **(12-28)** It's the same for all: a snapshot of a 4K window is larger, and goes in
+      parts, as `output` does;
+    - **(12-28)** the runner keeps to the limit itself. An error's text is cut at 10,000 characters, and so is the list of
+      procedures that don't compile. `Err.Raise 5, , String$(2000000, "x")` ended the runner instead of telling its error;
     - **(12-26, review)** the amount has a limit too. `Do: Debug.Print x: Loop` mustn't fill the IDE's memory or freeze it:
       the IDE reads no faster than it shows, the pipe holds the program back, and the Immediate window keeps as much as
       it does today. A text for a box has a longest length;
+      - **(12-28)** So the program waits, on its own UI thread, until the IDE has read what it printed. The IDE's UI thread mustn't
+        wait for a runner in turn, or both wait for good: it awaits a forwarded call, and never blocks on one. Task 2.6
+        has the test.
     - every message is checked against its schema before use;
     - an oversized or malformed message ends the run as a runner failure.
   - The change is reviewed for security before anything is briefed, and its security-labelled slices aren't for Codex.
@@ -219,6 +247,8 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   - Its own folder is the current one as it starts. It takes the project's `CurDir` only once its own libraries are loaded,
     or a DLL lying in the project's folder could be loaded in place of one of HexIDE's.
   - Its environment has none of the `HEXIDE_*` variables: nothing that names the automation port or a session.
+    - **(12-28) Another too: `HEXIDE_PLATFORM`,** which chooses between X11 and Wayland on Linux, so that a program's windows come
+      up where the IDE's do.
     - **(12-27) One is passed on: `HEXIDE_NO_CONNECTIONS`,** which keeps a program's Winsock control from connecting anywhere. Without it a program under F5 would connect where a test host's
       doesn't. It only takes something away.
   - **`--channel` is an option only of the runner under its own name,** with no program inside. A made program is the same
@@ -249,6 +279,8 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     (#8586) or an edit can bring in other code between the Yes and the run folder. So once the copy is written, the
     question's basis is checked again, as a VB6 build does, and a difference asks again. A test changes a module in
     between.
+    - **(12-28) Nothing can come in between as it's built:** the copy is written in the same turn of the UI thread as the question's
+      answer is checked, before anything's waited for. The test stays.
   - Hosted mode asks nothing itself. A direct run of a project's sources keeps its own refusal of downloaded files
     (#7015), and `--channel` can't be combined with a project on the command line.
 - **(12-26) The run folder** (decision 6 sends the project through it):
@@ -256,6 +288,9 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
     fresh random name, made with `FilePermissions.CreateOwnFolder`. Not in `%TEMP%`: that can point to a folder others can
     read, and on Windows both `CreateOwnFolder` and .NET's `CreateTempSubdirectory` take the parent's rights. The local
     application data is the user's alone. A test looks at the rights the folder ends up with.
+    - **(12-28) On Windows it gets rights of its own,** the user's, the system's and the administrators', since `--user-data-dir`
+      can put it anywhere. The folder `Runs` that holds them all is left as it is where it's there already: a run's folder doesn't
+      take its rights, and its name can't be guessed.
   - **Where its name goes:** in the run request, on the channel. Not on the command line, and not in a log that's sent
     anywhere.
   - **When it goes:** the IDE made it and the IDE deletes it, at the run's end by whatever route, and when a start fails. A
@@ -313,7 +348,11 @@ made EXE can't differ. The IDE keeps what the IDE shows.
 | CommonDialog: print, color, font | runner | built once in the runtime for both: they're refused outside the IDE today (#4148) |
 | The reset prompt for an edit (D2) | IDE | owned by the code window, as now. The runner is paused in break mode when it's asked. #1366 disables every window for the prompt; across processes, the runner's windows are disabled through a `hexide/` request |
 | Pause, then Continue bringing the program's windows back | runner | on `continue`, the runner reactivates its own windows |
-| The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers (decision 4 has the folder's rules). The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch |
+| The project | IDE → runner | The IDE writes its in-memory project, saved or not, to a run folder with its own serializers (decision 4 has the folder's rules). The runner loads it as a made program does. `App.Path` stays the project's folder, passed in the launch. **(12-28)** The copy's project file is cut down as a made program's is, so it names nothing outside the folder |
+| **(12-28)** A form nobody has edited | IDE → runner | goes as its own file and companion, if they're still what the IDE read. So the runner reads what the IDE read, down to what neither can. Only an edited form is written anew |
+| **(12-28)** Texts in a companion | IDE → runner | the files are UTF-8 in the copy, and a companion's texts stay bytes of a code page. The project file names it for each form, as a made program's does (#9127). A text that this page can't hold makes the form's companion UTF-8 |
+| **(12-28)** An error's line | runner → IDE | the runner counts lines in the copy, and the code window in what it shows, which can have more or fewer above the code. The request says how many each member has there |
+| **(12-28)** Where the Immediate window stands | IDE → runner | the column its last line ends at, so that `Debug.Print x;` of one run and the next go on as they do in one process |
 | **(12-26)** What a save would refuse | IDE → runner | A run copy isn't a save. Save As and Make EXE refuse a form HexIDE can't write back faithfully, and text the file's code page can't hold. Neither is asked at a start today, so F5 runs both (read in `RunProject` and `InterpreterRunEngine`, not run). So the run copy is written without those two refusals, and the runner is told each file's encoding |
 | **(12-26)** Printed documents (#7107) | runner → IDE | The run request carries the folder the user's settings give. The runner writes the document there and reports its name; the IDE checks it as today |
 | **(12-26)** The IDE's own Font, Color, Print and file dialogs, which a program shows under F5 (`IProgramHost`) | runner | They become the runtime's (#4148), so a program has the same ones when it's made |
@@ -334,12 +373,12 @@ MsgBox. With the program in its own process, HexIDE's IDE stays usable. That's a
 | 1. Nothing a caller does changes | The tools keep their names and `window` values. The IDE forwards a call that targets a program's window. A path into a program window carries the runner's window id in its window segment, so it stays valid across calls. `window: "auto"` picks from the IDE's windows merged with the runner's list, in the documented order: a dialog, then the window with focus, then the one opened last. The dialog note lists both processes' open dialogs |
 | 2. No new listening point | Forwarding rides the runner's own channel (decision 4). Automation itself listens only on its per-user pipe, opted into (`2026-12-12-automation-as-an-addin`) |
 | 3. Input through the runner's Avalonia input, never SendInput | `interact`'s pointer, key and drag verbs are executed in the runner |
-| 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes, keeping #2293's fix: the compositor's snapshot and an explicit pixel source rect. Checked at 150%. `includeFrame: true` is captured by window handle on the IDE's side, one code path for the IDE's windows and the program's |
+| 4. Snapshots taken by the runner | the runner runs `SnapshotComposer` on its own visuals and returns PNG bytes, keeping #2293's fix: the compositor's snapshot and an explicit pixel source rect. Checked at 150%. `includeFrame: true` is captured by window handle on the IDE's side, one code path for the IDE's windows and the program's. **(12-28)** The runner names the handle, so the IDE checks that the window belongs to the runner's process, or a program could have any window on the desktop photographed |
 | 5. A dead or hung runner answers as itself | "the program's runner exited (code N)", or "didn't answer within N s"; never the client's timeout |
-| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner; `get_process_windows` lists its windows; the debugger tools go through decision 5. **Security prompts never live in the runner:** every consent and trust prompt is the IDE's, the runner never shows one, and #6996's marker is never taken from the runner. A runner window is never treated as an IDE security prompt, whatever its title or type |
-| 7. Headless tests, x86 included | the runner has a headless mode the tests drive, on the #6806 leg too |
+| 6. Program-side tools reach the program | `set_lock_key`'s override and `answer_next_file_dialog` live in the runner. **(12-28)** A program's file dialog opens straight from Avalonia there (`StandaloneStandardLib`), so the runtime needs a place to ask first for an armed answer; `get_process_windows` lists its windows; the debugger tools go through decision 5. **Security prompts never live in the runner:** every consent and trust prompt is the IDE's, the runner never shows one, and #6996's marker is never taken from the runner. A runner window is never treated as an IDE security prompt, whatever its title or type |
+| 7. Headless tests, x86 included | the runner has a headless mode the tests drive, on the #6806 leg too. **(12-28)** It takes a scaling, since 150% is where snapshots have gone wrong |
 | 8. Bounded latency | every forwarded call has a timeout, and a reply over it names the runner |
-| 9. The grant gates forwarding | only the grant's holder reaches the runner, through `IProgramAutomation` in what the grant hands over, never through `IHexIdeHost`, `IRunEngine` or `RunningProgram.Current`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override. The runner serves `hexide/` requests off its UI thread, so a release reaches it in break mode; Stop's reply doesn't wait for it. A held drag's 120 s abandonment runs in the runner, so a hold still ends if the IDE dies mid-drag |
+| 9. The grant gates forwarding | only the grant's holder reaches the runner, through `IProgramAutomation` in what the grant hands over, never through `IHexIdeHost`, `IRunEngine` or `RunningProgram.Current`. Stop, withdrawal or the IDE closing refuses calls in flight and new ones, and releases runner-side state: a held drag, a lock-key override. The runner serves `hexide/` requests off its UI thread, so a release reaches it in break mode; Stop's reply doesn't wait for it. **(12-28)** As built, every request waits its turn on the runner's UI thread, `terminate` too. With the first of these requests, the loop that reads the channel handles what must always get through, and passes on the rest. A held drag's 120 s abandonment runs in the runner, so a hold still ends if the IDE dies mid-drag |
 | 10. No HTTP types in the seam | `IProgramAutomation` sits in Core, with no HTTP or Avalonia types, so `HexIDE.Automation` reaches it through `IdeContext` |
 
 **Two interfaces, because one would hand every add-in the program's input** (hexide-mcp's review of this design):
@@ -470,6 +509,8 @@ Slices, in order, each leaving `main` releasable; `tasks.md` lists them.
 - **(12-26)** Whether a run copy can be read back as the same program. Today F5 runs the model in memory, and a made
   program runs what was written and read again. Before the setting's default turns on, the programs of the test suites run
   both ways and their output is compared.
+  - **(12-28)** The models are compared too: every project of the test data is written, read back as the runner does, and compared
+    control by control (`RunCopyFidelityTests`), once as it was opened and once as if every form had been edited.
 - **(12-26)** The start-up costs above were measured on v0.10.0. They're measured again before slice 1 is judged.
 - Large-address-aware: does .NET's runtime use the space above 2 GiB under WoW64 with the flag set? To be measured in
   slice 5.

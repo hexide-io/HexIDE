@@ -46,7 +46,7 @@ SHALL run none of the program's code as it does.
 ### Requirement: The runner's channel SHALL NOT be reachable by another process
 The IDE SHALL talk to a runner only over two inherited anonymous pipes named on the runner's command line, which SHALL NOT
 be the runner's standard streams. No other process the IDE starts SHALL be given either pipe. A runner SHALL NOT listen on
-a named pipe, a socket or a port, and SHALL NOT run at a higher integrity level than the IDE that started it. This is no
+a named pipe, a socket or a port, the one .NET opens in every process for debuggers included, and SHALL NOT run at a higher integrity level than the IDE that started it. This is no
 sandbox: a program the user allowed runs with the user's rights.
 
 #### Scenario: A language server starts at the same moment
@@ -124,6 +124,19 @@ process, though it couldn't be saved.
 #### Scenario: A form that can't be saved
 - **WHEN** a project has a form that Save As refuses, because HexIDE can't write it back faithfully
 - **THEN** F5 runs it, in a runner as in the IDE's process
+
+### Requirement: A run SHALL be ended in order, and leave nothing unsaid
+End, a new run and closing the IDE SHALL ask the runner to end its program before they end its process: the program's files SHALL be
+closed first, with what it has written in them. The next run SHALL NOT start, and the IDE SHALL NOT exit, before that runner is gone. A text
+that a program had written and that can't be put into its file at the end SHALL be told to the user, with the file's name.
+
+#### Scenario: The IDE is closed while a program writes
+- **WHEN** a program has printed to a file it hasn't closed, and the user closes HexIDE
+- **THEN** the file has every line the program printed
+
+#### Scenario: End while the program prints without end
+- **WHEN** a program prints in an endless loop, and the user presses End
+- **THEN** its files are closed and it ends, and nothing it printed after End is shown
 
 ### Requirement: A runner SHALL NOT show a security prompt
 Every consent and trust prompt SHALL be shown by the IDE's process. A runner SHALL NOT show one, and the IDE SHALL NOT
