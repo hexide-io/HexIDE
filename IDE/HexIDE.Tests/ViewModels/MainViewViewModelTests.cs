@@ -1867,6 +1867,155 @@ public class MainViewViewModelTests : IDisposable
         commands.Should().OnlyContain(command => command.CanExecute(null));
     }
 
+    // --- Rebuilding the layout with several document areas (#8704) ---
+
+    private (MainViewViewModel Vm, MainViewViewModel.DockFactory Factory, DocumentDockService Tabs) BuildWithTabs()
+    {
+        var reference = new DockFactoryReference();
+        var tabs = new DocumentDockService(reference, new EventBus());
+        var vm = Build(_runnerService, dock: tabs);
+        var factory = (MainViewViewModel.DockFactory)typeof(MainViewViewModel)
+            .GetField("dockFactory", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(vm)!;
+        reference.Value = factory;
+        tabs.TrackTabs();
+        return (vm, factory, tabs);
+    }
+
+    private static ProjectDocumentViewModel OpenEditor(DocumentDockService tabs)
+    {
+        var editor = new ProjectDocumentViewModel(Substitute.For<ILocalizationService>()).Initialize(TestHelpers.CreateProject());
+        tabs.OpenDocument(editor);
+        return editor;
+    }
+
+    // As a tab menu's New Vertical Document Dock does.
+    private static Dock.Model.Controls.IDocumentDock SplitOff(MainViewViewModel.DockFactory factory, Dock.Model.Core.IDockable tab,
+        Dock.Model.Core.DockOperation where)
+    {
+        var from = (Dock.Model.Controls.IDocumentDock)tab.Owner!;
+        var area = factory.CreateDocumentDock();
+        area.VisibleDockables = factory.CreateList<Dock.Model.Core.IDockable>();
+        factory.MoveDockable(from, area, tab, null);
+        factory.SplitToDock(from, area, where);
+        area.ActiveDockable = tab;
+        return area;
+    }
+
+    private void Run(ProjectDefinition? project)
+    {
+        _runnerService.RunningProject.Returns(project);
+        _runnerService.PropertyChanged += Raise.Event<PropertyChangedEventHandler>(
+            _runnerService, new PropertyChangedEventArgs(nameof(IProjectRunnerService.RunningProject)));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("reset", 0)]
+    [InlineData("reset", 1)]
+    [InlineData("reset", 2)]
+    [InlineData("full editor", 1)]
+    [InlineData("saved with one area", 0)]
+    [InlineData("saved with one area", 2)]
+    [InlineData("saved with several areas", 1)]
+    public void Rebuilding_the_layout_brings_every_areas_tabs_together(string how, int focused)
+    {
+        var (vm, factory, tabs) = BuildWithTabs();
+        using var _ = tabs;
+        if (how == "saved with one area")
+            vm.NamedLayouts.Save("Mine", factory.CaptureManifest(vm.Layout));
+        var plain = new Dock.Model.Mvvm.Controls.Document { Title = "Plain" };
+        factory.AddDockable(factory.DocumentDock!, plain);
+        ProjectDocumentViewModel[] editors = [OpenEditor(tabs), OpenEditor(tabs), OpenEditor(tabs)];
+        vm.OpenObjectBrowserTool();
+        Dock.Model.Controls.IDocumentDock[] areas = [factory.DocumentDock!,
+            SplitOff(factory, editors[1], Dock.Model.Core.DockOperation.Right),
+            SplitOff(factory, editors[2], Dock.Model.Core.DockOperation.Bottom)];
+        factory.MoveDockable(areas[0], areas[1], vm.ObjectBrowser, null);
+        for (var i = 0; i < areas.Length; i++)
+            areas[i].ActiveDockable = editors[i];
+        factory.DocumentAreas.Should().HaveCount(3);
+        if (how == "saved with several areas")
+            vm.NamedLayouts.Save("Mine", factory.CaptureManifest(vm.Layout));
+        factory.SetFocusedDockable(areas[focused], editors[focused]);
+        tabs.ActiveTab.Should().BeSameAs(editors[focused]);
+
+        if (how == "reset") vm.ResetWindowLayout();
+        else if (how == "full editor") vm.FullEditorLayout();
+        else vm.SwitchNamedLayout("Mine");
+
+        factory.DocumentAreas.Should().ContainSingle().Which.Should().BeSameAs(factory.DocumentDock);
+        Dock.Model.Core.IDockable[] documents = [plain, .. editors];
+        foreach (var tab in documents)
+        {
+            tabs.AllTabs.Count(t => ReferenceEquals(t, tab)).Should().Be(1);
+            tab.Owner.Should().BeSameAs(factory.DocumentDock);
+        }
+        tabs.OpenDocuments.Should().Equal(editors);
+        tabs.RecentlyClosed.Entries.Should().BeEmpty();
+
+        // The Object Browser is where the layout says: only the last one has it open, and it brings it to the front.
+        var browser = how == "saved with several areas";
+        tabs.AllTabs.Count(t => ReferenceEquals(t, vm.ObjectBrowser)).Should().Be(browser ? 1 : 0);
+        tabs.ActiveTab.Should().BeSameAs(browser ? vm.ObjectBrowser : editors[focused], "the tab in use stays in front");
+        tabs.ActiveDocument.Should().BeSameAs(browser ? null : editors[focused]);
+
+        foreach (var editor in editors)
+        {
+            tabs.TryActivate<ProjectDocumentViewModel>(t => ReferenceEquals(t, editor)).Should().BeTrue();
+            tabs.ActiveTab.Should().BeSameAs(editor);
+            tabs.ActiveDocument.Should().BeSameAs(editor);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Resetting_the_layout_keeps_the_tabs_when_the_first_area_is_empty()
+    {
+        var (vm, factory, tabs) = BuildWithTabs();
+        using var _ = tabs;
+        var editor = OpenEditor(tabs);
+        SplitOff(factory, editor, Dock.Model.Core.DockOperation.Right);
+        factory.DocumentDock!.VisibleDockables.Should().BeEmpty();
+
+        vm.ResetWindowLayout();
+
+        tabs.AllTabs.Should().Equal(editor);
+        tabs.ActiveTab.Should().BeSameAs(editor);
+        tabs.ActiveDocument.Should().BeSameAs(editor);
+    }
+
+    // A run sets the designers aside, each with the area it was in, and that area can go before the run ends.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_designer_comes_back_after_a_run_in_which_its_area_went(bool reset)
+    {
+        var project = StandInForms.CreateProjectWithForm();
+        var (vm, factory, tabs) = BuildWithTabs();
+        using var _ = tabs;
+        var editor = OpenEditor(tabs);
+        var designer = new FormEditViewModel(null!, Substitute.For<IEventBus>(), null!, null!, null!,
+            Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(project.Forms[0]);
+        tabs.OpenDocument(designer);
+        var beside = new Dock.Model.Mvvm.Controls.Document { Title = "Beside" };
+        factory.AddDockable(factory.DocumentDock!, beside);
+        var area = SplitOff(factory, designer, Dock.Model.Core.DockOperation.Right);
+        factory.MoveDockable(factory.DocumentDock!, area, beside, null);
+        area.VisibleDockables.Should().Equal(beside, designer);
+
+        Run(project);
+        tabs.AllTabs.Should().NotContain(designer);
+        if (reset) vm.ResetWindowLayout();
+        else factory.CloseDockable(beside);
+        factory.DocumentAreas.Should().ContainSingle().Which.Should().BeSameAs(factory.DocumentDock);
+        Run(null);
+
+        Dock.Model.Core.IDockable[] after = reset ? [editor, beside, designer] : [editor, designer];
+        tabs.AllTabs.Should().Equal(after);
+        designer.Owner.Should().BeSameAs(factory.DocumentDock);
+        tabs.TryActivate<FormEditViewModel>(t => ReferenceEquals(t, designer)).Should().BeTrue();
+        tabs.ActiveDocument.Should().BeSameAs(designer);
+    }
+
     // --- BreakProjectCommand ---
 
     [AvaloniaTheory]

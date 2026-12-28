@@ -61,19 +61,23 @@ public class AddinServerRegistrationTests : IDisposable
     internal static string PipeName() => "hexide-addin-" + Guid.NewGuid().ToString("N")[..8];
 
     [AvaloniaTheory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
     [Trait("Issue", "4307")]
-    public async Task ContributedSettingsAreStoredAnsweredIsolatedAndResetInOptions(bool profileDefault, bool stored)
+    public async Task ContributedSettingsAreStoredAnsweredIsolatedAndResetInOptions(bool inProfile, bool stored, bool named)
     {
+        // Only what the add-in names comes from the profile. One it doesn't name changes nothing anywhere.
+        var profileDefault = inProfile && named;
         var directory = Path.Combine(Path.GetTempPath(), "hexide-addin-settings-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
             HexIDE.Profiles.ProfileSnapshot? profile = null;
-            if (profileDefault)
+            if (inProfile)
             {
                 File.WriteAllText(Path.Combine(directory, "profile.json"),
                     """{"schemaVersion":1,"id":"settings","settingsDefaults":"defaults.json"}""");
@@ -94,7 +98,8 @@ public class AddinServerRegistrationTests : IDisposable
                 new LanguageServerRegistrationFactory(_loggerFactory),
                 new LanguageServerConfigLoader(_loggerFactory.CreateLogger<LanguageServerConfigLoader>()),
                 new HashSet<string>(StringComparer.Ordinal), _loggerFactory.CreateLogger<LanguageServerContributions>(), null);
-            await using var connection = contributions.Register(new AddinLanguageServer(PipeEntry("one", name)), "Same title");
+            await using var connection = contributions.Register(new AddinLanguageServer(PipeEntry("one", name))
+                { ProfileSettings = named ? ["/rdcore/enabled"] : [] }, "Same title");
             await using var other = contributions.Register(new AddinLanguageServer(PipeEntry("two", otherName)), "Same title");
             var options = new HexIDE.Addins.AddinOptionsService();
             options.TrackServer("owner", "First server", connection);

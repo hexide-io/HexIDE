@@ -69,6 +69,24 @@ public sealed record AddinLanguageServer(LanguageServerEntry Entry)
     public static TimeSpan MaxBeforeLaunchTimeout { get; } = TimeSpan.FromMilliseconds(uint.MaxValue - 1);
 
     /// <summary>
+    /// The settings of this server that a profile may supply, each as a JSON Pointer into its settings object, such as
+    /// <c>"/myserver/hints"</c>. None unless the add-in names them. They're meant for settings of taste, such as hints or
+    /// formatting.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A named value goes over the one in the entry's own <c>settings</c>. It's a single value or a list of single values: an
+    /// object is left out, so each setting in it needs a name of its own. Names are matched exactly, capitals included. What a
+    /// profile holds beside the named ones is left out, and the log says so. The user's own settings, in Options or written for
+    /// this server in <c>lsp-servers.json</c>, take the place of all of it.
+    /// </para>
+    /// <para>
+    /// Registering with something that isn't a JSON Pointer to a setting throws <see cref="ArgumentException"/>.
+    /// </para>
+    /// </remarks>
+    public IReadOnlyCollection<string> ProfileSettings { get; init; } = [];
+
+    /// <summary>
     /// Runs after each start's <c>initialize</c> handshake, once <c>initialized</c> is sent: the first start, a restart
     /// after the workspace moves, and a reconnect after the server's process exits. Each is a new process, so a handshake
     /// of the add-in's own with its server belongs here. Called on a thread-pool thread with the connection it is about;

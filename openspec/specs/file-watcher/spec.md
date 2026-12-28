@@ -87,6 +87,11 @@ makes the feature invisible in the common case, which is what a good version of 
 - **THEN** the project service's render comparison decides whether it has unsaved edits, including its designer
   and code, just as for a not-open form
 
+#### Scenario: A form's own properties change
+- **WHEN** a form open in the designer gets a new caption, client size or background colour from another program
+- **THEN** the designer draws the form with them, and draws what the developer changes in the Properties window next (#8636)
+- **AND** the Form Layout window shows the form's new size
+
 ### Requirement: A change conflicting with unsaved edits SHALL be resolved by the developer
 Where the IDE holds unsaved edits for a changed file, it SHALL NOT discard either version on its own; it
 SHALL present the conflict and let the developer choose to take the disk version or keep their edits.

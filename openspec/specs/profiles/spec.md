@@ -41,14 +41,38 @@ on every host, including Windows path spellings on Unix. It MUST read bundles wi
 - **WHEN** a referenced file or its ancestor inside the bundle is a symbolic link
 - **THEN** loading is refused with the source and referenced filename identified
 
-### Requirement: Profiles can supply contributed server settings defaults
+### Requirement: Profiles can supply the server settings an add-in names
 The allowlist SHALL include `languageServerSettings`, an object keyed by server id whose values are
-JSON objects. Resolution SHALL select each id's whole user object before its profile default, without
-deep merging or persisting unedited defaults.
+JSON objects. From it, a contributed server SHALL get only the values at the JSON Pointers its add-in names, never an object,
+alone or in a list. The IDE SHALL build the server's settings from those values.
+
+#### Scenario: A profile sets more than the add-in names
+- **WHEN** a profile holds a setting the server's add-in names and one it doesn't
+- **THEN** the server gets the first over the add-in's own settings, and the log names the second without its value
+
+#### Scenario: An add-in names no settings
+- **WHEN** a profile holds settings for a server whose add-in names none
+- **THEN** the server gets the add-in's own settings, unchanged
+
+#### Scenario: A profile's settings hold text that can't be read
+- **WHEN** a profile's settings for a server hold half of a surrogate pair
+- **THEN** none of them is used, and the log and the Language & Debug Servers window say so
+
+#### Scenario: An add-in stores the settings it read
+- **WHEN** an add-in reads its server's settings, changes one and stores them
+- **THEN** nothing the profile was refused is among the user's settings
+
+### Requirement: The user's own server settings take the place of a profile's
+The user's own settings for a contributed server SHALL be used whole, with nothing from the profile added. Unedited defaults
+SHALL NOT be persisted.
+
+#### Scenario: The user has settings of their own
+- **WHEN** the user has set the server's settings in the IDE, or written them for it in `lsp-servers.json`
+- **THEN** nothing in the profile's settings for that server is used
 
 #### Scenario: A user's server override is removed
 - **WHEN** a user removes their object for a server with a profile default
-- **THEN** that server resolves the profile's whole default object
+- **THEN** that server resolves the add-in's own settings with the profile's values for those it names
 - **AND** overrides for other server ids and the profile's files remain untouched
 
 ### Requirement: Profiles can name a default F5 runner
@@ -189,6 +213,10 @@ as user translations. Startup SHALL supply the selected snapshot to this adapter
 #### Scenario: A profile translation breaks placeholders
 - **WHEN** a profile entry omits a canonical placeholder or contains malformed format braces
 - **THEN** that entry is skipped while other valid entries still apply
+
+#### Scenario: A profile translation gives a placeholder a width or a format
+- **WHEN** a profile entry gives a placeholder a width or a format that the canonical English doesn't
+- **THEN** that entry is skipped
 
 ### Requirement: Startup selects one profile before constructing consumers
 The desktop CLI SHALL accept one `--profile <value>` or `/profile <value>` selector in Debug and Release.

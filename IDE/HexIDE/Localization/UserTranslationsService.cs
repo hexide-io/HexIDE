@@ -1,10 +1,11 @@
 using HexIDE.IDE;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Avalonia.Platform;
 using Serilog;
 
@@ -16,7 +17,7 @@ namespace HexIDE.Localization;
 /// (via the same <see cref="AssetLoader"/> path as <c>LocalizationService</c>) so it can validate against
 /// the canonical map without depending on <see cref="ILocalizationService"/> — keeping the DI graph acyclic.
 /// </summary>
-public sealed partial class UserTranslationsService : IUserTranslationsService
+public sealed class UserTranslationsService : IUserTranslationsService
 {
     private readonly string _dir;
     private readonly bool _recoveryMode = Static.IsRecoveryMode;
@@ -38,11 +39,6 @@ public sealed partial class UserTranslationsService : IUserTranslationsService
     // registers (#5394). Dropping them would lose them from disk at the language's next save, and a tier-2 pack is
     // installed as just such a file.
     private readonly Dictionary<string, Dictionary<string, string>> _kept = new(StringComparer.Ordinal);
-
-    // Matches a single-brace placeholder like {0}, {1,-8}, {2:N2}; captures the integer index. Doubled
-    // braces ({{ / }}) are stripped before matching so escaped literals are not treated as placeholders.
-    [GeneratedRegex(@"\{(\d+)(?:[,:][^}]*)?\}")]
-    private static partial Regex PlaceholderRegex();
 
     public event Action<string>? OverridesChanged;
 
@@ -252,26 +248,26 @@ public sealed partial class UserTranslationsService : IUserTranslationsService
     internal static bool PreservesPlaceholders(IReadOnlyDictionary<string, string> canonicalStrings,
         string canonicalKey, string candidate)
     {
-        var candSet = IndexSet(candidate);
-
-        // A key with a canonical entry must keep exactly the same {N} index set; a key with none imposes
-        // no index requirement (but still must be a well-formed format string — checked below).
-        if (canonicalStrings.TryGetValue(canonicalKey, out var canonical) && !IndexSet(canonical).SetEquals(candSet))
-            return false;
-
-        // Reject anything string.Format cannot render — a stray unescaped '{' or '}' passes the index-set
-        // check above but throws FormatException at the call site, so it must never reach resolution.
+        // Reject anything string.Format cannot render: a stray unescaped '{' or '}' throws FormatException at the call site, so it
+        // must never reach resolution. Parsing reads the text and builds nothing.
         try
         {
-            var argCount = candSet.Count == 0 ? 0 : candSet.Max() + 1;
-            _ = string.Format(candidate, new object?[argCount]);
+            _ = CompositeFormat.Parse(candidate);
         }
         catch (FormatException)
         {
             return false;
         }
 
-        return true;
+        var items = Items(candidate);
+        var english = canonicalStrings.TryGetValue(canonicalKey, out var canonical) ? Items(canonical) : null;
+
+        // A key with a canonical entry must keep exactly the same {N} index set; a key with none imposes no index requirement.
+        if (english is not null && !items.Select(IndexOf).ToHashSet().SetEquals(english.Select(IndexOf)))
+            return false;
+
+        // A width or a format is kept only where English has the same one.
+        return items.All(item => item.All(char.IsAsciiDigit) || english?.Contains(item) == true);
     }
 
     // ── Internals ────────────────────────────────────────────────
@@ -279,16 +275,32 @@ public sealed partial class UserTranslationsService : IUserTranslationsService
     private static readonly IReadOnlyDictionary<string, string> EmptyMap =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
-    private static HashSet<int> IndexSet(string text)
+    // What stands between the braces of each item, in a text that parses: no brace can be inside one.
+    private static HashSet<string> Items(string text)
     {
-        // Strip escaped braces so "{{0}}" contributes no placeholder.
-        var stripped = text.Replace("{{", string.Empty).Replace("}}", string.Empty);
-        var set = new HashSet<int>();
-        foreach (Match m in PlaceholderRegex().Matches(stripped))
-            if (int.TryParse(m.Groups[1].Value, out var idx))
-                set.Add(idx);
-        return set;
+        var items = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is not ('{' or '}'))
+                continue;
+            // A doubled brace is that brace, written out.
+            if (i + 1 < text.Length && text[i + 1] == text[i])
+            {
+                i++;
+                continue;
+            }
+            var end = text.IndexOf('}', i);
+            if (end < 0)
+                break;
+            items.Add(text[(i + 1)..end]);
+            i = end;
+        }
+        return items;
     }
+
+    private static int IndexOf(string item) =>
+        int.TryParse(item.AsSpan(0, item.TakeWhile(char.IsAsciiDigit).Count()), NumberStyles.None, CultureInfo.InvariantCulture,
+            out var index) ? index : -1;
 
     private string PathFor(string id) => Path.Combine(_dir, $"{id}.json");
 

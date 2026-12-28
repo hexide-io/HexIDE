@@ -333,7 +333,8 @@ public class FormNestingSaveTests : IDisposable
         var bytes = File.ReadAllBytes(path);
         var service = MakeService();
         await service.OpenProject(project);
-        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning)
+        windows.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault)
             .Returns(MessageBoxResult.Yes);
 
         var save = () => service.SaveProjectToDirectory(loaded.Single(), dir);

@@ -56,6 +56,24 @@ public class ShippedPackParityTests
     /// <summary>The canonical pack every other one is measured against.</summary>
     private const string Canonical = "en";
 
+    // A translation brought in from outside is left out when it fails this, so a shipped one has to pass it too.
+    [Fact]
+    public void EveryShippedTextKeepsEnglishsPlaceholders()
+    {
+        var english = InTreeLanguagePacks.Merged(Canonical);
+        var refused = new List<string>();
+        var asked = 0;
+        foreach (var id in Directory.EnumerateFiles(PacksDirectory(), "*.json").Select(file => Path.GetFileNameWithoutExtension(file)))
+            foreach (var (key, text) in InTreeLanguagePacks.Merged(id))
+            {
+                asked++;
+                if (!UserTranslationsService.PreservesPlaceholders(english, key, text))
+                    refused.Add($"{id} {key}: {text}");
+            }
+        asked.Should().BeGreaterThan(english.Count * 20);
+        refused.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("Str.CodeEditor.Msg.RenameChangesReadOnlyText", "Str.CodeEditor.Msg.RenameTouchesReadOnly")]
     [InlineData("Str.CodeEditor.Msg.NoMarkOnReadOnlyText", "Str.CodeEditor.Msg.NoMarkOnReadOnlyLine")]

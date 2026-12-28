@@ -47,12 +47,18 @@ public sealed class DocumentDockService : IDocumentDockService, IDisposable
 
     internal void RestoreDesigners()
     {
-        foreach (var (tab, area, index, following) in suspendedDesigners)
+        if (factory.Value is not { } f || Dock is not { } first) return;
+        var areas = f.DocumentAreas.ToArray();
+        foreach (var (tab, before, index, following) in suspendedDesigners)
         {
             if (!openDocuments.Contains(tab)) continue;
+            // Its area goes with its last other tab, and with a new layout. A tab put back there would be open and nowhere (#8704).
+            var stays = areas.Contains(before);
+            var area = stays ? before : first;
             var tabs = area.VisibleDockables!;
             var next = following.FirstOrDefault(tabs.Contains);
-            tabs.Insert(next is null ? Math.Min(index, tabs.Count) : tabs.IndexOf(next), tab);
+            tabs.Insert(next is not null ? tabs.IndexOf(next) : stays ? Math.Min(index, tabs.Count) : tabs.Count, tab);
+            if (!stays) f.InitDockable(tab, area);
         }
         suspendedDesigners.Clear();
         UpdateActiveDocument();
@@ -212,7 +218,7 @@ public sealed class DocumentDockService : IDocumentDockService, IDisposable
         subscribedToDock = true;
     }
 
-    private void UpdateActiveDocument()
+    internal void UpdateActiveDocument()
     {
         activeDocument = ActiveTab as BaseEditorWindowViewModel;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ActiveDocument)));

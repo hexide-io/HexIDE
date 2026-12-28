@@ -24,6 +24,23 @@ this same area selection and activation rule, retaining one tab and one owner af
 - **THEN** its existing tab is activated there without adding a tab to the first area
 - **AND** closing its tab removes it from the area that shows it
 
+### Requirement: A new window layout SHALL keep every open tab
+Where Reset Window Layout, Full Editor or a saved layout replaces the arrangement, the tabs of every document area SHALL come
+into the one area the new arrangement has, with their unsaved text (#8704). None of them counts as closed. The tab in use SHALL
+stay in front, unless the layout has a tool's tab there. The tool documents SHALL be open where the layout has them open.
+
+A designer that a run has set aside SHALL come back when the run ends, into the first area if its own has gone.
+
+#### Scenario: Reset the layout with two document areas
+- **GIVEN** `Module1` in one document area, and `Class1` with unsaved text in a second one
+- **WHEN** the developer chooses Reset Window Layout
+- **THEN** both tabs are in one area, `Class1` still has its unsaved text, and the tab that was in use is in front
+
+#### Scenario: A designer's area goes during a run
+- **GIVEN** a running program, and a form whose designer was in a second document area
+- **WHEN** that area's last tab is closed, or the layout is reset, and the run then ends
+- **THEN** the designer is back as a tab in the first area
+
 ### Requirement: Reactivating a tool document transfers keyboard focus
 Reactivating an existing Language & Debug Servers, Diagnostics or Protocol Inspector document from a
 menu or automation SHALL focus its content container, including across document areas. Object Browser

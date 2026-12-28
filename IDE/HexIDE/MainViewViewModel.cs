@@ -391,7 +391,8 @@ public partial class MainViewViewModel : ObservableObject
         public IReadOnlyList<ToolLayoutState> SkippedTools => deferredTools.Values
             .Where(t => !toolsByKey.ContainsKey(t.Key)).ToArray();
 
-        public IRootDock ApplyLayout(LayoutManifest manifest) => BuildLayout(manifest, DocumentDock);
+        public IRootDock ApplyLayout(LayoutManifest manifest, IDockable? activeTab = null) =>
+            BuildLayout(manifest, DocumentDock, activeTab);
 
         // Every tool's "home" region/order — the single source of truth for defaults and for
         // restoring a closed-then-reopened tool to its slot.
@@ -917,8 +918,9 @@ public partial class MainViewViewModel : ObservableObject
         }
 
         /// <summary>Discard the saved manifest and rebuild the default arrangement, reusing the live
-        /// document dock so open editor/designer tabs (and their service subscription) survive the reset.</summary>
-        public IRootDock ResetLayout(IRootDock layout)
+        /// document dock so open editor/designer tabs (and their service subscription) survive the reset. The tabs of every other
+        /// document area come into it, and <paramref name="activeTab"/> stays in front.</summary>
+        public IRootDock ResetLayout(IRootDock layout, IDockable? activeTab = null)
         {
             windowStateService.ResetLayoutManifest();
             var defaults = LayoutManifest.Default with
@@ -928,12 +930,29 @@ public partial class MainViewViewModel : ObservableObject
                     .Select(t => new ToolLayoutState(t.Key, Locate(layout, t.Value) != null,
                         DockRegion.Right, int.MaxValue, null))).ToArray()
             };
-            return BuildLayout(defaults, DocumentDock);
+            return BuildLayout(defaults, DocumentDock, activeTab);
         }
 
         // ---- build a fresh layout tree from a manifest ----
 
-        private IRootDock BuildLayout(LayoutManifest m, IDocumentDock? reuseDocument)
+        // A tab left in an area that goes still counts as open, so its file can't be opened again and its unsaved text looks lost
+        // (#8704). Taken from the lists and not closed: closing a tab disposes its editor.
+        private void GatherTabs(IDocumentDock kept)
+        {
+            foreach (var area in DocumentAreas.Where(area => !ReferenceEquals(area, kept)).ToArray())
+            {
+                var tabs = area.VisibleDockables?.ToArray() ?? [];
+                area.ActiveDockable = null;
+                area.VisibleDockables?.Clear();
+                foreach (var tab in tabs.Where(tab => !kept.VisibleDockables!.Contains(tab)))
+                {
+                    kept.VisibleDockables!.Add(tab);
+                    InitDockable(tab, kept);
+                }
+            }
+        }
+
+        private IRootDock BuildLayout(LayoutManifest m, IDocumentDock? reuseDocument, IDockable? activeTab = null)
         {
             // Retire native hosts before reusing the tools in the incoming layout.
             foreach (var window in liveLayout?.Windows?.ToArray() ?? [])
@@ -1021,6 +1040,7 @@ public partial class MainViewViewModel : ObservableObject
             {
                 dd = live;
                 dd.VisibleDockables ??= CreateList<IDockable>();
+                GatherTabs(dd);
                 foreach (var managed in dd.VisibleDockables.Where(d => KeyOf(d) != null || d is AddinToolWindowViewModel).ToList())
                     dd.VisibleDockables.Remove(managed);
             }
@@ -1083,6 +1103,11 @@ public partial class MainViewViewModel : ObservableObject
                 RightDock = Find<ProportionalDock>(mainLayout, d => (d.Context as string) == nameof(RightDock));
                 MiddleDock = Find<ProportionalDock>(mainLayout, d => (d.Context as string) == nameof(MiddleDock)) ?? MiddleDock;
             }
+
+            // The tab in use stays in front, unless the layout has a tool's tab there.
+            if (activeTab is not null && dd.VisibleDockables!.Contains(activeTab)
+                && (dd.ActiveDockable is null || KeyOf(dd.ActiveDockable) is null))
+                dd.ActiveDockable = activeTab;
 
             var rootDock = CreateRootDock();
             rootDock.IsFocusableRoot = true;
@@ -3235,11 +3260,17 @@ public partial class MainViewViewModel : ObservableObject
     private void ApplyPanelLayout(LayoutManifest manifest)
     {
         _layoutSaveTimer.Stop();
-        var fresh = dockFactory.ApplyLayout(manifest);
-        dockFactory.InitLayout(fresh);
-        Layout = fresh;
+        ShowLayout(dockFactory.ApplyLayout(manifest, documentDockService.ActiveTab));
         SaveLayout();
         ReportSkippedPanelWindows();
+    }
+
+    private void ShowLayout(IRootDock fresh)
+    {
+        dockFactory.InitLayout(fresh);
+        Layout = fresh;
+        // The area in use may have gone, and its tab with it into another.
+        (documentDockService as DocumentDockService)?.UpdateActiveDocument();
     }
 
     private void ReportSkippedPanelWindows()
@@ -3264,9 +3295,7 @@ public partial class MainViewViewModel : ObservableObject
         // Let any active write finish and invalidate queued snapshots before the manifest is deleted.
         lock (_layoutWriteLock)
             _lastWrittenLayoutGeneration = ++_layoutGeneration;
-        var fresh = dockFactory.ResetLayout(Layout);
-        dockFactory.InitLayout(fresh);
-        Layout = fresh;
+        ShowLayout(dockFactory.ResetLayout(Layout, documentDockService.ActiveTab));
         _lastSavedLayoutJson = LayoutManifestJson.Serialize(dockFactory.CaptureManifest(Layout));
         ReportSkippedPanelWindows();
     }

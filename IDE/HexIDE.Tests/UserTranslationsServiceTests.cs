@@ -281,6 +281,34 @@ public class UserTranslationsServiceTests
         sut.PreservesPlaceholders(PlainKey, "Use {{curly}} braces").Should().BeTrue();
     }
 
+    // A translation has a width or a format only where English has the same one.
+    [Theory]
+    [InlineData("{0} von {1}", "{1}: {0}", true)]
+    [InlineData("{0} von {1}", "{0} {0} {1}", true)]
+    [InlineData("{0} von {1}", "{0,999999} {1}", false)]
+    [InlineData("{0} von {1}", "{0,-5} {1}", false)]
+    [InlineData("{0} von {1}", "{0:D999999999} {1}", false)]
+    [InlineData("{0} von {1}", "{0 } {1}", false)]
+    [InlineData("{3:N0} KB", "{3:N0} Ko", true)]
+    [InlineData("{3:N0} KB", "{3} Ko", true)]
+    [InlineData("{3:N0} KB", "{3:N1} Ko", false)]
+    [InlineData("{3:N0} KB", "{3:N0} {3,9:N0} Ko", false)]
+    [InlineData("{0,4}|", "|{0,4}", true)]
+    [InlineData("{{0}} {0}", "{0} {{0,99}}", true)]
+    [InlineData("{0}", "{{{0}}}", true)]
+    [InlineData("{0}", "{{{0,7}}}", false)]
+    [InlineData("none", "{{0,7}}", true)]
+    [InlineData("none", "{0,7}", false)]
+    public void A_placeholder_keeps_English_s_width_and_format_or_has_none(string english, string candidate, bool kept) =>
+        UserTranslationsService.PreservesPlaceholders(new Dictionary<string, string> { ["k"] = english }, "k", candidate).Should().Be(kept);
+
+    [Theory]
+    [InlineData("{0} and {5}", true)]
+    [InlineData("{0,999999}", false)]
+    [InlineData("{", false)]
+    public void A_key_English_lacks_may_have_any_placeholder_but_no_width(string candidate, bool kept) =>
+        UserTranslationsService.PreservesPlaceholders(new Dictionary<string, string>(), "k", candidate).Should().Be(kept);
+
     [AvaloniaFact]
     public void SetOverride_StrayBrace_ReturnsFalse_AndDoesNotPersist()
     {

@@ -264,6 +264,7 @@ restore or discard each one.
 
 A project that is never reopened would otherwise keep its recovered work out of sight indefinitely. Deleting it
 unasked would destroy the developer's work, which is the one thing this capability must never do.
+Discarding SHALL ask first, with No as the default, since it can't be undone (#8511).
 
 A project restored from there that a group file had listed SHALL be judged against that group's folder when its own file is
 saved, as in the session that ended (#6030). A backup that names no group SHALL change nothing.
@@ -272,6 +273,10 @@ saved, as in the session that ended (#6030). A backup that names no group SHALL 
 - **GIVEN** a run ended with unsaved work in a project that `G\G.vbg` lists as `..\Other\O.vbp`
 - **WHEN** the developer restores it from the File menu and saves the project
 - **THEN** the save asks first, naming `O.vbp` and `G.vbg`, and a No leaves `O.vbp` as it was
+
+#### Scenario: Enter on the question about discarding
+- **WHEN** the developer chooses Discard and presses Enter on the question that follows
+- **THEN** nothing is discarded, and the work is still offered
 
 #### Scenario: A project that isn't reopened
 - **WHEN** the IDE ended uncleanly with work in a saved project, and that project isn't opened again

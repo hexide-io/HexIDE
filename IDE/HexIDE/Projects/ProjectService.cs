@@ -2670,7 +2670,8 @@ public partial class ProjectService : IProjectService
             make.Asking(other);
             if (await windowManager.MessageBox(
                     string.Format(localization.GetString("Str.Tool.ProtocolInspector.ReplaceFiles"), other),
-                    buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning) != MessageBoxResult.Yes)
+                    buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+                    layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
             {
                 make.NotMade($"replacing {other}, which was already there, was declined, so nothing was written", false);
                 throw new OperationCanceledException();
@@ -2974,7 +2975,8 @@ public partial class ProjectService : IProjectService
             && await windowManager.MessageBox(
                 string.Format(localization.GetString("Str.Tool.ProtocolInspector.ReplaceFiles"),
                     string.Join(Environment.NewLine, existing)),
-                buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning) != MessageBoxResult.Yes)
+                buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+                layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
             throw new OperationCanceledException();
         await ResolveSharedSaves(files, interactive: true);
         EnsureHeldOuterAxesUnchanged(files);

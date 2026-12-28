@@ -57,14 +57,14 @@ public partial class SettingsService : ObservableObject, ISettingsService
     {
         lock (_settingsGate)
         {
-            if (_languageServerSettings.TryGetValue(id, out var settings)) return settings.Clone();
-            if (_profileDefaults is { } defaults
-                && defaults.Content.TryGetProperty("languageServerSettings", out var servers)
-                && servers.TryGetProperty(id, out var fallback) && fallback.ValueKind == JsonValueKind.Object)
-                return fallback.Clone();
-            return null;
+            return _languageServerSettings.TryGetValue(id, out var settings) ? settings.Clone() : null;
         }
     }
+
+    public ProfileServerSettings? GetProfileLanguageServerSettings(string id, IReadOnlyCollection<string> named) =>
+        _profileDefaults is { } defaults && defaults.Content.TryGetProperty("languageServerSettings", out var servers)
+        && servers.TryGetProperty(id, out var supplied) && supplied.ValueKind == JsonValueKind.Object
+            ? ProfileServerSettings.Take(supplied, named) : null;
 
     // An add-in may write from any thread. The gate covers the dictionary and the save; the change is raised after it is
     // released, so no handler runs while it is held.

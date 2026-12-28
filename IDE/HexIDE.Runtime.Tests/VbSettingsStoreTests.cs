@@ -78,6 +78,57 @@ public sealed class VbSettingsStoreTests : IDisposable
         new FileVbSettingsStore(path).Values(["..", "..", "escaped"]).Should().Equal(new VbSettingValue("k", "v"));
     }
 
+    public static bool NotOnWindows => !OperatingSystem.IsWindows();
+
+    // As the registry's own key for a user, which other users can't read.
+    [Fact(Skip = "Windows keeps them in the registry", SkipUnless = nameof(NotOnWindows))]
+    public void A_new_file_is_this_accounts()
+    {
+        var path = Path.Combine(directory, "program-settings.json");
+
+        new FileVbSettingsStore(path).SetValue(Section, "k", "v");
+
+        ModeOf(path).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+    }
+
+    // 640 and 664 come out narrower where the umask is.
+    [Theory(Skip = "Windows keeps them in the registry", SkipUnless = nameof(NotOnWindows))]
+    [InlineData("600")]
+    [InlineData("640")]
+    [InlineData("664")]
+    [InlineData("400")]
+    public void A_setting_saved_gives_the_file_no_permission_it_didnt_have(string octal)
+    {
+        var path = Path.Combine(directory, "program-settings.json");
+        new FileVbSettingsStore(path).SetValue(Section, "k", "v");
+        var mode = (UnixFileMode)Convert.ToInt32(octal, 8);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, mode);
+
+        new FileVbSettingsStore(path).SetValue(Section, "k", "w");
+
+        (ModeOf(path) & ~mode).Should().Be(UnixFileMode.None);
+        (ModeOf(path) & Owners).Should().Be(mode & Owners);
+        new FileVbSettingsStore(path).Values(Section).Should().Equal(new VbSettingValue("k", "w"));
+        Directory.GetFiles(directory).Should().Equal(path);
+    }
+
+    private const UnixFileMode Owners = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    private static UnixFileMode ModeOf(string path) =>
+        OperatingSystem.IsWindows() ? throw new PlatformNotSupportedException() : File.GetUnixFileMode(path);
+
+    // One a program left when it was stopped while it wrote.
+    [Fact]
+    public void A_half_written_file_left_behind_stops_no_later_save()
+    {
+        var path = Path.Combine(directory, "program-settings.json");
+        File.WriteAllText(path + ".tmp", "{ half");
+
+        new FileVbSettingsStore(path).SetValue(Section, "k", "v");
+
+        new FileVbSettingsStore(path).Values(Section).Should().Equal(new VbSettingValue("k", "v"));
+    }
+
     [Fact]
     public void A_file_that_is_not_settings_is_an_error_not_an_empty_store()
     {

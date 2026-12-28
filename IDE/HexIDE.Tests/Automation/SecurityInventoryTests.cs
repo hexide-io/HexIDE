@@ -90,6 +90,14 @@ public class SecurityInventoryTests
         ("IDE/HexIDE/IDE/Vb6ToolchainService.cs", "Str.FilePicker.ReplaceExisting", "replaces a program the person made"),
         ("IDE/HexIDE/Projects/ProjectService.cs", "Str.FilePicker.ReplaceExisting", "replaces a file the person chose"),
         ("IDE/HexIDE/Projects/ProjectService.SharedFiles.cs", "SharedQuestion", "a file another project shares changed"),
+        ("IDE/HexIDE/Projects/ProjectService.cs", "Str.Tool.ProtocolInspector.ReplaceFiles", "replaces files Make or Save As writes"),
+        ("IDE/HexIDE/Tools/ProtocolInspector/ProtocolInspectorToolViewModel.cs", "Str.Tool.ProtocolInspector.ReplaceFiles",
+            "replaces an exported conversation"),
+        ("IDE/HexIDE/VisualDesigner/ViewModels/PropertiesToolViewModel.cs", "Str.Tool.Properties.ReplacePicture", "replaces an exported picture"),
+        ("IDE/HexIDE/Projects/ArchiveProjectService.cs", "Str.Archive.DeletePrompt", "deletes a file inside a container"),
+        ("IDE/HexIDE/Recovery/RecoveryOffers.cs", "Str.Dialog.Recovery.DiscardConfirm", "discards unsaved work"),
+        ("IDE/HexIDE/Tools/TranslationEditor/TranslationEditorViewModel.cs", "Str.TranslationEditor.ResetAllConfirm",
+            "removes the person's own translations"),
     ];
 
     [Fact]
@@ -116,6 +124,17 @@ public class SecurityInventoryTests
 
         unmarked.Should().BeEmpty("a question that defaults to No and keeps a consent passes MessageBoxLayout.SecurityPrompt, "
                                   + "so automation can't answer it; one that guards only a file is listed with why");
+    }
+
+    // Each throws something away for good, or writes over a file, so Enter must mean No (#8511).
+    [Fact]
+    public void Every_question_listed_there_defaults_to_No()
+    {
+        var root = RepoTree.Root();
+        NotSecurityQuestions.Where(entry => !Regex.Matches(File.ReadAllText(Path.Combine(root, entry.File)),
+                    @"[^;{}]*MessageBoxLayout\.SecondButtonDefault[^;]*;")
+                .Any(statement => statement.Value.Contains(entry.Mark, StringComparison.Ordinal)))
+            .Should().BeEmpty();
     }
 
     [Fact]

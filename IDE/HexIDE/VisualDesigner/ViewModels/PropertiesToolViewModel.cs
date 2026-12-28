@@ -434,7 +434,8 @@ public partial class PropertiesToolViewModel : Tool
             if (existing && await windowManager.MessageBox(
                     string.Format(localization.GetString("Str.Tool.Properties.ReplacePicture"), path),
                     localization.GetString("Str.Tool.Properties.ExportPictureTitle"),
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != MessageBoxResult.Yes)
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
                 return;
 
             if (existing) AtomicFileWriter.WriteAllBytes(path, payload);

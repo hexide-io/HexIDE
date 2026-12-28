@@ -375,7 +375,8 @@ public partial class TranslationEditorViewModel : Document
             _localization.GetString("Str.TranslationEditor.ResetAllConfirm"),
             _localization.GetString("Str.TranslationEditor.Title"),
             MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question);
+            MessageBoxIcon.Question,
+            layout: MessageBoxLayout.SecondButtonDefault);
 
         if (result != MessageBoxResult.Yes) return;
 

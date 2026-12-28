@@ -137,7 +137,7 @@ public class PictureExportTests
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".ico");
         windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(path);
         windows.MessageBox(Arg.Any<string>(), Arg.Any<string>(), MessageBoxButtons.YesNo,
-            MessageBoxIcon.Warning).Returns(answer);
+            MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(answer);
         try
         {
             File.WriteAllBytes(path, [99]);
@@ -146,7 +146,7 @@ public class PictureExportTests
             await parent.ExportPictureAsync(VBProperties.PictureProperty, Record([42]));
             File.ReadAllBytes(path).Should().Equal(answer == MessageBoxResult.Yes ? new byte[] { 42 } : [99]);
             await windows.Received(1).MessageBox($"{path} already exists. Do you want to replace it?",
-                "Export Picture", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                "Export Picture", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
             localization.Received(1).GetString("Str.Tool.Properties.ReplacePicture");
             localization.Received(1).GetString("Str.Tool.Properties.ExportPictureTitle");
         }

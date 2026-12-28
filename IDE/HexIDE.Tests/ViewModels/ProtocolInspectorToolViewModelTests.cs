@@ -843,7 +843,7 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
             PreviewAccepted();
             _windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(messages);
             _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning).Returns(MessageBoxResult.No);
+                MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.No);
 
             var vm = Sut();
             await vm.ExportAsync();
@@ -870,7 +870,7 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
             PreviewAccepted();
             _windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(messages);
             _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning).Returns(call =>
+                MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(call =>
                 {
                     call.ArgAt<string>(0).Should().Contain(messages).And.Contain(manifest);
                     File.ReadAllText(messages).Should().Be("original messages");
@@ -882,7 +882,7 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
             await vm.ExportAsync();
 
             await _windows.Received(1).MessageBox(Arg.Any<string>(), Arg.Any<string?>(),
-                MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
             await _windows.Received(1).SaveFilePickerAsync(
                 Arg.Is<FilePickerSaveOptions>(options => options.ShowOverwritePrompt == false));
             File.ReadAllText(messages).Should().NotBe("original messages");
@@ -904,7 +904,7 @@ public class ProtocolInspectorToolViewModelTests : IAsyncDisposable
             PreviewAccepted();
             _windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(messages);
             _windows.MessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.YesNo,
-                MessageBoxIcon.Warning).Returns(_ =>
+                MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault).Returns(_ =>
                 {
                     File.WriteAllText(messages, "arrived while asking");
                     return MessageBoxResult.Yes;
