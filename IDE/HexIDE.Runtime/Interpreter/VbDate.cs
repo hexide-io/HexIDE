@@ -29,8 +29,10 @@ public readonly record struct VbDate(double Serial) : IComparable<VbDate>
     public static bool InRange(double serial) => serial > -657435.0 && serial < 2958466.0;
 
     /// <summary>The Date for a calendar instant, as VB6 builds one from its fields: whole seconds, so the serial is the
-    /// nearest Double to the days and seconds it counts.</summary>
-    public static VbDate FromDateTime(DateTime value) => new(value.ToOADate());
+    /// nearest Double to the days and seconds it counts. One before the year 100 is 5: DateAdd("yyyy", -1, d) there ended the
+    /// program (#8138).</summary>
+    public static VbDate FromDateTime(DateTime value) =>
+        value.Year < 100 ? throw new VBRunTimeException(VBStandardError.InvalidProcedureCall) : new(value.ToOADate());
 
     /// <summary>
     /// The instant VB6 shows and its date functions read: the serial to the second. Fitted to 418 serials on vb6.exe, with

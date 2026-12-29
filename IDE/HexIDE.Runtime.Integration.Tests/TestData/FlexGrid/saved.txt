@@ -1,0 +1,103 @@
+      FormatString    =   "<Name|^Age|>Amount"
+      Cols            =   3
+      FixedCols       =   0
+> 2x3 fixed 1,0 at 1,0 widths 510/1/1 375/4/4 630/7/7 heights 240 240 text /[Name][Age][Amount] /[][][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name|^Age|>Amount] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      FormatString    =   "<Name|^Age|>Amount|Four"
+> 2x4 fixed 1,1 at 1,1 widths 510/1/1 375/4/4 630/7/7 405/9/9 heights 240 240 text /[Name][Age][Amount][Four] /[][][][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name|^Age|>Amount|Four] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      FormatString    =   "<Name|^Age"
+      Cols            =   5
+      Rows            =   6
+> 6x5 fixed 1,1 at 1,1 widths 510/1/1 375/4/4 960/9/9 960/9/9 960/9/9 heights 240 240 240 240 240 240 text /[Name][Age][][][] /[][][][][] /[][][][][] /[][][][][] /[][][][][] /[][][][][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name|^Age] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851} 
+         Name            =   "Tahoma"
+         Size            =   12
+         Charset         =   0
+         Weight          =   400
+         Underline       =   0   'False
+         Italic          =   0   'False
+         Strikethrough   =   0   'False
+      EndProperty
+> 2x2 fixed 1,1 at 1,1 widths 1320/9/9 1320/9/9 heights 330 330 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] Tahoma 12 False cellfont Tahoma 12 False e0
+      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851} 
+         Name            =   "Tahoma"
+         Size            =   12
+         Charset         =   0
+         Weight          =   700
+         Underline       =   0   'False
+         Italic          =   0   'False
+         Strikethrough   =   0   'False
+      EndProperty
+      FormatString    =   "<Name|^Age|>Amount"
+> 2x3 fixed 1,1 at 1,1 widths 795/1/1 570/4/4 1050/7/7 heights 330 330 text /[Name][Age][Amount] /[][][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name|^Age|>Amount] Tahoma 12 True cellfont Tahoma 12 True e0
+      FormatString    =   ";A|Bee|C"
+      Rows            =   4
+> 4x2 fixed 1,1 at 1,1 widths 375/9/9 960/9/9 heights 240 240 240 240 text /[A][] /[Bee][] /[C][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [;A|Bee|C] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      Redraw          =   0   'False
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | False border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BorderStyle     =   0
+      Appearance      =   0
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 0 look 0 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      AllowUserResizing=   3
+      MergeCells      =   1
+      ScrollTrack     =   -1  'True
+      TextStyle       =   2
+      TextStyleFixed  =   1
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 3 merge 1 track True styles 2 1 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851} 
+         Name            =   "Arial"
+         Size            =   6
+         Charset         =   0
+         Weight          =   400
+         Underline       =   0   'False
+         Italic          =   0   'False
+         Strikethrough   =   0   'False
+      EndProperty
+      RowHeightMin    =   300
+> 2x2 fixed 1,1 at 1,1 widths 780/9/9 780/9/9 heights 300 300 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 300 [] Arial 6 False cellfont Arial 6 False e0
+      FormatString    =   "<Name|^Age|>Amount"
+      FixedRows       =   0
+> 2x2 fixed 0,1 at 0,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name|^Age|>Amount] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      AllowUserResizing=   7
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 7 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      MergeCells      =   9
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 0 merge 9 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BorderStyle     =   3
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 3 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      Appearance      =   2
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 2 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      TextStyle       =   9
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 9 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      GridLineWidth   =   3
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 3 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      FormatString    =   "<Name            |^Age              |>Amount        ;|One|Two|Three|Four"
+      Rows            =   3
+> 5x3 fixed 1,1 at 1,1 widths 1050/1/1 1005/4/4 990/7/7 heights 240 240 240 240 240 text /[][Age][Amount] /[One][][] /[Two][][] /[Three][][] /[Four][][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [<Name            |^Age              |>Amount        ;|One|Two|Three|Four] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851} 
+         Name            =   "MS Sans Serif"
+         Size            =   9.75
+         Charset         =   0
+         Weight          =   400
+         Underline       =   0   'False
+         Italic          =   0   'False
+         Strikethrough   =   0   'False
+      EndProperty
+> 2x2 fixed 1,1 at 1,1 widths 1140/9/9 1140/9/9 heights 285 285 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 9.75 False cellfont MS Sans Serif 9.75 False e0
+      BeginProperty Font {0BE35203-8F91-11CE-9DE3-00AA004BB851} 
+         Name            =   "Courier New"
+         Size            =   10
+         Charset         =   0
+         Weight          =   400
+         Underline       =   0   'False
+         Italic          =   0   'False
+         Strikethrough   =   0   'False
+      EndProperty
+> 2x2 fixed 1,1 at 1,1 widths 1140/9/9 1140/9/9 heights 285 285 text /[][] /[][] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] Courier New 9.75 False cellfont Courier New 9.75 False e0
+      FixedCols       =   0
+      FormatString    =   "One|Two"
+      Cols            =   2
+      Rows            =   1
+> 1x2 fixed 1,0 at 1,0 widths 390/9/9 405/9/9 heights 240 text /[One][Two] | True border 1 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [One|Two] MS Sans Serif 8.25 False cellfont  0 False e0
+      Appearance      =   0
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 1 look 0 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0
+      BorderStyle     =   0
+> 2x2 fixed 1,1 at 1,1 widths 960/9/9 960/9/9 heights 240 240 text /[][] /[][] | True border 0 look 1 resize 0 merge 0 track False styles 0 0 line 1 min 0 [] MS Sans Serif 8.25 False cellfont MS Sans Serif 8.25 False e0

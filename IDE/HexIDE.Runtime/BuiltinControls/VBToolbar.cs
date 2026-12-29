@@ -19,8 +19,10 @@ using VTP = HexIDE.Runtime.Interpreter.Vb6Value.ValueTypePrimitive;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // Measured in #1088 and #2373; captions use the host font and visuals use the host theme.
-public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerControl
+public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerControl, IHoldsTags
 {
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Buttons.Tags;
+
     protected override Type StyleKeyOverride => typeof(UserControl);
 
     // The buttons sit along the bar's top. A bar at Align 3 or 4 is taller than its row (#7378), and a stretched strip of
@@ -292,7 +294,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             RefreshButtons();
     }
 
-    private long appearance = 1, borderStyle, style, textAlignment, helpContextId, mousePointer, oleDropMode;
+    private long appearance = 1, borderStyle, style, textAlignment, mousePointer, oleDropMode;
     private bool allowCustomize = true, showTips = true, wrappable = true;
     private bool resizedAfterShow;
     private string helpFile = "";
@@ -624,7 +626,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             "height" when KeepsLoadedGeometry => ControlPositions.Read(this, VBProperties.HeightProperty, Height),
             "height" => new(ReadHeight()),
             "align" => new(LoadedAlign),
-            "helpcontextid" => new(helpContextId),
+            "helpcontextid" => new((long)AttachedProperties.GetHelpContextID(this)),
             "helpfile" => new(helpFile),
             "mousepointer" => new(mousePointer),
             "oledropmode" => new(oleDropMode),
@@ -636,6 +638,13 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         if (name.Equals("Font", StringComparison.OrdinalIgnoreCase) || name.Equals("TabStop", StringComparison.OrdinalIgnoreCase))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         return false;
+    }
+
+    /// <summary>The ShowTips a form file gives. A program can't set it.</summary>
+    internal void LoadShowTips(bool value)
+    {
+        showTips = value;
+        RefreshButtons();
     }
 
     public bool TrySetProperty(string name, Vb6Value value)
@@ -707,18 +716,19 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
                 ValidateImageGeometry(ImageList, alignment == 0);
                 textAlignment = alignment;
                 return true;
-            case "appearance": appearance = MeasuredChoice(value, 1); return true;
-            case "borderstyle": borderStyle = MeasuredChoice(value, 0, 1); return true;
-            case "helpcontextid": helpContextId = Long(value); return true;
+            case "appearance": appearance = Choice(value, 1); return true;
+            case "borderstyle": borderStyle = Choice(value, 1); return true;
+            case "helpcontextid": AttachedProperties.SetHelpContextID(this, (int)Long(value)); return true;
             case "helpfile":
-                if (value.Type != Vb6Value.ValueType.String)
-                    throw UnmeasuredConversion();
-                helpFile = (string)value.WithoutOddBytes("VBToolbar text use").Value!;
+                helpFile = InBoxValues.Shown(InBoxValues.Text(value));
                 return true;
-            case "mousepointer": mousePointer = MeasuredChoice(value, 0); return true;
-            case "oledropmode": oleDropMode = MeasuredChoice(value, 0); return true;
+            case "mousepointer": mousePointer = OnlyZero(value, number => number is <= 15 or 99); return true;
+            case "oledropmode": oleDropMode = OnlyZero(value, number => number <= 1); return true;
             case "allowcustomize": allowCustomize = Boolean(value); return true;
-            case "showtips": showTips = Boolean(value); return true;
+            // Only read while the program runs. A value that's no Boolean is refused for that first (measured, #8913).
+            case "showtips":
+                _ = Boolean(value);
+                throw ToolbarItems.Error(383);
             case "wrappable":
                 var wrap = Boolean(value);
                 if (KeepsLoadedSideGeometry && (!wrap || !wrappable)) throw ToolbarItems.Unmeasured(7432);
@@ -726,7 +736,7 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
             case "enabled": IsEnabled = Boolean(value); return true;
             // VB6 accepts these assignments without changing the size, even negative ButtonWidth (measured).
             case "buttonwidth": case "buttonheight": case "height":
-                _ = Long(value);
+                _ = InBoxValues.Double(value);
                 return true;
             case "align": throw new NotImplementedException("Setting the Toolbar's Align is not implemented (#1088)");
         }
@@ -736,12 +746,9 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
         return false;
     }
 
-    private static long Long(Vb6Value value) =>
-        value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
-            ? Convert.ToInt64(value.Value) : throw UnmeasuredConversion();
+    private static long Long(Vb6Value value) => InBoxValues.Long(value);
 
-    private static bool Boolean(Vb6Value value) =>
-        value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value! : throw UnmeasuredConversion();
+    private static bool Boolean(Vb6Value value) => InBoxValues.Boolean(value);
 
     private bool HasUnmeasuredEmptyHeight =>
         (unmeasuredEmptyHeight || loadedFlatEmptyButtonHeight is not null && !ControlPositions.SizesAreTwips(this))
@@ -766,16 +773,15 @@ public sealed class VBToolbar : UserControl, ICSharpPropertyBag, IVBContainerCon
     };
 
     private static NotImplementedException UnmeasuredEmptySize(string member) =>
-        new($"The empty Toolbar's {member} for this saved ButtonHeight is not implemented (#7268).");
+        new($"The empty Toolbar's {member} for this saved ButtonHeight is not implemented (#7824).");
 
     private static NotImplementedException UnmeasuredConversion() =>
         new("Toolbar property conversions or enum values beyond the measurements are not implemented (#1088)");
 
-    private static long MeasuredChoice(Vb6Value value, params long[] measured)
-    {
-        var number = Long(value);
-        return measured.Contains(number) ? number : throw UnmeasuredConversion();
-    }
+    // VB6 takes these and shows them. Here only 0 is done.
+    private static long OnlyZero(Vb6Value value, Func<long, bool> takes) =>
+        Long(value) is not (var number and >= 0) || !takes(number) ? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue)
+            : number == 0 ? 0 : throw UnmeasuredConversion();
 
     private static long Choice(Vb6Value value, int maximum)
     {

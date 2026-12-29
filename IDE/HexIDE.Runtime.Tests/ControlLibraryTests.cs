@@ -254,7 +254,7 @@ public class ControlLibraryTests
     }
 
     // An enum both libraries declare is the in-box library's, which VB6 references first: BorderStyleConstants is VBRUN's,
-    // and MSComctlLib's is reached through its library. Not measured: the order is VB6's reference order.
+    // and MSComctlLib's is reached through its library (measured, #9017).
     [Fact]
     public async Task An_enum_an_in_box_library_also_declares_is_the_in_box_librarys()
     {

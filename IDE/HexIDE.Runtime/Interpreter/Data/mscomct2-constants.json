@@ -1,11 +1,205 @@
 {
-  "note": "FlatScrollBar enums measured from MSCOMCT2.OCX 6.01.9782; issue #1097 group 1, oracle in-box-controls-the-flatscrollbar.md.",
+  "note": "Every constant of MSCOMCT2.OCX, from corpus/inbox-controls/typelib/MSCOMCT2-constants.jsonl (#9017).",
   "containers": {
+    "OLEDropConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2OLEDropNone": 0,
+        "cc2OLEDropManual": 1
+      }
+    },
+    "DragOverConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2Enter": 0,
+        "cc2Leave": 1,
+        "cc2Over": 2
+      }
+    },
+    "ClipBoardConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2CFText": 1,
+        "cc2CFBitmap": 2,
+        "cc2CFMetafile": 3,
+        "cc2CFDIB": 8,
+        "cc2CFPalette": 9,
+        "cc2CFEMetafile": 14,
+        "cc2CFFiles": 15,
+        "cc2CFRTF": -16639
+      }
+    },
+    "OLEDropEffectConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2OLEDropEffectNone": 0,
+        "cc2OLEDropEffectCopy": 1,
+        "cc2OLEDropEffectMove": 2,
+        "cc2OLEDropEffectScroll": -2147483648
+      }
+    },
+    "ErrorConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2BadFileNameOrNumber": 52,
+        "cc2FileNotFound": 53,
+        "cc2InvalidPropertyValue": 380,
+        "cc2SetNotSupportedAtRuntime": 382,
+        "cc2SetNotSupported": 383,
+        "cc2GetNotSupported": 394,
+        "cc2DataObjectLocked": 672,
+        "cc2ExpectedAnArgument": 673,
+        "cc2InvalidProcedureCall": 5,
+        "cc2InvalidObjectUse": 425,
+        "cc2WrongClipboardFormat": 461,
+        "cc2RecursiveOleDrag": 674,
+        "cc2FormatNotByteArray": 675,
+        "cc2DataNotSetForFormat": 676,
+        "cc2InconsistentObject": 35750,
+        "cc2ErrorDuringSet": 35751,
+        "cc2ErrorOpeningVideo": 35752,
+        "cc2ErrorPlayingVideo": 35753,
+        "cc2VideoNotOpen": 35755,
+        "cc2ErrorStoppingVideo": 35757,
+        "cc2ErrorClosingVideo": 35758,
+        "cc2CantStopAutoPlay": 35759,
+        "cc2NoValidBuddyCtl": 35754,
+        "cc2AutoBuddyNotSet": 35756,
+        "cc2BuddyNotASibling": 35760,
+        "cc2NoUpDownAsBuddy": 35761,
+        "cc2InvalidRange": 35770,
+        "cc2InvalidMaxDate": 35771,
+        "cc2InvalidMinDate": 35772,
+        "cc2DateOutOfRange": 35773,
+        "cc2InvalidMaxDateMin": 35774,
+        "cc2InvalidMinDateMax": 35775,
+        "cc2InvalidRowColValue": 35776,
+        "cc2InvalidRowColTotal": 35777,
+        "cc2MonthViewError": 35778,
+        "cc2SetDayMultiSelectOn": 35779,
+        "cc2SetDayOfWeekMultiSelectOn": 35780,
+        "cc2SetMonthMultiSelectOn": 35781,
+        "cc2SetWeekMultiSelectOn": 35782,
+        "cc2SetYearMultiSelectOn": 35783,
+        "cc2SetMaxSelCountMultiSelectOff": 35784,
+        "cc2SetSelEndMultiSelectOff": 35785,
+        "cc2SetSelStartMultiSelectOff": 35786,
+        "cc2NullValueNotAllowed": 35787,
+        "cc2DTPickerError": 35788,
+        "cc2ScrollValueOutOfRange": 35789
+      }
+    },
+    "AppearanceConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2Flat": 0,
+        "cc23D": 1
+      }
+    },
+    "BorderStyleConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2None": 0,
+        "cc2FixedSingle": 1
+      }
+    },
+    "MousePointerConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2Default": 0,
+        "cc2Arrow": 1,
+        "cc2Cross": 2,
+        "cc2IBeam": 3,
+        "cc2Icon": 4,
+        "cc2Size": 5,
+        "cc2SizeNESW": 6,
+        "cc2SizeNS": 7,
+        "cc2SizeNWSE": 8,
+        "cc2SizeEW": 9,
+        "cc2UpArrow": 10,
+        "cc2Hourglass": 11,
+        "cc2NoDrop": 12,
+        "cc2ArrowHourglass": 13,
+        "cc2ArrowQuestion": 14,
+        "cc2SizeAll": 15,
+        "cc2Custom": 99
+      }
+    },
     "OrientationConstants": {
       "kind": "enum",
       "members": {
         "cc2OrientationVertical": 0,
         "cc2OrientationHorizontal": 1
+      }
+    },
+    "BackStyleConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2BackstyleTransparent": 0,
+        "cc2BackstyleOpaque": 1
+      }
+    },
+    "AlignmentConstants": {
+      "kind": "enum",
+      "members": {
+        "cc2AlignmentLeft": 0,
+        "cc2AlignmentRight": 1
+      }
+    },
+    "DayConstants": {
+      "kind": "enum",
+      "members": {
+        "mvwSunday": 1,
+        "mvwMonday": 2,
+        "mvwTuesday": 3,
+        "mvwWednesday": 4,
+        "mvwThursday": 5,
+        "mvwFriday": 6,
+        "mvwSaturday": 7
+      }
+    },
+    "MonthConstants": {
+      "kind": "enum",
+      "members": {
+        "mvwJanuary": 1,
+        "mvwFebruary": 2,
+        "mvwMarch": 3,
+        "mvwApril": 4,
+        "mvwMay": 5,
+        "mvwJune": 6,
+        "mvwJuly": 7,
+        "mvwAugust": 8,
+        "mvwSeptember": 9,
+        "mvwOctober": 10,
+        "mvwNovember": 11,
+        "mvwDecember": 12
+      }
+    },
+    "MonthViewHitTestAreas": {
+      "kind": "enum",
+      "members": {
+        "mvwCalendarBack": 0,
+        "mvwCalendarDate": 1,
+        "mvwCalendarDateNext": 2,
+        "mvwCalendarDatePrev": 3,
+        "mvwCalendarDay": 4,
+        "mvwCalendarWeekNum": 5,
+        "mvwNoWhere": 6,
+        "mvwTitleBack": 7,
+        "mvwTitleBtnNext": 8,
+        "mvwTitleBtnPrev": 9,
+        "mvwTitleMonth": 10,
+        "mvwTitleYear": 11,
+        "mvwTodayLink": 12
+      }
+    },
+    "FormatConstants": {
+      "kind": "enum",
+      "members": {
+        "dtpLongDate": 0,
+        "dtpShortDate": 1,
+        "dtpTime": 2,
+        "dtpCustom": 3
       }
     },
     "FlatScrollBarAppearanceConstants": {

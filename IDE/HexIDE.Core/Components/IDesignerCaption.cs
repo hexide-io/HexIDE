@@ -14,7 +14,7 @@ public interface IDesignerCaption
     DesignerCaption CaptionOf(ComponentInstance instance);
 }
 
-/// <summary>A designer window's title-bar icon.</summary>
+/// <summary>A designer window's title-bar icon, its frame, and the picture behind its controls.</summary>
 /// <param name="Image">
 /// The icon's bytes, as a form's picture holds them, or null for none. The designer decodes them as it decodes a form's
 /// own pictures.
@@ -28,6 +28,12 @@ public sealed record DesignerCaption(byte[]? Image, bool UseFormGlyph, bool Visi
 
     /// <summary>The width of the frame on each side, in designer pixels. Defaults to 4 for a framed root.</summary>
     public int FrameWidth { get; init; } = 4;
+
+    /// <summary>
+    /// The bytes of the picture the window shows behind its controls, as a form's picture holds them, or null for none. The
+    /// designer draws it at the top left of the client area, one designer pixel for each of its own (#8883).
+    /// </summary>
+    public byte[]? Picture { get; init; }
 }
 
 /// <summary>The title-bar styles available to a designer root.</summary>

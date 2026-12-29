@@ -9,6 +9,9 @@ namespace HexIDE.Runtime.Components.InBox;
 internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedControlCollection
 {
     private readonly List<TreeNode> items = [];
+    /// <summary>The TreeView, whose own nodes a Tag may not hold.</summary>
+    internal object? Control { get; init; }
+    internal IEnumerable<Interpreter.InBoxTag> Tags => items.Select(node => node.OwnTag);
     private int changes;
     internal readonly List<TreeNode> Roots = [];
     private readonly Dictionary<string, TreeNode> byKey = new(StringComparer.Ordinal);
@@ -75,6 +78,7 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
             if (value is not null)
             {
                 value.IsSelected = true;
+                value.ExpandAncestors();
                 ScrollIntoView?.Invoke(value);
             }
             NotifyChanged();
@@ -125,6 +129,31 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
         return added;
     }
 
+    /// <summary>
+    /// For a control array's new element: the nodes in the order of their numbers, each behind its parent's others, and all that have children open. Their Tags
+    /// aren't kept (measured, #9011).
+    /// </summary>
+    internal void CopyTo(TreeNodes copy)
+    {
+        (copy.PathSeparator, copy.checkboxes) = (PathSeparator, checkboxes);
+        copy.Clear();
+        copy.sorted = false;
+        var copies = new Dictionary<TreeNode, TreeNode>();
+        foreach (var node in items)
+        {
+            if (node.ParentNode is { } parent && !copies.ContainsKey(parent))
+                throw new NotImplementedException("Load of a TreeView with a node that stands before its Parent is not implemented (#1086)");
+            copies[node] = copy.Add(node.ParentNode is null ? null : copies[node.ParentNode], 4, node.NodeKey, node.Text);
+        }
+        foreach (var (node, added) in copies)
+            node.CopyTo(added);
+        if (sorted)
+            copy.Sorted = true;
+        if (selectedItem is { Alive: true } selected)
+            copy.SelectedItem = copies[selected];
+        copy.NotifyChanged();
+    }
+
     public TreeNode Item(object index)
     {
         if (index is string key)
@@ -144,9 +173,10 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
         return number >= 1 && number <= items.Count ? items[(int)number - 1] : throw Error(35600);
     }
 
-    public void Remove(object index)
+    public void Remove(object index) => Remove(Item(index));
+
+    internal void Remove(TreeNode node)
     {
-        var node = Item(index);
         var removed = new HashSet<TreeNode>();
         var pending = new Stack<TreeNode>();
         pending.Push(node);
@@ -162,6 +192,7 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
         {
             if (old.NodeKey.Length > 0) byKey.Remove(old.NodeKey);
             old.Alive = false;
+            old.OwnTag.Leave();
         }
         items.RemoveAll(removed.Contains);
         changes++;
@@ -173,7 +204,11 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
     {
         SelectedItem = null;
         pendingSort = false;
-        foreach (var node in items) node.Alive = false;
+        foreach (var node in items)
+        {
+            node.Alive = false;
+            node.OwnTag.Leave();
+        }
         items.Clear();
         Roots.Clear();
         byKey.Clear();
@@ -198,12 +233,12 @@ internal sealed partial class TreeNodes(Action? sortPending = null) : IIndexedCo
     private void ValidateKey(string key, TreeNode? owner)
     {
         if (key.Length == 0) return;
-        if (key.All(char.IsAsciiDigit)) throw Error(35603);
+        if (InBoxValues.IsNumber(key)) throw Error(35603);
         if (byKey.TryGetValue(key, out var node) && !ReferenceEquals(node, owner)) throw Error(35602);
     }
 
     // The model carries the measured number only. Automation error descriptions await the member binding.
-    internal static VBRunTimeException Error(int number) => new(new VBStandardError(number, ""));
+    internal static VBRunTimeException Error(int number) => new(new VBStandardError(number, ListViewItems.CollectionErrorText(number) ?? ""));
 }
 
 /// <summary>A node remains an identity when moved or reindexed, and becomes invalid when removed.</summary>
@@ -221,6 +256,10 @@ internal sealed partial class TreeNode
     private bool isChecked;
     private bool bold;
     internal bool Bold { get => bold; set { bold = value; Owner.NotifyChanged(); } }
+    private long foreColor = unchecked((int)0x80000008);
+    private long backColor = unchecked((int)0x80000005);
+    internal long ForeColor { get => foreColor; set { foreColor = value; Owner.NotifyChanged(); } }
+    internal long BackColor { get => backColor; set { backColor = value; Owner.NotifyChanged(); } }
     private bool sorted;
 
     internal TreeNode(TreeNodes owner, int position, string key, string text)
@@ -234,6 +273,15 @@ internal sealed partial class TreeNode
     internal void RequireAlive()
     {
         if (!Alive) throw TreeNodes.Error(35605);
+    }
+
+    internal void CopyTo(TreeNode copy)
+    {
+        (copy.isChecked, copy.bold, copy.foreColor, copy.backColor) = (isChecked, bold, foreColor, backColor);
+        copy.expanded = expanded || ChildNodes.Count > 0;
+        if (sorted)
+            Sort(copy);
+        static void Sort(TreeNode node) { TreeNodes.Sort(node.ChildNodes); node.sorted = true; }
     }
 
     internal List<TreeNode> Siblings => ParentNode?.ChildNodes ?? Owner.Roots;
@@ -350,11 +398,16 @@ internal sealed partial class TreeNode
             Owner.NotifyChanged();
         }
     }
+    // Selecting a node does this too, and Expand is raised for each (measured, #1086).
+    internal void ExpandAncestors()
+    {
+        for (var node = ParentNode; node is not null; node = node.ParentNode)
+            if (!node.expanded) node.Expanded = true;
+    }
     public bool EnsureVisible()
     {
         RequireAlive();
-        for (var node = ParentNode; node is not null; node = node.ParentNode)
-            if (!node.expanded) node.Expanded = true;
+        ExpandAncestors();
         Owner.NotifyChanged();
         return Owner.ScrollIntoView?.Invoke(this) ?? false;
     }

@@ -65,6 +65,21 @@ VB6 SP6's Save Project and the member's own saves are recorded in the
 The group probe left both `.vbp` files alone in one run with hand-written projects. HexIDE's Save All
 continues to save the project files with the `.vbg`.
 
+## A pixel form made at another display scaling
+
+A form with `ScaleMode = 3` holds its `ScaleWidth` and `ScaleHeight` in pixels of the display it was made on. **HexIDE keeps those
+lines until the form is resized, and VB6 doesn't. That's on purpose** ([#8959](https://github.com/hexide-io/HexIDE/issues/8959)): a
+changed caption changes one line of the file, and two people at different scalings don't change the others back and forth.
+
+A form made at 150%, after its caption was changed and it was saved at 96 DPI. VB6's column is SP6, saved from its IDE:
+
+| Line | In the file | VB6 writes | HexIDE writes |
+|---|---|---|---|
+| `ClientHeight` | 11950 | 11955 | 11950 |
+| `ClientWidth` | 19090 | 19095 | 19090 |
+| `ScaleHeight` | 1195 | 797 | 1195 |
+| `ScaleWidth` | 1909 | 1273 | 1909 |
+
 ## Recovered load errors
 
 | Input | Load and run | Save |

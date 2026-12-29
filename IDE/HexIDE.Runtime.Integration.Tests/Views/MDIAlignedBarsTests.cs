@@ -406,7 +406,7 @@ public class MDIAlignedBarsTests
     {
         var run = Run("MDIForm1.Show", mdiBlocks: Toolbar(buttonHeight: buttonHeight, extra: "Style = 1"));
         var refusal = run.Errors.Should().ContainSingle().Which.Should().BeOfType<MDIFormRunRefusal>().Which;
-        refusal.Message.Should().Contain("MDIForm (empty Toolbar Style 1)").And.Contain("#7268");
+        refusal.Message.Should().Contain("MDIForm (empty Toolbar Style 1)").And.Contain("#7824");
         run.Log.Should().BeEmpty();
     }
 

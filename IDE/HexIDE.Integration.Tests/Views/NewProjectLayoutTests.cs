@@ -18,7 +18,7 @@ namespace HexIDE.Integration.Tests.Views;
 
 public class NewProjectLayoutTests
 {
-    private static Window Open(FileBrowserViewModel? browser = null)
+    internal static Window Open(FileBrowserViewModel? browser = null, IRecentProjectsService? recent = null)
     {
         var app = new App();
         app.LoadMarkup();
@@ -28,7 +28,7 @@ public class NewProjectLayoutTests
         var view = new NewProjectView
         {
             DataContext = new NewProjectViewModel(Substitute.For<IWindowManager>(),
-                Substitute.For<IRecentProjectsService>(), Substitute.For<ISettingsService>(),
+                recent ?? Substitute.For<IRecentProjectsService>(), Substitute.For<ISettingsService>(),
                 new ProfileService(), localization, null, browser ?? new FileBrowserViewModel(localization)),
         };
         var window = new DialogWindow

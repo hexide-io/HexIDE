@@ -40,9 +40,56 @@ through the same one again does.
 
 **Overturned.** The guess was that a With lets go when control leaves it.
 
-**In HexIDE** (#7944): as measured, but for four cases ([#8455](https://github.com/hexide-io/HexIDE/issues/8455)). `a = b` goes through inside `With a(2)`. After `With a(9)` nothing is
-held. `Set va(1) = Nothing` inside `With va(1)` leaves the With on the old object, where VB6's has none. And with the array written
-`Module1.a(1)`, a call given `.L` doesn't hold it.
+**In HexIDE** (#7944): as measured, but for two cases ([#8455](https://github.com/hexide-io/HexIDE/issues/8455)). `a = b` goes through inside `With a(2)`, and after `With a(9)` nothing is
+held.
+
+**The array's module in front changes nothing** (2026-12-26, #8455): `With Module1.a(2)`, `With Project1.a(2)` and `With Project1.Module1.a(2)` hold it as `With a(2)` does, and so does `With Module1.r.A(1)`. `ReDim a` raises 10 in there, in the block itself and in a procedure that's given
+`.L`, whose store then reaches the element. `With Module1.r`, on the record around the array, doesn't hold it. 17 lines, native code and p-code alike.
+
+**A `ParamArray p()` is held as well** (2026-12-26, #9065, native and p-code alike). Inside `With p(0)`, `p = v` with an array in `v` raises 10, `p(0) = Empty` and `q = p` go through, and `ReDim p(5)`, `ReDim Preserve p(5)`, `Erase p` and
+handing `p` on to a procedure don't compile at all: "Invalid ParamArray use". In HexIDE `p = v` goes through, as `a = b` does.
+
+## A With on a Variant (2026-12-26, #9065, `/make`, native and p-code, SP6)
+
+**The question.** `With v`, and in the block `Set v = other`. Whose is `.X` after that?
+
+**The probe.** 26 small procedures under `On Error Resume Next`. `Mk(n)` makes an object with `Ix` n, whose `Class_Terminate` says `gone` and its `Ix`. `v` and `w` are Variants, `va(1)` an array of them, `o As Object`, `t As K1`, `u.V` and `gv` Variants in a `Type` and in the module, `zz` isn't declared, and
+`Both()` gives a Collection of `Mk(1)` and `Mk(2)`. `Swap` sets `gv` to `Mk(2)`. `PA`, `BV`, `OV` and `ByV` take a ParamArray, a ByVal, an Optional and a ByRef Variant `p`, and each does `With p`, `Set p = Mk(2)`, `Say "i" & .Ix`. `l.Own` does that with the class's own `V`. Native code and p-code agreed on every one.
+
+| Lines | What they say |
+|---|---|
+| `Set v = Mk(1) / With v / Set v = Mk(2) / Say "i" & .Ix / End With` | gone1 i2 gone2 |
+| `Set u.V = Mk(1) / With u / With .V / Set u.V = Mk(2) / Say "i" & .Ix / End With / End With` | gone1 i2 gone2 |
+| `Set gv = Mk(1) / With M.gv / Swap / Say "i" & .Ix / End With / Set gv = Nothing` | gone1 i2 gone2 |
+| `w = Array(Mk(1)) / With w(0) / Set w(0) = Mk(2) / Say "i" & .Ix & " e" & Err.Number / End With` | i1 e0 gone1 gone2 |
+| `Set va(1) = Mk(1) / x = 1 / With va(x) / x = 0 / Set va(1) = Mk(2) / Say "i" & .Ix / End With` | gone1 i2 gone2 |
+| `Set v = Mk(1) / PA v` | gone1 i2 gone2 |
+| `Set l = MkL() / l.Own` | gone3 i2 goneL gone2 gone1 gone2 gone6 |
+| `Set v = Mk(1) / With v / Set v = Nothing / x = .Ix / Say "e" & Err.Number / End With` | gone1 e91 |
+| `Set v = Mk(1) / With v / v = Empty / x = .Ix / Say "e" & Err.Number / End With` | gone1 e424 |
+| `Set v = Mk(1) / With v / .Ix = 7 / Set v = Mk(2) / .Ix = 8 / Say "i" & v.Ix / End With` | gone7 i8 gone8 |
+| `Set v = Mk(1) / With v / Set v = Both() / Say "n" & .Count / End With` | gone1 n2 gone1 gone2 |
+| `Set v = Mk(1) / Set w = v / With v / Set v = Mk(2) / With w / Say "i" & .Ix / End With / Say "i" & .Ix / End With` | i1 i2 gone1 gone2 |
+| `For Each v In Both() / With v / Say "i" & .Ix / End With / Next` | i1 i2 gone1 gone2 |
+| `Static sv As Variant / Set sv = Mk(1) / With sv / Set sv = Mk(2) / Say "i" & .Ix / End With / Set sv = Nothing` | gone1 i2 gone2 |
+| `Set zz = Mk(1) / With zz / Set zz = Mk(2) / Say "i" & .Ix / End With` | gone1 i2 gone2 |
+| `v = 5 / With v / x = .Ix / Say "e" & Err.Number / Set v = Mk(2) / x = .Ix / Say "i" & x / End With` | e424 i2 gone2 |
+| `With w / x = .Ix / Say "e" & Err.Number / End With` | e424 |
+| `Set v = Mk(1) / BV v` | i2 gone2 gone1 |
+| `Set v = Mk(1) / OV v` | gone1 i2 gone2 |
+| `Set o = Mk(1) / ByV o` | gone1 i2 gone2 |
+| `Set t = Mk(1) / ByV t` | i2 gone1 gone2 |
+| `Set l = MkL() / With l.V / Set l.V = Mk(4) / Say "i" & .Ix / End With` | i3 gone3 goneL gone4 gone1 gone2 gone6 |
+| `Set v = Mk(1) / With v / Set v = Mk(2) / Say "i" & .Me_.Ix & .Me_.Me_.Ix / x = .Ix + .Ix / Say "x" & x / End With` | gone1 i22 x4 gone2 |
+| `Set va(0) = Mk(1) / With va(0) / Erase va / Say "e" & Err.Number / x = .Ix / Say "e" & Err.Number / End With` | gone1 e0 e424 |
+| `Set c = Both() / With c(1) / c.Remove 1 / Say "i" & .Ix / End With` | i1 gone1 gone2 |
+| `Set v = Mk(1) / With v / Dim q As Variant / Set q = Mk(3) / v = q / Say "e" & Err.Number / End With` | e438 gone3 gone1 |
+
+**What follows from it:**
+
+- **A With on a Variant follows the Variant,** in every form it was asked in: `.X` belongs to what it holds at that moment. A number or Empty in there raises 424, and Nothing 91.
+- **A With on anything else stays on the object it began with.** That goes for an object variable, a public Variant of another object, an item of a Collection, and an element of an array that sits in a Variant.
+- **The old object ends as the Variant lets go of it,** at the `Set`. One that isn't followed ends at `End With`, or with the procedure where it came as a Variant. HexIDE lets go of that one at the `Set` too ([#8274](https://github.com/hexide-io/HexIDE/issues/8274)).
 
 ## Erase of a fixed array that a call or a With is in (2026-12-24, #7944, `/make`, native and p-code, SP6)
 

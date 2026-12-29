@@ -504,6 +504,23 @@ not look for and one it cannot read, so the resources are lost even though they 
 - **WHEN** a designer type with its own companion convention is saved with binary resources
 - **THEN** the companion is written under that type's extension, not a form's
 
+### Requirement: A failed save SHALL leave a form and its companion fitting each other
+A designer file names each picture and longer text by its place in the companion, so neither is of use beside another version of the
+other. A save SHALL have the designer file complete on disk before it replaces or deletes the companion. Where the designer file then
+can't be replaced, the save SHALL give the companion back what it held, with the permissions a save keeps, or delete one that wasn't
+there, and SHALL fail with the designer file's name (#9013). It SHALL try that again for a moment where another program has the
+companion open. Where it can't be given back, and the designer file no longer fits it, a message about the failed save SHALL say so.
+
+What another program has written to the companion since SHALL stay, and so SHALL the new companion where the designer file turns out to
+be in place after all, as on a file server that lost its answer. A companion that can't be read beforehand, or that leads to another
+computer, SHALL be replaced as ever, and can't be given back. An end of HexIDE between the two replacements leaves the new companion
+beside the old designer file.
+
+#### Scenario: A read-only form whose picture was changed
+- **WHEN** a form's picture is changed and saved while its `.frm` is read-only, or open in a program that doesn't let it be replaced
+- **THEN** the save fails, the `.frm` and the `.frx` hold what they held before it, and the edit is still unsaved
+- **AND** a second save, once the `.frm` can be replaced, writes both
+
 ### Requirement: TextBox text in a form companion
 
 A `VB.TextBox` SHALL load up to 65,535 bytes of supported `Text` from a companion record whose declared
@@ -1548,10 +1565,20 @@ SHALL still be reported by its path.
 #### Scenario: Only the .exe was copied
 - **WHEN** `Book.exe` is started in a folder with no `Book.dll`
 - **THEN** a box titled `Book` says that `Book.exe` can't start because `Book.dll` isn't beside it
+- **AND** it says to keep the two files together, and to extract the zip file first if they came in one, since Windows starts a program
+  inside a zip file without the file beside it (#8651)
+
+#### Scenario: A made program's other file is damaged
+- **WHEN** `Book.dll` is there but can't be unpacked, or holds no project
+- **THEN** a box titled `Book` says that `Book.exe` can't start because `Book.dll` is damaged, and to copy the two files again (#8648)
 
 #### Scenario: Only the .exe was renamed
 - **WHEN** `Book.exe` is renamed `Club.exe` and started beside `Book.dll`
 - **THEN** the box names `Club.dll`, and says to keep the names the files were made with
+
+#### Scenario: Both files were renamed
+- **WHEN** `Book.exe` and `Book.dll` are renamed `Club.exe` and `Club.dll`
+- **THEN** the program runs, from the one project that `Club.dll` holds, whatever that project's name (#8648)
 
 ### Requirement: Interpreter archive replacement consent
 
@@ -2002,6 +2029,28 @@ and [VB6 IDE save measurements](https://github.com/hexide-io/HexIDE/pull/5916) f
 - **GIVEN** a control on a UserControl's or PropertyPage's own surface, or in a container whose `ScaleMode` lines weren't measured
 - **WHEN** the form is loaded and saved
 - **THEN** the position retains its existing handling
+
+### Requirement: A pixel form from another display scaling SHALL keep its size lines until it's resized
+
+A form, UserControl or PropertyPage with `ScaleMode = 3` holds its `ScaleWidth` and `ScaleHeight` in pixels of the display it was
+made on: 10 twips each at 150%, where 96 DPI has 15. While its size is unchanged, the writer SHALL keep each of the two that is a
+whole number and gives the client's size at 3 to 15 twips a pixel. Once an axis is resized, the writer SHALL write that axis in
+pixels of 15 twips. A running form SHALL NOT read either line for its size.
+
+This differs from VB6 on purpose ([#8959](https://github.com/hexide-io/HexIDE/issues/8959)). VB6 rewrites the client and scale lines
+at every save under another scaling, so two people who share a form change it back and forth.
+
+#### Scenario: A caption changed at 96 DPI
+
+- **GIVEN** a pixel form made at 150%, with `ClientWidth = 19090` and `ScaleWidth = 1909`
+- **WHEN** its caption is changed and it's saved
+- **THEN** both lines stand as they were, where VB6 writes 19095 and 1273
+
+#### Scenario: One axis is resized
+
+- **GIVEN** the same form, with `ScaleHeight = 1195`
+- **WHEN** its width is set to 800 pixels and it's saved
+- **THEN** the save writes `ClientWidth = 12000` and `ScaleWidth = 800`, and keeps `ScaleHeight = 1195`
 
 ### Requirement: A Left whose text only starts with a number reads as VB6 reads it
 

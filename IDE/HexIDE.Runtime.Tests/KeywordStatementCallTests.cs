@@ -101,10 +101,10 @@ public class KeywordStatementCallTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Access")]
-    [InlineData("Text \"text ran\"")]
-    [InlineData("Beep 440, 50")]
-    public async Task KeywordCallWithoutDeclaration_StillRefusesAtLoad(string statement)
+    [InlineData("Access", "Syntax error")]
+    [InlineData("Text \"text ran\"", "Syntax error")]
+    [InlineData("Beep 440, 50", "Wrong number of arguments or invalid property assignment")]
+    public async Task KeywordCallWithoutDeclaration_StillRefusesAtLoad(string statement, string message)
     {
         var run = () => Run($"""
             Sub Uncalled()
@@ -112,12 +112,12 @@ public class KeywordStatementCallTests : BaseVBTestFixture
             End Sub
             Debug.Print "run started"
             """);
-        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("Compile error:*Syntax error*");
+        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("Compile error:\n\n" + message);
         AssertDebugLog([]);
     }
 
     [Fact]
-    public async Task BareBeep_StillExecutesTheStatementBesideAnOwnSub()
+    public async Task BareBeep_CallsTheOwnSub()
     {
         await Run("""
             Private Sub Beep()
@@ -126,7 +126,8 @@ public class KeywordStatementCallTests : BaseVBTestFixture
             Beep
             Debug.Print "finished"
             """);
-        AssertDebugLog(["finished"]);
+        // Measured since (#8845).
+        AssertDebugLog(["own beep", "finished"]);
     }
 
     [Fact]

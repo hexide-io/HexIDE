@@ -411,6 +411,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
             return false;
         }
 
+        // The code of a program that runs or is stopped doesn't change under it without the question typing asks (#8991). It comes
+        // before anything else, so Cancel leaves the work in the list.
+        if ((opened ?? (record.Path is { } file ? LoadedAt(file) : null)) is { } target && AddsTo(target, w)
+            && !await projects.EndProgramToChange(target))
+            return false;
+
         // Off the list before anything opens, or the opening would offer the same work again.
         waiting.Remove(w);
         var restored = false;

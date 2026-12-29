@@ -56,6 +56,10 @@ Rows and columns count from the button's outer top-left pixel. The ink rows are 
 - **Tahoma:** ink rows 7–16 at 22 px, 6–15 at 21 px, and 6–15 at 20 px.
 - **Bold `Enabled`,** 33 px high: ink rows 10–21.
 
+**The rule across is overturned (2026-12-25, #8893).** It's `trunc((W − w) / 2)`, where *w* counts the overhang of a bold font as well. On a
+button 97 pixels wide `Button`, which is 31 wide, has its first ink in column 34, so its line starts at 33. The rule below gives 32. Bold
+`Enabled` fits both: it's 66 wide and has an overhang of 1, and `(100 − 67) / 2` is 16 too. So does `aZ_g`. The rule down stands.
+
 **The rule.** The caption's line starts at `trunc((W − 1 − w) / 2)` across and `trunc((H − 1 − h) / 2)` down. *W* and
 *H* are the button's size in pixels, *w* is the caption's extent and *h* is the font's `tmHeight`. `trunc` rounds
 towards zero, as C's integer division does.

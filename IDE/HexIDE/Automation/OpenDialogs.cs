@@ -28,6 +28,12 @@ public static class OpenDialogs
         content is HexIDE.Dialogs.MessageBox or HexIDE.Dialogs.InputBox
         || HexIDE.IDE.ProgramBoxes.IsProgramBox(content);
 
+    /// <summary>The run-time error dialogs among <paramref name="windows"/>, each with what answers it (#8490).</summary>
+    internal static List<(Window Window, HexIDE.Forms.ViewModels.RuntimeErrorViewModel Answers)> RuntimeErrors(IEnumerable<Window> windows) =>
+        [.. windows.Where(w => w.IsVisible)
+            .Select(w => (Window: w, Answers: (w.DataContext ?? (w.Content as Control)?.DataContext) as HexIDE.Forms.ViewModels.RuntimeErrorViewModel))
+            .Where(found => found.Answers is not null).Select(found => (found.Window, found.Answers!))];
+
     // The watch of the call under way, for the wait for a program to record the dialog it named.
     private static readonly AsyncLocal<DialogWatch?> Current = new();
 

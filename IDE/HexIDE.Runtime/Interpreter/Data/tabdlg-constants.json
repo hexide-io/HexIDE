@@ -1,11 +1,82 @@
 {
-  "note": "Measured type-library constants recorded in the SSTab fidelity oracle (#1090).",
+  "note": "Every constant of TABCTL32.OCX, from corpus/inbox-controls/typelib/TABCTL32-constants.jsonl (#9017).",
   "containers": {
-    "StyleConstants": {
+    "OLEDropConstants": {
       "kind": "enum",
       "members": {
-        "ssStyleTabbedDialog": 0,
-        "ssStylePropertyPage": 1
+        "ssOLEDropNone": 0,
+        "ssOLEDropManual": 1
+      }
+    },
+    "DragOverConstants": {
+      "kind": "enum",
+      "members": {
+        "ssEnter": 0,
+        "ssLeave": 1,
+        "ssOver": 2
+      }
+    },
+    "ClipBoardConstants": {
+      "kind": "enum",
+      "members": {
+        "ssCFText": 1,
+        "ssCFBitmap": 2,
+        "ssCFMetafile": 3,
+        "ssCFDIB": 8,
+        "ssCFPalette": 9,
+        "ssCFEMetafile": 14,
+        "ssCFFiles": 15,
+        "ssCFRTF": -16639
+      }
+    },
+    "OLEDropEffectConstants": {
+      "kind": "enum",
+      "members": {
+        "ssOLEDropEffectNone": 0,
+        "ssOLEDropEffectCopy": 1,
+        "ssOLEDropEffectMove": 2,
+        "ssOLEDropEffectScroll": -2147483648
+      }
+    },
+    "ErrorConstants": {
+      "kind": "enum",
+      "members": {
+        "ssOutOfMemory": 7,
+        "ssInvalidPropertyValue": 380,
+        "ssSetNotSupported": 383,
+        "ssGetNotSupported": 394,
+        "ssBadIndex": 381,
+        "ssInvalidPicture": 481,
+        "ssDataObjectLocked": 672,
+        "ssExpectedAnArgument": 673,
+        "ssInvalidProcedureCall": 5,
+        "ssInvalidObjectUse": 425,
+        "ssWrongClipboardFormat": 461,
+        "ssRecursiveOleDrag": 674,
+        "ssFormatNotByteArray": 675,
+        "ssDataNotSetForFormat": 676
+      }
+    },
+    "MousePointerConstants": {
+      "kind": "enum",
+      "members": {
+        "ssDefault": 0,
+        "ssArrow": 1,
+        "ssCross": 2,
+        "ssIBeam": 3,
+        "ssIcon": 4,
+        "ssSize": 5,
+        "ssSizeNESW": 6,
+        "ssSizeNS": 7,
+        "ssSizeNWSE": 8,
+        "ssSizeEW": 9,
+        "ssUpArrow": 10,
+        "ssHourglass": 11,
+        "ssNoDrop": 12,
+        "ssArrowHourglass": 13,
+        "ssArrowQuestion": 14,
+        "ssSizeAll": 15,
+        "ssCustom": 99
       }
     },
     "TabOrientationConstants": {
@@ -15,6 +86,13 @@
         "ssTabOrientationBottom": 1,
         "ssTabOrientationLeft": 2,
         "ssTabOrientationRight": 3
+      }
+    },
+    "StyleConstants": {
+      "kind": "enum",
+      "members": {
+        "ssStyleTabbedDialog": 0,
+        "ssStylePropertyPage": 1
       }
     }
   }

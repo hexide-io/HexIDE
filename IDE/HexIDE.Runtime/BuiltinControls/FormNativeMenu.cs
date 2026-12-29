@@ -58,10 +58,14 @@ internal static class FormNativeMenu
 
         private void Changed(object? sender, NotifyCollectionChangedEventArgs args) => Sync();
 
+        private static bool Separates(Control control) => control is VBMenu { IsSeparator: true };
+
         private void Sync()
         {
             var controls = source.Items.OfType<Control>().ToArray();
-            foreach (var removed in entries.Keys.Except(controls).ToArray())
+            // An entry goes too when its separator was given a caption, since the native menu has another kind of item for that.
+            foreach (var removed in entries.Where(e => !controls.Contains(e.Key) || e.Value.IsSeparator != Separates(e.Key))
+                .Select(e => e.Key).ToArray())
             {
                 entries[removed].Dispose();
                 entries.Remove(removed);
@@ -69,7 +73,7 @@ internal static class FormNativeMenu
             foreach (var control in controls)
                 if (!entries.ContainsKey(control))
                     entries.Add(control, new Entry(control, topLevel, click, Sync));
-            var shown = controls.Where(c => c is not VBMenuSeparator || c.IsVisible).Select(c => entries[c].Item).ToArray();
+            var shown = controls.Where(c => !Separates(c) || c.IsVisible).Select(c => entries[c].Item).ToArray();
             // Keep the native items themselves stable when an array element or a separator changes the collection.
             for (var i = Menu.Items.Count - 1; i >= 0; i--)
                 if (!shown.Contains(Menu.Items[i])) Menu.Items.RemoveAt(i);
@@ -92,6 +96,7 @@ internal static class FormNativeMenu
     private sealed class Entry : IDisposable
     {
         internal NativeMenuItemBase Item { get; }
+        internal bool IsSeparator => Item is NativeMenuItemSeparator;
         private readonly Control source;
         private readonly Action<Control> click;
         private readonly Action sync;
@@ -105,7 +110,7 @@ internal static class FormNativeMenu
             this.source = source;
             this.click = click;
             this.sync = sync;
-            if (source is VBMenu menu)
+            if (source is VBMenu { IsSeparator: false } menu)
             {
                 var item = new NativeMenuItem { ToggleType = MenuItemToggleType.CheckBox };
                 Item = item;
@@ -146,7 +151,9 @@ internal static class FormNativeMenu
         {
             if (args.Property == AutomationProperties.AutomationIdProperty) CopyId();
             Update();
-            if (source is VBMenuSeparator && args.Property == Control.IsVisibleProperty) sync();
+            if (IsSeparator && args.Property == Control.IsVisibleProperty
+                || source is VBMenu menu && args.Property == VBMenu.HeaderProperty && IsSeparator != menu.IsSeparator)
+                sync();
         }
         private void Click(object? sender, EventArgs args)
         {

@@ -206,7 +206,7 @@ public class LoadPictureMetafileTests : WindowTestFixture
     [InlineData("Set panel = StatusBar1.Panels.Add(, , , , p)", "Drawing a metafile picture is not implemented (#6526)")]
     [InlineData("Dim bag As New PropertyBag: bag.WriteProperty \"picture\", p", "*#4741*")]
     [InlineData("Clipboard.SetData p, 14", "Clipboard.SetData is not implemented (#4682)")]
-    [InlineData("Picture1.PaintPicture p, 0, 0", "*PaintPicture*not implemented*")]
+    [InlineData("Picture1.PaintPicture p, 0, 0", "Drawing a metafile picture is not implemented (#6526)")]
     public async Task OtherPictureConsumersRefuse(string statement, string message)
     {
         using var files = new Pictures();

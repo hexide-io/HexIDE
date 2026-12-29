@@ -189,7 +189,7 @@ public class ListImageDrawTests
         var (_, _, context, environment) = ContainerRuntimeHarness.Spawn(Form);
         context.TryGetVariable(environment, "Images", out var list).Should().BeTrue();
         var images = (VBImageList)list.Value!;
-        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(pictureSize))]);
+        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(pictureSize).Picture)]);
         images.ImageWidth = images.ImageHeight = size;
         images.TrySetProperty("MaskColor", new Vb6Value(0xff00ffL));
         return await ContainerRuntimeHarness.Run(context, environment,

@@ -196,8 +196,7 @@ public class TabStripModelTests
     public void Unmeasured_edges_refuse_instead_of_inventing_values()
     {
         var strip = new TabStripModel();
-        System.Action conversion = () => strip.Item(new Vb6Value(Vb6Value.ValueType.Null));
-        conversion.Should().Throw<System.NotImplementedException>();
+        Error(() => strip.Item(new Vb6Value(Vb6Value.ValueType.Null)), 35603);
         System.Action foreign = () => strip.Select(new TabStripModel().SelectedItem);
         foreign.Should().Throw<System.NotImplementedException>();
         var removed = strip.SelectedItem!;

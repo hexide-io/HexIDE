@@ -145,6 +145,43 @@ public sealed class MoveAndScaleSizeTests : IDisposable
         }
     }
 
+    // #8959: the file keeps the pixels of the display a form was made on, 10 twips each here. A running form takes its scale from its
+    // size, which VB6 SP6's IDE gave as 1273 by 797 for these lines.
+    [AvaloniaFact]
+    public async Task A_pixel_form_from_another_display_scaling_runs_in_todays_pixels()
+    {
+        using var cancel = new CancellationTokenSource();
+        Window? window = null;
+        try
+        {
+            (var printed, var errors, window) = await RunAsync("""
+                VERSION 5.00
+                Begin VB.Form Form1
+                   Caption         =   "Form1"
+                   ClientHeight    =   11950
+                   ClientLeft      =   50
+                   ClientTop       =   380
+                   ClientWidth     =   19090
+                   ScaleHeight     =   1195
+                   ScaleMode       =   3  'Pixel
+                   ScaleWidth      =   1909
+                End
+                Attribute VB_Name = "Form1"
+                Private Sub Form_Load()
+                    Debug.Print ScaleWidth & " " & ScaleHeight
+                End Sub
+                """, cancel.Token);
+
+            errors.Should().BeEmpty();
+            printed.Should().Equal("1273 797");
+        }
+        finally
+        {
+            cancel.Cancel();
+            window?.Close();
+        }
+    }
+
     // The probe in docs/vb6-fidelity-oracle/menus-at-run-time-and-the-menu-bar.md, "Menus at run time, and the menu bar": a Fixed Single form with a Game
     // menu, and a Label along the bottom of its client area.
     private const string MenuForm = """

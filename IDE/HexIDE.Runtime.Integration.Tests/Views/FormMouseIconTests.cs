@@ -533,12 +533,6 @@ public class FormMouseIconTests
     private static byte[] PictureRecord(byte[] image) =>
         [.. BitConverter.GetBytes(image.Length + 8), 0x6C, 0x74, 0, 0, .. BitConverter.GetBytes(image.Length), .. image];
 
-    [AvaloniaFact]
-    public void Set_Picture_on_the_form_stays_refused() =>
-        RunForm("Set Picture = LoadPicture()").Errors.Should().ContainSingle()
-            .Which.Should().BeOfType<NotImplementedException>().Which.Message
-            .Should().Be("Set on Form1's own Picture is not implemented");
-
     // W1 and E1 were assigned over an icon in VB6 SP6, native and p-code (oracle PR #6643).
     [AvaloniaTheory]
     [InlineData("Icon", false)]

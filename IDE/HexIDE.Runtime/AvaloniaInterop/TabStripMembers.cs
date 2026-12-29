@@ -20,7 +20,7 @@ internal static class TabStripMembers
         if (strip.Values.TryGetValue(name, out var value))
             return value;
         if (name.Equals("Enabled", StringComparison.OrdinalIgnoreCase))
-            return new Vb6Value(strip.IsEnabled);
+            return new Vb6Value(VBEnabled.Get(strip));
         throw Refused(name);
     }
 
@@ -32,12 +32,11 @@ internal static class TabStripMembers
     {
         if (target is TabStripTab tab && name.Equals("Selected", StringComparison.OrdinalIgnoreCase))
         {
-            if (value.Type != Vb6Value.ValueType.Boolean)
-                throw Refused("Selected conversion");
-            if ((bool)value.Value! || ReferenceEquals(tab.Owner.Model.SelectedItem, tab.Tab))
-                await Select(tab.Owner, tab.Tab, interpreter, module, env);
-            else
-                throw Refused("unselected Tab.Selected = False");
+            // False selects it too (measured, #8913). Whether it does with several selected hasn't been measured.
+            if (!InBoxValues.Boolean(value) && (long)tab.Owner.Values["Style"].Value! == 1 && (bool)tab.Owner.Values["MultiSelect"].Value!
+                && !ReferenceEquals(tab.Owner.Model.SelectedItem, tab.Tab))
+                throw Refused("Tab.Selected = False with MultiSelect");
+            await Select(tab.Owner, tab.Tab, interpreter, module, env);
             return true;
         }
         if (target is not VBTabStrip strip || !IsOwn(name))
@@ -66,11 +65,15 @@ internal static class TabStripMembers
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
             throw Refused(name);
         }
-        if (name == "HotTracking")
+        // Only read while the program runs. A value that's no Boolean is refused for that first (measured, #8913).
+        if (name is "HotTracking" or "ShowTips")
+        {
+            _ = InBoxValues.Boolean(value);
             throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
+        }
         if (name == "Enabled")
         {
-            strip.IsEnabled = Boolean(value);
+            strip.IsEnabled = InBoxValues.Boolean(value);
             return true;
         }
         if (name == "TabMinWidth")
@@ -78,18 +81,11 @@ internal static class TabStripMembers
         if (!strip.Values.TryGetValue(name, out var old))
             throw Refused(name);
         if (old.Type == Vb6Value.ValueType.Boolean)
-            strip.Values[name] = new Vb6Value(Boolean(value));
+            strip.Values[name] = new Vb6Value(InBoxValues.Boolean(value));
         else
         {
-            // Conversions beyond the measured numeric inputs remain refused.
-            if (!Vb6Value.TryNumericToDouble(value, out var numeric) || value.Type == Vb6Value.ValueType.Date || !double.IsFinite(numeric))
-                throw Refused(name + " conversion");
-            if (numeric != Math.Truncate(numeric))
-                throw Refused(name + " fractional conversion");
-            var number = numeric;
             var fixedSize = name is "TabFixedWidth" or "TabFixedHeight";
-            if (fixedSize && (number < short.MinValue || number > short.MaxValue))
-                throw new VBRunTimeException(VBStandardError.Overflow);
+            var number = fixedSize ? InBoxValues.Integer(value) : InBoxValues.Long(value);
             var max = name switch { "Placement" => 3, "TabStyle" or "OLEDropMode" => 1, "MousePointer" => 99,
                 "TabFixedWidth" or "TabFixedHeight" => short.MaxValue, _ => 2 };
             if (number < 0 || number > max || name == "MousePointer" && number > 15 && number != 99)
@@ -108,22 +104,17 @@ internal static class TabStripMembers
         return true;
     }
 
-    private static bool Boolean(Vb6Value value) => value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value!
-        : throw Refused("Boolean conversion");
-
     internal static async Task SelectFromKeyboard(VBTabStrip strip, TabStripModel.Tab tab, VBWindowContext context, bool arrowKey)
     {
-        if (VBProps.GetIndex(strip) is not null)
-            throw Refused("control-array events");
         var interpreter = context.Interpreter!;
         if (!strip.Model.Tabs.Contains(tab))
             throw Refused("removed Tab");
         if (strip.Model.SelectedItem is not null)
         {
             var state = interpreter.ExecutionContext.State;
-            var location = state.Alloc(new Vb6Value(0));
+            var location = state.Alloc(new Vb6Value(0), Vb6Value.ValueType.Integer);
             await interpreter.RaiseFormEvent(context.FormInstance!, $"{VBProps.GetName(strip)}_BeforeClick",
-                new CallArg[] { new(state[location], location) });
+                WithIndex(strip, [new CallArg(state[location], location)]));
             if (Convert.ToDouble(state[location].Value, System.Globalization.CultureInfo.InvariantCulture) != 0)
             {
                 if (!arrowKey)
@@ -133,52 +124,52 @@ internal static class TabStripMembers
         }
         strip.Model.Select(null);
         strip.Model.Select(tab);
-        await interpreter.RaiseFormEvent(context.FormInstance!, $"{VBProps.GetName(strip)}_Click");
+        await interpreter.RaiseFormEvent(context.FormInstance!, $"{VBProps.GetName(strip)}_Click", WithIndex(strip, []));
     }
 
     internal static async Task Mouse(VBTabStrip strip, TabStripModel.Tab tab, VBWindowContext context,
         bool press, bool second, bool right, bool control, IReadOnlyList<CallArg> args)
     {
-        if (VBProps.GetIndex(strip) is not null)
-            throw Refused("control-array events");
         var interpreter = context.Interpreter!;
         var prefix = VBProps.GetName(strip);
         if (!press)
         {
-            await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_MouseUp", args);
-            await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_Click");
+            await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_MouseUp", WithIndex(strip, args));
+            await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_Click", WithIndex(strip, []));
             return;
         }
         if (second)
             return;
-        await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_MouseDown", args);
+        await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_MouseDown", WithIndex(strip, args));
         if (right || !strip.Model.Tabs.Contains(tab))
             return;
         var multi = (long)strip.Values["Style"].Value! == 1 && (bool)strip.Values["MultiSelect"].Value!;
         if (!multi && !ReferenceEquals(strip.Model.SelectedItem, tab) && strip.Model.SelectedItem is not null)
         {
             var state = interpreter.ExecutionContext.State;
-            var location = state.Alloc(new Vb6Value(0));
+            var location = state.Alloc(new Vb6Value(0), Vb6Value.ValueType.Integer);
             await interpreter.RaiseFormEvent(context.FormInstance!, $"{prefix}_BeforeClick",
-                new CallArg[] { new(state[location], location) });
+                WithIndex(strip, [new CallArg(state[location], location)]));
             if (Convert.ToDouble(state[location].Value, System.Globalization.CultureInfo.InvariantCulture) != 0)
                 return;
         }
         strip.Model.SelectFromMouse(tab, multi, control);
     }
 
+    // A control array's element comes first in what its events are given: TabStrip1_Click(Index As Integer).
+    private static IReadOnlyList<CallArg> WithIndex(VBTabStrip strip, IReadOnlyList<CallArg> args) =>
+        VBProps.GetIndex(strip) is { } index ? [new CallArg(new Vb6Value(index), null), .. args] : args;
+
     private static async Task Select(VBTabStrip strip, TabStripModel.Tab tab,
         BasicInterpreter interpreter, ModuleInfo module, ExecutionEnvironment env)
     {
-        if (VBProps.GetIndex(strip) is not null)
-            throw Refused("control-array events");
         if (!strip.Model.Tabs.Contains(tab))
             throw Refused("removed Tab");
         var cancel = false;
         if (strip.Model.SelectedItem is not null)
         {
             var state = interpreter.ExecutionContext.State;
-            var location = state.Alloc(new Vb6Value(0));
+            var location = state.Alloc(new Vb6Value(0), Vb6Value.ValueType.Integer);
             await Raise("BeforeClick", [new CallArg(state[location], location)]);
             cancel = Convert.ToDouble(state[location].Value, System.Globalization.CultureInfo.InvariantCulture) != 0;
         }
@@ -190,6 +181,7 @@ internal static class TabStripMembers
         async Task Raise(string eventName, IReadOnlyList<CallArg> args)
         {
             var handler = $"{VBProps.GetName(strip)}_{eventName}";
+            args = WithIndex(strip, args);
             if (strip.FindLogicalAncestorOfType<IFormView>() is { Context: { Interpreter: { } ownerInterpreter, FormInstance: { } form } })
                 await ownerInterpreter.RaiseFormEvent(form, handler, args);
             else if (module.PrePass.Procedures.TryGetValue(handler, out var proc))

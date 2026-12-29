@@ -15,18 +15,24 @@ public partial class VB6BuiltIns
 {
     private static void RegisterStrings(Dictionary<string, BuiltinFn> d)
     {
-        d["Left"]       = (_, a, _) => Cut(a[0], s => Left(s, AsInt(a[1])), o => LeftB(BytesOf(o), Pairs(AsInt(a[1]))));
-        d["Right"]      = (_, a, _) => Cut(a[0], s => Right(s, AsInt(a[1])), o => RightB(BytesOf(o), Pairs(AsInt(a[1]))));
-        d["Mid"]        = (_, a, _) => Cut(a[0], s => Mid(s, AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : (int?)null),
-            o => MidB(BytesOf(o), Pairs(AsInt(a[1]) - 1) + 1, Supplied(a, 2) ? Pairs(AsInt(a[2])) : null));
-        d["Len"]        = (_, a, _) => a[0].IsOddByteString ? new Vb6Value((long)a[0].StringBytes().Length / 2) : a[0].IsNull ? Vb6Value.Null : a is IntrinsicArgumentValues { LenVariableSize: { } size } ? (a[0].Value is VbUdt && size <= short.MaxValue ? new Vb6Value((int)size) : new Vb6Value(size)) : new Vb6Value((long)AsStr(a[0]).Length);
+        // The count is a Long, converted before the text is looked at: Left(Null, "b") is 13, not Null (measured, #8138).
+        d["Left"]       = (_, a, _) => { var n = AsInt(a[1]); return Cut(a[0], s => Left(s, n), o => LeftB(BytesOf(o), Pairs(n))); };
+        d["Right"]      = (_, a, _) => { var n = AsInt(a[1]); return Cut(a[0], s => Right(s, n), o => RightB(BytesOf(o), Pairs(n))); };
+        // Mid's length is a Variant, so it's converted after the text: Mid(Null, 1, "b") is Null and Mid(Null, "b") is 13.
+        d["Mid"]        = (_, a, _) =>
+        {
+            var from = AsInt(a[1]);
+            return Cut(a[0], s => Mid(s, from, Supplied(a, 2) ? AsInt(a[2]) : (int?)null),
+                o => MidB(BytesOf(o), Pairs(from - 1) + 1, Supplied(a, 2) ? Pairs(AsInt(a[2])) : null));
+        };
+        d["Len"]        = (_, a, _) => a[0].IsOddByteString ? new Vb6Value((long)a[0].StringBytes().Length / 2) : a[0].IsNull ? Vb6Value.Null : a is IntrinsicArgumentValues { LenVariableSize: { } size } ? (size <= short.MaxValue ? new Vb6Value((int)size) : new Vb6Value(size)) : new Vb6Value((long)AsStr(a[0]).Length);
         d["InStr"]      = (_, a, text) => InStr(a, text);
         d["LenB"]       = (_, a, _) => LenB(a);
         d["AscB"]       = (_, a, _) => AscB(a[0]);
         d["InStrB"]     = (_, a, _) => InStrB(a);
-        d["MidB"]       = (_, a, _) => a[0].IsNull ? Vb6Value.Null : MidB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]), Supplied(a, 2) ? AsInt(a[2]) : null);
-        d["LeftB"]      = (_, a, _) => a[0].IsNull ? Vb6Value.Null : LeftB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]));
-        d["RightB"]     = (_, a, _) => a[0].IsNull ? Vb6Value.Null : RightB(BytesOf(Vb6Value.BytesAsText(a[0])), AsInt(a[1]));
+        d["MidB"]       = (_, a, _) => { var from = AsInt(a[1]); return a[0].IsNull ? Vb6Value.Null : MidB(BytesOf(Vb6Value.BytesAsText(a[0])), from, Supplied(a, 2) ? AsInt(a[2]) : null); };
+        d["LeftB"]      = (_, a, _) => { var n = AsInt(a[1]); return a[0].IsNull ? Vb6Value.Null : LeftB(BytesOf(Vb6Value.BytesAsText(a[0])), n); };
+        d["RightB"]     = (_, a, _) => { var n = AsInt(a[1]); return a[0].IsNull ? Vb6Value.Null : RightB(BytesOf(Vb6Value.BytesAsText(a[0])), n); };
         d["ChrB"]       = (_, a, _) => ChrB(a[0]);
         d["InStrRev"]   = (_, a, text) => InStrRev(a, text);
         d["Replace"]    = (_, a, text) => new Vb6Value(Replace(a, text));
@@ -35,15 +41,15 @@ public partial class VB6BuiltIns
         d["RTrim"]      = (_, a, _) => NullOrStr(a[0], s => s.TrimEnd(' '));
         d["UCase"]      = (_, a, _) => NullOrStr(a[0], VbCase.Upper);
         d["LCase"]      = (_, a, _) => NullOrStr(a[0], VbCase.Lower);
-        d["StrReverse"] = (_, a, _) => NullOrStr(a[0], s => { var c = s.ToCharArray(); Array.Reverse(c); return new string(c); });
+        d["StrReverse"] = (_, a, _) => { var c = TextArgument(a[0]).ToCharArray(); Array.Reverse(c); return new Vb6Value(new string(c)); };
         d["Space"]      = (_, a, _) => new Vb6Value(new string(' ', CountArg(a[0])));
-        d["String"]     = (_, a, _) => new Vb6Value(new string(CharArg(a[1]), CountArg(a[0])));
+        d["String"]     = (_, a, _) => { var n = CountArg(a[0]); return a[1].IsNull ? Vb6Value.Null : new Vb6Value(new string(CharArg(a[1]), n)); };
         d["Chr"]        = (_, a, _) => new Vb6Value(ChrInCodePage(CharCode(a[0]), AnsiText()));
         d["Asc"]        = (_, a, _) => new Vb6Value(AscInCodePage(FirstCharacterOf(a[0]), AnsiText()));
         d["ChrW"]       = (_, a, _) => ChrW(a[0]);
         d["AscW"]       = (_, a, _) => new Vb6Value((int)(short)FirstCharacterOf(a[0]));
-        d["Str"]        = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(StrFn(a[0]));
-        d["Val"]        = (_, a, _) => new Vb6Value(Val(AsStr(a[0])));
+        d["Str"]        = (_, a, _) => a[0].IsNull ? Vb6Value.Null : new Vb6Value(StrFn(a[0], a is IntrinsicArgumentValues { IsTypedVariable: true }));
+        d["Val"]        = (_, a, _) => new Vb6Value(Val(StringArgument(a[0])));
         d["StrComp"]    = (_, a, text) => StrComp(a, text);
         d["StrConv"]    = (_, a, _) => StrConv(a);
     }
@@ -56,6 +62,9 @@ public partial class VB6BuiltIns
     private static Vb6Value StrComp(IReadOnlyList<Vb6Value> a, bool compareText)
     {
         var compare = Supplied(a, 2) ? CompareArgument(a[2]) : (compareText ? 1 : 0);
+        if (a[0].IsText && a[1].IsText && (a[0].IsOddByteString || a[1].IsOddByteString))
+            return compare is 0 or 1 ? new Vb6Value(Math.Sign(Vb6Value.CompareHalves(a[0], a[1], compare == 1)))
+                : throw Vb6Value.OddBytesNotImplemented("StrComp with this Compare argument");
         var first = StrCompOperand(a[0]);
         var second = StrCompOperand(a[1]);
         if (first is null || second is null)
@@ -73,7 +82,7 @@ public partial class VB6BuiltIns
     }
 
     private static string? StrCompOperand(Vb6Value v) =>
-        v.Value is VBArray ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : v.IsNull ? null : AsStr(v);
+        v.IsNull ? null : AsStr(v);
 
     /// <summary>
     /// StrConv(string, conversion[, LCID]). Measured (#1560), native and p-code alike:
@@ -97,7 +106,9 @@ public partial class VB6BuiltIns
     {
         var conversion = CompareArgument(a[1]);
         long cases = conversion & 3, rest = conversion & ~3L;
-        if (conversion < 0 || (rest & ~(64L | 128L)) != 0 || rest == (64L | 128L) || (rest != 0 && cases != 0))
+        const long eastAsian = 4 | 8 | 16 | 32;   // vbWide, vbNarrow, vbKatakana and vbHiragana
+        if (conversion < 0 || (rest & ~(eastAsian | 64 | 128)) != 0 || (rest & (64 | 128)) == (64 | 128)
+            || (rest & (64 | 128)) != 0 && (cases != 0 || (rest & eastAsian) != 0))
             throw InvalidCall();
         if (Supplied(a, 2))
             CheckLocaleIdentifier(a[2]);
@@ -106,6 +117,9 @@ public partial class VB6BuiltIns
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (text.IsNull)
             return Vb6Value.Null;
+        // These are 5 outside an East Asian locale, but only once there is a string: StrConv(Null, 4) is Null (measured, #8138).
+        if ((rest & eastAsian) != 0)
+            throw InvalidCall();
         if (rest == 64)
             return new Vb6Value(CodePageOf(a).GetString(BytesOf(text)));
         if (rest == 128)
@@ -177,20 +191,15 @@ public partial class VB6BuiltIns
 
     private static int Pairs(int count) => count > int.MaxValue / 2 - 1 ? int.MaxValue - 1 : 2 * count;
 
+    // An argument VB6 declares As String: Null is 94, and an Error value or an array 13 (measured, #8138).
+    private static string StringArgument(Vb6Value v) => v.IsNull ? throw InvalidUseOfNull() : AsStr(v);
+
+    // The same where a Byte array is the String of its bytes, as for the text of Replace, Split and StrReverse (measured, #8828).
+    private static string TextArgument(Vb6Value v) => v.IsNull ? throw InvalidUseOfNull() : WholeText(v);
+
     private static Vb6Value ChrB(Vb6Value value)
     {
-        CheckChrBArgument(value);
-        var converted = VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Byte, null);
-        return Vb6Value.FromStringBytes([(byte)converted.Value!]);
-    }
-
-    private static void CheckChrBArgument(Vb6Value value)
-    {
-        var t = value.Type;
-        if (!(value.IsNull || t == Vb6Value.ValueType.Integer || t == Vb6Value.ValueType.Long
-            || t == Vb6Value.ValueType.Byte || t == Vb6Value.ValueType.Single || t == Vb6Value.ValueType.Double
-            || t == Vb6Value.ValueType.Currency || t == Vb6Value.ValueType.String))
-            throw Vb6Value.OddBytesNotImplemented("ChrB argument conversion");
+        return Vb6Value.FromStringBytes([(byte)NumericArgument(value, Vb6Value.ValueType.Byte).Value!]);
     }
 
     private static VBRunTimeException InvalidCall() => new(VBStandardError.InvalidProcedureCall);
@@ -207,7 +216,7 @@ public partial class VB6BuiltIns
         if (a[0].IsNull) return Vb6Value.Null;
         if (a[0].IsOddByteString) return new Vb6Value((long)a[0].StringBytes().Length);
         if (a is IntrinsicArgumentValues { FixedStringByteLength: { } bytes }) return new Vb6Value(bytes);
-        if (a is IntrinsicArgumentValues { LenVariableSize: { } size }) return new Vb6Value(size);
+        if (a is IntrinsicArgumentValues { LenVariableSize: { } size }) return new Vb6Value((int)size);   // an Integer (measured, #8138)
         if (a[0].Value is VbUdt udt && udt.ScalarAliasByteLength() is { } aliasSize) return new Vb6Value(aliasSize);
         if (a[0].Type == Vb6Value.ValueType.UserDefinedType)
             throw new NotImplementedException("LenB of a user-defined type is not implemented: it is the Type's size in memory, "
@@ -320,11 +329,12 @@ public partial class VB6BuiltIns
         if (a.Count >= 3) { start = AsInt(a[0]); i = 1; }
         if (Supplied(a, 3)) compare = CompareArgument(a[3]);
         if (a[i].IsNull || a[i + 1].IsNull) return Vb6Value.Null;
-        if (start < 1) throw InvalidCall();
         string s1 = AsStr(a[i]), s2 = AsStr(a[i + 1]);
         // An empty string1 holds nothing, and an empty string2 is found at start, however far past the end (measured, #1567).
         if (s1.Length == 0) return new Vb6Value(0L);
         if (s2.Length == 0) return new Vb6Value((long)start);
+        // Only then is the start checked: InStr(-1, "b", "") is -1 (measured, #8138).
+        if (start < 1) throw InvalidCall();
         // #4151: only the measured locale columns; no inferred rule for their expansions.
         if (compare >= 3)
         {
@@ -364,9 +374,10 @@ public partial class VB6BuiltIns
     {
         // InStrRev(string1, string2[, start[, compare]]) — start defaults to -1 (from the end).
         var text = Supplied(a, 3) ? IsTextCompare(CompareArgument(a[3]), databaseAsText: true) : compareText;
-        if (a[0].IsNull || a[1].IsNull) return Vb6Value.Null;
-        string s1 = AsStr(a[0]), s2 = AsStr(a[1]);
+        // Its strings are Strings, unlike InStr's, so a Null one is 94 (measured, #8138).
         int start = Supplied(a, 2) ? AsInt(a[2]) : -1;
+        string s2 = StringArgument(a[1]), s1 = StringArgument(a[0]);
+        if (start is 0 or < -1) throw InvalidCall();
         // A start past the end is 0, even where the text is there to find (measured, #1567).
         if (start > s1.Length) return new Vb6Value(0L);
         int from = start < 0 ? s1.Length - 1 : start - 1;
@@ -382,10 +393,11 @@ public partial class VB6BuiltIns
     {
         // Replace(expression, find, replace[, start[, count[, compare]]]) — returns from `start` onward.
         var compare = Supplied(a, 5) ? IsTextCompare(CompareArgument(a[5]), databaseAsText: true) : compareText;
-        string s = WholeText(a[0]), find = AsStr(a[1]), repl = AsStr(a[2]);
-        int start = Supplied(a, 3) ? AsInt(a[3]) : 1;
+        // Converted last to first, as VB6 converts every typed argument (measured, #8138).
         int count = Supplied(a, 4) ? AsInt(a[4]) : -1;
-        if (start < 1) throw InvalidCall();
+        int start = Supplied(a, 3) ? AsInt(a[3]) : 1;
+        string repl = StringArgument(a[2]), find = StringArgument(a[1]), s = TextArgument(a[0]);
+        if (start < 1 || count < -1) throw InvalidCall();
         string sub = start <= s.Length ? s.Substring(start - 1) : "";
         if (find.Length == 0 || count == 0) return sub;
         var sb = new StringBuilder();
@@ -408,7 +420,7 @@ public partial class VB6BuiltIns
     private static char CharArg(Vb6Value v) =>
         v.Type == Vb6Value.ValueType.String
             ? (AsStr(v).Length > 0 ? AsStr(v)[0] : throw InvalidCall())
-            : (char)(AsInt(v) & 0xFF);      // String(2, 300) is ",," (measured, #7874)
+            : (char)((int)NumericArgument(v, Vb6Value.ValueType.Integer).Value! & 0xFF);      // String(2, 300) is ",," (measured, #7874)
 
     private static Encoding? ansiText;
 
@@ -482,18 +494,40 @@ public partial class VB6BuiltIns
         return code is >= short.MinValue and <= ushort.MaxValue ? new Vb6Value(((char)(code & 0xFFFF)).ToString()) : throw InvalidCall();
     }
 
-    private static string StrFn(Vb6Value v)
+    private static string StrFn(Vb6Value v, bool typedVariable)
     {
         // Str returns the number as text with a leading space for non-negatives (CStr has none). The digits are
         // CStr's, without the zero before the point: Str(0.5) is " .5" and Str(-0.5) is "-.5" (measured). The point
         // is always a period, which is documented rather than measured: the oracle's locale already uses one.
+        // A Date and a Boolean are their CStr text, after a space where they come from a typed variable, and with none from a Variant,
+        // a function or an expression: Str(CDate(0.1)) is "02:24:00". A String is read as a number first (measured, #8138).
+        if (v.Value is VbDate or bool) return typedVariable ? " " + AsStr(v) : AsStr(v);
         double d = AsDouble(v);
-        string s = v.Value is VbDate ? AsStr(v) : VbDisplay.ToText(v, CultureInfo.InvariantCulture);
+        string s = VbDisplay.ToText(v.Value is null or string ? new Vb6Value(d) : v, CultureInfo.InvariantCulture);
         if (s.StartsWith("0.", StringComparison.Ordinal))
             s = s.Substring(1);
         else if (s.StartsWith("-0.", StringComparison.Ordinal))
             s = "-" + s.Substring(2);
-        return d >= 0 ? " " + s : s;
+        return s[0] == '-' ? s : " " + s;
+    }
+
+    // `&HFF`, `&O17` and `&17`, which is octal too, up to the first other character. Up to four hexadecimal digits are an Integer, so &HFFFF is -1,
+    // unless one of & # ! @ follows, which makes them a Long: `Val("&H" & s & "&")` is how a program gets 65535. Past eight only the last eight count.
+    // With % the number has to fit an Integer (measured for 68 texts, #788 and #8866).
+    private static double RadixVal(string s)
+    {
+        var hexadecimal = s.Length > 1 && s[1] is 'H' or 'h';
+        var at = hexadecimal || s.Length > 1 && s[1] is 'O' or 'o' ? 2 : 1;
+        uint low = 0;
+        var small = true;
+        for (; at < s.Length && (hexadecimal ? char.IsAsciiHexDigit(s[at]) : s[at] is >= '0' and <= '7'); at++)
+        {
+            low = unchecked(low * (hexadecimal ? 16u : 8u) + (uint)Convert.ToInt32(s[at].ToString(), 16));
+            small &= low <= ushort.MaxValue;
+        }
+        var type = at < s.Length ? s[at] : ' ';
+        var number = small && type is not ('&' or '#' or '!' or '@') ? unchecked((short)low) : unchecked((int)low);
+        return type != '%' || number is >= short.MinValue and <= short.MaxValue ? number : throw new VBRunTimeException(VBStandardError.Overflow);
     }
 
     private static double Val(string s)
@@ -501,29 +535,20 @@ public partial class VB6BuiltIns
         // Leading-numeric parse: ignores embedded whitespace, honours &H/&O, stops at the first non-numeric char.
         s = s.Replace(" ", "").Replace("\t", "").Replace("\n", "").Replace("\r", "");
         if (s.Length == 0) return 0;
-        if (s.StartsWith("&H", StringComparison.OrdinalIgnoreCase))
-        {
-            int j = 2;
-            while (j < s.Length && Uri.IsHexDigit(s[j])) j++;
-            return j > 2 ? RadixNumber(Convert.ToInt64(s.Substring(2, j - 2), 16), Vb6Value.ValueType.Integer) : 0;
-        }
-        if (s.StartsWith("&O", StringComparison.OrdinalIgnoreCase))
-        {
-            int j = 2;
-            while (j < s.Length && s[j] is >= '0' and <= '7') j++;
-            return j > 2 ? RadixNumber(Convert.ToInt64(s.Substring(2, j - 2), 8), Vb6Value.ValueType.Integer) : 0;
-        }
+        if (s[0] == '&')
+            return RadixVal(s);
         int i = 0;
         if (i < s.Length && (s[i] == '+' || s[i] == '-')) i++;
         while (i < s.Length && char.IsDigit(s[i])) i++;
         if (i < s.Length && s[i] == '.') { i++; while (i < s.Length && char.IsDigit(s[i])) i++; }
-        if (i < s.Length && (s[i] == 'e' || s[i] == 'E'))
+        // D is an exponent too, as older programs wrote a Double (measured, #8766).
+        if (i < s.Length && s[i] is 'e' or 'E' or 'd' or 'D')
         {
             int e = i + 1;
             if (e < s.Length && (s[e] == '+' || s[e] == '-')) e++;
             if (e < s.Length && char.IsDigit(s[e])) { i = e; while (i < s.Length && char.IsDigit(s[i])) i++; }
         }
-        if (!double.TryParse(s.Substring(0, i), NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+        if (!double.TryParse(s.Substring(0, i).Replace('d', 'e').Replace('D', 'E'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
             return 0;
         if (!double.IsFinite(d))
             throw new VBRunTimeException(VBStandardError.Overflow);

@@ -455,7 +455,7 @@ public static class VbDiagnosticsProvider
         {
             // Let the missing upper bound recover at the line break inside the loop. Unwinding the For here
             // would leave its Next and the rest of the procedure outside their blocks (#7884).
-            if (recognizer.Context is VisualBasic6Parser.ForNextStmtContext { indexedCounter: not null } loop)
+            if (recognizer.Context is VisualBasic6Parser.ForNextStmtContext { counterMember: not null } loop)
             {
                 if (recognizer.CurrentToken.Type == VisualBasic6Lexer.NEWLINE
                     && recognizer.TokenStream.LT(-1).Type == VisualBasic6Lexer.TO)

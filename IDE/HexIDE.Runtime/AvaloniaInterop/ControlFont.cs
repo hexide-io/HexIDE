@@ -58,7 +58,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
 
     private static bool IsIntrinsicOwner(Control control) => FormRoot.View(control) is not null
         || control is VBLabel or VBTextBox or VBCommandButton or VBCheckBox or VBOptionButton
-            or VBComboBox or VBListBox or VBFrame or VBPictureBox;
+            or VBComboBox or VBListBox or VBFrame or VBPictureBox or VBMSFlexGrid;
 
     internal static ControlFont Get(Control control)
     {
@@ -134,6 +134,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             if (reference.font.Weight != descriptor.Weight || reference.font.FontFamilyName != descriptor.FontFamilyName)
                 reference.hasRealizedWeight = false;
             reference.font = descriptor;
+            reference.askedSize = null;
             reference.Publish();
             return true;
         }
@@ -164,6 +165,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             if (control is VBLabel label && AttachedProperties.GetFont(label) != font)
                 changedLabels.Add(label);
             control.SetValue(AttachedProperties.FontProperty, font);
+            ControlPositions.FitToRows(control);
         }
         // Publish every owner's descriptor before calling code which may itself change the shared font.
         if (notify)
@@ -260,6 +262,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
                 font = new VBFont(installed.Name, font.Size, italic: font.Italic, charset: font.Charset,
                     underline: font.Underline, strikethrough: font.Strikethrough, weight: font.Weight);
             }
+            askedSize = null;
             Publish();
             return true;
         }
@@ -269,6 +272,7 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
         {
             font = new VBFont(font.FontFamilyName, font.Size, italic: font.Italic, charset: font.Charset,
                 underline: font.Underline, strikethrough: font.Strikethrough, weight: VBFont.BoldWeight);
+            askedSize = null;
             Publish();
             return true;
         }
@@ -279,12 +283,15 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             && (size is 9 or 12 || size == 14 && font.FontFamilyName == "Arial"))
         {
             font = FontMembers.Snapped(FontMembers.With(font, size: size));
+            askedSize = size;
             Publish();
             return true;
         }
         if (IsIntrinsicFont && !HasListViewOwner && IntrinsicAssignment(name.ToLowerInvariant(), value) is { } assigned)
         {
             font = assigned;
+            // Every other part takes the size as it is (measured with Bold and Name, #9046).
+            askedSize = name.Equals("Size", StringComparison.OrdinalIgnoreCase) ? InBoxValues.Double(value) : null;
             Publish();
             return true;
         }
@@ -319,6 +326,11 @@ internal sealed class ControlFont : ICSharpProxy, ICSharpPropertyBag
             _ => null,
         };
     }
+
+    private double? askedSize;
+
+    /// <summary>The size a program gave the control's font last, where a font that comes in a few sizes has another.</summary>
+    internal static double? AskedSize(Control control) => fonts.TryGetValue(control, out var reference) ? reference.askedSize : null;
 
     private VBFont? IntrinsicSize(Vb6Value value)
     {

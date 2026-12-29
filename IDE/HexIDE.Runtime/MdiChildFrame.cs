@@ -405,6 +405,6 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         Context.ExecuteEventByRef(name, args, byRefIndex, completed);
     public Task ExecuteEditEventAsync(string name, IList<Vb6Value> args) => Context.ExecuteEditEventAsync(name, args);
     public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context.ExecuteControlEventAsync(name, args);
-    public Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp) => Context.CompareRowsAsync(name, row1, row2, cmp);
+    public Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp, int? index = null) => Context.CompareRowsAsync(name, row1, row2, cmp, index);
     public Task<bool> UnloadAsync(int mode) => Context.UnloadAsync(mode);
 }

@@ -20,71 +20,64 @@ public sealed partial class VBMSFlexGrid
     {
         base.OnKeyDown(e);
         if (e.Handled || !ReferenceEquals(e.Source, this) || !IsNavigationKey(e.Key)) return;
-        try { TakeKey(e); }
-        catch (NotImplementedException error)
-        {
-            e.Handled = true;
-            RefuseInput(error);
-        }
+        TakeKey(e);
     }
 
+    // Every key stops at the grid's edges, and none raises an error (measured from every edge, #9035). With Ctrl each goes as far as there are cells. Alt with
+    // Home does nothing in VB6, so Alt does nothing here with the others either.
     private void TakeKey(KeyEventArgs e)
     {
-        var extend = e.KeyModifiers == KeyModifiers.Shift
-            || e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key is Key.Home or Key.End;
-        var control = (e.KeyModifiers == KeyModifiers.Control || e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
-            && e.Key is Key.Home or Key.End;
-        if (e.KeyModifiers != KeyModifiers.None && !extend && !control)
-            throw FlexGridMembers.Refused("keyboard modifiers");
-        if (Model.Row < Model.FixedRows || Model.Col < Model.FixedCols || Model.Rows <= Model.FixedRows || Model.Cols <= Model.FixedCols)
-            throw FlexGridMembers.Refused("keyboard selection without a non-fixed current cell");
-        var row = extend ? Model.RowSel : Model.Row;
-        var col = extend ? Model.ColSel : Model.Col;
-        switch (e.Key)
-        {
-            case Key.Down: row++; break;
-            case Key.Up: row--; break;
-            case Key.Left: col--; break;
-            case Key.Right: col++; break;
-            case Key.Home: col = Model.FixedCols; if (control) row = Model.FixedRows; break;
-            case Key.End: col = Model.Cols - 1; if (control) row = Model.Rows - 1; break;
-            case Key.PageDown: row += PageRows(); break;
-            case Key.PageUp: row -= PageRows(); break;
-        }
-        if (Model.SelectionMode == 1)
-        {
-            if (!extend && e.Key is Key.Up or Key.PageUp or Key.PageDown)
-                throw FlexGridMembers.Refused(nameof(Model.SelectionMode));
-            col = Model.Col;
-            if (!control && e.Key is Key.Left or Key.Right or Key.Home or Key.End)
-                row = extend && e.Key is Key.Left or Key.Right ? Model.RowSel : Model.Row;
-        }
-        else if (Model.SelectionMode == 2)
-        {
-            row = Model.Row;
-            if (e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown)
-            {
-                col = extend ? Model.ColSel : Model.Col;
-                if (!extend && (e.Key != Key.Down || Model.RowSel == Model.Rows - 1))
-                    throw FlexGridMembers.Refused(nameof(Model.SelectionMode));
-            }
-            else if (!extend && col == Model.Col)
-                throw FlexGridMembers.Refused(nameof(Model.SelectionMode));
-        }
-        if (row < Model.FixedRows || row >= Model.Rows || col < Model.FixedCols || col >= Model.Cols)
-            throw FlexGridMembers.Refused("keyboard selection at the grid boundary");
-        var firstRow = Model.SelectionMode == 2 ? Model.TopRow
-            : KeepVisible(row, Model.TopRow, Model.FixedRows, viewport.Height - FixedHeight, RowSize);
-        var firstCol = Model.SelectionMode == 1 ? Model.LeftCol
-            : KeepVisible(col, Model.LeftCol, Model.FixedCols, viewport.Width - FixedWidth, ColSize);
-        Model.ScrollTo(firstRow, firstCol);
-        Model.SelectKeyboardCell(row, col, extend);
-        RefreshView();
+        var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if ((e.KeyModifiers & ~(KeyModifiers.Shift | KeyModifiers.Control)) != 0) return;
         e.Handled = true;
+        // Where the current row isn't there, as a form's file can have it, only Down goes anywhere (measured, #9023).
+        // The same for a column and Right is reasoned.
+        if (Model.Rows == 0 || Model.Cols == 0 || Model.NoSuchRow && e.Key != Key.Down || Model.Col >= Model.Cols && e.Key != Key.Right) return;
+        var (fromRow, fromCol) = extend ? (Model.RowSel, Model.ColSel) : (Model.Row, Model.Col);
+        var row = e.Key switch
+        {
+            Key.Up or Key.PageUp or Key.Home when control => Model.FixedRows,
+            Key.Down or Key.PageDown or Key.End when control => Model.Rows - 1,
+            Key.Up => fromRow - 1,
+            Key.Down => fromRow + 1,
+            Key.PageUp => fromRow - PageRows(fromRow, -1),
+            Key.PageDown => fromRow + PageRows(fromRow, 1),
+            _ => fromRow,
+        };
+        var col = e.Key switch
+        {
+            Key.Left when control => Model.FixedCols,
+            Key.Right when control => Model.Cols - 1,
+            Key.Left => fromCol - 1,
+            Key.Right => fromCol + 1,
+            Key.Home => Model.FixedCols,
+            Key.End => Model.Cols - 1,
+            _ => fromCol,
+        };
+        // A step goes into the data also from a heading, whichever way, but the first row or column has none before it (measured with one, two and three
+        // fixed ones, and with all of them fixed, #9041).
+        row = row == fromRow || row < 0 && e.Key == Key.Up ? fromRow : Math.Min(Math.Max(row, Model.FixedRows), Model.Rows - 1);
+        col = col == fromCol || col < 0 && e.Key == Key.Left ? fromCol : Math.Min(Math.Max(col, Model.FixedCols), Model.Cols - 1);
+        // Up and Down don't leave a whole column, nor Left and Right a whole row.
+        if (Model.SelectionMode == 1) col = extend ? Model.ColSel : Model.Col;
+        if (Model.SelectionMode == 2) row = extend ? Model.RowSel : Model.Row;
+        Model.SelectKeyboardCell(row, col, extend, (toRow, toCol) =>
+        {
+            if (Model.Rows == 0 || Model.Cols == 0) return;
+            BringIntoView(Model.SelectionMode == 2 ? null : toRow, Model.SelectionMode == 1 ? null : toCol);
+        });
+        RefreshView();
     }
 
-    private int PageRows() => Math.Max(1, Axis(Model.Rows, Model.FixedRows, Model.TopRow, viewport.Height, RowSize)
-        .Count(r => r.Index >= Model.FixedRows && r.Position + r.Size <= viewport.Height));
+    /// <summary>How many rows fit under the headings, counted from the current one on, which itself may be a heading (measured with rows of two heights, #9041).</summary>
+    private int PageRows(int from, int step)
+    {
+        var room = viewport.Height - FixedHeight;
+        var count = 0;
+        for (var r = from; r >= 0 && r < Model.Rows && (room -= RowSize(r)) > 0; r += step) count++;
+        return Math.Max(1, count);
+    }
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
@@ -104,14 +97,6 @@ public sealed partial class VBMSFlexGrid
         if (code == 0) return;
         RaiseKey(ComponentBaseClass.KeyUpEvent, code, e.KeyModifiers == KeyModifiers.Shift ? 1 : e.KeyModifiers == KeyModifiers.Control ? 2 : 0);
         e.Handled = true;
-    }
-
-    private void RefuseInput(NotImplementedException error)
-    {
-        if (this.FindLogicalAncestorOfType<VBFormRuntime>() is { } form)
-            form.Context.RefuseInput(error);
-        else
-            throw error;
     }
 
     private void RaiseKey(EventClass ev, params int[] values)

@@ -70,14 +70,6 @@ public sealed record ProcedureInfo(
             declaredLocals = null, declaredConsts = null
         };
 
-    // #6616 measured a single Optional index on a write-only property.
-    // #6633 also measured a class Let alongside a Get, with each accessor using its own index declaration.
-    internal bool SupportsSingleOptionalPropertyIndex(ModuleInfo owner) =>
-        Accessor is "Let" or "Set"
-        && Parameters is [{ Optional: true, ParamArray: false }, { Optional: false, ParamArray: false }]
-        && owner.PrePass.Properties.TryGetValue(Name, out var property)
-        && (property.Get is null || (Accessor == "Let" && owner.Kind == InterpreterModuleKind.Class));
-
     private IReadOnlyList<VB6Parser.VariableSubStmtContext>? declaredLocals;
 
     /// <summary>
@@ -198,9 +190,9 @@ public sealed record ParamInfo(
 {
     internal VB6Parser.FieldLengthContext? FixedStringLength { get; init; }
 
-    /// <summary>Whether a String of an odd number of bytes can be passed to it (measured, #8828).</summary>
+    /// <summary>Whether a String of an odd number of bytes can be passed to it (measured, #8828, #8860).</summary>
     internal bool TakesHalfCharacters => ParamArray || !DeclaredObject
-        && (IsArray ? IsByteArray : ReadsAsVariant || DeclaredType == Vb6Value.ValueType.String);
+        && (IsArray ? IsByteArray : ReadsAsVariant || DeclaredType is { } type && VbNumeric.IsDeclarableScalar(type));
 
     internal bool IsByteArray => IsArray && DeclaredType == new Vb6Value.ValueType(Vb6Value.ValueType.Byte, true);
 
@@ -219,8 +211,6 @@ public sealed record ParamInfo(
 public readonly record struct CallArg(Vb6Value Value, int? Location, IByRefTarget? Ref = null, string? Name = null,
     Func<Task<CallArg>>? Deferred = null, bool Omitted = false)
 {
-    internal UdtFieldRef? ArrayFieldWithParentheses { get; init; }
-
     /// <summary>For an argument of <c>RaiseEvent</c> that isn't a variable, what the event's handlers share.</summary>
     internal SharedArgument? Shared { get; init; }
 }

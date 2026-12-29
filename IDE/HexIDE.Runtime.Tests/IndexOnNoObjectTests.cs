@@ -151,6 +151,67 @@ public class IndexOnNoObjectTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(error), new Vb6Value(ran)]);
     }
 
+    // The same through the variable's module (#8206).
+    public static TheoryData<string, string, long> ThroughItsModule()
+    {
+        var rows = new TheoryData<string, string, long>();
+        foreach (var (name, error) in new[] { ("Five", 13L), ("Unset", 13L), ("Nowhere", 91L), ("Items", 91L), ("Emptied", 91L) })
+            foreach (var use in (string[])["x = q(Bump())", "q(Bump()) = 5", "Set q(Bump()) = New Collection", "x = q(Bump()).Key", "q(Bump()).Go"])
+                rows.Add(name, use, error);
+        return rows;
+    }
+
+    [Theory]
+    [MemberData(nameof(ThroughItsModule))]
+    public async Task So_is_an_index_on_a_variable_named_through_its_module(string name, string use, long error)
+    {
+        await RunModules($"""
+            Sub Probe()
+                Dim x As Variant
+                Other.Five = 5
+                Set Other.Emptied = Nothing
+                On Error Resume Next
+                {use.Replace("q(", $"Other.{name}(")}
+                Debug.Print Err.Number
+                Debug.Print Ran
+            End Sub
+            Probe
+
+            """, ("Other", """
+            Public Five As Variant, Unset As Variant, Emptied As Variant
+            Public Nowhere As Object
+            Public Items As Collection
+            Public Ran As Long
+            Public Function Bump() As Long
+                Ran = Ran + 1
+                Bump = 2
+            End Function
+            """));
+
+        AssertDebugLog([new Vb6Value(error), new Vb6Value(1L)]);
+    }
+
+    // Reasoned from the variable named on its own: what it holds takes the index.
+    [Theory]
+    [InlineData("Set Other.Held = New Collection: Other.Held.Add 7: x = Other.Held(1)", "7")]
+    [InlineData("Set Other.Items = New Collection: Other.Items.Add 8: x = Other.Items(1)", "8")]
+    [InlineData("Other.Held = Array(4, 5): x = Other.Held(1)", "5")]
+    [InlineData("Other.Held = Array(4, 5): Other.Held(1) = 9: x = Other.Held(1)", "9")]
+    public async Task An_index_through_the_module_goes_to_what_the_variable_holds(string use, string expected)
+    {
+        await RunModules($"""
+            Sub Probe()
+                Dim x As Variant
+                {use}
+                Debug.Print CStr(x)
+            End Sub
+            Probe
+
+            """, ("Other", "Public Held As Variant\nPublic Items As Collection\n"));
+
+        AssertDebugLog([new Vb6Value(expected)]);
+    }
+
     [Fact]
     public async Task A_Functions_own_name_with_arguments_still_calls_it()
     {

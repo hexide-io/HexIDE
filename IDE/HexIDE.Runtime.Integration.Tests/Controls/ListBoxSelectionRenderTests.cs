@@ -181,11 +181,11 @@ public class ListBoxSelectionRenderTests
         finally { window.Close(); }
     }
 
-    // Style 1 combined with MultiSelect remains unmeasured and keeps its existing plain-list path.
+    // Style 1 combined with MultiSelect remains unmeasured, and its rows have no boxes.
     [AvaloniaTheory]
     [InlineData(1)]
     [InlineData(2)]
-    public void CheckboxMultiSelect_KeepsTheExistingContainer(int multi)
+    public void CheckboxMultiSelect_HasPlainRows(int multi)
     {
         var list = new VBListBox { SavedStyle = 1, MultiSelect = (VBMultiSelect)multi };
         list.Items.Add("Text");
@@ -194,7 +194,7 @@ public class ListBoxSelectionRenderTests
         {
             window.Show();
             Dispatcher.UIThread.RunJobs();
-            list.ContainerFromIndex(0).Should().BeOfType<ListBoxItem>();
+            list.ContainerFromIndex(0)!.GetVisualDescendants().Should().NotContain(part => part.GetType().Name == "CheckGlyph");
         }
         finally { window.Close(); }
     }

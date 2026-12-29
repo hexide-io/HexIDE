@@ -101,7 +101,7 @@ public sealed class VbClipboard(IBasicStandardLibrary host) : ICSharpAsyncProxy,
         value = ObjectAsValue.Scalar(value, null);
         if (optional && value.IsNull)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        return (int)VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value!;
+        return (int)VB6BuiltIns.NumericArgument(value, Vb6Value.ValueType.Integer).Value!;
     }
 
     private static int TextFormat(List<Vb6Value> args, int index)

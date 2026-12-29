@@ -715,7 +715,8 @@ MAY also be refused conservatively.
 
 Before attempting a replacement, these tools SHALL preserve existing source and companion bytes in
 unique, exclusively created, flushed recovery files. A successful reply SHALL name those files and explain
-how to restore them. A save exception SHALL also report available recovery files. Failure to preserve bytes
+how to restore them, in one sentence that gives file names alone, since the reply gives the folder already.
+A save exception SHALL also report available recovery files. Failure to preserve bytes
 SHALL refuse the edit. `add_file` SHALL remain model-only until a later Save.
 
 A call that writes nothing SHALL leave no new recovery files, including on refusal or exception, and
@@ -2446,8 +2447,9 @@ Cursor SHALL refuse with an explanation that the route lacks one-shot breakpoint
 
 ### Requirement: Activation accepts carried names and unsaved captions
 
-`activate_document_tab` SHALL resolve `name` through the same lookup as `open_file`, including carried files,
-module precedence and ambiguity refusals with candidates and `project`. It SHALL activate an existing tab,
+`activate_document_tab` and `close_document_tab` SHALL resolve `name` through the same lookup as `open_file`,
+including carried files, module precedence and ambiguity refusals with candidates and `project`, so every
+`document` that `get_document_tabs` names can be passed to either. `activate_document_tab` SHALL activate an existing tab,
 and SHALL refuse a document without an open tab. When `title` has no exact match, it SHALL also try removing
 a trailing unsaved `*` marker and the spacing before it. This match SHALL retain duplicate-tab refusals,
 and a successful reply SHALL explain that the title leaves the unsaved marker out.
@@ -2456,6 +2458,11 @@ and a successful reply SHALL explain that the title leaves the unsaved marker ou
 
 - **WHEN** `name` identifies a carried file with an open tab
 - **THEN** that tab is activated
+
+#### Scenario: Close a carried file
+
+- **WHEN** `close_document_tab` is passed the `document` and `project` that `get_document_tabs` gives a carried file's tab
+- **THEN** that tab is closed
 
 #### Scenario: Activate using an unsaved caption
 
@@ -2726,3 +2733,40 @@ scenarios below. `invoke_menu_item` SHALL also reach the application menu by its
 - **THEN** the reply explains that HexIDE puts menus in the macOS bar only on macOS and names the windows
 - **AND** hidden top-level leaves explain that macOS does not draw top-level items without submenus
 - **AND** snapshot, typing, hover and key tools refuse the menubar scope, explaining that macOS draws it outside the windows and naming the three tools that reach it
+
+### Requirement: No run-time error dialog SHALL outlive the run that stop_project ends
+`stop_project` SHALL answer an open run-time error dialog with End once it has ended the program, and SHALL say so in its
+note. When the run has ended by itself and left its dialog open, the call SHALL close it and succeed. The answer SHALL
+have been acted on before the reply is sent, so it cannot end a program started afterwards. Any other dialog SHALL stay
+open.
+
+#### Scenario: A program halted at a run-time error
+- **WHEN** a program has halted at its run-time error dialog and `stop_project` is called
+- **THEN** the program ends, the dialog closes, and the note says both
+
+#### Scenario: A dialog left by a run that has ended
+- **WHEN** no program is running and a run-time error dialog is open
+- **THEN** `stop_project` closes it, succeeds, and says the run had ended already
+
+### Requirement: No program SHALL start behind a modal dialog
+From design mode, `run_project`, the step tools and `run_to_cursor` SHALL refuse while a modal dialog is open, since a
+person could not start a program behind it. The refusal SHALL describe the dialog, say that nothing was started, and say
+how to go on: `stop_project` for a run-time error dialog, answering it for any other, or, for a security prompt, that the
+answer is the person's.
+
+#### Scenario: The last run's error dialog is open
+- **WHEN** a run has ended with its run-time error dialog open and `run_project` is called
+- **THEN** nothing starts, and the refusal says `stop_project` closes the dialog
+
+### Requirement: A property the designer lacks SHALL be told from a misspelling
+When `set_control_property` is passed a name that is no property of the designer's control, and the control's class says its
+language has that property, the refusal SHALL say so, that nothing was changed, and that code may set it. Otherwise the
+refusal SHALL say the property was not found, and SHALL suggest the one nearest name when one is within a slip or two.
+
+#### Scenario: A form's AutoRedraw
+- **WHEN** `set_control_property` is passed `AutoRedraw` for a form
+- **THEN** the refusal says it's a property of VB.Form that the designer can't set, and suggests code that runs as the form loads
+
+#### Scenario: A misspelt name
+- **WHEN** `set_control_property` is passed `Captoin` for a form
+- **THEN** the refusal says it was not found, and asks whether `Caption` was meant

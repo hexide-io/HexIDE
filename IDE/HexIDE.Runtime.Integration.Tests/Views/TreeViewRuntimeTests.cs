@@ -86,7 +86,6 @@ public class TreeViewRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Refresh")]
     [InlineData("HitTest 0, 0")]
     [InlineData("OLEDrag")]
     public async Task Missing_methods_name_the_member_and_tracking_issue(string call)
@@ -354,6 +353,23 @@ public class TreeViewRuntimeTests
             Form.Replace("Style = 7", "LineStyle = 1\nPathSeparator = \"/\"\nHideSelection = 0\nIndentation = 529"));
         printed[..4].Should().Equal("0", "1", "/", "False");
         float.Parse(printed[4], CultureInfo.InvariantCulture).Should().BeApproximately(299.9055f, 0.0001f);
+    }
+
+    // The default and the saved line are measured (#1086).
+    [AvaloniaTheory]
+    [InlineData("Style = 7", "True")]
+    [InlineData("Style = 7\nEnabled = 0", "False")]
+    public async Task Enabled_loads_from_the_form_and_code_turns_it_off_and_on(string lines, string loaded)
+    {
+        var (_, canvas, ctx, env) = ContainerRuntimeHarness.Spawn(Form.Replace("Style = 7", lines));
+        var tree = ContainerRuntimeHarness.Child(canvas, "TreeView1");
+        tree.IsEnabled.ToString().Should().Be(loaded);
+
+        var printed = await ContainerRuntimeHarness.Run(ctx, env, "Debug.Print TreeView1.Enabled: TreeView1.Enabled = False: Debug.Print TreeView1.Enabled");
+        printed.Select(v => v.Value?.ToString()).Should().Equal(loaded, "False");
+        tree.IsEnabled.Should().BeFalse();
+        await ContainerRuntimeHarness.Run(ctx, env, "TreeView1.Enabled = True");
+        tree.IsEnabled.Should().BeTrue();
     }
 
     [AvaloniaFact]

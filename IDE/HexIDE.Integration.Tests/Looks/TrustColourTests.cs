@@ -142,6 +142,13 @@ public sealed class TrustColourTests : IDisposable
                 return keys;
             case nameof(AddinRevokedNotice):
                 return new AddinRevokedNotice { DataContext = new AddinRevokedNoticeViewModel(["Probe"], new LocalizationService()) };
+            case nameof(AddinNotLoadedNotice):
+                // Enough of them to scroll, so its scroll bar is in the picture.
+                return new AddinNotLoadedNotice
+                {
+                    DataContext = new AddinNotLoadedNoticeViewModel([.. Enumerable.Range(1, 9).Select(i =>
+                        (new AddinInfo("C:\\addins\\probe" + i, "Probe " + i, "", "1", ""), AddinStatus.Untrusted))], new LocalizationService()),
+                };
             case nameof(WorkspaceArtifactConsentView):
                 return new WorkspaceArtifactConsentView { DataContext = new WorkspaceArtifactConsentViewModel("Probe", "C:\\Project\\probe.json", new LocalizationService()) };
             default:
@@ -196,7 +203,7 @@ public sealed class TrustColourTests : IDisposable
     public static TheoryData<string> Surfaces =>
     [
         "consent", "message box", "long message box", "chat approval", "automation", "stop automation",
-        nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
+        nameof(AddinConsentDialog), nameof(AddinRevokedNotice), nameof(AddinNotLoadedNotice), nameof(TrustChainView), nameof(WorkspaceArtifactConsentView),
         nameof(LanguageServerLaunchView), nameof(AddinOptionsPageView), nameof(AddinsOverviewPageView), nameof(DeveloperPageView),
         nameof(ServerChatToolsPageView), nameof(ProjectConsentsPageView), nameof(WorkspaceArtifactPageView), nameof(LookPageView),
         nameof(ProgramPlacesView), nameof(AdapterLaunchView), "about's signing keys",
@@ -255,6 +262,7 @@ public sealed class TrustColourTests : IDisposable
     [InlineData(nameof(LanguageServerLaunchView))]
     [InlineData(nameof(AdapterLaunchView))]
     [InlineData(nameof(AddinRevokedNotice))]
+    [InlineData(nameof(AddinNotLoadedNotice))]
     [InlineData(nameof(WorkspaceArtifactConsentView))]
     public void No_theme_hides_which_button_of_a_question_has_the_focus(string surface)
     {

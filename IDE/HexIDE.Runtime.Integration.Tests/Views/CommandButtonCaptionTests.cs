@@ -49,8 +49,9 @@ public class CommandButtonCaptionTests
             text.Bounds.Size.Should().Be(text.DesiredSize);
             var origin = text.TranslatePoint(default, button)!.Value;
             var tolerance = scaling == 1 ? 0 : 1 / scaling;
-            origin.X.Should().BeApproximately(Math.Truncate((79 - text.DesiredSize.Width) / 2), tolerance);
-            origin.Y.Should().BeApproximately(Math.Truncate((height - 1 - text.DesiredSize.Height) / 2), tolerance);
+            origin.X.Should().BeApproximately(Math.Truncate((80 - text.DesiredSize.Width) / 2), tolerance);
+            // The line is 13 pixels high and the letters' feet are 11 down, whatever font is drawn (#8892).
+            (origin.Y + text.TextLayout.Baseline).Should().BeApproximately(Math.Truncate((height - 1 - 13) / 2.0) + 11, 0.5 + tolerance);
             button.Padding.Should().Be(new Thickness(0));
             var clipHost = text.GetVisualAncestors().First(v => v.Clip != null);
             var clip = clipHost.Clip!.Bounds;
@@ -92,7 +93,7 @@ public class CommandButtonCaptionTests
             button.Resources.Remove(VbSystemColor.Btnhighlight.GetKey());
             Dispatcher.UIThread.RunJobs();
             caption.Effect.Should().BeOfType<DropShadowEffect>().Which.Color.Should().Be(effect.Color);
-            var clipHost = caption.GetVisualParent()!;
+            var clipHost = caption.GetVisualAncestors().First(v => v.Clip != null);
             clipHost.Clip!.Bounds.Should().Be(new Rect(2, 2, button.Bounds.Width - 4, button.Bounds.Height - 4));
             var disabledOrigin = caption.TranslatePoint(default, button);
             var background = button.Background;

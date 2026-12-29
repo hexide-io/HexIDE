@@ -66,6 +66,10 @@ public partial class LanguageServersToolViewModel : Document
     public ObservableCollection<LanguageServerGroupViewModel> Groups { get; } = [];
     public ObservableCollection<LanguageServerConfigProblem> Problems { get; } = [];
 
+    /// <summary>What is worth knowing but isn't a mistake, so it isn't listed as one (#8539): a command or an address that is new to
+    /// HexIDE, its own server's on the first start among them, and a server somebody switched off.</summary>
+    public ObservableCollection<LanguageServerConfigProblem> Notices { get; } = [];
+
     private readonly LanguageServerEditorStore? _editorStore;
     private readonly ILspWorkspace? _workspace;
     private readonly LanguageServerTrial? _trial;
@@ -84,6 +88,7 @@ public partial class LanguageServersToolViewModel : Document
             {
                 Editor = null;
                 RefreshDefinitions();
+                if (Wanted is not null) WantedChanged?.Invoke();
             });
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
@@ -122,13 +127,7 @@ public partial class LanguageServersToolViewModel : Document
             or UnauthorizedAccessException or InvalidOperationException)
         {
             // The loader owns both the diagnostic wording and its location information.
-            foreach (var problem in _editorStore.Load().Problems)
-                Problems.Add(problem.Code is null ? problem : problem with
-                {
-                    Message = string.Format(CultureInfo.InvariantCulture,
-                        _localization.GetString($"Str.Tool.LanguageServers.Problem.{problem.Code}"), problem.Arguments),
-                });
-            HasProblems = Problems.Count > 0;
+            AddProblems(_editorStore.Load().Problems);
         }
     }
 
@@ -147,6 +146,7 @@ public partial class LanguageServersToolViewModel : Document
     }
 
     [Notify] private bool hasProblems;
+    [Notify] private bool hasNotices;
     [Notify] private bool hasNoServers;
 
     /// <summary>
@@ -335,18 +335,51 @@ public partial class LanguageServersToolViewModel : Document
     private void RefreshProblems()
     {
         Problems.Clear();
-        foreach (var problem in _registry.ConfigurationProblems)
-        {
-            var key = problem.Code == "NoServers"
-                ? "Str.Tool.LanguageServers.None"
-                : $"Str.Tool.LanguageServers.Problem.{problem.Code}";
-            Problems.Add(problem.Code is null ? problem : problem with
-            {
-                Message = string.Format(CultureInfo.InvariantCulture, _localization.GetString(key), problem.Arguments),
-            });
-        }
-        HasProblems = Problems.Count > 0;
+        Notices.Clear();
+        AddProblems(_registry.ConfigurationProblems);
     }
+
+    private void AddProblems(IEnumerable<LanguageServerConfigProblem> problems)
+    {
+        foreach (var problem in problems) AddProblem(problem);
+        HasProblems = Problems.Count > 0;
+        HasNotices = Notices.Count > 0;
+    }
+
+    // Each once: the file is read when HexIDE starts and again for this window, and both name the same mistake (#8539).
+    private void AddProblem(LanguageServerConfigProblem problem)
+    {
+        var key = problem.Code == "NoServers"
+            ? "Str.Tool.LanguageServers.None"
+            : $"Str.Tool.LanguageServers.Problem.{problem.Code}";
+        var shown = problem.Code is null ? problem : problem with
+        {
+            Message = string.Format(CultureInfo.InvariantCulture, _localization.GetString(key), problem.Arguments),
+        };
+        // Some texts don't say which entry they're about, such as the one for a missing field.
+        if (shown.EntryId is { Length: > 0 } id && !problem.Arguments.Contains(id) && !shown.Message.Contains($"'{id}'", StringComparison.Ordinal))
+            shown = shown with { Message = $"{id}: {shown.Message}" };
+        var list = shown.Kind is LanguageServerConfigProblemKind.UnseenCommand or LanguageServerConfigProblemKind.Disabled ? Notices : Problems;
+        if (!list.Any(p => p.EntryId == shown.EntryId && p.Message == shown.Message)) list.Add(shown);
+    }
+
+    /// <summary>The status bar's word for a server that couldn't start (#8539).</summary>
+    internal LanguageServerNotice NoticeFor(IDocumentDockService documents, Action<string> showServer) =>
+        new(_registry, documents, _localization, showServer);
+
+    /// <summary>The server whose card the window is to bring to the top, until a view has done so.</summary>
+    internal string? Wanted { get; private set; }
+
+    internal event Action? WantedChanged;
+
+    /// <summary>Brings a server's card to the top of the window, as soon as the window shows.</summary>
+    internal void ShowServer(string id)
+    {
+        Wanted = id;
+        WantedChanged?.Invoke();
+    }
+
+    internal void Shown() => Wanted = null;
 
     /// <summary>
     /// The whole window as plain text — the deliverable for the case this exists to serve, which is telling
@@ -390,14 +423,15 @@ public partial class LanguageServersToolViewModel : Document
             }
         }
 
-        if (Problems.Count > 0)
+        if (HasProblems || HasNotices)
         {
             lines.Add(_localization.GetString("Str.Tool.LanguageServers.Problems"));
-            foreach (var p in Problems)
+            foreach (var p in Problems.Concat(Notices))
             {
                 // A configuration problem quotes the file that caused it, which is a path on this machine.
                 var message = redactor.Body(p.Message);
-                lines.Add($"  [{p.Kind}] {(p.EntryId is { Length: > 0 } id ? id + ": " : "")}{message}");
+                var prefix = p.EntryId is { Length: > 0 } id && !message.StartsWith(id + ": ", StringComparison.Ordinal) ? id + ": " : "";
+                lines.Add($"  [{p.Kind}] {prefix}{message}");
             }
         }
 

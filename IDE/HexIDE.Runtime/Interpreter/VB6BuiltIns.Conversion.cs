@@ -25,7 +25,7 @@ public partial class VB6BuiltIns
         d["CDbl"]  = (_, a, _) => NarrowNum(a[0], VT.Double);
         d["CCur"]  = (_, a, _) => NarrowNum(a[0], VT.Currency);
         d["CDec"]  = (_, a, _) => NarrowNum(a[0], VT.Decimal);
-        d["CBool"] = (_, a, _) => CBool(a[0]);
+        d["CBool"] = (_, a, _) => a[0].Type == VT.Error ? new Vb6Value((ushort)a[0].Value! != 0) : CBool(a[0]);
         d["CStr"]  = (_, a, _) => a[0].IsNull ? throw InvalidUseOfNull()
             : a[0].IsOddByteString ? a[0]
             : a[0].Type.IsArray ? VbNumeric.CoerceOnStore(a[0], VT.String, null)   // a Byte array's text (measured, #8828)
@@ -33,7 +33,9 @@ public partial class VB6BuiltIns
                 ? "Error " + ((ushort)a[0].Value!).ToString(CultureInfo.InvariantCulture) : AsStr(a[0]));   // no leading space
         d["CDate"] = (_, a, _) => CDate(a[0]);
         // CDate under its older name, and the same answer (measured: CVDate("36526") is 01/01/2000, CVDate("1.5") 01:05).
-        d["CVDate"] = d["CDate"];
+        // Null stays Null here, where CDate raises 94 (measured, #8138).
+        // CVDate takes a Variant, so any serial past the range is 13 (measured, #8138).
+        d["CVDate"] = (_, a, _) => a[0].IsNull ? Vb6Value.Null : CDate(a[0].AsVariant());
         // Its argument as a Variant, keeping the argument's own type: Integer for 5, Null for Null, the array or the object
         // itself (measured, #1466). ExpressionExecutor reads the result as a Variant's, so CVar(5) * 7000 widens to a Long.
         d["CVar"]  = (_, a, _) => a[0];
@@ -49,21 +51,20 @@ public partial class VB6BuiltIns
 
     private static VBRunTimeException InvalidUseOfNull() => new(VBStandardError.InvalidUseOfNull);
 
-    // Coerce (parsing strings, mapping bools/dates) then narrow to the target numeric subtype.
     /// <summary>
     /// An argument whose parameter has a numeric type, converted as <see cref="NarrowNum"/> converts it but for an Error
     /// value. CInt takes the number out of one, and passing it to a typed parameter is 13 (measured, #7992, #7827).
     /// </summary>
     internal static Vb6Value NumericArgument(Vb6Value v, VT target) =>
-        v.Type == VT.Error ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : NarrowNum(v, target);
+        NarrowNum(RefuseError(v), target);
 
+    private static Vb6Value RefuseError(Vb6Value v) => v.Type == VT.Error ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : v;
+
+    // Coerce (parsing strings, mapping bools/dates) then narrow to the target numeric subtype.
     internal static Vb6Value NarrowNum(Vb6Value v, VT target)
     {
         if (v.IsNull) throw InvalidUseOfNull();
-        // An omitted Optional Variant is the error value VB6 passes for a missing argument, whose number is 448. Measured:
-        // CLng and CInt of one are both 448, with no error. It read as 0.
-        if (v.IsMissing)
-            v = new Vb6Value(MissingArgumentNumber);
+        // CLng and CInt of an argument left out are 448, its number (measured).
         if (v.Type == VT.Error)
         {
             if (target == VT.Decimal)
@@ -71,6 +72,9 @@ public partial class VB6BuiltIns
             v = new Vb6Value((long)(ushort)v.Value!);
         }
         v = RefuseNonScalar(v);
+        // True is 255 as a Byte and -1 as anything else (measured, #8138).
+        if (v.Value is true && target == VT.Byte)
+            return new Vb6Value(byte.MaxValue);
         if (v.Type == VT.String && (target == VT.Currency || target == VT.Decimal))
             return NarrowDecimalString(v, target, null);
         var num = v.Type == VT.String ? new Vb6Value(ToNum(v, target)) : v;
@@ -118,7 +122,7 @@ public partial class VB6BuiltIns
     /// A caller converts this, never the argument it passed, or Err would reach the conversion as an object.</returns>
     internal static Vb6Value RefuseNonScalar(Vb6Value v)
     {
-        v.RefuseOddBytes("Conversion");
+        v = v.AsNumberText();
         // An element of an array of a user-defined type that nothing has assigned holds no VbUdt yet, so the type
         // decides, not the value.
         if (v.Type.IsArray || v.Type == VT.UserDefinedType || v.Value is VbUdt)
@@ -137,20 +141,18 @@ public partial class VB6BuiltIns
             + "Name the property instead.");
     }
 
-    /// <summary>The number of the error value VB6 passes for an omitted argument (DISP_E_PARAMNOTFOUND): 448, "Named argument not found".</summary>
-    private const long MissingArgumentNumber = 448;
-
     internal static double ToNum(Vb6Value v, VT? target = null)
     {
         if (v.IsNull) throw InvalidUseOfNull();
         if (v.Value is bool bo) return bo ? -1 : 0;
+        if (v.Type == VT.EmptyVariant) return 0;
         if (v.Type == VT.String)
         {
             var s = UntilNul(AsStr(v)).Trim();
-            // Hex/octal Strings use the value's width; a literal's trailing & is not accepted here (#788).
-            if (s.Length > 2 && s[0] == '&' && (s[1] == 'H' || s[1] == 'h' || s[1] == 'O' || s[1] == 'o'))
+            // Hex/octal Strings use the value's width; a literal's trailing & is not accepted here (#788). `&17` is octal too (#8866).
+            if (s.Length > 1 && s[0] == '&' && (s.Length > 2 && s[1] is 'H' or 'h' or 'O' or 'o' || s[1] is >= '0' and <= '7'))
             {
-                var digits = s.Substring(2);
+                var digits = s[(char.IsAsciiDigit(s[1]) ? 1 : 2)..];
                 try
                 {
                     return RadixNumber(Convert.ToInt64(digits, s[1] is 'H' or 'h' ? 16 : 8), target);
@@ -302,9 +304,13 @@ public partial class VB6BuiltIns
         return parsed;
     }
 
+    /// <summary>
+    /// A value where VB6 wants a Boolean: a condition, or what's stored in <c>Enabled</c>. An Error value is 13 there, and only <c>CBool</c> written
+    /// out takes one (measured, #2520 and #7995).
+    /// </summary>
     internal static Vb6Value CBool(Vb6Value v)
     {
-        if (v.Type == VT.Error) return new Vb6Value((ushort)v.Value! != 0);
+        RefuseError(v);
         if (v.IsNull) throw InvalidUseOfNull();
         // An object, a control, an in-box object or Nothing, as for every other conversion. CBool was the one that never
         // asked, so each fell through ToNum to a trappable 13 (#847's review).
@@ -314,8 +320,11 @@ public partial class VB6BuiltIns
         if (v.Type == VT.EmptyVariant) return new Vb6Value(false);
         if (v.Type == VT.String)
         {
-            var s = UntilNul(AsStr(v)).Trim();
-            if (bool.TryParse(s, out var bb)) return new Vb6Value(bb);
+            // The words exactly: in any case, or as Write # puts them in a file. " True" and "#true#" are 13, though a number may have
+            // spaces (measured, #8383).
+            var s = UntilNul(AsStr(v));
+            if (s is "#TRUE#" || s.Equals("True", StringComparison.OrdinalIgnoreCase)) return new Vb6Value(true);
+            if (s is "#FALSE#" || s.Equals("False", StringComparison.OrdinalIgnoreCase)) return new Vb6Value(false);
             // Otherwise the number CDbl reads, by the same parse and in the same locale (measured): "NaN" and
             // "Infinity" are 13, where `Enabled = "NaN"` used to be True; "1E+400" is 6; and "&H10" is True, which
             // this used to refuse.
@@ -346,14 +355,12 @@ public partial class VB6BuiltIns
     // Long (or a larger value) -> 32-bit — and negatives are the two's-complement pattern at that width.
     private static string RadixStr(Vb6Value v, int radix)
     {
-        if (v.Type == VT.Byte || v.Type == VT.Integer)
+        if (v.Type == VT.Byte || v.Type == VT.Integer || v.Type == VT.Boolean)
             return Width16((short)AsInt(v), radix);
         if (v.Type == VT.LongLong)
             return radix == 16 ? unchecked((ulong)(long)v.Value!).ToString("X") : Convert.ToString((long)v.Value!, 8);
-        long l = (long)Math.Round(AsDouble(v), MidpointRounding.ToEven);
-        if (v.Type != VT.Long && l >= short.MinValue && l <= short.MaxValue)
-            return Width16((short)l, radix);
-        uint u32 = (uint)(int)l;
+        // Anything else is a Long, so Hex(-1.5) is FFFFFFFE, and past a Long it's 6 (measured, #8138).
+        uint u32 = (uint)AsInt(v);
         return radix == 16 ? u32.ToString("X") : Convert.ToString(u32, 8);
     }
 

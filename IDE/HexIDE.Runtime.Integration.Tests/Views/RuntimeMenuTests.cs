@@ -129,7 +129,7 @@ public class RuntimeMenuTests : WindowTestFixture
         var (bar, _, _) = Run(MenuForm);
 
         var file = Item(bar, "&File");
-        file.Items.OfType<MenuItem>().Select(i => i.Header as string).Should().Equal("&New", "E&xit");
+        file.Items.OfType<VBMenu>().Where(i => !i.IsSeparator).Select(i => i.Header as string).Should().Equal("&New", "E&xit");
         Item(bar, "&Help").Items.OfType<MenuItem>().Select(i => i.Header as string).Should().Equal("&About");
     }
 
@@ -142,7 +142,7 @@ public class RuntimeMenuTests : WindowTestFixture
         // item would put a literal "-" in the middle of the File menu.
         var file = Item(bar, "&File");
         file.Items.Should().HaveCount(3);
-        file.Items[1].Should().BeAssignableTo<Separator>();
+        ((VBMenu)file.Items[1]!).IsSeparator.Should().BeTrue();
     }
 
     [AvaloniaFact]
@@ -150,12 +150,12 @@ public class RuntimeMenuTests : WindowTestFixture
     {
         var (bar, _, _) = Run(MenuForm);
         var file = Item(bar, "&File");
-        var separator = file.Items.OfType<Separator>().Single();
+        var separator = file.Items.OfType<VBMenu>().Single(i => i.IsSeparator);
 
         file.Open();
         Dispatcher.UIThread.RunJobs();
 
-        // Being a Separator is not enough, which is how this shipped broken: the object was in the menu and
+        // Being a separator is not enough, which is how this shipped broken: the object was in the menu and
         // the space was reserved, but the base theme paints it WhiteSmoke — invisible against a menu — and
         // with HexIDE's own dictionaries merged it collapses to zero height and is not drawn at all. Both
         // look exactly like a separator that was never added, and asserting only the type passes for both.
@@ -167,8 +167,30 @@ public class RuntimeMenuTests : WindowTestFixture
         // IDE's Classic theme styles every Separator as a 1px VERTICAL toolbar divider, which meets the 1px
         // height here and renders as a two-pixel dot in the middle of the menu. It is brushed, it is present,
         // and it is not a separator.
-        separator.Bounds.Width.Should().BeGreaterThan(separator.Bounds.Height * 10,
+        line.Bounds.Width.Should().BeGreaterThan(line.Bounds.Height * 10,
             "a menu separator spans the menu rather than marking a point in it");
+        line.Bounds.Height.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public void ASeparatorGivenACaption_IsDrawnAndChosenAsAnItem()
+    {
+        var (bar, _, root) = Run(MenuForm);
+        var file = Item(bar, "&File");
+        var separator = file.Items.OfType<VBMenu>().Single(i => i.IsSeparator);
+        separator.IsHitTestVisible.Should().BeFalse("a click on a rule chooses nothing");
+        separator.Focusable.Should().BeFalse("the arrow keys go past it");
+
+        separator.Header = "&1 file1.txt";
+        file.Open();
+        Dispatcher.UIThread.RunJobs();
+
+        separator.IsHitTestVisible.Should().BeTrue();
+        separator.Focusable.Should().BeTrue("the arrow keys stop at it");
+        separator.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).Should().Contain("_1 file1.txt");
+        separator.Bounds.Height.Should().Be(file.Items.OfType<VBMenu>().First().Bounds.Height);
+        separator.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        root.Executed.Should().EndWith("mnuFileBar1_Click");
     }
 
     [AvaloniaFact]

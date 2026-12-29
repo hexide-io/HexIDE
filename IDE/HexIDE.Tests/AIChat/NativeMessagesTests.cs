@@ -163,7 +163,7 @@ public class NativeMessagesTests
             await foreach (var chunk in client.StreamAsync("https://api.anthropic.com/v1", "test-key", "model", [], [], TestContext.Current.CancellationToken))
                 chunks.Add(chunk);
         };
-        if (providerError) (await read.Should().ThrowAsync<HttpRequestException>()).Which.Message.Should().Contain("overloaded_error");
+        if (providerError) (await read.Should().ThrowAsync<HttpRequestException>()).Which.Message.Should().Be("Overloaded");
         else await read.Should().ThrowAsync<EndOfStreamException>();
         chunks.Select(c => c.ContentDelta).Should().Equal("partial");
         chunks.Should().NotContain(c => c.IsDone || c.FinishedToolCalls != null);

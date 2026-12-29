@@ -496,9 +496,8 @@ public class CarriedControlContainerTests
             .Should().Be($"HexIDE cannot create UpDown1, inside Holder ({containerType}).");
 
     [AvaloniaTheory]
-    [InlineData("MSWinsockLib.Winsock", 6394)]
-    [InlineData("InetCtlsObjects.Inet", 6395)]
-    public void An_uncreatable_network_control_names_its_issue(string type, int issue) =>
+    [InlineData("SHDocVwCtl.WebBrowser", 6995)]
+    public void An_uncreatable_control_names_its_issue(string type, int issue) =>
         Refusal($"""
             Begin {type} Network1
                 Left = 150
@@ -508,9 +507,8 @@ public class CarriedControlContainerTests
             .Should().Be($"HexIDE cannot create Network1 ({type}), which isn't implemented yet (#{issue}).");
 
     [AvaloniaTheory]
-    [InlineData("MSWinsockLib.Winsock", "Winsock1", 6394)]
-    [InlineData("InetCtlsObjects.Inet", "Inet1", 6395)]
-    public void An_uncreatable_network_control_names_its_saved_Frame(string type, string name, int issue) =>
+    [InlineData("SHDocVwCtl.WebBrowser", "WebBrowser1", 6995)]
+    public void An_uncreatable_control_names_its_saved_Frame(string type, string name, int issue) =>
         Refusal(Container("VB.Frame", $"""
             Begin {type} {name}
                 Left = 150
@@ -530,13 +528,13 @@ public class CarriedControlContainerTests
                 Top = 150
                 Width = 3000
                 Height = 300
-                Begin MSWinsockLib.Winsock Winsock1
+                Begin SHDocVwCtl.WebBrowser WebBrowser1
                     Left = 150
                     Top = 450
                 End
             End
             """)
-            .Should().Be($"HexIDE cannot create Winsock1, inside Holder ({type}), which isn't implemented yet (#6394).");
+            .Should().Be($"HexIDE cannot create WebBrowser1, inside Holder ({type}), which isn't implemented yet (#6995).");
 
     [AvaloniaTheory]
     [InlineData("VB.CommandButton", false)]
@@ -565,15 +563,15 @@ public class CarriedControlContainerTests
     [InlineData(false, true)]
     [InlineData(true, true)]
     public async Task Carried_controls_without_a_child_host_inside_a_Toolbar_are_all_refused_before_placement(bool insideFrame,
-        bool winsock)
+        bool browser)
     {
         var holder = Container("VB.CommandButton", UpDown + "\n" + UpDown.Replace("UpDown1", "UpDown2"));
         var contents = insideFrame ? UserControlKeyTests.Block("VB.Frame", "Frame1", 1, holder) : holder;
         var form = ReadForm(UserControlKeyTests.Block("VB.TextBox", "Text1", 0) + Toolbar(contents)
-            + (winsock ? UserControlKeyTests.Block("MSWinsockLib.Winsock", "Winsock1", 2) : ""), InitializeMarker);
-        // Each line sorts by its block's place in its own read, so the form's Winsock falls between the Toolbar's two.
-        var winsockLine = winsock ? "\nHexIDE cannot create Winsock1 (MSWinsockLib.Winsock), which isn't implemented yet (#6394)." : "";
-        await AssertRefusedBeforePlacement(form, "HexIDE cannot create UpDown1, inside Holder (VB.CommandButton)." + winsockLine
+            + (browser ? UserControlKeyTests.Block("SHDocVwCtl.WebBrowser", "WebBrowser1", 2) : ""), InitializeMarker);
+        // Each line sorts by its block's place in its own read, so the form's WebBrowser falls between the Toolbar's two.
+        var browserLine = browser ? "\nHexIDE cannot create WebBrowser1 (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995)." : "";
+        await AssertRefusedBeforePlacement(form, "HexIDE cannot create UpDown1, inside Holder (VB.CommandButton)." + browserLine
             + "\nHexIDE cannot create UpDown2, inside Holder (VB.CommandButton).");
     }
 
@@ -618,7 +616,7 @@ public class CarriedControlContainerTests
                     BeginProperty Font
                         Name = "Arial"
                     EndProperty
-                    Begin MSWinsockLib.Winsock Winsock1
+                    Begin SHDocVwCtl.WebBrowser WebBrowser1
                         Left = 150
                     End
                 End
@@ -627,7 +625,7 @@ public class CarriedControlContainerTests
         await AssertRefusedBeforePlacement(form, """
             HexIDE cannot create Grid1, inside Holder (VB.Frame).
             HexIDE cannot create Inner, inside Grid1 (Missing.Grid).
-            HexIDE cannot create Winsock1, inside Inner (VB.Frame), which isn't implemented yet (#6394).
+            HexIDE cannot create WebBrowser1, inside Inner (VB.Frame), which isn't implemented yet (#6995).
             """);
     }
 

@@ -14,8 +14,11 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // The measured object model; file writing follows separately (#1085).
-public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedParameterSource
+public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedParameterSource, IHoldsTags
 {
+    IEnumerable<InBoxTag> IHoldsTags.Tags =>
+        Items.Entries.SelectMany(item => item.Tags).Concat(Columns.Entries.Select(column => column.OwnTag));
+
     static VBListView()
     {
         AffectsRender<VBListView>(IsFocusedProperty, IsEnabledProperty, AttachedProperties.FontProperty);
@@ -25,7 +28,7 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
     public VBListView()
     {
         Items = new ListViewItems(this);
-        Columns = new ListViewColumns(InvalidateVisual, value => ValidateImage("ColumnHeaderIcons", value));
+        Columns = new ListViewColumns(InvalidateVisual, value => ValidateImage("ColumnHeaderIcons", value)) { Control = this };
         Focusable = true;
         AttachedProperties.SetFont(this, VBFont.Default);
         UpdateClientInset();
@@ -143,6 +146,8 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
         ["Icons"] = Vb6Value.Nothing, ["SmallIcons"] = Vb6Value.Nothing, ["ColumnHeaderIcons"] = Vb6Value.Nothing,
     };
     private bool Sorted => (bool)properties["Sorted"].Value!;
+    // What an item and a sub-item without a colour of their own are written in.
+    internal long ForeColor => (long)properties["ForeColor"].Value!;
     // An item read can sort before the paint that settles an add (#8101).
     private bool pendingSort;
     private bool addedSincePaint;
@@ -269,40 +274,49 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
                 SettlePaint();
                 InvalidateVisual();
                 return Vb6Value.Nothing;
-            case "finditem": return Find(args);
+            // Without the program's own default members, which only FindItem as a value reads. Nothing to wait for, then.
+            case "finditem": return Find(args, null).GetAwaiter().GetResult();
             case "hittest" when args.Count == 2:
-                if (ListViewItems.Number(args[0]) < 0 || ListViewItems.Number(args[1]) < 0
-                    || ListViewItems.Number(args[0]) == 100000 && ListViewItems.Number(args[1]) == 100000)
+                if (InBoxValues.Long(args[0]) < 0 || InBoxValues.Long(args[1]) < 0
+                    || InBoxValues.Long(args[0]) == 100000 && InBoxValues.Long(args[1]) == 100000)
                     return Vb6Value.Nothing;
                 throw new NotImplementedException("ListView.HitTest item geometry awaits drawing (#1085)");
             default: throw new NotImplementedException($"ListView.{name} is not implemented (#1085)");
         }
     }
 
-    private Vb6Value Find(IReadOnlyList<Vb6Value> args)
+    internal ValueTask<Vb6Value> FindItem(IReadOnlyList<Vb6Value> args, BasicInterpreter interpreter)
+    {
+        VBProps.RefuseIfRemoved(this);
+        CheckSort();
+        return Find(args, interpreter);
+    }
+
+    private async ValueTask<Vb6Value> Find(IReadOnlyList<Vb6Value> args, BasicInterpreter? interpreter)
     {
         if (args.Count is < 1 or > 4)
             throw new NotImplementedException("FindItem argument count is unmeasured (#1085)");
         Vb6Value Arg(int n) => args.Count > n ? args[n] : Vb6Value.Missing;
-        var text = ListViewItems.Text(args[0]);
-        var where = Arg(1).IsMissing ? 0 : ListViewItems.Enum(args[1], 2);
-        var start = Arg(2).IsMissing ? 1 : ListViewItems.Enum(args[2], Items.Entries.Count);
+        var text = InBoxValues.Text(args[0]);
+        var where = Arg(1).IsMissing ? 0 : InBoxValues.ArgumentWithin(args[1], 2);
+        var start = Arg(2).IsMissing ? 1 : InBoxValues.ArgumentWithin(args[2], Items.Entries.Count);
         if (start == 0)
             throw ListViewItems.Error(380);
-        var partial = !Arg(3).IsMissing && ListViewItems.Enum(args[3], 1) == 1;
+        var partial = !Arg(3).IsMissing && InBoxValues.ArgumentWithin(args[3], 1) == 1;
         if (where == 2 && partial)
             throw new NotImplementedException("ListView.FindItem partial Tag searches are unmeasured (#1085)");
         bool Matches(string candidate) => partial
             ? candidate.StartsWith(text, StringComparison.OrdinalIgnoreCase)
             : candidate.Equals(text, StringComparison.OrdinalIgnoreCase);
-        var item = Items.Entries.Skip(start - 1).FirstOrDefault(i => where switch
-        {
-            0 => Matches(i.Caption),
-            1 => !partial && i.SubItems.Entries.Any(s => Matches(s.Text)),
-            2 => Matches(i.TagText),
-            _ => false,
-        });
-        return item is null ? Vb6Value.Nothing : new Vb6Value(item);
+        foreach (var item in Items.Entries.Skip(start - 1).ToArray())
+            if (where switch
+                {
+                    0 => Matches(item.Caption),
+                    1 => !partial && item.SubItems.Entries.Any(s => Matches(s.Text)),
+                    _ => await item.TagText(interpreter) is { } tag && Matches(tag),
+                })
+                return new Vb6Value(item);
+        return Vb6Value.Nothing;
     }
 
     public bool TryGetParameters(string member, out IReadOnlyList<string> names, out int required)
@@ -388,12 +402,12 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
         }
         if (properties.TryGetValue(name, out var previous))
         {
-            if (name.Equals("TabStop", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException("ListView.TabStop assignment is unmeasured in group 1 (#1085)");
             if (previous.Type == Vb6Value.ValueType.Boolean)
             {
-                var boolean = ListViewItems.Boolean(value);
+                var boolean = InBoxValues.Boolean(value);
                 properties[name] = new Vb6Value(boolean);
+                if (name.Equals("TabStop", StringComparison.OrdinalIgnoreCase))
+                    Avalonia.Input.KeyboardNavigation.SetIsTabStop(this, boolean);
                 if (name.Equals("Sorted", StringComparison.OrdinalIgnoreCase))
                 {
                     if (boolean)
@@ -412,8 +426,8 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
             };
             if (maximum >= 0)
             {
-                var number = ListViewItems.Enum(value, maximum);
                 var sortKey = property == "sortkey";
+                var number = InBoxValues.Within(value, maximum, asInteger: sortKey);
                 properties[name] = sortKey ? new Vb6Value(number) : new Vb6Value((long)number);
                 if (number != (sortKey ? (int)previous.Value! : (long)previous.Value!))
                 {
@@ -429,12 +443,17 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
                 }
                 return true;
             }
+            if (property is "backcolor" or "forecolor")
+            {
+                properties[name] = new Vb6Value(AvaloniaInterop.AvaloniaInteroperability.OleColor(value));
+                return true;
+            }
             throw new NotImplementedException($"ListView.{name} assignment is unmeasured in group 1 (#1085)");
         }
         switch (name.ToLowerInvariant())
         {
             case "enabled":
-                var enabled = ListViewItems.Boolean(value);
+                var enabled = InBoxValues.Boolean(value);
                 if (enabled != IsEnabled)
                 {
                     IsEnabled = enabled;
@@ -442,8 +461,8 @@ public sealed partial class VBListView : Decorator, ICSharpPropertyBag, INamedPa
                         SettlePaint();
                 }
                 return true;
-            case "checkboxes": Checkboxes = ListViewItems.Boolean(value); return true;
-            case "multiselect": MultiSelect = ListViewItems.Boolean(value); return true;
+            case "checkboxes": Checkboxes = InBoxValues.Boolean(value); return true;
+            case "multiselect": MultiSelect = InBoxValues.Boolean(value); return true;
             case "selecteditem":
                 if (value.Value is null)
                     SelectedItem = null;

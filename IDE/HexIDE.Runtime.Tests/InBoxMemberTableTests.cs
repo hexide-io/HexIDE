@@ -66,6 +66,28 @@ public class InBoxMemberTableTests
             .Should().BeEquivalentTo(declared);
     }
 
+    /// <summary>The controls that a program can't use yet (#6394): each member that VB6's has stops the program, so none may be missing, a hidden one included.</summary>
+    [Theory]
+    [InlineData("MSWINSCK", "Winsock")]
+    [InlineData("MSINET", "Inet")]
+    [InlineData("MSCOMM32", "MSComm")]
+    public void A_pending_controls_members_are_its_type_librarys(string file, string name)
+    {
+        var control = PendingComponentClass.All.Single(c => c.ControlClassName == name);
+        var rows = Rows($"{file}-members.jsonl").Where(r => r.GetProperty("kind").GetString() is "MEMBER" or "EVENT")
+            .Select(r => (Name: r.GetProperty("name").GetString()!, Event: r.GetProperty("kind").GetString() == "EVENT",
+                Method: r.GetProperty("invoke").GetString() == "method", Hidden: r.GetProperty("hidden").GetBoolean())).ToList();
+
+        control.Members.Select(m => (m.Name, m.Kind)).Should().BeEquivalentTo(rows.Where(r => !r.Hidden)
+            .Select(r => (r.Name, r.Event ? MemberKind.Event : r.Method ? MemberKind.Method : MemberKind.Property)).Distinct());
+        rows.Where(r => !r.Event).Should().OnlyContain(r => control.DeclaresMember(r.Name));
+        control.DeclaresMember("Nonesuch").Should().BeFalse();
+        control.Members.Where(m => m.Implemented).Select(m => (m.Name, m.Kind)).Should().Equal(
+            name == "Winsock" ? [("State", MemberKind.Property), ("Close", MemberKind.Method)] : Array.Empty<(string, MemberKind)>());
+        control.Library.Controls.Keys.Should().Equal(name);
+        InBoxComponentClass.Implemented.Should().NotContain(control, "the toolbox offers none that can't be used");
+    }
+
     // Every member the table says is written in a .frm is one the writer writes, modelled or carried, and nothing else is.
     [Fact]
     public void The_members_written_in_a_frm_are_exactly_the_ones_the_writer_writes()

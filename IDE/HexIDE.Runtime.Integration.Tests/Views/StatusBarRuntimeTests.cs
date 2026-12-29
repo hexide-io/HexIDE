@@ -145,7 +145,7 @@ public class StatusBarRuntimeTests
     [InlineData("StatusBar1.Panels.Count = 1", "383")]
     [InlineData("Set StatusBar1.Panels = Nothing", "383")]
     [InlineData("StatusBar1.Style = 2", "380")]
-    [InlineData("x = StatusBar1.TabStop", "438")]
+    [InlineData("Dim o As Object: Set o = StatusBar1: x = o.TabStop", "438")]
     [InlineData("x = StatusBar1.Index", "343")]
     public async Task Collection_and_control_errors_are_measured(string code, string error)
     {

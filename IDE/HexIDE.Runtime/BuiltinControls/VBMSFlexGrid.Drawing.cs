@@ -17,9 +17,8 @@ public sealed partial class VBMSFlexGrid
     private readonly ScrollBar vertical = new() { Orientation = Orientation.Vertical, SmallChange = 1, AllowAutoHide = false };
     private readonly ScrollBar horizontal = new() { Orientation = Orientation.Horizontal, SmallChange = 1, AllowAutoHide = false };
     private bool updating;
-    private bool revealCurrent;
-    private Size viewport;
-    private const double BarSize = 16;
+    private Size viewport, arranged;
+    private const double BarSize = 17;
 
     private void InitializeDrawing()
     {
@@ -28,20 +27,28 @@ public sealed partial class VBMSFlexGrid
         LogicalChildren.Add(vertical);
         VisualChildren.Add(horizontal);
         LogicalChildren.Add(horizontal);
-        vertical.ValueChanged += (_, _) => { if (!updating) SetFirstCell((int)vertical.Value, Model.LeftCol); };
-        horizontal.ValueChanged += (_, _) => { if (!updating) SetFirstCell(Model.TopRow, (int)horizontal.Value); };
+        vertical.ValueChanged += (_, _) => { if (!updating) SetTopRow((int)vertical.Value); };
+        horizontal.ValueChanged += (_, _) => { if (!updating) SetLeftCol((int)horizontal.Value); };
     }
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
     {
         base.OnGotFocus(e);
-        InvalidateVisual();
+        Repaint();
     }
 
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
-        InvalidateVisual();
+        Repaint();
+    }
+
+    /// <summary>The border, in pixels on each side. It's part of the control's size, and of CellLeft and CellTop (measured, #9046).</summary>
+    private double Edge => Model.Border;
+
+    private void Repaint()
+    {
+        if (Model.Redraw) InvalidateVisual();
     }
 
     private double RowSize(int row) => Model.GetRowHeight(row) / 15.0;
@@ -64,20 +71,84 @@ public sealed partial class VBMSFlexGrid
     {
         var first = count - 1;
         var used = first >= fixedCount ? size(first) : 0;
-        while (first > fixedCount && used + size(first - 1) <= room) used += size(--first);
+        // One that just reaches the edge isn't whole (measured with rows, #9041).
+        while (first > fixedCount && used + size(first - 1) < room) used += size(--first);
         return Math.Max(fixedCount, first);
     }
 
-    internal void SetFirstCell(int row, int col)
+    internal void SetTopRow(int row)
     {
-        if (row == 0 && Model.FixedRows == 1)
+        // Also where every row is fixed and TopRow names none (measured, #9023, #9041).
+        if (row < Model.FixedRows || row >= Model.Rows)
             throw new VBRunTimeException(new VBStandardError(30009, "Invalid Row Value"));
-        if (row < Model.FixedRows || row >= Model.Rows || col < Model.FixedCols || col >= Model.Cols)
-            throw new NotImplementedException("MSFlexGrid.TopRow/LeftCol assignment edge is not implemented (#1099)");
+        // Where all rows fit, VB6 still scrolls to any of them, until there's another number of rows (measured, #9041). It doesn't for columns.
+        if (Overflow(Model.Rows, RowSize, viewport.Height)) SetFirstCell(row, Model.LeftCol);
+        else
+        {
+            scrolledTo = (row, Model.Rows);
+            Model.ScrollTo(row, Model.LeftCol);
+            RefreshView();
+        }
+    }
+
+    private (int Row, int Of)? scrolledTo;
+
+    internal void SetLeftCol(int col)
+    {
+        if (col < Model.FixedCols || col >= Model.Cols)
+            throw new VBRunTimeException(new VBStandardError(30010, "Invalid Column Value"));
+        SetFirstCell(Model.TopRow, col);
+    }
+
+    /// <summary>CellLeft, CellTop, CellWidth and CellHeight: the current cell's place in the control, scrolled to if it's out of sight, and its size without the
+    /// line beside it. Without a cell they're those of one at the grid's start (measured, #9046).</summary>
+    internal int CellPlace(string member)
+    {
+        var there = Model.Row >= 0 && Model.Row < Model.Rows && Model.Col >= 0 && Model.Col < Model.Cols;
+        // VB6 gives the whole of a merged one, which isn't drawn as one here.
+        if (there && Model.IsMerged(Model.Row, Model.Col))
+            throw new NotImplementedException("MSFlexGrid.CellLeft, CellTop, CellWidth and CellHeight of a merged cell are not implemented (#1099)");
+        if (there)
+        {
+            UpdateViewport();
+            BringIntoView(Model.Row, Model.Col);
+            RefreshView();
+        }
+        return member switch
+        {
+            "cellleft" => Model.CellInset + (there ? ColPlace(Model.Col) : 0),
+            "celltop" => Model.CellInset + (there ? RowPlace(Model.Row) : 0),
+            "cellwidth" => (there ? Model.GetColWidth(Model.Col) : 960) - 15,
+            _ => (there ? Model.GetRowHeight(Model.Row) : 240) - 15,
+        };
+    }
+
+    /// <summary>RowPos and ColPos: from the first cell of all, less than 0 for one scrolled away at the top or left (measured, #9046).</summary>
+    internal int RowPlace(int row)
+    {
+        UpdateViewport();
+        return Model.RowPlace(row);
+    }
+
+    internal int ColPlace(int col)
+    {
+        UpdateViewport();
+        return Model.ColPlace(col);
+    }
+
+    /// <summary>RowIsVisible and ColIsVisible: also for one that's cut off, and for one that starts right at the edge (measured, #9046).</summary>
+    internal bool ShowsRow(int row) => Shows(RowPlace(row), row, Model.FixedRows, Model.TopRow, viewport.Height);
+    internal bool ShowsCol(int col) => Shows(ColPlace(col), col, Model.FixedCols, Model.LeftCol, viewport.Width);
+
+    private static bool Shows(int place, int index, int fixedCount, int first, double room) =>
+        (index < fixedCount || index >= first) && place / 15.0 <= room;
+
+    private void SetFirstCell(int row, int col)
+    {
         Model.ScrollTo(Math.Min(row, LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight, RowSize)),
             Math.Min(col, LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)));
         UpdateBars();
-        InvalidateVisual();
+        Repaint();
     }
 
     private static int KeepVisible(int current, int first, int fixedCount, double room, Func<int, double> size)
@@ -86,30 +157,40 @@ public sealed partial class VBMSFlexGrid
         first = Math.Min(first, current);
         var used = 0.0;
         for (var i = first; i <= current; i++) used += size(i);
-        while (first < current && used > room) used -= size(first++);
+        while (first < current && used >= room) used -= size(first++);
         return first;
     }
 
-    internal void RefreshView(bool ensureCurrent = false)
+    private void BringIntoView(int? row, int? col) => Model.ScrollTo(
+        row is { } r ? KeepVisible(r, Model.TopRow, Model.FixedRows, viewport.Height - FixedHeight, RowSize) : Model.TopRow,
+        col is { } c ? KeepVisible(c, Model.LeftCol, Model.FixedCols, viewport.Width - FixedWidth, ColSize) : Model.LeftCol);
+
+    // The grid stays where it is, also when code puts Row out of sight: only a key goes to the current cell (measured, #9035).
+    internal void RefreshView()
     {
-        revealCurrent |= ensureCurrent;
         UpdateViewport();
+        if (!Model.Redraw) return;
         InvalidateArrange();
         InvalidateVisual();
     }
 
+    private int rowsBefore;
+
     private void UpdateViewport()
     {
+        // A program goes on before the next layout, also after it has set Height, and TopRow and RowIsVisible ask for the room there is now.
+        FitViewport(new Size(double.IsNaN(Width) ? arranged.Width : Width, double.IsNaN(Height) ? arranged.Height : Height));
+        var top = Math.Max(Model.FixedRows, Model.TopRow);
+        var last = LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight, RowSize);
+        // Where the rows under the last page's first one have gone, VB6 looks for it without counting the bar at the bottom, so it can be a row before the one TopRow scrolls to
+        // (measured, #9046).
+        if (top > last && Model.Rows < rowsBefore && horizontal.IsVisible) last = LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight + BarSize, RowSize);
+        rowsBefore = Model.Rows;
+        if (scrolledTo != (Model.TopRow, Model.Rows) || Overflow(Model.Rows, RowSize, viewport.Height)) scrolledTo = null;
         if (viewport.Width > 0 && viewport.Height > 0 && Model.Rows > 0 && Model.Cols > 0)
-        {
-            var row = revealCurrent ? KeepVisible(Model.Row, Math.Max(Model.FixedRows, Math.Min(Model.TopRow, Model.Rows - 1)),
-                Model.FixedRows, viewport.Height - FixedHeight, RowSize) : Math.Max(Model.FixedRows, Math.Min(Model.TopRow, Model.Rows - 1));
-            var col = revealCurrent ? KeepVisible(Model.Col, Math.Max(Model.FixedCols, Math.Min(Model.LeftCol, Model.Cols - 1)),
-                Model.FixedCols, viewport.Width - FixedWidth, ColSize) : Math.Max(Model.FixedCols, Math.Min(Model.LeftCol, Model.Cols - 1));
-            Model.ScrollTo(Math.Min(row, LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight, RowSize)),
-                Math.Min(col, LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)));
-            revealCurrent = false;
-        }
+            Model.ScrollTo(scrolledTo?.Row
+                    ?? Math.Min(top, last),
+                Math.Min(Math.Max(Model.FixedCols, Model.LeftCol), LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)), raises: false);
         UpdateBars();
     }
 
@@ -139,21 +220,29 @@ public sealed partial class VBMSFlexGrid
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var bars = Model.Appearance["scrollbars"];
-        var v = false;
-        var h = false;
-        for (var i = 0; i < 3; i++)
-        {
-            v = (bars & 2) != 0 && Overflow(Model.Rows, RowSize, finalSize.Height - (h ? BarSize : 0));
-            h = (bars & 1) != 0 && Overflow(Model.Cols, ColSize, finalSize.Width - (v ? BarSize : 0));
-        }
-        viewport = new Size(Math.Max(0, finalSize.Width - (v ? BarSize : 0)), Math.Max(0, finalSize.Height - (h ? BarSize : 0)));
+        arranged = finalSize;
+        var (v, h) = FitViewport(finalSize);
         vertical.Visibility = v ? ScrollBarVisibility.Visible : ScrollBarVisibility.Hidden;
         horizontal.Visibility = h ? ScrollBarVisibility.Visible : ScrollBarVisibility.Hidden;
-        vertical.Arrange(new Rect(viewport.Width, 0, v ? BarSize : 0, viewport.Height));
-        horizontal.Arrange(new Rect(0, viewport.Height, viewport.Width, h ? BarSize : 0));
+        vertical.Arrange(new Rect(Edge + viewport.Width, Edge, v ? BarSize : 0, viewport.Height));
+        horizontal.Arrange(new Rect(Edge, Edge + viewport.Height, viewport.Width, h ? BarSize : 0));
         UpdateViewport();
         return finalSize;
+    }
+
+    /// <summary>The room for cells beside the bars that this many rows and columns need, and which bars those are.</summary>
+    private (bool Vertical, bool Horizontal) FitViewport(Size size)
+    {
+        var bars = Model.Appearance["scrollbars"];
+        size = new Size(Math.Max(0, size.Width - 2 * Edge), Math.Max(0, size.Height - 2 * Edge));
+        var (v, h) = (false, false);
+        for (var i = 0; i < 3; i++)
+        {
+            v = (bars & 2) != 0 && Overflow(Model.Rows, RowSize, size.Height - (h ? BarSize : 0));
+            h = (bars & 1) != 0 && Overflow(Model.Cols, ColSize, size.Width - (v ? BarSize : 0));
+        }
+        viewport = new Size(Math.Max(0, size.Width - (v ? BarSize : 0)), Math.Max(0, size.Height - (h ? BarSize : 0)));
+        return (v, h);
     }
 
     private static IEnumerable<(int Index, double Position, double Size)> Axis(int count, int fixedCount, int first,
@@ -173,10 +262,15 @@ public sealed partial class VBMSFlexGrid
     {
         foreach (var r in Axis(Model.Rows, Model.FixedRows, Model.TopRow, viewport.Height, RowSize))
             foreach (var c in Axis(Model.Cols, Model.FixedCols, Model.LeftCol, viewport.Width, ColSize))
-                yield return (r.Index, c.Index, new Rect(c.Position, r.Position, c.Size, r.Size));
+                yield return (r.Index, c.Index, new Rect(Edge + c.Position, Edge + r.Position, c.Size, r.Size));
     }
 
     private IBrush Brush(string name) => VBColor.FromOle(Model.Appearance[name]).ToBrush();
+
+    // A size below zero can be set, too, and is drawn as large.
+    private double CellFontPixels(int row, int col) =>
+        Math.Clamp(Math.Abs(Model.CellFormat(row, col, "cellfontsize") as double? ?? Model.Font.Size), 0.75, 1638) * 96 / 72;
+
     private IBrush CellBrush(int row, int col, string name, string fallback) =>
         Model.CellFormat(row, col, name) is long colour ? VBColor.FromOle(colour).ToBrush() : Brush(fallback);
 
@@ -184,9 +278,23 @@ public sealed partial class VBMSFlexGrid
     {
         base.Render(context);
         context.FillRectangle(Brush("backcolorbkg"), new Rect(Bounds.Size));
-        using var clip = context.PushClip(new Rect(viewport));
+        VBClientEdge.Draw(context, Bounds.Size, sunken: Edge == 2, singleBorder: Edge == 1);
+        // Shown again while Redraw is off it has nothing in it (measured, #9046).
+        if (!Model.Redraw) return;
+        using var clip = context.PushClip(new Rect(new Point(Edge, Edge), viewport));
         foreach (var cell in VisibleCells()) DrawCell(context, cell.Row, cell.Col, cell.Bounds);
+        DrawEdge(context);
     }
+
+    // TextStyle's copies of the text under the text itself, each a pixel off: 1 and 2 raised and inset, 3 and 4 the same without the grey one (measured, #9046).
+    private static (IBrush Brush, int Offset)[] Relief(long style) => style switch
+    {
+        1 => [(Brushes.White, -1), (Brushes.Gray, 1)],
+        2 => [(Brushes.Gray, -1), (Brushes.White, 1)],
+        3 => [(Brushes.White, -1)],
+        4 => [(Brushes.White, 1)],
+        _ => [],
+    };
 
     private void DrawCell(DrawingContext context, int row, int col, Rect bounds)
     {
@@ -215,25 +323,27 @@ public sealed partial class VBMSFlexGrid
             }
         }
         var text = Model.GetText(row, col);
-        var alignment = Model.CellFormat(row, col, "cellalignment") as int? ?? Model.GetAlignment(col);
+        var alignment = Model.CellFormat(row, col, "cellalignment") as int? ?? Model.GetAlignment(col, fixedCell: row < Model.FixedRows);
         if (alignment == 9) alignment = text.Length > 0 && (text[0] is >= '0' and <= '9' or '-') ? 7 : 1;
-        var typeface = new Typeface(new FontFamily(Model.CellFormat(row, col, "cellfontname") as string ?? "MS Sans Serif"),
-            Model.CellFormat(row, col, "cellfontitalic") is true ? FontStyle.Italic : FontStyle.Normal,
-            Model.CellFormat(row, col, "cellfontbold") is true ? FontWeight.Bold : FontWeight.Normal);
+        bool Look(string member, bool ofGrid) => Model.CellFormat(row, col, member) as bool? ?? ofGrid;
+        var underlined = Look("cellfontunderline", Model.Font.Underline);
+        var struck = Look("cellfontstrikethrough", Model.Font.Strikethrough);
+        var typeface = new Typeface(Model.CellFormat(row, col, "cellfontname") is string name ? new FontFamily(name) : Model.Font.ToFontFamily(),
+            Look("cellfontitalic", Model.Font.Italic) ? FontStyle.Italic : FontStyle.Normal,
+            Look("cellfontbold", Model.Font.Bold) ? FontWeight.Bold : FontWeight.Normal);
         var formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface,
-            (Model.CellFormat(row, col, "cellfontsize") as double? ?? 8.25) * 96 / 72, foreground);
+            CellFontPixels(row, col), foreground);
         var area = bounds.Deflate(2);
         if (area.Width > 0 && area.Height > 0)
         {
             if (Model.Appearance["wordwrap"] != 0) formatted.MaxTextWidth = area.Width;
-            if (Model.CellFormat(row, col, "cellfontstrikethrough") is true) formatted.SetTextDecorations(TextDecorations.Strikethrough);
+            if (struck) formatted.SetTextDecorations(TextDecorations.Strikethrough);
             var x = (alignment / 3) switch { 1 => (area.Width - formatted.Width) / 2, 2 => area.Width - formatted.Width, _ => 0 };
             var y = (alignment % 3) switch { 1 => (area.Height - formatted.Height) / 2, 2 => area.Height - formatted.Height, _ => 0 };
             y = Math.Max(0, y);
-            if (Model.CellFormat(row, col, "cellfontunderline") is true
-                && Model.CellFormat(row, col, "cellfontstrikethrough") is not true)
+            if (underlined && !struck)
             {
-                var metrics = new TextMetrics(typeface.GlyphTypeface, (Model.CellFormat(row, col, "cellfontsize") as double? ?? 8.25) * 96 / 72);
+                var metrics = new TextMetrics(typeface.GlyphTypeface, CellFontPixels(row, col));
                 // A font's underline can fall below the cell clip even when its glyphs fit.
                 var bottom = y + formatted.Baseline + metrics.UnderlinePosition + metrics.UnderlineThickness / 2;
                 formatted.SetTextDecorations(new TextDecorationCollection
@@ -242,7 +352,16 @@ public sealed partial class VBMSFlexGrid
                         StrokeOffsetUnit = TextDecorationUnit.Pixel, StrokeOffset = Math.Min(0, area.Height - bottom) }
                 });
             }
-            using (context.PushClip(area)) context.DrawText(formatted, area.TopLeft + new Vector(Math.Max(0, x), y));
+            var at = area.TopLeft + new Vector(Math.Max(0, x), y);
+            var style = Model.CellFormat(row, col, "celltextstyle") as long? ?? Model.Appearance[fixedCell ? "textstylefixed" : "textstyle"];
+            using var inCell = context.PushClip(area);
+            foreach (var (brush, offset) in Relief(style))
+            {
+                formatted.SetForegroundBrush(brush);
+                context.DrawText(formatted, at + new Vector(offset, offset));
+            }
+            formatted.SetForegroundBrush(foreground);
+            context.DrawText(formatted, at);
         }
         if (current && active && Model.Appearance["focusrect"] != 0)
             context.DrawRectangle(null, new Pen(foreground, Model.Appearance["focusrect"] == 2 ? 2 : 1,

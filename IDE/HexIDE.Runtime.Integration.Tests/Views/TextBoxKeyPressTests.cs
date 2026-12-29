@@ -268,7 +268,7 @@ public class TextBoxKeyPressTests
     {
         RunAnsiKey("a日", "a日", "C", codePage: 932);
         RunAnsiKey("a", "", "D65,P97,U65", keyPress: "KeyAscii = 128", key: Key.A, codePage: 932,
-            expectedRefusal: "Non-ASCII KeyAscii conversion is not implemented (#2325)");
+            expectedRefusal: "Non-ASCII KeyAscii conversion is not implemented (#8372)");
     }
 
     private static void RunAnsiKey(string? typed, string expected, string events, string keyPress = "", string? formKeyPress = null,

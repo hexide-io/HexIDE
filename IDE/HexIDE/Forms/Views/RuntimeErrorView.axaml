@@ -5,7 +5,7 @@
              xmlns:viewModels="clr-namespace:HexIDE.Forms.ViewModels"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:DataType="viewModels:RuntimeErrorViewModel"
-             Width="365"
+             MinWidth="365"
              MinHeight="176"
              MaxHeight="480"
              Padding="11,18,11,11"
@@ -13,7 +13,17 @@
 
     <DockPanel>
 
-        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,13,*,13,*,13,*">
+        <!-- Four equal buttons, each growing on its own where its text needs more, and the dialog with them (#8476). -->
+        <Grid DockPanel.Dock="Bottom">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="76" />
+                <ColumnDefinition Width="13" />
+                <ColumnDefinition Width="Auto" MinWidth="76" />
+                <ColumnDefinition Width="13" />
+                <ColumnDefinition Width="Auto" MinWidth="76" />
+                <ColumnDefinition Width="13" />
+                <ColumnDefinition Width="Auto" MinWidth="76" />
+            </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0" Command="{CompiledBinding Continue}" Content="{DynamicResource Str.Dialog.RuntimeError.Button.Continue}" />
             <Button Grid.Column="2" Command="{CompiledBinding End}" Content="{DynamicResource Str.Dialog.RuntimeError.Button.End}" />
@@ -22,7 +32,8 @@
 
         </Grid>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <TextBlock TextWrapping="WrapWithOverflow" Text="{CompiledBinding ErrorText}" />
+            <!-- The message wraps at the dialog's usual width instead of stretching it. -->
+            <TextBlock TextWrapping="WrapWithOverflow" MaxWidth="343" HorizontalAlignment="Left" Text="{CompiledBinding ErrorText}" />
         </ScrollViewer>
 
     </DockPanel>

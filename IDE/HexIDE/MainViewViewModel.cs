@@ -106,6 +106,9 @@ public partial class MainViewViewModel : ObservableObject
     public TranslationEditorViewModel TranslationEditor { get; }
     public LanguageServersToolViewModel LanguageServers { get; }
 
+    /// <summary>The status bar's word for a language server that couldn't start, for the file in front.</summary>
+    public HexIDE.Tools.LanguageServers.LanguageServerNotice LanguageServerNotice { get; }
+
     /// <summary>What actually went over the wire to a language server.</summary>
     public HexIDE.Tools.ProtocolInspector.ProtocolInspectorToolViewModel ProtocolInspector { get; }
     public HexIDE.Tools.Diagnostics.DiagnosticsToolViewModel Diagnostics { get; }
@@ -356,7 +359,10 @@ public partial class MainViewViewModel : ObservableObject
     internal event Action? DesignersSuspending;
     internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
-    /// <summary>A run has ended and its hidden tools are back. The tab in front gets the keyboard if nothing has it (#8308).</summary>
+    /// <summary>
+    /// A run has ended and its hidden tools are back (#8308), or Immediate was shown unasked (#8925). Either lays the panes out
+    /// again, so the tab in front gets the keyboard if nothing has it.
+    /// </summary>
     internal event Action? RunFocusReturning;
 
     internal IDockable? FrontTab => documentDockService.ActiveTab;
@@ -365,15 +371,18 @@ public partial class MainViewViewModel : ObservableObject
     {
         internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
-        /// <summary>While the tools a run hid are put back. Nobody asked for one of them, so none asks for the keyboard (#8308).</summary>
-        internal bool PuttingToolsBack { get; set; }
+        /// <summary>
+        /// While tools are shown that nobody asked for: those a run hid are put back (#8308), or Immediate has a line that would go
+        /// unseen (#8925). None of them asks for the keyboard.
+        /// </summary>
+        internal bool ShowingUnasked { get; set; }
 
         /// <summary>Gives a window that floats tools the look the main one has (#7491), or null with the core look.</summary>
         internal Action<Window>? DressFloating { get; set; }
 
         internal void FocusDockable(IDock dock, IDockable dockable, bool reactivating = false)
         {
-            if (PuttingToolsBack) return;
+            if (ShowingUnasked) return;
             base.SetFocusedDockable(dock, dockable);
             KeyboardFocusRequested?.Invoke(dockable, reactivating);
         }
@@ -2055,6 +2064,11 @@ public partial class MainViewViewModel : ObservableObject
         ObjectBrowser = objectBrowser;
         TranslationEditor = translationEditor;
         LanguageServers = languageServers;
+        LanguageServerNotice = languageServers.NoticeFor(documentDockService, id =>
+        {
+            OpenLanguageServers();
+            languageServers.ShowServer(id);
+        });
         OpenLanguageServersCommand = new DelegateCommand(OpenLanguageServers);
         ProtocolInspector = protocolInspector;
         Diagnostics = diagnostics;
@@ -2169,8 +2183,8 @@ public partial class MainViewViewModel : ObservableObject
         // The dialog offers End and Debug, and nothing runs behind it. Debug breaks there with the procedure still live,
         // and Continue runs the statement again. Recorded before the dialog, as every run-time error is. A person cannot
         // close it without an answer (docs/vb6-fidelity-oracle/closing-the-run-time-error-dialog.md). A close from code,
-        // as shutdown_ide makes, still answers false and takes Debug. stop_project ends the run past the dialog and leaves it
-        // open, as its reply says; End or Debug then dismisses it.
+        // as shutdown_ide makes, still answers false and takes Debug. stop_project ends the run past the dialog, and then answers
+        // it with End, which has nothing left to end (#8490).
         projectRunnerService.ErrorTrapping = settingsService.ErrorTrapping;
         projectRunnerService.HaltHost = async failure =>
         {
@@ -2265,6 +2279,7 @@ public partial class MainViewViewModel : ObservableObject
         if (externalDebugger is not null)
         {
             externalDebugger.Output += text => Immediate.Document.Insert(Immediate.Document.TextLength, text);
+            externalDebugger.Noticed += ShowImmediateTool;
             externalDebugger.Failed += message =>
             {
                 Immediate.Document.Insert(Immediate.Document.TextLength, message + "\n");
@@ -2631,14 +2646,21 @@ public partial class MainViewViewModel : ObservableObject
     /// <summary>
     /// Offers back the unsaved work of a run that ended without a clean exit (hexide-io/HexIDE#499), then opens what
     /// the start asks for. A project named on the command line opens either way. The new-project prompt is not shown
-    /// when a project was just restored, since there is one to work in.
+    /// when a project was just restored, since there is one to work in. A project that was asked for and isn't there is
+    /// named first (#8545): an old shortcut otherwise looked as though HexIDE ignored it.
     /// </summary>
     private async Task StartAsync()
     {
         var restored = recoveryOffers is not null && await recoveryOffers.OfferAtStartAsync();
         if (Static.StartupProjectHook is { } hook)
+        {
             await hook(projectService, projectManager);
-        else if (settingsService.PromptForProjectOnStartup && !restored)
+            return;
+        }
+        if (Static.StartupProjectNotThere is { } notThere && await notThere() is { } path)
+            await windowManager.MessageBox(localization.GetString("Str.NewProject.Msg.FileNotFound") + "\n\n" + path,
+                localization.GetString("Str.NewProject.Msg.OpenProjectTitle"), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        if (settingsService.PromptForProjectOnStartup && !restored)
             await projectService.CreateNewProject();
     }
 
@@ -2747,8 +2769,11 @@ public partial class MainViewViewModel : ObservableObject
 
     public void OpenAddInManager() => OpenOptionsAt("Str.Options.Node.AddIns");
 
-    private void OpenOptionsAt(string? initialNodeKey) => windowManager.ShowDialog(new OptionsViewModel(settingsService, themeService, keymapService, languageSwitch, addinRegistry, addinOptionsService, developerModeService, localization, eventBus, initialNodeKey, windowManager,
-        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates, LookPage));
+    /// <summary>Opens Options on the page of the add-in in this package folder, or on Add-Ins when it has none (#8628).</summary>
+    internal void OpenAddInOptions(string packageFolder) => OpenOptionsAt("Str.Options.Node.AddIns", packageFolder);
+
+    private void OpenOptionsAt(string? initialNodeKey, string? initialAddin = null) => windowManager.ShowDialog(new OptionsViewModel(settingsService, themeService, keymapService, languageSwitch, addinRegistry, addinOptionsService, developerModeService, localization, eventBus, initialNodeKey, windowManager,
+        projectService.ConfirmAddinWithdrawal, LanguageServers.ChatToolsCandidates, LookPage, initialAddin));
 
     // The window manager has the service that dresses its dialogs, and Options is one of them (#7491).
     private IOptionsPage? LookPage() => windowManager is WindowManager { Looks: { } looks } && LookPageViewModel.HasChoice(settingsService, looks)
@@ -2884,8 +2909,9 @@ public partial class MainViewViewModel : ObservableObject
         // The project that is running, which is not always the startup one — RunProject takes a project, and
         // a group's other project may hold a module of the same name.
         var project = projectRunnerService.RunningProject ?? projectManager.StartupProject;
-        // A program can go on after its project was closed (#8483). Its code isn't opened then: what's typed there, nothing asks about
-        // on closing, and neither Save Project nor the crash backup has it (#8983).
+        // A program ends with its project (#8483), and an add-in's debugger may take a moment over it. The code of a project that isn't
+        // open is never opened: what's typed there, nothing asks about on closing, and neither Save Project nor the crash backup has
+        // it (#8983).
         if (project is null || !projectManager.LoadedProjects.Contains(project))
             return;
         var form = project.Forms.FirstOrDefault(f => string.Equals(f.Name, module, StringComparison.OrdinalIgnoreCase));
@@ -3219,12 +3245,12 @@ public partial class MainViewViewModel : ObservableObject
         }
         else if (!running && dockFactory.SuspendedLayout is not null)
         {
-            dockFactory.PuttingToolsBack = true;
+            dockFactory.ShowingUnasked = true;
             try
             {
                 foreach (var tool in runHiddenTools) OpenOrActivateTool(tool, true);
             }
-            finally { dockFactory.PuttingToolsBack = false; }
+            finally { dockFactory.ShowingUnasked = false; }
             runHiddenTools.Clear();
             if (documentDockService is DocumentDockService documents) documents.RestoreDesigners();
             dockFactory.SuspendedLayout = null;
@@ -3400,6 +3426,21 @@ public partial class MainViewViewModel : ObservableObject
     }
 
     public void OpenImmediateTool() => OpenOrActivateTool(Immediate, false);
+
+    // Where a line has come that nobody would look for there. The keyboard stays where it is.
+    internal void ShowImmediateTool()
+    {
+        dockFactory.ShowingUnasked = true;
+        try
+        {
+            if (FindDock<IDock>(dock => dock.VisibleDockables?.Contains(Immediate) == true) is { } tabs)
+                tabs.ActiveDockable = Immediate;
+            else
+                OpenImmediateTool();
+        }
+        finally { dockFactory.ShowingUnasked = false; }
+        RunFocusReturning?.Invoke();
+    }
     public void OpenLocalsTool() => OpenOrActivateTool(Locals, false);
     public void OpenWatchesTool() => OpenOrActivateTool(Watches, false);
     public void OpenRecentEditsTool() => OpenOrActivateTool(RecentEdits, false);

@@ -68,6 +68,17 @@ public class AttachedProperties
     public static bool GetCausesValidation(AvaloniaObject element) => element.GetValue(CausesValidationProperty);
     public static void SetCausesValidation(AvaloniaObject element, bool value) => element.SetValue(CausesValidationProperty, value);
 
+    // The numbers of a control's help topics, and whether the mouse drags it. They're kept for the program that reads them (#9011).
+    private static readonly AttachedProperty<int> HelpContextIDProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, int>("HelpContextID");
+    internal static int GetHelpContextID(AvaloniaObject element) => element.GetValue(HelpContextIDProperty);
+    internal static void SetHelpContextID(AvaloniaObject element, int value) => element.SetValue(HelpContextIDProperty, value);
+    private static readonly AttachedProperty<int> WhatsThisHelpIDProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, int>("WhatsThisHelpID");
+    internal static int GetWhatsThisHelpID(AvaloniaObject element) => element.GetValue(WhatsThisHelpIDProperty);
+    internal static void SetWhatsThisHelpID(AvaloniaObject element, int value) => element.SetValue(WhatsThisHelpIDProperty, value);
+    private static readonly AttachedProperty<int> DragModeProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, int>("DragMode");
+    internal static int GetDragMode(AvaloniaObject element) => element.GetValue(DragModeProperty);
+    internal static void SetDragMode(AvaloniaObject element, int value) => element.SetValue(DragModeProperty, value);
+
     // Cursor loses the VB value: Default, Arrow, Icon and Custom can all draw the same pointer (#769).
     public static readonly AttachedProperty<VBCursorType> MousePointerProperty = AvaloniaProperty.RegisterAttached<VBProps, Control, VBCursorType>("MousePointer", VBCursorType.Default);
     public static VBCursorType GetMousePointer(AvaloniaObject element) => element.GetValue(MousePointerProperty);
@@ -131,10 +142,15 @@ public class AttachedProperties
                 control.FontWeight = font.ToFontWeight();
                 control.FontSize = font.ToFontSize();
                 control.FontStyle = font.ToFontStyle();
+                // It's inherited, so only a control that holds no others gets it. A Frame gives it to its caption alone.
+                if (control is VBLabel or VBCommandButton or VBCheckBox or VBOptionButton or VBTextBox or VBListBox or VBComboBox)
+                    control.LetterSpacing = LetterFit.ForMadeBold(control);
                 // Only on the controls that draw a caption in their own font. It is inherited, so set on a form it would
                 // reach the form's menus, which VB6 draws in the menu font whatever the form's is.
                 if (control is VBLabel or VBCommandButton or VBCheckBox or VBOptionButton)
                     SymbolFontText.Apply(control, font);
+                if (control is VBLabel label)
+                    label.UpdateStyle();
             }
         });
     }

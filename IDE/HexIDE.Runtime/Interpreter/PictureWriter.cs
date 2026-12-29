@@ -82,7 +82,28 @@ internal static class PictureWriter
         return stream.ToArray();
     }
 
-    private static byte[] Encode(byte[] source)
+    /// <summary>A 24-bit .bmp of these pixels, as VB6 saves an Image (measured).</summary>
+    internal static byte[] FromPixels(Avalonia.PixelSize size, Func<int, int, int> read)
+    {
+        var header = Header(size.Width, size.Height, 24);
+        var stride = (size.Width * 3 + 3) / 4 * 4;
+        var file = new byte[checked(header.Length + stride * size.Height)];
+        header.CopyTo(file, 0);
+        for (var y = 0; y < size.Height; y++)
+        {
+            var at = header.Length + (size.Height - 1 - y) * stride;
+            for (var x = 0; x < size.Width; x++)
+            {
+                var colour = read(x, y);
+                file[at++] = (byte)colour;
+                file[at++] = (byte)(colour >> 8);
+                file[at++] = (byte)(colour >> 16);
+            }
+        }
+        return file;
+    }
+
+    internal static byte[] Encode(byte[] source)
     {
         switch (FrxImageHelper.DetectKind(source))
         {

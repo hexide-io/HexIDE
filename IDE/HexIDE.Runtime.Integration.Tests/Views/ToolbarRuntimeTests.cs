@@ -1661,7 +1661,7 @@ public class ToolbarRuntimeTests
         var count = form.Count;
         var load = () => run.Code("Load Toolbar1(2)");
         await load.Should().ThrowAsync<NotImplementedException>()
-            .WithMessage("Load of a Toolbar array element is not implemented (#7400).");
+            .WithMessage("Load of a Toolbar array element is not implemented (#8371).");
         form.Count.Should().Be(count);
         array.Elements.Keys.Should().Equal(0, 1);
         form.All.OfType<VBToolbar>().Select(bar => (bar, Canvas.GetTop(bar))).Should().Equal(before);
@@ -1813,7 +1813,7 @@ public class ToolbarRuntimeTests
             Load MDIForm1.Toolbar1(2)
             """, mdiBlocks: ArrayToolbar(0, 0) + "\n" + ArrayToolbar(1, 420), errorSink: new NullSink());
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Contain("Load of a Toolbar array element is not implemented (#7400).");
+            .Which.Message.Should().Contain("Load of a Toolbar array element is not implemented (#8371).");
     }
 
     private static string SeparateToolbar(string name, int align, int top, string extra = "") => $"""
@@ -2159,7 +2159,7 @@ public class ToolbarRuntimeTests
             """, designerLines: blocks, ordinaryForm: true, clientHeight: 3015, clientWidth: 4560);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
-            .Should().Contain(member).And.Contain("#7268");
+            .Should().Contain(member).And.Contain("#7824");
         run.Log[^1].Should().Be("before read");
     }
 
@@ -2249,13 +2249,13 @@ public class ToolbarRuntimeTests
             .Should().Equal("Single", expected);
     }
 
-    // #7233 leaves other saved ButtonHeight reads to #7268, even in Style 0.
+    // #7233 leaves other saved ButtonHeight reads to #7824, even in Style 0.
     [AvaloniaFact]
     public async Task Empty_toolbar_refuses_an_unmeasured_saved_button_height()
     {
         var act = () => Run("Debug.Print Toolbar1.ButtonHeight", Form.Replace("Height = 660",
             "Height = 420\nButtonHeight = 700", StringComparison.Ordinal));
-        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ButtonHeight*#7268*");
+        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ButtonHeight*#7824*");
     }
 
     // #7233 and #7268: the ordinary bar draws at the inferred height while the VB Height read remains refused.
@@ -2275,7 +2275,7 @@ public class ToolbarRuntimeTests
             """, drawn);
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message
-            .Should().Contain("Height").And.Contain("#7268");
+            .Should().Contain("Height").And.Contain("#7824");
         run.Log[^1].Should().Be("bar|before read");
         drawn.Should().Equal(expectedPixels);
     }
@@ -2477,19 +2477,34 @@ public class ToolbarRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Style = \"1\"")]
-    [InlineData("Enabled = 0")]
-    [InlineData("HelpFile = 42")]
-    [InlineData("Height = \"660\"")]
-    [InlineData("Appearance = 0")]
-    [InlineData("BorderStyle = 2")]
     [InlineData("MousePointer = 99")]
+    [InlineData("MousePointer = \"2\"")]
     [InlineData("OLEDropMode = 1")]
     public async Task Unmeasured_property_values_and_conversions_are_refused(string assignment)
     {
         var act = () => Run($"Toolbar1.{assignment}");
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*Toolbar property conversions*");
     }
+
+    // Measured in #8913.
+    [AvaloniaTheory]
+    [InlineData("Style = \"1\"", "Style", "0", "1")]
+    [InlineData("Style = 2", "Style", "380", "0")]
+    [InlineData("Enabled = 0", "Enabled", "0", "False")]
+    [InlineData("Wrappable = Null", "Wrappable", "94", "True")]
+    [InlineData("AllowCustomize = \"text\"", "AllowCustomize", "13", "True")]
+    [InlineData("HelpFile = 42", "HelpFile", "0", "42")]
+    [InlineData("HelpContextID = 2.5", "HelpContextID", "0", "2")]
+    [InlineData("HelpContextID = 1E+20", "HelpContextID", "6", "0")]
+    [InlineData("Appearance = 0", "Appearance", "0", "0")]
+    [InlineData("BorderStyle = 2", "BorderStyle", "380", "0")]
+    [InlineData("BorderStyle = Nothing", "BorderStyle", "91", "0")]
+    [InlineData("MousePointer = 42", "MousePointer", "380", "0")]
+    [InlineData("OLEDropMode = -1", "OLEDropMode", "380", "0")]
+    [InlineData("ShowTips = False", "ShowTips", "383", "True")]
+    [InlineData("ButtonWidth = \"text\"", "Style", "13", "0")]
+    public async Task A_property_converts_its_value_as_measured(string assignment, string read, string error, string value) =>
+        (await Run($"On Error Resume Next\nToolbar1.{assignment}\nDebug.Print Err.Number, Toolbar1.{read}")).Should().Equal(error, value);
 
     [AvaloniaFact]
     public async Task The_registration_retains_its_library_identity()
@@ -2649,10 +2664,11 @@ public class ToolbarRuntimeTests
     }
 
     [AvaloniaFact]
-    public async Task Unmeasured_boolean_conversion_refuses()
+    public async Task A_number_is_a_Boolean_as_in_a_variable()
     {
-        var act = () => Run("Dim b As Object\nSet b = Toolbar1.Buttons.Add\nb.Enabled = 0");
-        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("Toolbar item conversions or geometry are not implemented (#1088)");
+        // Measured in #8913.
+        (await Run("Dim b As Object\nSet b = Toolbar1.Buttons.Add\nb.Enabled = 0\nDebug.Print b.Enabled\nb.Enabled = \"5\"\nDebug.Print b.Enabled"))
+            .Should().Equal("False", "True");
     }
 
     [AvaloniaFact]

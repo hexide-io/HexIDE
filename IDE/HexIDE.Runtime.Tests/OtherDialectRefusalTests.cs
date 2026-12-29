@@ -84,20 +84,27 @@ public class OtherDialectRefusalTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(10L), new Vb6Value(30L)]);
     }
 
-    // #6600 leaves the form's indexed mutators at their existing interpreter refusal.
+    // A form's own, as a class's (measured, #7580).
     [Theory]
-    [InlineData("Let", "Long")]
-    [InlineData("Set", "Object")]
-    public void PropertyMutatorWithAnOptionalDefaultReachesTheParameterizedPropertyRefusal(string accessor, string valueType)
+    [InlineData("Let", "Long", "P = 5", 4L)]
+    [InlineData("Let", "Long", "P(9) = 5", 9L)]
+    [InlineData("Set", "Object", "Set P = Me", 4L)]
+    [InlineData("Set", "Object", "Set Me.P(9) = Me", 9L)]
+    public async Task AFormsPropertyMutatorTakesAnOptionalIndex(string accessor, string valueType, string statement, long index)
     {
         var form = new VBWindowContext(new MockStdLib(debug));
-        var load = () => form.SetCode($"""
-            Public Property {accessor} P(Optional ByVal i As Long = 0, ByVal v As {valueType})
+        form.SetCode($"""
+            Public Property {accessor} P(Optional ByVal i As Long = 4, ByVal v As {valueType})
+                Debug.Print i
             End Property
+            Private Sub Form_Load()
+                {statement}
+            End Sub
             """, "Form1");
 
-        load.Should().Throw<NotImplementedException>().WithMessage(
-            $"Property {accessor} 'P' must take exactly one (value) parameter — parameterized properties are not supported");
+        await form.StartAsync();
+
+        AssertDebugLog([new Vb6Value(index)]);
     }
 
     // Classic shapes that sit next to the list: a Long type suffix against its name before `=`, and a variable named Of.

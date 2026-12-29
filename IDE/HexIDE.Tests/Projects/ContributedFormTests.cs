@@ -177,6 +177,7 @@ public sealed class ContributedFormTests : IDisposable
     private readonly IWindowManager _windows = Substitute.For<IWindowManager>();
     private readonly IEventBus _events = Substitute.For<IEventBus>();
     private readonly FileBaselineStore _baselines = new();
+    private readonly HexIDE.Lsp.ILspClient _server = Substitute.For<HexIDE.Lsp.ILspClient>();
     private readonly ContributedProjects _types = new() { ReadFile = path => Task.FromResult(File.ReadAllBytes(path)) };
     private readonly StandInForms _forms = new();
     private readonly StandInFormat _format = new();
@@ -214,7 +215,7 @@ public sealed class ContributedFormTests : IDisposable
         _service = new ProjectService(() => throw new InvalidOperationException("no new-project dialog"), _windows,
             _events, projects, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), sidecar, _baselines, strings, _headers, InBoxRegistry.Create(),
-            contributed: _types);
+            lspClient: () => _server, contributed: _types);
     }
 
     public void Dispose()
@@ -732,26 +733,18 @@ public sealed class ContributedFormTests : IDisposable
         form.UpdateCode("changed");
         _format.Companion = [4, 5];
         _service.HasUnsavedChanges(form).Should().BeTrue();
-        var opened = new List<string>();
-        AtomicFileWriter.OpenStream.Value = temporary =>
-        {
-            opened.Add(Path.GetFileName(temporary));
-            return new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        };
-        try
-        {
-            (await _service.SaveForm(form, saveAs: false)).Should().BeTrue();
-        }
-        finally
-        {
-            AtomicFileWriter.OpenStream.Value = null;
-        }
+        // A language server is told of each file as soon as it's replaced.
+        var replaced = new List<(string File, string Form)>();
+        _server.When(server => server.NotifyWatchedFile(Arg.Any<string>(), Arg.Any<int>()))
+            .Do(call => replaced.Add((Path.GetFileName(call.Arg<string>()), File.ReadAllText(FormFile))));
+
+        (await _service.SaveForm(form, saveAs: false)).Should().BeTrue();
 
         File.ReadAllText(FormFile).Should().Be("Main\nchanged");
         File.ReadAllBytes(CompanionFile).Should().Equal(4, 5);
-        opened.Should().HaveCount(2);
-        opened[0].Should().StartWith("Main.sbin.", "an interrupted save then leaves a pair that refuses to load, not one that loads wrongly");
-        opened[1].Should().StartWith("Main.sform.");
+        replaced.Select(one => one.File).Should().Equal(["Main.sbin", "Main.sform"],
+            "an interrupted save then leaves a pair that refuses to load, not one that loads wrongly");
+        replaced[0].Form.Should().NotContain("changed", "it isn't replaced yet");
         _service.HasUnsavedChanges(form).Should().BeFalse();
     }
 

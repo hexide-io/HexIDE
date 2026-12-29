@@ -746,4 +746,58 @@ public class WithTests : BaseVBTestFixture
             """);
         AssertDebugLog([new Vb6Value(9), new Vb6Value(1L)]);
     }
+
+    // A With on a Variant follows it, and one on anything else stays on the object it began with. VB6 SP6, native and p-code alike:
+    // docs/vb6-fidelity-oracle/what-a-with-holds.md#a-with-on-a-variant-2026-12-26-9065-make-native-and-p-code-sp6.
+    [Theory]
+    [InlineData("Set v = Mk(1)\nWith v\nSet v = Mk(2)\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set v = Mk(1)\nWith v\n.Ix = 7\nSet v = Mk(2)\n.Ix = 8\nSay v.Ix\nEnd With", "8")]
+    [InlineData("Set v = Mk(1)\nWith v\nSet v = Mk(2)\nSay .Own.Ix & .Own.Own.Ix\nx = .Ix + .Ix\nSay x\nEnd With", "22 4")]
+    [InlineData("Set v = Mk(1)\nWith v\nSet v = Both()\nSay .Count\nEnd With", "2")]
+    [InlineData("v = 5\nWith v\nx = .Ix\nSay Err.Number\nSet v = Mk(2)\nSay .Ix\nEnd With", "424 2")]
+    [InlineData("Set v = Mk(1)\nWith v\nSet v = Nothing\nx = .Ix\nSay Err.Number\nEnd With", "91")]
+    [InlineData("Set v = Mk(1)\nWith v\nv = Empty\nx = .Ix\nSay Err.Number\nEnd With", "424")]
+    [InlineData("Set v = Mk(1)\nSet w = v\nWith v\nSet v = Mk(2)\nWith w\nSay .Ix\nEnd With\nSay .Ix\nEnd With", "1 2")]
+    [InlineData("For Each v In Both()\nWith v\nSay .Ix\nEnd With\nNext", "1 2")]
+    [InlineData("Set zz = Mk(1)\nWith zz\nSet zz = Mk(2)\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set gv = Mk(1)\nWith gv\nSwap\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set gv = Mk(1)\nWith Module1.gv\nSwap\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set u.V = Mk(1)\nWith u.V\nSet u.V = Mk(2)\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set u.V = Mk(1)\nWith u\nWith .V\nSet u.V = Mk(2)\nSay .Ix\nEnd With\nEnd With", "2")]
+    [InlineData("Set va(1) = Mk(1)\nx = 1\nWith va(x)\nx = 0\nSet va(1) = Mk(2)\nSay .Ix\nEnd With", "2")]
+    [InlineData("Set va(0) = Mk(1)\nWith va(0)\nErase va\nx = .Ix\nSay Err.Number\nEnd With", "424")]
+    [InlineData("Set v = Mk(1)\nByR v", "2")]
+    [InlineData("Set v = Mk(1)\nByV v", "2")]
+    [InlineData("Set v = Mk(1)\nOpt v", "2")]
+    [InlineData("Set v = Mk(1)\nPar v", "2")]
+    [InlineData("Set o = Mk(1)\nByR o", "2")]
+    [InlineData("Set k.V = Mk(1)\nk.Swap", "2")]
+    // Another object's: an object variable's, one behind an object, and what a function or an array in a Variant gave.
+    [InlineData("Set o = Mk(1)\nWith o\nSet o = Mk(2)\nSay .Ix\nEnd With", "1")]
+    [InlineData("Set t = Mk(1)\nWith t\nSet t = Mk(2)\nSay .Ix\nEnd With", "1")]
+    [InlineData("Set u.O = Mk(1)\nWith u.O\nSet u.O = Mk(2)\nSay .Ix\nEnd With", "1")]
+    [InlineData("Set k.V = Mk(1)\nWith k.V\nSet k.V = Mk(2)\nSay .Ix\nEnd With", "1")]
+    [InlineData("w = Array(Mk(1))\nWith w(0)\nSet w(0) = Mk(2)\nSay .Ix\nEnd With", "1")]
+    [InlineData("Set c = Both()\nWith c(1)\nc.Remove 1\nSay .Ix\nEnd With", "1")]
+    [InlineData("With AsV(1)\nSet v = Mk(2)\nSay .Ix\nEnd With", "1")]
+    public async Task A_With_on_a_Variant_follows_it(string lines, string expected)
+    {
+        await RunModulesAndClasses("Public Type Rec\nV As Variant\nO As K1\nEnd Type\nPublic said As String, gv As Variant\n"
+            + "Public Sub Say(ByVal s As String)\nsaid = said & \" \" & s\nEnd Sub\nPublic Function Mk(ByVal n As Long) As K1\nSet Mk = New K1: Mk.Ix = n\nEnd Function\n"
+            + "Private Function AsV(ByVal n As Long) As Variant\nSet AsV = Mk(n)\nEnd Function\nPrivate Function Both() As Collection\nSet Both = New Collection\nBoth.Add Mk(1): Both.Add Mk(2)\nEnd Function\n"
+            + "Private Sub Swap()\nSet gv = Mk(2)\nEnd Sub\nPrivate Sub ByR(p As Variant)\nWith p\nSet p = Mk(2)\nSay .Ix\nEnd With\nEnd Sub\nPrivate Sub ByV(ByVal p As Variant)\nWith p\nSet p = Mk(2)\nSay .Ix\nEnd With\nEnd Sub\n"
+            + "Private Sub Opt(Optional p)\nWith p\nSet p = Mk(2)\nSay .Ix\nEnd With\nEnd Sub\nPrivate Sub Par(ParamArray p())\nWith p(0)\nSet p(0) = Mk(2)\nSay .Ix\nEnd With\nEnd Sub\n"
+            + $"Private Sub Test()\nDim v As Variant, w As Variant, x As Long, o As Object, t As K1, u As Rec, va(1) As Variant, c As Collection, k As New K1\nOn Error Resume Next\n{lines}\nEnd Sub\nTest\nDebug.Print Mid$(said, 2)", [],
+            [("K1", "Public Ix As Long, V As Variant\nPublic Function Own() As K1\nSet Own = Me\nEnd Function\nPublic Sub Swap()\nWith V\nSet V = Mk(2)\nSay .Ix\nEnd With\nEnd Sub")]);
+        AssertDebugLog([expected]);
+    }
+
+    // A handler's Resume Next goes back in, and the With is on what the Variant holds then.
+    [Fact]
+    public async Task It_still_follows_after_an_error_in_the_block()
+    {
+        await RunClasses("Sub Test()\nDim v As Variant, w As New K1\nOn Error GoTo h\nSet v = New K1: v.Ix = 1: w.Ix = 2\nWith v\nErr.Raise 5\nDebug.Print .Ix\nEnd With\nExit Sub\nh: Set v = w: Resume Next\nEnd Sub\nTest",
+            ("K1", "Public Ix As Long"));
+        AssertDebugLog([new Vb6Value(2L)]);
+    }
 }

@@ -1,0 +1,158 @@
+{
+  "note": "Every constant of RICHTX32.OCX, from corpus/inbox-controls/typelib/RICHTX32-constants.jsonl (#9017).",
+  "containers": {
+    "OLEDragConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfOLEDragManual": 0,
+        "rtfOLEDragAutomatic": 1
+      }
+    },
+    "OLEDropConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfOLEDropNone": 0,
+        "rtfOLEDropManual": 1,
+        "rtfOLEDropAutomatic": 2
+      }
+    },
+    "DragOverConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfEnter": 0,
+        "rtfLeave": 1,
+        "rtfOver": 2
+      }
+    },
+    "ClipBoardConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfCFText": 1,
+        "rtfCFBitmap": 2,
+        "rtfCFMetafile": 3,
+        "rtfCFDIB": 8,
+        "rtfCFPalette": 9,
+        "rtfCFEMetafile": 14,
+        "rtfCFFiles": 15,
+        "rtfCFRTF": -16639
+      }
+    },
+    "OLEDropEffectConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfOLEDropEffectNone": 0,
+        "rtfOLEDropEffectCopy": 1,
+        "rtfOLEDropEffectMove": 2,
+        "rtfOLEDropEffectScroll": -2147483648
+      }
+    },
+    "AppearanceConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfFlat": 0,
+        "rtfThreeD": 1
+      }
+    },
+    "BorderStyleConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfNoBorder": 0,
+        "rtfFixedSingle": 1
+      }
+    },
+    "FindConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfWholeWord": 2,
+        "rtfMatchCase": 4,
+        "rtfNoHighlight": 8
+      }
+    },
+    "LoadSaveConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfRTF": 0,
+        "rtfText": 1
+      }
+    },
+    "MousePointerConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfDefault": 0,
+        "rtfArrow": 1,
+        "rtfCross": 2,
+        "rtfIBeam": 3,
+        "rtfIcon": 4,
+        "rtfSize": 5,
+        "rtfSizeNESW": 6,
+        "rtfSizeNS": 7,
+        "rtfSizeNWSE": 8,
+        "rtfSizeEW": 9,
+        "rtfUpArrow": 10,
+        "rtfHourglass": 11,
+        "rtfNoDrop": 12,
+        "rtfArrowHourglass": 13,
+        "rtfArrowQuestion": 14,
+        "rtfSizeAll": 15,
+        "rtfCustom": 99
+      }
+    },
+    "ScrollBarsConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfNone": 0,
+        "rtfHorizontal": 1,
+        "rtfVertical": 2,
+        "rtfBoth": 3
+      }
+    },
+    "SelAlignmentConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfLeft": 0,
+        "rtfRight": 1,
+        "rtfCenter": 2
+      }
+    },
+    "DisplayTypeConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfDisplayContent": 0,
+        "rtfDisplayIcon": 1
+      }
+    },
+    "ErrorConstants": {
+      "kind": "enum",
+      "members": {
+        "rtfOutOfMemory": 7,
+        "rtfInvalidPropertyValue": 380,
+        "rtfInvalidPropertyArrayIndex": 381,
+        "rtfSetNotSupported": 383,
+        "rtfSetNotPermitted": 387,
+        "rtfGetNotSupported": 394,
+        "rtfInvalidProcedureCall": 5,
+        "rtfInvalidObjectUse": 425,
+        "rtfWrongClipboardFormat": 461,
+        "rtfDataObjectLocked": 672,
+        "rtfExpectedAnArgument": 673,
+        "rtfRecursiveOleDrag": 674,
+        "rtfFormatNotByteArray": 675,
+        "rtfDataNotSetInFormat": 676,
+        "rtfPathFileAccessError": 75,
+        "rtfInvalidFileFormat": 321,
+        "rtfInvalidCharPosition": 32000,
+        "rtfInvalidHdc": 32001,
+        "rtfCannotLoadFile": 32002,
+        "rtfProtected": 32011,
+        "rtfInvalidKeyName": 32005,
+        "rtfInvalidClassName": 32006,
+        "rtfKeyNotFound": 32007,
+        "rtfOLESourceRequired": 32008,
+        "rtfNonUniqueKey": 32009,
+        "rtfInvalidObject": 32010,
+        "rtfOleCreate": 32012,
+        "rtfOleServer": 32013
+      }
+    }
+  }
+}

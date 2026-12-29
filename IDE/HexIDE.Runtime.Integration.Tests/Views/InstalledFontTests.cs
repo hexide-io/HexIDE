@@ -43,4 +43,21 @@ public class InstalledFontTests
         Resolved(new VBFont("No Such Font Anywhere", 12).ToFontFamily()).Should().NotBeNullOrEmpty();
         Resolved(VBFont.Default.ToFontFamily()).Should().NotBeNullOrEmpty();
     }
+
+    // #5017 measured Microsoft Sans Serif against MS Sans Serif and records the Windows alias substitutions.
+    [AvaloniaTheory]
+    [InlineData("ms sans serif", "Microsoft Sans Serif")]
+    [InlineData("HELV", "Microsoft Sans Serif")]
+    [InlineData("Ms Shell Dlg", "Microsoft Sans Serif")]
+    [InlineData("ms shell dlg 2", "Tahoma")]
+    public void Classic_font_aliases_use_the_installed_substitute(string requested, string substitute)
+    {
+        var family = new VBFont(requested, 8.25).ToFontFamily();
+        if (VBFontExtensions.IsInstalled(requested))
+            Resolved(family).Should().BeEquivalentTo(requested);
+        else if (VBFontExtensions.IsInstalled(substitute))
+            Resolved(family).Should().BeEquivalentTo(substitute);
+        else
+            family.FamilyNames.Should().Equal(requested, requested, "Liberation Sans");
+    }
 }

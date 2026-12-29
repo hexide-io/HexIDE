@@ -1234,6 +1234,9 @@ public class RunWithTests : IdeCompositionTestBase
             await Dispatcher.UIThread.InvokeAsync(() => root.StartDefaultProjectCommand.Execute(null));
             debugger.IsActive.Should().BeTrue();
 
+            Composition.ProjectRunnerService.Runs(_project).Should().BeTrue();
+            Composition.ProjectRunnerService.Runs(other).Should().BeFalse();
+
             Composition.ProjectManager.UnloadProject(other);
             Dispatcher.UIThread.RunJobs();
             debugger.IsActive.Should().BeTrue();
@@ -1241,6 +1244,7 @@ public class RunWithTests : IdeCompositionTestBase
             Composition.ProjectManager.UnloadProject(_project);
             await ExternalDebugServiceTests.WaitFor(debugger, () => !debugger.IsActive);
             debugger.IsActive.Should().BeFalse();
+            Composition.ProjectRunnerService.Runs(_project).Should().BeFalse();
         }
         finally
         {

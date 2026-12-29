@@ -43,9 +43,12 @@ internal static class ObjectAsValue
     /// as it is.</summary>
     public static Vb6Value Scalar(Vb6Value value, ParserRuleContext? context) => value.Value switch
     {
+        null when value.IsNothingOrZero => new Vb6Value(Vb6Value.ValueType.EmptyVariant),
         null when value.Type == Vb6Value.ValueType.Object =>
             throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet),
         VbCollectionEnumerator => throw new VBRunTimeException(context, VBStandardError.TypeMismatch),
+        // Seen through an interface it's the interface's that counts, and one that still stands here has none (measured with `PO((x))`, #7580).
+        VbObject obj when SeenThroughAnInterface(value, obj) => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         VbObject obj when obj.ClassDef.PrePass.DeclaresDefaultMember => throw DefaultMemberRefused(obj),
         // A form is 450, not a class's 438 (measured, #8112).
         VbObject { ClassDef.Kind: InterpreterModuleKind.Form } =>
@@ -59,6 +62,7 @@ internal static class ObjectAsValue
         Components.InBox.TabStripTab tab => new Vb6Value(tab.Tab.Caption),
         VBTabStrip => throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         VBCommonDialog => throw new VBRunTimeException(new VBStandardError(394, "Property is write-only")),
+        PendingControl pending => throw pending.RefuseDefault(),
         ToolbarItem item => item.DefaultValue,
         VBMonthView monthView => monthView.DefaultValue,
         Components.InBox.TreeNode node => new Vb6Value(node.Text),
@@ -93,12 +97,24 @@ internal static class ObjectAsValue
     /// <summary>As <see cref="Scalar"/>, but a Variant that holds <c>Nothing</c> comes back as it is, for the operator to answer.</summary>
     /// <remarks>Measured, native and p-code (#8795): it's 13 in <c>+ - * / \ Mod ^ &amp;</c>, the logical operators and unary minus, and in
     /// <c>Abs</c>, <c>Int</c>, <c>Fix</c> and <c>Round</c>. Beside Null, <c>+ - * /</c> give Null. An object variable that is Nothing is 91
-    /// everywhere, also beside such a Variant, and so is the Variant in a comparison, <c>Like</c> or any other function.</remarks>
+    /// everywhere, also beside such a Variant, and so is the Variant in a comparison, <c>Like</c> or any other function. A Collection in a
+    /// Variant is 438 here, and 450 in something declared as an object, in a comparison and in <c>Like</c> (measured, #8155).</remarks>
     public static Vb6Value Operand(Vb6Value value, ParserRuleContext? context) =>
-        IsNothingInAVariant(value) ? value : Scalar(value, context);
+        IsNothingInAVariant(value) ? value
+        : value.Value is VbCollection && IsInAVariant(value)
+            ? throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
+        : Scalar(value, context);
 
     public static bool IsNothingInAVariant(Vb6Value value) =>
-        value is { Value: null, HeldAsVariant: true } && value.Type == Vb6Value.ValueType.Object;
+        value.Value is null && value.Type == Vb6Value.ValueType.Object && IsInAVariant(value);
+
+    /// <summary>Whether a Variant holds it. What's declared As Object comes marked as one too, and is told from it by its declaration.</summary>
+    public static bool IsInAVariant(Vb6Value value) => value.HeldAsVariant && !DeclaredObject(value);
+
+    private static bool DeclaredObject(Vb6Value value) => string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+
+    private static bool SeenThroughAnInterface(Vb6Value value, VbObject obj) =>
+        (value.KeptInterface ?? value.DeclaredAs) is { } view && VbInterface.Implements(obj.ClassDef, view);
 
     /// <summary>
     /// For <c>VarType</c> and the Is functions, which read an object's default member when it has one, and otherwise
@@ -107,11 +123,14 @@ internal static class ObjectAsValue
     /// </summary>
     public static Vb6Value DefaultMemberIfAny(Vb6Value value) => value.Value switch
     {
+        // An interface's default member was read before this, so one that still stands here has none (measured, #7580).
+        VbObject obj when SeenThroughAnInterface(value, obj) => value,
         VbObject obj when obj.ClassDef.PrePass.DeclaresDefaultMember => throw DefaultMemberRefused(obj),
         VBFlatScrollBar bar => new Vb6Value(bar.Value),
         VBSlider slider => new Vb6Value(slider.Value),
         VBDTPicker picker => PickerValue(picker),
         VBUpDown upDown => new Vb6Value((long)upDown.Value),
+        PendingControl pending => throw pending.RefuseDefault(),
         ToolbarItem item => item.DefaultValue,
         VBMonthView monthView => monthView.DefaultValue,
         Components.InBox.TreeNode node => new Vb6Value(node.Text),

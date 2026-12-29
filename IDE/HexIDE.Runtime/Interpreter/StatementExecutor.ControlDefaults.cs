@@ -31,9 +31,11 @@ public partial class StatementExecutor
             return false;
         var name = UdtFieldName(member);
         // VB6 compiles this only through Object.
-        if (form.ClassDef.Kind == InterpreterModuleKind.Form && ExpressionExecutor.IsLateBoundMemberRead(receiver)
-            && name.Equals("Controls", StringComparison.OrdinalIgnoreCase))
+        if (form.ClassDef.Kind == InterpreterModuleKind.Form && name.Equals("Controls", StringComparison.OrdinalIgnoreCase)
+            && (ExpressionExecutor.IsLateBoundMemberRead(receiver) || !BasicInterpreter.CallsLateBound(receiver)))
         {
+            if (!BasicInterpreter.CallsLateBound(receiver))
+                throw new VBCompileErrorException(FormMembers.AssignToReadOnly);
             var at = await expressionExecutor.EvaluateCallArgs(call.argsCall(0));
             var control = await interpreter.Loading((Form: form, At: at), static s => FormMembers.ReadControlsItem(s.Form, s.At));
             return TryLetIntoObject(control, value, null, context.implicitCallStmt_InStmt().GetText(), context);
@@ -45,6 +47,19 @@ public partial class StatementExecutor
         LetIntoElement(ReachedLate(receiver) ? held.AsVariant() : held, await expressionExecutor.EvaluateCallArgs(call.argsCall(0)), value,
             context);
         return true;
+    }
+
+    /// <summary><c>f("Text1") = "x"</c>, which VB6 compiles only where it finds the member as it runs (measured, #9027).</summary>
+    private async Task<bool> LetIntoFormsControl(Vb6Value receiver, List<CallArg> at, Vb6Value value, string text, ParserRuleContext context)
+    {
+        // Its Controls in a variable take it as well.
+        if (receiver.Value is FormControls controls && at.Count > 0 && ReachedLate(receiver))
+            return TryLetIntoObject(controls.ReadItem([.. at.Select(index => index.Value)]), value, null, text, context);
+        if (receiver.Value is not VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DefaultMember: null } } form || at.Count == 0)
+            return false;
+        if (!BasicInterpreter.CallsLateBound(receiver))
+            throw new VBCompileErrorException(FormMembers.AssignToReadOnly);
+        return TryLetIntoObject(await interpreter.FormsControl(form, at), value, null, text, context);
     }
 
     /// <summary><c>Item(i) = 5</c> on a form's Controls or a control array, which gives a Variant whatever it is read from.</summary>
@@ -86,8 +101,11 @@ public partial class StatementExecutor
         // One never set is Nothing.
         if (!IsObjectReference(element))
             throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-        return await LetClassDefault(element, value, interpreter.ProjectClassFor(array.DeclaredClass ?? "") is not null, context, array.DeclaredClass)
-            || TryLetIntoObject(ExpressionExecutor.ElementAsRead(holder, array, element), value, array.DeclaredClass, target.GetText(), context);
+        var view = interpreter.ProjectClassFor(array.DeclaredClass ?? "");
+        value = await ForDefaultOf(element, value, context, view);
+        var read = ExpressionExecutor.ElementAsRead(holder, array, element);
+        return await LetClassDefault(read, value, view is not null, context, array.DeclaredClass)
+            || TryLetIntoObject(read, value, array.DeclaredClass, target.GetText(), context);
     }
 
     private static bool ReachedLate(Vb6Value receiver) => ExpressionExecutor.IsLateBoundMemberRead(receiver)

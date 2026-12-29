@@ -43,7 +43,7 @@ public partial class BasicInterpreter
                 throw new VBRunTimeException(new VBStandardError(ex.Error.ErrNo, VbErrorMessages.ApplicationDefined));
             }
         }
-        if (control is not VBCommonDialog && !ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)))
+        if (control is not (VBCommonDialog or PendingControl) && !ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)))
             throw new NotImplementedException("CallByName on this control is not implemented (#7723)");
         receiver = new Vb6Value(control).ViewedAs("Object");
         var usesDefault = IsCallByNameDefault(name);
@@ -52,7 +52,7 @@ public partial class BasicInterpreter
             name = control switch
             {
                 VBImage or VBPictureBox => "Picture",
-                VBMenu or VBMenuSeparator => "Enabled",
+                VBMenu => "Enabled",
                 _ => ControlMembers.DefaultMember(receiver)
                     ?? throw new NotImplementedException("CallByName default member on this control is not implemented (#7723)"),
             };
@@ -150,7 +150,8 @@ public partial class BasicInterpreter
             return await Loading((Form: form, Args: args), static s => FormMembers.ControlsItem(s.Form, s.Args));
         }
         var members = form.ClassDef.PrePass;
-        if (members.Procedures.ContainsKey(name) || members.Properties.ContainsKey(name) || members.PublicVariables.Contains(name))
+        // Through an interface only what that declares is there, and nothing that every form has (measured, #7865).
+        if (receiver.KeptInterface is not null || members.Procedures.ContainsKey(name) || members.Properties.ContainsKey(name) || members.PublicVariables.Contains(name))
             return await CallInstanceByName(form, receiver, name, kind, callArgs, callerFrames);
         if (members.PrivateVariables.Contains(name)) throw CallByNameMissingMember();
 
@@ -188,6 +189,12 @@ public partial class BasicInterpreter
         if (kind == 1 || kind == 8 && !member.CanSet) throw CallByNameMissingMember();
         if (kind == 4) CheckCallByNamePropertyArity(args.Count, 1);
         else CallByNameArity(args.Count, 1, 1);
+        // VbSet as Set does it, and VbLet of a picture as an assignment on an Object does (#8883).
+        if (FormMembers.IsPicture(name) && (kind == 8 || IsCallByNameObject(args[0])))
+        {
+            FormMembers.WritePictureProperty(form, name, args[0], byReference: kind == 8);
+            return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
+        }
         if (window is not null && (kind == 8 || IsCallByNameObject(args[0]))
             && WriteCallByNameObject(window, name.ToUpperInvariant(), kind, args[0]))
             return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
@@ -279,10 +286,11 @@ public partial class BasicInterpreter
                     throw new VBRunTimeException(VBStandardError.TypeMismatch);
                 ControlFont.Set(control, value);
                 return true;
-            case "PICTURE" when control is VBImage or VBPictureBox or VBCommandButton:
+            case "PICTURE" when control is VBImage or VBPictureBox or IPictureButton:
+            case "DOWNPICTURE" or "DISABLEDPICTURE" when control is IPictureButton:
                 if (value.Value is not PanelPicture && value != Vb6Value.Nothing)
                     throw new NotImplementedException("CallByName Picture Set conversion is not implemented (#7723)");
-                return AvaloniaInteroperability.TrySetCallByNamePicture(control, value);
+                return AvaloniaInteroperability.TrySetCallByNamePicture(control, ButtonPictures.PropertyNamed(property)!, value);
             case "DRAGICON" when control is VBCommandButton or VBPictureBox or VBImage or VBTextBox:
             case "MOUSEICON" when control is VBCommandButton:
                 return ControlDragIcon.SetFromCallByName(control, property == "MOUSEICON", value);

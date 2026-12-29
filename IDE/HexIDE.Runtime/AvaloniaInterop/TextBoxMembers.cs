@@ -12,7 +12,7 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// agreeing (the oracle's "A TextBox's selection"):
 /// <list type="bullet">
 /// <item>SelStart and SelLength are Longs and SelText a String. A CR LF counts as two characters, as it is two in Text.</item>
-/// <item>Setting SelStart drops the selection, and setting Text puts the caret at 0. A SelStart past the end is the end,
+/// <item>Setting SelStart drops the selection, and setting Text puts the caret at 0, unless it's the text that's there. A SelStart past the end is the end,
 /// and a SelLength past the end runs to it, both with no error. A negative one is 380, and Null is 94; the selection is
 /// left as it was.</item>
 /// <item>Setting SelText replaces the selection, or inserts at the caret, and leaves the caret after what it put in.
@@ -21,6 +21,8 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// MultiLine and ScrollBars read back as a Boolean and an Integer, and setting either is 382, "'MultiLine' property
 /// cannot be set at run time" (measured, #1340). Set early-bound, VB6 refuses it at compile time instead, "Can't assign to
 /// read-only property"; here it is the 382, when the statement runs.
+/// <para>Alignment is an Integer of 0 to 2 and BorderStyle one of 0 and 1. A number rounds as an assignment to an Integer does, so 1.5 is an Alignment
+/// of 2 and no BorderStyle; any other number is 380 and leaves the box as it was (measured, #8901).</para>
 /// </summary>
 /// <remarks>
 /// <para>VB6 puts SelStart between the CR and the LF of a line break where code asks (measured: start 3 in
@@ -56,6 +58,15 @@ internal static class TextBoxMembers
                 return true;
             case "locked":
                 value = new Vb6Value(box.IsReadOnly);
+                return true;
+            case "passwordchar":
+                value = new Vb6Value(box.VbPasswordChar).AsFixedType();
+                return true;
+            case "alignment":
+                value = new Vb6Value(box.VbAlignment);
+                return true;
+            case "borderstyle":
+                value = new Vb6Value(box.VbBorderStyle);
                 return true;
             case "multiline":
                 value = new Vb6Value(box.MultiLine);
@@ -96,8 +107,11 @@ internal static class TextBoxMembers
                 var (start, length) = Selection(box);
                 var text = TextOf(box);
                 insert = Fit(box, insert, text.Length - length);
-                box.Text = text[..start] + insert + text[(start + length)..];
-                Select(box, start + insert.Length, start + insert.Length);
+                box.Edit(() =>
+                {
+                    box.Text = text[..start] + insert + text[(start + length)..];
+                    Select(box, start + insert.Length, start + insert.Length);
+                });
                 return true;
             }
             case "maxlength":
@@ -112,6 +126,22 @@ internal static class TextBoxMembers
             case "locked":
                 box.IsReadOnly = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
                 return true;
+            case "passwordchar":
+            {
+                if (value.IsNull)
+                    throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
+                var text = (string)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, null).WithoutOddBytes("TextBoxMembers text conversion").Value!;
+                if (text.Length > 1)
+                    throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+                box.VbPasswordChar = PasswordCharOf(text);
+                return true;
+            }
+            case "alignment":
+                box.SetAlignment(Choice(value, 2));
+                return true;
+            case "borderstyle":
+                box.SetBorderStyle(Choice(value, 1));
+                return true;
             case "multiline":
                 throw ReadOnlyAtRunTime("MultiLine");
             case "scrollbars":
@@ -121,14 +151,47 @@ internal static class TextBoxMembers
         }
     }
 
+    /// <summary>
+    /// The one character PasswordChar holds, as VB6 keeps it: Chr(0) is none, and one the ANSI code page doesn't have is "?" (measured, #8898).
+    /// A longer text doesn't get here from code, and VB6 doesn't load a form that saves one: its first character still hides the text.
+    /// </summary>
+    internal static string PasswordCharOf(string text)
+    {
+        if (text.Length == 0 || text[0] == '\0')
+            return "";
+        var ansi = VB6BuiltIns.AnsiText();
+        return ansi.GetString(ansi.GetBytes(text[..1]));
+    }
+
+    // A number from 0 to `most`, as an Integer property takes it: 94 for Null, 13 for text, 6 beyond an Integer, and 380 for any other number.
+    private static int Choice(Vb6Value value, int most)
+    {
+        if (value.IsNull)
+            throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
+        var number = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value, CultureInfo.InvariantCulture);
+        return number >= 0 && number <= most ? number : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+    }
+
+    /// <summary>The caret at the start with nothing selected, as in a box that's just been made.</summary>
+    internal static void MoveToStart(TextBox box) => Select(box, 0, 0);
+
     internal static VBRunTimeException ReadOnlyAtRunTime(string property) =>
         new(new VBStandardError(VBStandardError.PropertySetCantBeExecutedAtRunTime.ErrNo, $"'{property}' property cannot be set at run time"));
 
-    /// <summary>Puts the caret at the start, as setting Text from code does (measured).</summary>
+    /// <summary>
+    /// Puts the caret at the start, as setting Text from code does (measured). The text that's there already changes nothing: the caret and the
+    /// selection stay, so a Change handler can write it back while somebody types.
+    /// </summary>
     public static void SetText(VBTextBox box, string text)
     {
-        box.Text = Fit(box, text, 0);
-        Select(box, 0, 0);
+        var fitted = Fit(box, text, 0);
+        if (fitted == TextOf(box))
+            return;
+        box.Edit(() =>
+        {
+            box.Text = fitted;
+            Select(box, 0, 0);
+        });
     }
 
     // #5300: MaxLength limits what code inserts. Text left outside the selection stays as it was.

@@ -89,7 +89,20 @@ and where: press **Send** there too. If a reply comes, you're done.
 **A mistake in the file stops the message, and AI Chat says which line to look at.** So does a setting it doesn't know, such
 as `baseurl` for `baseUrl`. A name that starts with `$`, such as `$schema`, is ignored.
 
-**If the service has moved,** AI Chat shows the redirect as an error and doesn't follow it. Put the new address in `baseUrl`.
+### When a message isn't answered
+
+AI Chat shows the number the service sent back and the reason it gave, and puts your message back in the box. A key, an address, or
+your name in a file's path reads `<redacted>` there. A computer's name that stands by itself can't be told from any
+other word, so read the reason once before you show it to somebody else.
+
+| What AI Chat says | What to look at |
+|---|---|
+| error (401) or (403) | your key |
+| error (404) | `baseUrl`, which ends in `/v1` for most services, and `modelId` |
+| error (429) | how much you've used, or how fast |
+| Nothing answered on this computer | whether the model is running, and the port in `baseUrl` |
+| There's no computer with the name in `baseUrl` | the name, or your connection |
+| The service has moved | the new address goes in `baseUrl`. AI Chat doesn't follow it by itself |
 
 ### The other settings
 

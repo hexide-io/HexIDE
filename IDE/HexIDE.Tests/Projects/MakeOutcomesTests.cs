@@ -40,6 +40,7 @@ public class MakeOutcomesTests : IDisposable
     public void Dispose() => Directory.Delete(ide, true);
 
     public static bool CanCreateSymbolicLinks => SymbolicLinks.RunTests;
+    public static bool OnWindows => OperatingSystem.IsWindows();
 
     // A program or project reached through a link is measured as the file it leads to (#7550). FileInfo.Length gives the
     // link's own size, which is its target's name on Linux and zero on Windows.
@@ -146,6 +147,63 @@ public class MakeOutcomesTests : IDisposable
                                               + "and it runs the project zipped beside it in "
                                               + $"{Path.Join(ide, "Made.dll")} ({first.ProjectSize.ToString("N0", CultureInfo.InvariantCulture)} bytes).");
         MakeReply.Describe(second).Should().Contain("(12 bytes), writing over the file that was there. It is the standalone");
+    }
+
+    // Windows holds a running program's file as this stream does, for reading alone, and then says only "Access to the path is
+    // denied" to whoever would replace it (#8772).
+    [Vb6Format]
+    [Theory(Skip = "Elsewhere an open file can be replaced", SkipUnless = nameof(OnWindows))]
+    [InlineData("Made.exe")]
+    [InlineData("Made.dll")]
+    public async Task A_program_that_is_still_open_is_said_to_be_and_neither_file_changes(string open)
+    {
+        open = Path.Join(ide, open);
+        Runner("the runner");
+        var exe = Path.Join(ide, "Made.exe");
+        var archive = Path.Join(ide, "Made.dll");
+        File.WriteAllText(exe, "the old program");
+        File.WriteAllText(archive, "the old archive");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(exe);
+        localization.GetString("Str.MakeProject.ProgramIsOpen").Returns("{0} is still open.");
+        windows.MessageBox(Arg.Any<string>(), icon: MessageBoxIcon.Information).Returns(MessageBoxResult.Ok);
+
+        windows.ClearReceivedCalls();
+
+        Func<Task> make = () => Make(Service());
+        using (new FileStream(open, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            await make.Should().ThrowAsync<OperationCanceledException>();
+
+        windows.ReceivedCalls().Where(call => call.GetMethodInfo().Name == nameof(IWindowManager.MessageBox))
+            .Select(call => call.GetArguments()[0]).Should().Equal(["Str.FilePicker.ReplaceExisting", $"{open} is still open."],
+                "the save dialog asks about the file that was picked, and nothing asks about the one beside it");
+        (await Ended(MakeOutcomes.Latest!)).WhyNot.Should().Be($"{open} is still open, so it can't be replaced and nothing was written");
+        (File.ReadAllText(exe), File.ReadAllText(archive)).Should().Be(("the old program", "the old archive"));
+    }
+
+    // The archive is the project's own, and it's as the last Make left it. One that something else wrote is still asked about.
+    [Vb6Format]
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task Making_a_saved_project_again_asks_only_about_an_archive_that_isnt_its_own(bool changed, int questions)
+    {
+        Runner();
+        var archive = Path.Join(ide, "Made.dll");
+        windows.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>()).Returns(Path.Join(ide, "Made.exe"));
+        windows.MessageBox(Arg.Is<string>(text => text.StartsWith("Str.Tool.ProtocolInspector.ReplaceFiles")), Arg.Any<string?>(),
+            MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
+        var service = Service();
+        var project = new ProjectDefinition(VBProjectType.EXE, "Project1") { AbsolutePath = Path.Join(ide, "Project1.vbp") };
+        await service.MakeProject(project);
+        if (changed)
+            File.WriteAllText(archive, "somebody else's");
+        windows.ClearReceivedCalls();
+
+        await service.MakeProject(project);
+
+        await windows.Received(questions).MessageBox(Arg.Is<string>(text => text.StartsWith("Str.Tool.ProtocolInspector.ReplaceFiles")),
+            Arg.Any<string?>(), MessageBoxButtons.YesNo, Arg.Any<MessageBoxIcon>(), layout: MessageBoxLayout.SecondButtonDefault);
+        (await Ended(MakeOutcomes.Latest!)).Replaced.Should().BeTrue();
     }
 
     // The second Make finds the first's archive and asks before replacing it. A No is its own reason, not a cancelled save

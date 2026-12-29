@@ -144,9 +144,10 @@ as it is. Opened, the first would show as an empty project and the second as a m
 the damage. VB6 refuses the first too. At each mark it asks whether to go on, drops the line under the mark, and its next save writes
 one side without the marks (measured, SP6).
 
-A line that can't be read in a file that holds a project SHALL be named as the project opens, and SHALL be kept by a save. It
-SHALL NOT stop anything: not a run without a window, and not a save from the project file's own tab. An unknown `Type=` SHALL be
-named the same way, and the project opens as a Standard EXE.
+A line that can't be read in a file that holds a project SHALL be named as the project opens, and SHALL be kept by a save. A line
+without a key in a section at the end SHALL be one of them, since VB6 opens no file with such a line. Zero bytes and Ctrl+Z after the
+last line hold nothing, so a save SHALL leave them out. Such a line SHALL NOT stop anything: not a run without a window, and not a
+save from the project file's own tab. An unknown `Type=` SHALL be named the same way, and the project opens as a Standard EXE.
 
 #### Scenario: An empty project file
 - **WHEN** the developer opens a `.vbp` of 0 bytes
@@ -160,6 +161,11 @@ named the same way, and the project opens as a Standard EXE.
 - **GIVEN** a `.vbp` with a line `Hello` in it that is otherwise whole
 - **WHEN** the developer opens it, changes its title in the project file's own tab, and saves
 - **THEN** the message names the line, the save goes through, and `Hello` is still in the file
+
+#### Scenario: Zero bytes at the end
+- **GIVEN** a `.vbp` that ends in zero bytes, as a power cut can leave it, and that VB6 refuses as corrupt
+- **WHEN** the developer opens it, changes its title, and saves
+- **THEN** the project opens, a message names the zero bytes, and the saved file ends where its last line does
 
 #### Scenario: One project of a group
 - **WHEN** a group is opened that lists such a project

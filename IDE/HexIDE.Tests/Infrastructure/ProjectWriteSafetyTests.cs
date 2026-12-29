@@ -51,7 +51,8 @@ public sealed class ProjectWriteSafetyTests
                 var backup = Directory.GetFiles(directory, Path.GetFileName(path) + ".hexide-recovery-*")
                     .Should().ContainSingle().Subject;
                 File.ReadAllBytes(backup).Should().Equal(File.ReadAllBytes(path));
-                note.Should().Contain(backup).And.Contain("To recover");
+                note.Should().StartWith(" To undo, copy ").And.Contain($"'{Path.GetFileName(backup)}'").And.Contain($"'{Path.GetFileName(path)}'")
+                    .And.NotContain(directory);
             }
         }
         finally { Directory.Delete(directory, recursive: true); }

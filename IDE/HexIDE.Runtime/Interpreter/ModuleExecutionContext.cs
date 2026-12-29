@@ -65,7 +65,10 @@ public class ModuleExecutionContext
                 ? state.DeclaredViewOf(loc) : state.DeclaredClassOf(loc), ctx);
             if (value.Value is not null && !BasicInterpreter.IsNoObject(value) && env.ObjectTypeOf(name) is { } type && !type.Takes(value))
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-            state[loc] = value;
+            // A Function's own name has its class here and not in the slot, and so has a parameter that was left out. Both may be given on from inside, as an Object
+            // (measured, #7865).
+            state[loc] = value.KeptAs(env.ReturnClass is { } result && string.Equals(name, env.ReturnName, StringComparison.OrdinalIgnoreCase)
+                ? result : state.ReceiverReadViewOf(loc));
             return true;
         }
 
@@ -87,7 +90,7 @@ public class ModuleExecutionContext
             var accepted = declaredClass.ToLowerInvariant() switch
             {
                 "stdfont" => value.Value is AvaloniaInterop.ControlFont,
-                "stdpicture" => value.Value is PanelPicture or ImageListPictureObject,
+                "stdpicture" => value.Value is PanelPicture,
                 "textbox" => value.Value is BuiltinControls.VBTextBox,
                 "control" => value.Value is Avalonia.Controls.Control,
                 "form" => value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form },
@@ -105,6 +108,10 @@ public class ModuleExecutionContext
             && !declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase)
             && !declaredClass.Equals("Control", StringComparison.OrdinalIgnoreCase)
             && !declaredClass.Equals(controlClass, StringComparison.OrdinalIgnoreCase))
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // A placed UserControl isn't what it implements. Its Object is: `Set x = UC11` is 13 for an interface, and `Set x = UC11.Object` isn't (measured, #7865).
+        if (declaredClass is not null && value.Value is BuiltinControls.VBUserControl { Context.FormInstance: { } placed }
+            && VbInterface.Implements(placed.ClassDef, declaredClass))
             throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         if (value.Value is VbCollectionEnumerator && declaredClass is not null
             && !declaredClass.Equals("IUnknown", StringComparison.OrdinalIgnoreCase))
@@ -181,16 +188,22 @@ public class ModuleExecutionContext
             // converts `Case 4.6` into 5). A slot that is none of these, such as an object's, reads as neither, and
             // compares as it always has.
             // A Function's own As Object or As Variant return slot also late-binds member reads (#7539, D22).
-            var variantObjectReturn = env.ReturnsVariant && string.Equals(name, env.ReturnName, StringComparison.OrdinalIgnoreCase)
-                && (value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control);
-            value = env.VariantParameters.Contains(name) || variantObjectReturn ? value.AsVariant()
+            // Without a type, or As Variant, its name is a Variant whatever it holds, as a variable is (measured, #8985).
+            var variantReturn = env.ReturnsVariant && string.Equals(name, env.ReturnName, StringComparison.OrdinalIgnoreCase)
+                && !state.IsDeclaredArray(loc);
+            var variantObjectReturn = variantReturn && value.IsObject;
+            value = env.VariantParameters.Contains(name) || variantReturn ? value.AsVariant()
                 : state.DeclaredTypeOf(loc) != null ? value.AsFixedType()
                 : state.IsVariant(loc) && !env.ReadsAsClass(name) ? value.AsVariant()
                 : state.IsConstant(loc) || state.IsReadOnly(loc) ? value.AsFixedType()
                 : value.AsVariantSubtype();
             // And the NAME the slot was declared with, for a class-typed or Object slot — set and cleared by the same
             // rule and for the same reason. This is what an `As IFoo` read carries into member dispatch.
-            var receiverView = env.ByRefReceiverView(name) ?? state.ReceiverReadViewOf(loc) ?? state.DeclaredViewOf(loc);
+            // A parameter As Object reads as that, and a Variant one as a Variant, whatever the caller's variable is declared as (measured,
+            // #8946). So does a Function's own name.
+            var receiverView = env.ObjectParameters.Contains(name) || variantObjectReturn && env.ReturnsObject ? "Object"
+                : env.VariantParameters.Contains(name) || variantObjectReturn ? null
+                : env.ByRefReceiverView(name) ?? state.ReceiverReadViewOf(loc) ?? state.DeclaredViewOf(loc);
             value = value.ViewedFromSlot(receiverView, state.HasSpecificReadView(loc));
             return true;
         }

@@ -369,7 +369,17 @@ public sealed class NamedControlArgumentsTests
     [AvaloniaTheory]
     [MemberData(nameof(DragControls))]
     public void Intrinsic_control_Drag_binds_Action_and_keeps_its_positional_refusal(string type) =>
-        CheckRefusal("Target.Drag Action:=F(0)", "Target.Drag 0", ["0"], PlacedControl(type));
+        CheckRefusal("Target.Drag Action:=F(1)", "Target.Drag 1", ["1"], PlacedControl(type));
+
+    // With nothing dragged there's nothing to cancel (measured on each, the-members-every-control-has.md).
+    [AvaloniaTheory]
+    [MemberData(nameof(DragControls))]
+    public void Intrinsic_control_Drag_cancels_nothing(string type)
+    {
+        var run = RunLoad("Target.Drag Action:=F(0)", PlacedControl(type));
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("0");
+    }
 
     [AvaloniaFact]
     public void Data_Control_still_refuses_before_its_measured_methods_can_be_called()
@@ -393,9 +403,9 @@ public sealed class NamedControlArgumentsTests
     [AvaloniaTheory]
     [InlineData("Form1")]
     [InlineData("Picture1")]
-    public void PaintPicture_binds_all_names_and_preserves_its_refusal(string target)
+    public void PaintPicture_binds_all_names_in_any_order(string target)
     {
-        CheckRefusal($"""
+        CheckError($"""
             Dim p As Object
             {target}.PaintPicture Opcode:=F(9), Height2:=F(8), Width2:=F(7), Y2:=F(6), X2:=F(5), Height1:=F(4), Width1:=F(3), Y1:=F(2), X1:=F(1), Picture:=p
             """, $"Dim p As Object\n{target}.PaintPicture p, 1, 2, 3, 4, 5, 6, 7, 8, 9",
@@ -408,7 +418,7 @@ public sealed class NamedControlArgumentsTests
     [InlineData("Form1", "Opcode", 9, ", , , , , , 9")]
     [InlineData("Picture1", "Opcode", 9, ", , , , , , 9")]
     public void PaintPicture_passes_optional_gaps_as_omitted(string target, string name, int value, string positional) =>
-        CheckRefusal($"Dim p As Object\n{target}.PaintPicture p, 0, 0, {name}:=F({value})",
+        CheckError($"Dim p As Object\n{target}.PaintPicture p, 0, 0, {name}:=F({value})",
             $"Dim p As Object\n{target}.PaintPicture p, 0, 0{positional}", [value.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
 
     [AvaloniaTheory]
@@ -586,6 +596,16 @@ public sealed class NamedControlArgumentsTests
         {statement}
         Debug.Print Clipboard.GetText
         """, "hello");
+
+    // Nothing for the picture is 91, by name as by place (#992). DrawingMethodsTests has the pixels.
+    private static void CheckError(string named, string positional, string[] trace)
+    {
+        var expected = RunLoad(positional).Errors.Should().ContainSingle().Which.Should().BeOfType<VBRunTimeException>().Which;
+        expected.Message.Should().Contain("91");
+        var run = RunLoad(named);
+        run.Printed.Should().Equal(trace);
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBRunTimeException>().Which.Message.Should().Be(expected.Message);
+    }
 
     private static void CheckRefusal(string named, string positional, string[] trace, string controls = "")
     {

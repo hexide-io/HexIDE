@@ -1,0 +1,1701 @@
+# Sub Foo (x), by what x is and how the parameter is declared, then by where the parentheses are. VB6 SP6, p-code, 2026-12-25, by hexide-vb6. Tab: program, row, lines, VB6's answer.
+Pe	Pe, Sub Foo(x (untyped)) | v | Foo (x)	Foo0 (v)	e438
+Pe	Pe, Sub Foo(x (untyped)) | v | Call Foo((x))	Call Foo0((v))	e438
+Pe	Pe, Sub Foo(x (untyped)) | v | Foo x	Foo0 v	Pe
+Pe	Pe, Sub Foo(x (untyped)) | v | Foo (x), 1	Two0 (v), 1	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In c | Foo (x)	For Each v In c\nFoo0 (v)\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo0((v))\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In c | Foo x	For Each v In c\nFoo0 v\nNext	Pe
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In c | Foo (x), 1	For Each v In c\nTwo0 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo0 (v)\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo0((v))\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In a (array) | Foo x	For Each v In a\nFoo0 v\nNext	PePe
+Pe	Pe, Sub Foo(x (untyped)) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo0 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x (untyped)) | o As Object | Foo (x)	Foo0 (o)	e438
+Pe	Pe, Sub Foo(x (untyped)) | o As Object | Call Foo((x))	Call Foo0((o))	e438
+Pe	Pe, Sub Foo(x (untyped)) | o As Object | Foo x	Foo0 o	Pe
+Pe	Pe, Sub Foo(x (untyped)) | o As Object | Foo (x), 1	Two0 (o), 1	e438
+Pe	Pe, Sub Foo(x (untyped)) | pe As Pe | Foo (x)	Foo0 (pe)	e438
+Pe	Pe, Sub Foo(x (untyped)) | pe As Pe | Call Foo((x))	Call Foo0((pe))	e438
+Pe	Pe, Sub Foo(x (untyped)) | pe As Pe | Foo x	Foo0 pe	Pe
+Pe	Pe, Sub Foo(x (untyped)) | pe As Pe | Foo (x), 1	Two0 (pe), 1	e438
+Pe	Pe, Sub Foo(x (untyped)) | GV() As Variant | Foo (x)	Foo0 (GV())	Pe
+Pe	Pe, Sub Foo(x (untyped)) | GV() As Variant | Call Foo((x))	Call Foo0((GV()))	Pe
+Pe	Pe, Sub Foo(x (untyped)) | GV() As Variant | Foo x	Foo0 GV()	Pe
+Pe	Pe, Sub Foo(x (untyped)) | GV() As Variant | Foo (x), 1	Two0 (GV()), 1	Pe
+Pe	Pe, Sub Foo(x (untyped)) | GO() As Object | Foo (x)	Foo0 (GO())	e438
+Pe	Pe, Sub Foo(x (untyped)) | GO() As Object | Call Foo((x))	Call Foo0((GO()))	e438
+Pe	Pe, Sub Foo(x (untyped)) | GO() As Object | Foo x	Foo0 GO()	Pe
+Pe	Pe, Sub Foo(x (untyped)) | GO() As Object | Foo (x), 1	Two0 (GO()), 1	e438
+Pe	Pe, Sub Foo(x (untyped)) | c(1) | Foo (x)	Foo0 (c(1))	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c(1) | Call Foo((x))	Call Foo0((c(1)))	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c(1) | Foo x	Foo0 c(1)	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c(1) | Foo (x), 1	Two0 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c.Item(1) | Foo (x)	Foo0 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c.Item(1) | Call Foo((x))	Call Foo0((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c.Item(1) | Foo x	Foo0 c.Item(1)	Pe
+Pe	Pe, Sub Foo(x (untyped)) | c.Item(1) | Foo (x), 1	Two0 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(x (untyped)) | a(1) Variant array | Foo (x)	Foo0 (a(1))	e438
+Pe	Pe, Sub Foo(x (untyped)) | a(1) Variant array | Call Foo((x))	Call Foo0((a(1)))	e438
+Pe	Pe, Sub Foo(x (untyped)) | a(1) Variant array | Foo x	Foo0 a(1)	Pe
+Pe	Pe, Sub Foo(x (untyped)) | a(1) Variant array | Foo (x), 1	Two0 (a(1)), 1	e438
+Pe	Pe, Sub Foo(x (untyped)) | t.V | Foo (x)	Foo0 (t.V)	e438
+Pe	Pe, Sub Foo(x (untyped)) | t.V | Call Foo((x))	Call Foo0((t.V))	e438
+Pe	Pe, Sub Foo(x (untyped)) | t.V | Foo x	Foo0 t.V	Pe
+Pe	Pe, Sub Foo(x (untyped)) | t.V | Foo (x), 1	Two0 (t.V), 1	e438
+Pe	Pe, Sub Foo(ByVal x) | v | Foo (x)	Foo1 (v)	Pe
+Pe	Pe, Sub Foo(ByVal x) | v | Call Foo((x))	Call Foo1((v))	Pe
+Pe	Pe, Sub Foo(ByVal x) | v | Foo x	Foo1 v	Pe
+Pe	Pe, Sub Foo(ByVal x) | v | Foo (x), 1	Two1 (v), 1	Pe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In c | Foo (x)	For Each v In c\nFoo1 (v)\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo1((v))\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In c | Foo x	For Each v In c\nFoo1 v\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In c | Foo (x), 1	For Each v In c\nTwo1 (v), 1\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo1 (v)\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo1((v))\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In a (array) | Foo x	For Each v In a\nFoo1 v\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo1 (v), 1\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x) | o As Object | Foo (x)	Foo1 (o)	e438
+Pe	Pe, Sub Foo(ByVal x) | o As Object | Call Foo((x))	Call Foo1((o))	e438
+Pe	Pe, Sub Foo(ByVal x) | o As Object | Foo x	Foo1 o	Pe
+Pe	Pe, Sub Foo(ByVal x) | o As Object | Foo (x), 1	Two1 (o), 1	e438
+Pe	Pe, Sub Foo(ByVal x) | pe As Pe | Foo (x)	Foo1 (pe)	e438
+Pe	Pe, Sub Foo(ByVal x) | pe As Pe | Call Foo((x))	Call Foo1((pe))	e438
+Pe	Pe, Sub Foo(ByVal x) | pe As Pe | Foo x	Foo1 pe	Pe
+Pe	Pe, Sub Foo(ByVal x) | pe As Pe | Foo (x), 1	Two1 (pe), 1	e438
+Pe	Pe, Sub Foo(ByVal x) | GV() As Variant | Foo (x)	Foo1 (GV())	Pe
+Pe	Pe, Sub Foo(ByVal x) | GV() As Variant | Call Foo((x))	Call Foo1((GV()))	Pe
+Pe	Pe, Sub Foo(ByVal x) | GV() As Variant | Foo x	Foo1 GV()	Pe
+Pe	Pe, Sub Foo(ByVal x) | GV() As Variant | Foo (x), 1	Two1 (GV()), 1	Pe
+Pe	Pe, Sub Foo(ByVal x) | GO() As Object | Foo (x)	Foo1 (GO())	e438
+Pe	Pe, Sub Foo(ByVal x) | GO() As Object | Call Foo((x))	Call Foo1((GO()))	e438
+Pe	Pe, Sub Foo(ByVal x) | GO() As Object | Foo x	Foo1 GO()	Pe
+Pe	Pe, Sub Foo(ByVal x) | GO() As Object | Foo (x), 1	Two1 (GO()), 1	e438
+Pe	Pe, Sub Foo(ByVal x) | c(1) | Foo (x)	Foo1 (c(1))	Pe
+Pe	Pe, Sub Foo(ByVal x) | c(1) | Call Foo((x))	Call Foo1((c(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x) | c(1) | Foo x	Foo1 c(1)	Pe
+Pe	Pe, Sub Foo(ByVal x) | c(1) | Foo (x), 1	Two1 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x) | c.Item(1) | Foo (x)	Foo1 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(ByVal x) | c.Item(1) | Call Foo((x))	Call Foo1((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x) | c.Item(1) | Foo x	Foo1 c.Item(1)	Pe
+Pe	Pe, Sub Foo(ByVal x) | c.Item(1) | Foo (x), 1	Two1 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x) | a(1) Variant array | Foo (x)	Foo1 (a(1))	Pe
+Pe	Pe, Sub Foo(ByVal x) | a(1) Variant array | Call Foo((x))	Call Foo1((a(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x) | a(1) Variant array | Foo x	Foo1 a(1)	Pe
+Pe	Pe, Sub Foo(ByVal x) | a(1) Variant array | Foo (x), 1	Two1 (a(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x) | t.V | Foo (x)	Foo1 (t.V)	Pe
+Pe	Pe, Sub Foo(ByVal x) | t.V | Call Foo((x))	Call Foo1((t.V))	Pe
+Pe	Pe, Sub Foo(ByVal x) | t.V | Foo x	Foo1 t.V	Pe
+Pe	Pe, Sub Foo(ByVal x) | t.V | Foo (x), 1	Two1 (t.V), 1	Pe
+Pe	Pe, Sub Foo(x As Variant) | v | Foo (x)	Foo2 (v)	e438
+Pe	Pe, Sub Foo(x As Variant) | v | Call Foo((x))	Call Foo2((v))	e438
+Pe	Pe, Sub Foo(x As Variant) | v | Foo x	Foo2 v	Pe
+Pe	Pe, Sub Foo(x As Variant) | v | Foo (x), 1	Two2 (v), 1	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In c | Foo (x)	For Each v In c\nFoo2 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo2((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In c | Foo x	For Each v In c\nFoo2 v\nNext	Pe
+Pe	Pe, Sub Foo(x As Variant) | For Each v In c | Foo (x), 1	For Each v In c\nTwo2 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo2 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo2((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | For Each v In a (array) | Foo x	For Each v In a\nFoo2 v\nNext	PePe
+Pe	Pe, Sub Foo(x As Variant) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo2 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Variant) | o As Object | Foo (x)	Foo2 (o)	e438
+Pe	Pe, Sub Foo(x As Variant) | o As Object | Call Foo((x))	Call Foo2((o))	e438
+Pe	Pe, Sub Foo(x As Variant) | o As Object | Foo x	Foo2 o	Pe
+Pe	Pe, Sub Foo(x As Variant) | o As Object | Foo (x), 1	Two2 (o), 1	e438
+Pe	Pe, Sub Foo(x As Variant) | pe As Pe | Foo (x)	Foo2 (pe)	e438
+Pe	Pe, Sub Foo(x As Variant) | pe As Pe | Call Foo((x))	Call Foo2((pe))	e438
+Pe	Pe, Sub Foo(x As Variant) | pe As Pe | Foo x	Foo2 pe	Pe
+Pe	Pe, Sub Foo(x As Variant) | pe As Pe | Foo (x), 1	Two2 (pe), 1	e438
+Pe	Pe, Sub Foo(x As Variant) | GV() As Variant | Foo (x)	Foo2 (GV())	Pe
+Pe	Pe, Sub Foo(x As Variant) | GV() As Variant | Call Foo((x))	Call Foo2((GV()))	Pe
+Pe	Pe, Sub Foo(x As Variant) | GV() As Variant | Foo x	Foo2 GV()	Pe
+Pe	Pe, Sub Foo(x As Variant) | GV() As Variant | Foo (x), 1	Two2 (GV()), 1	Pe
+Pe	Pe, Sub Foo(x As Variant) | GO() As Object | Foo (x)	Foo2 (GO())	e438
+Pe	Pe, Sub Foo(x As Variant) | GO() As Object | Call Foo((x))	Call Foo2((GO()))	e438
+Pe	Pe, Sub Foo(x As Variant) | GO() As Object | Foo x	Foo2 GO()	Pe
+Pe	Pe, Sub Foo(x As Variant) | GO() As Object | Foo (x), 1	Two2 (GO()), 1	e438
+Pe	Pe, Sub Foo(x As Variant) | c(1) | Foo (x)	Foo2 (c(1))	Pe
+Pe	Pe, Sub Foo(x As Variant) | c(1) | Call Foo((x))	Call Foo2((c(1)))	Pe
+Pe	Pe, Sub Foo(x As Variant) | c(1) | Foo x	Foo2 c(1)	Pe
+Pe	Pe, Sub Foo(x As Variant) | c(1) | Foo (x), 1	Two2 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(x As Variant) | c.Item(1) | Foo (x)	Foo2 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(x As Variant) | c.Item(1) | Call Foo((x))	Call Foo2((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(x As Variant) | c.Item(1) | Foo x	Foo2 c.Item(1)	Pe
+Pe	Pe, Sub Foo(x As Variant) | c.Item(1) | Foo (x), 1	Two2 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(x As Variant) | a(1) Variant array | Foo (x)	Foo2 (a(1))	e438
+Pe	Pe, Sub Foo(x As Variant) | a(1) Variant array | Call Foo((x))	Call Foo2((a(1)))	e438
+Pe	Pe, Sub Foo(x As Variant) | a(1) Variant array | Foo x	Foo2 a(1)	Pe
+Pe	Pe, Sub Foo(x As Variant) | a(1) Variant array | Foo (x), 1	Two2 (a(1)), 1	e438
+Pe	Pe, Sub Foo(x As Variant) | t.V | Foo (x)	Foo2 (t.V)	e438
+Pe	Pe, Sub Foo(x As Variant) | t.V | Call Foo((x))	Call Foo2((t.V))	e438
+Pe	Pe, Sub Foo(x As Variant) | t.V | Foo x	Foo2 t.V	Pe
+Pe	Pe, Sub Foo(x As Variant) | t.V | Foo (x), 1	Two2 (t.V), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | v | Foo (x)	Foo3 (v)	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | v | Call Foo((x))	Call Foo3((v))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | v | Foo x	Foo3 v	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | v | Foo (x), 1	Two3 (v), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In c | Foo (x)	For Each v In c\nFoo3 (v)\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo3((v))\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In c | Foo x	For Each v In c\nFoo3 v\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In c | Foo (x), 1	For Each v In c\nTwo3 (v), 1\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo3 (v)\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo3((v))\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo x	For Each v In a\nFoo3 v\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo3 (v), 1\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Variant) | o As Object | Foo (x)	Foo3 (o)	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | o As Object | Call Foo((x))	Call Foo3((o))	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | o As Object | Foo x	Foo3 o	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | o As Object | Foo (x), 1	Two3 (o), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | pe As Pe | Foo (x)	Foo3 (pe)	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | pe As Pe | Call Foo((x))	Call Foo3((pe))	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | pe As Pe | Foo x	Foo3 pe	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | pe As Pe | Foo (x), 1	Two3 (pe), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo (x)	Foo3 (GV())	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | GV() As Variant | Call Foo((x))	Call Foo3((GV()))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo x	Foo3 GV()	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo (x), 1	Two3 (GV()), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | GO() As Object | Foo (x)	Foo3 (GO())	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | GO() As Object | Call Foo((x))	Call Foo3((GO()))	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | GO() As Object | Foo x	Foo3 GO()	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | GO() As Object | Foo (x), 1	Two3 (GO()), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Variant) | c(1) | Foo (x)	Foo3 (c(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c(1) | Call Foo((x))	Call Foo3((c(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c(1) | Foo x	Foo3 c(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c(1) | Foo (x), 1	Two3 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo (x)	Foo3 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c.Item(1) | Call Foo((x))	Call Foo3((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo x	Foo3 c.Item(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo (x), 1	Two3 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo (x)	Foo3 (a(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | a(1) Variant array | Call Foo((x))	Call Foo3((a(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo x	Foo3 a(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo (x), 1	Two3 (a(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | t.V | Foo (x)	Foo3 (t.V)	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | t.V | Call Foo((x))	Call Foo3((t.V))	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | t.V | Foo x	Foo3 t.V	Pe
+Pe	Pe, Sub Foo(ByVal x As Variant) | t.V | Foo (x), 1	Two3 (t.V), 1	Pe
+Pe	Pe, Sub Foo(x As Object) | v | Foo (x)	Foo4 (v)	e438
+Pe	Pe, Sub Foo(x As Object) | v | Call Foo((x))	Call Foo4((v))	e438
+Pe	Pe, Sub Foo(x As Object) | v | Foo (x), 1	Two4 (v), 1	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In c | Foo (x)	For Each v In c\nFoo4 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo4((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In c | Foo (x), 1	For Each v In c\nTwo4 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo4 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo4((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo4 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Object) | o As Object | Foo (x)	Foo4 (o)	e438
+Pe	Pe, Sub Foo(x As Object) | o As Object | Call Foo((x))	Call Foo4((o))	e438
+Pe	Pe, Sub Foo(x As Object) | o As Object | Foo x	Foo4 o	Pe
+Pe	Pe, Sub Foo(x As Object) | o As Object | Foo (x), 1	Two4 (o), 1	e438
+Pe	Pe, Sub Foo(x As Object) | pe As Pe | Foo (x)	Foo4 (pe)	e438
+Pe	Pe, Sub Foo(x As Object) | pe As Pe | Call Foo((x))	Call Foo4((pe))	e438
+Pe	Pe, Sub Foo(x As Object) | pe As Pe | Foo (x), 1	Two4 (pe), 1	e438
+Pe	Pe, Sub Foo(x As Object) | GV() As Variant | Foo (x)	Foo4 (GV())	e438
+Pe	Pe, Sub Foo(x As Object) | GV() As Variant | Call Foo((x))	Call Foo4((GV()))	e438
+Pe	Pe, Sub Foo(x As Object) | GV() As Variant | Foo x	Foo4 GV()	Pe
+Pe	Pe, Sub Foo(x As Object) | GV() As Variant | Foo (x), 1	Two4 (GV()), 1	e438
+Pe	Pe, Sub Foo(x As Object) | GO() As Object | Foo (x)	Foo4 (GO())	e438
+Pe	Pe, Sub Foo(x As Object) | GO() As Object | Call Foo((x))	Call Foo4((GO()))	e438
+Pe	Pe, Sub Foo(x As Object) | GO() As Object | Foo x	Foo4 GO()	Pe
+Pe	Pe, Sub Foo(x As Object) | GO() As Object | Foo (x), 1	Two4 (GO()), 1	e438
+Pe	Pe, Sub Foo(x As Object) | c(1) | Foo (x)	Foo4 (c(1))	e438
+Pe	Pe, Sub Foo(x As Object) | c(1) | Call Foo((x))	Call Foo4((c(1)))	e438
+Pe	Pe, Sub Foo(x As Object) | c(1) | Foo x	Foo4 c(1)	Pe
+Pe	Pe, Sub Foo(x As Object) | c(1) | Foo (x), 1	Two4 (c(1)), 1	e438
+Pe	Pe, Sub Foo(x As Object) | c.Item(1) | Foo (x)	Foo4 (c.Item(1))	e438
+Pe	Pe, Sub Foo(x As Object) | c.Item(1) | Call Foo((x))	Call Foo4((c.Item(1)))	e438
+Pe	Pe, Sub Foo(x As Object) | c.Item(1) | Foo x	Foo4 c.Item(1)	Pe
+Pe	Pe, Sub Foo(x As Object) | c.Item(1) | Foo (x), 1	Two4 (c.Item(1)), 1	e438
+Pe	Pe, Sub Foo(x As Object) | a(1) Variant array | Foo (x)	Foo4 (a(1))	e438
+Pe	Pe, Sub Foo(x As Object) | a(1) Variant array | Call Foo((x))	Call Foo4((a(1)))	e438
+Pe	Pe, Sub Foo(x As Object) | a(1) Variant array | Foo (x), 1	Two4 (a(1)), 1	e438
+Pe	Pe, Sub Foo(x As Object) | t.V | Foo (x)	Foo4 (t.V)	e438
+Pe	Pe, Sub Foo(x As Object) | t.V | Call Foo((x))	Call Foo4((t.V))	e438
+Pe	Pe, Sub Foo(x As Object) | t.V | Foo (x), 1	Two4 (t.V), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | v | Foo (x)	Foo5 (v)	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | v | Call Foo((x))	Call Foo5((v))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | v | Foo x	Foo5 v	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | v | Foo (x), 1	Two5 (v), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In c | Foo (x)	For Each v In c\nFoo5 (v)\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo5((v))\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In c | Foo x	For Each v In c\nFoo5 v\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In c | Foo (x), 1	For Each v In c\nTwo5 (v), 1\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo5 (v)\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo5((v))\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo x	For Each v In a\nFoo5 v\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo5 (v), 1\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Object) | o As Object | Foo (x)	Foo5 (o)	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | o As Object | Call Foo((x))	Call Foo5((o))	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | o As Object | Foo x	Foo5 o	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | o As Object | Foo (x), 1	Two5 (o), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | pe As Pe | Foo (x)	Foo5 (pe)	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | pe As Pe | Call Foo((x))	Call Foo5((pe))	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | pe As Pe | Foo x	Foo5 pe	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | pe As Pe | Foo (x), 1	Two5 (pe), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | GV() As Variant | Foo (x)	Foo5 (GV())	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | GV() As Variant | Call Foo((x))	Call Foo5((GV()))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | GV() As Variant | Foo x	Foo5 GV()	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | GV() As Variant | Foo (x), 1	Two5 (GV()), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | GO() As Object | Foo (x)	Foo5 (GO())	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | GO() As Object | Call Foo((x))	Call Foo5((GO()))	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | GO() As Object | Foo x	Foo5 GO()	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | GO() As Object | Foo (x), 1	Two5 (GO()), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Object) | c(1) | Foo (x)	Foo5 (c(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c(1) | Call Foo((x))	Call Foo5((c(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c(1) | Foo x	Foo5 c(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c(1) | Foo (x), 1	Two5 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c.Item(1) | Foo (x)	Foo5 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c.Item(1) | Call Foo((x))	Call Foo5((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c.Item(1) | Foo x	Foo5 c.Item(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | c.Item(1) | Foo (x), 1	Two5 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo (x)	Foo5 (a(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | a(1) Variant array | Call Foo((x))	Call Foo5((a(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo x	Foo5 a(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo (x), 1	Two5 (a(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | t.V | Foo (x)	Foo5 (t.V)	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | t.V | Call Foo((x))	Call Foo5((t.V))	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | t.V | Foo x	Foo5 t.V	Pe
+Pe	Pe, Sub Foo(ByVal x As Object) | t.V | Foo (x), 1	Two5 (t.V), 1	Pe
+Pe	Pe, Sub Foo(x As Pe) | v | Foo (x)	Foo6 (v)	e438
+Pe	Pe, Sub Foo(x As Pe) | v | Call Foo((x))	Call Foo6((v))	e438
+Pe	Pe, Sub Foo(x As Pe) | v | Foo (x), 1	Two6 (v), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In c | Foo (x)	For Each v In c\nFoo6 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo6((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In c | Foo (x), 1	For Each v In c\nTwo6 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo6 (v)\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo6((v))\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo6 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(x As Pe) | o As Object | Foo (x)	Foo6 (o)	e438
+Pe	Pe, Sub Foo(x As Pe) | o As Object | Call Foo((x))	Call Foo6((o))	e438
+Pe	Pe, Sub Foo(x As Pe) | o As Object | Foo (x), 1	Two6 (o), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | pe As Pe | Foo (x)	Foo6 (pe)	e438
+Pe	Pe, Sub Foo(x As Pe) | pe As Pe | Call Foo((x))	Call Foo6((pe))	e438
+Pe	Pe, Sub Foo(x As Pe) | pe As Pe | Foo x	Foo6 pe	Pe
+Pe	Pe, Sub Foo(x As Pe) | pe As Pe | Foo (x), 1	Two6 (pe), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | GV() As Variant | Foo (x)	Foo6 (GV())	e438
+Pe	Pe, Sub Foo(x As Pe) | GV() As Variant | Call Foo((x))	Call Foo6((GV()))	e438
+Pe	Pe, Sub Foo(x As Pe) | GV() As Variant | Foo (x), 1	Two6 (GV()), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | GO() As Object | Foo (x)	Foo6 (GO())	e438
+Pe	Pe, Sub Foo(x As Pe) | GO() As Object | Call Foo((x))	Call Foo6((GO()))	e438
+Pe	Pe, Sub Foo(x As Pe) | GO() As Object | Foo (x), 1	Two6 (GO()), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | c(1) | Foo (x)	Foo6 (c(1))	e438
+Pe	Pe, Sub Foo(x As Pe) | c(1) | Call Foo((x))	Call Foo6((c(1)))	e438
+Pe	Pe, Sub Foo(x As Pe) | c(1) | Foo (x), 1	Two6 (c(1)), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | c.Item(1) | Foo (x)	Foo6 (c.Item(1))	e438
+Pe	Pe, Sub Foo(x As Pe) | c.Item(1) | Call Foo((x))	Call Foo6((c.Item(1)))	e438
+Pe	Pe, Sub Foo(x As Pe) | c.Item(1) | Foo (x), 1	Two6 (c.Item(1)), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | a(1) Variant array | Foo (x)	Foo6 (a(1))	e438
+Pe	Pe, Sub Foo(x As Pe) | a(1) Variant array | Call Foo((x))	Call Foo6((a(1)))	e438
+Pe	Pe, Sub Foo(x As Pe) | a(1) Variant array | Foo (x), 1	Two6 (a(1)), 1	e438
+Pe	Pe, Sub Foo(x As Pe) | t.V | Foo (x)	Foo6 (t.V)	e438
+Pe	Pe, Sub Foo(x As Pe) | t.V | Call Foo((x))	Call Foo6((t.V))	e438
+Pe	Pe, Sub Foo(x As Pe) | t.V | Foo (x), 1	Two6 (t.V), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | v | Foo (x)	Foo7 (v)	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | v | Call Foo((x))	Call Foo7((v))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | v | Foo x	Foo7 v	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | v | Foo (x), 1	Two7 (v), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In c | Foo (x)	For Each v In c\nFoo7 (v)\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo7((v))\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In c | Foo x	For Each v In c\nFoo7 v\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In c | Foo (x), 1	For Each v In c\nTwo7 (v), 1\nNext	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo7 (v)\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo7((v))\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In a (array) | Foo x	For Each v In a\nFoo7 v\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Pe) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo7 (v), 1\nNext	PePe
+Pe	Pe, Sub Foo(ByVal x As Pe) | o As Object | Foo (x)	Foo7 (o)	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | o As Object | Call Foo((x))	Call Foo7((o))	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | o As Object | Foo x	Foo7 o	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | o As Object | Foo (x), 1	Two7 (o), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | pe As Pe | Foo (x)	Foo7 (pe)	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | pe As Pe | Call Foo((x))	Call Foo7((pe))	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | pe As Pe | Foo x	Foo7 pe	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | pe As Pe | Foo (x), 1	Two7 (pe), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | GV() As Variant | Foo (x)	Foo7 (GV())	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | GV() As Variant | Call Foo((x))	Call Foo7((GV()))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | GV() As Variant | Foo x	Foo7 GV()	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | GV() As Variant | Foo (x), 1	Two7 (GV()), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | GO() As Object | Foo (x)	Foo7 (GO())	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | GO() As Object | Call Foo((x))	Call Foo7((GO()))	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | GO() As Object | Foo x	Foo7 GO()	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | GO() As Object | Foo (x), 1	Two7 (GO()), 1	e438
+Pe	Pe, Sub Foo(ByVal x As Pe) | c(1) | Foo (x)	Foo7 (c(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c(1) | Call Foo((x))	Call Foo7((c(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c(1) | Foo x	Foo7 c(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c(1) | Foo (x), 1	Two7 (c(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c.Item(1) | Foo (x)	Foo7 (c.Item(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c.Item(1) | Call Foo((x))	Call Foo7((c.Item(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c.Item(1) | Foo x	Foo7 c.Item(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | c.Item(1) | Foo (x), 1	Two7 (c.Item(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | a(1) Variant array | Foo (x)	Foo7 (a(1))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | a(1) Variant array | Call Foo((x))	Call Foo7((a(1)))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | a(1) Variant array | Foo x	Foo7 a(1)	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | a(1) Variant array | Foo (x), 1	Two7 (a(1)), 1	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | t.V | Foo (x)	Foo7 (t.V)	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | t.V | Call Foo((x))	Call Foo7((t.V))	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | t.V | Foo x	Foo7 t.V	Pe
+Pe	Pe, Sub Foo(ByVal x As Pe) | t.V | Foo (x), 1	Two7 (t.V), 1	Pe
+Pe	Pe, Sub Foo(Optional x As Pe) | v | Foo (x)	Foo8 (v)	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | v | Call Foo((x))	Call Foo8((v))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | v | Foo (x), 1	Two8 (v), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In c | Foo (x)	For Each v In c\nFoo8 (v)\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo8((v))\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In c | Foo (x), 1	For Each v In c\nTwo8 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo8 (v)\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo8((v))\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo8 (v), 1\nNext	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | o As Object | Foo (x)	Foo8 (o)	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | o As Object | Call Foo((x))	Call Foo8((o))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | o As Object | Foo (x), 1	Two8 (o), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | pe As Pe | Foo (x)	Foo8 (pe)	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | pe As Pe | Call Foo((x))	Call Foo8((pe))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | pe As Pe | Foo x	Foo8 pe	Pe
+Pe	Pe, Sub Foo(Optional x As Pe) | pe As Pe | Foo (x), 1	Two8 (pe), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GV() As Variant | Foo (x)	Foo8 (GV())	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GV() As Variant | Call Foo((x))	Call Foo8((GV()))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GV() As Variant | Foo (x), 1	Two8 (GV()), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GO() As Object | Foo (x)	Foo8 (GO())	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GO() As Object | Call Foo((x))	Call Foo8((GO()))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | GO() As Object | Foo (x), 1	Two8 (GO()), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c(1) | Foo (x)	Foo8 (c(1))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c(1) | Call Foo((x))	Call Foo8((c(1)))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c(1) | Foo (x), 1	Two8 (c(1)), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c.Item(1) | Foo (x)	Foo8 (c.Item(1))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c.Item(1) | Call Foo((x))	Call Foo8((c.Item(1)))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | c.Item(1) | Foo (x), 1	Two8 (c.Item(1)), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | a(1) Variant array | Foo (x)	Foo8 (a(1))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | a(1) Variant array | Call Foo((x))	Call Foo8((a(1)))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | a(1) Variant array | Foo (x), 1	Two8 (a(1)), 1	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | t.V | Foo (x)	Foo8 (t.V)	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | t.V | Call Foo((x))	Call Foo8((t.V))	e438
+Pe	Pe, Sub Foo(Optional x As Pe) | t.V | Foo (x), 1	Two8 (t.V), 1	e438
+De	De, Sub Foo(x (untyped)) | v | Foo (x)	Foo0 (v)	Integer
+De	De, Sub Foo(x (untyped)) | v | Call Foo((x))	Call Foo0((v))	Integer
+De	De, Sub Foo(x (untyped)) | v | Foo x	Foo0 v	De
+De	De, Sub Foo(x (untyped)) | v | Foo (x), 1	Two0 (v), 1	Integer
+De	De, Sub Foo(x (untyped)) | For Each v In c | Foo (x)	For Each v In c\nFoo0 (v)\nNext	Integer
+De	De, Sub Foo(x (untyped)) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo0((v))\nNext	Integer
+De	De, Sub Foo(x (untyped)) | For Each v In c | Foo x	For Each v In c\nFoo0 v\nNext	De
+De	De, Sub Foo(x (untyped)) | For Each v In c | Foo (x), 1	For Each v In c\nTwo0 (v), 1\nNext	Integer
+De	De, Sub Foo(x (untyped)) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo0 (v)\nNext	IntegerInteger
+De	De, Sub Foo(x (untyped)) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo0((v))\nNext	IntegerInteger
+De	De, Sub Foo(x (untyped)) | For Each v In a (array) | Foo x	For Each v In a\nFoo0 v\nNext	DeDe
+De	De, Sub Foo(x (untyped)) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo0 (v), 1\nNext	IntegerInteger
+De	De, Sub Foo(x (untyped)) | o As Object | Foo (x)	Foo0 (o)	Integer
+De	De, Sub Foo(x (untyped)) | o As Object | Call Foo((x))	Call Foo0((o))	Integer
+De	De, Sub Foo(x (untyped)) | o As Object | Foo x	Foo0 o	De
+De	De, Sub Foo(x (untyped)) | o As Object | Foo (x), 1	Two0 (o), 1	Integer
+De	De, Sub Foo(x (untyped)) | pe As De | Foo (x)	Foo0 (pe)	Integer
+De	De, Sub Foo(x (untyped)) | pe As De | Call Foo((x))	Call Foo0((pe))	Integer
+De	De, Sub Foo(x (untyped)) | pe As De | Foo x	Foo0 pe	De
+De	De, Sub Foo(x (untyped)) | pe As De | Foo (x), 1	Two0 (pe), 1	Integer
+De	De, Sub Foo(x (untyped)) | GV() As Variant | Foo (x)	Foo0 (GV())	De
+De	De, Sub Foo(x (untyped)) | GV() As Variant | Call Foo((x))	Call Foo0((GV()))	De
+De	De, Sub Foo(x (untyped)) | GV() As Variant | Foo x	Foo0 GV()	De
+De	De, Sub Foo(x (untyped)) | GV() As Variant | Foo (x), 1	Two0 (GV()), 1	De
+De	De, Sub Foo(x (untyped)) | GO() As Object | Foo (x)	Foo0 (GO())	Integer
+De	De, Sub Foo(x (untyped)) | GO() As Object | Call Foo((x))	Call Foo0((GO()))	Integer
+De	De, Sub Foo(x (untyped)) | GO() As Object | Foo x	Foo0 GO()	De
+De	De, Sub Foo(x (untyped)) | GO() As Object | Foo (x), 1	Two0 (GO()), 1	Integer
+De	De, Sub Foo(x (untyped)) | c(1) | Foo (x)	Foo0 (c(1))	De
+De	De, Sub Foo(x (untyped)) | c(1) | Call Foo((x))	Call Foo0((c(1)))	De
+De	De, Sub Foo(x (untyped)) | c(1) | Foo x	Foo0 c(1)	De
+De	De, Sub Foo(x (untyped)) | c(1) | Foo (x), 1	Two0 (c(1)), 1	De
+De	De, Sub Foo(x (untyped)) | c.Item(1) | Foo (x)	Foo0 (c.Item(1))	De
+De	De, Sub Foo(x (untyped)) | c.Item(1) | Call Foo((x))	Call Foo0((c.Item(1)))	De
+De	De, Sub Foo(x (untyped)) | c.Item(1) | Foo x	Foo0 c.Item(1)	De
+De	De, Sub Foo(x (untyped)) | c.Item(1) | Foo (x), 1	Two0 (c.Item(1)), 1	De
+De	De, Sub Foo(x (untyped)) | a(1) Variant array | Foo (x)	Foo0 (a(1))	Integer
+De	De, Sub Foo(x (untyped)) | a(1) Variant array | Call Foo((x))	Call Foo0((a(1)))	Integer
+De	De, Sub Foo(x (untyped)) | a(1) Variant array | Foo x	Foo0 a(1)	De
+De	De, Sub Foo(x (untyped)) | a(1) Variant array | Foo (x), 1	Two0 (a(1)), 1	Integer
+De	De, Sub Foo(x (untyped)) | t.V | Foo (x)	Foo0 (t.V)	Integer
+De	De, Sub Foo(x (untyped)) | t.V | Call Foo((x))	Call Foo0((t.V))	Integer
+De	De, Sub Foo(x (untyped)) | t.V | Foo x	Foo0 t.V	De
+De	De, Sub Foo(x (untyped)) | t.V | Foo (x), 1	Two0 (t.V), 1	Integer
+De	De, Sub Foo(ByVal x) | v | Foo (x)	Foo1 (v)	De
+De	De, Sub Foo(ByVal x) | v | Call Foo((x))	Call Foo1((v))	De
+De	De, Sub Foo(ByVal x) | v | Foo x	Foo1 v	De
+De	De, Sub Foo(ByVal x) | v | Foo (x), 1	Two1 (v), 1	De
+De	De, Sub Foo(ByVal x) | For Each v In c | Foo (x)	For Each v In c\nFoo1 (v)\nNext	De
+De	De, Sub Foo(ByVal x) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo1((v))\nNext	De
+De	De, Sub Foo(ByVal x) | For Each v In c | Foo x	For Each v In c\nFoo1 v\nNext	De
+De	De, Sub Foo(ByVal x) | For Each v In c | Foo (x), 1	For Each v In c\nTwo1 (v), 1\nNext	De
+De	De, Sub Foo(ByVal x) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo1 (v)\nNext	DeDe
+De	De, Sub Foo(ByVal x) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo1((v))\nNext	DeDe
+De	De, Sub Foo(ByVal x) | For Each v In a (array) | Foo x	For Each v In a\nFoo1 v\nNext	DeDe
+De	De, Sub Foo(ByVal x) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo1 (v), 1\nNext	DeDe
+De	De, Sub Foo(ByVal x) | o As Object | Foo (x)	Foo1 (o)	Integer
+De	De, Sub Foo(ByVal x) | o As Object | Call Foo((x))	Call Foo1((o))	Integer
+De	De, Sub Foo(ByVal x) | o As Object | Foo x	Foo1 o	De
+De	De, Sub Foo(ByVal x) | o As Object | Foo (x), 1	Two1 (o), 1	Integer
+De	De, Sub Foo(ByVal x) | pe As De | Foo (x)	Foo1 (pe)	Integer
+De	De, Sub Foo(ByVal x) | pe As De | Call Foo((x))	Call Foo1((pe))	Integer
+De	De, Sub Foo(ByVal x) | pe As De | Foo x	Foo1 pe	De
+De	De, Sub Foo(ByVal x) | pe As De | Foo (x), 1	Two1 (pe), 1	Integer
+De	De, Sub Foo(ByVal x) | GV() As Variant | Foo (x)	Foo1 (GV())	De
+De	De, Sub Foo(ByVal x) | GV() As Variant | Call Foo((x))	Call Foo1((GV()))	De
+De	De, Sub Foo(ByVal x) | GV() As Variant | Foo x	Foo1 GV()	De
+De	De, Sub Foo(ByVal x) | GV() As Variant | Foo (x), 1	Two1 (GV()), 1	De
+De	De, Sub Foo(ByVal x) | GO() As Object | Foo (x)	Foo1 (GO())	Integer
+De	De, Sub Foo(ByVal x) | GO() As Object | Call Foo((x))	Call Foo1((GO()))	Integer
+De	De, Sub Foo(ByVal x) | GO() As Object | Foo x	Foo1 GO()	De
+De	De, Sub Foo(ByVal x) | GO() As Object | Foo (x), 1	Two1 (GO()), 1	Integer
+De	De, Sub Foo(ByVal x) | c(1) | Foo (x)	Foo1 (c(1))	De
+De	De, Sub Foo(ByVal x) | c(1) | Call Foo((x))	Call Foo1((c(1)))	De
+De	De, Sub Foo(ByVal x) | c(1) | Foo x	Foo1 c(1)	De
+De	De, Sub Foo(ByVal x) | c(1) | Foo (x), 1	Two1 (c(1)), 1	De
+De	De, Sub Foo(ByVal x) | c.Item(1) | Foo (x)	Foo1 (c.Item(1))	De
+De	De, Sub Foo(ByVal x) | c.Item(1) | Call Foo((x))	Call Foo1((c.Item(1)))	De
+De	De, Sub Foo(ByVal x) | c.Item(1) | Foo x	Foo1 c.Item(1)	De
+De	De, Sub Foo(ByVal x) | c.Item(1) | Foo (x), 1	Two1 (c.Item(1)), 1	De
+De	De, Sub Foo(ByVal x) | a(1) Variant array | Foo (x)	Foo1 (a(1))	De
+De	De, Sub Foo(ByVal x) | a(1) Variant array | Call Foo((x))	Call Foo1((a(1)))	De
+De	De, Sub Foo(ByVal x) | a(1) Variant array | Foo x	Foo1 a(1)	De
+De	De, Sub Foo(ByVal x) | a(1) Variant array | Foo (x), 1	Two1 (a(1)), 1	De
+De	De, Sub Foo(ByVal x) | t.V | Foo (x)	Foo1 (t.V)	De
+De	De, Sub Foo(ByVal x) | t.V | Call Foo((x))	Call Foo1((t.V))	De
+De	De, Sub Foo(ByVal x) | t.V | Foo x	Foo1 t.V	De
+De	De, Sub Foo(ByVal x) | t.V | Foo (x), 1	Two1 (t.V), 1	De
+De	De, Sub Foo(x As Variant) | v | Foo (x)	Foo2 (v)	Integer
+De	De, Sub Foo(x As Variant) | v | Call Foo((x))	Call Foo2((v))	Integer
+De	De, Sub Foo(x As Variant) | v | Foo x	Foo2 v	De
+De	De, Sub Foo(x As Variant) | v | Foo (x), 1	Two2 (v), 1	Integer
+De	De, Sub Foo(x As Variant) | For Each v In c | Foo (x)	For Each v In c\nFoo2 (v)\nNext	Integer
+De	De, Sub Foo(x As Variant) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo2((v))\nNext	Integer
+De	De, Sub Foo(x As Variant) | For Each v In c | Foo x	For Each v In c\nFoo2 v\nNext	De
+De	De, Sub Foo(x As Variant) | For Each v In c | Foo (x), 1	For Each v In c\nTwo2 (v), 1\nNext	Integer
+De	De, Sub Foo(x As Variant) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo2 (v)\nNext	IntegerInteger
+De	De, Sub Foo(x As Variant) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo2((v))\nNext	IntegerInteger
+De	De, Sub Foo(x As Variant) | For Each v In a (array) | Foo x	For Each v In a\nFoo2 v\nNext	DeDe
+De	De, Sub Foo(x As Variant) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo2 (v), 1\nNext	IntegerInteger
+De	De, Sub Foo(x As Variant) | o As Object | Foo (x)	Foo2 (o)	Integer
+De	De, Sub Foo(x As Variant) | o As Object | Call Foo((x))	Call Foo2((o))	Integer
+De	De, Sub Foo(x As Variant) | o As Object | Foo x	Foo2 o	De
+De	De, Sub Foo(x As Variant) | o As Object | Foo (x), 1	Two2 (o), 1	Integer
+De	De, Sub Foo(x As Variant) | pe As De | Foo (x)	Foo2 (pe)	Integer
+De	De, Sub Foo(x As Variant) | pe As De | Call Foo((x))	Call Foo2((pe))	Integer
+De	De, Sub Foo(x As Variant) | pe As De | Foo x	Foo2 pe	De
+De	De, Sub Foo(x As Variant) | pe As De | Foo (x), 1	Two2 (pe), 1	Integer
+De	De, Sub Foo(x As Variant) | GV() As Variant | Foo (x)	Foo2 (GV())	De
+De	De, Sub Foo(x As Variant) | GV() As Variant | Call Foo((x))	Call Foo2((GV()))	De
+De	De, Sub Foo(x As Variant) | GV() As Variant | Foo x	Foo2 GV()	De
+De	De, Sub Foo(x As Variant) | GV() As Variant | Foo (x), 1	Two2 (GV()), 1	De
+De	De, Sub Foo(x As Variant) | GO() As Object | Foo (x)	Foo2 (GO())	Integer
+De	De, Sub Foo(x As Variant) | GO() As Object | Call Foo((x))	Call Foo2((GO()))	Integer
+De	De, Sub Foo(x As Variant) | GO() As Object | Foo x	Foo2 GO()	De
+De	De, Sub Foo(x As Variant) | GO() As Object | Foo (x), 1	Two2 (GO()), 1	Integer
+De	De, Sub Foo(x As Variant) | c(1) | Foo (x)	Foo2 (c(1))	De
+De	De, Sub Foo(x As Variant) | c(1) | Call Foo((x))	Call Foo2((c(1)))	De
+De	De, Sub Foo(x As Variant) | c(1) | Foo x	Foo2 c(1)	De
+De	De, Sub Foo(x As Variant) | c(1) | Foo (x), 1	Two2 (c(1)), 1	De
+De	De, Sub Foo(x As Variant) | c.Item(1) | Foo (x)	Foo2 (c.Item(1))	De
+De	De, Sub Foo(x As Variant) | c.Item(1) | Call Foo((x))	Call Foo2((c.Item(1)))	De
+De	De, Sub Foo(x As Variant) | c.Item(1) | Foo x	Foo2 c.Item(1)	De
+De	De, Sub Foo(x As Variant) | c.Item(1) | Foo (x), 1	Two2 (c.Item(1)), 1	De
+De	De, Sub Foo(x As Variant) | a(1) Variant array | Foo (x)	Foo2 (a(1))	Integer
+De	De, Sub Foo(x As Variant) | a(1) Variant array | Call Foo((x))	Call Foo2((a(1)))	Integer
+De	De, Sub Foo(x As Variant) | a(1) Variant array | Foo x	Foo2 a(1)	De
+De	De, Sub Foo(x As Variant) | a(1) Variant array | Foo (x), 1	Two2 (a(1)), 1	Integer
+De	De, Sub Foo(x As Variant) | t.V | Foo (x)	Foo2 (t.V)	Integer
+De	De, Sub Foo(x As Variant) | t.V | Call Foo((x))	Call Foo2((t.V))	Integer
+De	De, Sub Foo(x As Variant) | t.V | Foo x	Foo2 t.V	De
+De	De, Sub Foo(x As Variant) | t.V | Foo (x), 1	Two2 (t.V), 1	Integer
+De	De, Sub Foo(ByVal x As Variant) | v | Foo (x)	Foo3 (v)	De
+De	De, Sub Foo(ByVal x As Variant) | v | Call Foo((x))	Call Foo3((v))	De
+De	De, Sub Foo(ByVal x As Variant) | v | Foo x	Foo3 v	De
+De	De, Sub Foo(ByVal x As Variant) | v | Foo (x), 1	Two3 (v), 1	De
+De	De, Sub Foo(ByVal x As Variant) | For Each v In c | Foo (x)	For Each v In c\nFoo3 (v)\nNext	De
+De	De, Sub Foo(ByVal x As Variant) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo3((v))\nNext	De
+De	De, Sub Foo(ByVal x As Variant) | For Each v In c | Foo x	For Each v In c\nFoo3 v\nNext	De
+De	De, Sub Foo(ByVal x As Variant) | For Each v In c | Foo (x), 1	For Each v In c\nTwo3 (v), 1\nNext	De
+De	De, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo3 (v)\nNext	DeDe
+De	De, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo3((v))\nNext	DeDe
+De	De, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo x	For Each v In a\nFoo3 v\nNext	DeDe
+De	De, Sub Foo(ByVal x As Variant) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo3 (v), 1\nNext	DeDe
+De	De, Sub Foo(ByVal x As Variant) | o As Object | Foo (x)	Foo3 (o)	Integer
+De	De, Sub Foo(ByVal x As Variant) | o As Object | Call Foo((x))	Call Foo3((o))	Integer
+De	De, Sub Foo(ByVal x As Variant) | o As Object | Foo x	Foo3 o	De
+De	De, Sub Foo(ByVal x As Variant) | o As Object | Foo (x), 1	Two3 (o), 1	Integer
+De	De, Sub Foo(ByVal x As Variant) | pe As De | Foo (x)	Foo3 (pe)	Integer
+De	De, Sub Foo(ByVal x As Variant) | pe As De | Call Foo((x))	Call Foo3((pe))	Integer
+De	De, Sub Foo(ByVal x As Variant) | pe As De | Foo x	Foo3 pe	De
+De	De, Sub Foo(ByVal x As Variant) | pe As De | Foo (x), 1	Two3 (pe), 1	Integer
+De	De, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo (x)	Foo3 (GV())	De
+De	De, Sub Foo(ByVal x As Variant) | GV() As Variant | Call Foo((x))	Call Foo3((GV()))	De
+De	De, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo x	Foo3 GV()	De
+De	De, Sub Foo(ByVal x As Variant) | GV() As Variant | Foo (x), 1	Two3 (GV()), 1	De
+De	De, Sub Foo(ByVal x As Variant) | GO() As Object | Foo (x)	Foo3 (GO())	Integer
+De	De, Sub Foo(ByVal x As Variant) | GO() As Object | Call Foo((x))	Call Foo3((GO()))	Integer
+De	De, Sub Foo(ByVal x As Variant) | GO() As Object | Foo x	Foo3 GO()	De
+De	De, Sub Foo(ByVal x As Variant) | GO() As Object | Foo (x), 1	Two3 (GO()), 1	Integer
+De	De, Sub Foo(ByVal x As Variant) | c(1) | Foo (x)	Foo3 (c(1))	De
+De	De, Sub Foo(ByVal x As Variant) | c(1) | Call Foo((x))	Call Foo3((c(1)))	De
+De	De, Sub Foo(ByVal x As Variant) | c(1) | Foo x	Foo3 c(1)	De
+De	De, Sub Foo(ByVal x As Variant) | c(1) | Foo (x), 1	Two3 (c(1)), 1	De
+De	De, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo (x)	Foo3 (c.Item(1))	De
+De	De, Sub Foo(ByVal x As Variant) | c.Item(1) | Call Foo((x))	Call Foo3((c.Item(1)))	De
+De	De, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo x	Foo3 c.Item(1)	De
+De	De, Sub Foo(ByVal x As Variant) | c.Item(1) | Foo (x), 1	Two3 (c.Item(1)), 1	De
+De	De, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo (x)	Foo3 (a(1))	De
+De	De, Sub Foo(ByVal x As Variant) | a(1) Variant array | Call Foo((x))	Call Foo3((a(1)))	De
+De	De, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo x	Foo3 a(1)	De
+De	De, Sub Foo(ByVal x As Variant) | a(1) Variant array | Foo (x), 1	Two3 (a(1)), 1	De
+De	De, Sub Foo(ByVal x As Variant) | t.V | Foo (x)	Foo3 (t.V)	De
+De	De, Sub Foo(ByVal x As Variant) | t.V | Call Foo((x))	Call Foo3((t.V))	De
+De	De, Sub Foo(ByVal x As Variant) | t.V | Foo x	Foo3 t.V	De
+De	De, Sub Foo(ByVal x As Variant) | t.V | Foo (x), 1	Two3 (t.V), 1	De
+De	De, Sub Foo(x As Object) | v | Foo (x)	Foo4 (v)	e424
+De	De, Sub Foo(x As Object) | v | Call Foo((x))	Call Foo4((v))	e424
+De	De, Sub Foo(x As Object) | v | Foo (x), 1	Two4 (v), 1	e424
+De	De, Sub Foo(x As Object) | For Each v In c | Foo (x)	For Each v In c\nFoo4 (v)\nNext	e424
+De	De, Sub Foo(x As Object) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo4((v))\nNext	e424
+De	De, Sub Foo(x As Object) | For Each v In c | Foo (x), 1	For Each v In c\nTwo4 (v), 1\nNext	e424
+De	De, Sub Foo(x As Object) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo4 (v)\nNext	e424
+De	De, Sub Foo(x As Object) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo4((v))\nNext	e424
+De	De, Sub Foo(x As Object) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo4 (v), 1\nNext	e424
+De	De, Sub Foo(x As Object) | o As Object | Foo (x)	Foo4 (o)	e424
+De	De, Sub Foo(x As Object) | o As Object | Call Foo((x))	Call Foo4((o))	e424
+De	De, Sub Foo(x As Object) | o As Object | Foo x	Foo4 o	De
+De	De, Sub Foo(x As Object) | o As Object | Foo (x), 1	Two4 (o), 1	e424
+De	De, Sub Foo(x As Object) | pe As De | Foo (x)	Foo4 (pe)	e424
+De	De, Sub Foo(x As Object) | pe As De | Call Foo((x))	Call Foo4((pe))	e424
+De	De, Sub Foo(x As Object) | pe As De | Foo (x), 1	Two4 (pe), 1	e424
+De	De, Sub Foo(x As Object) | GV() As Variant | Foo (x)	Foo4 (GV())	De
+De	De, Sub Foo(x As Object) | GV() As Variant | Call Foo((x))	Call Foo4((GV()))	De
+De	De, Sub Foo(x As Object) | GV() As Variant | Foo x	Foo4 GV()	De
+De	De, Sub Foo(x As Object) | GV() As Variant | Foo (x), 1	Two4 (GV()), 1	De
+De	De, Sub Foo(x As Object) | GO() As Object | Foo (x)	Foo4 (GO())	e424
+De	De, Sub Foo(x As Object) | GO() As Object | Call Foo((x))	Call Foo4((GO()))	e424
+De	De, Sub Foo(x As Object) | GO() As Object | Foo x	Foo4 GO()	De
+De	De, Sub Foo(x As Object) | GO() As Object | Foo (x), 1	Two4 (GO()), 1	e424
+De	De, Sub Foo(x As Object) | c(1) | Foo (x)	Foo4 (c(1))	De
+De	De, Sub Foo(x As Object) | c(1) | Call Foo((x))	Call Foo4((c(1)))	De
+De	De, Sub Foo(x As Object) | c(1) | Foo x	Foo4 c(1)	De
+De	De, Sub Foo(x As Object) | c(1) | Foo (x), 1	Two4 (c(1)), 1	De
+De	De, Sub Foo(x As Object) | c.Item(1) | Foo (x)	Foo4 (c.Item(1))	De
+De	De, Sub Foo(x As Object) | c.Item(1) | Call Foo((x))	Call Foo4((c.Item(1)))	De
+De	De, Sub Foo(x As Object) | c.Item(1) | Foo x	Foo4 c.Item(1)	De
+De	De, Sub Foo(x As Object) | c.Item(1) | Foo (x), 1	Two4 (c.Item(1)), 1	De
+De	De, Sub Foo(x As Object) | a(1) Variant array | Foo (x)	Foo4 (a(1))	e424
+De	De, Sub Foo(x As Object) | a(1) Variant array | Call Foo((x))	Call Foo4((a(1)))	e424
+De	De, Sub Foo(x As Object) | a(1) Variant array | Foo (x), 1	Two4 (a(1)), 1	e424
+De	De, Sub Foo(x As Object) | t.V | Foo (x)	Foo4 (t.V)	e424
+De	De, Sub Foo(x As Object) | t.V | Call Foo((x))	Call Foo4((t.V))	e424
+De	De, Sub Foo(x As Object) | t.V | Foo (x), 1	Two4 (t.V), 1	e424
+De	De, Sub Foo(ByVal x As Object) | v | Foo (x)	Foo5 (v)	De
+De	De, Sub Foo(ByVal x As Object) | v | Call Foo((x))	Call Foo5((v))	De
+De	De, Sub Foo(ByVal x As Object) | v | Foo x	Foo5 v	De
+De	De, Sub Foo(ByVal x As Object) | v | Foo (x), 1	Two5 (v), 1	De
+De	De, Sub Foo(ByVal x As Object) | For Each v In c | Foo (x)	For Each v In c\nFoo5 (v)\nNext	De
+De	De, Sub Foo(ByVal x As Object) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo5((v))\nNext	De
+De	De, Sub Foo(ByVal x As Object) | For Each v In c | Foo x	For Each v In c\nFoo5 v\nNext	De
+De	De, Sub Foo(ByVal x As Object) | For Each v In c | Foo (x), 1	For Each v In c\nTwo5 (v), 1\nNext	De
+De	De, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo5 (v)\nNext	DeDe
+De	De, Sub Foo(ByVal x As Object) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo5((v))\nNext	DeDe
+De	De, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo x	For Each v In a\nFoo5 v\nNext	DeDe
+De	De, Sub Foo(ByVal x As Object) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo5 (v), 1\nNext	DeDe
+De	De, Sub Foo(ByVal x As Object) | o As Object | Foo (x)	Foo5 (o)	e424
+De	De, Sub Foo(ByVal x As Object) | o As Object | Call Foo((x))	Call Foo5((o))	e424
+De	De, Sub Foo(ByVal x As Object) | o As Object | Foo x	Foo5 o	De
+De	De, Sub Foo(ByVal x As Object) | o As Object | Foo (x), 1	Two5 (o), 1	e424
+De	De, Sub Foo(ByVal x As Object) | pe As De | Foo (x)	Foo5 (pe)	e424
+De	De, Sub Foo(ByVal x As Object) | pe As De | Call Foo((x))	Call Foo5((pe))	e424
+De	De, Sub Foo(ByVal x As Object) | pe As De | Foo x	Foo5 pe	De
+De	De, Sub Foo(ByVal x As Object) | pe As De | Foo (x), 1	Two5 (pe), 1	e424
+De	De, Sub Foo(ByVal x As Object) | GV() As Variant | Foo (x)	Foo5 (GV())	De
+De	De, Sub Foo(ByVal x As Object) | GV() As Variant | Call Foo((x))	Call Foo5((GV()))	De
+De	De, Sub Foo(ByVal x As Object) | GV() As Variant | Foo x	Foo5 GV()	De
+De	De, Sub Foo(ByVal x As Object) | GV() As Variant | Foo (x), 1	Two5 (GV()), 1	De
+De	De, Sub Foo(ByVal x As Object) | GO() As Object | Foo (x)	Foo5 (GO())	e424
+De	De, Sub Foo(ByVal x As Object) | GO() As Object | Call Foo((x))	Call Foo5((GO()))	e424
+De	De, Sub Foo(ByVal x As Object) | GO() As Object | Foo x	Foo5 GO()	De
+De	De, Sub Foo(ByVal x As Object) | GO() As Object | Foo (x), 1	Two5 (GO()), 1	e424
+De	De, Sub Foo(ByVal x As Object) | c(1) | Foo (x)	Foo5 (c(1))	De
+De	De, Sub Foo(ByVal x As Object) | c(1) | Call Foo((x))	Call Foo5((c(1)))	De
+De	De, Sub Foo(ByVal x As Object) | c(1) | Foo x	Foo5 c(1)	De
+De	De, Sub Foo(ByVal x As Object) | c(1) | Foo (x), 1	Two5 (c(1)), 1	De
+De	De, Sub Foo(ByVal x As Object) | c.Item(1) | Foo (x)	Foo5 (c.Item(1))	De
+De	De, Sub Foo(ByVal x As Object) | c.Item(1) | Call Foo((x))	Call Foo5((c.Item(1)))	De
+De	De, Sub Foo(ByVal x As Object) | c.Item(1) | Foo x	Foo5 c.Item(1)	De
+De	De, Sub Foo(ByVal x As Object) | c.Item(1) | Foo (x), 1	Two5 (c.Item(1)), 1	De
+De	De, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo (x)	Foo5 (a(1))	De
+De	De, Sub Foo(ByVal x As Object) | a(1) Variant array | Call Foo((x))	Call Foo5((a(1)))	De
+De	De, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo x	Foo5 a(1)	De
+De	De, Sub Foo(ByVal x As Object) | a(1) Variant array | Foo (x), 1	Two5 (a(1)), 1	De
+De	De, Sub Foo(ByVal x As Object) | t.V | Foo (x)	Foo5 (t.V)	De
+De	De, Sub Foo(ByVal x As Object) | t.V | Call Foo((x))	Call Foo5((t.V))	De
+De	De, Sub Foo(ByVal x As Object) | t.V | Foo x	Foo5 t.V	De
+De	De, Sub Foo(ByVal x As Object) | t.V | Foo (x), 1	Two5 (t.V), 1	De
+De	De, Sub Foo(x As De) | v | Foo (x)	Foo6 (v)	e424
+De	De, Sub Foo(x As De) | v | Call Foo((x))	Call Foo6((v))	e424
+De	De, Sub Foo(x As De) | v | Foo (x), 1	Two6 (v), 1	e424
+De	De, Sub Foo(x As De) | For Each v In c | Foo (x)	For Each v In c\nFoo6 (v)\nNext	e424
+De	De, Sub Foo(x As De) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo6((v))\nNext	e424
+De	De, Sub Foo(x As De) | For Each v In c | Foo (x), 1	For Each v In c\nTwo6 (v), 1\nNext	e424
+De	De, Sub Foo(x As De) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo6 (v)\nNext	e424
+De	De, Sub Foo(x As De) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo6((v))\nNext	e424
+De	De, Sub Foo(x As De) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo6 (v), 1\nNext	e424
+De	De, Sub Foo(x As De) | o As Object | Foo (x)	Foo6 (o)	e424
+De	De, Sub Foo(x As De) | o As Object | Call Foo((x))	Call Foo6((o))	e424
+De	De, Sub Foo(x As De) | o As Object | Foo (x), 1	Two6 (o), 1	e424
+De	De, Sub Foo(x As De) | pe As De | Foo (x)	Foo6 (pe)	e424
+De	De, Sub Foo(x As De) | pe As De | Call Foo((x))	Call Foo6((pe))	e424
+De	De, Sub Foo(x As De) | pe As De | Foo x	Foo6 pe	De
+De	De, Sub Foo(x As De) | pe As De | Foo (x), 1	Two6 (pe), 1	e424
+De	De, Sub Foo(x As De) | GV() As Variant | Foo (x)	Foo6 (GV())	De
+De	De, Sub Foo(x As De) | GV() As Variant | Call Foo((x))	Call Foo6((GV()))	De
+De	De, Sub Foo(x As De) | GV() As Variant | Foo (x), 1	Two6 (GV()), 1	De
+De	De, Sub Foo(x As De) | GO() As Object | Foo (x)	Foo6 (GO())	e424
+De	De, Sub Foo(x As De) | GO() As Object | Call Foo((x))	Call Foo6((GO()))	e424
+De	De, Sub Foo(x As De) | GO() As Object | Foo (x), 1	Two6 (GO()), 1	e424
+De	De, Sub Foo(x As De) | c(1) | Foo (x)	Foo6 (c(1))	De
+De	De, Sub Foo(x As De) | c(1) | Call Foo((x))	Call Foo6((c(1)))	De
+De	De, Sub Foo(x As De) | c(1) | Foo (x), 1	Two6 (c(1)), 1	De
+De	De, Sub Foo(x As De) | c.Item(1) | Foo (x)	Foo6 (c.Item(1))	De
+De	De, Sub Foo(x As De) | c.Item(1) | Call Foo((x))	Call Foo6((c.Item(1)))	De
+De	De, Sub Foo(x As De) | c.Item(1) | Foo (x), 1	Two6 (c.Item(1)), 1	De
+De	De, Sub Foo(x As De) | a(1) Variant array | Foo (x)	Foo6 (a(1))	e424
+De	De, Sub Foo(x As De) | a(1) Variant array | Call Foo((x))	Call Foo6((a(1)))	e424
+De	De, Sub Foo(x As De) | a(1) Variant array | Foo (x), 1	Two6 (a(1)), 1	e424
+De	De, Sub Foo(x As De) | t.V | Foo (x)	Foo6 (t.V)	e424
+De	De, Sub Foo(x As De) | t.V | Call Foo((x))	Call Foo6((t.V))	e424
+De	De, Sub Foo(x As De) | t.V | Foo (x), 1	Two6 (t.V), 1	e424
+De	De, Sub Foo(ByVal x As De) | v | Foo (x)	Foo7 (v)	De
+De	De, Sub Foo(ByVal x As De) | v | Call Foo((x))	Call Foo7((v))	De
+De	De, Sub Foo(ByVal x As De) | v | Foo x	Foo7 v	De
+De	De, Sub Foo(ByVal x As De) | v | Foo (x), 1	Two7 (v), 1	De
+De	De, Sub Foo(ByVal x As De) | For Each v In c | Foo (x)	For Each v In c\nFoo7 (v)\nNext	De
+De	De, Sub Foo(ByVal x As De) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo7((v))\nNext	De
+De	De, Sub Foo(ByVal x As De) | For Each v In c | Foo x	For Each v In c\nFoo7 v\nNext	De
+De	De, Sub Foo(ByVal x As De) | For Each v In c | Foo (x), 1	For Each v In c\nTwo7 (v), 1\nNext	De
+De	De, Sub Foo(ByVal x As De) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo7 (v)\nNext	DeDe
+De	De, Sub Foo(ByVal x As De) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo7((v))\nNext	DeDe
+De	De, Sub Foo(ByVal x As De) | For Each v In a (array) | Foo x	For Each v In a\nFoo7 v\nNext	DeDe
+De	De, Sub Foo(ByVal x As De) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo7 (v), 1\nNext	DeDe
+De	De, Sub Foo(ByVal x As De) | o As Object | Foo (x)	Foo7 (o)	e424
+De	De, Sub Foo(ByVal x As De) | o As Object | Call Foo((x))	Call Foo7((o))	e424
+De	De, Sub Foo(ByVal x As De) | o As Object | Foo x	Foo7 o	De
+De	De, Sub Foo(ByVal x As De) | o As Object | Foo (x), 1	Two7 (o), 1	e424
+De	De, Sub Foo(ByVal x As De) | pe As De | Foo (x)	Foo7 (pe)	e424
+De	De, Sub Foo(ByVal x As De) | pe As De | Call Foo((x))	Call Foo7((pe))	e424
+De	De, Sub Foo(ByVal x As De) | pe As De | Foo x	Foo7 pe	De
+De	De, Sub Foo(ByVal x As De) | pe As De | Foo (x), 1	Two7 (pe), 1	e424
+De	De, Sub Foo(ByVal x As De) | GV() As Variant | Foo (x)	Foo7 (GV())	De
+De	De, Sub Foo(ByVal x As De) | GV() As Variant | Call Foo((x))	Call Foo7((GV()))	De
+De	De, Sub Foo(ByVal x As De) | GV() As Variant | Foo x	Foo7 GV()	De
+De	De, Sub Foo(ByVal x As De) | GV() As Variant | Foo (x), 1	Two7 (GV()), 1	De
+De	De, Sub Foo(ByVal x As De) | GO() As Object | Foo (x)	Foo7 (GO())	e424
+De	De, Sub Foo(ByVal x As De) | GO() As Object | Call Foo((x))	Call Foo7((GO()))	e424
+De	De, Sub Foo(ByVal x As De) | GO() As Object | Foo x	Foo7 GO()	De
+De	De, Sub Foo(ByVal x As De) | GO() As Object | Foo (x), 1	Two7 (GO()), 1	e424
+De	De, Sub Foo(ByVal x As De) | c(1) | Foo (x)	Foo7 (c(1))	De
+De	De, Sub Foo(ByVal x As De) | c(1) | Call Foo((x))	Call Foo7((c(1)))	De
+De	De, Sub Foo(ByVal x As De) | c(1) | Foo x	Foo7 c(1)	De
+De	De, Sub Foo(ByVal x As De) | c(1) | Foo (x), 1	Two7 (c(1)), 1	De
+De	De, Sub Foo(ByVal x As De) | c.Item(1) | Foo (x)	Foo7 (c.Item(1))	De
+De	De, Sub Foo(ByVal x As De) | c.Item(1) | Call Foo((x))	Call Foo7((c.Item(1)))	De
+De	De, Sub Foo(ByVal x As De) | c.Item(1) | Foo x	Foo7 c.Item(1)	De
+De	De, Sub Foo(ByVal x As De) | c.Item(1) | Foo (x), 1	Two7 (c.Item(1)), 1	De
+De	De, Sub Foo(ByVal x As De) | a(1) Variant array | Foo (x)	Foo7 (a(1))	De
+De	De, Sub Foo(ByVal x As De) | a(1) Variant array | Call Foo((x))	Call Foo7((a(1)))	De
+De	De, Sub Foo(ByVal x As De) | a(1) Variant array | Foo x	Foo7 a(1)	De
+De	De, Sub Foo(ByVal x As De) | a(1) Variant array | Foo (x), 1	Two7 (a(1)), 1	De
+De	De, Sub Foo(ByVal x As De) | t.V | Foo (x)	Foo7 (t.V)	De
+De	De, Sub Foo(ByVal x As De) | t.V | Call Foo((x))	Call Foo7((t.V))	De
+De	De, Sub Foo(ByVal x As De) | t.V | Foo x	Foo7 t.V	De
+De	De, Sub Foo(ByVal x As De) | t.V | Foo (x), 1	Two7 (t.V), 1	De
+De	De, Sub Foo(Optional x As De) | v | Foo (x)	Foo8 (v)	e424
+De	De, Sub Foo(Optional x As De) | v | Call Foo((x))	Call Foo8((v))	e424
+De	De, Sub Foo(Optional x As De) | v | Foo (x), 1	Two8 (v), 1	e424
+De	De, Sub Foo(Optional x As De) | For Each v In c | Foo (x)	For Each v In c\nFoo8 (v)\nNext	e424
+De	De, Sub Foo(Optional x As De) | For Each v In c | Call Foo((x))	For Each v In c\nCall Foo8((v))\nNext	e424
+De	De, Sub Foo(Optional x As De) | For Each v In c | Foo (x), 1	For Each v In c\nTwo8 (v), 1\nNext	e424
+De	De, Sub Foo(Optional x As De) | For Each v In a (array) | Foo (x)	For Each v In a\nFoo8 (v)\nNext	e424
+De	De, Sub Foo(Optional x As De) | For Each v In a (array) | Call Foo((x))	For Each v In a\nCall Foo8((v))\nNext	e424
+De	De, Sub Foo(Optional x As De) | For Each v In a (array) | Foo (x), 1	For Each v In a\nTwo8 (v), 1\nNext	e424
+De	De, Sub Foo(Optional x As De) | o As Object | Foo (x)	Foo8 (o)	e424
+De	De, Sub Foo(Optional x As De) | o As Object | Call Foo((x))	Call Foo8((o))	e424
+De	De, Sub Foo(Optional x As De) | o As Object | Foo (x), 1	Two8 (o), 1	e424
+De	De, Sub Foo(Optional x As De) | pe As De | Foo (x)	Foo8 (pe)	e424
+De	De, Sub Foo(Optional x As De) | pe As De | Call Foo((x))	Call Foo8((pe))	e424
+De	De, Sub Foo(Optional x As De) | pe As De | Foo x	Foo8 pe	De
+De	De, Sub Foo(Optional x As De) | pe As De | Foo (x), 1	Two8 (pe), 1	e424
+De	De, Sub Foo(Optional x As De) | GV() As Variant | Foo (x)	Foo8 (GV())	De
+De	De, Sub Foo(Optional x As De) | GV() As Variant | Call Foo((x))	Call Foo8((GV()))	De
+De	De, Sub Foo(Optional x As De) | GV() As Variant | Foo (x), 1	Two8 (GV()), 1	De
+De	De, Sub Foo(Optional x As De) | GO() As Object | Foo (x)	Foo8 (GO())	e424
+De	De, Sub Foo(Optional x As De) | GO() As Object | Call Foo((x))	Call Foo8((GO()))	e424
+De	De, Sub Foo(Optional x As De) | GO() As Object | Foo (x), 1	Two8 (GO()), 1	e424
+De	De, Sub Foo(Optional x As De) | c(1) | Foo (x)	Foo8 (c(1))	De
+De	De, Sub Foo(Optional x As De) | c(1) | Call Foo((x))	Call Foo8((c(1)))	De
+De	De, Sub Foo(Optional x As De) | c(1) | Foo (x), 1	Two8 (c(1)), 1	De
+De	De, Sub Foo(Optional x As De) | c.Item(1) | Foo (x)	Foo8 (c.Item(1))	De
+De	De, Sub Foo(Optional x As De) | c.Item(1) | Call Foo((x))	Call Foo8((c.Item(1)))	De
+De	De, Sub Foo(Optional x As De) | c.Item(1) | Foo (x), 1	Two8 (c.Item(1)), 1	De
+De	De, Sub Foo(Optional x As De) | a(1) Variant array | Foo (x)	Foo8 (a(1))	e424
+De	De, Sub Foo(Optional x As De) | a(1) Variant array | Call Foo((x))	Call Foo8((a(1)))	e424
+De	De, Sub Foo(Optional x As De) | a(1) Variant array | Foo (x), 1	Two8 (a(1)), 1	e424
+De	De, Sub Foo(Optional x As De) | t.V | Foo (x)	Foo8 (t.V)	e424
+De	De, Sub Foo(Optional x As De) | t.V | Call Foo((x))	Call Foo8((t.V))	e424
+De	De, Sub Foo(Optional x As De) | t.V | Foo (x), 1	Two8 (t.V), 1	e424
+Pe	v, a Variant variable | Take (x), a Sub | a Pe	TakeS (v)\nr = gS	Pe
+De	v, a Variant variable | Take (x), a Sub | a De, default 5	TakeS (v)\nr = gS	De
+Nothing	v, a Variant variable | Take (x), a Sub | Nothing	TakeS (v)\nr = gS	Nothing
+Collection	v, a Variant variable | Take (x), a Sub | a Collection	TakeS (v)\nr = gS	Collection
+Pe	v, a Variant variable | r = Take((x)) | a Pe	r = Take((v))	Pe
+De	v, a Variant variable | r = Take((x)) | a De, default 5	r = Take((v))	De
+Nothing	v, a Variant variable | r = Take((x)) | Nothing	r = Take((v))	Nothing
+Collection	v, a Variant variable | r = Take((x)) | a Collection	r = Take((v))	Collection
+Pe	v, a Variant variable | Call Take((x)) | a Pe	Call Take((v))\nr = gT	Pe
+De	v, a Variant variable | Call Take((x)) | a De, default 5	Call Take((v))\nr = gT	De
+Nothing	v, a Variant variable | Call Take((x)) | Nothing	Call Take((v))\nr = gT	Nothing
+Collection	v, a Variant variable | Call Take((x)) | a Collection	Call Take((v))\nr = gT	Collection
+Pe	v, a Variant variable | TakeO (x), As Object | a Pe	TakeO (v)\nr = gS	Pe
+De	v, a Variant variable | TakeO (x), As Object | a De, default 5	TakeO (v)\nr = gS	De
+Nothing	v, a Variant variable | TakeO (x), As Object | Nothing	TakeO (v)\nr = gS	Nothing
+Collection	v, a Variant variable | TakeO (x), As Object | a Collection	TakeO (v)\nr = gS	Collection
+Pe	v, a Variant variable | TakeR (x), ByRef Variant | a Pe	TakeR (v)\nr = gS	- e438
+De	v, a Variant variable | TakeR (x), ByRef Variant | a De, default 5	TakeR (v)\nr = gS	Integer
+Nothing	v, a Variant variable | TakeR (x), ByRef Variant | Nothing	TakeR (v)\nr = gS	- e91
+Collection	v, a Variant variable | TakeR (x), ByRef Variant | a Collection	TakeR (v)\nr = gS	- e450
+Pe	v, a Variant variable | h.TakeS (x), method | a Pe	h.TakeS (v)\nr = gS	Pe
+De	v, a Variant variable | h.TakeS (x), method | a De, default 5	h.TakeS (v)\nr = gS	De
+Nothing	v, a Variant variable | h.TakeS (x), method | Nothing	h.TakeS (v)\nr = gS	Nothing
+Collection	v, a Variant variable | h.TakeS (x), method | a Collection	h.TakeS (v)\nr = gS	Collection
+Pe	v, a Variant variable | l.TakeS (x), late method | a Pe	l.TakeS (v)\nr = gS	Pe
+De	v, a Variant variable | l.TakeS (x), late method | a De, default 5	l.TakeS (v)\nr = gS	De
+Nothing	v, a Variant variable | l.TakeS (x), late method | Nothing	l.TakeS (v)\nr = gS	Nothing
+Collection	v, a Variant variable | l.TakeS (x), late method | a Collection	l.TakeS (v)\nr = gS	Collection
+Pe	v, a Variant variable | r = TypeName((x)) | a Pe	r = TypeName((v))	- e438
+De	v, a Variant variable | r = TypeName((x)) | a De, default 5	r = TypeName((v))	Integer
+Nothing	v, a Variant variable | r = TypeName((x)) | Nothing	r = TypeName((v))	- e91
+Collection	v, a Variant variable | r = TypeName((x)) | a Collection	r = TypeName((v))	- e450
+Pe	v, a Variant variable | Set r = (x) | a Pe	Set w = (v)\nr = TypeName(w)	Pe
+De	v, a Variant variable | Set r = (x) | a De, default 5	Set w = (v)\nr = TypeName(w)	De
+Nothing	v, a Variant variable | Set r = (x) | Nothing	Set w = (v)\nr = TypeName(w)	Nothing
+Collection	v, a Variant variable | Set r = (x) | a Collection	Set w = (v)\nr = TypeName(w)	Collection
+Pe	v, a Variant variable | c2.Add (x) | a Pe	c2.Add (v)\nr = TypeName(c2(1))	- e5
+De	v, a Variant variable | c2.Add (x) | a De, default 5	c2.Add (v)\nr = TypeName(c2(1))	Integer
+Nothing	v, a Variant variable | c2.Add (x) | Nothing	c2.Add (v)\nr = TypeName(c2(1))	- e5
+Collection	v, a Variant variable | c2.Add (x) | a Collection	c2.Add (v)\nr = TypeName(c2(1))	- e5
+Pe	v, a Variant variable | (x) Is Nothing | a Pe	r = ((v) Is Nothing)	False
+De	v, a Variant variable | (x) Is Nothing | a De, default 5	r = ((v) Is Nothing)	False
+Nothing	v, a Variant variable | (x) Is Nothing | Nothing	r = ((v) Is Nothing)	True
+Collection	v, a Variant variable | (x) Is Nothing | a Collection	r = ((v) Is Nothing)	False
+Pe	v, a Variant variable | Take (x), (x) | a Pe	Take2 (v), (v)\nr = gS	PePe
+De	v, a Variant variable | Take (x), (x) | a De, default 5	Take2 (v), (v)\nr = gS	DeDe
+Nothing	v, a Variant variable | Take (x), (x) | Nothing	Take2 (v), (v)\nr = gS	NothingNothing
+Collection	v, a Variant variable | Take (x), (x) | a Collection	Take2 (v), (v)\nr = gS	CollectionCollection
+Pe	o, As Object | Take (x), a Sub | a Pe	TakeS (o)\nr = gS	- e438
+De	o, As Object | Take (x), a Sub | a De, default 5	TakeS (o)\nr = gS	Integer
+Nothing	o, As Object | Take (x), a Sub | Nothing	TakeS (o)\nr = gS	- e91
+Collection	o, As Object | Take (x), a Sub | a Collection	TakeS (o)\nr = gS	- e450
+Pe	o, As Object | r = Take((x)) | a Pe	r = Take((o))	- e438
+De	o, As Object | r = Take((x)) | a De, default 5	r = Take((o))	Integer
+Nothing	o, As Object | r = Take((x)) | Nothing	r = Take((o))	- e91
+Collection	o, As Object | r = Take((x)) | a Collection	r = Take((o))	- e450
+Pe	o, As Object | Call Take((x)) | a Pe	Call Take((o))\nr = gT	- e438
+De	o, As Object | Call Take((x)) | a De, default 5	Call Take((o))\nr = gT	Integer
+Nothing	o, As Object | Call Take((x)) | Nothing	Call Take((o))\nr = gT	- e91
+Collection	o, As Object | Call Take((x)) | a Collection	Call Take((o))\nr = gT	- e450
+Pe	o, As Object | TakeO (x), As Object | a Pe	TakeO (o)\nr = gS	- e438
+De	o, As Object | TakeO (x), As Object | a De, default 5	TakeO (o)\nr = gS	- e424
+Nothing	o, As Object | TakeO (x), As Object | Nothing	TakeO (o)\nr = gS	- e91
+Collection	o, As Object | TakeO (x), As Object | a Collection	TakeO (o)\nr = gS	- e450
+Pe	o, As Object | TakeR (x), ByRef Variant | a Pe	TakeR (o)\nr = gS	- e438
+De	o, As Object | TakeR (x), ByRef Variant | a De, default 5	TakeR (o)\nr = gS	Integer
+Nothing	o, As Object | TakeR (x), ByRef Variant | Nothing	TakeR (o)\nr = gS	- e91
+Collection	o, As Object | TakeR (x), ByRef Variant | a Collection	TakeR (o)\nr = gS	- e450
+Pe	o, As Object | h.TakeS (x), method | a Pe	h.TakeS (o)\nr = gS	- e438
+De	o, As Object | h.TakeS (x), method | a De, default 5	h.TakeS (o)\nr = gS	Integer
+Nothing	o, As Object | h.TakeS (x), method | Nothing	h.TakeS (o)\nr = gS	- e91
+Collection	o, As Object | h.TakeS (x), method | a Collection	h.TakeS (o)\nr = gS	- e450
+Pe	o, As Object | l.TakeS (x), late method | a Pe	l.TakeS (o)\nr = gS	- e438
+De	o, As Object | l.TakeS (x), late method | a De, default 5	l.TakeS (o)\nr = gS	Integer
+Nothing	o, As Object | l.TakeS (x), late method | Nothing	l.TakeS (o)\nr = gS	- e91
+Collection	o, As Object | l.TakeS (x), late method | a Collection	l.TakeS (o)\nr = gS	- e450
+Pe	o, As Object | r = TypeName((x)) | a Pe	r = TypeName((o))	- e438
+De	o, As Object | r = TypeName((x)) | a De, default 5	r = TypeName((o))	Integer
+Nothing	o, As Object | r = TypeName((x)) | Nothing	r = TypeName((o))	- e91
+Collection	o, As Object | r = TypeName((x)) | a Collection	r = TypeName((o))	- e450
+Pe	o, As Object | Set r = (x) | a Pe	Set w = (o)\nr = TypeName(w)	Empty e438
+De	o, As Object | Set r = (x) | a De, default 5	Set w = (o)\nr = TypeName(w)	Empty e13
+Nothing	o, As Object | Set r = (x) | Nothing	Set w = (o)\nr = TypeName(w)	Empty e91
+Collection	o, As Object | Set r = (x) | a Collection	Set w = (o)\nr = TypeName(w)	Empty e450
+Pe	o, As Object | c2.Add (x) | a Pe	c2.Add (o)\nr = TypeName(c2(1))	- e5
+De	o, As Object | c2.Add (x) | a De, default 5	c2.Add (o)\nr = TypeName(c2(1))	Integer
+Nothing	o, As Object | c2.Add (x) | Nothing	c2.Add (o)\nr = TypeName(c2(1))	- e5
+Collection	o, As Object | c2.Add (x) | a Collection	c2.Add (o)\nr = TypeName(c2(1))	- e5
+Pe	o, As Object | (x) Is Nothing | a Pe	r = ((o) Is Nothing)	- e438
+De	o, As Object | (x) Is Nothing | a De, default 5	r = ((o) Is Nothing)	- e424
+Nothing	o, As Object | (x) Is Nothing | Nothing	r = ((o) Is Nothing)	- e91
+Collection	o, As Object | (x) Is Nothing | a Collection	r = ((o) Is Nothing)	- e450
+Pe	o, As Object | Take (x), (x) | a Pe	Take2 (o), (o)\nr = gS	- e438
+De	o, As Object | Take (x), (x) | a De, default 5	Take2 (o), (o)\nr = gS	IntegerInteger
+Nothing	o, As Object | Take (x), (x) | Nothing	Take2 (o), (o)\nr = gS	- e91
+Collection	o, As Object | Take (x), (x) | a Collection	Take2 (o), (o)\nr = gS	- e450
+Pe	GV(), As Variant | Take (x), a Sub | a Pe	TakeS (GV())\nr = gS	Pe
+De	GV(), As Variant | Take (x), a Sub | a De, default 5	TakeS (GV())\nr = gS	De
+Nothing	GV(), As Variant | Take (x), a Sub | Nothing	TakeS (GV())\nr = gS	Nothing
+Collection	GV(), As Variant | Take (x), a Sub | a Collection	TakeS (GV())\nr = gS	Collection
+Pe	GV(), As Variant | r = Take((x)) | a Pe	r = Take((GV()))	Pe
+De	GV(), As Variant | r = Take((x)) | a De, default 5	r = Take((GV()))	De
+Nothing	GV(), As Variant | r = Take((x)) | Nothing	r = Take((GV()))	Nothing
+Collection	GV(), As Variant | r = Take((x)) | a Collection	r = Take((GV()))	Collection
+Pe	GV(), As Variant | Call Take((x)) | a Pe	Call Take((GV()))\nr = gT	Pe
+De	GV(), As Variant | Call Take((x)) | a De, default 5	Call Take((GV()))\nr = gT	De
+Nothing	GV(), As Variant | Call Take((x)) | Nothing	Call Take((GV()))\nr = gT	Nothing
+Collection	GV(), As Variant | Call Take((x)) | a Collection	Call Take((GV()))\nr = gT	Collection
+Pe	GV(), As Variant | TakeO (x), As Object | a Pe	TakeO (GV())\nr = gS	Pe
+De	GV(), As Variant | TakeO (x), As Object | a De, default 5	TakeO (GV())\nr = gS	De
+Nothing	GV(), As Variant | TakeO (x), As Object | Nothing	TakeO (GV())\nr = gS	Nothing
+Collection	GV(), As Variant | TakeO (x), As Object | a Collection	TakeO (GV())\nr = gS	Collection
+Pe	GV(), As Variant | TakeR (x), ByRef Variant | a Pe	TakeR (GV())\nr = gS	Pe
+De	GV(), As Variant | TakeR (x), ByRef Variant | a De, default 5	TakeR (GV())\nr = gS	De
+Nothing	GV(), As Variant | TakeR (x), ByRef Variant | Nothing	TakeR (GV())\nr = gS	Nothing
+Collection	GV(), As Variant | TakeR (x), ByRef Variant | a Collection	TakeR (GV())\nr = gS	Collection
+Pe	GV(), As Variant | h.TakeS (x), method | a Pe	h.TakeS (GV())\nr = gS	Pe
+De	GV(), As Variant | h.TakeS (x), method | a De, default 5	h.TakeS (GV())\nr = gS	De
+Nothing	GV(), As Variant | h.TakeS (x), method | Nothing	h.TakeS (GV())\nr = gS	Nothing
+Collection	GV(), As Variant | h.TakeS (x), method | a Collection	h.TakeS (GV())\nr = gS	Collection
+Pe	GV(), As Variant | l.TakeS (x), late method | a Pe	l.TakeS (GV())\nr = gS	Pe
+De	GV(), As Variant | l.TakeS (x), late method | a De, default 5	l.TakeS (GV())\nr = gS	De
+Nothing	GV(), As Variant | l.TakeS (x), late method | Nothing	l.TakeS (GV())\nr = gS	Nothing
+Collection	GV(), As Variant | l.TakeS (x), late method | a Collection	l.TakeS (GV())\nr = gS	Collection
+Pe	GV(), As Variant | r = TypeName((x)) | a Pe	r = TypeName((GV()))	Pe
+De	GV(), As Variant | r = TypeName((x)) | a De, default 5	r = TypeName((GV()))	De
+Nothing	GV(), As Variant | r = TypeName((x)) | Nothing	r = TypeName((GV()))	Nothing
+Collection	GV(), As Variant | r = TypeName((x)) | a Collection	r = TypeName((GV()))	Collection
+Pe	GV(), As Variant | Set r = (x) | a Pe	Set w = (GV())\nr = TypeName(w)	Pe
+De	GV(), As Variant | Set r = (x) | a De, default 5	Set w = (GV())\nr = TypeName(w)	De
+Nothing	GV(), As Variant | Set r = (x) | Nothing	Set w = (GV())\nr = TypeName(w)	Nothing
+Collection	GV(), As Variant | Set r = (x) | a Collection	Set w = (GV())\nr = TypeName(w)	Collection
+Pe	GV(), As Variant | c2.Add (x) | a Pe	c2.Add (GV())\nr = TypeName(c2(1))	Pe
+De	GV(), As Variant | c2.Add (x) | a De, default 5	c2.Add (GV())\nr = TypeName(c2(1))	De
+Nothing	GV(), As Variant | c2.Add (x) | Nothing	c2.Add (GV())\nr = TypeName(c2(1))	Nothing
+Collection	GV(), As Variant | c2.Add (x) | a Collection	c2.Add (GV())\nr = TypeName(c2(1))	Collection
+Pe	GV(), As Variant | (x) Is Nothing | a Pe	r = ((GV()) Is Nothing)	False
+De	GV(), As Variant | (x) Is Nothing | a De, default 5	r = ((GV()) Is Nothing)	False
+Nothing	GV(), As Variant | (x) Is Nothing | Nothing	r = ((GV()) Is Nothing)	True
+Collection	GV(), As Variant | (x) Is Nothing | a Collection	r = ((GV()) Is Nothing)	False
+Pe	GV(), As Variant | Take (x), (x) | a Pe	Take2 (GV()), (GV())\nr = gS	PePe
+De	GV(), As Variant | Take (x), (x) | a De, default 5	Take2 (GV()), (GV())\nr = gS	DeDe
+Nothing	GV(), As Variant | Take (x), (x) | Nothing	Take2 (GV()), (GV())\nr = gS	NothingNothing
+Collection	GV(), As Variant | Take (x), (x) | a Collection	Take2 (GV()), (GV())\nr = gS	CollectionCollection
+Pe	GO(), As Object | Take (x), a Sub | a Pe	TakeS (GO())\nr = gS	- e438
+De	GO(), As Object | Take (x), a Sub | a De, default 5	TakeS (GO())\nr = gS	Integer
+Nothing	GO(), As Object | Take (x), a Sub | Nothing	TakeS (GO())\nr = gS	- e91
+Collection	GO(), As Object | Take (x), a Sub | a Collection	TakeS (GO())\nr = gS	- e450
+Pe	GO(), As Object | r = Take((x)) | a Pe	r = Take((GO()))	- e438
+De	GO(), As Object | r = Take((x)) | a De, default 5	r = Take((GO()))	Integer
+Nothing	GO(), As Object | r = Take((x)) | Nothing	r = Take((GO()))	- e91
+Collection	GO(), As Object | r = Take((x)) | a Collection	r = Take((GO()))	- e450
+Pe	GO(), As Object | Call Take((x)) | a Pe	Call Take((GO()))\nr = gT	- e438
+De	GO(), As Object | Call Take((x)) | a De, default 5	Call Take((GO()))\nr = gT	Integer
+Nothing	GO(), As Object | Call Take((x)) | Nothing	Call Take((GO()))\nr = gT	- e91
+Collection	GO(), As Object | Call Take((x)) | a Collection	Call Take((GO()))\nr = gT	- e450
+Pe	GO(), As Object | TakeO (x), As Object | a Pe	TakeO (GO())\nr = gS	- e438
+De	GO(), As Object | TakeO (x), As Object | a De, default 5	TakeO (GO())\nr = gS	- e424
+Nothing	GO(), As Object | TakeO (x), As Object | Nothing	TakeO (GO())\nr = gS	- e91
+Collection	GO(), As Object | TakeO (x), As Object | a Collection	TakeO (GO())\nr = gS	- e450
+Pe	GO(), As Object | TakeR (x), ByRef Variant | a Pe	TakeR (GO())\nr = gS	- e438
+De	GO(), As Object | TakeR (x), ByRef Variant | a De, default 5	TakeR (GO())\nr = gS	Integer
+Nothing	GO(), As Object | TakeR (x), ByRef Variant | Nothing	TakeR (GO())\nr = gS	- e91
+Collection	GO(), As Object | TakeR (x), ByRef Variant | a Collection	TakeR (GO())\nr = gS	- e450
+Pe	GO(), As Object | h.TakeS (x), method | a Pe	h.TakeS (GO())\nr = gS	- e438
+De	GO(), As Object | h.TakeS (x), method | a De, default 5	h.TakeS (GO())\nr = gS	Integer
+Nothing	GO(), As Object | h.TakeS (x), method | Nothing	h.TakeS (GO())\nr = gS	- e91
+Collection	GO(), As Object | h.TakeS (x), method | a Collection	h.TakeS (GO())\nr = gS	- e450
+Pe	GO(), As Object | l.TakeS (x), late method | a Pe	l.TakeS (GO())\nr = gS	- e438
+De	GO(), As Object | l.TakeS (x), late method | a De, default 5	l.TakeS (GO())\nr = gS	Integer
+Nothing	GO(), As Object | l.TakeS (x), late method | Nothing	l.TakeS (GO())\nr = gS	- e91
+Collection	GO(), As Object | l.TakeS (x), late method | a Collection	l.TakeS (GO())\nr = gS	- e450
+Pe	GO(), As Object | r = TypeName((x)) | a Pe	r = TypeName((GO()))	- e438
+De	GO(), As Object | r = TypeName((x)) | a De, default 5	r = TypeName((GO()))	Integer
+Nothing	GO(), As Object | r = TypeName((x)) | Nothing	r = TypeName((GO()))	- e91
+Collection	GO(), As Object | r = TypeName((x)) | a Collection	r = TypeName((GO()))	- e450
+Pe	GO(), As Object | Set r = (x) | a Pe	Set w = (GO())\nr = TypeName(w)	Empty e438
+De	GO(), As Object | Set r = (x) | a De, default 5	Set w = (GO())\nr = TypeName(w)	Empty e13
+Nothing	GO(), As Object | Set r = (x) | Nothing	Set w = (GO())\nr = TypeName(w)	Empty e91
+Collection	GO(), As Object | Set r = (x) | a Collection	Set w = (GO())\nr = TypeName(w)	Empty e450
+Pe	GO(), As Object | c2.Add (x) | a Pe	c2.Add (GO())\nr = TypeName(c2(1))	- e5
+De	GO(), As Object | c2.Add (x) | a De, default 5	c2.Add (GO())\nr = TypeName(c2(1))	Integer
+Nothing	GO(), As Object | c2.Add (x) | Nothing	c2.Add (GO())\nr = TypeName(c2(1))	- e5
+Collection	GO(), As Object | c2.Add (x) | a Collection	c2.Add (GO())\nr = TypeName(c2(1))	- e5
+Pe	GO(), As Object | (x) Is Nothing | a Pe	r = ((GO()) Is Nothing)	- e438
+De	GO(), As Object | (x) Is Nothing | a De, default 5	r = ((GO()) Is Nothing)	- e424
+Nothing	GO(), As Object | (x) Is Nothing | Nothing	r = ((GO()) Is Nothing)	- e91
+Collection	GO(), As Object | (x) Is Nothing | a Collection	r = ((GO()) Is Nothing)	- e450
+Pe	GO(), As Object | Take (x), (x) | a Pe	Take2 (GO()), (GO())\nr = gS	- e438
+De	GO(), As Object | Take (x), (x) | a De, default 5	Take2 (GO()), (GO())\nr = gS	IntegerInteger
+Nothing	GO(), As Object | Take (x), (x) | Nothing	Take2 (GO()), (GO())\nr = gS	- e91
+Collection	GO(), As Object | Take (x), (x) | a Collection	Take2 (GO()), (GO())\nr = gS	- e450
+Pe	GV, no parentheses | Take (x), a Sub | a Pe	TakeS (GV)\nr = gS	Pe
+De	GV, no parentheses | Take (x), a Sub | a De, default 5	TakeS (GV)\nr = gS	De
+Nothing	GV, no parentheses | Take (x), a Sub | Nothing	TakeS (GV)\nr = gS	Nothing
+Collection	GV, no parentheses | Take (x), a Sub | a Collection	TakeS (GV)\nr = gS	Collection
+Pe	GV, no parentheses | r = Take((x)) | a Pe	r = Take((GV))	Pe
+De	GV, no parentheses | r = Take((x)) | a De, default 5	r = Take((GV))	De
+Nothing	GV, no parentheses | r = Take((x)) | Nothing	r = Take((GV))	Nothing
+Collection	GV, no parentheses | r = Take((x)) | a Collection	r = Take((GV))	Collection
+Pe	GV, no parentheses | Call Take((x)) | a Pe	Call Take((GV))\nr = gT	Pe
+De	GV, no parentheses | Call Take((x)) | a De, default 5	Call Take((GV))\nr = gT	De
+Nothing	GV, no parentheses | Call Take((x)) | Nothing	Call Take((GV))\nr = gT	Nothing
+Collection	GV, no parentheses | Call Take((x)) | a Collection	Call Take((GV))\nr = gT	Collection
+Pe	GV, no parentheses | TakeO (x), As Object | a Pe	TakeO (GV)\nr = gS	Pe
+De	GV, no parentheses | TakeO (x), As Object | a De, default 5	TakeO (GV)\nr = gS	De
+Nothing	GV, no parentheses | TakeO (x), As Object | Nothing	TakeO (GV)\nr = gS	Nothing
+Collection	GV, no parentheses | TakeO (x), As Object | a Collection	TakeO (GV)\nr = gS	Collection
+Pe	GV, no parentheses | TakeR (x), ByRef Variant | a Pe	TakeR (GV)\nr = gS	Pe
+De	GV, no parentheses | TakeR (x), ByRef Variant | a De, default 5	TakeR (GV)\nr = gS	De
+Nothing	GV, no parentheses | TakeR (x), ByRef Variant | Nothing	TakeR (GV)\nr = gS	Nothing
+Collection	GV, no parentheses | TakeR (x), ByRef Variant | a Collection	TakeR (GV)\nr = gS	Collection
+Pe	GV, no parentheses | h.TakeS (x), method | a Pe	h.TakeS (GV)\nr = gS	Pe
+De	GV, no parentheses | h.TakeS (x), method | a De, default 5	h.TakeS (GV)\nr = gS	De
+Nothing	GV, no parentheses | h.TakeS (x), method | Nothing	h.TakeS (GV)\nr = gS	Nothing
+Collection	GV, no parentheses | h.TakeS (x), method | a Collection	h.TakeS (GV)\nr = gS	Collection
+Pe	GV, no parentheses | l.TakeS (x), late method | a Pe	l.TakeS (GV)\nr = gS	Pe
+De	GV, no parentheses | l.TakeS (x), late method | a De, default 5	l.TakeS (GV)\nr = gS	De
+Nothing	GV, no parentheses | l.TakeS (x), late method | Nothing	l.TakeS (GV)\nr = gS	Nothing
+Collection	GV, no parentheses | l.TakeS (x), late method | a Collection	l.TakeS (GV)\nr = gS	Collection
+Pe	GV, no parentheses | r = TypeName((x)) | a Pe	r = TypeName((GV))	Pe
+De	GV, no parentheses | r = TypeName((x)) | a De, default 5	r = TypeName((GV))	De
+Nothing	GV, no parentheses | r = TypeName((x)) | Nothing	r = TypeName((GV))	Nothing
+Collection	GV, no parentheses | r = TypeName((x)) | a Collection	r = TypeName((GV))	Collection
+Pe	GV, no parentheses | Set r = (x) | a Pe	Set w = (GV)\nr = TypeName(w)	Pe
+De	GV, no parentheses | Set r = (x) | a De, default 5	Set w = (GV)\nr = TypeName(w)	De
+Nothing	GV, no parentheses | Set r = (x) | Nothing	Set w = (GV)\nr = TypeName(w)	Nothing
+Collection	GV, no parentheses | Set r = (x) | a Collection	Set w = (GV)\nr = TypeName(w)	Collection
+Pe	GV, no parentheses | c2.Add (x) | a Pe	c2.Add (GV)\nr = TypeName(c2(1))	Pe
+De	GV, no parentheses | c2.Add (x) | a De, default 5	c2.Add (GV)\nr = TypeName(c2(1))	De
+Nothing	GV, no parentheses | c2.Add (x) | Nothing	c2.Add (GV)\nr = TypeName(c2(1))	Nothing
+Collection	GV, no parentheses | c2.Add (x) | a Collection	c2.Add (GV)\nr = TypeName(c2(1))	Collection
+Pe	GV, no parentheses | (x) Is Nothing | a Pe	r = ((GV) Is Nothing)	False
+De	GV, no parentheses | (x) Is Nothing | a De, default 5	r = ((GV) Is Nothing)	False
+Nothing	GV, no parentheses | (x) Is Nothing | Nothing	r = ((GV) Is Nothing)	True
+Collection	GV, no parentheses | (x) Is Nothing | a Collection	r = ((GV) Is Nothing)	False
+Pe	GV, no parentheses | Take (x), (x) | a Pe	Take2 (GV), (GV)\nr = gS	PePe
+De	GV, no parentheses | Take (x), (x) | a De, default 5	Take2 (GV), (GV)\nr = gS	DeDe
+Nothing	GV, no parentheses | Take (x), (x) | Nothing	Take2 (GV), (GV)\nr = gS	NothingNothing
+Collection	GV, no parentheses | Take (x), (x) | a Collection	Take2 (GV), (GV)\nr = gS	CollectionCollection
+Pe	h.F, a Variant field | Take (x), a Sub | a Pe	TakeS (h.F)\nr = gS	Pe
+De	h.F, a Variant field | Take (x), a Sub | a De, default 5	TakeS (h.F)\nr = gS	De
+Nothing	h.F, a Variant field | Take (x), a Sub | Nothing	TakeS (h.F)\nr = gS	Nothing
+Collection	h.F, a Variant field | Take (x), a Sub | a Collection	TakeS (h.F)\nr = gS	Collection
+Pe	h.F, a Variant field | r = Take((x)) | a Pe	r = Take((h.F))	Pe
+De	h.F, a Variant field | r = Take((x)) | a De, default 5	r = Take((h.F))	De
+Nothing	h.F, a Variant field | r = Take((x)) | Nothing	r = Take((h.F))	Nothing
+Collection	h.F, a Variant field | r = Take((x)) | a Collection	r = Take((h.F))	Collection
+Pe	h.F, a Variant field | Call Take((x)) | a Pe	Call Take((h.F))\nr = gT	Pe
+De	h.F, a Variant field | Call Take((x)) | a De, default 5	Call Take((h.F))\nr = gT	De
+Nothing	h.F, a Variant field | Call Take((x)) | Nothing	Call Take((h.F))\nr = gT	Nothing
+Collection	h.F, a Variant field | Call Take((x)) | a Collection	Call Take((h.F))\nr = gT	Collection
+Pe	h.F, a Variant field | TakeO (x), As Object | a Pe	TakeO (h.F)\nr = gS	Pe
+De	h.F, a Variant field | TakeO (x), As Object | a De, default 5	TakeO (h.F)\nr = gS	De
+Nothing	h.F, a Variant field | TakeO (x), As Object | Nothing	TakeO (h.F)\nr = gS	Nothing
+Collection	h.F, a Variant field | TakeO (x), As Object | a Collection	TakeO (h.F)\nr = gS	Collection
+Pe	h.F, a Variant field | TakeR (x), ByRef Variant | a Pe	TakeR (h.F)\nr = gS	Pe
+De	h.F, a Variant field | TakeR (x), ByRef Variant | a De, default 5	TakeR (h.F)\nr = gS	De
+Nothing	h.F, a Variant field | TakeR (x), ByRef Variant | Nothing	TakeR (h.F)\nr = gS	Nothing
+Collection	h.F, a Variant field | TakeR (x), ByRef Variant | a Collection	TakeR (h.F)\nr = gS	Collection
+Pe	h.F, a Variant field | h.TakeS (x), method | a Pe	h.TakeS (h.F)\nr = gS	Pe
+De	h.F, a Variant field | h.TakeS (x), method | a De, default 5	h.TakeS (h.F)\nr = gS	De
+Nothing	h.F, a Variant field | h.TakeS (x), method | Nothing	h.TakeS (h.F)\nr = gS	Nothing
+Collection	h.F, a Variant field | h.TakeS (x), method | a Collection	h.TakeS (h.F)\nr = gS	Collection
+Pe	h.F, a Variant field | l.TakeS (x), late method | a Pe	l.TakeS (h.F)\nr = gS	Pe
+De	h.F, a Variant field | l.TakeS (x), late method | a De, default 5	l.TakeS (h.F)\nr = gS	De
+Nothing	h.F, a Variant field | l.TakeS (x), late method | Nothing	l.TakeS (h.F)\nr = gS	Nothing
+Collection	h.F, a Variant field | l.TakeS (x), late method | a Collection	l.TakeS (h.F)\nr = gS	Collection
+Pe	h.F, a Variant field | r = TypeName((x)) | a Pe	r = TypeName((h.F))	Pe
+De	h.F, a Variant field | r = TypeName((x)) | a De, default 5	r = TypeName((h.F))	De
+Nothing	h.F, a Variant field | r = TypeName((x)) | Nothing	r = TypeName((h.F))	Nothing
+Collection	h.F, a Variant field | r = TypeName((x)) | a Collection	r = TypeName((h.F))	Collection
+Pe	h.F, a Variant field | Set r = (x) | a Pe	Set w = (h.F)\nr = TypeName(w)	Pe
+De	h.F, a Variant field | Set r = (x) | a De, default 5	Set w = (h.F)\nr = TypeName(w)	De
+Nothing	h.F, a Variant field | Set r = (x) | Nothing	Set w = (h.F)\nr = TypeName(w)	Nothing
+Collection	h.F, a Variant field | Set r = (x) | a Collection	Set w = (h.F)\nr = TypeName(w)	Collection
+Pe	h.F, a Variant field | c2.Add (x) | a Pe	c2.Add (h.F)\nr = TypeName(c2(1))	Pe
+De	h.F, a Variant field | c2.Add (x) | a De, default 5	c2.Add (h.F)\nr = TypeName(c2(1))	De
+Nothing	h.F, a Variant field | c2.Add (x) | Nothing	c2.Add (h.F)\nr = TypeName(c2(1))	Nothing
+Collection	h.F, a Variant field | c2.Add (x) | a Collection	c2.Add (h.F)\nr = TypeName(c2(1))	Collection
+Pe	h.F, a Variant field | (x) Is Nothing | a Pe	r = ((h.F) Is Nothing)	False
+De	h.F, a Variant field | (x) Is Nothing | a De, default 5	r = ((h.F) Is Nothing)	False
+Nothing	h.F, a Variant field | (x) Is Nothing | Nothing	r = ((h.F) Is Nothing)	True
+Collection	h.F, a Variant field | (x) Is Nothing | a Collection	r = ((h.F) Is Nothing)	False
+Pe	h.F, a Variant field | Take (x), (x) | a Pe	Take2 (h.F), (h.F)\nr = gS	PePe
+De	h.F, a Variant field | Take (x), (x) | a De, default 5	Take2 (h.F), (h.F)\nr = gS	DeDe
+Nothing	h.F, a Variant field | Take (x), (x) | Nothing	Take2 (h.F), (h.F)\nr = gS	NothingNothing
+Collection	h.F, a Variant field | Take (x), (x) | a Collection	Take2 (h.F), (h.F)\nr = gS	CollectionCollection
+Pe	h.O, an Object field | Take (x), a Sub | a Pe	TakeS (h.O)\nr = gS	- e438
+De	h.O, an Object field | Take (x), a Sub | a De, default 5	TakeS (h.O)\nr = gS	Integer
+Nothing	h.O, an Object field | Take (x), a Sub | Nothing	TakeS (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | Take (x), a Sub | a Collection	TakeS (h.O)\nr = gS	- e450
+Pe	h.O, an Object field | r = Take((x)) | a Pe	r = Take((h.O))	- e438
+De	h.O, an Object field | r = Take((x)) | a De, default 5	r = Take((h.O))	Integer
+Nothing	h.O, an Object field | r = Take((x)) | Nothing	r = Take((h.O))	- e91
+Collection	h.O, an Object field | r = Take((x)) | a Collection	r = Take((h.O))	- e450
+Pe	h.O, an Object field | Call Take((x)) | a Pe	Call Take((h.O))\nr = gT	- e438
+De	h.O, an Object field | Call Take((x)) | a De, default 5	Call Take((h.O))\nr = gT	Integer
+Nothing	h.O, an Object field | Call Take((x)) | Nothing	Call Take((h.O))\nr = gT	- e91
+Collection	h.O, an Object field | Call Take((x)) | a Collection	Call Take((h.O))\nr = gT	- e450
+Pe	h.O, an Object field | TakeO (x), As Object | a Pe	TakeO (h.O)\nr = gS	- e438
+De	h.O, an Object field | TakeO (x), As Object | a De, default 5	TakeO (h.O)\nr = gS	- e424
+Nothing	h.O, an Object field | TakeO (x), As Object | Nothing	TakeO (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | TakeO (x), As Object | a Collection	TakeO (h.O)\nr = gS	- e450
+Pe	h.O, an Object field | TakeR (x), ByRef Variant | a Pe	TakeR (h.O)\nr = gS	- e438
+De	h.O, an Object field | TakeR (x), ByRef Variant | a De, default 5	TakeR (h.O)\nr = gS	Integer
+Nothing	h.O, an Object field | TakeR (x), ByRef Variant | Nothing	TakeR (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | TakeR (x), ByRef Variant | a Collection	TakeR (h.O)\nr = gS	- e450
+Pe	h.O, an Object field | h.TakeS (x), method | a Pe	h.TakeS (h.O)\nr = gS	- e438
+De	h.O, an Object field | h.TakeS (x), method | a De, default 5	h.TakeS (h.O)\nr = gS	Integer
+Nothing	h.O, an Object field | h.TakeS (x), method | Nothing	h.TakeS (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | h.TakeS (x), method | a Collection	h.TakeS (h.O)\nr = gS	- e450
+Pe	h.O, an Object field | l.TakeS (x), late method | a Pe	l.TakeS (h.O)\nr = gS	- e438
+De	h.O, an Object field | l.TakeS (x), late method | a De, default 5	l.TakeS (h.O)\nr = gS	Integer
+Nothing	h.O, an Object field | l.TakeS (x), late method | Nothing	l.TakeS (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | l.TakeS (x), late method | a Collection	l.TakeS (h.O)\nr = gS	- e450
+Pe	h.O, an Object field | r = TypeName((x)) | a Pe	r = TypeName((h.O))	- e438
+De	h.O, an Object field | r = TypeName((x)) | a De, default 5	r = TypeName((h.O))	Integer
+Nothing	h.O, an Object field | r = TypeName((x)) | Nothing	r = TypeName((h.O))	- e91
+Collection	h.O, an Object field | r = TypeName((x)) | a Collection	r = TypeName((h.O))	- e450
+Pe	h.O, an Object field | Set r = (x) | a Pe	Set w = (h.O)\nr = TypeName(w)	Empty e438
+De	h.O, an Object field | Set r = (x) | a De, default 5	Set w = (h.O)\nr = TypeName(w)	Empty e13
+Nothing	h.O, an Object field | Set r = (x) | Nothing	Set w = (h.O)\nr = TypeName(w)	Empty e91
+Collection	h.O, an Object field | Set r = (x) | a Collection	Set w = (h.O)\nr = TypeName(w)	Empty e450
+Pe	h.O, an Object field | c2.Add (x) | a Pe	c2.Add (h.O)\nr = TypeName(c2(1))	- e5
+De	h.O, an Object field | c2.Add (x) | a De, default 5	c2.Add (h.O)\nr = TypeName(c2(1))	Integer
+Nothing	h.O, an Object field | c2.Add (x) | Nothing	c2.Add (h.O)\nr = TypeName(c2(1))	- e5
+Collection	h.O, an Object field | c2.Add (x) | a Collection	c2.Add (h.O)\nr = TypeName(c2(1))	- e5
+Pe	h.O, an Object field | (x) Is Nothing | a Pe	r = ((h.O) Is Nothing)	- e438
+De	h.O, an Object field | (x) Is Nothing | a De, default 5	r = ((h.O) Is Nothing)	- e424
+Nothing	h.O, an Object field | (x) Is Nothing | Nothing	r = ((h.O) Is Nothing)	- e91
+Collection	h.O, an Object field | (x) Is Nothing | a Collection	r = ((h.O) Is Nothing)	- e450
+Pe	h.O, an Object field | Take (x), (x) | a Pe	Take2 (h.O), (h.O)\nr = gS	- e438
+De	h.O, an Object field | Take (x), (x) | a De, default 5	Take2 (h.O), (h.O)\nr = gS	IntegerInteger
+Nothing	h.O, an Object field | Take (x), (x) | Nothing	Take2 (h.O), (h.O)\nr = gS	- e91
+Collection	h.O, an Object field | Take (x), (x) | a Collection	Take2 (h.O), (h.O)\nr = gS	- e450
+Pe	h.PV, Property As Variant | Take (x), a Sub | a Pe	TakeS (h.PV)\nr = gS	Pe
+De	h.PV, Property As Variant | Take (x), a Sub | a De, default 5	TakeS (h.PV)\nr = gS	De
+Nothing	h.PV, Property As Variant | Take (x), a Sub | Nothing	TakeS (h.PV)\nr = gS	Nothing
+Collection	h.PV, Property As Variant | Take (x), a Sub | a Collection	TakeS (h.PV)\nr = gS	Collection
+Pe	h.PV, Property As Variant | r = Take((x)) | a Pe	r = Take((h.PV))	Pe
+De	h.PV, Property As Variant | r = Take((x)) | a De, default 5	r = Take((h.PV))	De
+Nothing	h.PV, Property As Variant | r = Take((x)) | Nothing	r = Take((h.PV))	Nothing
+Collection	h.PV, Property As Variant | r = Take((x)) | a Collection	r = Take((h.PV))	Collection
+Pe	h.PV, Property As Variant | Call Take((x)) | a Pe	Call Take((h.PV))\nr = gT	Pe
+De	h.PV, Property As Variant | Call Take((x)) | a De, default 5	Call Take((h.PV))\nr = gT	De
+Nothing	h.PV, Property As Variant | Call Take((x)) | Nothing	Call Take((h.PV))\nr = gT	Nothing
+Collection	h.PV, Property As Variant | Call Take((x)) | a Collection	Call Take((h.PV))\nr = gT	Collection
+Pe	h.PV, Property As Variant | TakeO (x), As Object | a Pe	TakeO (h.PV)\nr = gS	Pe
+De	h.PV, Property As Variant | TakeO (x), As Object | a De, default 5	TakeO (h.PV)\nr = gS	De
+Nothing	h.PV, Property As Variant | TakeO (x), As Object | Nothing	TakeO (h.PV)\nr = gS	Nothing
+Collection	h.PV, Property As Variant | TakeO (x), As Object | a Collection	TakeO (h.PV)\nr = gS	Collection
+Pe	h.PV, Property As Variant | TakeR (x), ByRef Variant | a Pe	TakeR (h.PV)\nr = gS	Pe
+De	h.PV, Property As Variant | TakeR (x), ByRef Variant | a De, default 5	TakeR (h.PV)\nr = gS	De
+Nothing	h.PV, Property As Variant | TakeR (x), ByRef Variant | Nothing	TakeR (h.PV)\nr = gS	Nothing
+Collection	h.PV, Property As Variant | TakeR (x), ByRef Variant | a Collection	TakeR (h.PV)\nr = gS	Collection
+Pe	h.PV, Property As Variant | h.TakeS (x), method | a Pe	h.TakeS (h.PV)\nr = gS	Pe
+De	h.PV, Property As Variant | h.TakeS (x), method | a De, default 5	h.TakeS (h.PV)\nr = gS	De
+Nothing	h.PV, Property As Variant | h.TakeS (x), method | Nothing	h.TakeS (h.PV)\nr = gS	Nothing
+Collection	h.PV, Property As Variant | h.TakeS (x), method | a Collection	h.TakeS (h.PV)\nr = gS	Collection
+Pe	h.PV, Property As Variant | l.TakeS (x), late method | a Pe	l.TakeS (h.PV)\nr = gS	Pe
+De	h.PV, Property As Variant | l.TakeS (x), late method | a De, default 5	l.TakeS (h.PV)\nr = gS	De
+Nothing	h.PV, Property As Variant | l.TakeS (x), late method | Nothing	l.TakeS (h.PV)\nr = gS	Nothing
+Collection	h.PV, Property As Variant | l.TakeS (x), late method | a Collection	l.TakeS (h.PV)\nr = gS	Collection
+Pe	h.PV, Property As Variant | r = TypeName((x)) | a Pe	r = TypeName((h.PV))	Pe
+De	h.PV, Property As Variant | r = TypeName((x)) | a De, default 5	r = TypeName((h.PV))	De
+Nothing	h.PV, Property As Variant | r = TypeName((x)) | Nothing	r = TypeName((h.PV))	Nothing
+Collection	h.PV, Property As Variant | r = TypeName((x)) | a Collection	r = TypeName((h.PV))	Collection
+Pe	h.PV, Property As Variant | Set r = (x) | a Pe	Set w = (h.PV)\nr = TypeName(w)	Pe
+De	h.PV, Property As Variant | Set r = (x) | a De, default 5	Set w = (h.PV)\nr = TypeName(w)	De
+Nothing	h.PV, Property As Variant | Set r = (x) | Nothing	Set w = (h.PV)\nr = TypeName(w)	Nothing
+Collection	h.PV, Property As Variant | Set r = (x) | a Collection	Set w = (h.PV)\nr = TypeName(w)	Collection
+Pe	h.PV, Property As Variant | c2.Add (x) | a Pe	c2.Add (h.PV)\nr = TypeName(c2(1))	Pe
+De	h.PV, Property As Variant | c2.Add (x) | a De, default 5	c2.Add (h.PV)\nr = TypeName(c2(1))	De
+Nothing	h.PV, Property As Variant | c2.Add (x) | Nothing	c2.Add (h.PV)\nr = TypeName(c2(1))	Nothing
+Collection	h.PV, Property As Variant | c2.Add (x) | a Collection	c2.Add (h.PV)\nr = TypeName(c2(1))	Collection
+Pe	h.PV, Property As Variant | (x) Is Nothing | a Pe	r = ((h.PV) Is Nothing)	False
+De	h.PV, Property As Variant | (x) Is Nothing | a De, default 5	r = ((h.PV) Is Nothing)	False
+Nothing	h.PV, Property As Variant | (x) Is Nothing | Nothing	r = ((h.PV) Is Nothing)	True
+Collection	h.PV, Property As Variant | (x) Is Nothing | a Collection	r = ((h.PV) Is Nothing)	False
+Pe	h.PV, Property As Variant | Take (x), (x) | a Pe	Take2 (h.PV), (h.PV)\nr = gS	PePe
+De	h.PV, Property As Variant | Take (x), (x) | a De, default 5	Take2 (h.PV), (h.PV)\nr = gS	DeDe
+Nothing	h.PV, Property As Variant | Take (x), (x) | Nothing	Take2 (h.PV), (h.PV)\nr = gS	NothingNothing
+Collection	h.PV, Property As Variant | Take (x), (x) | a Collection	Take2 (h.PV), (h.PV)\nr = gS	CollectionCollection
+Pe	h.PO, Property As Object | Take (x), a Sub | a Pe	TakeS (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | Take (x), a Sub | a De, default 5	TakeS (h.PO)\nr = gS	Integer
+Nothing	h.PO, Property As Object | Take (x), a Sub | Nothing	TakeS (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | Take (x), a Sub | a Collection	TakeS (h.PO)\nr = gS	- e450
+Pe	h.PO, Property As Object | r = Take((x)) | a Pe	r = Take((h.PO))	- e438
+De	h.PO, Property As Object | r = Take((x)) | a De, default 5	r = Take((h.PO))	Integer
+Nothing	h.PO, Property As Object | r = Take((x)) | Nothing	r = Take((h.PO))	- e91
+Collection	h.PO, Property As Object | r = Take((x)) | a Collection	r = Take((h.PO))	- e450
+Pe	h.PO, Property As Object | Call Take((x)) | a Pe	Call Take((h.PO))\nr = gT	- e438
+De	h.PO, Property As Object | Call Take((x)) | a De, default 5	Call Take((h.PO))\nr = gT	Integer
+Nothing	h.PO, Property As Object | Call Take((x)) | Nothing	Call Take((h.PO))\nr = gT	- e91
+Collection	h.PO, Property As Object | Call Take((x)) | a Collection	Call Take((h.PO))\nr = gT	- e450
+Pe	h.PO, Property As Object | TakeO (x), As Object | a Pe	TakeO (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | TakeO (x), As Object | a De, default 5	TakeO (h.PO)\nr = gS	- e424
+Nothing	h.PO, Property As Object | TakeO (x), As Object | Nothing	TakeO (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | TakeO (x), As Object | a Collection	TakeO (h.PO)\nr = gS	- e450
+Pe	h.PO, Property As Object | TakeR (x), ByRef Variant | a Pe	TakeR (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | TakeR (x), ByRef Variant | a De, default 5	TakeR (h.PO)\nr = gS	Integer
+Nothing	h.PO, Property As Object | TakeR (x), ByRef Variant | Nothing	TakeR (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | TakeR (x), ByRef Variant | a Collection	TakeR (h.PO)\nr = gS	- e450
+Pe	h.PO, Property As Object | h.TakeS (x), method | a Pe	h.TakeS (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | h.TakeS (x), method | a De, default 5	h.TakeS (h.PO)\nr = gS	Integer
+Nothing	h.PO, Property As Object | h.TakeS (x), method | Nothing	h.TakeS (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | h.TakeS (x), method | a Collection	h.TakeS (h.PO)\nr = gS	- e450
+Pe	h.PO, Property As Object | l.TakeS (x), late method | a Pe	l.TakeS (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | l.TakeS (x), late method | a De, default 5	l.TakeS (h.PO)\nr = gS	Integer
+Nothing	h.PO, Property As Object | l.TakeS (x), late method | Nothing	l.TakeS (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | l.TakeS (x), late method | a Collection	l.TakeS (h.PO)\nr = gS	- e450
+Pe	h.PO, Property As Object | r = TypeName((x)) | a Pe	r = TypeName((h.PO))	- e438
+De	h.PO, Property As Object | r = TypeName((x)) | a De, default 5	r = TypeName((h.PO))	Integer
+Nothing	h.PO, Property As Object | r = TypeName((x)) | Nothing	r = TypeName((h.PO))	- e91
+Collection	h.PO, Property As Object | r = TypeName((x)) | a Collection	r = TypeName((h.PO))	- e450
+Pe	h.PO, Property As Object | Set r = (x) | a Pe	Set w = (h.PO)\nr = TypeName(w)	Empty e438
+De	h.PO, Property As Object | Set r = (x) | a De, default 5	Set w = (h.PO)\nr = TypeName(w)	Empty e13
+Nothing	h.PO, Property As Object | Set r = (x) | Nothing	Set w = (h.PO)\nr = TypeName(w)	Empty e91
+Collection	h.PO, Property As Object | Set r = (x) | a Collection	Set w = (h.PO)\nr = TypeName(w)	Empty e450
+Pe	h.PO, Property As Object | c2.Add (x) | a Pe	c2.Add (h.PO)\nr = TypeName(c2(1))	- e5
+De	h.PO, Property As Object | c2.Add (x) | a De, default 5	c2.Add (h.PO)\nr = TypeName(c2(1))	Integer
+Nothing	h.PO, Property As Object | c2.Add (x) | Nothing	c2.Add (h.PO)\nr = TypeName(c2(1))	- e5
+Collection	h.PO, Property As Object | c2.Add (x) | a Collection	c2.Add (h.PO)\nr = TypeName(c2(1))	- e5
+Pe	h.PO, Property As Object | (x) Is Nothing | a Pe	r = ((h.PO) Is Nothing)	- e438
+De	h.PO, Property As Object | (x) Is Nothing | a De, default 5	r = ((h.PO) Is Nothing)	- e424
+Nothing	h.PO, Property As Object | (x) Is Nothing | Nothing	r = ((h.PO) Is Nothing)	- e91
+Collection	h.PO, Property As Object | (x) Is Nothing | a Collection	r = ((h.PO) Is Nothing)	- e450
+Pe	h.PO, Property As Object | Take (x), (x) | a Pe	Take2 (h.PO), (h.PO)\nr = gS	- e438
+De	h.PO, Property As Object | Take (x), (x) | a De, default 5	Take2 (h.PO), (h.PO)\nr = gS	IntegerInteger
+Nothing	h.PO, Property As Object | Take (x), (x) | Nothing	Take2 (h.PO), (h.PO)\nr = gS	- e91
+Collection	h.PO, Property As Object | Take (x), (x) | a Collection	Take2 (h.PO), (h.PO)\nr = gS	- e450
+Pe	h.MV(), method As Variant | Take (x), a Sub | a Pe	TakeS (h.MV())\nr = gS	Pe
+De	h.MV(), method As Variant | Take (x), a Sub | a De, default 5	TakeS (h.MV())\nr = gS	De
+Nothing	h.MV(), method As Variant | Take (x), a Sub | Nothing	TakeS (h.MV())\nr = gS	Nothing
+Collection	h.MV(), method As Variant | Take (x), a Sub | a Collection	TakeS (h.MV())\nr = gS	Collection
+Pe	h.MV(), method As Variant | r = Take((x)) | a Pe	r = Take((h.MV()))	Pe
+De	h.MV(), method As Variant | r = Take((x)) | a De, default 5	r = Take((h.MV()))	De
+Nothing	h.MV(), method As Variant | r = Take((x)) | Nothing	r = Take((h.MV()))	Nothing
+Collection	h.MV(), method As Variant | r = Take((x)) | a Collection	r = Take((h.MV()))	Collection
+Pe	h.MV(), method As Variant | Call Take((x)) | a Pe	Call Take((h.MV()))\nr = gT	Pe
+De	h.MV(), method As Variant | Call Take((x)) | a De, default 5	Call Take((h.MV()))\nr = gT	De
+Nothing	h.MV(), method As Variant | Call Take((x)) | Nothing	Call Take((h.MV()))\nr = gT	Nothing
+Collection	h.MV(), method As Variant | Call Take((x)) | a Collection	Call Take((h.MV()))\nr = gT	Collection
+Pe	h.MV(), method As Variant | TakeO (x), As Object | a Pe	TakeO (h.MV())\nr = gS	Pe
+De	h.MV(), method As Variant | TakeO (x), As Object | a De, default 5	TakeO (h.MV())\nr = gS	De
+Nothing	h.MV(), method As Variant | TakeO (x), As Object | Nothing	TakeO (h.MV())\nr = gS	Nothing
+Collection	h.MV(), method As Variant | TakeO (x), As Object | a Collection	TakeO (h.MV())\nr = gS	Collection
+Pe	h.MV(), method As Variant | TakeR (x), ByRef Variant | a Pe	TakeR (h.MV())\nr = gS	Pe
+De	h.MV(), method As Variant | TakeR (x), ByRef Variant | a De, default 5	TakeR (h.MV())\nr = gS	De
+Nothing	h.MV(), method As Variant | TakeR (x), ByRef Variant | Nothing	TakeR (h.MV())\nr = gS	Nothing
+Collection	h.MV(), method As Variant | TakeR (x), ByRef Variant | a Collection	TakeR (h.MV())\nr = gS	Collection
+Pe	h.MV(), method As Variant | h.TakeS (x), method | a Pe	h.TakeS (h.MV())\nr = gS	Pe
+De	h.MV(), method As Variant | h.TakeS (x), method | a De, default 5	h.TakeS (h.MV())\nr = gS	De
+Nothing	h.MV(), method As Variant | h.TakeS (x), method | Nothing	h.TakeS (h.MV())\nr = gS	Nothing
+Collection	h.MV(), method As Variant | h.TakeS (x), method | a Collection	h.TakeS (h.MV())\nr = gS	Collection
+Pe	h.MV(), method As Variant | l.TakeS (x), late method | a Pe	l.TakeS (h.MV())\nr = gS	Pe
+De	h.MV(), method As Variant | l.TakeS (x), late method | a De, default 5	l.TakeS (h.MV())\nr = gS	De
+Nothing	h.MV(), method As Variant | l.TakeS (x), late method | Nothing	l.TakeS (h.MV())\nr = gS	Nothing
+Collection	h.MV(), method As Variant | l.TakeS (x), late method | a Collection	l.TakeS (h.MV())\nr = gS	Collection
+Pe	h.MV(), method As Variant | r = TypeName((x)) | a Pe	r = TypeName((h.MV()))	Pe
+De	h.MV(), method As Variant | r = TypeName((x)) | a De, default 5	r = TypeName((h.MV()))	De
+Nothing	h.MV(), method As Variant | r = TypeName((x)) | Nothing	r = TypeName((h.MV()))	Nothing
+Collection	h.MV(), method As Variant | r = TypeName((x)) | a Collection	r = TypeName((h.MV()))	Collection
+Pe	h.MV(), method As Variant | Set r = (x) | a Pe	Set w = (h.MV())\nr = TypeName(w)	Pe
+De	h.MV(), method As Variant | Set r = (x) | a De, default 5	Set w = (h.MV())\nr = TypeName(w)	De
+Nothing	h.MV(), method As Variant | Set r = (x) | Nothing	Set w = (h.MV())\nr = TypeName(w)	Nothing
+Collection	h.MV(), method As Variant | Set r = (x) | a Collection	Set w = (h.MV())\nr = TypeName(w)	Collection
+Pe	h.MV(), method As Variant | c2.Add (x) | a Pe	c2.Add (h.MV())\nr = TypeName(c2(1))	Pe
+De	h.MV(), method As Variant | c2.Add (x) | a De, default 5	c2.Add (h.MV())\nr = TypeName(c2(1))	De
+Nothing	h.MV(), method As Variant | c2.Add (x) | Nothing	c2.Add (h.MV())\nr = TypeName(c2(1))	Nothing
+Collection	h.MV(), method As Variant | c2.Add (x) | a Collection	c2.Add (h.MV())\nr = TypeName(c2(1))	Collection
+Pe	h.MV(), method As Variant | (x) Is Nothing | a Pe	r = ((h.MV()) Is Nothing)	False
+De	h.MV(), method As Variant | (x) Is Nothing | a De, default 5	r = ((h.MV()) Is Nothing)	False
+Nothing	h.MV(), method As Variant | (x) Is Nothing | Nothing	r = ((h.MV()) Is Nothing)	True
+Collection	h.MV(), method As Variant | (x) Is Nothing | a Collection	r = ((h.MV()) Is Nothing)	False
+Pe	h.MV(), method As Variant | Take (x), (x) | a Pe	Take2 (h.MV()), (h.MV())\nr = gS	PePe
+De	h.MV(), method As Variant | Take (x), (x) | a De, default 5	Take2 (h.MV()), (h.MV())\nr = gS	DeDe
+Nothing	h.MV(), method As Variant | Take (x), (x) | Nothing	Take2 (h.MV()), (h.MV())\nr = gS	NothingNothing
+Collection	h.MV(), method As Variant | Take (x), (x) | a Collection	Take2 (h.MV()), (h.MV())\nr = gS	CollectionCollection
+Pe	l.PV, late | Take (x), a Sub | a Pe	TakeS (l.PV)\nr = gS	Pe
+De	l.PV, late | Take (x), a Sub | a De, default 5	TakeS (l.PV)\nr = gS	De
+Nothing	l.PV, late | Take (x), a Sub | Nothing	TakeS (l.PV)\nr = gS	Nothing
+Collection	l.PV, late | Take (x), a Sub | a Collection	TakeS (l.PV)\nr = gS	Collection
+Pe	l.PV, late | r = Take((x)) | a Pe	r = Take((l.PV))	Pe
+De	l.PV, late | r = Take((x)) | a De, default 5	r = Take((l.PV))	De
+Nothing	l.PV, late | r = Take((x)) | Nothing	r = Take((l.PV))	Nothing
+Collection	l.PV, late | r = Take((x)) | a Collection	r = Take((l.PV))	Collection
+Pe	l.PV, late | Call Take((x)) | a Pe	Call Take((l.PV))\nr = gT	Pe
+De	l.PV, late | Call Take((x)) | a De, default 5	Call Take((l.PV))\nr = gT	De
+Nothing	l.PV, late | Call Take((x)) | Nothing	Call Take((l.PV))\nr = gT	Nothing
+Collection	l.PV, late | Call Take((x)) | a Collection	Call Take((l.PV))\nr = gT	Collection
+Pe	l.PV, late | TakeO (x), As Object | a Pe	TakeO (l.PV)\nr = gS	Pe
+De	l.PV, late | TakeO (x), As Object | a De, default 5	TakeO (l.PV)\nr = gS	De
+Nothing	l.PV, late | TakeO (x), As Object | Nothing	TakeO (l.PV)\nr = gS	Nothing
+Collection	l.PV, late | TakeO (x), As Object | a Collection	TakeO (l.PV)\nr = gS	Collection
+Pe	l.PV, late | TakeR (x), ByRef Variant | a Pe	TakeR (l.PV)\nr = gS	Pe
+De	l.PV, late | TakeR (x), ByRef Variant | a De, default 5	TakeR (l.PV)\nr = gS	De
+Nothing	l.PV, late | TakeR (x), ByRef Variant | Nothing	TakeR (l.PV)\nr = gS	Nothing
+Collection	l.PV, late | TakeR (x), ByRef Variant | a Collection	TakeR (l.PV)\nr = gS	Collection
+Pe	l.PV, late | h.TakeS (x), method | a Pe	h.TakeS (l.PV)\nr = gS	Pe
+De	l.PV, late | h.TakeS (x), method | a De, default 5	h.TakeS (l.PV)\nr = gS	De
+Nothing	l.PV, late | h.TakeS (x), method | Nothing	h.TakeS (l.PV)\nr = gS	Nothing
+Collection	l.PV, late | h.TakeS (x), method | a Collection	h.TakeS (l.PV)\nr = gS	Collection
+Pe	l.PV, late | l.TakeS (x), late method | a Pe	l.TakeS (l.PV)\nr = gS	Pe
+De	l.PV, late | l.TakeS (x), late method | a De, default 5	l.TakeS (l.PV)\nr = gS	De
+Nothing	l.PV, late | l.TakeS (x), late method | Nothing	l.TakeS (l.PV)\nr = gS	Nothing
+Collection	l.PV, late | l.TakeS (x), late method | a Collection	l.TakeS (l.PV)\nr = gS	Collection
+Pe	l.PV, late | r = TypeName((x)) | a Pe	r = TypeName((l.PV))	Pe
+De	l.PV, late | r = TypeName((x)) | a De, default 5	r = TypeName((l.PV))	De
+Nothing	l.PV, late | r = TypeName((x)) | Nothing	r = TypeName((l.PV))	Nothing
+Collection	l.PV, late | r = TypeName((x)) | a Collection	r = TypeName((l.PV))	Collection
+Pe	l.PV, late | Set r = (x) | a Pe	Set w = (l.PV)\nr = TypeName(w)	Pe
+De	l.PV, late | Set r = (x) | a De, default 5	Set w = (l.PV)\nr = TypeName(w)	De
+Nothing	l.PV, late | Set r = (x) | Nothing	Set w = (l.PV)\nr = TypeName(w)	Nothing
+Collection	l.PV, late | Set r = (x) | a Collection	Set w = (l.PV)\nr = TypeName(w)	Collection
+Pe	l.PV, late | c2.Add (x) | a Pe	c2.Add (l.PV)\nr = TypeName(c2(1))	Pe
+De	l.PV, late | c2.Add (x) | a De, default 5	c2.Add (l.PV)\nr = TypeName(c2(1))	De
+Nothing	l.PV, late | c2.Add (x) | Nothing	c2.Add (l.PV)\nr = TypeName(c2(1))	Nothing
+Collection	l.PV, late | c2.Add (x) | a Collection	c2.Add (l.PV)\nr = TypeName(c2(1))	Collection
+Pe	l.PV, late | (x) Is Nothing | a Pe	r = ((l.PV) Is Nothing)	False
+De	l.PV, late | (x) Is Nothing | a De, default 5	r = ((l.PV) Is Nothing)	False
+Nothing	l.PV, late | (x) Is Nothing | Nothing	r = ((l.PV) Is Nothing)	True
+Collection	l.PV, late | (x) Is Nothing | a Collection	r = ((l.PV) Is Nothing)	False
+Pe	l.PV, late | Take (x), (x) | a Pe	Take2 (l.PV), (l.PV)\nr = gS	PePe
+De	l.PV, late | Take (x), (x) | a De, default 5	Take2 (l.PV), (l.PV)\nr = gS	DeDe
+Nothing	l.PV, late | Take (x), (x) | Nothing	Take2 (l.PV), (l.PV)\nr = gS	NothingNothing
+Collection	l.PV, late | Take (x), (x) | a Collection	Take2 (l.PV), (l.PV)\nr = gS	CollectionCollection
+Pe	l.MV(), late | Take (x), a Sub | a Pe	TakeS (l.MV())\nr = gS	Pe
+De	l.MV(), late | Take (x), a Sub | a De, default 5	TakeS (l.MV())\nr = gS	De
+Nothing	l.MV(), late | Take (x), a Sub | Nothing	TakeS (l.MV())\nr = gS	Nothing
+Collection	l.MV(), late | Take (x), a Sub | a Collection	TakeS (l.MV())\nr = gS	Collection
+Pe	l.MV(), late | r = Take((x)) | a Pe	r = Take((l.MV()))	Pe
+De	l.MV(), late | r = Take((x)) | a De, default 5	r = Take((l.MV()))	De
+Nothing	l.MV(), late | r = Take((x)) | Nothing	r = Take((l.MV()))	Nothing
+Collection	l.MV(), late | r = Take((x)) | a Collection	r = Take((l.MV()))	Collection
+Pe	l.MV(), late | Call Take((x)) | a Pe	Call Take((l.MV()))\nr = gT	Pe
+De	l.MV(), late | Call Take((x)) | a De, default 5	Call Take((l.MV()))\nr = gT	De
+Nothing	l.MV(), late | Call Take((x)) | Nothing	Call Take((l.MV()))\nr = gT	Nothing
+Collection	l.MV(), late | Call Take((x)) | a Collection	Call Take((l.MV()))\nr = gT	Collection
+Pe	l.MV(), late | TakeO (x), As Object | a Pe	TakeO (l.MV())\nr = gS	Pe
+De	l.MV(), late | TakeO (x), As Object | a De, default 5	TakeO (l.MV())\nr = gS	De
+Nothing	l.MV(), late | TakeO (x), As Object | Nothing	TakeO (l.MV())\nr = gS	Nothing
+Collection	l.MV(), late | TakeO (x), As Object | a Collection	TakeO (l.MV())\nr = gS	Collection
+Pe	l.MV(), late | TakeR (x), ByRef Variant | a Pe	TakeR (l.MV())\nr = gS	Pe
+De	l.MV(), late | TakeR (x), ByRef Variant | a De, default 5	TakeR (l.MV())\nr = gS	De
+Nothing	l.MV(), late | TakeR (x), ByRef Variant | Nothing	TakeR (l.MV())\nr = gS	Nothing
+Collection	l.MV(), late | TakeR (x), ByRef Variant | a Collection	TakeR (l.MV())\nr = gS	Collection
+Pe	l.MV(), late | h.TakeS (x), method | a Pe	h.TakeS (l.MV())\nr = gS	Pe
+De	l.MV(), late | h.TakeS (x), method | a De, default 5	h.TakeS (l.MV())\nr = gS	De
+Nothing	l.MV(), late | h.TakeS (x), method | Nothing	h.TakeS (l.MV())\nr = gS	Nothing
+Collection	l.MV(), late | h.TakeS (x), method | a Collection	h.TakeS (l.MV())\nr = gS	Collection
+Pe	l.MV(), late | l.TakeS (x), late method | a Pe	l.TakeS (l.MV())\nr = gS	Pe
+De	l.MV(), late | l.TakeS (x), late method | a De, default 5	l.TakeS (l.MV())\nr = gS	De
+Nothing	l.MV(), late | l.TakeS (x), late method | Nothing	l.TakeS (l.MV())\nr = gS	Nothing
+Collection	l.MV(), late | l.TakeS (x), late method | a Collection	l.TakeS (l.MV())\nr = gS	Collection
+Pe	l.MV(), late | r = TypeName((x)) | a Pe	r = TypeName((l.MV()))	Pe
+De	l.MV(), late | r = TypeName((x)) | a De, default 5	r = TypeName((l.MV()))	De
+Nothing	l.MV(), late | r = TypeName((x)) | Nothing	r = TypeName((l.MV()))	Nothing
+Collection	l.MV(), late | r = TypeName((x)) | a Collection	r = TypeName((l.MV()))	Collection
+Pe	l.MV(), late | Set r = (x) | a Pe	Set w = (l.MV())\nr = TypeName(w)	Pe
+De	l.MV(), late | Set r = (x) | a De, default 5	Set w = (l.MV())\nr = TypeName(w)	De
+Nothing	l.MV(), late | Set r = (x) | Nothing	Set w = (l.MV())\nr = TypeName(w)	Nothing
+Collection	l.MV(), late | Set r = (x) | a Collection	Set w = (l.MV())\nr = TypeName(w)	Collection
+Pe	l.MV(), late | c2.Add (x) | a Pe	c2.Add (l.MV())\nr = TypeName(c2(1))	Pe
+De	l.MV(), late | c2.Add (x) | a De, default 5	c2.Add (l.MV())\nr = TypeName(c2(1))	De
+Nothing	l.MV(), late | c2.Add (x) | Nothing	c2.Add (l.MV())\nr = TypeName(c2(1))	Nothing
+Collection	l.MV(), late | c2.Add (x) | a Collection	c2.Add (l.MV())\nr = TypeName(c2(1))	Collection
+Pe	l.MV(), late | (x) Is Nothing | a Pe	r = ((l.MV()) Is Nothing)	False
+De	l.MV(), late | (x) Is Nothing | a De, default 5	r = ((l.MV()) Is Nothing)	False
+Nothing	l.MV(), late | (x) Is Nothing | Nothing	r = ((l.MV()) Is Nothing)	True
+Collection	l.MV(), late | (x) Is Nothing | a Collection	r = ((l.MV()) Is Nothing)	False
+Pe	l.MV(), late | Take (x), (x) | a Pe	Take2 (l.MV()), (l.MV())\nr = gS	PePe
+De	l.MV(), late | Take (x), (x) | a De, default 5	Take2 (l.MV()), (l.MV())\nr = gS	DeDe
+Nothing	l.MV(), late | Take (x), (x) | Nothing	Take2 (l.MV()), (l.MV())\nr = gS	NothingNothing
+Collection	l.MV(), late | Take (x), (x) | a Collection	Take2 (l.MV()), (l.MV())\nr = gS	CollectionCollection
+Pe	c(1), Collection | Take (x), a Sub | a Pe	TakeS (c(1))\nr = gS	Pe
+De	c(1), Collection | Take (x), a Sub | a De, default 5	TakeS (c(1))\nr = gS	De
+Nothing	c(1), Collection | Take (x), a Sub | Nothing	TakeS (c(1))\nr = gS	Nothing
+Collection	c(1), Collection | Take (x), a Sub | a Collection	TakeS (c(1))\nr = gS	Collection
+Pe	c(1), Collection | r = Take((x)) | a Pe	r = Take((c(1)))	Pe
+De	c(1), Collection | r = Take((x)) | a De, default 5	r = Take((c(1)))	De
+Nothing	c(1), Collection | r = Take((x)) | Nothing	r = Take((c(1)))	Nothing
+Collection	c(1), Collection | r = Take((x)) | a Collection	r = Take((c(1)))	Collection
+Pe	c(1), Collection | Call Take((x)) | a Pe	Call Take((c(1)))\nr = gT	Pe
+De	c(1), Collection | Call Take((x)) | a De, default 5	Call Take((c(1)))\nr = gT	De
+Nothing	c(1), Collection | Call Take((x)) | Nothing	Call Take((c(1)))\nr = gT	Nothing
+Collection	c(1), Collection | Call Take((x)) | a Collection	Call Take((c(1)))\nr = gT	Collection
+Pe	c(1), Collection | TakeO (x), As Object | a Pe	TakeO (c(1))\nr = gS	Pe
+De	c(1), Collection | TakeO (x), As Object | a De, default 5	TakeO (c(1))\nr = gS	De
+Nothing	c(1), Collection | TakeO (x), As Object | Nothing	TakeO (c(1))\nr = gS	Nothing
+Collection	c(1), Collection | TakeO (x), As Object | a Collection	TakeO (c(1))\nr = gS	Collection
+Pe	c(1), Collection | TakeR (x), ByRef Variant | a Pe	TakeR (c(1))\nr = gS	Pe
+De	c(1), Collection | TakeR (x), ByRef Variant | a De, default 5	TakeR (c(1))\nr = gS	De
+Nothing	c(1), Collection | TakeR (x), ByRef Variant | Nothing	TakeR (c(1))\nr = gS	Nothing
+Collection	c(1), Collection | TakeR (x), ByRef Variant | a Collection	TakeR (c(1))\nr = gS	Collection
+Pe	c(1), Collection | h.TakeS (x), method | a Pe	h.TakeS (c(1))\nr = gS	Pe
+De	c(1), Collection | h.TakeS (x), method | a De, default 5	h.TakeS (c(1))\nr = gS	De
+Nothing	c(1), Collection | h.TakeS (x), method | Nothing	h.TakeS (c(1))\nr = gS	Nothing
+Collection	c(1), Collection | h.TakeS (x), method | a Collection	h.TakeS (c(1))\nr = gS	Collection
+Pe	c(1), Collection | l.TakeS (x), late method | a Pe	l.TakeS (c(1))\nr = gS	Pe
+De	c(1), Collection | l.TakeS (x), late method | a De, default 5	l.TakeS (c(1))\nr = gS	De
+Nothing	c(1), Collection | l.TakeS (x), late method | Nothing	l.TakeS (c(1))\nr = gS	Nothing
+Collection	c(1), Collection | l.TakeS (x), late method | a Collection	l.TakeS (c(1))\nr = gS	Collection
+Pe	c(1), Collection | r = TypeName((x)) | a Pe	r = TypeName((c(1)))	Pe
+De	c(1), Collection | r = TypeName((x)) | a De, default 5	r = TypeName((c(1)))	De
+Nothing	c(1), Collection | r = TypeName((x)) | Nothing	r = TypeName((c(1)))	Nothing
+Collection	c(1), Collection | r = TypeName((x)) | a Collection	r = TypeName((c(1)))	Collection
+Pe	c(1), Collection | Set r = (x) | a Pe	Set w = (c(1))\nr = TypeName(w)	Pe
+De	c(1), Collection | Set r = (x) | a De, default 5	Set w = (c(1))\nr = TypeName(w)	De
+Nothing	c(1), Collection | Set r = (x) | Nothing	Set w = (c(1))\nr = TypeName(w)	Nothing
+Collection	c(1), Collection | Set r = (x) | a Collection	Set w = (c(1))\nr = TypeName(w)	Collection
+Pe	c(1), Collection | c2.Add (x) | a Pe	c2.Add (c(1))\nr = TypeName(c2(1))	Pe
+De	c(1), Collection | c2.Add (x) | a De, default 5	c2.Add (c(1))\nr = TypeName(c2(1))	De
+Nothing	c(1), Collection | c2.Add (x) | Nothing	c2.Add (c(1))\nr = TypeName(c2(1))	Nothing
+Collection	c(1), Collection | c2.Add (x) | a Collection	c2.Add (c(1))\nr = TypeName(c2(1))	Collection
+Pe	c(1), Collection | (x) Is Nothing | a Pe	r = ((c(1)) Is Nothing)	False
+De	c(1), Collection | (x) Is Nothing | a De, default 5	r = ((c(1)) Is Nothing)	False
+Nothing	c(1), Collection | (x) Is Nothing | Nothing	r = ((c(1)) Is Nothing)	True
+Collection	c(1), Collection | (x) Is Nothing | a Collection	r = ((c(1)) Is Nothing)	False
+Pe	c(1), Collection | Take (x), (x) | a Pe	Take2 (c(1)), (c(1))\nr = gS	PePe
+De	c(1), Collection | Take (x), (x) | a De, default 5	Take2 (c(1)), (c(1))\nr = gS	DeDe
+Nothing	c(1), Collection | Take (x), (x) | Nothing	Take2 (c(1)), (c(1))\nr = gS	NothingNothing
+Collection	c(1), Collection | Take (x), (x) | a Collection	Take2 (c(1)), (c(1))\nr = gS	CollectionCollection
+Pe	c('k') | Take (x), a Sub | a Pe	TakeS (c("k"))\nr = gS	Pe
+De	c('k') | Take (x), a Sub | a De, default 5	TakeS (c("k"))\nr = gS	De
+Nothing	c('k') | Take (x), a Sub | Nothing	TakeS (c("k"))\nr = gS	Nothing
+Collection	c('k') | Take (x), a Sub | a Collection	TakeS (c("k"))\nr = gS	Collection
+Pe	c('k') | r = Take((x)) | a Pe	r = Take((c("k")))	Pe
+De	c('k') | r = Take((x)) | a De, default 5	r = Take((c("k")))	De
+Nothing	c('k') | r = Take((x)) | Nothing	r = Take((c("k")))	Nothing
+Collection	c('k') | r = Take((x)) | a Collection	r = Take((c("k")))	Collection
+Pe	c('k') | Call Take((x)) | a Pe	Call Take((c("k")))\nr = gT	Pe
+De	c('k') | Call Take((x)) | a De, default 5	Call Take((c("k")))\nr = gT	De
+Nothing	c('k') | Call Take((x)) | Nothing	Call Take((c("k")))\nr = gT	Nothing
+Collection	c('k') | Call Take((x)) | a Collection	Call Take((c("k")))\nr = gT	Collection
+Pe	c('k') | TakeO (x), As Object | a Pe	TakeO (c("k"))\nr = gS	Pe
+De	c('k') | TakeO (x), As Object | a De, default 5	TakeO (c("k"))\nr = gS	De
+Nothing	c('k') | TakeO (x), As Object | Nothing	TakeO (c("k"))\nr = gS	Nothing
+Collection	c('k') | TakeO (x), As Object | a Collection	TakeO (c("k"))\nr = gS	Collection
+Pe	c('k') | TakeR (x), ByRef Variant | a Pe	TakeR (c("k"))\nr = gS	Pe
+De	c('k') | TakeR (x), ByRef Variant | a De, default 5	TakeR (c("k"))\nr = gS	De
+Nothing	c('k') | TakeR (x), ByRef Variant | Nothing	TakeR (c("k"))\nr = gS	Nothing
+Collection	c('k') | TakeR (x), ByRef Variant | a Collection	TakeR (c("k"))\nr = gS	Collection
+Pe	c('k') | h.TakeS (x), method | a Pe	h.TakeS (c("k"))\nr = gS	Pe
+De	c('k') | h.TakeS (x), method | a De, default 5	h.TakeS (c("k"))\nr = gS	De
+Nothing	c('k') | h.TakeS (x), method | Nothing	h.TakeS (c("k"))\nr = gS	Nothing
+Collection	c('k') | h.TakeS (x), method | a Collection	h.TakeS (c("k"))\nr = gS	Collection
+Pe	c('k') | l.TakeS (x), late method | a Pe	l.TakeS (c("k"))\nr = gS	Pe
+De	c('k') | l.TakeS (x), late method | a De, default 5	l.TakeS (c("k"))\nr = gS	De
+Nothing	c('k') | l.TakeS (x), late method | Nothing	l.TakeS (c("k"))\nr = gS	Nothing
+Collection	c('k') | l.TakeS (x), late method | a Collection	l.TakeS (c("k"))\nr = gS	Collection
+Pe	c('k') | r = TypeName((x)) | a Pe	r = TypeName((c("k")))	Pe
+De	c('k') | r = TypeName((x)) | a De, default 5	r = TypeName((c("k")))	De
+Nothing	c('k') | r = TypeName((x)) | Nothing	r = TypeName((c("k")))	Nothing
+Collection	c('k') | r = TypeName((x)) | a Collection	r = TypeName((c("k")))	Collection
+Pe	c('k') | Set r = (x) | a Pe	Set w = (c("k"))\nr = TypeName(w)	Pe
+De	c('k') | Set r = (x) | a De, default 5	Set w = (c("k"))\nr = TypeName(w)	De
+Nothing	c('k') | Set r = (x) | Nothing	Set w = (c("k"))\nr = TypeName(w)	Nothing
+Collection	c('k') | Set r = (x) | a Collection	Set w = (c("k"))\nr = TypeName(w)	Collection
+Pe	c('k') | c2.Add (x) | a Pe	c2.Add (c("k"))\nr = TypeName(c2(1))	Pe
+De	c('k') | c2.Add (x) | a De, default 5	c2.Add (c("k"))\nr = TypeName(c2(1))	De
+Nothing	c('k') | c2.Add (x) | Nothing	c2.Add (c("k"))\nr = TypeName(c2(1))	Nothing
+Collection	c('k') | c2.Add (x) | a Collection	c2.Add (c("k"))\nr = TypeName(c2(1))	Collection
+Pe	c('k') | (x) Is Nothing | a Pe	r = ((c("k")) Is Nothing)	False
+De	c('k') | (x) Is Nothing | a De, default 5	r = ((c("k")) Is Nothing)	False
+Nothing	c('k') | (x) Is Nothing | Nothing	r = ((c("k")) Is Nothing)	True
+Collection	c('k') | (x) Is Nothing | a Collection	r = ((c("k")) Is Nothing)	False
+Pe	c('k') | Take (x), (x) | a Pe	Take2 (c("k")), (c("k"))\nr = gS	PePe
+De	c('k') | Take (x), (x) | a De, default 5	Take2 (c("k")), (c("k"))\nr = gS	DeDe
+Nothing	c('k') | Take (x), (x) | Nothing	Take2 (c("k")), (c("k"))\nr = gS	NothingNothing
+Collection	c('k') | Take (x), (x) | a Collection	Take2 (c("k")), (c("k"))\nr = gS	CollectionCollection
+Pe	c.Item(1) | Take (x), a Sub | a Pe	TakeS (c.Item(1))\nr = gS	Pe
+De	c.Item(1) | Take (x), a Sub | a De, default 5	TakeS (c.Item(1))\nr = gS	De
+Nothing	c.Item(1) | Take (x), a Sub | Nothing	TakeS (c.Item(1))\nr = gS	Nothing
+Collection	c.Item(1) | Take (x), a Sub | a Collection	TakeS (c.Item(1))\nr = gS	Collection
+Pe	c.Item(1) | r = Take((x)) | a Pe	r = Take((c.Item(1)))	Pe
+De	c.Item(1) | r = Take((x)) | a De, default 5	r = Take((c.Item(1)))	De
+Nothing	c.Item(1) | r = Take((x)) | Nothing	r = Take((c.Item(1)))	Nothing
+Collection	c.Item(1) | r = Take((x)) | a Collection	r = Take((c.Item(1)))	Collection
+Pe	c.Item(1) | Call Take((x)) | a Pe	Call Take((c.Item(1)))\nr = gT	Pe
+De	c.Item(1) | Call Take((x)) | a De, default 5	Call Take((c.Item(1)))\nr = gT	De
+Nothing	c.Item(1) | Call Take((x)) | Nothing	Call Take((c.Item(1)))\nr = gT	Nothing
+Collection	c.Item(1) | Call Take((x)) | a Collection	Call Take((c.Item(1)))\nr = gT	Collection
+Pe	c.Item(1) | TakeO (x), As Object | a Pe	TakeO (c.Item(1))\nr = gS	Pe
+De	c.Item(1) | TakeO (x), As Object | a De, default 5	TakeO (c.Item(1))\nr = gS	De
+Nothing	c.Item(1) | TakeO (x), As Object | Nothing	TakeO (c.Item(1))\nr = gS	Nothing
+Collection	c.Item(1) | TakeO (x), As Object | a Collection	TakeO (c.Item(1))\nr = gS	Collection
+Pe	c.Item(1) | TakeR (x), ByRef Variant | a Pe	TakeR (c.Item(1))\nr = gS	Pe
+De	c.Item(1) | TakeR (x), ByRef Variant | a De, default 5	TakeR (c.Item(1))\nr = gS	De
+Nothing	c.Item(1) | TakeR (x), ByRef Variant | Nothing	TakeR (c.Item(1))\nr = gS	Nothing
+Collection	c.Item(1) | TakeR (x), ByRef Variant | a Collection	TakeR (c.Item(1))\nr = gS	Collection
+Pe	c.Item(1) | h.TakeS (x), method | a Pe	h.TakeS (c.Item(1))\nr = gS	Pe
+De	c.Item(1) | h.TakeS (x), method | a De, default 5	h.TakeS (c.Item(1))\nr = gS	De
+Nothing	c.Item(1) | h.TakeS (x), method | Nothing	h.TakeS (c.Item(1))\nr = gS	Nothing
+Collection	c.Item(1) | h.TakeS (x), method | a Collection	h.TakeS (c.Item(1))\nr = gS	Collection
+Pe	c.Item(1) | l.TakeS (x), late method | a Pe	l.TakeS (c.Item(1))\nr = gS	Pe
+De	c.Item(1) | l.TakeS (x), late method | a De, default 5	l.TakeS (c.Item(1))\nr = gS	De
+Nothing	c.Item(1) | l.TakeS (x), late method | Nothing	l.TakeS (c.Item(1))\nr = gS	Nothing
+Collection	c.Item(1) | l.TakeS (x), late method | a Collection	l.TakeS (c.Item(1))\nr = gS	Collection
+Pe	c.Item(1) | r = TypeName((x)) | a Pe	r = TypeName((c.Item(1)))	Pe
+De	c.Item(1) | r = TypeName((x)) | a De, default 5	r = TypeName((c.Item(1)))	De
+Nothing	c.Item(1) | r = TypeName((x)) | Nothing	r = TypeName((c.Item(1)))	Nothing
+Collection	c.Item(1) | r = TypeName((x)) | a Collection	r = TypeName((c.Item(1)))	Collection
+Pe	c.Item(1) | Set r = (x) | a Pe	Set w = (c.Item(1))\nr = TypeName(w)	Pe
+De	c.Item(1) | Set r = (x) | a De, default 5	Set w = (c.Item(1))\nr = TypeName(w)	De
+Nothing	c.Item(1) | Set r = (x) | Nothing	Set w = (c.Item(1))\nr = TypeName(w)	Nothing
+Collection	c.Item(1) | Set r = (x) | a Collection	Set w = (c.Item(1))\nr = TypeName(w)	Collection
+Pe	c.Item(1) | c2.Add (x) | a Pe	c2.Add (c.Item(1))\nr = TypeName(c2(1))	Pe
+De	c.Item(1) | c2.Add (x) | a De, default 5	c2.Add (c.Item(1))\nr = TypeName(c2(1))	De
+Nothing	c.Item(1) | c2.Add (x) | Nothing	c2.Add (c.Item(1))\nr = TypeName(c2(1))	Nothing
+Collection	c.Item(1) | c2.Add (x) | a Collection	c2.Add (c.Item(1))\nr = TypeName(c2(1))	Collection
+Pe	c.Item(1) | (x) Is Nothing | a Pe	r = ((c.Item(1)) Is Nothing)	False
+De	c.Item(1) | (x) Is Nothing | a De, default 5	r = ((c.Item(1)) Is Nothing)	False
+Nothing	c.Item(1) | (x) Is Nothing | Nothing	r = ((c.Item(1)) Is Nothing)	True
+Collection	c.Item(1) | (x) Is Nothing | a Collection	r = ((c.Item(1)) Is Nothing)	False
+Pe	c.Item(1) | Take (x), (x) | a Pe	Take2 (c.Item(1)), (c.Item(1))\nr = gS	PePe
+De	c.Item(1) | Take (x), (x) | a De, default 5	Take2 (c.Item(1)), (c.Item(1))\nr = gS	DeDe
+Nothing	c.Item(1) | Take (x), (x) | Nothing	Take2 (c.Item(1)), (c.Item(1))\nr = gS	NothingNothing
+Collection	c.Item(1) | Take (x), (x) | a Collection	Take2 (c.Item(1)), (c.Item(1))\nr = gS	CollectionCollection
+Pe	a(1), Variant array | Take (x), a Sub | a Pe	TakeS (a(1))\nr = gS	Pe
+De	a(1), Variant array | Take (x), a Sub | a De, default 5	TakeS (a(1))\nr = gS	De
+Nothing	a(1), Variant array | Take (x), a Sub | Nothing	TakeS (a(1))\nr = gS	Nothing
+Collection	a(1), Variant array | Take (x), a Sub | a Collection	TakeS (a(1))\nr = gS	Collection
+Pe	a(1), Variant array | r = Take((x)) | a Pe	r = Take((a(1)))	Pe
+De	a(1), Variant array | r = Take((x)) | a De, default 5	r = Take((a(1)))	De
+Nothing	a(1), Variant array | r = Take((x)) | Nothing	r = Take((a(1)))	Nothing
+Collection	a(1), Variant array | r = Take((x)) | a Collection	r = Take((a(1)))	Collection
+Pe	a(1), Variant array | Call Take((x)) | a Pe	Call Take((a(1)))\nr = gT	Pe
+De	a(1), Variant array | Call Take((x)) | a De, default 5	Call Take((a(1)))\nr = gT	De
+Nothing	a(1), Variant array | Call Take((x)) | Nothing	Call Take((a(1)))\nr = gT	Nothing
+Collection	a(1), Variant array | Call Take((x)) | a Collection	Call Take((a(1)))\nr = gT	Collection
+Pe	a(1), Variant array | TakeO (x), As Object | a Pe	TakeO (a(1))\nr = gS	Pe
+De	a(1), Variant array | TakeO (x), As Object | a De, default 5	TakeO (a(1))\nr = gS	De
+Nothing	a(1), Variant array | TakeO (x), As Object | Nothing	TakeO (a(1))\nr = gS	Nothing
+Collection	a(1), Variant array | TakeO (x), As Object | a Collection	TakeO (a(1))\nr = gS	Collection
+Pe	a(1), Variant array | TakeR (x), ByRef Variant | a Pe	TakeR (a(1))\nr = gS	- e438
+De	a(1), Variant array | TakeR (x), ByRef Variant | a De, default 5	TakeR (a(1))\nr = gS	Integer
+Nothing	a(1), Variant array | TakeR (x), ByRef Variant | Nothing	TakeR (a(1))\nr = gS	- e91
+Collection	a(1), Variant array | TakeR (x), ByRef Variant | a Collection	TakeR (a(1))\nr = gS	- e450
+Pe	a(1), Variant array | h.TakeS (x), method | a Pe	h.TakeS (a(1))\nr = gS	Pe
+De	a(1), Variant array | h.TakeS (x), method | a De, default 5	h.TakeS (a(1))\nr = gS	De
+Nothing	a(1), Variant array | h.TakeS (x), method | Nothing	h.TakeS (a(1))\nr = gS	Nothing
+Collection	a(1), Variant array | h.TakeS (x), method | a Collection	h.TakeS (a(1))\nr = gS	Collection
+Pe	a(1), Variant array | l.TakeS (x), late method | a Pe	l.TakeS (a(1))\nr = gS	Pe
+De	a(1), Variant array | l.TakeS (x), late method | a De, default 5	l.TakeS (a(1))\nr = gS	De
+Nothing	a(1), Variant array | l.TakeS (x), late method | Nothing	l.TakeS (a(1))\nr = gS	Nothing
+Collection	a(1), Variant array | l.TakeS (x), late method | a Collection	l.TakeS (a(1))\nr = gS	Collection
+Pe	a(1), Variant array | r = TypeName((x)) | a Pe	r = TypeName((a(1)))	- e438
+De	a(1), Variant array | r = TypeName((x)) | a De, default 5	r = TypeName((a(1)))	Integer
+Nothing	a(1), Variant array | r = TypeName((x)) | Nothing	r = TypeName((a(1)))	- e91
+Collection	a(1), Variant array | r = TypeName((x)) | a Collection	r = TypeName((a(1)))	- e450
+Pe	a(1), Variant array | Set r = (x) | a Pe	Set w = (a(1))\nr = TypeName(w)	Pe
+De	a(1), Variant array | Set r = (x) | a De, default 5	Set w = (a(1))\nr = TypeName(w)	De
+Nothing	a(1), Variant array | Set r = (x) | Nothing	Set w = (a(1))\nr = TypeName(w)	Nothing
+Collection	a(1), Variant array | Set r = (x) | a Collection	Set w = (a(1))\nr = TypeName(w)	Collection
+Pe	a(1), Variant array | c2.Add (x) | a Pe	c2.Add (a(1))\nr = TypeName(c2(1))	- e5
+De	a(1), Variant array | c2.Add (x) | a De, default 5	c2.Add (a(1))\nr = TypeName(c2(1))	Integer
+Nothing	a(1), Variant array | c2.Add (x) | Nothing	c2.Add (a(1))\nr = TypeName(c2(1))	- e5
+Collection	a(1), Variant array | c2.Add (x) | a Collection	c2.Add (a(1))\nr = TypeName(c2(1))	- e5
+Pe	a(1), Variant array | (x) Is Nothing | a Pe	r = ((a(1)) Is Nothing)	False
+De	a(1), Variant array | (x) Is Nothing | a De, default 5	r = ((a(1)) Is Nothing)	False
+Nothing	a(1), Variant array | (x) Is Nothing | Nothing	r = ((a(1)) Is Nothing)	True
+Collection	a(1), Variant array | (x) Is Nothing | a Collection	r = ((a(1)) Is Nothing)	False
+Pe	a(1), Variant array | Take (x), (x) | a Pe	Take2 (a(1)), (a(1))\nr = gS	PePe
+De	a(1), Variant array | Take (x), (x) | a De, default 5	Take2 (a(1)), (a(1))\nr = gS	DeDe
+Nothing	a(1), Variant array | Take (x), (x) | Nothing	Take2 (a(1)), (a(1))\nr = gS	NothingNothing
+Collection	a(1), Variant array | Take (x), (x) | a Collection	Take2 (a(1)), (a(1))\nr = gS	CollectionCollection
+Pe	oa(1), Object array | Take (x), a Sub | a Pe	TakeS (oa(1))\nr = gS	- e438
+De	oa(1), Object array | Take (x), a Sub | a De, default 5	TakeS (oa(1))\nr = gS	Integer
+Nothing	oa(1), Object array | Take (x), a Sub | Nothing	TakeS (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | Take (x), a Sub | a Collection	TakeS (oa(1))\nr = gS	- e450
+Pe	oa(1), Object array | r = Take((x)) | a Pe	r = Take((oa(1)))	- e438
+De	oa(1), Object array | r = Take((x)) | a De, default 5	r = Take((oa(1)))	Integer
+Nothing	oa(1), Object array | r = Take((x)) | Nothing	r = Take((oa(1)))	- e91
+Collection	oa(1), Object array | r = Take((x)) | a Collection	r = Take((oa(1)))	- e450
+Pe	oa(1), Object array | Call Take((x)) | a Pe	Call Take((oa(1)))\nr = gT	- e438
+De	oa(1), Object array | Call Take((x)) | a De, default 5	Call Take((oa(1)))\nr = gT	Integer
+Nothing	oa(1), Object array | Call Take((x)) | Nothing	Call Take((oa(1)))\nr = gT	- e91
+Collection	oa(1), Object array | Call Take((x)) | a Collection	Call Take((oa(1)))\nr = gT	- e450
+Pe	oa(1), Object array | TakeO (x), As Object | a Pe	TakeO (oa(1))\nr = gS	- e438
+De	oa(1), Object array | TakeO (x), As Object | a De, default 5	TakeO (oa(1))\nr = gS	- e424
+Nothing	oa(1), Object array | TakeO (x), As Object | Nothing	TakeO (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | TakeO (x), As Object | a Collection	TakeO (oa(1))\nr = gS	- e450
+Pe	oa(1), Object array | TakeR (x), ByRef Variant | a Pe	TakeR (oa(1))\nr = gS	- e438
+De	oa(1), Object array | TakeR (x), ByRef Variant | a De, default 5	TakeR (oa(1))\nr = gS	Integer
+Nothing	oa(1), Object array | TakeR (x), ByRef Variant | Nothing	TakeR (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | TakeR (x), ByRef Variant | a Collection	TakeR (oa(1))\nr = gS	- e450
+Pe	oa(1), Object array | h.TakeS (x), method | a Pe	h.TakeS (oa(1))\nr = gS	- e438
+De	oa(1), Object array | h.TakeS (x), method | a De, default 5	h.TakeS (oa(1))\nr = gS	Integer
+Nothing	oa(1), Object array | h.TakeS (x), method | Nothing	h.TakeS (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | h.TakeS (x), method | a Collection	h.TakeS (oa(1))\nr = gS	- e450
+Pe	oa(1), Object array | l.TakeS (x), late method | a Pe	l.TakeS (oa(1))\nr = gS	- e438
+De	oa(1), Object array | l.TakeS (x), late method | a De, default 5	l.TakeS (oa(1))\nr = gS	Integer
+Nothing	oa(1), Object array | l.TakeS (x), late method | Nothing	l.TakeS (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | l.TakeS (x), late method | a Collection	l.TakeS (oa(1))\nr = gS	- e450
+Pe	oa(1), Object array | r = TypeName((x)) | a Pe	r = TypeName((oa(1)))	- e438
+De	oa(1), Object array | r = TypeName((x)) | a De, default 5	r = TypeName((oa(1)))	Integer
+Nothing	oa(1), Object array | r = TypeName((x)) | Nothing	r = TypeName((oa(1)))	- e91
+Collection	oa(1), Object array | r = TypeName((x)) | a Collection	r = TypeName((oa(1)))	- e450
+Pe	oa(1), Object array | Set r = (x) | a Pe	Set w = (oa(1))\nr = TypeName(w)	Empty e438
+De	oa(1), Object array | Set r = (x) | a De, default 5	Set w = (oa(1))\nr = TypeName(w)	Empty e13
+Nothing	oa(1), Object array | Set r = (x) | Nothing	Set w = (oa(1))\nr = TypeName(w)	Empty e91
+Collection	oa(1), Object array | Set r = (x) | a Collection	Set w = (oa(1))\nr = TypeName(w)	Empty e450
+Pe	oa(1), Object array | c2.Add (x) | a Pe	c2.Add (oa(1))\nr = TypeName(c2(1))	- e5
+De	oa(1), Object array | c2.Add (x) | a De, default 5	c2.Add (oa(1))\nr = TypeName(c2(1))	Integer
+Nothing	oa(1), Object array | c2.Add (x) | Nothing	c2.Add (oa(1))\nr = TypeName(c2(1))	- e5
+Collection	oa(1), Object array | c2.Add (x) | a Collection	c2.Add (oa(1))\nr = TypeName(c2(1))	- e5
+Pe	oa(1), Object array | (x) Is Nothing | a Pe	r = ((oa(1)) Is Nothing)	- e438
+De	oa(1), Object array | (x) Is Nothing | a De, default 5	r = ((oa(1)) Is Nothing)	- e424
+Nothing	oa(1), Object array | (x) Is Nothing | Nothing	r = ((oa(1)) Is Nothing)	- e91
+Collection	oa(1), Object array | (x) Is Nothing | a Collection	r = ((oa(1)) Is Nothing)	- e450
+Pe	oa(1), Object array | Take (x), (x) | a Pe	Take2 (oa(1)), (oa(1))\nr = gS	- e438
+De	oa(1), Object array | Take (x), (x) | a De, default 5	Take2 (oa(1)), (oa(1))\nr = gS	IntegerInteger
+Nothing	oa(1), Object array | Take (x), (x) | Nothing	Take2 (oa(1)), (oa(1))\nr = gS	- e91
+Collection	oa(1), Object array | Take (x), (x) | a Collection	Take2 (oa(1)), (oa(1))\nr = gS	- e450
+Pe	t.V, Type's Variant | Take (x), a Sub | a Pe	TakeS (t.V)\nr = gS	Pe
+De	t.V, Type's Variant | Take (x), a Sub | a De, default 5	TakeS (t.V)\nr = gS	De
+Nothing	t.V, Type's Variant | Take (x), a Sub | Nothing	TakeS (t.V)\nr = gS	Nothing
+Collection	t.V, Type's Variant | Take (x), a Sub | a Collection	TakeS (t.V)\nr = gS	Collection
+Pe	t.V, Type's Variant | r = Take((x)) | a Pe	r = Take((t.V))	Pe
+De	t.V, Type's Variant | r = Take((x)) | a De, default 5	r = Take((t.V))	De
+Nothing	t.V, Type's Variant | r = Take((x)) | Nothing	r = Take((t.V))	Nothing
+Collection	t.V, Type's Variant | r = Take((x)) | a Collection	r = Take((t.V))	Collection
+Pe	t.V, Type's Variant | Call Take((x)) | a Pe	Call Take((t.V))\nr = gT	Pe
+De	t.V, Type's Variant | Call Take((x)) | a De, default 5	Call Take((t.V))\nr = gT	De
+Nothing	t.V, Type's Variant | Call Take((x)) | Nothing	Call Take((t.V))\nr = gT	Nothing
+Collection	t.V, Type's Variant | Call Take((x)) | a Collection	Call Take((t.V))\nr = gT	Collection
+Pe	t.V, Type's Variant | TakeO (x), As Object | a Pe	TakeO (t.V)\nr = gS	Pe
+De	t.V, Type's Variant | TakeO (x), As Object | a De, default 5	TakeO (t.V)\nr = gS	De
+Nothing	t.V, Type's Variant | TakeO (x), As Object | Nothing	TakeO (t.V)\nr = gS	Nothing
+Collection	t.V, Type's Variant | TakeO (x), As Object | a Collection	TakeO (t.V)\nr = gS	Collection
+Pe	t.V, Type's Variant | TakeR (x), ByRef Variant | a Pe	TakeR (t.V)\nr = gS	- e438
+De	t.V, Type's Variant | TakeR (x), ByRef Variant | a De, default 5	TakeR (t.V)\nr = gS	Integer
+Nothing	t.V, Type's Variant | TakeR (x), ByRef Variant | Nothing	TakeR (t.V)\nr = gS	- e91
+Collection	t.V, Type's Variant | TakeR (x), ByRef Variant | a Collection	TakeR (t.V)\nr = gS	- e450
+Pe	t.V, Type's Variant | h.TakeS (x), method | a Pe	h.TakeS (t.V)\nr = gS	Pe
+De	t.V, Type's Variant | h.TakeS (x), method | a De, default 5	h.TakeS (t.V)\nr = gS	De
+Nothing	t.V, Type's Variant | h.TakeS (x), method | Nothing	h.TakeS (t.V)\nr = gS	Nothing
+Collection	t.V, Type's Variant | h.TakeS (x), method | a Collection	h.TakeS (t.V)\nr = gS	Collection
+Pe	t.V, Type's Variant | l.TakeS (x), late method | a Pe	l.TakeS (t.V)\nr = gS	Pe
+De	t.V, Type's Variant | l.TakeS (x), late method | a De, default 5	l.TakeS (t.V)\nr = gS	De
+Nothing	t.V, Type's Variant | l.TakeS (x), late method | Nothing	l.TakeS (t.V)\nr = gS	Nothing
+Collection	t.V, Type's Variant | l.TakeS (x), late method | a Collection	l.TakeS (t.V)\nr = gS	Collection
+Pe	t.V, Type's Variant | r = TypeName((x)) | a Pe	r = TypeName((t.V))	- e438
+De	t.V, Type's Variant | r = TypeName((x)) | a De, default 5	r = TypeName((t.V))	Integer
+Nothing	t.V, Type's Variant | r = TypeName((x)) | Nothing	r = TypeName((t.V))	- e91
+Collection	t.V, Type's Variant | r = TypeName((x)) | a Collection	r = TypeName((t.V))	- e450
+Pe	t.V, Type's Variant | Set r = (x) | a Pe	Set w = (t.V)\nr = TypeName(w)	Pe
+De	t.V, Type's Variant | Set r = (x) | a De, default 5	Set w = (t.V)\nr = TypeName(w)	De
+Nothing	t.V, Type's Variant | Set r = (x) | Nothing	Set w = (t.V)\nr = TypeName(w)	Nothing
+Collection	t.V, Type's Variant | Set r = (x) | a Collection	Set w = (t.V)\nr = TypeName(w)	Collection
+Pe	t.V, Type's Variant | c2.Add (x) | a Pe	c2.Add (t.V)\nr = TypeName(c2(1))	- e5
+De	t.V, Type's Variant | c2.Add (x) | a De, default 5	c2.Add (t.V)\nr = TypeName(c2(1))	Integer
+Nothing	t.V, Type's Variant | c2.Add (x) | Nothing	c2.Add (t.V)\nr = TypeName(c2(1))	- e5
+Collection	t.V, Type's Variant | c2.Add (x) | a Collection	c2.Add (t.V)\nr = TypeName(c2(1))	- e5
+Pe	t.V, Type's Variant | (x) Is Nothing | a Pe	r = ((t.V) Is Nothing)	False
+De	t.V, Type's Variant | (x) Is Nothing | a De, default 5	r = ((t.V) Is Nothing)	False
+Nothing	t.V, Type's Variant | (x) Is Nothing | Nothing	r = ((t.V) Is Nothing)	True
+Collection	t.V, Type's Variant | (x) Is Nothing | a Collection	r = ((t.V) Is Nothing)	False
+Pe	t.V, Type's Variant | Take (x), (x) | a Pe	Take2 (t.V), (t.V)\nr = gS	PePe
+De	t.V, Type's Variant | Take (x), (x) | a De, default 5	Take2 (t.V), (t.V)\nr = gS	DeDe
+Nothing	t.V, Type's Variant | Take (x), (x) | Nothing	Take2 (t.V), (t.V)\nr = gS	NothingNothing
+Collection	t.V, Type's Variant | Take (x), (x) | a Collection	Take2 (t.V), (t.V)\nr = gS	CollectionCollection
+Pe	IIf(True, o, 1) | Take (x), a Sub | a Pe	TakeS (IIf(True, o, 1))\nr = gS	Pe
+De	IIf(True, o, 1) | Take (x), a Sub | a De, default 5	TakeS (IIf(True, o, 1))\nr = gS	De
+Nothing	IIf(True, o, 1) | Take (x), a Sub | Nothing	TakeS (IIf(True, o, 1))\nr = gS	Nothing
+Collection	IIf(True, o, 1) | Take (x), a Sub | a Collection	TakeS (IIf(True, o, 1))\nr = gS	Collection
+Pe	IIf(True, o, 1) | r = Take((x)) | a Pe	r = Take((IIf(True, o, 1)))	Pe
+De	IIf(True, o, 1) | r = Take((x)) | a De, default 5	r = Take((IIf(True, o, 1)))	De
+Nothing	IIf(True, o, 1) | r = Take((x)) | Nothing	r = Take((IIf(True, o, 1)))	Nothing
+Collection	IIf(True, o, 1) | r = Take((x)) | a Collection	r = Take((IIf(True, o, 1)))	Collection
+Pe	IIf(True, o, 1) | Call Take((x)) | a Pe	Call Take((IIf(True, o, 1)))\nr = gT	Pe
+De	IIf(True, o, 1) | Call Take((x)) | a De, default 5	Call Take((IIf(True, o, 1)))\nr = gT	De
+Nothing	IIf(True, o, 1) | Call Take((x)) | Nothing	Call Take((IIf(True, o, 1)))\nr = gT	Nothing
+Collection	IIf(True, o, 1) | Call Take((x)) | a Collection	Call Take((IIf(True, o, 1)))\nr = gT	Collection
+Pe	IIf(True, o, 1) | TakeO (x), As Object | a Pe	TakeO (IIf(True, o, 1))\nr = gS	Pe
+De	IIf(True, o, 1) | TakeO (x), As Object | a De, default 5	TakeO (IIf(True, o, 1))\nr = gS	De
+Nothing	IIf(True, o, 1) | TakeO (x), As Object | Nothing	TakeO (IIf(True, o, 1))\nr = gS	Nothing
+Collection	IIf(True, o, 1) | TakeO (x), As Object | a Collection	TakeO (IIf(True, o, 1))\nr = gS	Collection
+Pe	IIf(True, o, 1) | TakeR (x), ByRef Variant | a Pe	TakeR (IIf(True, o, 1))\nr = gS	Pe
+De	IIf(True, o, 1) | TakeR (x), ByRef Variant | a De, default 5	TakeR (IIf(True, o, 1))\nr = gS	De
+Nothing	IIf(True, o, 1) | TakeR (x), ByRef Variant | Nothing	TakeR (IIf(True, o, 1))\nr = gS	Nothing
+Collection	IIf(True, o, 1) | TakeR (x), ByRef Variant | a Collection	TakeR (IIf(True, o, 1))\nr = gS	Collection
+Pe	IIf(True, o, 1) | h.TakeS (x), method | a Pe	h.TakeS (IIf(True, o, 1))\nr = gS	Pe
+De	IIf(True, o, 1) | h.TakeS (x), method | a De, default 5	h.TakeS (IIf(True, o, 1))\nr = gS	De
+Nothing	IIf(True, o, 1) | h.TakeS (x), method | Nothing	h.TakeS (IIf(True, o, 1))\nr = gS	Nothing
+Collection	IIf(True, o, 1) | h.TakeS (x), method | a Collection	h.TakeS (IIf(True, o, 1))\nr = gS	Collection
+Pe	IIf(True, o, 1) | l.TakeS (x), late method | a Pe	l.TakeS (IIf(True, o, 1))\nr = gS	Pe
+De	IIf(True, o, 1) | l.TakeS (x), late method | a De, default 5	l.TakeS (IIf(True, o, 1))\nr = gS	De
+Nothing	IIf(True, o, 1) | l.TakeS (x), late method | Nothing	l.TakeS (IIf(True, o, 1))\nr = gS	Nothing
+Collection	IIf(True, o, 1) | l.TakeS (x), late method | a Collection	l.TakeS (IIf(True, o, 1))\nr = gS	Collection
+Pe	IIf(True, o, 1) | r = TypeName((x)) | a Pe	r = TypeName((IIf(True, o, 1)))	Pe
+De	IIf(True, o, 1) | r = TypeName((x)) | a De, default 5	r = TypeName((IIf(True, o, 1)))	De
+Nothing	IIf(True, o, 1) | r = TypeName((x)) | Nothing	r = TypeName((IIf(True, o, 1)))	Nothing
+Collection	IIf(True, o, 1) | r = TypeName((x)) | a Collection	r = TypeName((IIf(True, o, 1)))	Collection
+Pe	IIf(True, o, 1) | Set r = (x) | a Pe	Set w = (IIf(True, o, 1))\nr = TypeName(w)	Pe
+De	IIf(True, o, 1) | Set r = (x) | a De, default 5	Set w = (IIf(True, o, 1))\nr = TypeName(w)	De
+Nothing	IIf(True, o, 1) | Set r = (x) | Nothing	Set w = (IIf(True, o, 1))\nr = TypeName(w)	Nothing
+Collection	IIf(True, o, 1) | Set r = (x) | a Collection	Set w = (IIf(True, o, 1))\nr = TypeName(w)	Collection
+Pe	IIf(True, o, 1) | c2.Add (x) | a Pe	c2.Add (IIf(True, o, 1))\nr = TypeName(c2(1))	Pe
+De	IIf(True, o, 1) | c2.Add (x) | a De, default 5	c2.Add (IIf(True, o, 1))\nr = TypeName(c2(1))	De
+Nothing	IIf(True, o, 1) | c2.Add (x) | Nothing	c2.Add (IIf(True, o, 1))\nr = TypeName(c2(1))	Nothing
+Collection	IIf(True, o, 1) | c2.Add (x) | a Collection	c2.Add (IIf(True, o, 1))\nr = TypeName(c2(1))	Collection
+Pe	IIf(True, o, 1) | (x) Is Nothing | a Pe	r = ((IIf(True, o, 1)) Is Nothing)	False
+De	IIf(True, o, 1) | (x) Is Nothing | a De, default 5	r = ((IIf(True, o, 1)) Is Nothing)	False
+Nothing	IIf(True, o, 1) | (x) Is Nothing | Nothing	r = ((IIf(True, o, 1)) Is Nothing)	True
+Collection	IIf(True, o, 1) | (x) Is Nothing | a Collection	r = ((IIf(True, o, 1)) Is Nothing)	False
+Pe	IIf(True, o, 1) | Take (x), (x) | a Pe	Take2 (IIf(True, o, 1)), (IIf(True, o, 1))\nr = gS	PePe
+De	IIf(True, o, 1) | Take (x), (x) | a De, default 5	Take2 (IIf(True, o, 1)), (IIf(True, o, 1))\nr = gS	DeDe
+Nothing	IIf(True, o, 1) | Take (x), (x) | Nothing	Take2 (IIf(True, o, 1)), (IIf(True, o, 1))\nr = gS	NothingNothing
+Collection	IIf(True, o, 1) | Take (x), (x) | a Collection	Take2 (IIf(True, o, 1)), (IIf(True, o, 1))\nr = gS	CollectionCollection
+Pe	Array(o)(0) | Take (x), a Sub | a Pe	TakeS (Array(o)(0))\nr = gS	Pe
+De	Array(o)(0) | Take (x), a Sub | a De, default 5	TakeS (Array(o)(0))\nr = gS	De
+Nothing	Array(o)(0) | Take (x), a Sub | Nothing	TakeS (Array(o)(0))\nr = gS	Nothing
+Collection	Array(o)(0) | Take (x), a Sub | a Collection	TakeS (Array(o)(0))\nr = gS	Collection
+Pe	Array(o)(0) | r = Take((x)) | a Pe	r = Take((Array(o)(0)))	Pe
+De	Array(o)(0) | r = Take((x)) | a De, default 5	r = Take((Array(o)(0)))	De
+Nothing	Array(o)(0) | r = Take((x)) | Nothing	r = Take((Array(o)(0)))	Nothing
+Collection	Array(o)(0) | r = Take((x)) | a Collection	r = Take((Array(o)(0)))	Collection
+Pe	Array(o)(0) | Call Take((x)) | a Pe	Call Take((Array(o)(0)))\nr = gT	Pe
+De	Array(o)(0) | Call Take((x)) | a De, default 5	Call Take((Array(o)(0)))\nr = gT	De
+Nothing	Array(o)(0) | Call Take((x)) | Nothing	Call Take((Array(o)(0)))\nr = gT	Nothing
+Collection	Array(o)(0) | Call Take((x)) | a Collection	Call Take((Array(o)(0)))\nr = gT	Collection
+Pe	Array(o)(0) | TakeO (x), As Object | a Pe	TakeO (Array(o)(0))\nr = gS	Pe
+De	Array(o)(0) | TakeO (x), As Object | a De, default 5	TakeO (Array(o)(0))\nr = gS	De
+Nothing	Array(o)(0) | TakeO (x), As Object | Nothing	TakeO (Array(o)(0))\nr = gS	Nothing
+Collection	Array(o)(0) | TakeO (x), As Object | a Collection	TakeO (Array(o)(0))\nr = gS	Collection
+Pe	Array(o)(0) | TakeR (x), ByRef Variant | a Pe	TakeR (Array(o)(0))\nr = gS	- e438
+De	Array(o)(0) | TakeR (x), ByRef Variant | a De, default 5	TakeR (Array(o)(0))\nr = gS	Integer
+Nothing	Array(o)(0) | TakeR (x), ByRef Variant | Nothing	TakeR (Array(o)(0))\nr = gS	- e91
+Collection	Array(o)(0) | TakeR (x), ByRef Variant | a Collection	TakeR (Array(o)(0))\nr = gS	- e450
+Pe	Array(o)(0) | h.TakeS (x), method | a Pe	h.TakeS (Array(o)(0))\nr = gS	Pe
+De	Array(o)(0) | h.TakeS (x), method | a De, default 5	h.TakeS (Array(o)(0))\nr = gS	De
+Nothing	Array(o)(0) | h.TakeS (x), method | Nothing	h.TakeS (Array(o)(0))\nr = gS	Nothing
+Collection	Array(o)(0) | h.TakeS (x), method | a Collection	h.TakeS (Array(o)(0))\nr = gS	Collection
+Pe	Array(o)(0) | l.TakeS (x), late method | a Pe	l.TakeS (Array(o)(0))\nr = gS	Pe
+De	Array(o)(0) | l.TakeS (x), late method | a De, default 5	l.TakeS (Array(o)(0))\nr = gS	De
+Nothing	Array(o)(0) | l.TakeS (x), late method | Nothing	l.TakeS (Array(o)(0))\nr = gS	Nothing
+Collection	Array(o)(0) | l.TakeS (x), late method | a Collection	l.TakeS (Array(o)(0))\nr = gS	Collection
+Pe	Array(o)(0) | r = TypeName((x)) | a Pe	r = TypeName((Array(o)(0)))	- e438
+De	Array(o)(0) | r = TypeName((x)) | a De, default 5	r = TypeName((Array(o)(0)))	Integer
+Nothing	Array(o)(0) | r = TypeName((x)) | Nothing	r = TypeName((Array(o)(0)))	- e91
+Collection	Array(o)(0) | r = TypeName((x)) | a Collection	r = TypeName((Array(o)(0)))	- e450
+Pe	Array(o)(0) | Set r = (x) | a Pe	Set w = (Array(o)(0))\nr = TypeName(w)	Pe
+De	Array(o)(0) | Set r = (x) | a De, default 5	Set w = (Array(o)(0))\nr = TypeName(w)	De
+Nothing	Array(o)(0) | Set r = (x) | Nothing	Set w = (Array(o)(0))\nr = TypeName(w)	Nothing
+Collection	Array(o)(0) | Set r = (x) | a Collection	Set w = (Array(o)(0))\nr = TypeName(w)	Collection
+Pe	Array(o)(0) | c2.Add (x) | a Pe	c2.Add (Array(o)(0))\nr = TypeName(c2(1))	- e5
+De	Array(o)(0) | c2.Add (x) | a De, default 5	c2.Add (Array(o)(0))\nr = TypeName(c2(1))	Integer
+Nothing	Array(o)(0) | c2.Add (x) | Nothing	c2.Add (Array(o)(0))\nr = TypeName(c2(1))	- e5
+Collection	Array(o)(0) | c2.Add (x) | a Collection	c2.Add (Array(o)(0))\nr = TypeName(c2(1))	- e5
+Pe	Array(o)(0) | (x) Is Nothing | a Pe	r = ((Array(o)(0)) Is Nothing)	False
+De	Array(o)(0) | (x) Is Nothing | a De, default 5	r = ((Array(o)(0)) Is Nothing)	False
+Nothing	Array(o)(0) | (x) Is Nothing | Nothing	r = ((Array(o)(0)) Is Nothing)	True
+Collection	Array(o)(0) | (x) Is Nothing | a Collection	r = ((Array(o)(0)) Is Nothing)	False
+Pe	Array(o)(0) | Take (x), (x) | a Pe	Take2 (Array(o)(0)), (Array(o)(0))\nr = gS	PePe
+De	Array(o)(0) | Take (x), (x) | a De, default 5	Take2 (Array(o)(0)), (Array(o)(0))\nr = gS	DeDe
+Nothing	Array(o)(0) | Take (x), (x) | Nothing	Take2 (Array(o)(0)), (Array(o)(0))\nr = gS	NothingNothing
+Collection	Array(o)(0) | Take (x), (x) | a Collection	Take2 (Array(o)(0)), (Array(o)(0))\nr = gS	CollectionCollection

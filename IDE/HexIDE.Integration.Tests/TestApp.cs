@@ -27,6 +27,10 @@ public class TestApp : Application
         Styles.Add(new SimpleTheme());
         Styles.Add(new StyleInclude(new Uri("avares://HexIDE/"))
         {
+            Source = new Uri("avares://HexIDE/Themes/Tabs.axaml"),
+        });
+        Styles.Add(new StyleInclude(new Uri("avares://HexIDE/"))
+        {
             Source = new Uri("avares://HexIDE/Themes/DialogButtons.axaml"),
         });
         Styles.Add(new StyleInclude(new Uri("avares://HexIDE/"))

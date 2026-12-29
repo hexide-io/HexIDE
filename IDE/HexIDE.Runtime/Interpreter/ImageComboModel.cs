@@ -61,8 +61,10 @@ internal sealed class ImageComboModel : ICSharpAsyncProxy, ICSharpPropertyBag
         switch (name.ToLowerInvariant())
         {
             case "text":
-                if (selected is not null) throw ImageComboItems.Unmeasured();
-                SetText(ImageComboItems.Text(value));
+                var next = InBoxValues.Shown(InBoxValues.Text(value));
+                // No item is selected then, not even one with that text (measured, #8913).
+                selected = null;
+                SetText(next);
                 break;
             case "selecteditem":
                 if (value == Vb6Value.Nothing) Select(null);
@@ -72,14 +74,10 @@ internal sealed class ImageComboModel : ICSharpAsyncProxy, ICSharpPropertyBag
                 else throw ImageComboItems.Unmeasured();
                 break;
             case "indentation":
-                if (value.Type != Vb6Value.ValueType.Integer || (int)value.Value! != 2) throw ImageComboItems.Unmeasured();
-                Indentation = 2;
+                Indentation = ImageComboItems.Indent(value);
                 break;
             case "locked":
-                if (value.Type == Vb6Value.ValueType.Boolean) locked = (bool)value.Value!;
-                else if (value.Type == Vb6Value.ValueType.Integer && (int)value.Value! is 1 or 2 or -1)
-                    locked = true;
-                else throw ImageComboItems.Unmeasured();
+                locked = InBoxValues.Boolean(value);
                 break;
             default: throw ImageComboItems.Unmeasured();
         }

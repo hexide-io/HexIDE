@@ -1,0 +1,247 @@
+=== Taker
+Public Sub Look(q As IShape)
+End Sub
+Public Sub LookC(q As Round1)
+End Sub
+Public Sub Give(q As IShape, ByVal s As IShape)
+Set q = s
+End Sub
+Public Sub GiveC(q As Round1, ByVal s As IShape)
+Set q = s
+End Sub
+Public Sub Fail(q As IShape, ByVal s As IShape)
+Set q = s
+Err.Raise 77
+End Sub
+Public Function Fn(q As IShape) As Long
+Fn = q.V
+Set q = Nothing
+End Function
+=== Bare
+Public X As Long
+=== Both
+Implements IShape
+Private Sub IShape_Draw()
+P "IShape_Draw"
+End Sub
+Public Sub Draw()
+P "own Draw"
+End Sub
+Private Property Get IShape_V() As Long
+IShape_V = 11
+End Property
+Private Property Let IShape_V(ByVal n As Long)
+P "IShape_V=" & n
+End Property
+Public Property Get V() As Long
+V = 22
+End Property
+Public Property Let V(ByVal n As Long)
+P "own V=" & n
+End Property
+=== C1
+Implements IHost
+Private Property Let IHost_Data(ByVal v As Variant)
+P "Data:" & TypeName(v)
+End Property
+Private Property Let IHost_Name1(ByVal v As String)
+P "Name1:" & TypeName(v)
+End Property
+Private Property Let IHost_Num(ByVal v As Long)
+P "Num:" & TypeName(v)
+End Property
+Private Property Let IHost_Obj(ByVal v As Object)
+P "Obj:" & TypeName(v)
+End Property
+Private Property Let IHost_Hel(ByVal v As Held)
+P "Hel:" & TypeName(v)
+End Property
+Private Property Let IHost_Idx(ByVal i As Long, ByVal v As Variant)
+P "Idx" & i & ":" & TypeName(v)
+End Property
+Private Property Get IHost_RW() As Variant
+End Property
+Private Property Let IHost_RW(ByVal v As Variant)
+P "RW:" & TypeName(v)
+End Property
+Private Property Get IHost_RL() As Long
+End Property
+Private Property Let IHost_RL(ByVal v As Long)
+P "RL:" & v
+End Property
+Private Function IHost_Fn() As Long
+P "Fn"
+End Function
+Private Property Get IHost_RO() As Long
+P "RO"
+End Property
+=== Ev
+Public Event Pick(q As IShape)
+Public Event PickO(q As Object)
+Public Event PickC(q As Term)
+Public Sub Fire(ByVal how As String)
+Dim o As Object, s As IShape, c As Term
+If InStr(how, "o") Then Set o = Mk("O")
+If InStr(how, "s") Then Set s = Mk("S")
+If InStr(how, "c") Then Set c = Mk("C")
+On Error Resume Next
+Select Case Left$(how, 2)
+Case "Po", "P1"
+RaiseEvent Pick(o)
+P "after": If o Is Nothing Then P "Nothing" Else P o.Id: P "e" & Err.Number: Err.Clear: P o.V
+Case "Ps", "P2"
+RaiseEvent Pick(s)
+P "after": If s Is Nothing Then P "Nothing" Else P TypeName(s): P s.V
+Case "Pc", "P3"
+RaiseEvent Pick(c)
+P "after": If c Is Nothing Then P "Nothing" Else P c.Id
+Case "Os", "O2"
+RaiseEvent PickO(s)
+P "after": If s Is Nothing Then P "Nothing" Else P TypeName(s): P s.V
+Case "Oc", "O3"
+RaiseEvent PickO(c)
+P "after": If c Is Nothing Then P "Nothing" Else P c.Id
+Case "Co", "C1"
+RaiseEvent PickC(o)
+P "after": If o Is Nothing Then P "Nothing" Else P o.Id: P "e" & Err.Number: Err.Clear: P o.V
+End Select
+P "end"
+End Sub
+=== Held
+Public Property Get Value() As Long
+Attribute Value.VB_UserMemId = 0
+P "read"
+Value = 5
+End Property
+=== IHost
+Public Property Let Data(ByVal v As Variant)
+End Property
+Public Property Let Name1(ByVal v As String)
+End Property
+Public Property Let Num(ByVal v As Long)
+End Property
+Public Property Let Obj(ByVal v As Object)
+End Property
+Public Property Let Hel(ByVal v As Held)
+End Property
+Public Property Let Idx(ByVal i As Long, ByVal v As Variant)
+End Property
+Public Property Get RW() As Variant
+End Property
+Public Property Let RW(ByVal v As Variant)
+End Property
+Public Property Get RL() As Long
+End Property
+Public Property Let RL(ByVal v As Long)
+End Property
+Public Function Fn() As Long
+End Function
+Public Property Get RO() As Long
+End Property
+=== IShape
+Public Sub Draw()
+End Sub
+Public Property Get V() As Long
+End Property
+Public Property Let V(ByVal n As Long)
+End Property
+=== IVal
+Public Property Get V() As Long
+Attribute V.VB_UserMemId = 0
+End Property
+Public Property Let V(ByVal n As Long)
+End Property
+=== Lis
+Public WithEvents E As Ev
+Public Nm As String
+Public What As String
+Private Function Idof(ByVal o As Object) As String
+Dim t As Term
+Set t = o: Idof = t.Id
+End Function
+Private Sub E_Pick(q As IShape)
+Dim z As Term, i As IShape
+If q Is Nothing Then P Nm & " sees Nothing" Else Set i = q: P Nm & " sees " & Idof(i)
+Set i = Nothing
+Select Case What
+Case "set": Set z = Mk(Nm): Set q = z
+Case "clear": Set q = Nothing
+Case "fail": Set z = Mk(Nm): Set q = z: Set z = Nothing: Err.Raise 77
+End Select
+End Sub
+Private Sub E_PickO(q As Object)
+Dim z As Term, i As IShape
+If q Is Nothing Then P Nm & " sees Nothing" Else Set i = q: P Nm & " sees " & Idof(i)
+Set i = Nothing
+Select Case What
+Case "set": Set z = Mk(Nm): Set q = z
+Case "clear": Set q = Nothing
+Case "fail": Set z = Mk(Nm): Set q = z: Set z = Nothing: Err.Raise 77
+End Select
+End Sub
+Private Sub E_PickC(q As Term)
+Dim z As Term, i As IShape
+If q Is Nothing Then P Nm & " sees Nothing" Else Set i = q: P Nm & " sees " & Idof(i)
+Set i = Nothing
+Select Case What
+Case "set": Set z = Mk(Nm): Set q = z
+Case "clear": Set q = Nothing
+Case "fail": Set z = Mk(Nm): Set q = z: Set z = Nothing: Err.Raise 77
+End Select
+End Sub
+=== List1
+Private a(1 To 2) As IVal
+Private Sub Class_Initialize()
+Set a(1) = New Val1: Set a(2) = New Val1
+End Sub
+Public Property Get Item(ByVal i As Long) As IVal
+Attribute Item.VB_UserMemId = 0
+Set Item = a(i)
+End Property
+=== Round1
+Implements IShape
+Public Own1 As Variant
+Private Sub IShape_Draw()
+P "IShape_Draw"
+End Sub
+Private Property Get IShape_V() As Long
+IShape_V = 11
+End Property
+Private Property Let IShape_V(ByVal n As Long)
+P "IShape_V=" & n
+End Property
+Public Property Get Radius() As Long
+Radius = 7
+End Property
+=== Term
+Implements IShape
+Public Id As String
+Private Sub Class_Terminate()
+P "~" & Id
+End Sub
+Private Sub IShape_Draw()
+P "IShape_Draw" & Id
+End Sub
+Private Property Get IShape_V() As Long
+IShape_V = 11
+End Property
+Private Property Let IShape_V(ByVal n As Long)
+End Property
+Public Property Get V() As Long
+V = 22
+End Property
+=== Val1
+Implements IVal
+Private Property Get IVal_V() As Long
+IVal_V = 11
+End Property
+Private Property Let IVal_V(ByVal n As Long)
+P "IVal_V=" & n
+End Property
+Public Property Get V() As Long
+Attribute V.VB_UserMemId = 0
+V = 22
+End Property
+Public Property Let V(ByVal n As Long)
+P "own V=" & n
+End Property

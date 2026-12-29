@@ -1,5 +1,9 @@
 # Circle arc rasterisation comparison (#4771)
 
+**Settled 2026-12-25:** the rules on
+[the pens page](../../../docs/vb6-fidelity-oracle/pens-dashes-hatches-and-arcs-pixel-by-pixel.md) give all 22 grids, and `PenShapes.cs` draws by
+them. The candidates below are what was tried before.
+
 Run from any directory with Python 3 (standard library only):
 
 ```sh

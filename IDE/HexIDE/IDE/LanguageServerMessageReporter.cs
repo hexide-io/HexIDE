@@ -123,7 +123,7 @@ public sealed class LanguageServerMessageReporter : IDisposable
 
     private const int MaxLength = 200;
 
-    private static string Flatten(string message)
+    internal static string Flatten(string message)
     {
         if (string.IsNullOrWhiteSpace(message)) return string.Empty;
 

@@ -201,6 +201,49 @@ public sealed class RuntimeMenuFocusTests : IDisposable
         Dispatcher.UIThread.RunJobs();
     }
 
+    // A list of files kept behind a separator, which only the menu's own code fills.
+    [AvaloniaFact]
+    public void A_submenu_that_begins_with_a_separator_opened_by_its_letter_gives_the_keyboard_to_its_first_item()
+    {
+        var run = MDIChildRuntimeTests.Run("Form1.Show", designerLines: """
+               Begin VB.Menu mnuFile
+                  Caption = "&File"
+                  Begin VB.Menu mnuRecent
+                     Caption = "&Recent"
+                     Begin VB.Menu mnuLine
+                        Caption = "-"
+                     End
+                     Begin VB.Menu mnuOne
+                        Caption = "&One"
+                     End
+                     Begin VB.Menu mnuTwo
+                        Caption = "&Two"
+                     End
+                  End
+                  Begin VB.Menu mnuExit
+                     Caption = "E&xit"
+                  End
+               End
+            """, ordinaryForm: true, input: window =>
+        {
+            void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers, string? symbol)
+            {
+                window.KeyPress(key, modifiers, physical, symbol);
+                window.KeyRelease(key, modifiers, physical, symbol);
+                Dispatcher.UIThread.RunJobs();
+            }
+            object? Focused() => (window.FocusManager!.GetFocusedElement() as VBMenu)?.Header;
+            window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+            Press(Key.F, PhysicalKey.F, RawInputModifiers.Alt, "f");
+            window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            Press(Key.R, PhysicalKey.R, RawInputModifiers.None, "r");
+            Focused().Should().Be("&One");
+            Press(Key.Down, PhysicalKey.ArrowDown, RawInputModifiers.None, null);
+            Focused().Should().Be("&Two");
+        });
+        run.Errors.Should().BeEmpty();
+    }
+
     private static void OpenAndDismissMenu(VBFormRuntime window)
     {
         var menu = window.GetVisualDescendants().OfType<VBMenuBar>().Single();

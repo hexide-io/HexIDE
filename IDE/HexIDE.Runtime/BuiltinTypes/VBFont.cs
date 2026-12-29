@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Avalonia.Media;
 
 namespace HexIDE.Runtime.BuiltinTypes;
@@ -11,7 +12,8 @@ public static class VBFontExtensions
         && string.Equals(font.FontFamilyName, VBFont.Default.FontFamilyName, StringComparison.OrdinalIgnoreCase)
         && font.Size == VBFont.Default.Size;
 
-    public static FontFamily ToFontFamily(this VBFont font) =>
+    public static FontFamily ToFontFamily(this VBFont font)
+    {
         // The family the form names, installed on this machine, as VB6 draws it: Courier New, Times New Roman,
         // Wingdings. It used to be looked up only in the bundled collection, which holds no fonts, so every form drew in
         // one sans serif (#1132).
@@ -19,14 +21,41 @@ public static class VBFontExtensions
         // An installed family is named alone. In the list below, Marlett was passed over for the platform's default
         // face, which has none of its glyphs, though Marlett by itself resolves (#1133).
         //
+        // VB6's default, MS Sans Serif, is proprietary, is not redistributed, and as a bitmap font is not one the
+        // renderer draws. Microsoft Sans Serif has matching GDI measurements in the #5017 probe. Use it and the
+        // Windows alias substitutes when installed.
         // Otherwise the bundled collection, for a substitute shipped there; then the libre Liberation Sans (SIL OFL);
-        // then the platform's default sans serif. VB6's default, MS Sans Serif, is proprietary, is not redistributed,
-        // and as a bitmap font is not one the renderer draws, so a form on it still falls through.
-        IsInstalled(font.FontFamilyName)
-            ? new FontFamily(font.FontFamilyName)
-            : new FontFamily($"{font.FontFamilyName}, fonts:App#{font.FontFamilyName}, Liberation Sans");
+        // then the platform's default sans serif.
+        var name = font.FontFamilyName;
+        var isMicrosofts = MicrosoftSansSerif.Equals(name, StringComparison.OrdinalIgnoreCase);
+        if (IsInstalled(name) && !(isMicrosofts && IsOnlyPlain(name, font))) return new FontFamily(name);
+        return InstalledSubstitute(name) is { } substitute && !IsOnlyPlain(substitute, font)
+            ? new FontFamily(substitute) : FallbackFamily(isMicrosofts ? VBFont.Default.FontFamilyName : name);
+    }
 
-    private static readonly ConcurrentDictionary<string, bool> Installed = new(StringComparer.OrdinalIgnoreCase);
+    private const string MicrosoftSansSerif = "Microsoft Sans Serif";
+
+    // macOS has Microsoft Sans Serif in its plain face only. It says that a bold or a slanted one was made from it, and draws the plain one
+    // (measured on a Mac, #5017). The platform's own sans serif has both. Windows has only the plain face too, and draws a made one well.
+    private static bool IsOnlyPlain(string family, VBFont font) => OperatingSystem.IsMacOS() && (font.Bold || font.Italic)
+        && FontManager.Current.TryGetGlyphTypeface(new Typeface(family, font.ToFontStyle(), font.ToFontWeight()), out var face)
+        && face.FontSimulations != FontSimulations.None;
+
+    internal static FontFamily FallbackFamily(string name) => new($"{name}, fonts:App#{name}, Liberation Sans");
+
+    internal static string? InstalledSubstitute(string? name)
+    {
+        var substitute = name?.ToUpperInvariant() switch
+        {
+            "MS SANS SERIF" or "HELV" or "MS SHELL DLG" => MicrosoftSansSerif,
+            "MS SHELL DLG 2" => "Tahoma",
+            _ => null
+        };
+        return IsInstalled(substitute) ? substitute : null;
+    }
+
+    // By font manager, because a test has one of its own: a face it's asked for in bold first has to be asked for plain before that.
+    private static readonly ConditionalWeakTable<FontManager, ConcurrentDictionary<string, bool>> Installed = [];
 
     /// <summary>
     /// Whether this machine has a font of exactly this family. A platform may answer a family it lacks with a substitute,
@@ -37,7 +66,7 @@ public static class VBFontExtensions
     /// "\0W\0i\0n...", its UTF-16 name read as single bytes. A comparison as it stands never matches a symbol font.
     /// </remarks>
     public static bool IsInstalled(string? family) =>
-        !string.IsNullOrEmpty(family) && Installed.GetOrAdd(family, name =>
+        !string.IsNullOrEmpty(family) && Installed.GetValue(FontManager.Current, static _ => new(StringComparer.OrdinalIgnoreCase)).GetOrAdd(family, name =>
             FontManager.Current.TryGetGlyphTypeface(new Typeface(name), out var typeface)
             && string.Equals(typeface.FamilyName.Replace("\0", ""), name, StringComparison.OrdinalIgnoreCase));
 

@@ -72,8 +72,7 @@ public class DisabledContainerDrawingTests
         using var assertions = new AssertionScope();
         AssertSamePixels(enabled, disabled, "disabling the container");
         child.IsEffectivelyEnabled.Should().BeFalse();
-        if (type is not ("MSComctlLib.Slider" or "MSComctlLib.ListView" or "MSComctlLib.TabStrip" or "MSComctlLib.TreeView"))
-            AssertEnabled(run, false);
+        AssertEnabled(run, false);
         AssertNoInput(run, child, before, after, type);
         AssertSamePixels(disabled, Capture(run.Window, child), "blocked input", PartlyRepainted);
 
@@ -81,8 +80,7 @@ public class DisabledContainerDrawingTests
         before.Focus().Should().BeTrue();
         AssertSamePixels(enabled, Capture(run.Window, child), "re-enabling the container", PartlyRepainted);
         AssertSamePixels(enabled, CaptureRepainted(run.Window, child), "re-enabling the container and repainting it");
-        if (type is not ("MSComctlLib.Slider" or "MSComctlLib.ListView" or "MSComctlLib.TabStrip" or "MSComctlLib.TreeView"))
-            AssertEnabled(run, true);
+        AssertEnabled(run, true);
     }
 
     [AvaloniaTheory]
@@ -216,13 +214,7 @@ public class DisabledContainerDrawingTests
         {
             run.Printed.Clear();
             run.Call("TrySetFocus");
-            if (type == "MSComCtl2.DTPicker")
-            {
-                run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>();
-                run.Errors.Clear();
-            }
-            else
-                run.Printed.Should().Equal(type is "MSComCtl2.FlatScrollBar" or CarriedFlatScrollBar ? "438" : "5");
+            run.Printed.Should().Equal(type is "MSComCtl2.FlatScrollBar" or CarriedFlatScrollBar ? "438" : "5");
             after.IsFocused.Should().BeTrue();
         }
         routed.Should().Be(0);
@@ -336,7 +328,9 @@ public class DisabledContainerDrawingTests
             End Sub
             Public Sub TrySetFocus()
                 On Error Resume Next
-                {childName}.SetFocus
+                Dim c As Object
+                Set c = {childName}
+                c.SetFocus
                 Debug.Print CStr(Err.Number)
             End Sub
             Public Sub ScrollChild()

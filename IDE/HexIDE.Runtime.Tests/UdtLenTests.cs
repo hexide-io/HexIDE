@@ -95,11 +95,11 @@ public class UdtLenTests : BaseVBTestFixture
     }
 
     [Fact]
-    public async Task Declared_scalar_keeps_Long_result()
+    public async Task Declared_scalar_gives_an_Integer()
     {
-        // #780's measured scalar path is unchanged by #4924.
+        // As a Type does. The text of a String or a Variant is counted as a Long (measured, #8138).
         await Run("Dim i As Integer\nDebug.Print Len(i)\nDebug.Print TypeName(Len(i))");
-        AssertDebugLog([new Vb6Value(2L), new Vb6Value("Long")]);
+        AssertDebugLog([new Vb6Value(2), new Vb6Value("Integer")]);
     }
 
     // SP6 measurements in docs/vb6-fidelity-oracle/the-byte-string-functions.md (#1510).

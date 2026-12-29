@@ -9,7 +9,7 @@ namespace HexIDE.Runtime.Tests;
 public class LinesReadAsCallsTests : BaseVBTestFixture
 {
     private const string Nd = "Public Tag As String, Left As Integer, N As Integer\nPublic Sub Take(ByVal a As Variant, Optional ByVal b As Variant)\n"
-        + "Debug.Print \"Take \" & TypeName(a) & \" \" & a & IIf(IsMissing(b), \"\", \" and \" & b)\nEnd Sub\n";
+        + "Dim s As String\nIf Not IsMissing(b) Then s = \" and \" & b\nDebug.Print \"Take \" & TypeName(a) & \" \" & a & s\nEnd Sub\n";
 
     private Task Go(string lines) => RunClasses("Go\nSub Go()\nDim h As New Nd, k As New Collection, o As Object, b As Boolean, n As Integer, x As Integer, r As Variant\n"
         + $"h.Tag = \"a\": h.Left = 100: h.N = 3: Set o = h: b = True: x = 3\n{lines}\nEnd Sub\n"

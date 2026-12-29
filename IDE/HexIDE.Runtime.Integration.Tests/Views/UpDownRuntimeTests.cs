@@ -740,8 +740,24 @@ public class UpDownRuntimeTests
         printed.Should().Equal(expected);
     }
 
+    // Measured in #8913.
     [AvaloniaTheory]
-    [InlineData("UpDown1.Value = Null")]
+    [InlineData("CByte(7)", "0", "7")]
+    [InlineData("CCur(1.25)", "0", "1")]
+    [InlineData("CDec(\"1.50\")", "0", "2")]
+    [InlineData("#1:05:00 PM#", "0", "1")]
+    [InlineData("\"2.5\"", "0", "2")]
+    [InlineData("False", "0", "0")]
+    [InlineData("Empty", "0", "0")]
+    [InlineData("True", "380", "0")]
+    [InlineData("Null", "94", "0")]
+    [InlineData("CVErr(5)", "13", "0")]
+    [InlineData("Nothing", "91", "0")]
+    [InlineData("1E+20", "6", "0")]
+    public async Task Value_converts_as_measured(string value, string error, string read) =>
+        (await Run($"On Error Resume Next\nUpDown1.Max = 10\nUpDown1.Value = {value}\nDebug.Print Err.Number, UpDown1.Value")).Should().Equal(error, read);
+
+    [AvaloniaTheory]
     [InlineData("UpDown1.Acceleration = 2.5")]
     [InlineData("Debug.Print UpDown1.hWnd")]
     [InlineData("UpDown1.OLEDrag")]

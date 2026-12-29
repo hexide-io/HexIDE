@@ -460,9 +460,9 @@ public class LoadPictureFileTests : WindowTestFixture
         values.Select(v => v.Value).Should().Equal(1L);
     }
 
-    // These paths already refuse every picture. The cursor must reach that refusal after it loads.
+    // Clipboard.SetData refuses every picture. The cursor must reach these refusals after it loads.
     [AvaloniaTheory]
-    [InlineData("Picture1.PaintPicture candidate, 0, 0", "*PaintPicture*not implemented*")]
+    [InlineData("Picture1.PaintPicture candidate, 0, 0", "This LoadPicture cursor image is not implemented (#6525)")]
     [InlineData("Clipboard.SetData candidate", "Clipboard.SetData is not implemented (#4682)")]
     public async Task InvertingCursorReachesExistingPictureMethodRefusals(string statement, string message)
     {
@@ -874,6 +874,6 @@ public class LoadPictureFileTests : WindowTestFixture
     public void RecognisedButUndecodablePicturesKeepTheRefusal(string signature)
     {
         var load = () => PanelPicture.FromFile(Convert.FromHexString(signature), loadPicture: true);
-        load.Should().Throw<NotImplementedException>().WithMessage("This Panel.Picture image is not implemented (#4882)");
+        load.Should().Throw<NotImplementedException>().WithMessage("HexIDE can't read this picture's file (#4882)");
     }
 }

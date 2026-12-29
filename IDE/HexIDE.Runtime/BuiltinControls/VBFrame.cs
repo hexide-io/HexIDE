@@ -2,6 +2,7 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 
 namespace HexIDE.Runtime.BuiltinControls;
@@ -40,6 +41,65 @@ public class VBFrame : HeaderedContentControl, IVBContainerControl
                 VBEnabled.SetOwner(value, this);
             }
         }
+    }
+
+    public static readonly StyledProperty<VBBorder> BorderStyleProperty =
+        AvaloniaProperty.Register<VBFrame, VBBorder>(nameof(BorderStyle), VBBorder.FixedSingle);
+
+    /// <summary>With None, VB6 shows neither the lines nor the caption (#8905).</summary>
+    public VBBorder BorderStyle
+    {
+        get => GetValue(BorderStyleProperty);
+        set => SetValue(BorderStyleProperty, value);
+    }
+
+    public static readonly StyledProperty<VBAppearance> AppearanceProperty =
+        AvaloniaProperty.Register<VBFrame, VBAppearance>(nameof(Appearance), VBAppearance._3D);
+
+    public VBAppearance Appearance
+    {
+        get => GetValue(AppearanceProperty);
+        set => SetValue(AppearanceProperty, value);
+    }
+
+    private FrameEdge? edge;
+    private Border? mask;
+    private ContentPresenter? caption;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        edge = e.NameScope.Find<FrameEdge>("Edge");
+        mask = e.NameScope.Find<Border>("CaptionMask");
+        caption = e.NameScope.Find<ContentPresenter>("PART_Caption");
+        UpdateLook();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == BorderStyleProperty || change.Property == AppearanceProperty || change.Property == HeaderProperty
+            || change.Property == FontSizeProperty || change.Property == FontFamilyProperty || change.Property == FontWeightProperty
+            || change.Property == FontStyleProperty || change.Property == AttachedProperties.FontProperty)
+            UpdateLook();
+        else if (change.Property == IsEnabledProperty)
+            DisabledCaption.Update(this, caption);
+    }
+
+    // VB6 SP6 at 96 DPI (#8905): the caption's line is at the control's top, 9 pixels in, and the upper line runs at half the height of
+    // the font, so 6 pixels down in the default font and 12 in one of 24 pixels.
+    private void UpdateLook()
+    {
+        if (edge is null || mask is null)
+            return;
+        var bordered = BorderStyle != VBBorder.None;
+        edge.IsVisible = bordered;
+        edge.IsFlat = Appearance == VBAppearance.Flat;
+        mask.IsVisible = bordered && Header is string { Length: > 0 };
+        edge.Margin = new Thickness(0, Math.Floor(CaptionLine.Height(this) / 2), 0, 0);
+        if (caption is not null)
+            TextElement.SetLetterSpacing(caption, LetterFit.ForMadeBold(this));
+        DisabledCaption.Update(this, caption);
     }
 
     static VBFrame()

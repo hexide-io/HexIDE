@@ -21,6 +21,13 @@ public sealed partial class VBRichTextBox : Control
     private RtfParagraphFormat CaretParagraph => Document.Slice(Start, 1).FirstOrDefault()?.Paragraph
         ?? Document.Runs.LastOrDefault()?.Paragraph ?? new RtfParagraphFormat();
 
+    /// <summary>For a control array's new element, which has the text with its looks, and nothing selected (measured, #9011).</summary>
+    internal void CopyTo(VBRichTextBox element)
+    {
+        (element.Document, element.InputLocked, element.InputMaxLength) = (Document, InputLocked, InputMaxLength);
+        (element.Start, element.Length, element.insertionFormat) = (0, 0, null);
+    }
+
     internal string WriteRtf()
     {
         if (insertionFormat != null)

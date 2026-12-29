@@ -88,5 +88,25 @@ public sealed class FileBrowserViewModelTests : IDisposable
         sut.Entries.Select(entry => entry.Name).Should().Equal("subfolder", "a.vbp", "notes.txt");
     }
 
+    // Windows' "Copy as path" puts quotation marks around it (#8593).
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"")]
+    public void AWholePathIsTakenWithAndWithoutQuotationMarks(string mark)
+    {
+        var sut = CreateSut();
+        sut.Show();
+        var folder = Path.Combine(_directory.FullName, "subfolder");
+
+        sut.FileName = $" {mark}{Path.Combine(_directory.FullName, "a.vbp")}{mark} ";
+        sut.ResolveSelectedFile().Should().Be(Path.Combine(_directory.FullName, "a.vbp"));
+        sut.ShowTypedFolder().Should().BeFalse();
+
+        sut.FileName = mark + folder + mark;
+        sut.ResolveSelectedFile().Should().BeNull();
+        sut.ShowTypedFolder().Should().BeTrue();
+        sut.CurrentDirectory.Should().Be(folder);
+    }
+
     public void Dispose() => _directory.Delete(recursive: true);
 }

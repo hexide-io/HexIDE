@@ -151,6 +151,12 @@ public interface IProjectRunnerService : INotifyPropertyChanged
 
     /// <summary>The project currently running, or null when nothing is.</summary>
     ProjectDefinition? RunningProject { get; }
+
+    /// <summary>
+    /// Whether the program that runs or is stopped is <paramref name="project"/>'s, in the IDE or in an add-in's debugger. It ends
+    /// once that project is unloaded.
+    /// </summary>
+    bool Runs(ProjectDefinition project) => ReferenceEquals(RunningProject, project);
 }
 
 /// <summary>A startup project no run engine runs, and what can run it instead.</summary>

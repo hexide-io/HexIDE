@@ -1,0 +1,83 @@
+{
+  "note": "Every constant of MSCOMM32.OCX, from corpus/inbox-controls/typelib/MSCOMM32-constants.jsonl.",
+  "containers": {
+    "HandshakingConstants": {
+      "kind": "enum",
+      "members": {
+        "NoHandshaking": 0,
+        "XonXoff": 1,
+        "RtsCts": 2,
+        "XonXoffAndRtsCts": 3
+      }
+    },
+    "HandshakeConstants": {
+      "kind": "enum",
+      "members": {
+        "comNone": 0,
+        "comXOnXoff": 1,
+        "comRTS": 2,
+        "comRTSXOnXOff": 3
+      }
+    },
+    "ErrorConstants": {
+      "kind": "enum",
+      "members": {
+        "comInvalidPropertyValue": 380,
+        "comGetNotSupported": 394,
+        "comSetNotSupported": 383,
+        "comPortInvalid": 8002,
+        "comPortAlreadyOpen": 8005,
+        "comPortOpen": 8000,
+        "comNoOpen": 8012,
+        "comSetCommStateFailed": 8015,
+        "comPortNotOpen": 8018,
+        "comReadError": 8020,
+        "comDCBError": 8021,
+        "comBreak": 1001,
+        "comCTSTO": 1002,
+        "comDSRTO": 1003,
+        "comFrame": 1004,
+        "comOverrun": 1006,
+        "comCDTO": 1007,
+        "comRxOver": 1008,
+        "comRxParity": 1009,
+        "comTxFull": 1010,
+        "comDCB": 1011
+      }
+    },
+    "CommEventConstants": {
+      "kind": "enum",
+      "members": {
+        "comEventBreak": 1001,
+        "comEventCTSTO": 1002,
+        "comEventDSRTO": 1003,
+        "comEventFrame": 1004,
+        "comEventOverrun": 1006,
+        "comEventCDTO": 1007,
+        "comEventRxOver": 1008,
+        "comEventRxParity": 1009,
+        "comEventTxFull": 1010,
+        "comEventDCB": 1011
+      }
+    },
+    "OnCommConstants": {
+      "kind": "enum",
+      "members": {
+        "comEvSend": 1,
+        "comEvReceive": 2,
+        "comEvCTS": 3,
+        "comEvDSR": 4,
+        "comEvCD": 5,
+        "comEvRing": 6,
+        "comEvEOF": 7
+      }
+    },
+    "InputModeConstants": {
+      "kind": "enum",
+      "members": {
+        "comInputModeText": 0,
+        "comInputModeBinary": 1
+      }
+    }
+  }
+}

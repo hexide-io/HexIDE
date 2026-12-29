@@ -44,4 +44,19 @@ public class IconGeometryTests
             icon.Value.Should().NotBeNullOrWhiteSpace($"{key} must contain path data");
         }
     }
+
+    // Geo.Left and its like are a bar with two blocks: Align Lefts on the toolbar, and not the way back (#8961).
+    [Fact]
+    public void OnlyTheToolbarUsesTheIconsThatLineControlsUp()
+    {
+        string[] aligning = ["Geo.Left}", "Geo.Right}", "Geo.Up}", "Geo.Bottom}"];
+        var ide = Path.Combine(RepoRoot(), "IDE", "HexIDE");
+
+        var users = Directory.EnumerateFiles(ide, "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !Path.GetRelativePath(ide, file).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .Where(file => aligning.Any(File.ReadAllText(file).Contains))
+            .Select(Path.GetFileName);
+
+        users.Should().Equal("MainView.axaml");
+    }
 }

@@ -132,16 +132,18 @@ public class WorkingCopyReplyTests
             {
                 Directory.GetFiles(directory, "*.hexide-recovery-*").Should().BeEmpty();
                 note.Should().Contain(refuses ? "copy on disk is unchanged" : "disk unavailable")
-                    .And.NotContain("Preserved the previous bytes");
+                    .And.NotContain("hexide-recovery");
                 File.ReadAllBytes(form.AbsolutePath!).Should().Equal(previousBytes);
                 return;
             }
             var backup = Directory.GetFiles(directory, "Form1.frm.hexide-recovery-*").Should().ContainSingle().Subject;
             File.ReadAllBytes(backup).Should().Equal(previousBytes);
-            note.Should().Contain(backup).And.Contain("To recover");
             var companionBackup = Directory.GetFiles(directory, "Form1.frx.hexide-recovery-*").Should().ContainSingle().Subject;
             File.ReadAllBytes(companionBackup).Should().Equal(new byte[] { 0, 128, 255 });
-            note.Should().Contain(companionBackup);
+            // One sentence with the names alone, since every write says it, and the path once (#8569).
+            note.Should().Contain($"To undo, copy '{Path.GetFileName(backup)}' and '{Path.GetFileName(companionBackup)}' beside them over "
+                + "'Form1.frm' and 'Form1.frx'.");
+            note!.Split(directory).Should().HaveCount(2, "the folder is named once");
             note.Should().Contain(form.AbsolutePath);
             if (scratch)
                 note.Should().Contain("working copy").And.Contain("unsaved changes").And.Contain("Save Project");

@@ -59,9 +59,9 @@ public sealed partial class ExternalDebugService
         if (errorTrapping == ErrorTrapping.BreakOnAllErrors && (!chosen.HasNamed || makesNoDifference))
         {
             var strings = localization ?? new LocalizationService();
-            Output?.Invoke(string.Format(strings.GetString("Str.Debug.External.NoFilterForAllErrors"),
+            SayIgnored(string.Format(strings.GetString("Str.Debug.External.NoFilterForAllErrors"),
                 Automation.MenuPath.StripAccessKey(strings.GetString("Str.Options.Environment.ErrorTrapping.BreakOnAllErrors")),
-                DebuggerName(strings)) + "\n");
+                DebuggerName(strings)));
         }
         if (chosen.Send is not { } filters || filtersSent?.SequenceEqual(filters) == true) return;
         filtersSent = filters;

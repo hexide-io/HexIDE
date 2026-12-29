@@ -302,11 +302,12 @@ public class VBLoader
                 })))
             .ToArray();
         foreach (var (block, placement) in carried)
-            if (RuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
+            if (RawRuntimeControlBlock(block, "MSComCtl2.UpDown") is { } upDownBlock)
             {
                 var upDown = (VBUpDown)Components.InBox.UpDownComponentClass.Instance.Instantiate(
                     new ComponentInstance(Components.InBox.UpDownComponentClass.Instance, upDownBlock.Name));
-                foreach (var (property, value) in upDownBlock.Properties)
+                var upDownProperties = OwnProperties(upDown, upDownBlock.Properties);
+                foreach (var (property, value) in upDownProperties)
                 {
                     double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     switch (property.ToLowerInvariant())
@@ -322,7 +323,7 @@ public class VBLoader
                         case "visible": upDown.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                     }
                 }
-                upDown.LoadProperties(upDownBlock.Properties);
+                upDown.LoadProperties(upDownProperties);
                 VBProps.SetName(upDown, upDownBlock.Name);
                 VBProps.SetRunTimeId(upDown);
                 PlaceCarriedControl(placement, upDown, block, upDownBlock.Name);
@@ -330,10 +331,10 @@ public class VBLoader
 
         // Runtime-only until the Animation file slice (#1096); the designer keeps its block verbatim.
         foreach (var (block, placement) in carried)
-            if (RuntimeControlBlock(block, "MSComCtl2.Animation") is { } animationBlock)
+            if (RawRuntimeControlBlock(block, "MSComCtl2.Animation") is { } animationBlock)
             {
                 var animation = new VBAnimation();
-                animation.LoadProperties(animationBlock.Properties);
+                animation.LoadProperties(OwnProperties(animation, animationBlock.Properties));
                 VBProps.SetName(animation, animationBlock.Name);
                 VBProps.SetRunTimeId(animation);
                 PlaceCarriedControl(placement, animation, block, animationBlock.Name);
@@ -344,25 +345,11 @@ public class VBLoader
             {
                 var bar = (VBFlatScrollBar)Components.InBox.FlatScrollBarComponentClass.Instance.Instantiate(
                     new ComponentInstance(Components.InBox.FlatScrollBarComponentClass.Instance, savedFlat.Name));
-                var properties = new List<(string Property, Vb6Value Value)>();
-                Dictionary<string, string>? unreadable = null;
-                foreach (var (property, text) in savedFlat.Properties)
+                var properties = OwnProperties(bar, savedFlat.Properties);
+                foreach (var (property, value) in properties)
                 {
-                    var name = property.ToLowerInvariant();
-                    if (name is "tag" or "tooltiptext")
-                    {
-                        var propertyName = name == "tag" ? VBProperties.TagProperty.Name : VBProperties.ToolTipTextProperty.Name;
-                        if (FormDeserializer.WholeCompanionCitation(text) is not null)
-                        {
-                            (unreadable ??= [])[propertyName] = FormDeserializer.UnsupportedCompanionPropertyCause;
-                            continue;
-                        }
-                        unreadable?.Remove(propertyName);
-                    }
-                    var value = DesignTimeValue(text);
-                    properties.Add((property, value));
                     double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
-                    switch (name)
+                    switch (property.ToLowerInvariant())
                     {
                         case "left": Canvas.SetLeft(bar, Pixels()); break;
                         case "top": Canvas.SetTop(bar, Pixels()); break;
@@ -370,24 +357,20 @@ public class VBLoader
                         case "height": bar.Height = Pixels(); break;
                         case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(bar, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                         case "visible": bar.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
-                        case "tag": bar.Tag = value.Value; break;
-                        case "tooltiptext": ToolTip.SetTip(bar, value.Value); break;
                     }
                 }
                 bar.LoadProperties(properties);
                 VBProps.SetName(bar, savedFlat.Name);
-                if (unreadable is { Count: > 0 })
-                    AttachedProperties.SetUnreadableCompanionProperties(bar, unreadable);
                 VBProps.SetRunTimeId(bar);
                 PlaceCarriedControl(placement, bar, block, savedFlat.Name);
             }
 
         foreach (var (block, placement) in carried)
-            if (RuntimeControlBlock(block, "MSComCtl2.DTPicker") is { } pickerBlock)
+            if (RawRuntimeControlBlock(block, "MSComCtl2.DTPicker") is { } pickerBlock)
             {
                 var picker = (VBDTPicker)Components.InBox.DTPickerComponentClass.Instance.Instantiate(
                     new ComponentInstance(Components.InBox.DTPickerComponentClass.Instance, pickerBlock.Name));
-                foreach (var (property, value) in pickerBlock.Properties)
+                foreach (var (property, value) in OwnProperties(picker, pickerBlock.Properties))
                 {
                     double Pixels() => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture) / 15;
                     try
@@ -398,6 +381,7 @@ public class VBLoader
                             case "top": Canvas.SetTop(picker, Pixels()); break;
                             case "width": picker.Width = Pixels(); break;
                             case "height": picker.Height = Pixels(); break;
+                            case "visible": picker.IsVisible = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture) != 0; break;
                             case "tabindex": Avalonia.Input.KeyboardNavigation.SetTabIndex(picker, Convert.ToInt32(value.Value, CultureInfo.InvariantCulture)); break;
                             default: throw new NotImplementedException($"Loading {pickerBlock.Name}'s {property} is not implemented until #1094 part C (DTPicker).");
                         }
@@ -651,7 +635,7 @@ public class VBLoader
                 entry.Component.GetPropertyOrDefault(VBProperties.WindowListProperty)).Control as MenuItem;
             var workspace = windowContext.MdiWorkspace = new MdiWorkspace(parentWindow,
                 MdiFormLayout.ScrollBarsEnabled(FormComponentOf(element)),
-                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator<Separator>()),
+                windowList is null ? null : new MdiWindowListMenu(windowList, NewMenuSeparator()),
                 (VBMenuBar)menu);
             AttachedEvents.AttachFormMouse(workspace, windowContext);
             canvas.UseLayoutRounding = false;
@@ -918,7 +902,8 @@ public class VBLoader
     }
 
     /// <summary>
-    /// The line VB6 draws where a menu item's caption is a single hyphen.
+    /// The line above an MDI form's list of windows, which is no Menu to a program. A separator of the program's own is a
+    /// <see cref="VBMenu"/>, which draws the same line.
     ///
     /// Templated and brushed here rather than left to whichever resource dictionaries happen to be merged,
     /// because both answers the environment gives are invisible. Under the base theme alone a Separator is
@@ -930,9 +915,9 @@ public class VBLoader
     /// Doing it in code rather than as a keyed theme also keeps it out of the IDE's own chrome, which uses
     /// separators of its own that this has no business restyling.
     /// </summary>
-    private static Separator NewMenuSeparator<T>() where T : Separator, new()
+    private static Separator NewMenuSeparator()
     {
-        return new T
+        return new Separator
         {
             Height = 1,
             // Width is set to auto EXPLICITLY, and that is the whole reason this renders. The IDE's own
@@ -987,19 +972,13 @@ public class VBLoader
     private static Control? BuildMenuItem(ComponentInstance component, Menu menu, List<(KeyGesture Gesture, Action<Action> Invoke)> shortcuts,
         ItemsControl parent, List<(ComponentInstance Component, Control Control, ItemsControl Parent)> built)
     {
-        var caption = component.GetPropertyOrDefault(VBProperties.CaptionProperty);
-
-        // VB6 spells a separator as a menu whose caption is a single hyphen.
-        if (caption == "-")
-        {
-            var separator = NewMenuSeparator<VBMenuSeparator>();
-            separator.IsVisible = component.GetPropertyOrDefault(VBProperties.VisibleProperty);
-            ComponentBaseClass.ApplyUnreadableCompanionProperties(component, separator);
-            built.Add((component, separator, parent));
-            return separator;
-        }
-
         var item = (VBMenu)((ComponentBaseClass)component.BaseClass).InstantiateForRun(component);
+        // A separator reads as enabled and unticked whatever its file says (measured, #1126).
+        if (item.IsSeparator)
+        {
+            item.IsEnabled = true;
+            item.Checked = false;
+        }
         built.Add((component, item, parent));
 
         var name = component.GetPropertyOrDefault(VBProperties.NameProperty);
@@ -1096,12 +1075,7 @@ public class VBLoader
     /// </summary>
     private static Control NewMenuLike(ComponentInstance component, Control live, Menu menu)
     {
-        if (live is not VBMenu first)
-        {
-            var separator = new VBMenuSeparator { IsVisible = live.IsVisible };
-            ComponentBaseClass.ApplyUnreadableCompanionProperties(component, separator);
-            return separator;
-        }
+        var first = (VBMenu)live;
         var item = (VBMenu)((ComponentBaseClass)component.BaseClass).InstantiateForRun(component);
         item.Header = first.Header;
         item.Checked = first.Checked;
@@ -1311,8 +1285,6 @@ public class VBLoader
         // A missing companion may leave no OleObjectBlob on the instance (#858).
         if (control is VBOLE ole && (form.UnfaithfulSaveCauses & UnfaithfulSaveCause.UnreproducibleBinaryContent) != 0)
             ole.HasObjectState = true;
-        if (component.GetPropertyOrDefault(FormDeserializer.SavedDragIconLineProperty))
-            ControlDragIcon.MarkSaved(control);
         var target = componentClass.IsVisual || control is VBImageList && VBEnabled.ContainerOrParent(host) is VBToolbar
             ? host : formCanvas;
 
@@ -1421,6 +1393,7 @@ public class VBLoader
         {
             TitleBar = titleBar,
             FrameWidth = (int)(frame.Across / (2 * VBScaleModeExtensions.PixelToTwips)),
+            Picture = RuntimeDrawing.SavedPicture(form),
         };
     }
 
@@ -1477,6 +1450,16 @@ public class VBLoader
                 return RawNumber(component, "ScaleMode");
         }
         return last;
+    }
+
+    /// <summary>A property's text from the line the form file has it on, where the property isn't modelled.</summary>
+    internal static string? RawText(ComponentInstance component, string name)
+    {
+        foreach (var property in component.UnknownRawProperties)
+            if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && property.Lines.Count > 0
+                && DesignTimeValue(property.Lines[0][(property.Lines[0].IndexOf('=') + 1)..].Trim()) is { Value: string text })
+                return text;
+        return null;
     }
 
     internal static int? RawNumberFromLine(string line)
@@ -1644,6 +1627,10 @@ public class VBLoader
         return (begin[2], properties);
     }
 
+    // Gives the control what VB6 gives every control, and returns the lines that are its own.
+    private static List<(string Property, Vb6Value Value)> OwnProperties(Control control, List<(string Property, string Text)> saved) =>
+        ExtenderMembers.Load(control, saved).Select(p => (p.Property, DesignTimeValue(p.Text))).ToList();
+
     // A value as the .frm writes it: a quoted string, -1 or 0 for a Boolean, or a number, with any trailing comment
     // dropped. The control's own setter converts it to the property's type, as an assignment would.
     internal static Vb6Value DesignTimeValue(string text)
@@ -1708,10 +1695,6 @@ public class VBLoader
     {
         if (typeName.Equals("SHDocVwCtl.WebBrowser", StringComparison.OrdinalIgnoreCase))
             return 6995;
-        if (typeName.Equals("MSWinsockLib.Winsock", StringComparison.OrdinalIgnoreCase))
-            return 6394;
-        if (typeName.Equals("InetCtlsObjects.Inet", StringComparison.OrdinalIgnoreCase))
-            return 6395;
         return Components.InBox.InBoxComponentClass.IssueFor(typeName)
                ?? BasicProvider.Components.OfType<ComponentBaseClass>()
                    .FirstOrDefault(c => c.VBTypeName.Equals(typeName, StringComparison.OrdinalIgnoreCase))?.RunTimeIssue;

@@ -11,15 +11,19 @@ namespace HexIDE.Runtime.Integration.Tests.Debugging;
 /// <summary>
 /// Ctrl+Break held down pauses a loop with no <c>DoEvents</c> in it, though the key's message can't arrive (#8263).
 /// </summary>
-/// <remarks>Every loop here gives up by itself after a few seconds, so that a fault is a failed test and not a hung run.</remarks>
+/// <remarks>
+/// Every loop here gives up by itself, so that a fault is a failed test and not a hung run. The key goes down and up by how often the loop has asked for it,
+/// and never by the clock: on a busy machine a press that was timed came after the loop's end.
+/// </remarks>
 public class BreakKeyTests
 {
     private sealed class Sink : IDeserializeErrorSink { public void LogError(string message) => throw new Exception(message); }
 
-    private const string Spin = "t = Timer + 4\n    Do Until Halt Or Timer > t\n        i = i + 1\n    Loop\n    Log \"loop ended\"";
+    private static string Spin(int seconds) => $"t = Timer + {seconds}\n    Do Until Halt Or Timer > t\n        i = i + 1\n    Loop\n    Log \"loop ended\"";
 
-    private static ProjectDefinition Program(string spinIn, string spin = Spin)
+    private static ProjectDefinition Program(string spinIn, string? spin = null)
     {
+        spin ??= Spin(30);
         string In(string place) => place == spinIn ? "Dim i As Long, t As Single\n    Log \"loop\"\n    " + spin : "";
         var project = new ProjectDefinition(VBProjectType.EXE, "P") { StartsAtSubMain = spinIn == "main" };
         void Module(string name, ModuleKind kind, string code)
@@ -77,26 +81,37 @@ public class BreakKeyTests
 
     private static async Task WaitUntil(Func<bool> ready, string what)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(40);
         while (!ready() && DateTime.UtcNow < deadline)
             await Task.Delay(10, TestContext.Current.CancellationToken);
         ready().Should().BeTrue(what);
     }
 
+    // The keyboard as the loop finds it, each time it asks.
     private sealed class Key
     {
-        internal volatile bool Down;
+        private readonly Queue<(int Asks, bool Down, Action? First)> plan = new();
+        private int asked;
+        private bool down;
 
-        // From another thread, as the loop has this one: no continuation of the test runs until the loop pauses or ends.
-        internal void After(int milliseconds, bool down, Action? first = null) => _ = Task.Run(async () =>
+        internal bool IsDown()
         {
-            await Task.Delay(milliseconds);
-            first?.Invoke();
-            Down = down;
-        });
+            if (plan.TryPeek(out var next) && ++asked >= next.Asks)
+            {
+                plan.Dequeue();
+                asked = 0;
+                next.First?.Invoke();
+                down = next.Down;
+            }
+            return down;
+        }
+
+        internal void After(int asks, bool down, Action? first = null) => plan.Enqueue((asks, down, first));
+
+        internal void LetGo() => down = false;
     }
 
-    private static async Task With(ProjectDefinition project, bool click, int? pressAfter, Func<DebugController, Key, List<string>, Task> test)
+    private static async Task With(ProjectDefinition project, bool click, bool press, Func<DebugController, Key, List<string>, Task> test, bool shows = true)
     {
         var opened = new List<VBFormRuntime>();
         using var watch = Window.WindowOpenedEvent.AddClassHandler<VBFormRuntime>((w, _) => opened.Add(w));
@@ -106,11 +121,11 @@ public class BreakKeyTests
         {
             printed.Add(text);
             // Armed as the loop begins: one with nothing in it never gives this thread back, so no test could do it later.
-            if (text == "loop" && pressAfter is { } milliseconds)
-                key.After(milliseconds, down: true);
+            if (text == "loop" && press)
+                key.After(5, down: true);
         }
         VBDebugConsole.Output += Print;
-        var debug = new DebugController { BreakKeyDown = () => key.Down };
+        var debug = new DebugController { BreakKeyDown = key.IsDown };
         debug.Reset();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var run = project.StartsAtSubMain
@@ -125,6 +140,9 @@ public class BreakKeyTests
                     .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             }
             await test(debug, key, printed);
+            // What stands after the loop shows the form, and closing it in the middle of that is a fault of its own.
+            if (shows)
+                await WaitUntil(() => opened.Any(w => w is { Title: "Form1", IsVisible: true }), "the form shows");
         }
         finally
         {
@@ -145,7 +163,7 @@ public class BreakKeyTests
     [InlineData("timer")]
     [InlineData("modal")]
     public async Task It_pauses_a_loop_wherever_it_runs(string place) =>
-        await With(Program(place), place is "button" or "class" or "modal", 400, async (debug, key, printed) =>
+        await With(Program(place), place is "button" or "class" or "modal", press: true, async (debug, key, printed) =>
     {
         await WaitUntil(() => debug.State == DebugState.Paused, "the key pauses the program");
         printed.Should().Equal("loop");
@@ -157,8 +175,8 @@ public class BreakKeyTests
         var stops = 0;
         debug.Stopped += _ => stops++;
         var stopsUnderTheSamePress = -1;
-        key.After(400, down: false, () => stopsUnderTheSamePress = stops);
-        key.After(600, down: true);
+        key.After(10, down: false, () => stopsUnderTheSamePress = stops);
+        key.After(5, down: true);
         debug.Continue();
         await WaitUntil(() => stops > 0 || printed.Count > 1, "the second press pauses the program");
         stopsUnderTheSamePress.Should().Be(0, "one press pauses once");
@@ -180,7 +198,7 @@ public class BreakKeyTests
     [InlineData("Dim d As Double\n    For d = 1 To 3000000\n    Next", "d < 3000000")]
     [InlineData("t = Timer + 4\nAgain:\n    If Timer < t Then GoTo Again", "t > Timer")]
     public async Task It_pauses_a_loop_with_nothing_in_it(string loop, string stillLooping) =>
-        await With(Program("load", loop + "\n    Log \"loop ended\""), false, 400, async (debug, _, printed) =>
+        await With(Program("load", loop + "\n    Log \"loop ended\""), false, press: true, async (debug, _, printed) =>
     {
         await WaitUntil(() => debug.State == DebugState.Paused || printed.Count > 1, "something happens");
 
@@ -188,18 +206,18 @@ public class BreakKeyTests
         printed.Should().Equal("loop");
         debug.CurrentStop!.Value.Reason.Should().Be(StopReason.Pause);
         (await debug.EvaluateAsync(stillLooping)).Should().Be("True");
-    });
+    }, shows: false);
 
     // The key's message arrives once the program is paused, and asks for a Break as it always did.
     [AvaloniaFact]
-    public async Task The_message_that_comes_after_it_does_nothing() => await With(Program("load"), false, 300, async (debug, key, printed) =>
+    public async Task The_message_that_comes_after_it_does_nothing() => await With(Program("load", Spin(4)), false, press: true, async (debug, key, printed) =>
     {
         await WaitUntil(() => debug.State == DebugState.Paused, "the key pauses the program");
         var stops = 0;
         debug.Stopped += _ => stops++;
 
         debug.Pause();
-        key.Down = false;
+        key.LetGo();
         debug.IsPauseRequested.Should().BeFalse();
         debug.Continue();
         await WaitUntil(() => stops > 0 || printed.Count > 1, "the loop ends");
@@ -209,7 +227,7 @@ public class BreakKeyTests
     });
 
     [AvaloniaFact]
-    public async Task With_no_key_down_the_loop_runs_to_its_end() => await With(Program("load"), false, null, async (debug, _, printed) =>
+    public async Task With_no_key_down_the_loop_runs_to_its_end() => await With(Program("load", Spin(1)), false, press: false, async (debug, _, printed) =>
     {
         var stops = 0;
         debug.Stopped += _ => stops++;

@@ -98,7 +98,8 @@ public sealed class VbUdt
         if (value.Value is null && autoNewFields.TryGetValue(field, out var autoNew))
             throw new AutoInstanceNeeded(this, field, autoNew);
         value = typedFields.ContainsKey(field) ? value.AsFixedType()
-            : variantFields.Contains(field) ? value.AsVariant()
+            // A Variant field reads as a Variant variable does, not as what the object was set from (#8155).
+            : variantFields.Contains(field) ? value.AsVariant().ViewedAs(null)
             // An array field is still its declared array after `R.D = v`, whatever the Variant held (measured, #8045).
             : value is { HeldAsVariant: true, Type.IsArray: true } ? value.AsVariantSubtype()
             : value;
@@ -145,9 +146,10 @@ public sealed class VbUdt
             value = VbNumeric.CoerceOnDeclaredStore(value, declared, ctx);
         if (FixedStringWidthOf(field) is { } width)
             value = FixedLengthString.Store(value, width, ctx);
-        if (objectFields.TryGetValue(field, out var declaredClass))
+        var declaredClass = DeclaredObjectClassOf(field);
+        if (declaredClass is not null)
             ModuleExecutionContext.CheckObjectStore(value, declaredClass.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null : declaredClass, ctx, builtinUdtField: BuiltinObjectFields?.Contains(field) == true);
-        fields[field] = value;
+        fields[field] = value.KeptAs(declaredClass);
         return true;
     }
 
@@ -239,6 +241,8 @@ public sealed class VbUdt
 
     internal bool IsObjectField(string field) => objectFields.ContainsKey(field);
 
+    internal AutoNew? AutoNewOf(string field) => autoNewFields.GetValueOrDefault(field);
+
     private static Vb6Value CloneValue(Vb6Value value) => value.Value switch
     {
         VbUdt nested => Vb6Value.NewUdt(nested.DeepClone()),
@@ -320,7 +324,9 @@ public sealed record UdtFieldRef(VbUdt Bag, string Name) : IByRefTarget
 
     public int? FixedStringWidth => Bag.FixedStringWidthOf(Name);
 
-    public Vb6Value Read() => Held.TryGet(Name, out var value) ? value : Vb6Value.Variant;
+    // A field declared As New that holds Nothing is that here: the call that passes it has made its object, and the parameter makes none (measured, #435 and #9024).
+    public Vb6Value Read() => Held.AutoNewOf(Name) is not null && Held.TryInspect(Name, out var made) && made.Value is null ? made
+        : Held.TryGet(Name, out var value) ? value : Vb6Value.Variant;
 
     public void Write(Vb6Value value) => Held.TrySet(Name, value);
 

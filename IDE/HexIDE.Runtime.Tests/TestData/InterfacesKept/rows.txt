@@ -1,0 +1,279 @@
+A: Dim x As IHost, o As Object, h As New Held, b As New Bare, v As Variant, col As New Collection, a(1) As Object: Set x = New C1: Set o = x: Set v = x: col.Add x: Set a(0) = x
+B: Dim o As Object, s As IShape, c As Round1, v As Variant, a(1) As Object, t As Rec, col As New Collection, w As Both
+C: Dim o As Object, s As IShape, c As Round1, w As Both, b As IShape, r As IShape, h As Object, a(1) As Object
+D: Dim l As New List1, o As Object, v As Variant: Set o = l
+E: Dim l As New List1, o As Object, v As Variant: Set o = l(1)
+F: Dim x As Object, e As Taker, o As Object, v As Variant, s As IShape, c As Round1, w As Both, a(1) As Object, va(1) As Variant, b As IShape, r As IShape, t As Rec, h As Object: Set x = New Taker: Set e = New Taker: Set b = New Both: Set r = New Round1
+G: Dim o As Object, s As IShape, c As Round1, w As Both, v As Variant, h As Object
+H: Dim ev1 As Ev, a As Lis, z As Lis
+A	o.Data = h		Data:Held e0
+A	x.Data = h		Data:Held e0
+A	o.Data = b		Data:Bare e0
+A	x.Data = b		Data:Bare e0
+A	o.Data = 7		Data:Integer e0
+A	x.Data = 7		Data:Integer e0
+A	o.Name1 = h		read Name1:String e0
+A	x.Name1 = h		read Name1:String e0
+A	o.Name1 = b		e13
+A	x.Name1 = b		e438
+A	o.Name1 = 7		Name1:String e0
+A	x.Name1 = 7		Name1:String e0
+A	o.Num = h		read Num:Long e0
+A	x.Num = h		read Num:Long e0
+A	o.Num = b		e13
+A	x.Num = b		e438
+A	o.Num = 7		Num:Long e0
+A	x.Num = 7		Num:Long e0
+A	o.Obj = h		Obj:Held e0
+A	x.Obj = h		Obj:Held e0
+A	o.Obj = b		Obj:Bare e0
+A	x.Obj = b		Obj:Bare e0
+A	o.Obj = 7		e13
+A	o.Hel = h		Hel:Held e0
+A	x.Hel = h		Hel:Held e0
+A	o.Hel = b		e13
+A	o.Hel = 7		e13
+A	o.RW = h		RW:Held e0
+A	x.RW = h		RW:Held e0
+A	o.RW = b		RW:Bare e0
+A	x.RW = b		RW:Bare e0
+A	o.RW = 7		RW:Integer e0
+A	x.RW = 7		RW:Integer e0
+A	o.RL = h		read RL:5 e0
+A	x.RL = h		read RL:5 e0
+A	o.RL = b		e13
+A	x.RL = b		e438
+A	o.RL = 7		RL:7 e0
+A	x.RL = 7		RL:7 e0
+A	o.Fn = h		e450
+A	o.Fn = b		e450
+A	o.Fn = 7		e450
+A	o.RO = h		RO e451
+A	o.RO = b		RO e451
+A	o.RO = 7		RO e451
+A	o.Idx(2) = h		Idx2:Held e0
+A	x.Idx(2) = h		Idx2:Held e0
+A	o.Idx(2) = b		Idx2:Bare e0
+A	x.Idx(2) = b		Idx2:Bare e0
+A	o.Idx(2) = 7		Idx2:Integer e0
+A	x.Idx(2) = 7		Idx2:Integer e0
+A	v.Data = h		Data:Held e0
+A	v.Num = h		read Num:Long e0
+A	col(1).Data = h		Data:Held e0
+A	col(1).Num = h		read Num:Long e0
+A	a(0).Data = h		Data:Held e0
+A	a(0).Num = h		read Num:Long e0
+A	With o: .Data = h: End With		Data:Held e0
+A	CallByName o, "Data", VbLet, h		Data:Held e0
+A	CallByName o, "Num", VbLet, h		read Num:Long e0
+A	o.Data = o		Data:C1 e0
+A	o.Data = x		Data:C1 e0
+B	Make o	Seen o	e0 Round1 7 e0 e438 e438
+B	MakeV o	Seen o	7 e0 Nothing e91 e91 e91
+B	GetShape o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+B	Look o	Seen o	e0 Nothing e91 e91 e91
+B	Set o = New Round1: Look o	Seen o	e0 Round1 e438 IShape_Draw e0 11 e0
+B	Set o = New Round1: LookC o	Seen o	e0 Round1 7 e0 e438 e438
+B	Set s = New Round1: Set o = s: LookC o	Seen o	e0 Round1 7 e0 e438 e438
+B	Set s = New Round1: Set o = s: Look o	Seen o	e0 Round1 e438 IShape_Draw e0 11 e0
+B	Set o = New Round1: LookO o	Seen o	e0 Round1 7 e0 e438 e438
+B	Set s = New Round1: Set o = s: LookO o	Seen o	e0 Round1 e438 IShape_Draw e0 11 e0
+B	Set o = New Both: Look o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+B	Set o = New Both: LookV o	Seen o	e0 Both e438 own Draw e0 22 e0
+B	Set o = New Both: LookSV o	Seen o	e0 Both e438 own Draw e0 22 e0
+B	Set s = New Both: Set o = s: LookB o	Seen o	e0 Both e438 own Draw e0 22 e0
+B	Set o = MkC()	Seen o	e0 Round1 7 e0 e438 e438
+B	Set o = MkS()	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+B	GetShape2 o	Seen o	IShape_Draw e0 Both e438 IShape_Draw e0 11 e0
+B	Set o = New Both: Through o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+B	Set o = New Both: Through2 o	Seen o	e0 Both e438 own Draw e0 22 e0
+B	Make a(0)	Seen a(0)	e0 Round1 7 e0 e438 e438
+B	GetShape a(0)	Seen a(0)	e0 Both e438 IShape_Draw e0 11 e0
+B	Set a(0) = New Both: Look a(0)	Seen a(0)	e0 Both e438 IShape_Draw e0 11 e0
+B	Make t.O	Seen t.O	e0 Round1 7 e0 e438 e438
+B	GetShape t.O	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+B	Set t.O = New Both: Look t.O	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+B	Set s = New Both: col.Add s: LookB col(1)	Seen col(1)	e0 Both e438 IShape_Draw e0 11 e0
+B	col.Add New Both: Look col(1)	Seen col(1)	e0 Both e438 own Draw e0 22 e0
+B	OptC		7 e0 e438 e438 e0
+B	OptS		e438 IShape_Draw e0 11 e0 e0
+B	Set w = New Both: Look w	P TypeName(w): w.Draw: P w.V	e0 Both own Draw 22
+C	Set b = New Both: Set r = New Round1: Via c, b	P TypeName(c)	inner e13 Nothing e0 Nothing
+C	Set b = New Both: Set r = New Round1: Via o, b	Seen o	inner e13 Nothing e0 Nothing e91 e91 e91
+C	Set b = New Both: Set r = New Round1: Set c = New Round1: Via c, b	P TypeName(c)	inner e13 Round1 e0 Round1
+C	Set b = New Both: Set r = New Round1: Set o = New Round1: Via o, b	Seen o	inner e13 Round1 e0 Round1 7 e0 e438 e438
+C	Set b = New Both: Set r = New Round1: Set c = New Round1: Via c, r	P TypeName(c): P c.Radius	inner e0 Round1 e0 Round1 7
+C	Set b = New Both: Set r = New Round1: Set c = New Round1: Give c, b	P TypeName(c)	e13 Round1
+C	Set b = New Both: Set r = New Round1: Give c, b	P TypeName(c)	e13 Nothing
+C	Set b = New Both: Set r = New Round1: Give w, b	P TypeName(w): w.Draw	e0 Both own Draw
+C	Set b = New Both: Set r = New Round1: Give o, b	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+C	Set b = New Both: Set r = New Round1: Give a(1), b	Seen a(1)	e0 Both e438 IShape_Draw e0 11 e0
+C	Set b = New Both: Set r = New Round1: Set h = New Held: Look h	P TypeName(h)	e13 Held
+C	Set b = New Both: Set r = New Round1: Set h = New Both: LookC h	P TypeName(h)	e13 Both
+C	Set b = New Both: Set r = New Round1: Set h = New Both: Give h, r	P TypeName(h)	e0 Round1
+C	Set b = New Both: Set r = New Round1: Set o = New Round1: PutC o, r	Seen o	e0 Round1 7 e0 e438 e438
+C	Set b = New Both: Set r = New Round1: PutC o, r	Seen o	e0 Round1 7 e0 e438 e438
+C	Set b = New Both: Set r = New Round1: Set s = New Round1: PutC s, r	P TypeName(s): s.Draw: P s.V	e0 Round1 IShape_Draw 11
+C	Set b = New Both: Set r = New Round1: PutN o	P TypeName(o)	e0 Nothing
+C	Set b = New Both: Set r = New Round1: Set o = New Round1: PutN o	P TypeName(o)	e0 Nothing
+C	Set b = New Both: Set r = New Round1: Set o = New Both: ViaO o, r	Seen o	inner e0 Round1 e0 Round1 e438 IShape_Draw e0 11 e0
+C	Set b = New Both: Set r = New Round1: Set o = New Both: Via2 o	Seen o	11 e0 Both e438 IShape_Draw e0 11 e0
+C	Set b = New Both: Set r = New Round1: Set o = New Round1: Swap o, o, b	Seen o	seen Round1 e0 Both e438 IShape_Draw e0 11 e0
+C	Set b = New Both: Set r = New Round1: Set s = New Both: Set o = s: Swap o, o, r	Seen o	seen Both e0 Round1 e438 IShape_Draw e0 11 e0
+B	Set s = New Round1: Set o = s: o.Own1 = 5		e438
+B	Set s = New Round1: Set o = s: Set o.Own1 = s		e438
+D	l(1) = 5		IVal_V=5 e0
+D	o(1) = 5		IVal_V=5 e0
+D	P l(1)		11 e0
+D	P o(1)		11 e0
+E	o = 5		IVal_V=5 e0
+E	P o		11 e0
+E	v = o: P v		11 e0
+E	P IIf(o = 11, "11", "22")		11 e0
+F	Set o = New Both: x.Look o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set o = s: x.LookC o	Seen o	e0 Round1 7 e0 e438 e438
+F	x.Give o, b	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+F	Set o = New Round1: x.GiveC o, b	Seen o	e13 Round1 7 e0 e438 e438
+F	Set o = New Round1: x.Fail o, b	Seen o	e77 Both e438 IShape_Draw e0 11 e0
+F	Set o = New Both: P x.Fn(o)	P TypeName(o)	11 e0 Nothing
+F	Set o = New Held: x.Look o	P TypeName(o)	e13 Held
+F	Set a(1) = New Both: x.Look a(1)	Seen a(1)	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set a(1) = s: x.LookC a(1)	Seen a(1)	e0 Round1 7 e0 e438 e438
+F	x.Give a(1), b	Seen a(1)	e0 Both e438 IShape_Draw e0 11 e0
+F	Set a(1) = New Round1: x.GiveC a(1), b	Seen a(1)	e13 Round1 7 e0 e438 e438
+F	Set a(1) = New Round1: x.Fail a(1), b	Seen a(1)	e77 Both e438 IShape_Draw e0 11 e0
+F	Set a(1) = New Both: P x.Fn(a(1))	P TypeName(a(1))	11 e0 Nothing
+F	Set a(1) = New Held: x.Look a(1)	P TypeName(a(1))	e13 Held
+F	Set t.O = New Both: x.Look t.O	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set t.O = s: x.LookC t.O	Seen t.O	e0 Round1 7 e0 e438 e438
+F	x.Give t.O, b	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+F	Set t.O = New Round1: x.GiveC t.O, b	Seen t.O	e13 Round1 7 e0 e438 e438
+F	Set t.O = New Round1: x.Fail t.O, b	Seen t.O	e77 Both e438 IShape_Draw e0 11 e0
+F	Set t.O = New Both: P x.Fn(t.O)	P TypeName(t.O)	11 e0 Nothing
+F	Set t.O = New Held: x.Look t.O	P TypeName(t.O)	e13 Held
+F	Set c = New Round1: x.Give c, r	P c.Radius	e0 7
+F	Set c = New Round1: x.Give c, b	P TypeName(c)	e13 Round1
+F	Set w = New Both: x.Look w	w.Draw: P w.V	e0 own Draw 22
+F	Set s = New Both: x.Give s, r	P TypeName(s): s.Draw	e0 Round1 IShape_Draw
+F	Set o = New Both: e.Look o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set o = s: e.LookC o	Seen o	e0 Round1 7 e0 e438 e438
+F	e.Give o, b	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+F	Set o = New Round1: e.GiveC o, b	Seen o	e13 Round1 7 e0 e438 e438
+F	Set o = New Round1: e.Fail o, b	Seen o	e77 Round1 7 e0 e438 e438
+F	Set o = New Both: P e.Fn(o)	P TypeName(o)	11 e0 Nothing
+F	Set o = New Held: e.Look o	P TypeName(o)	e13 Held
+F	Set a(1) = New Both: e.Look a(1)	Seen a(1)	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set a(1) = s: e.LookC a(1)	Seen a(1)	e0 Round1 7 e0 e438 e438
+F	e.Give a(1), b	Seen a(1)	e0 Both e438 IShape_Draw e0 11 e0
+F	Set a(1) = New Round1: e.GiveC a(1), b	Seen a(1)	e13 Round1 7 e0 e438 e438
+F	Set a(1) = New Round1: e.Fail a(1), b	Seen a(1)	e77 Round1 7 e0 e438 e438
+F	Set a(1) = New Both: P e.Fn(a(1))	P TypeName(a(1))	11 e0 Nothing
+F	Set a(1) = New Held: e.Look a(1)	P TypeName(a(1))	e13 Held
+F	Set t.O = New Both: e.Look t.O	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+F	Set s = New Round1: Set t.O = s: e.LookC t.O	Seen t.O	e0 Round1 7 e0 e438 e438
+F	e.Give t.O, b	Seen t.O	e0 Both e438 IShape_Draw e0 11 e0
+F	Set t.O = New Round1: e.GiveC t.O, b	Seen t.O	e13 Round1 7 e0 e438 e438
+F	Set t.O = New Round1: e.Fail t.O, b	Seen t.O	e77 Round1 7 e0 e438 e438
+F	Set t.O = New Both: P e.Fn(t.O)	P TypeName(t.O)	11 e0 Nothing
+F	Set t.O = New Held: e.Look t.O	P TypeName(t.O)	e13 Held
+F	Set c = New Round1: e.Give c, r	P c.Radius	e0 7
+F	Set c = New Round1: e.Give c, b	P TypeName(c)	e13 Round1
+F	Set w = New Both: e.Look w	w.Draw: P w.V	e0 own Draw 22
+F	Set s = New Both: e.Give s, r	P TypeName(s): s.Draw	e0 Round1 IShape_Draw
+F	Set v = New Both: x.Look (v)	Seen v	e0 Both e438 own Draw e0 22 e0
+F	x.Look o	P TypeName(o)	e0 Nothing
+F	Set o = New Both: CallByName x, "Look", VbMethod, o	Seen o	e0 Both e438 IShape_Draw e0 11 e0
+G	SetRO s	P TypeName(s): s.Draw: P s.V	in 7 e0 e0 Round1 IShape_Draw 11
+G	Set s = New Round1: SetRO s	P TypeName(s): s.Draw: P s.V	in 7 e0 e0 Round1 IShape_Draw 11
+G	SetBO s	P TypeName(s): s.Draw: P s.V	in 22 e0 e0 Both IShape_Draw 11
+G	Set s = New Round1: SetBO s	P TypeName(s): s.Draw: P s.V	in 22 e0 e0 Both IShape_Draw 11
+G	SetHO s	P TypeName(s): s.Draw: P s.V	in Held e0 e13 Nothing
+G	Set s = New Round1: SetHO s	P TypeName(s): s.Draw: P s.V	in Held e0 e13 Round1 IShape_Draw 11
+G	SetNO s	P TypeName(s): s.Draw: P s.V	e0 Nothing
+G	Set s = New Round1: SetNO s	P TypeName(s): s.Draw: P s.V	e0 Nothing
+G	SeeO s	P TypeName(s): s.Draw: P s.V	e0 Nothing
+G	Set s = New Round1: SeeO s	P TypeName(s): s.Draw: P s.V	e0 Round1 IShape_Draw 11
+G	SetRO c	P TypeName(c): P c.Radius	in 7 e0 e0 Round1 7
+G	Set c = New Round1: SetRO c	P TypeName(c): P c.Radius	in 7 e0 e0 Round1 7
+G	SetBO c	P TypeName(c): P c.Radius	in 22 e0 e13 Nothing
+G	Set c = New Round1: SetBO c	P TypeName(c): P c.Radius	in 22 e0 e13 Round1 7
+G	SetHO c	P TypeName(c): P c.Radius	in Held e0 e13 Nothing
+G	Set c = New Round1: SetHO c	P TypeName(c): P c.Radius	in Held e0 e13 Round1 7
+G	SetNO c	P TypeName(c): P c.Radius	e0 Nothing
+G	Set c = New Round1: SetNO c	P TypeName(c): P c.Radius	e0 Nothing
+G	SeeO c	P TypeName(c): P c.Radius	e0 Nothing
+G	Set c = New Round1: SeeO c	P TypeName(c): P c.Radius	e0 Round1 7
+G	SetRO w	P TypeName(w)	in 7 e0 e13 Nothing
+G	Set w = New Both: SetRO w	P TypeName(w)	in 7 e0 e13 Both
+G	SetBO w	P TypeName(w)	in 22 e0 e0 Both
+G	Set w = New Both: SetBO w	P TypeName(w)	in 22 e0 e0 Both
+G	SetHO w	P TypeName(w)	in Held e0 e13 Nothing
+G	Set w = New Both: SetHO w	P TypeName(w)	in Held e0 e13 Both
+G	SetNO w	P TypeName(w)	e0 Nothing
+G	Set w = New Both: SetNO w	P TypeName(w)	e0 Nothing
+G	SeeO w	P TypeName(w)	e0 Nothing
+G	Set w = New Both: SeeO w	P TypeName(w)	e0 Both
+G	SetRO o	Seen o	in 7 e0 e0 Round1 7 e0 e438 e438
+G	Set o = New Round1: SetRO o	Seen o	in 7 e0 e0 Round1 7 e0 e438 e438
+G	SetBO o	Seen o	in 22 e0 e0 Both e438 own Draw e0 22 e0
+G	Set o = New Round1: SetBO o	Seen o	in 22 e0 e0 Both e438 own Draw e0 22 e0
+G	SetHO o	Seen o	in Held e0 e0 Held e438 e438 e438
+G	Set o = New Round1: SetHO o	Seen o	in Held e0 e0 Held e438 e438 e438
+G	SetNO o	Seen o	e0 Nothing e91 e91 e91
+G	Set o = New Round1: SetNO o	Seen o	e0 Nothing e91 e91 e91
+G	SeeO o	Seen o	e0 Nothing e91 e91 e91
+G	Set o = New Round1: SeeO o	Seen o	e0 Round1 7 e0 e438 e438
+G	OutV New Both		11 e0 e438 e0
+G	OutV2 New Both		11 e0 e438 e0
+G	OutO		11 e0 e438 11 e0 e438 e0
+G	OutF		11 e0 e438 e0
+G	OutD		11 e0 e438 e0
+G	OutS		new 11 e0 e438 e0
+G	OutS		kept 11 e0 e438 e0
+G	OutM		11 e0 e438 e0
+G	OutA		11 e0 e438 e0
+G	OutR		Round1 11 e13 Both e13
+G	OutP New Both		22 e0 e0
+G	OutVar		11 e0 e438 e0
+G	OutColl		11 e0 e438 22 e0
+G	OutFld		11 e0 e438 e0
+G	OutWith		22 11 e0 e438 e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "P1"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees Nothing after Nothing end e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees O after e438 11 end ~O e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees a ~O after e438 11 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees O ~O after e438 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees a ~a ~O after e438 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "clear": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees a ~a ~O after Nothing end e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "clear": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees Nothing ~O after e438 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "clear": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Po"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees Nothing ~O after Nothing end e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "P1"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees a after e438 11 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "P1"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees a ~a after e438 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "P2"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees a after Term 11 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Ps"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees S ~S z sees a after Term 11 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Ps"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees S ~S z sees a ~a after Term 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Pc"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees C z sees C after C end ~C e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Pc"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees C z sees a ~C after a end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Pc"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees C z sees a ~a ~C after z end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "clear": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Pc"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees C z sees Nothing ~C after z end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Os"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees S z sees S after Term 11 end ~S e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Os"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees S z sees a ~S after Term 11 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Os"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees S z sees a ~a ~S after Term 11 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Oc"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees C z sees a ~a ~C after z end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "O3"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees a after a end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "none": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Co"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees O after O e0 22 end ~O e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Co"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees a ~O after a e0 22 end ~a e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "set": Set a.E = ev1: Set z.E = ev1: ev1.Fire "Co"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees O z sees a ~a ~O after z e0 22 end ~z e0
+H	Set ev1 = New Ev: Set a = New Lis: Set z = New Lis: a.Nm = "a": z.Nm = "z": a.What = "set": z.What = "none": Set a.E = ev1: Set z.E = ev1: ev1.Fire "C1"	Set a = Nothing: Set z = Nothing: Set ev1 = Nothing	a sees Nothing z sees a after a e0 22 end ~a e0
+G	Set o = Mk("old"): SetL o	P "then": Set o = Nothing	last line ~local ~old e0 then ~new
+G	Set s = Mk("old"): SetL s	P "then": Set s = Nothing	~old last line ~local e0 then ~new
+G	Set o = Mk("old"): Two o, o	P "then " & o.Id: Set o = Nothing	~old ~first e0 ~second
+G	Set c = New Round1: SetRV c	P TypeName(c)	in 7 e0 e0 Round1
+G	Set s = New Both: SeeV s	P TypeName(s): P s.V	in 11 e0 Both 11
+G	SetRV s	P TypeName(s): P s.V	in 7 e0 e0 Round1 11
+G	SetRV o	Seen o	in 7 e0 e0 Round1 7 e0 e438 e438
+G	Set s = New Both: SetRV s	P TypeName(s): s.Draw: P s.V	in 7 e0 e0 Round1 IShape_Draw 11
+G	Set o = New Both: Own o	P o.V	11 e0 11
+G	Set o = New Both: Look2 o, Other(o)	P TypeName(o)	Round1 e0 Round1
+G	Hand s	P TypeName(s): s.Draw: P s.V	in 7 e0 Round1 11 e0 Round1 IShape_Draw 11
+G	Hand o	Seen o	in 7 e0 Round1 11 e0 Round1 e438 IShape_Draw e0 11 e0
+G	Set c = New Round1: SetRO c: Look c	P c.Radius	in 7 e0 e0 7

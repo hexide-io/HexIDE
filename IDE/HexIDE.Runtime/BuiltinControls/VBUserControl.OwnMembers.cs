@@ -73,7 +73,11 @@ internal sealed partial class VBUserControl
         switch (name.ToLowerInvariant())
         {
             case "extender": throw Extender.Refused("Assignment to Extender");
-            case "backcolor": SetBackColor(VBColor.FromOle(AvaloniaInteroperability.OleColor(value))); break;
+            case "backcolor":
+                void Assign() => SetBackColor(VBColor.FromOle(AvaloniaInteroperability.OleColor(value)));
+                if (RuntimeDrawing.Of(this) is { } drawing) drawing.ChangeBackColor(value, Assign);
+                else Assign();
+                break;
             case "forecolor": SetForeColor(VBColor.FromOle(AvaloniaInteroperability.OleColor(value))); break;
             case "backstyle":
                 backStyle = (BackStyles)ZeroOrOne(value);
@@ -227,6 +231,7 @@ internal sealed partial class VBUserControl
     {
         if (!containerEventsConnected)
             return;
+        RuntimeDrawing.Of(this)?.Resized();
         ExecuteSub("UserControl_Resize");
         PostPaint(repaint);
     }
@@ -287,13 +292,12 @@ internal sealed partial class VBUserControl
         Resized(repaint: true);
     }
 
-    // It takes away what was drawn, and raises no Paint (measured).
+    // It raises no Paint (measured).
     private void SetBackColor(VBColor color)
     {
         backColor = color;
         SetValue(AttachedProperties.BackColorProperty, color);
         ApplyBackground();
-        RuntimeDrawing.Of(this)?.Clear();
     }
 
     private void SetForeColor(VBColor color)
@@ -306,7 +310,9 @@ internal sealed partial class VBUserControl
     private void SetAppearance(int look)
     {
         appearance = look;
-        SetBackColor(VBColor.FromSystemColor(look == 0 ? VbSystemColor.Window : VbSystemColor.Btnface));
+        void Assign() => SetBackColor(VBColor.FromSystemColor(look == 0 ? VbSystemColor.Window : VbSystemColor.Btnface));
+        if (RuntimeDrawing.Of(this) is { } drawing) drawing.Wipe(Assign);
+        else Assign();
         SetForeColor(VBColor.FromSystemColor(look == 0 ? VbSystemColor.Windowtext : VbSystemColor.Btntext));
         ApplyBorder();
         if (borderStyle != 0)

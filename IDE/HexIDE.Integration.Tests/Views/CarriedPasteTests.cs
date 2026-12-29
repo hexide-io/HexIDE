@@ -579,6 +579,35 @@ public class CarriedPasteTests
         text.Should().NotContain(ComctlDeclaration);
     }
 
+    /// <summary>A form has the lines of the libraries it uses (measured, #6125). A control HexIDE reads says which one that is, a Winsock inside a Frame too (#6394).</summary>
+    [AvaloniaTheory]
+    [InlineData("MSWinsockLib.Winsock", "Object = \"{248DD890-BB45-11CF-9ABC-0080C7E7B78D}#1.0#0\"; \"MSWINSCK.OCX\"")]
+    [InlineData("MSComctlLib.ProgressBar", ComctlDeclaration)]
+    public void A_librarys_modelled_control_brings_that_librarys_lines_and_no_others(string type, string declaration)
+    {
+        var source = "VERSION 5.00\r\n" + OtherDeclaration + "\r\n" + declaration + "\r\nBegin VB.Form Form1 \r\n   ClientHeight    =   4500\r\n   ClientWidth     =   6000\r\n" +
+            "   Begin VB.Frame Frame1 \r\n      Height          =   2000\r\n      TabIndex        =   0\r\n      Width           =   3000\r\n" +
+            $"      Begin {type} Inner1 \r\n         Left            =   150\r\n         Top             =   450\r\n      End\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
+        var (from, _) = Open(source);
+        Select(from, "Frame1");
+        from.CopySelectedControls();
+        var (to, form2) = Open(Form2());
+        to.PasteControls();
+        form2.HeaderLines.Should().Equal(declaration);
+        Count(Save(to, form2, "Form2.frm").Text, $"Begin {type} Inner1").Should().Be(1);
+        to.UndoStack.Undo();
+        form2.HeaderLines.Should().BeEmpty();
+
+        var group = new ProjectGroup();
+        using var cut = ProjectGroup.Cut("Frame1", group.A, source);
+        var (across, form) = Open(Form2(), project: group.B);
+        using var destination = across;
+        across.PasteControls();
+        form.HeaderLines.Should().Equal(declaration);
+        ObjectReference.TryParse(declaration, out var library).Should().BeTrue();
+        group.B.ObjectReferences.Select(reference => reference.File).Should().Equal(library.File);
+    }
+
     // VB6 SP6 requires the library in the .vbp and refuses the paste after the cut (#6129).
     // #6130 preserves the cut control by referencing its library in the destination project.
     [AvaloniaTheory]

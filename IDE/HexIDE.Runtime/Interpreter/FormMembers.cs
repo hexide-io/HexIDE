@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HexIDE.Imaging;
 using HexIDE.Runtime.AvaloniaInterop;
+using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
@@ -91,6 +92,9 @@ internal static class FormMembers
     {
         if (form.UserControlHost is { } own)
             return own.ReadOwn(name);
+        // How many Controls it has (measured, #9027).
+        if (name.Equals("Count", StringComparison.OrdinalIgnoreCase))
+            return new Vb6Value(GetControls(form).Count);
         var window = Owner(form, name);
         if (form.ClassDef.IsMdiForm)
         {
@@ -163,6 +167,9 @@ internal static class FormMembers
                 && (name.Equals("ScaleWidth", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("ScaleHeight", StringComparison.OrdinalIgnoreCase)))
                 throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
+            // Through an Object it's an error the program can catch (measured, #9027).
+            if (lateBound && name.Equals("Count", StringComparison.OrdinalIgnoreCase))
+                throw new VBRunTimeException(new VBStandardError(383, "'Count' property is read-only"));
             throw new VBCompileErrorException(AssignToReadOnly);
         }
         if (lateBound && !form.ClassDef.IsMdiForm)
@@ -188,9 +195,9 @@ internal static class FormMembers
         }
         if (RuntimeDrawing.TrySet(window, name, value))
             return;
-        if (IsIconProperty(name))
+        if (IsPictureProperty(name))
         {
-            WriteIconProperty(form, name, value, directMouseIconOperand);
+            WritePictureProperty(form, name, value, directMouseIconOperand);
             return;
         }
         if (RuntimeScale.TrySet(window, name, value))
@@ -255,18 +262,40 @@ internal static class FormMembers
 
     internal static bool IsIconProperty(string name) => IsIcon(name) || IsMouseIcon(name);
 
-    internal static void RefuseUndrawablePicture(string name, Vb6Value value)
-    {
-        if (name.Equals("Picture", StringComparison.OrdinalIgnoreCase) && value.Value is PanelPicture picture)
-            picture.RequireDrawable();
-    }
+    /// <summary>A form's properties that take a picture, with Set and without.</summary>
+    internal static bool IsPictureProperty(string name) => IsIconProperty(name) || IsPicture(name);
 
-    internal static void WriteIconProperty(VbObject form, string name, Vb6Value value, bool directMouseIconOperand = false)
+    internal static bool IsPicture(string name) => string.Equals(name, "Picture", StringComparison.OrdinalIgnoreCase);
+
+    internal static void WritePictureProperty(VbObject form, string name, Vb6Value value, bool directMouseIconOperand = false,
+        bool byReference = false)
     {
         if (IsMouseIcon(name))
             WriteMouseIcon(form, value, directMouseIconOperand);
+        else if (IsPicture(name))
+            WritePicture(form, value, byReference);
         else
             WriteIcon(form, value);
+    }
+
+    // #8883: docs/vb6-fidelity-oracle/paintpicture-and-image.md.
+    private static void WritePicture(VbObject form, Vb6Value value, bool byReference)
+    {
+        if (form.ClassDef.IsMdiForm)
+            throw new NotImplementedException("An MDI form's Picture is not implemented (#8883)");
+        // A PictureBox or an Image stands for its Picture.
+        if (value.Value is VBPictureBox or VBImage)
+            AvaloniaInteroperability.TryGet((Avalonia.Controls.Control)value.Value, VBProperties.PictureProperty, out value);
+        var isObject = value.Type == Vb6Value.ValueType.Object || value.Type == Vb6Value.ValueType.Control
+            || value.Type == Vb6Value.ValueType.CSharpProxyObject;
+        var picture = value.Value switch
+        {
+            PanelPicture given => given,
+            null when isObject || value.Type == Vb6Value.ValueType.Nothing => new PanelPicture([]),
+            ImageListPictureObject => throw new NotImplementedException("An ImageList's picture as a form's Picture is not implemented (#8883)"),
+            _ => throw new VBRunTimeException(isObject ? VBStandardError.InvalidPicture : VBStandardError.TypeMismatch),
+        };
+        RuntimeDrawing.SetFormPicture(Owner(form, "Picture"), picture, byReference);
     }
 
     internal static void WriteIcon(VbObject form, Vb6Value value)
@@ -372,6 +401,9 @@ internal static class FormMembers
     // Controls(name) returns an Object. The form's bang syntax shares the lookup but is early-bound (#7539).
     internal static Vb6Value ReadControlsItem(VbObject form, IReadOnlyList<Vb6Value> args) =>
         GetControls(form).ReadItem(args);
+
+    /// <summary>The form's Controls, which is what a form in parentheses stands for (measured, #8155).</summary>
+    internal static Vb6Value Controls(VbObject form) => new(GetControls(form));
 
     private static FormControls GetControls(VbObject form)
     {

@@ -365,7 +365,6 @@ public class RichTextBoxRuntimeTests
     [InlineData("LoadFile")]
     [InlineData("SaveFile")]
     [InlineData("SelPrint")]
-    [InlineData("Refresh")]
     [InlineData("OLEDrag")]
     public void Remaining_methods_refuse(string name)
     {
@@ -376,14 +375,17 @@ public class RichTextBoxRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("SelItalic", null)]
-    [InlineData("SelUnderline", null)]
-    [InlineData("SelStrikeThru", null)]
-    [InlineData("SelStart", null)]
-    [InlineData("SelFontSize", "14")]
-    [InlineData("Text", 14)]
-    [InlineData("SelAlignment", 1.5)]
-    public void Unmeasured_property_conversions_refuse(string name, object? input)
+    [InlineData("SelItalic", null, 380, "False")]
+    [InlineData("SelUnderline", null, 380, "False")]
+    [InlineData("SelStrikeThru", null, 380, "False")]
+    [InlineData("SelStrikeThru", 2, 0, "True")]
+    [InlineData("SelStart", null, 94, "0")]
+    [InlineData("SelFontSize", "14", 0, "14")]
+    [InlineData("SelFontSize", "text", 380, "8.25")]
+    [InlineData("Text", 14, 0, "14")]
+    [InlineData("SelAlignment", 1.5, 0, "2")]
+    [InlineData("SelAlignment", 3, 380, "0")]
+    public void A_value_is_converted_as_measured(string name, object? input, int error, string read)
     {
         FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
         var control = type!.Instantiate(new ComponentInstance(type, "r"));
@@ -394,8 +396,12 @@ public class RichTextBoxRuntimeTests
             double number => new Vb6Value(number),
             _ => Vb6Value.Null
         };
+        // Measured in #8913.
         Action write = () => RichTextBoxMembers.TrySet(control, name, value);
-        write.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        if (error == 0) write.Should().NotThrow();
+        else write.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(error);
+        RichTextBoxMembers.TryGet(control, name, out var now).Should().BeTrue();
+        Convert.ToString(now.Value, System.Globalization.CultureInfo.InvariantCulture).Should().Be(read);
     }
 
     [AvaloniaFact]

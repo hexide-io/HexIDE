@@ -20,30 +20,81 @@ internal sealed class InProcessDesignerPictures(IDesignerDrawingSurface host) : 
         if (instance.BaseClass is not IDesignerComponentClass drawn)
             throw new NotSupportedException($"{instance.BaseClass.Name} doesn't draw itself in the designer.");
         var visual = drawn.InstantiateForDesigner(instance);
-        using var target = new RenderTargetBitmap(new PixelSize(request.PixelWidth, request.PixelHeight), new Vector(96, 96));
+        // The control at its own size, enlarged into a bitmap that stays at 96 DPI: at any other, what a control draws after a clip lands outside the
+        // bitmap (#2293).
+        var (across, down, scale) = request.Display ?? (request.PixelWidth, request.PixelHeight, 1);
+        var size = new Size(across / scale, down / scale);
+        // A wider border than anybody draws is cut there, and doesn't take a picture of its own size.
+        var overhang = visual is VBShape shape ? Math.Min(shape.Around, 100) : 0;
+        // Out to a whole pixel of the display, which at 125% is every fourth unit, or the designer has to put the picture between two.
+        for (var more = 0; more < 3 && overhang * scale % 1 != 0; more++)
+            overhang++;
+        var edge = (int)Math.Ceiling(overhang * scale);
+        using var target = new RenderTargetBitmap(new PixelSize(across + 2 * edge, down + 2 * edge), new Vector(96, 96));
         // A Line draws itself from its endpoints in its container's scale, which only the form knows (#163).
         if (visual is VBLine line)
             line.Resolve(request.LineTwipsPerUnit);
-        host.Attach(visual);
+        (visual.Width, visual.Height) = (size.Width, size.Height);
+        var holder = scale == 1 && overhang == 0 ? null : new Holder(visual, size, edge, scale);
+        Control whole = holder ?? visual;
+        host.Attach(whole);
         try
         {
-            visual.Width = target.PixelSize.Width;
-            visual.Height = target.PixelSize.Height;
-            visual.Measure(new Size(target.PixelSize.Width, target.PixelSize.Height));
-            visual.Arrange(new Rect(0, 0, target.PixelSize.Width, target.PixelSize.Height));
+            var picture = new Size(target.PixelSize.Width, target.PixelSize.Height);
+            whole.Measure(picture);
+            whole.Arrange(new Rect(picture));
 
             host.UpdateLayout();
             // LayoutUpdated can change row padding; lay that out before capturing the picture (#5121).
-            visual.UpdateLayout();
+            whole.UpdateLayout();
 
             TextOptions.SetTextRenderingMode(visual, TextRenderingMode.Antialias);
-            target.Render(visual);
+            target.Render(whole);
             return new DesignerPicture(target.PixelSize.Width, target.PixelSize.Height, PixelsOf(target),
-                visual.MinWidth, visual.MinHeight, visual.MaxWidth, visual.MaxHeight);
+                visual.MinWidth, visual.MinHeight, visual.MaxWidth, visual.MaxHeight) { Overhang = overhang };
         }
         finally
         {
-            host.Detach(visual);
+            host.Detach(whole);
+            holder?.LetGo();
+        }
+    }
+
+    // As large as the picture, with the control in it at its own size: in from the edge by what it draws beyond itself, and drawn larger. The control
+    // can't be enlarged by itself, because what's rendered is clipped at its bounds as they are without the transform.
+    private sealed class Holder : Control
+    {
+        private readonly Control control;
+        private readonly Rect place;
+
+        public Holder(Control control, Size size, int edge, double scale)
+        {
+            (this.control, place) = (control, new Rect(new Point(edge, edge), size));
+            // This place is in the picture's pixels, and rounding it to the display's puts the whole Shape a part of one aside.
+            if (edge > 0)
+                control.UseLayoutRounding = false;
+            control.RenderTransformOrigin = RelativePoint.TopLeft;
+            control.RenderTransform = new ScaleTransform(scale, scale);
+            VisualChildren.Add(control);
+            LogicalChildren.Add(control);
+        }
+
+        public void LetGo()
+        {
+            LogicalChildren.Remove(control);
+            VisualChildren.Remove(control);
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            control.Measure(place.Size);
+            return availableSize;
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            control.Arrange(place);
+            return finalSize;
         }
     }
 

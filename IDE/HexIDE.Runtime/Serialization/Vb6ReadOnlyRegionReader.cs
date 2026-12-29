@@ -21,6 +21,8 @@ public sealed class Vb6ReadOnlyRegionReader : IReadOnlyRegionReader
         if (!prefixIsEntireHeader)
             return regions;
 
+        // Text can be cut out of the header itself, and then the file is shorter than the header was.
+        prefixLength = Math.Min(prefixLength, text.Length);
         // The reader put module attributes in the prefix; anything typed below it is the developer's (#3798).
         var bounded = new List<TextRegion>();
         foreach (var region in regions)

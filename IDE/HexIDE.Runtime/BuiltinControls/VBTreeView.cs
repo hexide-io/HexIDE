@@ -5,8 +5,10 @@ using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag
+internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag, IHoldsTags
 {
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Nodes.Tags;
+
     private const double RowHeight = 16;
     private readonly Canvas labelHost = new();
 
@@ -38,7 +40,7 @@ internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag
         Child = labelHost;
         Focusable = true;
         PointerPressed += HandlePointerPressed;
-        Nodes = new TreeNodes(() => Dispatcher.UIThread.Post(() => Nodes!.ProcessPendingSort(), DispatcherPriority.Background));
+        Nodes = new TreeNodes(() => Dispatcher.UIThread.Post(() => Nodes!.ProcessPendingSort(), DispatcherPriority.Background)) { Control = this };
         Nodes.Changed += () => { UpdateScroll(); InvalidateArrange(); InvalidateVisual(); };
         Nodes.ScrollIntoView = EnsureNodeVisible;
         InitializeScrollBars();
@@ -68,10 +70,11 @@ internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag
             "style" => new(style),
             "linestyle" => new(lineStyle),
             "labeledit" => new(labelEdit),
-            "indentation" => new((float)(indentation * 1440 / 2540)),
+            "indentation" => new((float)indentation * (1440f / 2540)),
             "hideselection" => new(hideSelection),
             "singlesel" => new(singleSel),
             "scroll" => new(scroll),
+            "enabled" => new(IsEnabled),
             "checkboxes" => new(Nodes.Checkboxes),
             "sorted" => new(Nodes.Sorted),
             "pathseparator" => new(Nodes.PathSeparator),
@@ -85,23 +88,22 @@ internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag
         if (Shared.Contains(name)) return false;
         switch (name.ToLowerInvariant())
         {
-            case "style": style = Choice(value, 7); break;
-            case "linestyle": lineStyle = Choice(value, 1); break;
-            case "labeledit": labelEdit = Choice(value, 1); break;
+            case "style": style = InBoxValues.Within(value, 7); break;
+            case "linestyle": lineStyle = InBoxValues.Within(value, 1); break;
+            case "labeledit": labelEdit = InBoxValues.Within(value, 1); break;
             case "indentation":
-                var number = Number(value);
-                if (number < 0) throw TreeNodes.Error(380);
-                var himetric = number * 2540 / 1440;
-                if (!double.IsFinite(himetric) || himetric - Math.Floor(himetric) == 0.5)
-                    throw new NotImplementedException();
-                indentation = Math.Round(himetric);
+                var number = InBoxValues.Double(value);
+                // What VB6 makes of still larger ones, such as 1E+10, is a number run over, and isn't copied (measured, #8913).
+                if (number is < 0 or > 786774944) throw TreeNodes.Error(380);
+                indentation = ToolbarItems.RoundToHimetric(number);
                 break;
-            case "hideselection": hideSelection = TreeNodes.BooleanValue(value); break;
-            case "scroll": scroll = TreeNodes.BooleanValue(value); break;
-            case "singlesel": singleSel = TreeNodes.BooleanValue(value); break;
-            case "checkboxes": Nodes.Checkboxes = TreeNodes.BooleanValue(value); break;
-            case "sorted": Nodes.Sorted = TreeNodes.BooleanValue(value); break;
-            case "pathseparator": Nodes.PathSeparator = TreeNodes.TextValue(value); break;
+            case "hideselection": hideSelection = InBoxValues.Boolean(value); break;
+            case "scroll": scroll = InBoxValues.Boolean(value); break;
+            case "enabled": IsEnabled = InBoxValues.Boolean(value); break;
+            case "singlesel": singleSel = InBoxValues.Boolean(value); break;
+            case "checkboxes": Nodes.Checkboxes = InBoxValues.Boolean(value); break;
+            case "sorted": Nodes.Sorted = InBoxValues.Boolean(value); break;
+            case "pathseparator": Nodes.PathSeparator = InBoxValues.Shown(InBoxValues.Text(value)); break;
             default: throw new NotImplementedException();
         }
         UpdateScroll();
@@ -123,20 +125,13 @@ internal sealed partial class VBTreeView : Decorator, ICSharpPropertyBag
         }
     }
 
-    // Only the measured numeric forms: other automation conversions remain refused.
-    private static double Number(Vb6Value value) => value.Value switch
-    {
-        short or int or long or float or double =>
-            Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture),
-        _ => throw new NotImplementedException(),
-    };
-
-    private static long Choice(Vb6Value value, int maximum)
-    {
-        var number = Number(value);
-        if (number != Math.Truncate(number)) throw new NotImplementedException();
-        return number >= 0 && number <= maximum ? (long)number : throw TreeNodes.Error(380);
-    }
-
     internal void LoadHimetricIndentation(double value) => indentation = value;
+
+    /// <summary>For a control array's new element (measured, #9011).</summary>
+    internal void CopyTo(VBTreeView element)
+    {
+        (element.style, element.lineStyle, element.labelEdit, element.indentation) = (style, lineStyle, labelEdit, indentation);
+        (element.hideSelection, element.singleSel, element.scroll) = (hideSelection, singleSel, scroll);
+        Nodes.CopyTo(element.Nodes);
+    }
 }

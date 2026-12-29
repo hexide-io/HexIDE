@@ -207,6 +207,17 @@ public class ImageListTests : BaseVBTestFixture
         AssertDebugLog([0, 0, 16, 16, "1", "r", "r", "r", "2", "b"]);
     }
 
+    // VB6 SP6, native and p-code, 2026-12-25: a 32 by 32 icon added to an empty list set to 16 by 16 leaves ImageWidth at 16.
+    [Fact]
+    public async Task A_size_set_before_the_first_picture_stays()
+    {
+        Loaded();
+        await Run("Set p = il.ListImages(1).Picture\nil.ListImages.Clear\nil.ImageWidth = 8: il.ImageHeight = 8\n" +
+            "Set li = il.ListImages.Add(, \"r\", p)\nDebug.Print il.ImageWidth, il.ImageHeight\n" +
+            "il.ListImages.Clear\nSet li = il.ListImages.Add(, \"r\", p)\nDebug.Print il.ImageWidth, il.ImageHeight\n");
+        AssertDebugLog([8, 8, 16, 16]);
+    }
+
     // #1083 issuecomment-6427015606: duplicate/numeric keys, missing/invalid pictures, read-only members and circular Tag.
     [Theory]
     [InlineData("il.ListImages.Add , \"red\", p", 35602)]
@@ -293,18 +304,46 @@ public class ImageListTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)error), new Vb6Value(expected), "Long"]);
     }
 
-    // #7700: the #7588 probe measured only "&HFF&" for String assignments to BackColor.
+    // Measured in #8913.
     [Theory]
-    [InlineData("-1")]
-    [InlineData("255")]
-    public async Task Unmeasured_BackColor_strings_refuse(string text)
+    [InlineData("il.BackColor", "\"255\"", 0, "255")]
+    [InlineData("il.BackColor", "\"-1\"", 380, "-2147483643")]
+    [InlineData("il.BackColor", "True", 380, "-2147483643")]
+    [InlineData("il.BackColor", "Null", 94, "-2147483643")]
+    [InlineData("il.BackColor", "Empty", 0, "0")]
+    [InlineData("il.MaskColor", "True", 0, "-1")]
+    [InlineData("il.MaskColor", "1E+20", 6, "12632256")]
+    [InlineData("il.MaskColor", "2.5", 0, "2")]
+    [InlineData("il.UseMaskColor", "0.1", 0, "True")]
+    [InlineData("il.UseMaskColor", "Empty", 0, "False")]
+    [InlineData("il.ListImages(1).Key", "True", 0, "True")]
+    [InlineData("il.ListImages(1).Key", "2.5", 35603, "red")]
+    [InlineData("il.ListImages(1).Key", "Null", 94, "red")]
+    [InlineData("il.ListImages(1).Tag", "2.5", 0, "2.5")]
+    public async Task Values_are_converted_as_measured(string member, string value, int error, string read)
     {
         Loaded();
-        var act = () => Run($"""
+        await Run($"""
             On Error Resume Next
-            il.BackColor = "{text}"
+            il.ListImages(1).Key = "red"
+            {member} = {value}
+            Debug.Print Err.Number, CStr({member})
             """);
-        await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*ImageList property conversion*#7700*");
+        AssertDebugLog([new Vb6Value((long)error), read]);
+    }
+
+    [Theory]
+    [InlineData("Empty", 35601)]
+    [InlineData("Null", 35603)]
+    [InlineData("\"\"", 35603)]
+    [InlineData("\"1\"", 35601)]
+    [InlineData("0", 35600)]
+    [InlineData("1.4", 0)]
+    public async Task An_index_is_read_as_measured(string index, int error)
+    {
+        Loaded();
+        await Run($"On Error Resume Next\nSet li = il.ListImages({index})\nDebug.Print Err.Number\n");
+        AssertDebugLog([new Vb6Value((long)error)]);
     }
 
     [Theory]
@@ -353,16 +392,12 @@ public class ImageListTests : BaseVBTestFixture
             "Debug.Print CStr(il.ListImages(1).Picture.Width), CStr(il.ListImages(1).Picture.Height)\n");
         AssertDebugLog([24, 20, false, "847", "847"]);
 
-        // These conversions/setters were not in the probe: they must not fabricate trappable VB6 errors.
-        foreach (var unmeasured in new[]
-        {
-            "il.Left = 1", "il.ListImages.Add , , il",
-        })
-        {
-            context = new ModuleExecutionContext();
-            rootEnv = new ExecutionEnvironment();
-            Loaded();
-            await ((Func<Task>)(() => Run("On Error Resume Next\n" + unmeasured + "\n"))).Should().ThrowAsync<NotImplementedException>();
-        }
+        debug.Clear();
+        context = new ModuleExecutionContext();
+        rootEnv = new ExecutionEnvironment();
+        Loaded();
+        // Measured in #9011.
+        await Run("On Error Resume Next\nil.Left = 1\nDebug.Print Err.Number\n");
+        AssertDebugLog([new Vb6Value(382L)]);
     }
 }

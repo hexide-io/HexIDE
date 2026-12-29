@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using static HexIDE.Runtime.Components.VBProperties;
@@ -33,9 +34,12 @@ public class TextBoxComponentClass : ComponentBaseClass
         var box = new VBTextBox()
         {
             Text = instance.GetPropertyOrDefault(TextProperty),
+            SavedText = instance.GetPropertyOrDefault(TextProperty) ?? "",
             MaxLength = VBLoader.RawNumber(instance, "MaxLength") ?? 0,
             IsReadOnly = VBLoader.RawDouble(instance, "Locked") is { } locked && locked != 0,
+            VbPasswordChar = TextBoxMembers.PasswordCharOf(VBLoader.RawText(instance, "PasswordChar") ?? ""),
             VbBorderStyle = VBLoader.RawNumber(instance, "BorderStyle") ?? 1,
+            VbAlignment = VBLoader.RawNumber(instance, "Alignment") ?? 0,
             IsInactiveSelectionHighlightEnabled = VBLoader.RawDouble(instance, "HideSelection") is 0.0,
             Appearance = instance.GetPropertyOrDefault(AppearanceProperty),
             // Loaded, so a form's colours are drawn and a program reads them back (#795). They were not modelled.

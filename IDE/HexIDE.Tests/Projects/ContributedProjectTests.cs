@@ -189,7 +189,10 @@ public sealed class ContributedProjectTests : IDisposable
         var prompted = false;
         var startup = new HexIDE.Desktop.StartupProjectOpen();
         var window = new Avalonia.Controls.Window();
-        startup.Attach(window, _types, async () => { prompted = true; await consent.Task; });
+        // A message that nobody has closed yet doesn't hold the project up (#8628).
+        var told = false;
+        startup.Attach(window, _types, async () => { prompted = true; await consent.Task; },
+            () => { told = true; return new TaskCompletionSource().Task; });
         try
         {
             var opening = startup.Open(_service, ProjectFile);
@@ -198,9 +201,11 @@ public sealed class ContributedProjectTests : IDisposable
             window.Show();
             prompted.Should().BeTrue();
             opening.IsCompleted.Should().BeFalse();
+            told.Should().BeFalse("the questions come first");
             using var type = Contribute();
             consent.SetResult();
             await opening;
+            told.Should().BeTrue();
             _loaded.Should().ContainSingle().Which.ContributedBy.Should().Be("rdcore");
             await _windows.DidNotReceiveWithAnyArgs().MessageBox(default!, default, default, default);
         }

@@ -32,7 +32,7 @@ public abstract class VB6Visitor<T> : VB6BaseVisitor<T>
     /// </remarks>
     public static int Subscript(Vb6Value value)
     {
-        if (value.IsMissing || value.Type == Vb6Value.ValueType.Error)
+        if (value.Type == Vb6Value.ValueType.Error)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         return Convert.ToInt32(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Long).Value);
     }
@@ -45,7 +45,7 @@ public abstract class VB6Visitor<T> : VB6BaseVisitor<T>
     /// </summary>
     public static int ControlArrayIndex(Vb6Value value)
     {
-        if (value.IsMissing || value.Type == Vb6Value.ValueType.Error)
+        if (value.Type == Vb6Value.ValueType.Error)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         var index = Convert.ToInt32(VB6BuiltIns.NarrowNum(value, Vb6Value.ValueType.Integer).Value);
         if (index < 0)

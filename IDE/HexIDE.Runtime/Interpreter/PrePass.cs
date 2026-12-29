@@ -13,18 +13,19 @@ public class PrePass : VB6BaseVisitor<object?>
 
     private readonly ExecutionEnvironment rootEnv;
     private readonly ExecutionState state;
-    private readonly bool allowIndexedLet;
-    private readonly bool allowIndexedSet;
     public Dictionary<string, ProcedureInfo> Procedures = new(StringComparer.OrdinalIgnoreCase);
     internal Dictionary<string, ProcedureInfo> Declares { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal HashSet<string> DeclareSubs { get; } = new(StringComparer.OrdinalIgnoreCase);
-    internal List<IToken> KeywordProcedureCalls { get; } = new();
+    internal List<VB6Parser.ICS_B_ProcedureCallContext> KeywordProcedureCalls { get; } = new();
     internal int LastProcedureDeclarationLine { get; private set; }
     // `Property Get/Let/Set` accessors, keyed by property name (each name owns up to three accessors).
     public Dictionary<string, PropertyInfo> Properties = new(StringComparer.OrdinalIgnoreCase);
     // Names this (class) module declares as `Public Event Foo(...)` — Phase 5. Recorded for completeness; dispatch
     // resolves by handler name, so the registry isn't strictly consulted (no pre-execution signature validation).
     public HashSet<string> Events = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The parameters each of those is declared with, which say how a RaiseEvent passes its arguments.</summary>
+    internal Dictionary<string, IReadOnlyList<ParamInfo>> EventParameters { get; } = new(StringComparer.OrdinalIgnoreCase);
     // Module-level `WithEvents` variable names (event sinks) — a `Set` of one of these registers/unregisters an
     // event connection on the source object (Phase 5). `WithEvents` is class/form-only (oracle-verified).
     public HashSet<string> WithEventsNames = new(StringComparer.OrdinalIgnoreCase);
@@ -203,7 +204,7 @@ public class PrePass : VB6BaseVisitor<object?>
             : procedure;
     }
 
-    internal void CheckProcedureBody(ProcedureInfo procedure, List<IToken> keywordCalls)
+    internal void CheckProcedureBody(ProcedureInfo procedure, List<VB6Parser.ICS_B_ProcedureCallContext> keywordCalls)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (procedure.IsFunction)
@@ -225,8 +226,8 @@ public class PrePass : VB6BaseVisitor<object?>
             pending.Push(tree);
             while (pending.TryPop(out var node))
             {
-                if (node is VB6Parser.ICS_B_ProcedureCallContext { keyword: { } keyword })
-                    keywordCalls.Add(keyword);
+                if (node is VB6Parser.ICS_B_ProcedureCallContext { keyword: not null } keywordCall)
+                    keywordCalls.Add(keywordCall);
                 // Bare Exit parses as an implicit procedure call; VB6 refuses it at compile time (#5064).
                 if (node is VB6Parser.BlockStmtContext statement
                     && statement.implicitCallStmt_InBlock()?.iCS_B_ProcedureCall() is { } call
@@ -413,12 +414,10 @@ public class PrePass : VB6BaseVisitor<object?>
         return ends;
     }
 
-    public PrePass(ExecutionEnvironment rootEnv, ExecutionState state, bool allowIndexedLet = false, bool allowIndexedSet = false)
+    public PrePass(ExecutionEnvironment rootEnv, ExecutionState state)
     {
         this.rootEnv = rootEnv;
         this.state = state;
-        this.allowIndexedLet = allowIndexedLet;
-        this.allowIndexedSet = allowIndexedSet;
     }
 
     public override object? VisitChildren(Antlr4.Runtime.Tree.IRuleNode node)
@@ -463,8 +462,8 @@ public class PrePass : VB6BaseVisitor<object?>
 
     public override object? VisitICS_B_ProcedureCall(VB6Parser.ICS_B_ProcedureCallContext context)
     {
-        if (context.keyword is { } keyword)
-            KeywordProcedureCalls.Add(keyword);
+        if (context.keyword is not null)
+            KeywordProcedureCalls.Add(context);
         return default;
     }
 
@@ -1049,8 +1048,9 @@ public class PrePass : VB6BaseVisitor<object?>
     public override object? VisitEventStmt(VB6Parser.EventStmtContext context)
     {
         // `[Public] Event Foo(args)` — record the name. Dispatch is by handler name ({sink}_Foo), so the event's
-        // own signature isn't consulted at runtime (no pre-execution signature check — CST-only).
+        // own signature isn't checked against its handlers (CST-only).
         Events.Add(context.ambiguousIdentifier().GetText());
+        EventParameters[context.ambiguousIdentifier().GetText()] = ParseParams(context.argList());
         return default;
     }
 
@@ -1113,9 +1113,11 @@ public class PrePass : VB6BaseVisitor<object?>
         VB6Parser.BlockContext? block, VB6Parser.VisibilityContext? visibility)
     {
         var args = ParseParams(argList);
-        if (args.Count != 1 && !(args.Count > 1 && (kind == "Let" ? allowIndexedLet : allowIndexedSet)))
-            throw new NotImplementedException(
-                $"Property {kind} '{name}' must take exactly one (value) parameter — parameterized properties are not supported");
+        if (args.Count == 0)
+            throw new NotImplementedException($"Property {kind} '{name}' has no parameter for the value it's given");
+        // The value comes last, so a ParamArray stands before it (measured, #7580).
+        if (args[^1].ParamArray)
+            throw new VBCompileErrorException("Syntax error") { Line = argList?.Start.Line };
         return CheckedLocals(new ProcedureInfo(name, false, args, Vb6Value.ValueType.EmptyVariant, block, IsPrivate(visibility))
             { Accessor = kind, IsFriend = visibility?.FRIEND() != null });
     }

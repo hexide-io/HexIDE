@@ -100,7 +100,7 @@ public static class VbNumeric
     /// </summary>
     private static Vb6Value ReadString(Vb6Value v, ParserRuleContext? ctx)
     {
-        v.RefuseOddBytes("Arithmetic");
+        v = v.AsNumberText();
         if (v.Type != VT.String)
             return v;
         try
@@ -113,31 +113,88 @@ public static class VbNumeric
         }
     }
 
+    /// <summary>
+    /// The Boolean a String operand of <c>\</c>, <c>Mod</c> or a bitwise operator stands for, where <c>7 \ "True"</c> is the
+    /// Integer -7. Only "True" and "False", in any case and with no spaces, or #TRUE# and #FALSE# as CBool reads them (#8742), and only where either operand is a Variant's: with both
+    /// typed it's 13, as it always is for the arithmetic operators (measured, #8138).
+    /// </summary>
+    internal static bool TryTruthWord(Vb6Value v, bool besideVariant, out bool truth)
+    {
+        truth = false;
+        if (!besideVariant || v.Type != VT.String || v.IsOddByteString)
+            return false;
+        var word = (string)v.Value!;
+        truth = word is "#TRUE#" || word.Equals("True", StringComparison.OrdinalIgnoreCase);
+        return truth || word is "#FALSE#" || word.Equals("False", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static Vb6Value ReadWholeString(Vb6Value v, bool besideVariant, ParserRuleContext? ctx) =>
+        TryTruthWord(v, besideVariant, out var truth) ? new Vb6Value(truth) : ReadString(v, ctx);
+
+    /// <summary>
+    /// What an operator does with its other operand when one is Null (measured, #8138): VB6 converts it first, so
+    /// <c>Null * "abc"</c> is 13 and <c>Null \ 1E+10</c> is 6, and only then is the result Null. <c>+</c> leaves a String as it is.
+    /// </summary>
+    internal static void CheckBesideNull(Vb6Value other, char op, ParserRuleContext? ctx)
+    {
+        if (other.IsNull)
+            return;
+        if (other.Type == VT.Error || other.Value is VBArray)
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // An object, or a VBA7 LongLong, wasn't measured here.
+        if (other.Type == VT.LongLong || other.Type != VT.String && other.Type != VT.Date && CoreRank(other.Type) < 0)
+            return;
+        if (op == '\\')
+            RoundToLong(ReadWholeString(other, besideVariant: true, ctx), ctx);
+        else if (op != '+')
+            ReadString(other, ctx);
+    }
+
     // ===== + - * =====
 
     public static Vb6Value Add(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
+        // With + alone, and neither a Variant's, text beside a Date is read as CDate reads it, whichever side it's on:
+        // d + "12:30" adds the time, and "1.5" + d is 01:05 later, not a day and a half (measured, #8750).
+        if (!HeldByVariant(l, r))
+        {
+            if (l.Type == VT.Date && r.Type == VT.String)
+                r = CoerceOnStore(r, VT.Date, ctx);
+            else if (l.Type == VT.String && r.Type == VT.Date)
+                l = CoerceOnStore(l, VT.Date, ctx);
+        }
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
-        if (l.Type == VT.Date || r.Type == VT.Date)
+        if (DateArithmetic(l, r))
         {
-            bool widen = (l.Type == VT.Date && l.HeldAsVariant) || (r.Type == VT.Date && r.HeldAsVariant);
-            return TypedIfBoth(FromSerial(SerialOf(l) + SerialOf(r), ctx, widen), l, r);   // Date + anything -> Date (adds serial days)
+            // Date + anything -> Date (adds serial days), or a Double past the Date range where either is a Variant's (measured, #8138).
+            return TypedIfBoth(FromSerial(DateSum(l, r, '+'), ctx, l.HeldAsVariant || r.HeldAsVariant), l, r);
         }
         return Arith(l, r, ctx, '+');
+    }
+
+    private static double DateSum(Vb6Value l, Vb6Value r, char op)
+    {
+        double a = SerialOf(l), b = SerialOf(r);
+        return (l.HasFixedType && r.HasFixedType ? Exact(l, a, r, b, op) : null) ?? (op == '+' ? a + b : a - b);
     }
 
     public static Vb6Value Sub(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
-        bool ld = l.Type == VT.Date, rd = r.Type == VT.Date;
+        bool dates = DateArithmetic(l, r), ld = dates && l.Type == VT.Date, rd = dates && r.Type == VT.Date;
         if (ld && rd)
             return new Vb6Value(SerialOf(l) - SerialOf(r));      // Date - Date -> Double (day difference)
         if (ld || rd)
-            return TypedIfBoth(FromSerial(SerialOf(l) - SerialOf(r), ctx, ld && l.HeldAsVariant), l, r);   // Date - n (or n - Date) -> Date
+            return TypedIfBoth(FromSerial(DateSum(l, r, '-'), ctx, l.HeldAsVariant || r.HeldAsVariant), l, r);   // Date - n (or n - Date) -> Date
         return Arith(l, r, ctx, '-');
     }
+
+    // A Date with a number, Empty or another Date. Beside a Decimal it's a number like any other, and the result a Decimal
+    // (measured, #8138). Beside an Error value or an array it's 13, which Arith raises.
+    private static bool DateArithmetic(Vb6Value l, Vb6Value r) =>
+        (l.Type == VT.Date || r.Type == VT.Date) && l.Type != VT.Decimal && r.Type != VT.Decimal && TryToDouble(l, out _) && TryToDouble(r, out _);
 
     public static Vb6Value Mul(Vb6Value l, Vb6Value r, ParserRuleContext? ctx) =>
         Arith(ReadString(l, ctx), ReadString(r, ctx), ctx, '*');
@@ -149,13 +206,19 @@ public static class VbNumeric
 
     private static Vb6Value Arith(Vb6Value l, Vb6Value r, ParserRuleContext? ctx, char op)
     {
+        // Empty beside a Byte is a Byte 0 here, so the result is a Byte. With \, Mod and the bitwise operators it's an Integer
+        // (measured, #8138).
+        if (l.Type == VT.EmptyVariant && r.Type == VT.Byte) l = new Vb6Value((byte)0);
+        if (r.Type == VT.EmptyVariant && l.Type == VT.Byte) r = new Vb6Value((byte)0);
+        if (l.Type == VT.Decimal && r.Type == VT.Date) r = Vb6Value.NewDecimal(ToDecimal(r, ctx));
+        if (r.Type == VT.Decimal && l.Type == VT.Date) l = Vb6Value.NewDecimal(ToDecimal(l, ctx));
         int lr = CoreRank(l.Type), rr = CoreRank(r.Type);
         if (lr < 0 || rr < 0)
         {
             // A Date operand in * (or a stray off-ladder type) coerces to its Double serial.
             if (!TryToDouble(l, out var da) || !TryToDouble(r, out var db))
                 throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-            return new Vb6Value(op == '+' ? da + db : op == '-' ? da - db : da * db);
+            return new Vb6Value(op == '+' ? da + db : op == '-' ? da - db : Exact(l, da, r, db, '*') ?? da * db);
         }
 
         var rt = ResultType(op == '*' ? MultiplyTypes : AddTypes, lr, rr);
@@ -178,7 +241,8 @@ public static class VbNumeric
         if (rt == VT.Single || rt == VT.Double)
         {
             double a = ToDouble(l), b = ToDouble(r);
-            return NarrowDouble(op == '+' ? a + b : op == '-' ? a - b : a * b, rt, ctx, l.HasFixedType && r.HasFixedType);
+            var product = op == '*' && rt == VT.Double ? Exact(l, a, r, b, '*') : null;
+            return NarrowDouble(product ?? (op == '+' ? a + b : op == '-' ? a - b : a * b), rt, ctx, l.HasFixedType && r.HasFixedType);
         }
 
         if (rt == VT.LongLong)
@@ -202,6 +266,8 @@ public static class VbNumeric
 
     public static Vb6Value RealDivide(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
+        // One zero over zero isn't Overflow: a Date's, or a String's, over Empty (measured, #8138).
+        var overEmpty = r.Type == VT.EmptyVariant && l.Type is var from && (from == VT.Date || from == VT.String);
         l = ReadString(l, ctx);
         r = ReadString(r, ctx);
         if (!TryToDouble(l, out var a) || !TryToDouble(r, out var b))
@@ -210,11 +276,12 @@ public static class VbNumeric
         // makes it Decimal's division, which says Division by zero for both (measured, #234: every core type, Boolean,
         // Empty, String and mixed operands, native, p-code and the IDE alike).
         if (b == 0.0)
-            throw new VBRunTimeException(ctx, a == 0.0 && l.Type != VT.Decimal && r.Type != VT.Decimal
+            throw new VBRunTimeException(ctx, a == 0.0 && l.Type != VT.Decimal && r.Type != VT.Decimal && !overEmpty
                 ? VBStandardError.Overflow
                 : VBStandardError.DivisionByZero);
         int lr = CoreRank(l.Type), rr = CoreRank(r.Type);
-        var rt = lr >= 0 && rr >= 0 ? ResultType(DivideTypes, lr, rr) : VT.Double;
+        var rt = lr >= 0 && rr >= 0 ? ResultType(DivideTypes, lr, rr)
+            : l.Type == VT.Decimal || r.Type == VT.Decimal ? VT.Decimal : VT.Double;   // a Date beside a Decimal (measured, #8138)
         if (rt == VT.Decimal)
         {
             try { return Vb6Value.NewDecimal(ToDecimal(l, ctx) / ToDecimal(r, ctx)); }
@@ -223,8 +290,55 @@ public static class VbNumeric
         }
         // Through NarrowDouble on BOTH paths. The Single path always went through it; the Double path did
         // not, so `1E+308 / 0.0001` handed back an infinity instead of the Overflow vb6.exe raises.
-        double res = a / b;
+        double res = rt == VT.Double && TakesExactCurrency(l, r) ? Exact(l, a, r, b, '/') ?? a / b : a / b;
         return NarrowDouble(res, rt, ctx, l.HasFixedType && r.HasFixedType);
+    }
+
+    // Beside a Currency, / takes the exact amount and rounds once: 5 / CCur(1.1) is 4.54545454545455, where the Double nearest 1.1 gives a
+    // quotient one step lower. With a Variant on either side, a whole number, a Boolean, a Single or another Currency divides the Doubles:
+    // 256 / CCur(1.2345) ends in 298, and with the two in Variants in 299. Measured to the last bit in 1,908 quotients, p-code (#8138).
+    // A product that is a Double is exact in either case, and a typed Date's sum with a Currency.
+    private static bool TakesExactCurrency(Vb6Value l, Vb6Value r) =>
+        (l.Type == VT.Currency || r.Type == VT.Currency)
+        && (l.HasFixedType && r.HasFixedType || IsReadAsDouble(l.Type) || IsReadAsDouble(r.Type));
+
+    private static bool IsReadAsDouble(VT type) => type == VT.Double || type == VT.String || type == VT.Date;
+
+    // What an operand holds as a fraction without rounding: a Currency's ten-thousandths, or the Double's own bits.
+    private static (BigInteger Over, BigInteger Under)? Fraction(Vb6Value v, double number)
+    {
+        if (v.Type == VT.Currency)
+            return (new BigInteger((decimal)v.Value! * 10000m), 10000);
+        if (!double.IsFinite(number))
+            return null;
+        var bits = BitConverter.DoubleToInt64Bits(number);
+        var exponent = (int)(bits >> 52 & 0x7FF);
+        BigInteger mantissa = (bits & (1L << 52) - 1) | (exponent == 0 ? 0 : 1L << 52);
+        if (bits < 0) mantissa = -mantissa;
+        exponent = Math.Max(exponent, 1) - 1075;
+        return exponent >= 0 ? (mantissa << exponent, BigInteger.One) : (mantissa, BigInteger.One << -exponent);
+    }
+
+    // The Double nearest to the exact result beside a Currency, or null where there is no Currency, or no ordinary Double.
+    private static double? Exact(Vb6Value l, double left, Vb6Value r, double right, char op)
+    {
+        if (l.Type != VT.Currency && r.Type != VT.Currency || Fraction(l, left) is not { } a || Fraction(r, right) is not { } b) return null;
+        var (over, under) = op switch
+        {
+            '/' => (a.Over * b.Under, a.Under * b.Over),
+            '*' => (a.Over * b.Over, a.Under * b.Under),
+            '+' => (a.Over * b.Under + b.Over * a.Under, a.Under * b.Under),
+            _ => (a.Over * b.Under - b.Over * a.Under, a.Under * b.Under),
+        };
+        if (under.IsZero) return null;
+        if (over.IsZero) return 0;
+        var negative = over.Sign * under.Sign < 0;
+        (over, under) = (BigInteger.Abs(over), BigInteger.Abs(under));
+        // 62 or 63 digits of the quotient, the last set where anything is left over, so that the one rounding is the conversion's.
+        var shift = 62 - (int)(over.GetBitLength() - under.GetBitLength());
+        var (digits, rest) = shift >= 0 ? BigInteger.DivRem(over << shift, under) : BigInteger.DivRem(over, under << -shift);
+        var result = Math.ScaleB((double)((ulong)digits | (rest.IsZero ? 0UL : 1UL)), -shift);
+        return !double.IsNormal(result) ? null : negative ? -result : result;
     }
 
     // ===== \ (integer division) and Mod =====
@@ -234,34 +348,22 @@ public static class VbNumeric
         // -1 \ -1 is 1 and 0 \ -1 is 0: as Booleans, what the left side was.
         if (IsBooleanOverText(l, r, ctx))
             return l;
-        l = ReadString(l, ctx);
-        r = ReadString(r, ctx);
-        bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
-        long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
-        long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
-        if (!wide)
-            RequireLongs(a, b, ctx);
+        var (a, b) = WholeOperands(ref l, ref r, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
-        long quotient = a / b;   // C# / truncates toward zero, as VB6 \
-        // The smallest Long \ -1 is 6 however it is held, where the smallest Integer in a Variant \ -1 is a Long 32768.
-        if (!wide && quotient > int.MaxValue)
-            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
-        return NarrowLong(quotient, IntResultType(l.Type, r.Type), ctx, wide || !HeldByVariant(l, r));
+        // C# / truncates toward zero, as VB6 \. An Integer -32768 \ -1 widens to a Long in a Variant, and is 6 with both typed.
+        // A Long doesn't widen: the smallest one over -1 is 6 in a Variant too.
+        var type = IntResultType(l.Type, r.Type);
+        return NarrowLong(a / b, type, ctx, type == VT.Long || type == VT.LongLong || !HeldByVariant(l, r));
     }
 
     public static Vb6Value Modulo(Vb6Value l, Vb6Value r, ParserRuleContext? ctx)
     {
         if (IsBooleanOverText(l, r, ctx))
-            return new Vb6Value(false);
-        l = ReadString(l, ctx);
-        r = ReadString(r, ctx);
+            return new Vb6Value(false).AsFixedType();
         bool wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
-        long a = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
-        long b = wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx);
-        if (!wide)
-            RequireLongs(a, b, ctx);
+        var (a, b) = WholeOperands(ref l, ref r, ctx);
         if (b == 0)
             throw new VBRunTimeException(ctx, VBStandardError.DivisionByZero);
         CheckLongLongDivision(l, r, a, b, ctx);
@@ -277,12 +379,16 @@ public static class VbNumeric
     // Not HasFixedType: a computed Double has no mark, and its quotient is as typed as a variable's.
     private static bool HeldByVariant(Vb6Value l, Vb6Value r) => l.HeldAsVariant || r.HeldAsVariant;
 
-    // `\` and Mod take each side as a Long, rounded half to even, and 6 where it doesn't fit (#7972). That comes before a
-    // zero divisor's 11. A Double, Currency, Decimal and String alike, native and p-code. A LongLong pair has its own path.
-    private static void RequireLongs(long a, long b, ParserRuleContext? ctx)
+    // Both operands as whole numbers. The left one is converted, range and all, before the right one is read, so
+    // 1E+10 \ "x" is 6 (measured, #8138).
+    private static (long Left, long Right) WholeOperands(ref Vb6Value l, ref Vb6Value r, ParserRuleContext? ctx)
     {
-        if (a is < int.MinValue or > int.MaxValue || b is < int.MinValue or > int.MaxValue)
-            throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        bool variant = l.HeldAsVariant || r.HeldAsVariant, wide = l.Type == VT.LongLong || r.Type == VT.LongLong;
+        Vb6Value Read(Vb6Value v) => ReadWholeString(v, variant, ctx) is var read && v.HeldAsVariant ? read.AsVariant() : read;
+        l = Read(l);
+        var left = wide ? RoundLongLongOperand(l, ctx) : RoundToLong(l, ctx);
+        r = Read(r);
+        return (left, wide ? RoundLongLongOperand(r, ctx) : RoundToLong(r, ctx));
     }
 
     private static void CheckLongLongDivision(Vb6Value l, Vb6Value r, long a, long b, ParserRuleContext? ctx)
@@ -344,6 +450,8 @@ public static class VbNumeric
             return MakeCurrency(-ToDecimal(v, ctx), ctx);   // -1@ remains Currency (#1073)
         if (v.Type == VT.Decimal)
             return Vb6Value.NewDecimal(-ToDecimal(v, ctx));   // every digit kept (#7972)
+        if (v.Value is (byte)0 && v.HeldAsVariant)
+            return v;                                         // a Variant's Byte 0 is a Byte 0 still (measured, #8138)
         var rt = rank <= 1 ? VT.Integer : CoreType(rank);   // Byte/Boolean negate into Integer
         if (rt == VT.LongLong)
         {
@@ -363,7 +471,7 @@ public static class VbNumeric
     /// and range-checks (out of range -> Overflow). A non-core-numeric target is left unchanged (a later phase).</summary>
     public static Vb6Value Narrow(Vb6Value v, VT target, ParserRuleContext? ctx)
     {
-        v.RefuseOddBytes("Numeric conversion");
+        v = v.AsNumberText();
         if (v.Type == VT.AutomationUnsignedLong)
             return ConvertAutomationUnsignedLong(v, target);
         if (v.Type == target)
@@ -373,6 +481,8 @@ public static class VbNumeric
             return NarrowLong(byte.MaxValue, target, ctx);
         if (target == VT.LongLong)
             return ToLongLong(v, ctx);
+        if (target == VT.Byte && v.Value is bool truth)
+            return new Vb6Value((byte)(truth ? 255 : 0)).AsFixedType();   // True's bits, and not 6 (measured, #8138)
         if (target == VT.Byte || target == VT.Integer || target == VT.Long)
         {
             long r = v.Type == VT.LongLong ? (long)v.Value! : (long)Math.Round(ToDouble(v), MidpointRounding.ToEven);
@@ -416,27 +526,20 @@ public static class VbNumeric
     public static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
         CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true);
 
-    // These types reject both Error and Missing on a declared store, and Missing as an argument (#8186).
-    internal static bool ErrorStoreRaisesTypeMismatch(VT target) =>
-        target == VT.String || target == VT.Integer || target == VT.Long || target == VT.Byte
-        || target == VT.Single || target == VT.Double || target == VT.Currency || target == VT.Date || target == VT.Boolean;
-
     internal static Vb6Value CoerceOnDeclaredStore(Vb6Value v, VT target, ParserRuleContext? ctx) =>
-        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true, declaredStore: true);
+        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong: true);
 
     // A late-bound CommonDialog Color write retains its unmeasured UInt refusal, including default members (#4513).
-    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong) =>
-        CoerceOnStore(v, target, ctx, allowAutomationUnsignedLong, declaredStore: false);
-
-    private static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong,
-        bool declaredStore)
+    internal static Vb6Value CoerceOnStore(Vb6Value v, VT target, ParserRuleContext? ctx, bool allowAutomationUnsignedLong)
     {
-        if (v.IsOddByteString)
-            return target == VT.String ? v : throw Vb6Value.OddBytesNotImplemented($"Assignment to {target}");
-        if (declaredStore && v.IsMissing && ErrorStoreRaisesTypeMismatch(target))
-            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
-        // An Error value fails a typed store even where an explicit conversion takes its number (#7827).
+        if (v.IsOddByteString && target == VT.String)
+            return v;
+        v = v.AsNumberText();
+        // An Error value fails a typed store even where an explicit conversion takes its number, and so does an argument left out (#7827, #7995).
         if (v.Type == VT.Error)
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
+        // An array is no number either. It used to become 0 (#8913).
+        if (v.Type.IsArray && target != VT.String && !target.IsArray)
             throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         if (v.Type == VT.AutomationUnsignedLong)
         {
@@ -463,6 +566,8 @@ public static class VbNumeric
                 return Vb6Value.BytesAsText(v);
             return new Vb6Value(VbDisplay.ToText(v));
         }
+        if (v.Value is VBArray)   // This stored 0 (measured, #8138).
+            throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
         if (target == VT.Boolean)
             return VB6BuiltIns.CBool(v);
         // A String into a Date is read as CDate reads it, a date first and then a serial (measured, #967). ToNum read the
@@ -672,7 +777,8 @@ public static class VbNumeric
         decimal m => m,
         bool bo => bo ? -1 : 0,
         VbDate date => FloatingToDecimal(date.Serial),   // CCur, CDec and a store in a Currency gave 0 (#7912)
-        _ => 0m   // EmptyVariant / null
+        null => 0m,   // EmptyVariant
+        _ => throw new VBRunTimeException(VBStandardError.TypeMismatch)
     };
 
     // SP6 native and p-code, PR #4017: Decimal uses 15 significant digits for a Double,
@@ -841,7 +947,11 @@ public static class VbNumeric
         if (v.Type == VT.EmptyVariant) return 0;
         if (v.Value is bool bo) return bo ? -1 : 0;
         if (Vb6Value.TryNumericToDouble(v, out var d))
-            return (long)Math.Round(d, MidpointRounding.ToEven);
+        {
+            // Each operand is a Long before the division, so one past a Long is 6 whatever the quotient (measured, #8138).
+            var rounded = Math.Round(d, MidpointRounding.ToEven);
+            return rounded is >= int.MinValue and <= int.MaxValue ? (long)rounded : throw new VBRunTimeException(ctx, VBStandardError.Overflow);
+        }
         throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
     }
 }

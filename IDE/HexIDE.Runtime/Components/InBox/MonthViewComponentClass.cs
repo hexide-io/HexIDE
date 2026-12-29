@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using HexIDE.IDE;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
@@ -72,7 +73,7 @@ public sealed class MonthViewComponentClass : InBoxComponentClass
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
         var control = new VBMonthView();
-        var lines = instance.UnknownRawProperties.SelectMany(p => p.Lines);
+        var lines = instance.UnknownRawProperties.Where(p => !ExtenderMembers.IsNotOwn(p.Name)).SelectMany(p => p.Lines);
         var (bag, _) = new VbFrmFormatDeserializer().Deserialize(
             "VERSION 5.00\r\nBegin MSComCtl2.MonthView MonthView1\r\n" + string.Join("\r\n", lines) + "\r\nEnd\r\n");
         // Bounds must be installed before CurrentDate, independent of the file's line order.

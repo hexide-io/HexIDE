@@ -59,12 +59,54 @@ public class ImageComboItemsTests : BaseVBTestFixture
     [InlineData("a.Index = 2", 383)]
     [InlineData("a.Indentation = -1", 380)]
     [InlineData("a.Indentation = 32767", 380)]
+    [InlineData("a.Indentation = 101", 380)]
+    [InlineData("a.Indentation = 100000", 6)]
+    [InlineData("items.Add , , , , , 100000", 380)]
+    [InlineData("items.Add , , , , , \"x\"", 13)]
+    [InlineData("items.Add \"x\"", 13)]
+    [InlineData("items.Add , 5", 35603)]
+    [InlineData("items.Add , True", 35603)]
+    [InlineData("a.Key = 5", 35603)]
+    [InlineData("a.Key = Null", 94)]
+    [InlineData("a.Text = Null", 94)]
+    [InlineData("Set b = items(\"\")", 35603)]
+    [InlineData("Set b = items(Null)", 35603)]
+    [InlineData("Set b = items(Empty)", 35601)]
+    [InlineData("items.Clear\nv = a.Text", 35605)]
+    [InlineData("items.Clear\na.Text = \"t\"", 35605)]
+    [InlineData("Set a.Tag = a", 35700)]
+    // The Tag of a removed item can be read and not changed.
+    [InlineData("items.Clear\nv = a.Tag", 0)]
+    [InlineData("items.Clear\na.Tag = 6", 35605)]
+    [InlineData("items.Remove 1\nSet a.Tag = Nothing", 35605)]
     [InlineData("items.Add , , \"img\", 1", 35613)]
     public async Task Collection_errors_match_the_measurement(string statement, int number)
     {
         Load();
         await Run("Set a = items.Add(, \"a\", \"Alpha\")\nOn Error Resume Next\n" + statement + "\nDebug.Print Err.Number\n");
         AssertDebugLog([new Vb6Value((long)number)]);
+    }
+
+    [Theory]
+    [InlineData("a.Indentation = 4.5", "a.Indentation", "4")]
+    [InlineData("a.Indentation = 100", "a.Indentation", "100")]
+    [InlineData("a.Text = 2.5", "a.Text", "2.5")]
+    [InlineData("a.Text = True", "a.Text", "True")]
+    [InlineData("a.Text = \"a\" & Chr(0) & \"b\"", "a.Text", "a")]
+    [InlineData("a.Key = \"NaN\"", "items(\"NaN\").Text", "Alpha")]
+    [InlineData("a.Key = False", "items(\"False\").Text", "Alpha")]
+    [InlineData("items.Add 1.4, , True", "items(1).Text", "-1")]
+    [InlineData("items.Add \"1\", , 7", "items(1).Text", "7")]
+    [InlineData("a.Tag = 5&", "TypeName(a.Tag)", "Long")]
+    [InlineData("a.Tag = 5", "a.Tag > \"10\"", "True")]
+    [InlineData("a.Tag = 5", "a.Tag * 10000", "50000")]
+    [InlineData("a.Tag = 5: items.Clear", "a.Tag", "5")]
+    [InlineData("a.Tag = Null", "IsNull(a.Tag)", "True")]
+    public async Task Values_are_converted_as_measured(string statement, string read, string value)
+    {
+        Load();
+        await Run("Set a = items.Add(, \"a\", \"Alpha\")\n" + statement + "\nDebug.Print CStr(" + read + ")\n");
+        AssertDebugLog([value]);
     }
 
     [Fact]
@@ -107,15 +149,10 @@ public class ImageComboItemsTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("items.Clear\nDebug.Print a.Text")]
-    [InlineData("a.Indentation = 4.5")]
-    [InlineData("a.Key = \"NaN\"")]
     [InlineData("Debug.Print a.Selected")]
     [InlineData("v = items")]
     [InlineData("Debug.Print VarType(items)")]
     [InlineData("Debug.Print a.Text(1)")]
-    [InlineData("Set a.Tag = a")]
-    [InlineData("Dim values(1)\na.Tag = values")]
     public async Task Unmeasured_or_remaining_members_refuse(string statement)
     {
         Load();

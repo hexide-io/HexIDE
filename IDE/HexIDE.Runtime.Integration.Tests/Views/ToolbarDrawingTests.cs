@@ -102,7 +102,7 @@ public class ToolbarDrawingTests
         var normal = (ToolbarItem)bar.Buttons.Item([new Vb6Value(1)]).Value!;
         normal.TrySetProperty("ToolTipText", new Vb6Value("Tip"));
         ToolTip.GetTip(panel.Children[0]).Should().Be("Tip");
-        bar.TrySetProperty("ShowTips", new Vb6Value(false));
+        bar.LoadShowTips(false);
         ToolTip.GetTip(panel.Children[0]).Should().BeNull();
         normal.TrySetProperty("Value", new Vb6Value(1));
         ((ToggleButton)panel.Children[0]).IsChecked.Should().BeTrue();

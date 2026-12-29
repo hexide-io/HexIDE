@@ -75,15 +75,15 @@ public class TabStripRuntimeTests
     }
 
     [AvaloniaFact]
-    public void A_saved_control_tip_still_refuses_at_run_time()
+    public async Task A_saved_control_tip_is_read_and_still_cannot_be_written()
     {
         var source = Form.Replace("   End", "      _ExtentX = 8820\n      _ExtentY = 5292\n      ToolTipText = \"saved\"\n   End", StringComparison.Ordinal);
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, source, new Sink())!;
-        Action run = () => ContainerRuntimeHarness.Spawn(source);
+        var (_, _, context, environment) = ContainerRuntimeHarness.Spawn(source);
 
         form.CanSaveFaithfully.Should().BeFalse();
-        run.Should().Throw<NotImplementedException>().WithMessage("Loading TabStrip ToolTipText is not implemented (#1089)");
+        (await ContainerRuntimeHarness.Run(context, environment, "Debug.Print TabStrip1.ToolTipText")).Select(v => v.Value).Should().Equal("saved");
     }
 
     [AvaloniaFact]
@@ -196,7 +196,6 @@ public class TabStripRuntimeTests
     [InlineData("MultiRow", "True", "True")]
     [InlineData("MultiSelect", "True", "True")]
     [InlineData("Separators", "True", "True")]
-    [InlineData("ShowTips", "False", "False")]
     [InlineData("Enabled", "False", "False")]
     public async Task Measured_strip_properties_can_be_read_and_written(string property, string value, string expected)
     {
@@ -212,6 +211,7 @@ public class TabStripRuntimeTests
     [InlineData("Set TabStrip1.Tabs(1).Tag = TabStrip1.Tabs", "35700")]
     [InlineData("Set TabStrip1.Tabs(1).Tag = TabStrip1.Tabs(1)", "35700")]
     [InlineData("TabStrip1.HotTracking = True", "383")]
+    [InlineData("TabStrip1.ShowTips = False", "383")]
     [InlineData("TabStrip1.TabFixedHeight = 40000", "6")]
     [InlineData("TabStrip1.Tabs(1).Left = 0", "383")]
     [InlineData("TabStrip1.TabWidthStyle = -1", "380")]

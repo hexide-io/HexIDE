@@ -147,9 +147,11 @@ public class FormActiveControlTests
         Action<string> print = text => printed.AddRange(text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries));
         void OnFaulted(VBWindowContext _, Exception e) => errors.Add(e);
         void OnRunTimeError(VBWindowContext _, VBRunTimeException e) => errors.Add(e);
+        void OnCompileError(VBWindowContext _, VBCompileErrorException e) => errors.Add(e);
         VBDebugConsole.Output += print;
         VBWindowContext.Faulted += OnFaulted;
         VBWindowContext.RunTimeError += OnRunTimeError;
+        VBWindowContext.CompileError += OnCompileError;
         var cancel = new CancellationTokenSource();
         _ = VBLoader.RunForm(form1, cancel.Token, out var window);
         Pump();
@@ -164,6 +166,7 @@ public class FormActiveControlTests
                 VBDebugConsole.Output -= print;
                 VBWindowContext.Faulted -= OnFaulted;
                 VBWindowContext.RunTimeError -= OnRunTimeError;
+                VBWindowContext.CompileError -= OnCompileError;
             },
         };
     }
@@ -189,6 +192,33 @@ public class FormActiveControlTests
         run.Printed.Should().Equal("383 'ActiveControl' property is read-only");
         run.Errors.Should().BeEmpty();
         run.Window.IsVisible.Should().BeTrue();
+    }
+
+    // vb6.exe SP6 builds both assignments under Option Explicit, and refuses the misspelt name (#8527).
+    [AvaloniaTheory]
+    [InlineData("")]
+    [InlineData("Option Explicit\r\n")]
+    public void An_assignment_goes_through_the_forms_own_ActiveControl(string header)
+    {
+        var form = Form(TextAndButton).Replace("Private Sub Form_Load()", header + "Private Sub Form_Load()")
+            + "Public Sub Through()\r\nActiveControl.Text = \"typed\"\r\nSet ActiveControl.Font = Command1.Font\r\nDebug.Print Text1.Text\r\nEnd Sub\r\n";
+        using var run = Start(form);
+        run.Call("Focus_Text1");
+        var printed = run.Call("Through");
+        run.Errors.Should().BeEmpty();
+        printed.Should().Equal("typed");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Txet1.Text = \"typed\"")]
+    [InlineData("Set Txet1.MouseIcon = Nothing")]
+    public void A_misspelt_control_is_not_defined_under_Option_Explicit(string statement)
+    {
+        var form = Form(TextAndButton).Replace("Private Sub Form_Load()", "Option Explicit\r\nPrivate Sub Form_Load()")
+            + $"Public Sub Through()\r\nOn Error Resume Next\r\n{statement}\r\nDebug.Print \"went on\"\r\nEnd Sub\r\n";
+        using var run = Start(form);
+        run.Call("Through").Should().BeEmpty();
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<VBVariableNotDefinedException>().Which.Message.Should().Contain("Txet1");
     }
 
     [AvaloniaFact]

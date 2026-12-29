@@ -481,6 +481,45 @@ public class FormInstanceTests
             "unload 3", "terminate 3", "released 1");
     }
 
+    // A control named like VB6's statement is in its way on its own form alone (measured, #8845).
+    [AvaloniaFact]
+    public void Another_forms_control_named_Unload_is_not_in_the_way()
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project.AddForm(new FormDeserializer().Deserialize(project, ("VERSION 5.00\nBegin VB.Form Form2\nClientHeight = 900\nClientWidth = 900\n"
+            + UserControlKeyTests.Block("VB.CommandButton", "Unload", 0) + UserControlKeyTests.Block("VB.CommandButton", "Load", 1)
+            + "End\nAttribute VB_Name = \"Form2\"\n").ReplaceLineEndings("\r\n"), new NullSink())!);
+
+        var run = RunFormIn(project, """
+            Private Sub Form_Load()
+                Load Form2
+                Debug.Print Forms.Count
+                Unload Form2
+                Debug.Print Forms.Count
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(" 2 ", " 1 ");
+    }
+
+    // A form of the name is in its way for every module of the project (measured, #8845).
+    [AvaloniaTheory]
+    [InlineData("Kill", "Kill \"zz.zz\"")]
+    [InlineData("Unload", "Unload Me")]
+    [InlineData("Load", "Call Load(Me)")]
+    public void A_form_named_like_the_statement_is_refused(string name, string line)
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        project.AddForm(new FormDeserializer().Deserialize(project, ($"VERSION 5.00\nBegin VB.Form {name}\nClientHeight = 900\nClientWidth = 900\nEnd\nAttribute VB_Name = \"{name}\"\n")
+            .ReplaceLineEndings("\r\n"), new NullSink())!);
+
+        var run = RunFormIn(project, $"Private Sub Form_Load()\nOn Error Resume Next\n{line}\nDebug.Print \"went on\"\nEnd Sub\n");
+
+        run.Printed.Should().BeEmpty();
+        run.Errors.Should().ContainSingle().Which.Message.Should().Contain("Invalid use of property");
+    }
+
     private static Run RunFormWithAsNewFormArray(string formCode, string otherFormCode = "")
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
@@ -721,6 +760,142 @@ public class FormInstanceTests
         run.Printed.Should().Equal("initialize", "True", "True", "True", "initialize", "hello", " 1 ", "terminate", "terminate");
     }
 
+    // VB6 SP6, native and p-code (2026-12-26, #7865): "Every shape of a member, through an interface in an Object" in implements-and-interface-typed-variables.md.
+    [AvaloniaFact]
+    public void A_form_kept_as_an_interface_is_itself_again_As_Form()
+    {
+        var run = RunFormIn(NewFormProject("Implements IThing", """
+            Public Property Get V() As Long
+                V = 22
+            End Property
+            Private Property Get IThing_V() As Long
+                IThing_V = 11
+            End Property
+            """), """
+            Private Sub Form_Load()
+                Dim x As IThing, f As Form, o As Object
+                Set x = New Form2
+                Set o = x
+                Debug.Print CStr(o.V)
+                On Error Resume Next
+                Debug.Print o.Caption
+                Debug.Print CStr(Err.Number)
+                Err.Clear
+                Set f = x: Set o = f
+                f.Caption = "a form"
+                Debug.Print CStr(o.V) & " " & o.Caption & " " & Err.Number
+            End Sub
+            """, ("IThing", ModuleKind.ClassModule, "Public Property Get V() As Long\nEnd Property\n"));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("initialize", "11", "438", "load", "22 a form 0");
+    }
+
+    // VB6 SP6, native and p-code (2026-12-26, #7865): "What the converted copy leaves in an Object" in implements-and-interface-typed-variables.md.
+    [AvaloniaFact]
+    public void A_form_kept_as_an_interface_has_only_the_interfaces_members()
+    {
+        var run = RunFormIn(NewFormProject("Implements IThing", """
+            Private Property Get IThing_V() As Long
+                IThing_V = 11
+            End Property
+            """), """
+            Private Sub Form_Load()
+                Dim x As IThing, o As Object
+                Set x = New Form2
+                Debug.Print CStr(x.V)
+                Set o = x
+                Debug.Print CStr(CallByName(o, "V", VbGet))
+                On Error Resume Next
+                Debug.Print CallByName(o, "Caption", VbGet)
+                Debug.Print CStr(Err.Number): Err.Clear
+                Load o.Cmd(1)
+                Debug.Print CStr(Err.Number): Err.Clear
+                Unload o.Cmd(1)
+                Debug.Print CStr(Err.Number): Err.Clear
+                AsAForm o
+                Debug.Print o.Caption & "." & Err.Number
+            End Sub
+            Private Sub AsAForm(p As Form)
+                p.Caption = "a form"
+            End Sub
+            """, ("IThing", ModuleKind.ClassModule, "Public Property Get V() As Long\nEnd Property\n"));
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("initialize", "11", "11", "438", "438", "438", "load", "a form.0");
+    }
+
+    // A copy of a control's variable is the control, not a Variant: a Let in a procedure that it's handed on to is the control's. And what isn't a control but goes into a variable
+    // As Control comes back into it. VB6 SP6, native and p-code (2026-12-27, #7865).
+    [AvaloniaTheory]
+    [InlineData("Dim x As TextBox: Set x = Text1: Reset x", "TextBox new")]
+    [InlineData("Dim x As Control: Set x = Text1: Reset x", "TextBox new")]
+    [InlineData("Dim x As Object: Set x = Text1: Reset x", "TextBox new")]
+    [InlineData("Dim x As TextBox: Set x = Text1: ResetB x", "TextBox new")]
+    [InlineData("Dim x As Control: Set x = Screen: Look x", "Screen t1")]
+    [InlineData("Dim x As Control: Set x = App: Look x", "App t1")]
+    [InlineData("Dim x As Control: Set x = Clipboard: Look x", "Clipboard t1")]
+    [InlineData("Dim x As Control: Set x = Printer: Look x", "Printer t1")]
+    public void A_controls_variable_given_to_an_Object_parameter(string statements, string left)
+    {
+        var run = RunForm($"""
+            Private Sub Form_Load()
+                {statements}
+                Debug.Print TypeName(x) & " " & Text1.Text
+            End Sub
+            Private Sub Look(d As Object)
+            End Sub
+            Private Sub Reset(o As Object)
+                SetIt o, "new"
+            End Sub
+            Private Sub ResetB(ByVal o As Object)
+                SetIt o, "new"
+            End Sub
+            Private Sub SetIt(v, ByVal n)
+                v = n
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal(left);
+    }
+
+    // The old habit, `Set Form2 = Nothing` in the form's Unload, with Form2 given to a procedure that closes it. A parameter As Form or As Object, or an untyped one, has a copy that
+    // goes back as the call ends, so the name has the old form again. VB6 SP6, native and p-code (2026-12-26, #7865).
+    [AvaloniaTheory]
+    [InlineData("f As Form", true, "Unload f", 5)]
+    [InlineData("f As Object", true, "Unload f", 5)]
+    [InlineData("f", true, "Unload f", 5)]
+    [InlineData("f As Form2", true, "Unload f", 0)]
+    [InlineData("ByVal f As Form", true, "Unload f", 0)]
+    [InlineData("f As Form", false, "Unload f", 5)]
+    [InlineData("f As Form", true, "Unload f: Set f = Nothing", 0)]
+    [InlineData("f As Form", false, "Unload f: Set f = Nothing", 0)]
+    [InlineData("f", false, "Unload f: Set f = Nothing", 0)]
+    [InlineData("ByVal f As Form", false, "Unload f: Set f = Nothing", 5)]
+    public void A_form_that_lets_go_of_its_name_while_it_is_a_parameter(string parameter, bool letsGo, string close, int number)
+    {
+        var run = RunFormIn(NewFormProject("Public N As Long", $"""
+            Private Sub Form_Unload(Cancel As Integer)
+                If {letsGo} Then Set Form2 = Nothing
+            End Sub
+            """), $"""
+            Private Sub Form_Load()
+                Load Form2
+                Form2.N = 5
+                CloseIt Form2
+                Debug.Print CStr(Form2.N)
+            End Sub
+            Private Sub CloseIt({parameter})
+                {close}
+            End Sub
+            """);
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Contain(number.ToString());
+        run.Printed.Count(line => line == "initialize").Should().Be(number == 5 ? 1 : 2);
+    }
+
     [AvaloniaFact]
     public void Each_New_form_runs_its_own_declarations_and_Initialize()
     {
@@ -808,6 +983,71 @@ public class FormInstanceTests
         {
             VBDebugConsole.Output -= printed.Add;
         }
+    }
+
+    // A form's property with one accessor Private: that one isn't there for a module (#7580). VB6 SP6, native code and p-code, 2026-12-26.
+    private const string HalfPrivate = """
+        Public Property Get GP() As Variant
+            Debug.Print "get"
+        End Property
+        Private Property Let GP(ByVal v As Variant)
+            Debug.Print "private let"
+        End Property
+        Public Property Get GS() As Object
+            Debug.Print "get"
+        End Property
+        Private Property Set GS(ByVal v As Object)
+            Debug.Print "private set"
+        End Property
+        Private Property Get GG() As Variant
+            Debug.Print "private get"
+        End Property
+        Public Property Let GG(ByVal v As Variant)
+            Debug.Print "let " & v
+        End Property
+        Public Sub Within()
+            GP = 5
+            Set GS = Me
+            Debug.Print GG
+        End Sub
+
+        """;
+
+    [AvaloniaTheory]
+    [InlineData("Form1.GP = 5")]
+    [InlineData("Set Form1.GS = Form1")]
+    [InlineData("Debug.Print Form1.GG")]
+    [InlineData("Form1.GP(1) = 5")]
+    [InlineData("f.GP = 5")]
+    [InlineData("Set f.GS = f")]
+    [InlineData("Debug.Print f.GG")]
+    public async Task A_forms_Private_accessor_is_hidden_from_a_module(string statement)
+    {
+        var run = () => RunWithNewForm($"Sub Main()\n    Dim f As Form1\n    Set f = Form1\n    {statement}\nEnd Sub\n", FormHeader + HalfPrivate);
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should().Contain("Method or data member not found");
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Form1.GG = 5", "let 5|0")]
+    [InlineData("o.GG = 5", "let 5|0")]
+    [InlineData("o.GP = 5", "get|451")]
+    [InlineData("Set o.GS = o", "450")]
+    [InlineData("Debug.Print o.GG", "450")]
+    [InlineData("Form1.Within", "private let|private set|private get||0")]
+    public async Task A_forms_other_accessor_and_its_own_code_still_run(string statement, string expected)
+    {
+        var printed = await RunWithNewForm($"""
+            Sub Main()
+                Dim o As Object
+                Set o = Form1
+                On Error Resume Next
+                {statement}
+                Debug.Print CStr(Err.Number)
+            End Sub
+            """, FormHeader + HalfPrivate);
+
+        printed.Skip(1).TakeWhile(line => !line.StartsWith("query unload") && !line.StartsWith("terminate")).Should().Equal(expected.Split('|'));
     }
 
     [AvaloniaFact]

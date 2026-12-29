@@ -60,11 +60,12 @@ public class LanguageServerProblemLocalizationTests
             var vm = new LanguageServersToolViewModel(registry, loc, capture,
                 Substitute.For<IEventBus>(), new Pseudonymiser());
 
-            vm.Problems.Should().HaveCount(result.Problems.Count);
-            for (var index = 0; index < result.Problems.Count; index++)
+            var shown = vm.Problems.Concat(vm.Notices).ToList();
+            shown.Should().HaveCount(result.Problems.Count);
+            foreach (var problem in shown)
             {
-                vm.Problems[index].Message.Should().NotBe(result.Problems[index].Message);
-                vm.Problems[index].Message.Should().NotContain("Str.Tool.");
+                problem.Message.Should().NotContain("Str.Tool.");
+                result.Problems.Should().NotContain(english => problem.Message.EndsWith(english.Message, StringComparison.Ordinal));
             }
             if (json == "{")
             {
@@ -149,7 +150,7 @@ public class LanguageServerProblemLocalizationTests
             var vm = new LanguageServersToolViewModel(registry, loc, capture,
                 Substitute.For<IEventBus>(), new Pseudonymiser());
             foreach (var text in expected)
-                vm.Problems.Single(p => p.Code == code || p.Code == code + "s").Message.Should().Contain(text);
+                vm.Problems.Concat(vm.Notices).Single(p => p.Code == code || p.Code == code + "s").Message.Should().Contain(text);
         }
         finally { File.Delete(file); }
     }
@@ -170,16 +171,17 @@ public class LanguageServerProblemLocalizationTests
             await using var capture = new ConversationLog();
             var vm = new LanguageServersToolViewModel(registry, loc, capture,
                 Substitute.For<IEventBus>(), new Pseudonymiser());
-            vm.Problems.Single().Message.Should().Contain("is switched off");
+            vm.HasProblems.Should().BeFalse("somebody switched it off, so it's no mistake");
+            vm.Notices.Single().Message.Should().Contain("is switched off");
 
             loc.Apply("bg");
 
-            vm.Problems.Single().Message.Should().Contain("е изключен");
-            vm.Problems.Single().Message.Should().Contain("hexide.vb6").And.Contain("\"enabled\": false");
+            vm.Notices.Single().Message.Should().Contain("е изключен");
+            vm.Notices.Single().Message.Should().Contain("hexide.vb6").And.Contain("\"enabled\": false");
             vm.ReportText.Should().Contain("е изключен").And.Contain("\"enabled\": false");
             result.Problems.Single().Message.Should().Contain("is switched off", "logs keep English");
             loc.Apply("en");
-            vm.Problems.Single().Message.Should().Be(result.Problems.Single().Message);
+            vm.Notices.Single().Message.Should().Be(result.Problems.Single().Message);
         }
         finally { File.Delete(file); }
     }

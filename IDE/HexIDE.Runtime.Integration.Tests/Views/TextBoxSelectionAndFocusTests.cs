@@ -570,19 +570,19 @@ public sealed class TextBoxSelectionAndFocusTests : IDisposable
         run.Errors.Concat(drag.Errors).Should().BeEmpty();
     }
 
-    // The edit box is as high as the combo, and its text is still in the middle.
+    // Its font says how high a combo is, whatever the form's file has, and its text stands on VB6's line (#8908).
     [AvaloniaTheory]
     [InlineData(315)]
     [InlineData(420)]
-    public void A_combos_text_is_in_the_middle_of_its_height(int height)
+    public void A_combos_text_stands_where_VB6_has_it(int height)
     {
         using var run = OptionTabStopTests.Start(Source.Replace("Text = \"abcdefgh\"\nHeight = 420\nLeft = 4080", $"Text = \"abcdefgh\"\nHeight = {height}\nLeft = 4080"));
         run.Window.UpdateLayout();
         var combo = Named(run, "Combo1");
         var text = combo.GetVisualDescendants().OfType<TextPresenter>().Single();
-        var line = text.TranslatePoint(new Point(0, text.TextLayout.Height / 2), combo)!.Value.Y;
-        line.Should().BeApproximately(combo.Bounds.Height / 2, 1);
-        text.GetVisualAncestors().OfType<TextBox>().First().Bounds.Height.Should().Be(combo.Bounds.Height - 2);
+        combo.Bounds.Height.Should().Be(21);
+        text.TranslatePoint(new Point(0, text.TextLayout.Baseline), combo)!.Value.Y.Should().BeApproximately(14, 0.5);
+        text.GetVisualAncestors().OfType<TextBox>().First().Bounds.Height.Should().Be(17, "it stands inside the edge");
     }
 
     // On its own, since a form with a mask box on it is still refused (#1098).

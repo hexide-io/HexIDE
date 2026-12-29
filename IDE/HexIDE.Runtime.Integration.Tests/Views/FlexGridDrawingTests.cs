@@ -3,6 +3,7 @@ using System.Linq;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -62,13 +63,15 @@ public class FlexGridDrawingTests
         var handle = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         try { bitmap.CopyPixels(new PixelRect(default, bitmap.PixelSize), handle.AddrOfPinnedObject(), bytes.Length, bitmap.PixelSize.Width * 4); }
         finally { handle.Free(); }
+        // Counted from inside the border, as VB6 counts: what's over at the end stays 0.
+        var border = grid.Model.Border;
         var result = new int[bitmap.PixelSize.Width, bitmap.PixelSize.Height];
         var rgba = bitmap.Format == PixelFormats.Rgba8888;
         for (var y = 0; y < bitmap.PixelSize.Height; y++)
             for (var x = 0; x < bitmap.PixelSize.Width; x++)
             {
                 var i = (y * bitmap.PixelSize.Width + x) * 4;
-                result[x, y] = rgba ? bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2]
+                if (x >= border && y >= border) result[x - border, y - border] = rgba ? bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2]
                     : bytes[i + 2] << 16 | bytes[i + 1] << 8 | bytes[i];
             }
         return result;
@@ -297,7 +300,7 @@ public class FlexGridDrawingTests
     }
 
     [AvaloniaFact]
-    public void Scrollbars_only_show_when_cells_do_not_fit_and_enums_ignore_invalid_values()
+    public void Scrollbars_only_show_when_cells_do_not_fit_and_an_invalid_one_is_refused()
     {
         var grid = Grid();
         Draw(grid);
@@ -310,8 +313,11 @@ public class FlexGridDrawingTests
         grid.InvalidateArrange();
         Draw(grid);
         bars.Should().OnlyContain(bar => bar.IsVisible);
-        Set(grid, "ScrollBars", -1);
-        Set(grid, "ScrollBars", 5);
+        foreach (var invalid in new[] { -1, 5 })
+        {
+            var assign = () => Set(grid, "ScrollBars", invalid);
+            assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(380);
+        }
         FlexGridMembers.Read(grid, "ScrollBars", []).Value.Should().Be(3L);
         Set(grid, "ScrollBars", 0);
         Draw(grid);
@@ -319,14 +325,12 @@ public class FlexGridDrawingTests
         grid.Model.Rows = 0;
         grid.Model.Cols = 0;
         foreach (var member in new[] { "TopRow", "LeftCol" })
-        {
-            var read = () => FlexGridMembers.Read(grid, member, []);
-            read.Should().Throw<NotImplementedException>();
-        }
+            FlexGridMembers.Read(grid, member, []).Value.Should().Be(0L);
     }
 
+    /// <summary>VB6 leaves the grid where it is when code puts the current cell out of sight (measured with Row = 29 in 30 rows, #9035).</summary>
     [AvaloniaFact]
-    public void Moving_current_cell_scrolls_it_into_view_and_keeps_headings_fixed()
+    public void Code_that_moves_the_current_cell_does_not_scroll_and_scrolling_keeps_the_headings()
     {
         var grid = Grid();
         grid.Model.Rows = 30;
@@ -334,14 +338,104 @@ public class FlexGridDrawingTests
         Draw(grid);
         Set(grid, "Row", 29);
         Set(grid, "Col", 5);
-        ((int)FlexGridMembers.Read(grid, "TopRow", []).Value!).Should().BeGreaterThan(1);
-        ((int)FlexGridMembers.Read(grid, "LeftCol", []).Value!).Should().BeGreaterThan(1);
+        Draw(grid);
+        FlexGridMembers.Read(grid, "TopRow", []).Value.Should().Be(1L);
+        FlexGridMembers.Read(grid, "LeftCol", []).Value.Should().Be(1L);
+        Set(grid, "TopRow", 29);
+        Set(grid, "LeftCol", 5);
+        ((long)FlexGridMembers.Read(grid, "TopRow", []).Value!).Should().BeGreaterThan(1);
+        ((long)FlexGridMembers.Read(grid, "LeftCol", []).Value!).Should().BeGreaterThan(1);
         var pixels = Draw(grid);
         pixels[20, 8].Should().Be(0x00ff00);
         pixels[20, 24].Should().Be(0x00ff00);
+        var top = FlexGridMembers.Read(grid, "TopRow", []).Value;
         Set(grid, "Row", 1);
         Set(grid, "Col", 1);
-        FlexGridMembers.Read(grid, "TopRow", []).Value.Should().Be(1);
-        FlexGridMembers.Read(grid, "LeftCol", []).Value.Should().Be(1);
+        Draw(grid);
+        FlexGridMembers.Read(grid, "TopRow", []).Value.Should().Be(top);
+    }
+
+    /// <summary>With Redraw off the picture on the screen stays, also after Refresh, and everything that came meanwhile is there when it's on again (measured, #9046).</summary>
+    [AvaloniaFact]
+    public void With_Redraw_off_the_screen_stays_as_it_is()
+    {
+        var grid = Grid();
+        var window = new Avalonia.Controls.Window { Width = 300, Height = 160, Content = grid };
+        window.Show();
+        try
+        {
+            int[] Screen()
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                using var frame = window.CaptureRenderedFrame()!;
+                var pixels = new int[frame.PixelSize.Width * frame.PixelSize.Height];
+                var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+                try { frame.CopyPixels(new PixelRect(default, frame.PixelSize), handle.AddrOfPinnedObject(), pixels.Length * 4, frame.PixelSize.Width * 4); }
+                finally { handle.Free(); }
+                return pixels;
+            }
+
+            var before = Screen();
+            FlexGridMembers.Write(grid, "Redraw", [], new Vb6Value(false));
+            FlexGridMembers.Write(grid, "CellBackColor", [], new Vb6Value(255L));
+            FlexGridMembers.Write(grid, "Rows", [], new Vb6Value(40L));
+            Screen().Should().Equal(before);
+            FlexGridMembers.Call(grid, "Refresh", []);
+            Screen().Should().Equal(before);
+            FlexGridMembers.Write(grid, "Redraw", [], new Vb6Value(true));
+            Screen().Should().NotEqual(before);
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>The copies under a raised and an inset text go one pixel up and to the left, and one down and to the right. The light styles have only the white one (measured
+    /// pixel by pixel, #9046).</summary>
+    [AvaloniaFact]
+    public void TextStyle_raises_and_insets_the_text()
+    {
+        const int ground = 0xc00000;
+        var grid = Grid();
+        Set(grid, "BackColor", 0x0000c0);
+        grid.Model.Text = "HI";
+        // High enough that the cell cuts nothing off.
+        grid.Model.SetRowHeight(1, 600);
+        (int First, int Last, int[] Pixels) Text(int style)
+        {
+            Set(grid, "TextStyle", style);
+            var drawn = Draw(grid);
+            var rows = Enumerable.Range(16, 40).Where(y => Enumerable.Range(64, 60).Any(x => drawn[x, y] != ground)).ToArray();
+            return (rows[0], rows[^1], drawn.Cast<int>().ToArray());
+        }
+
+        var styles = Enumerable.Range(0, 5).Select(Text).ToArray();
+        var (first, last, _) = styles[0];
+        styles.Select(style => (style.First - first, style.Last - last)).Should().Equal((0, 0), (-1, 1), (-1, 1), (-1, 0), (0, 1));
+        for (var a = 0; a < 5; a++)
+            for (var b = a + 1; b < 5; b++) styles[a].Pixels.Should().NotEqual(styles[b].Pixels, "{0} isn't {1}", a, b);
+        // A cell's own style goes before the grid's, and a heading has another setting.
+        Set(grid, "TextStyle", 0);
+        FlexGridMembers.Write(grid, "CellTextStyle", [], new Vb6Value(1L));
+        Draw(grid).Cast<int>().Should().Equal(styles[1].Pixels);
+    }
+
+    /// <summary>The border is part of the grid's own size, and the cells start inside it (measured, #9046).</summary>
+    [AvaloniaTheory]
+    [InlineData(1, 1, 2, 45)]
+    [InlineData(1, 0, 1, 15)]
+    [InlineData(0, 1, 0, 0)]
+    [InlineData(0, 0, 0, 0)]
+    public void The_border_has_the_width_that_VB6_gives_it(int border, int appearance, int pixels, int cellLeft)
+    {
+        var grid = Grid();
+        Set(grid, "BorderStyle", border);
+        Set(grid, "Appearance", appearance);
+        grid.Model.Border.Should().Be(pixels);
+        FlexGridMembers.Read(grid, "CellLeft", []).Value.Should().Be(960L + cellLeft);
+        FlexGridMembers.Read(grid, "CellTop", []).Value.Should().Be(240L + cellLeft);
+        // Counted from inside: a heading's corner is green and ends where the first cell starts.
+        var drawn = Draw(grid);
+        drawn[0, 0].Should().Be(0x00ff00);
+        drawn[63, 15].Should().Be(0x00ff00);
+        drawn[64, 16].Should().Be(0xffffff);
     }
 }

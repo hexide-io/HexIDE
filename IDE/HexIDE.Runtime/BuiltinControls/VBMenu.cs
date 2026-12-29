@@ -1,6 +1,12 @@
 using System;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -17,6 +23,47 @@ public class VBMenu : MenuItem
 
     // Named as the caption reads, not with the & that marks its access key (#1128).
     static VBMenu() => VBCaption.NameByCaption<VBMenu>(HeaderProperty);
+
+    /// <summary>
+    /// Whether it's drawn as a rule: VB6 spells a separator as a menu whose caption is a hyphen. A program can give one a caption, which
+    /// makes it an item (measured, #1126), so both are one class and it stays the same object.
+    /// </summary>
+    public bool IsSeparator => Header is "-";
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != HeaderProperty || change.OldValue is "-" == IsSeparator)
+            return;
+        if (IsSeparator)
+        {
+            Template = Rule;
+            // A click on it chooses nothing and leaves the menu open.
+            IsHitTestVisible = false;
+            AutomationProperties.SetControlTypeOverride(this, AutomationControlType.Separator);
+        }
+        else
+        {
+            ClearValue(TemplateProperty);
+            ClearValue(IsHitTestVisibleProperty);
+            ClearValue(AutomationProperties.ControlTypeOverrideProperty);
+        }
+    }
+
+    /// <summary>
+    /// The line VB6 draws for a separator. Templated and brushed here rather than left to whichever resource dictionaries happen to be
+    /// merged: the base theme's is one pixel of WhiteSmoke, which can't be seen on a menu.
+    /// </summary>
+    private static readonly FuncControlTemplate<VBMenu> Rule = new((_, _) => new Border
+    {
+        Height = 1,
+        Margin = new Thickness(2, 3),
+        // The 3-D shadow colour, which is what Win32 etches a menu separator in, from the program's own system colours (#806).
+        [!Border.BackgroundProperty] = new DynamicResourceExtension(VbSystemColor.Btnshadow.GetKey()),
+        // At full strength it's a hard rule. Win32 softens it with a highlight line beneath, which does nothing on a white menu, so the menu
+        // shows through instead. That's right on a dark menu as well.
+        Opacity = 0.45,
+    });
 
     /// <summary>
     /// The item's tick as the program, or the form file, last set it. Set this rather than <c>IsChecked</c>: a click puts
@@ -40,12 +87,4 @@ public class VBMenu : MenuItem
             SetCurrentValue(IsCheckedProperty, _checked);
         base.OnClick(e);
     }
-}
-
-/// <summary>
-/// A VB6 menu whose caption is a hyphen: drawn as a rule, and a Menu to a program like any other (#1126).
-/// </summary>
-public class VBMenuSeparator : Separator
-{
-    protected override Type StyleKeyOverride => typeof(Separator);
 }

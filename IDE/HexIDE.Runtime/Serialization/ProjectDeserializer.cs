@@ -33,11 +33,23 @@ public partial class ProjectDeserializer
     }
 
     private static void CantRead(string line, IDeserializeErrorSink errorSink) =>
-        errorSink.LogKept("Str.ProjectLoad.LineNotRead", "This line in the project file couldn't be read: {0}", line);
+        errorSink.LogKept("Str.ProjectLoad.LineNotRead", "This line in the project file couldn't be read: {0}",
+            Unprintable().Replace(line, run => $" Chr$({(int)run.Value[0]}) × {run.Length} ").Trim());
+
+    // Zero bytes before the `=` are part of no key.
+    private static bool HasKey(string line) => line.IndexOf('=') > 0 && !line[..line.IndexOf('=')].Contains('\0');
+
+    [GeneratedRegex(@"([\x00\x1a])\1*")]
+    private static partial Regex Unprintable();
 
     public SerializedProject Deserialize(string source, IDeserializeErrorSink errorSink)
     {
         SerializedProject project = new();
+        // Zero bytes, which a power cut can leave at the end of a file, and Ctrl+Z. They hold nothing, so a save leaves them out. VB6
+        // doesn't open a file with them, except for a single one where no section stands before it (measured, #8508).
+        var end = source.TrimEnd('\0', '\x1a').Length;
+        var left = source[end..];
+        source = source[..end];
         var sourceOffset = 0;
         int knownKeyCount = 0;
         var lineNumber = 0;
@@ -55,8 +67,12 @@ public partial class ProjectDeserializer
                 project.ExtensionTail = source[lineStart..];
                 foreach (var tailLine in project.ExtensionTail.Split('\n'))
                 {
-                    if (MergeMark().IsMatch(tailLine.Trim()))
+                    var line = tailLine.Trim();
+                    if (MergeMark().IsMatch(line))
                         project.MergeMarkAtLine ??= lineNumber;
+                    // What a section holds is another program's, and VB6 doesn't read it, but it wants a key there too (measured).
+                    else if (line.Length > 0 && !line.StartsWith('[') && !HasKey(line))
+                        CantRead(line, errorSink);
                     lineNumber++;
                 }
                 break;
@@ -229,7 +245,7 @@ public partial class ProjectDeserializer
                 if (MergeMark().IsMatch(trimmed))
                     project.MergeMarkAtLine ??= lineNumber;
                 // Any key at all is somebody's: VB6 writes FavorPentiumPro(tm)=0 itself, into nearly every project file.
-                else if (parts.Length == 1 || key.Length == 0)
+                else if (!HasKey(trimmed))
                     CantRead(trimmed, errorSink);
             }
             if (knownKeyCount > project.KnownLineKeys.Count)
@@ -246,6 +262,9 @@ public partial class ProjectDeserializer
                     project.PreservedItemLineSlots.Add(slot);
             }
         }
+
+        if (left.Length > 1 || left.Length == 1 && project.ExtensionTail is not null)
+            CantRead(left, errorSink);
 
         if (project.Description is null)
             MakeRoomForDescription(project.UnknownPreSectionLines, knownKeyCount);

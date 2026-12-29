@@ -33,7 +33,7 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
         Property("Wrappable"), Property("HelpContextID"), Property("HelpFile"), Property("MousePointer"), Property("OLEDropMode"),
         Property("Buttons"), Property("Controls", false), Property("ImageList"),
         Property("DisabledImageList"), Property("HotImageList"), Property("MouseIcon", false), Property("hWnd", false),
-        new("Refresh", MemberKind.Method, MemberOrigin.Version6, false, false),
+        new("Refresh", MemberKind.Method, MemberOrigin.Version6, false, true),
         new("Customize", MemberKind.Method, MemberOrigin.Version6, false, false),
         new("SaveToolbar", MemberKind.Method, MemberOrigin.Version6, false, false),
         new("RestoreToolbar", MemberKind.Method, MemberOrigin.Version6, false, false),
@@ -118,7 +118,7 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
                     toolbar.LoadedAlign = align;
                     break;
                 case "buttons": toolbar.Buttons.Load(value as Dictionary<string, object> ?? throw ToolbarItems.Unmeasured()); break;
-                case "tooltips": toolbar.TrySetProperty("ShowTips", new Vb6Value(ToolbarItems.FileBoolean(value))); break;
+                case "tooltips": toolbar.LoadShowTips(ToolbarItems.FileBoolean(value)); break;
                 case "allowcustomize": case "wrappable": case "enabled":
                     toolbar.TrySetProperty(name, new Vb6Value(ToolbarItems.FileBoolean(value))); break;
                 case "appearance": case "borderstyle": case "style": case "textalignment":

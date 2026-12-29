@@ -167,41 +167,13 @@ public class ByteStringTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Dim r\nr = ChrB(True)", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = ChrB(65) <> \"A\"", "<>")]
-    [InlineData("Dim r\nr = ChrB(65) > \"A\"", ">")]
-    [InlineData("Dim r\nr = ChrB(65) <= \"A\"", "<=")]
-    [InlineData("Dim r\nr = ChrB(65) >= \"A\"", ">=")]
-    [InlineData("Option Compare Text\nDim r\nr = ChrB(65) = \"A\"", "Option Compare Text")]
-    [InlineData("Dim r\nr = StrComp(ChrB(65), \"A\")", "StrComp")]
-    [InlineData("Dim r\nr = ChrB(65) Like \"A\"", "Like")]
-    [InlineData("Dim r As Long\nr = ChrB(65)", "Assignment to Long")]
-    [InlineData("Debug.Print ChrB(65)", "Debug.Print")]
     [InlineData("Dim r\nr = MsgBox(ChrB(65))", "MsgBox")]
-    [InlineData("Dim r\nr = ChrB(Empty)", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = ChrB(#1/1/2000#)", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = ChrB(Array(65))", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = ChrB(New Collection)", "ChrB argument conversion")]
-    [InlineData("Dim r\nr = ChrB(CDec(65))", "ChrB argument conversion")]
     [InlineData("Dim c As New Collection\nDim r\nr = ChrB(65) & c", "Concatenation")]
-    [InlineData("Dim r\nr = ChrB(65) + Null", "AddOrSubtract")]
-    [InlineData("Dim r\nr = ChrB(65) - 1", "AddOrSubtract")]
-    [InlineData("Dim r\nr = ChrB(65) * 1", "MultiplyOrDivide")]
-    [InlineData("Dim r\nr = ChrB(65) / 1", "MultiplyOrDivide")]
-    [InlineData("Dim r\nr = ChrB(65) Mod 1", "Modulo")]
-    [InlineData("Dim r\nr = ChrB(65) ^ 1", "Power")]
-    [InlineData("Dim r\nr = ChrB(65) And 1", "Bitwise operation")]
-    [InlineData("If ChrB(65) Then Debug.Print 1", "Condition")]
-    [InlineData("Select Case ChrB(65)\nCase Else\nEnd Select", "Select Case")]
     [InlineData("Dim s As String\ns = \"abc\"\nMidB(s, 1) = ChrB(65)", "MidB statement")]
-    [InlineData("Dim r\nr = Not ChrB(65)", "Not")]
-    [InlineData("Dim r\nr = -ChrB(65)", "Negation")]
     [InlineData("Dim r\nr = StrPtr(ChrB(65))", "StrPtr")]
     [InlineData("Dim r\nr = VarPtr(ChrB(65))", "VarPtr")]
-    [InlineData("Dim r\nr = IsNumeric(ChrB(65))", "IsNumeric")]
     [InlineData("Dim r\nr = TypeOf ChrB(65) Is Object", "TypeOf")]
     [InlineData("Dim r\nr = ChrB(65) Is Nothing", "Is")]
-    [InlineData("Dim r\nr = ChrB(65) \\ 1", "IntegerDivide")]
     [InlineData("Dim c As New Collection\nDim r\nr = CallByName(c, ChrB(65), 2)", "CallByName")]
     [InlineData("Dim r\nr = CreateObject(ChrB(65))", "CreateObject")]
     public async Task Other_uses_refuse_at_the_named_operation(string code, string operation)
@@ -258,8 +230,6 @@ public class ByteStringTests : BaseVBTestFixture
     [Theory]
     [InlineData("c & \"x\"", "Concatenation")]
     [InlineData("\"x\" & c", "Concatenation")]
-    [InlineData("c = \"A\"", "Comparison")]
-    [InlineData("ChrB(65) = c", "Comparison")]
     public async Task An_odd_default_member_does_not_enable_unmeasured_object_operators(string expression, string operation)
     {
         const string widget = "Public Property Get Value() As String\nAttribute Value.VB_UserMemId = 0\nValue = ChrB(65)\nEnd Property\n";
@@ -268,30 +238,54 @@ public class ByteStringTests : BaseVBTestFixture
         exception.Message.Should().Contain(operation).And.Contain("#1510");
     }
 
-    [Fact]
-    public async Task ChrB_refuses_an_object_before_reading_its_default_member()
+    // ChrB takes a Byte. VB6 SP6, native and p-code, 2026-12-23 (#8138).
+    [Theory]
+    [InlineData("CDec(65)", 65)]
+    [InlineData("Empty", 0)]
+    [InlineData("True", 255)]
+    [InlineData("65.5", 66)]
+    [InlineData("66.5", 66)]
+    [InlineData("\"65\"", 65)]
+    public async Task ChrB_converts_its_argument_to_a_Byte(string argument, int expected)
     {
-        const string widget = "Public Property Get Value() As Long\nAttribute Value.VB_UserMemId = 0\nValue = 66\nEnd Property\n";
-        var run = () => RunClasses("Dim c As New Widget\nDim r\nr = ChrB(c)\n", ("Widget", widget));
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*ChrB argument conversion*#1510*");
+        await Run($"Debug.Print CLng(AscW(ChrB({argument}) & ChrB(0)))\nDebug.Print LenB(ChrB({argument}))\n");
+        AssertDebugLog([new Vb6Value((long)expected), new Vb6Value(1L)]);
     }
 
     [Theory]
-    [InlineData("ByVal x As Long")]
-    [InlineData("ByVal x As Object")]
-    public async Task User_procedure_arguments_remain_explicitly_unimplemented(string parameter)
+    [InlineData("#1/1/2000#", 6)]
+    [InlineData("Array(65)", 13)]
+    [InlineData("CVErr(5)", 13)]
+    [InlineData("Null", 94)]
+    public async Task ChrB_raises_for_what_is_no_Byte(string argument, int number)
     {
-        var run = () => Run($"Sub Take({parameter})\nEnd Sub\nDim s As String\ns = ChrB(65)\nTake s\n");
+        await Run($"Dim v, r\nv = {argument}\nOn Error Resume Next\nr = ChrB(v)\nDebug.Print Err.Number\n");
+        AssertDebugLog([new Vb6Value((long)number)]);
+    }
+
+    // VB6 read a Collection's default member, which wants an index: 450. That a class's own is read the same way is reasoned from that.
+    [Fact]
+    public async Task ChrB_reads_an_objects_default_member()
+    {
+        const string widget = "Public Property Get Value() As Long\nAttribute Value.VB_UserMemId = 0\nValue = 66\nEnd Property\n";
+        await RunClasses("Dim c As New Widget\nDebug.Print CLng(AscW(ChrB(c) & ChrB(0)))\n", ("Widget", widget));
+        AssertDebugLog([new Vb6Value(66L)]);
+    }
+
+    [Fact]
+    public async Task An_object_parameter_remains_explicitly_unimplemented()
+    {
+        var run = () => Run("Sub Take(ByVal x As Object)\nEnd Sub\nDim s As String\ns = ChrB(65)\nTake s\n");
         (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Argument to Take*#1510*");
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("c.Add \"value\"\n")]
-    public async Task Collection_indexing_refuses_before_the_empty_or_numeric_paths(string initialise)
+    public async Task A_Collection_has_no_item_for_half_a_character(string initialise)
     {
         var run = () => Run($"Dim c As New Collection\nDim r\n{initialise}r = c(ChrB(65))\n");
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Collection.Item*#1510*");
+        (await run.Should().ThrowAsync<VBRunTimeException>()).Which.Error.ErrNo.Should().Be(5);
     }
 
     [Fact]

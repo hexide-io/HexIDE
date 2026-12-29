@@ -40,6 +40,9 @@ internal static class ServerOptions
     public static bool NewProject { get; private set; }
     public static bool NewProjectUnsaved { get; private set; }
     public static string? ProjectPath { get; private set; }
+
+    /// <summary>An argument that is no option and names no file, in full. Whether it was meant as a project isn't known here.</summary>
+    public static string? MissingPath { get; private set; }
     public static string? Profile { get; private set; }
     public static string? ProfileArgumentError { get; private set; }
 
@@ -353,9 +356,12 @@ internal static class ServerOptions
                 var value = option.TakesValue && i + 1 < args.Length ? args[i + 1] : null;
                 if (option.Apply(value) && value is not null) i++;
             }
-            else if (!arg.StartsWith('-') && File.Exists(Path.Combine(_invocationDirectory, arg)))
+            else if (!arg.StartsWith('-'))
             {
-                ProjectPath = Path.GetFullPath(arg, _invocationDirectory);
+                if (File.Exists(Path.Combine(_invocationDirectory, arg)))
+                    ProjectPath = Path.GetFullPath(arg, _invocationDirectory);
+                else if (arg.Length > 0)
+                    MissingPath = Path.GetFullPath(arg, _invocationDirectory);
             }
         }
     }

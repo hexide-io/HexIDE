@@ -9,6 +9,42 @@ namespace HexIDE.Runtime.BuiltinControls;
 
 public sealed partial class VBListView
 {
+    /// <summary>
+    /// For a control array's new element: the settings, the columns in the order of their numbers, and the items with key, text, check and sub-items. What else
+    /// was set on an item isn't kept, and nothing is selected (measured, #9011).
+    /// </summary>
+    internal void CopyTo(VBListView element)
+    {
+        CheckSort();
+        SortPendingItems();
+        // VB6 says 372 to a list whose items use an ImageList, or one whose column has an object as its Tag. Which of the two it is, wasn't asked.
+        if (Items.Entries.Exists(item => UsesImage(item.Icon) || UsesImage(item.SmallIcon) || item.SubItems.Entries.Exists(sub => UsesImage(sub.ReportIcon)))
+            || Columns.Entries.Exists(column => UsesImage(column.Icon) || InBoxValues.IsObject(column.OwnTag.Value)))
+            throw new NotImplementedException("Load of a ListView that uses the pictures of an ImageList is not implemented (#1085)");
+        foreach (var (name, value) in properties)
+            if (name is not ("DropHighlight" or "Font" or "Icons" or "SmallIcons" or "ColumnHeaderIcons"))
+                element.properties[name] = value;
+        foreach (var name in new[] { "Icons", "SmallIcons", "ColumnHeaderIcons" })
+            if (properties[name].Value is not null)
+                element.TrySetProperty(name, properties[name]);
+        (element.Checkboxes, element.MultiSelect) = (Checkboxes, MultiSelect);
+        element.UpdateClientInset();
+        element.Columns.Entries.Clear();
+        element.Columns.DisplayOrder.Clear();
+        foreach (var from in Columns.Entries)
+        {
+            var column = new ListViewColumn(element.Columns) { Key = from.Key, Text = from.Text, Alignment = from.Alignment };
+            column.LoadProperties(from.Width, ArrayElementState.SavedTag(from.OwnTag.Value));
+            element.Columns.Entries.Add(column);
+            element.Columns.DisplayOrder.Add(column);
+        }
+        element.Items.Entries.Clear();
+        foreach (var from in Items.Entries)
+            element.Items.Entries.Add(from.CopyFor(element, element.Items));
+
+        static bool UsesImage(Vb6Value icon) => icon.Value is not (null or 0 or 0L or "");
+    }
+
     // Keep the file reader separate from runtime setters: their conversions and defaults differ (#1085).
     internal void LoadProperties(ComponentInstance instance)
     {
@@ -52,7 +88,7 @@ public sealed partial class VBListView
                 && !name.Equals("Enabled", StringComparison.OrdinalIgnoreCase)
                 && !name.Equals("ColumnHeaders", StringComparison.OrdinalIgnoreCase))
                 throw new NotImplementedException($"ListView file {name} is unmeasured (#1085)");
-            if (name.Equals("DropHighlight", StringComparison.OrdinalIgnoreCase) || name.Equals("TabStop", StringComparison.OrdinalIgnoreCase))
+            if (name.Equals("DropHighlight", StringComparison.OrdinalIgnoreCase))
                 throw new NotImplementedException($"ListView file {name} is unmeasured (#1085)");
         }
 

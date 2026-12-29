@@ -9,7 +9,9 @@ namespace HexIDE.Runtime.Components;
 public class FrameComponentClass : ComponentBaseClass
 {
     public FrameComponentClass() : base([CaptionProperty, EnabledProperty,
+    AppearanceProperty,
     BackColorProperty,
+    BorderStyleProperty,
     ForeColorProperty,
     FontProperty,
     MousePointerProperty,
@@ -32,6 +34,8 @@ public class FrameComponentClass : ComponentBaseClass
         {
             Header = instance.GetPropertyOrDefault(CaptionProperty),
             ChildHost = CreateChildHost(),
+            Appearance = instance.GetPropertyOrDefault(AppearanceProperty),
+            BorderStyle = instance.GetPropertyOrDefault(BorderStyleProperty),
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
             [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
@@ -48,6 +52,8 @@ public class FrameComponentClass : ComponentBaseClass
         host = (control as VBFrame)?.ChildHost;
         return host is not null;
     }
+
+    static FrameComponentClass() => BorderStyleProperty.OverrideDefault<FrameComponentClass>(VBBorder.FixedSingle);
 
     public static ComponentBaseClass Instance { get; } = new FrameComponentClass();
 }

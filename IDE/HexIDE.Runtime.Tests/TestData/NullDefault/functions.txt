@@ -1,0 +1,118 @@
+# A function or a condition given an object whose default property is Null. Measured with VB6 SP6, p-code, 2026-12-26.
+# The statement, with | for a new line, then Err.Number and the answer for the object in a Variant, As Object, As its class and in an object's field, and for a plain Null.
+r = Abs({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Int({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Fix({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Sgn({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Sqr({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Round({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Round(1.5, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CInt({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CDbl({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CDate({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CBool({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CStr({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Str({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Str$({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Val({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Len({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Trim({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = LTrim({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = RTrim({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = UCase({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = LCase({a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Left({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Left("abc", {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Mid({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Mid("abc", {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Mid("abc", 1, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Right({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = LeftB({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = MidB({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = RightB({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Chr({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = ChrW({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Asc({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = AscW({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Hex({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Hex$({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Oct({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Oct$({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Format({a})	0 String	0 String	0 String	0 String	0 String
+r = Format({a}, "0.0")	0 String	0 String	0 String	0 String	0 String
+r = Format(1, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = InStr({a}, "a")	0 Null	0 Null	0 Null	0 Null	0 Null
+r = InStr("abc", {a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = InStr({a}, "abc", "b")	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = InStrRev({a}, "a")	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = InStrB({a}, "a")	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Replace({a}, "a", "b")	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Space({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = String(2, {a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = String({a}, "x")	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = String$(2, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = String$({a}, "x")	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Year({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Month({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Day({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Weekday({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Weekday(1, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Hour({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Minute({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Second({a})	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = DatePart("d", {a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = DatePart("d", 1, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = DateDiff("d", {a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = DateDiff("d", 1, {a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = DateAdd("d", 1, {a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = DateAdd("d", {a}, 1)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = DateAdd({a}, 1, 1)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = DateSerial({a}, 1, 1)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = TimeSerial(1, 1, {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = DateValue({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = TimeValue({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = MonthName({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = WeekdayName({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = StrComp({a}, "a")	0 Null	0 Null	0 Null	0 Null	0 Null
+r = StrComp("a", {a})	0 Null	0 Null	0 Null	0 Null	0 Null
+r = StrConv({a}, 1)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = StrConv("a", {a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = StrReverse({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = IsNumeric({a})	0 Boolean False	0 Boolean False	0 Boolean False	0 Boolean False	0 Boolean False
+r = IsDate({a})	0 Boolean False	0 Boolean False	0 Boolean False	0 Boolean False	0 Boolean False
+r = IsNull({a})	0 Boolean True	0 Boolean True	0 Boolean True	0 Boolean True	0 Boolean True
+r = FormatNumber({a})	0 String	0 String	0 String	0 String	0 String
+r = FormatPercent({a})	0 String	0 String	0 String	0 String	0 String
+r = FormatDateTime({a})	0 String	0 String	0 String	0 String	0 String
+r = RGB({a}, 0, 0)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = QBColor({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Partition({a}, 0, 9, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Partition(1, {a}, 9, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = IIf({a}, 1, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Integer 2
+r = IIf(Not {a}, 1, 2)	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2
+r = Choose({a}, 1, 2)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Switch({a}, 1, True, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Integer 2
+r = Switch(True, 1, {a}, 2)	0 Integer 1	0 Integer 1	0 Integer 1	0 Integer 1	0 Integer 1
+r = Switch(False, 1, {a}, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Switch(False, 1, {a}, 2, True, 3)	94 Empty	94 Empty	94 Empty	94 Empty	0 Integer 3
+r = Switch(Null, 1, {a}, 2)	94 Empty	94 Empty	94 Empty	94 Empty	0 Null
+r = Switch(1, {a}, True, 2)	0 Null	0 Null	0 Null	0 Null	0 Null
+r = Log({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Exp({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Sin({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Atn({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Split({a})(0)	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Environ({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = Error({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+r = CVErr({a})	94 Empty	94 Empty	94 Empty	94 Empty	94 Empty
+If {a} Then r = 1 Else r = 2	94 Integer 1	94 Integer 1	94 Integer 1	94 Integer 1	0 Integer 2
+If {a} Then|r = 1|Else|r = 2|End If	94 Integer 1	94 Integer 1	94 Integer 1	94 Integer 1	0 Integer 2
+If False Then|r = 1|ElseIf {a} Then|r = 2|Else|r = 3|End If	94 Integer 2	94 Integer 2	94 Integer 2	94 Integer 2	0 Integer 3
+Do While {a}|i = i + 1|If i > 3 Then Exit Do|Loop|r = i	94 Long 4	94 Long 4	94 Long 4	94 Long 4	0 Long 0
+Do Until {a}|i = i + 1|If i > 3 Then Exit Do|Loop|r = i	94 Long 4	94 Long 4	94 Long 4	94 Long 4	0 Long 4
+Do|i = i + 1|If i > 3 Then Exit Do|Loop While {a}|r = i	94 Long 1	94 Long 1	94 Long 1	94 Long 1	0 Long 1
+Do|i = i + 1|If i > 3 Then Exit Do|Loop Until {a}|r = i	94 Long 1	94 Long 1	94 Long 1	94 Long 1	0 Long 4
+While {a}|i = i + 1|If i > 3 Then GoTo o|Wend|o: r = i	94 Long 4	94 Long 4	94 Long 4	94 Long 4	0 Long 0
+If Not {a} Then r = 1 Else r = 2	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2
+If {a} And True Then r = 1 Else r = 2	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2	0 Integer 2
+If ({a}) Then r = 1 Else r = 2	94 Integer 1	0 Integer 2	0 Integer 2	94 Integer 1	0 Integer 2

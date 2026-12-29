@@ -41,7 +41,8 @@
                             </Style>
                         </TextBlock.Styles>
                     </TextBlock>
-                    <ListBox IsVisible="{CompiledBinding !HasNoTemplates}"
+                    <ListBox x:Name="TemplateList" Classes="dialogInitialFocus"
+                             IsVisible="{CompiledBinding !HasNoTemplates}"
                              ItemsSource="{CompiledBinding Templates}"
                              SelectedItem="{CompiledBinding SelectedTemplate}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -70,7 +71,7 @@
                     </ListBox>
 
                     <StackPanel Orientation="Vertical" Spacing="6" Grid.Row="2" HorizontalAlignment="Right" MinWidth="75" Margin="0,0,5,0">
-                        <Button Command="{CompiledBinding OkNew}" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
+                        <Button Command="{CompiledBinding OkNew}" IsDefault="True" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
                         <Button Command="{CompiledBinding Cancel}" Content="{DynamicResource Str.Dialog.NewProject.Button.Cancel}" IsCancel="True" />
                     </StackPanel>
                 </Grid>
@@ -93,17 +94,17 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="4,0,0,0">
                             <Button Command="{CompiledBinding FileBrowser.NavigateBackCommand}"
                                     ToolTip.Tip="{DynamicResource Str.Dialog.NewProject.Tooltip.Back}" Width="24" Height="22" Padding="0">
-                                <Path Data="{StaticResource Geo.Left}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="16" Height="16" />
+                                <Path Data="{StaticResource Geo.Arrowleft}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="16" Height="16" />
                             </Button>
                             <Button Command="{CompiledBinding FileBrowser.NavigateUpCommand}"
                                     ToolTip.Tip="{DynamicResource Str.Dialog.NewProject.Tooltip.UpOneLevel}" Width="24" Height="22" Padding="0">
-                                <Path Data="{StaticResource Geo.Up}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="16" Height="16" />
+                                <Path Data="{StaticResource Geo.Arrowup}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="16" Height="16" />
                             </Button>
                         </StackPanel>
                     </Grid>
 
                     <!-- File/folder list -->
-                    <ListBox Grid.Row="1"
+                    <ListBox x:Name="FileList" Grid.Row="1"
                              ItemsSource="{CompiledBinding FileBrowser.Entries}"
                              SelectedItem="{CompiledBinding FileBrowser.SelectedEntry}"
                              DoubleTapped="FileBrowserDoubleTap"
@@ -135,7 +136,7 @@
                         <Label Target="{CompiledBinding #ProjectFileName}" VerticalAlignment="Center" Padding="0" Margin="0,0,6,0">
                             <AccessText Text="{DynamicResource Str.Dialog.NewProject.Label.FileName}" />
                         </Label>
-                        <TextBox x:Name="ProjectFileName" Grid.Column="1"
+                        <TextBox x:Name="ProjectFileName" Grid.Column="1" Classes="dialogInitialFocus"
                                  Text="{CompiledBinding FileBrowser.FileName}"
                                  FontSize="11" />
                     </Grid>
@@ -154,7 +155,7 @@
                     <!-- Buttons -->
                     <StackPanel Orientation="Horizontal" Spacing="6" Grid.Row="5"
                                 HorizontalAlignment="Right" Margin="0,0,5,0">
-                        <Button Command="{CompiledBinding OkExisting}" MinWidth="75" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
+                        <Button Command="{CompiledBinding OkExisting}" IsDefault="True" MinWidth="75" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
                         <Button Command="{CompiledBinding Cancel}" MinWidth="75" Content="{DynamicResource Str.Dialog.NewProject.Button.Cancel}" IsCancel="True" />
                     </StackPanel>
                 </Grid>
@@ -163,7 +164,8 @@
             <!-- =============== RECENT TAB =============== -->
             <TabItem Header="{DynamicResource Str.Dialog.NewProject.Tab.Recent}">
                 <Grid RowDefinitions="*,9,Auto">
-                    <ListBox ItemsSource="{CompiledBinding RecentProjects}"
+                    <ListBox x:Name="RecentList" Classes="dialogInitialFocus"
+                             ItemsSource="{CompiledBinding RecentProjects}"
                              SelectedItem="{CompiledBinding SelectedRecentProject}"
                              DoubleTapped="RecentProjectDoubleTap">
                         <ListBox.Styles>
@@ -188,7 +190,7 @@
                     </ListBox>
 
                     <StackPanel Orientation="Vertical" Spacing="6" Grid.Row="2" HorizontalAlignment="Right" MinWidth="75" Margin="0,0,5,0">
-                        <Button Command="{CompiledBinding OkRecent}" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
+                        <Button Command="{CompiledBinding OkRecent}" IsDefault="True" Content="{DynamicResource Str.Dialog.NewProject.Button.Open}" />
                         <Button Command="{CompiledBinding Cancel}" Content="{DynamicResource Str.Dialog.NewProject.Button.Cancel}" IsCancel="True" />
                     </StackPanel>
                 </Grid>

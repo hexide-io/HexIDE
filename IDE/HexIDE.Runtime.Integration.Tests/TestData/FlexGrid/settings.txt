@@ -1,0 +1,310 @@
+read Redraw > e0 Boolean True
+
+read AllowUserResizing > e0 Long 0
+
+read MergeCells > e0 Long 0
+
+read MergeRow(0) > e0 Boolean False
+
+read MergeRow(-1) > e30009 Empty
+
+read MergeRow(5) > e30009 Empty
+
+read MergeCol(0) > e0 Boolean False
+
+read MergeCol(5) > e30010 Empty
+
+read BorderStyle > e0 Long 1
+
+read Appearance > e0 Long 1
+
+read ScrollTrack > e0 Boolean False
+
+read TextStyle > e0 Long 0
+
+read TextStyleFixed > e0 Long 0
+
+read CellTextStyle > e0 Long 0
+
+read PictureType > e0 Long 0
+
+read CellPictureAlignment > e0 Integer 0
+
+read RowPos(-1) > e30009 Empty
+
+read RowPos(5) > e30009 Empty
+
+read RowPos(9) > e30009 Empty
+
+read ColPos(-1) > e30010 Empty
+
+read ColPos(5) > e30010 Empty
+
+read RowIsVisible(-1) > e30009 Empty
+
+read RowIsVisible(5) > e30009 Empty
+
+read ColIsVisible(-1) > e30010 Empty
+
+read ColIsVisible(5) > e30010 Empty
+
+read Font.Name > e0 String MS Sans Serif
+
+read Font.Size > e0 Currency 8.25
+
+read Font.Bold > e0 Boolean False
+
+Redraw = False > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | False 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = 0 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | False 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = 2 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = "False" > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | False 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = "x" > e13 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = Null > e94 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Redraw = Empty > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | False 0 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+AllowUserResizing = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 1 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+AllowUserResizing = 3 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+AllowUserResizing = 4 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+AllowUserResizing = -1 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeCells = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 1 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeCells = 4 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 4 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeCells = 5 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeCells = -1 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeRow(0) = True > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 -1 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeRow(5) = True > e30009 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeRow(-1) = True > e30009 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+MergeCol(-1) = True > e30010 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+BorderStyle = 0 > e0 | cell 2,2 at 1920 480 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 0 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+BorderStyle = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+BorderStyle = 2 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Appearance = 0 > e0 | cell 2,2 at 1935 495 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 0 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Appearance = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Appearance = 2 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+ScrollTrack = True > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 0 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+TextStyle = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+TextStyle = 5 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+CellTextStyle = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 1 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+CellTextStyle = 5 > e380 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+CellPictureAlignment = 4 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 4 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+CellPictureAlignment = 10 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 10 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Refresh > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+Font.Size = 14 > e0 | cell 2,2 at 3285 855 1605 390 rows 0/405/-1 405/405/-1 810/405/-1 1215/405/-1 1620/405/-1 cols 0/1620/-1 1620/1620/-1 3240/1620/-1 4860/1620/-1 6480/1620/0 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 13.5 0 | MS Sans Serif 14.25 0 | 60 60 5000 3000
+
+Font.Bold = True > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 -1 | MS Sans Serif 8.25 -1 | 60 60 5000 3000
+
+Font.Name = "Courier New" > e0 | cell 2,2 at 2085 555 1005 240 rows 0/255/-1 255/255/-1 510/255/-1 765/255/-1 1020/255/-1 cols 0/1020/-1 1020/1020/-1 2040/1020/-1 3060/1020/-1 4080/1020/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | Courier New 8.25 0 | Courier New 8.25 0 | 60 60 5000 3000
+
+Set xMSFlexGrid.Font = Font > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+GridLineWidth = 1 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+GridLineWidth = 3 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+RowHeight(2) = 0 > e0 | cell 2,2 at 1965 525 945 -15 rows 0/240/-1 240/240/-1 480/0/-1 480/240/-1 720/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+ColWidth(2) = 0 > e0 | cell 2,2 at 1965 525 -15 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/0/-1 1920/960/-1 2880/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+RowHeightMin = 400 > e0 | cell 2,2 at 1965 855 945 390 rows 0/405/-1 405/405/-1 810/405/-1 1215/405/-1 1620/405/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+FixedRows = 0 > e0 | cell 0,2 at 1965 45 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 0 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+FixedCols = 0 > e0 | cell 2,0 at 45 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 0 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+FixedRows = 2 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 2 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+TopRow = 2 > e0 Scroll(2,2-2,2) | cell 2,2 at 1965 285 945 225 rows 0/240/-1 0/240/0 240/240/-1 480/240/-1 720/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 2 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+LeftCol = 2 > e0 | cell 2,2 at 1965 525 945 225 rows 0/240/-1 240/240/-1 480/240/-1 720/240/-1 960/240/-1 cols 0/960/-1 960/960/-1 1920/960/-1 2880/960/-1 3840/960/-1 | top 1 left 1 | True 3 0 0 1 1 1 0 0 | MS Sans Serif 8.25 0 | MS Sans Serif 8.25 0 | 60 60 5000 3000
+
+cell 1,1 with top 1 left 1 > 1005 285 945 225 | top 1 left 1 | pos 240 960 True True
+cell 5,5 with top 1 left 1 > 2925 1245 945 225 Scroll(5,5-5,5) | top 1 left 3 | pos 1200 2880 True True
+cell 11,1 with top 1 left 1 > 1005 2445 945 225 Scroll(11,1-11,1) | top 2 left 1 | pos 2400 960 True True
+cell 12,1 with top 1 left 1 > 1005 2445 945 225 Scroll(12,1-12,1) | top 3 left 1 | pos 2400 960 True True
+cell 13,1 with top 1 left 1 > 1005 2445 945 225 Scroll(13,1-13,1) | top 4 left 1 | pos 2400 960 True True
+cell 30,1 with top 1 left 1 > 1005 2445 945 225 Scroll(30,1-30,1) | top 21 left 1 | pos 2400 960 True True
+cell 1,5 with top 1 left 1 > 2925 285 945 225 Scroll(1,5-1,5) | top 1 left 3 | pos 240 2880 True True
+cell 1,6 with top 1 left 1 > 2925 285 945 225 Scroll(1,6-1,6) | top 1 left 4 | pos 240 2880 True True
+cell 1,9 with top 1 left 1 > 2925 285 945 225 Scroll(1,9-1,9) | top 1 left 7 | pos 240 2880 True True
+cell 3,3 with top 10 left 1 > 2925 285 945 225 Scroll(3,3-3,3) | top 3 left 1 | pos 240 2880 True True
+cell 10,1 with top 10 left 1 > 1005 285 945 225 | top 10 left 1 | pos 240 960 True True
+cell 9,1 with top 10 left 1 > 1005 285 945 225 Scroll(9,1-9,1) | top 9 left 1 | pos 240 960 True True
+cell 0,3 with top 10 left 5 > 1005 45 945 225 Scroll(0,3-0,3) | top 10 left 3 | pos 0 960 True True
+cell 3,0 with top 10 left 5 > 45 285 945 225 Scroll(3,0-3,0) | top 3 left 5 | pos 240 0 True True
+cell 39,11 with top 28 left 8 > 2925 2445 945 225 Scroll(39,11-39,11) Scroll(39,11-39,11) | top 30 left 9 | pos 2400 2880 True True
+cell 39,11 with top 39 left 11 > 2925 2445 945 225 | top 30 left 9 | pos 2400 2880 True True
+cell 20,7 with top 10 left 5 > 2925 2445 945 225 Scroll(20,7-20,7) | top 11 left 5 | pos 2400 2880 True True
+all rows at top 10 > 0/-1 -1920/0 -1680/0 -1440/0 -1200/0 -960/0 -720/0 -480/0 -240/0 0/0 240/-1 480/-1 720/-1 960/-1 1200/-1 1440/-1 1680/-1 1920/-1 2160/-1 2400/-1 2640/-1 2880/0 3120/0 3360/0 3600/0 3840/0 4080/0 4320/0 4560/0 4800/0 5040/0 5280/0 5520/0 5760/0 6000/0 6240/0 6480/0 6720/0 6960/0 7200/0
+all cols at left 5 > 0/-1 -2880/0 -1920/0 -960/0 0/0 960/-1 1920/-1 2880/-1 3840/-1 4800/0 5760/0 6720/0
+height 2985 > 2985 -1 -1 -1 0 0 0
+height 2970 > 2970 -1 -1 -1 0 0 0
+height 2955 > 2955 -1 -1 -1 0 0 0
+height 3015 > 3015 -1 -1 -1 0 0 0
+height 3030 > 3030 -1 -1 -1 0 0 0
+height 3090 > 3090 -1 -1 -1 0 0 0
+height 3180 > 3180 -1 -1 -1 0 0 0
+height 3240 > 3240 -1 -1 -1 -1 0 0
+Rows = 0 CellLeft > e0 45
+Rows = 0 CellHeight > e0 225
+FixedRows = 0: Rows = 0 CellLeft > e0 45
+FixedRows = 0: Rows = 0 CellHeight > e0 225
+Cols = 0 CellLeft > e0 45
+Cols = 0 CellHeight > e0 225
+
+TopRow = 1 of 2 > 1 drawn 1 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 2 > 1 drawn 1 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 3 > 1 drawn 1 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 3 > 2 Scroll(1,1-1,1) drawn 2 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 3 > 1 drawn 1 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 3 > 2 Scroll(1,1-1,1) drawn 2 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 5 > 1 drawn 1 pos 960
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 5 > 2 Scroll(1,1-1,1) drawn 2 pos 720
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 5 > 4 Scroll(1,1-1,1) drawn 4 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 3 of 5 > 3 Scroll(1,1-1,1) drawn 3 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 5 > 4 Scroll(1,1-1,1) drawn 4 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 9 > 1 drawn 1 pos 1920
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 9 > 2 Scroll(1,1-1,1) drawn 2 pos 1680
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 9 > 4 Scroll(1,1-1,1) drawn 4 pos 1200
+   Rows + 1 > 1, back > 1
+TopRow = 7 of 9 > 7 Scroll(1,1-1,1) drawn 7 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 8 of 9 > 8 Scroll(1,1-1,1) drawn 8 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 10 > 1 drawn 1 pos 2160
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 10 > 2 Scroll(1,1-1,1) drawn 2 pos 1920
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 10 > 4 Scroll(1,1-1,1) drawn 4 pos 1440
+   Rows + 1 > 1, back > 1
+TopRow = 8 of 10 > 8 Scroll(1,1-1,1) drawn 8 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 9 of 10 > 9 Scroll(1,1-1,1) drawn 9 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 11 > 1 drawn 1 pos 2400
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 11 > 2 Scroll(1,1-1,1) drawn 2 pos 2160
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 11 > 4 Scroll(1,1-1,1) drawn 4 pos 1680
+   Rows + 1 > 1, back > 1
+TopRow = 9 of 11 > 9 Scroll(1,1-1,1) drawn 9 pos 480
+   Rows + 1 > 1, back > 1
+TopRow = 10 of 11 > 10 Scroll(1,1-1,1) drawn 10 pos 240
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 12 > 1 drawn 1 pos 2640
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 12 > 2 Scroll(1,1-1,1) drawn 2 pos 2400
+   Rows + 1 > 2, back > 1
+TopRow = 4 of 12 > 4 Scroll(1,1-1,1) drawn 4 pos 1920
+   Rows + 1 > 2, back > 1
+TopRow = 10 of 12 > 10 Scroll(1,1-1,1) drawn 10 pos 480
+   Rows + 1 > 2, back > 1
+TopRow = 11 of 12 > 11 Scroll(1,1-1,1) drawn 11 pos 240
+   Rows + 1 > 2, back > 1
+TopRow = 1 of 13 > 1 drawn 1 pos 2880
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 13 > 2 Scroll(1,1-1,1) drawn 2 pos 2640
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 13 > 2 Scroll(1,1-1,1) drawn 2 pos 2640
+   Rows + 1 > 2, back > 2
+TopRow = 11 of 13 > 2 Scroll(1,1-1,1) drawn 2 pos 2640
+   Rows + 1 > 2, back > 2
+TopRow = 12 of 13 > 2 Scroll(1,1-1,1) drawn 2 pos 2640
+   Rows + 1 > 2, back > 2
+TopRow = 1 of 14 > 1 drawn 1 pos 3120
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 14 > 2 Scroll(1,1-1,1) drawn 2 pos 2880
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 14 > 3 Scroll(1,1-1,1) drawn 3 pos 2640
+   Rows + 1 > 3, back > 3
+TopRow = 12 of 14 > 3 Scroll(1,1-1,1) drawn 3 pos 2640
+   Rows + 1 > 3, back > 3
+TopRow = 13 of 14 > 3 Scroll(1,1-1,1) drawn 3 pos 2640
+   Rows + 1 > 3, back > 3
+TopRow = 1 of 20 > 1 drawn 1 pos 4560
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 20 > 2 Scroll(1,1-1,1) drawn 2 pos 4320
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 20 > 4 Scroll(1,1-1,1) drawn 4 pos 3840
+   Rows + 1 > 4, back > 4
+TopRow = 18 of 20 > 9 Scroll(1,1-1,1) drawn 9 pos 2640
+   Rows + 1 > 9, back > 9
+TopRow = 19 of 20 > 9 Scroll(1,1-1,1) drawn 9 pos 2640
+   Rows + 1 > 9, back > 9
+LeftCol = 1 of 3 > 1 drawn 1 pos 1920
+LeftCol = 2 of 3 > 1 drawn 1 pos 1920
+LeftCol = 1 of 3 > 1 drawn 1 pos 1920
+LeftCol = 2 of 3 > 1 drawn 1 pos 1920
+LeftCol = 1 of 4 > 1 drawn 1 pos 2880
+LeftCol = 2 of 4 > 1 drawn 1 pos 2880
+LeftCol = 2 of 4 > 1 drawn 1 pos 2880
+LeftCol = 3 of 4 > 1 drawn 1 pos 2880
+LeftCol = 1 of 5 > 1 drawn 1 pos 3840
+LeftCol = 2 of 5 > 1 drawn 1 pos 3840
+LeftCol = 3 of 5 > 1 drawn 1 pos 3840
+LeftCol = 4 of 5 > 1 drawn 1 pos 3840
+LeftCol = 1 of 6 > 1 drawn 1 pos 4800
+LeftCol = 2 of 6 > 2 Scroll(1,1-1,1) drawn 2 pos 3840
+LeftCol = 4 of 6 > 2 Scroll(1,1-1,1) drawn 2 pos 3840
+LeftCol = 5 of 6 > 2 Scroll(1,1-1,1) drawn 2 pos 3840
+LeftCol = 1 of 7 > 1 drawn 1 pos 5760
+LeftCol = 2 of 7 > 2 Scroll(1,1-1,1) drawn 2 pos 4800
+LeftCol = 5 of 7 > 3 Scroll(1,1-1,1) drawn 3 pos 3840
+LeftCol = 6 of 7 > 3 Scroll(1,1-1,1) drawn 3 pos 3840
+LeftCol = 1 of 8 > 1 drawn 1 pos 6720
+LeftCol = 2 of 8 > 2 Scroll(1,1-1,1) drawn 2 pos 5760
+LeftCol = 6 of 8 > 4 Scroll(1,1-1,1) drawn 4 pos 3840
+LeftCol = 7 of 8 > 4 Scroll(1,1-1,1) drawn 4 pos 3840
+LeftCol = 1 of 12 > 1 drawn 1 pos 10560
+LeftCol = 2 of 12 > 2 Scroll(1,1-1,1) drawn 2 pos 9600
+LeftCol = 10 of 12 > 8 Scroll(1,1-1,1) drawn 8 pos 3840
+LeftCol = 11 of 12 > 8 Scroll(1,1-1,1) drawn 8 pos 3840
+
+TopRow with Redraw off > Scroll(1,1-1,1) 10 720 True
+
+still False

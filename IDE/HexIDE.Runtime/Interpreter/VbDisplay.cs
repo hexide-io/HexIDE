@@ -60,7 +60,7 @@ public static class VbDisplay
     };
 
     /// <summary>
-    /// A Single (7 significant digits) or a Double (15). Rounded half away from zero: measured on a tie each way
+    /// A Single (7 significant digits) or a Double (15, by way of 17 or 18). Rounded half away from zero: measured on a tie each way
     /// for both types, where half-to-even would have answered differently (<c>CSng(1234566.5)</c> is
     /// <c>1234567</c>, and <c>1234567890123445#</c> is <c>1.23456789012345E+15</c>).
     /// </summary>
@@ -75,12 +75,8 @@ public static class VbDisplay
     {
         if (value == 0)
             return "0";   // negative zero too: VB6 writes 0 (measured for a Single, a Double and an underflow)
-        // VB6 raises 6 or 11 rather than make one of these, but HexIDE can still reach one, and Format already spells
-        // them this way (OutOfDecimalRangeNumeric), so every path agrees. Not measured.
-        if (double.IsNaN(value))
-            return "1.#QNAN";
-        if (double.IsInfinity(value))
-            return value > 0 ? "1.#INF" : "-1.#INF";
+        if (WithoutDigits(value) is { } text)
+            return text;
 
         var (digits, exponent) = SignificantDigits(Math.Abs(value), precision);
         var sign = value < 0 ? "-" : "";
@@ -100,6 +96,42 @@ public static class VbDisplay
     }
 
     /// <summary>
+    /// The text of a Double that has no digits, and null of any other. VB6 raises 6 or 11 rather than make one, but a program can read one from a
+    /// file or put one together from two Longs. CStr, Str, Print #, Write # and Format write the same (measured, #8988).
+    /// </summary>
+    internal static string? WithoutDigits(double value) =>
+        double.IsFinite(value) ? null
+        : double.IsNaN(value) ? double.IsNegative(value) ? "-1.#IND" : "1.#QNAN"
+        : value > 0 ? "1.#INF" : "-1.#INF";
+
+    /// <summary>
+    /// The significant digits VB6 writes of a positive finite number, without trailing zeros, and the decimal exponent of the first: a Single's 7,
+    /// or a Double's 15. A Single is rounded once. A Double is rounded to 17 or 18 digits first and then to 15, half up both times, so
+    /// <c>5 / 1.1</c>, which is 4.5454545454545449…, is <c>4.54545454545455</c>.
+    /// </summary>
+    /// <remarks>
+    /// Measured from 1E-300 to 1E+300 on 27,114 Doubles, most of them near a tie, of which this fits all but ten (#8988, the oracle's "A Double becomes
+    /// text by way of 17 or 18 digits"). VB6 seems to guess the decimal exponent from the binary one. Where the guess is right it takes 17 digits,
+    /// and where it's one too low 18. CStr, Str, Print #, Write # and Format all start from these digits, and CDec doesn't.
+    /// </remarks>
+    internal static (string Digits, int Exponent) SignificantDigits(double value, int precision)
+    {
+        if (!double.IsFinite(value))
+            throw new NotImplementedException("The digits of an infinite Double or of one that's no number are not implemented (#8988)");
+        const int kept = 15;
+        if (precision != kept)
+            return Rounded(value, precision);
+        var guess = (int)Math.Floor(Math.ILogB(value) * 0.301015 - 0.162);
+        var (digits, exponent) = Rounded(value, 17);
+        if (exponent > guess)
+            (digits, exponent) = Rounded(value, 18);
+        if (digits.Length <= kept)
+            return (digits, exponent);
+        var rounded = long.Parse(digits.AsSpan(0, kept), CultureInfo.InvariantCulture) + (digits[kept] >= '5' ? 1 : 0);
+        return rounded == 1_000_000_000_000_000 ? ("1", exponent + 1) : (rounded.ToString(CultureInfo.InvariantCulture).TrimEnd('0'), exponent);
+    }
+
+    /// <summary>
     /// The first <paramref name="precision"/> significant digits of a positive finite <paramref name="value"/>, rounded
     /// half away from zero from its exact binary value, without trailing zeros; and the decimal exponent of the first.
     /// </summary>
@@ -109,7 +141,7 @@ public static class VbDisplay
     /// twice. So the value, which is exactly <c>m × 2^e</c>, is divided by the power of ten that leaves
     /// <paramref name="precision"/> digits before the point, in integers, and the remainder decides the last digit.
     /// </remarks>
-    internal static (string Digits, int Exponent) SignificantDigits(double value, int precision)
+    private static (string Digits, int Exponent) Rounded(double value, int precision)
     {
         var bits = BitConverter.DoubleToInt64Bits(value);
         var biased = (int)((bits >> 52) & 0x7FF);

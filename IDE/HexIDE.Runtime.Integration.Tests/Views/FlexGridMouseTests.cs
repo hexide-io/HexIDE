@@ -157,7 +157,7 @@ public class FlexGridMouseTests
         root.Grid.Model.Col.Should().Be(currentCol);
         root.Grid.Model.RowSel.Should().Be(lastRow);
         root.Grid.Model.ColSel.Should().Be(lastCol);
-        root.Log.Should().Contain($"MouseDown:{currentRow},{currentCol}:{currentRow},{currentCol}:1");
+        root.Log.Should().Contain($"MouseDown:{currentRow},{currentCol}:{lastRow},{lastCol}:1");
         root.Log.Should().Contain($"SelChange:{currentRow},{currentCol}:{lastRow},{lastCol}");
     }
 }

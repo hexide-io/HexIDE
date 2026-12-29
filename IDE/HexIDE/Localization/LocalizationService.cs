@@ -119,9 +119,9 @@ public sealed class LocalizationService : ILocalizationService
             packs.Add(new LanguageInfo("pseudo-rtl", "Pseudo (RTL)", "rtl"));
         }
 
-        // Alpha-sort everything by display name so the dropdown is easy to scan; the "System default"
-        // sentinel always pins to the top regardless of sort.
-        packs.Sort((a, b) => string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
+        // Sorted by what the list shows, so that Deutsch stands under D. The same order on every machine, whatever its culture; the
+        // other alphabets come after the Latin one. The "System default" sentinel always pins to the top regardless of sort.
+        packs.Sort((a, b) => string.Compare(a.ListName, b.ListName, StringComparison.InvariantCultureIgnoreCase));
         AvailableLanguages =
         [
             new LanguageInfo("system", "System default", "ltr"),

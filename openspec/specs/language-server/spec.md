@@ -213,6 +213,19 @@ the same text inside the same analysis.
 - **WHEN** an opened or changed document's parse exceeds the parse budget
 - **THEN** the features that read a tree go on reading the previous one until that parse finishes
 
+### Requirement: A half-written line SHALL NOT stop the reading of a document
+Every line is half written once, and a tree read from one lacks some of its pieces. Each feature that reads the tree SHALL
+stand that. Should one of them fail all the same, the server SHALL log it, leave that feature empty until the next change,
+and publish the diagnostics and refresh the other features as usual (#9051).
+
+#### Scenario: A loop without its range
+- **WHEN** a module holds `For i` on a line of its own, and an error in a procedure further down
+- **THEN** diagnostics are published for both, and every procedure is among the symbols
+
+#### Scenario: One feature fails
+- **WHEN** reading the inlay hints from a document's tree raises an exception
+- **THEN** the document's diagnostics are published, its symbols and folding ranges are refreshed, and it has no inlay hints
+
 ### Requirement: An analysis that outlasts the parse budget is completed later
 The parse budget bounds how long the server's other work waits for a parse. It SHALL NOT discard the answer. When a
 parse that exceeded the budget finishes and its document hasn't been edited, closed or reopened since, the server SHALL

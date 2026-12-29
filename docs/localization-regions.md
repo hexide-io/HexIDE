@@ -40,7 +40,8 @@ key and both line numbers; presence checks alone cannot detect last-value-wins m
   (US-spelled neutral English; renamed from `en-US` in P17). Every other pack lists only the keys it overrides.
 - **The picker is two cascading combos (P17):** a **Language** combo (one entry per translation) drives a
   dependent **Region** combo (a `(Standard)` entry = the bare neutral, plus that language's regions).
-  "System default" and the dev-only pseudo entries disable the Region combo.
+  "System default" and the dev-only pseudo entries disable the Region combo. The Language combo shows each
+  language's own name and then the English one, "Deutsch – German" (#8544).
 - **3-tier fallback** — *region → neutral language → canonical*, the neutral layer **optional**:
   - `resolve(fr-CA)` = `en` ← `fr` (neutral, if present) ← `fr-CA`
   - `resolve(fr)` = `en` ← `fr`
@@ -269,7 +270,8 @@ uses Portugal’s computing terminology; `pt-PT` inherits it without a separate 
 ## Adding a language or region pack
 
 Each pack file is `IDE/HexIDE/Localization/Packs/{id}.json` with `name`, optional `direction` (`"rtl"` for
-RTL), and a `strings` map. List every pack in `LanguageManifest.Packs` and mirror it in the table above.
+RTL), and a `strings` map. List every pack in `LanguageManifest.Packs`, a new language's own name in
+`LanguageManifest.OwnNames`, and mirror it in the table above.
 
 - **A new language** — create the neutral pack `{lang}.json` (e.g. `de.json`) carrying the bulk of the
   translation (only the keys you translate; the rest fall back to `en-US`). Then add regional packs

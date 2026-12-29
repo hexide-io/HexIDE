@@ -35,6 +35,9 @@ public sealed class VbObject
     public ModuleInfo ClassDef { get; }
     public ExecutionEnvironment InstanceEnv { get; }
 
+    /// <summary>What a <see cref="Vb6Value"/> last made to refer to this object through an interface.</summary>
+    internal object? LastSeenAs { get; set; }
+
     /// <summary>
     /// For an instance of a form module, the window it runs in, whose built-in members (Caption, Width, Hide and the
     /// rest) the instance answers for once its own procedures, properties, fields and controls have been looked at.

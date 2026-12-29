@@ -1,0 +1,408 @@
+Private ev As String
+Private Sub W(ByVal s As String)
+    Debug.Print s
+End Sub
+Private Sub xMSFlexGrid_SelChange(): ev = ev & " SelChange(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")": End Sub
+Private Sub xMSFlexGrid_Scroll(): ev = ev & " Scroll(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")": End Sub
+Private Sub Fresh(ByVal rs As Long, ByVal cs As Long)
+    With Form1.xMSFlexGrid
+        .FillStyle = 0: .SelectionMode = 0: .FixedRows = 0: .FixedCols = 0: .Rows = 0: .Cols = 0
+        .Rows = rs: .Cols = cs: .FixedRows = 1: .FixedCols = 1: .Row = 1: .Col = 1
+    End With
+End Sub
+Private Function Aligns() As String
+    Dim i As Long, r As Long
+    With Form1.xMSFlexGrid
+        For i = 0 To .Cols - 1: Aligns = Aligns & " " & .ColAlignment(i) & "/" & .FixedAlignment(i) & "/" & .ColWidth(i): Next
+        For r = 0 To .Rows - 1: Aligns = Aligns & " /": For i = 0 To .Cols - 1: Aligns = Aligns & "[" & .TextMatrix(r, i) & "]": Next: Next
+        Aligns = Replace(Replace(Replace(Aligns, vbTab, "<T>"), vbCr, "<D>"), vbLf, "<A>")
+    End With
+End Function
+Private Function Flags() As String
+    Dim i As Long
+    With Form1.xMSFlexGrid
+        For i = 0 To .Rows - 1: Flags = Flags & " " & CInt(.MergeRow(i)): Next
+        Flags = Flags & " /"
+        For i = 0 To .Cols - 1: Flags = Flags & " " & CInt(.MergeCol(i)): Next
+    End With
+End Function
+Private Sub Headings(ByVal fr As Long, ByVal fc As Long, ByVal s As String)
+    Dim r As Long, c As Long
+    On Error Resume Next
+    With Form1.xMSFlexGrid
+        .FormatString = "": Fresh 4, 4: .FixedRows = 0: .FixedCols = 0
+        For c = 0 To 3: .ColAlignment(c) = 4: .ColWidth(c) = 700: Next
+        For r = 0 To 3: For c = 0 To 3: .TextMatrix(r, c) = r & c: Next: Next
+        .FixedRows = fr: .FixedCols = fc: Err.Clear: .FormatString = s
+        W "fixed " & fr & "," & fc & " FormatString [" & Replace(Replace(Replace(s, vbTab, "<T>"), vbCr, "<D>"), vbLf, "<A>") & "] > e" & Err.Number & " " & .Rows & "x" & .Cols & Aligns() & " | " & (.FormatString = s)
+    End With
+End Sub
+Private Function Sizes() As String
+    Dim i As Long
+    With Form1.xMSFlexGrid
+        For i = 0 To .Cols - 1: Sizes = Sizes & " " & .ColWidth(i): Next
+        Sizes = Sizes & " /"
+        For i = 0 To .Rows - 1: Sizes = Sizes & " " & .RowHeight(i): Next
+    End With
+End Function
+Private Function Widths() As String
+    Dim i As Long
+    With Form1.xMSFlexGrid
+        For i = 0 To .Cols - 1: Widths = Widths & " " & .ColAlignment(i) & "/" & .FixedAlignment(i) & "/" & .ColWidth(i): Next
+    End With
+End Function
+Public Sub P0()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 4
+        For Each v In Array(0, 1, 2, -1): Err.Clear: .OLEDropMode = v: s = Err.Number: W "OLEDropMode = " & v & " > e" & s & " " & .OLEDropMode: Err.Clear: .PictureType = v: s = Err.Number: W "PictureType = " & v & " > e" & s & " " & .PictureType: Err.Clear: .ScrollTrack = v: W "ScrollTrack = " & v & " > e" & Err.Number & " " & .ScrollTrack: Next
+        For Each v In Array(0, 1, 2, 3, 4, 5, -1): Err.Clear: .TextStyleFixed = v: s = Err.Number: W "TextStyleFixed = " & v & " > e" & s & " " & .TextStyleFixed: Next
+        .RightToLeft = True: W "RightToLeft = True > e" & Err.Number & " " & .RightToLeft: Err.Clear
+        .Font.Italic = True: .Font.Underline = True: .Font.Strikethrough = True: W "Font italic, underlined, struck > " & .CellFontItalic & " " & .CellFontUnderline & " " & .CellFontStrikeThrough & " " & .Font.Italic & .Font.Underline & .Font.Strikethrough
+        .Font.Italic = False: .Font.Underline = False: .Font.Strikethrough = False: W "and off > " & .CellFontItalic & " " & .CellFontUnderline & " " & .CellFontStrikeThrough
+        .Row = 1: .Col = 1: .CellFontBold = False: .Font.Bold = True: .Row = 1: .Col = 1: W "a cell set to not bold, then Font.Bold > " & .CellFontBold: .Row = 2: W "another one > " & .CellFontBold: .Font.Bold = False
+        .Font.Size = 14: W "Font.Size 14 > " & .Font.Size & " " & .CellFontSize: .Font.Bold = True: W "   and bold > " & .Font.Size & " " & .CellFontSize & " " & .RowHeight(0): .Font.Name = "Arial": W "   and Arial > " & .Font.Size & " " & .CellFontSize & " " & .RowHeight(0): .Font.Name = "MS Sans Serif": .Font.Bold = False: .Font.Size = 8.25
+        For Each v In Array(8, 9, 10, 11, 12, 13, 14, 16, 20, 24, 72): .Font.Size = v: W "Font.Size = " & v & " > " & .Font.Size & " " & .CellFontSize & " " & .RowHeight(0) & " " & .ColWidth(0): Next: .Font.Size = 8.25
+        .CellPictureAlignment = 10: W "CellPictureAlignment 10 > e" & Err.Number & " " & .CellPictureAlignment
+    End With
+End Sub
+Public Sub P1()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 1, 1, "<A|^Bee|>C"
+        Headings 1, 1, "<A|^Bee|>C;x|y"
+        Headings 1, 1, ";x|yy"
+        Headings 1, 1, "A||C"
+        Headings 1, 1, "|B|"
+        Headings 1, 1, "A|B|"
+        Headings 1, 1, "A|B|C|D|E|F"
+        Headings 1, 1, ""
+        Headings 1, 1, "^"
+        Headings 1, 1, "<"
+        Headings 1, 1, "<<A"
+        Headings 1, 1, " A |  B|C  "
+        Headings 1, 1, ";<x|>y| z "
+        Headings 1, 1, "<Name;Row|One;Two"
+        Headings 1, 1, "a^b|c>d"
+        Headings 1, 1, "x;|b|c|d|e|f"
+        Headings 1, 1, "|"
+        Headings 1, 1, ";"
+        Headings 1, 1, "||||||;"
+        Headings 1, 1, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P2()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 1, 0, "<A|^Bee|>C"
+        Headings 1, 0, "<A|^Bee|>C;x|y"
+        Headings 1, 0, ";x|yy"
+        Headings 1, 0, "A||C"
+        Headings 1, 0, "|B|"
+        Headings 1, 0, "A|B|"
+        Headings 1, 0, "A|B|C|D|E|F"
+        Headings 1, 0, ""
+        Headings 1, 0, "^"
+        Headings 1, 0, "<"
+        Headings 1, 0, "<<A"
+        Headings 1, 0, " A |  B|C  "
+        Headings 1, 0, ";<x|>y| z "
+        Headings 1, 0, "<Name;Row|One;Two"
+        Headings 1, 0, "a^b|c>d"
+        Headings 1, 0, "x;|b|c|d|e|f"
+        Headings 1, 0, "|"
+        Headings 1, 0, ";"
+        Headings 1, 0, "||||||;"
+        Headings 1, 0, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P3()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 0, 1, "<A|^Bee|>C"
+        Headings 0, 1, "<A|^Bee|>C;x|y"
+        Headings 0, 1, ";x|yy"
+        Headings 0, 1, "A||C"
+        Headings 0, 1, "|B|"
+        Headings 0, 1, "A|B|"
+        Headings 0, 1, "A|B|C|D|E|F"
+        Headings 0, 1, ""
+        Headings 0, 1, "^"
+        Headings 0, 1, "<"
+        Headings 0, 1, "<<A"
+        Headings 0, 1, " A |  B|C  "
+        Headings 0, 1, ";<x|>y| z "
+        Headings 0, 1, "<Name;Row|One;Two"
+        Headings 0, 1, "a^b|c>d"
+        Headings 0, 1, "x;|b|c|d|e|f"
+        Headings 0, 1, "|"
+        Headings 0, 1, ";"
+        Headings 0, 1, "||||||;"
+        Headings 0, 1, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P4()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 0, 0, "<A|^Bee|>C"
+        Headings 0, 0, "<A|^Bee|>C;x|y"
+        Headings 0, 0, ";x|yy"
+        Headings 0, 0, "A||C"
+        Headings 0, 0, "|B|"
+        Headings 0, 0, "A|B|"
+        Headings 0, 0, "A|B|C|D|E|F"
+        Headings 0, 0, ""
+        Headings 0, 0, "^"
+        Headings 0, 0, "<"
+        Headings 0, 0, "<<A"
+        Headings 0, 0, " A |  B|C  "
+        Headings 0, 0, ";<x|>y| z "
+        Headings 0, 0, "<Name;Row|One;Two"
+        Headings 0, 0, "a^b|c>d"
+        Headings 0, 0, "x;|b|c|d|e|f"
+        Headings 0, 0, "|"
+        Headings 0, 0, ";"
+        Headings 0, 0, "||||||;"
+        Headings 0, 0, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P5()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 2, 0, "<A|^Bee|>C"
+        Headings 2, 0, "<A|^Bee|>C;x|y"
+        Headings 2, 0, ";x|yy"
+        Headings 2, 0, "A||C"
+        Headings 2, 0, "|B|"
+        Headings 2, 0, "A|B|"
+        Headings 2, 0, "A|B|C|D|E|F"
+        Headings 2, 0, ""
+        Headings 2, 0, "^"
+        Headings 2, 0, "<"
+        Headings 2, 0, "<<A"
+        Headings 2, 0, " A |  B|C  "
+        Headings 2, 0, ";<x|>y| z "
+        Headings 2, 0, "<Name;Row|One;Two"
+        Headings 2, 0, "a^b|c>d"
+        Headings 2, 0, "x;|b|c|d|e|f"
+        Headings 2, 0, "|"
+        Headings 2, 0, ";"
+        Headings 2, 0, "||||||;"
+        Headings 2, 0, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P6()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 0, 2, "<A|^Bee|>C"
+        Headings 0, 2, "<A|^Bee|>C;x|y"
+        Headings 0, 2, ";x|yy"
+        Headings 0, 2, "A||C"
+        Headings 0, 2, "|B|"
+        Headings 0, 2, "A|B|"
+        Headings 0, 2, "A|B|C|D|E|F"
+        Headings 0, 2, ""
+        Headings 0, 2, "^"
+        Headings 0, 2, "<"
+        Headings 0, 2, "<<A"
+        Headings 0, 2, " A |  B|C  "
+        Headings 0, 2, ";<x|>y| z "
+        Headings 0, 2, "<Name;Row|One;Two"
+        Headings 0, 2, "a^b|c>d"
+        Headings 0, 2, "x;|b|c|d|e|f"
+        Headings 0, 2, "|"
+        Headings 0, 2, ";"
+        Headings 0, 2, "||||||;"
+        Headings 0, 2, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P7()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 2, 2, "<A|^Bee|>C"
+        Headings 2, 2, "<A|^Bee|>C;x|y"
+        Headings 2, 2, ";x|yy"
+        Headings 2, 2, "A||C"
+        Headings 2, 2, "|B|"
+        Headings 2, 2, "A|B|"
+        Headings 2, 2, "A|B|C|D|E|F"
+        Headings 2, 2, ""
+        Headings 2, 2, "^"
+        Headings 2, 2, "<"
+        Headings 2, 2, "<<A"
+        Headings 2, 2, " A |  B|C  "
+        Headings 2, 2, ";<x|>y| z "
+        Headings 2, 2, "<Name;Row|One;Two"
+        Headings 2, 2, "a^b|c>d"
+        Headings 2, 2, "x;|b|c|d|e|f"
+        Headings 2, 2, "|"
+        Headings 2, 2, ";"
+        Headings 2, 2, "||||||;"
+        Headings 2, 2, "&Amp|a && b"
+    End With
+End Sub
+Public Sub P8()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Headings 1, 1, "Tab" & vbTab & "in|Two" & vbCrLf & "lines|x"
+        Headings 1, 1, "One" & vbLf & "line|x"
+    End With
+End Sub
+Public Sub P9()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .TextMatrix(0, 0) = "A much longer heading": .ColAlignment(0) = 7: .Font.Size = 12: W "text and alignment changed, then Font.Size > " & Aligns()
+    End With
+End Sub
+Public Sub P10()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .Font.Size = 8.25: W "   and back > " & Aligns(): .ColWidth(0) = 2000: .Font.Size = 12: W "ColWidth set, then Font.Size > " & Aligns(): .ColWidth(0) = -1: .Font.Size = 14: W "ColWidth -1, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P11()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .FixedRows = 0: .Font.Size = 12: W "no fixed row, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P12()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .Cols = 2: .Cols = 4: .Font.Size = 12: W "fewer and more columns, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P13()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .ColPosition(0) = 1: .Font.Size = 12: W "ColPosition, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P14()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .Rows = 0: .Cols = 0: .Rows = 3: .Cols = 3: .Font.Size = 12: W "all gone and back, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P15()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .Clear: W "Clear > " & Aligns(): .Font.Size = 12: W "   and Font.Size > " & Aligns() & " [" & .FormatString & "]": .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P16()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 3, 3: .FormatString = "<Name|Two": .FormatString = "": .Font.Size = 12: W "FormatString empty, then Font.Size > " & Aligns(): .Font.Size = 8.25
+    End With
+End Sub
+Public Sub P17()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .FormatString = "": Fresh 4, 4: .ColAlignment(1) = 4: W "ColAlignment(1) = 4 > " & Aligns(): .FixedAlignment(1) = 9: W "FixedAlignment(1) = 9 > " & Aligns(): .ColAlignment(1) = 7: W "ColAlignment(1) = 7 > " & Aligns(): .FixedAlignment(1) = 1: .ColAlignment(-1) = 4: W "ColAlignment(-1) = 4 > " & Aligns()
+    End With
+End Sub
+Public Sub P18()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        For Each v In Array(4, 9, -2): Err.Clear: .ColAlignment(v) = 1: s = Err.Number: Err.Clear: k = .ColAlignment(v): W "ColAlignment(" & v & ") = 1 > e" & s & " read e" & Err.Number: Next
+    End With
+End Sub
+Public Sub P19()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 4, 4: .ColPosition(1) = 3: W "ColPosition after FixedAlignment > " & Aligns()
+    End With
+End Sub
+Public Sub P20()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .MergeRow(2) = True: .MergeCol(2) = True: .AddItem "x", 1: W "AddItem > " & Flags(): .RemoveItem 1: W "RemoveItem > " & Flags(): .RowPosition(2) = 4: .ColPosition(2) = 4: W "Position > " & Flags(): .Rows = 3: .Rows = 5: .Cols = 3: .Cols = 5: W "Rows, Cols > " & Flags()
+    End With
+End Sub
+Public Sub P21()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .MergeRow(2) = True: .TextMatrix(1, 0) = "c": .TextMatrix(2, 0) = "a": .TextMatrix(3, 0) = "b": .TextMatrix(4, 0) = "d": .Row = 1: .RowSel = 4: .Col = 0: .Sort = 5: W "Sort > " & Flags() & Aligns(): .Clear: W "Clear > " & Flags()
+    End With
+End Sub
+Public Sub P22()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        For Each v In Array(0, 1, 3): Fresh 3, 3: .Row = 1: .Col = 1: Err.Clear: .CellTextStyle = v: W "CellTextStyle " & v & " > e" & Err.Number & " " & TypeName(.CellTextStyle) & " " & .CellTextStyle: Next
+    End With
+End Sub
+Public Sub P23()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        For Each c1 In Array("CellLeft", "CellTop", "CellWidth", "CellHeight", "RowPos", "ColPos", "RowIsVisible", "ColIsVisible", "CellAlignment")
+            For k = 0 To 1
+                Fresh 40, 12: .Row = 30: .Col = 9: .Redraw = k = 0: ev = ""
+                Select Case c1
+                Case "CellLeft": s = .CellLeft
+                Case "CellTop": s = .CellTop
+                Case "CellWidth": s = .CellWidth
+                Case "CellHeight": s = .CellHeight
+                Case "RowPos": s = .RowPos(30)
+                Case "ColPos": s = .ColPos(9)
+                Case "RowIsVisible": s = .RowIsVisible(30)
+                Case "ColIsVisible": s = .ColIsVisible(9)
+                Case Else: s = .CellAlignment
+                End Select
+                W c1 & " alone out of sight, Redraw " & .Redraw & " > " & s & ev & " | top " & .TopRow & " left " & .LeftCol: .Redraw = True
+            Next
+        Next
+    End With
+End Sub
+Public Sub P24()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .ColWidth(1) = -1: .ColWidth(2) = 960: .RowHeight(1) = -1: .RowHeight(2) = 240: .Font.Size = 18: W "after ColWidth -1 and 960, Font.Size 18 > " & Sizes(): .Font.Size = 8.25: W "   and 8.25 again > " & Sizes()
+        Fresh 5, 5: .Font.Bold = True: W "Font.Bold > " & Sizes(): .Font.Bold = False: .Font.Italic = True: W "Font.Italic > " & Sizes(): .Font.Italic = False
+        Fresh 4, 4: .ColAlignment(1) = 4: .FixedAlignment(1) = 7: .ColAlignment(2) = 4: .FixedAlignment(2) = 7: .ColWidth(3) = 2000: .FormatString = "A|B|<C": W "FormatString over alignments > " & Widths()
+        .FormatString = "A|B|": W "   and without it again > " & Widths()
+        .FormatString = "": W "   and empty > " & Widths()
+        Fresh 4, 4: .FixedRows = 0: .FixedCols = 0: .FormatString = "<A|^Bee|>C;x|y": W "FormatString without headings > " & Widths() & " [" & .TextMatrix(0, 0) & "][" & .TextMatrix(0, 1) & "] " & .FormatString
+        .FixedRows = 1: W "   and a fixed row then > [" & .TextMatrix(0, 0) & "][" & .TextMatrix(0, 1) & "]"
+        Fresh 4, 4: .FixedCols = 0: .FormatString = "<A|^Bee|>C;x|y": W "FormatString without a fixed column > " & Widths() & " [" & .TextMatrix(0, 0) & "][" & .TextMatrix(1, 0) & "]"
+        Fresh 4, 4: .FixedRows = 0: .FormatString = "<A|^Bee|>C;x|y": W "FormatString without a fixed row > " & Widths() & " [" & .TextMatrix(0, 0) & "][" & .TextMatrix(1, 0) & "][" & .TextMatrix(0, 1) & "]"
+        Fresh 4, 4: .Row = 0: .Col = 1: .CellFontSize = 14: .FormatString = "Long heading here|Long heading here": W "FormatString with a cell's own font > " & Sizes() & " [" & .TextMatrix(0, 0) & "][" & .TextMatrix(0, 1) & "]"
+        For Each c1 In Array(0, 1, 9, 10, -1): Err.Clear: .FixedAlignment(1) = c1: s = Err.Number & " " & .FixedAlignment(1): Err.Clear: .ColAlignment(1) = c1: W "FixedAlignment(1) = " & c1 & " > e" & s & " | ColAlignment e" & Err.Number & " " & .ColAlignment(1) & " " & .FixedAlignment(1): Next
+        For Each c1 In Array(-1, 4, 5): Err.Clear: .FixedAlignment(c1) = 4: s = Err.Number: Err.Clear: W "FixedAlignment(" & c1 & ") = 4 > e" & s & " " & Widths(): s = "": s = .FixedAlignment(c1): W "   read e" & Err.Number & " " & s: Next
+        Err.Clear: s = .ColWidth(-1): W "ColWidth(-1) > e" & Err.Number & " " & s: Err.Clear: s = .ColAlignment(-1): W "ColAlignment(-1) > e" & Err.Number & " " & s: Err.Clear
+    End With
+End Sub
+Public Sub P25()
+    Dim c1 As Variant, k As Long, s As String, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 2, 2: .Cols = 4: .FormatString = "<Name|^Age|>Amount|Four"
+                For k = 8 To 24 Step 2: .Font.Name = "MS Sans Serif": .Font.Size = k: s = .Font.Size & " " & .RowHeight(0) & " " & .ColWidth(3): .Font.Name = "Arial": .Font.Size = k: s = s & " | " & .Font.Size & " " & .RowHeight(0): .Font.Name = "Tahoma": .Font.Size = k: s = s & " | " & .Font.Size & " " & .RowHeight(0): W "row height at " & k & " > " & s: Next
+        .Font.Name = "MS Sans Serif": .Font.Size = 8.25
+    End With
+End Sub

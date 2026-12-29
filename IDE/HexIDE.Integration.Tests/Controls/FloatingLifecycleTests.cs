@@ -80,6 +80,9 @@ public class FloatingLifecycleTests : IDisposable
         await using var owned = new RealComposition();
         var vm = Root(owned);
         var factory = Factory(vm);
+        // The composition starts from the layout in the shared profile, which an earlier test can have left there. ApplyLayout takes its
+        // document area over with the height it has, and the panel would then make the row lower than it was saved.
+        factory.DocumentDock!.Proportion = double.NaN;
         if (saveBeforeCaptures)
         {
             // Seed a different startup layout in memory so a stale save can overwrite the floating homes (#6586).

@@ -67,6 +67,8 @@ internal static class DesktopStartup
             };
         else if (ServerOptions.ProjectPath is { } path)
             HexIDE.Static.StartupProjectHook = (ps, _) => startupProject.Open(ps, path);
+        else if (ServerOptions.MissingPath is { } missing)
+            HexIDE.Static.StartupProjectNotThere = () => startupProject.ProjectNotThere(missing);
 
         HexIDE.Static.DesktopStartupHook = (setup, desktop) =>
         {
@@ -102,7 +104,8 @@ internal static class DesktopStartup
             setup.LookService.Start(desktop.MainWindow!, HexIDE.Static.IsRecoveryMode, ServerOptions.NoLook);
             desktop.Exit += (_, _) => setup.LookService.End();
 
-            startupProject.Attach(desktop.MainWindow!, setup.ContributedProjects, loader.PromptPendingConsentAsync);
+            startupProject.Attach(desktop.MainWindow!, setup.ContributedProjects, loader.PromptPendingConsentAsync,
+                loader.TellWhatWasNotLoadedAsync);
 
             // --automation, in every build (#6844, design §3). After the add-ins have loaded, so the automation add-in can
             // hold the grant before the first client arrives. Until one does, a client is told the add-in isn't serving.

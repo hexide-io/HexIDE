@@ -355,12 +355,12 @@ public class SavePictureTests : WindowTestFixture, IDisposable
     }
 
     [AvaloniaFact]
-    public async Task ImageStillRefuses()
+    public async Task An_Image_is_saved_as_a_24_bit_bitmap()
     {
         var output = Path.Combine(folder, "image.bmp");
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
-        var run = () => ContainerRuntimeHarness.Run(ctx, env, $"SavePicture Picture1.Image, {Literal(output)}");
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#992*");
-        File.Exists(output).Should().BeFalse();
+        await ContainerRuntimeHarness.Run(ctx, env, $"SavePicture Picture1.Image, {Literal(output)}");
+        var saved = await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken);
+        (saved[0], saved[1], BitConverter.ToInt32(saved, 14), BitConverter.ToUInt16(saved, 28)).Should().Be(((byte)'B', (byte)'M', 40, (ushort)24));
     }
 }

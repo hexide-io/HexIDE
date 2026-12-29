@@ -1,0 +1,325 @@
+6x6 2,2 0 0,0-0,0 {UP} > | 0 0 0 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 {UP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 {UP} > | 0 3 0 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 {UP} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 {UP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 {UP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 {UP} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {UP} > | 0 0 0 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 {UP} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 {UP} > LeaveCell SelChange EnterCell RowColChange | 3 1 3 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 {UP} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {UP} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 4 0 4 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 4 1 4 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 3 0 3 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 {DOWN} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 1 5 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {DOWN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 {LEFT} > | 0 0 0 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 3,0-3,0 {LEFT} > | 3 0 3 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 3,1-3,1 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 {LEFT} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {LEFT} > | 0 0 0 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 3 1 3 top 3 left 2
+40x6 3,2 0 4,1-4,1 {LEFT} > LeaveCell SelChange EnterCell RowColChange | 4 2 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 {LEFT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {LEFT} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 1,1-1,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 0 4 0 4 top 2 left 2
+6x6 2,2 0 3,0-3,0 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 1,3-1,3 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 1 4 1 4 top 2 left 2
+6x6 2,2 0 3,1-3,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+40x6 3,2 0 0,0-0,0 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 3 left 2
+40x6 3,2 0 1,4-1,4 {RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 3 left 4
+40x6 3,2 0 4,1-4,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 4 2 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 {RIGHT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 3 2 5 2 top 2 left 2
+6x6 2,2 0 0,0-0,0 {HOME} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 1,1-1,1 {HOME} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 {HOME} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 3,0-3,0 {HOME} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 1,3-1,3 {HOME} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 3,1-3,1 {HOME} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 {HOME} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {HOME} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 3 left 2
+40x6 3,2 0 1,4-1,4 {HOME} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 3 left 2
+40x6 3,2 0 4,1-4,1 {HOME} > LeaveCell SelChange EnterCell RowColChange | 4 2 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 {HOME} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {HOME} > LeaveCell SelChange EnterCell RowColChange | 3 2 5 2 top 2 left 2
+6x6 2,2 0 0,0-0,0 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 2 left 3
+6x6 2,2 0 1,1-1,1 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 2 left 3
+6x6 2,2 0 0,3-0,3 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 2 left 3
+6x6 2,2 0 3,0-3,0 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 5 3 5 top 2 left 3
+6x6 2,2 0 1,3-1,3 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 2 left 3
+6x6 2,2 0 3,1-3,1 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 5 3 5 top 2 left 3
+6x6 2,2 0 2,2-2,2 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 2 5 2 5 top 2 left 3
+40x6 3,2 0 0,0-0,0 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 3 left 4
+40x6 3,2 0 1,4-1,4 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 3 left 4
+40x6 3,2 0 4,1-4,1 {END} > LeaveCell Scroll SelChange EnterCell RowColChange | 4 5 4 5 top 3 left 4
+6x6 2,2 1 0,3-0,3 {END} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {END} > LeaveCell SelChange EnterCell RowColChange Scroll | 3 5 5 5 top 2 left 3
+6x6 2,2 0 0,0-0,0 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 {PGUP} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 3 0 3 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 {PGUP} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 3 1 3 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {PGUP} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 0 5 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 1 5 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 0 5 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 1 5 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 2 5 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 0 5 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 {PGDN} > LeaveCell Scroll SelChange EnterCell RowColChange | 6 4 6 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 {PGDN} > LeaveCell Scroll SelChange EnterCell RowColChange | 12 1 12 1 top 5 left 2
+6x6 2,2 1 0,3-0,3 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 {PGDN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{UP} > | 0 0 0 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{UP} > | 1 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{UP} > | 0 3 0 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{UP} > | 3 0 2 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{UP} > | 1 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{UP} > | 3 1 2 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{UP} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{UP} > | 0 0 0 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{UP} > Scroll | 1 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 +{UP} > | 4 1 3 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{UP} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{UP} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{DOWN} > | 0 0 2 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{DOWN} > | 1 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{DOWN} > | 0 3 2 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{DOWN} > | 3 0 4 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{DOWN} > | 1 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{DOWN} > | 3 1 4 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{DOWN} > | 2 2 3 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{DOWN} > | 0 0 3 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{DOWN} > Scroll | 1 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 +{DOWN} > | 4 1 5 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{DOWN} > | 0 3 2 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{DOWN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{LEFT} > | 0 0 0 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{LEFT} > | 1 1 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{LEFT} > | 0 3 0 2 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{LEFT} > | 3 0 3 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{LEFT} > | 1 3 1 2 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{LEFT} > | 3 1 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{LEFT} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{LEFT} > | 0 0 0 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{LEFT} > | 1 4 1 3 top 3 left 2
+40x6 3,2 0 4,1-4,1 +{LEFT} > | 4 1 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{LEFT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{LEFT} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{RIGHT} > | 0 0 0 2 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{RIGHT} > | 1 1 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{RIGHT} > | 0 3 0 4 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{RIGHT} > | 3 0 3 2 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{RIGHT} > | 1 3 1 4 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{RIGHT} > | 3 1 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{RIGHT} > | 2 2 2 3 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{RIGHT} > | 0 0 0 2 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{RIGHT} > Scroll | 1 4 1 5 top 3 left 4
+40x6 3,2 0 4,1-4,1 +{RIGHT} > | 4 1 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{RIGHT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{RIGHT} > | 3 0 5 2 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{HOME} > | 0 0 0 2 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{HOME} > | 1 1 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{HOME} > | 0 3 0 2 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{HOME} > | 3 0 3 2 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{HOME} > | 1 3 1 2 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{HOME} > | 3 1 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{HOME} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{HOME} > | 0 0 0 2 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{HOME} > | 1 4 1 2 top 3 left 2
+40x6 3,2 0 4,1-4,1 +{HOME} > | 4 1 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{HOME} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{HOME} > | 3 0 5 2 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{END} > Scroll | 0 0 0 5 top 2 left 3
+6x6 2,2 0 1,1-1,1 +{END} > Scroll | 1 1 1 5 top 2 left 3
+6x6 2,2 0 0,3-0,3 +{END} > Scroll | 0 3 0 5 top 2 left 3
+6x6 2,2 0 3,0-3,0 +{END} > Scroll | 3 0 3 5 top 2 left 3
+6x6 2,2 0 1,3-1,3 +{END} > Scroll | 1 3 1 5 top 2 left 3
+6x6 2,2 0 3,1-3,1 +{END} > Scroll | 3 1 3 5 top 2 left 3
+6x6 2,2 0 2,2-2,2 +{END} > Scroll | 2 2 2 5 top 2 left 3
+40x6 3,2 0 0,0-0,0 +{END} > Scroll | 0 0 0 5 top 3 left 4
+40x6 3,2 0 1,4-1,4 +{END} > Scroll | 1 4 1 5 top 3 left 4
+40x6 3,2 0 4,1-4,1 +{END} > Scroll | 4 1 4 5 top 3 left 4
+6x6 2,2 1 0,3-0,3 +{END} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{END} > Scroll | 3 0 5 5 top 2 left 3
+6x6 2,2 0 0,0-0,0 +{PGUP} > | 0 0 2 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{PGUP} > | 1 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{PGUP} > | 0 3 2 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{PGUP} > | 3 0 2 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{PGUP} > | 1 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{PGUP} > | 3 1 2 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{PGUP} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{PGUP} > | 0 0 3 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{PGUP} > Scroll | 1 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 +{PGUP} > | 4 1 3 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 +{PGUP} > | 0 3 2 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{PGUP} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 +{PGDN} > | 0 0 5 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 +{PGDN} > | 1 1 5 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 +{PGDN} > | 0 3 5 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 +{PGDN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 +{PGDN} > | 1 3 5 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 +{PGDN} > | 3 1 5 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 +{PGDN} > | 2 2 5 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 +{PGDN} > | 0 0 5 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 +{PGDN} > Scroll | 1 4 6 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 +{PGDN} > Scroll | 4 1 12 1 top 5 left 2
+6x6 2,2 1 0,3-0,3 +{PGDN} > | 0 3 5 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 +{PGDN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 0 2 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 ^{UP} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 3 0 3 0 top 3 left 2
+40x6 3,2 0 1,4-1,4 ^{UP} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 4 3 4 top 3 left 3
+40x6 3,2 0 4,1-4,1 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 3 1 3 1 top 3 left 2
+6x6 2,2 1 0,3-0,3 ^{UP} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 ^{UP} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 0 5 0 top 2 left 2
+6x6 2,2 0 1,1-1,1 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 1 5 1 top 2 left 2
+6x6 2,2 0 0,3-0,3 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 3 top 2 left 2
+6x6 2,2 0 3,0-3,0 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 0 5 0 top 2 left 2
+6x6 2,2 0 1,3-1,3 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 3 top 2 left 2
+6x6 2,2 0 3,1-3,1 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 1 5 1 top 2 left 2
+6x6 2,2 0 2,2-2,2 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 2 5 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 ^{DOWN} > LeaveCell Scroll SelChange EnterCell RowColChange | 39 0 39 0 top 32 left 2
+40x6 3,2 0 1,4-1,4 ^{DOWN} > LeaveCell Scroll Scroll SelChange EnterCell RowColChange | 39 4 39 4 top 32 left 3
+40x6 3,2 0 4,1-4,1 ^{DOWN} > LeaveCell Scroll SelChange EnterCell RowColChange | 39 1 39 1 top 32 left 2
+6x6 2,2 1 0,3-0,3 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 5 3 5 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 ^{DOWN} > | 3 0 5 0 top 2 left 2
+6x6 2,2 0 0,0-0,0 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 1,1-1,1 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 0,3-0,3 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 2 left 2
+6x6 2,2 0 3,0-3,0 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 1,3-1,3 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 2 left 2
+6x6 2,2 0 3,1-3,1 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 3 2 3 2 top 2 left 2
+6x6 2,2 0 2,2-2,2 ^{LEFT} > | 2 2 2 2 top 2 left 2
+40x6 3,2 0 0,0-0,0 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 3 left 2
+40x6 3,2 0 1,4-1,4 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 3 left 2
+40x6 3,2 0 4,1-4,1 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 4 2 4 2 top 3 left 2
+6x6 2,2 1 0,3-0,3 ^{LEFT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 ^{LEFT} > LeaveCell SelChange EnterCell RowColChange | 3 2 5 2 top 2 left 2
+6x6 2,2 0 0,0-0,0 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 2 left 3
+6x6 2,2 0 1,1-1,1 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 2 left 3
+6x6 2,2 0 0,3-0,3 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 2 left 3
+6x6 2,2 0 3,0-3,0 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 5 3 5 top 2 left 3
+6x6 2,2 0 1,3-1,3 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 2 left 3
+6x6 2,2 0 3,1-3,1 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 3 5 3 5 top 2 left 3
+6x6 2,2 0 2,2-2,2 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 2 5 2 5 top 2 left 3
+40x6 3,2 0 0,0-0,0 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 0 5 0 5 top 3 left 4
+40x6 3,2 0 1,4-1,4 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 1 5 1 5 top 3 left 4
+40x6 3,2 0 4,1-4,1 ^{RIGHT} > LeaveCell Scroll SelChange EnterCell RowColChange | 4 5 4 5 top 3 left 4
+6x6 2,2 1 0,3-0,3 ^{RIGHT} > | 0 3 0 5 top 2 left 2
+6x6 2,2 2 3,0-3,0 ^{RIGHT} > LeaveCell SelChange EnterCell RowColChange Scroll | 3 5 5 5 top 2 left 3
+3x4 3,1 0 0,1-0,1 {UP} > | 0 1 0 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {UP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {UP} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {DOWN} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 {LEFT} > | 0 1 0 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {LEFT} > | 1 1 1 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {LEFT} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 0 2 0 2 top 3 left 1
+3x4 3,1 0 1,1-1,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 1 2 1 2 top 3 left 1
+3x4 3,1 0 2,1-2,1 {RIGHT} > LeaveCell SelChange EnterCell RowColChange | 2 2 2 2 top 3 left 1
+3x4 3,1 0 0,1-0,1 {HOME} > | 0 1 0 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {HOME} > | 1 1 1 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {HOME} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 {END} > LeaveCell SelChange EnterCell RowColChange | 0 3 0 3 top 3 left 1
+3x4 3,1 0 1,1-1,1 {END} > LeaveCell SelChange EnterCell RowColChange | 1 3 1 3 top 3 left 1
+3x4 3,1 0 2,1-2,1 {END} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 3 left 1
+3x4 3,1 0 0,1-0,1 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {PGUP} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {PGUP} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 {PGDN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 {PGDN} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 +{DOWN} > | 0 1 2 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 +{DOWN} > | 1 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 +{DOWN} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 1,1-1,1 ^{DOWN} > LeaveCell SelChange EnterCell RowColChange | 2 1 2 1 top 3 left 1
+3x4 3,1 0 2,1-2,1 ^{DOWN} > | 2 1 2 1 top 3 left 1
+3x4 3,1 0 0,1-0,1 ^{END} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 3 left 1
+3x4 3,1 0 1,1-1,1 ^{END} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 3 left 1
+3x4 3,1 0 2,1-2,1 ^{END} > LeaveCell SelChange EnterCell RowColChange | 2 3 2 3 top 3 left 1
+mixed 1 1 {PGDN} > 9 9 2
+mixed 1 1 {PGUP} > 1 1 1
+mixed 1 1 +{PGDN} > 1 9 2
+mixed 1 1 ^{PGUP} > 1 1 1
+mixed 3 1 {PGDN} > 11 11 4
+mixed 3 1 {PGUP} > 1 1 1
+mixed 3 1 +{PGDN} > 3 11 4
+mixed 3 1 ^{PGUP} > 1 1 1
+mixed 5 1 {PGDN} > 12 12 6
+mixed 5 1 {PGUP} > 1 1 1
+mixed 5 1 +{PGDN} > 5 12 6
+mixed 5 1 ^{PGUP} > 1 1 1
+mixed 5 5 {PGDN} > 12 12 6
+mixed 5 5 {PGUP} > 1 1 1
+mixed 5 5 +{PGDN} > 5 12 6
+mixed 5 5 ^{PGUP} > 1 1 1
+mixed 8 3 {PGDN} > 16 16 9
+mixed 8 3 {PGUP} > 1 1 1
+mixed 8 3 +{PGDN} > 8 16 9
+mixed 8 3 ^{PGUP} > 1 1 1
+mixed 12 10 {PGDN} > 20 20 16
+mixed 12 10 {PGUP} > 5 5 5
+mixed 12 10 +{PGDN} > 12 20 16
+mixed 12 10 ^{PGUP} > 1 1 1
+mixed 13 12 {PGDN} > 20 20 16
+mixed 13 12 {PGUP} > 5 5 5
+mixed 13 12 +{PGDN} > 13 20 16
+mixed 13 12 ^{PGUP} > 1 1 1
+mixed 18 15 {PGDN} > 25 25 19
+mixed 18 15 {PGUP} > 10 10 10
+mixed 18 15 +{PGDN} > 18 25 19
+mixed 18 15 ^{PGUP} > 1 1 1
+mixed 20 20 {PGDN} > 27 27 21
+mixed 20 20 {PGUP} > 15 15 15
+mixed 20 20 +{PGDN} > 20 27 21
+mixed 20 20 ^{PGUP} > 1 1 1
+mixed 23 20 {PGDN} > 34 34 24
+mixed 23 20 {PGUP} > 16 16 16
+mixed 23 20 +{PGDN} > 23 34 24
+mixed 23 20 ^{PGUP} > 1 1 1
+mixed 24 23 {PGDN} > 35 35 25
+mixed 24 23 {PGUP} > 17 17 17
+mixed 24 23 +{PGDN} > 24 35 25
+mixed 24 23 ^{PGUP} > 1 1 1
+mixed 30 28 {PGDN} > 39 39 29
+mixed 30 28 {PGUP} > 20 20 20
+mixed 30 28 +{PGDN} > 30 39 29
+mixed 30 28 ^{PGUP} > 1 1 1
+mixed 39 30 {PGDN} > 39 39 29
+mixed 39 30 {PGUP} > 28 28 28
+mixed 39 30 +{PGDN} > 39 39 29
+mixed 39 30 ^{PGUP} > 1 1 1

@@ -4,6 +4,7 @@ Issue [#8238](https://github.com/hexide-io/HexIDE/issues/8238).
 
 **How it was measured:** 197 projects, each running one statement, or one statement once for each value of a list, under
 `On Error Resume Next`. Each was built as native code and as p-code. The two agreed on every row but the eleven marked below.
+A second run asked for more of True in a Byte, and for [the words CBool reads](true-in-a-byte-and-the-words-cbool-reads.md).
 
 ## True is 255 in a Byte
 

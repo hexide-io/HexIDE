@@ -214,7 +214,7 @@ public class ClassicRenderTests
     [AvaloniaTheory]
     [InlineData(VBAppearance.Flat)]
     [InlineData(VBAppearance._3D)]
-    public void UnmeasuredBorderStyleZero_KeepsStockTextBoxDrawing(VBAppearance appearance)
+    public void BorderStyleZero_DrawsNoEdge(VBAppearance appearance)
     {
         var form = new FormDeserializer().Deserialize(new ProjectDefinition(VBProjectType.EXE, "P"),
             $"VERSION 5.00\r\nBegin VB.Form Form1\r\n   Begin VB.TextBox Text1\r\n      BorderStyle = 0\r\n      Appearance = {(int)appearance}\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n", new NullSink())!;
@@ -223,8 +223,7 @@ public class ClassicRenderTests
         box.Width = 100;
         box.Height = 30;
         box.Focusable = false;
-        var stock = new TextBox { Padding = new Thickness(1), Width = 100, Height = 30, Focusable = false };
-        var panel = new StackPanel { Children = { box, stock } };
+        var panel = new StackPanel { Children = { box } };
         var window = BuildHost(panel);
         try
         {
@@ -232,22 +231,22 @@ public class ClassicRenderTests
             Dispatcher.UIThread.RunJobs();
             using var frame = window.CaptureRenderedFrame();
             frame.Should().NotBeNull();
-            box.GetVisualDescendants().OfType<ClassicBorderDecorator>().Should().BeEmpty();
-            var a = box.TranslatePoint(default, window)!.Value;
-            var b = stock.TranslatePoint(default, window)!.Value;
+            // Measured (#8901): a rectangle in the back colour, with either Appearance.
+            var at = box.TranslatePoint(default, window)!.Value;
+            using var scope = new AssertionScope();
             for (var band = 0; band < 3; band++)
             {
-                Pixel(frame!, (int)a.X + 50, (int)a.Y + band).Should()
-                    .Be(Pixel(frame!, (int)b.X + 50, (int)b.Y + band));
-                Pixel(frame!, (int)a.X + band, (int)a.Y + 15).Should()
-                    .Be(Pixel(frame!, (int)b.X + band, (int)b.Y + 15));
+                Pixel(frame!, (int)at.X + 50, (int)at.Y + band).Should().Be(Colors.White, "row {0} from the top", band);
+                Pixel(frame!, (int)at.X + 50, (int)at.Y + 29 - band).Should().Be(Colors.White, "row {0} from the bottom", band);
+                Pixel(frame!, (int)at.X + band, (int)at.Y + 15).Should().Be(Colors.White, "column {0} from the left", band);
+                Pixel(frame!, (int)at.X + 99 - band, (int)at.Y + 15).Should().Be(Colors.White, "column {0} from the right", band);
             }
         }
         finally { window.Close(); }
     }
 
     [AvaloniaFact]
-    public void PressedCommandButton_KeepsSunkenEdge()
+    public void PressedCommandButton_HasOneGreyLine()
     {
         var button = new VBCommandButton { Width = 100, Height = 30 };
         var window = BuildHost(button);
@@ -263,10 +262,10 @@ public class ClassicRenderTests
             frame.Should().NotBeNull();
             button.IsPressed.Should().BeTrue();
             var edge = button.GetVisualDescendants().OfType<ClassicBorderDecorator>().Single();
-            edge.BorderStyle.Should().Be(ClassicBorderStyle.Sunken);
+            // Measured with the mouse button held down on it (#8896).
             var origin = edge.TranslatePoint(default, window)!.Value;
             Pixel(frame!, (int)origin.X + 10, (int)origin.Y).Should().Be(Color.Parse("#A0A0A0"));
-            Pixel(frame!, (int)origin.X + 10, (int)origin.Y + 1).Should().Be(Color.Parse("#696969"));
+            Pixel(frame!, (int)origin.X + 10, (int)origin.Y + 1).Should().Be(Pixel(frame!, (int)origin.X + 10, (int)origin.Y + 6));
             window.MouseUp(point, Avalonia.Input.MouseButton.Left);
         }
         finally { window.Close(); }

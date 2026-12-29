@@ -19,6 +19,14 @@ internal static class ControlDragIcon
 
     internal static void MarkSaved(Control control) => icons.GetOrCreateValue(control).Saved = true;
 
+    /// <summary>For a control array's new element, which has the first one's DragIcon and MouseIcon as they are now (measured on a MaskEdBox and a TreeView).</summary>
+    internal static void CopyToElement(Control from, Control element)
+    {
+        foreach (var state in new[] { icons, mouseIcons })
+            if (state.TryGetValue(from, out var set))
+                state.AddOrUpdate(element, new State { Saved = set.Saved, Picture = set.Picture });
+    }
+
     internal static PanelPicture Read(Control control)
     {
         var state = icons.GetOrCreateValue(control);
@@ -26,14 +34,17 @@ internal static class ControlDragIcon
             return picture;
         if (state.Saved)
             throw new NotImplementedException("Reading a saved DragIcon before Set is not implemented (#6531)");
-        // An untouched PictureBox or Image returns one empty picture, including Handle zero (oracle PR #6578).
+        // An untouched control returns one empty picture, including Handle zero (oracle PR #6578, #9011).
         return state.Picture = new PanelPicture([]) { EmptyHandleMeasured = true };
     }
 
     internal static bool TrySet(Control control, Vb6Value value)
     {
         VBProps.RefuseIfRemoved(control);
-        if (value.HeldAsVariant || value.Value is not PanelPicture picture)
+        // Nothing takes it away (measured).
+        if (value.Type == Vb6Value.ValueType.Object && value.Value is null)
+            value = new Vb6Value(new PanelPicture([]));
+        if (value.Value is not PanelPicture picture)
             throw new NotImplementedException("This DragIcon assignment is not implemented (#6531)");
         return TrySetPicture(control, icons, picture, emptyHandleMeasured: true);
     }

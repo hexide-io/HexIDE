@@ -1,0 +1,172 @@
+	Nothing | in0Class2 e13 Nothing
+	a Class1 | in0Class2 e13 Class15
+	field | in0Class2 e13 Class1
+	element | in0Class2 e13 Class1
+	Collection | in0Class2 e13 Collection
+	no handler | inClass2 e13 Class15
+	no handler, Collection | inClass2 e13 Collection
+	Class2 then Class1 | in0Class2 e0 Class10
+	Nothing given | e0 Nothing
+	Nothing given, Collection | e0 Nothing
+	For Each | itemClass1 itemClass2 itemClass1 in0 e0 Nothing
+	ByV Nothing, i	[Class1] [Class1] Nothing e0
+Set c = w: Set q = w: Set v = w	ByV Nothing, i	[Class1] [Class1] Nothing e0
+Set c = w: Set q = w: Set v = w	ByV Nothing, e	Nothing e0
+	ByV Nothing, m	[Class1] [Class2] [Class1] Nothing e0
+	ByV c, i: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	ByV c, i: P TypeName(c)	[Class1] [Class1] Nothing Class1 e0
+Set c = w: Set q = w: Set v = w	ByV c, e: P TypeName(c)	Nothing Class1 e0
+	ByV c, m: P TypeName(c)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Opt i	[Class1] [Class1] Nothing e0
+Set c = w: Set q = w: Set v = w	Opt i	[Class1] [Class1] Nothing e0
+Set c = w: Set q = w: Set v = w	Opt e	Nothing e0
+	Opt m	[Class1] [Class2] [Class1] Nothing e0
+	Opt i, c: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Opt i, c: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Opt e, c: P TypeName(c)	Nothing Nothing e0
+	Opt m, c: P TypeName(c)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Opt i, q: P TypeName(q)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Opt i, q: P TypeName(q)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Opt e, q: P TypeName(q)	Nothing Nothing e0
+	Opt m, q: P TypeName(q)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Ref c, i: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref c, i: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref c, e: P TypeName(c)	Nothing Nothing e0
+	Ref c, m: P TypeName(c)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Ref q, i: P TypeName(q)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref q, i: P TypeName(q)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref q, e: P TypeName(q)	Nothing Nothing e0
+	Ref q, m: P TypeName(q)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Un c, i: P TypeName(c)	Nothing e13
+Set c = w: Set q = w: Set v = w	Un c, i: P TypeName(c)	Class1 e13
+Set c = w: Set q = w: Set v = w	Un c, e: P TypeName(c)	Class1 e13
+	Un c, m: P TypeName(c)	Nothing e13
+	Un q, i: P TypeName(q)	Nothing e13
+Set c = w: Set q = w: Set v = w	Un q, i: P TypeName(q)	Class1 e13
+Set c = w: Set q = w: Set v = w	Un q, e: P TypeName(q)	Class1 e13
+	Un q, m: P TypeName(q)	Nothing e13
+	Un v, i: P TypeName(v)	[Class1] [Class1] Empty Empty e0
+Set c = w: Set q = w: Set v = w	Un v, i: P TypeName(v)	[Class1] [Class1] Empty Empty e0
+Set c = w: Set q = w: Set v = w	Un v, e: P TypeName(v)	Empty Empty e0
+	Un v, m: P TypeName(v)	[Class1] [Class2] [Class1] Empty Empty e0
+	UnV c, i: P TypeName(c)	[Class1] [Class1] Empty Nothing e0
+Set c = w: Set q = w: Set v = w	UnV c, i: P TypeName(c)	[Class1] [Class1] Empty Class1 e0
+Set c = w: Set q = w: Set v = w	UnV c, e: P TypeName(c)	Empty Class1 e0
+	UnV c, m: P TypeName(c)	[Class1] [Class2] [Class1] Empty Nothing e0
+	UnV q, i: P TypeName(q)	[Class1] [Class1] Empty Nothing e0
+Set c = w: Set q = w: Set v = w	UnV q, i: P TypeName(q)	[Class1] [Class1] Empty Class1 e0
+Set c = w: Set q = w: Set v = w	UnV q, e: P TypeName(q)	Empty Class1 e0
+	UnV q, m: P TypeName(q)	[Class1] [Class2] [Class1] Empty Nothing e0
+	UnO i	[Class1] [Class1] Empty e0
+Set c = w: Set q = w: Set v = w	UnO i	[Class1] [Class1] Empty e0
+Set c = w: Set q = w: Set v = w	UnO e	Empty e0
+	UnO m	[Class1] [Class2] [Class1] Empty e0
+	UnO i, c: P TypeName(c)	Nothing e13
+Set c = w: Set q = w: Set v = w	UnO i, c: P TypeName(c)	Class1 e13
+Set c = w: Set q = w: Set v = w	UnO e, c: P TypeName(c)	Class1 e13
+	UnO m, c: P TypeName(c)	Nothing e13
+	Cl c, i: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Cl c, i: P TypeName(c)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Cl c, e: P TypeName(c)	Nothing Nothing e0
+	Cl c, m: P TypeName(c)	[Class1] Nothing e13
+	Ref t1.F, i: P TypeName(t1.F)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref t1.F, i: P TypeName(t1.F)	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref t1.F, e: P TypeName(t1.F)	Nothing Nothing e0
+	Ref t1.F, m: P TypeName(t1.F)	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Ref a(1), i: P TypeName(a(1))	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref a(1), i: P TypeName(a(1))	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref a(1), e: P TypeName(a(1))	Nothing Nothing e0
+	Ref a(1), m: P TypeName(a(1))	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Ref ao(1), i: P TypeName(ao(1))	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref ao(1), i: P TypeName(ao(1))	[Class1] [Class1] Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Ref ao(1), e: P TypeName(ao(1))	Nothing Nothing e0
+	Ref ao(1), m: P TypeName(ao(1))	[Class1] [Class2] [Class1] Nothing Nothing e0
+	Un ao(1), i: P TypeName(ao(1))	Nothing e13
+Set c = w: Set q = w: Set v = w	Un ao(1), i: P TypeName(ao(1))	Nothing e13
+Set c = w: Set q = w: Set v = w	Un ao(1), e: P TypeName(ao(1))	Nothing e13
+	Un ao(1), m: P TypeName(ao(1))	Nothing e13
+	Un a(1), i: P TypeName(a(1))	Nothing e13
+Set c = w: Set q = w: Set v = w	Un a(1), i: P TypeName(a(1))	Nothing e13
+Set c = w: Set q = w: Set v = w	Un a(1), e: P TypeName(a(1))	Nothing e13
+	Un a(1), m: P TypeName(a(1))	Nothing e13
+	Un av(1), i: P TypeName(av(1))	[Class1] [Class1] Empty Empty e0
+Set c = w: Set q = w: Set v = w	Un av(1), i: P TypeName(av(1))	[Class1] [Class1] Empty Empty e0
+Set c = w: Set q = w: Set v = w	Un av(1), e: P TypeName(av(1))	Empty Empty e0
+	Un av(1), m: P TypeName(av(1))	[Class1] [Class2] [Class1] Empty Empty e0
+	Set q = Fn(i): P TypeName(q)	Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Set q = Fn(i): P TypeName(q)	Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Set q = Fn(e): P TypeName(q)	Nothing Nothing e0
+	Set q = Fn(m): P TypeName(q)	Nothing Nothing e0
+	Set q = FnC(i): P TypeName(q)	Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Set q = FnC(i): P TypeName(q)	Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	Set q = FnC(e): P TypeName(q)	Nothing Nothing e0
+	Set q = FnC(m): P TypeName(q)	Nothing e13
+	v = FnV(i): P TypeName(v)	Empty Empty e0
+Set c = w: Set q = w: Set v = w	v = FnV(i): P TypeName(v)	Empty Empty e0
+Set c = w: Set q = w: Set v = w	v = FnV(e): P TypeName(v)	Empty Empty e0
+	v = FnV(m): P TypeName(v)	Empty Empty e0
+	For Each o In i: Next: P TypeName(o)	Nothing e0
+Set c = w: Set q = w: Set v = w	For Each o In i: Next: P TypeName(o)	Nothing e0
+Set c = w: Set q = w: Set v = w	For Each o In e: Next: P TypeName(o)	Nothing e0
+	For Each o In m: Next: P TypeName(o)	Nothing e0
+	For Each c In i: Next: P TypeName(c)	Nothing e0
+Set c = w: Set q = w: Set v = w	For Each c In i: Next: P TypeName(c)	Nothing e0
+Set c = w: Set q = w: Set v = w	For Each c In e: Next: P TypeName(c)	Nothing e0
+	For Each c In m: Next: P TypeName(c)	Nothing e13
+	For Each v In i: Next: P TypeName(v)	Empty e0
+Set c = w: Set q = w: Set v = w	For Each v In i: Next: P TypeName(v)	Empty e0
+Set c = w: Set q = w: Set v = w	For Each v In e: Next: P TypeName(v)	Empty e0
+	For Each v In m: Next: P TypeName(v)	Empty e0
+	Un c, i: P CStr(c Is Nothing)	True e13
+Set c = w: Set q = w: Set v = w	Un c, i: P CStr(c Is Nothing)	False e13
+Set c = w: Set q = w: Set v = w	Un c, e: P CStr(c Is Nothing)	False e13
+	Un c, m: P CStr(c Is Nothing)	True e13
+	Un q, i: P CStr(q Is Nothing)	True e13
+Set c = w: Set q = w: Set v = w	Un q, i: P CStr(q Is Nothing)	False e13
+Set c = w: Set q = w: Set v = w	Un q, e: P CStr(q Is Nothing)	False e13
+	Un q, m: P CStr(q Is Nothing)	True e13
+	Ref c, i: P CStr(c Is Nothing)	[Class1] [Class1] Nothing True e0
+Set c = w: Set q = w: Set v = w	Ref c, i: P CStr(c Is Nothing)	[Class1] [Class1] Nothing True e0
+Set c = w: Set q = w: Set v = w	Ref c, e: P CStr(c Is Nothing)	Nothing True e0
+	Ref c, m: P CStr(c Is Nothing)	[Class1] [Class2] [Class1] Nothing True e0
+	ByVX c, i: P TypeName(c)	Class1 Nothing e0
+	ByVX q, i: P TypeName(q)	Class1 Nothing e0
+	ByVX v, i: P TypeName(v)	Empty e424
+	OptX i, c: P TypeName(c)	Class1 Class1 e0
+	OptX i, q: P TypeName(q)	Class1 Class1 e0
+	RefX c, i: P TypeName(c)	Class1 Class1 e0
+	RefX q, i: P TypeName(q)	Class1 Class1 e0
+	UnX c, i: P TypeName(c)	Nothing e13
+	UnX q, i: P TypeName(q)	Nothing e13
+	UnX v, i: P TypeName(v)	Class1 Class1 e0
+	UnVX c, i: P TypeName(c)	Class1 Nothing e0
+	UnVX q, i: P TypeName(q)	Class1 Nothing e0
+	UnVX v, i: P TypeName(v)	Class1 Empty e0
+	UnOX i, c: P TypeName(c)	Nothing e13
+	UnOX i, q: P TypeName(q)	Nothing e13
+	UnOX i, v: P TypeName(v)	Class1 Class1 e0
+	ClX c, i: P TypeName(c)	Class1 Class1 e0
+	UnR c, i: P TypeName(c)	[13Nothing] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	UnR c, i: P TypeName(c)	[13Class1] in13Class1 Class1 e13
+	UnR q, i: P TypeName(q)	[13Nothing] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	UnR q, i: P TypeName(q)	[13Class1] in13Class1 Class1 e13
+	UnR v, i: P TypeName(v)	[0Class1] [0Class1] in0Empty Empty e0
+Set c = w: Set q = w: Set v = w	UnR v, i: P TypeName(v)	[0Class1] [0Class1] in0Empty Empty e0
+	UnR ao(1), i: P TypeName(ao(1))	[13Nothing] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	UnR ao(1), i: P TypeName(ao(1))	[13Nothing] in13Nothing Nothing e13
+	UnA c: P TypeName(c)	Nothing e13
+Set c = w: Set q = w: Set v = w	UnA c: P TypeName(c)	Class1 e13
+	UnA q: P TypeName(q)	Nothing e13
+Set c = w: Set q = w: Set v = w	UnA q: P TypeName(q)	Class1 e13
+	UnA v: P TypeName(v)	[Integer] [String] Empty Empty e0
+Set c = w: Set q = w: Set v = w	UnA v: P TypeName(v)	[Integer] [String] Empty Empty e0
+	UnAR c: P TypeName(c)	[13Nothing] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	UnAR c: P TypeName(c)	[13Class1] in13Class1 Class1 e13
+	UnAR q: P TypeName(q)	[13Nothing] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	UnAR q: P TypeName(q)	[13Class1] in13Class1 Class1 e13
+	UnAR v: P TypeName(v)	[0Class1] [0Class2] in0Empty Empty e0
+Set c = w: Set q = w: Set v = w	UnAR v: P TypeName(v)	[0Class1] [0Class2] in0Empty Empty e0
+	ClR c, i: P TypeName(c)	[0Class1] [0Class1] in0Nothing Nothing e0
+Set c = w: Set q = w: Set v = w	ClR c, i: P TypeName(c)	[0Class1] [0Class1] in0Nothing Nothing e0
+	ClR c, m: P TypeName(c)	[0Class1] in13Nothing Nothing e13
+Set c = w: Set q = w: Set v = w	ClR c, m: P TypeName(c)	[0Class1] in13Nothing Nothing e13

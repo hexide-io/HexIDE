@@ -111,7 +111,7 @@ public class SimpleComboTests
     // Below the items, at the foot of the list.
     private static void ClickBelowItems(Running run, string combo)
     {
-        var list = run.Combo(combo).GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_List");
+        var list = run.Combo(combo).GetVisualDescendants().OfType<Control>().First(b => b.Name == "PART_List");
         ClickAt(list, 20, list.Bounds.Height - 3);
     }
 
@@ -185,8 +185,8 @@ public class SimpleComboTests
         }
     }
 
-    private static Border ListOf(VBComboBox combo) =>
-        combo.GetVisualDescendants().OfType<Border>().First(b => b.Name == "PART_List");
+    private static Control ListOf(VBComboBox combo) =>
+        combo.GetVisualDescendants().OfType<Control>().First(b => b.Name == "PART_List");
 
     // vb6.exe drew a Simple Combo as its edit box with its list under it, touching, and no button. The list scrolled when
     // its items didn't fit, as cboS's eight did, and didn't where they did, as cboU's two did.
@@ -200,7 +200,7 @@ public class SimpleComboTests
         foreach (var combo in new[] { cboS, cboU })
         {
             combo.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Should().BeEmpty("it has no button");
-            var edit = combo.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "PART_EditableTextBox");
+            var edit = combo.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "PART_Edit");
             edit.Bounds.Height.Should().Be(21, "vb6.exe drew the edit box 21 pixels high at its default font");
             var list = ListOf(combo);
             list.IsEffectivelyVisible.Should().BeTrue();

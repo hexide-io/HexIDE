@@ -80,7 +80,6 @@ public class MaskedEdBoxRuntimeTests : BaseVBTestFixture
     }
 
     [Theory]
-    [InlineData("Refresh")]
     [InlineData("OLEDrag")]
     public async Task Unfinished_methods_refuse_through_the_interpreter(string method)
     {
@@ -89,20 +88,36 @@ public class MaskedEdBoxRuntimeTests : BaseVBTestFixture
         await call.Should().ThrowAsync<NotImplementedException>();
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Unmeasured_MaxLength_narrowing_and_large_readings_refuse(bool largeText)
+    [Fact]
+    public void A_MaxLength_past_an_Integer_refuses_to_be_read()
     {
         var bag = (ICSharpPropertyBag)Create();
-        Action access;
-        if (largeText)
-        {
-            bag.TrySetProperty("Text", new(new string('a', short.MaxValue + 1)));
-            access = () => bag.TryGetProperty("MaxLength", out _);
-        }
-        else access = () => bag.TrySetProperty("MaxLength", new(5L));
+        bag.TrySetProperty("Text", new(new string('a', short.MaxValue + 1)));
+        Action access = () => bag.TryGetProperty("MaxLength", out _);
         access.Should().Throw<NotImplementedException>();
+    }
+
+    // Measured in #8913.
+    [Theory]
+    [InlineData(5L, 5, 0)]
+    [InlineData(2.5, 2, 0)]
+    [InlineData("4.4", 4, 0)]
+    [InlineData(0, 64, 380)]
+    [InlineData(-1, 64, 380)]
+    [InlineData(true, 64, 380)]
+    [InlineData(100000L, 64, 6)]
+    [InlineData("text", 64, 13)]
+    public void MaxLength_takes_what_an_Integer_does(object value, int kept, int error)
+    {
+        var bag = (ICSharpPropertyBag)Create();
+        Action write = () => bag.TrySetProperty("MaxLength", value switch
+        {
+            long n => new Vb6Value(n), int n => new Vb6Value(n), double n => new Vb6Value(n), bool n => new Vb6Value(n), var n => new Vb6Value((string)n),
+        });
+        if (error == 0) write.Should().NotThrow();
+        else write.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(error);
+        bag.TryGetProperty("MaxLength", out var read);
+        Convert.ToInt32(read.Value).Should().Be(kept);
     }
 
     private sealed class Sink : IDeserializeErrorSink

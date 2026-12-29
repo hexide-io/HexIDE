@@ -554,7 +554,8 @@ than obeyed.
 `End If`, `Loop`, `Next`, `Wend`, `End Select` and `End With` (#1998). The cached CST pairs each closer with
 its opener: procedures show their kind and name, `If` its condition, `For` its counter, and the other
 blocks their opening expression or header. Nested blocks keep their own labels; a single-line `If` has
-none. Line continuations and their surrounding whitespace become one space in opening expressions.
+none, and neither has a block whose header isn't written yet, such as `For i` without its range (#9051). Line continuations and
+their surrounding whitespace become one space in opening expressions.
 Labels such as `' Sub Foo` and `' If x > 1` are display text, never edits to the file. Requests are
 filtered to their supplied range, using UTF-16 positions after the closing physical line.
 

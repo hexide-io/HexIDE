@@ -145,6 +145,7 @@ public class CVErrTests : BaseVBTestFixture
     // VB6 SP6, native, p-code and IDE: cverr-and-the-error-subtype.md, "The other conversions, and storing one into every type" (#7827).
     [Theory]
     [InlineData("CVDate(e)")]
+    [InlineData("CDate(e)")]
     public async Task Date_conversion_is_type_mismatch_and_preserves_destination(string expression)
     {
         await Run($"""
@@ -457,12 +458,5 @@ public class CVErrTests : BaseVBTestFixture
     {
         await Run("Debug.Print CVErr(5)");
         written.ToString().Should().Be("Error 5\r\n");
-    }
-
-    [Fact]
-    public async Task MsgBox_displays_error()
-    {
-        await Run("MsgBox CVErr(5)");
-        dialogs.Should().ContainSingle().Which.Should().Be("MsgBox Error 5 |  | Ok");
     }
 }

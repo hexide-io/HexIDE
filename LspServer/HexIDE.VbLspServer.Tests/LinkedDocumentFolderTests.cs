@@ -29,21 +29,23 @@ public sealed class LinkedDocumentFolderTests : IDisposable
 
     // A project folder three levels inside the temp folder, so the search stays inside it, holding a link "L" to a folder
     // elsewhere that has a project file listing the document. Returns the document's path through the link.
-    private (string Document, string Elsewhere) Layout()
+    private string Layout()
     {
         var elsewhere = Directory.CreateDirectory(Path.Combine(dir, "elsewhere")).FullName;
         File.WriteAllText(Path.Combine(elsewhere, "P.vbp"), "Type=Exe\nModule=Mod1; Mod1.bas\nCondComp=\"ARG = 5\"\n");
         File.WriteAllText(Path.Combine(elsewhere, "Mod1.bas"), "Attribute VB_Name = \"Mod1\"\n");
         var project = Directory.CreateDirectory(Path.Combine(dir, "a", "b", "proj")).FullName;
         Directory.CreateSymbolicLink(Path.Combine(project, "L"), elsewhere);
-        return (Path.Combine(project, "L", "Mod1.bas"), elsewhere);
+        return Path.Combine(project, "L", "Mod1.bas");
     }
 
     [Fact(Skip = "Needs symbolic links", SkipUnless = nameof(CanLink))]
     public void A_documents_folder_that_leads_where_the_walk_wont_go_is_not_listed()
     {
-        var (document, elsewhere) = Layout();
-        LocalPath.Attributes = path => path.StartsWith(elsewhere, StringComparison.OrdinalIgnoreCase)
+        var document = Layout();
+        // By the last two folders of its path: the walk resolves links first, and a Mac's temp folder is behind one (/var is /private/var).
+        var elsewhere = Path.Combine(Path.GetFileName(dir), "elsewhere");
+        LocalPath.Attributes = path => path.Contains(elsewhere, StringComparison.OrdinalIgnoreCase)
             ? throw new IOException("stands in for a computer the walk won't contact")
             : attributesOf(path);
 
@@ -54,9 +56,7 @@ public sealed class LinkedDocumentFolderTests : IDisposable
     [Fact(Skip = "Needs symbolic links", SkipUnless = nameof(CanLink))]
     public void A_documents_folder_through_a_local_link_is_listed_as_before()
     {
-        var (document, _) = Layout();
-
-        new VbProjectArguments().ForPath(document).Should().NotBe(VbCompilationContext.NoProject);
+        new VbProjectArguments().ForPath(Layout()).Should().NotBe(VbCompilationContext.NoProject);
     }
 }
 

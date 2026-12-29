@@ -1,0 +1,256 @@
+# VB6 SP6, 2026-12-26, p-code: an object given without Set, where the receiver isn't a plain variable (#8946), and beside an operator (#8155). What, its set-up, the statement, and what it printed.
+1 ByRef v shares a As Plain, Nothing: v = plain	Dim a As Plain\nDim g As Object\nSet g = Nw(2)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards Nothing; Plain 2 ended; given let go; afterwards Nothing
+1 ByRef v shares a As Plain, holding one: v = plain	Dim a As Plain\nDim g As Object\nSet g = Nw(2)\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards Plain; Plain 2 ended; given let go; afterwards Plain
+1 ByRef v shares a As Object, Nothing: v = plain	Dim a As Object\nDim g As Object\nSet g = Nw(2)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards Nothing; Plain 2 ended; given let go; afterwards Nothing
+1 ByRef v shares a As Object, holding a Plain: v = plain	Dim a As Object\nDim g As Object\nSet g = Nw(2)\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards Plain; Plain 2 ended; given let go; afterwards Plain
+1 ByRef v shares a As DVar, holding one: v = plain	Dim a As DVar\nDim g As Object\nSet g = Nw(2)\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards DVar; Plain 2 ended; given let go; afterwards DVar
+1 ByRef v shares a As Object, holding a DVar: v = plain	Dim a As Object\nDim g As Object\nSet g = Nw(2)\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards DVar; Plain 2 ended; given let go; afterwards DVar
+1 ByRef v shares a As DLng, holding one: v = plain	Dim a As DLng\nDim g As Object\nSet g = Nw(2)\nSet a = New DLng	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards DLng; Plain 2 ended; given let go; afterwards DLng
+1 ByRef v shares a As DHel, holding one: v = plain	Dim a As DHel\nDim g As Object\nSet g = Nw(2)\nSet a = New DHel	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards DHel; Plain 2 ended; given let go; afterwards DHel
+1 ByRef v shares an element As Plain, holding one: v = plain	Dim a(1) As Plain\nDim g As Object\nSet g = Nw(2)\nSet a(0) = Nw(1)	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	Err 438; afterwards Plain; Plain 2 ended; given let go; afterwards Plain
+1 ByRef v shares an element As DVar: v = plain	Dim a(1) As DVar\nDim g As Object\nSet g = Nw(2)\nSet a(0) = New DVar	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	Err 438; afterwards DVar; Plain 2 ended; given let go; afterwards DVar
+1 ByRef v shares a field As DVar: v = plain	Dim a As TRec\nDim g As Object\nSet g = Nw(2)\nSet a.d = New DVar	LetRef a.d, g\nLg "afterwards " & TypeName(a.d)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.d)	Err 438; afterwards DVar; Plain 2 ended; given let go; afterwards DVar
+1 ByRef v shares a field As Plain, holding one: v = plain	Dim a As TRec\nDim g As Object\nSet g = Nw(2)\nSet a.p = Nw(1)	LetRef a.p, g\nLg "afterwards " & TypeName(a.p)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.p)	Err 438; afterwards Plain; Plain 2 ended; given let go; afterwards Plain
+1 ByRef v shares a As Variant, holding a DVar: v = plain	Dim a As Variant\nDim g As Object\nSet g = Nw(2)\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards DVar; Plain 2 ended; given let go; afterwards DVar
+1 ByRef v shares a As Variant, Empty: v = plain	Dim a As Variant\nDim g As Object\nSet g = Nw(2)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 438; afterwards Empty; Plain 2 ended; given let go; afterwards Empty
+1 ByRef v shares a As Plain, Nothing: v = held	Dim a As Plain\nDim g As Object\nSet g = New Held	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 91; afterwards Nothing; given let go; afterwards Nothing
+1 ByRef v shares a As Plain, holding one: v = held	Dim a As Plain\nDim g As Object\nSet g = New Held\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 438; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As Object, Nothing: v = held	Dim a As Object\nDim g As Object\nSet g = New Held	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 91; afterwards Nothing; given let go; afterwards Nothing
+1 ByRef v shares a As Object, holding a Plain: v = held	Dim a As Object\nDim g As Object\nSet g = New Held\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 438; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As DVar, holding one: v = held	Dim a As DVar\nDim g As Object\nSet g = New Held\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Value got Long, object False; Err 0; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a As Object, holding a DVar: v = held	Dim a As Object\nDim g As Object\nSet g = New Held\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Value got Long, object False; Err 0; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a As DLng, holding one: v = held	Dim a As DLng\nDim g As Object\nSet g = New Held\nSet a = New DLng	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Value got Long, object False; Err 0; afterwards DLng; given let go; afterwards DLng
+1 ByRef v shares a As DHel, holding one: v = held	Dim a As DHel\nDim g As Object\nSet g = New Held\nSet a = New DHel	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 13; afterwards DHel; given let go; afterwards DHel
+1 ByRef v shares an element As Plain, holding one: v = held	Dim a(1) As Plain\nDim g As Object\nSet g = New Held\nSet a(0) = Nw(1)	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	default read; Err 438; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares an element As DVar: v = held	Dim a(1) As DVar\nDim g As Object\nSet g = New Held\nSet a(0) = New DVar	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	default read; Value got Long, object False; Err 0; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a field As DVar: v = held	Dim a As TRec\nDim g As Object\nSet g = New Held\nSet a.d = New DVar	LetRef a.d, g\nLg "afterwards " & TypeName(a.d)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.d)	default read; Value got Long, object False; Err 0; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a field As Plain, holding one: v = held	Dim a As TRec\nDim g As Object\nSet g = New Held\nSet a.p = Nw(1)	LetRef a.p, g\nLg "afterwards " & TypeName(a.p)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.p)	default read; Err 438; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As Variant, holding a DVar: v = held	Dim a As Variant\nDim g As Object\nSet g = New Held\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 0; afterwards Long; given let go; afterwards Long
+1 ByRef v shares a As Variant, Empty: v = held	Dim a As Variant\nDim g As Object\nSet g = New Held	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	default read; Err 0; afterwards Long; given let go; afterwards Long
+1 ByRef v shares a As Plain, Nothing: v = Nothing	Dim a As Plain\nDim g As Object\nSet g = Nothing	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards Nothing; given let go; afterwards Nothing
+1 ByRef v shares a As Plain, holding one: v = Nothing	Dim a As Plain\nDim g As Object\nSet g = Nothing\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As Object, Nothing: v = Nothing	Dim a As Object\nDim g As Object\nSet g = Nothing	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards Nothing; given let go; afterwards Nothing
+1 ByRef v shares a As Object, holding a Plain: v = Nothing	Dim a As Object\nDim g As Object\nSet g = Nothing\nSet a = Nw(1)	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As DVar, holding one: v = Nothing	Dim a As DVar\nDim g As Object\nSet g = Nothing\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a As Object, holding a DVar: v = Nothing	Dim a As Object\nDim g As Object\nSet g = Nothing\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a As DLng, holding one: v = Nothing	Dim a As DLng\nDim g As Object\nSet g = Nothing\nSet a = New DLng	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards DLng; given let go; afterwards DLng
+1 ByRef v shares a As DHel, holding one: v = Nothing	Dim a As DHel\nDim g As Object\nSet g = Nothing\nSet a = New DHel	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards DHel; given let go; afterwards DHel
+1 ByRef v shares an element As Plain, holding one: v = Nothing	Dim a(1) As Plain\nDim g As Object\nSet g = Nothing\nSet a(0) = Nw(1)	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	Err 91; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares an element As DVar: v = Nothing	Dim a(1) As DVar\nDim g As Object\nSet g = Nothing\nSet a(0) = New DVar	LetRef a(0), g\nLg "afterwards " & TypeName(a(0))\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a(0))	Err 91; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a field As DVar: v = Nothing	Dim a As TRec\nDim g As Object\nSet g = Nothing\nSet a.d = New DVar	LetRef a.d, g\nLg "afterwards " & TypeName(a.d)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.d)	Err 91; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a field As Plain, holding one: v = Nothing	Dim a As TRec\nDim g As Object\nSet g = Nothing\nSet a.p = Nw(1)	LetRef a.p, g\nLg "afterwards " & TypeName(a.p)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a.p)	Err 91; afterwards Plain; given let go; afterwards Plain
+1 ByRef v shares a As Variant, holding a DVar: v = Nothing	Dim a As Variant\nDim g As Object\nSet g = Nothing\nSet a = New DVar	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards DVar; given let go; afterwards DVar
+1 ByRef v shares a As Variant, Empty: v = Nothing	Dim a As Variant\nDim g As Object\nSet g = Nothing	LetRef a, g\nLg "afterwards " & TypeName(a)\nSet g = Nothing\nLg "given let go"\nLg "afterwards " & TypeName(a)	Err 91; afterwards Empty; given let go; afterwards Empty
+1 ByRef v shares a As Plain: v = 5	Dim a As Plain\nSet a = Nw(1)	LetNum a\nLg "afterwards " & TypeName(a)	Err 438; afterwards Plain
+1 ByRef v shares a As DVar: v = 5	Dim a As DVar\nSet a = New DVar	LetNum a\nLg "afterwards " & TypeName(a)	Value got Integer, object False; Err 0; afterwards DVar
+1 ByRef v shares a As DLng: v = 5	Dim a As DLng\nSet a = New DLng	LetNum a\nLg "afterwards " & TypeName(a)	Value got Long, object False; Err 0; afterwards DLng
+2 ByVal o As Object, held: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = New Held	GiveByVal o, x	default read; PVar got Long, object False; Err 0; PVar got Held, object True; Err 0; default read; PLng got Long, object False; Err 0
+2 ByVal o As Object, plain: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = Nw(3)	GiveByVal o, x	Err 438; PVar got Plain, object True; Err 0; Err 438
+2 ByVal o As Object, Nothing: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = Nothing	GiveByVal o, x	Err 91; PVar got Nothing, object True; Err 0; Err 91
+2 ByVal o As Object, Collection: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = New Collection	GiveByVal o, x	Err 450; PVar got Collection, object True; Err 0; Err 450
+2 ByRef o As Object, held: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = New Held	GiveByRef o, x	default read; PVar got Long, object False; Err 0; PVar got Held, object True; Err 0; default read; PLng got Long, object False; Err 0
+2 ByRef o As Object, plain: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = Nw(3)	GiveByRef o, x	Err 438; PVar got Plain, object True; Err 0; Err 438
+2 ByRef o As Object, Nothing: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = Nothing	GiveByRef o, x	Err 91; PVar got Nothing, object True; Err 0; Err 91
+2 ByRef o As Object, Collection: x.PVar = (o), x.PVar = o, x.PLng = o	Dim o As Object\nSet o = New Collection	GiveByRef o, x	Err 450; PVar got Collection, object True; Err 0; Err 450
+3 t.bv("k") = held	Dim t As TRec\nSet t.bv = New BVar	t.bv("k") = h	Item got Held, object True; Err 0
+3 t.bv("k") = plain	Dim t As TRec\nSet t.bv = New BVar	t.bv("k") = p	Item got Plain, object True; Err 0
+3 t.bl("k") = held	Dim t As TRec\nSet t.bl = New BLng	t.bl("k") = h	default read; Item got Long, object False; Err 0
+3 t.bl("k") = plain	Dim t As TRec\nSet t.bl = New BLng	t.bl("k") = p	Err 438
+3 t.ad(1) = held	Dim t As TRec\nSet t.ad(1) = New DVar	t.ad(1) = h	Value got Held, object True; Err 0
+3 t.ad(1) = plain	Dim t As TRec\nSet t.ad(1) = New DVar	t.ad(1) = p	Value got Plain, object True; Err 0
+3 t.al(1) = held	Dim t As TRec\nSet t.al(1) = New DLng	t.al(1) = h	default read; Value got Long, object False; Err 0
+3 t.al(1) = plain	Dim t As TRec\nSet t.al(1) = New DLng	t.al(1) = p	Err 438
+3 t.d = held	Dim t As TRec\nSet t.d = New DVar	t.d = h	Value got Held, object True; Err 0
+3 t.d = plain	Dim t As TRec\nSet t.d = New DVar	t.d = p	Value got Plain, object True; Err 0
+3 t.bv("k") is Nothing = held	Dim t As TRec	t.bv("k") = h	Err 91
+3 t.bv("k") is Nothing = plain	Dim t As TRec	t.bv("k") = p	Err 91
+3 t.ad(0) is Nothing = held	Dim t As TRec	t.ad(0) = h	Err 91
+3 t.ad(0) is Nothing = plain	Dim t As TRec	t.ad(0) = p	Err 91
+3 late w.FDVar = held	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FDVar = h	Err 450
+3 late w.FDVar() = held	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FDVar() = h	function runs; Value got Held, object True; Err 0
+3 late w.MDVar(1) = held	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.MDVar(1) = h	function runs; Value got Held, object True; Err 0
+3 late w.FDVar = plain	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FDVar = p	Err 450
+3 late w.FDVar() = plain	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FDVar() = p	function runs; Value got Plain, object True; Err 0
+3 late w.MDVar(1) = plain	Dim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.MDVar(1) = p	function runs; Value got Plain, object True; Err 0
+3 late w.FDLng = held	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FDLng = h	Err 450
+3 late w.FDLng() = held	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FDLng() = h	function runs; default read; Value got Long, object False; Err 0
+3 late w.MDLng(1) = held	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.MDLng(1) = h	function runs; default read; Value got Long, object False; Err 0
+3 late w.FDLng = plain	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FDLng = p	Err 450
+3 late w.FDLng() = plain	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FDLng() = p	function runs; Err 13
+3 late w.MDLng(1) = plain	Dim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.MDLng(1) = p	function runs; Err 13
+3 early w.MBVar(1)("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.MBVar(1)("k") = h	function runs; Item got Held, object True; Err 0
+3 early w.FBVar()("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar()("k") = h	function runs; Item got Held, object True; Err 0
+3 early w.MObj(1)("k") = held, BVar	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.MObj(1)("k") = h	function runs; Item got Held, object True; Err 0
+3 late w.MBVar(1)("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.MBVar(1)("k") = h	function runs; Item got Held, object True; Err 0
+3 late w.FBVar()("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar()("k") = h	function runs; Item got Held, object True; Err 0
+3 late w.MObj(1)("k") = held, BVar	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.MObj(1)("k") = h	function runs; Item got Held, object True; Err 0
+3 early w.MBVar(1)("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.MBVar(1)("k") = p	function runs; Item got Plain, object True; Err 0
+3 early w.FBVar()("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar()("k") = p	function runs; Item got Plain, object True; Err 0
+3 early w.MObj(1)("k") = plain, BVar	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.MObj(1)("k") = p	function runs; Item got Plain, object True; Err 0
+3 late w.MBVar(1)("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.MBVar(1)("k") = p	function runs; Item got Plain, object True; Err 0
+3 late w.FBVar()("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar()("k") = p	function runs; Item got Plain, object True; Err 0
+3 late w.MObj(1)("k") = plain, BVar	Dim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.MObj(1)("k") = p	function runs; Item got Plain, object True; Err 0
+3 early w.MBLng(1)("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.MBLng(1)("k") = h	default read; function runs; Item got Long, object False; Err 0
+3 early w.FBLng()("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng()("k") = h	default read; function runs; Item got Long, object False; Err 0
+3 early w.MObj(1)("k") = held, BLng	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.MObj(1)("k") = h	function runs; default read; Item got Long, object False; Err 0
+3 late w.MBLng(1)("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.MBLng(1)("k") = h	function runs; default read; Item got Long, object False; Err 0
+3 late w.FBLng()("k") = held	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng()("k") = h	function runs; default read; Item got Long, object False; Err 0
+3 late w.MObj(1)("k") = held, BLng	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.MObj(1)("k") = h	function runs; default read; Item got Long, object False; Err 0
+3 early w.MBLng(1)("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.MBLng(1)("k") = p	Err 438
+3 early w.FBLng()("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng()("k") = p	Err 438
+3 early w.MObj(1)("k") = plain, BLng	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.MObj(1)("k") = p	function runs; Err 13
+3 late w.MBLng(1)("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.MBLng(1)("k") = p	function runs; Err 13
+3 late w.FBLng()("k") = plain	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng()("k") = p	function runs; Err 13
+3 late w.MObj(1)("k") = plain, BLng	Dim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.MObj(1)("k") = p	function runs; Err 13
+4 i As IVar: i("k") = held	Dim i As IVar\nSet i = New Impl	i("k") = h	IVar_Item got Held, object True; Err 0
+4 a(0) As IVar: a(0)("k") = held	Dim a(1) As IVar\nSet a(0) = New Impl	a(0)("k") = h	IVar_Item got Held, object True; Err 0
+4 i As IVar: i("k") = plain	Dim i As IVar\nSet i = New Impl	i("k") = p	IVar_Item got Plain, object True; Err 0
+4 a(0) As IVar: a(0)("k") = plain	Dim a(1) As IVar\nSet a(0) = New Impl	a(0)("k") = p	IVar_Item got Plain, object True; Err 0
+4 i As IVar: i("k") = 5	Dim i As IVar\nSet i = New Impl	i("k") = 5	IVar_Item got Integer, object False; Err 0
+4 a(0) As IVar: a(0)("k") = 5	Dim a(1) As IVar\nSet a(0) = New Impl	a(0)("k") = 5	IVar_Item got Integer, object False; Err 0
+4 i As ILng: i("k") = held	Dim i As ILng\nSet i = New Impl	i("k") = h	default read; ILng_Item got Long, object False; Err 0
+4 a(0) As ILng: a(0)("k") = held	Dim a(1) As ILng\nSet a(0) = New Impl	a(0)("k") = h	default read; ILng_Item got Long, object False; Err 0
+4 i As ILng: i("k") = plain	Dim i As ILng\nSet i = New Impl	i("k") = p	Err 438
+4 a(0) As ILng: a(0)("k") = plain	Dim a(1) As ILng\nSet a(0) = New Impl	a(0)("k") = p	Err 438
+4 i As ILng: i("k") = 5	Dim i As ILng\nSet i = New Impl	i("k") = 5	ILng_Item got Long, object False; Err 0
+4 a(0) As ILng: a(0)("k") = 5	Dim a(1) As ILng\nSet a(0) = New Impl	a(0)("k") = 5	ILng_Item got Long, object False; Err 0
+5 ByVal x As Object, a DVar: x = held	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByValDVarObject b, New Held	Value got Held, object True; Err 0; afterwards DVar
+5 ByVal x As Object, a DVar: x = plain	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByValDVarObject b, Nw(4)	Value got Plain, object True; Err 0; afterwards DVar
+5 ByVal x As DVar, a DVar: x = held	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByValDVarDVar a, New Held	Value got Held, object True; Err 0; afterwards DVar
+5 ByVal x As DVar, a DVar: x = plain	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByValDVarDVar a, Nw(4)	Value got Plain, object True; Err 0; afterwards DVar
+5 ByRef x As Object, a DVar: x = held	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByRefDVarObject b, New Held	Value got Held, object True; Err 0; afterwards DVar
+5 ByRef x As Object, a DVar: x = plain	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByRefDVarObject b, Nw(4)	Value got Plain, object True; Err 0; afterwards DVar
+5 ByRef x As DVar, a DVar: x = held	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByRefDVarDVar a, New Held	Value got Held, object True; Err 0; afterwards DVar
+5 ByRef x As DVar, a DVar: x = plain	Dim a As DVar, b As Object\nSet a = New DVar: Set b = a	PByRefDVarDVar a, Nw(4)	Value got Plain, object True; Err 0; afterwards DVar
+5 a Function's own name As Object, a DVar: = held	Dim r As Object	Set r = ODVarObject(New Held)	Value got Held, object True; Err 0; afterwards DVar
+5 a Function's own name As Object, a DVar: = plain	Dim r As Object	Set r = ODVarObject(Nw(4))	Value got Plain, object True; Err 0; afterwards DVar
+5 a Function's own name As DVar, a DVar: = held	Dim r As Object	Set r = ODVarDVar(New Held)	Value got Held, object True; Err 0; afterwards DVar
+5 a Function's own name As DVar, a DVar: = plain	Dim r As Object	Set r = ODVarDVar(Nw(4))	Value got Plain, object True; Err 0; afterwards DVar
+5 ByVal x As Object, a DHel: x = held	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByValDHelObject b, New Held	Value got Held, object True; Err 0; afterwards DHel
+5 ByVal x As Object, a DHel: x = plain	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByValDHelObject b, Nw(4)	Err 13; afterwards DHel
+5 ByVal x As DHel, a DHel: x = held	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByValDHelDHel a, New Held	Value got Held, object True; Err 0; afterwards DHel
+5 ByVal x As DHel, a DHel: x = plain	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByValDHelDHel a, Nw(4)	Err 13; afterwards DHel
+5 ByRef x As Object, a DHel: x = held	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByRefDHelObject b, New Held	Value got Held, object True; Err 0; afterwards DHel
+5 ByRef x As Object, a DHel: x = plain	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByRefDHelObject b, Nw(4)	Err 13; afterwards DHel
+5 ByRef x As DHel, a DHel: x = held	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByRefDHelDHel a, New Held	Value got Held, object True; Err 0; afterwards DHel
+5 ByRef x As DHel, a DHel: x = plain	Dim a As DHel, b As Object\nSet a = New DHel: Set b = a	PByRefDHelDHel a, Nw(4)	Err 13; afterwards DHel
+5 a Function's own name As Object, a DHel: = held	Dim r As Object	Set r = ODHelObject(New Held)	Value got Held, object True; Err 0; afterwards DHel
+5 a Function's own name As Object, a DHel: = plain	Dim r As Object	Set r = ODHelObject(Nw(4))	Err 13; afterwards DHel
+5 a Function's own name As DHel, a DHel: = held	Dim r As Object	Set r = ODHelDHel(New Held)	Value got Held, object True; Err 0; afterwards DHel
+5 a Function's own name As DHel, a DHel: = plain	Dim r As Object	Set r = ODHelDHel(Nw(4))	Err 13; afterwards DHel
+5 ByVal x As Object, a DLng: x = held	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByValDLngObject b, New Held	default read; Value got Long, object False; Err 0; afterwards DLng
+5 ByVal x As Object, a DLng: x = plain	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByValDLngObject b, Nw(4)	Err 13; afterwards DLng
+5 ByVal x As DLng, a DLng: x = held	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByValDLngDLng a, New Held	default read; Value got Long, object False; Err 0; afterwards DLng
+5 ByVal x As DLng, a DLng: x = plain	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByValDLngDLng a, Nw(4)	Err 438; afterwards DLng
+5 ByRef x As Object, a DLng: x = held	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByRefDLngObject b, New Held	default read; Value got Long, object False; Err 0; afterwards DLng
+5 ByRef x As Object, a DLng: x = plain	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByRefDLngObject b, Nw(4)	Err 13; afterwards DLng
+5 ByRef x As DLng, a DLng: x = held	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByRefDLngDLng a, New Held	default read; Value got Long, object False; Err 0; afterwards DLng
+5 ByRef x As DLng, a DLng: x = plain	Dim a As DLng, b As Object\nSet a = New DLng: Set b = a	PByRefDLngDLng a, Nw(4)	Err 438; afterwards DLng
+5 a Function's own name As Object, a DLng: = held	Dim r As Object	Set r = ODLngObject(New Held)	default read; Value got Long, object False; Err 0; afterwards DLng
+5 a Function's own name As Object, a DLng: = plain	Dim r As Object	Set r = ODLngObject(Nw(4))	Err 13; afterwards DLng
+5 a Function's own name As DLng, a DLng: = held	Dim r As Object	Set r = ODLngDLng(New Held)	default read; Value got Long, object False; Err 0; afterwards DLng
+5 a Function's own name As DLng, a DLng: = plain	Dim r As Object	Set r = ODLngDLng(Nw(4))	Err 438; afterwards DLng
+5 ByVal x As Object, a Plain: x = held	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByValPlainObject b, New Held	Err 438; afterwards Plain
+5 ByVal x As Object, a Plain: x = plain	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByValPlainObject b, Nw(4)	Err 438; afterwards Plain
+5 ByVal x As Plain, a Plain: x = held	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByValPlainPlain a, New Held	Err 438; afterwards Plain
+5 ByVal x As Plain, a Plain: x = plain	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByValPlainPlain a, Nw(4)	Err 438; afterwards Plain
+5 ByRef x As Object, a Plain: x = held	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByRefPlainObject b, New Held	Err 438; afterwards Plain
+5 ByRef x As Object, a Plain: x = plain	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByRefPlainObject b, Nw(4)	Err 438; afterwards Plain
+5 ByRef x As Plain, a Plain: x = held	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByRefPlainPlain a, New Held	Err 438; afterwards Plain
+5 ByRef x As Plain, a Plain: x = plain	Dim a As Plain, b As Object\nSet a = New Plain: Set b = a	PByRefPlainPlain a, Nw(4)	Err 438; afterwards Plain
+5 a Function's own name As Object, a Plain: = held	Dim r As Object	Set r = OPlainObject(New Held)	Err 438; afterwards Plain
+5 a Function's own name As Object, a Plain: = plain	Dim r As Object	Set r = OPlainObject(Nw(4))	Err 438; afterwards Plain
+5 a Function's own name As Plain, a Plain: = held	Dim r As Object	Set r = OPlainPlain(New Held)	Err 438; afterwards Plain
+5 a Function's own name As Plain, a Plain: = plain	Dim r As Object	Set r = OPlainPlain(Nw(4))	Err 438; afterwards Plain
+6 ByVal o As Object, Nothing in Object	Dim g As Object\nSet g = Nothing	OpByValObject g	91 91 91 91 91 91 91
+6 ByVal o As Object, Collection in Object	Dim g As Object\nSet g = New Collection	OpByValObject g	450 450 450 450 450 450 450
+6 ByVal o As Object, plain in Object	Dim g As Object\nSet g = Nw(3)	OpByValObject g	438 438 438 438 438 438 438
+6 ByRef o As Object, Nothing in Object	Dim g As Object\nSet g = Nothing	OpByRefObject g	91 91 91 91 91 91 91
+6 ByRef o As Object, Collection in Object	Dim g As Object\nSet g = New Collection	OpByRefObject g	450 450 450 450 450 450 450
+6 ByRef o As Object, plain in Object	Dim g As Object\nSet g = Nw(3)	OpByRefObject g	438 438 438 438 438 438 438
+6 ByVal o As Variant, Nothing in Variant	Dim g As Variant\nSet g = Nothing	OpByValVariant g	13 13 13 13 13 91 13
+6 ByRef o As Variant, Nothing in Variant	Dim g As Variant\nSet g = Nothing	OpByRefVariant g	13 13 13 13 13 91 13
+6 ByVal o As Variant, Collection in Variant	Dim g As Variant\nSet g = New Collection	OpByValVariant g	438 438 438 438 438 450 438
+6 ByRef o As Variant, Collection in Variant	Dim g As Variant\nSet g = New Collection	OpByRefVariant g	438 438 438 438 438 450 438
+6 ByVal o As Variant, Nothing in Object	Dim g As Object\nSet g = Nothing	OpByValVariant g	13 13 13 13 13 91 13
+6 ByRef o As Variant, Nothing in Object	Dim g As Object\nSet g = Nothing	OpByRefVariant g	13 13 13 13 13 91 13
+6 ByVal o As Variant, Collection in Object	Dim g As Object\nSet g = New Collection	OpByValVariant g	438 438 438 438 438 450 438
+6 ByRef o As Variant, Collection in Object	Dim g As Object\nSet g = New Collection	OpByRefVariant g	438 438 438 438 438 450 438
+6 ByRef o As Variant, Nothing in Plain	Dim g As Plain\nSet g = Nothing	OpByRefVariant g	13 13 13 13 13 91 13
+6 ByVal o As Variant, Nothing in Plain	Dim g As Plain\nSet g = Nothing	OpByValVariant g	13 13 13 13 13 91 13
+6 ByRef o As Variant, Collection in Collection	Dim g As Collection\nSet g = New Collection	OpByRefVariant g	438 438 438 438 438 450 438
+6 ByVal o As Variant, Collection in Collection	Dim g As Collection\nSet g = New Collection	OpByValVariant g	438 438 438 438 438 450 438
+6 a Function's own name As Object, Nothing	Dim r As Variant	Set r = OwnObject(Nothing)	91 91 91 91
+6 a Function's own name As Object, Collection	Dim r As Variant	Set r = OwnObject(New Collection)	450 450 450 450
+6 a Function's own name As Object, plain	Dim r As Variant	Set r = OwnObject(Nw(3))	438 438 438 438
+6 a Function's own name As Variant, Nothing	Dim r As Variant	Set r = OwnVariant(Nothing)	13 13 13 91
+6 a Function's own name As Variant, Collection	Dim r As Variant	Set r = OwnVariant(New Collection)	438 438 438 450
+6 a Function's own name As Variant, plain	Dim r As Variant	Set r = OwnVariant(Nw(3))	438 438 438 438
+8 oa(0).PLng = held	Dim oa(1) As Object\nSet oa(0) = x	oa(0).PLng = h	default read; PLng got Long, object False; Err 0
+8 oa(0).PHel = held	Dim oa(1) As Object\nSet oa(0) = x	oa(0).PHel = h	PHel got Held, object True; Err 0
+8 oa(1), Nothing.PLng = held	Dim oa(1) As Object	oa(1).PLng = h	Err 91
+8 oa(1), Nothing.PHel = held	Dim oa(1) As Object	oa(1).PHel = h	Err 91
+8 va(0).PLng = held	Dim va(1) As Variant\nSet va(0) = x	va(0).PLng = h	default read; PLng got Long, object False; Err 0
+8 va(0).PHel = held	Dim va(1) As Variant\nSet va(0) = x	va(0).PHel = h	PHel got Held, object True; Err 0
+8 va(1), Empty.PLng = held	Dim va(1) As Variant	va(1).PLng = h	Err 424
+8 va(1), Empty.PHel = held	Dim va(1) As Variant	va(1).PHel = h	Err 424
+8 x.Child.PLng = held	Set x.Child = New Rec	x.Child.PLng = h	default read; PLng got Long, object False; Err 0
+8 x.Child.PHel = held	Set x.Child = New Rec	x.Child.PHel = h	PHel got Held, object True; Err 0
+8 x.Child, Nothing.PLng = held		x.Child.PLng = h	Err 91
+8 x.Child, Nothing.PHel = held		x.Child.PHel = h	Err 91
+8 o.Child.PLng = held	Set x.Child = New Rec	o.Child.PLng = h	default read; PLng got Long, object False; Err 0
+8 o.Child.PHel = held	Set x.Child = New Rec	o.Child.PHel = h	PHel got Held, object True; Err 0
+8 FObj().PLng = held	Set gKeep = x	FObj().PLng = h	default read; PLng got Long, object False; Err 0
+8 FObj().PHel = held	Set gKeep = x	FObj().PHel = h	PHel got Held, object True; Err 0
+8 FObj(), Nothing.PLng = held	Set gKeep = Nothing	FObj().PLng = h	Err 91
+8 FObj(), Nothing.PHel = held	Set gKeep = Nothing	FObj().PHel = h	Err 91
+8 M.nObj.PLng = held	Set nObj = x	M.nObj.PLng = h	default read; PLng got Long, object False; Err 0
+8 M.nObj.PHel = held	Set nObj = x	M.nObj.PHel = h	PHel got Held, object True; Err 0
+8 M.nObj, Nothing.PLng = held	Set nObj = Nothing	M.nObj.PLng = h	Err 91
+8 M.nObj, Nothing.PHel = held	Set nObj = Nothing	M.nObj.PHel = h	Err 91
+8 c(1).PLng = held	Dim c As New Collection\nc.Add x	c(1).PLng = h	default read; PLng got Long, object False; Err 0
+8 c(1).PHel = held	Dim c As New Collection\nc.Add x	c(1).PHel = h	PHel got Held, object True; Err 0
+8 t.o.PLng = held	Dim t As TRec\nSet t.o = x	t.o.PLng = h	default read; PLng got Long, object False; Err 0
+8 t.o.PHel = held	Dim t As TRec\nSet t.o = x	t.o.PHel = h	PHel got Held, object True; Err 0
+8 t.o, Nothing.PLng = held	Dim t As TRec	t.o.PLng = h	Err 91
+8 t.o, Nothing.PHel = held	Dim t As TRec	t.o.PHel = h	Err 91
+8 ra(0), As Rec.PLng = held	Dim ra(1) As Rec\nSet ra(0) = x	ra(0).PLng = h	default read; PLng got Long, object False; Err 0
+8 ra(0), As Rec.PHel = held	Dim ra(1) As Rec\nSet ra(0) = x	ra(0).PHel = h	PHel got Held, object True; Err 0
+8 ra(1), As Rec, Nothing.PLng = held	Dim ra(1) As Rec	ra(1).PLng = h	default read; Err 91
+8 ra(1), As Rec, Nothing.PHel = held	Dim ra(1) As Rec	ra(1).PHel = h	Err 91
+8 oa(0).PLng = plain	Dim oa(1) As Object\nSet oa(0) = x	oa(0).PLng = p	Err 13
+8 oa(0).PHel = plain	Dim oa(1) As Object\nSet oa(0) = x	oa(0).PHel = p	Err 13
+8 oa(1), Nothing.PLng = plain	Dim oa(1) As Object	oa(1).PLng = p	Err 91
+8 oa(1), Nothing.PHel = plain	Dim oa(1) As Object	oa(1).PHel = p	Err 91
+8 va(0).PLng = plain	Dim va(1) As Variant\nSet va(0) = x	va(0).PLng = p	Err 13
+8 va(0).PHel = plain	Dim va(1) As Variant\nSet va(0) = x	va(0).PHel = p	Err 13
+8 va(1), Empty.PLng = plain	Dim va(1) As Variant	va(1).PLng = p	Err 424
+8 va(1), Empty.PHel = plain	Dim va(1) As Variant	va(1).PHel = p	Err 424
+8 x.Child.PLng = plain	Set x.Child = New Rec	x.Child.PLng = p	Err 13
+8 x.Child.PHel = plain	Set x.Child = New Rec	x.Child.PHel = p	Err 13
+8 x.Child, Nothing.PLng = plain		x.Child.PLng = p	Err 91
+8 x.Child, Nothing.PHel = plain		x.Child.PHel = p	Err 91
+8 o.Child.PLng = plain	Set x.Child = New Rec	o.Child.PLng = p	Err 13
+8 o.Child.PHel = plain	Set x.Child = New Rec	o.Child.PHel = p	Err 13
+8 FObj().PLng = plain	Set gKeep = x	FObj().PLng = p	Err 13
+8 FObj().PHel = plain	Set gKeep = x	FObj().PHel = p	Err 13
+8 FObj(), Nothing.PLng = plain	Set gKeep = Nothing	FObj().PLng = p	Err 91
+8 FObj(), Nothing.PHel = plain	Set gKeep = Nothing	FObj().PHel = p	Err 91
+8 M.nObj.PLng = plain	Set nObj = x	M.nObj.PLng = p	Err 13
+8 M.nObj.PHel = plain	Set nObj = x	M.nObj.PHel = p	Err 13
+8 M.nObj, Nothing.PLng = plain	Set nObj = Nothing	M.nObj.PLng = p	Err 91
+8 M.nObj, Nothing.PHel = plain	Set nObj = Nothing	M.nObj.PHel = p	Err 91
+8 c(1).PLng = plain	Dim c As New Collection\nc.Add x	c(1).PLng = p	Err 13
+8 c(1).PHel = plain	Dim c As New Collection\nc.Add x	c(1).PHel = p	Err 13
+8 t.o.PLng = plain	Dim t As TRec\nSet t.o = x	t.o.PLng = p	Err 13
+8 t.o.PHel = plain	Dim t As TRec\nSet t.o = x	t.o.PHel = p	Err 13
+8 t.o, Nothing.PLng = plain	Dim t As TRec	t.o.PLng = p	Err 91
+8 t.o, Nothing.PHel = plain	Dim t As TRec	t.o.PHel = p	Err 91
+8 ra(0), As Rec.PLng = plain	Dim ra(1) As Rec\nSet ra(0) = x	ra(0).PLng = p	Err 438
+8 ra(0), As Rec.PHel = plain	Dim ra(1) As Rec\nSet ra(0) = x	ra(0).PHel = p	Err 13
+8 ra(1), As Rec, Nothing.PLng = plain	Dim ra(1) As Rec	ra(1).PLng = p	Err 438
+8 ra(1), As Rec, Nothing.PHel = plain	Dim ra(1) As Rec	ra(1).PHel = p	Err 13
+9 a(Ix())(Ik()) = V_()	Dim a(1) As BVar\nSet a(0) = New BVar	a(Ix())(Ik()) = V_()	value; key; index; Item got Held, object True; Err 0
+9 M.mb(Ix())(Ik()) = V_()	Set mb(0) = New BVar	M.mb(Ix())(Ik()) = V_()	value; key; index; Item got Held, object True; Err 0
+9 a(Ix())(Ik()) = V_(), Long	Dim a(1) As BLng\nSet a(0) = New BLng	a(Ix())(Ik()) = V_()	value; default read; key; index; Item got Long, object False; Err 0
+9 M.ml(Ix())(Ik()) = V_(), Long	Set ml(0) = New BLng	M.ml(Ix())(Ik()) = V_()	value; default read; key; index; Item got Long, object False; Err 0

@@ -361,7 +361,7 @@ public class ControlVisibleTests
     [AvaloniaTheory]
     [InlineData("VB.PictureBox", "VB.DriveListBox")]
     [InlineData("TabDlg.SSTab", "VB.TextBox")]
-    public void Unmeasured_control_or_container_keeps_the_existing_read(string container, string child)
+    public void A_control_in_a_hidden_container_reads_False(string container, string child)
     {
         using var run = Start($"""
                Begin {container} Container1
@@ -380,7 +380,7 @@ public class ControlVisibleTests
             End Sub
             """);
 
-        run.Call("Probe").Should().Equal("True");
+        run.Call("Probe").Should().Equal("False");
         run.Errors.Should().BeEmpty();
     }
 

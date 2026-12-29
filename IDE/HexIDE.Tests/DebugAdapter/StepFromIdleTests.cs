@@ -133,11 +133,14 @@ public class StepFromIdleTests : IdeCompositionTestBase
     {
         using var launch = Contribute(new { stopAtEntry = true });
         choices.Set(project, Key);
+        var noticed = 0;
+        debugger.Noticed += () => noticed++;
 
         Runner().StepIntoProject();
         await ExternalDebugServiceTests.WaitFor(debugger, () => made == 1 && !debugger.IsActive);
 
         output.Should().Contain("Acme (from Acme tools) didn't stop where the program begins.");
+        noticed.Should().Be(1, "it shows Immediate, where the line is");
     }
 
     // The table of the design: which engine can run the project, what F5 would start, and what a step then does.

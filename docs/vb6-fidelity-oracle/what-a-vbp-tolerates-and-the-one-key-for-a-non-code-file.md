@@ -51,6 +51,30 @@ out of the same sweep:
   trailing section gives `The project file '…' is corrupt, and can't be loaded.` Tail *values* are not
   path-resolved, so a nonexistent file named there builds fine.
 
+### Zero bytes and Ctrl+Z at the end (2026-12-26, #8508, SP6)
+
+A power cut can leave a file's end as zero bytes. Twelve project files, each built with `/make` as native code and p-code, both the
+same. Every file has the same nine standard keys and one module:
+
+| after the last line | VB6 |
+|---|---|
+| nothing | **builds** |
+| 300 zero bytes, no section before them | **refused:** `'…' could not be loaded.` |
+| 300 zero bytes straight after `Title="T"`, with no line end | **refused**, the same message |
+| 300 zero bytes in the middle, between two keys, with and without a line end after them | **refused**, the same message |
+| 300 zero bytes after a `[MS Transaction Server]` section | **refused:** `The project file '…' is corrupt, and can't be loaded.` |
+| 300 zero bytes in the middle of a section's name | **refused**, as corrupt |
+| one zero byte, no section | **builds**, and the keys before it count |
+| one Ctrl+Z (`&H1A`), no section | **builds** |
+| one zero byte after a section | **refused**, as corrupt |
+| one Ctrl+Z after a section | **refused**, as corrupt |
+
+After a section this is the rule above: a line without `=` is enough. `Hello` or `=1` there is refused as corrupt as well, whether or not
+another key or section follows it. Before one, a single byte passes and 300 don't. Where between the
+two it changes wasn't measured.
+
+HexIDE opens all of them, names what it couldn't read, and leaves the bytes at the end out when it saves, so VB6 opens the file again.
+
 ### An unterminated item line crashes the compiler
 
 > **An item line — `Module=`, `RelatedDoc=` — as the file's last line with no trailing CRLF kills

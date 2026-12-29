@@ -169,4 +169,27 @@ public class IsMissingTests : BaseVBTestFixture
 
         AssertDebugLog([false, false, false]);
     }
+
+    // Measured (vb6-fidelity-oracle/an-argument-left-out-is-an-error-value.md): storing one is 13, as with any Error value.
+    // It became 0, "" or False.
+    [Theory]
+    [InlineData("Long")]
+    [InlineData("Double")]
+    [InlineData("Boolean")]
+    [InlineData("String")]
+    [InlineData("Date")]
+    public async Task A_missing_value_does_not_go_into_a_typed_variable(string type)
+    {
+        await Run($"""
+            Function Gone(Optional v)
+                Gone = v
+            End Function
+            Dim held As {type}
+            On Error Resume Next
+            held = Gone()
+            Debug.Print CStr(Err.Number)
+            """);
+
+        AssertDebugLog(["13"]);
+    }
 }

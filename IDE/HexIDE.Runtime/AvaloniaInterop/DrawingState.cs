@@ -36,14 +36,26 @@ internal sealed class DrawingState
 
     private RuntimeScale Scale => RuntimeScale.Of(owner)!;
 
+    /// <summary>Puts the pen at 0, 0 in the program's own units, wherever its scale has that. Cls does so, and a form or a box that was saved
+    /// with a scale begins there (measured, #9016).</summary>
+    internal void GoToStart() => (CurrentX, CurrentY) = RuntimeScale.Of(owner) is { IsKnown: true } ? (Start(false), Start(true)) : (0, 0);
+
+    private int Start(bool vertical) => WholeOrLeast((float)(-Scale.Origin(vertical) * Scale.TwipsPerUnit(vertical)));
+
     internal float ReadPosition(int twips, bool vertical) => (float)(Scale.Origin(vertical) + twips / Scale.TwipsPerUnit(vertical));
 
-    // Draw coordinates are whole twips first. Point deliberately skips that quantisation.
+    // Draw coordinates are whole twips first, and VB6 has them as Single before it rounds: 30.7 pixels are 460.5 twips there, so 460.
+    // All 2,554 places in Pens/shapes.txt go by that. Point deliberately skips that quantisation.
     internal int Twips(Vb6Value value, bool vertical, bool step = false, int from = 0)
     {
         var units = Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
-        return Whole((units - (step ? 0 : Scale.Origin(vertical))) * Scale.TwipsPerUnit(vertical) + (step ? from : 0));
+        return Whole((double)(float)((units - (step ? 0 : Scale.Origin(vertical))) * Scale.TwipsPerUnit(vertical)) + (step ? from : 0));
     }
+
+    /// <summary>For a place that VB6 reckons by itself, as 0 is after Cls in a scale that begins far away, such as a time of day in days. What's
+    /// too far for a Long is the least one there, and no error (measured, #9016).</summary>
+    internal static int WholeOrLeast(double number) =>
+        Math.Round(number, MidpointRounding.ToEven) is >= int.MinValue and <= int.MaxValue and var whole ? (int)whole : int.MinValue;
 
     internal static int Whole(double number)
     {

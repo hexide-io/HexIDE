@@ -117,6 +117,9 @@ public class FormDeserializer
 
     private static Dictionary<string, ComponentBaseClass> componentsByTypeNames;
 
+    /// <summary>Every type a form's file can name that HexIDE has a class for, a library's control under each library's name.</summary>
+    internal static IReadOnlyCollection<string> TypeNames => componentsByTypeNames.Keys;
+
     private static readonly HashSet<string> VisualRootTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "VB.Form", "VB.UserControl", "VB.PropertyPage", "VB.MDIForm"
@@ -187,6 +190,7 @@ public class FormDeserializer
         Components.InBox.MaskedEdBoxComponentClass.Instance,
         RichTextBoxComponentClass.Instance,
         Components.InBox.FlatScrollBarComponentClass.Instance,
+        .. Components.InBox.PendingComponentClass.All,
     ];
 
     /// <summary>
@@ -527,7 +531,7 @@ public class FormDeserializer
                 && serializedComponent.OrderedRawProperties.Any(p => p.Name.Equals("MouseIcon", StringComparison.OrdinalIgnoreCase)))
                 instance.SetProperty(SavedMouseIconLineProperty, true);
             // A missing companion record must still leave the runtime refusal in place (#6531).
-            if (componentClass is PictureBoxComponentClass or ImageComponentClass && HasPropertyLine(serializedComponent, "DragIcon"))
+            if (parent is not null && HasPropertyLine(serializedComponent, "DragIcon"))
                 instance.SetProperty(SavedDragIconLineProperty, true);
             if (componentClass is Components.InBox.StatusBarComponentClass)
             {
@@ -1273,7 +1277,7 @@ public class FormDeserializer
             {
                 form.Scale = new RootScale(
                     rootScaleMode ?? (int)VBScaleMode.Twip, rootScaleWidth, rootScaleHeight);
-                if (rootComponent.Type == "VB.Form" && rootScaleMode == (int)VBScaleMode.User)
+                if (rootComponent.Type == "VB.Form" && rootScaleMode == (int)VBScaleMode.User || rootScaleMode == (int)VBScaleMode.Pixel)
                     instance.SetProperty(LoadedClientSizeProperty,
                         (rootClientRect.TryGetValue("Width", out var clientWidth) ? clientWidth : null,
                          rootClientRect.TryGetValue("Height", out var clientHeight) ? clientHeight : null));
@@ -1445,7 +1449,7 @@ public class FormDeserializer
                     && listStyle == 0 && ZeroOrMissing("Columns") && listFont.IsPlainDefault()
                     && measuredScale && (positionScale == VBScaleMode.Twip || parent?.BaseClass is PictureBoxComponentClass))
                 && ListBoxRowHeights.Find(listFont) is { } row)
-                instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapLoadedHeight(listHeight, row, listStyle == 1));
+                instance.SetProperty(VBProperties.HeightProperty, ListBoxRowHeights.SnapHeight(listHeight, row, listStyle == 1));
 
             // Snap the form-level FileListBox in its own pixels (#6700, oracle PR #6698).
             if (componentClass is FileListBoxComponentClass && rootComponent.Type == "VB.Form" && ReferenceEquals(parent, components[0])

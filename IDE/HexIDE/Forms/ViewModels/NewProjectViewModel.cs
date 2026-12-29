@@ -77,6 +77,9 @@ public partial class NewProjectViewModel : ObservableObject, IDialog
         // Existing tab
         OkExisting = new DelegateCommand(() =>
         {
+            // A folder's name is where to look, not what to open.
+            if (FileBrowser.ShowTypedFolder())
+                return;
             var path = FileBrowser.ResolveSelectedFile();
             if (path == null)
             {

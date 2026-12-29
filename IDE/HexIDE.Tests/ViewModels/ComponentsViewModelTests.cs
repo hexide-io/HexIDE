@@ -44,7 +44,7 @@ public class ComponentsViewModelTests
     public void The_dialog_lists_the_libraries_the_component_registry_lists_and_calls_any_other_not_implemented()
     {
         var standIn = new RuntimeLibrary("Stand", "A stand-in library", "{11111111-2222-3333-4444-555555555555}", "1.0", "STAND.OCX", 1,
-            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Thing"] = 1 }, null);
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Thing"] = 1 }, constantsResource: "never-read.json");
         var registry = Substitute.For<IComponentRegistry>();
         registry.Libraries.Returns([standIn]);
 
@@ -72,6 +72,17 @@ public class ComponentsViewModelTests
             ("MSFLXGRD.OCX", "MSFLXGRD.OCX", false),
             ("RichTextLib", "RICHTX32.OCX", false));
         vm.Controls.Should().OnlyContain(c => c.CanChange);
+    }
+
+    /// <summary>A form with a Winsock opens and runs (#6394), but there's none to place: the dialog says so where the project has the library, and doesn't offer it otherwise.</summary>
+    [Fact]
+    public void A_library_whose_controls_cant_be_used_yet_isnt_offered()
+    {
+        new ComponentsViewModel(Project(form1UsesMsComctl: false), InBoxRegistry.Create()).Controls.Select(c => c.Location)
+            .Should().Contain("COMDLG32.OCX").And.NotContain(["MSWINSCK.OCX", "MSINET.OCX", "MSCOMM32.OCX"]);
+
+        new ComponentsViewModel(Project(form1UsesMsComctl: false, ControlLibraries.MSWinsockLib.ProjectLine), InBoxRegistry.Create()).Controls
+            .Single(c => c.Location == "MSWINSCK.OCX").Should().Match<ComponentsComponentViewModel>(c => c.IsSelected && !c.CanChange && c.Name.Contains("not implemented"));
     }
 
     [Fact]

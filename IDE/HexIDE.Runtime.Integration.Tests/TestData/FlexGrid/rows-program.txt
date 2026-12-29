@@ -1,0 +1,788 @@
+Private ev As String, todo As String
+Private Sub W(ByVal s As String)
+    Debug.Print s
+End Sub
+Private Function Looks(ByVal r As Long, ByVal c As Long) As String
+    Dim r0 As Long, c0 As Long
+    On Error Resume Next
+    With xMSFlexGrid
+        r0 = .Row: c0 = .Col
+        .Row = r: .Col = c
+        If Err.Number Then Looks = "e" & Err.Number Else Looks = Hex$(.CellBackColor) & " " & Hex$(.CellForeColor) & " " & .CellFontBold & " " & .CellAlignment
+        .Row = r0: .Col = c0
+    End With
+End Function
+Private Sub Fresh(ByVal rs As Long, ByVal cs As Long)
+    With xMSFlexGrid
+        .FillStyle = 0: .SelectionMode = 0: .FixedRows = 0: .FixedCols = 0: .Rows = 0: .Cols = 0
+        .Rows = rs: .Cols = cs: .FixedRows = 1: .FixedCols = 1: .Row = 1: .Col = 1
+    End With
+End Sub
+Private Sub Paint1(ByVal r As Long, ByVal c As Long)
+    With xMSFlexGrid
+        .Row = r: .Col = c: .CellBackColor = vbYellow: .CellForeColor = vbRed: .CellFontBold = True: .CellAlignment = 7
+        .TextMatrix(r, c) = "t": .RowData(r) = 70 + r: .ColData(c) = 80 + c: .RowHeight(r) = 600: .ColWidth(c) = 1500: .ColAlignment(c) = 7
+    End With
+End Sub
+Private Sub Report(ByVal what As String, ByVal r As Long, ByVal c As Long)
+    Dim e As Long
+    e = Err.Number
+    On Error Resume Next
+    With xMSFlexGrid
+        W what & " > e" & e & " | " & Looks(r, c) & " | text [" & .TextMatrix(r, c) & "] data " & .RowData(r) & " " & .ColData(c) & " height " & .RowHeight(r) & " width " & .ColWidth(c) & " align " & .ColAlignment(c) & " | " & .Rows & "x" & .Cols & " at " & .Row & "," & .Col
+    End With
+End Sub
+Private Sub xMSFlexGrid_LeaveCell()
+    Dim t As String
+    ev = ev & " LeaveCell(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+    t = todo: todo = ""
+    Select Case t
+    Case "Col = 3": xMSFlexGrid.Col = 3
+    Case "Row = 1": xMSFlexGrid.Row = 1
+    Case "Row = 1: Col = 3": xMSFlexGrid.Row = 1: xMSFlexGrid.Col = 3
+    Case "Rows = 2": xMSFlexGrid.Rows = 2
+    Case "RowSel = 1": xMSFlexGrid.RowSel = 1
+    Case "Text": xMSFlexGrid.Text = "left"
+    End Select
+End Sub
+Private Sub xMSFlexGrid_EnterCell()
+    ev = ev & " EnterCell" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_RowColChange()
+    ev = ev & " RowColChange" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_SelChange()
+    ev = ev & " SelChange" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_Scroll()
+    ev = ev & " Scroll" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub Numbered()
+    Dim r As Long, c As Long
+    With xMSFlexGrid
+        Fresh 5, 5
+        For r = 0 To 4: For c = 0 To 4: .TextMatrix(r, c) = r & c: Next: .RowData(r) = 70 + r: .RowHeight(r) = 300 + 15 * r: Next
+        For c = 0 To 4: .ColData(c) = 80 + c: .ColWidth(c) = 600 + 15 * c: .ColAlignment(c) = c: Next
+        .Row = 3: .Col = 2: .CellBackColor = vbYellow: .CellAlignment = 7: .Row = 2: .Col = 1
+        ev = "": Err.Clear
+    End With
+End Sub
+Private Function All1() As String
+    Dim r As Long, c As Long
+    On Error Resume Next
+    With xMSFlexGrid
+        For r = 0 To .Rows - 1: All1 = All1 & .TextMatrix(r, 1) & "/" & .RowData(r) & "/" & .RowHeight(r) & " ": Next
+        All1 = All1 & "| "
+        For c = 0 To .Cols - 1: All1 = All1 & .TextMatrix(1, c) & "/" & .ColData(c) & "/" & .ColWidth(c) & "/" & .ColAlignment(c) & " ": Next
+        All1 = All1 & "| " & Looks(3, 2) & " | " & Looks(3, 3) & " | " & .TopRow & " " & .LeftCol
+    End With
+End Function
+Public Sub P0()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Err.Clear: Report "untouched", 3, 3
+    End With
+End Sub
+Public Sub P1()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: Report "painted 3,3", 3, 3
+    End With
+End Sub
+Public Sub P2()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Rows = 1: .Rows = 5: Report "Rows = 1: Rows = 5", 3, 3
+    End With
+End Sub
+Public Sub P3()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Rows = 3: .Rows = 5: Report "Rows = 3: Rows = 5", 3, 3
+    End With
+End Sub
+Public Sub P4()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Rows = 4: .Rows = 5: Report "Rows = 4: Rows = 5", 3, 3
+    End With
+End Sub
+Public Sub P5()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Cols = 2: .Cols = 5: Report "Cols = 2: Cols = 5", 3, 3
+    End With
+End Sub
+Public Sub P6()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Cols = 3: .Cols = 5: Report "Cols = 3: Cols = 5", 3, 3
+    End With
+End Sub
+Public Sub P7()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .FixedRows = 0: .Rows = 0: .Rows = 5: .FixedRows = 1: Report "Rows = 0: Rows = 5", 3, 3
+    End With
+End Sub
+Public Sub P8()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .FixedCols = 0: .Cols = 0: .Cols = 5: .FixedCols = 1: Report "Cols = 0: Cols = 5", 3, 3
+    End With
+End Sub
+Public Sub P9()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Clear: Report "Clear", 3, 3
+    End With
+End Sub
+Public Sub P10()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Rows = 1: .AddItem "x": .AddItem "y": .AddItem "z": Report "Rows = 1: three AddItem", 3, 3
+    End With
+End Sub
+Public Sub P11()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .Row = 3: .Col = 3: .Rows = 1: Report "Rows = 1 with 3,3 current", 0, 3
+    End With
+End Sub
+Public Sub P12()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 0, 3: Err.Clear: .AddItem "a": .AddItem "b": Report "heading painted, two AddItem: heading", 0, 3
+    End With
+End Sub
+Public Sub P13()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 0, 3: Err.Clear: .AddItem "a" & vbTab & "b": Report "heading painted, AddItem: new row", 5, 1
+    End With
+End Sub
+Public Sub P14()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 0, 3: Err.Clear: .AddItem "a" & vbTab & "b", 1: Report "heading painted, AddItem at 1: row 1", 1, 3
+    End With
+End Sub
+Public Sub P15()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .AddItem "a", 3: Report "AddItem at 3: row 3", 3, 3
+    End With
+End Sub
+Public Sub P16()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .AddItem "a", 3: Report "AddItem at 3: row 4", 4, 3
+    End With
+End Sub
+Public Sub P17()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .RemoveItem 3: Report "RemoveItem 3: row 3", 3, 3
+    End With
+End Sub
+Public Sub P18()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .RemoveItem 1: Report "RemoveItem 1: row 2", 2, 3
+    End With
+End Sub
+Public Sub P19()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .RemoveItem 1: Report "RemoveItem 1: row 3", 3, 3
+    End With
+End Sub
+Public Sub P20()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .RemoveItem 1: .Rows = 5: Report "RemoveItem 1: Rows = 5: row 4", 4, 3
+    End With
+End Sub
+Public Sub P21()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 4, 3: Err.Clear: .RemoveItem 4: .AddItem "a": Report "last row painted, RemoveItem 4: AddItem: row 4", 4, 3
+    End With
+End Sub
+Public Sub P22()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .FillStyle = 1: .Row = 2: .Col = 2: .RowSel = 4: .ColSel = 3: .CellBackColor = vbYellow: .CellFontBold = True: Err.Clear
+        For i = 1 To 4: Report "FillStyle 1 over 2,2-4,3: " & i & "," & 3, i, 3: Next
+        .Rows = 3: .Rows = 5: For i = 2 To 4: Report "the same, Rows = 3: Rows = 5: " & i & ",3", i, 3: Next
+    End With
+End Sub
+Public Sub P23()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .FillStyle = 1: .Row = 2: .Col = 2: .RowSel = 4: .ColSel = 3: .Text = "f": .CellBackColor = vbYellow: Err.Clear
+        .Rows = 1: .Rows = 5: Report "FillStyle 1, Rows = 1: Rows = 5: 3,3", 3, 3
+    End With
+End Sub
+Public Sub P24()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Paint1 4, 2: Err.Clear: .RowPosition(3) = 1: Report "RowPosition(3) = 1: row 1", 1, 3: Report "RowPosition(3) = 1: row 3", 3, 3
+    End With
+End Sub
+Public Sub P25()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: Paint1 3, 3: Err.Clear: .ColPosition(3) = 1: Report "ColPosition(3) = 1: col 1", 3, 1: Report "ColPosition(3) = 1: col 3", 3, 3
+    End With
+End Sub
+Public Sub P26()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Col = 3": Err.Clear
+        .Row = 4: W "LeaveCell with Col = 3, Row = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P27()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Col = 3": Err.Clear
+        .Col = 4: W "LeaveCell with Col = 3, Col = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P28()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Row = 1": Err.Clear
+        .Row = 4: W "LeaveCell with Row = 1, Row = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P29()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Row = 1": Err.Clear
+        .Col = 4: W "LeaveCell with Row = 1, Col = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P30()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Row = 1: Col = 3": Err.Clear
+        .Row = 4: W "LeaveCell with Row = 1: Col = 3, Row = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P31()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Row = 1: Col = 3": Err.Clear
+        .Col = 4: W "LeaveCell with Row = 1: Col = 3, Col = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P32()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "RowSel = 1": Err.Clear
+        .Row = 4: W "LeaveCell with RowSel = 1, Row = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P33()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "RowSel = 1": Err.Clear
+        .Col = 4: W "LeaveCell with RowSel = 1, Col = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P34()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Text": Err.Clear
+        .Row = 4: W "LeaveCell with Text, Row = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P35()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .Row = 2: .Col = 2: ev = "": todo = "Text": Err.Clear
+        .Col = 4: W "LeaveCell with Text, Col = 4 > e" & Err.Number & ev & " | " & .Row & " " & .Col & " " & .RowSel & " " & .ColSel & " [" & .TextMatrix(2, 2) & "]"
+    End With
+End Sub
+Public Sub P36()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData(-1)
+    W "read RowData(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P37()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData(5)
+    W "read RowData(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P38()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData(99)
+    W "read RowData(99) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P39()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.ColData(-1)
+    W "read ColData(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P40()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.ColData(5)
+    W "read ColData(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P41()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData(0)
+    W "read RowData(0) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P42()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.ColData(0)
+    W "read ColData(0) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P43()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowHeight(5)
+    W "read RowHeight(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P44()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.ColWidth(5)
+    W "read ColWidth(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P45()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData("1")
+    W "read RowData(""1"") > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P46()
+    On Error Resume Next
+    Dim v As Variant
+    Numbered
+    v = xMSFlexGrid.RowData(1.5)
+    W "read RowData(1.5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P47()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(-1) = 7
+    e = Err.Number
+    W "RowData(-1) = 7 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P48()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(5) = 7
+    e = Err.Number
+    W "RowData(5) = 7 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P49()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColData(-1) = 7
+    e = Err.Number
+    W "ColData(-1) = 7 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P50()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColData(5) = 7
+    e = Err.Number
+    W "ColData(5) = 7 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P51()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = "12"
+    e = Err.Number
+    W "RowData(1) = ""12"" > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P52()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = "x"
+    e = Err.Number
+    W "RowData(1) = ""x"" > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P53()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = 1.5
+    e = Err.Number
+    W "RowData(1) = 1.5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P54()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = 2.5
+    e = Err.Number
+    W "RowData(1) = 2.5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P55()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = True
+    e = Err.Number
+    W "RowData(1) = True > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P56()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = Null
+    e = Err.Number
+    W "RowData(1) = Null > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P57()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = Empty
+    e = Err.Number
+    W "RowData(1) = Empty > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P58()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = 3000000000#
+    e = Err.Number
+    W "RowData(1) = 3000000000# > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P59()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowData(1) = -5
+    e = Err.Number
+    W "RowData(1) = -5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P60()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(-1) = 1
+    e = Err.Number
+    W "RowPosition(-1) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P61()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(5) = 1
+    e = Err.Number
+    W "RowPosition(5) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P62()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(1) = -1
+    e = Err.Number
+    W "RowPosition(1) = -1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P63()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(1) = 5
+    e = Err.Number
+    W "RowPosition(1) = 5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P64()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(1) = 1
+    e = Err.Number
+    W "RowPosition(1) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P65()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(0) = 3
+    e = Err.Number
+    W "RowPosition(0) = 3 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P66()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(3) = 0
+    e = Err.Number
+    W "RowPosition(3) = 0 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P67()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(1) = 4
+    e = Err.Number
+    W "RowPosition(1) = 4 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P68()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(4) = 1
+    e = Err.Number
+    W "RowPosition(4) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P69()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.RowPosition(2) = 3
+    e = Err.Number
+    W "RowPosition(2) = 3 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P70()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(-1) = 1
+    e = Err.Number
+    W "ColPosition(-1) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P71()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(5) = 1
+    e = Err.Number
+    W "ColPosition(5) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P72()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(1) = -1
+    e = Err.Number
+    W "ColPosition(1) = -1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P73()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(1) = 5
+    e = Err.Number
+    W "ColPosition(1) = 5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P74()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(0) = 3
+    e = Err.Number
+    W "ColPosition(0) = 3 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P75()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(3) = 0
+    e = Err.Number
+    W "ColPosition(3) = 0 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P76()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(1) = 4
+    e = Err.Number
+    W "ColPosition(1) = 4 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P77()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.ColPosition(4) = 1
+    e = Err.Number
+    W "ColPosition(4) = 1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P78()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.TopRow = 0
+    e = Err.Number
+    W "TopRow = 0 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P79()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.TopRow = -1
+    e = Err.Number
+    W "TopRow = -1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P80()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.TopRow = 4
+    e = Err.Number
+    W "TopRow = 4 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P81()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.TopRow = 5
+    e = Err.Number
+    W "TopRow = 5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P82()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.TopRow = 99
+    e = Err.Number
+    W "TopRow = 99 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P83()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.LeftCol = 0
+    e = Err.Number
+    W "LeftCol = 0 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P84()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.LeftCol = -1
+    e = Err.Number
+    W "LeftCol = -1 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P85()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.LeftCol = 4
+    e = Err.Number
+    W "LeftCol = 4 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P86()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.LeftCol = 5
+    e = Err.Number
+    W "LeftCol = 5 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P87()
+    On Error Resume Next
+    Dim e As Long
+    Numbered
+    xMSFlexGrid.LeftCol = 99
+    e = Err.Number
+    W "LeftCol = 99 > e" & e & ev & " | " & xMSFlexGrid.Row & " " & xMSFlexGrid.Col & " " & xMSFlexGrid.RowSel & " " & xMSFlexGrid.ColSel & " | " & All1()
+End Sub
+Public Sub P88()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 5, 5: .RowHeight(1) = 300: .RowHeight(2) = 900: .RowHeight(3) = 100
+        W "heights 300, 900, 100 set > " & .RowHeight(0) & " " & .RowHeight(1) & " " & .RowHeight(2) & " " & .RowHeight(3) & " " & .RowHeight(4)
+        For Each k In Array(400, 200, 1000, 0)
+            .RowHeightMin = k: W "RowHeightMin = " & k & " > " & .RowHeight(0) & " " & .RowHeight(1) & " " & .RowHeight(2) & " " & .RowHeight(3) & " " & .RowHeight(4)
+        Next
+        .RowHeightMin = 400: .RowHeight(4) = 240: W "RowHeight(4) = 240 under it > " & .RowHeight(4): .RowHeight(0) = 405: .RowHeightMin = 0: W "and 0 again > " & .RowHeight(0) & " " & .RowHeight(4)
+        .RowHeight(-1) = 500: W "RowHeight(-1) = 500 > e" & Err.Number & " " & .RowHeight(0) & " " & .RowHeight(3): Err.Clear: .Rows = 7: W "a row after it > " & .RowHeight(6)
+        .ColWidth(-1) = 700: W "ColWidth(-1) = 700 > e" & Err.Number & " " & .ColWidth(0) & " " & .ColWidth(3): Err.Clear: .Cols = 7: W "a column after it > " & .ColWidth(6)
+        .ColAlignment(-1) = 1: W "ColAlignment(-1) = 1 > e" & Err.Number & " " & .ColAlignment(0) & " " & .ColAlignment(3): Err.Clear
+    End With
+End Sub
+Public Sub P89()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        For Each k In Array(2, 3, 5, 9, 10, 11, 12, 13, 14, 20)
+            For Each v In Array(1, 2, 4, k - 2, k - 1)
+                If v > 0 And v < k Then
+                    Fresh CLng(k), 4: .TopRow = 1: ev = "": .TopRow = v: i = .TopRow
+                    W "TopRow = " & v & " of " & k & " > " & i & ev & " drawn " & .TopRow
+                    .Rows = k + 1: i = .TopRow: .Rows = k: W "   Rows + 1 > " & i & ", back > " & .TopRow
+                End If
+            Next
+        Next
+        For Each k In Array(3, 4, 5, 6, 7, 8, 12)
+            For Each v In Array(1, 2, k - 2, k - 1)
+                If v > 0 And v < k Then
+                    Fresh 5, CLng(k): .LeftCol = 1: ev = "": .LeftCol = v: i = .LeftCol
+                    W "LeftCol = " & v & " of " & k & " > " & i & ev & " drawn " & .LeftCol
+                End If
+            Next
+        Next
+        Fresh 1, 4: For i = 1 To 14: .AddItem "a" & i: .TopRow = .Rows - 1: W "log line " & i & " > top " & .TopRow: Next
+    End With
+End Sub

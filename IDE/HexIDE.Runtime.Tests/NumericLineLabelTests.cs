@@ -112,4 +112,114 @@ public class NumericLineLabelTests : BaseVBTestFixture
         (await act.Should().ThrowAsync<VBCompileErrorException>())
             .Which.Message.Should().Contain("42");
     }
+
+    // vb6.exe's own answers, native code and p-code alike (#8785). "caller" is the handler of the procedure that called, which gets
+    // the error when this one's is off. A line 0 that's there changes nothing.
+    [Theory]
+    [InlineData("0", "set;caller 5")]
+    [InlineData("0&", "set;caller 5")]
+    [InlineData("0%", "set;caller 5")]
+    [InlineData("00", "set;caller 5")]
+    [InlineData("&H0", "set;caller 5")]
+    [InlineData("&O0", "set;caller 5")]
+    [InlineData("-1", "set;own handler;back")]
+    [InlineData("-1&", "set;own handler;back")]
+    public async Task OnErrorGoTo_zero_and_minus_one_count_by_their_value(string target, string expected)
+    {
+        await Run($$"""
+            Sub Probe()
+                On Error GoTo own
+                On Error GoTo {{target}}
+                Debug.Print "set"
+                Err.Raise 5
+                Debug.Print "went on"
+                Exit Sub
+            0:
+                Debug.Print "line 0"
+                Exit Sub
+            own:
+                Debug.Print "own handler"
+            End Sub
+            Sub Caller()
+                On Error GoTo h
+                Probe
+                Debug.Print "back"
+                Exit Sub
+            h:
+                Debug.Print "caller " & Err.Number
+            End Sub
+            Caller
+            """);
+        debug.Select(line => line.Value).Should().Equal(expected.Split(';'));
+    }
+
+    [Theory]
+    [InlineData("", "handler 5;handler 6;handler 6")]
+    [InlineData("0", "handler 5;handler 6;handler 6")]
+    [InlineData("0&", "handler 5;handler 6;handler 6")]
+    [InlineData("0%", "handler 5;handler 6;handler 6")]
+    [InlineData("00", "handler 5;handler 6;handler 6")]
+    [InlineData("&H0", "handler 5;handler 6;handler 6")]
+    [InlineData("10", "handler 5;line 10")]
+    [InlineData("10&", "handler 5;line 10")]
+    [InlineData("010", "handler 5;line 10")]
+    public async Task Resume_zero_is_Resume_and_a_line_counts_by_its_value(string target, string expected)
+    {
+        await Run($$"""
+            Sub Probe()
+                Dim n As Integer
+                On Error GoTo h
+                Err.Raise IIf(n = 0, 5, 6)
+                Debug.Print "after"
+                Exit Sub
+            0:
+                Debug.Print "line 0"
+                Exit Sub
+            10:
+                Debug.Print "line 10"
+                Exit Sub
+            h:
+                n = n + 1
+                Debug.Print "handler " & Err.Number
+                If n > 2 Then Exit Sub
+                Resume {{target}}
+            End Sub
+            Probe
+            """);
+        debug.Select(line => line.Value).Should().Equal(expected.Split(';'));
+    }
+
+    [Theory]
+    [InlineData("10")]
+    [InlineData("10&")]
+    [InlineData("010")]
+    [InlineData("&HA")]
+    public async Task GoTo_finds_a_line_by_its_numbers_value(string target)
+    {
+        await Run($"GoTo {target}\nDebug.Print \"not jumped\"\n10 Debug.Print \"line 10\"\n");
+        AssertDebugLog([new Vb6Value("line 10")]);
+    }
+
+    [Fact]
+    public async Task GoTo_0_goes_to_a_line_0()
+    {
+        await Run("GoTo 0\nDebug.Print \"not jumped\"\n0 Debug.Print \"line 0\"\n");
+        AssertDebugLog([new Vb6Value("line 0")]);
+    }
+
+    [Theory]
+    [InlineData("10", 10L)]
+    [InlineData("010", 10L)]
+    [InlineData("10%", 10L)]
+    [InlineData("&hA&", 10L)]
+    [InlineData("&O12", 10L)]
+    [InlineData("- 1", -1L)]
+    [InlineData("Skip", null)]
+    [InlineData("&HFFFF", null)]
+    [InlineData("&O177777", null)]
+    [InlineData("1D2", null)]
+    [InlineData("&", null)]
+    [InlineData("-", null)]
+    [InlineData("", null)]
+    public void A_target_gives_a_number_or_is_a_name(string target, long? expected) => LineNames.NumberOf(target).Should().Be(expected);
 }

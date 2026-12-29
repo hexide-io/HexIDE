@@ -234,6 +234,18 @@ public class OptionsViewModelTests
         sut.CurrentPage.Should().BeSameAs(sut.SelectedNode.Page);
     }
 
+    // Someone who comes from the message about an add-in that wasn't loaded lands on that add-in (#8628).
+    [AvaloniaFact]
+    public void Options_can_open_on_an_add_in_s_page()
+    {
+        var sut = new OptionsViewModel(_settings, _themeService, _keymapService, _languageSwitch, _addinRegistry, _addinOptions, _devMode,
+            _localization, _eventBus, "Str.Options.Node.AddIns", initialAddin: _addinB.AssemblyPath);
+
+        sut.SelectedNode.Should().NotBeNull();
+        sut.SelectedNode!.Title.Should().Be("Add-in B");
+        sut.CurrentPage.Should().BeOfType<AddinOptionsPageViewModel>();
+    }
+
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]

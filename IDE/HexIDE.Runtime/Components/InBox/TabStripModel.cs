@@ -34,29 +34,13 @@ internal sealed class TabStripModel
         return tab;
     }
 
-    internal Tab Item(Vb6Value index)
-    {
-        if (index.Type == Vb6Value.ValueType.String)
-        {
-            var key = (string)index.WithoutOddBytes("TabStripModel text use").Value!;
-            foreach (var tab in tabs)
-                if (tab.Key.Length != 0 && string.Equals(tab.Key, key, StringComparison.Ordinal))
-                    return tab;
-            throw Error(35601, "Element not found");
-        }
-        // Only numeric indexes were measured. Do not borrow Collection's unrelated coercion rules.
-        if (index.Type == Vb6Value.ValueType.Date || !Vb6Value.TryNumericToDouble(index, out var number) || !double.IsFinite(number))
-            throw new NotImplementedException("TabStrip index conversion is not implemented (#1089)");
-        var rounded = Math.Round(number, MidpointRounding.ToEven);
-        if (rounded < 1 || rounded > tabs.Count)
-            throw Error(35600, "Index out of bounds");
-        return tabs[(int)rounded - 1];
-    }
+    internal Tab Item(Vb6Value index) => tabs[InBoxValues.Position(index, tabs.Count, key => tabs.FindIndex(tab => tab.Key == key))];
 
     internal void Remove(Vb6Value index)
     {
+        var removed = Item(index);
         additionalSelection.Clear();
-        tabs.Remove(Item(index));
+        tabs.Remove(removed);
         SelectedItem = tabs.Count == 0 ? null : tabs[0];
         NotifyChanged();
     }
@@ -113,16 +97,7 @@ internal sealed class TabStripModel
             throw new NotImplementedException("TabStrip DeselectAll for this style is not implemented (#1089)");
     }
 
-    private void CheckKey(string key, Tab? except)
-    {
-        if (key.Length == 0)
-            return;
-        if (double.TryParse(key, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-            throw Error(35603, "Invalid key");
-        foreach (var tab in tabs)
-            if (!ReferenceEquals(tab, except) && string.Equals(tab.Key, key, StringComparison.Ordinal))
-                throw Error(35602, "Key is not unique in collection");
-    }
+    private void CheckKey(string key, Tab? except) => InBoxValues.CheckKey(key, tabs.Where(tab => !ReferenceEquals(tab, except)).Select(tab => tab.Key));
 
     private static VBRunTimeException Error(int number, string description) => new(new VBStandardError(number, description));
 

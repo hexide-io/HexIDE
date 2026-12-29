@@ -11,17 +11,17 @@ namespace HexIDE.Runtime.Interpreter;
 
 public readonly struct Vb6Value : IEquatable<Vb6Value>
 {
-    public bool Equals(Vb6Value other) => Type == other.Type && Equals(Value, other.Value);
+    public bool Equals(Vb6Value other) => Type == other.Type && Equals(Value, other.Value) && IsLeftOut == other.IsLeftOut;
 
     // With text, two strings compare as Option Compare Text compares them (VbTextCompare), and anything else as without.
     public int? TryCompareTo(Vb6Value other, bool text = false)
     {
-        RefuseOddBytes("Comparison");
-        other.RefuseOddBytes("Comparison");
+        if (IsOddByteString || other.IsOddByteString)
+            return IsText && other.IsText ? CompareHalves(this, other, text) : AsNumberText().TryCompareTo(other.AsNumberText(), text);
         if (Type == other.Type)
         {
             if (Type == ValueType.Error)
-                return ((ushort)Value!).CompareTo((ushort)other.Value!);
+                return ErrorOrder.CompareTo(other.ErrorOrder);
             if (Type == ValueType.Integer)
                 return ((int)Value!).CompareTo((int)other.Value!);
             if (Type == ValueType.Long || Type == ValueType.LongLong)
@@ -60,7 +60,7 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     /// that widens the value model's numeric subtypes to double for the operator/comparison cascades.</summary>
     public static bool TryNumericToDouble(Vb6Value v, out double d)
     {
-        v.RefuseOddBytes("Numeric conversion");
+        v = v.AsNumberText();
         switch (v.Value)
         {
             case uint:
@@ -87,19 +87,50 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
 
     public readonly ValueType Type;
     private readonly object? payload;
-    public object? Value => payload is StringStorage text ? text.Text : payload;
+    public object? Value => payload is Carrier carried ? carried.Value : payload;
 
     // A BSTR identity, independent of its text. Null denotes vbNullString or an unassigned String (#2622).
     // Keep the identity in the payload: a separate reference here fattens every value copied on the recursive walk.
-    private sealed class StringStorage(string text)
+    //
+    // An object seen as an interface it implements goes in one too, with the interface's name. That's what a reference in VB6 is, so it stays
+    // the interface's in an Object, a Variant or a Collection, where nothing says so any more (measured, #7865). One class for both, since
+    // every read of a value asks for it.
+    private sealed class Carrier(object value, string? seenAs = null)
     {
-        public string Text { get; } = text;
+        public object Value { get; } = value;
+        public string? SeenAs { get; } = seenAs;
     }
 
-    internal object? StringBuffer => payload as StringStorage;
+    internal object? StringBuffer => payload is Carrier { SeenAs: null } text ? text : null;
     internal Vb6Value CopyString() => Type == ValueType.String
-        ? new Vb6Value(Type, Value, HasFixedType, DeclaredAs, HeldAsVariant, StringBuffer is null ? null : new StringStorage((string)Value!))
+        ? new Vb6Value(Type, payload is Carrier text ? new Carrier(text.Value) : payload, HasFixedType, DeclaredAs, HeldAsVariant)
         : this;
+
+    /// <summary>The interface this reference was last seen as, or null where it was its object's own class.</summary>
+    internal string? KeptInterface => payload is Carrier carried ? carried.SeenAs : null;
+
+    /// <summary>This reference as something declared As <paramref name="declared"/> holds it. As Object and a Variant, it stays
+    /// what it was.</summary>
+    internal Vb6Value KeptAs(string? declared) => PayloadAs(declared) is var kept && ReferenceEquals(kept, payload) ? this
+        : new Vb6Value(Type, kept, HasFixedType, DeclaredAs, HeldAsVariant, ReadFromControlSlot, HasSpecificReadView, ReadFromObjectArray);
+
+    private object? PayloadAs(string? declared)
+    {
+        if (declared is null || Type != ValueType.Object)
+            return payload;
+        if (Value is not VbObject instance || instance.ClassDef.PrePass.Implemented.Count == 0)
+            return payload;
+        // As Form asks a form for itself, as its own class does (measured, #7865).
+        if (string.Equals(declared, instance.ClassName, StringComparison.OrdinalIgnoreCase)
+            || instance.ClassDef.Kind == InterpreterModuleKind.Form && string.Equals(declared, "Form", StringComparison.OrdinalIgnoreCase))
+            return instance;
+        if (!VbInterface.Implements(instance.ClassDef, declared))
+            return payload;
+        // One for each object is enough for a loop that reads the same variable.
+        if (instance.LastSeenAs is not Carrier seen || !string.Equals(seen.SeenAs, declared, StringComparison.OrdinalIgnoreCase))
+            instance.LastSeenAs = seen = new Carrier(instance, declared);
+        return seen;
+    }
     internal static Vb6Value NullString => new(ValueType.String, "");
 
     /// <summary>
@@ -156,14 +187,22 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     }
 
     /// <summary>This value with a fixed type — a declared variable's value, or a literal.</summary>
-    public Vb6Value AsFixedType() => new Vb6Value(Type, Value, true, DeclaredAs, stringBuffer: StringBuffer);
+    public Vb6Value AsFixedType() => new Vb6Value(Type, payload, true, DeclaredAs);
 
     /// <summary>This value as neither typed nor a Variant's: no ceiling, so arithmetic widens rather than overflowing,
     /// and Select Case compares it as before (see <see cref="HeldAsVariant"/>).</summary>
-    public Vb6Value AsVariantSubtype() => new Vb6Value(Type, Value, false, DeclaredAs, stringBuffer: StringBuffer);
+    public Vb6Value AsVariantSubtype() => new Vb6Value(Type, payload, false, DeclaredAs);
 
     /// <summary>This value as a Variant's (see <see cref="HeldAsVariant"/>).</summary>
-    public Vb6Value AsVariant() => new Vb6Value(Type, Value, false, DeclaredAs, heldAsVariant: true, stringBuffer: StringBuffer);
+    public Vb6Value AsVariant() => new Vb6Value(Type, payload, false, DeclaredAs, heldAsVariant: true);
+
+    /// <summary>Whether this is an object, a control or one of the runtime's own, <c>Nothing</c> included.</summary>
+    internal bool IsObject => Type == ValueType.Object || Type == ValueType.Control || Type == ValueType.CSharpProxyObject;
+
+    /// <summary>This value as a Variant hands it back, a late-bound call's result or a Collection's item: whatever it was read through before, an
+    /// object it holds isn't one declared <c>As Object</c>.</summary>
+    internal Vb6Value FromVariant() => string.Equals(DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)
+        ? AsVariant().ViewedAs(null) : AsVariant();
 
     /// <summary>
     /// The class or interface name this reference was READ THROUGH, for an object read out of a slot
@@ -176,7 +215,8 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     ///
     /// Rides on the value for the same reason <see cref="HasFixedType"/> does, and follows the same rule:
     /// set AND cleared on every slot read, so it describes the name it came through rather than being
-    /// inherited from whatever was stored. The slot decides, not the history.
+    /// inherited from whatever was stored. The slot decides, not the history. A slot that names no class leaves what
+    /// was stored its interface, which <see cref="KeptInterface"/> tells.
     ///
     /// Deliberately NOT part of Equals or GetHashCode: two references to the same object are the same
     /// reference however they were reached.
@@ -184,29 +224,40 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     public readonly string? DeclaredAs;
 
     /// <summary>This reference as read through <paramref name="declaredClass"/> (null = through a Variant).</summary>
-    public Vb6Value ViewedAs(string? declaredClass) => new Vb6Value(Type, Value, HasFixedType, declaredClass, HeldAsVariant, StringBuffer);
+    public Vb6Value ViewedAs(string? declaredClass) => new Vb6Value(Type, PayloadAs(declaredClass), HasFixedType, declaredClass, HeldAsVariant);
 
     internal Vb6Value ViewedFromSlot(string? declaredClass, bool hasSpecificReadView = false) =>
-        new(Type, Value, HasFixedType, declaredClass, HeldAsVariant, StringBuffer,
+        new(Type, PayloadAs(declaredClass), HasFixedType, declaredClass is UnreadType && !IsStillLeftOut ? null : declaredClass, HeldAsVariant,
             readFromControlSlot: Type == ValueType.Control, hasSpecificReadView: hasSpecificReadView);
 
+    /// <summary>
+    /// What a parameter is read through that its caller left out, and whose type is one of a library HexIDE can't read (#7995). It can be a class, and Nothing
+    /// then, or an Enum, and 0. By its name it's either Nothing, that reads as Empty where a value is wanted and takes one, or 0, that is Nothing for
+    /// <c>Is</c> as well.
+    /// </summary>
+    internal const string UnreadType = "(unread)";
+
+    internal bool IsNothingOrZero => DeclaredAs is UnreadType && IsStillLeftOut;
+
+    private bool IsStillLeftOut => Type == ValueType.Object ? Value is null : Value is 0L;
+
     internal Vb6Value WithSpecificReadView() =>
-        new(Type, Value, HasFixedType, DeclaredAs, HeldAsVariant, StringBuffer, ReadFromControlSlot, hasSpecificReadView: true);
+        new(Type, payload, HasFixedType, DeclaredAs, HeldAsVariant, ReadFromControlSlot, hasSpecificReadView: true);
 
     internal Vb6Value ViewedFromObjectArray(string declaredClass) =>
-        new(Type, Value, false, declaredClass, readFromObjectArray: true);
+        new(Type, PayloadAs(declaredClass), false, declaredClass, readFromObjectArray: true);
 
     /// <summary>This value with <paramref name="array"/> in place of the array it holds, keeping its type and flags.</summary>
     internal Vb6Value WithArray(VBArray array) => new Vb6Value(Type, array, HasFixedType, DeclaredAs, HeldAsVariant);
 
     internal static Vb6Value NewArray(VBArray array) => new(new ValueType(array.ElementType!, true), array);
 
-    private Vb6Value(ValueType type, object? value, bool hasFixedType = false, string? declaredAs = null, bool heldAsVariant = false,
-        object? stringBuffer = null, bool readFromControlSlot = false, bool hasSpecificReadView = false,
-        bool readFromObjectArray = false)
+    // The payload as it is, not the Value, or a String loses its identity and a reference its interface.
+    private Vb6Value(ValueType type, object? payload, bool hasFixedType = false, string? declaredAs = null, bool heldAsVariant = false,
+        bool readFromControlSlot = false, bool hasSpecificReadView = false, bool readFromObjectArray = false)
     {
         Type = type;
-        payload = stringBuffer ?? value;
+        this.payload = payload;
         DeclaredAs = declaredAs;
         flags = (hasFixedType ? Flags.FixedType : heldAsVariant ? Flags.HeldAsVariant : Flags.None)
             | (readFromControlSlot ? Flags.ReadFromControlSlot : Flags.None)
@@ -271,6 +322,32 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     /// <summary>This String without a last byte that's only half a character.</summary>
     internal Vb6Value WholeCharacters() => IsOddByteString ? FromStringBytes(StringBytes()[..^1]) : this;
 
+    internal bool IsText => IsOddByteString || Type == ValueType.String;
+
+    /// <summary>This String as it's read for a number: half a character at the end counts as the character of that byte, since the text's
+    /// end is a 0 and VB6 reads on into it. "12" and the byte of an 8 are 128 (measured, docs/vb6-fidelity-oracle/text-to-bytes-and-back.md).</summary>
+    internal Vb6Value AsNumberText()
+    {
+        if (!IsOddByteString) return this;
+        var text = FromStringBytes([.. StringBytes(), 0]);
+        return HasFixedType ? text.AsFixedType() : HeldAsVariant ? text.AsVariant() : text;
+    }
+
+    /// <summary>How two Strings compare where one has an odd number of bytes: by characters, then the half against the low byte of the
+    /// other's character there, then by length. Under <c>Option Compare Text</c> the halves have no part in it (measured).</summary>
+    internal static int CompareHalves(Vb6Value left, Vb6Value right, bool text)
+    {
+        if (text)
+            return VbTextCompare.Compare((string)left.WholeCharacters().Value!, (string)right.WholeCharacters().Value!);
+        var (a, b) = (left.StringBytes(), right.StringBytes());
+        var whole = Math.Min(a.Length, b.Length) / 2 * 2;
+        for (var i = 0; i < whole; i += 2)
+            if ((a[i] | a[i + 1] << 8) - (b[i] | b[i + 1] << 8) is not 0 and var difference)
+                return Math.Sign(difference);
+        return a.Length > whole && b.Length > whole && a[whole] != b[whole] ? Math.Sign(a[whole] - b[whole])
+            : Math.Sign(a.Length - b.Length);
+    }
+
     private static byte[] OrdinaryStringBytes(string text)
     {
         var bytes = new byte[2 * text.Length];
@@ -306,7 +383,7 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
     public Vb6Value(float value) : this(ValueType.Single, value) {}
     public Vb6Value(double value) : this(ValueType.Double, value) {}
     public Vb6Value(bool value) : this(ValueType.Boolean, value) {}
-    public Vb6Value(string? value) : this(value == null ? ValueType.Null : ValueType.String, value, stringBuffer: value is null ? null : new StringStorage(value)) {}
+    public Vb6Value(string? value) : this(value == null ? ValueType.Null : ValueType.String, value is null ? null : new Carrier(value)) {}
 
     public Vb6Value(bool? b) : this(b.HasValue ? ValueType.Boolean : ValueType.Null, b) { }
 
@@ -535,8 +612,27 @@ public readonly struct Vb6Value : IEquatable<Vb6Value>
 
     public bool IsNull => Type == ValueType.Null;
 
+    // Its own box, so that every copy of the value is known by it.
+    private static readonly object LeftOutNumber = (ushort)448;
+
+    /// <summary>
+    /// What an <c>Optional</c> Variant holds when the caller left it out: VB6's Error value of number 448, "Named argument not found". It does
+    /// what any Error value does, so <c>"x" &amp; v</c> is 13 and <c>CStr(v)</c> "Error 448", and it's still missing in every copy of it. It isn't
+    /// <c>CVErr(448)</c>, though (measured, #7995: the oracle's "An argument left out, wherever a program can use it").
+    /// </summary>
+    public static readonly Vb6Value LeftOut = new Vb6Value(ValueType.Error, LeftOutNumber);
+
+    /// <summary>Whether it's an argument that a caller further up left out, and <see cref="LeftOut"/> stands for.</summary>
+    public bool IsLeftOut => ReferenceEquals(payload, LeftOutNumber);
+
     /// <summary>True when the caller left this argument's position blank.</summary>
-    public bool IsMissing => Type == ValueType.Missing;
+    public bool IsBlank => Type == ValueType.Missing;
+
+    /// <summary>Whether a method that may do without this argument does: it was left blank, or what was handed on had been left out.</summary>
+    public bool IsMissing => IsBlank || IsLeftOut;
+
+    // One left out is below any other error (measured beside CVErr(5)).
+    internal int ErrorOrder => IsLeftOut ? -1 : (ushort)Value!;
 }
 
 public class VBArray
@@ -787,16 +883,15 @@ public class VBArray
     }
 
     /// <summary>
-    /// ReDim Preserve (#1459): the last dimension's upper bound becomes <paramref name="upperBound"/>, in place, so every
-    /// holder of the array sees it. Elements still in range keep their values, a new one takes the element type's default,
-    /// and those past the new bound are returned, for the caller to release. The new storage is built before the old is
+    /// ReDim Preserve (#1459): the last dimension becomes <paramref name="lowerBound"/> To <paramref name="upperBound"/>, in place, so every
+    /// holder of the array sees it. Its elements keep their order, the first one at the new lower bound. A new one takes the element type's default,
+    /// and those there's no room for are returned, for the caller to release. The new storage is built before the old is
     /// let go, so an array too big to hold is 7 and is left as it was (measured).
     /// </summary>
-    public List<Vb6Value> Preserve(int upperBound)
+    public List<Vb6Value> Preserve(int lowerBound, int upperBound)
     {
         var last = bounds.Count - 1;
-        var lower = bounds[last].lbound;
-        long length = (long)upperBound - lower + 1;
+        long length = (long)upperBound - lowerBound + 1;
         var elements = length;
         for (var d = 0; d < last; d++)
             elements *= (long)bounds[d].ubound - bounds[d].lbound + 1;
@@ -815,7 +910,7 @@ public class VBArray
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
         }
         array = resized;
-        bounds[last] = (lower, upperBound);
+        bounds[last] = (lowerBound, upperBound);
         return dropped;
     }
 
@@ -986,11 +1081,11 @@ public class VBArray
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         ModuleExecutionContext.CheckObjectStore(val, DeclaredClass, builtinUdtField: IsFormField);
 
-        ((object[])arr)[index[^1] - bounds[^1].lbound] = val;
+        ((object[])arr)[index[^1] - bounds[^1].lbound] = val.KeptAs(DeclaredClass);
     }
 
     // A subscript out of range falls through to the ordinary path, which raises 9 as it does for any array.
-    private IByRefTarget? Alias(IReadOnlyList<int> index) =>
+    internal IByRefTarget? Alias(IReadOnlyList<int> index) =>
         aliases is not null && (uint)(index[0] - bounds[0].lbound) < (uint)aliases.Length ? aliases[index[0] - bounds[0].lbound] : null;
 
     /// <summary>The number of dimensions (0 for an undimensioned array). Used by the debugger's Locals inspector

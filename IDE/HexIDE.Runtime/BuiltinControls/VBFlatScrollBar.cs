@@ -13,7 +13,7 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // VB6 SP6 native and p-code, MSCOMCT2.OCX: #1097 groups 1–2.
-public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
+public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag, IHeldControl
 {
     private int min, max = 32767, current, smallChange = 1, largeChange = 1;
     private int orientation = 1, appearance = 1, arrows;
@@ -24,6 +24,7 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
     private int pressed;
     private bool dragging;
     private double hoverPosition = double.NaN;
+    private Point held;
     private double dragStart;
     private int dragValue;
 
@@ -31,7 +32,11 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
 
     public VBFlatScrollBar()
     {
-        repeat.Tick += (_, _) => { if (IsEffectivelyEnabled) Step(); else repeat.Stop(); };
+        repeat.Tick += (_, _) =>
+        {
+            repeat.Interval = TimeSpan.FromMilliseconds(HeldScroll.Next);
+            if (IsEffectivelyEnabled) Step(); else repeat.Stop();
+        };
     }
 
     private double Length => orientation == 1 ? Bounds.Width : Bounds.Height;
@@ -47,23 +52,24 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
     {
         base.OnPointerPressed(e);
         if (!IsEffectivelyEnabled || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        var position = Axis(e.GetPosition(this));
-        if (position >= Button && position >= Thumb && position < Thumb + 17 && position < Length - Button)
+        held = e.GetPosition(this);
+        var part = PartAt(held);
+        if (part == 0)
         {
             dragging = true;
-            dragStart = position;
+            dragStart = Axis(held);
             dragValue = current;
             this.ExecuteSub(FlatScrollBarComponentClass.ScrollEvent);
         }
         else
         {
-            pressed = position < Button ? -1 : position >= Length - Button ? 1 : position < Thumb ? -2 : 2;
-            if (pressed == -1 && arrows == 2 || pressed == 1 && arrows == 1) { pressed = 0; return; }
+            if (part == -1 && arrows == 2 || part == 1 && arrows == 1) return;
+            pressed = part;
             Step();
-            // Ten repeats plus the initial press give the measured eleven Changes in one second.
-            if (Math.Abs(pressed) == 1)
+            // Its Change can have opened a box, which ends the hold.
+            if (pressed != 0)
             {
-                repeat.Interval = TimeSpan.FromMilliseconds(100);
+                repeat.Interval = TimeSpan.FromMilliseconds(HeldScroll.First);
                 repeat.Start();
             }
         }
@@ -72,9 +78,21 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
         InvalidateVisual();
     }
 
+    // The arrow (-1, 1) or the piece of track (-2, 2) at a point, or 0 for the thumb and beside the bar.
+    private int PartAt(Point at)
+    {
+        var position = Axis(at);
+        return !new Rect(Bounds.Size).Contains(at) ? 0
+            : position < Button ? -1
+            : position >= Length - Button ? 1
+            : position < Thumb ? -2
+            : position >= Thumb + 17 ? 2 : 0;
+    }
+
     private void Step()
     {
-        if (pressed == 0) return;
+        // Held, it steps only while the pointer is over the part that was pressed (measured, #8932).
+        if (pressed == 0 || PartAt(held) != pressed) return;
         var delta = Math.Sign(pressed) * (Math.Abs(pressed) == 1 ? smallChange : largeChange) * (max >= min ? 1 : -1);
         TrySetProperty("Value", new Vb6Value(Math.Clamp(current + delta, Math.Min(min, max), Math.Max(min, max))));
     }
@@ -82,7 +100,8 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        hoverPosition = Axis(e.GetPosition(this));
+        held = e.GetPosition(this);
+        hoverPosition = Axis(held);
         if (dragging && Travel > 0)
         {
             var next = (int)Math.Clamp(dragValue + Math.Truncate((Axis(e.GetPosition(this)) - dragStart) / Travel * (max - (double)min)), Math.Min(min, max), Math.Max(min, max));
@@ -110,6 +129,14 @@ public sealed class VBFlatScrollBar : Control, ICSharpPropertyBag
         Stop();
         e.Pointer.Capture(null);
         if (changed) this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
+    }
+
+    // A thumb being dragged stays where it is, and its Change comes as the box opens (measured, #8932).
+    public void LetGo()
+    {
+        var dragged = dragging;
+        Stop();
+        if (dragged) this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
     }
 
     private void Stop() { repeat.Stop(); pressed = 0; dragging = false; InvalidateVisual(); }

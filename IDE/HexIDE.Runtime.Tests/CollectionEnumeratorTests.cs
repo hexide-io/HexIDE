@@ -39,6 +39,62 @@ public class CollectionEnumeratorTests : BaseVBTestFixture
         AssertDebugLog(add ? ["first", "second", "third"] : ["first", "second"]);
     }
 
+    // A function or property declared as the class itself was refused, with "For Each may only iterate over a collection object or an array", and that
+    // ended the program (#9063). SP6 native/p-code: docs/vb6-fidelity-oracle/what-for-each-takes-by-declared-type.md.
+    [Theory]
+    [InlineData("Made()")]
+    [InlineData("Made")]
+    [InlineData("Prop")]
+    [InlineData("Module1.Made()")]
+    [InlineData("h.Made()")]
+    [InlineData("h.Prop")]
+    [InlineData("h.Field")]
+    [InlineData("AsObject()")]
+    [InlineData("AsVariant()")]
+    [InlineData("Helper.Third()")]
+    public async Task The_result_of_a_function_declared_as_the_class_is_walked(string walked)
+    {
+        const string members = "Public Function Made() As Bag\nSet Made = New Bag\nEnd Function\nPublic Property Get Prop() As Bag\nSet Prop = New Bag\nEnd Property\n";
+        await RunModulesAndClasses(members + $"""
+            Public Function AsObject() As Object
+            Set AsObject = New Bag
+            End Function
+            Public Function AsVariant() As Variant
+            Set AsVariant = New Bag
+            End Function
+            Dim h As New Holder, item As Variant
+            Set h.Field = New Bag
+            For Each item In {walked}
+                Debug.Print item
+            Next
+            """, [("Helper", "Public Function Third() As Bag\nSet Third = New Bag\nEnd Function")],
+            [("Bag", Enumerable("Function")), ("Holder", "Public Field As Bag\n" + members)]);
+        AssertDebugLog(["first", "second"]);
+    }
+
+    // Any object compiles, and one that can't be walked raises 438 as the loop starts. A number, an Enum and a Type don't compile.
+    [Theory]
+    [InlineData("Plain", 438)]
+    [InlineData("StdFont", 438)]
+    [InlineData("Control", 424)]
+    [InlineData("Form", 424)]
+    [InlineData("StdPicture", 424)]
+    [InlineData("IUnknown", 424)]
+    [InlineData("Colour", 0)]
+    [InlineData("Rec", 0)]
+    [InlineData("Long", 0)]
+    [InlineData("OLE_COLOR", 0)]
+    public async Task A_result_that_cant_be_walked(string type, int number)
+    {
+        var made = number == 438 ? $"Set Made = New {type}\n" : "";
+        var run = () => RunModulesAndClasses($"Public Enum Colour\nRed = 1\nEnd Enum\nPublic Type Rec\nV As Long\nEnd Type\nPublic Function Made() As {type}\n{made}End Function\n"
+            + "Dim item As Variant\nFor Each item In Made()\nDebug.Print 1\nNext", [], [("Plain", "Public X As Long")]);
+        if (number > 0)
+            (await run.Should().ThrowAsync<VBRunTimeException>()).Which.Error.ErrNo.Should().Be(number);
+        else
+            (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*For Each may only iterate over a collection object or an array*");
+    }
+
     // SP6 native/p-code: docs/vb6-fidelity-oracle/rows-the-1368-rerun-overturned.md, #5976.
     // #4679 logged after the loop, where Next had already raised 92.
     [Theory]

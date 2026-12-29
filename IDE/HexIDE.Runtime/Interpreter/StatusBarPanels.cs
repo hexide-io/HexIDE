@@ -64,13 +64,13 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
             case "add":
             {
                 var index = Argument(args, 0);
-                var key = Argument(args, 1).IsMissing ? "" : Text(Argument(args, 1));
+                var key = InBoxValues.ArgumentKey(Argument(args, 1));
                 CheckKey(key, null);
                 var at = index.IsMissing ? Items.Count : PositionNumber(index, adding: true) - 1L;
                 if (at < 0 || at > Items.Count) throw Error(35600);
                 var style = Argument(args, 3).IsMissing ? 0 : PanelChoice(Argument(args, 3), 7, adding: true);
                 var panel = new StatusBarPanel(this) { Key = key, Style = style,
-                    Text = Argument(args, 2).IsMissing ? "" : Text(Argument(args, 2)) };
+                    Text = InBoxValues.Shown(InBoxValues.ArgumentText(Argument(args, 2))) };
                 if (!Argument(args, 4).IsMissing) panel.SetPicture(Argument(args, 4), adding: true);
                 Items.Insert((int)at, panel);
                 result = new Vb6Value(panel);
@@ -81,7 +81,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
             {
                 var panel = Item(args);
                 Items.Remove(panel);
-                await panel.ReleaseTagIfUnowned();
+                ((ITagged)panel).Tag.Leave();
                 break;
             }
             case "clear":
@@ -89,7 +89,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
                 var removed = Items.ToArray();
                 Items.Clear();
                 foreach (var panel in removed)
-                    await panel.ReleaseTagIfUnowned();
+                    ((ITagged)panel).Tag.Leave();
                 break;
             }
             case "count": TryGetProperty("Count", out var count); result = count; break;
@@ -118,13 +118,8 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
         return at >= 0 && at < Items.Count ? Items[(int)at] : throw Error(35600);
     }
 
-    internal void CheckKey(string key, StatusBarPanel? except)
-    {
-        if (key.Length == 0) return;
-        if (double.TryParse(key, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _))
-            throw Error(35603);
-        if (Items.Any(p => p != except && p.Key == key)) throw Error(35602);
-    }
+    internal void CheckKey(string key, StatusBarPanel? except) =>
+        InBoxValues.CheckKey(key, Items.Where(p => p != except).Select(p => p.Key));
 
     // Late-bound Panel conversions and errors measured in #4882 (SP6 native and p-code).
     private static int PositionNumber(Vb6Value value, bool adding)
@@ -158,7 +153,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
     internal static double PanelNumber(Vb6Value value, VT target)
     {
         if (value.Type == VT.EmptyVariant) return 0;
-        if (value.Type == VT.Boolean && (target == VT.Long || value.Value is true))
+        if (value.Type == VT.Boolean)
             return (bool)value.Value! ? -1 : 0;
         if (Vb6Value.TryNumericToDouble(value, out var number)) return number;
         if (value.Type == VT.String)
@@ -166,12 +161,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
             // Use the VB parser for locale and radix notation without narrowing before the panel's own checks.
             return VB6BuiltIns.ToNum(value, target);
         }
-        if (value.IsNull || value.Type == VT.Error || target == VT.Single && value.Type.IsArray
-            || value.Type == VT.Object && value.Value == null)
-            throw Error(13);
-        throw new NotImplementedException(target == VT.Single
-            ? "This panel length conversion is unmeasured (#4882)"
-            : "This StatusBar enum conversion is unmeasured (#4882)");
+        throw Error(13);
     }
 
     internal static long Choice(Vb6Value value, int max)
@@ -183,7 +173,6 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
         return (long)number;
     }
 
-    internal static string Text(Vb6Value value) => VbDisplay.ToText(value);
     internal static VBRunTimeException Error(int number) => new(new VBStandardError(number, number switch
     {
         6 => VBStandardError.Overflow.Description,
@@ -215,7 +204,7 @@ public sealed class StatusBarPanels : ICSharpAsyncProxy, ICSharpPropertyBag, INa
     }
 }
 
-public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSharpPropertyBag
+public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSharpPropertyBag, ITagged
 {
     private readonly StatusBarPanels collection = panels;
 
@@ -230,10 +219,9 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
     private bool enabled = true;
     internal bool visible = true;
     private string toolTipText = "";
-    private Vb6Value tag = new("");
-    private BasicInterpreter? tagInterpreter;
-    internal int References;
-
+    private readonly InBoxTag tag = new();
+    InBoxTag ITagged.Tag => tag;
+    object? ITagged.TagOwner => collection.Owner;
     internal float width = 1440, minWidth = 1440;
 
     private byte[]? pictureRecord;
@@ -261,6 +249,7 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
                 case "minwidth": minWidth = Convert.ToSingle(value) * 1440 / 2540; break;
                 case "autosize": autoSize = Convert.ToInt64(value); break;
                 case "textsave": break; // A saved display snapshot is not the panel's Text.
+                case "tag" or "object.tag": tag.Load(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!); break;
                 case "picture":
                     var record = pictures == null ? null : Serialization.FrxDeserializer.TryExtractBlob((string)value, pictures);
                     if (record == null) throw new NotImplementedException("The saved Panel.Picture record is missing (#4882)");
@@ -275,6 +264,18 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
         }
     }
 
+    /// <summary>For a control array's new element, which has every setting of the panel (measured).</summary>
+    internal StatusBarPanel CopyFor(StatusBarPanels panels)
+    {
+        var copy = new StatusBarPanel(panels)
+        {
+            Key = Key, Text = Text, Style = Style, alignment = alignment, bevel = bevel, enabled = enabled, visible = visible,
+            autoSize = autoSize, width = width, minWidth = minWidth, toolTipText = toolTipText, pictureRecord = pictureRecord, picture = picture,
+        };
+        copy.tag.Load(ArrayElementState.SavedTag(tag.Value));
+        return copy;
+    }
+
     public void Call(string method, List<Vb6Value> args) => throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
     public bool TryGetProperty(string name, out Vb6Value value)
@@ -283,7 +284,7 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
         if (member is "index" or "width" or "minwidth" or "left") RequireAttached();
         value = member switch
         {
-            "text" => new(Text), "key" => new(Key), "tooltiptext" => new(toolTipText), "tag" => tag,
+            "text" => new(Text), "key" => new(Key), "tooltiptext" => new(toolTipText), "tag" => tag.Value,
             "style" => new(Style), "alignment" => new(alignment), "autosize" => new(autoSize), "bevel" => new(bevel),
             "enabled" => new(enabled), "visible" => new(visible),
             "index" => new((short)(collection.Items.IndexOf(this) + 1)),
@@ -302,25 +303,14 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
         switch (member)
         {
             case "text":
-                Text = StatusBarPanels.Text(value);
+                Text = InBoxValues.Shown(InBoxValues.Text(value));
                 break;
             case "key":
-                var key = StatusBarPanels.Text(value);
+                var key = InBoxValues.Text(value);
                 collection.CheckKey(key, this);
                 Key = key;
                 break;
-            case "tooltiptext": toolTipText = StatusBarPanels.Text(value); break;
-            case "tag":
-                if (ReferenceEquals(value.Value, collection.Owner) || ReferenceEquals(value.Value, collection)
-                    || value.Value is StatusBarPanel panel && ReferenceEquals(panel.collection, collection))
-                    throw StatusBarPanels.Error(35700);
-                if (value.Value is ICSharpProxy or Avalonia.Controls.Control or VbObject
-                    && value.Value is not (VbCollection or VBStatusBar or StatusBarPanels or StatusBarPanel
-                        or PanelPicture or FormControls or AvaloniaInterop.ControlFont or VBLabel
-                        or VbObject { ClassDef.Kind: InterpreterModuleKind.Form }))
-                    throw new NotImplementedException("Panel.Tag object ownership is not implemented (#4882)");
-                tag = value;
-                break;
+            case "tooltiptext": toolTipText = InBoxValues.Shown(InBoxValues.Text(value)); break;
             case "style": Style = StatusBarPanels.PanelChoice(value, 7); break;
             case "alignment": alignment = StatusBarPanels.PanelChoice(value, 2); break;
             case "bevel": bevel = StatusBarPanels.PanelChoice(value, 2); break;
@@ -332,8 +322,8 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
                 collection.Owner.LayoutPanels(true);
                 if (autoSize == 2 && Text.Length == 0) width = minWidth;
                 break;
-            case "enabled": enabled = (bool)VB6BuiltIns.CBool(value).Value!; break;
-            case "visible": visible = (bool)VB6BuiltIns.CBool(value).Value!; collection.Owner.LayoutPanels(true); break;
+            case "enabled": enabled = InBoxValues.Boolean(value); break;
+            case "visible": visible = InBoxValues.Boolean(value); collection.Owner.LayoutPanels(true); break;
             case "width":
                 var length = Length(value);
                 if (autoSize != 0) throw new NotImplementedException("Setting AutoSize Width is deferred to #1087 part B");
@@ -351,32 +341,6 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
         }
         collection.Owner.InvalidateVisual();
         return true;
-    }
-
-    internal async Task SetTag(BasicInterpreter interpreter, Vb6Value value)
-    {
-        var old = tag;
-        var oldInterpreter = tagInterpreter;
-        TrySetProperty("Tag", value);
-        if (value.Value is VbCollection or VbObject or StatusBarPanel)
-        {
-            interpreter.AddRef(value);
-            tagInterpreter = interpreter;
-        }
-        else
-            tagInterpreter = null;
-        if (oldInterpreter is not null)
-            await oldInterpreter.ReleaseRef(old);
-    }
-
-    internal async Task ReleaseTagIfUnowned()
-    {
-        if (References != 0 || collection.Items.Contains(this) || tagInterpreter is not { } interpreter)
-            return;
-        var old = tag;
-        tag = new Vb6Value("");
-        tagInterpreter = null;
-        await interpreter.ReleaseRef(old);
     }
 
     internal void SetPicture(Vb6Value value, bool adding = false)
@@ -428,14 +392,11 @@ public sealed class StatusBarPanel(StatusBarPanels panels) : ICSharpProxy, ICSha
     {
         var number = (float)StatusBarPanels.PanelNumber(value, VT.Single);
         if (!float.IsFinite(number)) throw StatusBarPanels.Error(6);
-        if (number > 1e7f)
-            throw new NotImplementedException("Panel lengths above 1E+7 twips are unmeasured (#4882)");
-        // The measured limit is 16384 pixels at 15 twips per pixel, before HIMETRIC quantization.
-        if (number <= 0 || number >= 16384 * 15) throw StatusBarPanels.Error(380);
-        var himetric = (double)number * 2540 / 1440;
-        var units = Math.Ceiling(himetric - 0.5);
-        if (units == 0) throw StatusBarPanels.Error(380);
-        // The Single scale reproduces the measured last digit at 63 and 444 HIMETRIC.
-        return (float)units * (1440f / 2540);
+        var himetric = number > 0 ? ToolbarItems.RoundToHimetric(number) : 0;
+        // From 16384 pixels on a width is refused. VB6 works the pixels out in 32 bits, which run over: 1.3E+7 twips are taken, and
+        // 2.6E+7 aren't. From 2^28 on none is. This gives VB6's answer for each of 720 widths up to 1.1E+9 (measured, #8913).
+        if (himetric is 0 or >= 1 << 28 || unchecked((int)((long)himetric * 96)) / 2540d >= 16383.5)
+            throw StatusBarPanels.Error(380);
+        return ToolbarItems.ReadRoundedHimetric(himetric);
     }
 }

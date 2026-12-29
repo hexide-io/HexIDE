@@ -11,13 +11,12 @@ public partial class VB6BuiltIns
 {
     private static void RegisterChoice(Dictionary<string, BuiltinFn> d)
     {
-        // #2526, SP6 native and p-code: CLng arguments, Null propagation, and fields as wide as Stop + 1.
+        // #2526, SP6 native and p-code: CLng arguments, Null propagation, and fields as wide as the wider of Start - 1 and Stop + 1,
+        // so Partition(0, 0, 3, 10) is " 0: 3" (#8138).
         d["Partition"] = (_, a, _) =>
         {
-            // Null as Number or Start is measured to return Null; as Stop or Interval it was not measured.
-            if (a[2].IsNull || a[3].IsNull)
-                throw new NotImplementedException("Partition: Null as Stop or Interval has not been measured (#2526)");
-            if (a[0].IsNull || a[1].IsNull)
+            // Null as any of the four is Null, before anything converts (measured, #2526 and #8138).
+            if (a[0].IsNull || a[1].IsNull || a[2].IsNull || a[3].IsNull)
                 return Vb6Value.Null;
             var number = (long)NumericArgument(a[0], Vb6Value.ValueType.Long).Value!;
             var start = (long)NumericArgument(a[1], Vb6Value.ValueType.Long).Value!;
@@ -25,7 +24,7 @@ public partial class VB6BuiltIns
             var interval = (long)NumericArgument(a[3], Vb6Value.ValueType.Long).Value!;
             if (start < 0 || stop <= start || interval < 1)
                 throw InvalidCall();
-            var width = (stop + 1).ToString(CultureInfo.InvariantCulture).Length;
+            var width = Math.Max((start - 1).ToString(CultureInfo.InvariantCulture).Length, (stop + 1).ToString(CultureInfo.InvariantCulture).Length);
             string Field(long value) => value.ToString(CultureInfo.InvariantCulture).PadLeft(width);
             var blank = new string(' ', width);
             if (number < start)
@@ -45,19 +44,19 @@ public partial class VB6BuiltIns
                 throw new VBCompileErrorException("Argument not optional");
             if (a.Count > 3)
                 throw new VBCompileErrorException("Wrong number of arguments or invalid property assignment");
-            var condition = !a[0].IsNull && CBool(a[0]).Value is true;
-            return (condition ? a[1] : a[2]).AsVariant();
+            var condition = Holds(a[0]);
+            return (condition ? a[1] : a[2]).FromVariant();
         };
         // The index is truncated, not rounded: `Choose(1.6, "a", "b", "c")` is "a" and `Choose(2.5, …)` "b". One outside
         // the choices is Null, with no error, however far outside (`Choose(0, …)`, `Choose(True, …)` with True -1, and
-        // `Choose(1E+20, …)` are Null), and `Choose(1)`, with no choices at all, is Null too. A Null index is 94, and one
-        // that is not a number 13. Every choice is evaluated, in order, before Choose is called (measured).
+        // `Choose(1E+20, …)` are Null), and `Choose(1)`, with no choices at all, is Null too. The index is a Single, so one past
+        // that is 6 (#8138). A Null index is 94, and one that is not a number 13. Every choice is evaluated, in order, before Choose is called (measured).
         d["Choose"] = (_, a, _) =>
         {
             if (a.Count == 0 || !Supplied(a, 0))
                 throw new VBCompileErrorException("Argument not optional");
-            var index = Math.Truncate(ToNum(a[0]));
-            return index >= 1 && index <= a.Count - 1 ? a[(int)index].AsVariant() : Vb6Value.Null;
+            var index = Math.Truncate((double)(float)NumericArgument(a[0], Vb6Value.ValueType.Single).Value!);
+            return index >= 1 && index <= a.Count - 1 ? a[(int)index].FromVariant() : Vb6Value.Null;
         };
         // Switch(expr1, value1[, expr2, value2, ...]) is the value after the first expression that holds, or Null where none
         // does (#1560, measured). Every argument is evaluated before Switch is called, values as well as expressions. An odd
@@ -69,9 +68,14 @@ public partial class VB6BuiltIns
             if (a.Count == 0 || a.Count % 2 != 0)
                 throw InvalidCall();
             for (var i = 0; i < a.Count; i += 2)
-                if (!a[i].IsNull && CBool(a[i]).Value is true)
-                    return a[i + 1].AsVariant();
+                if (Holds(a[i]))
+                    return a[i + 1].FromVariant();
             return Vb6Value.Null;
         };
     }
+
+    // IIf's and Switch's condition: as CBool reads it, except that Null doesn't hold and an Error value is 13 (measured, #8138).
+    private static bool Holds(Vb6Value condition) =>
+        condition.Type == Vb6Value.ValueType.Error ? throw new VBRunTimeException(VBStandardError.TypeMismatch)
+        : !condition.IsNull && CBool(condition).Value is true;
 }

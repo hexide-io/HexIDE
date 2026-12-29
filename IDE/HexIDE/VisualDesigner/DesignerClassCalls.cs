@@ -217,6 +217,22 @@ internal static class DesignerClassCalls
         }
     }
 
+    /// <summary>The identity of <see cref="LibraryOf"/>'s library, whether the registry lists it or not, or null where it throws when asked.</summary>
+    internal static PinnedControlLibrary? PinnedLibraryOf(ComponentInstance instance)
+    {
+        if (LibraryOf(instance) is not { } library)
+            return null;
+        try
+        {
+            return library.Pinned();
+        }
+        catch (Exception ex)
+        {
+            Failed(instance.BaseClass, nameof(IDesignerLibraryControl), ex);
+            return null;
+        }
+    }
+
     /// <summary>Tells <paramref name="instance"/>'s class which library's toolbox entry it was placed from.</summary>
     internal static void PlacedFrom(ComponentInstance instance, IControlLibrary library)
     {

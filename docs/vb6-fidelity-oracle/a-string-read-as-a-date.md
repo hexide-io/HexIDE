@@ -207,6 +207,25 @@ Thus comma, slash and hyphen accept the time after a yearless date, including se
 a full stop does not. The issue's full-year control, `"1,5,2003 10:30"`, is 1 May 2003 at 10:30.
 Month-first locales, including en-US, remain unmeasured.
 
+### Zeros in front of a number, and a month's name with one number (2026-12-26, `/make`, p-code, SP6, en-GB)
+
+**The probe.** `IsDate`, `CDate`, `DateValue` and `TimeValue` of 431 texts, 260 of them made at random. The 65 that hexide-vb6 chose were run as native
+code too, with the same answers.
+
+- **Only a number's value counts, however many zeros it begins with.** `"1:030"` is 1:30, `"0000:01"` 0:01, `"10.010"` 10:10 and `"0.000000000000000000001"` 0:01.
+  `"001/02/2000"`, `"01/0002/2000"` and `"0001 Jan 2000"` are dates. So `DateValue(0.00001)` is 0:00 and `TimeValue(0.00001)` 0:01, since both read the number's text.
+- **`"01/02/0002"` is the year 2002,** as `"01/02/002"` is, and `"1/2/0099"` 1999. `"1/2/0100"` is the year 100.
+- **`"001/002"` is 1 February of this year,** as `"1/2"` is, and `"1,0005"` 1 May.
+- **Digits and nothing else are still no date:** `"000"`, `"0001"`. Neither are `"0.060"`, with 60 minutes, `"24.001"`, `"-0.001"`, `"+0.01"`, `"1,000.05"` and `"0.001."`.
+- **A month's name and one number is that day this year:** `"Jan 2"`, `"0002 Jan"`, `"Dec 0030"`, and with a time `"13 Dec 01.5"`. A number that the month hasn't
+  got is the year, on the first of the month: `"31 February"` is 1 February 2031, `"Dec 49"` 1 December 2049 and `"Jan 00"` 1 January 2000. The name may be cut short to three letters or more,
+  `"Sept 5"`, `"Janu 5"`, and the time may come first, `"10:30 Jan 5"`, or be an hour, `"Jan 5 5 PM"`. `"Sep5"`, `"5. Jan"` and `"Mon 5 Jan"` are no dates.
+- **Three numbers with a first one that's no day are year, month, day:** `"99/00005/02"` is 2 May 1999.
+- **AM counts for nothing after an hour past 12:** `"23:05 AM"` is 23:05.
+
+HexIDE raises 13 for the last two, and for a time after a month and a year, `"0001/000 12:23 pm"`: nine of the 366 texts in `DateTextZerosTests`,
+which has the list. It takes `"Mon 5 Jan"` for a date.
+
 ### In HexIDE (#967, #800)
 
 - **One reading for every door,** `VB6BuiltIns.StringToDate`.

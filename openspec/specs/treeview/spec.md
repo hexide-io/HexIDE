@@ -10,15 +10,15 @@ of #1086.
 
 ### Requirement: Dispatch shared control methods
 
-A running TreeView SHALL use the shared SetFocus, Move and ZOrder paths (#2557).
-Remaining unsupported method calls, including Refresh, SHALL raise HexIDE's not-implemented
+A running TreeView SHALL use the shared SetFocus, Move, ZOrder and Refresh paths (#2557, #9011).
+Remaining unsupported method calls SHALL raise HexIDE's not-implemented
 error naming the member and tracking issue #1086. This changes dispatch only; the
 [measured TreeView surface](../../../docs/vb6-fidelity-oracle/in-box-controls-the-treeview.md)
 remains the source for its own methods.
 
 #### Scenario: Move or focus a running tree
 
-- **WHEN** code calls TreeView1.SetFocus, Move or ZOrder
+- **WHEN** code calls TreeView1.SetFocus, Move, ZOrder or Refresh
 - **THEN** the shared control implementation handles the call
 
 #### Scenario: Refuse a pending method

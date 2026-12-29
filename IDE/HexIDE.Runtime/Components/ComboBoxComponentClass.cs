@@ -107,9 +107,12 @@ public class ComboBoxComponentClass : ComponentBaseClass, IComponentMemberTable
     /// Setting Style to Dropdown List resets the Text to the control's name, so a Text typed earlier is gone when Style goes
     /// back (measured on VB6's designer, #926). A Dropdown List renamed takes its new name back with it: renamed
     /// cboNewCombo1 and set to Style 0, VB6's designer wrote <c>Text = "cboNewCombo1"</c> (measured on SP6, #1604).
+    /// A drop-down's Height follows its font.
     /// </summary>
     public override IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property)
     {
+        if (ReferenceEquals(property, FontProperty) && instance.GetPropertyOrDefault(ComboStyleProperty) != VBComboStyle.SimpleCombo)
+            return HeightForFont(this, instance);
         if (!(ReferenceEquals(property, ComboStyleProperty) || ReferenceEquals(property, NameProperty)) || !IsDropdownList(instance))
             return [];
         var before = instance.GetPropertyOrDefault(TextProperty);
@@ -118,6 +121,17 @@ public class ComboBoxComponentClass : ComponentBaseClass, IComponentMemberTable
             return [];
         instance.SetProperty(TextProperty, name);
         return [new PropertyChange(TextProperty, before, name)];
+    }
+
+    /// <summary>VB6's designer gives a drop-down the height its new font needs: 420 for 12 points (measured on SP6, #8908).</summary>
+    internal static IReadOnlyList<PropertyChange> HeightForFont(ComponentBaseClass type, ComponentInstance instance)
+    {
+        var before = instance.GetPropertyOrDefault(HeightProperty);
+        var height = ((VBComboBox)type.Instantiate(instance)).EditHeight;
+        if (before == height)
+            return [];
+        instance.SetProperty(HeightProperty, height);
+        return [new PropertyChange(HeightProperty, before, height)];
     }
 
     static ComboBoxComponentClass()

@@ -21,6 +21,7 @@ public class ImageComponentClass : ComponentBaseClass
         PictureProperty,
         StretchProperty,
         BorderStyleProperty,
+        AppearanceProperty,
         // MouseIcon rides with MousePointer: VB6 writes `MousePointer = 99 'Custom` beside a MouseIcon
         // citing the companion, and Treeview Listview Splitter.frm does exactly that for its splitter bar.
         MousePointerProperty,
@@ -46,6 +47,7 @@ public class ImageComponentClass : ComponentBaseClass
             Picture = instance.GetPropertyOrDefault(PictureProperty),
             Stretch = instance.GetPropertyOrDefault(StretchProperty),
             BorderStyle = instance.GetPropertyOrDefault(BorderStyleProperty),
+            Appearance = instance.GetPropertyOrDefault(AppearanceProperty),
             Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
             IsEnabled = instance.GetPropertyOrDefault(EnabledProperty),
             IsVisible = instance.GetPropertyOrDefault(VisibleProperty),

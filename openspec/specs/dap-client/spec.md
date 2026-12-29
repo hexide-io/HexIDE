@@ -280,6 +280,13 @@ the option during the session. Where a launch names none the adapter offers, the
 - **THEN** one line in Immediate says that the option has no effect in this session, and names the debugger
 - **AND** it does so too where the debugger lacks a named filter, and those left are no more than an unhandled error's
 
+#### Scenario: A line about something that isn't happening, with Immediate closed
+- **GIVEN** Immediate is closed, or behind another tab
+- **WHEN** a session's first line comes about something the debugger ignores: this option, a breakpoint's condition, hit count or
+  message, or the stop that F8 asked for
+- **THEN** Immediate is shown, and a code window that had the keyboard keeps it, also under a dialog that closes later
+- **AND** a person who closes it again isn't shown it a second time in that session
+
 #### Scenario: The debugger refuses a change
 - **WHEN** the adapter refuses the filters during the session
 - **THEN** its reason is reported, and the session goes on

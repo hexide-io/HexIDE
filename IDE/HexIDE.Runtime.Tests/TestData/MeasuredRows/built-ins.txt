@@ -1,0 +1,4690 @@
+# setup<TAB>expression<TAB>VB6's result. Made from VB6's own logs, never by hand: see MeasuredRowsTests. Strings with an odd number of bytes aren't here, which HexIDE refuses (#1510).
+# A line with ! at its start is a row where HexIDE still differs, and its last column says how. A test fails on the day it comes right, so that it joins the others.
+!x = -0.5	DateDiff("h", x, DateSerial(2024, 2, 29))	L1088413	an hour out, from a half day before 1900
+!	3000000# + dt	T3046378	a Date past VB6's own range, which HexIDE refuses
+!	IPmt(0.1, 2.9, 2, 1000, 0, 1)	D-4.9687218876315	refused, as its last digit would be wrong
+!	IPmt(0.1, 2.9, 2, 1000)	D-5.46559407639459	refused with it
+!	DateAdd("yyyy", 2147483647, dt)	T46013	the year wraps round in VB6
+!r = Format(ve)	TypeName(ve)	'Null'	VB6's Format turns an Empty argument into Null
+!	IPmt(0.1, 2.999999, 2, 1000, 0, 1)	D-4.9924377572369E-05	refused, as its last digits would be wrong
+!r = Format(ve, "0;0;0;n")	TypeName(ve)	'Null'	VB6's Format turns an Empty argument into Null
+!r = Format$(ve)	TypeName(ve)	'Null'	VB6's Format turns an Empty argument into Null
+!	Format(1234.5, ".E+0")	'0000.E+4'	no digit before the point
+!	Format(1234.5, "0E+0E+0")	'1E+3E+2'	a digit or an exponent after the exponent
+!	Format(1234.5, "0E+0.0")	'1E+3.2'	a digit or an exponent after the exponent
+!	Format(1234.5, "0.0E+0.0")	'1.2E+3.3'	a digit or an exponent after the exponent
+!	d - dt	T9999953622	a Date past VB6's own range, which HexIDE refuses
+!	IPmt(0.1, 2.999999, 2, 1000)	D-5.49168152722546E-05	refused, as its last digits would be wrong
+!r = Format(ve, "0")	TypeName(ve)	'Null'	VB6's Format turns an Empty argument into Null
+x = CByte(5)	x / CCur(1.1)	D4.54545454545455
+	Format(7, ".E+0")	'.E+2'
+	Format(-7, ".E+0")	'-.E+2'
+	Format(0.05, ".E+0")	'.E+0'
+x = 256: y = CCur(1.2345)	x / y	D207.371405427299
+x = False	Abs(x)	I0
+x = 2	Abs(x)	I2
+x = 256	Abs(x)	I256
+x = Null	Abs(x)	Null
+x = CByte(0)	Abs(x)	Y0
+x = CByte(200)	Abs(x)	Y200
+x = CInt(-32768)	Abs(x)	L32768
+x = 32768	Abs(x)	L32768
+x = 2147483647	Abs(x)	L2147483647
+x = 1.5	Abs(x)	D1.5
+x = 10000000000#	Abs(x)	D10000000000
+x = "-1.5"	Abs(x)	D1.5
+x = CSng(1.1)	Abs(x)	S1.1
+x = CSng(16777216)	Abs(x)	S1.677722E+07
+x = CCur(1.2345)	Abs(x)	C1.2345
+x = CCur("922337203685477.5807")	Abs(x)	C922337203685477.5807
+x = CDec(1.5)	Abs(x)	M1.5
+x = CDec("79228162514264337593543950335")	Abs(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	Abs(x)	T46378
+x = DateSerial(100, 1, 1)	Abs(x)	T657434
+x = DateSerial(9999, 12, 31)	Abs(x)	T2958465
+x = "abc"	Abs(x)	E13
+x = "1/31/2000"	Abs(x)	E13
+x = ChrW(223) & ChrW(233)	Abs(x)	E13
+x = Empty	Asc(x)	E5
+x = ""	Asc(x)	E5
+x = Null	Asc(x)	E94
+x = 3	Asc(x)	I51
+x = 1E+300	Asc(x)	I49
+x = " 12 "	Asc(x)	I32
+x = CVErr(13)	Asc(x)	E13
+x = Array(1, 2, 3)	Asc(x)	E13
+x = Empty	AscB(x)	E5
+x = ""	AscB(x)	E5
+x = Null	AscB(x)	E94
+x = 3	AscB(x)	Y51
+x = 1E+300	AscB(x)	Y49
+x = " 12 "	AscB(x)	Y32
+x = CVErr(13)	AscB(x)	E13
+x = Array(1, 2, 3)	AscB(x)	E13
+x = Empty	AscW(x)	E5
+x = ""	AscW(x)	E5
+x = Null	AscW(x)	E94
+x = 3	AscW(x)	I51
+x = 1E+300	AscW(x)	I49
+x = " 12 "	AscW(x)	I32
+x = CVErr(13)	AscW(x)	E13
+x = Array(1, 2, 3)	AscW(x)	E13
+x = -1	Atn(x)	D-.785398163397448
+x = -0.5	Atn(x)	D-.463647609000806
+x = DateSerial(9999, 12, 31)	Atn(x)	D1.57079598878177
+x = Null	Atn(x)	E94
+x = "abc"	Atn(x)	E13
+x = "1/31/2000"	Atn(x)	E13
+x = ChrW(223) & ChrW(233)	Atn(x)	E13
+x = Empty	CBool(x)	False
+x = False	CBool(x)	False
+x = CByte(0)	CBool(x)	False
+x = Null	CBool(x)	E94
+x = 255	CBool(x)	True
+x = 1E+300	CBool(x)	True
+x = " 12 "	CBool(x)	True
+x = "abc"	CBool(x)	E13
+x = "1/31/2000"	CBool(x)	E13
+x = "a,b,,c"	CBool(x)	E13
+x = CByte(200)	CByte(x)	Y200
+x = 1.5	CByte(x)	Y2
+x = "12"	CByte(x)	Y12
+x = Null	CByte(x)	E94
+x = CInt(-32768)	CByte(x)	E6
+x = 1E+300	CByte(x)	E6
+x = CDate(-1.25)	CByte(x)	E6
+x = "abc"	CByte(x)	E13
+x = "1/31/2000"	CByte(x)	E13
+x = ChrW(223) & ChrW(233)	CByte(x)	E13
+x = -1	CCur(x)	C-1
+x = -0.5	CCur(x)	C-.5
+x = CDate(-1.25)	CCur(x)	C-1.25
+x = Null	CCur(x)	E94
+x = 1E+300	CCur(x)	E6
+x = CDec("79228162514264337593543950335")	CCur(x)	E6
+x = "abc"	CCur(x)	E13
+x = "1/31/2000"	CCur(x)	E13
+x = ChrW(223) & ChrW(233)	CCur(x)	E13
+x = 1	CDate(x)	T1
+x = -0.5	CDate(x)	T-.5
+x = " 12 "	CDate(x)	T12
+x = Null	CDate(x)	E94
+x = 10000000000#	CDate(x)	E13
+x = ""	CDate(x)	E13
+x = ChrW(223) & ChrW(233)	CDate(x)	E13
+x = -1	CDbl(x)	D-1
+x = -1.5	CDbl(x)	D-1.5
+x = CDate(-1.25)	CDbl(x)	D-1.25
+x = Null	CDbl(x)	E94
+x = "abc"	CDbl(x)	E13
+x = "1/31/2000"	CDbl(x)	E13
+x = ChrW(223) & ChrW(233)	CDbl(x)	E13
+x = -1	CDec(x)	M-1
+x = -0.5	CDec(x)	M-.5
+x = CDate(0.75)	CDec(x)	M.75
+x = Null	CDec(x)	E94
+x = 1E+300	CDec(x)	E6
+x = "abc"	CDec(x)	E13
+x = "1/31/2000"	CDec(x)	E13
+x = ChrW(223) & ChrW(233)	CDec(x)	E13
+x = 0	CInt(x)	I0
+x = 1.5	CInt(x)	I2
+x = "12"	CInt(x)	I12
+x = Null	CInt(x)	E94
+x = 2147483647	CInt(x)	E6
+x = 1E+300	CInt(x)	E6
+x = CDec("79228162514264337593543950335")	CInt(x)	E6
+x = "abc"	CInt(x)	E13
+x = "1/31/2000"	CInt(x)	E13
+x = ChrW(223) & ChrW(233)	CInt(x)	E13
+x = 1	CLng(x)	L1
+x = 1.5	CLng(x)	L2
+x = CDate(0.75)	CLng(x)	L1
+x = Null	CLng(x)	E94
+x = 10000000000#	CLng(x)	E6
+x = 1E+300	CLng(x)	E6
+x = CCur("922337203685477.5807")	CLng(x)	E6
+x = "abc"	CLng(x)	E13
+x = "1/31/2000"	CLng(x)	E13
+x = ChrW(223) & ChrW(233)	CLng(x)	E13
+x = -1	CSng(x)	S-1
+x = -0.5	CSng(x)	S-.5
+x = CDate(0.75)	CSng(x)	S.75
+x = Null	CSng(x)	E94
+x = 1E+300	CSng(x)	E6
+x = "abc"	CSng(x)	E13
+x = "1/31/2000"	CSng(x)	E13
+x = ChrW(223) & ChrW(233)	CSng(x)	E13
+x = 2	CStr(x)	'2'
+x = 1E+300	CStr(x)	'1E+300'
+x = " 12 "	CStr(x)	'{32}12{32}'
+x = Null	CStr(x)	E94
+x = Array(1, 2, 3)	CStr(x)	E13
+x = Empty	CVar(x)	Empty
+x = Null	CVar(x)	Null
+x = True	CVar(x)	True
+x = False	CVar(x)	False
+x = CByte(0)	CVar(x)	Y0
+x = CByte(200)	CVar(x)	Y200
+x = 1	CVar(x)	I1
+x = 3	CVar(x)	I3
+x = 256	CVar(x)	I256
+x = 32768	CVar(x)	L32768
+x = 2147483647	CVar(x)	L2147483647
+x = CLng(-2147483647 - 1)	CVar(x)	L-2147483648
+x = 1.5	CVar(x)	D1.5
+x = -1.5	CVar(x)	D-1.5
+x = 1E+300	CVar(x)	D1E+300
+x = CSng(1.1)	CVar(x)	S1.1
+x = CSng(16777216)	CVar(x)	S1.677722E+07
+x = CCur(1.2345)	CVar(x)	C1.2345
+x = CCur("922337203685477.5807")	CVar(x)	C922337203685477.5807
+x = CDec(1.5)	CVar(x)	M1.5
+x = CDec("79228162514264337593543950335")	CVar(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	CVar(x)	T46378
+x = DateSerial(100, 1, 1)	CVar(x)	T-657434
+x = DateSerial(9999, 12, 31)	CVar(x)	T2958465
+x = "ABC"	CVar(x)	'ABC'
+x = "1,234"	CVar(x)	'1,234'
+x = "1/31/2000"	CVar(x)	'1/31/2000'
+x = CVErr(13)	CVar(x)	ErrError 13
+x = Array(1, 2, 3)	CVar(x)	Variant()[I1~I2~I3]0-2
+x = 1	CVDate(x)	T1
+x = -0.5	CVDate(x)	T-.5
+x = " 12 "	CVDate(x)	T12
+x = Null	CVDate(x)	Null
+x = 10000000000#	CVDate(x)	E13
+x = ""	CVDate(x)	E13
+x = ChrW(223) & ChrW(233)	CVDate(x)	E13
+x = CByte(200)	Chr(x)	'{200}'
+x = 0.5	Chr(x)	'{0}'
+x = CDec(1.5)	Chr(x)	'{2}'
+x = Null	Chr(x)	E94
+x = 32767	Chr(x)	E5
+x = -2.5	Chr(x)	E5
+x = "-1.5"	Chr(x)	E5
+x = 10000000000#	Chr(x)	E6
+x = 1E+300	Chr(x)	E6
+x = CCur("922337203685477.5807")	Chr(x)	E6
+x = "abc"	Chr(x)	E13
+x = "1/31/2000"	Chr(x)	E13
+x = ChrW(223) & ChrW(233)	Chr(x)	E13
+x = 0	ChrW(x)	'{0}'
+x = 0.5	ChrW(x)	'{0}'
+x = CDate(0.75)	ChrW(x)	'{1}'
+x = Null	ChrW(x)	E94
+x = 2147483647	ChrW(x)	E5
+x = CLng(-2147483647 - 1)	ChrW(x)	E5
+x = CSng(16777216)	ChrW(x)	E5
+x = 10000000000#	ChrW(x)	E6
+x = 1E+300	ChrW(x)	E6
+x = CCur("922337203685477.5807")	ChrW(x)	E6
+x = "abc"	ChrW(x)	E13
+x = "1/31/2000"	ChrW(x)	E13
+x = ChrW(223) & ChrW(233)	ChrW(x)	E13
+x = -1	Cos(x)	D.54030230586814
+x = -0.5	Cos(x)	D.877582561890373
+x = CDate(-1.25)	Cos(x)	D.315322362395269
+x = Null	Cos(x)	E94
+x = 1E+300	Cos(x)	E5
+x = CDec("79228162514264337593543950335")	Cos(x)	E5
+x = "abc"	Cos(x)	E13
+x = "1/31/2000"	Cos(x)	E13
+x = ChrW(223) & ChrW(233)	Cos(x)	E13
+x = 0	CVErr(x)	ErrError 0
+x = 0.5	CVErr(x)	ErrError 0
+x = CDate(0.75)	CVErr(x)	ErrError 1
+x = Null	CVErr(x)	E94
+x = CInt(-32768)	CVErr(x)	E5
+x = -2.5	CVErr(x)	E5
+x = CDate(-1.25)	CVErr(x)	E5
+x = 10000000000#	CVErr(x)	E6
+x = 1E+300	CVErr(x)	E6
+x = CCur("922337203685477.5807")	CVErr(x)	E6
+x = "abc"	CVErr(x)	E13
+x = "1/31/2000"	CVErr(x)	E13
+x = ChrW(223) & ChrW(233)	CVErr(x)	E13
+x = 1	Error(x)	'Application-defined{32}or{32}object-defined{32}error'
+x = 1.5	Error(x)	'Application-defined{32}or{32}object-defined{32}error'
+x = CDate(-1.25)	Error(x)	'Application-defined{32}or{32}object-defined{32}error'
+x = Null	Error(x)	E94
+x = 10000000000#	Error(x)	E6
+x = CSng(16777216)	Error(x)	E6
+x = CDec("79228162514264337593543950335")	Error(x)	E6
+x = "abc"	Error(x)	E13
+x = "1/31/2000"	Error(x)	E13
+x = ChrW(223) & ChrW(233)	Error(x)	E13
+x = 0	Exp(x)	D1
+x = 0.5	Exp(x)	D1.64872127070013
+x = DateSerial(100, 1, 1)	Exp(x)	D0
+x = Null	Exp(x)	E94
+x = 2147483647	Exp(x)	E6
+x = CCur("922337203685477.5807")	Exp(x)	E6
+x = "1,234"	Exp(x)	E6
+x = "abc"	Exp(x)	E13
+x = "1/31/2000"	Exp(x)	E13
+x = ChrW(223) & ChrW(233)	Exp(x)	E13
+x = False	Fix(x)	I0
+x = 2	Fix(x)	I2
+x = 256	Fix(x)	I256
+x = Null	Fix(x)	Null
+x = CByte(0)	Fix(x)	Y0
+x = CByte(200)	Fix(x)	Y200
+x = 32768	Fix(x)	L32768
+x = 2147483647	Fix(x)	L2147483647
+x = CLng(-2147483647 - 1)	Fix(x)	L-2147483648
+x = 2.5	Fix(x)	D2
+x = 1E+300	Fix(x)	D1E+300
+x = "1,234"	Fix(x)	D1234
+x = CSng(1.1)	Fix(x)	S1
+x = CSng(16777216)	Fix(x)	S1.677722E+07
+x = CCur(1.2345)	Fix(x)	C1
+x = CCur("922337203685477.5807")	Fix(x)	C922337203685477
+x = CDec(1.5)	Fix(x)	M1
+x = CDec("79228162514264337593543950335")	Fix(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	Fix(x)	T46378
+x = DateSerial(100, 1, 1)	Fix(x)	T-657434
+x = DateSerial(9999, 12, 31)	Fix(x)	T2958465
+x = "abc"	Fix(x)	E13
+x = "1/31/2000"	Fix(x)	E13
+x = ChrW(223) & ChrW(233)	Fix(x)	E13
+x = 1	Hex(x)	'1'
+x = 1.5	Hex(x)	'2'
+x = CDate(0.75)	Hex(x)	'1'
+x = Null	Hex(x)	Null
+x = 10000000000#	Hex(x)	E6
+x = 1E+300	Hex(x)	E6
+x = CCur("922337203685477.5807")	Hex(x)	E6
+x = "abc"	Hex(x)	E13
+x = "1/31/2000"	Hex(x)	E13
+x = ChrW(223) & ChrW(233)	Hex(x)	E13
+x = False	Int(x)	I0
+x = 2	Int(x)	I2
+x = 256	Int(x)	I256
+x = Null	Int(x)	Null
+x = CByte(0)	Int(x)	Y0
+x = CByte(200)	Int(x)	Y200
+x = 32768	Int(x)	L32768
+x = 2147483647	Int(x)	L2147483647
+x = CLng(-2147483647 - 1)	Int(x)	L-2147483648
+x = 2.5	Int(x)	D2
+x = 1E+300	Int(x)	D1E+300
+x = "1,234"	Int(x)	D1234
+x = CSng(1.1)	Int(x)	S1
+x = CSng(16777216)	Int(x)	S1.677722E+07
+x = CCur(1.2345)	Int(x)	C1
+x = CCur("922337203685477.5807")	Int(x)	C922337203685477
+x = CDec(1.5)	Int(x)	M1
+x = CDec("79228162514264337593543950335")	Int(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	Int(x)	T46378
+x = DateSerial(100, 1, 1)	Int(x)	T-657434
+x = DateSerial(9999, 12, 31)	Int(x)	T2958465
+x = "abc"	Int(x)	E13
+x = "1/31/2000"	Int(x)	E13
+x = ChrW(223) & ChrW(233)	Int(x)	E13
+x = 2	IsArray(x)	False
+x = 1E-300	IsArray(x)	False
+x = "1,234"	IsArray(x)	False
+x = Array(1, 2, 3)	IsArray(x)	True
+x = 1	IsDate(x)	False
+x = -0.5	IsDate(x)	False
+x = "12"	IsDate(x)	False
+x = DateSerial(100, 1, 1)	IsDate(x)	True
+x = CDate(0.75)	IsDate(x)	True
+x = "1,234"	IsDate(x)	True
+x = Empty	IsEmpty(x)	True
+x = 3	IsEmpty(x)	False
+x = CSng(1.1)	IsEmpty(x)	False
+x = "&H10"	IsEmpty(x)	False
+x = 2	IsError(x)	False
+x = 1E-300	IsError(x)	False
+x = "1,234"	IsError(x)	False
+x = CVErr(13)	IsError(x)	True
+x = 3	IsNull(x)	False
+x = CSng(1.1)	IsNull(x)	False
+x = "&H10"	IsNull(x)	False
+x = Null	IsNull(x)	True
+x = 1	IsNumeric(x)	True
+x = 1.5	IsNumeric(x)	True
+x = CDec("79228162514264337593543950335")	IsNumeric(x)	True
+x = DateSerial(100, 1, 1)	IsNumeric(x)	False
+x = "abc"	IsNumeric(x)	False
+x = "a,b,,c"	IsNumeric(x)	False
+x = 2	IsObject(x)	False
+x = 1E-300	IsObject(x)	False
+x = "1,234"	IsObject(x)	False
+x = 2	LCase(x)	'2'
+x = 1E+300	LCase(x)	'1e+300'
+x = " 12 "	LCase(x)	'{32}12{32}'
+x = Null	LCase(x)	Null
+x = CVErr(13)	LCase(x)	E13
+x = Array(1, 2, 3)	LCase(x)	E13
+x = 2	Len(x)	L1
+x = 1E+300	Len(x)	L6
+x = " 12 "	Len(x)	L4
+x = Null	Len(x)	Null
+x = CVErr(13)	Len(x)	E13
+x = Array(1, 2, 3)	Len(x)	E13
+x = 2	LenB(x)	L2
+x = 1E+300	LenB(x)	L12
+x = " 12 "	LenB(x)	L8
+x = Null	LenB(x)	Null
+x = CVErr(13)	LenB(x)	E13
+x = Array(1, 2, 3)	LenB(x)	E13
+x = False	Log(x)	E5
+x = CInt(-32768)	Log(x)	E5
+x = -2.5	Log(x)	E5
+x = Null	Log(x)	E94
+x = 255	Log(x)	D5.54126354515843
+x = 1E-300	Log(x)	D-690.775527898214
+x = "12"	Log(x)	D2.484906649788
+x = "abc"	Log(x)	E13
+x = "1/31/2000"	Log(x)	E13
+x = ChrW(223) & ChrW(233)	Log(x)	E13
+x = 2	LTrim(x)	'2'
+x = 1E+300	LTrim(x)	'1E+300'
+x = " 12 "	LTrim(x)	'12{32}'
+x = Null	LTrim(x)	Null
+x = CVErr(13)	LTrim(x)	E13
+x = Array(1, 2, 3)	LTrim(x)	E13
+x = 1	Oct(x)	'1'
+x = 1.5	Oct(x)	'2'
+x = CDate(0.75)	Oct(x)	'1'
+x = Null	Oct(x)	Null
+x = 10000000000#	Oct(x)	E6
+x = 1E+300	Oct(x)	E6
+x = CCur("922337203685477.5807")	Oct(x)	E6
+x = "abc"	Oct(x)	E13
+x = "1/31/2000"	Oct(x)	E13
+x = ChrW(223) & ChrW(233)	Oct(x)	E13
+x = 2	RTrim(x)	'2'
+x = 1E+300	RTrim(x)	'1E+300'
+x = " 12 "	RTrim(x)	'{32}12'
+x = Null	RTrim(x)	Null
+x = CVErr(13)	RTrim(x)	E13
+x = Array(1, 2, 3)	RTrim(x)	E13
+x = -1	Sgn(x)	I-1
+x = -0.5	Sgn(x)	I-1
+x = DateSerial(9999, 12, 31)	Sgn(x)	I1
+x = Null	Sgn(x)	E94
+x = "abc"	Sgn(x)	E13
+x = "1/31/2000"	Sgn(x)	E13
+x = ChrW(223) & ChrW(233)	Sgn(x)	E13
+x = -1	Sin(x)	D-.841470984807897
+x = -0.5	Sin(x)	D-.479425538604203
+x = CDate(-1.25)	Sin(x)	D-.948984619355586
+x = Null	Sin(x)	E94
+x = 1E+300	Sin(x)	E5
+x = CDec("79228162514264337593543950335")	Sin(x)	E5
+x = "abc"	Sin(x)	E13
+x = "1/31/2000"	Sin(x)	E13
+x = ChrW(223) & ChrW(233)	Sin(x)	E13
+x = 1	Sqr(x)	D1
+x = 2.5	Sqr(x)	D1.58113883008419
+x = DateSerial(9999, 12, 31)	Sqr(x)	D1720.01889524505
+x = Null	Sqr(x)	E94
+x = -1	Sqr(x)	E5
+x = -0.5	Sqr(x)	E5
+x = DateSerial(100, 1, 1)	Sqr(x)	E5
+x = "abc"	Sqr(x)	E13
+x = "1/31/2000"	Sqr(x)	E13
+x = ChrW(223) & ChrW(233)	Sqr(x)	E13
+x = -1	Str(x)	'-1'
+x = -0.5	Str(x)	'-.5'
+x = DateSerial(9999, 12, 31)	Str(x)	'31/12/9999'
+x = Null	Str(x)	Null
+x = "abc"	Str(x)	E13
+x = "1/31/2000"	Str(x)	E13
+x = ChrW(223) & ChrW(233)	Str(x)	E13
+x = 2	StrReverse(x)	'2'
+x = 1E+300	StrReverse(x)	'003+E1'
+x = " 12 "	StrReverse(x)	'{32}21{32}'
+x = Null	StrReverse(x)	E94
+x = CVErr(13)	StrReverse(x)	E13
+x = Array(1, 2, 3)	StrReverse(x)	E13
+x = -1	Tan(x)	D-1.5574077246549
+x = -0.5	Tan(x)	D-.54630248984379
+x = CDate(-1.25)	Tan(x)	D-3.00956967386283
+x = Null	Tan(x)	E94
+x = 1E+300	Tan(x)	E5
+x = CDec("79228162514264337593543950335")	Tan(x)	E5
+x = "abc"	Tan(x)	E13
+x = "1/31/2000"	Tan(x)	E13
+x = ChrW(223) & ChrW(233)	Tan(x)	E13
+x = 2	Trim(x)	'2'
+x = 1E+300	Trim(x)	'1E+300'
+x = " 12 "	Trim(x)	'12'
+x = Null	Trim(x)	Null
+x = CVErr(13)	Trim(x)	E13
+x = Array(1, 2, 3)	Trim(x)	E13
+x = 2	TypeName(x)	'Integer'
+x = 1E-300	TypeName(x)	'Double'
+x = "1,234"	TypeName(x)	'String'
+x = 2	UCase(x)	'2'
+x = 1E+300	UCase(x)	'1E+300'
+x = " 12 "	UCase(x)	'{32}12{32}'
+x = Null	UCase(x)	Null
+x = CVErr(13)	UCase(x)	E13
+x = Array(1, 2, 3)	UCase(x)	E13
+x = 2	Val(x)	D2
+x = 1E+300	Val(x)	D1E+300
+x = " 12 "	Val(x)	D12
+x = Null	Val(x)	E94
+x = CVErr(13)	Val(x)	E13
+x = Array(1, 2, 3)	Val(x)	E13
+x = 2	VarType(x)	L2
+x = 1E-300	VarType(x)	L5
+x = "1,234"	VarType(x)	L8
+x = 1	Year(x)	I1899
+x = -0.5	Year(x)	I1899
+x = " 12 "	Year(x)	I1900
+x = Null	Year(x)	Null
+x = 10000000000#	Year(x)	E13
+x = ""	Year(x)	E13
+x = ChrW(223) & ChrW(233)	Year(x)	E13
+x = 1	Month(x)	I12
+x = -0.5	Month(x)	I12
+x = " 12 "	Month(x)	I1
+x = Null	Month(x)	Null
+x = 10000000000#	Month(x)	E13
+x = ""	Month(x)	E13
+x = ChrW(223) & ChrW(233)	Month(x)	E13
+x = 1	Day(x)	I31
+x = -0.5	Day(x)	I30
+x = " 12 "	Day(x)	I11
+x = Null	Day(x)	Null
+x = 10000000000#	Day(x)	E13
+x = ""	Day(x)	E13
+x = ChrW(223) & ChrW(233)	Day(x)	E13
+x = 1	Hour(x)	I0
+x = -0.5	Hour(x)	I12
+x = " 12 "	Hour(x)	I0
+x = Null	Hour(x)	Null
+x = 10000000000#	Hour(x)	E13
+x = ""	Hour(x)	E13
+x = ChrW(223) & ChrW(233)	Hour(x)	E13
+x = 1	Minute(x)	I0
+x = -0.5	Minute(x)	I0
+x = " 12 "	Minute(x)	I0
+x = Null	Minute(x)	Null
+x = 10000000000#	Minute(x)	E13
+x = ""	Minute(x)	E13
+x = ChrW(223) & ChrW(233)	Minute(x)	E13
+x = 1	Second(x)	I0
+x = -0.5	Second(x)	I0
+x = " 12 "	Second(x)	I0
+x = Null	Second(x)	Null
+x = 10000000000#	Second(x)	E13
+x = ""	Second(x)	E13
+x = ChrW(223) & ChrW(233)	Second(x)	E13
+x = 1	Weekday(x)	I1
+x = -0.5	Weekday(x)	I7
+x = " 12 "	Weekday(x)	I5
+x = Null	Weekday(x)	Null
+x = 10000000000#	Weekday(x)	E13
+x = ""	Weekday(x)	E13
+x = ChrW(223) & ChrW(233)	Weekday(x)	E13
+x = 0	WeekdayName(x)	E5
+x = -0.5	WeekdayName(x)	E5
+x = " 12 "	WeekdayName(x)	E5
+x = Null	WeekdayName(x)	E94
+x = 2	WeekdayName(x)	'Tuesday'
+x = 1.5	WeekdayName(x)	'Tuesday'
+x = CCur(1.2345)	WeekdayName(x)	'Monday'
+x = 10000000000#	WeekdayName(x)	E6
+x = 1E+300	WeekdayName(x)	E6
+x = CCur("922337203685477.5807")	WeekdayName(x)	E6
+x = "abc"	WeekdayName(x)	E13
+x = "1/31/2000"	WeekdayName(x)	E13
+x = ChrW(223) & ChrW(233)	WeekdayName(x)	E13
+x = CByte(200)	MonthName(x)	E5
+x = CLng(-2147483647 - 1)	MonthName(x)	E5
+x = DateSerial(9999, 12, 31)	MonthName(x)	E5
+x = Null	MonthName(x)	E94
+x = 3	MonthName(x)	'March'
+x = CSng(1.1)	MonthName(x)	'January'
+x = "12"	MonthName(x)	'December'
+x = 10000000000#	MonthName(x)	E6
+x = 1E+300	MonthName(x)	E6
+x = CCur("922337203685477.5807")	MonthName(x)	E6
+x = "abc"	MonthName(x)	E13
+x = "1/31/2000"	MonthName(x)	E13
+x = ChrW(223) & ChrW(233)	MonthName(x)	E13
+x = 1	DateValue(x)	E13
+x = -1.5	DateValue(x)	E13
+x = " 12 "	DateValue(x)	E13
+x = Null	DateValue(x)	E94
+x = 2.5	DateValue(x)	T0
+x = DateSerial(100, 1, 1)	DateValue(x)	T-657434
+x = "1,234"	DateValue(x)	T-608492
+x = 1	TimeValue(x)	E13
+x = -1.5	TimeValue(x)	E13
+x = " 12 "	TimeValue(x)	E13
+x = Null	TimeValue(x)	E94
+x = 2.5	TimeValue(x)	T8.68055555555556E-02
+x = DateSerial(100, 1, 1)	TimeValue(x)	T0
+x = "1,234"	TimeValue(x)	T0
+x = 0	QBColor(x)	L0
+x = 1.5	QBColor(x)	L32768
+x = CDec(1.5)	QBColor(x)	L32768
+x = Null	QBColor(x)	E94
+x = -1	QBColor(x)	E5
+x = CInt(-32768)	QBColor(x)	E5
+x = "-1.5"	QBColor(x)	E5
+x = 2147483647	QBColor(x)	E6
+x = 1E+300	QBColor(x)	E6
+x = CDec("79228162514264337593543950335")	QBColor(x)	E6
+x = "abc"	QBColor(x)	E13
+x = "1/31/2000"	QBColor(x)	E13
+x = ChrW(223) & ChrW(233)	QBColor(x)	E13
+x = -1	FormatNumber(x)	'-1.00'
+x = -2.5	FormatNumber(x)	'-2.50'
+x = " 12 "	FormatNumber(x)	'12.00'
+x = "abc"	FormatNumber(x)	E13
+x = "a,b,,c"	FormatNumber(x)	E13
+x = CVErr(13)	FormatNumber(x)	E13
+x = -1	FormatCurrency(x)	'-{163}1.00'
+x = -2.5	FormatCurrency(x)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x)	'{163}12.00'
+x = "abc"	FormatCurrency(x)	E13
+x = "a,b,,c"	FormatCurrency(x)	E13
+x = CVErr(13)	FormatCurrency(x)	E13
+x = -1	FormatPercent(x)	'-100.00%'
+x = -2.5	FormatPercent(x)	'-250.00%'
+x = " 12 "	FormatPercent(x)	'1,200.00%'
+x = "abc"	FormatPercent(x)	E13
+x = "a,b,,c"	FormatPercent(x)	E13
+x = CVErr(13)	FormatPercent(x)	E13
+x = 0	FormatDateTime(x)	'00:00:00'
+x = 2.5	FormatDateTime(x)	'01/01/1900{32}12:00:00'
+x = "12"	FormatDateTime(x)	'11/01/1900'
+x = CLng(-2147483647 - 1)	FormatDateTime(x)	E6
+x = 1E+300	FormatDateTime(x)	E6
+x = CCur("922337203685477.5807")	FormatDateTime(x)	E6
+x = "abc"	FormatDateTime(x)	E13
+x = "a,b,,c"	FormatDateTime(x)	E13
+x = CVErr(13)	FormatDateTime(x)	E13
+x = -1	Format(x)	'-1'
+x = 10000000000#	Format(x)	'10000000000'
+x = "12"	Format(x)	'12'
+x = CVErr(13)	Format(x)	E13
+x = Array(1, 2, 3)	Format(x)	E13
+x = 2	Split(x)	String()['2']0-0
+x = 1E+300	Split(x)	String()['1E+300']0-0
+x = " 12 "	Split(x)	String()[''~'12'~'']0-2
+x = Null	Split(x)	E94
+x = CVErr(13)	Split(x)	E13
+x = Array(1, 2, 3)	Split(x)	E13
+x = 1	Hex$(x)	'1'
+x = 1.5	Hex$(x)	'2'
+x = CDate(0.75)	Hex$(x)	'1'
+x = Null	Hex$(x)	E94
+x = 10000000000#	Hex$(x)	E6
+x = 1E+300	Hex$(x)	E6
+x = CCur("922337203685477.5807")	Hex$(x)	E6
+x = "abc"	Hex$(x)	E13
+x = "1/31/2000"	Hex$(x)	E13
+x = ChrW(223) & ChrW(233)	Hex$(x)	E13
+x = 1	Oct$(x)	'1'
+x = 1.5	Oct$(x)	'2'
+x = CDate(0.75)	Oct$(x)	'1'
+x = Null	Oct$(x)	E94
+x = 10000000000#	Oct$(x)	E6
+x = 1E+300	Oct$(x)	E6
+x = CCur("922337203685477.5807")	Oct$(x)	E6
+x = "abc"	Oct$(x)	E13
+x = "1/31/2000"	Oct$(x)	E13
+x = ChrW(223) & ChrW(233)	Oct$(x)	E13
+x = -1	Str$(x)	'-1'
+x = -0.5	Str$(x)	'-.5'
+x = DateSerial(9999, 12, 31)	Str$(x)	'31/12/9999'
+x = Null	Str$(x)	E94
+x = "abc"	Str$(x)	E13
+x = "1/31/2000"	Str$(x)	E13
+x = ChrW(223) & ChrW(233)	Str$(x)	E13
+x = 2	LCase$(x)	'2'
+x = 1E+300	LCase$(x)	'1e+300'
+x = " 12 "	LCase$(x)	'{32}12{32}'
+x = Null	LCase$(x)	E94
+x = CVErr(13)	LCase$(x)	E13
+x = Array(1, 2, 3)	LCase$(x)	E13
+x = 2	UCase$(x)	'2'
+x = 1E+300	UCase$(x)	'1E+300'
+x = " 12 "	UCase$(x)	'{32}12{32}'
+x = Null	UCase$(x)	E94
+x = CVErr(13)	UCase$(x)	E13
+x = Array(1, 2, 3)	UCase$(x)	E13
+x = 2	Trim$(x)	'2'
+x = 1E+300	Trim$(x)	'1E+300'
+x = " 12 "	Trim$(x)	'12'
+x = Null	Trim$(x)	E94
+x = CVErr(13)	Trim$(x)	E13
+x = Array(1, 2, 3)	Trim$(x)	E13
+x = 2	LTrim$(x)	'2'
+x = 1E+300	LTrim$(x)	'1E+300'
+x = " 12 "	LTrim$(x)	'12{32}'
+x = Null	LTrim$(x)	E94
+x = CVErr(13)	LTrim$(x)	E13
+x = Array(1, 2, 3)	LTrim$(x)	E13
+x = 2	RTrim$(x)	'2'
+x = 1E+300	RTrim$(x)	'1E+300'
+x = " 12 "	RTrim$(x)	'{32}12'
+x = Null	RTrim$(x)	E94
+x = CVErr(13)	RTrim$(x)	E13
+x = Array(1, 2, 3)	RTrim$(x)	E13
+x = CByte(200)	Chr$(x)	'{200}'
+x = 0.5	Chr$(x)	'{0}'
+x = CDec(1.5)	Chr$(x)	'{2}'
+x = Null	Chr$(x)	E94
+x = 32767	Chr$(x)	E5
+x = -2.5	Chr$(x)	E5
+x = "-1.5"	Chr$(x)	E5
+x = 10000000000#	Chr$(x)	E6
+x = 1E+300	Chr$(x)	E6
+x = CCur("922337203685477.5807")	Chr$(x)	E6
+x = "abc"	Chr$(x)	E13
+x = "1/31/2000"	Chr$(x)	E13
+x = ChrW(223) & ChrW(233)	Chr$(x)	E13
+x = 0	ChrW$(x)	'{0}'
+x = 0.5	ChrW$(x)	'{0}'
+x = CDate(0.75)	ChrW$(x)	'{1}'
+x = Null	ChrW$(x)	E94
+x = 2147483647	ChrW$(x)	E5
+x = CLng(-2147483647 - 1)	ChrW$(x)	E5
+x = CSng(16777216)	ChrW$(x)	E5
+x = 10000000000#	ChrW$(x)	E6
+x = 1E+300	ChrW$(x)	E6
+x = CCur("922337203685477.5807")	ChrW$(x)	E6
+x = "abc"	ChrW$(x)	E13
+x = "1/31/2000"	ChrW$(x)	E13
+x = ChrW(223) & ChrW(233)	ChrW$(x)	E13
+x = -1	Format$(x)	'-1'
+x = 10000000000#	Format$(x)	'10000000000'
+x = "12"	Format$(x)	'12'
+x = CVErr(13)	Format$(x)	E13
+x = Array(1, 2, 3)	Format$(x)	E13
+x = 2	Join(x)	E13
+x = 1E-300	Join(x)	E13
+x = "1,234"	Join(x)	E13
+x = Array(1, 2, 3)	Join(x)	'1{32}2{32}3'
+x = 0	Not x	I-1
+x = 2	Not x	I-3
+x = 255	Not x	I-256
+x = Null	Not x	Null
+x = True	Not x	False
+x = "True"	Not x	False
+x = False	Not x	True
+x = CByte(0)	Not x	Y255
+x = CByte(200)	Not x	Y55
+x = 1.5	Not x	L-3
+x = CCur(1.2345)	Not x	L-2
+x = " 12 "	Not x	L-13
+x = 10000000000#	Not x	E6
+x = 1E+300	Not x	E6
+x = CCur("922337203685477.5807")	Not x	E6
+x = "abc"	Not x	E13
+x = "10:30"	Not x	E13
+x = CVErr(13)	Not x	E13
+x = False	-x	I0
+x = -1	-x	I1
+x = 255	-x	I-255
+x = Null	-x	Null
+x = CByte(0)	-x	Y0
+x = CInt(-32768)	-x	L32768
+x = 32768	-x	L-32768
+x = 2147483647	-x	L-2147483647
+x = 1.5	-x	D-1.5
+x = 10000000000#	-x	D-10000000000
+x = " 12 "	-x	D-12
+x = CSng(1.1)	-x	S-1.1
+x = CSng(16777216)	-x	S-1.677722E+07
+x = CCur(1.2345)	-x	C-1.2345
+x = CCur("922337203685477.5807")	-x	C-922337203685477.5807
+x = CDec(1.5)	-x	M-1.5
+x = CDec("79228162514264337593543950335")	-x	M-79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	-x	T-46378
+x = DateSerial(100, 1, 1)	-x	T657434
+x = CDate(0.75)	-x	T-.75
+x = "abc"	-x	E13
+x = "1/31/2000"	-x	E13
+x = ChrW(223) & ChrW(233)	-x	E13
+x = Empty	+x	Empty
+x = Null	+x	Null
+x = True	+x	True
+x = False	+x	False
+x = CByte(0)	+x	Y0
+x = CByte(200)	+x	Y200
+x = 1	+x	I1
+x = 3	+x	I3
+x = 256	+x	I256
+x = 32768	+x	L32768
+x = 2147483647	+x	L2147483647
+x = CLng(-2147483647 - 1)	+x	L-2147483648
+x = 1.5	+x	D1.5
+x = -1.5	+x	D-1.5
+x = 1E+300	+x	D1E+300
+x = CSng(1.1)	+x	S1.1
+x = CSng(16777216)	+x	S1.677722E+07
+x = CCur(1.2345)	+x	C1.2345
+x = CCur("922337203685477.5807")	+x	C922337203685477.5807
+x = CDec(1.5)	+x	M1.5
+x = CDec("79228162514264337593543950335")	+x	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	+x	T46378
+x = DateSerial(100, 1, 1)	+x	T-657434
+x = DateSerial(9999, 12, 31)	+x	T2958465
+x = "ABC"	+x	'ABC'
+x = "1,234"	+x	'1,234'
+x = "1/31/2000"	+x	'1/31/2000'
+x = CVErr(13)	+x	ErrError 13
+x = Array(1, 2, 3)	+x	Variant()[I1~I2~I3]0-2
+x = Empty	(x)	Empty
+x = Null	(x)	Null
+x = True	(x)	True
+x = False	(x)	False
+x = CByte(0)	(x)	Y0
+x = CByte(200)	(x)	Y200
+x = 1	(x)	I1
+x = 3	(x)	I3
+x = 256	(x)	I256
+x = 32768	(x)	L32768
+x = 2147483647	(x)	L2147483647
+x = CLng(-2147483647 - 1)	(x)	L-2147483648
+x = 1.5	(x)	D1.5
+x = -1.5	(x)	D-1.5
+x = 1E+300	(x)	D1E+300
+x = CSng(1.1)	(x)	S1.1
+x = CSng(16777216)	(x)	S1.677722E+07
+x = CCur(1.2345)	(x)	C1.2345
+x = CCur("922337203685477.5807")	(x)	C922337203685477.5807
+x = CDec(1.5)	(x)	M1.5
+x = CDec("79228162514264337593543950335")	(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	(x)	T46378
+x = DateSerial(100, 1, 1)	(x)	T-657434
+x = DateSerial(9999, 12, 31)	(x)	T2958465
+x = "ABC"	(x)	'ABC'
+x = "1,234"	(x)	'1,234'
+x = "1/31/2000"	(x)	'1/31/2000'
+x = CVErr(13)	(x)	ErrError 13
+x = Array(1, 2, 3)	(x)	Variant()[I1~I2~I3]0-2
+x = -1	Rnd(-Abs(x))	S.224007
+x = -0.5	Rnd(-Abs(x))	S.724007
+x = CDate(0.75)	Rnd(-Abs(x))	S.974007
+x = Null	Rnd(-Abs(x))	E94
+x = 1E+300	Rnd(-Abs(x))	E6
+x = "abc"	Rnd(-Abs(x))	E13
+x = "1/31/2000"	Rnd(-Abs(x))	E13
+x = ChrW(223) & ChrW(233)	Rnd(-Abs(x))	E13
+x = 0	Space(x)	''
+x = 3	Space(x)	'{32}{32}{32}'
+x = 40000	Space(x)	'{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}{32}...'40000
+x = Null	Space(x)	E94
+x = True	Space(x)	E5
+x = -1	Space(x)	E5
+x = ""	Space(x)	E13
+x = "b"	Space(x)	E13
+x = "abcabc"	Space(x)	E13
+x = 0	String(x, "ab")	''
+x = 3	String(x, "ab")	'aaa'
+x = 40000	String(x, "ab")	'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...'40000
+x = Null	String(x, "ab")	E94
+x = True	String(x, "ab")	E5
+x = -1	String(x, "ab")	E5
+x = ""	String(x, "ab")	E13
+x = "b"	String(x, "ab")	E13
+x = "abcabc"	String(x, "ab")	E13
+x = 1	String(3, x)	'{1}{1}{1}'
+x = -1.5	String(3, x)	'{254}{254}{254}'
+x = "1,234"	String(3, x)	'111'
+x = Null	String(3, x)	Null
+x = 2147483647	String(3, x)	E6
+x = 1E+300	String(3, x)	E6
+x = CDec("79228162514264337593543950335")	String(3, x)	E6
+x = ""	String(3, x)	E5
+x = CVErr(13)	String(3, x)	E13
+x = Array(1, 2, 3)	String(3, x)	E13
+x = 2: y = 40000	Left(x, y)	'2'
+x = 1E+300: y = CDate(2)	Left(x, y)	'1E'
+x = "-1.5": y = 1	Left(x, y)	'-'
+x = 2: y = Null	Left(x, y)	E94
+x = 1E-300: y = Null	Left(x, y)	E94
+x = "1,234": y = Null	Left(x, y)	E94
+x = 2: y = -1	Left(x, y)	E5
+x = 1E+300: y = -1	Left(x, y)	E5
+x = " 12 ": y = -1	Left(x, y)	E5
+x = 3: y = "b"	Left(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	Left(x, y)	E13
+x = "a,b,,c": y = "b"	Left(x, y)	E13
+x = Null: y = 0	Left(x, y)	Null
+x = Null: y = 3	Left(x, y)	Null
+x = Null: y = CDec(2)	Left(x, y)	Null
+x = 2: y = 40000	Right(x, y)	'2'
+x = 1E+300: y = CDate(2)	Right(x, y)	'00'
+x = "-1.5": y = 1	Right(x, y)	'5'
+x = 2: y = Null	Right(x, y)	E94
+x = 1E-300: y = Null	Right(x, y)	E94
+x = "1,234": y = Null	Right(x, y)	E94
+x = 2: y = -1	Right(x, y)	E5
+x = 1E+300: y = -1	Right(x, y)	E5
+x = " 12 ": y = -1	Right(x, y)	E5
+x = 3: y = "b"	Right(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	Right(x, y)	E13
+x = "a,b,,c": y = "b"	Right(x, y)	E13
+x = Null: y = 0	Right(x, y)	Null
+x = Null: y = 3	Right(x, y)	Null
+x = Null: y = CDec(2)	Right(x, y)	Null
+x = 2: y = 0	Mid(x, y)	E5
+x = 1E+300: y = -1	Mid(x, y)	E5
+x = "-1.5": y = Empty	Mid(x, y)	E5
+x = 2: y = Null	Mid(x, y)	E94
+x = 1E-300: y = Null	Mid(x, y)	E94
+x = "1,234": y = Null	Mid(x, y)	E94
+x = 2: y = CDec(2)	Mid(x, y)	''
+x = 1E-300: y = 1	Mid(x, y)	'1E-300'
+x = "-1.5": y = 2.5	Mid(x, y)	'1.5'
+x = 3: y = "b"	Mid(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	Mid(x, y)	E13
+x = "a,b,,c": y = "b"	Mid(x, y)	E13
+x = Null: y = 0	Mid(x, y)	Null
+x = Null: y = 3	Mid(x, y)	Null
+x = Null: y = CDec(2)	Mid(x, y)	Null
+x = 2: y = 40000	LeftB(x, y)	'2'
+x = 1E+300: y = CDate(2)	LeftB(x, y)	'1'
+x = 2: y = Null	LeftB(x, y)	E94
+x = 1E-300: y = Null	LeftB(x, y)	E94
+x = "1,234": y = Null	LeftB(x, y)	E94
+x = 2: y = -1	LeftB(x, y)	E5
+x = 1E+300: y = -1	LeftB(x, y)	E5
+x = " 12 ": y = -1	LeftB(x, y)	E5
+x = 3: y = "b"	LeftB(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	LeftB(x, y)	E13
+x = "a,b,,c": y = "b"	LeftB(x, y)	E13
+x = Null: y = 0	LeftB(x, y)	Null
+x = Null: y = 3	LeftB(x, y)	Null
+x = Null: y = CDec(2)	LeftB(x, y)	Null
+x = 2: y = 40000	RightB(x, y)	'2'
+x = 1E+300: y = CDate(2)	RightB(x, y)	'0'
+x = 2: y = Null	RightB(x, y)	E94
+x = 1E-300: y = Null	RightB(x, y)	E94
+x = "1,234": y = Null	RightB(x, y)	E94
+x = 2: y = -1	RightB(x, y)	E5
+x = 1E+300: y = -1	RightB(x, y)	E5
+x = " 12 ": y = -1	RightB(x, y)	E5
+x = 3: y = "b"	RightB(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	RightB(x, y)	E13
+x = "a,b,,c": y = "b"	RightB(x, y)	E13
+x = Null: y = 0	RightB(x, y)	Null
+x = Null: y = 3	RightB(x, y)	Null
+x = Null: y = CDec(2)	RightB(x, y)	Null
+x = 2: y = 0	MidB(x, y)	E5
+x = 1E+300: y = -1	MidB(x, y)	E5
+x = "-1.5": y = Empty	MidB(x, y)	E5
+x = 2: y = Null	MidB(x, y)	E94
+x = 1E-300: y = Null	MidB(x, y)	E94
+x = "1,234": y = Null	MidB(x, y)	E94
+x = 1E-300: y = 1	MidB(x, y)	'1E-300'
+x = 3: y = "b"	MidB(x, y)	E13
+x = CCur(1.2345): y = CVErr(5)	MidB(x, y)	E13
+x = "a,b,,c": y = "b"	MidB(x, y)	E13
+x = Null: y = 0	MidB(x, y)	Null
+x = Null: y = 3	MidB(x, y)	Null
+x = Null: y = CDec(2)	MidB(x, y)	Null
+x = 0: y = -1: z = 2	Mid(x, y, z)	E5
+x = 2.5: y = CDate(2): z = -1	Mid(x, y, z)	E5
+x = "b": y = True: z = 40000	Mid(x, y, z)	E5
+x = 0: y = Null: z = 3	Mid(x, y, z)	E94
+x = 2.5: y = CDate(2): z = Null	Mid(x, y, z)	E94
+x = "b": y = 1: z = Null	Mid(x, y, z)	E94
+x = 0: y = "b": z = 3	Mid(x, y, z)	E13
+x = 3.5: y = CVErr(5): z = 40000	Mid(x, y, z)	E13
+x = CDate(2): y = 3.5: z = CVErr(5)	Mid(x, y, z)	E13
+x = 0: y = CDec(2): z = Empty	Mid(x, y, z)	''
+x = 3.5: y = 1: z = Empty	Mid(x, y, z)	''
+x = "b": y = 2.5: z = Empty	Mid(x, y, z)	''
+x = Null: y = 0: z = 0	Mid(x, y, z)	Null
+x = Null: y = 3: z = 3.5	Mid(x, y, z)	Null
+x = Null: y = CDec(2): z = "abcabc"	Mid(x, y, z)	Null
+x = 2: y = CDec(2)	InStr(x, y)	L1
+x = 1E+300: y = CDate(2)	InStr(x, y)	L0
+x = "-1.5": y = -1	InStr(x, y)	L1
+x = Null: y = CDec(2)	InStr(x, y)	Null
+x = 0.5: y = Null	InStr(x, y)	Null
+x = " 12 ": y = Null	InStr(x, y)	Null
+x = CInt(-32768): y = CVErr(5)	InStr(x, y)	E13
+x = " 12 ": y = CVErr(5)	InStr(x, y)	E13
+x = Array(1, 2, 3): y = True	InStr(x, y)	E13
+x = 1: y = CDate(2): z = -1	InStr(x, y, z)	L0
+x = 3.5: y = Empty: z = 3.5	InStr(x, y, z)	L0
+x = "2": y = 2: z = 3.5	InStr(x, y, z)	L0
+x = 0: y = Null: z = 1	InStr(x, y, z)	Null
+x = 3: y = Null: z = "abcabc"	InStr(x, y, z)	Null
+x = CDec(2): y = 40000: z = Null	InStr(x, y, z)	Null
+x = 3.5: y = CVErr(5): z = 2.5	InStr(x, y, z)	E13
+x = "b": y = 3: z = CDate(2)	InStr(x, y, z)	E13
+x = CVErr(5): y = True: z = Empty	InStr(x, y, z)	E13
+x = Empty: y = CDec(2): z = 2	InStr(x, y, z)	E5
+x = True: y = CDate(2): z = CDate(2)	InStr(x, y, z)	E5
+x = -1: y = 2: z = 40000	InStr(x, y, z)	E5
+x = Null: y = 0: z = Empty	InStr(x, y, z)	E94
+x = Null: y = 3.5: z = Empty	InStr(x, y, z)	E94
+x = Null: y = "abcabc": z = Empty	InStr(x, y, z)	E94
+x = 2: y = CDec(2)	InStr(1, x, y, 1)	L1
+x = 1E+300: y = CDate(2)	InStr(1, x, y, 1)	L0
+x = "-1.5": y = -1	InStr(1, x, y, 1)	L1
+x = Null: y = CDec(2)	InStr(1, x, y, 1)	Null
+x = 0.5: y = Null	InStr(1, x, y, 1)	Null
+x = " 12 ": y = Null	InStr(1, x, y, 1)	Null
+x = CInt(-32768): y = CVErr(5)	InStr(1, x, y, 1)	E13
+x = " 12 ": y = CVErr(5)	InStr(1, x, y, 1)	E13
+x = Array(1, 2, 3): y = True	InStr(1, x, y, 1)	E13
+x = 2: y = CDec(2)	InStrB(x, y)	L1
+x = 1E+300: y = CDate(2)	InStrB(x, y)	L0
+x = "-1.5": y = -1	InStrB(x, y)	L1
+x = Null: y = CDec(2)	InStrB(x, y)	Null
+x = 0.5: y = Null	InStrB(x, y)	Null
+x = " 12 ": y = Null	InStrB(x, y)	Null
+x = CInt(-32768): y = CVErr(5)	InStrB(x, y)	E13
+x = " 12 ": y = CVErr(5)	InStrB(x, y)	E13
+x = Array(1, 2, 3): y = True	InStrB(x, y)	E13
+x = 2: y = CDec(2)	InStrRev(x, y)	L1
+x = 1E+300: y = CDate(2)	InStrRev(x, y)	L0
+x = "-1.5": y = -1	InStrRev(x, y)	L1
+x = Null: y = 40000	InStrRev(x, y)	E94
+x = CLng(-2147483647 - 1): y = Null	InStrRev(x, y)	E94
+x = "ABC": y = Null	InStrRev(x, y)	E94
+x = 32767: y = CVErr(5)	InStrRev(x, y)	E13
+x = " 12 ": y = CVErr(5)	InStrRev(x, y)	E13
+x = Array(1, 2, 3): y = 0	InStrRev(x, y)	E13
+x = 0: y = CDec(2): z = 0	InStrRev(x, y, z)	E5
+x = 2.5: y = CDate(2): z = 0	InStrRev(x, y, z)	E5
+x = "b": y = -1: z = 0	InStrRev(x, y, z)	E5
+x = Null: y = 2: z = "2"	InStrRev(x, y, z)	E94
+x = -1: y = 2: z = Null	InStrRev(x, y, z)	E94
+x = "": y = "": z = Null	InStrRev(x, y, z)	E94
+x = 0: y = CDec(2): z = 40000	InStrRev(x, y, z)	L0
+x = 2.5: y = CDate(2): z = CDate(2)	InStrRev(x, y, z)	L0
+x = "b": y = 2: z = -1	InStrRev(x, y, z)	L0
+x = 0: y = 2.5: z = "abcabc"	InStrRev(x, y, z)	E13
+x = 40000: y = 1: z = "abcabc"	InStrRev(x, y, z)	E13
+x = CVErr(5): y = Empty: z = 0	InStrRev(x, y, z)	E13
+x = 2: y = CDec(2)	StrComp(x, y)	I0
+x = 1E+300: y = CDate(2)	StrComp(x, y)	I1
+x = "-1.5": y = -1	StrComp(x, y)	I1
+x = Null: y = 40000	StrComp(x, y)	Null
+x = CLng(-2147483647 - 1): y = Null	StrComp(x, y)	Null
+x = "ABC": y = Null	StrComp(x, y)	Null
+x = 32767: y = CVErr(5)	StrComp(x, y)	E13
+x = " 12 ": y = CVErr(5)	StrComp(x, y)	E13
+x = Array(1, 2, 3): y = Null	StrComp(x, y)	E13
+x = 2: y = DateSerial(100, 1, 1)	StrComp(x, y, 1)	I1
+x = 1E+300: y = ChrW(223) & ChrW(233)	StrComp(x, y, 1)	I-1
+x = "-1.5": y = 2147483647	StrComp(x, y, 1)	I-1
+x = Null: y = 32768	StrComp(x, y, 1)	Null
+x = Null: y = "a,b,,c"	StrComp(x, y, 1)	Null
+x = DateSerial(100, 1, 1): y = Null	StrComp(x, y, 1)	Null
+x = CLng(-2147483647 - 1): y = CVErr(13)	StrComp(x, y, 1)	E13
+x = CVErr(13): y = True	StrComp(x, y, 1)	E13
+x = Array(1, 2, 3): y = 0.5	StrComp(x, y, 1)	E13
+x = False: y = 0	Round(x, y)	I0
+x = 2: y = 3	Round(x, y)	I2
+x = 256: y = 40000	Round(x, y)	I256
+x = 2: y = Null	Round(x, y)	E94
+x = 1E-300: y = Null	Round(x, y)	E94
+x = "1,234": y = Null	Round(x, y)	E94
+x = 7: y = True	Round(x, y)	E5
+x = CSng(1.1): y = -1	Round(x, y)	E5
+x = "1,234": y = -1	Round(x, y)	E5
+x = 256: y = CVErr(5)	Round(x, y)	E13
+x = "": y = "2"	Round(x, y)	E13
+x = "a,b,,c": y = 2.5	Round(x, y)	E13
+x = Null: y = 0	Round(x, y)	Null
+x = Null: y = 3	Round(x, y)	Null
+x = Null: y = 40000	Round(x, y)	Null
+x = CByte(0): y = 2	Round(x, y)	Y0
+x = CByte(0): y = CDate(2)	Round(x, y)	Y0
+x = CByte(200): y = 3.5	Round(x, y)	Y200
+x = 32768: y = 2.5	Round(x, y)	L32768
+x = 2147483647: y = 2.5	Round(x, y)	L2147483647
+x = CLng(-2147483647 - 1): y = 2.5	Round(x, y)	L-2147483648
+x = 2.5: y = 2.5	Round(x, y)	D2.5
+x = 1E+300: y = 2.5	Round(x, y)	D1E+300
+x = "1,234": y = 2.5	Round(x, y)	D1234
+x = CSng(1.1): y = 2	Round(x, y)	S1.1
+x = CSng(1.1): y = CDate(2)	Round(x, y)	S1.1
+x = CSng(16777216): y = 2.5	Round(x, y)	S1.677722E+07
+x = CCur(1.2345): y = 2	Round(x, y)	C1.23
+x = CCur(1.2345): y = "2"	Round(x, y)	C1.23
+x = CCur("922337203685477.5807"): y = CDec(2)	Round(x, y)	C922337203685477.58
+x = CCur("922337203685477.5807"): y = Empty	Round(x, y)	E6
+x = CCur("922337203685477.5807"): y = 0	Round(x, y)	E6
+x = CCur("922337203685477.5807"): y = 1	Round(x, y)	E6
+x = CDec(1.5): y = 2	Round(x, y)	M1.5
+x = CDec(1.5): y = CDate(2)	Round(x, y)	M1.5
+x = CDec("79228162514264337593543950335"): y = 3.5	Round(x, y)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22): y = "2"	Round(x, y)	T46378
+x = DateSerial(9999, 12, 31): y = 3	Round(x, y)	T2958465
+x = CDate(-1.25): y = Empty	Round(x, y)	T-1
+x = 2: y = CDec(2)	StrConv(x, y)	'2'
+x = 1E-300: y = Empty	StrConv(x, y)	'1E-300'
+x = "-1.5": y = 2	StrConv(x, y)	'-1.5'
+x = 2: y = Null	StrConv(x, y)	E94
+x = 1E-300: y = Null	StrConv(x, y)	E94
+x = "1,234": y = Null	StrConv(x, y)	E94
+x = 2: y = -1	StrConv(x, y)	E5
+x = 1E-300: y = -1	StrConv(x, y)	E5
+x = "1,234": y = -1	StrConv(x, y)	E5
+x = 3: y = ""	StrConv(x, y)	E13
+x = CCur(1.2345): y = ""	StrConv(x, y)	E13
+x = "10:30": y = ""	StrConv(x, y)	E13
+x = Null: y = 0	StrConv(x, y)	Null
+x = Null: y = 3	StrConv(x, y)	Null
+x = Null: y = CDec(2)	StrConv(x, y)	Null
+x = 2	StrConv(x, 1)	'2'
+x = 1E+300	StrConv(x, 1)	'1E+300'
+x = " 12 "	StrConv(x, 1)	'{32}12{32}'
+x = Null	StrConv(x, 1)	Null
+x = CVErr(13)	StrConv(x, 1)	E13
+x = Array(1, 2, 3)	StrConv(x, 1)	E13
+x = 2	StrConv(x, 2)	'2'
+x = 1E+300	StrConv(x, 2)	'1e+300'
+x = " 12 "	StrConv(x, 2)	'{32}12{32}'
+x = Null	StrConv(x, 2)	Null
+x = CVErr(13)	StrConv(x, 2)	E13
+x = Array(1, 2, 3)	StrConv(x, 2)	E13
+x = 2	StrConv(x, 3)	'2'
+x = 1E+300	StrConv(x, 3)	'1e+300'
+x = " 12 "	StrConv(x, 3)	'{32}12{32}'
+x = Null	StrConv(x, 3)	Null
+x = CVErr(13)	StrConv(x, 3)	E13
+x = Array(1, 2, 3)	StrConv(x, 3)	E13
+x = 2: y = CDec(2)	Split(x, y)	String()[''~'']0-1
+x = 1E+300: y = CDate(2)	Split(x, y)	String()['1E+300']0-0
+x = "-1.5": y = -1	Split(x, y)	String()[''~'.5']0-1
+x = Null: y = 40000	Split(x, y)	E94
+x = 2147483647: y = Null	Split(x, y)	E94
+x = "abc": y = Null	Split(x, y)	E94
+x = CInt(-32768): y = CVErr(5)	Split(x, y)	E13
+x = "-1.5": y = CVErr(5)	Split(x, y)	E13
+x = Array(1, 2, 3): y = True	Split(x, y)	E13
+x = 2: y = 3.5	Split(x, ",", y)	String()['2']0-0
+x = 1E+300: y = CDate(2)	Split(x, ",", y)	String()['1E+300']0-0
+x = "-1.5": y = 1	Split(x, ",", y)	String()['-1.5']0-0
+x = Null: y = 40000	Split(x, ",", y)	E94
+x = 1.5: y = Null	Split(x, ",", y)	E94
+x = "12": y = Null	Split(x, ",", y)	E94
+x = 3: y = "b"	Split(x, ",", y)	E13
+x = CCur(1.2345): y = CVErr(5)	Split(x, ",", y)	E13
+x = "a,b,,c": y = "b"	Split(x, ",", y)	E13
+x = 0: y = CDec(2): z = CDec(2)	Replace(x, y, z)	'0'
+x = 2.5: y = CDate(2): z = CDate(2)	Replace(x, y, z)	'2.5'
+x = "b": y = 2: z = -1	Replace(x, y, z)	'b'
+x = Null: y = 2: z = 2.5	Replace(x, y, z)	E94
+x = -1: y = Null: z = 2	Replace(x, y, z)	E94
+x = "": y = 2.5: z = Null	Replace(x, y, z)	E94
+x = 1: y = 2.5: z = CVErr(5)	Replace(x, y, z)	E13
+x = "2": y = CVErr(5): z = 3.5	Replace(x, y, z)	E13
+x = CVErr(5): y = 3.5: z = 2.5	Replace(x, y, z)	E13
+x = 2: y = CDec(2)	Replace(x, "b", y)	'2'
+x = 1E+300: y = CDate(2)	Replace(x, "b", y)	'1E+300'
+x = "-1.5": y = -1	Replace(x, "b", y)	'-1.5'
+x = Null: y = 40000	Replace(x, "b", y)	E94
+x = CLng(-2147483647 - 1): y = Null	Replace(x, "b", y)	E94
+x = "ABC": y = Null	Replace(x, "b", y)	E94
+x = 32767: y = CVErr(5)	Replace(x, "b", y)	E13
+x = " 12 ": y = CVErr(5)	Replace(x, "b", y)	E13
+x = Array(1, 2, 3): y = 0	Replace(x, "b", y)	E13
+x = Empty: y = 3.5	Replace("abcabc", "b", "x", x, y)	E5
+x = True: y = CDate(2)	Replace("abcabc", "b", "x", x, y)	E5
+x = -1: y = 1	Replace("abcabc", "b", "x", x, y)	E5
+x = Null: y = 1	Replace("abcabc", "b", "x", x, y)	E94
+x = True: y = Null	Replace("abcabc", "b", "x", x, y)	E94
+x = "2": y = Null	Replace("abcabc", "b", "x", x, y)	E94
+x = -1: y = ""	Replace("abcabc", "b", "x", x, y)	E13
+x = "": y = 40000	Replace("abcabc", "b", "x", x, y)	E13
+x = "abcabc": y = CVErr(5)	Replace("abcabc", "b", "x", x, y)	E13
+x = 2: y = 3	Replace("abcabc", "b", "x", x, y)	'xcaxc'
+x = 3.5: y = 3	Replace("abcabc", "b", "x", x, y)	'axc'
+x = "2": y = 3	Replace("abcabc", "b", "x", x, y)	'xcaxc'
+x = 2: y = CDec(2)	Join(Array(x, "z", x), y)	'22z22'
+x = 1E+300: y = CDate(2)	Join(Array(x, "z", x), y)	'1E+30001/01/1900z01/01/19001E+300'
+x = "-1.5": y = -1	Join(Array(x, "z", x), y)	'-1.5-1z-1-1.5'
+x = Null: y = 40000	Join(Array(x, "z", x), y)	E94
+x = CLng(-2147483647 - 1): y = Null	Join(Array(x, "z", x), y)	E94
+x = "ABC": y = Null	Join(Array(x, "z", x), y)	E94
+x = 32767: y = CVErr(5)	Join(Array(x, "z", x), y)	E13
+x = " 12 ": y = CVErr(5)	Join(Array(x, "z", x), y)	E13
+x = Array(1, 2, 3): y = 0	Join(Array(x, "z", x), y)	E13
+x = 2: y = CDec(2)	Filter(Array("abc", "b", x), y)	String()['2']0-0
+x = 1E+300: y = CDate(2)	Filter(Array("abc", "b", x), y)	String()[]0--1
+x = "-1.5": y = -1	Filter(Array("abc", "b", x), y)	String()['-1.5']0-0
+x = Null: y = 40000	Filter(Array("abc", "b", x), y)	E94
+x = CLng(-2147483647 - 1): y = Null	Filter(Array("abc", "b", x), y)	E94
+x = "ABC": y = Null	Filter(Array("abc", "b", x), y)	E94
+x = 32767: y = CVErr(5)	Filter(Array("abc", "b", x), y)	E13
+x = " 12 ": y = CVErr(5)	Filter(Array("abc", "b", x), y)	E13
+x = Array(1, 2, 3): y = 0	Filter(Array("abc", "b", x), y)	E13
+x = 0	Choose(x, 11, 22, 33)	Null
+x = -0.5	Choose(x, 11, 22, 33)	Null
+x = CDate(0.75)	Choose(x, 11, 22, 33)	Null
+x = Null	Choose(x, 11, 22, 33)	E94
+x = 2	Choose(x, 11, 22, 33)	I22
+x = 1.5	Choose(x, 11, 22, 33)	I11
+x = CSng(1.1)	Choose(x, 11, 22, 33)	I11
+x = 1E+300	Choose(x, 11, 22, 33)	E6
+x = "abc"	Choose(x, 11, 22, 33)	E13
+x = "1/31/2000"	Choose(x, 11, 22, 33)	E13
+x = ChrW(223) & ChrW(233)	Choose(x, 11, 22, 33)	E13
+x = 1	IIf(x, "t", "f")	't'
+x = -0.5	IIf(x, "t", "f")	't'
+x = CDate(0.75)	IIf(x, "t", "f")	't'
+x = "abc"	IIf(x, "t", "f")	E13
+x = "10:30"	IIf(x, "t", "f")	E13
+x = CVErr(13)	IIf(x, "t", "f")	E13
+x = 1	Switch(x, "t", True, "f")	't'
+x = -0.5	Switch(x, "t", True, "f")	't'
+x = CDate(0.75)	Switch(x, "t", True, "f")	't'
+x = "abc"	Switch(x, "t", True, "f")	E13
+x = "10:30"	Switch(x, "t", True, "f")	E13
+x = CVErr(13)	Switch(x, "t", True, "f")	E13
+x = 1: y = 0	Partition(x, 0, 100, y)	E5
+x = 1.5: y = -1	Partition(x, 0, 100, y)	E5
+x = CDate(-1.25): y = Empty	Partition(x, 0, 100, y)	E5
+x = Null: y = CDec(2)	Partition(x, 0, 100, y)	Null
+x = 0.5: y = Null	Partition(x, 0, 100, y)	Null
+x = " 12 ": y = Null	Partition(x, 0, 100, y)	Null
+x = 1: y = CDec(2)	Partition(x, 0, 100, y)	'{32}{32}0:{32}{32}1'
+x = 2.5: y = 1	Partition(x, 0, 100, y)	'{32}{32}2:{32}{32}2'
+x = CDate(-1.25): y = 2.5	Partition(x, 0, 100, y)	'{32}{32}{32}:{32}-1'
+x = 32767: y = CVErr(5)	Partition(x, 0, 100, y)	E13
+x = "abc": y = ""	Partition(x, 0, 100, y)	E13
+x = "a,b,,c": y = "b"	Partition(x, 0, 100, y)	E13
+x = 10000000000#: y = "2"	Partition(x, 0, 100, y)	E6
+x = 1E+300: y = CVErr(5)	Partition(x, 0, 100, y)	E6
+x = CDec("79228162514264337593543950335"): y = -1	Partition(x, 0, 100, y)	E6
+x = 0: y = 0: z = -1	Partition(x, y, z, 10)	E5
+x = 3: y = 2.5: z = True	Partition(x, y, z, 10)	E5
+x = CDec(2): y = CDec(2): z = CDec(2)	Partition(x, y, z, 10)	E5
+x = Null: y = 2: z = 40000	Partition(x, y, z, 10)	Null
+x = 1: y = "": z = Null	Partition(x, y, z, 10)	Null
+x = "": y = 1: z = Null	Partition(x, y, z, 10)	Null
+x = 0: y = Empty: z = "2"	Partition(x, y, z, 10)	'{32}0:{32}2'
+x = 3: y = 1: z = 3.5	Partition(x, y, z, 10)	'1:4'
+x = CDec(2): y = CDec(2): z = 3	Partition(x, y, z, 10)	'2:3'
+x = 1: y = "abcabc": z = CDec(2)	Partition(x, y, z, 10)	E13
+x = "2": y = 40000: z = "b"	Partition(x, y, z, 10)	E13
+x = "abcabc": y = "abcabc": z = 3	Partition(x, y, z, 10)	E13
+x = 0: y = 2	RGB(x, y, 3)	L197120
+x = 0.5: y = CDate(2)	RGB(x, y, 3)	L197120
+x = "12": y = 2.5	RGB(x, y, 3)	L197132
+x = Null: y = CDec(2)	RGB(x, y, 3)	E94
+x = 2.5: y = Null	RGB(x, y, 3)	E94
+x = " 12 ": y = Null	RGB(x, y, 3)	E94
+x = 1: y = True	RGB(x, y, 3)	E5
+x = -0.5: y = -1	RGB(x, y, 3)	E5
+x = CDate(-1.25): y = "2"	RGB(x, y, 3)	E5
+x = 2147483647: y = 0	RGB(x, y, 3)	E6
+x = CSng(16777216): y = -1	RGB(x, y, 3)	E6
+x = DateSerial(100, 1, 1): y = CDate(2)	RGB(x, y, 3)	E6
+x = 32767: y = ""	RGB(x, y, 3)	E13
+x = "": y = "abcabc"	RGB(x, y, 3)	E13
+x = "a,b,,c": y = 3	RGB(x, y, 3)	E13
+x = 2	Array(x, 2)	Variant()[I2~I2]0-1
+x = 1E-300	Array(x, 2)	Variant()[D1E-300~I2]0-1
+x = "1,234"	Array(x, 2)	Variant()['1,234'~I2]0-1
+x = 1: y = -1	DateAdd("yyyy", y, x)	T-364
+x = -0.5: y = Empty	DateAdd("yyyy", y, x)	T.5
+x = " 12 ": y = 3	DateAdd("yyyy", y, x)	T1107
+x = 2: y = Null	DateAdd("yyyy", y, x)	E94
+x = 1E-300: y = Null	DateAdd("yyyy", y, x)	E94
+x = "1,234": y = Null	DateAdd("yyyy", y, x)	E94
+x = 2: y = 40000	DateAdd("yyyy", y, x)	E5
+x = CCur(1.2345): y = 40000	DateAdd("yyyy", y, x)	E5
+x = CDate(-1.25): y = 40000	DateAdd("yyyy", y, x)	E5
+x = 2147483647: y = True	DateAdd("yyyy", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("yyyy", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("yyyy", y, x)	E13
+x = Null: y = 0	DateAdd("yyyy", y, x)	Null
+x = Null: y = 3	DateAdd("yyyy", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("yyyy", y, x)	Null
+x = 1	DatePart("yyyy", x)	I1899
+x = -0.5	DatePart("yyyy", x)	I1899
+x = " 12 "	DatePart("yyyy", x)	I1900
+x = Null	DatePart("yyyy", x)	Null
+x = 10000000000#	DatePart("yyyy", x)	E13
+x = ""	DatePart("yyyy", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("yyyy", x)	E13
+x = 1	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	L125
+x = -0.5	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	L125
+x = " 12 "	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	L124
+x = Null	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("yyyy", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("q", y, x)	T-91
+x = -0.5: y = Empty	DateAdd("q", y, x)	T.5
+x = " 12 ": y = 3	DateAdd("q", y, x)	T285
+x = 2: y = Null	DateAdd("q", y, x)	E94
+x = 1E-300: y = Null	DateAdd("q", y, x)	E94
+x = "1,234": y = Null	DateAdd("q", y, x)	E94
+x = 2: y = 40000	DateAdd("q", y, x)	E5
+x = CCur(1.2345): y = 40000	DateAdd("q", y, x)	E5
+x = CDate(-1.25): y = 40000	DateAdd("q", y, x)	E5
+x = 2147483647: y = True	DateAdd("q", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("q", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("q", y, x)	E13
+x = Null: y = 0	DateAdd("q", y, x)	Null
+x = Null: y = 3	DateAdd("q", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("q", y, x)	Null
+x = 1	DatePart("q", x)	I4
+x = -0.5	DatePart("q", x)	I4
+x = " 12 "	DatePart("q", x)	I1
+x = Null	DatePart("q", x)	Null
+x = 10000000000#	DatePart("q", x)	E13
+x = ""	DatePart("q", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("q", x)	E13
+x = 1	DateDiff("q", x, DateSerial(2024, 2, 29))	L497
+x = -0.5	DateDiff("q", x, DateSerial(2024, 2, 29))	L497
+x = " 12 "	DateDiff("q", x, DateSerial(2024, 2, 29))	L496
+x = Null	DateDiff("q", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("q", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("q", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("q", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("m", y, x)	T-30
+x = -0.5: y = Empty	DateAdd("m", y, x)	T.5
+x = " 12 ": y = 2.5	DateAdd("m", y, x)	T71
+x = 2: y = Null	DateAdd("m", y, x)	E94
+x = 1E-300: y = Null	DateAdd("m", y, x)	E94
+x = "1,234": y = Null	DateAdd("m", y, x)	E94
+x = 2147483647: y = True	DateAdd("m", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("m", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("m", y, x)	E13
+x = Null: y = 0	DateAdd("m", y, x)	Null
+x = Null: y = 3	DateAdd("m", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("m", y, x)	Null
+x = DateSerial(100, 1, 1): y = -1	DateAdd("m", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 3	DateAdd("m", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("m", y, x)	E5
+x = 1	DatePart("m", x)	I12
+x = -0.5	DatePart("m", x)	I12
+x = " 12 "	DatePart("m", x)	I1
+x = Null	DatePart("m", x)	Null
+x = 10000000000#	DatePart("m", x)	E13
+x = ""	DatePart("m", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("m", x)	E13
+x = 1	DateDiff("m", x, DateSerial(2024, 2, 29))	L1490
+x = -0.5	DateDiff("m", x, DateSerial(2024, 2, 29))	L1490
+x = " 12 "	DateDiff("m", x, DateSerial(2024, 2, 29))	L1489
+x = Null	DateDiff("m", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("m", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("m", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("m", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("y", y, x)	T0
+x = -0.5: y = Empty	DateAdd("y", y, x)	T.5
+x = " 12 ": y = 2.5	DateAdd("y", y, x)	T14
+x = 2: y = Null	DateAdd("y", y, x)	E94
+x = 1E-300: y = Null	DateAdd("y", y, x)	E94
+x = "1,234": y = Null	DateAdd("y", y, x)	E94
+x = 2147483647: y = True	DateAdd("y", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("y", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("y", y, x)	E13
+x = Null: y = 0	DateAdd("y", y, x)	Null
+x = Null: y = 3	DateAdd("y", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("y", y, x)	Null
+x = DateSerial(100, 1, 1): y = -1	DateAdd("y", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 3	DateAdd("y", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("y", y, x)	E5
+x = 1	DatePart("y", x)	I365
+x = -0.5	DatePart("y", x)	I364
+x = " 12 "	DatePart("y", x)	I11
+x = Null	DatePart("y", x)	Null
+x = 10000000000#	DatePart("y", x)	E13
+x = ""	DatePart("y", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("y", x)	E13
+x = 1	DateDiff("y", x, DateSerial(2024, 2, 29))	L45350
+x = -0.5	DateDiff("y", x, DateSerial(2024, 2, 29))	L45351
+x = " 12 "	DateDiff("y", x, DateSerial(2024, 2, 29))	L45339
+x = Null	DateDiff("y", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("y", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("y", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("y", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("d", y, x)	T0
+x = -0.5: y = Empty	DateAdd("d", y, x)	T.5
+x = " 12 ": y = 2.5	DateAdd("d", y, x)	T14
+x = 2: y = Null	DateAdd("d", y, x)	E94
+x = 1E-300: y = Null	DateAdd("d", y, x)	E94
+x = "1,234": y = Null	DateAdd("d", y, x)	E94
+x = 2147483647: y = True	DateAdd("d", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("d", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("d", y, x)	E13
+x = Null: y = 0	DateAdd("d", y, x)	Null
+x = Null: y = 3	DateAdd("d", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("d", y, x)	Null
+x = DateSerial(100, 1, 1): y = -1	DateAdd("d", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 3	DateAdd("d", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("d", y, x)	E5
+x = 1	DatePart("d", x)	I31
+x = -0.5	DatePart("d", x)	I30
+x = " 12 "	DatePart("d", x)	I11
+x = Null	DatePart("d", x)	Null
+x = 10000000000#	DatePart("d", x)	E13
+x = ""	DatePart("d", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("d", x)	E13
+x = 1	DateDiff("d", x, DateSerial(2024, 2, 29))	L45350
+x = -0.5	DateDiff("d", x, DateSerial(2024, 2, 29))	L45351
+x = " 12 "	DateDiff("d", x, DateSerial(2024, 2, 29))	L45339
+x = Null	DateDiff("d", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("d", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("d", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("d", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("w", y, x)	T0
+x = -0.5: y = Empty	DateAdd("w", y, x)	T.5
+x = " 12 ": y = 2.5	DateAdd("w", y, x)	T14
+x = 2: y = Null	DateAdd("w", y, x)	E94
+x = 1E-300: y = Null	DateAdd("w", y, x)	E94
+x = "1,234": y = Null	DateAdd("w", y, x)	E94
+x = 2147483647: y = True	DateAdd("w", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("w", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("w", y, x)	E13
+x = Null: y = 0	DateAdd("w", y, x)	Null
+x = Null: y = 3	DateAdd("w", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("w", y, x)	Null
+x = DateSerial(100, 1, 1): y = -1	DateAdd("w", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 3	DateAdd("w", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("w", y, x)	E5
+x = 1	DatePart("w", x)	I1
+x = -0.5	DatePart("w", x)	I7
+x = " 12 "	DatePart("w", x)	I5
+x = Null	DatePart("w", x)	Null
+x = 10000000000#	DatePart("w", x)	E13
+x = ""	DatePart("w", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("w", x)	E13
+x = 1	DateDiff("w", x, DateSerial(2024, 2, 29))	L6478
+x = -0.5	DateDiff("w", x, DateSerial(2024, 2, 29))	L6478
+x = " 12 "	DateDiff("w", x, DateSerial(2024, 2, 29))	L6477
+x = Null	DateDiff("w", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("w", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("w", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("w", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = -1	DateAdd("ww", y, x)	T-6
+x = -0.5: y = Empty	DateAdd("ww", y, x)	T.5
+x = " 12 ": y = 2.5	DateAdd("ww", y, x)	T26
+x = 2: y = Null	DateAdd("ww", y, x)	E94
+x = 1E-300: y = Null	DateAdd("ww", y, x)	E94
+x = "1,234": y = Null	DateAdd("ww", y, x)	E94
+x = 2147483647: y = True	DateAdd("ww", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("ww", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("ww", y, x)	E13
+x = Null: y = 0	DateAdd("ww", y, x)	Null
+x = Null: y = 3	DateAdd("ww", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("ww", y, x)	Null
+x = DateSerial(100, 1, 1): y = -1	DateAdd("ww", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 3	DateAdd("ww", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("ww", y, x)	E5
+x = 1	DatePart("ww", x)	I53
+x = -0.5	DatePart("ww", x)	I52
+x = " 12 "	DatePart("ww", x)	I2
+x = Null	DatePart("ww", x)	Null
+x = 10000000000#	DatePart("ww", x)	E13
+x = ""	DatePart("ww", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("ww", x)	E13
+x = 1	DateDiff("ww", x, DateSerial(2024, 2, 29))	L6478
+x = -0.5	DateDiff("ww", x, DateSerial(2024, 2, 29))	L6479
+x = " 12 "	DateDiff("ww", x, DateSerial(2024, 2, 29))	L6477
+x = Null	DateDiff("ww", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("ww", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("ww", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("ww", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = 3	DateAdd("h", y, x)	T1.125
+x = -0.5: y = 2	DateAdd("h", y, x)	T.583333333333333
+x = " 12 ": y = 2.5	DateAdd("h", y, x)	T12.0833333333333
+x = 2: y = Null	DateAdd("h", y, x)	E94
+x = 1E-300: y = Null	DateAdd("h", y, x)	E94
+x = "1,234": y = Null	DateAdd("h", y, x)	E94
+x = 2147483647: y = True	DateAdd("h", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("h", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("h", y, x)	E13
+x = Null: y = 0	DateAdd("h", y, x)	Null
+x = Null: y = 3	DateAdd("h", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("h", y, x)	Null
+x = DateSerial(100, 1, 1): y = True	DateAdd("h", y, x)	E5
+x = DateSerial(100, 1, 1): y = -1	DateAdd("h", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("h", y, x)	E5
+x = 1	DatePart("h", x)	I0
+x = -0.5	DatePart("h", x)	I12
+x = " 12 "	DatePart("h", x)	I0
+x = Null	DatePart("h", x)	Null
+x = 10000000000#	DatePart("h", x)	E13
+x = ""	DatePart("h", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("h", x)	E13
+x = 1	DateDiff("h", x, DateSerial(2024, 2, 29))	L1088400
+x = " 12 "	DateDiff("h", x, DateSerial(2024, 2, 29))	L1088136
+x = Null	DateDiff("h", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("h", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("h", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("h", x, DateSerial(2024, 2, 29))	E13
+x = 1: y = 3	DateAdd("n", y, x)	T1.00208333333333
+x = -0.5: y = 2	DateAdd("n", y, x)	T.501388888888889
+x = " 12 ": y = 2.5	DateAdd("n", y, x)	T12.0013888888889
+x = 2: y = Null	DateAdd("n", y, x)	E94
+x = 1E-300: y = Null	DateAdd("n", y, x)	E94
+x = "1,234": y = Null	DateAdd("n", y, x)	E94
+x = 2147483647: y = True	DateAdd("n", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("n", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("n", y, x)	E13
+x = Null: y = 0	DateAdd("n", y, x)	Null
+x = Null: y = 3	DateAdd("n", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("n", y, x)	Null
+x = DateSerial(100, 1, 1): y = True	DateAdd("n", y, x)	E5
+x = DateSerial(100, 1, 1): y = -1	DateAdd("n", y, x)	E5
+x = DateSerial(9999, 12, 31): y = 40000	DateAdd("n", y, x)	E5
+x = 1	DatePart("n", x)	I0
+x = -0.5	DatePart("n", x)	I0
+x = " 12 "	DatePart("n", x)	I0
+x = Null	DatePart("n", x)	Null
+x = 10000000000#	DatePart("n", x)	E13
+x = ""	DatePart("n", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("n", x)	E13
+x = 1	DateDiff("n", x, DateSerial(2024, 2, 29))	L65304000
+x = 2.5	DateDiff("n", x, DateSerial(2024, 2, 29))	L65301840
+x = "12"	DateDiff("n", x, DateSerial(2024, 2, 29))	L65288160
+x = Null	DateDiff("n", x, DateSerial(2024, 2, 29))	Null
+x = 10000000000#	DateDiff("n", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("n", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("n", x, DateSerial(2024, 2, 29))	E13
+x = DateSerial(9999, 12, 31)	DateDiff("n", x, DateSerial(2024, 2, 29))	D-4194884160
+x = 1: y = 3	DateAdd("s", y, x)	T1.00003472222222
+x = -0.5: y = 2	DateAdd("s", y, x)	T.500023148148148
+x = " 12 ": y = 3	DateAdd("s", y, x)	T12.0000347222222
+x = 2: y = Null	DateAdd("s", y, x)	E94
+x = 1E-300: y = Null	DateAdd("s", y, x)	E94
+x = "1,234": y = Null	DateAdd("s", y, x)	E94
+x = 2147483647: y = True	DateAdd("s", y, x)	E13
+x = CDec(1.5): y = "b"	DateAdd("s", y, x)	E13
+x = "10:30": y = "abcabc"	DateAdd("s", y, x)	E13
+x = Null: y = 0	DateAdd("s", y, x)	Null
+x = Null: y = 3	DateAdd("s", y, x)	Null
+x = Null: y = CDec(2)	DateAdd("s", y, x)	Null
+x = DateSerial(100, 1, 1): y = True	DateAdd("s", y, x)	E5
+x = DateSerial(100, 1, 1): y = -1	DateAdd("s", y, x)	E5
+x = 1	DatePart("s", x)	I0
+x = -0.5	DatePart("s", x)	I0
+x = " 12 "	DatePart("s", x)	I0
+x = Null	DatePart("s", x)	Null
+x = 10000000000#	DatePart("s", x)	E13
+x = ""	DatePart("s", x)	E13
+x = ChrW(223) & ChrW(233)	DatePart("s", x)	E13
+x = 0	DateDiff("s", x, DateSerial(2024, 2, 29))	D3918326400
+x = 2.5	DateDiff("s", x, DateSerial(2024, 2, 29))	D3918110400
+x = CDate(-1.25)	DateDiff("s", x, DateSerial(2024, 2, 29))	D3918391200
+x = Null	DateDiff("s", x, DateSerial(2024, 2, 29))	Null
+x = 32767	DateDiff("s", x, DateSerial(2024, 2, 29))	L1087257600
+x = 32768	DateDiff("s", x, DateSerial(2024, 2, 29))	L1087171200
+x = DateSerial(2026, 12, 22)	DateDiff("s", x, DateSerial(2024, 2, 29))	L-88732800
+x = 10000000000#	DateDiff("s", x, DateSerial(2024, 2, 29))	E13
+x = ""	DateDiff("s", x, DateSerial(2024, 2, 29))	E13
+x = ChrW(223) & ChrW(233)	DateDiff("s", x, DateSerial(2024, 2, 29))	E13
+x = 2	DateAdd(x, 1, DateSerial(2024, 1, 31))	E5
+x = 1E+300	DateAdd(x, 1, DateSerial(2024, 1, 31))	E5
+x = " 12 "	DateAdd(x, 1, DateSerial(2024, 1, 31))	E5
+x = Null	DateAdd(x, 1, DateSerial(2024, 1, 31))	E94
+x = CVErr(13)	DateAdd(x, 1, DateSerial(2024, 1, 31))	E13
+x = Array(1, 2, 3)	DateAdd(x, 1, DateSerial(2024, 1, 31))	E13
+x = 0: y = Empty: z = Empty	DateSerial(x, y, z)	T36494
+x = 3: y = Empty: z = Empty	DateSerial(x, y, z)	T37590
+x = "2": y = Empty: z = Empty	DateSerial(x, y, z)	T37225
+x = Null: y = 2: z = 2	DateSerial(x, y, z)	E94
+x = 2: y = 2: z = Null	DateSerial(x, y, z)	E94
+x = "b": y = Null: z = -1	DateSerial(x, y, z)	E94
+x = 0: y = "2": z = 40000	DateSerial(x, y, z)	E6
+x = 40000: y = 1: z = 0	DateSerial(x, y, z)	E6
+x = "b": y = 2: z = 40000	DateSerial(x, y, z)	E6
+x = 0: y = "abcabc": z = "b"	DateSerial(x, y, z)	E13
+x = CDec(2): y = "2": z = ""	DateSerial(x, y, z)	E13
+x = "abcabc": y = "": z = 3.5	DateSerial(x, y, z)	E13
+x = 0	DateSerial(x, 2, 30)	T36586
+x = 2.5	DateSerial(x, 2, 30)	T37317
+x = "12"	DateSerial(x, 2, 30)	T40969
+x = Null	DateSerial(x, 2, 30)	E94
+x = 32767	DateSerial(x, 2, 30)	E5
+x = CInt(-32768)	DateSerial(x, 2, 30)	E5
+x = 2147483647	DateSerial(x, 2, 30)	E6
+x = 1E+300	DateSerial(x, 2, 30)	E6
+x = CDec("79228162514264337593543950335")	DateSerial(x, 2, 30)	E6
+x = "abc"	DateSerial(x, 2, 30)	E13
+x = "1/31/2000"	DateSerial(x, 2, 30)	E13
+x = ChrW(223) & ChrW(233)	DateSerial(x, 2, 30)	E13
+x = 0: y = Empty: z = Empty	TimeSerial(x, y, z)	T0
+x = 3: y = Empty: z = Empty	TimeSerial(x, y, z)	T.125
+x = "2": y = Empty: z = Empty	TimeSerial(x, y, z)	T8.33333333333333E-02
+x = Null: y = 2: z = 2	TimeSerial(x, y, z)	E94
+x = 2: y = 2: z = Null	TimeSerial(x, y, z)	E94
+x = "b": y = Null: z = -1	TimeSerial(x, y, z)	E94
+x = 0: y = "2": z = 40000	TimeSerial(x, y, z)	E6
+x = 40000: y = 1: z = 0	TimeSerial(x, y, z)	E6
+x = "b": y = 2: z = 40000	TimeSerial(x, y, z)	E6
+x = 0: y = "abcabc": z = "b"	TimeSerial(x, y, z)	E13
+x = CDec(2): y = "2": z = ""	TimeSerial(x, y, z)	E13
+x = "abcabc": y = "": z = 3.5	TimeSerial(x, y, z)	E13
+x = 0	TimeSerial(0, 0, x)	T0
+x = 1.5	TimeSerial(0, 0, x)	T2.31481481481481E-05
+x = "12"	TimeSerial(0, 0, x)	T1.38888888888889E-04
+x = Null	TimeSerial(0, 0, x)	E94
+x = 2147483647	TimeSerial(0, 0, x)	E6
+x = 1E+300	TimeSerial(0, 0, x)	E6
+x = CDec("79228162514264337593543950335")	TimeSerial(0, 0, x)	E6
+x = "abc"	TimeSerial(0, 0, x)	E13
+x = "1/31/2000"	TimeSerial(0, 0, x)	E13
+x = ChrW(223) & ChrW(233)	TimeSerial(0, 0, x)	E13
+x = 1: y = 2.5	Weekday(x, y)	I7
+x = -0.5: y = 2.5	Weekday(x, y)	I6
+x = " 12 ": y = 2.5	Weekday(x, y)	I4
+x = 2: y = Null	Weekday(x, y)	E94
+x = 1E-300: y = Null	Weekday(x, y)	E94
+x = "1,234": y = Null	Weekday(x, y)	E94
+x = 1: y = -1	Weekday(x, y)	E5
+x = -0.5: y = -1	Weekday(x, y)	E5
+x = " 12 ": y = -1	Weekday(x, y)	E5
+x = 2147483647: y = True	Weekday(x, y)	E13
+x = CDec(1.5): y = "b"	Weekday(x, y)	E13
+x = "10:30": y = "abcabc"	Weekday(x, y)	E13
+x = Null: y = 0	Weekday(x, y)	Null
+x = Null: y = 3	Weekday(x, y)	Null
+x = Null: y = CDec(2)	Weekday(x, y)	Null
+x = Empty: y = CDec(2)	WeekdayName(x, y)	E5
+x = 0: y = 2	WeekdayName(x, y)	E5
+x = 40000: y = Empty	WeekdayName(x, y)	E5
+x = Null: y = 1	WeekdayName(x, y)	E94
+x = True: y = Null	WeekdayName(x, y)	E94
+x = "2": y = Null	WeekdayName(x, y)	E94
+x = -1: y = ""	WeekdayName(x, y)	E13
+x = "": y = 40000	WeekdayName(x, y)	E13
+x = "abcabc": y = CVErr(5)	WeekdayName(x, y)	E13
+x = 2: y = -1	WeekdayName(x, y)	'Tue'
+x = 2.5: y = CDate(2)	WeekdayName(x, y)	'Tue'
+x = "2": y = 2.5	WeekdayName(x, y)	'Tue'
+x = True: y = True	WeekdayName(x, False, y)	E5
+x = -1: y = True	WeekdayName(x, False, y)	E5
+x = 40000: y = 2	WeekdayName(x, False, y)	E5
+x = Null: y = 1	WeekdayName(x, False, y)	E94
+x = True: y = Null	WeekdayName(x, False, y)	E94
+x = "2": y = Null	WeekdayName(x, False, y)	E94
+x = -1: y = ""	WeekdayName(x, False, y)	E13
+x = "": y = 40000	WeekdayName(x, False, y)	E13
+x = "abcabc": y = CVErr(5)	WeekdayName(x, False, y)	E13
+x = 2: y = 2	WeekdayName(x, False, y)	'Tuesday'
+x = 2.5: y = CDate(2)	WeekdayName(x, False, y)	'Tuesday'
+x = "2": y = 2.5	WeekdayName(x, False, y)	'Tuesday'
+x = Empty: y = CDec(2)	MonthName(x, y)	E5
+x = 0: y = 2	MonthName(x, y)	E5
+x = 40000: y = Empty	MonthName(x, y)	E5
+x = Null: y = 1	MonthName(x, y)	E94
+x = True: y = Null	MonthName(x, y)	E94
+x = "2": y = Null	MonthName(x, y)	E94
+x = -1: y = ""	MonthName(x, y)	E13
+x = "": y = 40000	MonthName(x, y)	E13
+x = "abcabc": y = CVErr(5)	MonthName(x, y)	E13
+x = 2: y = -1	MonthName(x, y)	'Feb'
+x = 2.5: y = CDate(2)	MonthName(x, y)	'Feb'
+x = "2": y = 2.5	MonthName(x, y)	'Feb'
+x = 0: y = "2"	FormatDateTime(x, y)	'30/12/1899'
+x = -0.5: y = 3	FormatDateTime(x, y)	'12:00:00'
+x = "-1.5": y = Empty	FormatDateTime(x, y)	'29/12/1899{32}12:00:00'
+x = 2: y = Null	FormatDateTime(x, y)	E94
+x = 1E-300: y = Null	FormatDateTime(x, y)	E94
+x = "1,234": y = Null	FormatDateTime(x, y)	E94
+x = 2: y = True	FormatDateTime(x, y)	E5
+x = 1E-300: y = -1	FormatDateTime(x, y)	E5
+x = "1,234": y = 40000	FormatDateTime(x, y)	E5
+x = 255: y = ""	FormatDateTime(x, y)	E13
+x = DateSerial(9999, 12, 31): y = ""	FormatDateTime(x, y)	E13
+x = "a,b,,c": y = 3.5	FormatDateTime(x, y)	E13
+x = CLng(-2147483647 - 1): y = 0	FormatDateTime(x, y)	E6
+x = 1E+300: y = 3	FormatDateTime(x, y)	E6
+x = CCur("922337203685477.5807"): y = CDec(2)	FormatDateTime(x, y)	E6
+x = False: y = 1	x + y	I1
+x = -1: y = CByte(200)	x + y	I199
+x = 256: y = Empty	x + y	I256
+x = Null: y = 32768	x + y	Null
+x = Null: y = "a,b,,c"	x + y	Null
+x = DateSerial(100, 1, 1): y = Null	x + y	Null
+x = Empty: y = CByte(200)	x + y	Y200
+x = CByte(0): y = CByte(0)	x + y	Y0
+x = CByte(200): y = Empty	x + y	Y200
+x = 0: y = 32768	x + y	L32768
+x = 32767: y = 32767	x + y	L65534
+x = 2147483647: y = CInt(-32768)	x + y	L2147450879
+x = 3: y = "&H10"	x + y	D19
+x = -1.5: y = CByte(0)	x + y	D-1.5
+x = "12": y = 0.5	x + y	D12.5
+x = 0: y = CSng(1.1)	x + y	S1.1
+x = CSng(1.1): y = True	x + y	S.1
+x = CSng(16777216): y = 0	x + y	S1.677722E+07
+x = 3: y = CCur(1.2345)	x + y	C4.2345
+x = CCur(1.2345): y = 1	x + y	C2.2345
+x = CCur("922337203685477.5807"): y = False	x + y	C922337203685477.5807
+x = 256: y = CDec(1.5)	x + y	M257.5
+x = CDec(1.5): y = 32767	x + y	M32768.5
+x = CDec("79228162514264337593543950335"): y = -0.5	x + y	M79228162514264337593543950334
+x = 7: y = CDate(0.75)	x + y	T7.75
+x = DateSerial(2026, 12, 22): y = "1,234"	x + y	T47612
+x = CDate(-1.25): y = 7	x + y	T5.75
+x = "abc": y = "&H10"	x + y	'abc&H10'
+x = "1,234": y = "1,234"	x + y	'1,2341,234'
+x = "10:30": y = "-1.5"	x + y	'10:30-1.5'
+x = CInt(-32768): y = ""	x + y	E13
+x = "": y = CCur("922337203685477.5807")	x + y	E13
+x = ChrW(223) & ChrW(233): y = CInt(-32768)	x + y	E13
+x = 2147483647: y = CCur("922337203685477.5807")	x + y	E6
+x = CCur("922337203685477.5807"): y = CSng(1.1)	x + y	E6
+x = CDec("79228162514264337593543950335"): y = "12"	x + y	E6
+x = False: y = CByte(200)	x - y	I-200
+x = -1: y = CByte(200)	x - y	I-201
+x = 255: y = 256	x - y	I-1
+x = Null: y = 256	x - y	Null
+x = Null: y = "1,234"	x - y	Null
+x = CSng(1.1): y = Null	x - y	Null
+x = CByte(0): y = Empty	x - y	Y0
+x = CByte(200): y = Empty	x - y	Y200
+x = CByte(200): y = CByte(200)	x - y	Y0
+x = 0: y = CInt(-32768)	x - y	L32768
+x = CInt(-32768): y = 2	x - y	L-32770
+x = 2147483647: y = 2	x - y	L2147483645
+x = 3: y = "1e3"	x - y	D-997
+x = -1.5: y = CSng(16777216)	x - y	D-16777217.5
+x = " 12 ": y = 256	x - y	D-244
+x = 0: y = CSng(1.1)	x - y	S-1.1
+x = CSng(1.1): y = True	x - y	S2.1
+x = CSng(16777216): y = 0	x - y	S1.677722E+07
+x = 255: y = CCur(1.2345)	x - y	C253.7655
+x = CCur(1.2345): y = 256	x - y	C-254.7655
+x = CCur("922337203685477.5807"): y = 10000000000#	x - y	C922327203685477.5807
+x = 32767: y = CDec(1.5)	x - y	M32765.5
+x = CDec(1.5): y = 2.5	x - y	M-1
+x = CDec("79228162514264337593543950335"): y = DateSerial(9999, 12, 31)	x - y	M79228162514264337593540991870
+x = 7: y = CDate(0.75)	x - y	T6.25
+x = DateSerial(2026, 12, 22): y = "-1.5"	x - y	T46379.5
+x = CDate(-1.25): y = 256	x - y	T-257.25
+x = 32768: y = "a,b,,c"	x - y	E13
+x = "abc": y = Array(1, 2, 3)	x - y	E13
+x = "a,b,,c": y = ChrW(223) & ChrW(233)	x - y	E13
+x = CLng(-2147483647 - 1): y = CDec("79228162514264337593543950335")	x - y	E6
+x = CCur("922337203685477.5807"): y = CInt(-32768)	x - y	E6
+x = CDec("79228162514264337593543950335"): y = -2.5	x - y	E6
+x = False: y = False	x * y	I0
+x = 1: y = 255	x * y	I255
+x = 255: y = False	x * y	I0
+x = Null: y = 256	x * y	Null
+x = Null: y = "1,234"	x * y	Null
+x = CSng(1.1): y = Null	x * y	Null
+x = Empty: y = CByte(200)	x * y	Y0
+x = CByte(0): y = CByte(0)	x * y	Y0
+x = CByte(200): y = Empty	x * y	Y0
+x = CByte(200): y = CInt(-32768)	x * y	L-6553600
+x = 32767: y = CByte(200)	x * y	L6553400
+x = 32768: y = 256	x * y	L8388608
+x = 7: y = CDate(0.75)	x * y	D5.25
+x = 10000000000#: y = -1	x * y	D-10000000000
+x = "12": y = CCur(1.2345)	x * y	D14.814
+x = 0: y = CSng(1.1)	x * y	S0
+x = CSng(1.1): y = True	x * y	S-1.1
+x = CSng(16777216): y = 0	x * y	S0
+x = CByte(200): y = CCur(1.2345)	x * y	C246.9
+x = CCur(1.2345): y = Empty	x * y	C0
+x = CCur(1.2345): y = CLng(-2147483647 - 1)	x * y	C-2651068563.456
+x = 7: y = CDec(1.5)	x * y	M10.5
+x = CDec(1.5): y = 256	x * y	M384
+x = CDec("79228162514264337593543950335"): y = 1	x * y	M79228162514264337593543950335
+x = 32768: y = "a,b,,c"	x * y	E13
+x = "abc": y = Array(1, 2, 3)	x * y	E13
+x = "a,b,,c": y = ChrW(223) & ChrW(233)	x * y	E13
+x = 32768: y = CCur("922337203685477.5807")	x * y	E6
+x = CCur("922337203685477.5807"): y = 32768	x * y	E6
+x = CDec("79228162514264337593543950335"): y = DateSerial(100, 1, 1)	x * y	E6
+x = False: y = Empty	x / y	E6
+x = 0: y = False	x / y	E6
+x = CCur("922337203685477.5807"): y = 1E-300	x / y	E6
+x = Null: y = 256	x / y	Null
+x = Null: y = "1,234"	x / y	Null
+x = CSng(1.1): y = Null	x / y	Null
+x = -1: y = -1	x / y	D1
+x = -0.5: y = True	x / y	D.5
+x = CDate(-1.25): y = 256	x / y	D-.0048828125
+x = CByte(200): y = CSng(16777216)	x / y	S1.192093E-05
+x = 32767: y = CSng(16777216)	x / y	S1.953065E-03
+x = CSng(16777216): y = 1	x / y	S1.677722E+07
+x = 256: y = CDec("79228162514264337593543950335")	x / y	M.0000000000000000000000000032
+x = CDec(1.5): y = 2.5	x / y	M.6
+x = CDec("79228162514264337593543950335"): y = "12"	x / y	M6602346876188694799461995861.2
+x = 32768: y = "a,b,,c"	x / y	E13
+x = "abc": y = Array(1, 2, 3)	x / y	E13
+x = "a,b,,c": y = ChrW(223) & ChrW(233)	x / y	E13
+x = 7: y = 0	x / y	E11
+x = 10000000000#: y = False	x / y	E11
+x = CDate(-1.25): y = False	x / y	E11
+x = 1: y = -0.5	x \ y	E11
+x = 2.5: y = CByte(0)	x \ y	E11
+x = CDate(-1.25): y = 1E-300	x \ y	E11
+x = Null: y = 255	x \ y	Null
+x = Null: y = "&H10"	x \ y	Null
+x = CSng(1.1): y = Null	x \ y	Null
+x = False: y = 255	x \ y	I0
+x = -1: y = "True"	x \ y	I1
+x = 32767: y = CByte(200)	x \ y	I163
+x = 3: y = CLng(-2147483647 - 1)	x \ y	L0
+x = -1.5: y = "True"	x \ y	L2
+x = "12": y = CDate(0.75)	x \ y	L12
+x = 32768: y = 1E+300	x \ y	E6
+x = 1E+300: y = DateSerial(9999, 12, 31)	x \ y	E6
+x = CDec("79228162514264337593543950335"): y = DateSerial(9999, 12, 31)	x \ y	E6
+x = 32768: y = "abc"	x \ y	E13
+x = "ABC": y = 7	x \ y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x \ y	E13
+x = CByte(0): y = CByte(200)	x \ y	Y0
+x = CByte(200): y = CByte(200)	x \ y	Y1
+x = 1: y = -0.5	x Mod y	E11
+x = 2.5: y = CByte(0)	x Mod y	E11
+x = CDate(-1.25): y = 1E-300	x Mod y	E11
+x = Null: y = 255	x Mod y	Null
+x = Null: y = "&H10"	x Mod y	Null
+x = CSng(1.1): y = Null	x Mod y	Null
+x = False: y = 255	x Mod y	I0
+x = 2: y = True	x Mod y	I0
+x = 32767: y = -1	x Mod y	I0
+x = 3: y = CLng(-2147483647 - 1)	x Mod y	L3
+x = -1.5: y = "1e3"	x Mod y	L-2
+x = "12": y = DateSerial(9999, 12, 31)	x Mod y	L12
+x = 32768: y = 10000000000#	x Mod y	E6
+x = 1E+300: y = CDate(-1.25)	x Mod y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x Mod y	E6
+x = 32768: y = "abc"	x Mod y	E13
+x = "ABC": y = 7	x Mod y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x Mod y	E13
+x = CByte(0): y = CByte(200)	x Mod y	Y0
+x = CByte(200): y = CByte(200)	x Mod y	Y0
+x = 1: y = -0.5	x ^ y	D1
+x = 2.5: y = "-1.5"	x ^ y	D.25298221281347
+x = CDate(0.75): y = -0.5	x ^ y	D1.15470053837925
+x = Null: y = 256	x ^ y	Null
+x = Null: y = "1,234"	x ^ y	Null
+x = CSng(1.1): y = Null	x ^ y	Null
+x = False: y = -2.5	x ^ y	E5
+x = CLng(-2147483647 - 1): y = CCur(1.2345)	x ^ y	E5
+x = DateSerial(100, 1, 1): y = CDate(-1.25)	x ^ y	E5
+x = 32768: y = "a,b,,c"	x ^ y	E13
+x = "abc": y = Array(1, 2, 3)	x ^ y	E13
+x = "a,b,,c": y = ChrW(223) & ChrW(233)	x ^ y	E13
+x = 256: y = DateSerial(2026, 12, 22)	x ^ y	E6
+x = 1E+300: y = CSng(1.1)	x ^ y	E6
+x = CDate(-1.25): y = DateSerial(9999, 12, 31)	x ^ y	E6
+x = -1: y = "1,234"	x & y	'-11,234'
+x = 1E+300: y = 1E-300	x & y	'1E+3001E-300'
+x = "-1.5": y = 2	x & y	'-1.52'
+x = CLng(-2147483647 - 1): y = CVErr(13)	x & y	E13
+x = CVErr(13): y = True	x & y	E13
+x = Array(1, 2, 3): y = 0.5	x & y	E13
+x = Null: y = Null	x & y	Null
+x = CByte(0): y = Empty	x = y	True
+x = 1.5: y = 1.5	x = y	True
+x = "abc": y = "abc"	x = y	True
+x = Null: y = 32768	x = y	Null
+x = Null: y = "a,b,,c"	x = y	Null
+x = DateSerial(100, 1, 1): y = Null	x = y	Null
+x = 2: y = "True"	x = y	False
+x = 1E-300: y = -1	x = y	False
+x = "-1.5": y = 2.5	x = y	False
+x = 2147483647: y = Array(1, 2, 3)	x = y	E13
+x = CVErr(13): y = Empty	x = y	E13
+x = Array(1, 2, 3): y = 2147483647	x = y	E13
+x = 256: y = 1E-300	x < y	False
+x = DateSerial(2026, 12, 22): y = CDate(-1.25)	x < y	False
+x = "True": y = 2	x < y	False
+x = Null: y = 32768	x < y	Null
+x = Null: y = "a,b,,c"	x < y	Null
+x = DateSerial(100, 1, 1): y = Null	x < y	Null
+x = 0: y = "1e3"	x < y	True
+x = 1.5: y = "12"	x < y	True
+x = DateSerial(100, 1, 1): y = 10000000000#	x < y	True
+x = 2147483647: y = Array(1, 2, 3)	x < y	E13
+x = CVErr(13): y = Empty	x < y	E13
+x = Array(1, 2, 3): y = 2147483647	x < y	E13
+x = 256: y = 1E-300	x >= y	True
+x = DateSerial(2026, 12, 22): y = CDate(-1.25)	x >= y	True
+x = "True": y = 2	x >= y	True
+x = Null: y = 32768	x >= y	Null
+x = Null: y = "a,b,,c"	x >= y	Null
+x = DateSerial(100, 1, 1): y = Null	x >= y	Null
+x = 0: y = "1e3"	x >= y	False
+x = 1.5: y = "12"	x >= y	False
+x = DateSerial(100, 1, 1): y = 10000000000#	x >= y	False
+x = 2147483647: y = Array(1, 2, 3)	x >= y	E13
+x = CVErr(13): y = Empty	x >= y	E13
+x = Array(1, 2, 3): y = 2147483647	x >= y	E13
+x = False: y = 255	x And y	I0
+x = 2: y = True	x And y	I2
+x = 32767: y = CByte(0)	x And y	I0
+x = 3: y = CSng(1.1)	x And y	L1
+x = -2.5: y = -1	x And y	L-2
+x = "12": y = CDate(0.75)	x And y	L0
+x = 32768: y = 10000000000#	x And y	E6
+x = 1E+300: y = CDate(-1.25)	x And y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x And y	E6
+x = 32768: y = "abc"	x And y	E13
+x = "ABC": y = 7	x And y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x And y	E13
+x = Null: y = CInt(-32768)	x And y	Null
+x = Null: y = "True"	x And y	Null
+x = DateSerial(2026, 12, 22): y = Null	x And y	Null
+x = True: y = False	x And y	False
+x = False: y = True	x And y	False
+x = False: y = "True"	x And y	False
+x = CByte(0): y = Null	x And y	Y0
+x = CByte(0): y = CByte(200)	x And y	Y0
+x = CByte(200): y = CByte(200)	x And y	Y200
+x = True: y = True	x And y	True
+x = True: y = "True"	x And y	True
+x = "True": y = True	x And y	True
+x = False: y = -1	x Or y	I-1
+x = 2: y = Null	x Or y	I2
+x = 32767: y = False	x Or y	I32767
+x = Null: y = Null	x Or y	Null
+x = Null: y = -0.5	x Or y	Null
+x = 0.5: y = Null	x Or y	Null
+x = 2: y = "1,234"	x Or y	L1234
+x = -2.5: y = True	x Or y	L-1
+x = "12": y = DateSerial(2026, 12, 22)	x Or y	L46382
+x = 32768: y = 10000000000#	x Or y	E6
+x = 1E+300: y = CDate(-1.25)	x Or y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x Or y	E6
+x = 32768: y = "abc"	x Or y	E13
+x = "ABC": y = 7	x Or y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x Or y	E13
+x = True: y = Null	x Or y	True
+x = False: y = True	x Or y	True
+x = "True": y = False	x Or y	True
+x = CByte(0): y = CByte(0)	x Or y	Y0
+x = CByte(200): y = Null	x Or y	Y200
+x = CByte(200): y = CByte(200)	x Or y	Y200
+x = False: y = False	x Or y	False
+x = False: y = 32767	x Xor y	I32767
+x = 2: y = CByte(0)	x Xor y	I2
+x = 32767: y = CByte(200)	x Xor y	I32567
+x = Null: y = 255	x Xor y	Null
+x = Null: y = "&H10"	x Xor y	Null
+x = CSng(1.1): y = Null	x Xor y	Null
+x = 3: y = CCur(1.2345)	x Xor y	L2
+x = -2.5: y = 3	x Xor y	L-3
+x = "12": y = CDate(-1.25)	x Xor y	L-13
+x = 32768: y = 10000000000#	x Xor y	E6
+x = 1E+300: y = CDate(-1.25)	x Xor y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x Xor y	E6
+x = 32768: y = "abc"	x Xor y	E13
+x = "ABC": y = 7	x Xor y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x Xor y	E13
+x = True: y = True	x Xor y	False
+x = True: y = "True"	x Xor y	False
+x = False: y = False	x Xor y	False
+x = True: y = False	x Xor y	True
+x = False: y = True	x Xor y	True
+x = False: y = "True"	x Xor y	True
+x = CByte(0): y = CByte(0)	x Xor y	Y0
+x = CByte(0): y = CByte(200)	x Xor y	Y200
+x = CByte(200): y = CByte(0)	x Xor y	Y200
+x = False: y = 32767	x Eqv y	I-32768
+x = 2: y = CByte(0)	x Eqv y	I-3
+x = 32767: y = CByte(200)	x Eqv y	I-32568
+x = Null: y = 255	x Eqv y	Null
+x = Null: y = "&H10"	x Eqv y	Null
+x = CSng(1.1): y = Null	x Eqv y	Null
+x = 3: y = CCur(1.2345)	x Eqv y	L-3
+x = -2.5: y = 3	x Eqv y	L2
+x = "12": y = CDate(-1.25)	x Eqv y	L12
+x = 32768: y = 10000000000#	x Eqv y	E6
+x = 1E+300: y = CDate(-1.25)	x Eqv y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x Eqv y	E6
+x = 32768: y = "abc"	x Eqv y	E13
+x = "ABC": y = 7	x Eqv y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x Eqv y	E13
+x = True: y = True	x Eqv y	True
+x = True: y = "True"	x Eqv y	True
+x = False: y = False	x Eqv y	True
+x = True: y = False	x Eqv y	False
+x = False: y = True	x Eqv y	False
+x = False: y = "True"	x Eqv y	False
+x = CByte(0): y = CByte(0)	x Eqv y	Y255
+x = CByte(0): y = CByte(200)	x Eqv y	Y55
+x = CByte(200): y = CByte(0)	x Eqv y	Y55
+x = False: y = 1	x Imp y	I-1
+x = 2: y = Empty	x Imp y	I-3
+x = 32767: y = True	x Imp y	I-1
+x = 2: y = "&H10"	x Imp y	L-3
+x = -2.5: y = True	x Imp y	L-1
+x = "12": y = DateSerial(100, 1, 1)	x Imp y	L-9
+x = 32768: y = 10000000000#	x Imp y	E6
+x = 1E+300: y = CDate(-1.25)	x Imp y	E6
+x = CDec("79228162514264337593543950335"): y = CDate(0.75)	x Imp y	E6
+x = 32768: y = "abc"	x Imp y	E13
+x = "ABC": y = 7	x Imp y	E13
+x = ChrW(223) & ChrW(233): y = 0.5	x Imp y	E13
+x = Null: y = False	x Imp y	Null
+x = Null: y = -0.5	x Imp y	Null
+x = CDate(-1.25): y = Null	x Imp y	Null
+x = Null: y = "True"	x Imp y	True
+x = False: y = Null	x Imp y	True
+x = False: y = "True"	x Imp y	True
+x = CByte(0): y = Null	x Imp y	Y255
+x = CByte(0): y = CByte(200)	x Imp y	Y255
+x = CByte(200): y = CByte(0)	x Imp y	Y55
+x = True: y = False	x Imp y	False
+x = "True": y = False	x Imp y	False
+x = 1: y = 1	x Like y	True
+x = 10000000000#: y = 10000000000#	x Like y	True
+x = " 12 ": y = " 12 "	x Like y	True
+x = Null: y = 32768	x Like y	Null
+x = Null: y = "a,b,,c"	x Like y	Null
+x = DateSerial(100, 1, 1): y = Null	x Like y	Null
+x = 2: y = CDate(-1.25)	x Like y	False
+x = 1E-300: y = Empty	x Like y	False
+x = "-1.5": y = 32768	x Like y	False
+x = CLng(-2147483647 - 1): y = CVErr(13)	x Like y	E13
+x = CVErr(13): y = True	x Like y	E13
+x = Array(1, 2, 3): y = 0.5	x Like y	E13
+x = 0: y = Empty: z = -1	Pmt(x, y, z)	E5
+x = 3: y = Empty: z = CDate(2)	Pmt(x, y, z)	E5
+x = CDec(2): y = 0: z = 2.5	Pmt(x, y, z)	E5
+x = Null: y = 2: z = 2	Pmt(x, y, z)	E94
+x = 2: y = Null: z = 3	Pmt(x, y, z)	E94
+x = "b": y = Null: z = Null	Pmt(x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	Pmt(x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	Pmt(x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	Pmt(x, y, z)	E13
+x = 0: y = 1: z = 3.5	Pmt(x, y, z)	D-3.5
+x = 3: y = 3: z = CDate(2)	Pmt(x, y, z)	D-6.09523809523809
+x = CDec(2): y = "2": z = 1	Pmt(x, y, z)	D-2.25
+x = True: y = True: z = 3.5	Pmt(x, y, z)	E11
+x = True: y = -1: z = CDate(2)	Pmt(x, y, z)	E11
+x = -1: y = -1: z = 1	Pmt(x, y, z)	E11
+x = 2: y = 40000: z = 3	Pmt(x, y, z)	E6
+x = 3.5: y = 40000: z = 3	Pmt(x, y, z)	E6
+x = "2": y = 40000: z = 3	Pmt(x, y, z)	E6
+x = 0: y = 3.5: z = Empty	PV(x, y, z)	D0
+x = 2.5: y = 1: z = Empty	PV(x, y, z)	D0
+x = "2": y = True: z = Empty	PV(x, y, z)	D0
+x = Null: y = 2: z = 2	PV(x, y, z)	E94
+x = 2: y = Null: z = 3	PV(x, y, z)	E94
+x = "b": y = Null: z = Null	PV(x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	PV(x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	PV(x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	PV(x, y, z)	E13
+x = True: y = 2: z = 3	PV(x, y, z)	E11
+x = True: y = CDate(2): z = CDate(2)	PV(x, y, z)	E11
+x = -1: y = 40000: z = 1	PV(x, y, z)	E11
+x = 1: y = 40000: z = 2.5	PV(x, y, z)	E6
+x = 2.5: y = 40000: z = True	PV(x, y, z)	E6
+x = "2": y = 40000: z = Empty	PV(x, y, z)	E6
+x = 0: y = 0: z = Empty	FV(x, y, z)	D0
+x = 3: y = 3: z = Empty	FV(x, y, z)	D0
+x = CDec(2): y = "2": z = Empty	FV(x, y, z)	D0
+x = Null: y = 2: z = 2	FV(x, y, z)	E94
+x = 2: y = Null: z = 3	FV(x, y, z)	E94
+x = "b": y = Null: z = Null	FV(x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	FV(x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	FV(x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	FV(x, y, z)	E13
+x = True: y = True: z = 3.5	FV(x, y, z)	E11
+x = True: y = -1: z = CDate(2)	FV(x, y, z)	E11
+x = -1: y = -1: z = 1	FV(x, y, z)	E11
+x = 2: y = 40000: z = 3	FV(x, y, z)	E6
+x = 3.5: y = 40000: z = 3	FV(x, y, z)	E6
+x = "2": y = 40000: z = 3	FV(x, y, z)	E6
+x = 0: y = 0: z = Empty	SLN(x, y, z)	E5
+x = 3: y = 3: z = Empty	SLN(x, y, z)	E5
+x = CDec(2): y = CDec(2): z = Empty	SLN(x, y, z)	E5
+x = Null: y = 2: z = 2	SLN(x, y, z)	E94
+x = 2: y = Null: z = 3	SLN(x, y, z)	E94
+x = "b": y = Null: z = Null	SLN(x, y, z)	E94
+x = 0: y = 0: z = 1	SLN(x, y, z)	D0
+x = 3: y = 3: z = 3	SLN(x, y, z)	D0
+x = CDec(2): y = CDec(2): z = 40000	SLN(x, y, z)	D0
+x = 0: y = CVErr(5): z = 2	SLN(x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	SLN(x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	SLN(x, y, z)	E13
+x = 0: y = True: z = 3	SYD(x, 1, y, z)	E5
+x = 3: y = -1: z = 2.5	SYD(x, 1, y, z)	E5
+x = CDec(2): y = CDec(2): z = -1	SYD(x, 1, y, z)	E5
+x = Null: y = 2: z = 2	SYD(x, 1, y, z)	E94
+x = 2: y = Null: z = 3	SYD(x, 1, y, z)	E94
+x = "b": y = Null: z = Null	SYD(x, 1, y, z)	E94
+x = 0: y = CVErr(5): z = 2	SYD(x, 1, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	SYD(x, 1, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	SYD(x, 1, y, z)	E13
+x = 0: y = 3: z = 3	SYD(x, 1, y, z)	D-.166666666666667
+x = 3: y = 3.5: z = "2"	SYD(x, 1, y, z)	D.634920634920635
+x = CDec(2): y = "2": z = 2	SYD(x, 1, y, z)	D.333333333333333
+x = True: y = "2": z = "2"	DDB(1000, x, y, z)	E5
+x = 3: y = Empty: z = 2.5	DDB(1000, x, y, z)	E5
+x = CDec(2): y = 2.5: z = 0	DDB(1000, x, y, z)	E5
+x = Null: y = 2: z = 2	DDB(1000, x, y, z)	E94
+x = 2: y = Null: z = 3	DDB(1000, x, y, z)	E94
+x = "b": y = Null: z = Null	DDB(1000, x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	DDB(1000, x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	DDB(1000, x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	DDB(1000, x, y, z)	E13
+x = 0: y = "2": z = 2	DDB(1000, x, y, z)	D0
+x = 2.5: y = 3.5: z = "2"	DDB(1000, x, y, z)	D244.897959183673
+x = "2": y = 3: z = 3	DDB(1000, x, y, z)	D74.0740740740741
+x = True: y = 40000: z = 2	NPer(x, y, z)	E5
+x = 2: y = Empty: z = 3.5	NPer(x, y, z)	E5
+x = CDec(2): y = True: z = 2	NPer(x, y, z)	E5
+x = Null: y = 2: z = 2	NPer(x, y, z)	E94
+x = 2: y = Null: z = 3	NPer(x, y, z)	E94
+x = "b": y = Null: z = Null	NPer(x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	NPer(x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	NPer(x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	NPer(x, y, z)	E13
+x = 0: y = 2.5: z = CDec(2)	NPer(x, y, z)	D-.8
+x = 2.5: y = 2: z = Empty	NPer(x, y, z)	D0
+x = "2": y = 1: z = 40000	NPer(x, y, z)	D-10.2764137357911
+x = True: y = 2: z = 3.5	IPmt(0.1, x, y, z)	E5
+x = -1: y = CDate(2): z = CDate(2)	IPmt(0.1, x, y, z)	E5
+x = 40000: y = 3.5: z = 1	IPmt(0.1, x, y, z)	E5
+x = Null: y = 2: z = 2	IPmt(0.1, x, y, z)	E94
+x = 2: y = Null: z = 3	IPmt(0.1, x, y, z)	E94
+x = "b": y = Null: z = Null	IPmt(0.1, x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	IPmt(0.1, x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	IPmt(0.1, x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	IPmt(0.1, x, y, z)	E13
+x = 2: y = 2: z = Empty	IPmt(0.1, x, y, z)	D0
+x = 2.5: y = CDate(2): z = Empty	IPmt(0.1, x, y, z)	D0
+x = "2": y = CDate(2): z = Empty	IPmt(0.1, x, y, z)	D0
+x = 2: y = 40000: z = 3	IPmt(0.1, x, y, z)	E6
+x = 3.5: y = 40000: z = 3	IPmt(0.1, x, y, z)	E6
+x = "2": y = 40000: z = 3	IPmt(0.1, x, y, z)	E6
+x = True: y = 2: z = 3.5	PPmt(0.1, x, y, z)	E5
+x = -1: y = CDate(2): z = CDate(2)	PPmt(0.1, x, y, z)	E5
+x = 40000: y = 3.5: z = 1	PPmt(0.1, x, y, z)	E5
+x = Null: y = 2: z = 2	PPmt(0.1, x, y, z)	E94
+x = 2: y = Null: z = 3	PPmt(0.1, x, y, z)	E94
+x = "b": y = Null: z = Null	PPmt(0.1, x, y, z)	E94
+x = 0: y = CVErr(5): z = 2	PPmt(0.1, x, y, z)	E13
+x = CDec(2): y = "abcabc": z = 1	PPmt(0.1, x, y, z)	E13
+x = "abcabc": y = "": z = CVErr(5)	PPmt(0.1, x, y, z)	E13
+x = 2: y = 2: z = Empty	PPmt(0.1, x, y, z)	D0
+x = 2.5: y = CDate(2): z = Empty	PPmt(0.1, x, y, z)	D0
+x = "2": y = CDate(2): z = Empty	PPmt(0.1, x, y, z)	D0
+x = 2: y = 40000: z = 3	PPmt(0.1, x, y, z)	E6
+x = 3.5: y = 40000: z = 3	PPmt(0.1, x, y, z)	E6
+x = "2": y = 40000: z = 3	PPmt(0.1, x, y, z)	E6
+x = -1	Format(x, "General Number")	'-1'
+x = 10000000000#	Format(x, "General Number")	'10000000000'
+x = "12"	Format(x, "General Number")	'12'
+x = CVErr(13)	Format(x, "General Number")	E13
+x = Array(1, 2, 3)	Format(x, "General Number")	E13
+x = -1	Format(x, "Currency")	'-{163}1.00'
+x = 10000000000#	Format(x, "Currency")	'{163}10,000,000,000.00'
+x = "12"	Format(x, "Currency")	'{163}12.00'
+x = CVErr(13)	Format(x, "Currency")	E13
+x = Array(1, 2, 3)	Format(x, "Currency")	E13
+x = -1	Format(x, "Fixed")	'-1.00'
+x = 10000000000#	Format(x, "Fixed")	'10000000000.00'
+x = "12"	Format(x, "Fixed")	'12.00'
+x = CVErr(13)	Format(x, "Fixed")	E13
+x = Array(1, 2, 3)	Format(x, "Fixed")	E13
+x = -1	Format(x, "Standard")	'-1.00'
+x = 10000000000#	Format(x, "Standard")	'10,000,000,000.00'
+x = "12"	Format(x, "Standard")	'12.00'
+x = CVErr(13)	Format(x, "Standard")	E13
+x = Array(1, 2, 3)	Format(x, "Standard")	E13
+x = -1	Format(x, "Percent")	'-100.00%'
+x = 10000000000#	Format(x, "Percent")	'1000000000000.00%'
+x = "12"	Format(x, "Percent")	'1200.00%'
+x = CVErr(13)	Format(x, "Percent")	E13
+x = Array(1, 2, 3)	Format(x, "Percent")	E13
+x = -1	Format(x, "Scientific")	'-1.00E+00'
+x = 10000000000#	Format(x, "Scientific")	'1.00E+10'
+x = "12"	Format(x, "Scientific")	'1.20E+01'
+x = CVErr(13)	Format(x, "Scientific")	E13
+x = Array(1, 2, 3)	Format(x, "Scientific")	E13
+x = -1	Format(x, "Yes/No")	'Yes'
+x = 10000000000#	Format(x, "Yes/No")	'Yes'
+x = "12"	Format(x, "Yes/No")	'Yes'
+x = CVErr(13)	Format(x, "Yes/No")	E13
+x = Array(1, 2, 3)	Format(x, "Yes/No")	E13
+x = -1	Format(x, "True/False")	'True'
+x = 10000000000#	Format(x, "True/False")	'True'
+x = "12"	Format(x, "True/False")	'True'
+x = CVErr(13)	Format(x, "True/False")	E13
+x = Array(1, 2, 3)	Format(x, "True/False")	E13
+x = -1	Format(x, "On/Off")	'On'
+x = 10000000000#	Format(x, "On/Off")	'On'
+x = "12"	Format(x, "On/Off")	'On'
+x = CVErr(13)	Format(x, "On/Off")	E13
+x = Array(1, 2, 3)	Format(x, "On/Off")	E13
+x = 1	Format(x, "General Date")	'31/12/1899'
+x = -2.5	Format(x, "General Date")	'28/12/1899{32}12:00:00'
+x = "-1.5"	Format(x, "General Date")	'29/12/1899{32}12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "General Date")	E6
+x = 1E+300	Format(x, "General Date")	E6
+x = CCur("922337203685477.5807")	Format(x, "General Date")	E6
+x = CVErr(13)	Format(x, "General Date")	E13
+x = Array(1, 2, 3)	Format(x, "General Date")	E13
+x = 1	Format(x, "Long Date")	'31{32}December{32}1899'
+x = -2.5	Format(x, "Long Date")	'28{32}December{32}1899'
+x = "-1.5"	Format(x, "Long Date")	'29{32}December{32}1899'
+x = CLng(-2147483647 - 1)	Format(x, "Long Date")	E6
+x = 1E+300	Format(x, "Long Date")	E6
+x = CCur("922337203685477.5807")	Format(x, "Long Date")	E6
+x = CVErr(13)	Format(x, "Long Date")	E13
+x = Array(1, 2, 3)	Format(x, "Long Date")	E13
+x = 1	Format(x, "Medium Date")	'31-Dec-99'
+x = -2.5	Format(x, "Medium Date")	'28-Dec-99'
+x = "-1.5"	Format(x, "Medium Date")	'29-Dec-99'
+x = CLng(-2147483647 - 1)	Format(x, "Medium Date")	E6
+x = 1E+300	Format(x, "Medium Date")	E6
+x = CCur("922337203685477.5807")	Format(x, "Medium Date")	E6
+x = CVErr(13)	Format(x, "Medium Date")	E13
+x = Array(1, 2, 3)	Format(x, "Medium Date")	E13
+x = 1	Format(x, "Short Date")	'31/12/1899'
+x = -2.5	Format(x, "Short Date")	'28/12/1899'
+x = "-1.5"	Format(x, "Short Date")	'29/12/1899'
+x = CLng(-2147483647 - 1)	Format(x, "Short Date")	E6
+x = 1E+300	Format(x, "Short Date")	E6
+x = CCur("922337203685477.5807")	Format(x, "Short Date")	E6
+x = CVErr(13)	Format(x, "Short Date")	E13
+x = Array(1, 2, 3)	Format(x, "Short Date")	E13
+x = 1	Format(x, "Long Time")	'00:00:00'
+x = -2.5	Format(x, "Long Time")	'12:00:00'
+x = "-1.5"	Format(x, "Long Time")	'12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "Long Time")	E6
+x = 1E+300	Format(x, "Long Time")	E6
+x = CCur("922337203685477.5807")	Format(x, "Long Time")	E6
+x = CVErr(13)	Format(x, "Long Time")	E13
+x = Array(1, 2, 3)	Format(x, "Long Time")	E13
+x = 1	Format(x, "Medium Time")	'12:00{32}AM'
+x = -2.5	Format(x, "Medium Time")	'12:00{32}PM'
+x = "-1.5"	Format(x, "Medium Time")	'12:00{32}PM'
+x = CLng(-2147483647 - 1)	Format(x, "Medium Time")	E6
+x = 1E+300	Format(x, "Medium Time")	E6
+x = CCur("922337203685477.5807")	Format(x, "Medium Time")	E6
+x = CVErr(13)	Format(x, "Medium Time")	E13
+x = Array(1, 2, 3)	Format(x, "Medium Time")	E13
+x = 1	Format(x, "Short Time")	'00:00'
+x = -2.5	Format(x, "Short Time")	'12:00'
+x = "-1.5"	Format(x, "Short Time")	'12:00'
+x = CLng(-2147483647 - 1)	Format(x, "Short Time")	E6
+x = 1E+300	Format(x, "Short Time")	E6
+x = CCur("922337203685477.5807")	Format(x, "Short Time")	E6
+x = CVErr(13)	Format(x, "Short Time")	E13
+x = Array(1, 2, 3)	Format(x, "Short Time")	E13
+x = -1	Format(x, "0")	'-1'
+x = 10000000000#	Format(x, "0")	'10000000000'
+x = "12"	Format(x, "0")	'12'
+x = CVErr(13)	Format(x, "0")	E13
+x = Array(1, 2, 3)	Format(x, "0")	E13
+x = -1	Format(x, "0.00")	'-1.00'
+x = 10000000000#	Format(x, "0.00")	'10000000000.00'
+x = "12"	Format(x, "0.00")	'12.00'
+x = CVErr(13)	Format(x, "0.00")	E13
+x = Array(1, 2, 3)	Format(x, "0.00")	E13
+x = -1	Format(x, "#,##0.00")	'-1.00'
+x = 10000000000#	Format(x, "#,##0.00")	'10,000,000,000.00'
+x = "12"	Format(x, "#,##0.00")	'12.00'
+x = CVErr(13)	Format(x, "#,##0.00")	E13
+x = Array(1, 2, 3)	Format(x, "#,##0.00")	E13
+x = -1	Format(x, "#")	'-1'
+x = 10000000000#	Format(x, "#")	'10000000000'
+x = "12"	Format(x, "#")	'12'
+x = CVErr(13)	Format(x, "#")	E13
+x = Array(1, 2, 3)	Format(x, "#")	E13
+x = -1	Format(x, "#.##")	'-1.'
+x = 10000000000#	Format(x, "#.##")	'10000000000.'
+x = "12"	Format(x, "#.##")	'12.'
+x = CVErr(13)	Format(x, "#.##")	E13
+x = Array(1, 2, 3)	Format(x, "#.##")	E13
+x = -1	Format(x, "00000")	'-00001'
+x = 10000000000#	Format(x, "00000")	'10000000000'
+x = "12"	Format(x, "00000")	'00012'
+x = CVErr(13)	Format(x, "00000")	E13
+x = Array(1, 2, 3)	Format(x, "00000")	E13
+x = -1	Format(x, "0%")	'-100%'
+x = 10000000000#	Format(x, "0%")	'1000000000000%'
+x = "12"	Format(x, "0%")	'1200%'
+x = CVErr(13)	Format(x, "0%")	E13
+x = Array(1, 2, 3)	Format(x, "0%")	E13
+x = -1	Format(x, "0.00E+00")	'-1.00E+00'
+x = 10000000000#	Format(x, "0.00E+00")	'1.00E+10'
+x = "12"	Format(x, "0.00E+00")	'1.20E+01'
+x = CVErr(13)	Format(x, "0.00E+00")	E13
+x = Array(1, 2, 3)	Format(x, "0.00E+00")	E13
+x = -1	Format(x, "0.0E-0")	'-1.0E0'
+x = 10000000000#	Format(x, "0.0E-0")	'1.0E10'
+x = "12"	Format(x, "0.0E-0")	'1.2E1'
+x = CVErr(13)	Format(x, "0.0E-0")	E13
+x = Array(1, 2, 3)	Format(x, "0.0E-0")	E13
+x = -1	Format(x, "##0.0E+0")	'-100.0E-2'
+x = 10000000000#	Format(x, "##0.0E+0")	'100.0E+8'
+x = "12"	Format(x, "##0.0E+0")	'120.0E-1'
+x = CVErr(13)	Format(x, "##0.0E+0")	E13
+x = Array(1, 2, 3)	Format(x, "##0.0E+0")	E13
+x = -1	Format(x, "0;(0);z;n")	'(1)'
+x = 10000000000#	Format(x, "0;(0);z;n")	'10000000000'
+x = "12"	Format(x, "0;(0);z;n")	'12'
+x = CVErr(13)	Format(x, "0;(0);z;n")	E13
+x = Array(1, 2, 3)	Format(x, "0;(0);z;n")	E13
+x = -1	Format(x, "0;;z")	'-1'
+x = 10000000000#	Format(x, "0;;z")	'10000000000'
+x = "12"	Format(x, "0;;z")	'12'
+x = CVErr(13)	Format(x, "0;;z")	E13
+x = Array(1, 2, 3)	Format(x, "0;;z")	E13
+x = -1	Format(x, ";;")	''
+x = 10000000000#	Format(x, ";;")	''
+x = "12"	Format(x, ";;")	''
+x = CVErr(13)	Format(x, ";;")	E13
+x = Array(1, 2, 3)	Format(x, ";;")	E13
+x = -1	Format(x, "@")	'-1'
+x = 10000000000#	Format(x, "@")	'10000000000'
+x = "12"	Format(x, "@")	'12'
+x = CVErr(13)	Format(x, "@")	E13
+x = Array(1, 2, 3)	Format(x, "@")	E13
+x = -1	Format(x, "@@@@@@")	'{32}{32}{32}{32}-1'
+x = 10000000000#	Format(x, "@@@@@@")	'10000000000'
+x = "12"	Format(x, "@@@@@@")	'{32}{32}{32}{32}12'
+x = CVErr(13)	Format(x, "@@@@@@")	E13
+x = Array(1, 2, 3)	Format(x, "@@@@@@")	E13
+x = -1	Format(x, "!@@@@@@")	'-1{32}{32}{32}{32}'
+x = 10000000000#	Format(x, "!@@@@@@")	'000000'
+x = "12"	Format(x, "!@@@@@@")	'12{32}{32}{32}{32}'
+x = CVErr(13)	Format(x, "!@@@@@@")	E13
+x = Array(1, 2, 3)	Format(x, "!@@@@@@")	E13
+x = -1	Format(x, "&&&&")	'-1'
+x = 10000000000#	Format(x, "&&&&")	'10000000000'
+x = "12"	Format(x, "&&&&")	'12'
+x = CVErr(13)	Format(x, "&&&&")	E13
+x = Array(1, 2, 3)	Format(x, "&&&&")	E13
+x = -1	Format(x, "<")	'-1'
+x = 10000000000#	Format(x, "<")	'10000000000'
+x = "12"	Format(x, "<")	'12'
+x = CVErr(13)	Format(x, "<")	E13
+x = Array(1, 2, 3)	Format(x, "<")	E13
+x = -1	Format(x, ">")	'-1'
+x = 10000000000#	Format(x, ">")	'10000000000'
+x = "12"	Format(x, ">")	'12'
+x = CVErr(13)	Format(x, ">")	E13
+x = Array(1, 2, 3)	Format(x, ">")	E13
+x = -1	Format(x, "@;e")	'-1'
+x = 10000000000#	Format(x, "@;e")	'10000000000'
+x = "12"	Format(x, "@;e")	'12'
+x = CVErr(13)	Format(x, "@;e")	E13
+x = Array(1, 2, 3)	Format(x, "@;e")	E13
+x = 1	Format(x, "dd/mm/yyyy")	'31/12/1899'
+x = -2.5	Format(x, "dd/mm/yyyy")	'28/12/1899'
+x = "-1.5"	Format(x, "dd/mm/yyyy")	'29/12/1899'
+x = CLng(-2147483647 - 1)	Format(x, "dd/mm/yyyy")	E6
+x = 1E+300	Format(x, "dd/mm/yyyy")	E6
+x = CCur("922337203685477.5807")	Format(x, "dd/mm/yyyy")	E6
+x = CVErr(13)	Format(x, "dd/mm/yyyy")	E13
+x = Array(1, 2, 3)	Format(x, "dd/mm/yyyy")	E13
+x = 1	Format(x, "d mmm yy")	'31{32}Dec{32}99'
+x = -2.5	Format(x, "d mmm yy")	'28{32}Dec{32}99'
+x = "-1.5"	Format(x, "d mmm yy")	'29{32}Dec{32}99'
+x = CLng(-2147483647 - 1)	Format(x, "d mmm yy")	E6
+x = 1E+300	Format(x, "d mmm yy")	E6
+x = CCur("922337203685477.5807")	Format(x, "d mmm yy")	E6
+x = CVErr(13)	Format(x, "d mmm yy")	E13
+x = Array(1, 2, 3)	Format(x, "d mmm yy")	E13
+x = 1	Format(x, "dddd, mmmm d")	'Sunday,{32}December{32}31'
+x = -2.5	Format(x, "dddd, mmmm d")	'Thursday,{32}December{32}28'
+x = "-1.5"	Format(x, "dddd, mmmm d")	'Friday,{32}December{32}29'
+x = CLng(-2147483647 - 1)	Format(x, "dddd, mmmm d")	E6
+x = 1E+300	Format(x, "dddd, mmmm d")	E6
+x = CCur("922337203685477.5807")	Format(x, "dddd, mmmm d")	E6
+x = CVErr(13)	Format(x, "dddd, mmmm d")	E13
+x = Array(1, 2, 3)	Format(x, "dddd, mmmm d")	E13
+x = 1	Format(x, "ddddd ttttt")	'31/12/1899{32}00:00:00'
+x = -2.5	Format(x, "ddddd ttttt")	'28/12/1899{32}12:00:00'
+x = "-1.5"	Format(x, "ddddd ttttt")	'29/12/1899{32}12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "ddddd ttttt")	E6
+x = 1E+300	Format(x, "ddddd ttttt")	E6
+x = CCur("922337203685477.5807")	Format(x, "ddddd ttttt")	E6
+x = CVErr(13)	Format(x, "ddddd ttttt")	E13
+x = Array(1, 2, 3)	Format(x, "ddddd ttttt")	E13
+x = 1	Format(x, "c")	'31/12/1899'
+x = -2.5	Format(x, "c")	'28/12/1899{32}12:00:00'
+x = "-1.5"	Format(x, "c")	'29/12/1899{32}12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "c")	E6
+x = 1E+300	Format(x, "c")	E6
+x = CCur("922337203685477.5807")	Format(x, "c")	E6
+x = CVErr(13)	Format(x, "c")	E13
+x = Array(1, 2, 3)	Format(x, "c")	E13
+x = 1	Format(x, "w ww q y")	'1{32}53{32}4{32}365'
+x = -2.5	Format(x, "w ww q y")	'5{32}52{32}4{32}362'
+x = "-1.5"	Format(x, "w ww q y")	'6{32}52{32}4{32}363'
+x = CLng(-2147483647 - 1)	Format(x, "w ww q y")	E6
+x = 1E+300	Format(x, "w ww q y")	E6
+x = CCur("922337203685477.5807")	Format(x, "w ww q y")	E6
+x = CVErr(13)	Format(x, "w ww q y")	E13
+x = Array(1, 2, 3)	Format(x, "w ww q y")	E13
+x = 1	Format(x, "h:n:s")	'0:0:0'
+x = -2.5	Format(x, "h:n:s")	'12:0:0'
+x = "-1.5"	Format(x, "h:n:s")	'12:0:0'
+x = CLng(-2147483647 - 1)	Format(x, "h:n:s")	E6
+x = 1E+300	Format(x, "h:n:s")	E6
+x = CCur("922337203685477.5807")	Format(x, "h:n:s")	E6
+x = CVErr(13)	Format(x, "h:n:s")	E13
+x = Array(1, 2, 3)	Format(x, "h:n:s")	E13
+x = 1	Format(x, "hh:nn:ss AM/PM")	'12:00:00{32}AM'
+x = -2.5	Format(x, "hh:nn:ss AM/PM")	'12:00:00{32}PM'
+x = "-1.5"	Format(x, "hh:nn:ss AM/PM")	'12:00:00{32}PM'
+x = CLng(-2147483647 - 1)	Format(x, "hh:nn:ss AM/PM")	E6
+x = 1E+300	Format(x, "hh:nn:ss AM/PM")	E6
+x = CCur("922337203685477.5807")	Format(x, "hh:nn:ss AM/PM")	E6
+x = CVErr(13)	Format(x, "hh:nn:ss AM/PM")	E13
+x = Array(1, 2, 3)	Format(x, "hh:nn:ss AM/PM")	E13
+x = 1	Format(x, "h a/p")	'12{32}a'
+x = -2.5	Format(x, "h a/p")	'12{32}p'
+x = "-1.5"	Format(x, "h a/p")	'12{32}p'
+x = CLng(-2147483647 - 1)	Format(x, "h a/p")	E6
+x = 1E+300	Format(x, "h a/p")	E6
+x = CCur("922337203685477.5807")	Format(x, "h a/p")	E6
+x = CVErr(13)	Format(x, "h a/p")	E13
+x = Array(1, 2, 3)	Format(x, "h a/p")	E13
+x = 1	Format(x, "m/d h:m")	'12/31{32}0:0'
+x = -2.5	Format(x, "m/d h:m")	'12/28{32}12:0'
+x = "-1.5"	Format(x, "m/d h:m")	'12/29{32}12:0'
+x = CLng(-2147483647 - 1)	Format(x, "m/d h:m")	E6
+x = 1E+300	Format(x, "m/d h:m")	E6
+x = CCur("922337203685477.5807")	Format(x, "m/d h:m")	E6
+x = CVErr(13)	Format(x, "m/d h:m")	E13
+x = Array(1, 2, 3)	Format(x, "m/d h:m")	E13
+x = 1	Format(x, "ttttt")	'00:00:00'
+x = -2.5	Format(x, "ttttt")	'12:00:00'
+x = "-1.5"	Format(x, "ttttt")	'12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "ttttt")	E6
+x = 1E+300	Format(x, "ttttt")	E6
+x = CCur("922337203685477.5807")	Format(x, "ttttt")	E6
+x = CVErr(13)	Format(x, "ttttt")	E13
+x = Array(1, 2, 3)	Format(x, "ttttt")	E13
+x = -1	Format(x, "$0.00")	'-$1.00'
+x = 10000000000#	Format(x, "$0.00")	'$10000000000.00'
+x = "12"	Format(x, "$0.00")	'$12.00'
+x = CVErr(13)	Format(x, "$0.00")	E13
+x = Array(1, 2, 3)	Format(x, "$0.00")	E13
+x = -1	Format(x, "(0)")	'-(1)'
+x = 10000000000#	Format(x, "(0)")	'(10000000000)'
+x = "12"	Format(x, "(0)")	'(12)'
+x = CVErr(13)	Format(x, "(0)")	E13
+x = Array(1, 2, 3)	Format(x, "(0)")	E13
+x = -1	Format(x, "0-00-00")	'-0-00-01'
+x = 10000000000#	Format(x, "0-00-00")	'1000000-00-00'
+x = "12"	Format(x, "0-00-00")	'0-00-12'
+x = CVErr(13)	Format(x, "0-00-00")	E13
+x = Array(1, 2, 3)	Format(x, "0-00-00")	E13
+x = -1	Format(x, "x0y")	'-x1y'
+x = 10000000000#	Format(x, "x0y")	'x10000000000y'
+x = "12"	Format(x, "x0y")	'x12y'
+x = CVErr(13)	Format(x, "x0y")	E13
+x = Array(1, 2, 3)	Format(x, "x0y")	E13
+x = -1	Format(x, "\x0")	'-x1'
+x = 10000000000#	Format(x, "\x0")	'x10000000000'
+x = "12"	Format(x, "\x0")	'x12'
+x = CVErr(13)	Format(x, "\x0")	E13
+x = Array(1, 2, 3)	Format(x, "\x0")	E13
+x = -1	Format(x, """q""0")	'-q1'
+x = 10000000000#	Format(x, """q""0")	'q10000000000'
+x = "12"	Format(x, """q""0")	'q12'
+x = CVErr(13)	Format(x, """q""0")	E13
+x = Array(1, 2, 3)	Format(x, """q""0")	E13
+x = -1	Format(x, "#,")	''
+x = 10000000000#	Format(x, "#,")	'10000000'
+x = "12"	Format(x, "#,")	''
+x = CVErr(13)	Format(x, "#,")	E13
+x = Array(1, 2, 3)	Format(x, "#,")	E13
+x = -1	Format(x, "0,,")	'0'
+x = 10000000000#	Format(x, "0,,")	'10000'
+x = "12"	Format(x, "0,,")	'0'
+x = CVErr(13)	Format(x, "0,,")	E13
+x = Array(1, 2, 3)	Format(x, "0,,")	E13
+x = -1	Format(x, "0.")	'-1.'
+x = 10000000000#	Format(x, "0.")	'10000000000.'
+x = "12"	Format(x, "0.")	'12.'
+x = CVErr(13)	Format(x, "0.")	E13
+x = Array(1, 2, 3)	Format(x, "0.")	E13
+x = -1	Format(x, ".0")	'-1.0'
+x = 10000000000#	Format(x, ".0")	'10000000000.0'
+x = "12"	Format(x, ".0")	'12.0'
+x = CVErr(13)	Format(x, ".0")	E13
+x = Array(1, 2, 3)	Format(x, ".0")	E13
+x = -1	Format(x, "+0")	'-+1'
+x = 10000000000#	Format(x, "+0")	'+10000000000'
+x = "12"	Format(x, "+0")	'+12'
+x = CVErr(13)	Format(x, "+0")	E13
+x = Array(1, 2, 3)	Format(x, "+0")	E13
+x = -1	Format(x, "-0")	'--1'
+x = 10000000000#	Format(x, "-0")	'-10000000000'
+x = "12"	Format(x, "-0")	'-12'
+x = CVErr(13)	Format(x, "-0")	E13
+x = Array(1, 2, 3)	Format(x, "-0")	E13
+x = -1	Format(x, " 0 ")	'-{32}1{32}'
+x = 10000000000#	Format(x, " 0 ")	'{32}10000000000{32}'
+x = "12"	Format(x, " 0 ")	'{32}12{32}'
+x = CVErr(13)	Format(x, " 0 ")	E13
+x = Array(1, 2, 3)	Format(x, " 0 ")	E13
+x = 1	Format(x, "yyyy-mm-dd hh:mm:ss")	'1899-12-31{32}00:00:00'
+x = -2.5	Format(x, "yyyy-mm-dd hh:mm:ss")	'1899-12-28{32}12:00:00'
+x = "-1.5"	Format(x, "yyyy-mm-dd hh:mm:ss")	'1899-12-29{32}12:00:00'
+x = CLng(-2147483647 - 1)	Format(x, "yyyy-mm-dd hh:mm:ss")	E6
+x = 1E+300	Format(x, "yyyy-mm-dd hh:mm:ss")	E6
+x = CCur("922337203685477.5807")	Format(x, "yyyy-mm-dd hh:mm:ss")	E6
+x = CVErr(13)	Format(x, "yyyy-mm-dd hh:mm:ss")	E13
+x = Array(1, 2, 3)	Format(x, "yyyy-mm-dd hh:mm:ss")	E13
+x = 1	Format(x, "mmm")	'Dec'
+x = -2.5	Format(x, "mmm")	'Dec'
+x = "-1.5"	Format(x, "mmm")	'Dec'
+x = CLng(-2147483647 - 1)	Format(x, "mmm")	E6
+x = 1E+300	Format(x, "mmm")	E6
+x = CCur("922337203685477.5807")	Format(x, "mmm")	E6
+x = CVErr(13)	Format(x, "mmm")	E13
+x = Array(1, 2, 3)	Format(x, "mmm")	E13
+x = -1	Format(x, "aaaa")	'-aaaa'
+x = 10000000000#	Format(x, "aaaa")	'aaaa'
+x = "12"	Format(x, "aaaa")	'aaaa'
+x = CVErr(13)	Format(x, "aaaa")	E13
+x = Array(1, 2, 3)	Format(x, "aaaa")	E13
+x = -1	Format(x, "0/0")	'-0/1'
+x = 10000000000#	Format(x, "0/0")	'1000000000/0'
+x = "12"	Format(x, "0/0")	'1/2'
+x = CVErr(13)	Format(x, "0/0")	E13
+x = Array(1, 2, 3)	Format(x, "0/0")	E13
+x = -1	Format(x, "e")	'-e'
+x = 10000000000#	Format(x, "e")	'e'
+x = "12"	Format(x, "e")	'e'
+x = CVErr(13)	Format(x, "e")	E13
+x = Array(1, 2, 3)	Format(x, "e")	E13
+x = -1	Format(x, "gg")	'-gg'
+x = 10000000000#	Format(x, "gg")	'gg'
+x = "12"	Format(x, "gg")	'gg'
+x = CVErr(13)	Format(x, "gg")	E13
+x = Array(1, 2, 3)	Format(x, "gg")	E13
+x = 1	Format(x, "General")	'Ge0eral'
+x = -2.5	Format(x, "General")	'Ge0eral'
+x = "-1.5"	Format(x, "General")	'Ge0eral'
+x = CLng(-2147483647 - 1)	Format(x, "General")	E6
+x = 1E+300	Format(x, "General")	E6
+x = CCur("922337203685477.5807")	Format(x, "General")	E6
+x = CVErr(13)	Format(x, "General")	E13
+x = Array(1, 2, 3)	Format(x, "General")	E13
+x = -1	Format(x, "standard")	'-1.00'
+x = 10000000000#	Format(x, "standard")	'10,000,000,000.00'
+x = "12"	Format(x, "standard")	'12.00'
+x = CVErr(13)	Format(x, "standard")	E13
+x = Array(1, 2, 3)	Format(x, "standard")	E13
+x = -1	Format(x, "")	'-1'
+x = 10000000000#	Format(x, "")	'10000000000'
+x = "12"	Format(x, "")	'12'
+x = CVErr(13)	Format(x, "")	E13
+x = Array(1, 2, 3)	Format(x, "")	E13
+x = -1: y = Empty	FormatNumber(x, y)	'-1'
+x = -2.5: y = Empty	FormatNumber(x, y)	'-3'
+x = " 12 ": y = Empty	FormatNumber(x, y)	'12'
+x = 2: y = Null	FormatNumber(x, y)	E94
+x = 1E-300: y = Null	FormatNumber(x, y)	E94
+x = "1,234": y = Null	FormatNumber(x, y)	E94
+x = 255: y = CVErr(5)	FormatNumber(x, y)	E13
+x = CDate(-1.25): y = "abcabc"	FormatNumber(x, y)	E13
+x = "a,b,,c": y = "abcabc"	FormatNumber(x, y)	E13
+x = -1	FormatNumber(x, 2, -1)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -1)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -1)	'12.00'
+x = "abc"	FormatNumber(x, 2, -1)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -1)	E13
+x = CVErr(13)	FormatNumber(x, 2, -1)	E13
+x = -1	FormatNumber(x, 2, -2, -1)	'(1.00)'
+x = -2.5	FormatNumber(x, 2, -2, -1)	'(2.50)'
+x = " 12 "	FormatNumber(x, 2, -2, -1)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, -1)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, -1)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, -1)	E13
+x = -1	FormatNumber(x, 2, -2, -2, -1)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2, -2, -1)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2, -2, -1)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, -2, -1)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, -2, -1)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, -2, -1)	E13
+x = -1	FormatNumber(x, 2, 0)	'-1.00'
+x = -2.5	FormatNumber(x, 2, 0)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, 0)	'12.00'
+x = "abc"	FormatNumber(x, 2, 0)	E13
+x = "a,b,,c"	FormatNumber(x, 2, 0)	E13
+x = CVErr(13)	FormatNumber(x, 2, 0)	E13
+x = -1	FormatNumber(x, 2, -2, 0)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2, 0)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2, 0)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, 0)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, 0)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, 0)	E13
+x = -1	FormatNumber(x, 2, -2, -2, 0)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2, -2, 0)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2, -2, 0)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, -2, 0)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, -2, 0)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, -2, 0)	E13
+x = -1	FormatNumber(x, 2, -2)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2)	E13
+x = -1	FormatNumber(x, 2, -2, -2)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2, -2)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2, -2)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, -2)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, -2)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, -2)	E13
+x = -1	FormatNumber(x, 2, -2, -2, -2)	'-1.00'
+x = -2.5	FormatNumber(x, 2, -2, -2, -2)	'-2.50'
+x = " 12 "	FormatNumber(x, 2, -2, -2, -2)	'12.00'
+x = "abc"	FormatNumber(x, 2, -2, -2, -2)	E13
+x = "a,b,,c"	FormatNumber(x, 2, -2, -2, -2)	E13
+x = CVErr(13)	FormatNumber(x, 2, -2, -2, -2)	E13
+x = -1: y = Empty	FormatCurrency(x, y)	'-{163}1'
+x = -2.5: y = Empty	FormatCurrency(x, y)	'-{163}3'
+x = " 12 ": y = Empty	FormatCurrency(x, y)	'{163}12'
+x = 2: y = Null	FormatCurrency(x, y)	E94
+x = 1E-300: y = Null	FormatCurrency(x, y)	E94
+x = "1,234": y = Null	FormatCurrency(x, y)	E94
+x = 2: y = 40000	FormatCurrency(x, y)	E5
+x = 1E-300: y = 40000	FormatCurrency(x, y)	E5
+x = "1,234": y = 40000	FormatCurrency(x, y)	E5
+x = 255: y = "abcabc"	FormatCurrency(x, y)	E13
+x = CDate(0.75): y = CVErr(5)	FormatCurrency(x, y)	E13
+x = "a,b,,c": y = "b"	FormatCurrency(x, y)	E13
+x = -1	FormatCurrency(x, 2, -1)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -1)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -1)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -1)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -1)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -1)	E13
+x = -1	FormatCurrency(x, 2, -2, -1)	'({163}1.00)'
+x = -2.5	FormatCurrency(x, 2, -2, -1)	'({163}2.50)'
+x = " 12 "	FormatCurrency(x, 2, -2, -1)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, -1)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, -1)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, -1)	E13
+x = -1	FormatCurrency(x, 2, -2, -2, -1)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2, -2, -1)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2, -2, -1)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, -2, -1)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, -2, -1)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, -2, -1)	E13
+x = -1	FormatCurrency(x, 2, 0)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, 0)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, 0)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, 0)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, 0)	E13
+x = CVErr(13)	FormatCurrency(x, 2, 0)	E13
+x = -1	FormatCurrency(x, 2, -2, 0)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2, 0)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2, 0)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, 0)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, 0)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, 0)	E13
+x = -1	FormatCurrency(x, 2, -2, -2, 0)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2, -2, 0)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2, -2, 0)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, -2, 0)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, -2, 0)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, -2, 0)	E13
+x = -1	FormatCurrency(x, 2, -2)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2)	E13
+x = -1	FormatCurrency(x, 2, -2, -2)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2, -2)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2, -2)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, -2)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, -2)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, -2)	E13
+x = -1	FormatCurrency(x, 2, -2, -2, -2)	'-{163}1.00'
+x = -2.5	FormatCurrency(x, 2, -2, -2, -2)	'-{163}2.50'
+x = " 12 "	FormatCurrency(x, 2, -2, -2, -2)	'{163}12.00'
+x = "abc"	FormatCurrency(x, 2, -2, -2, -2)	E13
+x = "a,b,,c"	FormatCurrency(x, 2, -2, -2, -2)	E13
+x = CVErr(13)	FormatCurrency(x, 2, -2, -2, -2)	E13
+x = -1: y = Empty	FormatPercent(x, y)	'-100%'
+x = -2.5: y = Empty	FormatPercent(x, y)	'-250%'
+x = " 12 ": y = Empty	FormatPercent(x, y)	'1,200%'
+x = 2: y = Null	FormatPercent(x, y)	E94
+x = 1E-300: y = Null	FormatPercent(x, y)	E94
+x = "1,234": y = Null	FormatPercent(x, y)	E94
+x = 255: y = CVErr(5)	FormatPercent(x, y)	E13
+x = CDate(-1.25): y = "abcabc"	FormatPercent(x, y)	E13
+x = "a,b,,c": y = "abcabc"	FormatPercent(x, y)	E13
+x = -1	FormatPercent(x, 2, -1)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -1)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -1)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -1)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -1)	E13
+x = CVErr(13)	FormatPercent(x, 2, -1)	E13
+x = -1	FormatPercent(x, 2, -2, -1)	'(100.00%)'
+x = -2.5	FormatPercent(x, 2, -2, -1)	'(250.00%)'
+x = " 12 "	FormatPercent(x, 2, -2, -1)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2, -1)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, -1)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, -1)	E13
+x = -1	FormatPercent(x, 2, -2, -2, -1)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2, -2, -1)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2, -2, -1)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2, -2, -1)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, -2, -1)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, -2, -1)	E13
+x = -1	FormatPercent(x, 2, 0)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, 0)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, 0)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, 0)	E13
+x = "a,b,,c"	FormatPercent(x, 2, 0)	E13
+x = CVErr(13)	FormatPercent(x, 2, 0)	E13
+x = -1	FormatPercent(x, 2, -2, 0)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2, 0)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2, 0)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2, 0)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, 0)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, 0)	E13
+x = -1	FormatPercent(x, 2, -2, -2, 0)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2, -2, 0)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2, -2, 0)	'1200.00%'
+x = "abc"	FormatPercent(x, 2, -2, -2, 0)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, -2, 0)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, -2, 0)	E13
+x = -1	FormatPercent(x, 2, -2)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2)	E13
+x = -1	FormatPercent(x, 2, -2, -2)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2, -2)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2, -2)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2, -2)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, -2)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, -2)	E13
+x = -1	FormatPercent(x, 2, -2, -2, -2)	'-100.00%'
+x = -2.5	FormatPercent(x, 2, -2, -2, -2)	'-250.00%'
+x = " 12 "	FormatPercent(x, 2, -2, -2, -2)	'1,200.00%'
+x = "abc"	FormatPercent(x, 2, -2, -2, -2)	E13
+x = "a,b,,c"	FormatPercent(x, 2, -2, -2, -2)	E13
+x = CVErr(13)	FormatPercent(x, 2, -2, -2, -2)	E13
+x = False	Round(x)	I0
+x = 2	Round(x)	I2
+x = 256	Round(x)	I256
+x = Null	Round(x)	Null
+x = CByte(0)	Round(x)	Y0
+x = CByte(200)	Round(x)	Y200
+x = 32768	Round(x)	L32768
+x = 2147483647	Round(x)	L2147483647
+x = CLng(-2147483647 - 1)	Round(x)	L-2147483648
+x = 2.5	Round(x)	D2
+x = 1E+300	Round(x)	D1E+300
+x = "1,234"	Round(x)	D1234
+x = CSng(1.1)	Round(x)	S1
+x = CSng(16777216)	Round(x)	S1.677722E+07
+x = CCur(1.2345)	Round(x)	C1
+x = CCur("922337203685477.5807")	Round(x)	E6
+x = CDec(1.5)	Round(x)	M2
+x = CDec("79228162514264337593543950335")	Round(x)	M79228162514264337593543950335
+x = DateSerial(2026, 12, 22)	Round(x)	T46378
+x = DateSerial(100, 1, 1)	Round(x)	T-657434
+x = DateSerial(9999, 12, 31)	Round(x)	T2958465
+x = "abc"	Round(x)	E13
+x = "1/31/2000"	Round(x)	E13
+x = ChrW(223) & ChrW(233)	Round(x)	E13
+	CDate(d)	E6
+	CVDate(d)	E13
+	Year(d)	E13
+	Hour(d)	E13
+	FormatDateTime(d)	E6
+	DateAdd("d", 1, d)	E13
+	DateDiff("d", d, dt)	E13
+	Weekday(d)	E13
+	CDate(vd)	E13
+	CVDate(vd)	E13
+	Year(vd)	E13
+	Hour(vd)	E13
+	FormatDateTime(vd)	E6
+	DateAdd("d", 1, vd)	E13
+	DateDiff("d", vd, dt)	E13
+	Weekday(vd)	E13
+	CDate(3000000#)	E6
+	CVDate(3000000#)	E13
+	Year(3000000#)	E13
+	Hour(3000000#)	E13
+	FormatDateTime(3000000#)	E6
+	DateAdd("d", 1, 3000000#)	E13
+	DateDiff("d", 3000000#, dt)	E13
+	Weekday(3000000#)	E13
+	CDate(g * 100)	E6
+	CVDate(g * 100)	E13
+	Year(g * 100)	E13
+	Hour(g * 100)	E13
+	FormatDateTime(g * 100)	E6
+	DateAdd("d", 1, g * 100)	E13
+	DateDiff("d", g * 100, dt)	E13
+	Weekday(g * 100)	E13
+	CDate(3000000&)	E6
+	CVDate(3000000&)	E13
+	Year(3000000&)	E13
+	Hour(3000000&)	E13
+	FormatDateTime(3000000&)	E6
+	DateAdd("d", 1, 3000000&)	E13
+	DateDiff("d", 3000000&, dt)	E13
+	Weekday(3000000&)	E13
+	CDate(-657435#)	E6
+	CVDate(-657435#)	E13
+	Year(-657435#)	E13
+	Hour(-657435#)	E13
+	FormatDateTime(-657435#)	E6
+	DateAdd("d", 1, -657435#)	E13
+	DateDiff("d", -657435#, dt)	E13
+	Weekday(-657435#)	E13
+	CDate(2958466#)	E6
+	CVDate(2958466#)	E13
+	Year(2958466#)	E13
+	Hour(2958466#)	E13
+	FormatDateTime(2958466#)	E6
+	DateAdd("d", 1, 2958466#)	E13
+	DateDiff("d", 2958466#, dt)	E13
+	Weekday(2958466#)	E13
+	CDate(2958465.5)	T2958465.5
+	CVDate(2958465.5)	T2958465.5
+	Year(2958465.5)	I9999
+	Hour(2958465.5)	I12
+	FormatDateTime(2958465.5)	'31/12/9999{32}12:00:00'
+	DateAdd("d", 1, 2958465.5)	E5
+	DateDiff("d", 2958465.5, dt)	L-2912087
+	Weekday(2958465.5)	I6
+	o \ "12"	True
+	o \ vs	I1
+	o Mod "12"	False
+	o Mod vs	I0
+	o And "12"	L12
+	o And vs	True
+	o + "12"	D11
+	o + vs	E13
+	o * "12"	D-12
+	o * vs	E13
+	o / "12"	D-8.33333333333333E-02
+	o / vs	E13
+	vo \ "12"	L0
+	vo \ vs	I1
+	vo Mod "12"	L-1
+	vo Mod vs	I0
+	vo And "12"	L12
+	vo And vs	True
+	vo + "12"	D11
+	vo + vs	E13
+	vo * "12"	D-12
+	vo * vs	E13
+	vo / "12"	D-8.33333333333333E-02
+	vo / vs	E13
+	True \ "12"	True
+	True \ vs	I1
+	True Mod "12"	False
+	True Mod vs	I0
+	True And "12"	L12
+	True And vs	True
+	True + "12"	D11
+	True + vs	E13
+	True * "12"	D-12
+	True * vs	E13
+	True / "12"	D-8.33333333333333E-02
+	True / vs	E13
+	i \ s	E13
+	i \ vs	I-7
+	i \ "False"	E13
+	i \ "TRUE"	E13
+	i \ " true "	E13
+	i Mod s	E13
+	i Mod vs	I0
+	i Mod "False"	E13
+	i Mod "TRUE"	E13
+	i Mod " true "	E13
+	i And s	E13
+	i And vs	I7
+	i And "False"	E13
+	i And "TRUE"	E13
+	i And " true "	E13
+	i Or s	E13
+	i Or vs	I-1
+	i Or "False"	E13
+	i Or "TRUE"	E13
+	i Or " true "	E13
+	vi \ s	I-7
+	vi \ vs	I-7
+	vi \ "False"	E11
+	vi \ "TRUE"	I-7
+	vi \ " true "	E13
+	vi Mod s	I0
+	vi Mod vs	I0
+	vi Mod "False"	E11
+	vi Mod "TRUE"	I0
+	vi Mod " true "	E13
+	vi And s	I7
+	vi And vs	I7
+	vi And "False"	I0
+	vi And "TRUE"	I7
+	vi And " true "	E13
+	vi Or s	I-1
+	vi Or vs	I-1
+	vi Or "False"	I7
+	vi Or "TRUE"	I-1
+	vi Or " true "	E13
+	b \ s	E13
+	b \ vs	I-200
+	b \ "False"	E13
+	b \ "TRUE"	E13
+	b \ " true "	E13
+	b Mod s	E13
+	b Mod vs	I0
+	b Mod "False"	E13
+	b Mod "TRUE"	E13
+	b Mod " true "	E13
+	b And s	E13
+	b And vs	I200
+	b And "False"	E13
+	b And "TRUE"	E13
+	b And " true "	E13
+	b Or s	E13
+	b Or vs	I-1
+	b Or "False"	E13
+	b Or "TRUE"	E13
+	b Or " true "	E13
+	vb \ s	I-200
+	vb \ vs	I-200
+	vb \ "False"	E11
+	vb \ "TRUE"	I-200
+	vb \ " true "	E13
+	vb Mod s	I0
+	vb Mod vs	I0
+	vb Mod "False"	E11
+	vb Mod "TRUE"	I0
+	vb Mod " true "	E13
+	vb And s	I200
+	vb And vs	I200
+	vb And "False"	I0
+	vb And "TRUE"	I200
+	vb And " true "	E13
+	vb Or s	I-1
+	vb Or vs	I-1
+	vb Or "False"	I200
+	vb Or "TRUE"	I-1
+	vb Or " true "	E13
+	g \ s	E13
+	g \ vs	L-100000
+	g \ "False"	E13
+	g \ "TRUE"	E13
+	g \ " true "	E13
+	g Mod s	E13
+	g Mod vs	L0
+	g Mod "False"	E13
+	g Mod "TRUE"	E13
+	g Mod " true "	E13
+	g And s	E13
+	g And vs	L100000
+	g And "False"	E13
+	g And "TRUE"	E13
+	g And " true "	E13
+	g Or s	E13
+	g Or vs	L-1
+	g Or "False"	E13
+	g Or "TRUE"	E13
+	g Or " true "	E13
+	vg \ s	L-100000
+	vg \ vs	L-100000
+	vg \ "False"	E11
+	vg \ "TRUE"	L-100000
+	vg \ " true "	E13
+	vg Mod s	L0
+	vg Mod vs	L0
+	vg Mod "False"	E11
+	vg Mod "TRUE"	L0
+	vg Mod " true "	E13
+	vg And s	L100000
+	vg And vs	L100000
+	vg And "False"	L0
+	vg And "TRUE"	L100000
+	vg And " true "	E13
+	vg Or s	L-1
+	vg Or vs	L-1
+	vg Or "False"	L100000
+	vg Or "TRUE"	L-1
+	vg Or " true "	E13
+	f \ s	E13
+	f \ vs	L-2
+	f \ "False"	E13
+	f \ "TRUE"	E13
+	f \ " true "	E13
+	f Mod s	E13
+	f Mod vs	L0
+	f Mod "False"	E13
+	f Mod "TRUE"	E13
+	f Mod " true "	E13
+	f And s	E13
+	f And vs	L2
+	f And "False"	E13
+	f And "TRUE"	E13
+	f And " true "	E13
+	f Or s	E13
+	f Or vs	L-1
+	f Or "False"	E13
+	f Or "TRUE"	E13
+	f Or " true "	E13
+	c \ s	E13
+	c \ vs	L-2
+	c \ "False"	E13
+	c \ "TRUE"	E13
+	c \ " true "	E13
+	c Mod s	E13
+	c Mod vs	L0
+	c Mod "False"	E13
+	c Mod "TRUE"	E13
+	c Mod " true "	E13
+	c And s	E13
+	c And vs	L2
+	c And "False"	E13
+	c And "TRUE"	E13
+	c And " true "	E13
+	c Or s	E13
+	c Or vs	L-1
+	c Or "False"	E13
+	c Or "TRUE"	E13
+	c Or " true "	E13
+	vm \ s	L-2
+	vm \ vs	L-2
+	vm \ "False"	E11
+	vm \ "TRUE"	L-2
+	vm \ " true "	E13
+	vm Mod s	L0
+	vm Mod vs	L0
+	vm Mod "False"	E11
+	vm Mod "TRUE"	L0
+	vm Mod " true "	E13
+	vm And s	L2
+	vm And vs	L2
+	vm And "False"	L0
+	vm And "TRUE"	L2
+	vm And " true "	E13
+	vm Or s	L-1
+	vm Or vs	L-1
+	vm Or "False"	L2
+	vm Or "TRUE"	L-1
+	vm Or " true "	E13
+	dt \ s	E13
+	dt \ vs	L-46378
+	dt \ "False"	E13
+	dt \ "TRUE"	E13
+	dt \ " true "	E13
+	dt Mod s	E13
+	dt Mod vs	L0
+	dt Mod "False"	E13
+	dt Mod "TRUE"	E13
+	dt Mod " true "	E13
+	dt And s	E13
+	dt And vs	L46378
+	dt And "False"	E13
+	dt And "TRUE"	E13
+	dt And " true "	E13
+	dt Or s	E13
+	dt Or vs	L-1
+	dt Or "False"	E13
+	dt Or "TRUE"	E13
+	dt Or " true "	E13
+	vt \ s	L-46378
+	vt \ vs	L-46378
+	vt \ "False"	E11
+	vt \ "TRUE"	L-46378
+	vt \ " true "	E13
+	vt Mod s	L0
+	vt Mod vs	L0
+	vt Mod "False"	E11
+	vt Mod "TRUE"	L0
+	vt Mod " true "	E13
+	vt And s	L46378
+	vt And vs	L46378
+	vt And "False"	L0
+	vt And "TRUE"	L46378
+	vt And " true "	E13
+	vt Or s	L-1
+	vt Or vs	L-1
+	vt Or "False"	L46378
+	vt Or "TRUE"	L-1
+	vt Or " true "	E13
+	d \ 3	E6
+	d Mod 3	E6
+	d And 1	E6
+	d Or 1	E6
+	Not (d)	E6
+	3 \ (d)	E6
+	vd \ 3	E6
+	vd Mod 3	E6
+	vd And 1	E6
+	vd Or 1	E6
+	Not (vd)	E6
+	3 \ (vd)	E6
+	c * 1E9 \ 3	E6
+	c * 1E9 Mod 3	E6
+	c * 1E9 And 1	E6
+	c * 1E9 Or 1	E6
+	Not (c * 1E9)	E6
+	3 \ (c * 1E9)	E6
+	-2147483648.5 \ 3	L-715827882
+	-2147483648.5 Mod 3	L-2
+	-2147483648.5 And 1	L0
+	-2147483648.5 Or 1	L-2147483647
+	Not (-2147483648.5)	L2147483647
+	3 \ (-2147483648.5)	L0
+	2147483647.4 \ 3	L715827882
+	2147483647.4 Mod 3	L1
+	2147483647.4 And 1	L1
+	2147483647.4 Or 1	L2147483647
+	Not (2147483647.4)	L-2147483648
+	3 \ (2147483647.4)	L0
+	2147483647.5 \ 3	E6
+	2147483647.5 Mod 3	E6
+	2147483647.5 And 1	E6
+	2147483647.5 Or 1	E6
+	Not (2147483647.5)	E6
+	3 \ (2147483647.5)	E6
+	vm * 1E15 \ 3	E6
+	vm * 1E15 Mod 3	E6
+	vm * 1E15 And 1	E6
+	vm * 1E15 Or 1	E6
+	Not (vm * 1E15)	E6
+	3 \ (vm * 1E15)	E6
+	dt + i	T46385
+	dt - i	T46371
+	i - dt	T-46371
+	dt * i	D324646
+	dt / i	D6625.42857142857
+	dt + vi	T46385
+	dt - vi	T46371
+	vi - dt	T-46371
+	dt * vi	D324646
+	dt / vi	D6625.42857142857
+	dt + o	T46377
+	dt - o	T46379
+	o - dt	T-46379
+	dt * o	D-46378
+	dt / o	D-46378
+	dt + vo	T46377
+	dt - vo	T46379
+	vo - dt	T-46379
+	dt * vo	D-46378
+	dt / vo	D-46378
+	dt + b	T46578
+	dt - b	T46178
+	b - dt	T-46178
+	dt * b	D9275600
+	dt / b	D231.89
+	dt + ve	T46378
+	dt - ve	T46378
+	ve - dt	T-46378
+	dt * ve	D0
+	dt / ve	E11
+	dt + c	T46380.5
+	dt - c	T46375.5
+	c - dt	T-46375.5
+	dt * c	D115945
+	dt / c	D18551.2
+	dt + vc	T46380.5
+	dt - vc	T46375.5
+	vc - dt	T-46375.5
+	dt * vc	D115945
+	dt / vc	D18551.2
+	dt + f	T46379.5
+	dt - f	T46376.5
+	f - dt	T-46376.5
+	dt * f	D69567
+	dt / f	D30918.6666666667
+	dt + vm	M46379.5
+	dt - vm	M46376.5
+	vm - dt	M-46376.5
+	dt * vm	M69567
+	dt / vm	M30918.666666666666666666666667
+	dt + dt	T92756
+	dt - dt	D0
+	dt * dt	D2150918884
+	dt / dt	D1
+	dt + vt	T92756
+	dt - vt	D0
+	vt - dt	D0
+	dt * vt	D2150918884
+	dt / vt	D1
+	dt + "2"	T46380
+	dt - "2"	T46376
+	"2" - dt	T-46376
+	dt * "2"	D92756
+	dt / "2"	D23189
+	dt + vs	E13
+	dt - vs	E13
+	vs - dt	E13
+	dt * vs	E13
+	dt / vs	E13
+	dt + s	E13
+	dt - s	E13
+	s - dt	E13
+	dt * s	E13
+	dt / s	E13
+	vt + i	T46385
+	vt - i	T46371
+	i - vt	T-46371
+	vt * i	D324646
+	vt / i	D6625.42857142857
+	vt + vi	T46385
+	vt - vi	T46371
+	vi - vt	T-46371
+	vt * vi	D324646
+	vt / vi	D6625.42857142857
+	vt + o	T46377
+	vt - o	T46379
+	o - vt	T-46379
+	vt * o	D-46378
+	vt / o	D-46378
+	vt + vo	T46377
+	vt - vo	T46379
+	vo - vt	T-46379
+	vt * vo	D-46378
+	vt / vo	D-46378
+	vt + b	T46578
+	vt - b	T46178
+	b - vt	T-46178
+	vt * b	D9275600
+	vt / b	D231.89
+	vt + ve	T46378
+	vt - ve	T46378
+	ve - vt	T-46378
+	vt * ve	D0
+	vt / ve	E11
+	vt + c	T46380.5
+	vt - c	T46375.5
+	c - vt	T-46375.5
+	vt * c	D115945
+	vt / c	D18551.2
+	vt + vc	T46380.5
+	vt - vc	T46375.5
+	vc - vt	T-46375.5
+	vt * vc	D115945
+	vt / vc	D18551.2
+	vt + f	T46379.5
+	vt - f	T46376.5
+	f - vt	T-46376.5
+	vt * f	D69567
+	vt / f	D30918.6666666667
+	vt + vm	M46379.5
+	vt - vm	M46376.5
+	vm - vt	M-46376.5
+	vt * vm	M69567
+	vt / vm	M30918.666666666666666666666667
+	vt + dt	T92756
+	vt * dt	D2150918884
+	vt / dt	D1
+	vt + vt	T92756
+	vt - vt	D0
+	vt * vt	D2150918884
+	vt / vt	D1
+	vt + "2"	T46380
+	vt - "2"	T46376
+	"2" - vt	T-46376
+	vt * "2"	D92756
+	vt / "2"	D23189
+	vt + vs	E13
+	vt - vs	E13
+	vs - vt	E13
+	vt * vs	E13
+	vt / vs	E13
+	vt + s	E13
+	vt - s	E13
+	s - vt	E13
+	vt * s	E13
+	vt / s	E13
+	dt - 3000000#	E6
+	vt - 3000000#	D-2953622
+	3000000# - dt	T2953622
+	3000000 - vt	T2953622
+	vd - dt	D9999953622
+	dt + vd	D10000046378
+	dt + d	E6
+	-dt	T-46378
+	-vt	T-46378
+	Abs(dt)	T46378
+	Int(dt)	T46378
+	Fix(vt)	T46378
+	Round(dt)	T46378
+	Round(vt)	T46378
+	Sgn(dt)	I1
+	Abs(vt)	T46378
+	ve + b	Y200
+	b + ve	Y200
+	ve - b	I-200
+	ve * b	Y0
+	b * ve	Y0
+	ve + vb	Y200
+	vb + vb	I400
+	b + vb	I400
+	ve \ b	I0
+	ve Mod b	I0
+	ve / b	D0
+	ve ^ b	D0
+	ve + i	I7
+	ve + o	I-1
+	ve + s	'True'
+	ve * vs	E13
+	ve + dt	T46378
+	vn + i	Null
+	vn * i	Null
+	vn \ i	Null
+	i ^ vn	Null
+	vn And i	Null
+	vn Xor i	Null
+	vn = i	Null
+	vn & i	'7'
+	vn + vi	Null
+	vn * vi	Null
+	vn \ vi	Null
+	vi ^ vn	Null
+	vn And vi	Null
+	vn Xor vi	Null
+	vn = vi	Null
+	vn & vi	'7'
+	vn + "12"	Null
+	vn * "12"	Null
+	vn \ "12"	Null
+	"12" ^ vn	Null
+	vn And "12"	Null
+	vn Xor "12"	Null
+	vn = "12"	Null
+	vn & "12"	'12'
+	vn + "x"	Null
+	vn * "x"	E13
+	vn \ "x"	E13
+	"x" ^ vn	E13
+	vn And "x"	E13
+	vn Xor "x"	E13
+	vn = "x"	Null
+	vn & "x"	'x'
+	vn + vs	Null
+	vn * vs	E13
+	vn \ vs	Null
+	vs ^ vn	E13
+	vn And vs	Null
+	vn Xor vs	Null
+	vn = vs	Null
+	vn & vs	'True'
+	vn + o	Null
+	vn * o	Null
+	vn \ o	Null
+	o ^ vn	Null
+	vn And o	Null
+	vn Xor o	Null
+	vn = o	Null
+	vn & o	'True'
+	vn + dt	Null
+	vn * dt	Null
+	vn \ dt	Null
+	dt ^ vn	Null
+	vn And dt	Null
+	vn Xor dt	Null
+	vn = dt	Null
+	vn & dt	'22/12/2026'
+	vn + d	Null
+	vn * d	Null
+	vn \ d	E6
+	d ^ vn	Null
+	vn And d	E6
+	vn Xor d	E6
+	vn = d	Null
+	vn & d	'10000000000'
+	vn + vd	Null
+	vn * vd	Null
+	vn \ vd	E6
+	vd ^ vn	Null
+	vn And vd	E6
+	vn Xor vd	E6
+	vn = vd	Null
+	vn & vd	'10000000000'
+	vn + CVErr(3)	E13
+	vn * CVErr(3)	E13
+	vn \ CVErr(3)	E13
+	CVErr(3) ^ vn	E13
+	vn And CVErr(3)	E13
+	vn Xor CVErr(3)	E13
+	vn = CVErr(3)	E13
+	vn & CVErr(3)	E13
+	vn + ve	Null
+	vn * ve	Null
+	vn \ ve	Null
+	ve ^ vn	Null
+	vn And ve	I0
+	vn Xor ve	Null
+	vn = ve	Null
+	vn & ve	''
+	vn + vn	Null
+	vn * vn	Null
+	vn \ vn	Null
+	vn ^ vn	Null
+	vn And vn	Null
+	vn Xor vn	Null
+	vn = vn	Null
+	vn & vn	Null
+	CByte(True)	Y255
+	CInt(True)	I-1
+	CCur(True)	C-1
+	CDec(True)	M-1
+	CSng(True)	S-1
+	CByte(o)	Y255
+	CInt(o)	I-1
+	CCur(o)	C-1
+	CDec(o)	M-1
+	CSng(o)	S-1
+	CByte(vo)	Y255
+	CInt(vo)	I-1
+	CCur(vo)	C-1
+	CDec(vo)	M-1
+	CSng(vo)	S-1
+	CByte(False)	Y0
+	CInt(False)	I0
+	CCur(False)	C0
+	CDec(False)	M0
+	CSng(False)	S0
+	CByte("True")	E13
+	CInt("True")	E13
+	CCur("True")	E13
+	CDec("True")	E13
+	CSng("True")	E13
+	CCur(dt)	C46378
+	CDec(dt)	M46378
+	CSng(dt)	S46378
+	CStr(dt)	'22/12/2026'
+	Str(dt)	'{32}22/12/2026'
+	Val(dt)	D22
+	CCur(vt)	C46378
+	CDec(vt)	M46378
+	CSng(vt)	S46378
+	CStr(vt)	'22/12/2026'
+	Str(vt)	'22/12/2026'
+	Val(vt)	D22
+	CCur(CDate(-1.25))	C-1.25
+	CDec(CDate(-1.25))	M-1.25
+	CSng(CDate(-1.25))	S-1.25
+	CStr(CDate(-1.25))	'29/12/1899{32}06:00:00'
+	Str(CDate(-1.25))	'29/12/1899{32}06:00:00'
+	Val(CDate(-1.25))	D29
+	CCur(CDate(0.1))	C.1
+	CDec(CDate(0.1))	M.1
+	CSng(CDate(0.1))	S.1
+	CStr(CDate(0.1))	'02:24:00'
+	Str(CDate(0.1))	'02:24:00'
+	Val(CDate(0.1))	D2
+	CCur(CDate(1 / 3))	C.3333
+	CDec(CDate(1 / 3))	M.333333333333333
+	CSng(CDate(1 / 3))	S.3333333
+	CStr(CDate(1 / 3))	'08:00:00'
+	Str(CDate(1 / 3))	'08:00:00'
+	Val(CDate(1 / 3))	D8
+	IPmt(0.1, 0, 2, 1000)	E5
+	PPmt(0.1, 0, 2, 1000)	E5
+	IPmt(0.1, 0, 2, 1000, 0, 1)	E5
+	PPmt(0.1, 0, 2, 1000, 0, 1)	E5
+	IPmt(0.1, 0.5, 2, 1000)	D-122.160671787813
+	PPmt(0.1, 0.5, 2, 1000)	D-454.029804402663
+	IPmt(0.1, 0.5, 2, 1000, 0, 1)	D-111.055156170739
+	PPmt(0.1, 0.5, 2, 1000, 0, 1)	D-412.754367638784
+	IPmt(0.1, 0.999, 2, 1000)	D-100.045383637111
+	PPmt(0.1, 0.999, 2, 1000)	D-476.145092553365
+	IPmt(0.1, 0.999, 2, 1000, 0, 1)	D-90.9503487610102
+	PPmt(0.1, 0.999, 2, 1000, 0, 1)	D-432.859175048513
+	IPmt(0.1, 1, 2, 1000)	D-100
+	PPmt(0.1, 1, 2, 1000)	D-476.190476190476
+	IPmt(0.1, 1, 2, 1000, 0, 1)	D0
+	PPmt(0.1, 1, 2, 1000, 0, 1)	D-523.809523809523
+	IPmt(0.1, 2, 2, 1000)	D-52.3809523809524
+	PPmt(0.1, 2, 2, 1000)	D-523.809523809523
+	IPmt(0.1, 2, 2, 1000, 0, 1)	D-47.6190476190477
+	PPmt(0.1, 2, 2, 1000, 0, 1)	D-476.190476190476
+	PPmt(0.1, 2.9, 2, 1000)	D-570.724882114081
+	PPmt(0.1, 2.9, 2, 1000, 0, 1)	D-518.840801921892
+	PPmt(0.1, 2.999999, 2, 1000)	D-576.19042127366
+	PPmt(0.1, 2.999999, 2, 1000, 0, 1)	D-523.809473885146
+	IPmt(0.1, 3, 2, 1000)	E5
+	PPmt(0.1, 3, 2, 1000)	E5
+	IPmt(0.1, 3, 2, 1000, 0, 1)	E5
+	PPmt(0.1, 3, 2, 1000, 0, 1)	E5
+	DDB(1000, 40000, 3, 1.5)	D0
+	DDB(1000, 40000, 3, 1.001)	D0
+	DDB(1000, 1000, 3, 1)	D0
+	DDB(1000, 1001, 3, 1)	D-1
+	DDB(-1000, 0, 3, 1)	D0
+	DDB(-1000, 0, 3, 2)	D0
+	DDB(-1000, -500, 3, 2)	E5
+	DDB(0, 0, 3, 1)	D0
+	DDB(0, 10, 3, 1)	D0
+	DDB(1000, 0, 3, 1, -1)	E5
+	DDB(1000, 0, 3, 1, 0)	E5
+	DDB(1000, 0, 3, 0.5)	D666.666666666667
+	DDB(1000, 0, 3, 1, vn)	E94
+	DDB(vn, 0, 3, 1, "x")	E94
+	DDB(1000, 0, 0.5, 1)	E5
+	SYD(1000, -100, 5, 2)	E5
+	SYD(1000, 0, 5, 5.5)	E5
+	SYD(1000, 0, 5, 0.5)	D366.666666666667
+	SLN(1000, -100, 5)	D220
+	SLN(1000, 0, -5)	D-200
+	Replace("abab", "b", "x", 1, -2)	E5
+	Replace("abab", "b", "x", 1, -3)	E5
+	Replace("abab", "b", "x", 1, 1.5)	'axax'
+	InStrRev("abab", "b", -1)	L4
+	InStrRev("abab", "b", -2)	E5
+	InStrRev("", "b", 0)	E5
+	InStrRev("", "", 0)	E5
+	InStrRev("", "b", 5)	L0
+	InStrRev("ab", "", -2)	E5
+	Split("a,b", ",", -2)	E5
+	Split("a,b", ",", 0)	String()[]0--1
+	Split("a,b", vn)	E94
+	Split("", vn)	E94
+	Split(vn, vn)	E94
+	Split("a,b", ve)	String()['a,b']0-0
+	Left("abc", o)	E5
+	Left("abc", vn)	E94
+	Mid("abc", 1, o)	E5
+	String(vn, "a")	E94
+	String(2, vn)	Null
+	Space(vn)	E94
+	Space(ve)	''
+	String(2, ve)	'{0}{0}'
+	Sin(9.2233720368547748E+18)	E5
+	Sin(9.2233720368547758E+18)	E5
+	Cos(-9.2233720368547758E+18)	E5
+	Tan(9.2233720368547758E+18)	E5
+	Atn(1E+300)	D1.5707963267949
+	Sin(1E+18)	D-.992816104053003
+	Partition(1, 0, 10, vn)	Null
+	Partition(1, 0, vn, 5)	Null
+	Partition(1, vn, 10, 5)	Null
+	Partition("x", 0, vn, 5)	Null
+	MonthName(1, "True")	'Jan'
+	MonthName(1, "x")	E13
+	MonthName(vn, -1)	E94
+	MonthName("x", vn)	E94
+	WeekdayName(1, "x", vn)	E94
+	WeekdayName(vn, True, -1)	E94
+	WeekdayName(8, True, 9)	E5
+	Weekday(dt, 9)	E5
+	Weekday(vn, 9)	Null
+	Weekday("x", 9)	E13
+	DatePart("x", vn)	Null
+	DatePart(vn, vn)	E94
+	DatePart("d", vn, 9)	Null
+	DatePart("d", dt, 9)	I22
+	DatePart("d", "x", 9)	E13
+	DateDiff("x", vn, dt)	Null
+	DateDiff("d", vn, "x")	Null
+	DateDiff("d", "x", vn)	Null
+	DateDiff("d", dt, vn, 9)	Null
+	DateDiff("d", dt, dt, 9)	L0
+	DateAdd("x", 1, vn)	Null
+	DateAdd(vn, 1, vn)	E94
+	DateAdd("x", 1, "x")	E13
+	DateAdd("d", "x", vn)	E13
+	DateAdd("yyyy", -1, DateSerial(100, 1, 1))	E5
+	DateAdd("m", -1, DateSerial(100, 1, 31))	E5
+	DateAdd("d", -1, DateSerial(100, 1, 1))	E5
+	DateAdd("d", -0.5, DateSerial(100, 1, 1))	T-657434
+	DateSerial(99, 12, 31)	T36525
+	DateSerial(100, 1, 0)	E5
+	DateSerial(100, 0, 1)	T36495
+	DateSerial(9999, 12, 32)	E5
+	DateAdd("yyyy", 7974, dt)	E5
+	DateAdd("yyyy", 10000, dt)	E5
+	DateAdd("m", -2147483647, dt)	E5
+	Hex(d)	E6
+	Oct(vd)	E6
+	Hex(-1.5)	'FFFFFFFE'
+	Hex(True)	'FFFF'
+	Hex(b)	'C8'
+	Hex(vt)	'B52A'
+	Hex(-32768)	'FFFF8000'
+	Hex(-32769)	'FFFF7FFF'
+	Hex(65535)	'FFFF'
+	Hex(1.5)	'2'
+	Hex(40000#)	'9C40'
+	Error(True)	'Application-defined{32}or{32}object-defined{32}error'
+	Error(-5)	'Application-defined{32}or{32}object-defined{32}error'
+	Error(70000)	E6
+	Error(32768)	'Application-defined{32}or{32}object-defined{32}error'
+	Error(65535)	'Application-defined{32}or{32}object-defined{32}error'
+	Error(65536)	E6
+	CVErr(65535)	ErrError 65535
+	CVErr(65536)	E5
+	QBColor(True)	E5
+	RGB(True, 0, 0)	E5
+b = True	b	Y255
+b = o	b	Y255
+b = vo	b	Y255
+b = ve	b	Y0
+b = vt	b	E6
+b = "True"	b	E13
+c = dt	c	C46378
+c = vt	c	C46378
+c = o	c	C-1
+c = ve	c	C0
+c = CDate(-1.25)	c	C-1.25
+c = "True"	c	E13
+i = o	i	I-1
+i = vo	i	I-1
+i = vs	i	E13
+i = ve	i	I0
+i = CDate(12)	i	I12
+i = vm	i	I2
+g = vt	g	L46378
+g = dt	g	L46378
+g = vs	g	E13
+g = o	g	L-1
+d = vt	d	D46378
+d = dt	d	D46378
+d = vs	d	E13
+d = ve	d	D0
+f = vt	f	S46378
+f = vo	f	S-1
+dt = 3000000#	dt	E6
+dt = d	dt	E6
+dt = vd	dt	E13
+dt = o	dt	T-1
+dt = vo	dt	T-1
+dt = ve	dt	T0
+dt = vs	dt	E13
+dt = c	dt	T2.5
+dt = vm	dt	T1.5
+dt = i	dt	T7
+s = vt	s	'22/12/2026'
+s = vo	s	'True'
+s = ve	s	''
+s = vm	s	'1.5'
+s = CVErr(3)	s	E13
+s = Array(1)	s	E13
+s = vn	s	E94
+o = vt	o	True
+o = ve	o	False
+o = vs	o	True
+o = "x"	o	E13
+o = vm	o	True
+o = CVErr(3)	o	E13
+r = FormatDateTime(ve)	TypeName(ve)	'Empty'
+r = FormatNumber(ve)	TypeName(ve)	'Empty'
+r = CStr(ve)	TypeName(ve)	'Empty'
+r = Format((ve))	TypeName(ve)	'Empty'
+r = Round(ve)	TypeName(ve)	'Empty'
+	Sin(2 ^ 61)	D.923872457093912
+	Cos(2 ^ 61)	D-.382700513487057
+	Tan(2 ^ 61)	D-2.41408732033268
+	Sin(2 ^ 62)	D-.707132927452779
+	Cos(2 ^ 62)	D-.707080633953486
+	Tan(2 ^ 62)	D1.00007395691069
+	Sin(2 ^ 62 + 1024)	D-.586094371618597
+	Cos(2 ^ 62 + 1024)	D-.810242795436653
+	Tan(2 ^ 62 + 1024)	D.723356474034109
+	Sin(3E+18)	D.935962753812377
+	Cos(3E+18)	D-.352099025099405
+	Tan(3E+18)	D-2.65823727727771
+	Sin(4E+18)	D.461557764548992
+	Cos(4E+18)	D.887110156623481
+	Tan(4E+18)	D.520293631070321
+	Sin(4.6E+18)	D-.235325724875649
+	Cos(4.6E+18)	D-.971916561856907
+	Tan(4.6E+18)	D.24212543968388
+	Sin(5E+18)	D-.825511745317171
+	Cos(5E+18)	D.564384938090483
+	Tan(5E+18)	D-1.46267501062338
+	Sin(6E+18)	D-.659103146293385
+	Cos(6E+18)	D-.752052553048097
+	Tan(6E+18)	D.876405702795656
+	Sin(7E+18)	D.667788026203482
+	Cos(7E+18)	D-.744351497653668
+	Tan(7E+18)	D-.897140703429055
+	Sin(8E+18)	D.81890516159968
+	Cos(8E+18)	D.573928859969074
+	Tan(8E+18)	D1.42684088345689
+	Sin(9E+18)	D-.471823603312675
+	Cos(9E+18)	D.881692966602912
+	Tan(9E+18)	D-.535133681660829
+	Sin(9.2E+18)	D.457433938875249
+	Cos(9.2E+18)	D.889243606423501
+	Tan(9.2E+18)	D.514407903043609
+	Sin(9.22E+18)	D-.967005550983074
+	Cos(9.22E+18)	D.254755302924045
+	Tan(9.22E+18)	D-3.79582108746676
+	Sin(9.223E+18)	D-.954294061199203
+	Cos(9.223E+18)	D.298869277042543
+	Tan(9.223E+18)	D-3.1930149215818
+	Sin(9.2233E+18)	D.592677410699893
+	Cos(9.2233E+18)	D-.805439933729431
+	Tan(9.2233E+18)	D-.735843091309884
+	Sin(9.22337E+18)	D.440160851634566
+	Cos(9.22337E+18)	D.897918941045534
+	Tan(9.22337E+18)	D.490201098912162
+	Sin(9.223372E+18)	E5
+	Cos(9.223372E+18)	E5
+	Tan(9.223372E+18)	E5
+	Sin(9.2233720368E+18)	E5
+	Cos(9.2233720368E+18)	E5
+	Tan(9.2233720368E+18)	E5
+	Sin(9.22337203685E+18)	E5
+	Cos(9.22337203685E+18)	E5
+	Tan(9.22337203685E+18)	E5
+	Sin(9.223372036854E+18)	E5
+	Cos(9.223372036854E+18)	E5
+	Tan(9.223372036854E+18)	E5
+	Sin(2 ^ 63 - 1048576)	E5
+	Cos(2 ^ 63 - 1048576)	E5
+	Tan(2 ^ 63 - 1048576)	E5
+	Sin(2 ^ 63 - 65536)	E5
+	Cos(2 ^ 63 - 65536)	E5
+	Tan(2 ^ 63 - 65536)	E5
+	Sin(2 ^ 63 - 16384)	E5
+	Cos(2 ^ 63 - 16384)	E5
+	Tan(2 ^ 63 - 16384)	E5
+	Sin(2 ^ 63 - 8192)	E5
+	Cos(2 ^ 63 - 8192)	E5
+	Tan(2 ^ 63 - 8192)	E5
+	Sin(2 ^ 63 - 4096)	E5
+	Cos(2 ^ 63 - 4096)	E5
+	Tan(2 ^ 63 - 4096)	E5
+	Str(True)	'True'
+	Str(False)	'False'
+	Str(#1/1/2000#)	'01/01/2000'
+	Str(dt + 1)	'23/12/2026'
+	Str(vt + 1)	'23/12/2026'
+	Str(i = 7)	'True'
+	Str(vi = 7)	'True'
+	Str(Not o)	'False'
+	Str(CBool(1))	'True'
+	Str(IsNull(vn))	'True'
+	Str(DateSerial(2026, 1, 1))	'01/01/2026'
+	Str(-dt)	'06/01/1773'
+	Str(dt - 1)	'21/12/2026'
+	Str(o And o)	'True'
+	Str(vo And vo)	'True'
+	Str(CVar(o))	'True'
+	Str(CDate(dt))	'22/12/2026'
+	Str(Date > dt)	'True'
+	Str(DateAdd("d", 1, dt))	'23/12/2026'
+	Str(TimeSerial(1, 2, 3))	'01:02:03'
+	Str(IIf(o, dt, dt))	'22/12/2026'
+	Str(o Or False)	'True'
+	TypeName(LenB(i))	'Integer'
+	LenB(i)	I2
+	TypeName(Len(i))	'Integer'
+	TypeName(LenB(g))	'Integer'
+	LenB(g)	I4
+	TypeName(Len(g))	'Integer'
+	TypeName(LenB(b))	'Integer'
+	LenB(b)	I1
+	TypeName(Len(b))	'Integer'
+	TypeName(LenB(c))	'Integer'
+	LenB(c)	I8
+	TypeName(Len(c))	'Integer'
+	TypeName(LenB(d))	'Integer'
+	LenB(d)	I8
+	TypeName(Len(d))	'Integer'
+	TypeName(LenB(f))	'Integer'
+	LenB(f)	I4
+	TypeName(Len(f))	'Integer'
+	TypeName(LenB(o))	'Integer'
+	LenB(o)	I2
+	TypeName(Len(o))	'Integer'
+	TypeName(LenB(dt))	'Integer'
+	LenB(dt)	I8
+	TypeName(Len(dt))	'Integer'
+	TypeName(LenB(s))	'Long'
+	LenB(s)	L8
+	TypeName(Len(s))	'Long'
+	TypeName(LenB(vi))	'Long'
+	LenB(vi)	L2
+	TypeName(Len(vi))	'Long'
+	TypeName(LenB(vs))	'Long'
+	LenB(vs)	L8
+	TypeName(Len(vs))	'Long'
+	Format(dt, "ddddd")	'22/12/2026'
+	Format(vt, "ddddd")	'22/12/2026'
+	Format(0.75, "ddddd")	'30/12/1899'
+	Format(dt, "dddddd")	'22{32}December{32}2026'
+	Format(vt, "dddddd")	'22{32}December{32}2026'
+	Format(0.75, "dddddd")	'30{32}December{32}1899'
+	Format(dt, "ddddddd")	'22{32}December{32}202622'
+	Format(vt, "ddddddd")	'22{32}December{32}202622'
+	Format(0.75, "ddddddd")	'30{32}December{32}189930'
+	Format(dt, "ddddd hh")	'22/12/2026{32}00'
+	Format(vt, "ddddd hh")	'22/12/2026{32}00'
+	Format(0.75, "ddddd hh")	'30/12/1899{32}18'
+	Format(dt, "ddd")	'Tue'
+	Format(vt, "ddd")	'Tue'
+	Format(0.75, "ddd")	'Sat'
+	Format(dt, "c")	'22/12/2026'
+	Format(vt, "c")	'22/12/2026'
+	Format(0.75, "c")	'18:00:00'
+	Format(dt, "c c")	'22/12/2026{32}22/12/2026'
+	Format(vt, "c c")	'22/12/2026{32}22/12/2026'
+	Format(0.75, "c c")	'18:00:00{32}18:00:00'
+	Format(dt, "ttttt")	'00:00:00'
+	Format(vt, "ttttt")	'00:00:00'
+	Format(0.75, "ttttt")	'18:00:00'
+	Format(dt, "ttttt d")	'00:00:00{32}22'
+	Format(vt, "ttttt d")	'00:00:00{32}22'
+	Format(0.75, "ttttt d")	'18:00:00{32}30'
+	Format(dt, "dddd ddddd")	'Tuesday{32}22/12/2026'
+	Format(vt, "dddd ddddd")	'Tuesday{32}22/12/2026'
+	Format(0.75, "dddd ddddd")	'Saturday{32}30/12/1899'
+	Format(dt, "yyyyy")	'2026356'
+	Format(vt, "yyyyy")	'2026356'
+	Format(0.75, "yyyyy")	'1899364'
+	Format(dt, "mmmmm")	'December12'
+	Format(vt, "mmmmm")	'December12'
+	Format(0.75, "mmmmm")	'December12'
+	Format(dt, "hhh")	'000'
+	Format(vt, "hhh")	'000'
+	Format(0.75, "hhh")	'1818'
+	Format(dt, "nnn")	'000'
+	Format(vt, "nnn")	'000'
+	Format(0.75, "nnn")	'000'
+	Format(dt, "sss")	'000'
+	Format(vt, "sss")	'000'
+	Format(0.75, "sss")	'000'
+	Format(dt, "www")	'523'
+	Format(vt, "www")	'523'
+	Format(0.75, "www")	'527'
+	Format(dt, "qq")	'44'
+	Format(vt, "qq")	'44'
+	Format(0.75, "qq")	'44'
+	Format(dt, "[h]:nn")	':00'
+	Format(vt, "[h]:nn")	':00'
+	Format(0.75, "[h]:nn")	':00'
+	Format(dt, "[h]")	'22/12/2026'
+	Format(vt, "[h]")	'22/12/2026'
+	Format(0.75, "[h]")	'0.75'
+	Format(dt, "[Red]")	'22/12/2026'
+	Format(vt, "[Red]")	'22/12/2026'
+	Format(0.75, "[Red]")	'0.75'
+	Format(dt, "[Red]d")	'22'
+	Format(vt, "[Red]d")	'22'
+	Format(0.75, "[Red]d")	'30'
+	Format(dt, "*-d")	'22'
+	Format(vt, "*-d")	'22'
+	Format(0.75, "*-d")	'30'
+	Format(dt, "h:nn:ss.0")	'0:00:00.0'
+	Format(vt, "h:nn:ss.0")	'0:00:00.0'
+	Format(0.75, "h:nn:ss.0")	'18:00:00.0'
+	Format(dt, "d/m;x")	'22/12'
+	Format(vt, "d/m;x")	'22/12'
+	Format(0.75, "d/m;x")	'30/12'
+	Format(dt, "x;d")	'x'
+	Format(vt, "x;d")	'x'
+	Format(0.75, "x;d")	'x'
+	Format(dt, "ddddd;x")	'22/12/2026'
+	Format(vt, "ddddd;x")	'22/12/2026'
+	Format(0.75, "ddddd;x")	'30/12/1899'
+	Format(7, "a.0")	'a7.0'
+	Format(-7, "a.0")	'-a7.0'
+	Format(0, "a.0")	'a.0'
+	Format(1234.5, "a.0")	'a1234.5'
+	Format(0.05, "a.0")	'a.1'
+	Format(vn, "a.0")	''
+	Format(ve, "a.0")	''
+	Format("x", "a.0")	'x'
+	Format(7, "-.0")	'-7.0'
+	Format(-7, "-.0")	'--7.0'
+	Format(0, "-.0")	'-.0'
+	Format(1234.5, "-.0")	'-1234.5'
+	Format(0.05, "-.0")	'-.1'
+	Format(vn, "-.0")	''
+	Format(ve, "-.0")	''
+	Format("x", "-.0")	'x'
+	Format(7, ".0a")	'7.0a'
+	Format(-7, ".0a")	'-7.0a'
+	Format(0, ".0a")	'.0a'
+	Format(1234.5, ".0a")	'1234.5a'
+	Format(0.05, ".0a")	'.1a'
+	Format(vn, ".0a")	''
+	Format(ve, ".0a")	''
+	Format("x", ".0a")	'x'
+	Format(7, ".-0")	'7.-0'
+	Format(-7, ".-0")	'-7.-0'
+	Format(0, ".-0")	'.-0'
+	Format(1234.5, ".-0")	'1234.-5'
+	Format(0.05, ".-0")	'.-1'
+	Format(vn, ".-0")	''
+	Format(ve, ".-0")	''
+	Format("x", ".-0")	'x'
+	Format(7, "*-0")	'7'
+	Format(-7, "*-0")	'-7'
+	Format(0, "*-0")	'0'
+	Format(1234.5, "*-0")	'1235'
+	Format(0.05, "*-0")	'0'
+	Format(vn, "*-0")	''
+	Format(ve, "*-0")	''
+	Format("x", "*-0")	'x'
+	Format(7, "* ")	''
+	Format(-7, "* ")	''
+	Format(0, "* ")	''
+	Format(1234.5, "* ")	''
+	Format(0.05, "* ")	''
+	Format(vn, "* ")	''
+	Format(ve, "* ")	''
+	Format("x", "* ")	'x'
+	Format(7, "0*-")	'7'
+	Format(-7, "0*-")	'-7'
+	Format(0, "0*-")	'0'
+	Format(1234.5, "0*-")	'1235'
+	Format(0.05, "0*-")	'0'
+	Format(vn, "0*-")	''
+	Format(ve, "0*-")	''
+	Format("x", "0*-")	'x'
+	Format(7, "0*")	'7'
+	Format(-7, "0*")	'-7'
+	Format(0, "0*")	'0'
+	Format(1234.5, "0*")	'1235'
+	Format(0.05, "0*")	'0'
+	Format(vn, "0*")	''
+	Format(ve, "0*")	''
+	Format("x", "0*")	'x'
+	Format(7, "[Red]")	'7'
+	Format(-7, "[Red]")	'-7'
+	Format(0, "[Red]")	'0'
+	Format(1234.5, "[Red]")	'1234.5'
+	Format(0.05, "[Red]")	'0.05'
+	Format(vn, "[Red]")	''
+	Format(ve, "[Red]")	''
+	Format("x", "[Red]")	'x'
+	Format(7, "[Red]-0")	'-7'
+	Format(-7, "[Red]-0")	'--7'
+	Format(0, "[Red]-0")	'-0'
+	Format(1234.5, "[Red]-0")	'-1235'
+	Format(0.05, "[Red]-0")	'-0'
+	Format(vn, "[Red]-0")	''
+	Format(ve, "[Red]-0")	''
+	Format("x", "[Red]-0")	'x'
+	Format(7, "0[Red]")	'7'
+	Format(-7, "0[Red]")	'-7'
+	Format(0, "0[Red]")	'0'
+	Format(1234.5, "0[Red]")	'1235'
+	Format(0.05, "0[Red]")	'0'
+	Format(vn, "0[Red]")	''
+	Format(ve, "0[Red]")	''
+	Format("x", "0[Red]")	'x'
+	Format(7, "0[")	'7'
+	Format(-7, "0[")	'-7'
+	Format(0, "0[")	'0'
+	Format(1234.5, "0[")	'1235'
+	Format(0.05, "0[")	'0'
+	Format(vn, "0[")	''
+	Format(ve, "0[")	''
+	Format("x", "0[")	'x'
+	Format(7, "[0")	''
+	Format(-7, "[0")	''
+	Format(0, "[0")	''
+	Format(1234.5, "[0")	''
+	Format(0.05, "[0")	''
+	Format(vn, "[0")	''
+	Format(ve, "[0")	''
+	Format("x", "[0")	'x'
+	Format(7, "0]")	'7]'
+	Format(-7, "0]")	'-7]'
+	Format(0, "0]")	'0]'
+	Format(1234.5, "0]")	'1235]'
+	Format(0.05, "0]")	'0]'
+	Format(vn, "0]")	''
+	Format(ve, "0]")	''
+	Format("x", "0]")	'x'
+	Format(7, "a,.0")	'a,7.0'
+	Format(-7, "a,.0")	'-a,7.0'
+	Format(0, "a,.0")	'a,.0'
+	Format(1234.5, "a,.0")	'a,1234.5'
+	Format(0.05, "a,.0")	'a,.1'
+	Format(vn, "a,.0")	''
+	Format(ve, "a,.0")	''
+	Format("x", "a,.0")	'x'
+	Format(7, ",.0")	',7.0'
+	Format(-7, ",.0")	'-,7.0'
+	Format(0, ",.0")	',.0'
+	Format(1234.5, ",.0")	',1234.5'
+	Format(0.05, ",.0")	',.1'
+	Format(vn, ",.0")	''
+	Format(ve, ",.0")	''
+	Format("x", ",.0")	'x'
+	Format(7, ".")	'7.'
+	Format(-7, ".")	'-7.'
+	Format(0, ".")	'.'
+	Format(1234.5, ".")	'1235.'
+	Format(0.05, ".")	'.'
+	Format(vn, ".")	''
+	Format(ve, ".")	''
+	Format("x", ".")	'x'
+	Format(7, "-.")	'-7.'
+	Format(-7, "-.")	'--7.'
+	Format(0, "-.")	'-.'
+	Format(1234.5, "-.")	'-1235.'
+	Format(0.05, "-.")	'-.'
+	Format(vn, "-.")	''
+	Format(ve, "-.")	''
+	Format("x", "-.")	'x'
+	Format(7, ".-")	'7.-'
+	Format(-7, ".-")	'-7.-'
+	Format(0, ".-")	'.-'
+	Format(1234.5, ".-")	'1235.-'
+	Format(0.05, ".-")	'.-'
+	Format(vn, ".-")	''
+	Format(ve, ".-")	''
+	Format("x", ".-")	'x'
+	Format(7, "0.")	'7.'
+	Format(-7, "0.")	'-7.'
+	Format(0, "0.")	'0.'
+	Format(1234.5, "0.")	'1235.'
+	Format(0.05, "0.")	'0.'
+	Format(vn, "0.")	''
+	Format(ve, "0.")	''
+	Format("x", "0.")	'x'
+	Format(7, "$.00")	'$7.00'
+	Format(-7, "$.00")	'-$7.00'
+	Format(0, "$.00")	'$.00'
+	Format(1234.5, "$.00")	'$1234.50'
+	Format(0.05, "$.00")	'$.05'
+	Format(vn, "$.00")	''
+	Format(ve, "$.00")	''
+	Format("x", "$.00")	'x'
+	Format(7, ".00%")	'700.00%'
+	Format(-7, ".00%")	'-700.00%'
+	Format(0, ".00%")	'.00%'
+	Format(1234.5, ".00%")	'123450.00%'
+	Format(0.05, ".00%")	'5.00%'
+	Format(vn, ".00%")	''
+	Format(ve, ".00%")	''
+	Format("x", ".00%")	'x'
+	Format(7, "%.0")	'%7.0'
+	Format(-7, "%.0")	'-%7.0'
+	Format(0, "%.0")	'%.0'
+	Format(1234.5, "%.0")	'%1234.5'
+	Format(0.05, "%.0")	'%.1'
+	Format(vn, "%.0")	''
+	Format(ve, "%.0")	''
+	Format("x", "%.0")	'x'
+	Format(7, ".0E+0")	'.7E+1'
+	Format(-7, ".0E+0")	'-.7E+1'
+	Format(0, ".0E+0")	'.0E+0'
+	Format(1234.5, ".0E+0")	'.1E+4'
+	Format(0.05, ".0E+0")	'.5E-1'
+	Format(vn, ".0E+0")	''
+	Format(ve, ".0E+0")	''
+	Format("x", ".0E+0")	'x'
+	Format(7, "#.0E+0")	'7.0E+0'
+	Format(-7, "#.0E+0")	'-7.0E+0'
+	Format(0, "#.0E+0")	'0.0E+0'
+	Format(1234.5, "#.0E+0")	'1.2E+3'
+	Format(0.05, "#.0E+0")	'5.0E-2'
+	Format(vn, "#.0E+0")	''
+	Format(ve, "#.0E+0")	''
+	Format("x", "#.0E+0")	'x'
+	Format(7, "0.E+0")	'7.E+0'
+	Format(-7, "0.E+0")	'-7.E+0'
+	Format(0, "0.E+0")	'0.E+0'
+	Format(1234.5, "0.E+0")	'1.E+3'
+	Format(0.05, "0.E+0")	'5.E-2'
+	Format(vn, "0.E+0")	''
+	Format(ve, "0.E+0")	''
+	Format("x", "0.E+0")	'x'
+	Format(0, ".E+0")	'.E+0'
+	Format(vn, ".E+0")	''
+	Format(ve, ".E+0")	''
+	Format("x", ".E+0")	'x'
+	Format(7, "E+0.0")	'E+7.0'
+	Format(-7, "E+0.0")	'-E+7.0'
+	Format(0, "E+0.0")	'E+0.0'
+	Format(1234.5, "E+0.0")	'E+1234.5'
+	Format(0.05, "E+0.0")	'E+0.1'
+	Format(vn, "E+0.0")	''
+	Format(ve, "E+0.0")	''
+	Format("x", "E+0.0")	'x'
+	Format(7, "0E+")	'7E+0'
+	Format(-7, "0E+")	'-7E+0'
+	Format(0, "0E+")	'0E+0'
+	Format(1234.5, "0E+")	'1E+3'
+	Format(0.05, "0E+")	'5E-2'
+	Format(vn, "0E+")	''
+	Format(ve, "0E+")	''
+	Format("x", "0E+")	'x'
+	Format(7, "0E")	'7'
+	Format(-7, "0E")	'-7'
+	Format(0, "0E")	'0'
+	Format(1234.5, "0E")	'1235'
+	Format(0.05, "0E")	'0'
+	Format(vn, "0E")	''
+	Format(ve, "0E")	''
+	Format("x", "0E")	'x'
+	Format(7, "0E+0E+0")	'7E+0E+0'
+	Format(-7, "0E+0E+0")	'-7E+0E+0'
+	Format(0, "0E+0E+0")	'0E+0E+0'
+	Format(0.05, "0E+0E+0")	'5E-2E+0'
+	Format(vn, "0E+0E+0")	''
+	Format(ve, "0E+0E+0")	''
+	Format("x", "0E+0E+0")	'x'
+	Format(7, "0E+0.0")	'7E+0.0'
+	Format(-7, "0E+0.0")	'-7E+0.0'
+	Format(0, "0E+0.0")	'0E+0.0'
+	Format(0.05, "0E+0.0")	'5E-2.0'
+	Format(vn, "0E+0.0")	''
+	Format(ve, "0E+0.0")	''
+	Format("x", "0E+0.0")	'x'
+	Format(7, "0.0E+0.0")	'7.0E+0.0'
+	Format(-7, "0.0E+0.0")	'-7.0E+0.0'
+	Format(0, "0.0E+0.0")	'0.0E+0.0'
+	Format(0.05, "0.0E+0.0")	'5.0E-2.0'
+	Format(vn, "0.0E+0.0")	''
+	Format(ve, "0.0E+0.0")	''
+	Format("x", "0.0E+0.0")	'x'
+	Format(7, "0E-")	'7E0'
+	Format(-7, "0E-")	'-7E0'
+	Format(0, "0E-")	'0E0'
+	Format(1234.5, "0E-")	'1E3'
+	Format(0.05, "0E-")	'5E-2'
+	Format(vn, "0E-")	''
+	Format(ve, "0E-")	''
+	Format("x", "0E-")	'x'
+	Format(7, "0E+a")	'7E+0a'
+	Format(-7, "0E+a")	'-7E+0a'
+	Format(0, "0E+a")	'0E+0a'
+	Format(1234.5, "0E+a")	'1E+3a'
+	Format(0.05, "0E+a")	'5E-2a'
+	Format(vn, "0E+a")	''
+	Format(ve, "0E+a")	''
+	Format("x", "0E+a")	'x'
+	Format(7, "0 E+0")	'7{32}E+0'
+	Format(-7, "0 E+0")	'-7{32}E+0'
+	Format(0, "0 E+0")	'0{32}E+0'
+	Format(1234.5, "0 E+0")	'1{32}E+3'
+	Format(0.05, "0 E+0")	'5{32}E-2'
+	Format(vn, "0 E+0")	''
+	Format(ve, "0 E+0")	''
+	Format("x", "0 E+0")	'x'
+	Format(7, "0,E+0")	'7E-3'
+	Format(-7, "0,E+0")	'-7E-3'
+	Format(0, "0,E+0")	'0E+0'
+	Format(1234.5, "0,E+0")	'1E+0'
+	Format(0.05, "0,E+0")	'5E-5'
+	Format(vn, "0,E+0")	''
+	Format(ve, "0,E+0")	''
+	Format("x", "0,E+0")	'x'
+	Format(7, "#,E+0")	'7E-3'
+	Format(-7, "#,E+0")	'-7E-3'
+	Format(0, "#,E+0")	'0E+0'
+	Format(1234.5, "#,E+0")	'1E+0'
+	Format(0.05, "#,E+0")	'5E-5'
+	Format(vn, "#,E+0")	''
+	Format(ve, "#,E+0")	''
+	Format("x", "#,E+0")	'x'
+	Choose(1.99999999, 11, 22, 33)	I22
+	Choose(2.99999999, 11, 22, 33)	I33
+	Choose(0.99999999, 11, 22, 33)	I11
+	Choose(0.9999999, 11, 22, 33)	Null
+	Choose(1E+38, 11, 22, 33)	Null
+	Choose(CDbl("1E39"), 11, 22, 33)	E6
+	Choose(vn, 11, 22, 33)	E94
+	Choose("2.9", 11, 22, 33)	I22
+	IIf(CVErr(3), 1, 2)	E13
+	Switch(CVErr(3), 1, True, 2)	E13
+	Switch(True, 1, CVErr(3), 2)	I1
+	Not (CVErr(3))	E13
+	CVErr(3) And 1	E13
+	IIf(vn, 1, 2)	I2
+	Switch(vn, 1, True, 2)	I2
+	Switch(True, 1, vn, 2)	I1
+	Not (vn)	Null
+	vn And 1	Null
+	IIf(ve, 1, 2)	I2
+	Switch(ve, 1, True, 2)	I2
+	Switch(True, 1, ve, 2)	I1
+	Not (ve)	I-1
+	ve And 1	I0
+	IIf("x", 1, 2)	E13
+	Switch("x", 1, True, 2)	E13
+	Switch(True, 1, "x", 2)	I1
+	Not vs	False
+	vs And 1	I1
+	IIf(Array(1), 1, 2)	E13
+	Switch(Array(1), 1, True, 2)	E13
+	Switch(True, 1, Array(1), 2)	I1
+	Not (Array(1))	E13
+	Array(1) And 1	E13
+	Partition(0, 0, 99, 5)	'{32}{32}0:{32}{32}4'
+	Partition(5, 1, 9, 3)	'{32}4:{32}6'
+	Partition(11, 10, 99, 5)	'{32}10:{32}14'
+	Partition(9, 10, 98, 5)	'{32}{32}:{32}9'
+	Partition(100, 11, 99, 5)	'100:{32}{32}{32}'
+	Partition(1, 101, 105, 5)	'{32}{32}{32}:100'
+	Partition(3, 0, 8, 4)	'{32}0:{32}3'
+	Partition(1000, 0, 8, 4)	'{32}9:{32}{32}'
+	dt = dt	True
+	dt < dt	False
+	dt >= dt	True
+	dt = vt	True
+	dt < vt	False
+	dt >= vt	True
+	dt = o	False
+	dt < o	False
+	dt >= o	True
+	dt = vo	False
+	dt < vo	False
+	dt >= vo	True
+	dt = i	False
+	dt < i	False
+	dt >= i	True
+	dt = vi	False
+	dt < vi	False
+	dt >= vi	True
+	dt = vn	Null
+	dt < vn	Null
+	dt >= vn	Null
+	dt = ve	False
+	dt < ve	False
+	dt >= ve	True
+	dt = "7"	False
+	dt < "7"	False
+	dt >= "7"	True
+	dt = vs	False
+	dt < vs	True
+	dt >= vs	False
+	dt = s	E13
+	dt < s	E13
+	dt >= s	E13
+	dt = vm	False
+	dt < vm	False
+	dt >= vm	True
+	dt = #1/1/2000#	False
+	dt < #1/1/2000#	False
+	dt >= #1/1/2000#	True
+	dt = True	False
+	dt < True	False
+	dt >= True	True
+	vt = dt	True
+	vt < dt	False
+	vt >= dt	True
+	vt = vt	True
+	vt < vt	False
+	vt >= vt	True
+	vt = o	False
+	vt < o	False
+	vt >= o	True
+	vt = vo	False
+	vt < vo	False
+	vt >= vo	True
+	vt = i	False
+	vt < i	False
+	vt >= i	True
+	vt = vi	False
+	vt < vi	False
+	vt >= vi	True
+	vt = vn	Null
+	vt < vn	Null
+	vt >= vn	Null
+	vt = ve	False
+	vt < ve	False
+	vt >= ve	True
+	vt = "7"	False
+	vt < "7"	True
+	vt >= "7"	False
+	vt = vs	False
+	vt < vs	True
+	vt >= vs	False
+	vt = s	False
+	vt < s	True
+	vt >= s	False
+	vt = vm	False
+	vt < vm	False
+	vt >= vm	True
+	vt = #1/1/2000#	False
+	vt < #1/1/2000#	False
+	vt >= #1/1/2000#	True
+	vt = True	False
+	vt < True	False
+	vt >= True	True
+	o = dt	False
+	o < dt	True
+	o >= dt	False
+	o = vt	False
+	o < vt	True
+	o >= vt	False
+	o = o	True
+	o < o	False
+	o >= o	True
+	o = vo	True
+	o < vo	False
+	o >= vo	True
+	o = i	False
+	o < i	True
+	o >= i	False
+	o = vi	False
+	o < vi	True
+	o >= vi	False
+	o = vn	Null
+	o < vn	Null
+	o >= vn	Null
+	o = ve	False
+	o < ve	True
+	o >= ve	False
+	o = "7"	True
+	o < "7"	False
+	o >= "7"	True
+	o = vs	True
+	o < vs	False
+	o >= vs	True
+	o = s	True
+	o < s	False
+	o >= s	True
+	o = vm	False
+	o < vm	True
+	o >= vm	False
+	o = #1/1/2000#	False
+	o < #1/1/2000#	True
+	o >= #1/1/2000#	False
+	o = True	True
+	o < True	False
+	o >= True	True
+	vo = dt	False
+	vo < dt	True
+	vo >= dt	False
+	vo = vt	False
+	vo < vt	True
+	vo >= vt	False
+	vo = o	True
+	vo < o	False
+	vo >= o	True
+	vo = vo	True
+	vo < vo	False
+	vo >= vo	True
+	vo = i	False
+	vo < i	True
+	vo >= i	False
+	vo = vi	False
+	vo < vi	True
+	vo >= vi	False
+	vo = vn	Null
+	vo < vn	Null
+	vo >= vn	Null
+	vo = ve	False
+	vo < ve	True
+	vo >= ve	False
+	vo = "7"	False
+	vo < "7"	False
+	vo >= "7"	True
+	vo = vs	False
+	vo < vs	True
+	vo >= vs	False
+	vo = s	True
+	vo < s	False
+	vo >= s	True
+	vo = vm	False
+	vo < vm	True
+	vo >= vm	False
+	vo = #1/1/2000#	False
+	vo < #1/1/2000#	True
+	vo >= #1/1/2000#	False
+	vo = True	True
+	vo < True	False
+	vo >= True	True
+	i = dt	False
+	i < dt	True
+	i >= dt	False
+	i = vt	False
+	i < vt	True
+	i >= vt	False
+	i = o	False
+	i < o	False
+	i >= o	True
+	i = vo	False
+	i < vo	False
+	i >= vo	True
+	i = i	True
+	i < i	False
+	i >= i	True
+	i = vi	True
+	i < vi	False
+	i >= vi	True
+	i = vn	Null
+	i < vn	Null
+	i >= vn	Null
+	i = ve	False
+	i < ve	False
+	i >= ve	True
+	i = "7"	True
+	i < "7"	False
+	i >= "7"	True
+	i = vs	False
+	i < vs	True
+	i >= vs	False
+	i = s	E13
+	i < s	E13
+	i >= s	E13
+	i = vm	False
+	i < vm	False
+	i >= vm	True
+	i = #1/1/2000#	False
+	i < #1/1/2000#	True
+	i >= #1/1/2000#	False
+	i = True	False
+	i < True	False
+	i >= True	True
+	vi = dt	False
+	vi < dt	True
+	vi >= dt	False
+	vi = vt	False
+	vi < vt	True
+	vi >= vt	False
+	vi = o	False
+	vi < o	False
+	vi >= o	True
+	vi = vo	False
+	vi < vo	False
+	vi >= vo	True
+	vi = i	True
+	vi < i	False
+	vi >= i	True
+	vi = vi	True
+	vi < vi	False
+	vi >= vi	True
+	vi = vn	Null
+	vi < vn	Null
+	vi >= vn	Null
+	vi = ve	False
+	vi < ve	False
+	vi >= ve	True
+	vi = "7"	True
+	vi < "7"	False
+	vi >= "7"	True
+	vi = vs	False
+	vi < vs	True
+	vi >= vs	False
+	vi = s	False
+	vi < s	True
+	vi >= s	False
+	vi = vm	False
+	vi < vm	False
+	vi >= vm	True
+	vi = #1/1/2000#	False
+	vi < #1/1/2000#	True
+	vi >= #1/1/2000#	False
+	vi = True	False
+	vi < True	False
+	vi >= True	True
+	vm = dt	False
+	vm < dt	True
+	vm >= dt	False
+	vm = vt	False
+	vm < vt	True
+	vm >= vt	False
+	vm = o	False
+	vm < o	False
+	vm >= o	True
+	vm = vo	False
+	vm < vo	False
+	vm >= vo	True
+	vm = i	False
+	vm < i	True
+	vm >= i	False
+	vm = vi	False
+	vm < vi	True
+	vm >= vi	False
+	vm = vn	Null
+	vm < vn	Null
+	vm >= vn	Null
+	vm = ve	False
+	vm < ve	False
+	vm >= ve	True
+	vm = "7"	False
+	vm < "7"	True
+	vm >= "7"	False
+	vm = vs	False
+	vm < vs	True
+	vm >= vs	False
+	vm = s	False
+	vm < s	True
+	vm >= s	False
+	vm = vm	True
+	vm < vm	False
+	vm >= vm	True
+	vm = #1/1/2000#	False
+	vm < #1/1/2000#	True
+	vm >= #1/1/2000#	False
+	vm = True	False
+	vm < True	False
+	vm >= True	True
+	vn < dt	Null
+	vn >= dt	Null
+	vn = vt	Null
+	vn < vt	Null
+	vn >= vt	Null
+	vn < o	Null
+	vn >= o	Null
+	vn = vo	Null
+	vn < vo	Null
+	vn >= vo	Null
+	vn < i	Null
+	vn >= i	Null
+	vn < vi	Null
+	vn >= vi	Null
+	vn < vn	Null
+	vn >= vn	Null
+	vn < ve	Null
+	vn >= ve	Null
+	vn = "7"	Null
+	vn < "7"	Null
+	vn >= "7"	Null
+	vn < vs	Null
+	vn >= vs	Null
+	vn = s	Null
+	vn < s	Null
+	vn >= s	Null
+	vn = vm	Null
+	vn < vm	Null
+	vn >= vm	Null
+	vn = #1/1/2000#	Null
+	vn < #1/1/2000#	Null
+	vn >= #1/1/2000#	Null
+	vn = True	Null
+	vn < True	Null
+	vn >= True	Null
+	ve = dt	False
+	ve < dt	True
+	ve >= dt	False
+	ve = vt	False
+	ve < vt	True
+	ve >= vt	False
+	ve = o	False
+	ve < o	False
+	ve >= o	True
+	ve = vo	False
+	ve < vo	False
+	ve >= vo	True
+	ve = i	False
+	ve < i	True
+	ve >= i	False
+	ve = vi	False
+	ve < vi	True
+	ve >= vi	False
+	ve = vn	Null
+	ve < vn	Null
+	ve >= vn	Null
+	ve = ve	True
+	ve < ve	False
+	ve >= ve	True
+	ve = "7"	False
+	ve < "7"	True
+	ve >= "7"	False
+	ve = vs	False
+	ve < vs	True
+	ve >= vs	False
+	ve = s	False
+	ve < s	True
+	ve >= s	False
+	ve = vm	False
+	ve < vm	True
+	ve >= vm	False
+	ve = #1/1/2000#	False
+	ve < #1/1/2000#	True
+	ve >= #1/1/2000#	False
+	ve = True	False
+	ve < True	False
+	ve >= True	True
+	c = dt	False
+	c < dt	True
+	c >= dt	False
+	c = vt	False
+	c < vt	True
+	c >= vt	False
+	c = o	False
+	c < o	False
+	c >= o	True
+	c = vo	False
+	c < vo	False
+	c >= vo	True
+	c = i	False
+	c < i	True
+	c >= i	False
+	c = vi	False
+	c < vi	True
+	c >= vi	False
+	c = vn	Null
+	c < vn	Null
+	c >= vn	Null
+	c = ve	False
+	c < ve	False
+	c >= ve	True
+	c = "7"	False
+	c < "7"	True
+	c >= "7"	False
+	c = vs	False
+	c < vs	True
+	c >= vs	False
+	c = s	E13
+	c < s	E13
+	c >= s	E13
+	c = vm	False
+	c < vm	False
+	c >= vm	True
+	c = #1/1/2000#	False
+	c < #1/1/2000#	True
+	c >= #1/1/2000#	False
+	c = True	False
+	c < True	False
+	c >= True	True
+	Len(i)	I2
+	Len(g)	I4
+	Len(f)	I4
+	Len(d)	I8
+	Len(c)	I8
+	Len(dt)	I8
+	Len(o)	I2
+	Len(b)	I1
+	Len(s)	L4
+	Len(vi)	L1
+	Len(ve)	L0
+	LenB(ve)	L0
+	Len(vs)	L4
+	Len(ud.D)	I8
+	LenB(ud.D)	I8
+	Len(uo.Inner.F)	I4
+	LenB(uo.Inner.F)	I4
+	Len(ad(1))	I8
+	LenB(ad(1))	I8
+	Len(af(1))	I4
+	LenB(af(1))	I4
+	Len((g))	I4
+	LenB((g))	I4
+	Len(g&)	I4
+	LenB(g&)	I4
+	Len(i%)	I2
+	LenB(i%)	I2
+	CVDate(CVErr(5))	E13
+	CDate(CVErr(5))	E13
+	CVDate(Null)	Null
+	FormatNumber(1, -3)	E5
+	FormatNumber(1, -1)	'1.00'
+	FormatNumber(1, -2)	E5
+	FormatNumber(1, 99)	'1.0000000000000000000000000000000000000000000000000000000000...'101
+	FormatNumber(1, 100)	'1.0000000000000000000000000000000000000000000000000000000000...'102
+	FormatNumber(1, 255)	'1.0000000000000000000000000000000000000000000000000000000000...'257
+	FormatNumber(1, 256)	'1.'
+	FormatNumber(1, , 2)	E5
+	FormatNumber(1, , -2)	'1.00'
+	FormatNumber(1, , -3)	E5
+	FormatNumber(1, , 1)	E5
+	FormatNumber(1, , , 2)	E5
+	FormatNumber(1, , , -3)	E5
+	FormatNumber(1, , , , 2)	E5
+	FormatNumber(1, , , , -3)	E5
+	FormatCurrency(1, -3)	E5
+	FormatCurrency(1, -1)	'{163}1.00'
+	FormatCurrency(1, -2)	E5
+	FormatCurrency(1, 99)	'{163}1.000000000000000000000000000000000000000000000000000000000...'102
+	FormatCurrency(1, 100)	'{163}1.000000000000000000000000000000000000000000000000000000000...'103
+	FormatCurrency(1, 255)	'{163}1.000000000000000000000000000000000000000000000000000000000...'258
+	FormatCurrency(1, 256)	E5
+	FormatCurrency(1, , 2)	E5
+	FormatCurrency(1, , -2)	'{163}1.00'
+	FormatCurrency(1, , -3)	E5
+	FormatCurrency(1, , 1)	E5
+	FormatCurrency(1, , , 2)	E5
+	FormatCurrency(1, , , -3)	E5
+	FormatCurrency(1, , , , 2)	E5
+	FormatCurrency(1, , , , -3)	E5
+	FormatPercent(1, -3)	E5
+	FormatPercent(1, -1)	'100.00%'
+	FormatPercent(1, -2)	E5
+	FormatPercent(1, 99)	'100.00000000000000000000000000000000000000000000000000000000...'104
+	FormatPercent(1, 100)	'100.00000000000000000000000000000000000000000000000000000000...'105
+	FormatPercent(1, 255)	'100.00000000000000000000000000000000000000000000000000000000...'260
+	FormatPercent(1, 256)	'100.%'
+	FormatPercent(1, , 2)	E5
+	FormatPercent(1, , -2)	'100.00%'
+	FormatPercent(1, , -3)	E5
+	FormatPercent(1, , 1)	E5
+	FormatPercent(1, , , 2)	E5
+	FormatPercent(1, , , -3)	E5
+	FormatPercent(1, , , , 2)	E5
+	FormatPercent(1, , , , -3)	E5
+	Partition(25, 0, Null, 10)	Null
+	Partition(25, 0, 100, Null)	Null
+	Partition(25, Null, 100, 10)	Null
+	Partition(Null, 0, 100, 10)	Null
+	True \ "6"	True
+	True Mod "6"	False
+	False \ "6"	False
+	o \ "6"	True
+	o Mod "6"	False
+vx = CVErr(5): i = vx	i	E13
+vx = CVErr(5): g = vx	g	E13
+vx = CVErr(5): b = vx	b	E13
+vx = CVErr(5): c = vx	c	E13
+vx = CVErr(5): d = vx	d	E13
+vx = CVErr(5): f = vx	f	E13
+vx = CVErr(5): s = vx	s	E13
+vx = CVErr(5): o = vx	o	E13
+vx = CVErr(5): dt = vx	dt	E13
+x = CDate(0): y = Empty	x / y	E11
+x = "0": y = Empty	x / y	E11
+x = "(5)"	x / CCur(1.1)	D-4.54545454545455
+x = "#1/2/2003#"	CDate(x)	E13
+x = "#1/2/2003#"	IsDate(x)	False
+x = "#1/2/2003#"	Day(x)	E13
+x = "#1/2/2003#"	DateValue(x)	E13
+x = "#1/2/2003#"	DateAdd("d", 1, x)	E13
+x = "#1/2/2003#"	Format(x, "0.00")	'#1/2/2003#'
+x = "#1/2/2003#": dt = x	dt	E13
+x = CDec("12345678901234567890"): dt = x	dt	E13
+x = CLng(-2147483647) - 1: dt = x	dt	E13
+x = CSng(16777216)	x / CCur(1.2345)	D13590292.4260834
+x = 2	x / CCur("922337203685477.5807")	D2.16840434497101E-15

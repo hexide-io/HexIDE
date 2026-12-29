@@ -232,6 +232,23 @@ Each loop prints its variable, starting from a Collection holding "a", "b", "c" 
 | over an empty Collection, `x` "unchanged" | nothing, and afterwards `x` is **Empty** |
 | `x = x * 10` in the body, over 1 2 | the items are unchanged |
 
+**The next item is settled as the one before it is handed over** (#9054). 86 loops more, on 2026-12-26, with a Variant, with `As Object`, and through a Variant that holds the Collection, all three alike, native code and p-code alike:
+
+| Holds | The loop does | It reaches |
+|---|---|---|
+| 1 2 | on 2 adds 9; or 8 and 9; or 9 `After:=2`; or removes 1 or 2 first | 1 2: **one added on the last item is never reached** |
+| 1 | adds one at each pass, up to five | 1 |
+| 1 2 | the same | 1 2 3 4 5 |
+| 1 2 | on 1 adds 8, on 8 adds 9 | 1 2 8 |
+| 1 2 3 | on 1 adds 9 `After:=1` or `Before:=2` | 1 2 3: **nor is one put right behind the current one** |
+| 1 2 3 | on 1 removes 2; then adds 9; or adds 9 `After:=1` | 1 3; 1 3 9; 1 3 |
+| 1 2 3 | on 1 removes 2 twice | 1 |
+| 1 2 | on 1 removes 2 and adds 9 | 1 |
+| 1 2 3 | on 1 removes all three, and adds 9 | 1 |
+| 1 2 3 | removes the first at each pass | 1 2 3 |
+
+So the enumerator points at the next item, not at the current one. Where that one is removed it moves on to the one behind it, and once there's none it stays at the end, whatever is added.
+
 - **When a loop finishes, a Variant variable is left Empty and an object variable Nothing.**
 - **An object loop variable over an item that isn't an object** raises 424. Under Resume Next, over "s" then 2, the body
   runs once with the variable Nothing, and the second item's 424 ends the loop. A Collection-typed loop variable does

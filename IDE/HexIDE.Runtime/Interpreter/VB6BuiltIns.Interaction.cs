@@ -38,7 +38,7 @@ public partial class VB6BuiltIns
                 throw InvalidCall();
             return Variables().FirstOrDefault(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase)).Value ?? "";
         }
-        var index = (int)Convert.ToInt64(NarrowNum(expression, Vb6Value.ValueType.Integer).Value);
+        var index = (int)Convert.ToInt64(NumericArgument(expression, Vb6Value.ValueType.Integer).Value);
         if (index is < 1 or > 255)
             throw InvalidCall();
         var all = Variables();

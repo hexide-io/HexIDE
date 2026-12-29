@@ -47,7 +47,9 @@ runs were then made the same way, and logged exactly what the tests pin.
 
 **What it shows:**
 - **Only the last dimension's upper bound may change.** Any other bound changing, the number of dimensions included, is 9 and
-  leaves the array as it was. The lower bound of a one-dimensional array may not move either way.
+  leaves the array as it was. The lower bound of a one-dimensional array may not move either way. That's a declared array:
+  [one that a Variant holds](#an-array-that-a-variant-holds-may-move-its-lower-bound-2026-12-26-8796-make-native-and-p-code-sp6) may move the
+  last dimension's lower bound as well.
 - **A shrink drops the elements past the new bound**, and an object held only there is released by the statement itself. One
   element is the least; fewer is 9.
 - **Too big is 7 and leaves the array as it was**, unlike a plain ReDim, which erases it (*ReDim*, #849).
@@ -69,6 +71,43 @@ Run through HexIDE, the probes gave VB6's answer on every row above except the a
 does not reach yet (#178). **It gives VB6's answer there too since #178.** The `For Each` row is now pinned by #1460 (see its entry beside #1455). `RedimPreserveTests`
 pins the rows its three programs cover, and the compile errors. One row is worth noting: `GVV(x As Variant)` gives VB6's answer although a plain ReDim through
 a `v As Variant` parameter resizes only the parameter (#970), because Preserve resizes the shared array in place.
+
+### An array that a Variant holds may move its lower bound (2026-12-26, #8796, `/make`, native and p-code, SP6)
+
+**The question.** With `v` holding a `(1 To 5)` array, `ReDim Preserve v(3)` ran in VB6 and raised 9 here. Which bounds may move, where do the
+elements go, and what counts as a Variant?
+
+**The probe.** 596 statements under `On Error Resume Next`, each on an array of its own: 14 ways to fill it (Long, Double, Byte, String, Variant and object arrays, from
+0, 1, 2 and -1, with one, two and three dimensions, `Array`, `Split` and nested ones), up to 29 sets of bounds, and 17 places it can be in. After each, the
+error, the bounds, every element with its type, and the objects that ended meanwhile. Native code and p-code gave the same 596 answers.
+
+`v` holds a `Long()` `(1 To 3)` of 11, 12 and 13, unless the row says otherwise:
+
+| Statement | VB6 |
+|---|---|
+| `ReDim Preserve v(5)` | `(0 To 5)`: 11, 12, 13, 0, 0, 0 |
+| `v(2 To 6)`; `v(-2 To 1)` | `(2 To 6)`: 11, 12, 13, 0, 0; `(-2 To 1)`: 11, 12, 13, 0 |
+| `v(10 To 12)`, where no bound overlaps | `(10 To 12)`: 11, 12, 13 |
+| `v(0 To 1)`; `v(3 To 3)` | 11 and 12; 11 |
+| `v(5 To 4)`, `v(-1)`, `v(5 To 2)` | 9, and `v` is as it was |
+| `v(1 To 2147483647)`, `v(-2147483647 To 5)` | 7, and `v` is as it was |
+| `v(0, 5)`; `v("x")` | 9; 13 |
+| `v(1 To 4) As Long`; `As Variant`, `As String` | as without it; 13 |
+| `v` an object array `(1 To 3)`, `v(2 To 3)` | the first two objects. The third ends in the statement |
+| `v` a `(0 To 1, 1 To 3)` array, `v(1, 5)`; `v(0 To 1, 3 To 3)` | `(0 To 1, 0 To 5)`, each row's three and then zeros; each row's first |
+| the same, `v(2, 3)`, `v(1 To 2, 1 To 3)`, `v(4)`, `v(1, 1, 1)` | 9, each: the first dimension or their number changes |
+| `v` of three dimensions, each `(1 To 2)`, `v(1 To 2, 1 To 2, 0 To 0)` | the first of each pair |
+
+- **The elements keep their order, and the first one stays first.** They aren't kept by their index: `v(2 To 6)` has the old `v(1)` at 2.
+- **It's the name in the statement that has to be a Variant.** A local, a module's, a `Static`, a Type's field and a parameter, ByRef, ByVal, Optional or without an
+  `As`. It holds when that parameter was given an array declared `Dim d() As Long`: `ReDim Preserve x(2 To 6)` moves the caller's `d`.
+- **A declared array is 9 for the same,** `Dim d() As Long`, `d() As Variant`, `d() As K1` and a parameter `x() As Long`.
+- **`Option Base 1`** makes `v(5)` a `(1 To 5)`, so there an `Array(...)` goes on from 1.
+- **While `For Each` runs over it, or a call holds an element ByRef,** it's 10, as for any other change.
+- **Two that don't compile:** `ReDim Preserve vs(1)(5)`, an array in an array's element, is "Syntax error". `ReDim Preserve F(5)` in `Function F() As Variant` is "Invalid ReDim".
+
+**In HexIDE** (#8796): every row, in `RedimPreserveInAVariantTests`. It raised 9 wherever the lower bound moved, and it refused the module's statement as not implemented where
+an object array's `As` clause named another type, which is 13.
 
 ### A plain ReDim's `As` clause (2026-11-03, #2938)
 

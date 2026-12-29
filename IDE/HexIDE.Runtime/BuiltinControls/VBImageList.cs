@@ -9,9 +9,10 @@ using static HexIDE.Runtime.Components.InBox.ImageListComponentClass;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // Measured: #1083 issuecomment-6427015606 and #4849 (Draw into per-run managed surfaces).
-public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
+public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag, IHoldsTags
 {
     internal ImageListImages Images { get; }
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Images.Tags;
     internal DrawingHandles DrawingHandles { get; set; } = new();
     internal readonly List<WeakReference<VBToolbar>> BoundToolbars = [];
     internal readonly List<WeakReference<VBListView>> BoundListViews = [];
@@ -65,12 +66,12 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
             "maskcolor" => new Vb6Value((long)maskColor), "backcolor" => new Vb6Value((long)backColor),
             "usemaskcolor" => new Vb6Value(useMaskColor), "listimages" => new Vb6Value(Images),
             "left" or "top" => throw new VBRunTimeException(VBStandardError.PropertyGetCantBeExecutedAtRunTime),
-            "index" => throw new VBRunTimeException(VBStandardError.ObjectNotAnArray),
+            "index" => VBProps.GetIndex(this) is { } index ? new Vb6Value(index) : throw new VBRunTimeException(VBStandardError.ObjectNotAnArray),
             "himagelist" or "overlay" => throw new NotImplementedException("ImageList native handles and drawing are not implemented (#1081)"),
             "aboutbox" => throw InBoxComponentClass.AboutBoxRefusal("ImageList"),
             _ => default,
         };
-        return name.ToLowerInvariant() is "imagewidth" or "imageheight" or "maskcolor" or "backcolor" or "usemaskcolor" or "listimages";
+        return name.ToLowerInvariant() is "imagewidth" or "imageheight" or "maskcolor" or "backcolor" or "usemaskcolor" or "listimages" or "index";
     }
 
     public bool TrySetProperty(string name, Vb6Value value)
@@ -84,20 +85,13 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
             case "left" or "top" or "index":
                 throw new NotImplementedException("Setting this ImageList extender member is unmeasured (#7700)");
             case "maskcolor":
-                if (value.Type != Vb6Value.ValueType.Double && value.Type != Vb6Value.ValueType.Boolean
-                    && value.Type != Vb6Value.ValueType.String)
-                    Integral(value);
                 maskColor = Long(value); InvalidateImages(); return true;
             case "backcolor":
                 if (value.Type == Vb6Value.ValueType.String && value.Value is "&HFF&")
                     throw new VBRunTimeException(VBStandardError.TypeMismatch);
-                Integral(value);
-                backColor = Long(value); return true;
+                backColor = (int)AvaloniaInteroperability.OleColor(value); return true;
             case "usemaskcolor":
-                if (value.Type != Vb6Value.ValueType.Boolean && value.Type != Vb6Value.ValueType.Integer
-                    && value.Type != Vb6Value.ValueType.String && value.Type != Vb6Value.ValueType.Double)
-                    throw UnmeasuredConversion();
-                useMaskColor = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
+                useMaskColor = InBoxValues.Boolean(value);
                 InvalidateImages(); return true;
             case "name" or "tag" or "parent" or "object": return false;
             default: throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
@@ -114,9 +108,7 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
 
     private int Dimension(Vb6Value value, int current)
     {
-        if (value.Type != Vb6Value.ValueType.String && value.Type != Vb6Value.ValueType.Double
-            && value.Type != Vb6Value.ValueType.Boolean && value.Type != Vb6Value.ValueType.Currency) Integral(value);
-        var size = Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Integer, null).Value);
+        var size = (int)InBoxValues.Integer(value);
         if (size < 0) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         if (Images.Count > 0 && size != current) throw Error(35611);
         return size;
@@ -124,14 +116,6 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
 
     private static int Long(Vb6Value value) =>
         Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value);
-
-    private static void Integral(Vb6Value value)
-    {
-        if (value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long) throw UnmeasuredConversion();
-    }
-
-    private static NotImplementedException UnmeasuredConversion() =>
-        new("This ImageList property conversion is unmeasured and not implemented (#7700)");
 
     public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("ImageList calls must be awaited");
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
@@ -146,52 +130,33 @@ public sealed class VBImageList : Control, ICSharpAsyncProxy, ICSharpPropertyBag
 internal sealed class ImageListImages(VBImageList owner) : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource
 {
     private readonly List<ImageListImage> items = [];
+    internal VBImageList Owner => owner;
+    internal IEnumerable<InBoxTag> Tags => items.Select(i => i.OwnTag);
     internal int Count => items.Count;
     internal IEnumerable<Vb6Value> Values => items.Select(i => new Vb6Value(i));
-    internal void Load(ImageListPicture picture) => items.Add(new ImageListImage(this, owner, new ImageListPictureObject(picture.Record), picture.Key, new Vb6Value(picture.Tag)));
+    internal void Load(ImageListPicture picture) => items.Add(new ImageListImage(this, owner, new ImageListPictureObject(picture.Record), picture.Key, InBoxTag.Loaded(picture.Tag)));
+    /// <summary>For a control array's new element (measured).</summary>
+    internal void CopyTo(ImageListImages copy)
+    {
+        copy.items.Clear();
+        foreach (var image in items)
+            copy.items.Add(new ImageListImage(copy, copy.Owner, image.Image, image.Key, InBoxTag.Loaded(ArrayElementState.SavedTag(image.OwnTag.Value))));
+    }
     internal int Index(ImageListImage image) => items.IndexOf(image) + 1;
     internal Vb6Value Item(Vb6Value index) => new(items[Position(index)]);
 
-    private int Position(Vb6Value index)
-    {
-        if (index.IsNull) throw VBImageList.Error(35603);
-        if (index.Type == Vb6Value.ValueType.EmptyVariant) throw VBImageList.Error(35601);
-        if (index.Type == Vb6Value.ValueType.String)
-        {
-            var key = (string)index.WithoutOddBytes("VBImageList text use").Value!;
-            if (key.Length == 0) throw VBImageList.Error(35603);
-            var found = items.FindIndex(i => i.Key.Equals(key, StringComparison.Ordinal));
-            return found >= 0 ? found : throw VBImageList.Error(35601);
-        }
-        var position = Convert.ToInt32(VbNumeric.CoerceOnStore(index, Vb6Value.ValueType.Long, null).Value);
-        return position >= 1 && position <= items.Count ? position - 1 : throw VBImageList.Error(35600);
-    }
+    private int Position(Vb6Value index) =>
+        InBoxValues.Position(index, items.Count, key => items.FindIndex(i => i.Key.Equals(key, StringComparison.Ordinal)));
 
     internal void SetKey(ImageListImage image, Vb6Value value)
     {
-        var key = Key(value);
+        var key = InBoxValues.Text(value);
         CheckKey(key, image);
         image.Key = key;
     }
 
-    private static string Key(Vb6Value value)
-    {
-        if (value.IsMissing) return "";
-        if (value.Type != Vb6Value.ValueType.String)
-        {
-            if (Vb6Value.TryNumericToDouble(value, out _)) throw VBImageList.Error(35603);
-            throw new NotImplementedException("This ImageList key conversion is unmeasured (#7700)");
-        }
-        var key = (string)value.WithoutOddBytes("VBImageList text use").Value!;
-        if (key.Length > 0 && double.TryParse(key, out _)) throw VBImageList.Error(35603);
-        return key;
-    }
-
-    private void CheckKey(string key, ImageListImage? except = null)
-    {
-        if (key.Length > 0 && items.Any(i => i != except && i.Key.Equals(key, StringComparison.Ordinal)))
-            throw VBImageList.Error(35602);
-    }
+    private void CheckKey(string key, ImageListImage? except = null) =>
+        InBoxValues.CheckKey(key, items.Where(i => i != except).Select(i => i.Key));
 
     public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("ListImages calls must be awaited");
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
@@ -202,31 +167,28 @@ internal sealed class ImageListImages(VBImageList owner) : ICSharpAsyncProxy, IC
         {
             case "count": result = new Vb6Value(items.Count); break;
             case "item": result = Item(Arg(0)); break;
-            case "clear": owner.RefuseBoundShrink(); items.Clear(); owner.ImageWidth = owner.ImageHeight = 0; break;
+            case "clear":
+                owner.RefuseBoundShrink();
+                foreach (var held in Tags) held.Leave();
+                items.Clear(); owner.ImageWidth = owner.ImageHeight = 0; break;
             case "remove":
                 var position = Position(Arg(0));
                 owner.RefuseBoundShrink();
+                items[position].OwnTag.Leave();
                 items.RemoveAt(position);
                 break;
             case "add":
             {
-                var key = Key(Arg(1));
+                var key = InBoxValues.ArgumentKey(Arg(1));
                 CheckKey(key);
-                var at = Arg(0).IsMissing ? items.Count : Convert.ToInt32(VbNumeric.CoerceOnStore(Arg(0), Vb6Value.ValueType.Long, null).Value) - 1;
-                if (at < 0 || at > items.Count) throw VBImageList.Error(35600);
+                var at = InBoxValues.NewPosition(Arg(0), items.Count);
                 var picture = Arg(2);
                 if (picture.IsMissing) throw VBImageList.Error(35607);
-                if (picture.Type == Vb6Value.ValueType.Object && picture.Value is null) throw new VBRunTimeException(VBStandardError.InvalidPicture);
-                var image = picture.Value as ImageListPictureObject;
-                if (image is null && picture.Value is PanelPicture icon)
-                    image = ImageListPictureObject.FromIcon(icon);
-                if (image is null)
-                {
-                    if (picture.Type == Vb6Value.ValueType.String) throw new VBRunTimeException(VBStandardError.TypeMismatch);
-                    throw new NotImplementedException("Converting this value to an ImageList Picture is unmeasured (#7700)");
-                }
-                if (items.Count == 0) { owner.ImageWidth = image.PixelWidth; owner.ImageHeight = image.PixelHeight; }
-                var added = new ImageListImage(this, owner, image, key, new Vb6Value(""));
+                var image = ImageListPictureObject.From(picture);
+                // The first picture gives the list its width and its height, each unless the program has set it (measured, #8962).
+                if (items.Count == 0 && owner.ImageWidth == 0) owner.ImageWidth = image.PixelWidth;
+                if (items.Count == 0 && owner.ImageHeight == 0) owner.ImageHeight = image.PixelHeight;
+                var added = new ImageListImage(this, owner, image, key, new InBoxTag());
                 items.Insert(at, added);
                 result = new Vb6Value(added);
                 break;
@@ -246,16 +208,20 @@ internal sealed class ImageListImages(VBImageList owner) : ICSharpAsyncProxy, IC
     }
 }
 
-internal sealed class ImageListImage(ImageListImages images, VBImageList owner, ImageListPictureObject picture, string key, Vb6Value tag)
-    : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource
+internal sealed class ImageListImage(ImageListImages images, VBImageList owner, ImageListPictureObject picture, string key, InBoxTag tag)
+    : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource, ITagged
 {
     internal string Key = key;
-    private Vb6Value tag = tag;
+    internal InBoxTag OwnTag { get; } = tag;
+    /// <summary>The picture as the controls draw it. A program reads <see cref="ImageListPictureObject.Picture"/>.</summary>
+    internal ImageListPictureObject Image => picture;
+    InBoxTag ITagged.Tag => OwnTag;
+    object? ITagged.TagOwner => owner;
     public bool TryGetProperty(string name, out Vb6Value value)
     {
         value = name.ToLowerInvariant() switch
         {
-            "index" => new Vb6Value(images.Index(this)), "key" => new Vb6Value(Key), "tag" => tag, "picture" => new Vb6Value(picture),
+            "index" => new Vb6Value(images.Index(this)), "key" => new Vb6Value(Key), "tag" => OwnTag.Value, "picture" => new Vb6Value(picture.Picture),
             "extracticon" => throw new NotImplementedException("ListImage.ExtractIcon is not implemented (#1081)"),
             _ => throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
         };
@@ -267,21 +233,8 @@ internal sealed class ImageListImage(ImageListImages images, VBImageList owner, 
         {
             case "index" or "picture": throw VBImageList.Error(383);
             case "key": images.SetKey(this, value); return true;
-            case "tag":
-                if (ReferenceEquals(value.Value, owner)) throw VBImageList.Error(35700);
-                tag = value; return true;
             default: return false;
         }
-    }
-
-    /// <summary>Stores a Tag, which holds the object it's given and lets go of the one before.</summary>
-    internal async Task SetTag(BasicInterpreter interpreter, Vb6Value value)
-    {
-        var before = tag;
-        TrySetProperty("Tag", value);
-        interpreter.AddRef(value);
-        if (before.Value is VbObject or VbCollection or StatusBarPanel)
-            await interpreter.ReleaseRef(before);
     }
 
     public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("ListImage calls must be awaited");
@@ -319,20 +272,44 @@ internal sealed class ImageListImage(ImageListImages images, VBImageList owner, 
     }
 }
 
-internal sealed class ImageListPictureObject : ICSharpAsyncProxy
+/// <summary>A picture in an ImageList: its file, and the size it gives the list.</summary>
+internal sealed class ImageListPictureObject
 {
     internal int PixelWidth { get; }
     internal int PixelHeight { get; }
-    private readonly int pictureType;
     internal readonly byte[] Payload;
+    private PanelPicture? shown;
+
+    /// <summary>What an entry's Picture gives a program: a picture like any other, and the same one each time (measured, #8962).</summary>
+    internal PanelPicture Picture => shown ??= PanelPicture.OfSize(Payload, PixelWidth, PixelHeight);
+
     internal ImageListPictureObject(byte[] record) : this(ReadRecord(record)) { }
+
+    /// <summary>The picture ListImages.Add is given, or VB6's error for what is none (measured, #8962 and #7700).</summary>
+    internal static ImageListPictureObject From(Vb6Value value)
+    {
+        if (value.Value is PanelPicture picture)
+        {
+            if (picture.FileBytes.Length == 0 || picture.IsMetafile) throw new VBRunTimeException(VBStandardError.InvalidPicture);
+            picture.RequireDrawable();
+            return FromIcon(picture) ?? FromBitmap(picture)
+                ?? throw new NotImplementedException("This kind of picture in an ImageList is unmeasured (#7700)");
+        }
+        // A form, a list and one of its entries are objects, but no picture. A number or a text is of the wrong type.
+        throw new VBRunTimeException(InBoxValues.IsObject(value) ? VBStandardError.InvalidPicture : VBStandardError.TypeMismatch);
+    }
+
+    // The entry has a picture of its own. A PictureBox's Image goes on changing after this, and the entry doesn't (measured, #8962).
+    private static ImageListPictureObject? FromBitmap(PanelPicture picture) =>
+        FrxImageHelper.DetectKind(picture.FileBytes) is FrxImageHelper.FrxBlobKind.Bitmap or FrxImageHelper.FrxBlobKind.Gif or FrxImageHelper.FrxBlobKind.Jpeg
+            ? new ImageListPictureObject(picture.FileBytes.AsSpan()) : null;
 
     // #7588, oracle PR #7682: ListImages.Add accepts a form's Icon. Of several images it takes the first 32 by 32, or the
     // first when there's none (measured 2026-12-22, a-forms-window-icon-no-icon-line.md). A resource's icon is unmeasured.
     internal static ImageListPictureObject? FromIcon(PanelPicture picture)
     {
         var file = picture.FileBytes;
-        return !picture.FromCursor && !picture.FromResource && file.Length >= 8 && FrxImageHelper.DetectKind(file) == FrxImageHelper.FrxBlobKind.Icon
+        return !picture.FromResource && file.Length >= 8 && FrxImageHelper.DetectKind(file) == FrxImageHelper.FrxBlobKind.Icon
             && PanelPicture.SelectedIcon(file) is { } icon
             ? new ImageListPictureObject(icon.AsSpan()) : null;
     }
@@ -351,20 +328,17 @@ internal sealed class ImageListPictureObject : ICSharpAsyncProxy
         Payload = file.ToArray();
         if (file.Length >= 26 && file[0] == 'B' && file[1] == 'M')
         {
-            pictureType = 1; PixelWidth = BitConverter.ToInt32(file[18..]); PixelHeight = Math.Abs(BitConverter.ToInt32(file[22..]));
+            PixelWidth = BitConverter.ToInt32(file[18..]); PixelHeight = Math.Abs(BitConverter.ToInt32(file[22..]));
         }
         else if (file.Length >= 8 && BitConverter.ToInt32(file) == 0x10000)
         {
-            pictureType = 3; PixelWidth = file[6] == 0 ? 256 : file[6]; PixelHeight = file[7] == 0 ? 256 : file[7];
+            PixelWidth = file[6] == 0 ? 256 : file[6]; PixelHeight = file[7] == 0 ? 256 : file[7];
         }
-        else throw new NotImplementedException("Only measured BMP and ICO ImageList pictures are implemented (#7700)");
+        else if (FrxImageHelper.DetectKind(Payload) is FrxImageHelper.FrxBlobKind.Gif or FrxImageHelper.FrxBlobKind.Jpeg
+                 && FrxImageHelper.DecodedSize(Payload) is { } size)
+        {
+            PixelWidth = size.Width; PixelHeight = size.Height;
+        }
+        else throw new NotImplementedException("Only BMP, GIF, JPEG and ICO pictures in an ImageList are implemented (#7700)");
     }
-    public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("Picture calls must be awaited");
-    public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args) => Task.FromResult<Vb6Value?>(method.ToLowerInvariant() switch
-    {
-        "type" => new Vb6Value(pictureType),
-        "width" => new Vb6Value(InBoxComponentClass.Extent(PixelWidth)),
-        "height" => new Vb6Value(InBoxComponentClass.Extent(PixelHeight)),
-        _ => throw new NotImplementedException("This Picture member is not implemented (#7700)"),
-    });
 }

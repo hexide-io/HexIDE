@@ -1,4 +1,5 @@
 using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.Tests;
 
@@ -342,21 +343,162 @@ public class FlexGridSortTests
         grid.GetText(2, 2).Should().Be("2");
     }
 
+    /// <summary>VB6 SP6, native and p-code (2026-12-26, #9001): a-flexgrids-sort.md, "What is sorted".</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Unmeasured_row_metadata_movement_refuses_before_mutation(bool height)
+    [InlineData(1, 1, 1, 1, "h2 h4 h3 h1")]
+    [InlineData(1, 4, 4, 1, "h2 h4 h3 h1")]
+    [InlineData(1, 0, 0, 1, "h2 h4 h3 h1")]
+    [InlineData(1, 2, 3, 1, "h1 h2 h3 h4")]
+    [InlineData(1, 4, 2, 1, "h1 h2 h4 h3")]
+    [InlineData(1, 0, 2, 1, "h2 h1 h3 h4")]
+    [InlineData(1, 0, 1, 1, "h1 h2 h3 h4")]
+    [InlineData(2, 3, 3, 1, "h2 h4 h3 h1")]
+    [InlineData(0, 2, 2, 1, "h2 h4 h3 h1")]
+    [InlineData(1, 1, 1, 0, "h1 h2 h3 h4")]
+    public async Task With_one_row_selected_the_whole_grid_is_sorted(int fixedRows, int row, int rowSel, int col, string expected)
     {
-        var grid = new FlexGridModel { Rows = 3 };
-        grid.SetText(1, 1, "b");
-        grid.SetText(2, 1, "a");
-        grid.RowSel = 2;
-        if (height) grid.SetRowHeight(1, 500);
-        else grid.SetCellFormat("cellfontbold", true);
-        var act = () => Sort(grid, 1);
-        await act.Should().ThrowAsync<NotImplementedException>();
-        grid.GetText(1, 1).Should().Be("b");
-        grid.GetText(2, 1).Should().Be("a");
+        var grid = Fruit(fixedRows);
+        grid.Row = row;
+        grid.Col = col;
+        grid.RowSel = rowSel;
+        await Sort(grid, 5);
+        Enumerable.Range(fixedRows, 4).Select(r => grid.GetText(r, 0)).Should().Equal(expected.Split(' '));
+        (grid.Row, grid.RowSel, grid.Col, grid.ColSel).Should().Be((row, rowSel, col, col));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-1, 380)]
+    [InlineData(10, 380)]
+    [InlineData(11, 380)]
+    public async Task Settings_that_sort_nothing(int setting, int error)
+    {
+        var grid = Fruit(1);
+        var sort = () => Sort(grid, setting);
+        if (error == 0) await sort.Should().NotThrowAsync();
+        else (await sort.Should().ThrowAsync<VBRunTimeException>()).Which.Error.ErrNo.Should().Be(error);
+        Enumerable.Range(1, 4).Select(r => grid.GetText(r, 0)).Should().Equal("h1", "h2", "h3", "h4");
+    }
+
+    [Fact]
+    public async Task A_rows_height_and_its_cells_formats_move_with_it()
+    {
+        var grid = Fruit(1);
+        grid.SetRowHeight(2, 600);
+        grid.SetRowHeight(3, 0);
+        grid.SetCellFormat("cellbackcolor", 255L);
+        grid.SetCellFormat("cellfontbold", true);
+        grid.Row = 2;
+        grid.Col = 2;
+        grid.SetCellFormat("cellforecolor", 65280L);
+        grid.Row = 1;
+        grid.Col = 1;
+        await Sort(grid, 5);
+        Enumerable.Range(1, 4).Select(grid.GetRowHeight).Should().Equal(600, 240, 0, 240);
+        grid.CellFormat(4, 1, "cellbackcolor").Should().Be(255L);
+        grid.CellFormat(4, 1, "cellfontbold").Should().Be(true);
+        grid.CellFormat(1, 2, "cellforecolor").Should().Be(65280L);
+        grid.CellFormat(1, 1, "cellbackcolor").Should().BeNull();
+        grid.CellFormat(2, 2, "cellforecolor").Should().BeNull();
+    }
+
+    [Fact]
+    public void Thousands_of_equal_rows_fit_on_a_windows_stack()
+    {
+        var grid = new FlexGridModel { Rows = 8001, Cols = 2 };
+        var random = new Random(3);
+        for (var r = 1; r <= 8000; r++) grid.SetText(r, 1, random.Next(2) == 0 ? "a" : "b");
+        Exception? raised = null;
+        var sort = new Thread(() =>
+        {
+            try { grid.SortAsync(9, (a, b) => Task.FromResult(string.CompareOrdinal(grid.GetText(a, 1), grid.GetText(b, 1)) > 0 ? 1 : -1)).GetAwaiter().GetResult(); }
+            catch (Exception e) { raised = e; }
+        }, 1 << 20);
+        sort.Start();
+        sort.Join();
+        raised.Should().BeNull();
+        Enumerable.Range(1, 8000).Select(r => grid.GetText(r, 1)).Should().BeInAscendingOrder();
+    }
+
+    private static FlexGridModel Fruit(int fixedRows)
+    {
+        var grid = new FlexGridModel { FixedRows = 0, Rows = fixedRows + 4, Cols = 4 };
+        grid.FixedRows = fixedRows;
+        string[] keys = ["pear", "Apple", "fig", "banana"];
+        for (var i = 0; i < 4; i++)
+        {
+            grid.SetText(fixedRows + i, 0, $"h{i + 1}");
+            grid.SetText(fixedRows + i, 1, keys[i]);
+        }
+        return grid;
+    }
+
+    /// <summary>In each row the keys, the fixed rows, Row, RowSel, every question VB6 asked with the answer the handler gave, and the rows afterwards.</summary>
+    public static TheoryData<string, string, int, int, int, string, string> Answers => new()
+    {
+        { "1 and -1", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>0 6:7>1 5:6>0", "a4 a2 a6 b1 b3 b7 c5" },
+        { "2 and -2", "b a b a c a b", 1, 1, 1, "1:2>2 1:4>2", "b1 a2 b3 a4 c5 a6 b7" },
+        { "-2 for less", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-2 4:7>0 2:6>-2 3:6>0 5:6>1 4:6>-2 4:6>0 3:6>-2 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>0 6:7>1 5:6>0", "a4 a2 a6 b1 b3 b7 c5" },
+        { "2 for equal", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>2", "a4 a2 b3 b1 c5 a6 b7" },
+        { "-2 for equal", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>-2 2:6>-1 3:6>-2 4:6>-1 5:6>1 5:6>1 4:6>-1 6:7>1 6:7>-1 1:2>-2 1:4>-2 2:4>-2 2:3>1 2:3>1 1:3>-2 3:4>1 3:4>-1", "a4 a2 a6 b3 b1 b7 c5" },
+        { "32767 for greater", "b a b a c a b", 1, 1, 1, "1:2>32767 1:4>32767", "b1 a2 b3 a4 c5 a6 b7" },
+        { "a difference, down", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>3", "b1 a2 b3 a4 c5 a6 b7" },
+        { "2 at 1", "b a b a c a b", 1, 1, 1, "1:2>2 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>0 6:7>1 5:6>0", "a4 a2 a6 b1 b3 b7 c5" },
+        { "2 at 2", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>2", "b1 a2 b3 a4 c5 a6 b7" },
+        { "2 at 3", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>2", "a4 a2 b3 b1 c5 a6 b7" },
+        { "2 at 5", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>2", "a4 a2 b3 a6 c5 b1 b7" },
+        { "2 at 6", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>2", "a4 a2 b3 a6 c5 b1 b7" },
+        { "2 at 7", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>2", "a4 a2 b3 a6 c5 b1 b7" },
+        { "2 at 8", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>2", "a4 a2 b3 a6 c5 b1 b7" },
+        { "2 at 9", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>2", "a4 a2 a6 b3 c5 b1 b7" },
+        { "2 at 10", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>2", "a4 a2 a6 b3 c5 b1 b7" },
+        { "2 at 11", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>2", "a4 a2 a6 b1 c5 b3 b7" },
+        { "2 at 12", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>2", "a4 a2 a6 b1 c5 b3 b7" },
+        { "2 at 13", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>2", "a4 a2 a6 b1 c5 b3 b7" },
+        { "2 at 14", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>2", "a4 a2 a6 b1 c5 b3 b7" },
+        { "2 at 15", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>2", "a4 a2 a6 b1 c5 b3 b7" },
+        { "2 at 16", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>2", "a4 a2 a6 b1 b3 c5 b7" },
+        { "2 at 17", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>0 6:7>2", "a4 a2 a6 b1 b3 c5 b7" },
+        { "2 at 18", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>0 2:6>-1 3:6>0 5:6>1 4:6>-1 4:6>0 3:6>-1 1:2>0 1:3>0 2:3>0 1:2>0 5:6>1 5:7>0 6:7>1 5:6>2", "a4 a2 a6 b1 b3 b7 c5" },
+        { "ordered at first, 2 at 1", "A a a a c a b", 1, 1, 1, "1:2>2 1:4>-1 1:7>-1 4:7>-1 2:6>0 5:6>1 4:6>0 3:6>0 3:6>0 1:2>-1 1:2>-1 4:5>-1 4:7>-1 5:7>1 5:6>-1 5:6>-1 4:5>0 4:5>0", "A1 a6 a4 a2 a3 b7 c5" },
+        { "ordered at first, 2 at 5", "A a a a c a b", 1, 1, 1, "1:2>-1 2:3>0 3:4>0 4:5>-1 5:6>2 1:4>-1 1:7>-1 4:7>-1 2:6>0 5:6>1 4:6>0 3:6>0 3:6>0 1:2>-1 1:2>-1 4:5>-1 4:7>-1 5:7>1 5:6>-1 5:6>-1 4:5>0 4:5>0", "A1 a6 a4 a2 a3 b7 c5" },
+        { "ordered at first, 2 at 6", "A a a a c a b", 1, 1, 1, "1:2>-1 2:3>0 3:4>0 4:5>-1 5:6>1 1:4>2", "A1 a2 a3 a4 c5 a6 b7" },
+        { "ordered at first, 2 at 8", "A a a a c a b", 1, 1, 1, "1:2>-1 2:3>0 3:4>0 4:5>-1 5:6>1 1:4>-1 1:7>-1 4:7>2", "A1 a2 a3 a4 c5 a6 b7" },
+        { "always 1, two rows", "b a", 1, 1, 1, "1:2>1 1:2>1 1:2>1", "b1 a2" },
+        { "always 1, three rows", "b a c", 1, 1, 1, "1:2>1 1:2>1 1:3>1 2:3>1 1:2>1 0:2>1", "c3 a2 b1" },
+        { "always 1, seven rows", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>1 4:7>1 2:6>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>1 0:6>1", "b7 a2 b3 a6 c5 a4 b1" },
+        { "always 1, no fixed row", "b a b a c a b", 0, 1, 1, "0:1>1 0:3>1 0:6>1 3:6>1 1:5>1 4:5>1 3:5>1 2:5>1 1:5>1 0:5>1", "b7 a2 b3 a6 c5 a4 b1" },
+        { "always 1, rows 3 to 6", "b a b a c a b", 1, 3, 6, "3:4>1 3:4>1 3:6>1 4:6>1 4:5>1 4:5>1 3:5>1 2:5>1 1:5>1 0:5>1", "b1 a2 a6 c5 a4 b3 b7" },
+        { "Else 1, seven", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>1 2:6>-1 3:6>1 5:6>1 4:6>-1 4:6>1 3:6>-1 1:2>1 1:3>1 2:3>1 1:2>1 0:2>1", "a6 a2 a4 b7 c5 b3 b1" },
+        { "Else 1, all the same", "b b b b b b b", 1, 1, 1, "1:2>1 1:4>1 1:7>1 4:7>1 2:6>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>1 0:6>-1 3:5>1 3:7>1 5:7>1 4:6>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>1 0:6>-1 5:6>1 5:7>1 6:7>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>1 0:6>-1", "b7 b4 b1 b5 b3 b6 b2" },
+        { "Else 1, all the same, no fixed row", "b b b b b b b", 0, 1, 1, "0:1>1 0:3>1 0:6>1 3:6>1 1:5>1 4:5>1 3:5>1 2:5>1 1:5>1 0:5>1", "b7 b2 b3 b6 b5 b4 b1" },
+        { "Else 1, rows 3 to 7 the same", "a c b b b b b", 1, 3, 7, "3:4>1 3:5>1 3:7>1 5:7>1 4:6>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>-1 5:6>1 5:7>1 6:7>1 5:6>1 4:6>1 3:6>1 2:6>1 1:6>-1", "a1 c2 b7 b5 b3 b4 b6" },
+        { "Else 1, twelve", "d a c b a d b c a b c d", 1, 1, 1, "1:2>1 1:6>1 1:12>1 6:12>1 2:11>-1 3:11>-1 4:11>-1 5:11>-1 6:11>-1 7:11>-1 8:11>-1 9:11>-1 10:11>-1 10:11>-1 1:5>1 1:10>-1 5:10>1 2:9>-1 3:9>1 8:9>1 7:9>1 6:9>1 5:9>-1 4:9>1 4:9>1 3:9>-1 1:2>1 1:3>1 2:3>1 1:2>1 0:2>1", "a9 a2 a5 b10 c3 c11 b7 c8 b4 d12 d6 d1" },
+        { "always -1", "b a b a c a b", 1, 1, 1, "1:2>-1 2:3>-1 3:4>-1 4:5>-1 5:6>-1 6:7>-1", "b1 a2 b3 a4 c5 a6 b7" },
+        { "Else -1, all the same", "b b b b b b b", 1, 1, 1, "1:2>-1 2:3>-1 3:4>-1 4:5>-1 5:6>-1 6:7>-1", "b1 b2 b3 b4 b5 b6 b7" },
+        { "Else -1, seven", "b a b a c a b", 1, 1, 1, "1:2>1 1:4>1 1:7>-1 4:7>-1 2:6>-1 3:6>-1 4:6>-1 5:6>1 5:6>1 4:6>-1 6:7>1 6:7>-1 1:2>-1 1:4>-1 2:4>-1 2:3>1 2:3>1 1:3>-1 3:4>1 3:4>-1", "a4 a2 a6 b3 b1 b7 c5" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Answers))]
+    public async Task Recorded_answers_of_a_Compare_handler(string what, string keys, int fixedRows, int row, int rowSel, string log, string expected)
+    {
+        var texts = keys.Split(' ');
+        var grid = new FlexGridModel { FixedRows = 0, Rows = fixedRows + texts.Length, Cols = 3 };
+        grid.FixedRows = fixedRows;
+        for (var i = 0; i < texts.Length; i++) grid.SetText(fixedRows + i, 1, texts[i] + (i + 1));
+        grid.Row = row;
+        grid.RowSel = rowSel;
+        var recorded = log.Split(' ').Select(entry => entry.Split('>')).ToArray();
+        var asked = new List<string>();
+        await Sort(grid, 9, (a, b) =>
+        {
+            asked.Add($"{a}:{b}");
+            return Task.FromResult(asked.Count <= recorded.Length ? int.Parse(recorded[asked.Count - 1][1])
+                : throw new InvalidOperationException($"{what}: VB6 doesn't ask {a}:{b}"));
+        });
+        asked.Should().Equal(recorded.Select(entry => entry[0]));
+        Enumerable.Range(fixedRows, texts.Length).Select(r => grid.GetText(r, 1)).Should().Equal(expected.Split(' '));
     }
 
     [Theory]

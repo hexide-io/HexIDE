@@ -64,6 +64,22 @@ public class VBImage : Control, ICustomHitTest
 
     internal VBBorder BorderStyle { get; set; }
 
+    private VBAppearance appearance = VBAppearance._3D;
+
+    // Set in code it changes how the border looks, and not the size (measured, #8907).
+    internal VBAppearance Appearance
+    {
+        get => appearance;
+        set
+        {
+            appearance = value;
+            InvalidateVisual();
+        }
+    }
+
+    // How wide its border is (measured, #8907).
+    private int Inset => BorderStyle == VBBorder.None ? 0 : Appearance == VBAppearance.Flat ? 1 : 2;
+
     private PixelSize? runtimePictureSize;
 
     internal void SetRuntimePicture(PanelPicture? picture)
@@ -80,13 +96,26 @@ public class VBImage : Control, ICustomHitTest
         FitRuntimePicture();
     }
 
+    // VB6 adds a pixel on each side for a border set in code, whichever it is, and takes it away again. So a sunken one covers the
+    // picture's last pixels, until the next picture fits (measured, #8907).
+    internal void SetRuntimeBorderStyle(VBBorder border)
+    {
+        if (border != BorderStyle && !Stretch && Picture is { Length: > 0 })
+        {
+            var more = border == VBBorder.None ? -2 : 2;
+            Width = Math.Max(0, Width + more);
+            Height = Math.Max(0, Height + more);
+        }
+        BorderStyle = border;
+        InvalidateVisual();
+    }
+
     private void FitRuntimePicture()
     {
         // VB6 SP6 and RDC measurements: #5010. Empty pictures keep the dimensions; saved pictures load unchanged.
         if (Stretch || runtimePictureSize is not { } size) return;
-        var border = BorderStyle == VBBorder.FixedSingle ? 4 : 0;
-        Width = size.Width + border;
-        Height = size.Height + border;
+        Width = size.Width + 2 * Inset;
+        Height = size.Height + 2 * Inset;
     }
 
     private byte[]? decodedFrom;
@@ -146,6 +175,8 @@ public class VBImage : Control, ICustomHitTest
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        if (Inset > 0)
+            FrameEdge.Border(context, new Rect(Bounds.Size), isSunken: Inset == 2);
         if (Decode() is not { } bitmap)
         {
             if (PictureOutcome == PictureDecodeOutcome.TooLarge)
@@ -154,7 +185,7 @@ public class VBImage : Control, ICustomHitTest
                 return;
             }
             // VB6 SP6's empty Image: oracle PR #5225 (#860). Invalid pictures keep their existing behaviour.
-            if (IsDesignerPreview && (Picture is null || Picture.Length == 0) && Bounds.Width >= 1 && Bounds.Height >= 1)
+            if (IsDesignerPreview && Inset == 0 && (Picture is null || Picture.Length == 0) && Bounds.Width >= 1 && Bounds.Height >= 1)
             {
                 for (var x = 0d; x < Bounds.Width; x += 6)
                 {
@@ -175,13 +206,14 @@ public class VBImage : Control, ICustomHitTest
         var source = new Rect(bitmap.Size);
         // Stretch fills the control; otherwise the picture is drawn at its own size from the top-left and
         // clipped by the control, which is what VB6 does when the control is smaller than the image.
-        var destination = Stretch
-            ? new Rect(Bounds.Size)
-            : new Rect(0, 0, Math.Min(bitmap.Size.Width, Bounds.Width), Math.Min(bitmap.Size.Height, Bounds.Height));
-
-        if (destination.Width <= 0 || destination.Height <= 0) return;
+        double across = Bounds.Width - 2 * Inset, down = Bounds.Height - 2 * Inset;
+        if (across <= 0 || down <= 0) return;
+        var destination = new Rect(Inset, Inset, across, down);
         if (!Stretch)
-            source = new Rect(0, 0, destination.Width, destination.Height);
+        {
+            destination = destination.WithWidth(Math.Min(bitmap.Size.Width, across)).WithHeight(Math.Min(bitmap.Size.Height, down));
+            source = new Rect(destination.Size);
+        }
 
         context.DrawImage(bitmap, source, destination);
     }

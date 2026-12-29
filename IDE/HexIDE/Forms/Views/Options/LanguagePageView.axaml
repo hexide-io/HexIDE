@@ -12,14 +12,14 @@
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" >
             <AccessText x:Name="LanguageLabel" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,6"
                         Text="{DynamicResource Str.Options.Language.LanguageLabel}" />
-            <ComboBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,6"
+            <ComboBox x:Name="LanguageBox" Grid.Row="0" Grid.Column="1" Margin="0,0,0,6"
                       AutomationProperties.Name="{CompiledBinding #LanguageLabel.Text, Converter={x:Static converters:AccessKeyNameConverter.Instance}, ConverterParameter=TrimColon}"
                       ItemsSource="{CompiledBinding AvailableLanguages}"
                       SelectedItem="{CompiledBinding SelectedLanguage}"
                       HorizontalAlignment="Left" Width="200">
                 <ComboBox.Styles>
                     <Style Selector="ComboBoxItem" x:DataType="loc:LanguageInfo">
-                        <!-- The text the row shows: "System default" is translated, every other row is DisplayName. -->
+                        <!-- The text the row shows: "System default" is translated, every other row is ListName. -->
                         <Setter Property="AutomationProperties.Name"
                                 Value="{CompiledBinding ., Converter={x:Static converters:ShownItemNameConverter.Instance}}" />
                     </Style>
@@ -27,9 +27,9 @@
                 <ComboBox.ItemTemplate>
                     <DataTemplate x:DataType="loc:LanguageInfo">
                         <!-- "system" is the one row whose name is itself translated, so it follows the language switch.
-                             Every other row is a language's own name. -->
+                             Every other row begins with the language's own name, whatever HexIDE is in (#8544). -->
                         <Panel>
-                            <TextBlock Text="{CompiledBinding DisplayName}"
+                            <TextBlock Text="{CompiledBinding ListName}"
                                        IsVisible="{CompiledBinding Id, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=system}" />
                             <TextBlock Text="{DynamicResource Str.Options.Language.SystemDefault}"
                                        IsVisible="{CompiledBinding Id, Converter={x:Static ObjectConverters.Equal}, ConverterParameter=system}" />

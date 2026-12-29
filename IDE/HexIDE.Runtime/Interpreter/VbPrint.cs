@@ -31,7 +31,7 @@ internal static class VbPrint
         void EndLine() => VbPrint.EndLine(this);
     }
 
-    // Error display is accepted by printing and MsgBox, but not by implicit string coercion (#2520, #2613).
+    // What printing writes of an Error value. Anywhere else it isn't read as text, in a MsgBox neither (#2520, #7995).
     internal static string ErrorText(Vb6Value value) =>
         "Error " + ((ushort)value.Value!).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -44,7 +44,7 @@ internal static class VbPrint
         bool b => b ? "True" : "False",
         VbDate => VbDisplay.ToText(value) + " ",
         byte or short or int or long or float or double or decimal =>
-            (Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) < 0 ? "" : " ")
+            (Convert.ToDouble(value.Value, System.Globalization.CultureInfo.InvariantCulture) is var number && double.IsNegative(number) && number != 0 ? "" : " ")
             + VbDisplay.ToText(value) + " ",
         _ => VbDisplay.ToText(value),
     };

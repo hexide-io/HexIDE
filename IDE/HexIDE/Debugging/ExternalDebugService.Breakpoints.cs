@@ -186,7 +186,7 @@ public sealed partial class ExternalDebugService
         {
             if (shown || !present || session?.Supports(capability) != false) return;
             shown = true;
-            Output?.Invoke((localization ?? new HexIDE.Localization.LocalizationService()).GetString(key) + "\n");
+            SayIgnored((localization ?? new HexIDE.Localization.LocalizationService()).GetString(key));
         }
     }
 

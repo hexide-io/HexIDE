@@ -25,7 +25,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // The bare name a read last found unclaimed, which VB6 would declare there. A read does not declare it (see the read), but
     // ResolveArg does, when that name is the argument it is resolving (#1505).
     private VB6Parser.ICS_S_VariableOrProcedureCallContext? unclaimedRead;
-    private readonly Stack<Vb6Value> withTargets;
+    private readonly WithTargets withTargets;
 
     // The enclosing activation's per-statement temporary-frame stack (Phase 4.2b) — shared by reference with the
     // owning StatementExecutor, so a `New` object or a call result created while evaluating this expression is
@@ -34,10 +34,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     protected override Task<object?> DefaultResult { get; } = Task.FromResult<object?>(null);
 
-    public ExpressionExecutor(BasicInterpreter interpreter,
+    internal ExpressionExecutor(BasicInterpreter interpreter,
         ExecutionEnvironment env,
         ModuleInfo currentModule,
-        Stack<Vb6Value> withTargets,
+        WithTargets withTargets,
         Stack<List<Vb6Value>>? stmtFrames = null)
     {
         this.interpreter = interpreter;
@@ -58,7 +58,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             ((VBArray)result.Value!).StartAt(currentModule.PrePass.ArrayBase);
         if (result.Value is BasicInterpreter.LibraryObject)
             return interpreter.AdoptNewTemp(result, stmtFrames);
-        return IntrinsicAsRead(name, args, result);
+        // VBA.Len is a Variant whatever it's given, where Len follows its argument (measured, #8838).
+        return libraryQualified && name.Equals("Len", StringComparison.OrdinalIgnoreCase) ? result.AsVariant() : IntrinsicAsRead(name, args, result);
     }
 
     // Which intrinsics VB6 types and which return a Variant, measured one by one (#987, native and p-code: a Select Case
@@ -73,7 +74,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // Doubles": always-typed results go here; results measured only with literals go in TypedArgumentIntrinsics.
     // Variant arguments to the latter remain unmeasured and keep today's behaviour.
     private static readonly HashSet<string> TypedIntrinsics = new(StringComparer.OrdinalIgnoreCase)
-        { "Sgn", "Asc", "AscW", "CInt", "CLng", "CLngLng", "CLngPtr", "CByte", "CSng", "CStr", "UBound", "LBound", "Replace", "StrReverse", "Val", "CDate", "Timer", "CDbl", "CCur", "CBool", "Sqr", "FreeFile", "Join" };
+    {
+        "Sgn", "Asc", "AscW", "CInt", "CLng", "CLngLng", "CLngPtr", "CByte", "CSng", "CStr", "UBound", "LBound", "Replace", "StrReverse", "Val", "CDate", "Timer", "CDbl", "CCur", "CBool", "Sqr", "FreeFile", "Join",
+        // Given a Variant too (measured, #8838).
+        "IsNumeric", "IsDate", "IsEmpty", "IsNull", "IsArray", "IsObject", "IsError", "VarType", "TypeName",
+        "FormatNumber", "FormatPercent", "FormatCurrency", "MonthName", "WeekdayName", "RGB", "Log", "Sin", "Cos", "Atn", "Dir", "ObjPtr",
+    };
 
     private static readonly HashSet<string> VariantIntrinsics = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -82,6 +88,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         "Str", "CVar", "CVDate", "Space", "DateSerial", "Now", "Date", "Time",
         // The same page's "A Variant, by the same tests" (#985). Round is one whatever its argument's type.
         "Round", "CDec", "DateDiff", "DatePart", "DateAdd", "TimeSerial", "RTrim", "StrConv", "MidB", "Command",
+        "DateValue", "TimeValue",   // #8838
+        // Measured with #8987: beside a number, a text that isn't one raises nothing. Split and Filter give their array in a Variant, so an
+        // element read from the call itself is one too.
+        "Environ", "CurDir", "Error", "Partition", "LeftB", "RightB", "Input", "InputB", "Split", "Filter",
     };
 
     // Typed when given typed arguments, and a Variant's when given a Variant (measured: `Len(v)`, `InStr(v, "5")` and
@@ -89,9 +99,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private static readonly HashSet<string> ArgumentTypedIntrinsics = new(StringComparer.OrdinalIgnoreCase) { "Len", "InStr", "Abs", "Int", "Fix" };
     private static readonly HashSet<string> TypedArgumentIntrinsics = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Rnd", "Sin", "Cos", "Tan", "Atn", "Exp", "Log", "Pmt", "FV", "NPer",
-        "IsNumeric", "IsDate", "IsEmpty", "IsNull", "IsArray", "IsObject", "IsError",
-        "AscB", "LenB", "InStrRev", "RGB", "QBColor", "VarType", "FormatNumber", "FormatPercent", "FormatDateTime",
+        "Rnd", "Tan", "Exp", "Pmt", "FV", "NPer", "AscB", "LenB", "InStrB", "InStrRev", "QBColor", "StrComp", "FormatDateTime",
     };
 
     private static Vb6Value IntrinsicAsRead(string name, List<Vb6Value> args, Vb6Value result)
@@ -120,37 +128,41 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var leftRaw = await EvaluateValueFast(context[0]);
         var left = await OperandDefault(leftRaw, OperandOf.Like);
         // An object in a Variant whose default is Nothing is 13 here, but an object variable that is Nothing on the right is 91 before that (measured).
-        if (leftRaw is { HeldAsVariant: true, Value: VbObject } && ObjectAsValue.IsNothingInAVariant(left))
+        if (leftRaw.Value is VbObject && ObjectAsValue.IsInAVariant(leftRaw) && ObjectAsValue.IsNothingInAVariant(left))
         {
             var beside = await EvaluateValueFast(context[1]);
-            throw new VBRunTimeException(context[0], beside is { Value: null, HeldAsVariant: false } && beside.Type == Vb6Value.ValueType.Object
+            throw new VBRunTimeException(context[0], beside.Value is null && beside.Type == Vb6Value.ValueType.Object && !ObjectAsValue.IsInAVariant(beside)
                 ? VBStandardError.ObjectVariableOrWithBlockVariableNotSet : VBStandardError.TypeMismatch);
         }
         left = ObjectAsValue.Scalar(left, context[0]);
         var rightRaw = await EvaluateValueFast(context[1]);
         var right = await OperandDefault(rightRaw, OperandOf.Like);
-        return rightRaw is { HeldAsVariant: true, Value: VbObject } && ObjectAsValue.IsNothingInAVariant(right)
+        return rightRaw.Value is VbObject && ObjectAsValue.IsInAVariant(rightRaw) && ObjectAsValue.IsNothingInAVariant(right)
             ? throw new VBRunTimeException(context[1], VBStandardError.TypeMismatch) : (left, ObjectAsValue.Scalar(right, context[1]));
     }
 
     private enum OperandOf { Arithmetic, BesideNothing, Comparison, Like }
 
     private ValueTask<Vb6Value> OperandDefault(Vb6Value value, OperandOf use, string? function = null) =>
-        value.Value is VbObject { ClassDef.PrePass.DefaultMember: not null } ? ReadOperandDefault(value, use, function) : new(value);
+        HasDefault(value) ? ReadOperandDefault(value, use, function) : interpreter.ResolveDefaultMember(value, callerFrames: stmtFrames);
+
+    private bool HasDefault(Vb6Value value) => value.Value is VbObject obj && interpreter.DefaultMemberOf(value, obj) is not null;
 
     // An operand whose default member gives an object in its turn, or Nothing (measured, 154 rows of up to 18 operators, native and p-code:
     // docs/vb6-fidelity-oracle/an-object-used-as-a-value.md). Nothing is a Variant's Nothing: 13 in arithmetic and logic, or Null beside a Null for
     // `+ - * /`, and 91 in a comparison. An object is read for its own default, but not in arithmetic with the first one in a Variant: 13 too.
     private async ValueTask<Vb6Value> ReadOperandDefault(Vb6Value value, OperandOf use, string? function)
     {
-        var given = await interpreter.ReadDefaultMemberOfOperand(value, function, stmtFrames);
+        // One that needs an index is 450 in arithmetic and logic, and 449 in a comparison and Like (measured, #174).
+        var given = await interpreter.ReadDefaultMemberOfOperand(value,
+            function ?? (use is OperandOf.Arithmetic or OperandOf.BesideNothing ? BasicInterpreter.Operand : null), stmtFrames);
         if (!BasicInterpreter.IsObjectResult(given))
             return given;
         if (use == OperandOf.BesideNothing)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (use == OperandOf.Comparison)
             return given;
-        return use == OperandOf.Arithmetic && value.HeldAsVariant ? Vb6Value.Nothing.AsVariant() : await NestedDefault(given);
+        return use == OperandOf.Arithmetic && ObjectAsValue.IsInAVariant(value) ? Vb6Value.Nothing.AsVariant() : await NestedDefault(given);
     }
 
     private static bool GaveAnObject(Vb6Value operand, Vb6Value given) =>
@@ -159,23 +171,44 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     private async ValueTask<Vb6Value> NestedDefault(Vb6Value given) => given.Value switch
     {
         null => Vb6Value.Nothing.AsVariant(),
-        VbObject { ClassDef.PrePass.DefaultMember: not null } => await interpreter.ResolveDefaultMember(given, callerFrames: stmtFrames),
+        VbObject when HasDefault(given) => await interpreter.ResolveDefaultMember(given, callerFrames: stmtFrames),
         _ => throw BasicInterpreter.NestedDefaultMember(),
     };
 
     // The operands of arithmetic and of the logical operators, where a Variant that holds Nothing is 13, or Null beside a Null for
-    // `+ - * /` (measured, #8795).
+    // `+ - * /`, and so is one that holds a Collection or an object without a default member: those have no value to give, and raise nothing
+    // beside a Null (measured, #8795 and #8155).
     private async ValueTask<(Vb6Value, Vb6Value)> GetOperandsFast(VB6Parser.ValueStmtContext[] context, bool nullAnswers = false)
     {
-        var left = await EvaluateOperandFast(context[0]);
-        var right = ObjectAsValue.IsNothingInAVariant(left)
-            ? await OperandBesideNothing(await EvaluateValueFast(context[1]), context[1]) : await EvaluateOperandFast(context[1]);
+        Vb6Value left;
+        if (nullAnswers)
+        {
+            var given = await EvaluateValueFast(context[0]);
+            if (HasNoValue(given) && (await EvaluateValueFast(context[1])).IsNull)
+                return (Vb6Value.Null, Vb6Value.Null);
+            left = ObjectAsValue.Operand(await OperandDefault(given, OperandOf.Arithmetic), context[0]);
+        }
+        else
+            left = await EvaluateOperandFast(context[0]);
+        Vb6Value right;
+        if (ObjectAsValue.IsNothingInAVariant(left))
+            right = await OperandBesideNothing(await EvaluateValueFast(context[1]), context[1]);
+        else if (nullAnswers && left.IsNull)
+        {
+            var given = await EvaluateValueFast(context[1]);
+            right = HasNoValue(given) ? Vb6Value.Null : ObjectAsValue.Operand(await OperandDefault(given, OperandOf.Arithmetic), context[1]);
+        }
+        else
+            right = await EvaluateOperandFast(context[1]);
         if (!ObjectAsValue.IsNothingInAVariant(left) && !ObjectAsValue.IsNothingInAVariant(right))
             return (left, right);
         if (nullAnswers && (left.IsNull || right.IsNull))
             return (Vb6Value.Null, Vb6Value.Null);
         throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);
     }
+
+    private static bool HasNoValue(Vb6Value value) => ObjectAsValue.IsInAVariant(value)
+        && value.Value is VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, PrePass.DeclaresDefaultMember: false } };
 
     private ValueTask<Vb6Value> EvaluateOperandFast(IParseTree arg)
     {
@@ -196,7 +229,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     // To the right of a Variant's Nothing, an object in a Variant isn't read for its value: it's 13 beside a Collection, which has none to give
     // here, and beside an object whose default is Null or Nothing. The other way round it's read, and Null gives Null (measured, #8795).
     private async ValueTask<Vb6Value> OperandBesideNothing(Vb6Value right, Antlr4.Runtime.ParserRuleContext context) =>
-        right is { HeldAsVariant: true, Value: VbObject or VbCollection }
+        right.Value is VbObject or VbCollection && ObjectAsValue.IsInAVariant(right)
             ? throw new VBRunTimeException(context, VBStandardError.TypeMismatch)
             : ObjectAsValue.Operand(await OperandDefault(right, OperandOf.BesideNothing), context);
 
@@ -220,7 +253,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var rightGiven = await OperandDefault(rightRaw, OperandOf.Comparison);
         var rightNested = GaveAnObject(rightRaw, rightGiven);
         // Two of them, each in a Variant, are 13 whatever they stand for (measured).
-        if (leftNested && rightNested && leftRaw.HeldAsVariant && rightRaw.HeldAsVariant)
+        if (leftNested && rightNested && ObjectAsValue.IsInAVariant(leftRaw) && ObjectAsValue.IsInAVariant(rightRaw))
             throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);
         if (leftNested)
             leftValue = ObjectAsValue.Scalar(await NestedDefault(leftGiven), context[0]);
@@ -235,10 +268,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
         {
-            if (!(leftRaw.IsOddByteString || leftRaw.Type == Vb6Value.ValueType.String)
-                || !(rightRaw.IsOddByteString || rightRaw.Type == Vb6Value.ValueType.String))
-                throw Vb6Value.OddBytesNotImplemented("Comparison");
-            return (leftValue, rightValue);
+            if (leftValue.IsText && rightValue.IsText)
+                return (leftValue, rightValue);
+            (leftRaw, rightRaw) = (leftRaw.AsNumberText(), rightRaw.AsNumberText());
+            (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
         }
         if (!leftValue.IsNull && !rightValue.IsNull
             && (leftValue.Type == Vb6Value.ValueType.AutomationUnsignedLong || rightValue.Type == Vb6Value.ValueType.AutomationUnsignedLong))
@@ -272,6 +305,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if ((leftValue.Type == Vb6Value.ValueType.Error || rightValue.Type == Vb6Value.ValueType.Error)
             && leftValue.Type != rightValue.Type)
             throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);
+        if (leftValue.Value is VBArray || rightValue.Value is VBArray)
+            throw new VBRunTimeException(context[0], VBStandardError.TypeMismatch);   // beside Null too (measured, #8138)
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
             return (leftValue, rightValue);
 
@@ -594,13 +629,15 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>
     /// The indexes of what may be an object, each with the variable it names: a default member takes its index <c>ByRef</c>
     /// unless it says otherwise, so <c>MakeBag()(v)</c> can write to <c>v</c>, as <c>b.Item(v)</c> does (#8357, measured).
+    /// <paramref name="parameters"/> and <paramref name="late"/> are what <see cref="ResolveCallArgs"/> says.
     /// </summary>
-    internal async Task<List<Vb6Value>> EvaluateDefaultMemberArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
+    internal async Task<List<Vb6Value>> EvaluateDefaultMemberArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null,
+        IReadOnlyList<ParamInfo>? parameters = null, bool late = false)
     {
         foreach (var slot in ArgSlots(context))
             if (slot?.valueStmt() is VB6Parser.VsAssignContext || slot?.BYREF() is not null || slot?.PARAMARRAY() is not null)
                 return await EvaluateIndexArgs(context, beforeLast);
-        return CallArgumentValues.FromCallArgs(await ResolveCallArgs(context, beforeLast));
+        return CallArgumentValues.FromCallArgs(await ResolveCallArgs(context, beforeLast, parameters, late));
     }
 
     private async Task<List<Vb6Value>> EvaluateCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast,
@@ -634,8 +671,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     }
 
     // Like EvaluateCallArgs, but also captures each argument's caller slot when it is a bare lvalue, so a
-    // ByRef parameter can alias it. Used for user-procedure calls (builtins take values only).
-    public async Task<List<CallArg>> ResolveCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null)
+    // ByRef parameter can alias it. Used for user-procedure calls (builtins take values only). `parameters` are the procedure's, where it's
+    // known: a ByVal one takes the object of a Variant in parentheses, and in a late-bound call every one does (measured, #8885).
+    public async Task<List<CallArg>> ResolveCallArgs(VB6Parser.ArgsCallContext? context, Func<Task>? beforeLast = null,
+        IReadOnlyList<ParamInfo>? parameters = null, bool late = false)
     {
         var result = new List<CallArg>();
         var named = false;
@@ -661,63 +700,84 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 named = true;
                 var value = assign.valueStmt();
                 var byVal = arg.BYVAL() != null;
-                result.Add(new CallArg(Vb6Value.Missing, null, Name: assign.implicitCallStmt_InStmt().GetText(),
-                    Deferred: async () => await InParentheses(value, await ResolveArg(value, byVal))));
+                var name = assign.implicitCallStmt_InStmt().GetText();
+                var takes = Takes(value, parameters?.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
+                result.Add(new CallArg(Vb6Value.Missing, null, Name: name, Deferred: async () => await ResolveArg(value, byVal, takes)));
                 continue;
             }
             if (named)
                 throw new VBCompileErrorException("Syntax error");
-            result.Add(await InParentheses(arg.valueStmt(), await ResolveArg(arg.valueStmt(), arg.BYVAL() != null)));
+            result.Add(await ResolveArg(arg.valueStmt(), arg.BYVAL() != null, Takes(arg.valueStmt(), parameters?.ElementAtOrDefault(result.Count))));
         }
         if (beforeLast is not null && slots.Count == 0)
             await beforeLast();
         return result;
+
+        ParenthesesTake Takes(VB6Parser.ValueStmtContext argument, ParamInfo? parameter) =>
+            argument is not VB6Parser.VsStructContext ? ParenthesesTake.Value
+            : late || parameter is { ByRef: false, ParamArray: false } ? ParenthesesTake.Object
+            : parameter is { ParamArray: false, IsArray: false } && interpreter.TakesObject(parameter)
+                ? ParenthesesTake.ObjectWithDefault : ParenthesesTake.Value;
     }
 
-    // `P (c)` gives P the value of c's default member, never c: 438 when its class has none, and 91 when c is Nothing. That's so
-    // whatever the parameter is, for what is declared as an object: a variable, or a Function's result (measured, #8106). What comes
-    // in a Variant goes on as it is, as in `For Each v In c: Draw (v)`. To a ByVal parameter VB6 gives it the same way (measured,
-    // #8885). To a ByRef one VB6 reads the default member of a Variant variable, element or field, which #8358 is about.
-    private async ValueTask<CallArg> InParentheses(VB6Parser.ValueStmtContext valueStmt, CallArg arg)
+    // What an argument in parentheses takes of a Variant's object, by the parameter it's for (measured, #8885).
+    private enum ParenthesesTake
     {
-        if (valueStmt is not VB6Parser.VsStructContext)
-            return arg;
-        if (arg.Value.HeldAsVariant && !IsDeclaredObject(valueStmt))
-            return arg;
-        if (arg.Value is { Value: null } nothing && nothing.Type == Vb6Value.ValueType.Object)
-            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
-        if (arg.Value.Value is not VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false } classDef })
-            return arg;
-        if (classDef.PrePass.DefaultMember is null)
-            throw new VBRunTimeException(valueStmt, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
-        return arg with { Value = await interpreter.ReadDefaultMemberInParentheses(arg.Value, stmtFrames) };
+        /// <summary>The value of a variable's, and the object that a call hands back.</summary>
+        Value,
+
+        /// <summary>The object, whatever the Variant is.</summary>
+        Object,
+
+        /// <summary>As <see cref="Value"/>, but an object without a default member raises the error of reading it. A ByRef parameter declared as an object.</summary>
+        ObjectWithDefault,
     }
 
-    // The procedure's own parameter As Object and a Function's result As Object read as a Variant's does, and aren't one here. A member's
-    // result As Object isn't told from a Variant's: `P (k.GetObj())` gives P the object, where VB6 reads its default member.
-    private bool IsDeclaredObject(VB6Parser.ValueStmtContext valueStmt)
+    /// <summary>The index of the default member of the object that <paramref name="holder"/> holds, as in <c>h(1)</c> and <c>h(1) = 2</c>.</summary>
+    internal Task<List<CallArg>> ResolveDefaultIndex(VB6Parser.ArgsCallContext? context, Vb6Value holder, bool let, Func<Task>? beforeLast = null) =>
+        holder.Value is VbObject obj
+            ? ResolveCallArgs(context, beforeLast, DefaultParameters(obj.ClassDef, let), BasicInterpreter.IsLateBound(holder))
+            : ResolveCallArgs(context, beforeLast);
+
+    /// <summary>The same for a store whose variable may hold an array or something else instead.</summary>
+    internal Task<List<Vb6Value>> EvaluateStoreIndexes(VB6Parser.ArgsCallContext context, Vb6Value holder)
     {
-        while (valueStmt is VB6Parser.VsStructContext group && group.valueStmt() is [var inner])
-            valueStmt = inner;
-        if (valueStmt is not VB6Parser.VsICSContext { } ics || ics.implicitCallStmt_InStmt() is not { } call)
-            return false;
-        if (call.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is { } bare)
-            return env.ObjectParameters.Contains(bare.CachedText()) || ReturnsObject(bare.CachedText(), null);
-        return call.iCS_S_ProcedureOrArrayCall() is { } called && called.ambiguousIdentifier() is { } name && ParenGroups(called) is [var args]
-            && ReturnsObject(name.CachedText(), args);
+        // `Dim h As New C1` may not have its object yet.
+        var declared = holder.Value is VbObject obj ? obj.ClassDef
+            : holder.Value is null ? interpreter.ProjectClassFor(holder.DeclaredAs ?? "") : null;
+        // `b(v) = 5` can write to `v` as well, where b's default member takes it ByRef (#8357). An array's subscripts can't.
+        if (holder.Value is VBArray)
+            return EvaluateIndexArgs(context);
+        return declared is null ? EvaluateDefaultMemberArgs(context)
+            : EvaluateDefaultMemberArgs(context, null, DefaultParameters(declared, let: true), BasicInterpreter.IsLateBound(holder));
     }
 
-    private bool ReturnsObject(string name, VB6Parser.ArgsCallContext? args) =>
-        !env.TryGetVariableLocation(name, out _) && interpreter.TryResolveProcedure(name, currentModule, out _, out var procedure)
-        && procedure.ReturnsObject && !IndexesItsResult(procedure, args);
+    private static IReadOnlyList<ParamInfo>? DefaultParameters(ModuleInfo module, bool let)
+    {
+        if (module.PrePass.DefaultMember is not { } member)
+            return null;
+        if (member.Kind != PrePass.DefaultMemberKind.Property)
+            return module.PrePass.Procedures.GetValueOrDefault(member.Name)?.Parameters;
+        var property = module.PrePass.Properties.GetValueOrDefault(member.Name);
+        return (let ? property?.Let ?? property?.Get : property?.Get)?.Parameters;
+    }
 
     // One argument, with what a ByRef parameter needs to alias it. A call-site ByVal keyword (or a non-lvalue like a literal
     // or `(x)`) forces a copy.
     /// <summary>An operand as a ByRef argument resolves it: its slot, the field or element it names, or just its value (#1646).</summary>
     internal async Task<CallArg> ResolveByRef(VB6Parser.ValueStmtContext valueStmt) => await ResolveArg(valueStmt, byVal: false);
 
-    private async ValueTask<CallArg> ResolveArg(VB6Parser.ValueStmtContext valueStmt, bool byVal)
+    private async ValueTask<CallArg> ResolveArg(VB6Parser.ValueStmtContext valueStmt, bool byVal, ParenthesesTake takes = ParenthesesTake.Value)
     {
+        // `Draw (v)` with v a Variant: a ByVal parameter gets the object, whatever its type, and a ByRef one its value (measured, #8885).
+        if (takes != ParenthesesTake.Value && valueStmt is VB6Parser.VsStructContext group)
+        {
+            var given = await ReadParentheses(group, takesObject: takes == ParenthesesTake.Object);
+            if (takes == ParenthesesTake.ObjectWithDefault && given.IsObject
+                && given.Value is null or VbCollection or VbObject { ClassDef: { Kind: InterpreterModuleKind.Class, HostedControl: false, PrePass.DefaultMember: null } })
+                given = ObjectAsValue.Scalar(given, group);
+            return new CallArg(given, null);
+        }
         if (!byVal && await TryGetArgElement(valueStmt) is var (elementValue, element))
             return new CallArg(elementValue, null, element);
         unclaimedRead = null;
@@ -735,7 +795,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && TryGetMemberArgSlot(owner.ambiguousIdentifier().CachedText(), out var slot)
                 && !interpreter.ExecutionContext.State.HasRefTarget(slot))
                 field.PointerOwner = new SlotRef(interpreter.ExecutionContext.State, slot);
-            return MemberArgument(memberValue, target, members.iCS_S_MemberCall()[^1]);
+            return new CallArg(memberValue, null, target);
         }
         var value = await EvaluateValueFast(valueStmt);
         int? location = byVal ? null : TryGetArgLocation(valueStmt) ?? DeclareUnclaimed(valueStmt);
@@ -795,6 +855,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             result.AddArgument(values[i], slots[i] is null);
         if (objectPointer && slots[0]?.valueStmt() is { } objectOperand)
             MarkObjectPointerOperand(result, objectOperand);
+        if (name.StartsWith("Str", StringComparison.OrdinalIgnoreCase) && name.TrimEnd('$').Length == 3)
+            result.IsTypedVariable = slots.Count == 1 && slots[0]?.valueStmt() is { } shown && IsTypedStorage(shown, values[0]);
         var len = name.Equals("Len", StringComparison.OrdinalIgnoreCase);
         if ((len || name.Equals("LenB", StringComparison.OrdinalIgnoreCase))
             && values.Count == 1
@@ -813,20 +875,23 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && values[0].Value is VbUdt paddedRecord
                 && VbUdtLayout.ScalarLayout(paddedRecord) is { FieldCount: > 1, Alignment: 4 } layout)
                 result.LenVariableSize = layout.Size;
-            if (!len && location is { } fixedString && state.FixedStringWidthOf(fixedString) == 5)
-                // #179 measures the Integer subtype only for String * 5. Other widths keep LenB's existing path.
-                result.FixedStringByteLength = 10;
+            // An Integer, as a number's size is (measured for String * 5, #179, and String * 6, #8740). One too long for an
+            // Integer wasn't measured, and stays the Long it was.
+            if (!len && location is { } fixedString && state.FixedStringWidthOf(fixedString) is { } width && width * 2L <= short.MaxValue)
+                result.FixedStringByteLength = width * 2;
             // VBA.Len sizes a Type field's text (#4933). The storage reads measured for #6940 are for bare Len.
-            var type = location is { } slot ? state.DeclaredTypeOf(slot)
-                : len && !libraryQualified ? LenStorageType(operand, values[0]) : null;
+            // What's read as a Variant has its text's length, also where it's a ByRef parameter that shares a typed variable (measured, #8986).
+            var type = values[0].HeldAsVariant ? null : location is { } slot ? state.DeclaredTypeOf(slot)
+                : !libraryQualified ? LenStorageType(operand, values[0]) : null;   // LenB of a field or an element too (#8138)
             result.LenVariableSize ??= type == Vb6Value.ValueType.Byte ? 1
                 : type == Vb6Value.ValueType.Integer || type == Vb6Value.ValueType.Boolean ? 2
                 : type == Vb6Value.ValueType.Long || type == Vb6Value.ValueType.Single ? 4
                 : type == Vb6Value.ValueType.LongLong && location is not null
                     || type == Vb6Value.ValueType.Double || type == Vb6Value.ValueType.Currency || type == Vb6Value.ValueType.Date ? 8
                 : null;
+            // Only a typed one. A Variant's is its text's length: `Len(rs!ID)` and `Len(v + 1)` with a number in them (measured, #8823).
             if (location is null && operand is not VB6Parser.VsStructContext
-                && !values[0].IsOddByteString
+                && !values[0].IsOddByteString && !values[0].HeldAsVariant
                 && (Vb6Value.TryNumericToDouble(values[0], out _)
                     || values[0].Value is bool && name.Equals("LenB", StringComparison.OrdinalIgnoreCase))   // LenB(True), measured
                 && (operand is not VB6Parser.VsICSContext ics
@@ -835,6 +900,58 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 throw new VBCompileErrorException("Variable required - can't assign to this expression");
         }
         return result;
+    }
+
+    // Whether an argument is a typed variable's own storage: a variable, `Module1.x`, a Type's field or an array's element. A class's field, a
+    // function, a constant, `(x)` and any Variant aren't. Only in such an argument does Str put a space before a Date or a Boolean (measured
+    // in 17 places, #8138).
+    private bool IsTypedStorage(VB6Parser.ValueStmtContext argument, Vb6Value value)
+    {
+        if (!value.HasFixedType || argument is not VB6Parser.VsICSContext written || written.implicitCallStmt_InStmt() is not { } call)
+            return false;
+        if (TryGetArgLocation(argument) is { } slot)
+            return interpreter.ExecutionContext.State.DeclaredTypeOf(slot) is not null;
+        if (call.iCS_S_ProcedureOrArrayCall()?.ambiguousIdentifier()?.CachedText() is { } array)
+            return !CallsItself(array) && env.TryGetVariableLocation(array, out var held) && interpreter.ExecutionContext.State[held].Value is VBArray;
+        if (call.iCS_S_MembersCall() is not { } chain || chain.dictionaryCallStmt() is not null)
+            return false;
+        // The value the chain starts from, and what's left of it: a variable, an element, a With's, or a variable named through its module.
+        var members = chain.iCS_S_MemberCall();
+        var name = chain.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier()?.CachedText() ?? chain.iCS_S_ProcedureOrArrayCall()?.ambiguousIdentifier()?.CachedText();
+        Vb6Value start;
+        if (name is null)
+        {
+            if (!withTargets.TryPeek(out start))
+                return false;
+        }
+        else if (env.TryGetVariableLocation(name, out var lead))
+            start = interpreter.ExecutionContext.State[lead];
+        else
+        {
+            if (!interpreter.TryResolveQualifier(name, currentModule, out var qualifier))
+                return false;
+            var first = 0;
+            var module = qualifier.Kind == BasicInterpreter.QualifierKind.Module ? qualifier.Module : null;
+            if (qualifier.Kind == BasicInterpreter.QualifierKind.Project && members.Length > 1
+                && interpreter.TryResolveQualifier(MemberName(members[0]), currentModule, out var inner) && inner.Kind == BasicInterpreter.QualifierKind.Module)
+                (module, first) = (inner.Module, 1);
+            else if (qualifier.Kind == BasicInterpreter.QualifierKind.Project)
+                module = interpreter.ExporterOf(MemberName(members[0]));
+            if (module is null || !module.ModuleEnv.TryGetOwnVariableLocation(MemberName(members[first]), out var own)
+                || interpreter.ExecutionContext.State.IsConstant(own))
+                return false;
+            start = interpreter.ExecutionContext.State[own];
+            members = members[(first + 1)..];
+        }
+        if (members.Length == 0)
+            return true;
+        // Through an object on the way, it's that class's field again.
+        foreach (var member in members[..^1])
+            if (start.Value is not VbUdt record)
+                break;
+            else if (!record.TryGet(MemberName(member), out start))
+                return false;
+        return start.Value is VbUdt || start.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.UserDefinedType;
     }
 
     // Inspect the storage after evaluating the operand so a subscript or other expression runs only once (#6940).
@@ -869,52 +986,30 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             return null;
         var leadName = lead.ambiguousIdentifier().CachedText();
         if (env.TryGetVariableLocation(leadName, out var receiver))
-        {
-            if (TryGetArgField(operand) is { } field)
-                return field.DeclaredType;
-            if (members is not [var member])
-                return null;
-            if (member.iCS_S_VariableOrProcedureCall() is { } fieldName && fieldName.typeHint() is null
-                && fieldName.dictionaryCallStmt() is null && !env.VariantParameters.Contains(leadName)
-                && state.DeclaredClassOf(receiver) is { } className && interpreter.ProjectClassFor(className) is { } classModule
-                && state.TryRead(receiver, out var reference) && reference.Value is VbObject instance
-                && ReferenceEquals(instance.ClassDef, classModule))
-            {
-                var name = fieldName.ambiguousIdentifier().CachedText();
-                var fieldType = classModule.PrePass.PublicVariables.Contains(name)
-                    && instance.InstanceEnv.TryGetOwnVariableLocation(name, out var fieldSlot)
-                    ? state.DeclaredTypeOf(fieldSlot) : null;
-                var getterType = classModule.PrePass.Properties.TryGetValue(name, out var property)
-                    && property.Get is { IsPrivate: false, IsFriend: false, ReturnsVariant: false, ReturnsObject: false } getter
-                    ? getter.ReturnType : (Vb6Value.ValueType?)null;
-                // A public field or Property Get of any numeric type, Boolean, Currency and Date included, is never a
-                // variable to Len (VB6 SP6, native and p-code: #6947's rows in oracle PR #6982, and every other type's
-                // in #7031's 2026-12-14 measurement). A String or Variant member keeps its text's length. An Integer
-                // Property Get is reasoned from the rest, all of which refuse. LongLong is VBA 7's and unmeasured.
-                if (IsLenNumericType(fieldType) || IsLenNumericType(getterType))
-                    throw new VBCompileErrorException("Variable required - can't assign to this expression");
-                if (fieldType == Vb6Value.ValueType.LongLong || getterType == Vb6Value.ValueType.LongLong)
-                    throw new NotImplementedException("Len of a LongLong class member is unmeasured (#7031)");
-            }
-            return null;
-        }
+            return LenMemberType(env, leadName, receiver, members, value);
 
         if (!interpreter.TryResolveQualifier(leadName, currentModule, out var qualifier))
             return null;
-        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project && members is [var moduleName, _]
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project && members is [var moduleName, _, ..]
             && moduleName.iCS_S_VariableOrProcedureCall() is { } modulePart
             && modulePart.typeHint() is null && modulePart.dictionaryCallStmt() is null
-            && interpreter.TryResolveQualifier(MemberName(moduleName), currentModule, out qualifier))
-            members = members[1..];
-        if (qualifier.Module is not { } module || members is not [var qualified])
+            && interpreter.TryResolveQualifier(MemberName(moduleName), currentModule, out var inProject))
+            (qualifier, members) = (inProject, members[1..]);
+        var qualified = members[0];
+        var qualifiedName = MemberName(qualified);
+        if ((qualifier.Kind == BasicInterpreter.QualifierKind.Project ? interpreter.ExporterOf(qualifiedName) : qualifier.Module) is not { } module)
             return null;
 
-        var qualifiedName = MemberName(qualified);
         var ownModule = ReferenceEquals(module, currentModule);
         if (!ownModule && !module.PrePass.PublicVariables.Contains(qualifiedName)
             || BasicInterpreter.TryGetModuleProcedure(module, qualifiedName, out var procedure, own: false)
                 && (!procedure.IsPrivate || ownModule))
             return null;
+        // `Len(Module1.r.N)` is the field's size, as `Len(r.N)` is (measured, #9007).
+        if (members.Length > 1)
+            return qualified.iCS_S_VariableOrProcedureCall() is { } holder && holder.typeHint() is null && holder.dictionaryCallStmt() is null
+                && module.ModuleEnv.TryGetOwnVariableLocation(qualifiedName, out var record)
+                ? LenMemberType(module.ModuleEnv, qualifiedName, record, members[1..], value) : null;
         if (qualified.iCS_S_ProcedureOrArrayCall() is { } qualifiedIndex)
             return module.PrePass.PublicVariables.Contains(qualifiedName) ? LenArrayElementType(module.ModuleEnv, qualifiedIndex) : null;
         if (qualified.iCS_S_VariableOrProcedureCall() is { } variable
@@ -922,6 +1017,43 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             && module.ModuleEnv.TryGetOwnVariableLocation(qualifiedName, out var qualifiedSlot)
             && !state.IsConstant(qualifiedSlot) && !state.IsReadOnly(qualifiedSlot))
             return state.DeclaredTypeOf(qualifiedSlot);
+        return null;
+    }
+
+    // The type that Len goes by for what a chain names in a variable: a record's field, an element of one, or a class's field.
+    private Vb6Value.ValueType? LenMemberType(ExecutionEnvironment scope, string leadName, int receiver, VB6Parser.ICS_S_MemberCallContext[] members, Vb6Value value)
+    {
+        var state = interpreter.ExecutionContext.State;
+        if (TryGetUdtField(state[receiver], members) is { } field)
+            return field.DeclaredType;
+        // An element of a Type's array field: 2 for Len and LenB of t.A(1), with A(2) As Integer (measured, #8138).
+        if (members is [var last] && last.iCS_S_ProcedureOrArrayCall() is { } element && element.typeHint() is null
+            && state.TryRead(receiver, out var record) && record.Value is VbUdt)
+            return value.Type;
+        if (members is not [var member])
+            return null;
+        if (member.iCS_S_VariableOrProcedureCall() is { } fieldName && fieldName.typeHint() is null
+            && fieldName.dictionaryCallStmt() is null && !scope.VariantParameters.Contains(leadName)
+            && state.DeclaredClassOf(receiver) is { } className && interpreter.ProjectClassFor(className) is { } classModule
+            && state.TryRead(receiver, out var reference) && reference.Value is VbObject instance
+            && ReferenceEquals(instance.ClassDef, classModule))
+        {
+            var name = fieldName.ambiguousIdentifier().CachedText();
+            var fieldType = classModule.PrePass.PublicVariables.Contains(name)
+                && instance.InstanceEnv.TryGetOwnVariableLocation(name, out var fieldSlot)
+                ? state.DeclaredTypeOf(fieldSlot) : null;
+            var getterType = classModule.PrePass.Properties.TryGetValue(name, out var property)
+                && property.Get is { IsPrivate: false, IsFriend: false, ReturnsVariant: false, ReturnsObject: false } getter
+                ? getter.ReturnType : (Vb6Value.ValueType?)null;
+            // A public field or Property Get of any numeric type, Boolean, Currency and Date included, is never a
+            // variable to Len (VB6 SP6, native and p-code: #6947's rows in oracle PR #6982, and every other type's
+            // in #7031's 2026-12-14 measurement). A String or Variant member keeps its text's length. An Integer
+            // Property Get is reasoned from the rest, all of which refuse. LongLong is VBA 7's and unmeasured.
+            if (IsLenNumericType(fieldType) || IsLenNumericType(getterType))
+                throw new VBCompileErrorException("Variable required - can't assign to this expression");
+            if (fieldType == Vb6Value.ValueType.LongLong || getterType == Vb6Value.ValueType.LongLong)
+                throw new NotImplementedException("Len of a LongLong class member is unmeasured (#7031)");
+        }
         return null;
     }
 
@@ -1229,8 +1361,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 members = members[1..];
             }
             // `Project1.G`, whatever the caller's own names are. An ambiguous one is refused here.
-            else if (interpreter.ProjectExports?.TryGetOwner(MemberName(members[0]), out var exporter) == true)
-                module = exporter;
+            else
+                module = interpreter.ExporterOf(MemberName(members[0]));
         }
         if (module is null)
             return null;
@@ -1291,13 +1423,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             element is null ? null : [element.Array]);
         if (target is UdtFieldRef field && element is null && members.Length == 2 && !state.HasRefTarget(slot))
             field.PointerOwner = new SlotRef(state, slot);
-        return MemberArgument(value, target, members[^1]);
+        return new CallArg(value, null, target);
     }
-
-    private static CallArg MemberArgument(Vb6Value value, IByRefTarget? target, VB6Parser.ICS_S_MemberCallContext member) =>
-        target is UdtFieldRef field && member.iCS_S_ProcedureOrArrayCall() is not null
-            ? new CallArg(value, null) { ArrayFieldWithParentheses = field }
-            : new CallArg(value, null, target);
 
     // A UDT field written as an argument (`u.l`, `u.inner.y`): the Type instance holding it and its name, so a ByRef
     // parameter can alias it (#1451). Not a field reached through an index, a With or anything but a variable.
@@ -1342,7 +1469,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             || call.ambiguousIdentifier() is not { } id
             || call.baseType() != null || call.iCS_S_NestedProcedureCall() != null
             || call.dictionaryCallStmt() != null || call.dictionaryCallTail() != null
-            || call.argsCall().Length == 0
+            || call.argsCall().Length == 0 || CallsItself(id.GetText())
             || await interpreter.ReadVariable(env, id.GetText()) is not (true, var holder)
             || !holder.Type.IsArray || holder.Value is not VBArray array)
             return null;
@@ -1641,7 +1768,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         return owner switch
         {
             VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.HostedControl: false }
-                or VBCommonDialog or VbScreen or VbErr or VbApp or ControlArrayGroup
+                or VBCommonDialog or PendingControl or VbScreen or VbErr or VbApp or ControlArrayGroup
                 or ControlFont { IsIntrinsicFont: true } => result.AsFixedType(),
             Control control when ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) => result.AsFixedType(),
             _ => result,
@@ -1667,17 +1794,25 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         return (value, field is null && !NamesModuleStorage(written));
     }
 
-    // `Module1.g`, `Module1.r.V` and `Module1.ra(0).V`: a module's variable, or a field of a Type it holds. Anything past an object
-    // isn't.
+    // `Module1.g`, `Module1.r.V` and `Module1.ra(0).V`: a module's variable, or a field of a Type it holds, also with the project's name in
+    // front or in place of the module's. Anything past an object isn't.
     private bool NamesModuleStorage(VB6Parser.ICS_S_MembersCallContext written)
     {
         if (written.iCS_S_VariableOrProcedureCall() is not { } lead
             || interpreter.ExecutionContext.TryInspectVariable(env, lead.GetText(), out _)
-            || !interpreter.TryResolveQualifier(lead.GetText(), currentModule, out var qualifier)
-            || qualifier.Module is not { } module)
+            || !interpreter.TryResolveQualifier(lead.GetText(), currentModule, out var qualifier))
             return false;
         var members = written.iCS_S_MemberCall();
-        if (!module.ModuleEnv.TryGetOwnVariableLocation(MemberName(members[0]), out var location)
+        var module = qualifier.Module;
+        if (qualifier.Kind == BasicInterpreter.QualifierKind.Project)
+        {
+            if (members.Length > 1 && interpreter.TryResolveQualifier(MemberName(members[0]), currentModule, out var inner)
+                && inner.Kind == BasicInterpreter.QualifierKind.Module)
+                (module, members) = (inner.Module, members[1..]);
+            else
+                module = interpreter.ExporterOf(MemberName(members[0]));
+        }
+        if (module is null || !module.ModuleEnv.TryGetOwnVariableLocation(MemberName(members[0]), out var location)
             || !interpreter.ExecutionContext.State.TryRead(location, out var held))
             return false;
         for (var i = 1; i < members.Length; i++)
@@ -1692,34 +1827,58 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     /// <summary>
     /// What a With is on, and the arrays it holds: those indexed on the way to a record or a Variant (measured, #7944). An array of
-    /// objects isn't held, since the With has the object itself, and neither is one inside a Variant.
+    /// objects isn't held, since the With has the object itself, and neither is one inside a Variant. For a Variant's own place the
+    /// last says how to read it again.
     /// </summary>
-    internal async Task<(Vb6Value Value, IReadOnlyList<VBArray> Held)> EvaluateWithTarget(
+    internal async Task<(Vb6Value Value, IReadOnlyList<VBArray> Held, Func<Vb6Value>? Variant)> EvaluateWithTarget(
         VB6Parser.ImplicitCallStmt_InStmtContext context)
     {
-        if (context.iCS_S_ProcedureOrArrayCall() is { } indexed && IsHeldArrayElement(indexed))
+        IByRefTarget? place = null;
+        if (context.iCS_S_ProcedureOrArrayCall() is { } indexed && (IsHeldArrayElement(indexed) || IsParamArrayElement(indexed)))
         {
             EnsureExpressionStack(context);
-            return await ReadUdtArrayLead(indexed);
+            var (element, arrays) = await ReadUdtArrayLead(indexed, reference => place = reference);
+            return (element, arrays, Again(place, element));
         }
-        if (context.iCS_S_MembersCall() is { } members
-            && (members.iCS_S_ProcedureOrArrayCall() is not null || members.iCS_S_MemberCall().Any(m => m.iCS_S_ProcedureOrArrayCall() is not null)))
+        if (context.iCS_S_MembersCall() is { } members)
         {
             EnsureExpressionStack(context);
-            IByRefTarget? target = null;
-            var value = ValueOf(await ResolveImplicitCall(context, reference => target = reference), context);
-            return (value, target switch
+            Vb6Value value;
+            // `Module1.v`, and an element or a field of a module's variable.
+            if (await TryGetQualifiedArg(context, members) is { } ofAModule)
+            {
+                value = ofAModule.Value;
+                place = ofAModule.Ref ?? (ofAModule.Location is { } slot && interpreter.ExecutionContext.State.IsVariant(slot)
+                    ? new SlotRef(interpreter.ExecutionContext.State, slot) : null);
+            }
+            else
+                value = ValueOf(await ResolveImplicitCall(context, reference => place = reference), context);
+            return (value, place switch
             {
                 ArrayElementRef { HeldAsVariant: false } element when HoldsItsElements(element.Array) => [element.Array, .. element.Through],
                 UdtFieldRef field when value.Value is VbUdt || field.IsVariant => field.Through,
                 _ => [],
-            });
+            }, Again(place, value));
         }
-        return (await EvaluateValueFast(context), []);
+        var target = await EvaluateValueFast(context);
+        return (target, [], context.iCS_S_VariableOrProcedureCall() is { } variable && variable.typeHint() is null && variable.dictionaryCallStmt() is null
+            && target.Value is not (VbUdt or VBArray) && VariantNamed(variable.ambiguousIdentifier().CachedText()) is { } name
+            ? () => interpreter.TryReadNow(env, name, out _, out var now, out _) ? now : target : null);
     }
+
+    private string? VariantNamed(string name) => env.TryGetVariableLocation(name, out var slot) && !env.ObjectParameters.Contains(name)
+        && (env.VariantParameters.Contains(name) || interpreter.ExecutionContext.State.IsVariant(slot)) ? name : null;
+
+    // A record or an array in a Variant is read as it was: the arrays on the way are locked, so no other takes its place.
+    private static Func<Vb6Value>? Again(IByRefTarget? place, Vb6Value value) =>
+        place is { IsVariant: true } && value.HeldAsVariant && value.Value is not (VbUdt or VBArray) ? () => place.Read().AsVariant() : null;
 
     private static bool HoldsItsElements(VBArray array) =>
         array.ElementType == Vb6Value.ValueType.UserDefinedType || array.ElementType == Vb6Value.ValueType.EmptyVariant;
+
+    private bool IsParamArrayElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext call) =>
+        IsSingleArrayIndex(call) && env.TryGetVariableLocation(call.ambiguousIdentifier().CachedText(), out var slot)
+        && interpreter.ExecutionContext.State.IsParamArray(slot);
 
     private bool IsHeldArrayElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext call) =>
         IsSingleArrayIndex(call)
@@ -2062,10 +2221,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         && holder.Value is VBArray { ElementType: var type } && type == Vb6Value.ValueType.UserDefinedType;
 
     private async Task<(Vb6Value Value, IReadOnlyList<VBArray> Through)> ReadUdtArrayLead(
-        VB6Parser.ICS_S_ProcedureOrArrayCallContext call)
+        VB6Parser.ICS_S_ProcedureOrArrayCallContext call, Action<IByRefTarget>? captureElement = null)
     {
         VBArray? array = null;
-        var value = ValueOf(await EvaluateCallOrElement(call, call.argsCall(0), null, a => array = a), call);
+        var value = ValueOf(await EvaluateCallOrElement(call, call.argsCall(0), null, element =>
+        {
+            array = element.Array;
+            captureElement?.Invoke(element);
+        }), call);
         return (value, array is null ? [] : [array]);
     }
 
@@ -2265,6 +2428,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
            && !VbIntrinsicNames.IsIntrinsic(name)
            && !name.Equals("Clipboard", StringComparison.OrdinalIgnoreCase);
 
+    // The running function's own name, where it's written with arguments.
+    private bool CallsItself(string name) =>
+        string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase) && interpreter.TryResolveProcedure(name, currentModule, out _, out _);
+
     // The name is the program's own Function, and no variable in scope hides it but the Function's own return slot, so that
     // `RI%(n - 1)` inside `RI%` is a recursive call.
     private bool CallsOwnFunction(string name)
@@ -2290,13 +2457,17 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary>Library functions on which VB6 refuses a <c>$</c> at compile time (measured).</summary>
     private static readonly HashSet<string> DollarRefused = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Array", "Asc", "AscW", "Choose", "IIf", "InStrRev", "Val",
+        "Array", "Asc", "AscB", "AscW", "Choose", "DateAdd", "DatePart", "DateSerial", "EOF", "Filter", "FreeFile", "IIf", "InStrRev", "IsNumeric", "Now",
+        "Partition", "RGB", "Rnd", "Round", "Shell", "Split", "Sqr", "Switch", "Timer", "Val", "VarType", "Year",
     };
 
     /// <summary>Library functions on which VB6 ignores a <c>$</c>, the result keeping its usual type (measured).</summary>
     private static readonly HashSet<string> DollarIgnored = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Abs", "CLng", "CVar", "Fix", "InStr", "InStrB", "Int", "Len", "LenB", "Sgn",
+        "Abs", "CDate", "CDbl", "CInt", "CLng", "CVar", "Fix", "InStr", "InStrB", "Int", "Len", "LenB", "Sgn", "StrComp", "UBound",
+        // These give a String without the character too.
+        "CStr", "FormatCurrency", "FormatDateTime", "FormatNumber", "FormatPercent", "GetSetting", "InputBox", "Join", "MonthName", "Replace", "StrReverse",
+        "TypeName", "WeekdayName",
     };
 
     /// <summary>Resolve a parenthesised call on an identifier — a control-array element (<c>Command1(i)</c>), a
@@ -2454,7 +2625,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// An index given late-bound to a member that takes none goes to the object it gives, for that object's default member. Nothing is
     /// 438, and anything that isn't an object 451, an array included (measured, #8230).
     /// </summary>
-    private async Task<Vb6Value> IndexLateBound(Vb6Value held, List<Vb6Value> indexes, Antlr4.Runtime.ParserRuleContext ctx)
+    internal async Task<Vb6Value> IndexLateBound(Vb6Value held, List<Vb6Value> indexes, Antlr4.Runtime.ParserRuleContext ctx)
     {
         if (IsNothing(held))
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
@@ -2507,10 +2678,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         && ArgSlots(args) is [{ } first, { } second]
         && first.valueStmt() is not VB6Parser.VsAssignContext && second.valueStmt() is not VB6Parser.VsAssignContext;
 
-    // An object array indexed straight from a Function result supplies a Variant element (#7539, D19).
+    // An array indexed straight from a Function's result gives a Variant, whatever its elements are declared as (#7539's D19, and #8838: `G()(0)` with
+    // `G() As String()` and `As Long()`).
     private static Vb6Value AsDirectFunctionIndex(ProcedureInfo procedure, Vb6Value result) =>
-        procedure.Declaration is VB6Parser.FunctionStmtContext && result.Value is VBArray { ObjectElementView: not null }
-            ? result.AsVariant() : result;
+        procedure.Declaration is VB6Parser.FunctionStmtContext ? AsDirectlyIndexed(result) : result;
+
+    // `Split(t)(0)`, `Filter(a, "x")(0)` and `Array(l)(0)`: an element read straight from the result is a Variant (measured, #8838).
+    private static Vb6Value AsDirectlyIndexed(Vb6Value result) => result.Value is VBArray ? result.AsVariant() : result;
 
     /// <summary>
     /// What an index on a variable raises when it holds neither an array nor an object (measured, #8052): 91 for Nothing, and 13
@@ -2525,13 +2699,19 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             ? null : VBStandardError.TypeMismatch;
     }
 
+    /// <summary>Whether a module's own name is a variable that isn't declared with a scalar type, so that an index goes to what it holds.</summary>
+    internal bool TakesIndex(ExecutionEnvironment scope, string name) =>
+        scope.TryGetOwnVariableLocation(name, out var slot) && interpreter.ExecutionContext.State is var state
+        && !state.IsConstant(slot) && !state.IsReadOnly(slot)
+        && !(state.DeclaredTypeOf(slot) is { } declared && VbNumeric.IsDeclarableScalar(declared));
+
     // The call or element of `name(first group)`, with no later index groups: EvaluateProcedureOrArrayCall's single group.
     internal Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
         VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast = null) =>
         EvaluateCallOrElement(procOrArrayCall, argsCtx, beforeLast, null);
 
     private async Task<object?> EvaluateCallOrElement(VB6Parser.ICS_S_ProcedureOrArrayCallContext procOrArrayCall,
-        VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast, Action<VBArray>? captureArray)
+        VB6Parser.ArgsCallContext? argsCtx, Func<Task>? beforeLast, Action<ArrayElementRef>? captureElement)
     {
         if (procOrArrayCall.ambiguousIdentifier() == null)
             throw new NotImplementedException($"only proc call supportedhere");
@@ -2558,8 +2738,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
         // A control array indexed by element (`Command1(i)`) — the shared name resolves to a ControlArrayGroup
         // value; return the element control. A missing element is Err 340 (oracle-verified against vb6.exe).
+        // Inside a function its own name with arguments is a call, whatever its result already holds: only the bare name is the result (measured, #8453).
+        // `F(2).l = 7` in a Function As T1() names its result's element, as `F(2) = 7` does. On the right, as in `r = F(2).l`, it calls.
+        var callsItself = CallsItself(name)
+            && procOrArrayCall.Parent is not VB6Parser.ICS_S_MembersCallContext { Parent.Parent: VB6Parser.LetStmtContext or VB6Parser.SetStmtContext };
         if (!interpreter.TryReadNow(env, name, out var named, out var maybeGroup, out var namedNeed))
             (named, maybeGroup) = await interpreter.ReadVariableAfter(env, name, namedNeed!);
+        named &= !callsItself;
         if (named && argsCtx is null && ParenGroups(procOrArrayCall).Count > 0
             && !string.Equals(env.ReturnName, name, StringComparison.OrdinalIgnoreCase)
             && env.TryGetVariableLocation(name, out var wholeArrayLocation))
@@ -2572,7 +2757,13 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     RefuseMismatchedVariableCharacter(wholeArrayLocation, maybeGroup, arrayHint);
                 return maybeGroup;
             }
-            if (interpreter.ExecutionContext.State.IsVariant(wholeArrayLocation))
+            // A parameter that's a Variant: an element without an index, whatever it holds (measured, #8914).
+            if (env.VariantParameters.Contains(name) && !env.ObjectParameters.Contains(name))
+                throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
+            // In an Object they call the default member (measured, #8914).
+            if (env.ObjectParameters.Contains(name) && maybeGroup.Type == Vb6Value.ValueType.Object && maybeGroup.Value is null)
+                throw new VBRunTimeException(VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+            if (interpreter.ExecutionContext.State.IsVariant(wholeArrayLocation) && !env.VariantParameters.Contains(name))
                 throw new VBCompileErrorException("Expected Sub, Function, or Property");
         }
         if (variableHint is not null && !maybeGroup.Type.IsArray)
@@ -2642,13 +2833,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && interpreter.ProjectClassFor(maybeGroup.DeclaredAs ?? "") is not null
                 || argsCtx is not null && !dollar && maybeGroup.Value is (Control or ICSharpProxy)
                 && (!interpreter.IsProgramGlobal(env, name) || !interpreter.TryResolveProcedure(name, currentModule, out _, out _))))
-            return await interpreter.CallDefaultMember(maybeGroup, await ResolveCallArgs(argsCtx, beforeLast),
+            return await interpreter.CallDefaultMember(maybeGroup,
+                await ResolveDefaultIndex(argsCtx, maybeGroup, let: false, beforeLast),
                 procOrArrayCall, stmtFrames, this, fromVariable: argsCtx is not null && !dollar);
 
         // Resolution order (VB6): a local ARRAY variable → user procedure → intrinsic. A non-array
         // variable of the same name (e.g. a Function's own return slot) is not array-indexing — it falls
         // through so `Fact(n - 1)` inside `Fact` is a recursive call, and `Zero()` finds the Function.
-        if (await interpreter.ReadVariable(env, name) is (true, var variable) && variable.Type.IsArray)
+        if (!callsItself && await interpreter.ReadVariable(env, name) is (true, var variable) && variable.Type.IsArray)
         {
             if (procOrArrayCall.typeHint() is { } elementHint)
             {
@@ -2661,8 +2853,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             var indices = await EvaluateCallArgs(argsCtx, beforeLast);
             try
             {
-                var element = ElementAsRead(variable, array, await ReadArrayElement(array, await ResolveSubscripts(indices)));
-                captureArray?.Invoke(array);
+                var subscripts = await ResolveSubscripts(indices);
+                var element = ElementAsRead(variable, array, await ReadArrayElement(array, subscripts));
+                captureElement?.Invoke(new(array, subscripts, variable.HeldAsVariant));
                 return element;
             }
             catch (IndexOutOfRangeException)
@@ -2708,6 +2901,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     throw new NotImplementedException($"{name}$ on a member of the form is not implemented (#742)");
                 return await interpreter.Loading((Form: form, Args: formArgs), static s => FormMembers.ReadControlsItem(s.Form, s.Args));
             }
+            // `ActiveForm("Text1")` is one of that form's controls (measured, #9027).
+            if (form.ClassDef.IsMdiForm && name.Equals("ActiveForm", StringComparison.OrdinalIgnoreCase))
+                return await IndexResult(FormMembers.Read(form, name), formArgs, procOrArrayCall);
             if (FormMembers.CallIsVbas(name, formArgs.Count) && await EvaluateFunction(name, formArgs) is { } vbaResult)
                 return dollar ? DollarResult(vbaResult, procOrArrayCall) : vbaResult;
             throw new NotImplementedException($"{form.ClassName}'s {name} with arguments is not implemented{FormMembers.TrackedBy(name)}");
@@ -2728,7 +2924,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     ?? throw new VBSubOrFunctionNotDefinedException(name);
                 return await IndexResult(AsDirectFunctionIndex(procedure, whole), index, procOrArrayCall);
             }
-            var callArgs = await ResolveCallArgs(argsCtx, beforeLast);
+            var callArgs = await ResolveCallArgs(argsCtx, beforeLast, procedure.Parameters);
             if (await interpreter.RunNamed(owner, procedure, callArgs, env, stmtFrames) is { } fnResult)
                 return beforeLast is not null ? AsDirectFunctionIndex(procedure, fnResult) : fnResult;
             throw new VBSubOrFunctionNotDefinedException(name); // a Sub used where a value is required
@@ -2753,7 +2949,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             await beforeLast();
         var args = await EvaluateIntrinsicArgs(name, argsCtx);
         if (await EvaluateFunction(name, args) is { } builtInResult)
-            return dollar && DollarForms.Contains(name) ? DollarResult(builtInResult, procOrArrayCall) : builtInResult;
+            return dollar && DollarForms.Contains(name) ? DollarResult(builtInResult, procOrArrayCall)
+                : beforeLast is not null ? AsDirectlyIndexed(builtInResult) : builtInResult;
 
         throw interpreter.UnqualifiedProcedureNotFound(name);
     }
@@ -2937,6 +3134,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     : name.Equals("ListItems", StringComparison.OrdinalIgnoreCase) ? new Vb6Value(listView.Items) : new Vb6Value(listView.Columns);
             if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase))
                 throw new NotImplementedException("ListView.Refresh as a value is unmeasured (#1085)");
+            if (name.Equals("FindItem", StringComparison.OrdinalIgnoreCase))
+                return await listView.FindItem(await EvaluateMemberArgs(variable, name, MemberArgs(member)), interpreter);
             if (Components.InBox.ListViewComponentClass.Instance.Member(name) is { Kind: Components.InBox.MemberKind.Method })
                 return listView.CallMember(name, await EvaluateMemberArgs(variable, name, MemberArgs(member)));
         }
@@ -3005,7 +3204,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return lateBound ? await IndexLateBound(whole, index, ctx) : await IndexResult(AsDirectFunctionIndex(method, whole), index, ctx);
                 }
-                var callArgs = await ResolveCallArgs(MemberArgs(member), beforeLast);
+                var callArgs = await ResolveCallArgs(MemberArgs(member), beforeLast, method.Parameters, BasicInterpreter.IsLateBound(variable));
                 var result = await interpreter.RunProcedure(vobj.ClassDef, method, callArgs, vobj.InstanceEnv, variable, stmtFrames)
                     // A Sub used as a value: Empty late-bound (#7910, and through As Form #8230, measured).
                     ?? (lateBound ? Vb6Value.Variant
@@ -3022,7 +3221,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                         ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                     return lateBound ? await IndexLateBound(whole, index, ctx) : await IndexResult(whole, index, ctx);
                 }
-                var getArgs = await ResolveCallArgs(MemberArgs(member), beforeLast);
+                var getArgs = await ResolveCallArgs(MemberArgs(member), beforeLast, getter.Parameters, BasicInterpreter.IsLateBound(variable));
                 var got = await interpreter.RunProcedure(vobj.ClassDef, getter, getArgs, vobj.InstanceEnv, variable, stmtFrames)
                     ?? throw new VBSubOrFunctionNotDefinedException(memberName);
                 return getter.Parameters.Count == 0 ? AsFormMember(variable, vobj, got) : got;
@@ -3119,7 +3318,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             if (readsPaletteHandle)
                 throw new VBRunTimeException(ctx, new VBStandardError(-2147467259, "Method '~' of object '~' failed"));
             if (lateBound)
-                current = current.AsVariant();
+                current = current.FromVariant();
         }
         return current;
 
@@ -3170,34 +3369,16 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             // `Project1.MyEnum.Foo` — so re-enter with it and the rest of the chain.
             if (idx + 1 < members.Length && interpreter.TryResolveQualifier(memberName, currentModule, out var inner))
                 return await ResolveQualifiedMemberValue(inner, members[(idx + 1)..], ctx);
-            // Otherwise it is an ordinary project-level name: `Project1.Foo`, a hoisted enum member or a
-            // module-level Public. It is PROJECT-wide, so the search is too — the current module first,
-            // then every other standard module. A member hoisted by Module2's enum is not in Module1's
-            // env, and looking only there is what made this fail on the first run.
-            var (inProject, projectMember) = await interpreter.ReadVariable(env, memberName);
-            if (inProject)
-                return await ThenTheRest(projectMember);
-            foreach (var m in interpreter.Modules.All)
-            {
-                if (m.Kind != InterpreterModuleKind.Standard) continue;
-                if (await interpreter.ReadVariable(m.ModuleEnv, memberName) is (true, var fromModule))
-                    return await ThenTheRest(fromModule);
-            }
-            // #6952 measured `Project1.Fn0` as a call to a Function with no arguments.
-            var projectCall = member.iCS_S_ProcedureOrArrayCall();
-            var bareCall = member.iCS_S_VariableOrProcedureCall();
-            if ((projectCall is not null || (bareCall is not null && bareCall.dictionaryCallStmt() is null))
-                && interpreter.TryResolveProcedure(memberName, currentModule, out var owner, out var function)
-                && function.IsFunction
-                && (projectCall is not null || (function.Declaration is VB6Parser.FunctionStmtContext
-                    && function.Parameters.All(p => p.Optional || p.ParamArray))))
-            {
-                if ((projectCall?.typeHint() ?? bareCall?.typeHint()) is { } hint)
-                    RefuseMismatchedCharacter(function, hint);
-                var args = await ResolveCallArgs(argsCtx);
-                if (await interpreter.RunNamed(owner, function, args, env, stmtFrames) is { } result)
-                    return await ThenTheRest(result);
-            }
+            // Otherwise it is a name that every module can see, and is read as `Module1.Foo` is, whatever the caller calls its own (measured, #9007).
+            // Inside F its name is its result, but `Project1.F` calls it, with arguments or without (measured, #8453).
+            var exporter = interpreter.ExporterOf(memberName);
+            if (exporter?.Kind == InterpreterModuleKind.Standard)
+                return await ResolveQualifiedMemberValue(new(BasicInterpreter.QualifierKind.Module, exporter, null), members[idx..], ctx);
+            // A class's or a form's Public Enum has its members in the module's own scope, and a form's name is seen from everywhere.
+            var scope = exporter?.ModuleEnv
+                ?? (interpreter.Modules.TryGet(memberName, out var named) && named.Kind != InterpreterModuleKind.Standard ? currentModule.ModuleEnv : null);
+            if (scope is not null && await interpreter.ReadVariable(scope, memberName) is (true, var held))
+                return await ThenTheRest(held);
             throw new VBMethodOrDataMemberNotFoundException(memberName, Vb6Value.ValueType.EmptyVariant);
         }
 
@@ -3217,6 +3398,11 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 if (memberName.Equals("CallByName", StringComparison.OrdinalIgnoreCase))
                     return await ThenTheRest(await interpreter.CallByName(await ResolveCallArgs(argsCtx), stmtFrames));
+                // `VBA.Split(t)(0)`: its later groups are evaluated when a bare Split's are.
+                var later = members[idx].iCS_S_ProcedureOrArrayCall() is { } called && ParenGroups(called) is { Count: > 1 } groups
+                    ? new LaterGroups(this, groups, ctx) : null;
+                if (later is not null && ArgSlots(argsCtx).Count <= 1)
+                    await later.Evaluate();
                 var args = argsCtx != null ? await EvaluateIntrinsicArgs(memberName, argsCtx, libraryQualified: true) : new List<Vb6Value>();
                 if ((memberName.Equals("Len", StringComparison.OrdinalIgnoreCase) ||
                      memberName.Equals("LenB", StringComparison.OrdinalIgnoreCase)) &&
@@ -3226,7 +3412,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 {
                     // `VBA.Left$(Null, 1)` is 94, as `Left$(Null, 1)` is (measured, #8022).
                     var hint = members[idx].iCS_S_ProcedureOrArrayCall()?.typeHint() ?? members[idx].iCS_S_VariableOrProcedureCall()?.typeHint();
-                    return await ThenTheRest(hint?.GetText() == "$" && DollarForms.Contains(memberName) ? DollarResult(fn, ctx) : fn);
+                    if (hint?.GetText() == "$" && DollarForms.Contains(memberName))
+                        fn = DollarResult(fn, ctx);
+                    return await ThenTheRest(later is null ? fn : await IndexAll(AsDirectlyIndexed(fn), await later.Values(), ctx));
                 }
                 if (args.Count == 0 && VB6InBoxLibraries.TryInLibrary(library, memberName, out var c))
                     return await ThenTheRest(c);
@@ -3317,14 +3505,26 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         // A character on the member, `Module2.pS$`, is checked as it is on the bare name (measured, #742).
         var module = qualifier.Module!;
         var memberHint = member.iCS_S_VariableOrProcedureCall()?.typeHint() ?? member.iCS_S_ProcedureOrArrayCall()?.typeHint();
+        // `Module1.t(1)(0)` and `Module1.F()(1)`: each further index goes to what the one before it gave, as with the bare name (measured, #9007).
+        var laterGroups = member.iCS_S_ProcedureOrArrayCall() is { } chained && ParenGroups(chained) is { Count: > 1 } groupsOf
+            ? new LaterGroups(this, groupsOf, ctx) : null;
+        Func<Task>? beforeLast = laterGroups is null ? null : laterGroups.Evaluate;
+        async Task<object?> PastTheIndexes(Vb6Value first) =>
+            await ThenTheRest(laterGroups is null ? first : await IndexAll(first, await laterGroups.Values(), ctx));
         if (BasicInterpreter.TryGetModuleProcedure(module, memberName, out var proc, own: false)
             && (!proc.IsPrivate || ReferenceEquals(module, currentModule)))
         {
             if (memberHint is not null)
                 RefuseMismatchedCharacter(proc, memberHint);
-            var callArgs = argsCtx != null ? await ResolveCallArgs(argsCtx) : new List<CallArg>();
+            if (IndexesItsResult(proc, argsCtx))
+            {
+                var index = await EvaluateDefaultMemberArgs(argsCtx, beforeLast);
+                var whole = await interpreter.RunProcedure(module, proc, [], callerFrames: stmtFrames) ?? throw new VBSubOrFunctionNotDefinedException(memberName);
+                return await PastTheIndexes(await IndexResult(AsDirectFunctionIndex(proc, whole), index, ctx));
+            }
+            var callArgs = argsCtx != null ? await ResolveCallArgs(argsCtx, beforeLast, proc.Parameters) : new List<CallArg>();
             if (await interpreter.RunProcedure(module, proc, callArgs, callerFrames: stmtFrames) is { } result)
-                return await ThenTheRest(result);
+                return await PastTheIndexes(laterGroups is null ? result : AsDirectFunctionIndex(proc, result));
             throw new VBSubOrFunctionNotDefinedException(memberName);   // a Sub used where a value is required
         }
         // `Module1.MyEnum.Member` — the three-part form, measured legal. Unlike the library case this one
@@ -3356,12 +3556,23 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             if (memberHint is not null && module.ModuleEnv.TryGetVariableLocation(memberName, out var memberLocation))
                 RefuseMismatchedVariableCharacter(memberLocation, v, memberHint);
-            // #965: the argument list indexes the module's array, as on an unqualified read. Private foreign
-            // reads and non-array calls are unmeasured here and retain their existing behaviour.
-            if (argsCtx != null && v.Value is VBArray
-                && module.PrePass.PublicVariables.Contains(memberName))
-                v = await IndexResult(v, await EvaluateCallArgs(argsCtx), ctx);
-            return await ThenTheRest(v);
+            // #965: the argument list indexes the module's array, as on an unqualified read. What a variable that isn't declared
+            // with a scalar type holds takes it too: an object gives its item, and Nothing and any other value are 91 and 13, once
+            // the index is worked out (measured, #8206). A Private array read from another module and an index on a scalar are
+            // unmeasured here and retain their existing behaviour.
+            if (argsCtx != null && (v.Value is VBArray ? module.PrePass.PublicVariables.Contains(memberName) || ReferenceEquals(module, currentModule)
+                    : TakesIndex(module.ModuleEnv, memberName)))
+            {
+                // The object's default member can write to a variable that's its index, as behind the bare name (measured, #8357 and #9007).
+                if (v.Value is VbObject)
+                    return await PastTheIndexes(await interpreter.CallDefaultMember(v, await ResolveDefaultIndex(argsCtx, v, let: false, beforeLast),
+                        ctx, stmtFrames, this, fromVariable: true));
+                var indices = await EvaluateCallArgs(argsCtx, beforeLast);
+                if (IndexError(v) is { } indexError)
+                    throw new VBRunTimeException(ctx, indexError);
+                v = await IndexResult(v, indices, ctx);
+            }
+            return await PastTheIndexes(v);
         }
 
         throw new VBMethodOrDataMemberNotFoundException(memberName, Vb6Value.ValueType.EmptyVariant);
@@ -3395,7 +3606,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         var current = root;
         foreach (var m in members)
         {
-            if (current.Value is not VbUdt && (current.Type == Vb6Value.ValueType.Object || current.Value is VbCollection or ControlFont or Control or PanelPicture))
+            if (current.Value is not VbUdt && (current.Type == Vb6Value.ValueType.Object || current.Value is VbCollection or ControlFont or Control or PanelPicture or ICSharpProxy))
             {
                 captureReference = null;
                 var lateBound = IsLateBoundMemberRead(current);
@@ -3439,7 +3650,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                         through = [.. through ?? [], .. reference.Through, reference.Array];
                     continue;
                 }
-                // `Grow R.D()` names the whole field for an array parameter (#8045).
+                // `Grow R.D()` names the whole field, as `Grow R.D` does (measured, #8045 and #9014).
                 if (captureReference is not null && m == members[^1] && !current.HeldAsVariant
                     && current.Value is VBArray && groups is [null] && indexed.ambiguousIdentifier() is not null
                     && indexed.typeHint() is null && indexed.dictionaryCallStmt() is null)
@@ -3576,32 +3787,36 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 : v.Value is IConvertible ? new Vb6Value(AmpString(v)).StringBytes()   // a number or True as its text (measured, #8828)
                 : throw Vb6Value.OddBytesNotImplemented("Concatenation (&)");
             var byteJoined = Vb6Value.FromStringBytes([.. Bytes(leftValue), .. Bytes(rightValue)]);
-            if (leftValue.IsNull || rightValue.IsNull) return byteJoined;
-            return leftValue.HasFixedType && rightValue.HasFixedType ? byteJoined.AsFixedType() : Typed(leftValue, rightValue, byteJoined);
+            if (leftValue.IsNull || rightValue.IsNull) return byteJoined.AsVariant();
+            return Typed(leftValue, rightValue, byteJoined);
         }
         if (leftValue.IsNull && rightValue.IsNull)
             return Vb6Value.Null;
         // Null and Empty both concatenate as "" (Empty.Value is null, so the old code NPE'd on it).
+        // Null is a Variant, the literal too, so the text is one (measured, #8838).
         if (leftValue.IsNull)
-            return new Vb6Value(AmpString(rightValue));
+            return new Vb6Value(AmpString(rightValue)).AsVariant();
         if (rightValue.IsNull)
-            return new Vb6Value(AmpString(leftValue));
+            return new Vb6Value(AmpString(leftValue)).AsVariant();
         // Typed when both sides are, as `"1" & "0"` is, and a Variant's when either is, as `Chr(49) & "0"` is (measured,
         // #987: a Select Case on each against `Case Is > 9`).
         var joined = new Vb6Value(AmpString(leftValue) + AmpString(rightValue));
-        return leftValue.HasFixedType && rightValue.HasFixedType ? joined.AsFixedType() : Typed(leftValue, rightValue, joined);
+        return Typed(leftValue, rightValue, joined);
     }
 
     private static string AmpString(Vb6Value v) => VbDisplay.ToText(v);
 
+    private static bool IsErrorOrArray(Vb6Value v) => v.Type == Vb6Value.ValueType.Error || v.Value is VBArray;
+
     // An operand of Like as text: an array is 13 and Nothing 91, as a conversion's are (measured).
     private static string LikeOperand(Vb6Value v) => VbDisplay.ToText(VB6BuiltIns.RefuseNonScalar(v));
 
-    /// <summary>An operator's result, a Variant's when either operand is (measured, #987: `v + 1` with `v` holding 4, and
-    /// `i + v` with `i` an Integer, are Variant selectors), and otherwise as the operator produced it, which is typed when
-    /// both operands are (#122).</summary>
+    /// <summary>An operator's result: a Variant's when either operand is, and typed when both are, for every operator (measured, #987 and
+    /// #8838). Beside a value nobody has marked, it's as the operator produced it.</summary>
     private static Vb6Value Typed(Vb6Value left, Vb6Value right, Vb6Value result) =>
-        left.HeldAsVariant || right.HeldAsVariant ? result.AsVariant() : result;
+        left.HeldAsVariant || right.HeldAsVariant ? result.AsVariant()
+        : left.HasFixedType && right.HasFixedType ? result.AsFixedType()
+        : result;
 
     // `+` and `-`, one level of the grammar, so taken left to right (#1074).
     public override async Task<object?> VisitVsAdd(VB6Parser.VsAddContext context)
@@ -3613,10 +3828,19 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary><c>+</c> or <c>-</c> on two values, as <see cref="VisitVsAdd"/> and an <c>#If</c>'s expression apply them.</summary>
     internal static Vb6Value AddOrSubtract(Vb6Value leftValue, Vb6Value rightValue, bool subtract, Antlr4.Runtime.ParserRuleContext context)
     {
-        leftValue.RefuseOddBytes("AddOrSubtract");
-        rightValue.RefuseOddBytes("AddOrSubtract");
+        if (leftValue.IsOddByteString || rightValue.IsOddByteString)
+        {
+            // Text joins byte by byte, and beside Empty stays as it is. Beside anything else it's read as a number (measured).
+            if (!subtract && (leftValue.IsText || leftValue.Type == Vb6Value.ValueType.EmptyVariant)
+                && (rightValue.IsText || rightValue.Type == Vb6Value.ValueType.EmptyVariant))
+                return Concatenate(leftValue, rightValue);
+            (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
+        }
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        {
+            VbNumeric.CheckBesideNull(leftValue.IsNull ? rightValue : leftValue, subtract ? '-' : '+', context);
             return Vb6Value.Null;
+        }
         if (!subtract && (leftValue.Type == Vb6Value.ValueType.AutomationUnsignedLong || rightValue.Type == Vb6Value.ValueType.AutomationUnsignedLong))
             throw new VBRunTimeException(context, VBStandardError.VariableUsesATypeNotSupportedInVisualBasic);
         if (subtract)
@@ -3624,7 +3848,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.Type == Vb6Value.ValueType.String && rightValue.Type == Vb6Value.ValueType.String)
         {
             var joined = new Vb6Value((string)leftValue.Value! + (string)rightValue.Value!);   // VB6: String + String concatenates
-            return leftValue.HasFixedType && rightValue.HasFixedType ? joined.AsFixedType() : Typed(leftValue, rightValue, joined);
+            return Typed(leftValue, rightValue, joined);
         }
         // A String beside Empty is the String, both ways round: `"6" + Empty` and `Empty + "6"` are the String "6"
         // (measured, #1047). Any other operand beside a String reads the String as a number.
@@ -3645,10 +3869,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// <summary><c>*</c> or <c>/</c> on two values, as <see cref="VisitVsMult"/> and an <c>#If</c>'s expression apply them.</summary>
     internal static Vb6Value MultiplyOrDivide(Vb6Value leftValue, Vb6Value rightValue, bool divide, Antlr4.Runtime.ParserRuleContext context)
     {
-        leftValue.RefuseOddBytes("MultiplyOrDivide");
-        rightValue.RefuseOddBytes("MultiplyOrDivide");
+        (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        {
+            VbNumeric.CheckBesideNull(leftValue.IsNull ? rightValue : leftValue, '*', context);
             return Vb6Value.Null;
+        }
         if (!divide && (leftValue.Type == Vb6Value.ValueType.AutomationUnsignedLong || rightValue.Type == Vb6Value.ValueType.AutomationUnsignedLong))
             throw new VBRunTimeException(context, VBStandardError.VariableUsesATypeNotSupportedInVisualBasic);
         return Typed(leftValue, rightValue, divide
@@ -3664,10 +3890,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Modulo(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
-        leftValue.RefuseOddBytes("Modulo");
-        rightValue.RefuseOddBytes("Modulo");
+        (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        {
+            VbNumeric.CheckBesideNull(leftValue.IsNull ? rightValue : leftValue, '\\', context);
             return Vb6Value.Null;
+        }
         return Typed(leftValue, rightValue, VbNumeric.Modulo(leftValue, rightValue, context));
     }
 
@@ -3679,10 +3907,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value IntegerDivide(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
-        leftValue.RefuseOddBytes("IntegerDivide");
-        rightValue.RefuseOddBytes("IntegerDivide");
+        (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        {
+            VbNumeric.CheckBesideNull(leftValue.IsNull ? rightValue : leftValue, '\\', context);
             return Vb6Value.Null;
+        }
         return Typed(leftValue, rightValue, VbNumeric.IntDivide(leftValue, rightValue, context));
     }
 
@@ -3694,10 +3924,12 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Power(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
-        leftValue.RefuseOddBytes("Power");
-        rightValue.RefuseOddBytes("Power");
+        (leftValue, rightValue) = (leftValue.AsNumberText(), rightValue.AsNumberText());
         if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        {
+            VbNumeric.CheckBesideNull(leftValue.IsNull ? rightValue : leftValue, '^', context);
             return Vb6Value.Null;
+        }
         return Typed(leftValue, rightValue, VbNumeric.Power(leftValue, rightValue, context));
     }
 
@@ -3709,12 +3941,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         {
             // Null on either side is Null; anything else is taken as the text & would make of it (#1547).
             var (text, pattern) = await GetTwoValuesFast(context.CachedValues());
-            text.RefuseOddBytes("Like");
-            pattern.RefuseOddBytes("Like");
+            (text, pattern) = (text.WholeCharacters(), pattern.WholeCharacters());
+            // An Error value or an array is 13, even beside Null (measured, #8138).
+            if (IsErrorOrArray(text) || IsErrorOrArray(pattern))
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
             if (text.IsNull || pattern.IsNull)
                 return Vb6Value.Null;
-            return new Vb6Value(VbLike.Matches(LikeOperand(text), LikeOperand(pattern),
-                currentModule?.PrePass.OptionCompareText == true));
+            return Typed(text, pattern, new Vb6Value(VbLike.Matches(LikeOperand(text), LikeOperand(pattern),
+                currentModule?.PrePass.OptionCompareText == true)));
         }
         if (context.IS() != null)
         {
@@ -3726,7 +3960,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             rightObject.RefuseOddBytes("Is");
             if (leftObject.Type == Vb6Value.ValueType.Error || rightObject.Type == Vb6Value.ValueType.Error)
                 throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
-            return new Vb6Value(ReferenceEquals(leftObject.Value, rightObject.Value));
+            return new Vb6Value(ReferenceEquals(Held(leftObject), Held(rightObject))).AsFixedType();   // typed (measured, #8838)
+
+            static object? Held(Vb6Value value) => value.IsNothingOrZero ? null : value.Value;
         }
         // Option Compare is the module's where the comparison is written: a Binary module's function called from a Text
         // module compares as Binary (measured, #1567).
@@ -3740,7 +3976,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (context.EQ() != null || context.NEQ() != null)
         {
             if (leftValue.IsOddByteString || rightValue.IsOddByteString)
-                return new Vb6Value(CompareOddBytes(leftValue, rightValue, compareText, context.EQ() != null ? "=" : "<>") == 0);
+                return Result((Vb6Value.CompareHalves(leftValue, rightValue, compareText) == 0) == (context.EQ() != null));
             if (leftValue.IsNull || rightValue.IsNull)
                 return Vb6Value.Null;
             var equal = StringCompare(leftValue, rightValue, compareText) is int same ? same == 0 : leftValue.Equals(rightValue);
@@ -3751,8 +3987,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             : context.LEQ() != null ? Order.LessOrEqual
             : Order.GreaterOrEqual;
         if (leftValue.IsOddByteString || rightValue.IsOddByteString)
-            return new Vb6Value(CompareOddBytes(leftValue, rightValue, compareText, context.LT() != null ? "<"
-                : context.GT() != null ? ">" : context.LEQ() != null ? "<=" : ">=") < 0);
+            return Result(Holds(order, Vb6Value.CompareHalves(leftValue, rightValue, compareText), 0));
         // Null on either side is Null, as it is for = and <>, and two Empty values are equal (#7912, measured). Both raised 13.
         if (leftValue.IsNull || rightValue.IsNull)
             return Vb6Value.Null;
@@ -3767,7 +4002,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (leftValue.Value is decimal leftDecimal && rightValue.Value is decimal rightDecimal)
             return Result(Holds(order, leftDecimal, rightDecimal));
         if (leftValue.Type == Vb6Value.ValueType.Error && rightValue.Type == Vb6Value.ValueType.Error)
-            return Result(Holds(order, (ushort)leftValue.Value!, (ushort)rightValue.Value!));
+            return Result(Holds(order, leftValue.ErrorOrder, rightValue.ErrorOrder));
         if (TryUnpack(leftValue, rightValue, out int leftInt, out int rightInt))
             return Result(Holds(order, leftInt, rightInt));
         if (TryUnpack(leftValue, rightValue, out float leftFloat, out float rightFloat))
@@ -3775,15 +4010,6 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (TryUnpack(leftValue, rightValue, out double leftDouble, out double rightDouble))
             return Result(Holds(order, leftDouble, rightDouble));
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
-    }
-
-    private static int CompareOddBytes(Vb6Value left, Vb6Value right, bool text, string operation)
-    {
-        if (text || operation is not ("=" or "<")
-            || !(left.IsOddByteString || left.Type == Vb6Value.ValueType.String)
-            || !(right.IsOddByteString || right.Type == Vb6Value.ValueType.String))
-            throw Vb6Value.OddBytesNotImplemented(operation + (text ? " (Option Compare Text)" : ""));
-        return left.StringBytes().AsSpan().SequenceCompareTo(right.StringBytes());
     }
 
     private enum Order { Less, Greater, LessOrEqual, GreaterOrEqual }
@@ -3870,28 +4096,36 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Negation(Vb6Value value, Antlr4.Runtime.ParserRuleContext context)
     {
-        value.RefuseOddBytes("Negation");
+        value = value.AsNumberText();
         if (value.Type == Vb6Value.ValueType.Null)
             return Vb6Value.Null;
         var negated = VbNumeric.Negate(value, context);
-        return value.HeldAsVariant ? negated.AsVariant() : negated;
+        return Typed(value, value, negated);
     }
+
+    private const long AnAddress = 0x10000;
 
     public override async Task<object?> VisitVsNot(VB6Parser.VsNotContext context)
     {
-        var value = ObjectAsValue.Operand(await OperandDefault(await EvaluateValueFast(context.valueStmt()), OperandOf.Arithmetic, "Not"), context);
+        var operand = await EvaluateValueFast(context.valueStmt());
+        // `If Not Not a Then` asks whether an array has elements: Not takes a declared array as a Long, 0 while it has none and some other number once it
+        // has, which in VB6 is an address. No other operator takes one, and an array in a Variant, or from Array(), is 13 (measured, #8865).
+        if (operand.Value is VBArray array && !operand.HeldAsVariant
+            && TryGetArgLocation(context.valueStmt()) is { } slot && interpreter.ExecutionContext.State.IsDeclaredArray(slot))
+            operand = new Vb6Value(array.IsDefined ? AnAddress : 0L).AsFixedType();
+        var value = ObjectAsValue.Operand(await OperandDefault(operand, OperandOf.Arithmetic, "Not"), context);
         return Not(OnlyOperand(value, context), context);
     }
 
     internal static Vb6Value Not(Vb6Value value, Antlr4.Runtime.ParserRuleContext context)
     {
-        value.RefuseOddBytes("Not");
+        value = value.AsNumberText();
         if (value.Type == Vb6Value.ValueType.Null)
             return Vb6Value.Null;
         // Not keeps its operand's OWN width rather than promoting: Not CByte(5) is 250, an eight-bit
         // complement, not -6. (#166)
-        if (VbBitwise.TryUnpack(value, out var bits, out var width))
-            return VbBitwise.Not(bits, width);
+        if (VbBitwise.TryUnpack(value, value.HeldAsVariant, out var bits, out var width))
+            return Typed(value, value, VbBitwise.Not(bits, width));
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
 
@@ -3903,7 +4137,9 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     internal static Vb6Value Eqv(Vb6Value leftValue, Vb6Value rightValue, Antlr4.Runtime.ParserRuleContext context)
     {
-        if (leftValue.Type == Vb6Value.ValueType.Null || rightValue.Type == Vb6Value.ValueType.Null)
+        if (UsesNullBitwiseRule(leftValue, rightValue))
+            return BitwiseWithNull(leftValue, rightValue, static _ => false, context);
+        if (leftValue.IsNull || rightValue.IsNull)
             return Vb6Value.Null;
         if (TryBitwise(leftValue, rightValue, static (a, b) => ~(a ^ b), out var eqv)) return eqv;
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
@@ -3932,12 +4168,104 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
 
     public override Task<object?> VisitVsAddressOf(VB6Parser.VsAddressOfContext context) => throw new NotImplementedException("ADDRESSOF is not implemented");
 
-    public override async Task<object?> VisitVsStruct(VB6Parser.VsStructContext context)
-    {
-        if (context.valueStmt().Length != 1)
-            throw new NotImplementedException("Only single element supported");
+    public override async Task<object?> VisitVsStruct(VB6Parser.VsStructContext context) => await ReadParentheses(context, takesObject: null);
 
-        return await Visit(context.valueStmt(0));
+    // `takesObject` null asks where the parentheses stand, and only once there's an object in them: `(a + b)` in a loop needn't.
+    private async ValueTask<Vb6Value> ReadParentheses(VB6Parser.VsStructContext context, bool? takesObject)
+    {
+        if (context.CachedValues() is not [var operand])
+            throw new NotImplementedException("Only single element supported");
+        // `((c))` reads once, as `(c)` does.
+        if (operand is VB6Parser.VsStructContext inner)
+            return await ReadParentheses(inner, takesObject);
+
+        // Only evaluating `x.y` tells whether it's a Type's field or a call, so it's evaluated as a ByRef argument is.
+        CallArg? member = (operand as VB6Parser.VsICSContext)?.implicitCallStmt_InStmt()?.iCS_S_MembersCall() is null
+            ? null : await ResolveArg(operand, byVal: false);
+        var value = member?.Value ?? await EvaluateValueFast(operand);
+        if (!value.IsObject)
+            return value;
+        // A parameter As Object, and a Function's own name inside one As Object, read as a Variant's does, and aren't one here.
+        var handsOn = (takesObject ?? TakesObject(context))
+            && ((operand as VB6Parser.VsICSContext)?.implicitCallStmt_InStmt()?.iCS_S_VariableOrProcedureCall()?.ambiguousIdentifier() is not { } bare
+                || !env.ObjectParameters.Contains(bare.CachedText())
+                    && !(env.ReturnsObject && string.Equals(bare.CachedText(), env.ReturnName, StringComparison.OrdinalIgnoreCase)));
+        var isVariable = member is { } read ? read.Location is not null || read.Ref is UdtFieldRef or ArrayElementRef or SlotRef : NamesVariable(operand);
+        var hasDefault = HasDefault(value);
+        Vb6Value given;
+        try
+        {
+            given = await ObjectInParentheses(context, value, handsOn, isVariable);
+        }
+        catch (VBRunTimeException) when (!hasDefault && IsGivenToArray(context))
+        {
+            // `Array((k))` is 13 where any other place has 438, 91 or 450 (measured, #8155).
+            throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+        }
+        // An object declared As Object whose default member gives a number: 13 from Set and 424 from Is (measured, #8885).
+        if (hasDefault && !given.IsObject)
+        {
+            if (Outside(context) is VB6Parser.SetStmtContext)
+                throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+            if (Outside(context) is VB6Parser.VsCompareContext compare && compare.IS() is not null)
+                throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
+        }
+        return given;
+    }
+
+    private bool IsGivenToArray(VB6Parser.VsStructContext context) =>
+        Outside(context) is VB6Parser.ArgCallContext { Parent: VB6Parser.ArgsCallContext { Parent: VB6Parser.ICS_S_ProcedureOrArrayCallContext call } }
+        && string.Equals(call.ambiguousIdentifier()?.CachedText(), "Array", StringComparison.OrdinalIgnoreCase)
+        && !interpreter.TryResolveProcedure("Array", currentModule, out _, out _);
+
+    /// <summary>
+    /// An object in parentheses, anywhere: its default member's value, 438 when it has none and 91 when it's Nothing, and a form's
+    /// <c>Controls</c> (measured, #8106, #8155). What a call, a late-bound member or a Collection hands back in a Variant goes on as
+    /// it is. So does a Variant variable's, except as an argument that VB6 passes by reference: to a ByRef parameter, a <c>ParamArray</c>,
+    /// <c>CallByName</c> or a function of the library (#8885).
+    /// </summary>
+    private async ValueTask<Vb6Value> ObjectInParentheses(VB6Parser.VsStructContext context, Vb6Value value, bool takesObject, bool isVariable)
+    {
+        if (value.HeldAsVariant && (isVariable ? takesObject : !string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase)))
+            return value;
+        if (value.Value is VbObject obj)
+        {
+            if (obj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(value))
+                return await interpreter.Loading(obj, static form => FormMembers.Controls(form));
+            // Not measured for a UserControl, which is given as it is.
+            if (obj.ClassDef.Kind != InterpreterModuleKind.Form && (obj.ClassDef.Kind != InterpreterModuleKind.Class || obj.ClassDef.HostedControl))
+                return value;
+            if (HasDefault(value))
+                return await interpreter.ReadDefaultMemberInParentheses(value, stmtFrames);
+            // Its class may have one that the interface it's declared as hasn't (measured, #7580).
+            if (obj.ClassDef.Kind == InterpreterModuleKind.Class)
+                throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        }
+        return ObjectAsValue.Scalar(value, context);
+    }
+
+    // Whatever takes the value itself reads the object's default member then, as it does without the parentheses: `r = (v)`, `(v) & "s"`.
+    private static bool TakesObject(VB6Parser.VsStructContext group) => Outside(group) is not (VB6Parser.ArgCallContext or VB6Parser.VsAssignContext);
+
+    // What the parentheses stand in, however many there are.
+    private static Antlr4.Runtime.RuleContext Outside(Antlr4.Runtime.RuleContext group)
+    {
+        while (group.Parent is VB6Parser.VsStructContext outer)
+            group = outer;
+        return group.Parent;
+    }
+
+    // A variable or an array's element, and not a call. `x(1)(2)` reads as an element does, even a Collection's (measured).
+    private bool NamesVariable(VB6Parser.ValueStmtContext operand)
+    {
+        if ((operand as VB6Parser.VsICSContext)?.implicitCallStmt_InStmt() is not { } call)
+            return false;
+        if (call.iCS_S_VariableOrProcedureCall() is { } name)
+            return name.dictionaryCallStmt() is null && env.TryGetVariableLocation(name.ambiguousIdentifier().CachedText(), out _);
+        return call.iCS_S_ProcedureOrArrayCall() is { } indexed && indexed.dictionaryCallStmt() is null
+            && (ParenGroups(indexed).Count > 1
+                || indexed.ambiguousIdentifier() is { } array && env.TryGetVariableLocation(array.GetText(), out var slot)
+                    && interpreter.ExecutionContext.State[slot].Type.IsArray);
     }
 
     public override async Task<object?> VisitVsNew(VB6Parser.VsNewContext context) =>
@@ -4000,7 +4328,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     internal static bool IsCollectionType(string name) =>
         name.Equals("Collection", StringComparison.OrdinalIgnoreCase) || name.Equals("VBA.Collection", StringComparison.OrdinalIgnoreCase);
 
-    public override async Task<object?> VisitVsTypeOf(VB6Parser.VsTypeOfContext context)
+    // Typed, whatever holds the object (measured, #8838).
+    public override async Task<object?> VisitVsTypeOf(VB6Parser.VsTypeOfContext context) => (await TypeOfIs(context)).AsFixedType();
+
+    private async Task<Vb6Value> TypeOfIs(VB6Parser.VsTypeOfContext context)
     {
         var operand = await EvaluateValueFast(context.typeOfStmt().valueStmt());
         var targetName = context.typeOfStmt().type().GetText();
@@ -4028,6 +4359,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             {
                 VBCommonDialog => Components.InBox.CommonDialogComponentClass.Instance.Library.Name,
                 VBProgressBar bar => bar.Library.Name,
+                PendingControl pending => pending.Class.Library.Name,
                 VBMSFlexGrid => "MSFlexGridLib",
                 VBListView => "MSComctlLib",
                 VBSlider => "MSComctlLib",
@@ -4080,14 +4412,14 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         if (operand.IsNull)
             return Vb6Value.Null;
         var (bits, width) = UnpackNullBitwiseOperand(operand, context);
-        return decidesResult(bits) ? VbBitwise.Pack(bits, width) : Vb6Value.Null;
+        return decidesResult(bits) ? VbBitwise.Pack(bits, width).AsVariant() : Vb6Value.Null;   // Null is a Variant, the literal too
     }
 
     private static (long Bits, VbBitwise.Width Width) UnpackNullBitwiseOperand(Vb6Value value,
         Antlr4.Runtime.ParserRuleContext context)
     {
-        value.RefuseOddBytes("Bitwise operation");
-        if (VbBitwise.TryUnpack(value, out var bits, out var width))
+        value = value.AsNumberText();
+        if (VbBitwise.TryUnpack(value, besideVariant: true, out var bits, out var width))
             return (bits, width);
         throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
     }
@@ -4104,20 +4436,20 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     /// </summary>
     private static bool TryBitwise(Vb6Value left, Vb6Value right, Func<long, long, long> op, out Vb6Value result)
     {
-        left.RefuseOddBytes("Bitwise operation");
-        right.RefuseOddBytes("Bitwise operation");
+        (left, right) = (left.AsNumberText(), right.AsNumberText());
         if (left.Type == Vb6Value.ValueType.LongLong || right.Type == Vb6Value.ValueType.LongLong)
         {
             if (left.Type == Vb6Value.ValueType.Date || right.Type == Vb6Value.ValueType.Date
                 || left.Type == Vb6Value.ValueType.EmptyVariant || right.Type == Vb6Value.ValueType.EmptyVariant)
                 throw new NotImplementedException("LongLong bitwise operations with Date or Empty are unmeasured (#1548)");
-            result = Vb6Value.NewLongLong(op(VbBitwise.LongLongBits(left), VbBitwise.LongLongBits(right)));
+            result = Typed(left, right, Vb6Value.NewLongLong(op(VbBitwise.LongLongBits(left), VbBitwise.LongLongBits(right))));
             return true;
         }
         result = default;
-        if (!VbBitwise.TryUnpack(left, out var leftBits, out var leftWidth)) return false;
-        if (!VbBitwise.TryUnpack(right, out var rightBits, out var rightWidth)) return false;
-        result = VbBitwise.Pack(op(leftBits, rightBits), VbBitwise.Combine(leftWidth, rightWidth));
+        var variant = left.HeldAsVariant || right.HeldAsVariant;
+        if (!VbBitwise.TryUnpack(left, variant, out var leftBits, out var leftWidth)) return false;
+        if (!VbBitwise.TryUnpack(right, variant, out var rightBits, out var rightWidth)) return false;
+        result = Typed(left, right, VbBitwise.Pack(op(leftBits, rightBits), VbBitwise.Combine(leftWidth, rightWidth)));
         return true;
     }
 

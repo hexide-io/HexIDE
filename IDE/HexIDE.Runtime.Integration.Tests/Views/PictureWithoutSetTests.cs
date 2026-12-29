@@ -17,7 +17,7 @@ public class PictureWithoutSetTests
         get
         {
             var data = new TheoryData<string, string>();
-            foreach (var control in new[] { "Picture1", "Image1" })
+            foreach (var control in new[] { "Picture1", "Image1", "Command1" })
             {
                 foreach (var form in new[] { "", "Me.", "Form1.", "f." })
                     data.Add(control, $"Dim f As Form1\nSet f = Me\n{form}{control}.Picture = B$");
@@ -53,12 +53,44 @@ public class PictureWithoutSetTests
     [InlineData("Set Image1.Picture = B$\nImage1.Picture = Nothing", "Image1.Picture.Type", ">0")]
     [InlineData("Picture1.DragIcon = I$", "Picture1.DragIcon.Type", ">3")]
     [InlineData("Me.Image1.DragIcon = I$", "Image1.DragIcon.Type", ">3")]
+    [InlineData("Text1.DragIcon = I$", "Text1.DragIcon.Type", ">3")]
+    [InlineData("Dim v\nSet v = I$\nText1.DragIcon = v", "Text1.DragIcon.Type", ">3")]
+    [InlineData("Dim v\nSet v = I$\nSet Text1.DragIcon = v", "Text1.DragIcon.Type", ">3")]
     [InlineData("On Error Resume Next\nPicture1.DragIcon = B$", "Err.Number & \"|\" & Picture1.DragIcon.Type", ">380|0")]
     [InlineData("Me.Icon = I$", "Me.Icon.Type", ">3")]
     [InlineData("Me.MouseIcon = I$", "Me.MouseIcon.Type", ">3")]
     public void Whatever_it_comes_from(string statements, string read, string expected)
     {
         var run = InForm($"{statements}\nDebug.Print \">\" & ({read})");
+
+        run.Errors.Should().BeEmpty();
+        Printed(run).Should().Equal(expected);
+    }
+
+    // Each of these takes it, too, and Nx() is asked once (measured, #9011).
+    [AvaloniaTheory]
+    [InlineData("Img(0).Picture = B$", "Img(0).Picture.Type", ">1|0")]
+    [InlineData("Dim i\ni = 1\nImg(i).Picture = B$", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("Img(Nx()).Picture = B$", "Img(1).Picture.Type", ">1|1")]
+    [InlineData("Me.Img(Nx()).Picture = B$", "Img(1).Picture.Type", ">1|1")]
+    [InlineData("Form1.Img(1).Picture = B$", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("Set Image1.Picture = B$\nImg(1).Picture = Image1", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("Set Img(1).Picture = B$\nImg(1).Picture = Nothing", "Img(1).Picture.Type", ">0|0")]
+    [InlineData("With Img(1)\n.Picture = B$\nEnd With", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("With Me\n.Img(1).Picture = B$\nEnd With", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("Me.Controls(\"Image1\").Picture = B$", "Image1.Picture.Type", ">1|0")]
+    [InlineData("Controls(\"Image1\").Picture = B$", "Image1.Picture.Type", ">1|0")]
+    [InlineData("Dim o As Object\nSet o = Img\no(1).Picture = B$", "Img(1).Picture.Type", ">1|0")]
+    [InlineData("On Error Resume Next\nImg(9).Picture = B$", "Err.Number", ">340|0")]
+    [InlineData("Img(Nx()).DragIcon = I$", "Img(1).DragIcon.Type", ">3|1")]
+    [InlineData("Me.Arr(1).DragIcon = I$", "Arr(1).DragIcon.Type", ">3|0")]
+    [InlineData("Arr(1).DragIcon = I$", "Arr(1).DragIcon.Type", ">3|0")]
+    [InlineData("Controls(\"Text1\").DragIcon = I$", "Text1.DragIcon.Type", ">3|0")]
+    [InlineData("On Error Resume Next\nArr(1).DragIcon = B$", "Err.Number & Arr(1).DragIcon.Type", ">3800|0")]
+    public void An_element_of_an_array_and_one_of_Controls(string statements, string read, string expected)
+    {
+        var run = InForm($"{statements}\nDebug.Print \">\" & ({read}) & \"|\" & calls",
+            "Private calls As Integer\nPrivate Function Nx() As Integer\ncalls = calls + 1\nNx = 1\nEnd Function\n");
 
         run.Errors.Should().BeEmpty();
         Printed(run).Should().Equal(expected);
@@ -90,9 +122,6 @@ public class PictureWithoutSetTests
     [AvaloniaTheory]
     [InlineData("Dim t As Mine\nt.Picture = B$", "Private Type Mine\nPicture As Variant\nEnd Type\n")]
     [InlineData("Me.Picture = B$", "Public Picture As Variant\n")]
-    [InlineData("Form1.Picture = B$", "Public Property Let Picture(v)\nDebug.Print \">let\"\nEnd Property\n")]
-    [InlineData("Me.Picture1x.Picture = B$", "Public Property Get Picture1x()\nDebug.Print \">get\"\nSet Picture1x = Picture1\nEnd Property\n")]
-    [InlineData("x.Picture = B$", "Private Function x()\nDebug.Print \">called\"\nSet x = Picture1\nEnd Function\n")]
     public void A_Picture_of_the_programs_own_keeps_its_own_way(string statement, string form)
     {
         var run = InForm($"On Error Resume Next\n{statement}\nDebug.Print \">after\"", form);
@@ -101,12 +130,33 @@ public class PictureWithoutSetTests
         Printed(run).Should().BeEmpty();
     }
 
+    // A property of the program's own gets the picture itself (measured, #8946).
+    [AvaloniaTheory]
+    [InlineData("Public Property Let Picture(v)\nDebug.Print \">\" & TypeName(v)\nEnd Property\n", ">Picture")]
+    [InlineData("Public Property Let Picture(ByVal v As StdPicture)\nDebug.Print \">\" & TypeName(v)\nEnd Property\n", ">Picture")]
+    public void A_property_of_the_programs_own_gets_the_picture(string form, string expected)
+    {
+        var run = InForm("Form1.Picture = B$", form);
+
+        run.Errors.Should().BeEmpty();
+        Printed(run).Should().Equal(expected);
+    }
+
+    // VB6 runs a Function or a Property Get As Variant before it reads the picture's value (measured, #8946).
+    [AvaloniaTheory]
+    [InlineData("x.Picture = B$", "Private Function x()\nDebug.Print \">called\"\nSet x = Picture1\nEnd Function\n")]
+    [InlineData("Me.x.Picture = B$", "Public Property Get x()\nDebug.Print \">called\"\nSet x = Picture1\nEnd Property\n")]
+    public void What_returns_the_control_is_called_first(string statement, string form)
+    {
+        var run = InForm($"On Error Resume Next\n{statement}\nDebug.Print \">after\"", form);
+
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("Handle");
+        Printed(run).Should().Equal(">called");
+    }
+
     [AvaloniaTheory]
     [InlineData("Picture1.Tag = B$")]
     [InlineData("Me.Image1.Tag = B$")]
-    [InlineData("Command1.Picture = B$")]
-    [InlineData("Me.Command1.Picture = B$")]
-    [InlineData("Text1.DragIcon = I$")]
     public void Another_property_or_another_control_is_still_refused(string statement)
     {
         var run = InForm($"On Error Resume Next\n{statement}\nDebug.Print \">after\"");
@@ -127,5 +177,25 @@ public class PictureWithoutSetTests
             Printed(run).Should().Equal(">11");
         else
             Printed(run).Should().BeEmpty();
+    }
+
+    /// <summary>A UserControl can have a Picture of its own, which gets the picture itself (#8946), and <c>Controls(i)</c> works out its i once.</summary>
+    [AvaloniaTheory]
+    [InlineData("Badge1", "ByVal p As Variant", "let Picture")]
+    [InlineData("o", "ByVal p As Variant", "let Picture")]
+    [InlineData("Controls(At(0))", "ByVal p As Variant", "at let Picture")]
+    [InlineData("Me.Controls(At(0))", "ByVal p As Variant", "at let Picture")]
+    [InlineData("Badge1", "ByVal p As Object", "let Picture")]
+    [InlineData("o", "ByVal p As Object", "let Picture")]
+    [InlineData("Controls(At(0))", "ByVal p As Object", "at let Picture")]
+    [InlineData("Me.Controls(At(0))", "p", "at let Picture")]
+    public void A_UserControls_own_Picture_gets_the_picture(string receiver, string parameter, string expected)
+    {
+        using var run = new UserControlKeyTests.Run("", controlName: "Badge", blocks: UserControlKeyTests.Block("P.Badge", "Badge1", 0),
+            formCode: $"Private Function At(n)\nDebug.Print \"at\"\nAt = n\nEnd Function\nPrivate Sub Form_Load()\nDim o As Object\nSet o = Badge1\n{receiver}.Picture = LoadPicture()\nEnd Sub\n",
+            controlCode: $"Public Property Let Picture({parameter})\nDebug.Print \"let \" & TypeName(p)\nEnd Property\n");
+        run.Faults.Should().BeEmpty();
+        run.RunTimeErrors.Should().BeEmpty();
+        string.Join(' ', run.Lib.Printed.Select(printed => printed.Value)).Should().Be(expected);
     }
 }

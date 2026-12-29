@@ -582,3 +582,28 @@ member is `Value` returning 42, or a String "42" where noted. `ov` and `w` repea
 it against a String compares as text, so `"42" = "42.0"` is False where the typed `w = "42.0"` above is True, and
 `"abc"` gives False with no 13. A String member read through it against a number converts, as a Variant String does
 against a typed number. The brief's extrapolation held, and it's now a measurement.
+
+### An object whose default member is Null (2026-12-26, `/make`, p-code, SP6)
+
+**The probe.** 105 calls and 11 conditions, each given an object whose default property returns Null: in a Variant, `As Object`, `As` its class and in an
+object's field, and then a plain Null.
+
+**A plain Null and the object part ways in these.** With the object they all raise 94:
+
+| Statement | with a plain Null |
+|---|---|
+| `Year(o)`, `Month(o)`, `Day(o)`, `Weekday(o)`, `Hour(o)`, `Minute(o)`, `Second(o)` | Null |
+| `Str(o)`, `Hex(o)`, `Oct(o)`, `String(2, o)`, `Partition(o, 0, 9, 2)`, `Partition(1, o, 9, 2)` | Null |
+| `IIf(o, 1, 2)`, `Switch(o, 1, True, 2)` | 2 |
+| `If o Then`, `ElseIf o Then`, `Do While o`, `Do Until o`, `Loop While o`, `Loop Until o`, `While o` | False |
+
+- **In the other calls the two are alike:** `Trim(o)`, `UCase(o)`, `Left(o, 1)`, `Abs(o)`, `DateAdd("d", 1, o)` and `DatePart("d", o)` are Null, and `CStr(o)`, `Val(o)` and
+  `Str$(o)` raise 94.
+- **`Switch(True, 1, o, 2)` is 1:** nothing is read after a condition that holds.
+- **`If (o) Then` is False with `o` declared `As Object` or as its class, and 94 out of a Variant.** Parentheses give the value of the first two, and hand a Variant's object on.
+- `If Not o Then` and `If o And True Then` are False: the operator gives a plain Null.
+- **A control is no exception.** A DTPicker whose box isn't checked has Null as its value, and that is its default member. 45 forms gave the same as with the class,
+  native and p-code alike, whether it's named `DT1`, held `As Object`, in a Variant or `As DTPicker`. `DT1.Value` is a plain Null.
+
+**An index on a default property that takes none** goes to the object that it gives. With `o` in a Variant, `As Object` and in an object's field, `o(0)` is 451
+when the property gives a number, a text, Null, Empty, a date, an Error value or an array, and 438 when it gives Nothing. HexIDE gave the property's value and left out the index.

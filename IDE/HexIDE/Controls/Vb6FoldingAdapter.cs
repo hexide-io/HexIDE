@@ -87,7 +87,9 @@ public static class Vb6FoldingAdapter
             return null;
 
         var header = regions[0];
-        var last = document.GetLineByOffset(header.End > header.Start ? header.End - 1 : header.Start);
+        // Another format's reader may go by the length the header had, and text cut out of the header leaves that past the end.
+        var end = Math.Min(header.End, document.TextLength);
+        var last = document.GetLineByOffset(end > header.Start ? end - 1 : Math.Min(header.Start, end));
         if (last.LineNumber < 2)
             return null;
         return Spanning(document, 1, last.Offset + last.Length);

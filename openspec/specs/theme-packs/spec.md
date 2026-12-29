@@ -106,14 +106,26 @@ SHALL contrast at least 3:1 with the unselected state, without relying on hue al
 - **AND** scrollbar thumbs contrast with their tracks and Dock backgrounds follow the pack
 - **AND** document and Properties tabs show selection with a contrasting heavy border
 
+### Requirement: Tabs belong to the window they're in
+The tabs of dialogs and tool windows SHALL be written in the window's own text size and colour, under every theme. The page SHALL
+have an outline, and the selected tab SHALL be open to it. A disabled tab SHALL have grey text and the same outline as the others.
+There SHALL be one definition for all of them. A look (`ide-looks`) MAY replace it.
+
+#### Scenario: Project Properties
+- **WHEN** Project Properties is opened under a light or dark theme
+- **THEN** its tabs are written as large as its fields' labels
+- **AND** the page's top line runs under every tab but the selected one
+
 ### Requirement: Pack overrides for tab borders, brushes and placeholders
-Packs MAY set `tabSelectionBorderThickness` (a non-negative number, default zero).
+Packs MAY set `tabSelectionBorderThickness` (a non-negative number). It SHALL be the border of the selected tab, all round it, in
+the document area and in dialogs and tool windows. Without it, or at zero, a document tab SHALL have none, and a dialog's or tool
+window's SHALL keep its thin outline, open to its page.
 Packs MAY override the SimpleTheme and Dock brush resources exposed by the colour mapping and set
 `placeholderOpacity` (zero through one); omitted overrides SHALL retain the base theme's defaults.
 
 #### Scenario: Omitted overrides
 - **WHEN** a pack omits `tabSelectionBorderThickness`, the brush overrides and `placeholderOpacity`
-- **THEN** `tabSelectionBorderThickness` defaults to zero
+- **THEN** a selected document tab has no border, and a dialog's selected tab has its thin outline
 - **AND** the omitted overrides retain the base theme's defaults
 
 ### Requirement: High-contrast focus and selection borders
@@ -207,6 +219,7 @@ SHALL NOT change VB6 controls on running forms or program message boxes.
 - **THEN** Yes is the declared default with the heavier border
 - **AND** Find/Replace retains Find Next, Add Watch/Components/Options retain OK, Recovery retains Restore,
   and Runtime Error retains Debug
+- **AND** New Project has Open as the default of the page in front, and of no other (#8467)
 - **AND** other unmeasured VB6 default choices retain their existing assignments
 
 #### Scenario: Opening a shared desktop dialog
@@ -215,8 +228,17 @@ SHALL NOT change VB6 controls on running forms or program message boxes.
 - **AND** if no control already has focus, its enabled visible default button receives keyboard focus,
   or its first text input / available tab stop if it has no default
 - **AND** an explicit input target (Find What in Find/Replace, Expression in Add Watch) takes priority
+- **AND** where that target is a list, such as New Project's templates, its selected item has the focus, and an empty list is passed over
 - **AND** an existing explicit focus choice is preserved with keyboard cues
 - **AND** program message boxes and input boxes retain their existing chrome and focus behaviour
+
+#### Scenario: A new project from the keyboard
+- **WHEN** the developer presses Ctrl+N and Enter
+- **THEN** the selected template's project is made, and an arrow key before Enter chooses another template (#8467)
+
+#### Scenario: New Project's file list from the keyboard
+- **WHEN** Enter is pressed on a folder in the Existing page's list, or in its File name box with a folder's name in it
+- **THEN** the list shows that folder and the window stays open, while Enter on a file, or on its name, opens it
 
 ### Requirement: IDE dialogs cannot be minimized or add taskbar buttons
 IDE dialogs hosted by `DialogWindow`, IDE message/input boxes and language-server prompts SHALL set

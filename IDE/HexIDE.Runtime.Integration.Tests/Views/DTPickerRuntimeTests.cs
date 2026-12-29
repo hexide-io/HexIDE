@@ -51,6 +51,30 @@ public class DTPickerRuntimeTests
             .Should().Equal("Date", "2001", "2", "3", "4", "5", "6", "Integer");
     }
 
+    // Without a date the picker's default member is Null, and it's treated as any object with such a default is: 94 in the functions and conditions where a
+    // plain Null gives Null or counts as False (VB6 SP6, native and p-code, 2026-12-26: 45 forms, and more in NullDefaultMemberTests).
+    [AvaloniaTheory]
+    [InlineData("Picker1", "Picker1")]
+    [InlineData("Dim o As Object\nSet o = Picker1", "o")]
+    [InlineData("Dim v As Variant\nSet v = Picker1", "v")]
+    [InlineData("", "Picker1.Value")]
+    public async Task Where_a_value_is_wanted_without_a_date(string declared, string x)
+    {
+        var plain = x == "Picker1.Value";
+        string[] raising = ["Year(x)", "Month(x)", "Day(x)", "Weekday(x)", "Hour(x)", "Str(x)", "Hex(x)", "String(2, x)", "IIf(x, 1, 2)", "Switch(x, 1, True, 2)"];
+        string[] giving = ["x + 1", "x = 1", "Not x", "Trim(x)", "Left(x, 1)", "Len(x)", "Int(x)", "DateAdd(\"d\", 1, x)", "DateDiff(\"d\", x, #1/1/2000#)"];
+        string[] refusing = ["CStr(x)", "CDate(x)", "CDbl(x)", "DateValue(x)"];
+        string[] conditions = ["If x Then", "If False Then\nElseIf x Then", "Do While x\nExit Do\nLoop\nIf False Then", "Do\nn = n + 1: If n > 1 Then Exit Do\nLoop While x\nIf False Then"];
+        string At(string code) => System.Text.RegularExpressions.Regex.Replace(code, @"\bx\b", x);
+
+        var printed = await Run((x == "Picker1" ? "" : declared) + "\nDim r As Variant, n As Long\nPicker1.CheckBox = True\nPicker1.Value = Null\nOn Error Resume Next\n"
+            + string.Concat(raising.Concat(giving).Concat(refusing).Select(e => $"r = 0: Err.Clear: r = {At(e)}\nDebug.Print Err.Number & IIf(IsNull(r), \" Null\", \"\")\n"))
+            + string.Concat(conditions.Select(c => $"Err.Clear: n = 0\n{At(c)}\nEnd If\nDebug.Print Err.Number & \"\"\n")));
+
+        printed.Should().Equal([.. raising.Select(e => plain ? e.StartsWith("IIf") || e.StartsWith("Switch") ? "0" : "0 Null" : "94"), .. giving.Select(_ => "0 Null"), .. refusing.Select(_ => "94"),
+            .. conditions.Select(_ => plain ? "0" : "94")]);
+    }
+
     [AvaloniaFact]
     public async Task Null_and_hidden_date()
     {
@@ -277,17 +301,22 @@ public class DTPickerRuntimeTests
     // #6824: exercise the saved block through the runtime loader, before any VB code runs.
     [AvaloniaTheory]
     [InlineData("CustomFormat", "\"dd/MM\"")]
-    [InlineData("Tag", "\"x\"")]
-    [InlineData("Tag", "$\"Form1.frx\":0000")]
     public void Unsupported_saved_property_refuses_by_name(string property, string value)
     {
-        var form = Form.Replace("Left = 120", $"{property} = {value}", StringComparison.Ordinal);
-        // A missing companion record is dropped before the carried block reaches the runtime loader.
-        var records = value.StartsWith('$') ? FrxDeserializer.Read([6, 0, 0, 0, .. "ab\r\ncd"u8], form) : null;
-        var load = () => ContainerRuntimeHarness.Spawn(form, records);
+        var load = () => ContainerRuntimeHarness.Spawn(Form.Replace("Left = 120", $"{property} = {value}", StringComparison.Ordinal));
 
         load.Should().Throw<NotImplementedException>().Which.Message.Should()
             .Be($"Loading Picker1's {property} is not implemented until #1094 part C (DTPicker).");
+    }
+
+    // The form opens. Only a program that reads the text, which HexIDE can't, is told so (#9011).
+    [AvaloniaFact]
+    public async Task A_Tag_in_the_companion_file_is_refused_where_it_is_read()
+    {
+        var form = Form.Replace("Left = 120", "Tag = $\"Form1.frx\":0000", StringComparison.Ordinal);
+        var (_, _, context, environment) = ContainerRuntimeHarness.Spawn(form, FrxDeserializer.Read([6, 0, 0, 0, .. "ab\r\ncd"u8], form));
+        var read = () => ContainerRuntimeHarness.Run(context, environment, "Debug.Print Picker1.Tag");
+        await read.Should().ThrowAsync<NotImplementedException>().WithMessage("*Picker1*Tag*");
     }
 
     [AvaloniaTheory]

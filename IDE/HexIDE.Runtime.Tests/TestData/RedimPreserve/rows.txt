@@ -1,0 +1,598 @@
+# where the array is<TAB>what fills it<TAB>the bounds that ReDim Preserve is given<TAB>VB6's answer: e and the error, the array's type, its bounds, its elements (E is Empty,
+# L a Long 5, K1 the object numbered 1, [1] an array to 1), and ~ with the objects that ended meanwhile. Measured on 2026-12-26, native and p-code alike (#8796).
+v	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E
+v	A	0)	Variant() 0:0 | I1
+v	A	3)	Variant() 0:3 | I1 Sb D3.5 Null
+v	A	2)	Variant() 0:2 | I1 Sb D3.5
+v	A	1 To 3)	Variant() 1:3 | I1 Sb D3.5
+v	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E
+v	A	1 To 1)	Variant() 1:1 | I1
+v	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E
+v	A	2 To 4)	Variant() 2:4 | I1 Sb D3.5
+v	A	2 To 3)	Variant() 2:3 | I1 Sb
+v	A	0 To 2)	Variant() 0:2 | I1 Sb D3.5
+v	A	-2 To 1)	Variant() -2:1 | I1 Sb D3.5 Null
+v	A	-1 To 5)	Variant() -1:5 | I1 Sb D3.5 Null E E E
+v	A	10 To 12)	Variant() 10:12 | I1 Sb D3.5
+v	A	3 To 3)	Variant() 3:3 | I1
+v	A	-1)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	-2)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	0 To -1)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	1 To 2147483647)	e7 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	-2147483647 To 5)	e7 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	0, 5)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	"x")	e13 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	1.5 To 4.5)	Variant() 2:4 | I1 Sb D3.5
+v	A	4) As Long	e13 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	1 To 4) As Long	e13 Variant() 0:3 | I1 Sb D3.5 Null
+v	A	1 To 4) As Variant	Variant() 1:4 | I1 Sb D3.5 Null
+v	A	1 To 4) As String	e13 Variant() 0:3 | I1 Sb D3.5 Null
+v	E1	5)	Variant() 0:5 | I7 E E E E E
+v	E1	0)	Variant() 0:0 | I7
+v	E1	3)	Variant() 0:3 | I7 E E E
+v	E1	2)	Variant() 0:2 | I7 E E
+v	E1	1 To 3)	Variant() 1:3 | I7 E E
+v	E1	1 To 6)	Variant() 1:6 | I7 E E E E E
+v	E1	1 To 1)	Variant() 1:1 | I7
+v	E1	2 To 6)	Variant() 2:6 | I7 E E E E
+v	E1	2 To 4)	Variant() 2:4 | I7 E E
+v	E1	2 To 3)	Variant() 2:3 | I7 E
+v	E1	0 To 2)	Variant() 0:2 | I7 E E
+v	E1	-2 To 1)	Variant() -2:1 | I7 E E E
+v	E1	-1 To 5)	Variant() -1:5 | I7 E E E E E E
+v	E1	10 To 12)	Variant() 10:12 | I7 E E
+v	E1	3 To 3)	Variant() 3:3 | I7
+v	E1	-1)	e9 Variant() 0:0 | I7
+v	E1	-2)	e9 Variant() 0:0 | I7
+v	E1	5 To 4)	e9 Variant() 0:0 | I7
+v	E1	5 To 2)	e9 Variant() 0:0 | I7
+v	E1	0 To -1)	e9 Variant() 0:0 | I7
+v	E1	1 To 2147483647)	e7 Variant() 0:0 | I7
+v	E1	-2147483647 To 5)	e7 Variant() 0:0 | I7
+v	E1	0, 5)	e9 Variant() 0:0 | I7
+v	E1	"x")	e13 Variant() 0:0 | I7
+v	E1	1.5 To 4.5)	Variant() 2:4 | I7 E E
+v	E1	4) As Long	e13 Variant() 0:0 | I7
+v	E1	1 To 4) As Long	e13 Variant() 0:0 | I7
+v	E1	1 To 4) As Variant	Variant() 1:4 | I7 E E E
+v	E1	1 To 4) As String	e13 Variant() 0:0 | I7
+v	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0
+v	L13	0)	Long() 0:0 | L11
+v	L13	3)	Long() 0:3 | L11 L12 L13 L0
+v	L13	2)	Long() 0:2 | L11 L12 L13
+v	L13	1 To 3)	Long() 1:3 | L11 L12 L13
+v	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0
+v	L13	1 To 1)	Long() 1:1 | L11
+v	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0
+v	L13	2 To 4)	Long() 2:4 | L11 L12 L13
+v	L13	2 To 3)	Long() 2:3 | L11 L12
+v	L13	0 To 2)	Long() 0:2 | L11 L12 L13
+v	L13	-2 To 1)	Long() -2:1 | L11 L12 L13 L0
+v	L13	-1 To 5)	Long() -1:5 | L11 L12 L13 L0 L0 L0 L0
+v	L13	10 To 12)	Long() 10:12 | L11 L12 L13
+v	L13	3 To 3)	Long() 3:3 | L11
+v	L13	-1)	e9 Long() 1:3 | L11 L12 L13
+v	L13	-2)	e9 Long() 1:3 | L11 L12 L13
+v	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13
+v	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13
+v	L13	0 To -1)	e9 Long() 1:3 | L11 L12 L13
+v	L13	1 To 2147483647)	e7 Long() 1:3 | L11 L12 L13
+v	L13	-2147483647 To 5)	e7 Long() 1:3 | L11 L12 L13
+v	L13	0, 5)	e9 Long() 1:3 | L11 L12 L13
+v	L13	"x")	e13 Long() 1:3 | L11 L12 L13
+v	L13	1.5 To 4.5)	Long() 2:4 | L11 L12 L13
+v	L13	4) As Long	Long() 0:4 | L11 L12 L13 L0 L0
+v	L13	1 To 4) As Long	Long() 1:4 | L11 L12 L13 L0
+v	L13	1 To 4) As Variant	e13 Long() 1:3 | L11 L12 L13
+v	L13	1 To 4) As String	e13 Long() 1:3 | L11 L12 L13
+v	S13	5)	String() 0:5 | Ss1 Ss2 Ss3 S S S
+v	S13	0)	String() 0:0 | Ss1
+v	S13	3)	String() 0:3 | Ss1 Ss2 Ss3 S
+v	S13	2)	String() 0:2 | Ss1 Ss2 Ss3
+v	S13	1 To 3)	String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1 To 6)	String() 1:6 | Ss1 Ss2 Ss3 S S S
+v	S13	1 To 1)	String() 1:1 | Ss1
+v	S13	2 To 6)	String() 2:6 | Ss1 Ss2 Ss3 S S
+v	S13	2 To 4)	String() 2:4 | Ss1 Ss2 Ss3
+v	S13	2 To 3)	String() 2:3 | Ss1 Ss2
+v	S13	0 To 2)	String() 0:2 | Ss1 Ss2 Ss3
+v	S13	-2 To 1)	String() -2:1 | Ss1 Ss2 Ss3 S
+v	S13	-1 To 5)	String() -1:5 | Ss1 Ss2 Ss3 S S S S
+v	S13	10 To 12)	String() 10:12 | Ss1 Ss2 Ss3
+v	S13	3 To 3)	String() 3:3 | Ss1
+v	S13	-1)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	-2)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	5 To 4)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	5 To 2)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	0 To -1)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1 To 2147483647)	e7 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	-2147483647 To 5)	e7 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	0, 5)	e9 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	"x")	e13 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1.5 To 4.5)	String() 2:4 | Ss1 Ss2 Ss3
+v	S13	4) As Long	e13 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1 To 4) As Long	e13 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1 To 4) As Variant	e13 String() 1:3 | Ss1 Ss2 Ss3
+v	S13	1 To 4) As String	String() 1:4 | Ss1 Ss2 Ss3 S
+v	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+v	O13	0)	Object() 0:0 | K1 ~t2t3
+v	O13	3)	Object() 0:3 | K1 K2 K3 Nothing
+v	O13	2)	Object() 0:2 | K1 K2 K3
+v	O13	1 To 3)	Object() 1:3 | K1 K2 K3
+v	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+v	O13	1 To 1)	Object() 1:1 | K1 ~t2t3
+v	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing
+v	O13	2 To 4)	Object() 2:4 | K1 K2 K3
+v	O13	2 To 3)	Object() 2:3 | K1 K2 ~t3
+v	O13	0 To 2)	Object() 0:2 | K1 K2 K3
+v	O13	-2 To 1)	Object() -2:1 | K1 K2 K3 Nothing
+v	O13	-1 To 5)	Object() -1:5 | K1 K2 K3 Nothing Nothing Nothing Nothing
+v	O13	10 To 12)	Object() 10:12 | K1 K2 K3
+v	O13	3 To 3)	Object() 3:3 | K1 ~t2t3
+v	O13	-1)	e9 Object() 1:3 | K1 K2 K3
+v	O13	-2)	e9 Object() 1:3 | K1 K2 K3
+v	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3
+v	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3
+v	O13	0 To -1)	e9 Object() 1:3 | K1 K2 K3
+v	O13	1 To 2147483647)	e7 Object() 1:3 | K1 K2 K3
+v	O13	-2147483647 To 5)	e7 Object() 1:3 | K1 K2 K3
+v	O13	0, 5)	e9 Object() 1:3 | K1 K2 K3
+v	O13	"x")	e13 Object() 1:3 | K1 K2 K3
+v	O13	1.5 To 4.5)	Object() 2:4 | K1 K2 K3
+v	O13	4) As Long	e13 Object() 1:3 | K1 K2 K3
+v	O13	1 To 4) As Long	e13 Object() 1:3 | K1 K2 K3
+v	O13	1 To 4) As Variant	e13 Object() 1:3 | K1 K2 K3
+v	O13	1 To 4) As String	e13 Object() 1:3 | K1 K2 K3
+v	V25	5)	Variant() 0:5 | D3 D4.5 D6 D7.5 E E
+v	V25	0)	Variant() 0:0 | D3
+v	V25	3)	Variant() 0:3 | D3 D4.5 D6 D7.5
+v	V25	2)	Variant() 0:2 | D3 D4.5 D6
+v	V25	1 To 3)	Variant() 1:3 | D3 D4.5 D6
+v	V25	1 To 6)	Variant() 1:6 | D3 D4.5 D6 D7.5 E E
+v	V25	1 To 1)	Variant() 1:1 | D3
+v	V25	2 To 6)	Variant() 2:6 | D3 D4.5 D6 D7.5 E
+v	V25	2 To 4)	Variant() 2:4 | D3 D4.5 D6
+v	V25	2 To 3)	Variant() 2:3 | D3 D4.5
+v	V25	0 To 2)	Variant() 0:2 | D3 D4.5 D6
+v	V25	-2 To 1)	Variant() -2:1 | D3 D4.5 D6 D7.5
+v	V25	-1 To 5)	Variant() -1:5 | D3 D4.5 D6 D7.5 E E E
+v	V25	10 To 12)	Variant() 10:12 | D3 D4.5 D6
+v	V25	3 To 3)	Variant() 3:3 | D3
+v	V25	-1)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	-2)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	5 To 4)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	5 To 2)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	0 To -1)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	1 To 2147483647)	e7 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	-2147483647 To 5)	e7 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	0, 5)	e9 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	"x")	e13 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	1.5 To 4.5)	Variant() 2:4 | D3 D4.5 D6
+v	V25	4) As Long	e13 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	1 To 4) As Long	e13 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	V25	1 To 4) As Variant	Variant() 1:4 | D3 D4.5 D6 D7.5
+v	V25	1 To 4) As String	e13 Variant() 2:5 | D3 D4.5 D6 D7.5
+v	Ln12	5)	Long() 0:5 | L9 L10 L11 L12 L0 L0
+v	Ln12	0)	Long() 0:0 | L9
+v	Ln12	3)	Long() 0:3 | L9 L10 L11 L12
+v	Ln12	2)	Long() 0:2 | L9 L10 L11
+v	Ln12	1 To 3)	Long() 1:3 | L9 L10 L11
+v	Ln12	1 To 6)	Long() 1:6 | L9 L10 L11 L12 L0 L0
+v	Ln12	1 To 1)	Long() 1:1 | L9
+v	Ln12	2 To 6)	Long() 2:6 | L9 L10 L11 L12 L0
+v	Ln12	2 To 4)	Long() 2:4 | L9 L10 L11
+v	Ln12	2 To 3)	Long() 2:3 | L9 L10
+v	Ln12	0 To 2)	Long() 0:2 | L9 L10 L11
+v	Ln12	-2 To 1)	Long() -2:1 | L9 L10 L11 L12
+v	Ln12	-1 To 5)	Long() -1:5 | L9 L10 L11 L12 L0 L0 L0
+v	Ln12	10 To 12)	Long() 10:12 | L9 L10 L11
+v	Ln12	3 To 3)	Long() 3:3 | L9
+v	Ln12	-1)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	-2)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	5 To 4)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	5 To 2)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	0 To -1)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	1 To 2147483647)	e7 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	-2147483647 To 5)	e7 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	0, 5)	e9 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	"x")	e13 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	1.5 To 4.5)	Long() 2:4 | L9 L10 L11
+v	Ln12	4) As Long	Long() 0:4 | L9 L10 L11 L12 L0
+v	Ln12	1 To 4) As Long	Long() 1:4 | L9 L10 L11 L12
+v	Ln12	1 To 4) As Variant	e13 Long() -1:2 | L9 L10 L11 L12
+v	Ln12	1 To 4) As String	e13 Long() -1:2 | L9 L10 L11 L12
+v	L2a	1, 5)	Long() 0:1 0:5 | L1 L2 L3 L0 L0 L0 L11 L12 L13 L0 L0 L0
+v	L2a	2, 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 2, 5)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	0 To 1, 0 To 2)	Long() 0:1 0:2 | L1 L2 L3 L11 L12 L13
+v	L2a	0 To 1, 1 To 4)	Long() 0:1 1:4 | L1 L2 L3 L0 L11 L12 L13 L0
+v	L2a	0 To 1, 2 To 4)	Long() 0:1 2:4 | L1 L2 L3 L11 L12 L13
+v	L2a	0 To 1, 3 To 3)	Long() 0:1 3:3 | L1 L11
+v	L2a	1 To 2, 1 To 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 2, 0 To 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 2, 2 To 5)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	2, 1 To 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	0 To 2, 0 To 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 3, 0 To 3)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 2, 5 To 4)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1 To 2, 5 To 2)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	5 To 4, 5 To 4)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	4)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	1, 1, 1)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2a	2 To 3, 0 To 2)	e9 Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13
+v	L2b	1, 5)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 2, 5)	Long() 1:2 0:5 | L11 L12 L13 L0 L0 L0 L21 L22 L23 L0 L0 L0
+v	L2b	0 To 1, 0 To 2)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	0 To 1, 1 To 4)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	0 To 1, 2 To 4)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	0 To 1, 3 To 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 2, 1 To 3)	Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+v	L2b	1 To 2, 2 To 5)	Long() 1:2 2:5 | L11 L12 L13 L0 L21 L22 L23 L0
+v	L2b	2, 1 To 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	0 To 2, 0 To 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 3, 0 To 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 2, 5 To 4)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1 To 2, 5 To 2)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	5 To 4, 5 To 4)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	4)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	1, 1, 1)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	L2b	2 To 3, 0 To 2)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+v	V3	1 To 2, 1 To 2, 1 To 2)	Variant() 1:2 1:2 1:2 | L111 L112 L121 L122 L211 L212 L221 L222
+v	V3	1 To 2, 1 To 2, 3)	Variant() 1:2 1:2 0:3 | L111 L112 E E L121 L122 E E L211 L212 E E L221 L222 E E
+v	V3	1 To 2, 1 To 2, 2 To 4)	Variant() 1:2 1:2 2:4 | L111 L112 E L121 L122 E L211 L212 E L221 L222 E
+v	V3	2, 2, 2)	e9 Variant() 1:2 1:2 1:2 | L111 L112 L121 L122 L211 L212 L221 L222
+v	V3	1 To 2, 2, 2)	e9 Variant() 1:2 1:2 1:2 | L111 L112 L121 L122 L211 L212 L221 L222
+v	V3	1 To 2, 1 To 2, 1 To 1)	Variant() 1:2 1:2 1:1 | L111 L121 L211 L221
+v	V3	1 To 2, 1 To 2, 0 To 0)	Variant() 1:2 1:2 0:0 | L111 L121 L211 L221
+v	B02	5)	Byte() 0:5 | B1 B2 B3 B0 B0 B0
+v	B02	0)	Byte() 0:0 | B1
+v	B02	3)	Byte() 0:3 | B1 B2 B3 B0
+v	B02	2)	Byte() 0:2 | B1 B2 B3
+v	B02	1 To 3)	Byte() 1:3 | B1 B2 B3
+v	B02	1 To 6)	Byte() 1:6 | B1 B2 B3 B0 B0 B0
+v	B02	1 To 1)	Byte() 1:1 | B1
+v	B02	2 To 6)	Byte() 2:6 | B1 B2 B3 B0 B0
+v	B02	2 To 4)	Byte() 2:4 | B1 B2 B3
+v	B02	2 To 3)	Byte() 2:3 | B1 B2
+v	B02	0 To 2)	Byte() 0:2 | B1 B2 B3
+v	B02	-2 To 1)	Byte() -2:1 | B1 B2 B3 B0
+v	B02	-1 To 5)	Byte() -1:5 | B1 B2 B3 B0 B0 B0 B0
+v	B02	10 To 12)	Byte() 10:12 | B1 B2 B3
+v	B02	3 To 3)	Byte() 3:3 | B1
+v	B02	-1)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	-2)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	5 To 4)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	5 To 2)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	0 To -1)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	1 To 2147483647)	e7 Byte() 0:2 | B1 B2 B3
+v	B02	-2147483647 To 5)	e7 Byte() 0:2 | B1 B2 B3
+v	B02	0, 5)	e9 Byte() 0:2 | B1 B2 B3
+v	B02	"x")	e13 Byte() 0:2 | B1 B2 B3
+v	B02	1.5 To 4.5)	Byte() 2:4 | B1 B2 B3
+v	B02	4) As Long	e13 Byte() 0:2 | B1 B2 B3
+v	B02	1 To 4) As Long	e13 Byte() 0:2 | B1 B2 B3
+v	B02	1 To 4) As Variant	e13 Byte() 0:2 | B1 B2 B3
+v	B02	1 To 4) As String	e13 Byte() 0:2 | B1 B2 B3
+v	D13	5)	Double() 0:5 | D1.5 D2.5 D3.5 D0 D0 D0
+v	D13	0)	Double() 0:0 | D1.5
+v	D13	3)	Double() 0:3 | D1.5 D2.5 D3.5 D0
+v	D13	2)	Double() 0:2 | D1.5 D2.5 D3.5
+v	D13	1 To 3)	Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1 To 6)	Double() 1:6 | D1.5 D2.5 D3.5 D0 D0 D0
+v	D13	1 To 1)	Double() 1:1 | D1.5
+v	D13	2 To 6)	Double() 2:6 | D1.5 D2.5 D3.5 D0 D0
+v	D13	2 To 4)	Double() 2:4 | D1.5 D2.5 D3.5
+v	D13	2 To 3)	Double() 2:3 | D1.5 D2.5
+v	D13	0 To 2)	Double() 0:2 | D1.5 D2.5 D3.5
+v	D13	-2 To 1)	Double() -2:1 | D1.5 D2.5 D3.5 D0
+v	D13	-1 To 5)	Double() -1:5 | D1.5 D2.5 D3.5 D0 D0 D0 D0
+v	D13	10 To 12)	Double() 10:12 | D1.5 D2.5 D3.5
+v	D13	3 To 3)	Double() 3:3 | D1.5
+v	D13	-1)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	-2)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	5 To 4)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	5 To 2)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	0 To -1)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1 To 2147483647)	e7 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	-2147483647 To 5)	e7 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	0, 5)	e9 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	"x")	e13 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1.5 To 4.5)	Double() 2:4 | D1.5 D2.5 D3.5
+v	D13	4) As Long	e13 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1 To 4) As Long	e13 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1 To 4) As Variant	e13 Double() 1:3 | D1.5 D2.5 D3.5
+v	D13	1 To 4) As String	e13 Double() 1:3 | D1.5 D2.5 D3.5
+v	Sp	5)	String() 0:5 | Sx Sy Sz S S S
+v	Sp	0)	String() 0:0 | Sx
+v	Sp	3)	String() 0:3 | Sx Sy Sz S
+v	Sp	2)	String() 0:2 | Sx Sy Sz
+v	Sp	1 To 3)	String() 1:3 | Sx Sy Sz
+v	Sp	1 To 6)	String() 1:6 | Sx Sy Sz S S S
+v	Sp	1 To 1)	String() 1:1 | Sx
+v	Sp	2 To 6)	String() 2:6 | Sx Sy Sz S S
+v	Sp	2 To 4)	String() 2:4 | Sx Sy Sz
+v	Sp	2 To 3)	String() 2:3 | Sx Sy
+v	Sp	0 To 2)	String() 0:2 | Sx Sy Sz
+v	Sp	-2 To 1)	String() -2:1 | Sx Sy Sz S
+v	Sp	-1 To 5)	String() -1:5 | Sx Sy Sz S S S S
+v	Sp	10 To 12)	String() 10:12 | Sx Sy Sz
+v	Sp	3 To 3)	String() 3:3 | Sx
+v	Sp	-1)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	-2)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	5 To 4)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	5 To 2)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	0 To -1)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	1 To 2147483647)	e7 String() 0:2 | Sx Sy Sz
+v	Sp	-2147483647 To 5)	e7 String() 0:2 | Sx Sy Sz
+v	Sp	0, 5)	e9 String() 0:2 | Sx Sy Sz
+v	Sp	"x")	e13 String() 0:2 | Sx Sy Sz
+v	Sp	1.5 To 4.5)	String() 2:4 | Sx Sy Sz
+v	Sp	4) As Long	e13 String() 0:2 | Sx Sy Sz
+v	Sp	1 To 4) As Long	e13 String() 0:2 | Sx Sy Sz
+v	Sp	1 To 4) As Variant	e13 String() 0:2 | Sx Sy Sz
+v	Sp	1 To 4) As String	String() 1:4 | Sx Sy Sz S
+v	AA	5)	Variant() 0:5 | [1] [0] E E E E
+v	AA	0)	Variant() 0:0 | [1]
+v	AA	3)	Variant() 0:3 | [1] [0] E E
+v	AA	2)	Variant() 0:2 | [1] [0] E
+v	AA	1 To 3)	Variant() 1:3 | [1] [0] E
+v	AA	1 To 6)	Variant() 1:6 | [1] [0] E E E E
+v	AA	1 To 1)	Variant() 1:1 | [1]
+v	AA	2 To 6)	Variant() 2:6 | [1] [0] E E E
+v	AA	2 To 4)	Variant() 2:4 | [1] [0] E
+v	AA	2 To 3)	Variant() 2:3 | [1] [0]
+v	AA	0 To 2)	Variant() 0:2 | [1] [0] E
+v	AA	-2 To 1)	Variant() -2:1 | [1] [0] E E
+v	AA	-1 To 5)	Variant() -1:5 | [1] [0] E E E E E
+v	AA	10 To 12)	Variant() 10:12 | [1] [0] E
+v	AA	3 To 3)	Variant() 3:3 | [1]
+v	AA	-1)	e9 Variant() 0:1 | [1] [0]
+v	AA	-2)	e9 Variant() 0:1 | [1] [0]
+v	AA	5 To 4)	e9 Variant() 0:1 | [1] [0]
+v	AA	5 To 2)	e9 Variant() 0:1 | [1] [0]
+v	AA	0 To -1)	e9 Variant() 0:1 | [1] [0]
+v	AA	1 To 2147483647)	e7 Variant() 0:1 | [1] [0]
+v	AA	-2147483647 To 5)	e7 Variant() 0:1 | [1] [0]
+v	AA	0, 5)	e9 Variant() 0:1 | [1] [0]
+v	AA	"x")	e13 Variant() 0:1 | [1] [0]
+v	AA	1.5 To 4.5)	Variant() 2:4 | [1] [0] E
+v	AA	4) As Long	e13 Variant() 0:1 | [1] [0]
+v	AA	1 To 4) As Long	e13 Variant() 0:1 | [1] [0]
+v	AA	1 To 4) As Variant	Variant() 1:4 | [1] [0] E E
+v	AA	1 To 4) As String	e13 Variant() 0:1 | [1] [0]
+gv	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0
+gv	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0
+gv	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0
+gv	L13	0 To 1)	Long() 0:1 | L11 L12
+gv	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13
+gv	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13
+gv	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E
+gv	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E
+gv	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E
+gv	A	0 To 1)	Variant() 0:1 | I1 Sb
+gv	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+gv	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+gv	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+gv	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+gv	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing
+gv	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3
+gv	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3
+gv	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3
+gv	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+gv	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21
+gv	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+u.V	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0
+u.V	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0
+u.V	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0
+u.V	L13	0 To 1)	Long() 0:1 | L11 L12
+u.V	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13
+u.V	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13
+u.V	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E
+u.V	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E
+u.V	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E
+u.V	A	0 To 1)	Variant() 0:1 | I1 Sb
+u.V	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+u.V	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+u.V	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+u.V	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+u.V	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing
+u.V	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3
+u.V	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3
+u.V	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3
+u.V	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+u.V	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21
+u.V	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+ByRefV	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+ByRefV	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+ByRefV	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+ByRefV	L13	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+ByRefV	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+ByRefV	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+ByRefV	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E in Variant() 0:5 | I1 Sb D3.5 Null E E
+ByRefV	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E in Variant() 1:6 | I1 Sb D3.5 Null E E
+ByRefV	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E in Variant() 2:6 | I1 Sb D3.5 Null E
+ByRefV	A	0 To 1)	Variant() 0:1 | I1 Sb in Variant() 0:1 | I1 Sb
+ByRefV	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+ByRefV	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+ByRefV	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing in Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+ByRefV	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing in Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+ByRefV	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing in Object() 2:6 | K1 K2 K3 Nothing Nothing
+ByRefV	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3 in Object() 0:1 | K1 K2
+ByRefV	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+ByRefV	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+ByRefV	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0 in Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+ByRefV	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21 in Long() 1:2 2:2 | L11 L21
+ByRefV	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+ByValV	L13	5)	Long() 1:3 | L11 L12 L13 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+ByValV	L13	1 To 6)	Long() 1:3 | L11 L12 L13 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+ByValV	L13	2 To 6)	Long() 1:3 | L11 L12 L13 in Long() 2:6 | L11 L12 L13 L0 L0
+ByValV	L13	0 To 1)	Long() 1:3 | L11 L12 L13 in Long() 0:1 | L11 L12
+ByValV	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+ByValV	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+ByValV	A	5)	Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:5 | I1 Sb D3.5 Null E E
+ByValV	A	1 To 6)	Variant() 0:3 | I1 Sb D3.5 Null in Variant() 1:6 | I1 Sb D3.5 Null E E
+ByValV	A	2 To 6)	Variant() 0:3 | I1 Sb D3.5 Null in Variant() 2:6 | I1 Sb D3.5 Null E
+ByValV	A	0 To 1)	Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:1 | I1 Sb
+ByValV	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+ByValV	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+ByValV	O13	5)	Object() 1:3 | K1 K2 K3 in Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+ByValV	O13	1 To 6)	Object() 1:3 | K1 K2 K3 in Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+ByValV	O13	2 To 6)	Object() 1:3 | K1 K2 K3 in Object() 2:6 | K1 K2 K3 Nothing Nothing
+ByValV	O13	0 To 1)	Object() 1:3 | K1 K2 K3 in Object() 0:1 | K1 K2
+ByValV	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+ByValV	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+ByValV	L2b	1 To 2, 0 To 3)	Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+ByValV	L2b	1 To 2, 2 To 2)	Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 2:2 | L11 L21
+ByValV	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+Untyped	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+Untyped	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+Untyped	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+Untyped	L13	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+Untyped	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+Untyped	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+Untyped	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E in Variant() 0:5 | I1 Sb D3.5 Null E E
+Untyped	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E in Variant() 1:6 | I1 Sb D3.5 Null E E
+Untyped	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E in Variant() 2:6 | I1 Sb D3.5 Null E
+Untyped	A	0 To 1)	Variant() 0:1 | I1 Sb in Variant() 0:1 | I1 Sb
+Untyped	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+Untyped	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+Untyped	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing in Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+Untyped	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing in Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+Untyped	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing in Object() 2:6 | K1 K2 K3 Nothing Nothing
+Untyped	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3 in Object() 0:1 | K1 K2
+Untyped	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+Untyped	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+Untyped	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0 in Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+Untyped	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21 in Long() 1:2 2:2 | L11 L21
+Untyped	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+Opt	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+Opt	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+Opt	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+Opt	L13	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+Opt	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+Opt	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+Opt	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E in Variant() 0:5 | I1 Sb D3.5 Null E E
+Opt	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E in Variant() 1:6 | I1 Sb D3.5 Null E E
+Opt	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E in Variant() 2:6 | I1 Sb D3.5 Null E
+Opt	A	0 To 1)	Variant() 0:1 | I1 Sb in Variant() 0:1 | I1 Sb
+Opt	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+Opt	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+Opt	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing in Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+Opt	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing in Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+Opt	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing in Object() 2:6 | K1 K2 K3 Nothing Nothing
+Opt	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3 in Object() 0:1 | K1 K2
+Opt	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+Opt	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+Opt	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0 in Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+Opt	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21 in Long() 1:2 2:2 | L11 L21
+Opt	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+Stat	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0
+Stat	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0
+Stat	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0
+Stat	L13	0 To 1)	Long() 0:1 | L11 L12
+Stat	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13
+Stat	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13
+Stat	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E
+Stat	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E
+Stat	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E
+Stat	A	0 To 1)	Variant() 0:1 | I1 Sb
+Stat	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+Stat	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null
+Stat	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+Stat	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+Stat	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing
+Stat	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3
+Stat	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3
+Stat	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3
+Stat	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+Stat	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21
+Stat	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+InV	L13	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+InV	L13	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+InV	L13	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+InV	L13	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+InV	L13	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+InV	L13	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+InV	A	5)	Variant() 0:5 | I1 Sb D3.5 Null E E in Variant() 0:5 | I1 Sb D3.5 Null E E
+InV	A	1 To 6)	Variant() 1:6 | I1 Sb D3.5 Null E E in Variant() 1:6 | I1 Sb D3.5 Null E E
+InV	A	2 To 6)	Variant() 2:6 | I1 Sb D3.5 Null E in Variant() 2:6 | I1 Sb D3.5 Null E
+InV	A	0 To 1)	Variant() 0:1 | I1 Sb in Variant() 0:1 | I1 Sb
+InV	A	5 To 4)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+InV	A	5 To 2)	e9 Variant() 0:3 | I1 Sb D3.5 Null in Variant() 0:3 | I1 Sb D3.5 Null
+InV	O13	5)	Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing in Object() 0:5 | K1 K2 K3 Nothing Nothing Nothing
+InV	O13	1 To 6)	Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing in Object() 1:6 | K1 K2 K3 Nothing Nothing Nothing
+InV	O13	2 To 6)	Object() 2:6 | K1 K2 K3 Nothing Nothing in Object() 2:6 | K1 K2 K3 Nothing Nothing
+InV	O13	0 To 1)	Object() 0:1 | K1 K2 ~t3 in Object() 0:1 | K1 K2
+InV	O13	5 To 4)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+InV	O13	5 To 2)	e9 Object() 1:3 | K1 K2 K3 in Object() 1:3 | K1 K2 K3
+InV	L2b	1 To 2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0 in Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+InV	L2b	1 To 2, 2 To 2)	Long() 1:2 2:2 | L11 L21 in Long() 1:2 2:2 | L11 L21
+InV	L2b	2, 3)	e9 Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23 in Long() 1:2 1:3 | L11 L12 L13 L21 L22 L23
+DL	-	5)	e9 Long() 1:3 | L11 L12 L13
+DL	-	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0
+DL	-	2 To 6)	e9 Long() 1:3 | L11 L12 L13
+DL	-	0 To 1)	e9 Long() 1:3 | L11 L12 L13
+DL	-	1 To 2)	Long() 1:2 | L11 L12
+DL	-	5 To 4)	e9 Long() 1:3 | L11 L12 L13
+DL	-	5 To 2)	e9 Long() 1:3 | L11 L12 L13
+DV	-	5)	e9 Variant() 1:3 | I11 Sb I13
+DV	-	1 To 6)	Variant() 1:6 | I11 Sb I13 E E E
+DV	-	2 To 6)	e9 Variant() 1:3 | I11 Sb I13
+DV	-	0 To 1)	e9 Variant() 1:3 | I11 Sb I13
+DV	-	1 To 2)	Variant() 1:2 | I11 Sb
+DV	-	5 To 4)	e9 Variant() 1:3 | I11 Sb I13
+DV	-	5 To 2)	e9 Variant() 1:3 | I11 Sb I13
+DPL	-	5)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPL	-	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+DPL	-	2 To 6)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPL	-	0 To 1)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPL	-	1 To 2)	Long() 1:2 | L11 L12 in Long() 1:2 | L11 L12
+DPL	-	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPL	-	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPV	-	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+DPV	-	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+DPV	-	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+DPV	-	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+DPV	-	1 To 2)	Long() 1:2 | L11 L12 in Long() 1:2 | L11 L12
+DPV	-	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPV	-	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPU	-	5)	Long() 0:5 | L11 L12 L13 L0 L0 L0 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+DPU	-	1 To 6)	Long() 1:6 | L11 L12 L13 L0 L0 L0 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+DPU	-	2 To 6)	Long() 2:6 | L11 L12 L13 L0 L0 in Long() 2:6 | L11 L12 L13 L0 L0
+DPU	-	0 To 1)	Long() 0:1 | L11 L12 in Long() 0:1 | L11 L12
+DPU	-	1 To 2)	Long() 1:2 | L11 L12 in Long() 1:2 | L11 L12
+DPU	-	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPU	-	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPVal	-	5)	Long() 1:3 | L11 L12 L13 in Long() 0:5 | L11 L12 L13 L0 L0 L0
+DPVal	-	1 To 6)	Long() 1:3 | L11 L12 L13 in Long() 1:6 | L11 L12 L13 L0 L0 L0
+DPVal	-	2 To 6)	Long() 1:3 | L11 L12 L13 in Long() 2:6 | L11 L12 L13 L0 L0
+DPVal	-	0 To 1)	Long() 1:3 | L11 L12 L13 in Long() 0:1 | L11 L12
+DPVal	-	1 To 2)	Long() 1:3 | L11 L12 L13 in Long() 1:2 | L11 L12
+DPVal	-	5 To 4)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DPVal	-	5 To 2)	e9 Long() 1:3 | L11 L12 L13 in Long() 1:3 | L11 L12 L13
+DO	-	5)	e9 Object() 1:3 | K1 Nothing Nothing
+DO	-	1 To 6)	Object() 1:6 | K1 Nothing Nothing Nothing Nothing Nothing
+DO	-	2 To 6)	e9 Object() 1:3 | K1 Nothing Nothing
+DO	-	0 To 1)	e9 Object() 1:3 | K1 Nothing Nothing
+DO	-	1 To 2)	Object() 1:2 | K1 Nothing
+DO	-	5 To 4)	e9 Object() 1:3 | K1 Nothing Nothing
+DO	-	5 To 2)	e9 Object() 1:3 | K1 Nothing Nothing
+v in base 1	A	5)	Variant() 1:5 | I1 Sb D3.5 Null E
+v in base 1	A	2)	Variant() 1:2 | I1 Sb
+v in base 1	A	0 To 3)	Variant() 0:3 | I1 Sb D3.5 Null
+v in base 1	A	1 To 3)	Variant() 1:3 | I1 Sb D3.5
+v in base 1	A	2 To 5)	Variant() 2:5 | I1 Sb D3.5 Null
+v in base 1	L13	5)	Long() 1:5 | L11 L12 L13 L0 L0
+v in base 1	L13	2)	Long() 1:2 | L11 L12
+v in base 1	L13	0 To 3)	Long() 0:3 | L11 L12 L13 L0
+v in base 1	Sp	5)	String() 1:5 | Sx Sy Sz S S
+v in base 1	Sp	2)	String() 1:2 | Sx Sy
+v in base 1	Ln12	3)	Long() 1:3 | L9 L10 L11
+v in base 1	Ln12	0 To 3)	Long() 0:3 | L9 L10 L11 L12
+v in base 1	L2b	2, 5)	Long() 1:2 1:5 | L11 L12 L13 L0 L0 L21 L22 L23 L0 L0
+v in base 1	L2b	2, 0 To 3)	Long() 1:2 0:3 | L11 L12 L13 L0 L21 L22 L23 L0
+v in base 1	L2a	0 To 1, 3)	Long() 0:1 1:3 | L1 L2 L3 L11 L12 L13

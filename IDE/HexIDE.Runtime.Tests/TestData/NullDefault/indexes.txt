@@ -1,0 +1,122 @@
+# An index on an object whose default property takes none. Measured with VB6 SP6, p-code, 2026-12-26.
+# What is read, what the default property holds, then Err.Number and the answer.
+v(0)	5	451 Empty
+v(0)	"7"	451 Empty
+v(0)	Null	451 Empty
+v(0)	Empty	451 Empty
+v(0)	Array(1, 2)	451 Empty
+v(0)	Nothing	438 Empty
+v(0)	Cl()	9 Empty
+v(0)	NdOf(5)	451 Empty
+v(0)	CDate(1)	451 Empty
+v(0)	CVErr(7)	451 Empty
+v(1)	5	451 Empty
+v(1)	"7"	451 Empty
+v(1)	Null	451 Empty
+v(1)	Empty	451 Empty
+v(1)	Array(1, 2)	451 Empty
+v(1)	Nothing	438 Empty
+v(1)	Cl()	0 Integer 11
+v(1)	NdOf(5)	451 Empty
+v(1)	CDate(1)	451 Empty
+v(1)	CVErr(7)	451 Empty
+v("k")	5	451 Empty
+v("k")	"7"	451 Empty
+v("k")	Null	451 Empty
+v("k")	Empty	451 Empty
+v("k")	Array(1, 2)	451 Empty
+v("k")	Nothing	438 Empty
+v("k")	Cl()	0 Integer 22
+v("k")	NdOf(5)	451 Empty
+v("k")	CDate(1)	451 Empty
+v("k")	CVErr(7)	451 Empty
+v(0, 0)	5	451 Empty
+v(0, 0)	"7"	451 Empty
+v(0, 0)	Null	451 Empty
+v(0, 0)	Empty	451 Empty
+v(0, 0)	Array(1, 2)	451 Empty
+v(0, 0)	Nothing	438 Empty
+v(0, 0)	Cl()	450 Empty
+v(0, 0)	NdOf(5)	451 Empty
+v(0, 0)	CDate(1)	451 Empty
+v(0, 0)	CVErr(7)	451 Empty
+o(0)	5	451 Empty
+o(0)	"7"	451 Empty
+o(0)	Null	451 Empty
+o(0)	Empty	451 Empty
+o(0)	Array(1, 2)	451 Empty
+o(0)	Nothing	438 Empty
+o(0)	Cl()	9 Empty
+o(0)	NdOf(5)	451 Empty
+o(0)	CDate(1)	451 Empty
+o(0)	CVErr(7)	451 Empty
+o(1)	5	451 Empty
+o(1)	"7"	451 Empty
+o(1)	Null	451 Empty
+o(1)	Empty	451 Empty
+o(1)	Array(1, 2)	451 Empty
+o(1)	Nothing	438 Empty
+o(1)	Cl()	0 Integer 11
+o(1)	NdOf(5)	451 Empty
+o(1)	CDate(1)	451 Empty
+o(1)	CVErr(7)	451 Empty
+o("k")	5	451 Empty
+o("k")	"7"	451 Empty
+o("k")	Null	451 Empty
+o("k")	Empty	451 Empty
+o("k")	Array(1, 2)	451 Empty
+o("k")	Nothing	438 Empty
+o("k")	Cl()	0 Integer 22
+o("k")	NdOf(5)	451 Empty
+o("k")	CDate(1)	451 Empty
+o("k")	CVErr(7)	451 Empty
+o(0, 0)	5	451 Empty
+o(0, 0)	"7"	451 Empty
+o(0, 0)	Null	451 Empty
+o(0, 0)	Empty	451 Empty
+o(0, 0)	Array(1, 2)	451 Empty
+o(0, 0)	Nothing	438 Empty
+o(0, 0)	Cl()	450 Empty
+o(0, 0)	NdOf(5)	451 Empty
+o(0, 0)	CDate(1)	451 Empty
+o(0, 0)	CVErr(7)	451 Empty
+h.V(0)	5	451 Empty
+h.V(0)	"7"	451 Empty
+h.V(0)	Null	451 Empty
+h.V(0)	Empty	451 Empty
+h.V(0)	Array(1, 2)	451 Empty
+h.V(0)	Nothing	438 Empty
+h.V(0)	Cl()	9 Empty
+h.V(0)	NdOf(5)	451 Empty
+h.V(0)	CDate(1)	451 Empty
+h.V(0)	CVErr(7)	451 Empty
+h.V(1)	5	451 Empty
+h.V(1)	"7"	451 Empty
+h.V(1)	Null	451 Empty
+h.V(1)	Empty	451 Empty
+h.V(1)	Array(1, 2)	451 Empty
+h.V(1)	Nothing	438 Empty
+h.V(1)	Cl()	0 Integer 11
+h.V(1)	NdOf(5)	451 Empty
+h.V(1)	CDate(1)	451 Empty
+h.V(1)	CVErr(7)	451 Empty
+h.V("k")	5	451 Empty
+h.V("k")	"7"	451 Empty
+h.V("k")	Null	451 Empty
+h.V("k")	Empty	451 Empty
+h.V("k")	Array(1, 2)	451 Empty
+h.V("k")	Nothing	438 Empty
+h.V("k")	Cl()	0 Integer 22
+h.V("k")	NdOf(5)	451 Empty
+h.V("k")	CDate(1)	451 Empty
+h.V("k")	CVErr(7)	451 Empty
+h.V(0, 0)	5	451 Empty
+h.V(0, 0)	"7"	451 Empty
+h.V(0, 0)	Null	451 Empty
+h.V(0, 0)	Empty	451 Empty
+h.V(0, 0)	Array(1, 2)	451 Empty
+h.V(0, 0)	Nothing	438 Empty
+h.V(0, 0)	Cl()	450 Empty
+h.V(0, 0)	NdOf(5)	451 Empty
+h.V(0, 0)	CDate(1)	451 Empty
+h.V(0, 0)	CVErr(7)	451 Empty

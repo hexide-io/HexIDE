@@ -1,0 +1,375 @@
+# VB6 SP6, 2026-12-26, p-code: an object given to a default property with an index, without Set (#8946). What, its set-up, the statement, and what it printed.
+Dim b As New BVar: b("x") = held	Dim b As New BVar	b("x") = h\nLg "Err " & Err.Number: Err.Clear: Lg "again"\nb("x") = h	BVar made; Item got Held, object True; Err 0; again; Item got Held, object True; Err 0
+Dim b As New BVar: b("x") = plain	Dim b As New BVar	b("x") = p	BVar made; Item got Plain, object True; Err 0
+Dim b As New BVar: b("x") = v	Dim b As New BVar	b("x") = v	BVar made; Item got Held, object True; Err 0
+Static b As New BVar: b("x") = held	Static b As New BVar	b("x") = h	BVar made; Item got Held, object True; Err 0
+module mBVar("x") = held		mBVar("x") = h	BVar made; Item got Held, object True; Err 0
+M.qBVar("x") = held		M.qBVar("x") = h	BVar made; Item got Held, object True; Err 0
+Dim b As BVar is Nothing: b("x") = held	Dim b As BVar	b("x") = h	Err 91
+Dim b As BVar is Nothing: b("x") = plain	Dim b As BVar	b("x") = p	Err 91
+Dim a(1) As New BVar: a(0)("x") = held	Dim a(1) As New BVar	a(0)("x") = h	BVar made; Item got Held, object True; Err 0
+late field s.FBVar("x") = held	Dim s As Object\nSet s = New Has	s.FBVar("x") = h	BVar made; Item got Held, object True; Err 0
+With b As New BVar: .Item("x") = held	Dim b As New BVar	With b: .Item("x") = h: End With	BVar made; Item got Held, object True; Err 0
+Dim b As New BVar: b.Item("x") = held	Dim b As New BVar	b.Item("x") = h	BVar made; Item got Held, object True; Err 0
+Dim b As New BVar: b(Ix()) = MakeHeld()	Dim b As New BVar	b(Ix()) = MakeHeld()	value; index; BVar made; Item got Held, object True; Err 0
+Dim b As New BObj: b("x") = held	Dim b As New BObj	b("x") = h\nLg "Err " & Err.Number: Err.Clear: Lg "again"\nb("x") = h	BObj made; Item got Held, object True; Err 0; again; Item got Held, object True; Err 0
+Dim b As New BObj: b("x") = plain	Dim b As New BObj	b("x") = p	BObj made; Item got Plain, object True; Err 0
+Dim b As New BObj: b("x") = v	Dim b As New BObj	b("x") = v	BObj made; Item got Held, object True; Err 0
+Static b As New BObj: b("x") = held	Static b As New BObj	b("x") = h	BObj made; Item got Held, object True; Err 0
+module mBObj("x") = held		mBObj("x") = h	BObj made; Item got Held, object True; Err 0
+M.qBObj("x") = held		M.qBObj("x") = h	BObj made; Item got Held, object True; Err 0
+Dim b As BObj is Nothing: b("x") = held	Dim b As BObj	b("x") = h	Err 91
+Dim b As BObj is Nothing: b("x") = plain	Dim b As BObj	b("x") = p	Err 91
+Dim a(1) As New BObj: a(0)("x") = held	Dim a(1) As New BObj	a(0)("x") = h	BObj made; Item got Held, object True; Err 0
+late field s.FBObj("x") = held	Dim s As Object\nSet s = New Has	s.FBObj("x") = h	BObj made; Item got Held, object True; Err 0
+With b As New BObj: .Item("x") = held	Dim b As New BObj	With b: .Item("x") = h: End With	BObj made; Item got Held, object True; Err 0
+Dim b As New BObj: b.Item("x") = held	Dim b As New BObj	b.Item("x") = h	BObj made; Item got Held, object True; Err 0
+Dim b As New BObj: b(Ix()) = MakeHeld()	Dim b As New BObj	b(Ix()) = MakeHeld()	value; index; BObj made; Item got Held, object True; Err 0
+Dim b As New BHel: b("x") = held	Dim b As New BHel	b("x") = h\nLg "Err " & Err.Number: Err.Clear: Lg "again"\nb("x") = h	BHel made; Item got Held, object True; Err 0; again; Item got Held, object True; Err 0
+Dim b As New BHel: b("x") = plain	Dim b As New BHel	b("x") = p	Err 13
+Dim b As New BHel: b("x") = v	Dim b As New BHel	b("x") = v	BHel made; Item got Held, object True; Err 0
+Static b As New BHel: b("x") = held	Static b As New BHel	b("x") = h	BHel made; Item got Held, object True; Err 0
+module mBHel("x") = held		mBHel("x") = h	BHel made; Item got Held, object True; Err 0
+M.qBHel("x") = held		M.qBHel("x") = h	BHel made; Item got Held, object True; Err 0
+Dim b As BHel is Nothing: b("x") = held	Dim b As BHel	b("x") = h	Err 91
+Dim b As BHel is Nothing: b("x") = plain	Dim b As BHel	b("x") = p	Err 13
+Dim a(1) As New BHel: a(0)("x") = held	Dim a(1) As New BHel	a(0)("x") = h	BHel made; Item got Held, object True; Err 0
+late field s.FBHel("x") = held	Dim s As Object\nSet s = New Has	s.FBHel("x") = h	BHel made; Item got Held, object True; Err 0
+With b As New BHel: .Item("x") = held	Dim b As New BHel	With b: .Item("x") = h: End With	BHel made; Item got Held, object True; Err 0
+Dim b As New BHel: b.Item("x") = held	Dim b As New BHel	b.Item("x") = h	BHel made; Item got Held, object True; Err 0
+Dim b As New BHel: b(Ix()) = MakeHeld()	Dim b As New BHel	b(Ix()) = MakeHeld()	value; index; BHel made; Item got Held, object True; Err 0
+Dim b As New BLng: b("x") = held	Dim b As New BLng	b("x") = h\nLg "Err " & Err.Number: Err.Clear: Lg "again"\nb("x") = h	default read; BLng made; Item got Long, object False; Err 0; again; default read; Item got Long, object False; Err 0
+Dim b As New BLng: b("x") = plain	Dim b As New BLng	b("x") = p	Err 438
+Dim b As New BLng: b("x") = v	Dim b As New BLng	b("x") = v	default read; BLng made; Item got Long, object False; Err 0
+Static b As New BLng: b("x") = held	Static b As New BLng	b("x") = h	default read; BLng made; Item got Long, object False; Err 0
+module mBLng("x") = held		mBLng("x") = h	default read; BLng made; Item got Long, object False; Err 0
+M.qBLng("x") = held		M.qBLng("x") = h	default read; BLng made; Item got Long, object False; Err 0
+Dim b As BLng is Nothing: b("x") = held	Dim b As BLng	b("x") = h	default read; Err 91
+Dim b As BLng is Nothing: b("x") = plain	Dim b As BLng	b("x") = p	Err 438
+Dim a(1) As New BLng: a(0)("x") = held	Dim a(1) As New BLng	a(0)("x") = h	default read; BLng made; Item got Long, object False; Err 0
+late field s.FBLng("x") = held	Dim s As Object\nSet s = New Has	s.FBLng("x") = h	BLng made; default read; Item got Long, object False; Err 0
+With b As New BLng: .Item("x") = held	Dim b As New BLng	With b: .Item("x") = h: End With	BLng made; default read; Item got Long, object False; Err 0
+Dim b As New BLng: b.Item("x") = held	Dim b As New BLng	b.Item("x") = h	default read; BLng made; Item got Long, object False; Err 0
+Dim b As New BLng: b(Ix()) = MakeHeld()	Dim b As New BLng	b(Ix()) = MakeHeld()	value; default read; index; BLng made; Item got Long, object False; Err 0
+a(0) As BVar: a(0)("x") = held	Dim a(1) As BVar\nSet a(0) = New BVar	a(0)("x") = h	Item got Held, object True; Err 0
+a(0) As BVar is Nothing: a(0)("x") = held	Dim a(1) As BVar	a(0)("x") = h	Err 91
+oa(0) As Object holds BVar: oa(0)("x") = held	Dim oa(1) As Object\nSet oa(0) = New BVar	oa(0)("x") = h	Item got Held, object True; Err 0
+va = Array(BVar): va(0)("x") = held	Dim va As Variant\nva = Array(New BVar)	va(0)("x") = h	Item got Held, object True; Err 0
+F() As BVar: F()("x") = held	Set gKeep = New BVar	FBVar()("x") = h	Item got Held, object True; Err 0
+F() As Object: F()("x") = held, BVar	Set gKeep = New BVar	FObj()("x") = h	Item got Held, object True; Err 0
+F() As Variant: F()("x") = held, BVar	Set gKeep = New BVar	FVar()("x") = h	Item got Held, object True; Err 0
+M.nBVar("x") = held	Set nBVar = New BVar	M.nBVar("x") = h	Item got Held, object True; Err 0
+M.nObj("x") = held, BVar	Set nObj = New BVar	M.nObj("x") = h	Item got Held, object True; Err 0
+M.nVar("x") = held, BVar	Set nVar = New BVar	M.nVar("x") = h	Item got Held, object True; Err 0
+late so.NBVar is Nothing: ("x") = held		so.NBVar("x") = h	Err 438
+late so.NBVar holds one: ("x") = held	Set s.NBVar = New BVar	so.NBVar("x") = h	Item got Held, object True; Err 0
+late so.OB holds BVar: ("x") = held	Set s.OB = New BVar	so.OB("x") = h	Item got Held, object True; Err 0
+early s.OB holds BVar: s.OB("x") = held	Set s.OB = New BVar	s.OB("x") = h	Item got Held, object True; Err 0
+x As BVar is Nothing: x.P = held	Dim x As BVar	x.P = h	Err 91
+x As New BVar: x.P = held	Dim x As New BVar	x.P = h	BVar made; P got Held, object True; Err 0
+a(0) As BVar: a(0)("x") = plain	Dim a(1) As BVar\nSet a(0) = New BVar	a(0)("x") = p	Item got Plain, object True; Err 0
+a(0) As BVar is Nothing: a(0)("x") = plain	Dim a(1) As BVar	a(0)("x") = p	Err 91
+oa(0) As Object holds BVar: oa(0)("x") = plain	Dim oa(1) As Object\nSet oa(0) = New BVar	oa(0)("x") = p	Item got Plain, object True; Err 0
+va = Array(BVar): va(0)("x") = plain	Dim va As Variant\nva = Array(New BVar)	va(0)("x") = p	Item got Plain, object True; Err 0
+F() As BVar: F()("x") = plain	Set gKeep = New BVar	FBVar()("x") = p	Item got Plain, object True; Err 0
+F() As Object: F()("x") = plain, BVar	Set gKeep = New BVar	FObj()("x") = p	Item got Plain, object True; Err 0
+F() As Variant: F()("x") = plain, BVar	Set gKeep = New BVar	FVar()("x") = p	Item got Plain, object True; Err 0
+M.nBVar("x") = plain	Set nBVar = New BVar	M.nBVar("x") = p	Item got Plain, object True; Err 0
+M.nObj("x") = plain, BVar	Set nObj = New BVar	M.nObj("x") = p	Item got Plain, object True; Err 0
+M.nVar("x") = plain, BVar	Set nVar = New BVar	M.nVar("x") = p	Item got Plain, object True; Err 0
+late so.NBVar is Nothing: ("x") = plain		so.NBVar("x") = p	Err 438
+late so.NBVar holds one: ("x") = plain	Set s.NBVar = New BVar	so.NBVar("x") = p	Item got Plain, object True; Err 0
+late so.OB holds BVar: ("x") = plain	Set s.OB = New BVar	so.OB("x") = p	Item got Plain, object True; Err 0
+early s.OB holds BVar: s.OB("x") = plain	Set s.OB = New BVar	s.OB("x") = p	Item got Plain, object True; Err 0
+x As BVar is Nothing: x.P = plain	Dim x As BVar	x.P = p	Err 91
+x As New BVar: x.P = plain	Dim x As New BVar	x.P = p	BVar made; P got Plain, object True; Err 0
+M.nBVar("x") = 5	Set nBVar = New BVar	M.nBVar("x") = 5	Item got Integer, object False; Err 0
+a(0) As BObj: a(0)("x") = held	Dim a(1) As BObj\nSet a(0) = New BObj	a(0)("x") = h	Item got Held, object True; Err 0
+a(0) As BObj is Nothing: a(0)("x") = held	Dim a(1) As BObj	a(0)("x") = h	Err 91
+oa(0) As Object holds BObj: oa(0)("x") = held	Dim oa(1) As Object\nSet oa(0) = New BObj	oa(0)("x") = h	Item got Held, object True; Err 0
+va = Array(BObj): va(0)("x") = held	Dim va As Variant\nva = Array(New BObj)	va(0)("x") = h	Item got Held, object True; Err 0
+F() As BObj: F()("x") = held	Set gKeep = New BObj	FBObj()("x") = h	Item got Held, object True; Err 0
+F() As Object: F()("x") = held, BObj	Set gKeep = New BObj	FObj()("x") = h	Item got Held, object True; Err 0
+F() As Variant: F()("x") = held, BObj	Set gKeep = New BObj	FVar()("x") = h	Item got Held, object True; Err 0
+M.nBObj("x") = held	Set nBObj = New BObj	M.nBObj("x") = h	Item got Held, object True; Err 0
+M.nObj("x") = held, BObj	Set nObj = New BObj	M.nObj("x") = h	Item got Held, object True; Err 0
+M.nVar("x") = held, BObj	Set nVar = New BObj	M.nVar("x") = h	Item got Held, object True; Err 0
+late so.NBObj is Nothing: ("x") = held		so.NBObj("x") = h	Err 438
+late so.NBObj holds one: ("x") = held	Set s.NBObj = New BObj	so.NBObj("x") = h	Item got Held, object True; Err 0
+late so.OB holds BObj: ("x") = held	Set s.OB = New BObj	so.OB("x") = h	Item got Held, object True; Err 0
+early s.OB holds BObj: s.OB("x") = held	Set s.OB = New BObj	s.OB("x") = h	Item got Held, object True; Err 0
+x As BObj is Nothing: x.P = held	Dim x As BObj	x.P = h	Err 91
+x As New BObj: x.P = held	Dim x As New BObj	x.P = h	BObj made; P got Held, object True; Err 0
+a(0) As BObj: a(0)("x") = plain	Dim a(1) As BObj\nSet a(0) = New BObj	a(0)("x") = p	Item got Plain, object True; Err 0
+a(0) As BObj is Nothing: a(0)("x") = plain	Dim a(1) As BObj	a(0)("x") = p	Err 91
+oa(0) As Object holds BObj: oa(0)("x") = plain	Dim oa(1) As Object\nSet oa(0) = New BObj	oa(0)("x") = p	Item got Plain, object True; Err 0
+va = Array(BObj): va(0)("x") = plain	Dim va As Variant\nva = Array(New BObj)	va(0)("x") = p	Item got Plain, object True; Err 0
+F() As BObj: F()("x") = plain	Set gKeep = New BObj	FBObj()("x") = p	Item got Plain, object True; Err 0
+F() As Object: F()("x") = plain, BObj	Set gKeep = New BObj	FObj()("x") = p	Item got Plain, object True; Err 0
+F() As Variant: F()("x") = plain, BObj	Set gKeep = New BObj	FVar()("x") = p	Item got Plain, object True; Err 0
+M.nBObj("x") = plain	Set nBObj = New BObj	M.nBObj("x") = p	Item got Plain, object True; Err 0
+M.nObj("x") = plain, BObj	Set nObj = New BObj	M.nObj("x") = p	Item got Plain, object True; Err 0
+M.nVar("x") = plain, BObj	Set nVar = New BObj	M.nVar("x") = p	Item got Plain, object True; Err 0
+late so.NBObj is Nothing: ("x") = plain		so.NBObj("x") = p	Err 438
+late so.NBObj holds one: ("x") = plain	Set s.NBObj = New BObj	so.NBObj("x") = p	Item got Plain, object True; Err 0
+late so.OB holds BObj: ("x") = plain	Set s.OB = New BObj	so.OB("x") = p	Item got Plain, object True; Err 0
+early s.OB holds BObj: s.OB("x") = plain	Set s.OB = New BObj	s.OB("x") = p	Item got Plain, object True; Err 0
+x As BObj is Nothing: x.P = plain	Dim x As BObj	x.P = p	Err 91
+x As New BObj: x.P = plain	Dim x As New BObj	x.P = p	BObj made; P got Plain, object True; Err 0
+a(0) As BHel: a(0)("x") = held	Dim a(1) As BHel\nSet a(0) = New BHel	a(0)("x") = h	Item got Held, object True; Err 0
+a(0) As BHel is Nothing: a(0)("x") = held	Dim a(1) As BHel	a(0)("x") = h	Err 91
+oa(0) As Object holds BHel: oa(0)("x") = held	Dim oa(1) As Object\nSet oa(0) = New BHel	oa(0)("x") = h	Item got Held, object True; Err 0
+va = Array(BHel): va(0)("x") = held	Dim va As Variant\nva = Array(New BHel)	va(0)("x") = h	Item got Held, object True; Err 0
+F() As BHel: F()("x") = held	Set gKeep = New BHel	FBHel()("x") = h	Item got Held, object True; Err 0
+F() As Object: F()("x") = held, BHel	Set gKeep = New BHel	FObj()("x") = h	Item got Held, object True; Err 0
+F() As Variant: F()("x") = held, BHel	Set gKeep = New BHel	FVar()("x") = h	Item got Held, object True; Err 0
+M.nBHel("x") = held	Set nBHel = New BHel	M.nBHel("x") = h	Item got Held, object True; Err 0
+M.nObj("x") = held, BHel	Set nObj = New BHel	M.nObj("x") = h	Item got Held, object True; Err 0
+M.nVar("x") = held, BHel	Set nVar = New BHel	M.nVar("x") = h	Item got Held, object True; Err 0
+late so.NBHel is Nothing: ("x") = held		so.NBHel("x") = h	Err 438
+late so.NBHel holds one: ("x") = held	Set s.NBHel = New BHel	so.NBHel("x") = h	Item got Held, object True; Err 0
+late so.OB holds BHel: ("x") = held	Set s.OB = New BHel	so.OB("x") = h	Item got Held, object True; Err 0
+early s.OB holds BHel: s.OB("x") = held	Set s.OB = New BHel	s.OB("x") = h	Item got Held, object True; Err 0
+x As BHel is Nothing: x.P = held	Dim x As BHel	x.P = h	Err 91
+x As New BHel: x.P = held	Dim x As New BHel	x.P = h	BHel made; P got Held, object True; Err 0
+a(0) As BHel: a(0)("x") = plain	Dim a(1) As BHel\nSet a(0) = New BHel	a(0)("x") = p	Err 13
+a(0) As BHel is Nothing: a(0)("x") = plain	Dim a(1) As BHel	a(0)("x") = p	Err 13
+oa(0) As Object holds BHel: oa(0)("x") = plain	Dim oa(1) As Object\nSet oa(0) = New BHel	oa(0)("x") = p	Err 13
+va = Array(BHel): va(0)("x") = plain	Dim va As Variant\nva = Array(New BHel)	va(0)("x") = p	Err 13
+F() As BHel: F()("x") = plain	Set gKeep = New BHel	FBHel()("x") = p	Err 13
+F() As Object: F()("x") = plain, BHel	Set gKeep = New BHel	FObj()("x") = p	Err 13
+F() As Variant: F()("x") = plain, BHel	Set gKeep = New BHel	FVar()("x") = p	Err 13
+M.nBHel("x") = plain	Set nBHel = New BHel	M.nBHel("x") = p	Err 13
+M.nObj("x") = plain, BHel	Set nObj = New BHel	M.nObj("x") = p	Err 13
+M.nVar("x") = plain, BHel	Set nVar = New BHel	M.nVar("x") = p	Err 13
+late so.NBHel is Nothing: ("x") = plain		so.NBHel("x") = p	Err 438
+late so.NBHel holds one: ("x") = plain	Set s.NBHel = New BHel	so.NBHel("x") = p	Err 13
+late so.OB holds BHel: ("x") = plain	Set s.OB = New BHel	so.OB("x") = p	Err 13
+early s.OB holds BHel: s.OB("x") = plain	Set s.OB = New BHel	s.OB("x") = p	Err 13
+x As BHel is Nothing: x.P = plain	Dim x As BHel	x.P = p	Err 13
+x As New BHel: x.P = plain	Dim x As New BHel	x.P = p	Err 13
+a(0) As BLng: a(0)("x") = held	Dim a(1) As BLng\nSet a(0) = New BLng	a(0)("x") = h	default read; Item got Long, object False; Err 0
+a(0) As BLng is Nothing: a(0)("x") = held	Dim a(1) As BLng	a(0)("x") = h	default read; Err 91
+oa(0) As Object holds BLng: oa(0)("x") = held	Dim oa(1) As Object\nSet oa(0) = New BLng	oa(0)("x") = h	default read; Item got Long, object False; Err 0
+va = Array(BLng): va(0)("x") = held	Dim va As Variant\nva = Array(New BLng)	va(0)("x") = h	default read; Item got Long, object False; Err 0
+F() As BLng: F()("x") = held	Set gKeep = New BLng	FBLng()("x") = h	default read; Item got Long, object False; Err 0
+F() As Object: F()("x") = held, BLng	Set gKeep = New BLng	FObj()("x") = h	default read; Item got Long, object False; Err 0
+F() As Variant: F()("x") = held, BLng	Set gKeep = New BLng	FVar()("x") = h	default read; Item got Long, object False; Err 0
+M.nBLng("x") = held	Set nBLng = New BLng	M.nBLng("x") = h	default read; Item got Long, object False; Err 0
+M.nObj("x") = held, BLng	Set nObj = New BLng	M.nObj("x") = h	default read; Item got Long, object False; Err 0
+M.nVar("x") = held, BLng	Set nVar = New BLng	M.nVar("x") = h	default read; Item got Long, object False; Err 0
+late so.NBLng is Nothing: ("x") = held		so.NBLng("x") = h	Err 438
+late so.NBLng holds one: ("x") = held	Set s.NBLng = New BLng	so.NBLng("x") = h	default read; Item got Long, object False; Err 0
+late so.OB holds BLng: ("x") = held	Set s.OB = New BLng	so.OB("x") = h	default read; Item got Long, object False; Err 0
+early s.OB holds BLng: s.OB("x") = held	Set s.OB = New BLng	s.OB("x") = h	default read; Item got Long, object False; Err 0
+x As BLng is Nothing: x.P = held	Dim x As BLng	x.P = h	default read; Err 91
+x As New BLng: x.P = held	Dim x As New BLng	x.P = h	default read; BLng made; P got Long, object False; Err 0
+a(0) As BLng: a(0)("x") = plain	Dim a(1) As BLng\nSet a(0) = New BLng	a(0)("x") = p	Err 438
+a(0) As BLng is Nothing: a(0)("x") = plain	Dim a(1) As BLng	a(0)("x") = p	Err 438
+oa(0) As Object holds BLng: oa(0)("x") = plain	Dim oa(1) As Object\nSet oa(0) = New BLng	oa(0)("x") = p	Err 13
+va = Array(BLng): va(0)("x") = plain	Dim va As Variant\nva = Array(New BLng)	va(0)("x") = p	Err 13
+F() As BLng: F()("x") = plain	Set gKeep = New BLng	FBLng()("x") = p	Err 438
+F() As Object: F()("x") = plain, BLng	Set gKeep = New BLng	FObj()("x") = p	Err 13
+F() As Variant: F()("x") = plain, BLng	Set gKeep = New BLng	FVar()("x") = p	Err 13
+M.nBLng("x") = plain	Set nBLng = New BLng	M.nBLng("x") = p	Err 438
+M.nObj("x") = plain, BLng	Set nObj = New BLng	M.nObj("x") = p	Err 13
+M.nVar("x") = plain, BLng	Set nVar = New BLng	M.nVar("x") = p	Err 13
+late so.NBLng is Nothing: ("x") = plain		so.NBLng("x") = p	Err 438
+late so.NBLng holds one: ("x") = plain	Set s.NBLng = New BLng	so.NBLng("x") = p	Err 13
+late so.OB holds BLng: ("x") = plain	Set s.OB = New BLng	so.OB("x") = p	Err 13
+early s.OB holds BLng: s.OB("x") = plain	Set s.OB = New BLng	s.OB("x") = p	Err 13
+x As BLng is Nothing: x.P = plain	Dim x As BLng	x.P = p	Err 438
+x As New BLng: x.P = plain	Dim x As New BLng	x.P = p	Err 438
+M.nBLng("x") = 5	Set nBLng = New BLng	M.nBLng("x") = 5	Item got Long, object False; Err 0
+va(0) holds Array(1, 2): va(0)(1) = held	Dim va(1) As Variant\nva(0) = Array(1, 2)	va(0)(1) = h: Lg "now " & TypeName(va(0)(1))	default read; now Integer; Err 0
+late so.VA holds Array(1, 2): so.VA(1) = held	s.VA = Array(1, 2)	so.VA(1) = h: Lg "now " & TypeName(s.VA(1))	now Integer; Err 451
+late so.VA holds 5: so.VA(1) = held	s.VA = 5	so.VA(1) = h	Err 451
+va(0) holds Array(1, 2): va(0)(1) = plain	Dim va(1) As Variant\nva(0) = Array(1, 2)	va(0)(1) = p: Lg "now " & TypeName(va(0)(1))	now Integer; Err 438
+late so.VA holds Array(1, 2): so.VA(1) = plain	s.VA = Array(1, 2)	so.VA(1) = p: Lg "now " & TypeName(s.VA(1))	now Integer; Err 451
+late so.VA holds 5: so.VA(1) = plain	s.VA = 5	so.VA(1) = p	Err 451
+o is Nothing: o("x") = held		o("x") = h	Err 91
+v is Nothing: v("x") = held	Set v = Nothing	v("x") = h	Err 91
+oa(0) is Nothing: oa(0)("x") = held	Dim oa(1) As Object	oa(0)("x") = h	Err 91
+va(0) is Nothing: va(0)("x") = held	Dim va(1) As Variant\nSet va(0) = Nothing	va(0)("x") = h	Err 91
+va(0) is Empty: va(0)("x") = held	Dim va(1) As Variant	va(0)("x") = h	Err 13
+F() As Object is Nothing: F()("x") = held	Set gKeep = Nothing	FObj()("x") = h	Err 91
+F() As Variant is Nothing: F()("x") = held	Set gKeep = Nothing	FVar()("x") = h	Err 91
+F() As BHel is Nothing: F()("x") = held	Set gKeep = Nothing	FBHel()("x") = h	Err 91
+F() As BLng is Nothing: F()("x") = held	Set gKeep = Nothing	FBLng()("x") = h	default read; Err 91
+M.nObj is Nothing: M.nObj("x") = held	Set nObj = Nothing	M.nObj("x") = h	Err 91
+M.nVar is Nothing: M.nVar("x") = held	Set nVar = Nothing	M.nVar("x") = h	Err 91
+early s.OB is Nothing: s.OB("x") = held		s.OB("x") = h	Err 91
+late so.OB is Nothing: so.OB("x") = held		so.OB("x") = h	Err 438
+va(0)(0) holds BVar: va(0)(0)("x") = held	Dim va(1) As Variant\nva(0) = Array(New BVar)	va(0)(0)("x") = h	Item got Held, object True; Err 0
+shelf of BVar: a(0)(1)("x") = held	Dim a(1) As ShBVar\nSet a(0) = New ShBVar\nSet a(0).Held = New BVar	a(0)(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf of BVar: sh(1)("x") = held	Dim sh As New ShBVar\nSet sh.Held = New BVar	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf As Object holds BVar: sh(1)("x") = held	Dim sh As New ShObj\nSet sh.Held = New BVar	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+late shelf of BVar: o(1)("x") = held	Dim sh As New ShBVar\nSet sh.Held = New BVar: Set o = sh	o(1)("x") = h	shelf read; Item got Held, object True; Err 0
+va(0)(0) holds BObj: va(0)(0)("x") = held	Dim va(1) As Variant\nva(0) = Array(New BObj)	va(0)(0)("x") = h	Item got Held, object True; Err 0
+shelf of BObj: a(0)(1)("x") = held	Dim a(1) As ShBObj\nSet a(0) = New ShBObj\nSet a(0).Held = New BObj	a(0)(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf of BObj: sh(1)("x") = held	Dim sh As New ShBObj\nSet sh.Held = New BObj	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf As Object holds BObj: sh(1)("x") = held	Dim sh As New ShObj\nSet sh.Held = New BObj	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+late shelf of BObj: o(1)("x") = held	Dim sh As New ShBObj\nSet sh.Held = New BObj: Set o = sh	o(1)("x") = h	shelf read; Item got Held, object True; Err 0
+va(0)(0) holds BHel: va(0)(0)("x") = held	Dim va(1) As Variant\nva(0) = Array(New BHel)	va(0)(0)("x") = h	Item got Held, object True; Err 0
+shelf of BHel: a(0)(1)("x") = held	Dim a(1) As ShBHel\nSet a(0) = New ShBHel\nSet a(0).Held = New BHel	a(0)(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf of BHel: sh(1)("x") = held	Dim sh As New ShBHel\nSet sh.Held = New BHel	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+shelf As Object holds BHel: sh(1)("x") = held	Dim sh As New ShObj\nSet sh.Held = New BHel	sh(1)("x") = h	shelf read; Item got Held, object True; Err 0
+late shelf of BHel: o(1)("x") = held	Dim sh As New ShBHel\nSet sh.Held = New BHel: Set o = sh	o(1)("x") = h	shelf read; Item got Held, object True; Err 0
+va(0)(0) holds BLng: va(0)(0)("x") = held	Dim va(1) As Variant\nva(0) = Array(New BLng)	va(0)(0)("x") = h	default read; Item got Long, object False; Err 0
+shelf of BLng: a(0)(1)("x") = held	Dim a(1) As ShBLng\nSet a(0) = New ShBLng\nSet a(0).Held = New BLng	a(0)(1)("x") = h	default read; shelf read; Item got Long, object False; Err 0
+shelf of BLng: sh(1)("x") = held	Dim sh As New ShBLng\nSet sh.Held = New BLng	sh(1)("x") = h	default read; shelf read; Item got Long, object False; Err 0
+shelf As Object holds BLng: sh(1)("x") = held	Dim sh As New ShObj\nSet sh.Held = New BLng	sh(1)("x") = h	shelf read; default read; Item got Long, object False; Err 0
+late shelf of BLng: o(1)("x") = held	Dim sh As New ShBLng\nSet sh.Held = New BLng: Set o = sh	o(1)("x") = h	shelf read; default read; Item got Long, object False; Err 0
+o is Nothing: o("x") = plain		o("x") = p	Err 91
+v is Nothing: v("x") = plain	Set v = Nothing	v("x") = p	Err 91
+oa(0) is Nothing: oa(0)("x") = plain	Dim oa(1) As Object	oa(0)("x") = p	Err 91
+va(0) is Nothing: va(0)("x") = plain	Dim va(1) As Variant\nSet va(0) = Nothing	va(0)("x") = p	Err 91
+va(0) is Empty: va(0)("x") = plain	Dim va(1) As Variant	va(0)("x") = p	Err 13
+F() As Object is Nothing: F()("x") = plain	Set gKeep = Nothing	FObj()("x") = p	Err 91
+F() As Variant is Nothing: F()("x") = plain	Set gKeep = Nothing	FVar()("x") = p	Err 91
+F() As BHel is Nothing: F()("x") = plain	Set gKeep = Nothing	FBHel()("x") = p	Err 13
+F() As BLng is Nothing: F()("x") = plain	Set gKeep = Nothing	FBLng()("x") = p	Err 438
+M.nObj is Nothing: M.nObj("x") = plain	Set nObj = Nothing	M.nObj("x") = p	Err 91
+M.nVar is Nothing: M.nVar("x") = plain	Set nVar = Nothing	M.nVar("x") = p	Err 91
+early s.OB is Nothing: s.OB("x") = plain		s.OB("x") = p	Err 91
+late so.OB is Nothing: so.OB("x") = plain		so.OB("x") = p	Err 438
+va(0)(0) holds BVar: va(0)(0)("x") = plain	Dim va(1) As Variant\nva(0) = Array(New BVar)	va(0)(0)("x") = p	Item got Plain, object True; Err 0
+shelf of BVar: a(0)(1)("x") = plain	Dim a(1) As ShBVar\nSet a(0) = New ShBVar\nSet a(0).Held = New BVar	a(0)(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+shelf of BVar: sh(1)("x") = plain	Dim sh As New ShBVar\nSet sh.Held = New BVar	sh(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+shelf As Object holds BVar: sh(1)("x") = plain	Dim sh As New ShObj\nSet sh.Held = New BVar	sh(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+late shelf of BVar: o(1)("x") = plain	Dim sh As New ShBVar\nSet sh.Held = New BVar: Set o = sh	o(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+va(0)(0) holds BObj: va(0)(0)("x") = plain	Dim va(1) As Variant\nva(0) = Array(New BObj)	va(0)(0)("x") = p	Item got Plain, object True; Err 0
+shelf of BObj: a(0)(1)("x") = plain	Dim a(1) As ShBObj\nSet a(0) = New ShBObj\nSet a(0).Held = New BObj	a(0)(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+shelf of BObj: sh(1)("x") = plain	Dim sh As New ShBObj\nSet sh.Held = New BObj	sh(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+shelf As Object holds BObj: sh(1)("x") = plain	Dim sh As New ShObj\nSet sh.Held = New BObj	sh(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+late shelf of BObj: o(1)("x") = plain	Dim sh As New ShBObj\nSet sh.Held = New BObj: Set o = sh	o(1)("x") = p	shelf read; Item got Plain, object True; Err 0
+va(0)(0) holds BHel: va(0)(0)("x") = plain	Dim va(1) As Variant\nva(0) = Array(New BHel)	va(0)(0)("x") = p	Err 13
+shelf of BHel: a(0)(1)("x") = plain	Dim a(1) As ShBHel\nSet a(0) = New ShBHel\nSet a(0).Held = New BHel	a(0)(1)("x") = p	Err 13
+shelf of BHel: sh(1)("x") = plain	Dim sh As New ShBHel\nSet sh.Held = New BHel	sh(1)("x") = p	Err 13
+shelf As Object holds BHel: sh(1)("x") = plain	Dim sh As New ShObj\nSet sh.Held = New BHel	sh(1)("x") = p	shelf read; Err 13
+late shelf of BHel: o(1)("x") = plain	Dim sh As New ShBHel\nSet sh.Held = New BHel: Set o = sh	o(1)("x") = p	shelf read; Err 13
+va(0)(0) holds BLng: va(0)(0)("x") = plain	Dim va(1) As Variant\nva(0) = Array(New BLng)	va(0)(0)("x") = p	Err 13
+shelf of BLng: a(0)(1)("x") = plain	Dim a(1) As ShBLng\nSet a(0) = New ShBLng\nSet a(0).Held = New BLng	a(0)(1)("x") = p	Err 438
+shelf of BLng: sh(1)("x") = plain	Dim sh As New ShBLng\nSet sh.Held = New BLng	sh(1)("x") = p	Err 438
+shelf As Object holds BLng: sh(1)("x") = plain	Dim sh As New ShObj\nSet sh.Held = New BLng	sh(1)("x") = p	shelf read; Err 13
+late shelf of BLng: o(1)("x") = plain	Dim sh As New ShBLng\nSet sh.Held = New BLng: Set o = sh	o(1)("x") = p	shelf read; Err 13
+early s.I As BVar: s.I(1)("x") = held	Set s.Held = New BVar	s.IBVar(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Object holds BVar: s.I(1)("x") = held	Set s.Held = New BVar	s.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Variant holds BVar: s.I(1)("x") = held	Set s.Held = New BVar	s.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.G As BVar: s.G()("x") = held	Set s.Held = New BVar	s.GBVar()("x") = h	get read; Item got Held, object True; Err 0
+early s.G As BVar: s.G("x") = held	Set s.Held = New BVar	s.GBVar("x") = h	get read; Item got Held, object True; Err 0
+early s.VA holds Array(BVar): s.VA(0)("x") = held	s.VA = Array(New BVar)	s.VA(0)("x") = h	Item got Held, object True; Err 0
+late s.I As BVar: s.I(1)("x") = held	Set s.Held = New BVar	so.IBVar(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Object holds BVar: s.I(1)("x") = held	Set s.Held = New BVar	so.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Variant holds BVar: s.I(1)("x") = held	Set s.Held = New BVar	so.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.G As BVar: s.G()("x") = held	Set s.Held = New BVar	so.GBVar()("x") = h	get read; Item got Held, object True; Err 0
+late s.G As BVar: s.G("x") = held	Set s.Held = New BVar	so.GBVar("x") = h	get read; Item got Held, object True; Err 0
+late s.VA holds Array(BVar): s.VA(0)("x") = held	s.VA = Array(New BVar)	so.VA(0)("x") = h	Err 451
+M.ar(0) As BVar: M.ar(0)("x") = held	Set arBVar(0) = New BVar	M.arBVar(0)("x") = h	Item got Held, object True; Err 0
+M.F() As BVar: M.F()("x") = held	Set gKeep = New BVar	M.PFBVar()("x") = h	Item got Held, object True; Err 0
+With s: .I(1)("x") = held, BVar	Set s.Held = New BVar\nWith s	.IBVar(1)("x") = h: End With	items read; Item got Held, object True; Err 0
+early s.I As BObj: s.I(1)("x") = held	Set s.Held = New BObj	s.IBObj(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Object holds BObj: s.I(1)("x") = held	Set s.Held = New BObj	s.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Variant holds BObj: s.I(1)("x") = held	Set s.Held = New BObj	s.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.G As BObj: s.G()("x") = held	Set s.Held = New BObj	s.GBObj()("x") = h	get read; Item got Held, object True; Err 0
+early s.G As BObj: s.G("x") = held	Set s.Held = New BObj	s.GBObj("x") = h	get read; Item got Held, object True; Err 0
+early s.VA holds Array(BObj): s.VA(0)("x") = held	s.VA = Array(New BObj)	s.VA(0)("x") = h	Item got Held, object True; Err 0
+late s.I As BObj: s.I(1)("x") = held	Set s.Held = New BObj	so.IBObj(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Object holds BObj: s.I(1)("x") = held	Set s.Held = New BObj	so.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Variant holds BObj: s.I(1)("x") = held	Set s.Held = New BObj	so.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.G As BObj: s.G()("x") = held	Set s.Held = New BObj	so.GBObj()("x") = h	get read; Item got Held, object True; Err 0
+late s.G As BObj: s.G("x") = held	Set s.Held = New BObj	so.GBObj("x") = h	get read; Item got Held, object True; Err 0
+late s.VA holds Array(BObj): s.VA(0)("x") = held	s.VA = Array(New BObj)	so.VA(0)("x") = h	Err 451
+M.ar(0) As BObj: M.ar(0)("x") = held	Set arBObj(0) = New BObj	M.arBObj(0)("x") = h	Item got Held, object True; Err 0
+M.F() As BObj: M.F()("x") = held	Set gKeep = New BObj	M.PFBObj()("x") = h	Item got Held, object True; Err 0
+With s: .I(1)("x") = held, BObj	Set s.Held = New BObj\nWith s	.IBObj(1)("x") = h: End With	items read; Item got Held, object True; Err 0
+early s.I As BHel: s.I(1)("x") = held	Set s.Held = New BHel	s.IBHel(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Object holds BHel: s.I(1)("x") = held	Set s.Held = New BHel	s.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.I As Variant holds BHel: s.I(1)("x") = held	Set s.Held = New BHel	s.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+early s.G As BHel: s.G()("x") = held	Set s.Held = New BHel	s.GBHel()("x") = h	get read; Item got Held, object True; Err 0
+early s.G As BHel: s.G("x") = held	Set s.Held = New BHel	s.GBHel("x") = h	get read; Item got Held, object True; Err 0
+early s.VA holds Array(BHel): s.VA(0)("x") = held	s.VA = Array(New BHel)	s.VA(0)("x") = h	Item got Held, object True; Err 0
+late s.I As BHel: s.I(1)("x") = held	Set s.Held = New BHel	so.IBHel(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Object holds BHel: s.I(1)("x") = held	Set s.Held = New BHel	so.IObj(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.I As Variant holds BHel: s.I(1)("x") = held	Set s.Held = New BHel	so.IVar(1)("x") = h	items read; Item got Held, object True; Err 0
+late s.G As BHel: s.G()("x") = held	Set s.Held = New BHel	so.GBHel()("x") = h	get read; Item got Held, object True; Err 0
+late s.G As BHel: s.G("x") = held	Set s.Held = New BHel	so.GBHel("x") = h	get read; Item got Held, object True; Err 0
+late s.VA holds Array(BHel): s.VA(0)("x") = held	s.VA = Array(New BHel)	so.VA(0)("x") = h	Err 451
+M.ar(0) As BHel: M.ar(0)("x") = held	Set arBHel(0) = New BHel	M.arBHel(0)("x") = h	Item got Held, object True; Err 0
+M.F() As BHel: M.F()("x") = held	Set gKeep = New BHel	M.PFBHel()("x") = h	Item got Held, object True; Err 0
+With s: .I(1)("x") = held, BHel	Set s.Held = New BHel\nWith s	.IBHel(1)("x") = h: End With	items read; Item got Held, object True; Err 0
+early s.I As BLng: s.I(1)("x") = held	Set s.Held = New BLng	s.IBLng(1)("x") = h	default read; items read; Item got Long, object False; Err 0
+early s.I As Object holds BLng: s.I(1)("x") = held	Set s.Held = New BLng	s.IObj(1)("x") = h	items read; default read; Item got Long, object False; Err 0
+early s.I As Variant holds BLng: s.I(1)("x") = held	Set s.Held = New BLng	s.IVar(1)("x") = h	items read; default read; Item got Long, object False; Err 0
+early s.G As BLng: s.G()("x") = held	Set s.Held = New BLng	s.GBLng()("x") = h	default read; get read; Item got Long, object False; Err 0
+early s.G As BLng: s.G("x") = held	Set s.Held = New BLng	s.GBLng("x") = h	default read; get read; Item got Long, object False; Err 0
+early s.VA holds Array(BLng): s.VA(0)("x") = held	s.VA = Array(New BLng)	s.VA(0)("x") = h	default read; Item got Long, object False; Err 0
+late s.I As BLng: s.I(1)("x") = held	Set s.Held = New BLng	so.IBLng(1)("x") = h	items read; default read; Item got Long, object False; Err 0
+late s.I As Object holds BLng: s.I(1)("x") = held	Set s.Held = New BLng	so.IObj(1)("x") = h	items read; default read; Item got Long, object False; Err 0
+late s.I As Variant holds BLng: s.I(1)("x") = held	Set s.Held = New BLng	so.IVar(1)("x") = h	items read; default read; Item got Long, object False; Err 0
+late s.G As BLng: s.G()("x") = held	Set s.Held = New BLng	so.GBLng()("x") = h	get read; default read; Item got Long, object False; Err 0
+late s.G As BLng: s.G("x") = held	Set s.Held = New BLng	so.GBLng("x") = h	get read; default read; Item got Long, object False; Err 0
+late s.VA holds Array(BLng): s.VA(0)("x") = held	s.VA = Array(New BLng)	so.VA(0)("x") = h	Err 451
+M.ar(0) As BLng: M.ar(0)("x") = held	Set arBLng(0) = New BLng	M.arBLng(0)("x") = h	default read; Item got Long, object False; Err 0
+M.F() As BLng: M.F()("x") = held	Set gKeep = New BLng	M.PFBLng()("x") = h	default read; Item got Long, object False; Err 0
+With s: .I(1)("x") = held, BLng	Set s.Held = New BLng\nWith s	.IBLng(1)("x") = h: End With	default read; items read; Item got Long, object False; Err 0
+early s.I As BVar: s.I(1)("x") = plain	Set s.Held = New BVar	s.IBVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.I As Object holds BVar: s.I(1)("x") = plain	Set s.Held = New BVar	s.IObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.I As Variant holds BVar: s.I(1)("x") = plain	Set s.Held = New BVar	s.IVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.G As BVar: s.G()("x") = plain	Set s.Held = New BVar	s.GBVar()("x") = p	get read; Item got Plain, object True; Err 0
+early s.G As BVar: s.G("x") = plain	Set s.Held = New BVar	s.GBVar("x") = p	get read; Item got Plain, object True; Err 0
+early s.VA holds Array(BVar): s.VA(0)("x") = plain	s.VA = Array(New BVar)	s.VA(0)("x") = p	Item got Plain, object True; Err 0
+late s.I As BVar: s.I(1)("x") = plain	Set s.Held = New BVar	so.IBVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.I As Object holds BVar: s.I(1)("x") = plain	Set s.Held = New BVar	so.IObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.I As Variant holds BVar: s.I(1)("x") = plain	Set s.Held = New BVar	so.IVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.G As BVar: s.G()("x") = plain	Set s.Held = New BVar	so.GBVar()("x") = p	get read; Item got Plain, object True; Err 0
+late s.G As BVar: s.G("x") = plain	Set s.Held = New BVar	so.GBVar("x") = p	get read; Item got Plain, object True; Err 0
+late s.VA holds Array(BVar): s.VA(0)("x") = plain	s.VA = Array(New BVar)	so.VA(0)("x") = p	Err 451
+M.ar(0) As BVar: M.ar(0)("x") = plain	Set arBVar(0) = New BVar	M.arBVar(0)("x") = p	Item got Plain, object True; Err 0
+M.F() As BVar: M.F()("x") = plain	Set gKeep = New BVar	M.PFBVar()("x") = p	Item got Plain, object True; Err 0
+With s: .I(1)("x") = plain, BVar	Set s.Held = New BVar\nWith s	.IBVar(1)("x") = p: End With	items read; Item got Plain, object True; Err 0
+early s.I As BObj: s.I(1)("x") = plain	Set s.Held = New BObj	s.IBObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.I As Object holds BObj: s.I(1)("x") = plain	Set s.Held = New BObj	s.IObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.I As Variant holds BObj: s.I(1)("x") = plain	Set s.Held = New BObj	s.IVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+early s.G As BObj: s.G()("x") = plain	Set s.Held = New BObj	s.GBObj()("x") = p	get read; Item got Plain, object True; Err 0
+early s.G As BObj: s.G("x") = plain	Set s.Held = New BObj	s.GBObj("x") = p	get read; Item got Plain, object True; Err 0
+early s.VA holds Array(BObj): s.VA(0)("x") = plain	s.VA = Array(New BObj)	s.VA(0)("x") = p	Item got Plain, object True; Err 0
+late s.I As BObj: s.I(1)("x") = plain	Set s.Held = New BObj	so.IBObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.I As Object holds BObj: s.I(1)("x") = plain	Set s.Held = New BObj	so.IObj(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.I As Variant holds BObj: s.I(1)("x") = plain	Set s.Held = New BObj	so.IVar(1)("x") = p	items read; Item got Plain, object True; Err 0
+late s.G As BObj: s.G()("x") = plain	Set s.Held = New BObj	so.GBObj()("x") = p	get read; Item got Plain, object True; Err 0
+late s.G As BObj: s.G("x") = plain	Set s.Held = New BObj	so.GBObj("x") = p	get read; Item got Plain, object True; Err 0
+late s.VA holds Array(BObj): s.VA(0)("x") = plain	s.VA = Array(New BObj)	so.VA(0)("x") = p	Err 451
+M.ar(0) As BObj: M.ar(0)("x") = plain	Set arBObj(0) = New BObj	M.arBObj(0)("x") = p	Item got Plain, object True; Err 0
+M.F() As BObj: M.F()("x") = plain	Set gKeep = New BObj	M.PFBObj()("x") = p	Item got Plain, object True; Err 0
+With s: .I(1)("x") = plain, BObj	Set s.Held = New BObj\nWith s	.IBObj(1)("x") = p: End With	items read; Item got Plain, object True; Err 0
+early s.I As BHel: s.I(1)("x") = plain	Set s.Held = New BHel	s.IBHel(1)("x") = p	Err 13
+early s.I As Object holds BHel: s.I(1)("x") = plain	Set s.Held = New BHel	s.IObj(1)("x") = p	items read; Err 13
+early s.I As Variant holds BHel: s.I(1)("x") = plain	Set s.Held = New BHel	s.IVar(1)("x") = p	items read; Err 13
+early s.G As BHel: s.G()("x") = plain	Set s.Held = New BHel	s.GBHel()("x") = p	Err 13
+early s.G As BHel: s.G("x") = plain	Set s.Held = New BHel	s.GBHel("x") = p	Err 13
+early s.VA holds Array(BHel): s.VA(0)("x") = plain	s.VA = Array(New BHel)	s.VA(0)("x") = p	Err 13
+late s.I As BHel: s.I(1)("x") = plain	Set s.Held = New BHel	so.IBHel(1)("x") = p	items read; Err 13
+late s.I As Object holds BHel: s.I(1)("x") = plain	Set s.Held = New BHel	so.IObj(1)("x") = p	items read; Err 13
+late s.I As Variant holds BHel: s.I(1)("x") = plain	Set s.Held = New BHel	so.IVar(1)("x") = p	items read; Err 13
+late s.G As BHel: s.G()("x") = plain	Set s.Held = New BHel	so.GBHel()("x") = p	get read; Err 13
+late s.G As BHel: s.G("x") = plain	Set s.Held = New BHel	so.GBHel("x") = p	get read; Err 13
+late s.VA holds Array(BHel): s.VA(0)("x") = plain	s.VA = Array(New BHel)	so.VA(0)("x") = p	Err 451
+M.ar(0) As BHel: M.ar(0)("x") = plain	Set arBHel(0) = New BHel	M.arBHel(0)("x") = p	Err 13
+M.F() As BHel: M.F()("x") = plain	Set gKeep = New BHel	M.PFBHel()("x") = p	Err 13
+With s: .I(1)("x") = plain, BHel	Set s.Held = New BHel\nWith s	.IBHel(1)("x") = p: End With	Err 13
+early s.I As BLng: s.I(1)("x") = plain	Set s.Held = New BLng	s.IBLng(1)("x") = p	Err 438
+early s.I As Object holds BLng: s.I(1)("x") = plain	Set s.Held = New BLng	s.IObj(1)("x") = p	items read; Err 13
+early s.I As Variant holds BLng: s.I(1)("x") = plain	Set s.Held = New BLng	s.IVar(1)("x") = p	items read; Err 13
+early s.G As BLng: s.G()("x") = plain	Set s.Held = New BLng	s.GBLng()("x") = p	Err 438
+early s.G As BLng: s.G("x") = plain	Set s.Held = New BLng	s.GBLng("x") = p	Err 438
+early s.VA holds Array(BLng): s.VA(0)("x") = plain	s.VA = Array(New BLng)	s.VA(0)("x") = p	Err 13
+late s.I As BLng: s.I(1)("x") = plain	Set s.Held = New BLng	so.IBLng(1)("x") = p	items read; Err 13
+late s.I As Object holds BLng: s.I(1)("x") = plain	Set s.Held = New BLng	so.IObj(1)("x") = p	items read; Err 13
+late s.I As Variant holds BLng: s.I(1)("x") = plain	Set s.Held = New BLng	so.IVar(1)("x") = p	items read; Err 13
+late s.G As BLng: s.G()("x") = plain	Set s.Held = New BLng	so.GBLng()("x") = p	get read; Err 13
+late s.G As BLng: s.G("x") = plain	Set s.Held = New BLng	so.GBLng("x") = p	get read; Err 13
+late s.VA holds Array(BLng): s.VA(0)("x") = plain	s.VA = Array(New BLng)	so.VA(0)("x") = p	Err 451
+M.ar(0) As BLng: M.ar(0)("x") = plain	Set arBLng(0) = New BLng	M.arBLng(0)("x") = p	Err 438
+M.F() As BLng: M.F()("x") = plain	Set gKeep = New BLng	M.PFBLng()("x") = p	Err 438
+With s: .I(1)("x") = plain, BLng	Set s.Held = New BLng\nWith s	.IBLng(1)("x") = p: End With	Err 438

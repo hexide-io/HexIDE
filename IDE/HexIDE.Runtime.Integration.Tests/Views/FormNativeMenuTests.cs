@@ -101,6 +101,12 @@ public class FormNativeMenuTests
         Private Sub HideSeparator()
             mnuSep.Visible = False
         End Sub
+        Private Sub NameSeparator()
+            mnuSep.Caption = "&Recent && more"
+        End Sub
+        Private Sub mnuSep_Click()
+            Debug.Print "Sep"
+        End Sub
         Private Sub ShowSeparator()
             mnuSep.Visible = True
         End Sub
@@ -386,6 +392,23 @@ public class FormNativeMenuTests
             rig.Top.Menu.Items.Should().NotContain(separator);
             rig.Step(() => rig.Call("ShowSeparator"));
             rig.Top.Menu.Items[1].Should().BeSameAs(separator);
+        });
+    }
+
+    // #8912: AppKit has another kind of item for a separator, so the entry is made anew in its place.
+    [AvaloniaFact]
+    public void A_separator_given_a_caption_becomes_an_item_in_its_place()
+    {
+        Run(rig =>
+        {
+            var before = rig.Top.Menu!.Items.ToArray();
+            rig.Step(() => rig.Call("NameSeparator"));
+            rig.Top.Menu.Items.Should().HaveCount(before.Length);
+            var item = rig.Top.Menu.Items[1].Should().BeOfType<NativeMenuItem>().Subject;
+            item.Header.Should().Be("Recent & more");
+            IdOf(item).Should().Be("mnuSep");
+            rig.Top.Menu.Items.Where((_, i) => i != 1).Should().Equal(before.Where((_, i) => i != 1), "the others stay as they are");
+            rig.Step(() => ((INativeMenuItemExporterEventsImplBridge)item).RaiseClicked()).Should().Equal("Sep");
         });
     }
 

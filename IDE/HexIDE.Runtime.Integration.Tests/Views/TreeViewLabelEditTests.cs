@@ -317,15 +317,33 @@ public class TreeViewLabelEditTests
         finally { window.Close(); }
     }
 
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Unmeasured_hidden_node_positioning_refuses_before_creating_editor(bool collapsed)
+    // Selecting a node in a closed parent opens the parent (measured, #1086), so there's a place for the edit box.
+    [AvaloniaFact]
+    public async Task A_node_in_a_closed_parent_is_edited_where_selecting_it_opened_the_parent()
     {
-        var tree = new VBTreeView { Width = 300, Height = collapsed ? 200 : 20 };
+        var tree = new VBTreeView { Width = 300, Height = 200 };
         VBProps.SetName(tree, "TreeView1");
         var parent = tree.Nodes.Add(text: "parent");
-        var node = collapsed ? tree.Nodes.Add(parent, 4, text: "child") : tree.Nodes.Add(text: "other");
+        var node = tree.Nodes.Add(parent, 4, text: "child");
+        var window = new Window { Content = new Root { Child = tree } };
+        window.Show();
+        try
+        {
+            tree.Nodes.SelectedItem = node;
+            parent.Expanded.Should().BeTrue();
+            await tree.CallAsync("StartLabelEdit", []);
+            tree.GetVisualDescendants().OfType<TextBox>().Should().ContainSingle().Which.Text.Should().Be("child");
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Unmeasured_hidden_node_positioning_refuses_before_creating_editor()
+    {
+        var tree = new VBTreeView { Width = 300, Height = 20 };
+        VBProps.SetName(tree, "TreeView1");
+        tree.Nodes.Add(text: "parent");
+        var node = tree.Nodes.Add(text: "other");
         var root = new Root { Child = tree };
         var window = new Window { Content = root };
         window.Show();

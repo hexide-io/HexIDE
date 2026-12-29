@@ -273,7 +273,7 @@ public partial class BasicInterpreter
                     return (null, "The edit changes the deferred procedure's name, kind or declaration position.");
 
                 var rebuilt = procedure.RebuildBody(replacement.GetRuleContext<VB6Parser.BlockContext>(0), replacement);
-                var keywordCalls = new List<IToken>();
+                var keywordCalls = new List<VB6Parser.ICS_B_ProcedureCallContext>();
                 module.PrePass.CheckProcedureBody(rebuilt, keywordCalls);
                 CheckKeywordProcedureCalls(module, keywordCalls);
                 return (rebuilt, null);

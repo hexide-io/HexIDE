@@ -47,7 +47,7 @@ public class ObjectBrowserInBoxMembersTests
         var vb = Browser(new ProjectDefinition(VBProjectType.EXE, "P"), none);
         lines.AddRange(Lines("VB", vb.Libraries.Single(l => l.Name == "VB")));
 
-        foreach (var library in ControlLibraries.All)
+        foreach (var library in ControlLibraries.Registered)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             project.AddObjectLine(library.ProjectLine);
@@ -58,7 +58,7 @@ public class ObjectBrowserInBoxMembersTests
         }
 
         var registry = InBoxRegistry.Create();
-        foreach (var library in ControlLibraries.All)
+        foreach (var library in ControlLibraries.Registered)
         {
             var project = new ProjectDefinition(VBProjectType.EXE, "P");
             project.AddObjectLine(library.ProjectLine);

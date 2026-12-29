@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Serialization;
 using HexIDE.Imaging;
 using SkiaSharp;
@@ -21,7 +22,12 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
 
     private readonly Lazy<Bitmap?> bitmap;
 
-    internal byte[] FileBytes { get; }
+    // A form's or PictureBox's Image, which goes on showing what's drawn there (#992). Whoever takes its file gets a copy.
+    private readonly RuntimeDrawing.DrawnPicture? drawn;
+    private readonly byte[] file = [];
+    private PicturePixels? pixels;
+
+    internal byte[] FileBytes => drawn?.File() ?? file;
 
     internal bool SaveLayoutUnmeasured { get; init; }
     internal bool FromCursor { get; init; }
@@ -47,7 +53,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     internal bool AmbientPalette { get; init; }
     internal bool EmptyLoadPicture { get; private init; }
 
-    /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967); null for any other picture.</summary>
+    /// <summary>The pixel size a PNG's IHDR declares, for one that doesn't decode (#4967), or that an ImageList knows; null for any other picture.</summary>
     private Avalonia.PixelSize? DeclaredSize { get; init; }
 
     private (short Type, int Width, int Height)? Metafile { get; init; }
@@ -68,9 +74,64 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     /// </summary>
     internal long Limit { get; init; } = PictureLimits.Preview;
 
+    internal PanelPicture(RuntimeDrawing.DrawnPicture drawn)
+    {
+        this.drawn = drawn;
+        bitmap = new(() => null);
+    }
+
+    internal bool IsDrawn => drawn is not null;
+    internal bool IsEmpty => drawn is null && file.Length == 0;
+
+    /// <summary>The picture as it's shown, with what's see-through in it, or null where there's nothing to show.</summary>
+    internal Bitmap? Shown() => IsEmpty ? null : bitmap.Value;
+
+    internal bool IsImageOf(RuntimeDrawing drawing) => drawn?.IsLiveOn(drawing) == true;
+
+    /// <summary>What PaintPicture takes its pixels from, premultiplied ARGB, and whether it's an icon, which has see-through ones.</summary>
+    internal (Avalonia.PixelSize Size, Func<int, int, int> Read, bool Icon) ForPainting()
+    {
+        if (drawn is not null)
+            return (drawn.Size, drawn.Reader(), false);
+        if (FileBytes.Length == 0)
+            throw new VBRunTimeException(VBStandardError.InvalidPicture);
+        RequireDrawable();
+        var kind = FrxImageHelper.DetectKind(FileBytes);
+        // A GIF's see-through colour is painted as the colour it is (measured), which its decoded picture doesn't have any more.
+        using var opaque = pixels is null && kind == FrxImageHelper.FrxBlobKind.Gif
+            ? FrxImageHelper.TryDecodeToAvaloniaBitmap(OpaqueGif(FileBytes), maxPixels: Limit) : null;
+        pixels ??= PicturePixels.From(opaque ?? bitmap.Value
+            ?? throw new NotImplementedException("PaintPicture of a picture that can't be decoded is not implemented (#992)"));
+        return (pixels.Size, (x, y) => pixels[x, y], kind is FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor);
+    }
+
+    // The same GIF with each picture's see-through colour switched off in the block before it.
+    private static byte[] OpaqueGif(byte[] file)
+    {
+        var gif = (byte[])file.Clone();
+        if (gif.Length < 13) return gif;
+        static int Table(byte packed) => (packed & 0x80) == 0 ? 0 : 3 * (2 << (packed & 7));
+        var at = 13 + Table(gif[10]);
+        while (at + 1 < gif.Length && gif[at] is 0x21 or 0x2C)
+        {
+            if (gif[at] == 0x21)
+            {
+                if (gif[at + 1] == 0xF9 && at + 3 < gif.Length) gif[at + 3] &= 0xFE;
+                at += 2;
+            }
+            else if (at + 9 < gif.Length)
+                at += 11 + Table(gif[at + 9]);
+            else
+                break;
+            while (at < gif.Length && gif[at] != 0) at += gif[at] + 1;
+            at++;
+        }
+        return gif;
+    }
+
     internal PanelPicture(byte[] file, bool resourceIcon = false)
     {
-        FileBytes = file;
+        this.file = file;
         FromResource = resourceIcon;
         bitmap = new(() =>
         {
@@ -81,8 +142,11 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         });
     }
 
+    /// <summary>A picture whose size its owner knows, so that reading it needs no decoding: an ImageList's entry (#8962).</summary>
+    internal static PanelPicture OfSize(byte[] file, int width, int height) => new(file) { DeclaredSize = new Avalonia.PixelSize(width, height) };
+
     // Give another owner its own Picture identity and flags while sharing the same image.
-    internal PanelPicture Copy() => (PanelPicture)MemberwiseClone();
+    internal PanelPicture Copy() => drawn is null ? (PanelPicture)MemberwiseClone() : new PanelPicture(FileBytes) { Limit = PictureLimits.Run };
 
     internal static bool IsPictureRecord(byte[] record) =>
         record.Length >= PersistenceHeaderLength && BitConverter.ToInt32(record, 0) == record.Length - 4
@@ -163,7 +227,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
             throw SkiaMissing ? new NotImplementedException("Pictures can't be read here, as SkiaSharp didn't load. On Linux it needs libfontconfig1 (#8123)")
                 : FrxImageHelper.DecodedSize(file) is { } decoded && PictureLimits.Exceeds(decoded, limit)
                 ? new NotImplementedException("A picture this large is not implemented here (#5461)")
-                : new NotImplementedException("This Panel.Picture image is not implemented (#4882)");
+                : new NotImplementedException("HexIDE can't read this picture's file (#4882)");
         picture.ControlPictureIdentityMeasured = loadPicture && (kind is FrxImageHelper.FrxBlobKind.Bitmap
             or FrxImageHelper.FrxBlobKind.Icon or FrxImageHelper.FrxBlobKind.Cursor or FrxImageHelper.FrxBlobKind.Jpeg
             || kind == FrxImageHelper.FrxBlobKind.Gif && IsOpaqueSingleFrameGif(file, bitmap));
@@ -478,7 +542,7 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         get
         {
             RequireDrawable();
-            return bitmap.Value;
+            return drawn is null ? bitmap.Value : FrxImageHelper.TryDecodeToAvaloniaBitmap(FileBytes, maxPixels: PictureLimits.Run);
         }
     }
 
@@ -491,11 +555,17 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
         }
     }
 
-    internal Avalonia.PixelSize? PixelSize => bitmap.Value?.PixelSize ?? DeclaredSize;
+    internal Avalonia.PixelSize? PixelSize => drawn?.Size ?? bitmap.Value?.PixelSize ?? DeclaredSize;
 
     /// <param name="png">Whether PNG is read too, which RDCore's <c>LoadPicture</c> does (#4967); see <see cref="FromFile"/>.</param>
     internal static Vb6Value Load(IReadOnlyList<Vb6Value> args, VbFiles files, bool png = false)
     {
+        // A size or a colour depth is no Null and no Error value, and one left out further up isn't written (measured, #7995).
+        foreach (var number in args.Skip(1).Take(2))
+            if (number.IsNull || number.Type == Vb6Value.ValueType.Error && !number.IsMissing)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        while (args.Count > 1 && args[^1].IsMissing)
+            args = args.Take(args.Count - 1).ToList();
         // Clearing with LoadPicture() keeps an AutoSize PictureBox's dimensions (#922).
         // So does every other way of naming no file: "", vbNullString, vbNullChar, an empty Variant, or no first argument, whatever
         // follows it (measured, #7942).
@@ -527,6 +597,17 @@ internal sealed class PanelPicture : ICSharpProxy, ICSharpPropertyBag
     public bool TryGetProperty(string name, out Vb6Value value)
     {
         value = default;
+        if (drawn is not null)
+        {
+            if (name.Equals("Type", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value((short)1);
+            else if (name.Equals("Width", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value((long)Math.Round(drawn.Size.Width * 2540d / 96));
+            else if (name.Equals("Height", StringComparison.OrdinalIgnoreCase))
+                value = new Vb6Value((long)Math.Round(drawn.Size.Height * 2540d / 96));
+            else throw new NotImplementedException($"Image.{name} is not implemented (#992)");
+            return true;
+        }
         if ((EmptyHandleMeasured || AmbientPalette) && FileBytes.Length == 0 && name.Equals("Handle", StringComparison.OrdinalIgnoreCase))
         {
             value = new Vb6Value(0L);

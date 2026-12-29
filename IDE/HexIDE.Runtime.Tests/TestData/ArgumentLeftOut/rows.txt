@@ -1,0 +1,408 @@
+# an expression, or statements that end in r = ..., with v an Optional Variant that the caller left out; VB6 SP6's answer; and its answer with v = CVErr(5).
+# Native and p-code alike, 2026-12-23, from the logs, never by hand (#7995). What needs a form, a file, the system or a person is left out here.
+# After ! is where HexIDE still differs: v, with the argument left out, or e, with the error 5.
+expr	v = 1	err 13	err 13
+expr	v = ""	err 13	err 13
+expr	v = "x"	err 13	err 13
+expr	v <> ""	err 13	err 13
+expr	v < 1	err 13	err 13
+expr	v > "a"	err 13	err 13
+expr	v = Null	err 13	err 13
+expr	v = Empty	err 13	err 13
+expr	v = v	Boolean [True]	Boolean [True]
+expr	v Like "*"	err 13	err 13
+expr	"a" Like v	err 13	err 13
+expr	v Like Null	err 13	err 13
+expr	"" = v	err 13	err 13
+expr	v = True	err 13	err 13
+expr	v = CVErr(448)	Boolean [False]	Boolean [False]
+expr	v = CVErr(5)	Boolean [False]	Boolean [True]
+expr	Year(v)	err 13	err 13
+expr	Month(v)	err 13	err 13
+expr	Day(v)	err 13	err 13
+expr	Hour(v)	err 13	err 13
+expr	Minute(v)	err 13	err 13
+expr	Second(v)	err 13	err 13
+expr	Weekday(v)	err 13	err 13
+expr	DateValue(v)	err 13	err 13
+expr	TimeValue(v)	err 13	err 13
+expr	DateAdd("d", 1, v)	err 13	err 13
+expr	DateAdd("d", v, 1)	err 13	err 13
+expr	DateDiff("d", v, 1)	err 13	err 13
+expr	DatePart("d", v)	err 13	err 13
+expr	DateSerial(v, 1, 1)	err 13	err 13
+expr	TimeSerial(v, 1, 1)	err 13	err 13
+expr	DateAdd(v, 1, 1)	err 13	err 13
+expr	Format(v)	err 13	err 13
+expr	Format(v, "0")	err 13	err 13
+expr	Format(v, "@@")	err 13	err 13
+expr	Format(v, "yyyy")	err 13	err 13
+expr	Format(v, "")	err 13	err 13
+expr	FormatNumber(v)	err 13	err 13
+expr	FormatCurrency(v)	err 13	err 13
+expr	FormatPercent(v)	err 13	err 13
+expr	FormatDateTime(v)	err 13	err 13
+expr	IsMissing(v)	Boolean [True]	Boolean [False]
+expr	IsEmpty(v)	Boolean [False]	Boolean [False]
+expr	IsNull(v)	Boolean [False]	Boolean [False]
+expr	IsNumeric(v)	Boolean [False]	Boolean [False]
+expr	IsDate(v)	Boolean [False]	Boolean [False]
+expr	IsObject(v)	Boolean [False]	Boolean [False]
+expr	IsArray(v)	Boolean [False]	Boolean [False]
+expr	IsError(v)	Boolean [True]	Boolean [True]
+expr	TypeName(v)	String [Error]	String [Error]
+expr	VarType(v)	Long [10]	Long [10]
+expr	v & "x"	err 13	err 13
+expr	"x" & v	err 13	err 13
+expr	v & 1	err 13	err 13
+expr	v & v	err 13	err 13
+expr	v & Null	err 13	err 13
+expr	v & Empty	err 13	err 13
+expr	"" & v	err 13	err 13
+expr	Abs(v)	err 13	err 13
+expr	Int(v)	err 13	err 13
+expr	Fix(v)	err 13	err 13
+expr	Sgn(v)	err 13	err 13
+expr	Sqr(v)	err 13	err 13
+expr	Sin(v)	err 13	err 13
+expr	Exp(v)	err 13	err 13
+expr	Log(v)	err 13	err 13
+expr	Round(v)	err 13	err 13
+expr	Round(v, 1)	err 13	err 13
+expr	Rnd(v)	Single [0.7055475]	err 13
+expr	CInt(v)	Integer [448]	Integer [5]
+expr	CLng(v)	Long [448]	Long [5]
+expr	CSng(v)	Single [448]	Single [5]
+expr	CDbl(v)	Double [448]	Double [5]
+expr	CCur(v)	Currency [448]	Currency [5]
+expr	CDec(v)	err 13	err 13
+expr	CByte(v)	err 6	Byte [5]
+expr	CBool(v)	Boolean [True]	Boolean [True]
+expr	CStr(v)	String [Error 448]	String [Error 5]
+expr	CDate(v)	err 13	err 13
+expr	CVDate(v)	err 13	err 13
+expr	CVar(v)	Error	Error
+expr	CVErr(v)	Error	Error
+expr	QBColor(v)	err 13	err 13
+expr	RGB(v, 0, 0)	err 13	err 13
+expr	v + 1	err 13	err 13
+expr	v + "x"	err 13	err 13
+expr	v - 1	err 13	err 13
+expr	v * 2	err 13	err 13
+expr	v / 2	err 13	err 13
+expr	v \ 2	err 13	err 13
+expr	v Mod 2	err 13	err 13
+expr	v ^ 2	err 13	err 13
+expr	-v	err 13	err 13
+expr	Not v	err 13	err 13
+expr	v And 1	err 13	err 13
+expr	v Or 1	err 13	err 13
+expr	v Xor 1	err 13	err 13
+expr	v Eqv 1	err 13	err 13
+expr	v Imp 1	err 13	err 13
+expr	v + Null	err 13	err 13
+expr	v And 0	err 13	err 13
+expr	v Or -1	err 13	err 13
+expr	v And Null	err 13	err 13
+expr	v * Null	err 13	err 13
+expr	1 + v	err 13	err 13
+expr	Error(v)	String []	err 13
+expr	c.Item(v)	err 5	err 13
+expr	c(v)	err 5	err 13
+expr	a(v)	err 13	err 13
+expr	Seek(v)	err 13	err 13
+expr	LOF(v)	err 13	err 13
+expr	FileAttr(v, 1)	err 13	err 13
+expr	Pmt(v, 1, 1)	err 13	err 13
+expr	IIf(True, v, 1)	Error	Error
+expr	IIf(v, 1, 2)	err 13	err 13
+expr	Choose(1, v)	Error	Error
+expr	Choose(v, 1)	err 13	err 13
+expr	Switch(True, v)	Error	Error
+expr	Switch(v, 1)	err 13	err 13
+expr	Array(v)	Variant() 0	Variant() 0
+expr	Array(v)(0)	Error	Error
+expr	Array(1, 2)(v)	err 13	err 13
+expr	UBound(v)	err 13	err 13
+expr	UBound(Array(1), v)	err 13	err 13
+expr	Partition(v, 0, 9, 1)	err 13	err 13
+expr	Len(v)	err 13	err 13
+expr	LenB(v)	err 13	err 13
+expr	Trim(v)	err 13	err 13
+expr	LTrim(v)	err 13	err 13
+expr	RTrim(v)	err 13	err 13
+expr	UCase(v)	err 13	err 13
+expr	LCase(v)	err 13	err 13
+expr	Left(v, 1)	err 13	err 13
+expr	Right(v, 1)	err 13	err 13
+expr	Mid(v, 1)	err 13	err 13
+expr	Mid(v, 1, 1)	err 13	err 13
+expr	LeftB(v, 1)	err 13	err 13
+expr	RightB(v, 1)	err 13	err 13
+expr	MidB(v, 1)	err 13	err 13
+expr	StrReverse(v)	err 13	err 13
+expr	Asc(v)	err 13	err 13
+expr	AscW(v)	err 13	err 13
+expr	AscB(v)	err 13	err 13
+expr	Val(v)	err 13	err 13
+expr	Str(v)	err 13	err 13
+expr	Hex(v)	err 13	err 13
+expr	Oct(v)	err 13	err 13
+expr	Chr(v)	err 13	err 13
+expr	ChrW(v)	err 13	err 13
+expr	Space(v)	err 13	err 13
+expr	String(2, v)	err 13	err 13
+expr	String(v, "a")	err 13	err 13
+expr	StrConv(v, 1)	err 13	err 13
+expr	StrConv("a", v)	err 13	err 13
+expr	Trim$(v)	err 13	err 13
+expr	UCase$(v)	err 13	err 13
+expr	LCase$(v)	err 13	err 13
+expr	Left$(v, 1)	err 13	err 13
+expr	Right$(v, 1)	err 13	err 13
+expr	Mid$(v, 1)	err 13	err 13
+expr	Str$(v)	err 13	err 13
+expr	Hex$(v)	err 13	err 13
+expr	Chr$(v)	err 13	err 13
+expr	Space$(v)	err 13	err 13
+expr	String$(2, v)	err 13	err 13
+expr	Format$(v)	err 13	err 13
+expr	InStr(v, "a")	err 13	err 13
+expr	InStr("a", v)	err 13	err 13
+expr	InStr(1, v, "a")	err 13	err 13
+expr	InStr(1, "a", v)	err 13	err 13
+expr	InStrB(v, "a")	err 13	err 13
+expr	InStrRev(v, "a")	err 13	err 13
+expr	InStrRev("a", v)	err 13	err 13
+expr	Replace(v, "a", "b")	err 13	err 13
+expr	Replace("a", v, "b")	err 13	err 13
+expr	Replace("a", "a", v)	err 13	err 13
+expr	Split(v)	err 13	err 13
+expr	Split(v, ",")	err 13	err 13
+expr	StrComp(v, "a")	err 13	err 13
+expr	StrComp("a", v)	err 13	err 13
+expr	Join(Array("a", v))	err 13	err 13
+expr	Join(Array("a", "b"), v)	String [a b]	err 13
+expr	Filter(Array("a", "b"), v)	err 13	err 13
+expr	Filter(Array("a", v), "a")	err 13	err 13
+expr	MonthName(v)	err 13	err 13
+expr	WeekdayName(v)	err 13	err 13
+expr	InS(v)	err 13	err 13
+expr	InI(v)	err 13	err 13
+expr	InB(v)	err 13	err 13
+expr	InD(v)	err 13	err 13
+expr	InDt(v)	err 13	err 13
+expr	InC(v)	err 424	err 424
+expr	InO(v)	err 424	err 424
+expr	InV(v)	String [in True Error]	String [in False Error]
+expr	InOpt(v)	String [in True Error]	String [in False Error]
+expr	InOptS(v)	err 13	err 13
+expr	InOptI(v)	err 13	err 13
+expr	InOptD(v)	String [in True Error]	String [in False Error]
+expr	Pa(v)	String [in 0 True Error]	String [in 0 False Error]
+expr	Pa(1, v)	String [in 1 True Error]	String [in 1 False Error]
+stmt	Close v: r = 1	err 13	err 13
+stmt	Print #v, "x": r = 1	err 13	err 13
+stmt	Close: r = "closed"	String [closed]	String [closed]
+stmt	If v Then r = "then" Else r = "else"	err 13	err 13
+stmt	If v = "" Then r = "then" Else r = "else"	err 13	err 13
+stmt	Select Case v: Case 1: r = "one": Case Else: r = "else": End Select	err 13	err 13
+stmt	Select Case v: Case "": r = "empty": Case Else: r = "else": End Select	err 13	err 13
+stmt	Select Case 1: Case v: r = "v": Case Else: r = "else": End Select	err 13	err 13
+stmt	Select Case v: Case Else: r = "else": End Select	String [else]	String [else]
+stmt	Select Case v: Case Is < 5: r = "less": Case Else: r = "else": End Select	err 13	err 13
+stmt	Select Case True: Case v: r = "v": Case Else: r = "else": End Select	err 13	err 13
+stmt	Dim i: For i = v To 2: r = r & "a": Next	err 13	err 13
+stmt	Dim i2: For i2 = 1 To v: r = r & "a": Next	err 13	err 13
+stmt	Dim i3: For i3 = 1 To 3 Step v: r = r & "a": Exit For: Next	err 13	err 13
+stmt	Do While v: r = "in": Exit Do: Loop	err 13	err 13
+stmt	Do Until v: r = "in": Exit Do: Loop	err 13	err 13
+stmt	Dim q: For Each q In v: r = "in": Next	err 13	err 13
+stmt	ReDim z(v): r = UBound(z)	err 13	err 13
+stmt	ReDim z2(1): z2(v) = 1: r = "set"	err 13	err 13
+stmt	r = Format(5, v)	String [5]	err 13
+stmt	r = Round(1.5, v)	err 13	err 13
+stmt	r = Split("a b", v)	String() 1	err 13
+stmt	r = Split("a b", " ", v)	err 13	err 13
+stmt	r = Mid("abc", 2, v)	String [bc]	err 13
+stmt	r = Left("abc", v)	err 13	err 13
+stmt	r = Replace("aa", "a", "b", v)	err 13	err 13
+stmt	r = Replace("aa", "a", "b", 1, v)	err 13	err 13
+stmt	r = Replace("aa", "a", "b", 1, 1, v)	err 13	err 13
+stmt	r = InStr(v, "abc", "b")	err 13	err 13
+stmt	r = InStr(1, "abc", "B", v)	err 13	err 13
+stmt	r = InStrRev("abcb", "b", v)	err 13	err 13
+stmt	r = InStrRev("abcb", "B", -1, v)	err 13	err 13
+stmt	r = StrComp("a", "A", v)	err 13	err 13
+stmt	r = Join(Array("a", "b"), v)	String [a b]	err 13
+stmt	r = UBound(Array(1, 2), v)	err 13	err 13
+stmt	r = LBound(Array(1, 2), v)	err 13	err 13
+stmt	r = Weekday(1, v)	err 13	err 13
+stmt	r = DateDiff("ww", 1, 20, v)	err 13	err 13
+stmt	r = DatePart("ww", 1, v)	err 13	err 13
+stmt	r = MonthName(1, v)	err 13	err 13
+stmt	r = WeekdayName(1, v)	err 13	err 13
+stmt	r = WeekdayName(1, False, v)	err 13	err 13
+stmt	r = FormatNumber(1.5, v)	err 13	err 13
+stmt	r = FormatNumber(0.5, 1, v)	err 13	err 13
+stmt	r = FormatDateTime(1, v)	err 13	err 13
+stmt	r = StrConv("a", 1, v)	err 13	err 13
+stmt	r = Filter(Array("a", "b"), "a", v)	err 13	err 13
+stmt	r = Rnd(v) >= 0	Boolean [True]	err 13
+stmt	r = Pmt(0.1, 2, 100, v)	Double [-57.6190476190476]	err 13
+stmt	r = Partition(5, 0, 9, v)	err 13	err 13
+stmt	Dim s As String: s = v: r = s	err 13	err 13
+stmt	Dim i As Integer: i = v: r = i	err 13	err 13
+stmt	Dim l As Long: l = v: r = l	err 13	err 13
+stmt	Dim b As Boolean: b = v: r = b	err 13	err 13
+stmt	Dim d As Double: d = v: r = d	err 13	err 13
+stmt	Dim t As Date: t = v: r = t	err 13	err 13
+stmt	Dim y As Byte: y = v: r = y	err 13	err 13
+stmt	Dim k As Currency: k = v: r = k	err 13	err 13
+stmt	Dim f As String * 3: f = v: r = f	err 13	err 13
+stmt	Dim ob As Object: Set ob = v: r = 1	err 424	err 424
+stmt	Dim x: x = v: r = x	Error	Error
+stmt	Dim s2 As String: s2 = "abc": Mid(s2, 1) = v: r = s2	err 13	err 13
+stmt	Dim s3 As String: s3 = "abc": LSet s3 = v: r = s3	err 13	err 13
+stmt	Dim s4 As String: s4 = "abc": RSet s4 = v: r = s4	err 13	err 13
+stmt	c.Add v: r = c.Count	Long [2]	Long [2]
+stmt	c.Add 1, v: r = c.Count	Long [2]	err 13
+stmt	c.Remove v: r = c.Count	err 5	err 13
+stmt	c.Add 2, , v: r = c.Count	Long [2]	err 13
+stmt	Err.Raise v: r = 1	err 13	err 13
+stmt	Error v: r = 1	err 13	err 13
+stmt	Randomize v: r = 1	Integer [1]	err 13
+stmt	Err.Description = v: r = Err.Description	err 13	err 13
+stmt	v.Foo	err 424	err 424
+stmt	r = v.Foo	err 424	err 424
+stmt	r = v(1)	err 13	err 13
+stmt	r = v!a	err 424	err 424
+stmt	With v: r = .Foo: End With	err 424	err 424
+stmt	r = v Is Nothing	err 424	err 424
+stmt	Erase v: r = 1	err 13	err 13
+stmt	Set v = Nothing: r = TypeName(v) & IsMissing(v)	String [NothingFalse]	String [NothingFalse]
+stmt	v = 5: r = TypeName(v) & IsMissing(v)	String [IntegerFalse]	String [IntegerFalse]
+stmt	v = v: r = TypeName(v) & IsMissing(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	Dim x: x = v: r = TypeName(x) & IsMissing(x)	String [ErrorTrue]	String [ErrorFalse]
+stmt	a(1) = v: r = TypeName(a(1)) & IsMissing(a(1))	String [ErrorTrue]	String [ErrorFalse]
+stmt	Dim g(2) As Integer: g(1) = v: r = g(1)	err 13	err 13
+stmt	Dim g2(2) As String: g2(1) = v: r = g2(1)	err 13	err 13
+stmt	Dim u As T1: u.N = v: r = u.N	err 13	err 13
+stmt	Dim u2 As T1: u2.S = v: r = u2.S	err 13	err 13
+stmt	Dim u3 As T1: u3.V = v: r = TypeName(u3.V) & IsMissing(u3.V)	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = RetI(v)	err 13	err 13
+stmt	r = RetS(v)	err 13	err 13
+stmt	r = TypeName(RetV(v))	String [Error]	String [Error]
+stmt	r = IsMissing(RetV(v))	Boolean [True]	Boolean [False]
+stmt	c.Add v: r = TypeName(c(2)) & IsMissing(c(2))	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = ByR(v): r = r & IsMissing(v)	String [ErrorTrueFalse]	String [ErrorFalseFalse]
+stmt	r = ByS(v)	err 13	err 13
+stmt	r = ByI(v)	err 13	err 13
+stmt	r = Both(1, v)	String [FalseTrue]	String [FalseFalse]
+stmt	r = Both(v, 1)	String [TrueFalse]	String [FalseFalse]
+stmt	r = Both(v, v)	String [TrueTrue]	String [FalseFalse]
+stmt	Dim k As New K1: k.P = v: r = k.Got	String [ErrorTrue]	String [ErrorFalse]
+stmt	Dim k2 As New K1: k2.S = v: r = k2.Got	err 13	err 13
+stmt	Dim k3 As New K1: r = k3.F(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	Dim k4 As New K1: r = k4.FS(v)	err 13	err 13
+stmt	Dim k5 As Object: Set k5 = New K1: r = k5.F(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	Dim k6 As Object: Set k6 = New K1: r = k6.FS(v)	err 13	err 13
+stmt	Dim k7 As Object: Set k7 = New K1: r = k7.FR(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = Rec(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = Rec2(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = (v) & "x"	err 13	err 13
+stmt	r = TypeName((v)) & IsMissing((v))	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = Opt2((v))	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = Opt2(v)	String [ErrorTrue]	String [ErrorFalse]
+stmt	r = Opt3(v)	err 13	err 13
+stmt	r = Opt4(v)	err 13	err 13
+stmt	r = Opt5(v)	err 13	err 13
+stmt	r = Opt6(v)	err 424	err 424
+stmt	r = Opt7(v)	err 13	err 13
+stmt	r = Opt8(v)	String [ErrorTrue]	String [ErrorFalse]
+expr	Pmt(0.1, 2, 100, 0, v)	Double [-57.6190476190476]	err 13
+expr	FV(0.1, 2, 100, v)	Double [-210]	err 13
+expr	FV(0.1, 2, 100, 0, v)	Double [-210]	err 13
+expr	PV(0.1, 2, 100, v)	Double [-173.553719008265]	err 13
+expr	PV(0.1, 2, 100, 0, v)	Double [-173.553719008265]	err 13
+expr	NPer(0.1, -100, 100, v)	Double [1.10544871360158]	err 13
+expr	NPer(0.1, -100, 100, 0, v)	Double [1.10544871360158]	err 13
+expr	IPmt(0.1, 1, 2, 100, v)	Double [-10]	err 13
+expr	IPmt(0.1, 1, 2, 100, 0, v)	Double [-10]	err 13
+expr	PPmt(0.1, 1, 2, 100, v)	Double [-47.6190476190476]	err 13
+expr	PPmt(0.1, 1, 2, 100, 0, v)	Double [-47.6190476190476]	err 13
+expr!v	Rate(2, -60, 100, v)	Double [0.130662386290667]	err 13
+expr!v	Rate(2, -60, 100, 0, v)	Double [0.130662386290667]	err 13
+expr!v	Rate(2, -60, 100, 0, 0, v)	Double [0.130662386290667]	err 13
+expr	DDB(1000, 100, 5, 1, v)	Double [400]	err 13
+expr	SLN(1000, 100, v)	err 13	err 13
+expr	SYD(1000, 100, 5, v)	err 13	err 13
+expr	Pmt(0.1, v, 100)	err 13	err 13
+expr	FV(0.1, 2, v)	err 13	err 13
+expr	Format(1, "ww", v)	err 13	err 13
+expr	Format(1, "ww", 1, v)	err 13	err 13
+expr	Format$(5, v)	String [5]	err 13
+expr	Format$(1, "ww", v)	err 13	err 13
+expr	FormatNumber(1.5, 1, 0, v)	err 13	err 13
+expr	FormatNumber(1.5, 1, 0, 0, v)	err 13	err 13
+expr	FormatCurrency(1.5, v)	err 13	err 13
+expr	FormatCurrency(1.5, 1, v)	err 13	err 13
+expr	FormatPercent(1.5, v)	err 13	err 13
+expr	FormatPercent(1.5, 1, v)	err 13	err 13
+expr	DatePart("ww", 1, 1, v)	err 13	err 13
+expr	DateDiff("ww", 1, 20, 1, v)	err 13	err 13
+expr	Weekday(v, 1)	err 13	err 13
+expr	Filter(Array("a", "b"), "a", True, v)	err 13	err 13
+expr	MonthName(v, True)	err 13	err 13
+expr	WeekdayName(v, True)	err 13	err 13
+stmt	c.Add 3, , , v: r = c.Count	Long [2]	err 13
+stmt	c.Add 3, "k", v, v: r = c.Count	Long [2]	err 5
+stmt!e	Err.Raise 5, v: r = 1	err 5	err -2147352571
+stmt!e	Err.Raise 5, , v: r = Err.Description	err 5	err -2147352571
+stmt	Err.Number = v: r = 1	err 13	err 13
+stmt	Err.Source = v: r = 1	err 13	err 13
+stmt	Beep: r = 1	Integer [1]	Integer [1]
+expr	Dir$(v)	err 5	err 13
+expr	Error$(v)	String []	err 13
+expr	Input(v, #1)	err 13	err 13
+expr	DoEvents	Integer [0]	Integer [0]
+expr	EOF(v)	err 13	err 13
+expr	Loc(v)	err 13	err 13
+expr	VarPtr(v) <> 0	Boolean [True]	Boolean [True]
+expr	IMEStatus	Long [0]	Long [0]
+expr	RGB(1, v, 0)	err 13	err 13
+expr	RGB(1, 1, v)	err 13	err 13
+expr	Choose(1, 2, v)	Integer [2]	Integer [2]
+expr	Choose(2, 2, v)	Error	Error
+expr	Switch(False, v, True, 2)	Integer [2]	Integer [2]
+expr	IIf(False, v, 2)	Integer [2]	Integer [2]
+expr	Mid$("abc", 2, v)	String [bc]	err 13
+expr	InStr(1, "abc", "b", v)	err 13	err 13
+expr	InStrB(1, "abc", "b", v)	err 13	err 13
+expr	InStrB(v, "abc", "b")	err 13	err 13
+expr	Split(expression:="a b", limit:=v)	err 13	err 13
+expr	Split(expression:="a b", delimiter:=v)	String() 1	err 13
+expr	Join(sourcearray:=Array("a", "b"), delimiter:=v)	String [a b]	err 13
+expr	Format(expression:=5, format:=v)	String [5]	err 13
+expr	Replace("aa", "a", "b", start:=v)	err 13	err 13
+expr	Round(number:=1.5, numdigitsafterdecimal:=v)	err 13	err 13
+expr	Split("a b", v, v)	err 13	err 13
+expr	Split("a b", v, , v)	err 13	err 13
+expr	LTrim$(v)	err 13	err 13
+expr	String(v, 65)	err 13	err 13
+expr	Space(v) & "x"	err 13	err 13
+stmt!v	Dim f(2) As Double: f(0) = -100: f(1) = 60: f(2) = 70: r = IRR(f(), v)	Double [0.188819441731559]	err 13
+stmt	Dim f(2) As Double: f(0) = -100: f(1) = 60: f(2) = 70: r = MIRR(f(), v, 0.1)	err 13	err 13
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", "text", v: r = pb.ReadProperty("a", "nothing there")	String [text]	String [text]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v: r = IsMissing(pb.ReadProperty("a", "nothing there"))	Boolean [True]	Boolean [False]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v, "d": r = IsMissing(pb.ReadProperty("a", "nothing there"))	Boolean [True]	Boolean [False]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v, v: r = IsMissing(pb.ReadProperty("a", "nothing there"))	Boolean [True]	Boolean [False]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty v, 1	err 13	err 13
+stmt	Dim pb As New PropertyBag: r = pb.ReadProperty("none", v)	err 327	Error
+stmt	Dim pb As New PropertyBag: r = pb.ReadProperty(v)	err 13	err 13
+stmt	Dim pb As New PropertyBag: r = pb.ReadProperty(v, 3)	err 13	err 13
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v: r = IsMissing(pb.ReadProperty("a")) & IsError(pb.ReadProperty("a"))	String [TrueTrue]	String [FalseTrue]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v: r = (pb.ReadProperty("a") = CVErr(448))	Boolean [False]	Boolean [False]
+stmt	Dim pb As New PropertyBag: pb.WriteProperty "a", v: r = (pb.ReadProperty("a") = v)	Boolean [True]	Boolean [True]
+stmt	Dim pb As New PropertyBag: Dim b() As Byte, i As Long: pb.WriteProperty "a", v: b = pb.Contents: r = "": For i = 0 To UBound(b): r = r & Right$("0" & Hex$(b(i)), 2): Next	String [93B200001C0000000A00010061000000000000006100040002800000]	String [93B200001C0000000A0001006100000000000000610005000A800000]
+stmt	Dim pb As New PropertyBag: Dim b() As Byte, i As Long: pb.WriteProperty "a", "text", v: b = pb.Contents: r = "": For i = 0 To UBound(b): r = r & Right$("0" & Hex$(b(i)), 2): Next	String [93B200002400000008000100610000000000000061000400000074006500780074000000]	String [93B200002400000008000100610000000000000061000400000074006500780074000000]

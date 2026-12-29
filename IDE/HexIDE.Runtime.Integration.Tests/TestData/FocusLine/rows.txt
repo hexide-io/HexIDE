@@ -1,0 +1,218 @@
+# The dotted line of the control with the focus, read from VB6 SP6's own pixels at 96 DPI on 2026-12-26, never by hand: the control, its width and height, other
+# properties, its font, size and weight, the line's first and last column and row, and which of its sides are there. "none" where VB6 drew none. Then the caption.
+CommandButton	80	25	-	MS Sans Serif	8.25	400	4,4,75,20 LTRB	OK
+CommandButton	80	25	-	MS Sans Serif	8.25	400	none	
+CommandButton	97	33	-	MS Sans Serif	8.25	400	4,4,92,28 LTRB	&Save
+CommandButton	80	41	-	MS Sans Serif	8.25	400	4,4,75,36 LTRB	A caption that wraps to lines
+CommandButton	40	21	-	MS Sans Serif	8.25	400	4,4,35,16 LTRB	OK
+CommandButton	20	17	-	MS Sans Serif	8.25	400	4,4,15,12 LTRB	OK
+CommandButton	80	25	-	Arial	12	400	4,4,75,20 LTRB	OK
+CommandButton	80	40	Style = 1	MS Sans Serif	8.25	400	4,4,75,35 LTRB	OK
+CheckBox	80	25	-	MS Sans Serif	8.25	400	17,4,33,19 LTRB	OK
+CheckBox	110	17	-	MS Sans Serif	8.25	400	17,0,79,15 LTRB	Check gypsy
+CheckBox	80	17	-	MS Sans Serif	8.25	400	none	
+CheckBox	90	41	-	MS Sans Serif	8.25	400	17,6,87,34 LTRB	A caption that wraps to lines
+CheckBox	90	17	-	MS Sans Serif	8.25	400	17,0,87,16 LTRB	A caption that wraps to lines
+CheckBox	80	25	Alignment = 1	MS Sans Serif	8.25	400	1,4,17,19 LTRB	OK
+CheckBox	90	41	Alignment = 1	MS Sans Serif	8.25	400	1,6,71,34 LTRB	A caption that wraps to lines
+CheckBox	80	25	Appearance = 0	MS Sans Serif	8.25	400	17,4,33,19 LTRB	OK
+CheckBox	80	25	-	Arial	12	400	18,2,42,22 LTRB	&OK
+CheckBox	80	17	-	Arial	8.25	400	17,0,48,16 LTRB	gypsy
+CheckBox	80	17	-	Tahoma	8.25	400	17,0,47,15 LTRB	gypsy
+CheckBox	80	17	-	MS Sans Serif	8.25	700	18,0,52,15 LTRB	gypsy
+CheckBox	100	41	-	Verdana	18	400	21,4,93,35 LTRB	gypsy
+CheckBox	30	25	-	MS Sans Serif	8.25	400	17,0,26,24 LTRB	OK
+CheckBox	80	11	-	MS Sans Serif	8.25	400	17,0,33,10 LTRB	OK
+CheckBox	80	25	Style = 1	MS Sans Serif	8.25	400	4,4,75,20 LTRB	OK
+CheckBox	80	40	Alignment = 1: Style = 1	MS Sans Serif	8.25	400	4,4,75,35 LTRB	OK
+CheckBox	80	17	-	MS Sans Serif	8.25	400	17,0,51,15 LTRB	trailing 
+CheckBox	90	17	-	MS Sans Serif	8.25	400	17,0,69,15 LTRB	Two && one
+OptionButton	80	25	-	MS Sans Serif	8.25	400	17,4,33,19 LTRB	OK
+OptionButton	110	17	-	MS Sans Serif	8.25	400	17,0,79,15 LTRB	Check gypsy
+OptionButton	80	17	-	MS Sans Serif	8.25	400	none	
+OptionButton	90	41	-	MS Sans Serif	8.25	400	17,6,87,34 LTRB	A caption that wraps to lines
+OptionButton	90	17	-	MS Sans Serif	8.25	400	17,0,87,16 LTRB	A caption that wraps to lines
+OptionButton	80	25	Alignment = 1	MS Sans Serif	8.25	400	1,4,17,19 LTRB	OK
+OptionButton	90	41	Alignment = 1	MS Sans Serif	8.25	400	1,6,71,34 LTRB	A caption that wraps to lines
+OptionButton	80	25	Appearance = 0	MS Sans Serif	8.25	400	17,4,33,19 LTRB	OK
+OptionButton	80	25	-	Arial	12	400	18,2,42,22 LTRB	&OK
+OptionButton	80	17	-	Arial	8.25	400	17,0,48,16 LTRB	gypsy
+OptionButton	80	17	-	Tahoma	8.25	400	17,0,47,15 LTRB	gypsy
+OptionButton	80	17	-	MS Sans Serif	8.25	700	18,0,52,15 LTRB	gypsy
+OptionButton	100	41	-	Verdana	18	400	21,4,93,35 LTRB	gypsy
+OptionButton	30	25	-	MS Sans Serif	8.25	400	17,0,26,24 LTRB	OK
+OptionButton	80	11	-	MS Sans Serif	8.25	400	17,0,33,10 LTRB	OK
+OptionButton	80	17	-	MS Sans Serif	8.25	400	17,0,51,15 LTRB	trailing 
+OptionButton	90	17	-	MS Sans Serif	8.25	400	17,0,69,15 LTRB	Two && one
+CommandButton	80	40	Style = 1	MS Sans Serif	8.25	400	4,4,75,35 LTRB	
+CheckBox	80	40	Style = 1	MS Sans Serif	8.25	400	4,4,75,35 LTRB	
+CommandButton	80	25	-	MS Sans Serif	8.25	400	4,4,75,20 LTRB	 
+CheckBox	80	25	-	MS Sans Serif	8.25	400	17,4,21,19 LTRB	 
+CheckBox	60	41	-	MS Sans Serif	8.25	400	17,12,33,27 LTRB	a b
+CheckBox	62	41	-	MS Sans Serif	8.25	400	17,0,49,40 LTRB	Wide words here
+CheckBox	80	25	-	MS Sans Serif	8.25	400	17,4,20,19 LTRB	i
+CheckBox	80	25	-	MS Sans Serif	8.25	400	17,4,62,19 LTRB	WWWW
+CheckBox	80	25	-	Times New Roman	12	400	18,1,31,22 LTRB	fjf
+CheckBox	90	25	-	Arial	8.25	400	17,4,46,20 LTRB	Italic f
+CheckBox	80	60	-	Verdana	18	400	21,14,58,45 LTRB	OK
+CheckBox	60	60	-	Verdana	18	400	21,0,58,59 LTRB	OK OK
+CheckBox	80	25	Alignment = 1	Arial	12	400	1,2,25,22 LTRB	OK
+CheckBox	60	41	Alignment = 1	Arial	12	400	1,0,29,40 LTRB	OK OK OK
+OptionButton	80	25	Alignment = 1	Verdana	18	400	1,0,38,24 LTRB	OK
+CheckBox	22	17	-	MS Sans Serif	8.25	400	17,0,21,16 LTRB	OK
+CheckBox	25	41	-	MS Sans Serif	8.25	400	17,6,24,34 LTRB	OK
+CheckBox	33	17	-	MS Sans Serif	8.25	400	17,0,26,16 LTRB	OK
+CheckBox	34	17	-	MS Sans Serif	8.25	400	17,0,26,16 LTRB	OK
+CheckBox	35	17	-	MS Sans Serif	8.25	400	17,0,33,15 LTRB	OK
+CheckBox	36	17	-	MS Sans Serif	8.25	400	17,0,33,15 LTRB	OK
+CheckBox	70	14	-	MS Sans Serif	8.25	400	17,0,52,13 LTRB	Check gypsy
+CheckBox	80	40	Style = 1	MS Sans Serif	8.25	400	4,4,75,35 LTRB	OK
+CheckBox	37	60	-	MS Sans Serif	8.25	400	17,15,28,43 LTRB	ill mi
+CheckBox	38	60	-	MS Sans Serif	8.25	400	17,15,28,43 LTRB	ill mi
+CheckBox	39	60	-	MS Sans Serif	8.25	400	17,22,37,37 LTRB	ill mi
+CheckBox	40	60	-	MS Sans Serif	8.25	400	17,22,37,37 LTRB	ill mi
+CheckBox	41	60	-	MS Sans Serif	8.25	400	17,22,37,37 LTRB	ill mi
+CheckBox	42	60	-	MS Sans Serif	8.25	400	17,22,37,37 LTRB	ill mi
+CheckBox	45	60	-	MS Sans Serif	8.25	700	18,15,33,43 LTRB	ill mi
+CheckBox	46	60	-	MS Sans Serif	8.25	700	18,15,33,43 LTRB	ill mi
+CheckBox	47	60	-	MS Sans Serif	8.25	700	18,22,45,37 LTRB	ill mi
+CheckBox	48	60	-	MS Sans Serif	8.25	700	18,22,45,37 LTRB	ill mi
+CheckBox	49	60	-	MS Sans Serif	8.25	700	18,22,45,37 LTRB	ill mi
+CheckBox	50	60	-	MS Sans Serif	8.25	700	18,22,45,37 LTRB	ill mi
+CheckBox	50	60	-	Arial	12	400	18,10,36,48 LTRB	ill mi
+CheckBox	51	60	-	Arial	12	400	18,10,36,48 LTRB	ill mi
+CheckBox	52	60	-	Arial	12	400	18,19,50,39 LTRB	ill mi
+CheckBox	53	60	-	Arial	12	400	18,19,50,39 LTRB	ill mi
+CheckBox	54	60	-	Arial	12	400	18,19,50,39 LTRB	ill mi
+CheckBox	55	60	-	Arial	12	400	18,19,50,39 LTRB	ill mi
+CheckBox	77	60	-	Verdana	18	400	21,0,51,59 LTRB	ill mi
+CheckBox	78	60	-	Verdana	18	400	21,0,51,59 LTRB	ill mi
+CheckBox	79	60	-	Verdana	18	400	21,14,77,45 LTRB	ill mi
+CheckBox	80	60	-	Verdana	18	400	21,14,77,45 LTRB	ill mi
+CheckBox	81	60	-	Verdana	18	400	21,14,77,45 LTRB	ill mi
+CheckBox	82	60	-	Verdana	18	400	21,14,77,45 LTRB	ill mi
+CheckBox	46	60	-	Times New Roman	12	400	18,9,33,49 LTRB	ill mi
+CheckBox	47	60	-	Times New Roman	12	400	18,9,33,49 LTRB	ill mi
+CheckBox	48	60	-	Times New Roman	12	400	18,19,46,40 LTRB	ill mi
+CheckBox	49	60	-	Times New Roman	12	400	18,19,46,40 LTRB	ill mi
+CheckBox	50	60	-	Times New Roman	12	400	18,19,46,40 LTRB	ill mi
+CheckBox	51	60	-	Times New Roman	12	400	18,19,46,40 LTRB	ill mi
+CheckBox	32	60	-	MS Sans Serif	8.25	400	17,9,30,50 LTRB	mill mi
+CheckBox	33	60	-	MS Sans Serif	8.25	400	17,9,30,50 LTRB	mill mi
+CheckBox	34	60	-	MS Sans Serif	8.25	400	17,15,32,43 LTRB	mill mi
+CheckBox	35	60	-	MS Sans Serif	8.25	400	17,15,32,43 LTRB	mill mi
+CheckBox	36	60	-	MS Sans Serif	8.25	400	17,15,32,43 LTRB	mill mi
+CheckBox	37	60	-	MS Sans Serif	8.25	400	17,15,35,43 LTRB	mill mi
+CheckBox	38	60	-	MS Sans Serif	8.25	400	17,15,35,43 LTRB	mill mi
+CheckBox	42	60	-	Arial	12	400	18,1,39,57 LTRB	mill mi
+CheckBox	43	60	-	Arial	12	400	18,1,39,57 LTRB	mill mi
+CheckBox	44	60	-	Arial	12	400	18,10,42,48 LTRB	mill mi
+CheckBox	45	60	-	Arial	12	400	18,10,42,48 LTRB	mill mi
+CheckBox	46	60	-	Arial	12	400	18,10,42,48 LTRB	mill mi
+CheckBox	47	60	-	Arial	12	400	18,10,42,48 LTRB	mill mi
+CheckBox	48	60	-	Arial	12	400	18,10,46,48 LTRB	mill mi
+CheckBox	49	60	-	Arial	12	400	18,10,46,48 LTRB	mill mi
+CheckBox	63	60	-	Verdana	18	400	21,0,57,59 LTRB	mill mi
+CheckBox	64	60	-	Verdana	18	400	21,0,57,59 LTRB	mill mi
+CheckBox	65	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	66	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	67	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	68	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	69	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	70	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	71	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	72	60	-	Verdana	18	400	21,0,63,59 LTRB	mill mi
+CheckBox	73	60	-	Verdana	18	400	21,0,71,59 LTRB	mill mi
+CheckBox	74	60	-	Verdana	18	400	21,0,71,59 LTRB	mill mi
+CheckBox	50	60	Alignment = 1	Arial	12	400	1,10,19,48 LTRB	ill mi
+CheckBox	51	60	Alignment = 1	Arial	12	400	1,10,19,48 LTRB	ill mi
+CheckBox	52	60	Alignment = 1	Arial	12	400	1,19,33,39 LTRB	ill mi
+CheckBox	53	60	Alignment = 1	Arial	12	400	1,19,33,39 LTRB	ill mi
+CheckBox	54	60	Alignment = 1	Arial	12	400	1,19,33,39 LTRB	ill mi
+CommandButton	37	60	Style = 1	Arial	12	400	4,4,32,55 LTRB	ill mi
+CommandButton	38	60	Style = 1	Arial	12	400	4,4,33,55 LTRB	ill mi
+CommandButton	39	60	Style = 1	Arial	12	400	4,4,34,55 LTRB	ill mi
+CommandButton	40	60	Style = 1	Arial	12	400	4,4,35,55 LTRB	ill mi
+CommandButton	41	60	Style = 1	Arial	12	400	4,4,36,55 LTRB	ill mi
+CheckBox	77	60	Alignment = 1	Verdana	18	400	1,0,31,59 LTRB	ill mi
+CheckBox	78	60	Alignment = 1	Verdana	18	400	1,0,31,59 LTRB	ill mi
+CheckBox	79	60	Alignment = 1	Verdana	18	400	1,14,57,45 LTRB	ill mi
+CheckBox	80	60	Alignment = 1	Verdana	18	400	1,14,57,45 LTRB	ill mi
+CheckBox	81	60	Alignment = 1	Verdana	18	400	1,14,57,45 LTRB	ill mi
+CommandButton	61	60	Style = 1	Verdana	18	400	4,4,56,55 LTRB	ill mi
+CommandButton	62	60	Style = 1	Verdana	18	400	4,4,57,55 LTRB	ill mi
+CommandButton	63	60	Style = 1	Verdana	18	400	4,4,58,55 LTRB	ill mi
+CommandButton	64	60	Style = 1	Verdana	18	400	4,4,59,55 LTRB	ill mi
+CommandButton	65	60	Style = 1	Verdana	18	400	4,4,60,55 LTRB	ill mi
+CheckBox	60	48	-	MS Sans Serif	9.75	400	17,14,28,32 LTRB	H
+CheckBox	60	48	-	MS Sans Serif	12	400	18,12,31,34 LTRB	H
+CheckBox	60	48	-	MS Sans Serif	13.5	400	19,10,34,36 LTRB	H
+CheckBox	60	48	-	MS Sans Serif	18	400	20,8,38,39 LTRB	H
+CheckBox	60	48	-	MS Sans Serif	24	400	23,4,47,43 LTRB	H
+CheckBox	60	48	-	MS Sans Serif	12	700	19,12,34,34 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	9.75	400	17,14,28,32 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	12	400	18,12,31,34 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	13.5	400	19,11,33,35 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	18	400	20,8,38,39 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	24	400	23,4,47,43 LTRB	H
+CheckBox	60	48	-	Microsoft Sans Serif	12	700	19,12,33,34 LTRB	H
+CheckBox	60	48	-	Arial	9.75	400	17,14,27,32 LTRB	H
+CheckBox	60	48	-	Arial	12	400	18,13,30,33 LTRB	H
+CheckBox	60	48	-	Arial	13.5	400	19,12,33,35 LTRB	H
+CheckBox	60	48	-	Arial	18	400	20,9,38,38 LTRB	H
+CheckBox	60	48	-	Arial	24	400	23,4,47,42 LTRB	H
+CheckBox	60	48	-	Arial	12	700	18,13,31,34 LTRB	H
+CheckBox	60	48	-	Tahoma	9.75	400	17,14,26,32 LTRB	H
+CheckBox	60	48	-	Tahoma	12	400	18,13,30,34 LTRB	H
+CheckBox	60	48	-	Tahoma	13.5	400	19,11,32,35 LTRB	H
+CheckBox	60	48	-	Tahoma	18	400	20,8,37,39 LTRB	H
+CheckBox	60	48	-	Tahoma	24	400	22,3,45,44 LTRB	H
+CheckBox	60	48	-	Tahoma	12	700	19,13,32,34 LTRB	H
+CheckBox	60	48	-	Verdana	9.75	400	18,14,28,32 LTRB	H
+CheckBox	60	48	-	Verdana	12	400	19,13,32,33 LTRB	H
+CheckBox	60	48	-	Verdana	13.5	400	19,11,34,35 LTRB	H
+CheckBox	60	48	-	Verdana	18	400	21,8,40,39 LTRB	H
+CheckBox	60	48	-	Verdana	24	400	24,3,49,43 LTRB	H
+CheckBox	60	48	-	Verdana	12	700	19,13,33,33 LTRB	H
+CheckBox	60	48	-	Times New Roman	9.75	400	17,15,27,32 LTRB	H
+CheckBox	60	48	-	Times New Roman	12	400	18,13,30,34 LTRB	H
+CheckBox	60	48	-	Times New Roman	13.5	400	18,12,32,34 LTRB	H
+CheckBox	60	48	-	Times New Roman	18	400	20,9,38,38 LTRB	H
+CheckBox	60	48	-	Times New Roman	24	400	22,4,46,42 LTRB	H
+CheckBox	60	48	-	Times New Roman	12	700	18,13,31,34 LTRB	H
+CheckBox	60	48	-	Courier New	9.75	400	18,14,27,32 LTRB	H
+CheckBox	60	48	-	Courier New	12	400	19,13,30,33 LTRB	H
+CheckBox	60	48	-	Courier New	13.5	400	19,12,31,34 LTRB	H
+CheckBox	60	48	-	Courier New	18	400	21,9,36,38 LTRB	H
+CheckBox	60	48	-	Courier New	24	400	23,4,43,42 LTRB	H
+CheckBox	60	48	-	Courier New	12	700	19,13,30,33 LTRB	H
+CheckBox	60	48	-	Segoe UI	9.75	400	17,14,27,33 LTRB	H
+CheckBox	60	48	-	Segoe UI	12	400	18,12,30,35 LTRB	H
+CheckBox	60	48	-	Segoe UI	13.5	400	19,10,33,37 LTRB	H
+CheckBox	60	48	-	Segoe UI	18	400	20,6,38,40 LTRB	H
+CheckBox	60	48	-	Segoe UI	24	400	22,0,46,47 LTRB	H
+CheckBox	60	48	-	Segoe UI	12	700	18,12,31,35 LTRB	H
+CheckBox	60	48	-	Calibri	9.75	400	17,15,26,32 LTRB	H
+CheckBox	60	48	-	Calibri	12	400	18,13,29,34 LTRB	H
+CheckBox	60	48	-	Calibri	13.5	400	18,11,30,35 LTRB	H
+CheckBox	60	48	-	Calibri	18	400	20,8,36,39 LTRB	H
+CheckBox	60	48	-	Calibri	24	400	22,3,43,44 LTRB	H
+CheckBox	60	48	-	Calibri	12	700	18,13,29,34 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	9.75	400	17,13,27,33 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	12	400	18,11,29,35 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	13.5	400	18,11,31,36 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	18	400	20,8,37,39 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	24	400	22,2,44,44 LTRB	H
+CheckBox	60	48	-	Trebuchet MS	12	700	18,11,30,35 LTRB	H
+CheckBox	60	48	-	Georgia	9.75	400	18,14,29,32 LTRB	H
+CheckBox	60	48	-	Georgia	12	400	19,13,32,33 LTRB	H
+CheckBox	60	48	-	Georgia	13.5	400	19,12,35,35 LTRB	H
+CheckBox	60	48	-	Georgia	18	400	21,8,42,39 LTRB	H
+CheckBox	60	48	-	Georgia	24	400	24,3,51,43 LTRB	H
+CheckBox	60	48	-	Georgia	12	700	19,13,34,33 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	9.75	400	18,13,29,33 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	12	400	19,11,32,36 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	13.5	400	19,10,34,36 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	18	400	21,6,40,41 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	24	400	24,0,50,47 LTRB	H
+CheckBox	60	48	-	Comic Sans MS	12	700	19,11,32,36 LTRB	H

@@ -426,7 +426,7 @@ public class ProjectFileFormatSeamTests : IdeCompositionTestBase
 
         ProjectWriteSafety.Prepare(DocumentIdentity.For(form), out var note).Should().BeNull();
 
-        note.Should().Contain(companion);
+        note.Should().Contain($"'{Path.GetFileName(companion)}'");
         Directory.GetFiles(_dir, "Form1.standin.hexide-recovery-*").Should().ContainSingle();
     }
 

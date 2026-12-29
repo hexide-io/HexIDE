@@ -250,8 +250,16 @@ internal sealed class ModuleLevelBounds
         {
             // The project level is stepped over (measured: `Probe.Module2.Cols.colMax` is 4, `Probe.Module2.M + 1` 4).
             parts = parts[1..];
+            // `Project1.M` is the M that every module sees, not a Private one here. One of this module's own is a cycle (measured, #9007).
             if (parts.Length == 1)
-                return parts[0].Contains('(') ? throw Unsupported(text) : await Name(parts[0], inConst: false, position);
+            {
+                if (parts[0].Contains('('))
+                    throw Unsupported(text);
+                var exporter = interpreter.ExporterOf(parts[0]) ?? throw new VBCompileErrorException("Method or data member not found");
+                if (exporter.Kind != InterpreterModuleKind.Standard)
+                    return await Name(parts[0], inConst: false, position);
+                parts = [exporter.Name, parts[0]];
+            }
         }
         // The module naming itself is a cycle (measured for a Const, an Enum member, `Module1.Sizes.eMax`, a variable,
         // a function, a name that does not exist, and a qualified forward reference, which is this error rather than

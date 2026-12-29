@@ -29,6 +29,36 @@ public class KeywordStatementCallTests
         Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_iCS_B_ProcedureCall).Should().ContainSingle();
     }
 
+    // Names of VB6's libraries that a program may give a procedure of its own (#8845). With the arguments that VB6's own statement takes, a line keeps its rule.
+    [Theory]
+    [InlineData("AppActivate", "1, 2")]
+    [InlineData("Beep", "")]
+    [InlineData("ChDir", "1")]
+    [InlineData("ChDrive", "1")]
+    [InlineData("DeleteSetting", "1, 2, 3")]
+    [InlineData("FileCopy", "1, 2")]
+    [InlineData("Kill", "1")]
+    [InlineData("Load", "1")]
+    [InlineData("MkDir", "1")]
+    [InlineData("Randomize", "1")]
+    [InlineData("Reset", "")]
+    [InlineData("RmDir", "1")]
+    [InlineData("SavePicture", "1, 2")]
+    [InlineData("SaveSetting", "1, 2, 3, 4")]
+    [InlineData("SendKeys", "1, 2")]
+    [InlineData("SetAttr", "1, 2")]
+    [InlineData("Unload", "1")]
+    public void A_library_statements_name_with_other_arguments_is_a_call(string name, string its)
+    {
+        foreach (var (arguments, calls) in new[] { (its, 0), ("1, 2, 3, 4, 5", 1), ("1, , 3", 1), (name is "Beep" or "Reset" or "Randomize" ? "b:=2, a:=1" : "", 1) })
+        {
+            var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree($"Sub {name}(Optional a, Optional b, Optional c)\nEnd Sub\nSub Main()\n{name} {arguments}\nIf True Then {name} {arguments}\nEnd Sub\n");
+            diagnostics.Should().BeEmpty(arguments);
+            tree.Should().NotBeNull();
+            Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_iCS_B_ProcedureCall).Should().HaveCount(calls * 2, arguments);
+        }
+    }
+
     [Fact]
     public void BeginLabelAndTarget_KeepTheFormHeader()
     {
@@ -83,5 +113,34 @@ public class KeywordStatementCallTests
             .Should().Be(WithoutSpaces(text));
         if (additionalRule is { } expected)
             Trees.FindAllRuleNodes(tree!, expected).Should().ContainSingle();
+    }
+
+    // At a line's start and with a colon they're labels in VB6, all but Randomize (#8845).
+    [Theory]
+    [InlineData("AppActivate", 1)]
+    [InlineData("Beep", 1)]
+    [InlineData("ChDir", 1)]
+    [InlineData("ChDrive", 1)]
+    [InlineData("DeleteSetting", 1)]
+    [InlineData("FileCopy", 1)]
+    [InlineData("Kill", 1)]
+    [InlineData("Load", 1)]
+    [InlineData("MkDir", 1)]
+    [InlineData("Randomize", 0)]
+    [InlineData("Reset", 1)]
+    [InlineData("RmDir", 1)]
+    [InlineData("SavePicture", 1)]
+    [InlineData("SaveSetting", 1)]
+    [InlineData("SendKeys", 1)]
+    [InlineData("SetAttr", 1)]
+    [InlineData("Unload", 1)]
+    public void A_library_statements_name_with_a_colon_is_a_label(string name, int labels)
+    {
+        foreach (var body in new[] { $"{name}:\nx = 1", $"{name}: x = 1" })
+        {
+            var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree($"Sub Main()\nGoTo {name}\n{body}\nEnd Sub\n");
+            diagnostics.Should().BeEmpty(body);
+            Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_lineLabel).Should().HaveCount(labels, body);
+        }
     }
 }

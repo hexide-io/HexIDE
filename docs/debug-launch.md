@@ -78,7 +78,7 @@ A project file can't, and opening a project never starts a session.
 - **The names are the debugger's.** It lists them in the `exceptionBreakpointFilters` of its answer to `initialize`. Debuggers name
   them differently, so HexIDE can't guess. A name the debugger doesn't list is left out, and the log says so.
 - **Without `exceptionFilters`, or without one of the two,** the filters the debugger marks as its default are sent. With Break on All
-  Errors chosen, Immediate then says that the option has no effect in the session. It says so too if the debugger lacks the filter
+  Errors chosen, Immediate then opens and says that the option has no effect in the session. It says so too if the debugger lacks the filter
   that makes the difference. An empty list sends none at all.
 
 During the session:
@@ -156,7 +156,7 @@ conditional breakpoints and applied saved edits in the measurements recorded in 
   the current line, without moving the caret or scrolling the editor on refusal. A successful move displays the location from the following `stopped` event (#2914).
 - **Breakpoint conditions** come from **Condition…** on a breakpoint's gutter context menu. They are sent
   only when the adapter advertises `supportsConditionalBreakpoints`. Otherwise the condition is omitted,
-  and Immediate explains this once per session. Launch entries also accept `condition`,
+  and Immediate opens and explains this once per session. Launch entries also accept `condition`,
   `hitCondition` and `logMessage`; the latter two require `supportsHitConditionalBreakpoints` and
   `supportsLogPoints`, respectively. Each unsupported field is left out while the breakpoint remains,
   with one localized notice per field per session naming what was ignored. Supported fields survive live

@@ -95,6 +95,31 @@ public class Vb6FoldingAdapterTests
         Vb6FoldingAdapter.Header(new TextDocument(text), regions).Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    [InlineData(31)]
+    public void AReaderKeepsTheHeaderWithinTheFile(int left)
+    {
+        var text = "VERSION 1.0 CLASS\nBEGIN\nEND\n"[..Math.Min(left, 28)];
+
+        new HexIDE.Runtime.Serialization.Vb6ReadOnlyRegionReader().Regions(text, 28, prefixIsEntireHeader: true).Should().OnlyContain(region => region.End <= text.Length);
+    }
+
+    // A file shorter than the header it had, as when text is cut out of the header itself.
+    [AvaloniaTheory]
+    [InlineData("VERSION 1.0 CLASS\r\nBEGIN\r\nEND\r\n", 60, 29)]
+    [InlineData("VERSION 1.0 CLASS\r\nBEGIN", 60, 24)]
+    [InlineData("VERSION 1.0 CLASS", 60, null)]
+    [InlineData("", 60, null)]
+    [InlineData("VERSION 1.0 CLASS\r\nBEGIN\r\nEND\r\n", 31, 29)]
+    public void AHeaderLongerThanTheFileEndsWithTheFile(string text, int headerLength, int? foldEnd)
+    {
+        var fold = Vb6FoldingAdapter.Header(new TextDocument(text), [new TextRegion(0, headerLength)]);
+
+        (fold?.StartOffset, fold?.EndOffset).Should().Be((foldEnd is null ? null : 0, foldEnd));
+    }
+
     [AvaloniaFact]
     public void AHeaderWithNoFinalLineBreakEndsAtTheEndOfTheFile()
     {

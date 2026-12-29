@@ -53,13 +53,16 @@ public partial class DrawingMethodsTests
     private sealed record Run(List<string> Printed, List<Exception> Errors);
 
     /// <summary>Run Form1 as F5 does, with <paramref name="load"/> as its Load, then close it.</summary>
-    private static Run RunLoad(string frm, string load, Action<Window>? inspect = null, string procedures = "")
+    private static Run RunLoad(string frm, string load, Action<Window>? inspect = null, string procedures = "",
+        Dictionary<int, byte[]>? companion = null, string? secondForm = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        if (secondForm is not null)
+            project.AddForm(new FormDeserializer().Deserialize(project, secondForm, new NullSink(), null)!);
         var code = "Private Sub Form_Load()\r\n" + load.ReplaceLineEndings("\r\n") + "\r\nEnd Sub\r\n"
             + "Sub S(ByVal what As String, ByVal v As Variant)\r\n    Debug.Print what & \" = \" & v & \" \" & TypeName(v)\r\nEnd Sub\r\n"
             + procedures.ReplaceLineEndings("\r\n");
-        var form = new FormDeserializer().Deserialize(project, frm + code, new NullSink())!;
+        var form = new FormDeserializer().Deserialize(project, frm + code, new NullSink(), companion)!;
         project.AddForm(form);
 
         var run = new Run([], []);
@@ -86,6 +89,10 @@ public partial class DrawingMethodsTests
             finally
             {
                 window.Close();
+                // A second form stays open when the first one closes, as in VB6.
+                if (secondForm is not null)
+                    foreach (var other in HexIDE.Integration.Tests.WindowLeakGuard.Open.Keys.OfType<VBFormRuntime>().ToList())
+                        other.Close();
             }
         }
         finally
@@ -512,6 +519,54 @@ public partial class DrawingMethodsTests
             """);
     }
 
+    // Lets the window show what was drawn. The jobs leave the context they were posted in on this thread, so it's put back.
+    private static void Settle()
+    {
+        var context = ExecutionContext.Capture();
+        Dispatcher.UIThread.RunJobs();
+        ExecutionContext.Restore(context!);
+    }
+
+    // #8268: showing a drawing copies all of it, so it's done once when the window can be drawn, and not at every statement.
+    [AvaloniaTheory]
+    [InlineData("pic.PSet (i, 5), vbRed")]
+    [InlineData("pic.PSet (i, 5), vbRed: pic.Refresh")]
+    [InlineData("pic.Line (0, 5)-(i, 5), vbRed")]
+    public void A_drawing_is_shown_once_for_many_statements(string statement)
+    {
+        var run = RunLoad(OnePicture, "", window =>
+        {
+            var host = window.GetLogicalDescendants().OfType<VBPictureBox>().Single().ChildHost!;
+            Color Shown()
+            {
+                using var buffer = ((Avalonia.Media.Imaging.WriteableBitmap)((ImageBrush)host.Background!).Source!).Lock();
+                var pixel = System.Runtime.InteropServices.Marshal.ReadInt32(buffer.Address, 5 * buffer.RowBytes + 3 * 4);
+                return Color.FromUInt32(unchecked((uint)pixel));
+            }
+            ((VBFormRuntime)window).ExecuteSub("Draw");
+            Settle();
+            Shown().Should().Be(Colors.Red);
+            ((VBFormRuntime)window).ExecuteSub("Wipe");
+            var before = host.Background;
+            ((VBFormRuntime)window).ExecuteSub("Draw");
+            host.Background.Should().BeSameAs(before, "nothing is copied while the program draws");
+            Settle();
+            host.Background.Should().NotBeSameAs(before);
+            Shown().Should().Be(Colors.Red);
+        }, procedures: $"""
+            Public Sub Draw()
+                Dim i As Integer
+                For i = 0 To 40
+                    {statement}
+                Next
+            End Sub
+            Public Sub Wipe()
+                pic.Cls
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+    }
+
     private static Run RunDrawingProbe(string form, double scaling, string source) => RunLoad(form, "", window =>
     {
         window.SetRenderScaling(scaling);
@@ -628,17 +683,17 @@ public partial class DrawingMethodsTests
     }
 
     [AvaloniaFact]
-    public void Kept_child_drawing_keeps_the_existing_client_edge()
+    public void Kept_child_drawing_goes_as_far_as_the_screen()
     {
         var run = MDIChildRuntimeTests.Run("""
             Form1.Show
             Form1.AutoRedraw = True
             Form1.ScaleMode = vbPixels
-            Form1.PSet (Form1.ScaleWidth, 5), vbRed
-            Debug.Print CStr(Form1.Point(Form1.ScaleWidth, 5)) & "|" & CStr(Form1.Point(Form1.ScaleWidth + 1, 5))
+            Form1.PSet (Form1.ScaleWidth + 40, 5), vbRed
+            Debug.Print CStr(Form1.Point(Form1.ScaleWidth + 40, 5)) & "|" & CStr(Form1.Point(Form1.ScaleWidth + 41, 5) = Form1.Point(5, 5))
             """);
         run.Errors.Should().BeEmpty();
-        run.Log.Should().ContainSingle(line => line == "255|-1");
+        run.Log.Should().ContainSingle(line => line == "255|True");
     }
 
     [AvaloniaFact]
@@ -680,15 +735,7 @@ public partial class DrawingMethodsTests
     [InlineData("Me.Cls 1")]
     [InlineData("Debug.Print Point(1)")]
     [InlineData("Debug.Print Picture1.Point(1, 2, 3)")]
-    [InlineData("DrawWidth = 13\nPSet (10, 10)")]
-    [InlineData("DrawWidth = 32767\nLine (10, 10)-(20, 20)")]
-    [InlineData("DrawStyle = 1\nLine (10, 10)-(20, 20)")]
-    [InlineData("DrawMode = 7\nPSet (10, 10)")]
-    [InlineData("FillStyle = 2\nLine (10, 10)-(20, 20), , B")]
-    [InlineData("Dim o As Object\nSet o = Me\no.Line (10, 10)-(20, 20)")]
-    [InlineData("Dim o As Object\nSet o = Picture1\no.PSet (10, 10)")]
-    [InlineData("Dim o\nSet o = Me\no.Circle (10, 10), 5")]
-    public void Later_slices_and_unmeasured_late_binding_refuse_even_with_Resume_Next(string statement)
+    public void Unmeasured_argument_counts_refuse_even_with_Resume_Next(string statement)
     {
         var run = RunLoad(Form, "On Error Resume Next\n" + statement + "\nDebug.Print \"continued\"");
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()

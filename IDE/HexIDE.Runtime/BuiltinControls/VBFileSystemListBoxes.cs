@@ -2,7 +2,7 @@ using System.IO;
 using System.IO.Enumeration;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
+using Avalonia.Media;
 using HexIDE.IO;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Components;
@@ -53,6 +53,12 @@ internal sealed class VBDriveListBox : VBComboBox
         if (gone)
             this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
+
+    // A drive before its name, which grows with the font, and rows two pixels higher than a line (measured, #8908).
+    private double Scale => CaptionLine.Height(this) / 13;
+    private protected override double RowPixels(double line) => line + 2;
+    private protected override double TextStart(bool inField) => 3 + Math.Round(19 * Scale);
+    private protected override Action<DrawingContext>? Picture => context => DiskPictures.Drive(context, new Point(3, 2), Scale);
 
     internal string Drive
     {
@@ -170,13 +176,26 @@ internal sealed class VBDirListBox : VBFileSystemListBox
 
     internal VBDirListBox(VbFiles files) : base(files)
     {
-        ItemTemplate = new FuncDataTemplate<FolderRow>((row, _) => row is null ? null :
-            new TextBlock { Text = row.Name, Margin = new Thickness(row.Depth * 12, 0, 0, 0) });
         StartInCurrentFolder();
     }
 
+    // VB6 draws the rows itself, a disabled list's as well, and doesn't turn them grey (measured, #8908). Each is two pixels higher than a line.
+    private protected override bool IsGreyWhenDisabled => false;
+    private protected override double RowPixels(double line) => line + 2;
+
+    // Everything grows with the font, and a folder inside another is 3 pixels further right, beside a line of 13.
+    private double Scale => CaptionLine.Height(this) / 13;
+    private double Indent(object? row) => 3 + Math.Round(Scale * 3 * ((row as FolderRow)?.Depth ?? 0));
+    private protected override double TextStart(object? row) => Indent(row) + Math.Floor(Scale * DiskPictures.Width) + 2;
+
+    private protected override void DrawPicture(DrawingContext context, object? row, double height)
+    {
+        if (row is FolderRow folder)
+            DiskPictures.Folder(context, new Point(Indent(row), 1), Scale, folder.IsOpen);
+    }
+
     // A row's name is what automation and type-to-find read, not the record's own text.
-    private sealed record FolderRow(string Name, int Depth)
+    private sealed record FolderRow(string Name, int Depth, bool IsOpen)
     {
         public override string ToString() => Name;
     }
@@ -198,7 +217,7 @@ internal sealed class VBDirListBox : VBFileSystemListBox
         paths = [.. ancestors, .. children];
         ancestorCount = ancestors.Count;
         ItemsSource = paths.Select((folder, index) => new FolderRow(
-            index == 0 ? folder : Path.GetFileName(folder), Math.Min(index, ancestorCount))).ToArray();
+            index == 0 ? folder : Path.GetFileName(folder), Math.Min(index, ancestorCount), index < ancestorCount)).ToArray();
         SelectFromCode(ancestorCount - 1);
     }
 
@@ -220,6 +239,7 @@ internal sealed class VBFileListBox : VBFileSystemListBox
     // With Archive and Normal enabled, the probe still listed r.txt after ReadOnly = False (#164).
     internal bool ReadOnlyFiles { get; set; }
     internal string FileName => ListMembers.ItemText(this, SelectedIndex);
+    private protected override bool HasOuterLine => true;
 
     internal VBFileListBox(VbFiles files, ComponentInstance instance) : base(files)
     {

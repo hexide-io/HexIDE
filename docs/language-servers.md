@@ -32,10 +32,11 @@ the command. The example is [rumdl](https://github.com/rvben/rumdl), a server fo
 4. **Close HexIDE and start it again.** Until then, files of that type open without the server, and the window's **Restart** button
    doesn't change that.
 
-**If a file gets no help from its server,** open the same window and scroll down to the server's own box. It says how far
-the server got, why it stopped, and what it printed. A mistake in `lsp-servers.json`, the file your entries are kept in, is listed
-at the bottom of the window, under *Configuration problems*. If HexIDE can't read the file at all, none of your entries show until
-it's mended.
+**If a file gets no help from its server,** look at the status bar. When the server couldn't start, it says so beside the caret's
+position, for as long as you're in a file the server is for. Click there: the same window opens at the server's own box, which says
+how far the server got, why it stopped, and what it printed. A mistake in `lsp-servers.json`, the file your entries are kept in, is
+listed at the top of the window, under *Configuration problems*. If HexIDE can't read the file at all, none of your entries show
+until it's mended, and the status bar says nothing.
 
 **To remove a server,** delete its entry from that file, which is described next: everything from its `{` to its `}`.
 

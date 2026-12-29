@@ -137,7 +137,8 @@
     <Style Selector="controls|MDICaptionButtons /template/ Button#PART_CloseButton">
         <Setter Property="AutomationProperties.Name" Value="{DynamicResource Str.Automation.Close}" />
     </Style>
-    <Style Selector="ComboBox /template/ ToggleButton#toggle">
+    <!-- A running program's combo box has a theme of its own. -->
+    <Style Selector=":is(ComboBox) /template/ ToggleButton#toggle">
         <Setter Property="AutomationProperties.Name" Value="{DynamicResource Str.Automation.ToggleList}" />
     </Style>
     <Style Selector="controls|PropertyFontBox /template/ Button#PART_OpenFontWindowButton">

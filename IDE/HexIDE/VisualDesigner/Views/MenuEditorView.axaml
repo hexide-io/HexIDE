@@ -72,16 +72,16 @@
             <Grid ColumnDefinitions="18,5,18,5,18,5,18,14,Auto,7,Auto,7,Auto" Margin="9,0">
 
                 <visualDesigner:MenuEditorButton x:Name="LeftButton" TabIndex="10" AutomationProperties.Name="{DynamicResource Str.Dialog.MenuEditor.Left}" Grid.Column="0" Padding="0" Command="{CompiledBinding MoveLeft}">
-                    <Grid><Path Data="{StaticResource Geo.Left}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.LeftKey}" Opacity="0" Width="0" /></Grid>
+                    <Grid><Path Data="{StaticResource Geo.Arrowleft}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.LeftKey}" Opacity="0" Width="0" /></Grid>
                 </visualDesigner:MenuEditorButton>
                 <visualDesigner:MenuEditorButton x:Name="RightButton" TabIndex="11" AutomationProperties.Name="{DynamicResource Str.Dialog.MenuEditor.Right}" Grid.Column="2" Padding="0" Command="{CompiledBinding MoveRight}">
-                    <Grid><Path Data="{StaticResource Geo.Right}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.RightKey}" Opacity="0" Width="0" /></Grid>
+                    <Grid><Path Data="{StaticResource Geo.Arrowright}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.RightKey}" Opacity="0" Width="0" /></Grid>
                 </visualDesigner:MenuEditorButton>
                 <visualDesigner:MenuEditorButton x:Name="UpButton" TabIndex="12" AutomationProperties.Name="{DynamicResource Str.Dialog.MenuEditor.Up}" Grid.Column="4" Padding="0" Command="{CompiledBinding MoveUp}">
-                    <Grid><Path Data="{StaticResource Geo.Up}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.UpKey}" Opacity="0" Width="0" /></Grid>
+                    <Grid><Path Data="{StaticResource Geo.Arrowup}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.UpKey}" Opacity="0" Width="0" /></Grid>
                 </visualDesigner:MenuEditorButton>
                 <visualDesigner:MenuEditorButton x:Name="DownButton" TabIndex="13" AutomationProperties.Name="{DynamicResource Str.Dialog.MenuEditor.Down}" Grid.Column="6" Padding="0" Command="{CompiledBinding MoveDown}">
-                    <Grid><Path Data="{StaticResource Geo.Bottom}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.DownKey}" Opacity="0" Width="0" /></Grid>
+                    <Grid><Path Data="{StaticResource Geo.Arrowdown}" Fill="{DynamicResource IconInk}" Stretch="Uniform" Width="9" Height="9" /><AccessText Text="{DynamicResource Str.Dialog.MenuEditor.DownKey}" Opacity="0" Width="0" /></Grid>
                 </visualDesigner:MenuEditorButton>
                 <visualDesigner:MenuEditorButton x:Name="NextButton" TabIndex="14" IsDefault="True" Grid.Column="8" MinWidth="68" Command="{CompiledBinding Next}" Content="{DynamicResource Str.Dialog.MenuEditor.Next}" />
                 <visualDesigner:MenuEditorButton x:Name="InsertButton" TabIndex="15" Grid.Column="10" MinWidth="68" Command="{CompiledBinding Insert}" Content="{DynamicResource Str.Dialog.MenuEditor.Insert}" />

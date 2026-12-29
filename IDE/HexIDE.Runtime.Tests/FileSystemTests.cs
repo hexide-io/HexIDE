@@ -155,6 +155,9 @@ public class FileSystemTests : BaseVBTestFixture, IDisposable
     [InlineData("Debug.Print Dir(\"*\",1024)",5)]
     [InlineData("Debug.Print Dir(\"*\",-1)",5)]
     [InlineData("Debug.Print Dir(Null)",13)]
+    [InlineData("Debug.Print CurDir(Null)",13)]
+    [InlineData("Dim e\nDebug.Print Dir(e)",13)]
+    [InlineData("Dim e\nDebug.Print CurDir(e)",13)]
     [InlineData("Debug.Print CurDir(\"1\")",5)]
     [InlineData("Debug.Print CurDir(\"Q\")",68)]
     public async Task Error_rows(string statement, int number)

@@ -59,9 +59,7 @@ public sealed class OpenAiClient : IDisposable
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
 
-        using var response = await _http.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, ct);
-        response.EnsureSuccessStatusCode();
+        using var response = await ServiceError.SendAsync(_http, request, apiKey, baseUrl, ct);
 
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new System.IO.StreamReader(stream);
@@ -92,6 +90,11 @@ public sealed class OpenAiClient : IDisposable
             JsonElement chunk;
             try { chunk = JsonDocument.Parse(data).RootElement; }
             catch { continue; }
+            if (chunk.ValueKind != JsonValueKind.Object) continue;
+
+            // A service that has begun its reply can only say here that it won't go on.
+            if (chunk.TryGetProperty("error", out var error) && error.ValueKind is JsonValueKind.Object or JsonValueKind.String)
+                throw new HttpRequestException(ServiceError.Shown(ServiceError.ReasonIn(JsonNode.Parse(data)), apiKey, baseUrl));
 
             if (!chunk.TryGetProperty("choices", out var choices) ||
                 choices.GetArrayLength() == 0) continue;

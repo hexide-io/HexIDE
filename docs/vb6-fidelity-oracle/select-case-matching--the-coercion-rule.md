@@ -75,7 +75,8 @@ VB6 says True. Filed separately — it is not a `Select Case` bug and must not b
 
 ### When working out the value raises an error, under On Error Resume Next (2026-12-23, #8129, `/make`, native and p-code, SP6)
 
-**The probe.** Nine expressions from a set of 900 made at random, each with one `Case` and a `Case Else`, under `On Error Resume Next`. Both builds logged the same.
+**The probe.** Nine expressions from a set of 900 made at random, each with one `Case` and a `Case Else`, under `On Error Resume Next`. Both builds were
+recorded as the same, which the second run below overturned: these rows are native code's.
 
 | `Select Case` | `Case` | Error | Runs |
 |---|---|---|---|
@@ -89,6 +90,16 @@ VB6 says True. Filed separately — it is not a `Select Case` bug and must not b
 | `s Mod ve`, `ve` never assigned | a Variant holding "10" | 11 | Else |
 | `(vb & 5.5) / Abs(vi)` | `True` | 13 | Else |
 
-**So the block isn't skipped.** VB6 goes on to the Cases. The rule these fit is reasoned: the value is left as it started, a typed one as 0
-and a Variant as Empty. An error from reading an object as a value is different, and native and p-code differ there:
-[an object used as a value](an-object-used-as-a-value.md). HexIDE runs neither ([#8129](https://github.com/hexide-io/HexIDE/issues/8129)).
+**So native code doesn't skip the block, and p-code does.** That the two builds logged the same here was wrong. Measured again on 2026-12-25 with 23
+expressions that raise 5, 6, 9, 11 or 13, 15 blocks of Cases each, and each block with its Cases' lines on their own and after a colon:
+
+| 690 blocks | Native code | p-code |
+|---|---|---|
+| a Case, or the `Case Else`, ran | 524 | **0** |
+| `Select Case 1 \ z`, `z` a Long 0, `Case 0.1`, `Case Else` | the Case | neither, `Err` 11 |
+| the same, `Case Else` alone | neither | neither |
+| `Select Case vd \ 0.1`, `vd` a Variant, `Case 0`, `Case Else` | the Case | neither |
+
+As p-code the error leaves the whole block, and the line after `End Select` runs next. HexIDE matches p-code, so it's right as it is
+([#8129](https://github.com/hexide-io/HexIDE/issues/8129)). No rule is offered for native code: `Case 0` and a `Case Else` alone don't run after a
+Long's error there, while `Case 0.1` does.

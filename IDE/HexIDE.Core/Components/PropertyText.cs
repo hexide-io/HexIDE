@@ -123,7 +123,8 @@ public static partial class PropertyText
 
     private static bool IsPicture(PropertyClass property) =>
         property == VBProperties.PictureProperty || property == VBProperties.IconProperty
-        || property == VBProperties.DragIconProperty || property == VBProperties.MouseIconProperty;
+        || property == VBProperties.DragIconProperty || property == VBProperties.MouseIconProperty
+        || property.PropertyType == typeof(byte[]) && property.Name is "DownPicture" or "DisabledPicture";
 
     /// <summary>A stored value as a reply shows it: an enum as its number and name, anything else as written.</summary>
     public static string Display(object? value) => value switch

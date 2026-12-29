@@ -219,14 +219,15 @@ beside a valid profile flag. Help-only requests still succeed.
 it starts, and used to resolve the project path *after* that move — so `HexIDE ../demo/x.vbp` looked
 beside the executable, found nothing, and opened nothing without saying so.
 
-**The positional path must name an existing file.** It opens through the same project-type lookup as
+**The positional path must name an existing file.** If it names a project that isn't there, HexIDE says so, with the full path,
+and then starts normally. If only a new add-in knows that kind of project, HexIDE says so once you've allowed the add-in. A file that is there opens through the same project-type lookup as
 **File → Open Project**, including types contributed by add-ins. A `.vbg` opens the whole project group,
 and a `.twinproj` opens read-only, for browsing its sources (#1189). If no loaded type claims the file,
 HexIDE waits for first-load add-in consent after the main window appears, then tries again. If it remains
 unclaimed, a message names the file; the New Project dialog is not shown (#4110).
 
 **Almost nothing is rejected.** An argument HexIDE does not recognise — a misspelled flag, a value in the wrong
-place, or a path that does not exist — is skipped in silence and the IDE starts normally. The
+place, or a path that does not exist and isn't named like a project — is skipped in silence and the IDE starts normally. The
 exceptions are the flags whose whole purpose would be defeated by carrying on without them: a
 `--user-data-dir` with no directory, a `--session` with no name, a `--server-port` with no usable port, and an
 `--ansi-code-page` HexIDE has no table for, `--dpi-unaware` anywhere but Windows, a `--look` other than `none`, malformed profile

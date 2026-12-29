@@ -50,6 +50,7 @@ internal static class ProjectWriteSafety
             foreach (var candidate in paths)
                 if (Refusal(root, candidate) is { } refusal)
                     return Refused(refusal);
+            var copies = new List<(string Path, string Backup)>();
             foreach (var candidate in paths)
             {
                 if (!File.Exists(candidate)) continue;
@@ -69,7 +70,8 @@ internal static class ProjectWriteSafety
                     throw;
                 }
                 attempt?.Copies.Add((candidate, backup));
-                note += $" Preserved the previous bytes of '{candidate}' at '{backup}'. To recover, copy that file back to '{candidate}'.";
+                copies.Add((candidate, backup));
+                note = UndoNote(copies);
                 if (attempt is null)
                     Prune(candidate);
             }
@@ -80,6 +82,12 @@ internal static class ProjectWriteSafety
             return Refused($"Refused '{path}': could not protect the write: {ex.Message}. Nothing was changed." + (attempt is null ? note : attempt.FailureNote));
         }
     }
+
+    // Every write says this, so it's one sentence, with the names alone: the copies are beside the files, whose path the reply gives
+    // (#8569).
+    private static string UndoNote(IReadOnlyList<(string Path, string Backup)> copies) =>
+        $" To undo, copy {string.Join(" and ", copies.Select(copy => $"'{Path.GetFileName(copy.Backup)}'"))} beside "
+        + $"{(copies.Count == 1 ? "it" : "them")} over {string.Join(" and ", copies.Select(copy => $"'{Path.GetFileName(copy.Path)}'"))}.";
 
     // Listed without asking a link in the project's folder where it leads (#7215).
     private static void Prune(string path)

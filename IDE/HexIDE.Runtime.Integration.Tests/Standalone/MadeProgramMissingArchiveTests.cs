@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Standalone;
 using HexIDE.Tests.Infrastructure;
@@ -19,7 +20,60 @@ public sealed class MadeProgramMissingArchiveTests : IDisposable
     [InlineData("Book", "Book.dll")]
     public void A_made_program_without_its_other_file_says_which_one(string program, string missing) =>
         LoadMade(program).Should().Be($"{program} can't start because {missing} isn't beside it. " +
-            "Keep the program's two files together, with the names they were made with.");
+            "Keep the program's two files together, with the names they were made with. If they came in a zip file, extract it first.");
+
+    // A copy or a download that broke off (#8648). It said "End of Central Directory record could not be found."
+    [Theory]
+    [InlineData("nothing in it")]
+    [InlineData("broken off")]
+    [InlineData("something else")]
+    [InlineData("no project in it")]
+    [InlineData("changed inside")]
+    public void A_made_program_whose_other_file_is_damaged_says_so(string how)
+    {
+        var archive = Path.Combine(directory, "Book.dll");
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        using (var text = new StreamWriter(zip.CreateEntry(how == "no project in it" ? "Club.txt" : "Book.vbp").Open()))
+            text.Write(string.Concat(Enumerable.Range(0, 2000).Select(i => $"Line{i * 7919 % 2003}")));
+        var bytes = File.ReadAllBytes(archive);
+        switch (how)
+        {
+            case "nothing in it": bytes = []; break;
+            case "broken off": bytes = bytes[..(bytes.Length / 2)]; break;
+            case "something else": bytes = [.. Enumerable.Repeat((byte)'x', 500)]; break;
+            case "changed inside": Array.Fill(bytes, (byte)0xFF, bytes.Length / 2, 40); break;
+        }
+        File.WriteAllBytes(archive, bytes);
+
+        LoadMade("Book.exe").Should().Be("Book.exe can't start because Book.dll is damaged. Copy the program's two files again.");
+        Program.Load(archive, allowDownloaded: true, Path.Combine(directory, "HexIDE.Standalone.exe"), runner: true).Error
+            .Should().Be($"{archive} is not a valid project", "somebody named that file, so its path is what helps");
+    }
+
+    // Its project keeps the name that the program was made with.
+    [Theory]
+    [InlineData("Book.exe", "Book.dll")]
+    [InlineData("My.Club", "My.dll")]
+    public void A_made_program_whose_two_files_were_both_renamed_still_runs(string program, string archive)
+    {
+        using (var zip = ZipFile.Open(Path.Combine(directory, archive), ZipArchiveMode.Create))
+        {
+            Write(zip, "Cash.vbp", "Type=Exe\r\nModule=Module1; Module1.bas\r\nStartup=\"Sub Main\"\r\nName=\"Cash\"\r\n");
+            Write(zip, "Module1.bas", "Attribute VB_Name = \"Module1\"\r\nSub Main()\r\nEnd Sub\r\n");
+        }
+
+        var (project, error) = Program.Load(given: null, allowDownloaded: false, Path.Combine(directory, program));
+
+        error.Should().BeNull();
+        project!.Name.Should().Be("Cash");
+        project.Modules.Should().ContainSingle();
+
+        static void Write(ZipArchive zip, string name, string text)
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    }
 
     [Fact]
     public void A_renamed_program_names_the_file_it_now_looks_for()

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -14,6 +15,7 @@ using Avalonia.VisualTree;
 using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -42,7 +44,20 @@ public class DesignerPictureTests
         protected override Size MeasureOverride(Size availableSize) => throw new InvalidOperationException("No room");
     }
 
-    private sealed class Refusing : IDesignerComponentClass
+    // Blue in the corner through a clip, and red after it in the lower right quarter.
+    private sealed class DrawsAfterAClip : Control
+    {
+        public override void Render(DrawingContext context)
+        {
+            context.FillRectangle(Brushes.White, new Rect(Bounds.Size));
+            using (context.PushClip(new Rect(0, 0, 10, 10)))
+                context.FillRectangle(Brushes.Blue, new Rect(Bounds.Size));
+            using (context.PushTransform(Matrix.CreateTranslation(Bounds.Width / 2, Bounds.Height / 2)))
+                context.FillRectangle(Brushes.Red, new Rect(0, 0, Bounds.Width / 2, Bounds.Height / 2));
+        }
+    }
+
+    private sealed class Refusing(Func<Control>? control = null) : IDesignerComponentClass
     {
         public string Name => "Refusing";
         public string VBTypeName => "Test.Refusing";
@@ -55,7 +70,7 @@ public class DesignerPictureTests
         public bool IsWindowless => false;
         public (int Width, int Height) AddedSize => (600, 300);
         public DesignerInset ClientInset(ComponentInstance instance) => default;
-        public Control InstantiateForDesigner(ComponentInstance instance) => new RefusesToMeasure();
+        public Control InstantiateForDesigner(ComponentInstance instance) => control?.Invoke() ?? new RefusesToMeasure();
     }
 
     private static FormEditViewModel Designer()
@@ -93,9 +108,9 @@ public class DesignerPictureTests
         return bitmap.Format == PixelFormat.Rgba8888 ? InProcessDesignerPictures.SwapRedAndBlue(pixels) : pixels;
     }
 
-    private static void Showing(ControlRenderer renderer, Action shown)
+    private static void Showing(ControlRenderer renderer, Action shown, double height = 80)
     {
-        var window = new Window { Width = 200, Height = 80, Content = renderer };
+        var window = new Window { Width = 200, Height = height, Content = renderer };
         window.Show();
         try { shown(); }
         finally { window.Close(); }
@@ -132,6 +147,179 @@ public class DesignerPictureTests
 
             source.Requests.Should().NotBeEmpty();
             source.Requests[^1].Should().Be(new DesignerDrawRequest(100, 30, component.LineTwipsPerUnit));
+        });
+    }
+
+    // #8964: the picture was as many pixels as the control has units, and at 150% each was stretched over one and a half of the screen's.
+    [AvaloniaTheory]
+    [InlineData(1.25, true, 125, 50)]
+    [InlineData(1.5, true, 150, 60)]
+    [InlineData(2, true, 200, 80)]
+    // One built before there was a scale to ask for: still the whole control, and only blurred.
+    [InlineData(1.5, false, 100, 40)]
+    public void A_picture_has_a_pixel_for_each_of_the_screen_s(double scaling, bool scales, int width, int height)
+    {
+        // From a quarter on it's another colour, so that its middle isn't taken for the whole.
+        var source = new Source(request =>
+        {
+            var picture = Solid(scales && request.Display is { } display ? new DesignerDrawRequest(display.Width, display.Height, default) : request, 10, 20, 30);
+            for (var i = 0; i < picture.Pixels.Length; i += 4)
+                if (i / 4 % picture.PixelWidth >= picture.PixelWidth / 4)
+                    picture.Pixels[i] = 200;
+            return picture;
+        });
+        var renderer = new ControlRenderer { Width = 100, Height = 40, Pictures = source };
+        Showing(renderer, () =>
+        {
+            renderer.Component = Placed();
+            Dispatcher.UIThread.RunJobs();
+            (source.Requests[^1].PixelWidth, source.Requests[^1].PixelHeight, source.Requests[^1].Display).Should().Be((100, 40, null));
+
+            // As when the window moves to another display.
+            TopLevel.GetTopLevel(renderer)!.SetRenderScaling(scaling);
+            Dispatcher.UIThread.RunJobs();
+
+            (source.Requests[^1].PixelWidth, source.Requests[^1].PixelHeight, source.Requests[^1].Display).Should().Be((100, 40, ((int)(100 * scaling), (int)(40 * scaling), scaling)));
+            var image = renderer.Child.Should().BeOfType<Image>().Subject;
+            image.Bounds.Should().Be(new Rect(0, 0, 100, 40), "the whole picture is shown in the control's place");
+            image.Source.Should().BeAssignableTo<Bitmap>().Which.PixelSize.Should().Be(new PixelSize(width, height));
+            using var frame = TopLevel.GetTopLevel(renderer)!.CaptureRenderedFrame()!;
+            var shown = PixelsOf(frame);
+            var at = renderer.TranslatePoint(default, TopLevel.GetTopLevel(renderer)!)!.Value;
+            foreach (var x in (int[])[5, 20, 30, 95])
+                shown[((int)((at.Y + 35) * scaling) * frame.PixelSize.Width + (int)((at.X + x) * scaling)) * 4].Should().Be(x < 25 ? (byte)10 : (byte)200, $"at {x}");
+        });
+    }
+
+    // The same view in another window, as when its tab is floated onto another display: nothing else about it changes.
+    [AvaloniaFact]
+    public void In_a_window_with_another_scale_it_is_drawn_again()
+    {
+        var source = new Source(request => Solid(request, 10, 20, 30));
+        var renderer = new ControlRenderer { Width = 100, Height = 40, Pictures = source };
+        // As large as the first: another place in the window would draw it again by itself.
+        var second = new Window { Width = 200, Height = 80 };
+        second.SetRenderScaling(1.5);
+        Showing(renderer, () =>
+        {
+            renderer.Component = Placed();
+            Dispatcher.UIThread.RunJobs();
+            var asked = source.Requests.Count;
+            var first = (Window)TopLevel.GetTopLevel(renderer)!;
+
+            first.Content = null;
+            second.Show();
+            second.Content = renderer;
+            Dispatcher.UIThread.RunJobs();
+
+            source.Requests.Should().HaveCount(asked + 1);
+            source.Requests[^1].Display.Should().Be((150, 60, 1.5));
+
+            // Back at the same scale, the picture is still right.
+            second.Content = null;
+            second.Content = renderer;
+            Dispatcher.UIThread.RunJobs();
+            source.Requests.Should().HaveCount(asked + 1);
+        });
+        second.Close();
+    }
+
+    // Layout rounds a size up to whole pixels of the display, and a picture a pixel smaller is stretched and blurred again. 80.4 is 1,206 twips, as a
+    // form saved at 120 DPI has.
+    [AvaloniaTheory]
+    [InlineData(1.25, 31, 33)]
+    [InlineData(1.25, 35, 80.4)]
+    [InlineData(1.5, 31, 33)]
+    [InlineData(1.5, 35, 80.4)]
+    [InlineData(1.75, 31, 33)]
+    [InlineData(1.75, 35, 80.4)]
+    [InlineData(1, 35, 80.4)]
+    public void A_picture_has_as_many_pixels_as_the_control_s_place(double scaling, double width, double height)
+    {
+        var (drawn, renderer) = (new DrawsAfterAClip(), new ControlRenderer { Width = width, Height = height });
+        renderer.Pictures = new Source(request => new InProcessDesignerPictures(renderer).Draw(new ComponentInstance(new Refusing(() => drawn), "Drawn1"), request));
+        Showing(renderer, () =>
+        {
+            TopLevel.GetTopLevel(renderer)!.SetRenderScaling(scaling);
+            renderer.Component = Placed();
+            Dispatcher.UIThread.RunJobs();
+
+            var image = renderer.Child.Should().BeOfType<Image>().Subject;
+            var pixels = ((Bitmap)image.Source!).PixelSize;
+            (pixels.Width, pixels.Height).Should().Be(((int)Math.Ceiling(width * scaling), (int)Math.Ceiling(height * scaling)));
+            (image.Bounds.Width * scaling).Should().BeApproximately(pixels.Width, 1e-6);
+            (image.Bounds.Height * scaling).Should().BeApproximately(pixels.Height, 1e-6);
+            drawn.Bounds.Width.Should().BeApproximately(renderer.Bounds.Width, 1e-6, "it's as large as the running control");
+            drawn.Bounds.Height.Should().BeApproximately(renderer.Bounds.Height, 1e-6);
+        }, height: 120);
+    }
+
+    // A border of 5 reaches 2 beyond the Shape (#8907), and takes 7.5 of the screen's pixels at 150%. The one that's half border may be either.
+    // At 125% the picture reaches 4 beyond, which are whole pixels.
+    [AvaloniaTheory]
+    [InlineData(1, 2, 64, 44)]
+    [InlineData(1.25, 4, 85, 60)]
+    [InlineData(1.5, 2, 96, 66)]
+    [InlineData(1.75, 4, 119, 84)]
+    [InlineData(2, 2, 128, 88)]
+    public void A_Shapes_wide_border_is_whole_at_the_display_s_scale(double scaling, int beyond, int width, int height)
+    {
+        var shape = new ComponentInstance(ShapeComponentClass.Instance, "Shape1")
+            .SetProperty(VBProperties.BorderWidthProperty, 5d).SetProperty(VBProperties.BorderColorProperty, VBColor.FromColor(255, 0, 0));
+        var renderer = new ControlRenderer { Width = 60, Height = 40 };
+        DesignerPicture? picture = null;
+        renderer.Pictures = new Source(request => picture = new InProcessDesignerPictures(renderer).Draw(shape, request));
+        Showing(renderer, () =>
+        {
+            TopLevel.GetTopLevel(renderer)!.SetRenderScaling(scaling);
+            renderer.Component = Placed();
+            Dispatcher.UIThread.RunJobs();
+
+            (picture!.PixelWidth, picture.PixelHeight, picture.Overhang).Should().Be((width, height, beyond));
+            renderer.Child.Should().BeOfType<Image>().Which.Bounds.Should().Be(new Rect(-beyond, -beyond, 60 + 2 * beyond, 40 + 2 * beyond), "the picture is where the running Shape's border is");
+            Border(width, 60, x => Red(x, height / 2));
+            Border(height, 40, y => Red(width / 2, y));
+        });
+
+        void Border(int pixels, int units, Func<int, bool> red)
+        {
+            for (var at = 0; at < pixels; at++)
+                if (InBorder(at / scaling + 0.01) is var starts && starts == InBorder((at + 1) / scaling - 0.01))
+                    red(at).Should().Be(starts, $"pixel {at} of {pixels}");
+            bool InBorder(double unit) => unit - beyond is var x && (x > -2 && x < 3 || x > units - 3 && x < units + 2);
+        }
+
+        bool Red(int x, int y) => picture!.Pixels.AsSpan((y * picture.PixelWidth + x) * 4, 4).SequenceEqual(new byte[] { 0, 0, 255, 255 });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public void In_process_a_control_is_laid_out_at_its_own_size_and_drawn_at_the_display_s_scale(double scale)
+    {
+        var renderer = new ControlRenderer { Width = 100, Height = 40 };
+        Showing(renderer, () =>
+        {
+            var drawn = new DrawsAfterAClip();
+            var request = new DesignerDrawRequest(100, 40, (1, 1)) { Display = ((int)(100 * scale), (int)(40 * scale), scale) };
+
+            var picture = new InProcessDesignerPictures(renderer).Draw(new ComponentInstance(new Refusing(() => drawn), "Drawn1"), request);
+
+            drawn.Bounds.Size.Should().Be(new Size(100, 40));
+            (picture.PixelWidth, picture.PixelHeight).Should().Be(((int)(100 * scale), (int)(40 * scale)));
+            At(5, 5).Should().Be((255, 0, 0), "blue is what the clip lets through");
+            At(15, 5).Should().Be((255, 255, 255));
+            At(45, 30).Should().Be((255, 255, 255));
+            // At another DPI than 96 this lands outside the bitmap (#2293).
+            At(55, 25).Should().Be((0, 0, 255));
+            At(95, 35).Should().Be((0, 0, 255));
+
+            (int Blue, int Green, int Red) At(double x, double y)
+            {
+                var pixel = ((int)(y * scale) * picture.PixelWidth + (int)(x * scale)) * 4;
+                return (picture.Pixels[pixel], picture.Pixels[pixel + 1], picture.Pixels[pixel + 2]);
+            }
         });
     }
 

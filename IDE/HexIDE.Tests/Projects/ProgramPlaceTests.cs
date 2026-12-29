@@ -305,6 +305,25 @@ public sealed class ProgramPlaceTests : IDisposable
         Directory.GetFiles(other).Should().BeEmpty();
     }
 
+    // #8765: an empty extension is no extension to .NET, and the dialog made "Made." of "Made". Only off Windows does this bite.
+    [Vb6Format]
+    [Fact]
+    public async Task The_make_dialog_adds_exe_on_Windows_and_nothing_elsewhere()
+    {
+        var project = Project("P1", "Made.exe");
+        Avalonia.Platform.Storage.FilePickerSaveOptions? shown = null;
+        windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(call =>
+        {
+            shown = call.Arg<Avalonia.Platform.Storage.FilePickerSaveOptions>();
+            return Task.FromResult<string?>(null);
+        });
+
+        var make = () => Service().MakeProject(project);
+
+        await make.Should().ThrowAsync<OperationCanceledException>();
+        shown!.DefaultExtension.Should().Be(OperatingSystem.IsWindows() ? "exe" : null);
+    }
+
     // A caller that gives a path showed it in no dialog either.
     [Vb6Format]
     [Fact]

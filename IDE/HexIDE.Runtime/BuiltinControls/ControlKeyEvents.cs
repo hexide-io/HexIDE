@@ -120,9 +120,10 @@ internal static class ControlKeyEvents
         }
         if (!up && e.Key is Key.Enter or Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
-            TextBoxKeyEvents.Deliver(control, ComponentBaseClass.KeyPressEvent, code, null, _ => { });
+            // The Click of an item that Enter chooses comes before the KeyPress (measured, #8908).
             if (control is VBComboBox { IsDropDownOpen: true } openCombo)
-                openCombo.SetCurrentValue(ComboBox.IsDropDownOpenProperty, false);
+                openCombo.CloseList(e.Key);
+            TextBoxKeyEvents.Deliver(control, ComponentBaseClass.KeyPressEvent, code, null, _ => { });
             e.Handled = true;
         }
         if (Button(control) && e.Key == Key.Space)
@@ -148,7 +149,7 @@ internal static class ControlKeyEvents
                         Spaces.GetOrCreateValue(control).Suppressed = suppressed;
                     e.Handled |= suppressed;
                     if (replacement)
-                        throw new NotImplementedException("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#2325)");
+                        throw new NotImplementedException("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#8372)");
                 });
         }
     }

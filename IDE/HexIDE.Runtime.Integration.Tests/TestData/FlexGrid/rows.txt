@@ -1,0 +1,242 @@
+untouched > e0 | 0 0 False 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 1,1
+painted 3,3 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 5x5 at 3,3
+Rows = 1: Rows = 5 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 1,3
+Rows = 3: Rows = 5 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 2,3
+Rows = 4: Rows = 5 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 5x5 at 3,3
+Cols = 2: Cols = 5 > e0 | 0 0 False 0 | text [] data 73 0 height 600 width 960 align 9 | 5x5 at 3,1
+Cols = 3: Cols = 5 > e0 | 0 0 False 0 | text [] data 73 0 height 600 width 960 align 9 | 5x5 at 3,2
+Rows = 0: Rows = 5 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 1,3
+Cols = 0: Cols = 5 > e0 | 0 0 False 0 | text [] data 73 0 height 600 width 960 align 9 | 5x5 at 3,1
+Clear > e0 | 0 0 False 0 | text [] data 73 83 height 600 width 1500 align 7 | 5x5 at 3,3
+Rows = 1: three AddItem > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 4x5 at 1,3
+Rows = 1 with 3,3 current > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 1x5 at 0,3
+heading painted, two AddItem: heading > e0 | FFFF FF True 7 | text [t] data 70 83 height 600 width 1500 align 7 | 7x5 at 1,3
+heading painted, AddItem: new row > e0 | 0 0 False 0 | text [b] data 0 0 height 240 width 960 align 9 | 6x5 at 1,3
+heading painted, AddItem at 1: row 1 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 6x5 at 1,3
+AddItem at 3: row 3 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 6x5 at 3,3
+AddItem at 3: row 4 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 6x5 at 3,3
+RemoveItem 3: row 3 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 4x5 at 3,3
+RemoveItem 1: row 2 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 4x5 at 3,3
+RemoveItem 1: row 3 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 4x5 at 3,3
+RemoveItem 1: Rows = 5: row 4 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 3,3
+last row painted, RemoveItem 4: AddItem: row 4 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 3,3
+FillStyle 1 over 2,2-4,3: 1,3 > e0 | 0 0 False 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+FillStyle 1 over 2,2-4,3: 2,3 > e0 | FFFF 0 True 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+FillStyle 1 over 2,2-4,3: 3,3 > e0 | FFFF 0 True 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+FillStyle 1 over 2,2-4,3: 4,3 > e0 | FFFF 0 True 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+the same, Rows = 3: Rows = 5: 2,3 > e0 | FFFF 0 True 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+the same, Rows = 3: Rows = 5: 3,3 > e0 | 0 0 False 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+the same, Rows = 3: Rows = 5: 4,3 > e0 | 0 0 False 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 2,2
+FillStyle 1, Rows = 1: Rows = 5: 3,3 > e0 | 0 0 False 0 | text [] data 0 0 height 240 width 960 align 9 | 5x5 at 1,2
+RowPosition(3) = 1: row 1 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 5x5 at 4,2
+RowPosition(3) = 1: row 3 > e0 | 0 0 False 0 | text [] data 0 83 height 240 width 1500 align 7 | 5x5 at 4,2
+ColPosition(3) = 1: col 1 > e0 | FFFF FF True 7 | text [t] data 73 83 height 600 width 1500 align 7 | 5x5 at 3,3
+ColPosition(3) = 1: col 3 > e0 | 0 0 False 0 | text [] data 73 0 height 600 width 960 align 9 | 5x5 at 3,3
+LeaveCell with Col = 3, Row = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(2,3-2,3) RowColChange(2,3-2,3) EnterCell(4,2-4,2) RowColChange(4,2-4,2) | 4 2 4 2 []
+LeaveCell with Col = 3, Col = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(2,3-2,3) RowColChange(2,3-2,3) EnterCell(2,4-2,4) RowColChange(2,4-2,4) | 2 4 2 4 []
+LeaveCell with Row = 1, Row = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(1,2-1,2) RowColChange(1,2-1,2) EnterCell(4,2-4,2) RowColChange(4,2-4,2) | 4 2 4 2 []
+LeaveCell with Row = 1, Col = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(1,2-1,2) RowColChange(1,2-1,2) EnterCell(2,4-2,4) RowColChange(2,4-2,4) | 2 4 2 4 []
+LeaveCell with Row = 1: Col = 3, Row = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(1,2-1,2) RowColChange(1,2-1,2) LeaveCell(1,2-1,2) EnterCell(1,3-1,3) RowColChange(1,3-1,3) EnterCell(4,2-4,2) RowColChange(4,2-4,2) | 4 2 4 2 []
+LeaveCell with Row = 1: Col = 3, Col = 4 > e0 LeaveCell(2,2-2,2) LeaveCell(2,2-2,2) EnterCell(1,2-1,2) RowColChange(1,2-1,2) LeaveCell(1,2-1,2) EnterCell(1,3-1,3) RowColChange(1,3-1,3) EnterCell(2,4-2,4) RowColChange(2,4-2,4) | 2 4 2 4 []
+LeaveCell with RowSel = 1, Row = 4 > e0 LeaveCell(2,2-2,2) EnterCell(4,2-4,2) RowColChange(4,2-4,2) | 4 2 4 2 []
+LeaveCell with RowSel = 1, Col = 4 > e0 LeaveCell(2,2-2,2) EnterCell(2,4-2,4) RowColChange(2,4-2,4) | 2 4 2 4 []
+LeaveCell with Text, Row = 4 > e0 LeaveCell(2,2-2,2) EnterCell(4,2-4,2) RowColChange(4,2-4,2) | 4 2 4 2 [left]
+LeaveCell with Text, Col = 4 > e0 LeaveCell(2,2-2,2) EnterCell(2,4-2,4) RowColChange(2,4-2,4) | 2 4 2 4 [left]
+read RowData(-1) > e30009 Empty
+read RowData(5) > e30009 Empty
+read RowData(99) > e30009 Empty
+read ColData(-1) > e30010 Empty
+read ColData(5) > e30010 Empty
+read RowData(0) > e0 Long 70
+read ColData(0) > e0 Long 80
+read RowHeight(5) > e30009 Empty
+read ColWidth(5) > e30010 Empty
+read RowData("1") > e0 Long 71
+read RowData(1.5) > e0 Long 72
+RowData(-1) = 7 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(5) = 7 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColData(-1) = 7 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColData(5) = 7 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = "12" > e0 | 2 1 2 1 | 01/70/300 11/12/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = "x" > e13 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = 1.5 > e0 | 2 1 2 1 | 01/70/300 11/2/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = 2.5 > e0 | 2 1 2 1 | 01/70/300 11/2/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = True > e0 | 2 1 2 1 | 01/70/300 11/-1/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = Null > e94 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = Empty > e0 | 2 1 2 1 | 01/70/300 11/0/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = 3000000000# > e6 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowData(1) = -5 > e0 | 2 1 2 1 | 01/70/300 11/-5/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(-1) = 1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(5) = 1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(1) = -1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(1) = 5 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(1) = 1 > e0 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+RowPosition(0) = 3 > e0 | 2 1 2 1 | 11/71/315 21/72/330 31/73/345 01/70/300 41/74/360 | 20/80/600/0 21/81/615/1 22/82/630/2 23/83/645/3 24/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+RowPosition(3) = 0 > e0 | 2 1 2 1 | 31/73/345 01/70/300 11/71/315 21/72/330 41/74/360 | 00/80/600/0 01/81/615/1 02/82/630/2 03/83/645/3 04/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+RowPosition(1) = 4 > e0 | 2 1 2 1 | 01/70/300 21/72/330 31/73/345 41/74/360 11/71/315 | 20/80/600/0 21/81/615/1 22/82/630/2 23/83/645/3 24/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+RowPosition(4) = 1 > e0 | 2 1 2 1 | 01/70/300 41/74/360 11/71/315 21/72/330 31/73/345 | 40/80/600/0 41/81/615/1 42/82/630/2 43/83/645/3 44/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+RowPosition(2) = 3 > e0 | 2 1 2 1 | 01/70/300 11/71/315 31/73/345 21/72/330 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+ColPosition(-1) = 1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColPosition(5) = 1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColPosition(1) = -1 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColPosition(1) = 5 > e381 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+ColPosition(0) = 3 > e0 | 2 1 2 1 | 02/70/300 12/71/315 22/72/330 32/73/345 42/74/360 | 11/81/615/1 12/82/630/2 13/83/645/3 10/80/600/0 14/84/660/4 | 0 0 False 0 | 0 0 False 0 | 1 1
+ColPosition(3) = 0 > e0 | 2 1 2 1 | 00/70/300 10/71/315 20/72/330 30/73/345 40/74/360 | 13/83/645/3 10/80/600/0 11/81/615/1 12/82/630/2 14/84/660/4 | 0 0 False 0 | FFFF 0 False 7 | 1 1
+ColPosition(1) = 4 > e0 | 2 1 2 1 | 02/70/300 12/71/315 22/72/330 32/73/345 42/74/360 | 10/80/600/0 12/82/630/2 13/83/645/3 14/84/660/4 11/81/615/1 | 0 0 False 0 | 0 0 False 0 | 1 1
+ColPosition(4) = 1 > e0 | 2 1 2 1 | 04/70/300 14/71/315 24/72/330 34/73/345 44/74/360 | 10/80/600/0 14/84/660/4 11/81/615/1 12/82/630/2 13/83/645/3 | 0 0 False 0 | FFFF 0 False 7 | 1 1
+TopRow = 0 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+TopRow = -1 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+TopRow = 4 > e0 Scroll(2,1-2,1) | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 4 1
+TopRow = 5 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+TopRow = 99 > e30009 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+LeftCol = 0 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+LeftCol = -1 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+LeftCol = 4 > e0 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+LeftCol = 5 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+LeftCol = 99 > e30010 | 2 1 2 1 | 01/70/300 11/71/315 21/72/330 31/73/345 41/74/360 | 10/80/600/0 11/81/615/1 12/82/630/2 13/83/645/3 14/84/660/4 | FFFF 0 False 7 | 0 0 False 0 | 1 1
+heights 300, 900, 100 set > 240 300 900 105 240
+RowHeightMin = 400 > 405 300 900 105 405
+RowHeightMin = 200 > 240 300 900 105 240
+RowHeightMin = 1000 > 1005 300 900 105 1005
+RowHeightMin = 0 > 240 300 900 105 240
+RowHeight(4) = 240 under it > 240
+and 0 again > 405 240
+RowHeight(-1) = 500 > e0 495 495
+a row after it > 240
+ColWidth(-1) = 700 > e0 705 705
+a column after it > 960
+ColAlignment(-1) = 1 > e0 1 1
+TopRow = 1 of 2 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 2 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 3 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 3 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 3 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 3 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 5 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 5 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 5 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 1, back > 1
+TopRow = 3 of 5 > 3 Scroll(1,1-1,1) drawn 3
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 5 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 9 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 9 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 9 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 1, back > 1
+TopRow = 7 of 9 > 7 Scroll(1,1-1,1) drawn 7
+   Rows + 1 > 1, back > 1
+TopRow = 8 of 9 > 8 Scroll(1,1-1,1) drawn 8
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 10 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 10 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 10 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 1, back > 1
+TopRow = 8 of 10 > 8 Scroll(1,1-1,1) drawn 8
+   Rows + 1 > 1, back > 1
+TopRow = 9 of 10 > 9 Scroll(1,1-1,1) drawn 9
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 11 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 11 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 1, back > 1
+TopRow = 4 of 11 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 1, back > 1
+TopRow = 9 of 11 > 9 Scroll(1,1-1,1) drawn 9
+   Rows + 1 > 1, back > 1
+TopRow = 10 of 11 > 10 Scroll(1,1-1,1) drawn 10
+   Rows + 1 > 1, back > 1
+TopRow = 1 of 12 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 12 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 1
+TopRow = 4 of 12 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 2, back > 1
+TopRow = 10 of 12 > 10 Scroll(1,1-1,1) drawn 10
+   Rows + 1 > 2, back > 1
+TopRow = 11 of 12 > 11 Scroll(1,1-1,1) drawn 11
+   Rows + 1 > 2, back > 1
+TopRow = 1 of 13 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 13 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 13 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 11 of 13 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 12 of 13 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 1 of 14 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 14 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 14 > 3 Scroll(1,1-1,1) drawn 3
+   Rows + 1 > 3, back > 3
+TopRow = 12 of 14 > 3 Scroll(1,1-1,1) drawn 3
+   Rows + 1 > 3, back > 3
+TopRow = 13 of 14 > 3 Scroll(1,1-1,1) drawn 3
+   Rows + 1 > 3, back > 3
+TopRow = 1 of 20 > 1 drawn 1
+   Rows + 1 > 1, back > 1
+TopRow = 2 of 20 > 2 Scroll(1,1-1,1) drawn 2
+   Rows + 1 > 2, back > 2
+TopRow = 4 of 20 > 4 Scroll(1,1-1,1) drawn 4
+   Rows + 1 > 4, back > 4
+TopRow = 18 of 20 > 9 Scroll(1,1-1,1) drawn 9
+   Rows + 1 > 9, back > 9
+TopRow = 19 of 20 > 9 Scroll(1,1-1,1) drawn 9
+   Rows + 1 > 9, back > 9
+LeftCol = 1 of 3 > 1 drawn 1
+LeftCol = 2 of 3 > 1 drawn 1
+LeftCol = 1 of 3 > 1 drawn 1
+LeftCol = 2 of 3 > 1 drawn 1
+LeftCol = 1 of 4 > 1 drawn 1
+LeftCol = 2 of 4 > 1 drawn 1
+LeftCol = 2 of 4 > 1 drawn 1
+LeftCol = 3 of 4 > 1 drawn 1
+LeftCol = 1 of 5 > 1 drawn 1
+LeftCol = 2 of 5 > 1 drawn 1
+LeftCol = 3 of 5 > 1 drawn 1
+LeftCol = 4 of 5 > 1 drawn 1
+LeftCol = 1 of 6 > 1 drawn 1
+LeftCol = 2 of 6 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 4 of 6 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 5 of 6 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 1 of 7 > 1 drawn 1
+LeftCol = 2 of 7 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 5 of 7 > 3 Scroll(1,1-1,1) drawn 3
+LeftCol = 6 of 7 > 3 Scroll(1,1-1,1) drawn 3
+LeftCol = 1 of 8 > 1 drawn 1
+LeftCol = 2 of 8 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 6 of 8 > 4 Scroll(1,1-1,1) drawn 4
+LeftCol = 7 of 8 > 4 Scroll(1,1-1,1) drawn 4
+LeftCol = 1 of 12 > 1 drawn 1
+LeftCol = 2 of 12 > 2 Scroll(1,1-1,1) drawn 2
+LeftCol = 10 of 12 > 8 Scroll(1,1-1,1) drawn 8
+LeftCol = 11 of 12 > 8 Scroll(1,1-1,1) drawn 8
+log line 1 > top 1
+log line 2 > top 2
+log line 3 > top 3
+log line 4 > top 4
+log line 5 > top 5
+log line 6 > top 6
+log line 7 > top 7
+log line 8 > top 8
+log line 9 > top 9
+log line 10 > top 10
+log line 11 > top 11
+log line 12 > top 1
+log line 13 > top 2
+log line 14 > top 3

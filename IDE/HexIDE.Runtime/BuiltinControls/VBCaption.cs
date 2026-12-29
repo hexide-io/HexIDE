@@ -43,8 +43,8 @@ public static class VBCaption
     /// <summary>A caption as shown, and the index in <see cref="Shown"/> of its access key, if it has one.</summary>
     public readonly record struct Parsed(string Shown, int? AccessKey)
     {
-        /// <summary>Whether AccessText can draw it: it has a key, and no underscore is shown before the key.</summary>
-        public bool FitsAccessText => AccessKey is { } key && Shown.IndexOf('_', 0, key) < 0;
+        /// <summary>Whether AccessText can draw it: it has a key that's a whole character, and no underscore is shown before the key.</summary>
+        public bool FitsAccessText => AccessKey is { } key && Shown.IndexOf('_', 0, key) < 0 && System.Text.Rune.TryGetRuneAt(Shown, key, out _);
 
         /// <summary>The text a plain text block draws: what is shown, in a symbol font's glyphs where it is one.</summary>
         public string Drawn(bool symbolGlyphs) => symbolGlyphs ? SymbolFontText.ToSymbolGlyphs(Shown) : Shown;

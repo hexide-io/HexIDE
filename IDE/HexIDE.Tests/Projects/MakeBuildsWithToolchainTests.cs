@@ -1,5 +1,10 @@
 using Avalonia.Platform.Storage;
+using HexIDE.Events;
+using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.Lsp;
+using HexIDE.Runtime.Debugging;
+using HexIDE.VisualDesigner;
 using HexIDE.Localization;
 using HexIDE.Projects;
 using HexIDE.Runtime.Making;
@@ -73,6 +78,94 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
         }
     }
 
+    // While Make works, every member points at its copy in a temporary folder, and a tab that looked at its file then compared
+    // with that copy (#8799). Every module Make writes makes each tab look: an edited one whose copy was written lost its mark,
+    // and the last module, whose copy wasn't there yet, got one. Crash recovery makes them look too, so the build does here.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Make_leaves_the_mark_of_every_tab_as_it_was(bool builds)
+    {
+        var folder = Directory.CreateDirectory(Path.Join(ide, "tabs")).FullName;
+        const string member = "Public Function Wert() As Long\r\nAttribute Wert.VB_Description = \"Der Wert\"\r\n    Wert = 1\r\nEnd Function\r\n";
+        foreach (var name in new[] { "Edited", "Clean" })
+        {
+            File.WriteAllText(Path.Join(folder, name + "Module.bas"), $"Attribute VB_Name = \"{name}Module\"\r\n{member}");
+            File.WriteAllText(Path.Join(folder, name + "Class.cls"), "VERSION 1.0 CLASS\r\nBEGIN\r\n  MultiUse = -1  'True\r\nEND\r\n"
+                + $"Attribute VB_Name = \"{name}Class\"\r\nAttribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\n"
+                + $"Attribute VB_PredeclaredId = False\r\nAttribute VB_Exposed = False\r\n{member}");
+            File.WriteAllText(Path.Join(folder, name + "Form.frm"), $"VERSION 5.00\r\nBegin VB.Form {name}Form \r\n   Caption         =   \"x\"\r\n"
+                + $"   ClientHeight    =   3000\r\n   ClientWidth     =   4500\r\nEnd\r\nAttribute VB_Name = \"{name}Form\"\r\n{member}");
+        }
+        var file = Path.Join(folder, "Tabs.vbp");
+        File.WriteAllText(file, "Type=Exe\r\nForm=EditedForm.frm\r\nForm=CleanForm.frm\r\nModule=EditedModule; EditedModule.bas\r\n"
+            + "Module=CleanModule; CleanModule.bas\r\nClass=EditedClass; EditedClass.cls\r\nClass=CleanClass; CleanClass.cls\r\n"
+            + "Startup=\"EditedForm\"\r\nName=\"Tabs\"\r\n");
+        var events = new EventBus();
+        var manager = new ProjectManager(Substitute.For<IEditorService>(), events);
+        var toolchain = new RecordingToolchain(BuildRunsProjectCode.RunsNone);
+        var service = Registered(new ProjectService(() => throw new InvalidOperationException(), windows, events, manager,
+            Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),
+            new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create()), toolchain);
+        await service.OpenProject(file);
+        var opened = manager.LoadedProjects.Single();
+        CodeEditorViewModel Editor() => new(windows, Substitute.For<IEditorService>(), service, events, Substitute.For<ILspClient>(),
+            Substitute.For<ISettingsService>(), Substitute.For<IStatusBarService>(), Substitute.For<HexIDE.Bookmarks.IBookmarkService>(),
+            Substitute.For<HexIDE.Debugging.IBreakpointService>(), Substitute.For<IDebugController>(),
+            Substitute.For<HexIDE.Debugging.IRunScope>(), localization);
+        var tabs = opened.Modules.Select(m => (m.Name, Tab: Editor().Initialize(m)))
+            .Concat(opened.Forms.Select(f => (f.Name, Tab: Editor().Initialize(f)))).ToDictionary(t => t.Name, t => t.Tab);
+        try
+        {
+            foreach (var (name, tab) in tabs)
+                if (name.StartsWith("Edited", StringComparison.Ordinal))
+                    tab.Document.Insert(tab.Document.TextLength, "' getippt\r\n");
+            var before = Marks();
+            before.Should().OnlyContain(mark => mark.EndsWith(mark.StartsWith("Edited", StringComparison.Ordinal) ? " *" : " -"));
+            string[] written = [], during = [];
+            var build = toolchain.Result;
+            toolchain.Result = request =>
+            {
+                written = Marks();
+                events.Publish(new ApplyAllUnsavedChangesEvent());
+                during = Marks();
+                return builds ? build(request) : new ToolchainResult(false, "it doesn't", [], []);
+            };
+
+            var make = () => service.MakeProject(opened);
+            if (builds) await make();
+            else await make.Should().ThrowAsync<InvalidOperationException>();
+
+            written.Should().Equal(before);
+            during.Should().Equal(before);
+            Marks().Should().Equal(before);
+            events.Publish(new ApplyAllUnsavedChangesEvent());
+            Marks().Should().Equal(before);
+            File.ReadAllText(Path.Join(folder, "EditedModule.bas")).Should().NotContain("getippt");
+
+            // Where a member belongs is asked of the member again, once Make is through.
+            var clean = opened.Modules.Single(m => m.Name == "CleanModule");
+            var path = clean.AbsolutePath;
+            clean.AbsolutePath = null;
+            events.Publish(new ApplyAllUnsavedChangesEvent());
+            Marks().Should().Contain("CleanModule *");
+            clean.AbsolutePath = path;   // no edit made this mark, so the Undo below doesn't take it away
+            events.Publish(new ApplyAllUnsavedChangesEvent());
+            Marks().Should().Equal(before);
+        }
+        finally
+        {
+            foreach (var tab in tabs.Values)
+            {
+                tab.Document.UndoStack.Undo();   // a tab with unsaved text leaves its document open at the language server
+                tab.Dispose();
+            }
+        }
+
+        string[] Marks() => [.. tabs.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => t.Key + (t.Value.IsModified ? " *" : " -"))];
+    }
+
     // VB6's type with the provider's maker, and the toolchains given, in that order, as the provider's registrations are.
     private ProjectService Service(CodeTrust? trust, params IProjectToolchain[] toolchains)
     {
@@ -80,6 +173,11 @@ public sealed class MakeBuildsWithToolchainTests : IDisposable
             Substitute.For<IProjectManager>(), Substitute.For<IRecentProjectsService>(), Substitute.For<IReferenceLibraryService>(),
             Substitute.For<IUserSidecarService>(), new FileBaselineStore(), localization, Substitute.For<IHeaderRefresher>(),
             InBoxRegistry.Create(), trust: trust);
+        return Registered(service, toolchains);
+    }
+
+    private ProjectService Registered(ProjectService service, params IProjectToolchain[] toolchains)
+    {
         service.Makers.Register(new Vb6ProjectMaker { RuntimeDirectory = ide }, Vb6, TestMakers.BasicProvider);
         foreach (var toolchain in toolchains)
             service.Toolchains.Register(toolchain, Vb6, TestMakers.BasicProvider, TestMakers.BasicProvider.Id);

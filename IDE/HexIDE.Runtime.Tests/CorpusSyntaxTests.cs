@@ -575,7 +575,7 @@ public class CorpusSyntaxTests : BaseVBTestFixture
     [InlineData("n(1) As Integer")]
     [InlineData("n As Inner")]
     [InlineData("n As String * 4")]
-    public async Task Unsupported_fields_still_refuse_as_qualified_For_counters(string field)
+    public async Task Fields_that_cant_count_are_a_type_mismatch(string field)
     {
         var run = () => Run($$"""
             Private Type Inner
@@ -593,12 +593,12 @@ public class CorpusSyntaxTests : BaseVBTestFixture
             Main
             """);
 
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Type mismatch*");   // measured, #8943
     }
 
+    // `Next u.n`, with u of the same Type, does end it (measured, #8943: ForCounterNamesTests).
     [Theory]
     [InlineData("t.m")]
-    [InlineData("u.n")]
     public async Task A_Next_naming_a_different_qualified_counter_is_refused(string next)
     {
         var run = () => Run($$"""
@@ -615,7 +615,7 @@ public class CorpusSyntaxTests : BaseVBTestFixture
             Main
             """);
 
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*#7209*");
+        await run.Should().ThrowAsync<VBCompileErrorException>().WithMessage("*Invalid Next control variable reference*");
     }
 
     [Fact]

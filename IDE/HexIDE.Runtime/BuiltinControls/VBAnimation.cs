@@ -358,7 +358,7 @@ public sealed class VBAnimation : Control, ICSharpPropertyBag, ICustomHitTest
         switch (name.ToLowerInvariant())
         {
             case "autoplay": autoPlay = Boolean(value); break;
-            case "enabled": IsEnabled = Boolean(value); break;
+            case "enabled": IsEnabled = InBoxValues.Boolean(value); break;
             case "center" or "backstyle": throw Error(382, "Set not supported at runtime");
             case "hwnd": throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
             case "oledropmode":

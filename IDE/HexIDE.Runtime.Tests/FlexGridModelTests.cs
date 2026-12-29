@@ -13,22 +13,25 @@ public class FlexGridModelTests
         return Activator.CreateInstance(type!)!;
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void UnmeasuredRowMetadataMovementIsRefusedWithoutMutation(bool height)
+    // Measured on VB6 SP6, native and p-code (#9041): AddItem pushes a row down with what is its own, and RemoveItem takes that away with the row.
+    [Fact]
+    public void A_row_takes_its_height_and_its_cells_looks_with_it()
     {
         var grid = Grid();
-        grid.Rows = 3;
+        grid.Rows = 4;
         grid.SetText(1, 0, "keep");
-        if (height) grid.SetRowHeight(1, 500);
-        else grid.SetCellFormat("cellfontbold", true);
-        Action add = () => grid.AddItem("new", 1);
-        Action remove = () => grid.RemoveItem(1);
-        add.Should().Throw<NotImplementedException>();
-        remove.Should().Throw<NotImplementedException>();
-        ((int)grid.Rows).Should().Be(3);
-        ((string)grid.GetText(1, 0)).Should().Be("keep");
+        grid.SetRowHeight(1, 495);
+        grid.SetCellFormat("cellfontbold", true);
+        grid.AddItem("new", 1);
+        ((int)grid.GetRowHeight(1)).Should().Be(240);
+        ((int)grid.GetRowHeight(2)).Should().Be(495);
+        ((string)grid.GetText(2, 0)).Should().Be("keep");
+        ((object?)grid.CellFormat(1, 1, "cellfontbold")).Should().BeNull();
+        ((object?)grid.CellFormat(2, 1, "cellfontbold")).Should().Be(true);
+        grid.RemoveItem(2);
+        ((int)grid.GetRowHeight(2)).Should().Be(240);
+        ((object?)grid.CellFormat(2, 1, "cellfontbold")).Should().BeNull();
+        ((int)grid.Rows).Should().Be(4);
     }
 
     [Fact]
@@ -114,6 +117,23 @@ public class FlexGridModelTests
         property.GetValue(grid).Should().Be(before);
     }
 
+    // Measured (#8913): 350,000 cells whatever the shape, and nothing changes when it's more.
+    [Theory]
+    [InlineData(2, 175000)]
+    [InlineData(4, 87500)]
+    [InlineData(7, 50000)]
+    public void AGridTakes350000Cells(int cols, int rows)
+    {
+        var grid = Grid();
+        grid.Rows = 2;
+        grid.Cols = cols;
+        grid.Rows = rows;
+        grid.Rows = 2;
+        var assign = () => grid.Rows = rows + 1;
+        assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(30006);
+        ((int)grid.Rows).Should().Be(2);
+    }
+
     [Fact]
     public void TextUsesFillStyleAndBackwardsSelectionIncludesFixedCells()
     {
@@ -130,11 +150,12 @@ public class FlexGridModelTests
         grid.Text = "all";
         ((string)grid.GetText(1, 0)).Should().Be("all");
         ((string)grid.GetText(3, 2)).Should().Be("all");
-        grid.FillStyle = 2;
-        ((int)grid.FillStyle).Should().Be(1);
-        grid.FillStyle = -1;
-        grid.FillStyle = 5;
-        ((int)grid.FillStyle).Should().Be(1);
+        foreach (var outside in new[] { 2, -1, 5 })
+        {
+            var assign = () => grid.FillStyle = outside;
+            assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(380);
+            ((int)grid.FillStyle).Should().Be(1);
+        }
         grid.SetTextArray(7, "array");
         ((string)grid.GetTextArray(7)).Should().Be("array");
         ((string)grid.GetText(2, 1)).Should().Be("array");
@@ -146,15 +167,21 @@ public class FlexGridModelTests
         invalidWrite.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(381);
     }
 
+    // Measured (#9023).
     [Fact]
-    public void UnmeasuredFixedColumnCursorEffectsAreRefused()
+    public void FixedColsMoveCursorAndLeftCol()
     {
         var grid = Grid();
-        Action assign = () => grid.FixedCols = 0;
-        assign.Should().Throw<NotImplementedException>();
+        grid.Cols = 5;
+        grid.Col = 3;
+        grid.ColSel = 4;
+        grid.FixedCols = 1;
+        ((int)grid.Col, (int)grid.ColSel, (int)grid.LeftCol).Should().Be((3, 4, 1));
+        grid.FixedCols = 2;
+        ((int)grid.Col, (int)grid.ColSel, (int)grid.LeftCol).Should().Be((2, 2, 2));
         Action negative = () => grid.FixedCols = -1;
-        negative.Should().Throw<NotImplementedException>();
-        ((int)grid.FixedCols).Should().Be(1);
+        negative.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(30010);
+        ((int)grid.FixedCols).Should().Be(2);
     }
 
     [Fact]

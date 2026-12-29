@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -87,6 +88,26 @@ public class VBLabel : TemplatedControl, ICustomHitTest
         base.OnApplyTemplate(e);
         decorator = e.NameScope.Get<ClassicBorderDecorator>("PART_Border");
         UpdateStyle();
+        UpdateDisabled();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsEnabledProperty)
+            UpdateDisabled();
+    }
+
+    // VB6 SP6 draws a disabled Label's text in the grey text colour, whatever its ForeColor, and with no light copy (#7848). By its own
+    // Enabled, as DisabledCaption does.
+    private void UpdateDisabled()
+    {
+        if (decorator is null)
+            return;
+        if (IsEnabled)
+            decorator.ClearValue(TextElement.ForegroundProperty);
+        else
+            decorator[!TextElement.ForegroundProperty] = decorator.GetResourceObservable(VbSystemColor.Graytext.GetKey()).ToBinding();
     }
 
     // Named as its caption reads, the access key's & dropped only where UseMnemonic marks one (#954).
@@ -101,10 +122,13 @@ public class VBLabel : TemplatedControl, ICustomHitTest
 
     static VBLabel()
     {
+        // Its text has a clip of its own, which can be a part of a pixel larger.
+        ClipToBoundsProperty.OverrideDefaultValue<VBLabel>(false);
         AffectsRender<VBLabel>(BackColorProperty, BackStyleProperty);
         AppearanceProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         BorderStyleProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         AlignmentProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
+        WidthProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         WordWrapProperty.Changed.AddClassHandler<VBLabel>((label, e) => label.UpdateStyle());
         RecognizesAccessKeyProperty.Changed.AddClassHandler<VBLabel>((label, e) => { label.UpdateStyle(); label.UpdateAutomationName(); });
         TextProperty.Changed.AddClassHandler<VBLabel>((label, e) => { label.UpdateStyle(); label.UpdateAutomationName(); });
@@ -149,18 +173,23 @@ public class VBLabel : TemplatedControl, ICustomHitTest
         // which is what keeps an underscore in the caption from becoming a key VB6 never had (#920).
         var parsed = RecognizesAccessKey && Text is { } caption ? VBCaption.Parse(caption) : (VBCaption.Parsed?)null;
         var accessText = parsed is { FitsAccessText: true };
-        if (accessText ? decorator.Child is not AccessText : decorator.Child is null or AccessText)
-            decorator.Child = accessText ? new AccessText { ShowAccessKey = true } : new TextBlock();
+        var place = (LabelText?)decorator.Child ?? new LabelText(this);
+        decorator.Child = place;
+        if (accessText ? place.Child is not AccessText : place.Child is null or AccessText)
+            place.Child = accessText ? new AccessText { ShowAccessKey = true, ClipToBounds = false } : new TextBlock { ClipToBounds = false };
 
-        var textblock = (TextBlock)decorator.Child!;
+        var textblock = (TextBlock)place.Child!;
         // In a symbol font, the glyphs GDI draws for the caption's bytes (#1133); the caption itself is unchanged. With
         // UseMnemonic off, every & is drawn.
         var mapping = SymbolFontText.Mapping(this);
-        textblock.Text = parsed is { } shown
-            ? accessText ? shown.ForAccessText(mapping) : shown.Drawn(mapping)
-            : Text is { } raw ? mapping(raw) : Text;
         // Fixed-size Labels wrap regardless of WordWrap (VB6 SP6, #921, oracle PR #5225).
-        textblock.TextWrapping = !LabelAutoSize.Get(this) || WordWrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        var layout = LabelCaptionMetrics.Lines(this, parsed ?? new VBCaption.Parsed(Text ?? "", null),
+            !double.IsNaN(Width) && (!LabelAutoSize.Get(this) || WordWrap));
+        textblock.Text = Text is null ? null : accessText ? layout.Lines.ForAccessText(mapping) : layout.Lines.Drawn(mapping);
+        textblock.TextWrapping = TextWrapping.NoWrap;
+        textblock.LineHeight = CaptionLine.Height(this);
+        place.Widths = layout.Widths;
+        place.InvalidateMeasure();
         textblock.TextAlignment = Alignment switch
         {
             VBTextAlignment.LeftJustify => TextAlignment.Left,

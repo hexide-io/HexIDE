@@ -29,38 +29,36 @@ public partial class VB6BuiltIns
         d["FormatDateTime"] = (_, a, _) => FormatDateTimeValue(a);
     }
 
-    // #2515: measured en-GB, native and p-code. Keep the 256-digit anomaly explicit rather than
-    // inferring a storage-width rule from a single observation. #8680: what the regional settings decide, measured one setting at
-    // a time and under 258 languages.
+    // FormatNumber, FormatPercent and FormatCurrency (#2515 and #8138, measured under en-GB, native and p-code). #8680: what the regional
+    // settings decide, measured one setting at a time and under 258 languages.
     private static Vb6Value FormatFigure(IReadOnlyList<Vb6Value> a, string kind)
     {
         if (!Supplied(a, 0) || a.Count > 5)
             throw new NotImplementedException("Formatting with this argument list is not implemented yet");
-        int digits = Supplied(a, 1)
-            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : -1;
-        if (digits == -2 || (kind == "Currency" && digits == 256)) throw InvalidCall();
-        if (digits < -2 || (digits > 99 && digits != 256))
-            throw new NotImplementedException("Formatting with this number of decimal digits is not implemented yet");
+        // Typed arguments, converted last to first and then checked (measured, #8138).
+        int groupFlag = FigureArgument(a, 4), parensFlag = FigureArgument(a, 3), leadingFlag = FigureArgument(a, 2);
+        int digits = Supplied(a, 1) ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Long).Value) : -1;
+        bool money = kind == "Currency";
+        if (digits < -1 || money && digits > 255) throw InvalidCall();
+        bool? leadingAsked = FigureFlag(leadingFlag), parens = FigureFlag(parensFlag), grouping = FigureFlag(groupFlag);
         var nf = VbLocale.Current.NumberFormat;
         var settings = VbLocale.CurrentFigures;
-        bool money = kind == "Currency";
-        bool leading = FigureFlag(a, 2) ?? settings?.LeadingZero ?? true;
-        bool? parens = FigureFlag(a, 3);
-        bool? grouping = FigureFlag(a, 4);
+        bool leading = leadingAsked ?? settings?.LeadingZero ?? true;
         if (a[0].IsNull || a[0].Type == Vb6Value.ValueType.EmptyVariant) return new Vb6Value("");
         if (NonFinite(a[0]) is { } spelled) return new Vb6Value(spelled);
         var value = FigureOf(a[0]);
         int group = GroupSize(money ? nf.CurrencyGroupSizes : nf.NumberGroupSizes, grouping);
         string mask = (group > 0 ? "#,##" : "") + (leading ? "0" : "#");
-        // Off Windows ICU has three places for a number, where every one of Windows' settings has two.
-        int width = digits == -1 ? money ? nf.CurrencyDecimalDigits : settings?.Digits ?? 2 : digits == 256 ? 0 : digits;
+        // Off Windows ICU has three places for a number, where every one of Windows' settings has two. From 256 up only the low byte
+        // counts, and the point shows with no digits after it: 40000 is 64 digits (measured, #8138).
+        int width = digits == -1 ? money ? nf.CurrencyDecimalDigits : settings?.Digits ?? 2 : digits & 0xFF;
         if (width > 0) mask += "." + new string('0', width);
         if (kind == "Percent") value = value with { Exponent = value.Exponent + 2 };
         bool negative = value.Negative && !new NumericMask(mask).Shown(value).IsZero;
         string number = FormatPlainNumeric(value with { Negative = false }, mask, money
             ? new Separation(nf.CurrencyDecimalSeparator, nf.CurrencyGroupSeparator, group)
             : new Separation(nf.NumberDecimalSeparator, nf.NumberGroupSeparator, group));
-        if (digits == 256) number += nf.NumberDecimalSeparator;
+        if (digits > 0 && width == 0) number += nf.NumberDecimalSeparator;
         if (money) return new Vb6Value(WithSymbol(number, negative, parens));
         string percent = kind == "Percent" ? "%" : "";
         // Asked for parentheses or against them, a call has its way. A minus behind the number stands before the percent sign.
@@ -120,32 +118,30 @@ public partial class VB6BuiltIns
             value.Negative && !new NumericMask(mask).Shown(value).IsZero, parens: null);
     }
 
-    private static bool? FigureFlag(IReadOnlyList<Vb6Value> a, int index)
+    private static int FigureArgument(IReadOnlyList<Vb6Value> a, int index) =>
+        Supplied(a, index) ? Convert.ToInt32(NumericArgument(a[index], Vb6Value.ValueType.Integer).Value) : -2;
+
+    private static bool? FigureFlag(int flag) => flag switch
     {
-        if (!Supplied(a, index)) return null;
-        int flag = Convert.ToInt32(NumericArgument(a[index], Vb6Value.ValueType.Integer).Value);
-        return flag switch
-        {
-            -2 => null, -1 => true, 0 => false, 5 => throw InvalidCall(),
-            _ => throw new NotImplementedException("Formatting with this tri-state value is not implemented yet"),
-        };
-    }
+        -2 => null,
+        -1 => true,
+        0 => false,
+        _ => throw InvalidCall(),
+    };
 
     private static Vb6Value FormatDateTimeValue(IReadOnlyList<Vb6Value> a)
     {
         if (a.Count < 1) throw InvalidCall();
-        int format = Supplied(a, 1)
-            ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 0;
+        // A Long, checked before the date is read: FormatDateTime("x", 40000) is 5 (measured, #8138).
+        int format = Supplied(a, 1) ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Long).Value) : 0;
         if (format is < 0 or > 4) throw InvalidCall();
         if (a[0].Type == Vb6Value.ValueType.Null) return new Vb6Value("");
         // Empty is the zero date; True is serial -1 (measured, #2516).
-        var value = a[0].Type == Vb6Value.ValueType.EmptyVariant ? new Vb6Value(0)
-            : a[0].Value is bool b ? new Vb6Value(b ? -1 : 0) : a[0];
-        var date = AsSerialDate(value);
+        var date = DateOf(a[0].Type == Vb6Value.ValueType.EmptyVariant ? new Vb6Value(0) : a[0]);
         var culture = VbLocale.Current;
         return new Vb6Value(format switch
         {
-            0 => VbDisplay.ToText(new Vb6Value(date)),
+            0 => GeneralDate(date),
             1 => date.Instant.ToString("D", culture),
             2 => date.Instant.ToString("d", culture),
             3 => date.Instant.ToString("T", culture),
@@ -157,7 +153,7 @@ public partial class VB6BuiltIns
     {
         if (a.Count < 1) throw InvalidCall();
         var v = a[0];
-        if (v.Type == Vb6Value.ValueType.Error)
+        if (v.Type == Vb6Value.ValueType.Error || v.Value is VBArray)   // an array under "Yes/No" too (measured, #8138)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (Supplied(a, 1) && a[1].IsNull)
             throw new VBRunTimeException(VBStandardError.InvalidUseOfNull);
@@ -170,7 +166,8 @@ public partial class VB6BuiltIns
         string named = fmt.ToLowerInvariant();
         fmt = WithoutBracketsAndFills(fmt, out bool fills);
         if (fmt.Length == 0)
-            return new Vb6Value(fills ? "" : GeneralNumberOrString(v));
+            return new Vb6Value(!fills ? GeneralNumberOrString(v)   // "* " shows no number, and gives a String that isn't one back (measured, #8138)
+                : v.Value is string words && !TryFigure(words, out _) ? words : "");
 
         var kind = KindOf(fmt);
         if (kind == MaskKind.Text)
@@ -192,7 +189,7 @@ public partial class VB6BuiltIns
             case "scientific":     return new Vb6Value(FormatScientific(FigureOf(v), "0.00E+00", exponentAt: 4));
             case "currency":       return new Vb6Value(FormatNamedCurrency(FigureOf(v)));
             // Named date/time formats resolve through the current culture's patterns (locale-dependent).
-            case "general date":   return new Vb6Value(VbDisplay.ToText(new Vb6Value(DateOf(v))));
+            case "general date":   return new Vb6Value(GeneralDate(DateOf(v)));
             case "long date":      return new Vb6Value(DateOf(v).Instant.ToString("D", cc));
             case "medium date":    return new Vb6Value(FormatDate(DateOf(v).Instant, MediumDateMask(cc), 1, 1, ownNames: true));
             case "short date":     return new Vb6Value(DateOf(v).Instant.ToString("d", cc));
@@ -216,11 +213,12 @@ public partial class VB6BuiltIns
     }
 
     // The date a String or a number is, as CDate reads it, or failing that the serial of a String only a mask reads as a
-    // number: "True" and "5%". True itself is the day -1, where CDate refuses it (measured, #8001).
+    // number: "True" and "5%". True itself is the day -1, where CDate refuses it (measured, #8001). A number past the Date
+    // range is 6 here, where the date functions raise 13 (measured, #8138).
     private static VbDate DateOf(Vb6Value v)
     {
         if (v.Value is bool b) return new VbDate(b ? -1 : 0);
-        if (v.Value is not string s) return AsSerialDate(v);
+        if (v.Value is not string s) return AsSerialDate(v, VBStandardError.Overflow);
         try { return AsSerialDate(v); }
         catch (VBRunTimeException) when (TryFigure(s, out var figure)) { return AsSerialDate(new Vb6Value(figure.ToDouble())); }
     }
@@ -287,6 +285,7 @@ public partial class VB6BuiltIns
     // General Number: the value's shortest decimal, current-culture decimal point, no grouping.
     private static string GeneralNumber(Vb6Value v) =>
         v.Value is string ? FigureOf(v).ToText() :
+        v.Value is decimal exact ? exact.ToString("0.#############################", VbLocale.Current) :   // all 29 digits of a Decimal (measured, #8138)
         OutOfDecimalRangeNumeric(v)
         ?? NumToDecimal(v).ToString("0.#############################", VbLocale.Current);
 
@@ -294,15 +293,24 @@ public partial class VB6BuiltIns
     {
         // A String is written as what it reads as: "007" is "7", "5%" "0.05" and "6:00" "06:00:00" (measured, #8001).
         string s => TryNumber(s.Trim(), out var figure) ? figure.ToText()
-            : TryReadDate(s.Trim(), out _) ? VbDisplay.ToText(new Vb6Value(DateOf(v))) : s,
+            : TryReadDate(s.Trim(), out _) ? GeneralDate(DateOf(v)) : s,
         bool b => b ? "True" : "False",
         // With no mask, a Single, a Double and a Date come out exactly as CStr makes them (measured): 7 or 15
         // significant digits, E notation where CStr uses it, and a date without a midnight time (#772, #771).
-        float or double or VbDate => VbDisplay.ToText(v),
+        float or double => VbDisplay.ToText(v),
+        VbDate date => GeneralDate(date),
         _ => GeneralNumber(v),
     };
 
     // ---- date/time ----
+
+    // What CStr writes (measured, #772), but with a year in four digits: 01/01/0100, where CStr writes 01/01/100 (#8138).
+    private static string GeneralDate(VbDate date)
+    {
+        var text = VbDisplay.ToText(new Vb6Value(date));
+        var year = date.Instant.Year;
+        return year > 999 ? text : text.Replace(year.ToString(CultureInfo.InvariantCulture), year.ToString("0000", CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// "Medium Date" as a mask. VB6 has a list by language, and it follows nothing in the settings: measured in all 258 that
@@ -364,7 +372,8 @@ public partial class VB6BuiltIns
             if (Match(mask, i, "ttttt")) { sb.Append(dt.ToString(dfi.LongTimePattern, VbLocale.Current)); i += 5; continue; }
 
             char lc = char.ToLowerInvariant(c);
-            int run = RunLength(mask, i, lc);
+            // A longer run is another token: ddddddd is dddddd and d, and hhh is hh and h (measured, #8138).
+            int run = Math.Min(RunLength(mask, i, lc), lc switch { 'd' => 6, 'm' or 'y' => 4, 'q' or 'c' => 1, _ => 2 });
             switch (lc)
             {
                 case 'd':
@@ -406,7 +415,7 @@ public partial class VB6BuiltIns
                     sb.Append(((dt.Month - 1) / 3 + 1).ToString());
                     afterHour = false; break;
                 case 'c':
-                    sb.Append(VbDisplay.ToText(new Vb6Value(VbDate.FromDateTime(dt))));   // as General Date and CStr (measured)
+                    sb.Append(GeneralDate(VbDate.FromDateTime(dt)));   // as General Date (measured)
                     afterHour = false; break;
                 case '/': sb.Append(dfi.DateSeparator); i++; continue;
                 case ':': sb.Append(dfi.TimeSeparator); i++; continue;
@@ -663,7 +672,10 @@ public partial class VB6BuiltIns
     }
 
     private static string? NonFinite(Vb6Value v) =>
-        Vb6Value.TryNumericToDouble(v, out var d) && !double.IsFinite(d) ? OutOfDecimalRangeNumeric(v) : null;
+        !Vb6Value.TryNumericToDouble(v, out var d) || double.IsFinite(d) ? null
+        // VB6 rounds the letters: 1.#R under "0.00" (measured, #8988).
+        : double.IsNaN(d) && !double.IsNegative(d) ? throw new NotImplementedException("Format of a Double that's no number is not implemented (#8988)")
+        : VbDisplay.WithoutDigits(d);
 
     /// <summary>
     /// A numeric section, read into its parts in order: a digit placeholder, the point, or text. Digits fill the integer's
@@ -821,9 +833,7 @@ public partial class VB6BuiltIns
     private static string? OutOfDecimalRangeNumeric(Vb6Value v)
     {
         if (!Vb6Value.TryNumericToDouble(v, out var d)) return null;
-        if (double.IsNaN(d)) return "1.#QNAN";
-        if (double.IsPositiveInfinity(d)) return "1.#INF";
-        if (double.IsNegativeInfinity(d)) return "-1.#INF";
+        if (VbDisplay.WithoutDigits(d) is { } text) return text;
         try { _ = (decimal)d; return null; }   // in decimal range → let the precise engine format it
         catch (OverflowException) { return d.ToString("G15", VbLocale.Current); }
     }

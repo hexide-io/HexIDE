@@ -11,8 +11,12 @@ namespace HexIDE.Runtime.Interpreter;
 public partial class StatementExecutor
 {
     // Public members only: a Private or a Friend one isn't there to be found, even by the class's own code (#6826).
-    private static (ProcedureInfo? Getter, bool IsProperty, bool Any) PublicMember(VbObject obj, string name)
+    // Through an interface, what the interface declares.
+    private static (ProcedureInfo? Getter, bool IsProperty, bool Any) PublicMember(VbObject obj, string name, ModuleInfo? through = null)
     {
+        if (through is not null)
+            return VbInterface.MembersThrough(through, obj, name) is var (implemented, method) && implemented?.Get is { } get
+                ? (get, true, true) : (method, false, method is not null || implemented is not null);
         var declared = obj.ClassDef.PrePass;
         var property = declared.Properties.GetValueOrDefault(name);
         if (PlacedUserControlMembers.IsPublic(property?.Get))
@@ -31,12 +35,13 @@ public partial class StatementExecutor
     {
         var name = UdtFieldName(member);
         // A Let without room for the index leaves it to what a Get without parameters gives, as having no Let does (measured, #8230).
-        var accessors = obj.ClassDef.PrePass.Properties.GetValueOrDefault(name);
-        var lets = PlacedUserControlMembers.IsPublic(accessors?.Let);
-        if (!FoundByName(receiver, obj, name)
+        var through = VbInterface.LateView(receiver);
+        var accessors = through is null ? obj.ClassDef.PrePass.Properties.GetValueOrDefault(name) : VbInterface.MembersThrough(through, obj, name).Property;
+        var lets = through is null ? PlacedUserControlMembers.IsPublic(accessors?.Let) : accessors?.Let is not null;
+        if (through is null && !FoundByName(receiver, obj, name)
             || lets && !(MemberHasArgs(member) && accessors is { Let.Parameters.Count: 1, Get.Parameters.Count: 0 }))
             return false;
-        if (obj.ClassDef.PrePass.PublicVariables.Contains(name))
+        if (through is null && obj.ClassDef.PrePass.PublicVariables.Contains(name))
         {
             // An index goes to the object the variable holds, as one given to a Get's result does (measured, #8230).
             if (!MemberHasArgs(member) || member.iCS_S_ProcedureOrArrayCall().argsCall() is not [var fieldIndex]
@@ -47,14 +52,15 @@ public partial class StatementExecutor
         }
 
         // With no Let to take the value, the Get is run for an object whose default member can.
-        var (getter, isProperty, any) = PublicMember(obj, name);
+        var (getter, isProperty, any) = PublicMember(obj, name, through);
         if (!any)
             throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         var indexed = MemberHasArgs(member);
-        if (getter is null || !indexed && (!isProperty || getter.Parameters.Any(p => p is { Optional: false, ParamArray: false })))
+        var called = indexed || IndexGroups(member) is [null];
+        if (getter is null || !called && (!isProperty || getter.Parameters.Any(p => p is { Optional: false, ParamArray: false })))
             throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         var given = GivenArguments(member);
-        if (indexed && getter.Parameters.Count > 0 && given < getter.Parameters.Count(p => p is { Optional: false, ParamArray: false }))
+        if (called && getter.Parameters.Count > 0 && given < getter.Parameters.Count(p => p is { Optional: false, ParamArray: false }))
             throw new VBRunTimeException(context, VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
         if (indexed && getter.Parameters.Count > 0 && given > getter.Parameters.Count && !getter.Parameters[^1].ParamArray)
             throw new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
@@ -63,7 +69,7 @@ public partial class StatementExecutor
         {
             if (member.iCS_S_ProcedureOrArrayCall().argsCall() is not [var only])
                 throw new NotImplementedException("This indexed Property Let assignment is not implemented (#177)");
-            args = await expressionExecutor.ResolveCallArgs(only);
+            args = await expressionExecutor.ResolveCallArgs(only, parameters: getter.Parameters, late: true);
         }
         // A Get that takes no index leaves it for what it returns: `o.Items(1) = 5`. A Function leaves it only to be read with.
         var takesIndex = getter.Parameters.Count > 0;
@@ -71,7 +77,7 @@ public partial class StatementExecutor
         var held = await Run() ?? Vb6Value.Variant;
         // VB6 runs an indexed Get a second time before it gives up, as #4906 found for a default member.
         await LetIntoResult(held, interpreter.ProjectClassFor(getter.ReturnUdtTypeName ?? ""), left, value, late: true,
-            indexed && isProperty ? Run : null, member.GetText(), context, letsDefault: isProperty || left.Count == 0);
+            called && isProperty ? Run : null, member.GetText(), context, letsDefault: isProperty || left.Count == 0);
         return true;
 
         Task<Vb6Value?> Run() =>
@@ -85,19 +91,44 @@ public partial class StatementExecutor
     private async Task<bool> LetEarlyBoundMember(Vb6Value receiver, VbObject obj, VB6Parser.ICS_S_MemberCallContext member,
         Vb6Value value, ParserRuleContext context)
     {
-        if (EarlyBoundReader(receiver, obj, member, context, property => property.Let is not null) is not { } reader)
+        if (EarlyBoundReader(receiver, obj, member, context, property => property.Let) is not { } reader)
             return false;
         var (getter, isProperty, view, run) = reader;
         if (view is null && !getter.ReturnsVariant && !getter.ReturnsObject)
-            throw new VBCompileErrorException(isProperty ? "Can't assign to read-only property"
-                : "Function call on left-hand side of assignment must return Variant or Object");
-        List<CallArg> args = [];
+            throw new VBCompileErrorException(isProperty ? "Can't assign to read-only property" : NotAnObjectsFunction);
+        VB6Parser.ArgsCallContext? index = null;
         if (MemberHasArgs(member))
-        {
-            if (member.iCS_S_ProcedureOrArrayCall().argsCall() is not [var only])
-                throw new NotImplementedException("This indexed Property Let assignment is not implemented (#177)");
-            args = await expressionExecutor.ResolveCallArgs(only);
-        }
+            index = member.iCS_S_ProcedureOrArrayCall().argsCall() is [var only] ? only
+                : throw new NotImplementedException("This indexed Property Let assignment is not implemented (#177)");
+        await LetIntoReader(getter, view, run, index, value, member.GetText(), context);
+        return true;
+    }
+
+    private const string NotAnObjectsFunction = "Function call on left-hand side of assignment must return Variant or Object";
+
+    /// <summary>
+    /// <c>F = value</c>, <c>F() = value</c> and <c>F(args) = value</c> outside F, also as <c>M.F</c>, with F a module's Function or one of the
+    /// code's own class: F runs, and what it returns takes the value through its default member (measured, #8946). False for a Type or
+    /// a library's class, which weren't measured.
+    /// </summary>
+    private async Task<bool> LetIntoFunction(ModuleInfo owner, ProcedureInfo function, VB6Parser.ArgsCallContext? index, Vb6Value value, string target,
+        ParserRuleContext context)
+    {
+        if (!function.IsFunction)
+            throw new VBCompileErrorException("Expected Function or variable");
+        var view = interpreter.ProjectClassFor(function.ReturnUdtTypeName ?? "");
+        if (view is null && !function.ReturnsVariant && !function.ReturnsObject)
+            return function.ReturnUdtTypeName is not null ? false : throw new VBCompileErrorException(NotAnObjectsFunction);
+        if ((index?.argCall().Length ?? 0) < function.Parameters.Count(p => p is { Optional: false, ParamArray: false }))
+            throw new VBCompileErrorException("Argument not optional");
+        await LetIntoReader(function, view, args => interpreter.RunNamed(owner, function, args, currentEnv, stmtFrames), index, value, target, context);
+        return true;
+    }
+
+    private async Task LetIntoReader(ProcedureInfo getter, ModuleInfo? view, Func<List<CallArg>, Task<Vb6Value?>> run, VB6Parser.ArgsCallContext? index,
+        Vb6Value value, string target, ParserRuleContext context)
+    {
+        var args = index is null ? [] : await expressionExecutor.ResolveCallArgs(index, parameters: getter.Parameters);
         var takesIndex = getter.Parameters.Count > 0;
         // VB6 knows what a class's own default takes before any of it runs.
         if (view?.PrePass.DefaultMember is { Kind: PrePass.DefaultMemberKind.Property } byDefault && (takesIndex || args.Count == 0))
@@ -108,8 +139,7 @@ public partial class StatementExecutor
                 throw new VBCompileErrorException("Invalid use of property");
         }
         await LetIntoResult(await run(takesIndex ? args : []) ?? Vb6Value.Variant, view, takesIndex ? [] : args, value, late: false,
-            null, member.GetText(), context);
-        return true;
+            null, target, context);
     }
 
     /// <summary>
@@ -119,14 +149,14 @@ public partial class StatementExecutor
     private async Task RefuseEarlyBoundSet(Vb6Value receiver, VbObject obj, VB6Parser.ICS_S_MemberCallContext member,
         ParserRuleContext context)
     {
-        if (EarlyBoundReader(receiver, obj, member, context, property => property.Set is not null) is not { } reader)
+        if (EarlyBoundReader(receiver, obj, member, context, property => property.Set) is not { } reader)
             return;
         if (reader.View is not null || !reader.Getter.ReturnsVariant && !reader.Getter.ReturnsObject)
             throw new VBCompileErrorException("Invalid use of property");
         List<CallArg> args = [];
         if (reader.Getter.Parameters.Count > 0 && MemberHasArgs(member)
             && member.iCS_S_ProcedureOrArrayCall().argsCall() is [var only])
-            args = await expressionExecutor.ResolveCallArgs(only);
+            args = await expressionExecutor.ResolveCallArgs(only, parameters: reader.Getter.Parameters);
         var held = await reader.Run(args) ?? Vb6Value.Variant;
         // Measured for an object and for a value. Nothing is reasoned: it's what reading through it raises.
         var isObject = IsObjectReference(held) || held.Type == Vb6Value.ValueType.Nothing;
@@ -142,11 +172,12 @@ public partial class StatementExecutor
     /// it. A name the class doesn't declare is the compile error, whatever other modules call theirs.
     /// </summary>
     private MemberReader? EarlyBoundReader(Vb6Value receiver, VbObject obj, VB6Parser.ICS_S_MemberCallContext member,
-        ParserRuleContext context, Func<PropertyInfo, bool> hasAccessor)
+        ParserRuleContext context, Func<PropertyInfo, ProcedureInfo?> accessorOf)
     {
+        var written = UdtFieldName(member);
+        RefuseHiddenOnForm(receiver, obj, written, accessorOf);
         if (obj.ClassDef is not { Kind: InterpreterModuleKind.Class, HostedControl: false } || BasicInterpreter.IsLateBound(receiver))
             return null;
-        var written = UdtFieldName(member);
         var name = VbInterface.ResolveMember(receiver, obj, written);
         var declared = obj.ClassDef.PrePass;
         if (name is null || !PlacedUserControlMembers.Declares(obj, name))
@@ -155,8 +186,15 @@ public partial class StatementExecutor
                 : BasicInterpreter.NoSuchMember(receiver, obj, written, context);
         var property = declared.Properties.GetValueOrDefault(name);
         var getter = property is null ? declared.Procedures.GetValueOrDefault(name) : property.Get;
-        if (property is null && getter is null || property is not null && hasAccessor(property))
+        if (property is null && getter is null)
             return null;
+        // Through an interface, its own declaration tells what there is. The class may have a Let it doesn't (measured, #7580). For the class, its
+        // accessors for the interface are Private by custom.
+        var own = ReferenceEquals(name, written);
+        var asInterface = !own ? interpreter.ProjectClassFor(receiver.DeclaredAs ?? "")?.PrePass.Properties.GetValueOrDefault(written) : null;
+        // A Private one isn't there, inside the class itself too: `Me.P = 5` doesn't compile, only `P = 5` does (measured, #7580).
+        if (property is not null && accessorOf(asInterface ?? property) is { } accessor)
+            return own && accessor.IsPrivate ? throw new VBMethodOrDataMemberNotFoundException(written, receiver.Type) : null;
         if (getter is null)
             throw new VBCompileErrorException("Invalid use of property");
         var needed = getter.Parameters.Count(p => p is { Optional: false, ParamArray: false });
@@ -171,6 +209,14 @@ public partial class StatementExecutor
             throw new VBCompileErrorException("Argument not optional");
         return new(getter, property is not null, view,
             args => interpreter.RunProcedure(obj.ClassDef, getter, args, obj.InstanceEnv, receiver, stmtFrames));
+    }
+
+    // A form's Private Let or Set isn't there for other code, as a class's isn't (measured, #7580).
+    private void RefuseHiddenOnForm(Vb6Value receiver, VbObject obj, string name, Func<PropertyInfo, ProcedureInfo?> accessorOf)
+    {
+        if (obj.ClassDef.Kind == InterpreterModuleKind.Form && !BasicInterpreter.IsLateBound(receiver)
+            && obj.ClassDef.PrePass.Properties.GetValueOrDefault(name) is { } property && IsHiddenFromHere(accessorOf(property), obj.ClassDef))
+            throw new VBMethodOrDataMemberNotFoundException(name, receiver.Type);
     }
 
     private static int GivenArguments(VB6Parser.ICS_S_MemberCallContext member) =>
@@ -201,7 +247,7 @@ public partial class StatementExecutor
         if (held.Value is null && !late)
             throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
         var obj = held.Value as VbObject;
-        var seen = view ?? obj?.ClassDef;
+        var seen = view ?? interpreter.ViewOf(held) ?? obj?.ClassDef;
         if (held.Value is null || obj is not null && seen!.PrePass.DefaultMember is null)
         {
             if (again is not null)
@@ -219,9 +265,10 @@ public partial class StatementExecutor
         {
             if (left.Count > 0 && view is not null && !late)
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
+            value = await ForDefaultOf(held, value, context, left.Count == 0 ? view : null);
             if (left.Count > 0)
                 await interpreter.LetDefaultMember(held, left, value, context, stmtFrames, expressionExecutor, fromVariable: true);
-            else if (!await LetClassDefault(held, value, earlyBound: false, context))
+            else if (!await LetClassDefault(held, value, earlyBound: false, context, view?.Name))
                 RefuseLetIntoObject(held, target, context);
             return;
         }
@@ -235,6 +282,8 @@ public partial class StatementExecutor
                 throw new VBRunTimeException(context, VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
             if (left.Count == 0 || letter.Parameters.Count > 1)
             {
+                if (late || view is null)
+                    value = GivenLate(letter, obj.ClassDef, value, context);
                 await interpreter.RunProcedure(obj.ClassDef, letter, [.. left, new CallArg(value, null)], obj.InstanceEnv, held, stmtFrames);
                 return;
             }
@@ -269,13 +318,15 @@ public partial class StatementExecutor
         ParserRuleContext context)
     {
         var name = UdtFieldName(member);
-        if (!FoundByName(receiver, obj, name)
-            || PlacedUserControlMembers.IsPublic(obj.ClassDef.PrePass.Properties.GetValueOrDefault(name)?.Set))
+        var through = VbInterface.LateView(receiver);
+        if (through is not null ? VbInterface.MembersThrough(through, obj, name).Property?.Set is not null
+            : !FoundByName(receiver, obj, name)
+                || PlacedUserControlMembers.IsPublic(obj.ClassDef.PrePass.Properties.GetValueOrDefault(name)?.Set))
             return;
-        if (obj.ClassDef.PrePass.PublicVariables.Contains(name))
+        if (through is null && obj.ClassDef.PrePass.PublicVariables.Contains(name))
             await RefuseIndexedScalar(obj, member, name, context);
         else
-            throw new VBRunTimeException(context, PublicMember(obj, name).Any
+            throw new VBRunTimeException(context, PublicMember(obj, name, through).Any
                 ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment
                 : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
     }

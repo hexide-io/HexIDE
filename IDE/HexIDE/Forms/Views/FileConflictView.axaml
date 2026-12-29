@@ -12,7 +12,13 @@
         <viewModels:FileConflictViewModel/>
     </Design.DataContext>
 
-    <Grid Margin="11,12,11,15" ColumnDefinitions="300,20,110">
+    <Grid Margin="11,12,11,15">
+        <!-- The buttons' column grows to its longest text, which in most languages is longer than the English one (#8476). -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="Auto" MinWidth="110" />
+        </Grid.ColumnDefinitions>
 
         <DockPanel>
             <TextBlock TextWrapping="WrapWithOverflow" DockPanel.Dock="Top" Margin="0,0,0,10"

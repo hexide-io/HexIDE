@@ -27,10 +27,7 @@ public partial class VB6BuiltIns
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         // The dimension coerces as CInt does (measured, native and in the IDE): Null 94, "x" 13, and 40000, 32768, 70000&,
         // -32769 and "40000" all 6, where 32767 is 9; True, Empty, -1 and 1.5 (which rounds to 2) name no dimension of a
-        // one-dimensional array, so 9. An Error value is 13 (#7992), and so is an omitted Optional: it is passed, not left
-        // out, so it is not read as dimension 1.
-        if (a.Count > 1 && a[1].IsMissing)
-            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        // one-dimensional array, so 9. An Error value is 13 (#7992), and so is an argument that was left out further up.
         int dimension = Supplied(a, 1) ? Convert.ToInt32(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 1;
         // A dimension < 1 or > the array's rank is a trappable Subscript-out-of-range (Err 9, oracle-verified);
         // indexing bounds[dimension-1] directly would throw an ArgumentOutOfRangeException that On Error can't trap.
@@ -63,9 +60,11 @@ public partial class VB6BuiltIns
     {
         if (a.Count < 1) throw InvalidCall();
         var text = Supplied(a, 3) ? IsTextCompare(CompareArgument(a[3]), databaseAsText: true) : compareText;
-        string s = WholeText(a[0]);
-        string delim = Supplied(a, 1) ? AsStr(a[1]) : " ";
+        // The limit and the text are typed, and convert before the delimiter, a Variant (measured, #8138).
         int limit = Supplied(a, 2) ? AsInt(a[2]) : -1;
+        string s = TextArgument(a[0]);
+        if (limit < -1) throw InvalidCall();
+        string delim = Supplied(a, 1) ? ArgumentText(a[1]) : " ";
 
         var parts = SplitVb(s, delim, limit, text);
         var items = new List<Vb6Value>(parts.Count);
@@ -77,8 +76,9 @@ public partial class VB6BuiltIns
     private static List<string> SplitVb(string s, string delim, int limit, bool text)
     {
         var result = new List<string>();
-        if (s.Length == 0 || limit == 0) return result;      // empty input / limit 0 -> empty array
-        if (delim.Length == 0) { result.Add(s); return result; }
+        if (limit == 0) return result;                       // limit 0 -> empty array
+        if (delim.Length == 0) { result.Add(s); return result; }   // even an empty one: Split("", "") has one element (measured, #8138)
+        if (s.Length == 0) return result;                    // empty input -> empty array
         var searchable = text ? new VbTextCompare.Searchable(s) : null;
         int start = 0;
         while (true)

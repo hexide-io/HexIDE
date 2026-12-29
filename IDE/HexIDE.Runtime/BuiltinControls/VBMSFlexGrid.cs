@@ -13,16 +13,21 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
 
     internal FlexGridModel Model { get; } = new();
     private static readonly EventClass SelChange = new("SelChange");
+    // While the left button is down: what was selected before, whether the press took whole rows or columns, and whether SelChange is to come.
+    private (int Row, int Col, int RowSel, int ColSel)? before;
+    private (bool Rows, bool Columns) whole;
     private bool selectionChanged;
-    private bool secondPress;
-    private (int Row, int Col)? pressedCell;
+
+    /// <summary>The cell under the pointer, or the nearest one: MouseRow and MouseCol, 0 for a heading (measured, #1099).</summary>
+    internal (int Row, int Col) MouseCell { get; private set; }
 
     public VBMSFlexGrid()
     {
         Focusable = true;
+        AttachedProperties.SetFont(this, VBFont.Default);
         Model.CellEvent = name =>
         {
-            if (name == "RowColChange") RefreshView(true);
+            if (name == "RowColChange") RefreshView();
             this.ExecuteSub(new EventClass(name));
         };
         InitializeDrawing();
@@ -30,55 +35,75 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
 
     static VBMSFlexGrid()
     {
-        // Selection changes before MouseDown, but SelChange follows it (#1099).
+        AttachedProperties.FontProperty.Changed.AddClassHandler<VBMSFlexGrid>((grid, e) =>
+        {
+            grid.Model.Font = e.GetNewValue<VBFont?>() ?? VBFont.Default;
+            grid.RefreshView();
+        });
+        // The selection changes before MouseDown, and SelChange tells of it when the button comes up, before MouseUp (measured, #9035).
         PointerPressedEvent.AddClassHandler<VBMSFlexGrid>((grid, e) => grid.SelectAtPress(e));
+        PointerReleasedEvent.AddClassHandler<VBMSFlexGrid>((grid, e) => grid.FinishPress(e));
         AttachedEvents.AttachMouse<VBMSFlexGrid>(AttachedEvents.DblClick.InPlaceOfMouseDown, mouseMove: false);
-        PointerPressedEvent.AddClassHandler<VBMSFlexGrid>((grid, _) => grid.FinishPress());
+        PointerMovedEvent.AddClassHandler<VBMSFlexGrid>((grid, e) => grid.DragTo(e));
         AttachedEvents.AttachClick<VBMSFlexGrid>();
         ControlKeyEvents.Attach<VBMSFlexGrid>();
     }
 
     private void SelectAtPress(PointerPressedEventArgs e)
     {
-        selectionChanged = false;
-        pressedCell = null;
-        secondPress = e.ClickCount % 2 == 0;
+        Follow(e);
+        IsSizing = false;
         if (e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        if (CellAt(e.GetPosition(this)) is not { } cell) return;
-        if (Model.SelectionMode != 0)
+        before = null;
+        if (TakeEdge(e)) return;
+        // A double click's second press selects nothing, and tells once more of what the first one did (measured).
+        if (e.ClickCount % 2 == 0)
         {
-            RefuseInput(AvaloniaInterop.FlexGridMembers.Refused(nameof(Model.SelectionMode)));
+            before = Model.Selected;
             return;
         }
-        pressedCell = cell;
-        if (!secondPress)
-            selectionChanged = Model.SelectMouseCell(cell.Row, cell.Col, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        selectionChanged = false;
+        // Not on a scroll bar.
+        if (!new Rect(new Point(Edge, Edge), viewport).Contains(e.GetPosition(this)) || Model.Rows == 0 || Model.Cols == 0) return;
+        var cell = MouseCell;
+        before = Model.Selected;
+        whole = Model.SelectMouseCell(cell.Row, cell.Col, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+        Repaint();
     }
 
-    private void FinishPress()
+    private void DragTo(PointerEventArgs e)
     {
-        if (pressedCell is not { } cell) return;
-        if (Model.AllowBigSelection)
-        {
-            if (cell.Row < Model.FixedRows)
-            {
-                selectionChanged |= Model.RowSel != Model.Rows - 1;
-                Model.RowSel = Model.Rows - 1;
-            }
-            if (cell.Col < Model.FixedCols)
-            {
-                selectionChanged |= Model.ColSel != Model.Cols - 1;
-                Model.ColSel = Model.Cols - 1;
-            }
-        }
-        if (selectionChanged || secondPress) this.ExecuteSub(SelChange);
-        InvalidateVisual();
+        Follow(e);
+        if (DragEdge(e)) return;
+        if (before is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Model.Rows == 0 || Model.Cols == 0) return;
+        Model.DragSelection(MouseCell.Row, MouseCell.Col, whole);
+        Repaint();
+    }
+
+    private void Follow(PointerEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        ShowEdgeCursor(at);
+        // The border belongs to the cells beside it.
+        if (CellAt(new Point(Math.Max(Edge, at.X), Math.Max(Edge, at.Y))) is { } cell) MouseCell = cell;
+    }
+
+    private void FinishPress(PointerReleasedEventArgs e)
+    {
+        if (LetGoOfEdge(e)) return;
+        if (e.InitialPressMouseButton != MouseButton.Left || before is not { } was) return;
+        before = null;
+        selectionChanged |= was != Model.Selected;
+        if (selectionChanged) this.ExecuteSub(SelChange);
+        Repaint();
     }
 
     private (int Row, int Col)? CellAt(Point point)
     {
+        // Under the last row and right of the last column it's the nearest cell (measured, #9035).
+        (int Row, int Col)? nearest = null;
         foreach (var cell in VisibleCells())
-            if (cell.Bounds.Contains(point)) return (cell.Row, cell.Col);
-        return null;
+            if (cell.Bounds.X <= point.X && cell.Bounds.Y <= point.Y) nearest = (cell.Row, cell.Col);
+        return nearest;
     }
 }

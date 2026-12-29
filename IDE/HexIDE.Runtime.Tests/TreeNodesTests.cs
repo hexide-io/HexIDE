@@ -84,6 +84,28 @@ public class TreeNodesTests
         nodes.Item(2.5).Should().BeSameAs(second);
     }
 
+    // Measured for a child of a collapsed root, by Selected (2026-12-25). SelectedItem is reasoned to be the same.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Selecting_a_node_expands_what_hides_it(bool bySelected)
+    {
+        var nodes = Nodes();
+        var root = nodes.Add(key: "r");
+        var child = nodes.Add(root, 4, "a");
+        var raised = new List<(string, bool)>();
+        nodes.ExpansionChanged += (node, expanded) => raised.Add((node.Key, expanded));
+
+        if (bySelected)
+            child.Selected = true;
+        else
+            nodes.SelectedItem = child;
+
+        root.Expanded.Should().BeTrue();
+        raised.Should().Equal(("r", true));
+        nodes.SelectedItem.Should().BeSameAs(child);
+    }
+
     [Theory]
     [InlineData(0, 35600)]
     [InlineData(999, 35600)]

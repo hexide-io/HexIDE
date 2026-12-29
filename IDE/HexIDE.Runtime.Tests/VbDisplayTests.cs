@@ -337,18 +337,6 @@ public class VbDisplayTests : BaseVBTestFixture
         lines.Should().Equal("0.3333333", "02/01/2003");
     }
 
-    // ── What the oracle cannot show ───────────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void A_value_VB6_cannot_make_is_spelled_as_Format_spells_it()
-    {
-        // VB6 raises 6 or 11 rather than make these, so there is nothing to measure. HexIDE can still reach one, and
-        // Format already wrote these spellings, so every path now agrees with it.
-        Text(new Vb6Value(double.PositiveInfinity)).Should().Be("1.#INF");
-        Text(new Vb6Value(double.NegativeInfinity)).Should().Be("-1.#INF");
-        Text(new Vb6Value(double.NaN)).Should().Be("1.#QNAN");
-    }
-
     [Theory]
     [InlineData("ar-SA")]
     [InlineData("fa-IR")]

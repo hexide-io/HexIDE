@@ -109,7 +109,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         {
             toolbarLayout = FormToolbarArrayLayout.Of(toolbar);
             if (toolbarLayout?.CanLoad(toolbar) != true)
-                throw new NotImplementedException("Load of a Toolbar array element is not implemented (#7400).");
+                throw new NotImplementedException("Load of a Toolbar array element is not implemented (#8371).");
         }
         if (templateControl is not (VBUserControl or VBLine))
         {
@@ -150,11 +150,15 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         var control = componentClass is UserControlComponentClass userControlClass && templateControl is VBUserControl { Context: not null }
             ? userControlClass.InstantiateForRuntime(tmpl)
             : componentClass.InstantiateForRun(tmpl);
-        // Neither is among a TextBox's modelled properties, which the snapshot copied (#7954).
+        // None of them is among a TextBox's modelled properties, which the snapshot copied (#7954). PasswordChar is reasoned from the other two.
         if (control is VBTextBox box && templateControl is VBTextBox firstBox)
         {
             box.MaxLength = firstBox.MaxLength;
             box.IsReadOnly = firstBox.IsReadOnly;
+            box.VbPasswordChar = firstBox.VbPasswordChar;
+            // Measured (#8901): as if made with them, so a border that code took away from the first leaves no margin here.
+            box.VbAlignment = firstBox.VbAlignment;
+            box.VbBorderStyle = firstBox.VbBorderStyle;
         }
         // Nor is a Shape's DrawMode, which its form file keeps as text (#8351).
         if (control is VBShape shape && templateControl is VBShape firstShape)
@@ -172,6 +176,7 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         VBProps.SetRunTimeId(control);
         // The template's as it is now, which code may have set (measured, #7947).
         AttachedProperties.SetCausesValidation(control, AttachedProperties.GetCausesValidation(templateControl));
+        AvaloniaInterop.ExtenderMembers.CopyToElement(templateControl, control);
         elements[index] = control;
         owners.AddOrUpdate(control, this);
         hosts[index] = parent;
@@ -317,6 +322,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
         menuHosts.Remove(index);
         owners.Remove(control);
         FormControls?.Unloaded(control);
+        foreach (var tag in (control as IHoldsTags)?.Tags.ToArray() ?? [])
+            tag.Leave();
     }
 
     // VB6: a control array's LBound/UBound are the lowest/highest indices present. An empty array (every element

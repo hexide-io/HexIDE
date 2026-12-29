@@ -90,14 +90,31 @@ internal sealed class Vb6ProjectMaker : IProjectMaker
         EncodePackageSources(project, projectFile);
         PackagedProjectFile.Write(project, sources, projectFile, resources);
 
+        using var archive = new MemoryStream();
+        ZipFile.CreateFromDirectory(sources, archive);
         // This is not a .dll file, but it will look better :wink: :wink:
-        AtomicFileWriter.Write(WrittenBeside(program)[0], stream => ZipFile.CreateFromDirectory(sources, stream));
+        var beside = WrittenBeside(program)[0];
+
+        // Both are looked at before either is replaced: half of a new program is worse than none. Windows won't replace one that's
+        // running, and the archive used to be written by then, so the old program ran the new code at its next start (#8772).
+        ThrowIfFixed(program);
+        ThrowIfFixed(beside);
 
         // The program is the runner, renamed, beside its project archive. The runner is one self-contained file holding .NET,
         // its own assemblies and the native libraries, so nothing else goes with it (#1971). It used to be the runner's
         // apphost and three native libraries, which ran only while the runner was compiled AOT; since #30 the apphost has
         // needed HexIDE.Standalone.dll beside it, and no made program started.
+        // It goes first, since a fault it meets after all then leaves the old archive with it.
         AtomicFileWriter.Copy(runner, program);
+        AtomicFileWriter.WriteAllBytes(beside, archive.ToArray());
+    }
+
+    // Throws, naming the file, when Windows wouldn't let it be replaced: it's running, read-only, or not this user's to write.
+    // Elsewhere what counts is the folder, and a program that's running can be replaced.
+    private static void ThrowIfFixed(string file)
+    {
+        if (OperatingSystem.IsWindows() && File.Exists(file))
+            new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete).Dispose();
     }
 
     // Only the disposable copies: a made program must read the same text on any host code page (#731).

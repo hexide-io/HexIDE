@@ -40,7 +40,7 @@ public sealed class VbForms(BasicInterpreter interpreter) : ICSharpAsyncProxy
             throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         if (args[0].IsNull)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        var position = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value);
+        var position = Convert.ToInt32(VB6BuiltIns.NumericArgument(args[0], Vb6Value.ValueType.Integer).Value);
         var loaded = Loaded;
         // VB6 reads members of Forms(i) late-bound (#8110).
         return position >= 0 && position < loaded.Count

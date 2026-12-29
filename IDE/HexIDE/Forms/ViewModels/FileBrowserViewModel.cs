@@ -176,22 +176,32 @@ public partial class FileBrowserViewModel : ObservableObject
         }
     }
 
+    /// <summary>Goes to the folder that the file name box names, and empties the box. False where it names none.</summary>
+    public bool ShowTypedFolder()
+    {
+        if (TypedName is not { Length: > 0 } typed || Path.Combine(CurrentDirectory, typed) is not { } folder || !Directory.Exists(folder))
+            return false;
+        NavigateToDirectory(folder);
+        FileName = "";
+        return true;
+    }
+
     /// <summary>
     /// Resolves the full path of the file the user has selected/typed.
     /// Returns null if the file doesn't exist.
     /// </summary>
     public string? ResolveSelectedFile()
     {
-        if (string.IsNullOrWhiteSpace(FileName))
+        if (TypedName is not { Length: > 0 } typed)
             return null;
 
-        // If it's an absolute path, use it directly
-        var path = Path.IsPathRooted(FileName)
-            ? FileName
-            : Path.Combine(CurrentDirectory, FileName);
-
+        // An absolute path is used as it is.
+        var path = Path.Combine(CurrentDirectory, typed);
         return File.Exists(path) ? Path.GetFullPath(path) : null;
     }
+
+    // Windows' "Copy as path" puts quotation marks around a path (#8593).
+    private string TypedName => FileName.Trim() is ['"', .. var quoted, '"'] ? quoted.Trim() : FileName.Trim();
 }
 
 public class FileSystemEntryViewModel : ObservableObject

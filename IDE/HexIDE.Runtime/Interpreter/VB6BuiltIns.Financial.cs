@@ -25,19 +25,29 @@ public partial class VB6BuiltIns
         if (args.Count < required)
             throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
         for (int i = 0; i < required; i++)
-            if (args[i].IsMissing && !args[i].HeldAsVariant)
+            if (args[i].IsBlank)
                 throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
     }
 
     private static double FinancialArgument(Vb6Value value)
     {
-        if (value.IsMissing || value.Type == Vb6Value.ValueType.Error)
+        if (value.Type == Vb6Value.ValueType.Error)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         value = RefuseNonScalar(value);
         double result = (double)NarrowNum(value, Vb6Value.ValueType.Double).Value!;
         // Even timing flags must refuse non-finite arguments; they are not simply nonzero (#4883).
         _ = FinancialNumber.FromDouble(result);
         return result;
+    }
+
+    // The required arguments are Doubles, which VB6 converts last to first, so Pmt(Null, 3, "") is 13 (measured, #8138). The
+    // optional ones are Variants, converted after them.
+    private static void FinancialValues(IReadOnlyList<Vb6Value> args, int required, double[] values)
+    {
+        for (int i = required - 1; i >= 0; i--)
+            values[i] = FinancialArgument(args[i]);
+        for (int i = required; i < args.Count; i++)
+            if (Supplied(args, i)) values[i] = FinancialArgument(args[i]);
     }
 
     private static VBArray FinancialArray(Vb6Value value)
@@ -178,8 +188,7 @@ public partial class VB6BuiltIns
     {
         FinancialArguments(args, 3, 5);
         var values = new double[5];
-        for (int i = 0; i < args.Count; i++)
-            if (i < 3 || Supplied(args, i)) values[i] = FinancialArgument(args[i]);
+        FinancialValues(args, 3, values);
         double rate = values[0], periods = values[1];
         var r = FinancialNumber.FromDouble(rate);
         var n = FinancialNumber.FromDouble(periods);
@@ -216,8 +225,7 @@ public partial class VB6BuiltIns
         FinancialArguments(args, required, maximum);
         var v = new double[maximum];
         if (name == "Rate") v[5] = 0.1;
-        for (int i = 0; i < args.Count; i++)
-            if (i < required || Supplied(args, i)) v[i] = FinancialArgument(args[i]);
+        FinancialValues(args, required, v);
         var r = FinancialNumber.FromDouble(v[0]);
         var a = FinancialNumber.FromDouble(v[1]);
         var b = FinancialNumber.FromDouble(v[2]);
@@ -241,7 +249,11 @@ public partial class VB6BuiltIns
         }
         if (name == "Rate") return FinancialRate(v);
         double period = v[1], periods = v[2];
-        if (period < 1 || period > periods) throw InvalidCall();
+        // A period may be a part of one, at either end: IPmt(0.1, 0.5, 2, 1) and PPmt(0.1, 2.9, 2, 1) have values, and a period of
+        // 0 or 3 is 5 (measured, #8138). IPmt's last digits past the last whole period differ from VB6's in three of four rows.
+        if (period <= 0 || period >= periods + 1) throw InvalidCall();
+        if (name == "IPmt" && period > periods && (v[3] != 0 || v[4] != 0))
+            throw new NotImplementedException("IPmt for a part of a period after the last is not implemented (#8138)");
         var pv = c;
         var fv = FinancialNumber.FromDouble(v[4]);
         bool beginning = v[5] != 0;

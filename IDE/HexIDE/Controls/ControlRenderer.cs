@@ -83,6 +83,14 @@ public class ControlRenderer : Decorator, IDesignerDrawingSurface
     {
         base.OnAttachedToVisualTree(e);
         Detach();
+        display = TopLevel.GetTopLevel(this);
+        if (display is not null)
+        {
+            display.ScalingChanged += OnScalingChanged;
+            // Back in another window, as when its tab floats onto another display.
+            if (drawnAt is { } last && last != display.RenderScaling)
+                UpdateContent();
+        }
         if (Component != null)
         {
             boundViewModel = Component;
@@ -90,8 +98,18 @@ public class ControlRenderer : Decorator, IDesignerDrawingSurface
         }
     }
 
+    private TopLevel? display;
+    private double? drawnAt;    // the display's scale when the last picture was asked for
+
+    private void OnScalingChanged(object? sender, EventArgs e) => UpdateContent();
+
     private void Detach()
     {
+        if (display is not null)
+        {
+            display.ScalingChanged -= OnScalingChanged;
+            display = null;
+        }
         if (boundViewModel != null)
         {
             boundViewModel.Instance.OnComponentPropertyChanged -= ComponentOnOnComponentPropertyChanged;
@@ -149,6 +167,7 @@ public class ControlRenderer : Decorator, IDesignerDrawingSurface
     {
         Child = null;
         ToolTip.SetTip(this, null);
+        ClipToBounds = true;
         if (Component != null && Bounds.Width >= 1 && Bounds.Height >= 1)
         {
             if (Component.PreviewFailure is not null)
@@ -167,17 +186,31 @@ public class ControlRenderer : Decorator, IDesignerDrawingSurface
                     Log.Error("Designer preview: nothing is registered to draw {Control}", Component.AddressedName);
                     return;
                 }
-                var picture = drawer.Draw(Component.Instance,
-                    new DesignerDrawRequest((int)Bounds.Width, (int)Bounds.Height, Component.LineTwipsPerUnit));
+                // With a pixel for each of the screen's: on a scaled display the picture was stretched, and every control was blurred (#8964).
+                var scale = display?.RenderScaling ?? 1;
+                drawnAt = scale;
+                var picture = drawer.Draw(Component.Instance, new DesignerDrawRequest((int)Bounds.Width, (int)Bounds.Height, Component.LineTwipsPerUnit)
+                {
+                    // Layout has made these whole pixels of the display.
+                    Display = scale == 1 ? null : ((int)Math.Round(Bounds.Width * scale), (int)Math.Round(Bounds.Height * scale), scale)
+                });
 
                 MinHeight = picture.MinHeight;
                 MinWidth = picture.MinWidth;
                 MaxWidth = picture.MaxWidth;
                 MaxHeight = picture.MaxHeight;
+                // A drop-down is as high as its font needs, whatever Height the file has, and so is the frame round it when it's selected.
+                if (this.FindAncestorOfType<ControlItem>() is { } item)
+                    (item.MinHeight, item.MaxHeight) = (picture.MinHeight, picture.MaxHeight);
 
-                Child = new Image()
+                // What's beyond the control isn't a part of it for the mouse.
+                ClipToBounds = picture.Overhang <= 0;
+                Child = new Image
                 {
-                    Source = BitmapOf(picture)
+                    Source = BitmapOf(picture),
+                    Stretch = Stretch.Fill,
+                    Margin = new Thickness(Math.Min(0, -picture.Overhang)),
+                    IsHitTestVisible = picture.Overhang <= 0,
                 };
             }
             catch (Exception ex)

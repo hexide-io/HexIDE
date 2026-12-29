@@ -22,7 +22,7 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 /// CheckBox, element 1 of the array, a Label, a Line, then a menu holding a submenu. Run from <see cref="VBLoader.RunForm"/>,
 /// as F5 runs it.
 /// </remarks>
-public class FormControlsTests
+public partial class FormControlsTests
 {
     private sealed class NullSink : IDeserializeErrorSink
     {
@@ -273,15 +273,6 @@ public class FormControlsTests
         var (_, errors) = Run($"Dim x As Variant\n{statement}", SingleTextBox);
         errors.Should().ContainSingle().Which.Should().BeOfType<VBCompileErrorException>()
             .Which.Message.ReplaceLineEndings().Should().Be($"Compile error:\n\n{message}".ReplaceLineEndings());
-    }
-
-    [AvaloniaTheory]
-    [InlineData("x = o(0)")]
-    [InlineData("o(0) = 5")]
-    public void An_existing_control_index_on_the_form_remains_unmeasured(string statement)
-    {
-        var (_, errors) = Run($"Dim x As Variant, o As Object\nSet o = Form1\n{statement}", SingleTextBox);
-        errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#4906");
     }
 
     // Names every control the loop reaches, an array element with its index.

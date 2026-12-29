@@ -360,9 +360,10 @@ public static class AttachedEvents
         }
     }
 
-    /// <summary>Whether a press or release on <paramref name="control"/> is to go no further: a box holds its form, or the
-    /// Validate of the control being left refused it.</summary>
-    internal static bool IsPressHeld(Control control) => MessageBoxFormHold.IsInputHeld(control) || FocusMoves.IsPressRefused(control);
+    /// <summary>Whether a press or release on <paramref name="control"/> is to go no further: a box holds its form, the
+    /// Validate of the control being left refused it, or it takes a grid's column by its edge.</summary>
+    internal static bool IsPressHeld(Control control) => MessageBoxFormHold.IsInputHeld(control) || FocusMoves.IsPressRefused(control)
+        || control is VBMSFlexGrid { IsSizing: true };
 
     internal static void RaiseMouse(Control control, PointerEventArgs e, EventClass eventClass, object? source = null, Func<bool>? when = null)
     {
@@ -380,7 +381,12 @@ public static class AttachedEvents
             : (control, VBScaleMode.Twip);
         // Its own handler, and each WithEvents variable holding it (#1556).
         Raise(e, eventClass, ControlEvents.Handlers(control, control.FindLogicalAncestorOfType<IModuleExecutionRoot>(), eventClass.Name),
-            VBProps.GetIndex(control), origin, mode, control is VBTreeView tree ? tree.ClientEdge : VBProps.GetClientInset(control), when);
+            VBProps.GetIndex(control), origin, mode, control switch
+            {
+                VBTreeView tree => tree.ClientEdge,
+                VBMSFlexGrid grid => grid.Model.Border,
+                _ => VBProps.GetClientInset(control),
+            }, when);
     }
 
     private static void Raise(PointerEventArgs e, EventClass eventClass, IReadOnlyList<ControlEvents.Handler> all, int? index,

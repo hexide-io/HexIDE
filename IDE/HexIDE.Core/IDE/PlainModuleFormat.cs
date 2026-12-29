@@ -82,6 +82,6 @@ internal sealed class PlainModuleFormat : IProjectFileFormat
         private Prefix() { }
 
         public IReadOnlyList<Language.TextRegion> Regions(string text, int prefixLength) =>
-            prefixLength > 0 ? [new(0, prefixLength)] : [];
+            Math.Min(prefixLength, text.Length) is > 0 and var end ? [new(0, end)] : [];
     }
 }

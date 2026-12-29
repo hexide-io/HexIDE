@@ -24,6 +24,7 @@ public class SecurityInventoryTests
     {
         ["AddProcedureViewModel"] = "names a new procedure in the open module",
         ["AddWatchDialogViewModel"] = "adds a watch expression",
+        ["AddinNotLoadedNoticeViewModel"] = "says which add-ins weren't loaded, and why; it grants nothing",
         ["AddinRevokedNoticeViewModel"] = "tells the person an add-in was revoked; it grants nothing",
         ["ChooseRunnerViewModel"] = "picks which installed runner starts the project; a downloaded project's code is still asked about by Run",
         ["ComponentsViewModel"] = "edits the project's component list; whether hosting a control's native code needs a consent is #6995's question",

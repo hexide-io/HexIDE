@@ -49,6 +49,7 @@ internal static class ControlMembers
     /// </summary>
     internal static Vb6Value Default(Vb6Value value) =>
         DefaultIfKnown(value) is { Value: not Control } read ? read
+            : value.Value is PendingControl pending ? throw pending.RefuseDefault()
             : throw new NotImplementedException($"Using a {VB6BuiltIns.ControlTypeName((Control)value.Value!)} as a value reads its default "
                 + "member, which is not implemented for it yet (#790). Name the property, or use Set to keep the control.");
 
@@ -101,6 +102,15 @@ internal static class ControlMembers
             && memberName.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
             && AvaloniaInteroperability.TryGet(tabControl, VBProperties.TabIndexProperty, out var tabIndex))
             return tabIndex;
+
+        if (!hasArgs && variable.Value is Control shared && ExtenderMembers.TryRead(variable, shared, memberName, out var sharedValue))
+            return sharedValue;
+
+        if (variable.Value is PendingControl pending)
+        {
+            VBProps.RefuseIfRemoved(pending);
+            return !hasArgs && pending.TryRead(memberName, out var known) ? known : throw pending.Refuse(variable, memberName);
+        }
 
         if (variable.Value is VBMSFlexGrid grid)
         {
@@ -191,7 +201,7 @@ internal static class ControlMembers
         if (control is VBOLE ole && OleMembers.TryRead(ole, memberName, hasArgs, out var oleValue))
             return oleValue;
         if (control is VBPictureBox && memberName.Equals("Image", StringComparison.OrdinalIgnoreCase))
-            throw new NotImplementedException("PictureBox.Image is not implemented (#991, #992)");
+            return new Vb6Value(RuntimeDrawing.ImageOf(control));
         if (throughObject && (control is VBTextBox && RuntimeScale.IsConversion(memberName)
             || control is VBUserControl && FormMembers.IsCoordinateMember(memberName)))
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
@@ -201,6 +211,9 @@ internal static class ControlMembers
                 throw new NotImplementedException("Refresh used as a value is not implemented (#991)");
             if (memberName.Equals("Cls", StringComparison.OrdinalIgnoreCase))
                 throw RuntimeDrawing.Refused("Cls used as a value");
+            if (memberName.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase))
+                throw throughObject ? new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod)
+                    : new VBCompileErrorException("Expected Function or variable");
             return RuntimeDrawing.Call(control, memberName,
                 evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
         }
@@ -266,6 +279,9 @@ internal static class ControlMembers
         // A TextBox's SelStart, SelLength and SelText, which exist only at run time (#1150).
         if (TextBoxMembers.TryGet(control, memberIdentifier, out var textBoxMember))
             return textBoxMember;
+        // A combo box's (#9028).
+        if (ComboBoxMembers.TryGet(control, memberIdentifier, out var comboBoxMember))
+            return comboBoxMember;
         // A list's ListCount (#821), and a ListBox's SelCount and Text (#1395).
         if (ListMembers.TryGet(control, memberIdentifier, out var listMember, ExpressionExecutor.IsLateBoundMemberRead(variable)))
             return listMember;
@@ -297,10 +313,28 @@ internal static class ControlMembers
             ? FocusMoves.Changing(control, () => WriteMember(variable, memberIdentifier, args, value))
             : WriteMember(variable, memberIdentifier, args, value);
 
+    /// <summary>
+    /// No property of these controls takes an Error value, an argument left out further up included: 13, and before a read-only one is 383 (measured
+    /// for 26 properties of the eight, #7995). VB's own controls and a UserControl say so where they convert.
+    /// </summary>
+    internal static void RefuseErrorValue(Vb6Value receiver, string member, Vb6Value value)
+    {
+        if (value.Type != Vb6Value.ValueType.Error || receiver.Value is not (VBStatusBar or VBProgressBar or VBSlider or VBToolbar or VBListView or VBTreeView
+                or VBMSFlexGrid or VBTabStrip))
+            return;
+        VBProps.RefuseIfRemoved((Control)receiver.Value);
+        VB6ControlMembers.RefuseUnlisted(receiver, member, VB6ControlMembers.Access.Write);
+        throw new VBRunTimeException(VBStandardError.TypeMismatch);
+    }
+
     private static bool WriteMember(Vb6Value variable, string memberIdentifier, IReadOnlyList<Vb6Value>? args, Vb6Value value)
     {
         var control = (Control)variable.Value!;
         var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+        // Measured on each control that has one (#9011).
+        if (args is null && value.IsNull && memberIdentifier.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
+            && ExpressionExecutor.IsLateBoundMemberRead(variable) && AvaloniaInteroperability.TryGet(control, VBProperties.TabIndexProperty, out _))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (args is null && memberIdentifier.Equals("TabIndex", StringComparison.OrdinalIgnoreCase)
             && AvaloniaInteroperability.TrySet(control, VBProperties.TabIndexProperty, value))
             return true;
@@ -313,12 +347,32 @@ internal static class ControlMembers
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(control)} {memberIdentifier} assignment)");
         }
         if (memberIdentifier.Equals("Container", StringComparison.OrdinalIgnoreCase))
+        {
             UserControlContainers.CheckRightBoxContainerChange(control, value);
+            // Without Set (measured on an MSFlexGrid and a TextBox).
+            if (args is null && ExtenderMembers.HasShared(control, "Container"))
+                throw new VBRunTimeException(ExpressionExecutor.IsLateBoundMemberRead(variable) ? VBStandardError.InvalidProcedureCall : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        }
+        if (args is null && ExtenderMembers.TryWrite(variable, control, memberIdentifier, value)) return true;
+        if (control is PendingControl pending)
+        {
+            VBProps.RefuseIfRemoved(pending);
+            throw pending.Refuse(variable, memberIdentifier);
+        }
+        // Here, so that a grid with the focus passes it on once it's disabled.
+        if (control is VBMSFlexGrid grid && args is null && memberIdentifier.Equals("Enabled", StringComparison.OrdinalIgnoreCase))
+        {
+            VBProps.RefuseIfRemoved(grid);
+            FlexGridMembers.Write(grid, memberIdentifier, [], value, throughObject);
+            return true;
+        }
         if (control is VBCommonDialog dialog && dialog.TrySetProperty(memberIdentifier, value, throughObject)) return true;
         // FlatScrollBar's typed stores report Null differently through Object (#1097, oracle PR #5507).
         if (control is VBFlatScrollBar && throughObject && value.IsNull
             && memberIdentifier.ToLowerInvariant() is "value" or "_value" or "[_value]" or "min" or "max" or "smallchange" or "largechange" or "enabled")
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (args is null)
+            RefuseErrorValue(variable, memberIdentifier, value);
         if (control is ICSharpPropertyBag bag && bag.TrySetProperty(memberIdentifier, value)) return true;
         VBProps.RefuseIfRemoved(control);
         VB6ControlMembers.RefuseUnlisted(variable, memberIdentifier, VB6ControlMembers.Access.Write);
@@ -399,7 +453,7 @@ internal static class ControlMembers
         if (FontMembers.TrySet(control, memberIdentifier, value))
             return true;
         // A TextBox's SelStart, SelLength and SelText (#1150).
-        if (TextBoxMembers.TrySet(control, memberIdentifier, value))
+        if (TextBoxMembers.TrySet(control, memberIdentifier, value) || ComboBoxMembers.TrySet(control, memberIdentifier, value))
             return true;
         // A list's ListCount, which is read-only (#821), and a ListBox's Text (#1395).
         if (ListMembers.TrySet(control, memberIdentifier, value, IsLateBoundListReference(variable)))

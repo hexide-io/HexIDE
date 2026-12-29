@@ -166,16 +166,18 @@ public class UserControlOwnMembersTests
         run.Errors.Should().BeEmpty();
     }
 
-    // VB6 gave the same pixels on a UserControl and on a borderless PictureBox of its size, 27 times with something set first (#5515). These are the ones HexIDE
-    // draws. It refuses the wide pens, patterns and draw modes of the rest, and the arc and the wide lines each of them had, and a circle in unequal
-    // units, on a PictureBox too (#988), and a
-    // PictureBox's BorderStyle set by code.
+    // VB6 gave the same pixels on a UserControl and on a borderless PictureBox of its size, 27 times with something set first (#5515). These are some of
+    // them. The rest had a circle in unequal units, or a PictureBox's BorderStyle set by code.
     [AvaloniaTheory]
     [InlineData("plain", "")]
     [InlineData("FillStyle 0", "FillStyle = 0 ⏎ FillColor = vbYellow")]
     [InlineData("FillStyle 1", "FillStyle = 1 ⏎ FillColor = vbYellow")]
     [InlineData("CurrentX and Cls", "CurrentX = 40 ⏎ CurrentY = 50 ⏎ Line -(70, 70) ⏎ Cls ⏎ Line -(70, 70)")]
     [InlineData("ForeColor", "ForeColor = vbMagenta")]
+    [InlineData("DrawWidth", "DrawWidth = 3")]
+    [InlineData("DrawStyle", "DrawStyle = 2")]
+    [InlineData("DrawMode", "DrawMode = 6")]
+    [InlineData("FillStyle 2", "FillStyle = 2 ⏎ FillColor = vbRed")]
     public void It_draws_as_a_borderless_PictureBox_does(string name, string set)
     {
         const string reset = "~AutoRedraw = True ⏎ ~BackColor = vbWhite ⏎ ~ForeColor = vbBlack ⏎ ~ScaleMode = 3 ⏎ ~DrawWidth = 1 ⏎ ~DrawStyle = 0 ⏎ ~DrawMode = 13 ⏎ ~FillStyle = 1 ⏎ ~FillColor = 0 ⏎ ~Cls";
@@ -190,6 +192,93 @@ public class UserControlOwnMembersTests
         var box = run.Call("DrawBox");
         run.Errors.Should().BeEmpty(name);
         own.Should().Contain("=").And.Be(box, name);
+    }
+
+    // The first pixel of a .ctx's picture is RGB(10, 20, 30), and VB6 shows a UserControl's saved Picture as a form's.
+    [AvaloniaFact]
+    public void Its_saved_Picture_lies_under_what_is_drawn()
+    {
+        byte[] picture = [0x42, 0x4D, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0, 40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+            0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 20, 10, 0];
+        byte[] record = [.. BitConverter.GetBytes(picture.Length + 8), 0x6C, 0x74, 0, 0, .. BitConverter.GetBytes(picture.Length), .. picture];
+        using var run = new Run(false, """
+            Public Sub Draw()
+            ScaleMode = 3: AutoRedraw = True
+            Debug.Print Hex$(Point(0, 0)) & " " & UserControl.Picture.Type & " " & CStr(Point(1, 0) = Point(9, 9))
+            PSet (0, 0), vbRed: Debug.Print Hex$(Point(0, 0))
+            Cls
+            Debug.Print Hex$(Point(0, 0))
+            End Sub
+
+            """, "Public Sub Go()\nu1.Draw\nEnd Sub\n", record);
+        run.Call("Go").Should().Be("1E140A 1 True ⏎ FF ⏎ 1E140A");
+        run.Errors.Should().BeEmpty();
+    }
+
+    [AvaloniaFact]
+    public void Its_Image_remembers_a_size_it_had_only_for_a_moment()
+    {
+        using var run = new Run(false, """
+            Public Sub Draw()
+            AutoRedraw = True
+            UserControl.Size 4500, 1500
+            UserControl.Size 1500, 600
+            Debug.Print UserControl.Image.Width & " x " & UserControl.Image.Height
+            End Sub
+
+            """, "Public Sub Go()\nu1.Draw\nEnd Sub\n");
+        run.Call("Go").Should().EndWith("7938 x 2646");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // docs/vb6-fidelity-oracle/what-is-kept-of-a-drawing.md, whose rows a PictureBox and a form have in DrawingMethodsTests.Kept.cs.
+    [AvaloniaFact]
+    public void It_keeps_its_drawing_as_a_PictureBox_does()
+    {
+        using var run = new Run(false, """
+            Private Sub P(ByVal what As String)
+            Debug.Print what & " " & Hex$(Point(50, 50)) & " " & Hex$(Point(250, 50)) & " " & UserControl.Image.Width
+            End Sub
+            Public Sub Draw()
+            Dim held As StdPicture
+            UserControl.Size 4500, 1500
+            ScaleMode = 3: BackColor = vbWhite: AutoRedraw = True
+            Line (0, 0)-(299, 99), vbRed, BF: Set held = UserControl.Image
+            AutoRedraw = False: UserControl.Size 2250, 1500: P "smaller"
+            UserControl.Size 4500, 1500: P "back"
+            Line (0, 0)-(120, 99), vbBlue, BF: P "over"
+            AutoRedraw = True: P "on"
+            BackColor = vbWhite: P "same": Debug.Print held Is UserControl.Image
+            UserControl.Size 6000, 1500: P "larger": Debug.Print held Is UserControl.Image
+            Set held = UserControl.Image
+            BackColor = vbYellow: P "yellow"
+            PaintPicture held, 0, 0: P "held"
+            End Sub
+
+            """, "Public Sub Go()\nu1.Draw\nEnd Sub\n");
+        run.Call("Go").Split(" ⏎ ").Where(line => !line.StartsWith("Resize") && line != "Paint").Should().Equal(
+            "smaller FF FFFFFFFF 7938", "back FF FF 7938", "over FF0000 FF 7938", "on FF FF 7938", "same FF FF 7938", "True",
+            "larger FF FF 10583", "False", "yellow FFFF FFFF 10583", "held FF FF 10583");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // The page's row "Picture and Image": 4233 by 2117 for a control of 2400 by 1200 twips. A smaller control keeps the larger Image.
+    [AvaloniaFact]
+    public void Its_Image_is_the_size_of_the_control()
+    {
+        using var run = new Run(false, """
+            Public Sub Draw()
+            UserControl.Size 2400, 1200
+            AutoRedraw = True
+            Line (0, 0)-(2400, 1200), vbRed
+            Debug.Print UserControl.Image.Width & " x " & UserControl.Image.Height
+            UserControl.Size 1200, 600
+            Debug.Print UserControl.Image.Width & " x " & UserControl.Image.Height
+            End Sub
+
+            """, "Public Sub Go()\nu1.Draw\nEnd Sub\n");
+        run.Call("Go").Should().EndWith("4233 x 2117").And.NotContain("2117 x 1058");
+        run.Errors.Should().BeEmpty();
     }
 
     // Read from VB6's screen (2026-12-23): a 3-D border is a PictureBox's, two pixels of four colours, and a flat one is a pixel in the window frame's colour.
@@ -213,22 +302,6 @@ public class UserControlOwnMembersTests
             rim.Select(i => own[i]).Distinct().Should().Equal(((ISolidColorBrush)VBColor.FromSystemColor(VbSystemColor.Windowframe).ToBrush()).Color.ToUInt32());
     }
 
-    // What a PictureBox can't draw yet, a UserControl can't either.
-    [AvaloniaTheory]
-    [InlineData("DrawWidth = 3")]
-    [InlineData("FillStyle = 2")]
-    [InlineData("DrawStyle = 2")]
-    [InlineData("DrawMode = 6")]
-    public void A_drawing_a_PictureBox_refuses_is_refused(string set)
-    {
-        using var run = new Run(false, $"Public Sub Draw()\n{set}\nLine (0, 0)-(300, 300), , B\nEnd Sub\n",
-            $"Public Sub DrawOwn()\nu1.Draw\nEnd Sub\nPublic Sub DrawBox()\nP1.{set}\nP1.Line (0, 0)-(300, 300), , B\nEnd Sub\n");
-        run.Call("DrawBox");
-        run.Call("DrawOwn");
-        run.Errors.Should().HaveCount(2);
-        run.Errors[1].Message.Should().Be(run.Errors[0].Message).And.Contain("#988");
-    }
-
     [AvaloniaTheory]
     [InlineData("Tag = \"a\"", "Method or data member not found")]
     [InlineData("Out UserControl.CanGetFocus", "Method or data member not found")]
@@ -248,13 +321,13 @@ public class UserControlOwnMembersTests
         private readonly VBFormRuntime window;
         public readonly List<Exception> Errors = [];
 
-        public Run(bool pixels, string steps, string formCode)
+        public Run(bool pixels, string steps, string formCode, byte[]? picture = null)
         {
             VBDebugConsole.Output += printed.Add;
             VBWindowContext.Faulted += Faulted;
             VBWindowContext.RunTimeError += Faulted;
             VBWindowContext.CompileError += Faulted;
-            _ = VBLoader.RunForm(Build(pixels, steps, formCode), cancel.Token, out window);
+            _ = VBLoader.RunForm(Build(pixels, steps, formCode, picture), cancel.Token, out window);
             Pump();
         }
 
@@ -363,7 +436,7 @@ public class UserControlOwnMembersTests
 
         """;
 
-    private static FormDefinition Build(bool pixels, string steps, string formCode)
+    private static FormDefinition Build(bool pixels, string steps, string formCode, byte[]? picture)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var registry = new Dictionary<string, ComponentBaseClass>();
@@ -371,14 +444,15 @@ public class UserControlOwnMembersTests
         {
             code = $"Attribute VB_Name = \"{name}\"\n{code}".ReplaceLineEndings("\r\n");
             var definition = new FormDeserializer().Deserialize(project,
-                $"VERSION 5.00\nBegin VB.UserControl {name}\nClientHeight = 1200\nClientWidth = 2400\n{blocks}End\n{code}".ReplaceLineEndings("\r\n"), new UserControlKeyTests.Sink(), extraComponents: registry)!;
+                $"VERSION 5.00\nBegin VB.UserControl {name}\nClientHeight = 1200\nClientWidth = 2400\n{blocks}End\n{code}".ReplaceLineEndings("\r\n"), new UserControlKeyTests.Sink(),
+                picture is null ? null : new Dictionary<int, byte[]> { [0] = picture }, extraComponents: registry)!;
             var module = new ModuleDefinition(project, name, ModuleKind.UserControl);
             module.UpdateCode(code);
             module.UpdateFormPart(definition);
             project.AddModule(module);
             registry[$"P.{name}"] = UserControlComponentClass.ForModule($"P.{name}", definition, registry);
         }
-        Control("Uc", "Begin VB.TextBox Text1\nHeight = 315\nLeft = 1200\nTabIndex = 1\nTop = 120\nWidth = 900\nEnd\n"
+        Control("Uc", (picture is null ? "" : "Picture = \"Uc.ctx\":0000\n") + "Begin VB.TextBox Text1\nHeight = 315\nLeft = 1200\nTabIndex = 1\nTop = 120\nWidth = 900\nEnd\n"
             + "Begin VB.Label Label1\nCaption = \"x\"\nHeight = 255\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 900\nEnd\n", (pixels ? "Option Explicit\n" : "") + Shared + steps);
         Control("Own", "", Own);
         var scale = pixels ? "ScaleMode = 3\nScaleHeight = 400\nScaleWidth = 600\n" : "";

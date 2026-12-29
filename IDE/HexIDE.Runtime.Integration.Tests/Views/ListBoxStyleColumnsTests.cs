@@ -256,8 +256,8 @@ public class ListBoxStyleColumnsTests : WindowTestFixture
         try
         {
             var first = list.ContainerFromIndex(0)!;
-            var second = list.ContainerFromIndex(1)!;
-            second.Bounds.Y.Should().Be(first.Bounds.Y);
+            // The next column's first item: how many are under each other depends on whether there's a scroll bar.
+            var second = Enumerable.Range(1, 11).Select(i => list.ContainerFromIndex(i)!).First(item => item.Bounds.Y == first.Bounds.Y);
             (second.Bounds.X - first.Bounds.X).Should().Be(pitch);
         }
         finally { window.Close(); }

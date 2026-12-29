@@ -47,7 +47,7 @@ public partial class VB6BuiltIns
             || a[0].Value is VBArray { IsParamArray: true } paramArray && paramArray.UpperBound() < paramArray.LowerBound());
 
         // An omitted argument is a Variant of subtype vbError, so IsError reports it — measured as True.
-        d["IsError"]   = (_, a, _) => new Vb6Value(a[0].IsMissing || a[0].Type == VT.Error);
+        d["IsError"]   = (_, a, _) => new Vb6Value(a[0].Type == VT.Error);
     }
 
     // #7699 (oracle PR #7721): these two intrinsics inspect the zero handle of the picture from LoadPicture().
@@ -81,8 +81,6 @@ public partial class VB6BuiltIns
     {
         // Preserve the old hosted Canvas name: #1631 did not measure a UserControl's TypeName.
         HexIDE.Runtime.BuiltinControls.VBUserControl => nameof(Canvas),
-        // A menu's separator is a Menu to a program, as every menu is (#1126).
-        HexIDE.Runtime.BuiltinControls.VBMenuSeparator => "Menu",
         // One class draws both scroll bars, which VB6 names by their direction (measured, #1556): it was "ScrollBar", and
         // TypeOf c Is HScrollBar was False.
         HexIDE.Runtime.BuiltinControls.VBScrollBar bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical ? "VScrollBar" : "HScrollBar",
@@ -119,7 +117,6 @@ public partial class VB6BuiltIns
         ImageComboItems => "IComboItems",
         ImageComboItem => "IComboItem",
         ImageListImage => "IImage",
-        ImageListPictureObject => "Picture",
         Components.InBox.TreeNodes => "INodes",
         Components.InBox.TreeNode => "INode",
         // A control array is an Object to TypeName: measured on a menu array, `TypeName(mnuLevel)` (#1126).
@@ -210,6 +207,7 @@ public partial class VB6BuiltIns
             char kind = char.ToUpperInvariant(s[1]);
             if (kind == 'H') return AllChars(s, 2, Uri.IsHexDigit);
             if (kind == 'O') return AllChars(s, 2, c => c is >= '0' and <= '7');
+            if (kind is >= '0' and <= '7') return AllChars(s, 1, c => c is >= '0' and <= '7');
             return false;
         }
 

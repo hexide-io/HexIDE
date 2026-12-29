@@ -12,7 +12,7 @@ using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public sealed class VBSlider : Control
+public sealed class VBSlider : Control, IHeldControl
 {
     internal long Min, Max = 10, Value, SmallChange = 1, LargeChange = 5, TickFrequency = 1;
     internal long TickStyle, Orientation, TextPosition, BorderStyle, OLEDropMode;
@@ -53,7 +53,7 @@ public sealed class VBSlider : Control
     public VBSlider()
     {
         Focusable = true;
-        repeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        repeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(HeldScroll.SliderPage) };
         repeat.Tick += (_, _) => Page();
         DetachedFromVisualTree += (_, _) => CancelGesture();
     }
@@ -89,7 +89,9 @@ public sealed class VBSlider : Control
         {
             pageDirection = Math.Sign(Along(pointer) - Position(Value));
             Page();
-            repeat.Start();
+            // Its Scroll can have opened a box, which ends the hold.
+            if (pressed)
+                repeat.Start();
         }
         e.Handled = true;
     }
@@ -108,6 +110,8 @@ public sealed class VBSlider : Control
 
     private void Page()
     {
+        // Held, it pages only while the pointer is over the control (measured, #8932).
+        if (!new Rect(Bounds.Size).Contains(pointer)) return;
         var distance = Along(pointer) - Position(Value);
         if (Math.Abs(distance) <= 6 || Math.Sign(distance) != pageDirection) return;
         SetValue(Value + pageDirection * LargeChange, false);
@@ -126,6 +130,8 @@ public sealed class VBSlider : Control
         {
             SetValue(Value + Math.Sign(target - Value), false);
             Scroll();
+            // Its Scroll can have opened a box, which ends the drag there.
+            if (!dragging) return;
         }
         ToolTip.SetHorizontalOffset(this, Position(Value) - Bounds.Width / 2);
     }
@@ -145,6 +151,15 @@ public sealed class VBSlider : Control
         if (wasDragging) Scroll();
         Change();
         e.Handled = true;
+    }
+
+    // Its Change comes as the box opens, and not with the release (measured, #8932). VB6's thumb raises a second Scroll before it, which
+    // opens the box of a Scroll twice. That's left out.
+    public void LetGo()
+    {
+        if (!pressed) return;
+        CancelGesture();
+        Change();
     }
 
     private void CancelGesture()
