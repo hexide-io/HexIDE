@@ -28,6 +28,7 @@ using HexIDE.Forms.ViewModels;
 using HexIDE.Lsp.Messages;
 using HexIDE.Language;
 using HexIDE.Runtime.Debugging;
+using HexIDE.Shared;
 using HexIDE.Themes;
 using HexIDE.Tools.ObjectBrowser;
 using HexIDE.Utils;
@@ -796,7 +797,7 @@ public partial class CodeEditorView : UserControl
 
             void ApplyFont()
             {
-                TextEditor.FontFamily = new FontFamily(string.IsNullOrWhiteSpace(vm.Settings.EditorFontFamily) ? SettingsDefaults.EditorFontFamily : vm.Settings.EditorFontFamily);
+                TextEditor.FontFamily = CodeFont.Of(string.IsNullOrWhiteSpace(vm.Settings.EditorFontFamily) ? SettingsDefaults.EditorFontFamily : vm.Settings.EditorFontFamily);
                 TextEditor.FontSize = vm.Settings.EditorFontSize > 0 ? vm.Settings.EditorFontSize : SettingsDefaults.EditorFontSize;
                 Minimap.Attach(TextEditor, SyntaxHighlightingTheme.Definition);
                 foreach (var header in StickyHeaders.Children.OfType<Button>())

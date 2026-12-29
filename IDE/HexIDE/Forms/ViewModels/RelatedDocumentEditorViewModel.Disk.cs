@@ -35,6 +35,10 @@ public partial class RelatedDocumentEditorViewModel
     // save asks (#8635).
     private string? undecided;
 
+    // After a Keep: what the text was read from, and what was kept, each with its version of the file.
+    private (string Text, string? Version)? readFrom;
+    private (string Text, string Version)? kept;
+
     // The text the developer gave up for the file's, until the file can be read in its place.
     private string? givenUp;
 
@@ -106,7 +110,9 @@ public partial class RelatedDocumentEditorViewModel
             switch (answer)
             {
                 case CarriedFileQuestion.Answer.Keep:
+                    if (savedText is { } read) readFrom = (read, diskHash);
                     diskHash = FileHasher.Hash(asking.Version);
+                    kept = (Document.Text, diskHash);
                     savedText = null;
                     CompareWithSaved();
                     break;
@@ -192,6 +198,7 @@ public partial class RelatedDocumentEditorViewModel
     {
         (var text, encoding) = Read(bytes);
         savedText = text;
+        (readFrom, kept) = (null, null);
         diskHash = FileHasher.Hash(bytes);
 
         // Only what differs is replaced, so the caret and the folds elsewhere stay where they were.
@@ -208,6 +215,15 @@ public partial class RelatedDocumentEditorViewModel
         }
         givenUp = null;
         IsDirty = false;
+    }
+
+    // An answer to keep the text was about an edit. Where an Undo brings back the text before that, nobody has chosen to write it over the other program's version, and
+    // what is typed from there on is no choice either. So it's that text's own version again, and a save asks. A Redo to what was kept brings the answer back.
+    private void SeeWhetherTheKeptIsUndone()
+    {
+        if (readFrom is not { } before || kept is not { } answered) return;
+        if (Document.Text == before.Text) (diskHash, undecided) = (before.Version, answered.Version);
+        else if (Document.Text == answered.Text) (diskHash, undecided) = (answered.Version, null);
     }
 
     private void CompareWithSaved() => IsDirty = !string.Equals(Document.Text, savedText, StringComparison.Ordinal);

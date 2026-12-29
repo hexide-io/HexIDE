@@ -65,6 +65,7 @@ HexIDE.Addins.IHexIdeHost.RegisterRunEngine(System.Func<HexIDE.IDE.RunEngineServ
 HexIDE.Addins.IHexIdeHost.RegisterToolboxItem(HexIDE.Runtime.Components.IComponentClass! component, string? iconKey = null) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.RegisterToolchain(string! projectType, HexIDE.IDE.IProjectToolchain! toolchain) -> System.IDisposable!
 HexIDE.Addins.IHexIdeHost.ReportFailure(string! message, System.Exception? exception = null) -> void
+HexIDE.Addins.IToolWindowContributor.Register(string! id, HexIDE.Addins.AddinTitle! title, object? icon, System.Func<object!>! factory, HexIDE.Addins.ToolWindowPlace place) -> HexIDE.Addins.IToolWindowHandle!
 HexIDE.Addins.LibraryMember
 HexIDE.Addins.LibraryMember.<Clone>$() -> HexIDE.Addins.LibraryMember!
 HexIDE.Addins.LibraryMember.Deconstruct(out string! Name, out string! Signature, out string? Documentation) -> void
@@ -96,6 +97,9 @@ HexIDE.Addins.ServerChatToolResult.ReasonArguments.get -> object![]?
 HexIDE.Addins.ServerChatToolResult.ReasonArguments.init -> void
 HexIDE.Addins.ServerChatToolResult.ReasonKey.get -> string?
 HexIDE.Addins.ServerChatToolResult.ReasonKey.init -> void
+HexIDE.Addins.ToolWindowPlace
+HexIDE.Addins.ToolWindowPlace.Documents = 1 -> HexIDE.Addins.ToolWindowPlace
+HexIDE.Addins.ToolWindowPlace.Side = 0 -> HexIDE.Addins.ToolWindowPlace
 HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.Runs = 0 -> HexIDE.IDE.BuildRunsProjectCode
 HexIDE.IDE.BuildRunsProjectCode.RunsNone = 1 -> HexIDE.IDE.BuildRunsProjectCode

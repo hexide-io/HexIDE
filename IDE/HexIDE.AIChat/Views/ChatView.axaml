@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:local="clr-namespace:HexIDE.AIChat.Views"
              x:DataType="local:ChatViewModel"
              x:Class="HexIDE.AIChat.Views.ChatView">
@@ -93,7 +94,7 @@
                                     <TextBlock IsVisible="{Binding IsStreaming}"
                                                Text="{Binding RawContent}"
                                                TextWrapping="Wrap"
-                                               FontFamily="Consolas,Monospace" />
+                                               FontFamily="{x:Static shared:CodeFont.Text}" />
 
                                     <!-- Finished: rendered parts -->
                                     <ItemsControl IsVisible="{Binding !IsStreaming}"
@@ -111,7 +112,7 @@
                                                             CornerRadius="4">
                                                         <StackPanel>
                                                             <TextBlock Text="{Binding Content}"
-                                                                       FontFamily="Consolas,Monospace"
+                                                                       FontFamily="{x:Static shared:CodeFont.Text}"
                                                                        FontSize="12"
                                                                        TextWrapping="Wrap" />
                                                             <Button Content="{DynamicResource Str.AIChat.Apply}"

@@ -146,8 +146,9 @@ internal static class VbAutoCloseProvider
     }
 
     // What closes a block, with whatever may follow it: Next's variables, which can carry their type characters, and Loop's condition.
+    // It's given the line without the blanks at its end. Two parts that both take blanks would try every way to share them out (#9221).
     private static readonly Regex RxClosingLine = new(
-        @"^\s*(?<closer>end\s+(sub|function|property|if|select|with|type|enum)|#end\s+if|wend|next(\s+(?<vars>\w[\w%&!#@,\s]*))?|loop(\s+(while|until)\b.*)?)\s*$",
+        @"^\s*(?<closer>end\s+(sub|function|property|if|select|with|type|enum)|#end\s+if|wend|next(\s+(?<vars>\w[\w%&!#@,\s]*))?|loop(\s+(while|until)\b.*)?)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
@@ -156,7 +157,7 @@ internal static class VbAutoCloseProvider
     /// </summary>
     private static (string Closer, int Blocks)? ClosingLine(string logicalLine)
     {
-        if (RxClosingLine.Match(StripTrailingComment(logicalLine)) is not { Success: true } match)
+        if (RxClosingLine.Match(StripTrailingComment(logicalLine).TrimEnd()) is not { Success: true } match)
             return null;
         var words = match.Groups["closer"].Value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         var closer = words[0].Equals("end", StringComparison.OrdinalIgnoreCase) || words[0][0] == '#' ? $"{words[0]} {words[1]}" : words[0];
@@ -217,13 +218,14 @@ internal static class VbAutoCloseProvider
     private static List<(string Closer, int Blocks)> BlockStatements(string logicalLine)
     {
         var found = new List<(string, int)>();
-        var rest = RxLineNumber.Replace(StripTrailingComment(logicalLine), "");
+        // A part of the line, and no copy: a line of nothing but colons would be copied once for each (#9221).
+        ReadOnlySpan<char> rest = RxLineNumber.Replace(StripTrailingComment(logicalLine), "");
         while (true)
         {
             // An If is a block only where Then ends the line. Any other keeps what follows on the line to itself, loops included.
             if (RxIf.IsMatch(rest))
             {
-                if (OpenedBy(rest) is { } block) found.Add((block, 1));
+                if (OpenedBy(rest.ToString()) is { } block) found.Add((block, 1));
                 return found;
             }
             var colon = -1;
@@ -233,7 +235,7 @@ internal static class VbAutoCloseProvider
                 if (rest[i] == '"') quoted = !quoted;
                 else if (rest[i] == ':' && !quoted) colon = i;
             }
-            var statement = colon < 0 ? rest : rest[..colon];
+            var statement = (colon < 0 ? rest : rest[..colon]).ToString();
             if (ClosingLine(statement) is { } closing) found.Add((closing.Closer, -closing.Blocks));
             else if (OpenedBy(statement) is { } opened) found.Add((opened, 1));
             if (colon < 0) return found;

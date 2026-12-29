@@ -8,11 +8,20 @@ namespace HexIDE.Runtime.RichText;
 /// Reads RTF as the rich edit control behind VB6's RichTextBox does (measured, #9089): what it doesn't know is passed over, what it can't read shows as its own source, and nothing
 /// is refused. What VB6 keeps and HexIDE can't write yet is marked on the letters and lines that have it.
 /// </summary>
+/// <remarks>
+/// But for what a small file could stop HexIDE with (#9220): more than <see cref="MostFilledIn"/> cells that the text leaves out, and fields more than <see cref="MostFields"/> deep.
+/// Such a text is refused as a whole, by name, since a part of it would pass for all there is. Whatever else repeats is to take no longer than the text is: RtfThatGrowsTests has a
+/// row for each kind that didn't.
+/// </remarks>
 internal sealed class RtfReader
 {
     private enum Into { Text, Nothing, Fonts, RealFontName, Colors, Styles, Instruction, Picture, Bullet, BulletText, BulletBefore, BulletAfter }
 
-    private readonly record struct State(RtfCharacterFormat Format, RtfParagraphFormat Paragraph, Into Into, int SignsForUnicode, bool InTable, bool Listed, bool Bare, bool RightToLeft);
+    private readonly record struct State(RtfCharacterFormat Format, RtfParagraphFormat Paragraph, Into Into, int SignsForUnicode, bool InTable, bool Listed, bool Bare, bool RightToLeft)
+    {
+        /// <summary>Whether a <c>\row</c> here ends a row, or a line like any other. A <c>\row</c> without a cell takes it away until the next <c>\intbl</c>.</summary>
+        public bool EndsRows { get; init; }
+    }
 
     private sealed class Field(int depth, int firstRun)
     {
@@ -20,6 +29,15 @@ internal sealed class RtfReader
         public int FirstRun { get; } = firstRun;
         public StringBuilder Instruction { get; } = new();
     }
+
+    /// <summary>What VB6's box has in a row, however many are named (measured, #9220). The text of those beyond stays, in the row's last cell.</summary>
+    internal const int MostCells = 32;
+
+    /// <summary>Of a whole text. Each is a tab, and this many, from 12 KB, take a second or two to draw.</summary>
+    internal const int MostFilledIn = 100_000;
+
+    /// <summary>Each goes through all that's shown within it, so what's inside this many is gone through as often.</summary>
+    internal const int MostFields = 100;
 
     private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
@@ -67,9 +85,11 @@ internal sealed class RtfReader
     private int nextLineEnd = -1;
     private int defaultFont;
     private int signsToSkip;
+    // How many cells have been named, how many the row before had, and how many have had their tab (measured with some 8,800 texts, #9220).
     private int cells;
+    private int cellsBefore;
     private int cellsSeen;
-    private bool inRow;
+    private int filledIn;
     // The entry of a table that's being read.
     private readonly List<byte> name = [];
     private readonly List<byte> realName = [];
@@ -84,6 +104,10 @@ internal sealed class RtfReader
     private string pictureKind = "";
     private RtfBullet bullet = new("", 0, 1, "", "");
     private readonly StringBuilder bulletText = new();
+    private readonly StringBuilder bulletBefore = new();
+    private readonly StringBuilder bulletAfter = new();
+    // What stands round the number in bulletText, once a list has asked. Many lists can ask about one, and all get these two.
+    private (string? Before, string? After)? roundNumber;
     private bool bulletSeen;
 
     private RtfReader(string source, RtfCharacterFormat own, bool saved)
@@ -107,6 +131,8 @@ internal sealed class RtfReader
 
     // Shown in the format it had come to. A code that isn't one is found out before the first letter has any.
     private RtfDocument Source() => new([new RtfRun(source, badCode && runs.Count == 0 && !lineByCode ? own : Unmarked(state.Format))], new RtfHeader(saved ? 1252 : null)) { IsPlainText = true };
+
+    private static NotImplementedException TooMuch(string what) => new($"A RichTextBox text {what} is not implemented (#9220)");
 
     private static RtfCharacterFormat Unmarked(RtfCharacterFormat format) => format with { Unwritten = null };
 
@@ -358,9 +384,12 @@ internal sealed class RtfReader
                 break;
             case Into.Instruction when fields.Count > 0: fields.Peek().Instruction.Append((char)letter); break;
             case Into.Picture: pictureData.Append((char)letter); break;
-            case Into.BulletText: bulletText.Append(Ansi.GetString([letter])); break;
-            case Into.BulletBefore: bullet = bullet with { Before = bullet.Before + Ansi.GetString([letter]) }; break;
-            case Into.BulletAfter: bullet = bullet with { After = bullet.After + Ansi.GetString([letter]) }; break;
+            case Into.BulletText:
+                bulletText.Append(Ansi.GetString([letter]));
+                roundNumber = null;
+                break;
+            case Into.BulletBefore: bulletBefore.Append(Ansi.GetString([letter])); break;
+            case Into.BulletAfter: bulletAfter.Append(Ansi.GetString([letter])); break;
         }
     }
 
@@ -426,8 +455,12 @@ internal sealed class RtfReader
         signsToSkip = 0;
         switch (word)
         {
-            case "par" or "line" or "page": Put(state.InTable && inRow ? " " : "\r\n"); return;
-            case "tab": Put("\t"); return;
+            case "par" or "line" or "page":
+                Put(state.InTable ? " " : "\r\n");
+                // Behind a line that isn't in a table a row has to name its cells anew.
+                if (!state.InTable) cells = 0;
+                return;
+            case "tab": Put(state.InTable ? " " : "\t"); return;
             // VB6 reads the typographic dashes and quotes as plain ones (measured, #9004).
             case "endash" or "emdash": Put("-"); return;
             case "lquote" or "rquote": Put("'"); return;
@@ -445,15 +478,22 @@ internal sealed class RtfReader
                 return;
             case "uc": state = state with { SignsForUnicode = Math.Max(number ?? 1, 0) }; return;
             case "cell":
-                if (!inRow || !state.InTable) return;
+                if (!state.InTable) return;
+                // Without a \trowd of its own a row that has begun has the cells of the one before. Those that are named behind its last \cell count again.
+                if (cells > 0 && cellsBefore > 0) cells = cellsBefore;
+                // Beyond the cells that are named so far it writes nothing, and what's in it stays.
+                if (cellsSeen >= cells) return;
                 Put("\t");
                 cellsSeen++;
                 return;
             case "row":
-                if (!inRow) return;
+                if ((filledIn += Math.Max(cells - cellsSeen, 0)) > MostFilledIn) throw TooMuch($"with more than {MostFilledIn} empty table cells");
                 for (; cellsSeen < cells; cellsSeen++) Put("\t");
                 Put("\r\n");
-                (cellsSeen, endsInRow) = (0, true);
+                endsInRow = cells > 0 && state.EndsRows;
+                cellsSeen = 0;
+                if (state.EndsRows) cellsBefore = cells;
+                if (cells == 0) state = state with { EndsRows = false };
                 return;
         }
         Flush();
@@ -467,8 +507,8 @@ internal sealed class RtfReader
         {
             if (into == Into.Colors) colors.Clear();
             if (into == Into.Picture) (pictureKind, _) = ("", pictureData.Clear());
-            if (into == Into.BulletText) bulletText.Clear();
-            if (into == Into.Bullet) (bullet, bulletSeen) = (new("", 0, 1, "", ""), false);
+            if (into == Into.BulletText) (roundNumber, _) = (null, bulletText.Clear());
+            if (into == Into.Bullet) (bullet, bulletSeen, _, _) = (new("", 0, 1, "", ""), false, bulletBefore.Clear(), bulletAfter.Clear());
             state = state with { Into = into };
             return;
         }
@@ -485,11 +525,14 @@ internal sealed class RtfReader
             case "deflangfe" when number > 0: header = header with { FarEastLanguage = number }; return;
             case "deftab" when number > 0: header = header with { TabWidth = number == 720 ? null : number }; return;
             case "object": objectDepth = groups.Count; return;
-            case "field": fields.Push(new Field(groups.Count, runs.Count)); return;
-            case "trowd": (inRow, cells) = (true, 0); return;
-            case "cellx": cells++; return;
-            case "intbl": state = state with { InTable = true, Paragraph = state.Paragraph with { Unwritten = @"\trowd" } }; return;
-            case "pard": state = state with { Paragraph = RtfParagraphFormat.Read, InTable = false, Listed = false }; return;
+            case "field":
+                if (fields.Count == MostFields) throw TooMuch($"with fields more than {MostFields} deep");
+                fields.Push(new Field(groups.Count, runs.Count));
+                return;
+            case "trowd": (cells, cellsBefore) = (0, 0); return;
+            case "cellx": cells = Math.Min(cells + 1, MostCells); return;
+            case "intbl": state = state with { InTable = true, EndsRows = true, Paragraph = state.Paragraph with { Unwritten = @"\trowd" } }; return;
+            case "pard": state = state with { Paragraph = RtfParagraphFormat.Read, InTable = false, EndsRows = false, Listed = false }; return;
             case "rtlch" or "ltrch": state = state with { RightToLeft = word == "rtlch" }; return;
             case "plain": state = state with { Format = usual, Bare = usualIsBare }; return;
             case "f" when hasFonts:
@@ -640,12 +683,16 @@ internal sealed class RtfReader
     {
         state = state with { Listed = true };
         if (!bulletSeen) return;
+        bullet = bullet with { Before = bulletBefore.ToString(), After = bulletAfter.ToString() };
         if (bullet.Kind.Length == 0) bullet = bullet with { Before = "", After = "", Start = 1 };
         // VB6 takes what's round the number from the number that's written out (measured, #9089).
-        else if (Regex.Match(bulletText.ToString(), @"^([^A-Za-z0-9]*)[A-Za-z0-9]+([^A-Za-z0-9]*)$") is { Success: true } round)
-            bullet = bullet with { Before = round.Groups[1].Value, After = round.Groups[2].Value };
+        else if ((roundNumber ??= RoundNumber(bulletText.ToString())) is ({ } before, { } after))
+            bullet = bullet with { Before = before, After = after };
         state = state with { Paragraph = state.Paragraph with { Bullet = bullet } };
     }
+
+    private static (string? Before, string? After) RoundNumber(string written) =>
+        Regex.Match(written, @"^([^A-Za-z0-9]*)[A-Za-z0-9]+([^A-Za-z0-9]*)$") is { Success: true } round ? (round.Groups[1].Value, round.Groups[2].Value) : default;
 
     // A link's address goes into the text, behind what it shows. What the field shows is all that's left of any other (measured, #9089).
     private void CloseField(Field field, RtfCharacterFormat inner)

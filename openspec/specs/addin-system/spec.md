@@ -175,6 +175,16 @@ harmless disposable handle.
 - **THEN** the window docks, floats and hides like a built-in one
 - **AND** its content is constructed eagerly at registration
 
+#### Scenario: A tool window for the documents
+- **WHEN** an add-in registers a tool window with `ToolWindowPlace.Documents`
+- **THEN** it opens as a tab in the document area in use, behind the tab in front if there is one, and the keyboard stays where it is
+- **AND** `Show` brings it to the front and gives it the keyboard
+- **AND** it stays open when a project is closed, and closing all tabs closes it, as with the Object Browser's tab
+
+#### Scenario: A place that the IDE doesn't know
+- **WHEN** an add-in registers a tool window with a `ToolWindowPlace` number that the IDE has no name for
+- **THEN** it opens at the right, as one that asks for no place
+
 #### Scenario: Contributing a control
 - **WHEN** an add-in registers a custom VB6 control and a toolbox item for it
 - **THEN** the control appears in the toolbox and can be placed on a form
@@ -444,7 +454,10 @@ The IDE SHALL save contributed tool windows by their registration ID in a separa
 including their open state, left/right/bottom dock region, stack order and proportion. It SHALL retain saved entries
 before the matching add-in registers, including across eager saves, and apply them when registration arrives.
 Reset Window Layout SHALL discard saved add-in placements, return open registered add-in tools to the right
-column and keep closed tools closed. A new tool SHALL use the right column by default.
+column, or among the documents if they were registered for that, and keep closed tools closed. A new tool SHALL use the right column
+by default. A saved place SHALL win over the place that the add-in asks for, except one at the right that was saved
+before the add-in asked for the documents: such a window SHALL move there once, when it's next placed, in named layouts too
+([#8918](https://github.com/hexide-io/HexIDE/issues/8918)). A window that its add-in took back SHALL NOT be offered among the closed tabs or placed by a layout.
 
 #### Scenario: An add-in registers after the layout is loaded
 - **WHEN** a saved add-in tool registers after startup
@@ -454,6 +467,24 @@ column and keep closed tools closed. A new tool SHALL use the right column by de
 #### Scenario: Saving before registration
 - **WHEN** the IDE saves its layout before a saved add-in tool registers
 - **THEN** its saved entry is preserved for later registration
+
+#### Scenario: An add-in starts to ask for the documents
+- **WHEN** the saved layout has an add-in's window at the right, and a newer version of the add-in registers it with `ToolWindowPlace.Documents`
+- **THEN** the window opens among the documents, and the layout records that it was asked for
+- **AND** if the developer moves it back to the right, it's there at the next start
+- **AND** a window saved closed stays closed, and moves when it's shown
+
+#### Scenario: A window among the documents after a restart
+- **WHEN** HexIDE starts again and the add-in registers its window
+- **THEN** the tab has its place among the other tool tabs, and is in front only if it was in front, or if no other tab is open
+- **AND** a window that the developer docked elsewhere is there, beside the code too
+- **AND** one that floated is where it was docked before it floated, since it registers after the floating windows are restored
+  ([#9216](https://github.com/hexide-io/HexIDE/issues/9216))
+
+#### Scenario: A window for each open file
+- **WHEN** an add-in takes back a window among the documents, since its file was closed
+- **THEN** the saved layout has no entry for it
+- **AND** if a file was open when HexIDE closed, the status bar doesn't name its window as unavailable at the next start
 
 #### Scenario: Resetting with registered add-in tools
 - **WHEN** the developer resets the window layout with add-in tools registered

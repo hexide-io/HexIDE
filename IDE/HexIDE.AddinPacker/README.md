@@ -174,6 +174,40 @@ dotnet publish IDE/HexIDE.AddinPacker/ -c Release -r win-x64 --self-contained \
 same commands without a `dotnet` prefix. No CI artifact is added by this command. A publisher wants hexide-pack's
 download instead; this packer ships in no download, the IDE's included (#5571).
 
+## Building it in your own release workflow
+
+Where hexide-pack's download will do, use that: it's one file, and nothing below concerns you.
+
+To build this packer yourself, you don't need the whole repository. These are all the paths it takes, here as a step for
+GitHub Actions. Put a commit that you've looked at in place of `<commit>`, by its full hash:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    repository: hexide-io/HexIDE
+    ref: <commit>
+    path: hexide
+    persist-credentials: false
+    sparse-checkout-cone-mode: false
+    sparse-checkout: |
+      /global.json
+      /NuGet.Config
+      /Directory.Packages.props
+      /IDE/Directory.Build.props
+      /IDE/HexIDE.Core/
+      /IDE/HexIDE.AddinPacker/
+      /IDE/Shared/
+- run: dotnet build IDE/HexIDE.AddinPacker/HexIDE.AddinPacker.csproj -c Release -o ../packer
+  working-directory: hexide
+```
+
+Then `dotnet packer/HexIDE.AddinPacker.dll pack` takes the options above. The build needs the .NET SDK that `global.json`
+names.
+
+- **The list belongs to the commit.** When you move to another one, compare it with the list in that commit's README. The
+  changelog says when it changes.
+- **HexIDE's tests build the packer from exactly these paths,** and sign a package with it, so the list can't fall behind.
+
 ## Root rotation checklist
 
 - `signing/public/hexide-root.pub` → `IDE/HexIDE/Addins/Trust/hexide-root.pub`

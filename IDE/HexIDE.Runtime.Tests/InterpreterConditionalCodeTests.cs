@@ -138,12 +138,12 @@ public class InterpreterConditionalCodeTests
         string.Concat(Enumerable.Repeat("a(b, ", 100)) + "1" + new string(')', 100),
     };
 
-    // Each of these keeps the parser busy for over 20 s (measured, #6180). It asks for a token before it can go on, and stops there.
+    // Each of these keeps the parser busy for 4 to 30 s (measured, #6180, #9232). It asks for a token before it can go on, and stops there.
     [Theory]
     [MemberData(nameof(Stalls))]
     public void A_condition_that_stalls_the_parser_stops_when_told_to(string condition)
     {
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var stop = new CancellationTokenSource();
         Exception? thrown = null;
         // On a thread the test can leave behind: one that didn't stop would hold the run up, and the test should fail instead.
         var reading = new Thread(() =>
@@ -153,6 +153,9 @@ public class InterpreterConditionalCodeTests
         }, 8 * 1024 * 1024) { IsBackground = true };
 
         reading.Start();
+        // Told from here. A timer of the token's own waits for a free thread of the pool, and on a busy machine none came in 7 s: the shortest had been read by then.
+        Thread.Sleep(300);
+        stop.Cancel();
 
         reading.Join(TimeSpan.FromSeconds(20)).Should().BeTrue("the parser stops when the caller has gone");
         thrown.Should().BeAssignableTo<OperationCanceledException>("an answer would say the module had been read");

@@ -164,7 +164,8 @@ public sealed class AddinTitleTests
         foreach (var type in new[] { typeof(IToolWindowContributor), typeof(IMenuContributor), typeof(IHexIdeHost) })
         {
             var method = type == typeof(IToolWindowContributor) ? "Register" : type == typeof(IMenuContributor) ? "Add" : "RegisterCommand";
-            var overloads = type.GetMethods().Where(m => m.Name == method).ToArray();
+            // The Register that takes a place came later, with this title only (#8918).
+            var overloads = type.GetMethods().Where(m => m.Name == method && m.GetParameters().All(p => p.ParameterType != typeof(ToolWindowPlace))).ToArray();
             overloads.Should().HaveCount(2);
             overloads.Select(m => m.GetParameters()[1].ParameterType).Should().BeEquivalentTo([typeof(string), typeof(AddinTitle)]);
             var legacy = overloads.Single(m => m.GetParameters()[1].ParameterType == typeof(string)).GetParameters();

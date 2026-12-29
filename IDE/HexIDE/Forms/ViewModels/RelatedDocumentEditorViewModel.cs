@@ -311,6 +311,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         Document.TextChanged += (_, _) =>
         {
             givenUp = null;
+            SeeWhetherTheKeptIsUndone();
             CompareWithSaved();
         };
         OpenToLanguageLayer();
@@ -483,6 +484,7 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         }
 
         savedText = text;
+        (readFrom, kept) = (null, null);
         diskHash = HexIDE.IDE.FileHasher.Hash(bytes);
         givenUp = null;
         IsDirty = false;

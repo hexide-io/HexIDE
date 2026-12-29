@@ -15,7 +15,8 @@ public partial class ProjectService
 {
     // A path's watcher baseline follows the latest write. A project's copy must keep its own earlier
     // disk and render baselines after No to the update question (#2756).
-    private sealed record CopyBaseline(string Render, string? CompanionRender, string? Disk, string? CompanionDisk);
+    // Its code is there too, to tell cheaply when an Undo has come back to it.
+    private sealed record CopyBaseline(string Render, string? CompanionRender, string? Disk, string? CompanionDisk, string Code);
     private readonly ConditionalWeakTable<object, CopyBaseline> copyBaselines = new();
 
     private static string? MemberPath(object member) => member switch
@@ -85,12 +86,42 @@ public partial class ProjectService
     }
 
     // Those that were kept over another program's version of their file since they were last read or saved.
-    private readonly ConditionalWeakTable<object, object> keptOver = new();
+    private readonly ConditionalWeakTable<object, Kept> keptOver = new();
+
+    // What the answer to keep it was about. Where an Undo brings back the version before the other program's, nobody has chosen to write that over it, and what is typed
+    // from there on is no choice either.
+    private sealed class Kept(string code, string state)
+    {
+        public string Code => code;
+        public string State => state;
+        public bool IsUndone { get; set; }
+    }
 
     /// <inheritdoc/>
-    public void KeptOver(object member) => keptOver.AddOrUpdate(member, member);
+    public void KeptOver(object member) => keptOver.AddOrUpdate(member, new(CodeOf(member), StateOf(member)));
 
-    private bool WasKeptOver(object member) => keptOver.TryGetValue(member, out _);
+    /// <inheritdoc/>
+    public void CodeIsNow(object member, string code)
+    {
+        if (!keptOver.TryGetValue(member, out var kept))
+            return;
+        if (copyBaselines.TryGetValue(member, out var read) && read.Code == code && StateWith(member, code) == read.Render + read.CompanionRender)
+            kept.IsUndone = true;
+        else if (kept.IsUndone && kept.Code == code && StateWith(member, code) == kept.State)
+            kept.IsUndone = false;
+    }
+
+    // Whether it was kept, and the place that notices an Undo in the designer, or one that has come from the code window already.
+    private bool WasKeptOver(object member)
+    {
+        if (!keptOver.TryGetValue(member, out var kept))
+            return false;
+        if (!kept.IsUndone)
+            kept.IsUndone = !(member is FormDefinition form ? IsEdited(form) : IsEdited((ModuleDefinition)member));
+        return true;
+    }
+
+    private static string CodeOf(object member) => member is FormDefinition form ? form.Code : ((ModuleDefinition)member).Code;
 
     private void RememberCopy(object member, string path, string rendered, byte[]? companion)
     {
@@ -99,7 +130,7 @@ public partial class ProjectService
         copyBaselines.AddOrUpdate(member, new CopyBaseline(FileHasher.Hash(rendered),
             companion is { Length: > 0 } ? FileHasher.Hash(companion) : null,
             baselineStore.TryGet(path)?.Hash,
-            companionPath is null ? null : baselineStore.TryGet(companionPath)?.Hash));
+            companionPath is null ? null : baselineStore.TryGet(companionPath)?.Hash, CodeOf(member)));
         // It has nothing in a companion now, whether or not there was one to delete, so there's nothing left for the next save to do.
         if (companionPath is not null && companion is not { Length: > 0 })
             renderBaselines.Remove(companionPath);

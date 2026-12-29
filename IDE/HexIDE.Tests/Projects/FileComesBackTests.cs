@@ -139,6 +139,40 @@ public sealed class FileComesBackTests : IDisposable
         editor.Document.Text.Should().EndWith(Edit);
     }
 
+    // Keep was an answer about the edit. Once that is undone, one letter more is no answer about the other program's version, so the save asks. Redo brings back the
+    // text that was kept, and the answer with it.
+    [AvaloniaTheory]
+    [InlineData("undo, type", 2)]
+    [InlineData("undo, flush, type", 2)]
+    [InlineData("undo, redo", 1)]
+    [InlineData("undo, redo, type", 1)]
+    [InlineData("type", 1)]
+    public async Task What_is_typed_after_keep_and_an_undo_is_asked_about(string steps, int asked)
+    {
+        var module = await Open("Module1.bas", window: true);
+        using var watcher = Watch();
+        var editor = open.OfType<CodeEditorViewModel>().Single();
+        editor.Document.Insert(editor.Document.TextLength, Edit);
+        await Wait(() => false, 600);
+        File.AppendAllText(FileOf("Module1.bas"), Theirs);
+        (await Wait(() => questions.Count > 0)).Should().BeTrue();
+        answered.SetResult();
+        await Wait(() => false, 600);
+
+        foreach (var step in steps.Split(", "))
+            switch (step)
+            {
+                case "undo": editor.Document.UndoStack.Undo(); break;
+                case "redo": editor.Document.UndoStack.Redo(); break;
+                case "flush": events.Publish(new ApplyAllUnsavedChangesEvent()); break;
+                default: editor.Document.Insert(editor.Document.TextLength, "' later\r\n"); break;
+            }
+        (await service.SaveModule(module, saveAs: false)).Should().BeTrue();
+
+        questions.Should().HaveCount(asked);
+        File.ReadAllText(FileOf("Module1.bas")).Should().NotContain(Theirs);
+    }
+
     // By Redo the window can come back to what was last saved, and then a save wrote nothing, though the file held the other version (#8852).
     [AvaloniaFact]
     public async Task The_star_stays_after_keep_and_a_redo_to_the_last_save()

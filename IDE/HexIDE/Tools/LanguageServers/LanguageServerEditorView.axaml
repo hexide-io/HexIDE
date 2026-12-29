@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:ls="clr-namespace:HexIDE.Tools.LanguageServers"
              x:Class="HexIDE.Tools.LanguageServers.LanguageServerEditorView"
              x:DataType="ls:LanguageServerEditorViewModel">
@@ -29,7 +30,7 @@
                 <StackPanel Spacing="4">
                     <SelectableTextBlock Text="{CompiledBinding Problems}" TextWrapping="Wrap" />
                     <TextBlock Text="{DynamicResource Str.Tool.LanguageServers.Editor.Command}" FontWeight="Bold" />
-                    <SelectableTextBlock Text="{CompiledBinding Preview}" TextWrapping="Wrap" FontFamily="Courier New" />
+                    <SelectableTextBlock Text="{CompiledBinding Preview}" TextWrapping="Wrap" FontFamily="{x:Static shared:CodeFont.Code}" />
                 </StackPanel>
             </ScrollViewer>
             <StackPanel Orientation="Horizontal" Spacing="8">

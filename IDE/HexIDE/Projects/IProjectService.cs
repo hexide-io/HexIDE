@@ -177,6 +177,11 @@ public interface IProjectService
     void KeptOver(object member);
 
     /// <summary>
+    /// Says what code the window of a form or module shows, with each change. Once an Undo has brought back what it was read from, an answer to keep it no longer counts.
+    /// </summary>
+    void CodeIsNow(object member, string code);
+
+    /// <summary>
     /// The version of its file, and of its companion, that a form or module was last read from or written as: the hash of what each
     /// held, null for one that wasn't there. Each project's copy of a shared file has its own (#2756). Null for a member that has none.
     /// </summary>

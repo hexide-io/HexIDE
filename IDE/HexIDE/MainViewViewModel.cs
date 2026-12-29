@@ -395,6 +395,9 @@ public partial class MainViewViewModel : ObservableObject
         private readonly Dictionary<string, ToolLayoutState> deferredTools = new();
         private readonly Dictionary<string, int> savedOrders = new();
         private readonly Dictionary<string, ToolLayoutState> lastPlacements = new();
+        // Of the add-ins' windows that ask for a place among the documents, those that have had one (#8918).
+        private readonly HashSet<string> placedAsAsked = new();
+        private string? frontWhenSaved;
         private sealed record DockSlot(IDock Parent, IDockable Child, int Index,
             (IDockable Dock, double Proportion)[] Siblings);
         private readonly Dictionary<string, List<DockSlot>> closedSlots = new();
@@ -406,8 +409,9 @@ public partial class MainViewViewModel : ObservableObject
         private double leftProportion = LayoutManifest.DefaultLeftProportion;
         private double rightProportion = LayoutManifest.DefaultRightProportion;
 
+        // One among the documents can belong to a file that isn't open yet, as a code window does, so nothing is missing (#8918).
         public IReadOnlyList<ToolLayoutState> SkippedTools => deferredTools.Values
-            .Where(t => !toolsByKey.ContainsKey(t.Key)).ToArray();
+            .Where(t => !toolsByKey.ContainsKey(t.Key) && !t.AskedForDocuments).ToArray();
 
         public IRootDock ApplyLayout(LayoutManifest manifest, IDockable? activeTab = null) =>
             BuildLayout(manifest, DocumentDock, activeTab);
@@ -938,9 +942,8 @@ public partial class MainViewViewModel : ObservableObject
             var defaults = LayoutManifest.Default with
             {
                 Tools = LayoutManifest.Default.Tools.Concat(toolsByKey
-                    .Where(t => t.Key.StartsWith("addin:", StringComparison.Ordinal))
-                    .Select(t => new ToolLayoutState(t.Key, Locate(layout, t.Value) != null,
-                        DockRegion.Right, int.MaxValue, null))).ToArray()
+                    .Where(t => t.Key.StartsWith("addin:", StringComparison.Ordinal) && t.Value is not AddinToolWindowViewModel { IsWithdrawn: true })
+                    .Select(t => HomeOfAddin(t.Key, t.Value, open: Locate(layout, t.Value) != null))).ToArray()
             };
             return BuildLayout(defaults, DocumentDock, activeTab);
         }
@@ -974,7 +977,13 @@ public partial class MainViewViewModel : ObservableObject
                 RemoveWindow(window);
             }
             foreach (var tool in toolsByKey.Values.OfType<AddinToolWindowViewModel>().ToArray())
-                m = MigrateAddinKey(m, tool);
+            {
+                m = MoveToDocuments(MigrateAddinKey(m, tool), tool);
+                if (tool.IsWithdrawn) toolsByKey.Remove("addin:" + tool.Id);
+            }
+            placedAsAsked.Clear();
+            placedAsAsked.UnionWith(m.Tools.Where(t => t.AskedForDocuments).Select(t => t.Key));
+            frontWhenSaved = m.Topology is { } tree ? FrontTabOf(tree) : null;
             closedSlots.Clear();
             restoredWindows.Clear();
             restoredProportions.Clear();
@@ -1073,8 +1082,8 @@ public partial class MainViewViewModel : ObservableObject
             foreach (var d in documentTools)
                 if (!dd.VisibleDockables!.Contains(d))
                     dd.VisibleDockables!.Add(d);
-            if (documentTools.Length > 0)
-                dd.ActiveDockable = documentTools[0];
+            if (documentTools.FirstOrDefault(d => !StaysBehind(d)) is { } front)
+                dd.ActiveDockable = front;
             else if (dd.ActiveDockable is null || !dd.VisibleDockables!.Contains(dd.ActiveDockable))
                 dd.ActiveDockable = dd.VisibleDockables!.FirstOrDefault();
 
@@ -1122,7 +1131,7 @@ public partial class MainViewViewModel : ObservableObject
 
             // The tab in use stays in front, unless the layout has a tool's tab there.
             if (activeTab is not null && dd.VisibleDockables!.Contains(activeTab)
-                && (dd.ActiveDockable is null || KeyOf(dd.ActiveDockable) is null))
+                && (dd.ActiveDockable is null || KeyOf(dd.ActiveDockable) is null || StaysBehind(dd.ActiveDockable)))
                 dd.ActiveDockable = activeTab;
 
             var rootDock = CreateRootDock();
@@ -1198,6 +1207,12 @@ public partial class MainViewViewModel : ObservableObject
             }
             return rootDock;
         }
+
+        // Nobody asks for an add-in's window among the documents when it registers, so it comes in front only where it was (#8918).
+        private bool StaysBehind(IDockable tab) => tab is AddinToolWindowViewModel { ForDocuments: true } && KeyOf(tab) != frontWhenSaved;
+
+        private static string? FrontTabOf(DockLayoutNode node) => node.Kind == "document" ? node.ActiveTool
+            : node.Children?.Select(FrontTabOf).FirstOrDefault(key => key is not null);
 
         private static bool ValidTopology(DockLayoutNode root)
         {
@@ -1393,11 +1408,13 @@ public partial class MainViewViewModel : ObservableObject
 
             foreach (var key in deferredTools.Keys.Concat(toolsByKey.Keys.Where(k => k.StartsWith("addin:", StringComparison.Ordinal))).Distinct())
             {
-                var saved = lastPlacements.GetValueOrDefault(key) ?? deferredTools.GetValueOrDefault(key)
-                    ?? new ToolLayoutState(key, false, DockRegion.Right, int.MaxValue, null);
-                var located = toolsByKey.TryGetValue(key, out var tool) ? Locate(layout, tool) : null;
+                var tool = toolsByKey.GetValueOrDefault(key);
+                var saved = lastPlacements.GetValueOrDefault(key) ?? deferredTools.GetValueOrDefault(key) ?? HomeOfAddin(key, tool, open: false);
+                // An add-in takes one back when its file is closed. Its place was the usual one, so the layout doesn't grow by each file.
+                if (saved.Region == DockRegion.Document && tool is AddinToolWindowViewModel { ForDocuments: true, IsWithdrawn: true }) continue;
+                var located = tool is not null ? Locate(layout, tool) : null;
                 states.Add(located is { } loc
-                    ? new ToolLayoutState(key, true, loc.Region, loc.Order, loc.Proportion)
+                    ? new ToolLayoutState(key, true, loc.Region, loc.Order, loc.Proportion) { AskedForDocuments = placedAsAsked.Contains(key) }
                     : toolsByKey.ContainsKey(key) ? saved with { Open = floatingKeys.Contains(key) } : saved);
             }
 
@@ -1463,6 +1480,8 @@ public partial class MainViewViewModel : ObservableObject
             }
 
             Log.Debug("DockFactory: tool {Key} in an unrecognized dock; snapping to its default region", KeyOf(tool));
+            // Beside the code, say, where somebody put it. The split tree has that place, and the right is for a layout without one (#8918).
+            if (tool is AddinToolWindowViewModel { ForDocuments: true }) return (DockRegion.Right, int.MaxValue, null);
             return KeyOf(tool) is { } key && Home.TryGetValue(key, out var home)
                 ? (home.Region, home.Order, home.Proportion)
                 : null;
@@ -1518,7 +1537,49 @@ public partial class MainViewViewModel : ObservableObject
             };
         }
 
-        public void RegisterAddinTool(IRootDock layout, AddinToolWindowViewModel tool)
+        /// <summary>
+        /// Moves a window that asks for a place among the documents there in a layout that was saved before it asked. Only from the right, where
+        /// every add-in's window opened: anywhere else somebody put it. Once: the layout says from then on that it was asked for (#8918).
+        /// </summary>
+        internal static LayoutManifest MoveToDocuments(LayoutManifest manifest, AddinToolWindowViewModel tool)
+        {
+            var key = "addin:" + tool.Id;
+            if (!tool.ForDocuments || !manifest.Tools.Any(t => t.Key == key && IsUnasked(t))) return manifest;
+            DockLayoutNode Without(DockLayoutNode node) => node with
+            {
+                Tools = node.Tools.Where(k => k != key).ToArray(),
+                ActiveTool = node.ActiveTool == key ? node.Tools.FirstOrDefault(k => k != key) : node.ActiveTool,
+                Children = node.Children.Select(Without).ToArray(),
+            };
+            return manifest with
+            {
+                Tools = manifest.Tools.Select(t => t.Key == key ? ToolLayoutState.AmongDocuments(key, t.Open) : t).ToArray(),
+                Topology = manifest.Topology is { } topology ? Without(topology) : null,
+            };
+        }
+
+        private static bool IsUnasked(ToolLayoutState saved) => saved is { Region: DockRegion.Right, AskedForDocuments: false };
+
+        private static ToolLayoutState HomeOfAddin(string key, IDockable? tool, bool open) => tool is AddinToolWindowViewModel { ForDocuments: true }
+            ? ToolLayoutState.AmongDocuments(key, open) : new ToolLayoutState(key, open, DockRegion.Right, int.MaxValue, null);
+
+        // The place it had at the right goes, with all that was kept to bring it back there.
+        private void ForgetPlaceAtTheRight(string key, ToolLayoutState saved)
+        {
+            closedSlots.Remove(key);
+            if (pendingToolDocks.Remove(key, out var pending))
+            {
+                if (pendingToolDocks.Values.Contains(pending))
+                    pendingToolGroups[pending] = pendingToolGroups[pending] with { Tools = pendingToolGroups[pending].Tools.Where(k => k != key).ToArray() };
+                else
+                    pendingToolGroups.Remove(pending);
+            }
+            lastPlacements[key] = deferredTools[key] = ToolLayoutState.AmongDocuments(key, saved.Open);
+            savedOrders[key] = int.MaxValue;
+        }
+
+        /// <param name="area">The document area in use, for a window that asks for a place there.</param>
+        public void RegisterAddinTool(IRootDock layout, AddinToolWindowViewModel tool, IDocumentDock? area = null)
         {
             var key = "addin:" + tool.Id;
             toolsByKey[key] = tool;
@@ -1544,20 +1605,74 @@ public partial class MainViewViewModel : ObservableObject
             }
             tool.KeepSavedWidth = deferredTools.GetValueOrDefault(key)?.Proportion is not null;
             if (!deferredTools.TryGetValue(key, out var saved) || saved.Open)
-                PlaceTool(layout, tool, rightFallback: true);
+                PlaceTool(layout, tool, rightFallback: true, area, unasked: true);
+            if (frontWhenSaved == key) frontWhenSaved = null;
         }
 
-        public void PlaceTool(IRootDock layout, Tool tool, bool rightFallback)
+        // One step of the way back to a closed window's place. Dock takes a split out when a single pane is left in it, and moves that pane up.
+        // Such a split goes to where the pane is now, with the pane in it: next to it, the pane would be there twice, often the code (#9223).
+        private void PutBack(IRootDock layout, DockSlot slot)
         {
+            IDock? HolderOf(IDockable of) => FindContainer(layout, of)
+                ?? (layout.Windows ?? []).Select(window => window.Layout is { } floating ? FindContainer(floating, of) : null).FirstOrDefault(holder => holder is not null);
+            IDockable? InPlace(IDockable pane) => HolderOf(pane) is not null ? pane
+                : pane is IProportionalDock { VisibleDockables: { } within } ? within.Select(InPlace).FirstOrDefault(inner => inner is not null) : null;
+            // One that somebody has moved elsewhere since stays there. The code can only have got a new neighbour.
+            bool IsThere(IDockable pane) => FindContainer(slot.Parent, pane) is not null && (Find<IDocumentDock>(pane, _ => true) is not null
+                || slot.Parent.VisibleDockables!.ElementAtOrDefault(slot.Index) is { } at && (ReferenceEquals(at, pane) || FindContainer(at, pane) is not null));
+
+            var holder = HolderOf(slot.Child);
+            if (holder is null && slot.Child is IProportionalDock { VisibleDockables: { } panes } split)
+            {
+                var stayed = panes.Where(pane => pane is not IProportionalDockSplitter).Select(InPlace).OfType<IDockable>().FirstOrDefault(IsThere);
+                panes.Clear();
+                if (stayed is not null)
+                {
+                    holder = HolderOf(stayed)!;
+                    ApplyProportion(split, stayed.Proportion);
+                    holder.VisibleDockables![holder.VisibleDockables.IndexOf(stayed)] = split;
+                    panes.Add(stayed);
+                    holder.ActiveDockable = split;
+                    return;
+                }
+            }
+            if (holder is null)
+            {
+                holder = slot.Parent;
+                var list = holder.VisibleDockables ??= CreateList<IDockable>();
+                var index = Math.Min(slot.Index, list.Count);
+                if (holder is IProportionalDock && list.Count > 0)
+                {
+                    list.Insert(index, new ProportionalDockSplitter());
+                    if (index == list.Count - 1) index++;
+                }
+                list.Insert(index, slot.Child);
+            }
+            if (ReferenceEquals(holder, slot.Parent))
+                foreach (var (sibling, proportion) in slot.Siblings)
+                    ApplyProportion(sibling, proportion);
+            holder.ActiveDockable = slot.Child;
+        }
+
+        /// <param name="area">The document area in use, for an add-in's window that asks for a place among the documents.</param>
+        /// <param name="unasked">Whether nobody asked to see it, so that such a window stays behind the tab in front (#8918).</param>
+        public void PlaceTool(IRootDock layout, Tool tool, bool rightFallback, IDocumentDock? area = null, bool unasked = false)
+        {
+            var forDocuments = tool is AddinToolWindowViewModel { ForDocuments: true };
             if (tool is AddinToolWindowViewModel)
             {
                 toolsByKey["addin:" + tool.Id] = tool;
                 HexIDE.Automation.ToolAutomation.Register(tool, "addin:" + tool.Id);
             }
             var key = KeyOf(tool);
+            if (key != null && forDocuments && placedAsAsked.Add(key)
+                && (lastPlacements.GetValueOrDefault(key) ?? deferredTools.GetValueOrDefault(key)) is { } before && IsUnasked(before))
+                ForgetPlaceAtTheRight(key, before);
+            var staysBehind = forDocuments && unasked && key != frontWhenSaved;
             if (key != null && closedSlots.Remove(key, out var path) && path.Count > 0)
             {
                 var leaf = path[0];
+                var inFront = staysBehind && leaf.Parent is IDocumentDock { ActiveDockable: { } tab } ? tab : null;
                 if (!ReferenceEquals(leaf.Child, tool))
                     path[0] = leaf with
                     {
@@ -1566,22 +1681,7 @@ public partial class MainViewViewModel : ObservableObject
                             ? ((IDockable)tool, s.Proportion) : s).ToArray(),
                     };
                 foreach (var slot in path.AsEnumerable().Reverse())
-                {
-                    var list = slot.Parent.VisibleDockables ??= CreateList<IDockable>();
-                    if (!list.Contains(slot.Child))
-                    {
-                        var index = Math.Min(slot.Index, list.Count);
-                        if (slot.Parent is IProportionalDock && list.Count > 0)
-                        {
-                            list.Insert(index, new ProportionalDockSplitter());
-                            if (index == list.Count - 1) index++;
-                        }
-                        list.Insert(index, slot.Child);
-                    }
-                    foreach (var (sibling, siblingProportion) in slot.Siblings)
-                        ApplyProportion(sibling, siblingProportion);
-                    slot.Parent.ActiveDockable = slot.Child;
-                }
+                    PutBack(layout, slot);
                 // Empty home docks will collapse again; reserve only panes that now hold tools.
                 foreach (var parent in path.Select(s => s.Parent).Distinct())
                     if (parent.Context as string == nameof(MiddleDock)
@@ -1592,7 +1692,8 @@ public partial class MainViewViewModel : ObservableObject
                         if (double.IsFinite(shares) && shares < 1) ApplyProportion(documents, 1 - shares);
                     }
                 InitDockable(path[^1].Parent, path[^1].Parent.Owner);
-                FocusDockable((IDock)tool.Owner!, tool);
+                if (inFront is not null) leaf.Parent.ActiveDockable = inFront;
+                else if (!forDocuments || !unasked) FocusDockable((IDock)tool.Owner!, tool);
                 RefreshLayout(layout);
                 LayoutChanged?.Invoke();
                 return;
@@ -1623,7 +1724,7 @@ public partial class MainViewViewModel : ObservableObject
                 return;
             }
             var placement = key != null ? lastPlacements.GetValueOrDefault(key) ?? deferredTools.GetValueOrDefault(key) ?? Home.GetValueOrDefault(key) : null;
-            var region = placement?.Region ?? (rightFallback ? DockRegion.Right : DockRegion.Bottom);
+            var region = placement?.Region ?? (forDocuments ? DockRegion.Document : rightFallback ? DockRegion.Right : DockRegion.Bottom);
             var order = placement?.Order ?? int.MaxValue;
             var proportion = placement?.Proportion;
 
@@ -1631,12 +1732,20 @@ public partial class MainViewViewModel : ObservableObject
             {
                 case DockRegion.Document:
                 {
-                    if (DocumentDock is not { } documents) return;
+                    if (((forDocuments ? area : null) ?? DocumentDock) is not { } documents) return;
                     documents.VisibleDockables ??= CreateList<IDockable>();
                     var next = documents.VisibleDockables.FirstOrDefault(d =>
                         KeyOf(d) is { } k && savedOrders.GetValueOrDefault(k, int.MaxValue) > order);
                     var index = next != null ? documents.VisibleDockables.IndexOf(next) : documents.VisibleDockables.Count;
                     documents.VisibleDockables.Insert(index, tool);
+                    if (forDocuments)
+                    {
+                        InitDockable(tool, documents);
+                        if (staysBehind && documents.ActiveDockable is not null) break;
+                        documents.ActiveDockable = tool;
+                        if (!unasked) FocusDockable(documents, tool);
+                        break;
+                    }
                     documents.ActiveDockable = tool;
                     InitDockable(tool, documents);
                     SetFocusedDockable(documents, tool);
@@ -1703,7 +1812,8 @@ public partial class MainViewViewModel : ObservableObject
                 }
             }
 
-            RefreshLayout(layout);
+            // A tab among the documents takes no other window's room, and a view that's built again loses the keyboard.
+            if (!forDocuments || region != DockRegion.Document) RefreshLayout(layout);
             LayoutChanged?.Invoke();
         }
 
@@ -1957,6 +2067,7 @@ public partial class MainViewViewModel : ObservableObject
         addinToolWindowService.ToolUnregistered += tool =>
         {
             if (IsToolInLayout(tool)) CloseTool(tool);
+            documentDockService.RecentlyClosed?.Forget(tool);
         };
         this.windowManager = windowManager;
         this.projectService = projectService;
@@ -3278,12 +3389,13 @@ public partial class MainViewViewModel : ObservableObject
         if (opened != null)
         {
             dockFactory.FocusDockable((IDock)opened.Owner!, opened, reactivating: opened.Owner is IDocumentDock);
+            if (opened is AddinToolWindowViewModel { ForDocuments: true }) ((IDock)opened.Owner!).ActiveDockable = opened;
             return;
         }
 
         // Place the tool back in its home region at its slot (fixes the reopen-to-end bug);
         // add-ins without saved placement fall back to the right column.
-        dockFactory.PlaceTool(Layout, tool, right);
+        dockFactory.PlaceTool(Layout, tool, right, documentDockService.FocusedArea);
     }
 
     /// <summary>Schedule an eager, debounced save — coalesces a burst of layout changes into one write.
@@ -3338,8 +3450,8 @@ public partial class MainViewViewModel : ObservableObject
 
     private void RegisterAddinTool(AddinToolWindowViewModel tool)
     {
-        dockFactory.RegisterAddinTool(Layout, tool);
-        try { NamedLayouts.Migrate(manifest => DockFactory.MigrateAddinKey(manifest, tool)); }
+        dockFactory.RegisterAddinTool(Layout, tool, documentDockService.FocusedArea);
+        try { NamedLayouts.Migrate(manifest => DockFactory.MoveToDocuments(DockFactory.MigrateAddinKey(manifest, tool), tool)); }
         catch (Exception ex) { Log.Warning(ex, "Failed to migrate named panel layouts"); }
     }
 

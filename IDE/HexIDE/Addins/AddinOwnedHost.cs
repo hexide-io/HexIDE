@@ -90,6 +90,8 @@ internal sealed class AddinOwnedHost(IHexIdeHost host, IToolWindowContributor to
             track(tools.Register(id, title, icon, factory));
         public IToolWindowHandle Register(string id, AddinTitle title, object? icon, Func<object> factory) =>
             track(tools.Register(id, title, icon, factory));
+        public IToolWindowHandle Register(string id, AddinTitle title, object? icon, Func<object> factory, ToolWindowPlace place) =>
+            track(tools.Register(id, title, icon, factory, place));
     }
 
     // An Options row names its package directory. An owner outside a package still passes its calling assembly on (#5661).

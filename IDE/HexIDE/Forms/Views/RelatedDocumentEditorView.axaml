@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
@@ -50,7 +51,7 @@
         <chrome:Bevel Shape="Sunken" BorderThickness="2">
             <avaloniaEdit:TextEditor Name="TextEditor"
                                      IsReadOnly="{CompiledBinding !!LoadError}"
-                                     FontFamily="Consolas,Courier New,Monospace"
+                                     FontFamily="{x:Static shared:CodeFont.Text}"
                                      FontSize="13"
                                      ShowLineNumbers="True"
                                      Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"

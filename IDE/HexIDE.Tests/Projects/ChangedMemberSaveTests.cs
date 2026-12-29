@@ -264,6 +264,71 @@ public sealed class ChangedMemberSaveTests : IDisposable
         File.ReadAllBytes(FileOf(file)).AsSpan().SequenceEqual(theirs).Should().Be(undone);
     }
 
+    // The save asked, Keep was the answer, and then it couldn't write. An Undo brings back the text from before the other program's version, and what's typed after
+    // that is no answer about it.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", true)]
+    [InlineData("Module1.bas", false)]
+    [InlineData("Form1.frm", true)]
+    [InlineData("Form1.frm", false)]
+    public async Task Keep_in_a_save_that_then_fails_is_no_answer_once_the_edit_is_undone(string file, bool undone)
+    {
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
+        var before = CodeOf(member);
+        Edit(member);
+        ChangeOutside(file);
+        Answer("keep");
+        AtomicFileWriter.OpenStream.Value = _ => throw new IOException("The disk is full.");
+        try { await FluentActions.Awaiting(() => Save(member)).Should().ThrowAsync<Exception>(); }
+        finally { AtomicFileWriter.OpenStream.Value = null; }
+        questions.Should().ContainSingle();
+        Text(file).Should().Contain(Theirs);
+
+        if (undone)
+        {
+            SetCode(member, before);
+            Unsaved(member).Should().BeTrue("the file holds something else");
+        }
+        Edit(member, "' later\r\n");
+        await Save(member);
+
+        questions.Should().HaveCount(undone ? 2 : 1);
+        Text(file).Should().Contain("' later").And.NotContain(Theirs);
+        Unsaved(member).Should().BeFalse("it's saved");
+    }
+
+    // The code alone is back, and what was changed in the designer is still there, so what was kept isn't undone.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_undo_in_the_code_window_isnt_one_of_the_designers_edit(bool designerToo)
+    {
+        var form = (FormDefinition)Member(await Open(), "Form1");
+        var before = form.Code;
+        Edit(form);
+        if (designerToo) form.Components[0].SetProperty(VBProperties.IconProperty, new byte[] { 4, 0, 0, 0, 9, 9, 9, 9 });
+        ChangeOutside("Form1.frm");
+        Answer("keep");
+        AtomicFileWriter.OpenStream.Value = _ => throw new IOException("The disk is full.");
+        try { await FluentActions.Awaiting(() => Save(form)).Should().ThrowAsync<Exception>(); }
+        finally { AtomicFileWriter.OpenStream.Value = null; }
+
+        service.CodeIsNow(form, before);
+        SetCode(form, before + "' later\r\n");
+        await Save(form);
+
+        questions.Should().HaveCount(designerToo ? 1 : 2);
+        Text("Form1.frm").Should().Contain("' later").And.NotContain(Theirs);
+    }
+
+    private static void SetCode(object member, string code)
+    {
+        if (member is FormDefinition form) form.UpdateCode(code);
+        else ((ModuleDefinition)member).UpdateCode(code);
+    }
+
+    private bool Unsaved(object member) => member is FormDefinition form ? service.HasUnsavedChanges(form) : service.HasUnsavedChanges((ModuleDefinition)member);
+
     // Another open project carries the module's file, and its tab was saved. HexIDE wrote that itself, and this project has still
     // not seen it (#8413).
     [AvaloniaFact]

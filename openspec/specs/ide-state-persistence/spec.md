@@ -126,6 +126,14 @@ arrangement on the next launch.
 - **THEN** they are restored side by side in the row, in their home order, a single one at its own height
 - **AND** tools stacked by hand and saved since then stay stacked
 
+#### Scenario: A window docked beside the code, closed and shown again
+- **WHEN** the developer docks a window beside the document area or beside another window, closes it and shows it again
+- **THEN** it's back at that side with its size, and every pane is there once, the document area too
+  ([#9223](https://github.com/hexide-io/HexIDE/issues/9223))
+- **AND** if its neighbour has another window docked beside it by then, it stands between the two; if somebody has moved the neighbour elsewhere, it comes
+  back without it
+- **AND** a saved layout with the document area in it twice shows it once
+
 #### Scenario: Reopening after rearranging panels
 - **WHEN** tool windows are docked, resized, opened or closed and the IDE is restarted
 - **THEN** the same arrangement is restored

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
@@ -42,10 +43,10 @@
             <StackPanel x:Name="SigningKeys" Spacing="3" MaxWidth="300" looks:CoreLook.Pinned="True">
                 <TextBlock Text="{DynamicResource Str.Dialog.About.SigningKeys.RootKey}" Opacity="0.7" FontSize="11" />
                 <TextBlock Text="{CompiledBinding RootFingerprint}" FlowDirection="LeftToRight" HorizontalAlignment="Left" TextWrapping="Wrap"
-                           FontFamily="Consolas,Courier New,monospace" FontSize="11" />
+                           FontFamily="{x:Static shared:CodeFont.Text}" FontSize="11" />
                 <TextBlock Text="{DynamicResource Str.Dialog.About.SigningKeys.FirstPartyKey}" Opacity="0.7" FontSize="11" Margin="0,4,0,0" />
                 <TextBlock Text="{CompiledBinding FirstPartyFingerprint}" FlowDirection="LeftToRight" HorizontalAlignment="Left" TextWrapping="Wrap"
-                           FontFamily="Consolas,Courier New,monospace" FontSize="11" />
+                           FontFamily="{x:Static shared:CodeFont.Text}" FontSize="11" />
             </StackPanel>
         </Expander>
 

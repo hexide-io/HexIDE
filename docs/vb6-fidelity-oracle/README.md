@@ -1511,6 +1511,7 @@ added afterwards.
 - [KeyPress for characters above 127, and what a handler types by changing KeyAscii (2026-12-23, #7939, `/make`, native and p-code, SP6)](key-events-keydown-keypress-and-keyup.md#keypress-for-characters-above-127-and-what-a-handler-types-by-changing-keyascii-2026-12-23-7939-make-native-and-p-code-sp6)
 - [KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)](key-events-keydown-keypress-and-keyup.md#keypress-above-127-2026-12-23-7939-make-native-and-p-code-sp6)
 - [Shift+Delete, Shift+Insert and the clipboard (2026-12-26, #9064, `/make`, native, SP6, real keys)](key-events-keydown-keypress-and-keyup.md#shiftdelete-shiftinsert-and-the-clipboard-2026-12-26-9064-make-native-sp6-real-keys)
+- [Korean typed into a ComboBox and other controls (2026-12-29, #9219, `/make`, native, SP6, real keys)](key-events-keydown-keypress-and-keyup.md#korean-typed-into-a-combobox-and-other-controls-2026-12-29-9219-make-native-sp6-real-keys)
 - [Enter and Escape in an open menu, beside a default and a Cancel button (2026-12-23, SP6)](a-menu-and-the-default-button.md#enter-and-escape-in-an-open-menu-beside-a-default-and-a-cancel-button-2026-12-23-sp6)
 - [In-box controls: the ImageCombo (2026-10-27, #1092)](in-box-controls-the-imagecombo.md#in-box-controls-the-imagecombo-2026-10-27-1092)
 - [In-box controls: the FlatScrollBar (2026-10-27, #1097)](in-box-controls-the-flatscrollbar.md#in-box-controls-the-flatscrollbar-2026-10-27-1097)

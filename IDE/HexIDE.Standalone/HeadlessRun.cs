@@ -91,6 +91,8 @@ internal static class HeadlessRun
         // object that failed to construct ends the process when it's finalized.
         var draws = System.Runtime.InteropServices.NativeLibrary.TryLoad("libSkiaSharp", typeof(SkiaSharp.SKBitmap).Assembly, null, out _);
         PanelPicture.SkiaMissing = !draws;
+        // This run's stderr holds only how the program ended, so there is no log to write to.
+        if (draws) HexIDE.Startup.OwnHarfBuzz.LoadFirst(null);
         var app = AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !draws });
         (draws ? app.UseSkia() : app).SetupWithoutStarting();
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));

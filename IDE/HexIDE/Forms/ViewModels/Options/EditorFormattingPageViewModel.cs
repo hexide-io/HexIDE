@@ -9,6 +9,7 @@ using AvaloniaEdit.Highlighting;
 using HexIDE.IDE;
 using HexIDE.Themes;
 using HexIDE.Localization;
+using HexIDE.Shared;
 
 namespace HexIDE.Forms.ViewModels.Options;
 
@@ -41,7 +42,7 @@ public partial class EditorFormattingPageViewModel : ObservableObject, IOptionsP
 
     // Built as the code window builds it, so the preview shows the face the code window will use.
     public FontFamily PreviewFontFamily =>
-        new(string.IsNullOrWhiteSpace(FontFamily) ? SettingsDefaults.EditorFontFamily : FontFamily);
+        CodeFont.Of(string.IsNullOrWhiteSpace(FontFamily) ? SettingsDefaults.EditorFontFamily : FontFamily);
 
     [ObservableProperty] private double _fontSize = SettingsDefaults.EditorFontSize;
 
