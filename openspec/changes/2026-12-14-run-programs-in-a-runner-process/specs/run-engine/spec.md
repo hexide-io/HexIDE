@@ -9,6 +9,10 @@ settings and the program to start when debugging a library (#6812), so that an e
 process can be started without blocking the IDE. A failure to build SHALL come back as a failed start, and SHALL NOT be
 thrown.
 
+An engine that starts a program without some of its procedures, because they don't compile and it leaves each error to the
+procedure's first call, SHALL be able to say which with the start: each one's name, its error's words, and the module and
+line (#7297). The IDE SHALL show nothing for them, as VB6 shows nothing.
+
 #### Scenario: A project with no startup object
 - **WHEN** F5 starts a project the engine refuses, because it has no startup object
 - **THEN** the refusal is shown, and no run is claimed and nothing is torn down
@@ -16,6 +20,10 @@ thrown.
 #### Scenario: A project no engine runs
 - **WHEN** F5 starts a project the engine says it doesn't run
 - **THEN** no start reaches the engine
+
+#### Scenario: A start that fails after it took time
+- **WHEN** an engine's start launches a process and the program then can't be built
+- **THEN** whoever started the run is told so by the same start, and nothing reads as running
 
 #### Scenario: A start that takes time
 - **WHEN** an engine's start has to launch a process before the program runs
