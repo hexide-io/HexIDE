@@ -5,15 +5,17 @@ using System.Runtime.InteropServices;
 
 namespace HexIDE.Runtime.Printing;
 
-// GDI's text metrics and explicit kerning pairs match Microsoft Print to PDF's measured advances
-// at the corresponding negative pixel height (oracle PR #7271, Font sizes). A form's TextWidth has the pairs in it too: AVAVAV in Arial 24
-// is 1740 twips, where A and V are 315 each (#989).
+// VB6 has every width from GetTabbedTextExtent: 27,018 of 27,018, on two versions of Windows (#989). It has no letter's own place, and starts
+// again at 65,536 pixels, so a text is measured whole without its kerning, and what each letter and each pair of letters has more or less there
+// is added. Microsoft Print to PDF's advances match at the corresponding negative pixel height (oracle PR #7271, Font sizes). A font's
+// GetKerningPairs are no substitute: by them "Total:" in Tahoma is a pixel off.
 internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
 {
     private readonly nint dc;
     private readonly nint font;
     private readonly nint previous;
-    private readonly Dictionary<(char First, char Second), int> kerning = [];
+    private readonly Dictionary<char, int> letters = [];
+    private readonly Dictionary<(char First, char Second), int> pairs = [];
 
     internal GdiPrinterFontMetrics(PrinterTextStyle style)
     {
@@ -36,18 +38,6 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
             ColumnWidth = Math.Max(1, metrics.AverageWidth);
             Overhang = metrics.Overhang;
             Scales = (metrics.PitchAndFamily & (VectorFont | TrueTypeFont)) != 0;
-
-            var count = GetKerningPairsW(dc, 0, null);
-            if (count != 0)
-            {
-                var pairs = new KerningPair[count];
-                var read = GetKerningPairsW(dc, count, pairs);
-                for (var index = 0; index < read; index++)
-                {
-                    var pair = pairs[index];
-                    kerning[(unchecked((char)pair.First), unchecked((char)pair.Second))] = pair.Amount;
-                }
-            }
         }
         catch
         {
@@ -81,13 +71,44 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
         var glyph = 0;
         for (var index = 0; index < text.Length; index++)
         {
-            if (index > 0 && kerning.TryGetValue((text[index - 1], text[index]), out var amount))
-                adjustment += amount;
+            if (index > 0)
+                adjustment += Pair(text[index - 1], text[index]);
             if (offsets is not null && !(index > 0 && char.IsSurrogatePair(text[index - 1], text[index])))
                 offsets[glyph++] = (index == 0 ? 0 : cumulative![index - 1]) + adjustment;
+            adjustment += Letter(text[index]);
         }
         return extent.Width + adjustment;
     }
+
+    // Japanese, Chinese and Korean letters begin here. None has another width there, alone or in a pair (measured in 12 fonts), and nearly
+    // every pair of a text would be a new one. The halves of a pair of surrogates come after it too.
+    private const char Asian = '\u2E80';
+    private const int MostPairs = 20_000;
+
+    // A control character's, and that of a letter the font hasn't got.
+    private int Letter(char letter)
+    {
+        if (letter >= Asian)
+            return 0;
+        if (!letters.TryGetValue(letter, out var more))
+            letters[letter] = more = More(letter.ToString());
+        return more;
+    }
+
+    // The kerning.
+    private int Pair(char first, char second)
+    {
+        if (first >= Asian || second >= Asian)
+            return 0;
+        if (pairs.TryGetValue((first, second), out var more))
+            return more;
+        if (pairs.Count >= MostPairs)
+            pairs.Clear();
+        return pairs[(first, second)] = More(string.Concat(first.ToString(), second.ToString())) - Letter(first) - Letter(second);
+    }
+
+    private int More(string text) => GetTextExtentPoint32W(dc, text, text.Length, out var extent)
+        ? (int)(GetTabbedTextExtentW(dc, text, text.Length, 0, 0) & 0xFFFF) - extent.Width : throw new Win32Exception();
 
     public TextMask Render(string text, int[] starts, int width)
     {
@@ -148,9 +169,6 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct KerningPair { public ushort First, Second; public int Amount; }
-
-    [StructLayout(LayoutKind.Sequential)]
     private struct BitmapHeader
     {
         public int Size, Width, Height;
@@ -189,11 +207,11 @@ internal sealed partial class GdiPrinterFontMetrics : IPrinterFontMetrics
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetTextExtentExPointW(nint dc, string text, int count, int maxExtent, out int fit,
         [Out] int[] advances, out Extent extent);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetTabbedTextExtentW(nint dc, string text, int count, int tabs, nint tabPositions);
     [LibraryImport("gdi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetTextMetricsW(nint dc, out Metrics metrics);
-    [LibraryImport("gdi32.dll")]
-    private static partial uint GetKerningPairsW(nint dc, uint count, [Out] KerningPair[]? pairs);
     [LibraryImport("gdi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(nint value);

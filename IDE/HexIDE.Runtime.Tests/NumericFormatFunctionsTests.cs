@@ -141,14 +141,16 @@ public class NumericFormatFunctionsTests : BaseVBTestFixture
         debug[0].Should().Be(debug[1]);
     }
 
+    // VB6 SP6, native and p-code, 2026-12-23 (#8138): up to 255 digits, though a value has only so many of its own.
     [Theory]
-    [InlineData("FormatNumber")]
-    [InlineData("FormatCurrency")]
-    [InlineData("FormatPercent")]
-    public async Task UnmeasuredWideDigitsRefuse(string function)
+    [InlineData("FormatNumber", "1.0000", 102, 257)]
+    [InlineData("FormatCurrency", "£1.000", 103, 258)]
+    [InlineData("FormatPercent", "100.00", 105, 260)]
+    public async Task Digits_go_up_to_255(string function, string start, int with100, int with255)
     {
-        Func<Task> run = () => Run($"Debug.Print {function}(1, 100)\n");
-        await run.Should().ThrowAsync<NotImplementedException>();
+        using (VbLocale.Use(CultureInfo.GetCultureInfo("en-GB")))
+            await Run($"Debug.Print Left({function}(1, 100), 6)\nDebug.Print Len({function}(1, 100))\nDebug.Print Len({function}(1, 255))\n");
+        AssertDebugLog([new Vb6Value(start), new Vb6Value((long)with100), new Vb6Value((long)with255)]);
     }
 
     [Theory]
@@ -168,23 +170,39 @@ public class NumericFormatFunctionsTests : BaseVBTestFixture
     }
 
 
+    // The same runs: fewer digits than -1, and a tristate that isn't 0, -1 or -2.
     [Theory]
+    [InlineData("FormatNumber(1, -2)")]
     [InlineData("FormatNumber(1, -3)")]
-    [InlineData("FormatCurrency(1, -3)")]
-    [InlineData("FormatPercent(1, -3)")]
+    [InlineData("FormatNumber(1, , 1)")]
     [InlineData("FormatNumber(1, , 2)")]
-    [InlineData("FormatCurrency(1, , 2)")]
-    [InlineData("FormatPercent(1, , 2)")]
+    [InlineData("FormatNumber(1, , -3)")]
     [InlineData("FormatNumber(1, , , 2)")]
-    [InlineData("FormatCurrency(1, , , 2)")]
-    [InlineData("FormatPercent(1, , , 2)")]
+    [InlineData("FormatNumber(1, , , -3)")]
     [InlineData("FormatNumber(1, , , , 2)")]
+    [InlineData("FormatNumber(1, , , , -3)")]
+    [InlineData("FormatCurrency(1, -2)")]
+    [InlineData("FormatCurrency(1, -3)")]
+    [InlineData("FormatCurrency(1, , 1)")]
+    [InlineData("FormatCurrency(1, , 2)")]
+    [InlineData("FormatCurrency(1, , -3)")]
+    [InlineData("FormatCurrency(1, , , 2)")]
+    [InlineData("FormatCurrency(1, , , -3)")]
     [InlineData("FormatCurrency(1, , , , 2)")]
+    [InlineData("FormatCurrency(1, , , , -3)")]
+    [InlineData("FormatPercent(1, -2)")]
+    [InlineData("FormatPercent(1, -3)")]
+    [InlineData("FormatPercent(1, , 1)")]
+    [InlineData("FormatPercent(1, , 2)")]
+    [InlineData("FormatPercent(1, , -3)")]
+    [InlineData("FormatPercent(1, , , 2)")]
+    [InlineData("FormatPercent(1, , , -3)")]
     [InlineData("FormatPercent(1, , , , 2)")]
-    public async Task UnmeasuredOptionValuesRefuse(string expression)
+    [InlineData("FormatPercent(1, , , , -3)")]
+    public async Task An_option_out_of_range_is_5(string expression)
     {
-        Func<Task> run = () => Run($"Debug.Print {expression}\n");
-        await run.Should().ThrowAsync<NotImplementedException>();
+        await Run($"Dim r\nOn Error Resume Next\nr = {expression}\nDebug.Print Err.Number\n");
+        AssertDebugLog([new Vb6Value(5L)]);
     }
 
 }

@@ -328,7 +328,8 @@ public partial class PropertiesToolViewModel : Tool
 
     internal static bool IsPicture(PropertyClass property) =>
         property == VBProperties.PictureProperty || property == VBProperties.IconProperty
-        || property == VBProperties.MouseIconProperty || property == VBProperties.DragIconProperty;
+        || property == VBProperties.MouseIconProperty || property == VBProperties.DragIconProperty
+        || property.PropertyType == typeof(byte[]) && property.Name is "DownPicture" or "DisabledPicture";
 
     internal static string? FormatPictureValue(object? value)
     {
@@ -397,9 +398,7 @@ public partial class PropertiesToolViewModel : Tool
     }
 
     internal static byte[]? ExportablePicture(PropertyClass property, object? value) =>
-        property == VBProperties.PictureProperty || property == VBProperties.IconProperty
-        || property == VBProperties.MouseIconProperty || property == VBProperties.DragIconProperty
-            ? FrxImageHelper.PicturePayload(value as byte[]) : null;
+        IsPicture(property) ? FrxImageHelper.PicturePayload(value as byte[]) : null;
 
     internal async Task ExportPictureAsync(PropertyClass property, object? value)
     {

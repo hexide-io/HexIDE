@@ -1,0 +1,167 @@
+# as HexIDE.Runtime.Tests' TestData/ArgumentLeftOut/rows.txt, for what needs a form with a TextBox and a ListBox (#7995): VB6 SP6, from the logs, never by hand.
+# After ! is where HexIDE still differs: v, with the argument left out, e, with CVErr(5), or b, in both.
+stmt	Form1.Caption = v: r = Form1.Caption	err 13	err 13
+stmt	Form1.Text1.Text = v: r = Form1.Text1.Text	err 13	err 13
+stmt	Form1.Text1 = v: r = Form1.Text1.Text	err 13	err 13
+stmt	Form1.Left = v: r = 1	err 13	err 13
+stmt	Form1.List1.AddItem v: r = Form1.List1.ListCount	err 13	err 13
+stmt	Form1.List1.AddItem "a", v: r = Form1.List1.ListCount	Integer [1]	err 13
+stmt	Form1.Text1.Enabled = v: r = Form1.Text1.Enabled	err 13	err 13
+stmt	Form1.Tag = v: r = Form1.Tag	err 13	err 13
+stmt	Form1.Print v: r = 1	Integer [1]	Integer [1]
+stmt	Form1.Text1.Move v: r = 1	err 13	err 13
+stmt	Form1.Text1.Move 10, v: r = 1	Integer [1]	err 13
+stmt	o.Caption = v: r = o.Caption	err 13	err 13
+stmt	o.Left = v: r = 1	err 13	err 13
+stmt	r = TypeOf v Is Form1	Boolean [False]	Boolean [False]
+expr	Form1.List1.List(v)	err 13	err 13
+expr	Form1.List1.ItemData(v)	err 13	err 13
+expr	Form1.List1.Selected(v)	err 13	err 13
+expr	Form1.Controls(v).Name	err 13	err 13
+expr	Form1.Controls.Item(v).Name	err 13	err 13
+expr	Forms(v).Name	err 13	err 13
+expr	Form1.ScaleX(100, v, 3)	err 448	err 13
+expr	Form1.ScaleX(100, 1, v)	Single [100]	err 13
+expr	Form1.ScaleX(v, 1, 3)	err 13	err 13
+expr	Form1.TextWidth(v)	err 13	err 13
+expr	Form1.TextHeight(v)	err 13	err 13
+expr	Form1.Point(v, 1)	err 13	err 13
+stmt	Form1.Text1.Move 10, 10, v: r = Form1.Text1.Left	Single [10]	err 13
+stmt	Form1.Text1.Move 10, 10, 100, v: r = Form1.Text1.Left	Single [10]	err 13
+stmt	Form1.List1.RemoveItem v: r = 1	err 13	err 13
+stmt	Form1.List1.List(v) = "a": r = 1	err 13	err 13
+stmt!b	Form1.List1.ItemData(0) = v: r = 1	err 13	err 13
+stmt	Form1.List1.ListIndex = v: r = 1	err 13	err 13
+stmt	Form1.Text1.SelStart = v: r = 1	err 13	err 13
+stmt	Form1.PSet (v, 1): r = 1	err 13	err 13
+stmt	Form1.PSet (1, 1), v: r = 1	err 13	err 13
+stmt	Form1.Line (1, 1)-(2, 2), v: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), v: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), 5, v: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), 5, 0, v: r = 1	err 13	err 13
+stmt!v	Form1.Scale (v, 1)-(2, 2): r = 1	err 448	err 13
+stmt	Form1.BackColor = v: r = 1	err 13	err 13
+stmt	Form1.Visible = v: r = 1	err 13	err 13
+stmt	Form1.Font.Size = v: r = 1	err 13	err 13
+stmt	Form1.Font.Name = v: r = 1	err 13	err 13
+stmt	Form1.Text1.ZOrder v: r = 1	Integer [1]	err 13
+stmt!b	Form1.ZOrder v: r = 1	Integer [1]	err 13
+stmt	Form1.Text1.Refresh: r = 1	Integer [1]	Integer [1]
+stmt	Form1.CurrentX = v: r = 1	err 13	err 13
+stmt!v	Form1.Text1.Drag v: r = 1	Integer [1]	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move v: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	err 13	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, v: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	String [600,1500,3000,3000]	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, 600, v: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	String [600,600,3000,3000]	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, 600, 2400, v: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	String [600,600,2400,3000]	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, v, 2400: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	err 448	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, 600, v, 2400: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	err 448	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move 600, v, v, v: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	String [600,1500,3000,3000]	err 13
+stmt	Form1.Move 1500, 1500, 3000, 3000: Form1.Move v, 600: r = CLng(Form1.Left) & "," & CLng(Form1.Top) & "," & CLng(Form1.Width) & "," & CLng(Form1.Height)	err 13	err 13
+stmt	Form1.Text1.Move 100, 100, 900, 300: Form1.Text1.Move 60, 60, v: r = CLng(Form1.Text1.Left) & "," & CLng(Form1.Text1.Top) & "," & CLng(Form1.Text1.Width) & "," & CLng(Form1.Text1.Height)	String [60,60,900,300]	err 13
+stmt	Form1.Text1.Move 100, 100, 900, 300: Form1.Text1.Move 60, v, 240: r = CLng(Form1.Text1.Left) & "," & CLng(Form1.Text1.Top) & "," & CLng(Form1.Text1.Width) & "," & CLng(Form1.Text1.Height)	err 448	err 13
+stmt	Form1.Text1.Move 100, 100, 900, 300: Form1.Text1.Move 60, 60, v, 240: r = CLng(Form1.Text1.Left) & "," & CLng(Form1.Text1.Top) & "," & CLng(Form1.Text1.Width) & "," & CLng(Form1.Text1.Height)	err 448	err 13
+stmt	Form1.Text1.Move 100, 100, 900, 300: Form1.Text1.Move 60, v, v, v: r = CLng(Form1.Text1.Left) & "," & CLng(Form1.Text1.Top) & "," & CLng(Form1.Text1.Width) & "," & CLng(Form1.Text1.Height)	String [60,100,900,300]	err 13
+stmt	Set o = Form1.Controls.Add("VB.Label", "L1", v): r = TypeName(o)	err 13	err 13
+stmt	Set o = Form1.Controls.Add(v, "L1")	err -2147352571	err -2147352571
+stmt	Set o = Form1.Controls.Add("VB.Label", v)	err -2147352571	err -2147352571
+stmt	Set o = LoadPicture("", v): r = TypeName(o)	String [Picture]	err 13
+stmt	Set o = LoadPicture("", 0, v): r = TypeName(o)	String [Picture]	err 13
+stmt	Set o = LoadPicture("", 0, 0, v, v): r = TypeName(o)	String [Picture]	String [Picture]
+stmt	Form1.Font.Bold = v: r = Form1.Font.Bold	err 13	err 13
+stmt	Form1.StatusBar1.Enabled = v: r = Form1.StatusBar1.Enabled	err 13	err 13
+stmt	Form1.StatusBar1.ShowTips = v: r = Form1.StatusBar1.ShowTips	err 13	err 13
+stmt	Form1.StatusBar1.Visible = v: r = Form1.StatusBar1.Visible	err 13	err 13
+stmt	Form1.StatusBar1.Style = v: r = Form1.StatusBar1.Style	err 13	err 13
+stmt	Form1.StatusBar1.SimpleText = v: r = Form1.StatusBar1.SimpleText	err 13	err 13
+stmt	Form1.ProgressBar1.Enabled = v: r = Form1.ProgressBar1.Enabled	err 13	err 13
+stmt	Form1.ProgressBar1.Value = v: r = Form1.ProgressBar1.Value	err 13	err 13
+stmt	Form1.ProgressBar1.Min = v: r = Form1.ProgressBar1.Min	err 13	err 13
+stmt	Form1.ProgressBar1.Scrolling = v: r = Form1.ProgressBar1.Scrolling	err 13	err 13
+stmt	Form1.Slider1.Enabled = v: r = Form1.Slider1.Enabled	err 13	err 13
+stmt	Form1.Slider1.Value = v: r = Form1.Slider1.Value	err 13	err 13
+stmt	Form1.Slider1.SelectRange = v: r = Form1.Slider1.SelectRange	err 13	err 13
+stmt	Form1.Toolbar1.Enabled = v: r = Form1.Toolbar1.Enabled	err 13	err 13
+stmt	Form1.Toolbar1.ShowTips = v: r = Form1.Toolbar1.ShowTips	err 13	err 13
+stmt	Form1.Toolbar1.Wrappable = v: r = Form1.Toolbar1.Wrappable	err 13	err 13
+stmt	Form1.ListView1.Enabled = v: r = Form1.ListView1.Enabled	err 13	err 13
+stmt	Form1.ListView1.Checkboxes = v: r = Form1.ListView1.Checkboxes	err 13	err 13
+stmt	Form1.ListView1.GridLines = v: r = Form1.ListView1.GridLines	err 13	err 13
+stmt	Form1.ListView1.Sorted = v: r = Form1.ListView1.Sorted	err 13	err 13
+stmt	Form1.ListView1.SortKey = v: r = Form1.ListView1.SortKey	err 13	err 13
+stmt	Form1.TreeView1.Enabled = v: r = Form1.TreeView1.Enabled	err 13	err 13
+stmt	Form1.TreeView1.Checkboxes = v: r = Form1.TreeView1.Checkboxes	err 13	err 13
+stmt	Form1.MSFlexGrid1.Enabled = v: r = Form1.MSFlexGrid1.Enabled	err 13	err 13
+stmt	Form1.MSFlexGrid1.Text = v: r = Form1.MSFlexGrid1.Text	err 13	err 13
+stmt	Form1.MSFlexGrid1.Rows = v: r = Form1.MSFlexGrid1.Rows	err 13	err 13
+stmt	Form1.MSFlexGrid1.WordWrap = v: r = Form1.MSFlexGrid1.WordWrap	err 13	err 13
+stmt	Form1.MSFlexGrid1.Redraw = v: r = Form1.MSFlexGrid1.Redraw	err 13	err 13
+stmt	Form1.TabStrip1.Enabled = v: r = Form1.TabStrip1.Enabled	err 13	err 13
+stmt	Form1.TabStrip1.HotTracking = v: r = Form1.TabStrip1.HotTracking	err 13	err 13
+stmt	Form1.StatusBar1.Panels(1).Enabled = v: r = Form1.StatusBar1.Panels(1).Enabled	err 13	err 13
+stmt	Form1.StatusBar1.Panels(1).Visible = v: r = Form1.StatusBar1.Panels(1).Visible	err 13	err 13
+stmt	Form1.StatusBar1.Panels(1).Text = v: r = Form1.StatusBar1.Panels(1).Text	err 13	err 13
+stmt	Form1.StatusBar1.Panels(1).Width = v: r = Form1.StatusBar1.Panels(1).Width	err 13	err 13
+stmt	Form1.MSFlexGrid1.Rows = 2: Form1.MSFlexGrid1.AddItem "x", v: r = Form1.MSFlexGrid1.Rows & " " & Form1.MSFlexGrid1.TextMatrix(Form1.MSFlexGrid1.Rows - 1, 0)	err 380	err 380
+stmt	Form1.MSFlexGrid1.AddItem v	err 13	err 13
+stmt!e	Set o = Form1.StatusBar1.Panels.Add(v, "k" & 1, "t"): r = 1	Integer [1]	err 91
+stmt!e	Set o = Form1.ListView1.ListItems.Add(v, , "t"): r = 1	Integer [1]	err 91
+stmt!e	Set o = Form1.ListView1.ListItems.Add(, v, "t"): r = 1	Integer [1]	err 91
+stmt!e	Set o = Form1.ListView1.ListItems.Add(, , v): r = 1	Integer [1]	err 91
+stmt!e	Set o = Form1.TreeView1.Nodes.Add(v, , , "t"): r = 1	Integer [1]	err 91
+stmt!e	Set o = Form1.TreeView1.Nodes.Add(, v, , "t"): r = 1	Integer [1]	Integer [1]
+stmt!e	Set o = Form1.TreeView1.Nodes.Add(, , v, "t"): r = 1	Integer [1]	err 91
+# The drawing methods, 2026-12-26.
+expr	Form1.Point(1, v)	err 13	err 13
+expr	Form1.ScaleX(1, v)	Single [0.5669292]	err 13
+expr	Form1.ScaleX(1, , v)	Single [0.5669292]	err 448
+expr	Form1.ScaleX(1, 1, v)	Single [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, v, 0: r = 1	err 13	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, v: r = 1	err 13	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , , v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , , , v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , , , , v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , , , , , v: r = 1	Integer [1]	err 13
+stmt	Form1.PaintPicture Form1.P1.Image, 0, 0, , , , , , , v: r = 1	Integer [1]	err 13
+stmt	Form1.Cls: Form1.Print v;: r = (Form1.CurrentX = Form1.TextWidth("Error 448")) & " " & (Form1.CurrentX = Form1.TextWidth("Error 5"))	String [True False]	String [False True]
+stmt	Form1.Print Tab(v); "a": r = 1	err 13	err 13
+stmt	Form1.Print Spc(v); "a": r = 1	err 13	err 13
+stmt	Form1.Cls: Form1.Print "a"; v; "b";: r = CStr(Form1.CurrentX = Form1.TextWidth("aError 448b"))	String [True]	String [False]
+stmt	Form1.Print 1, v: r = 1	Integer [1]	Integer [1]
+stmt	Form1.P1.Print v: r = 1	Integer [1]	Integer [1]
+stmt	Debug.Print v: r = 1	Integer [1]	Integer [1]
+stmt	Form1.PSet Step(v, 1): r = 1	err 13	err 13
+stmt	Form1.Line -(v, 1): r = 1	err 13	err 13
+stmt	Form1.Line (1, 1)-(2, 2), v, B: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), 5, , v: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), 5, , , v: r = 1	err 13	err 13
+stmt	Form1.Circle (1, 1), 5, , , , v: r = 1	err 13	err 13
+stmt	Form1.CurrentY = v: r = 1	err 13	err 13
+stmt	Form1.ScaleMode = v: r = 1	err 13	err 13
+stmt	Form1.ScaleWidth = v: r = 1	err 13	err 13
+stmt	Form1.DrawWidth = v: r = 1	err 13	err 13
+stmt	Form1.FillStyle = v: r = 1	err 13	err 13
+stmt	Form1.ForeColor = v: r = 1	err 13	err 13
+stmt	Form1.AutoRedraw = v: r = 1	err 13	err 13
+stmt	Set Form1.Picture = v: r = 1	err 424	err 424
+expr	o.ScaleX(1, , 3)	err 448	err 448
+expr	o.ScaleX(1, , v)	err 448	err 448
+expr	o.ScaleX(1, v, 3)	err 13	err 13
+expr	o.ScaleX(1, v, v)	err 13	err 13
+expr	Form1.ScaleX(1, v, v)	Single [0.5669292]	err 13
+expr	Form1.ScaleX(1, v, 3)	err 448	err 13
+expr	Form1.ScaleY(1, , v)	Single [0.5669292]	err 448
+expr	Form1.P1.ScaleX(1, , v)	Single [0.5669292]	err 448
+expr	o.Point(1, v)	err 13	err 13
+expr	Form1.ScaleX(1, , 3)	err 448	err 448
+stmt	o.PaintPicture Form1.P1.Image, v, 0: r = 1	err 13	err 13
+stmt	o.PaintPicture Form1.P1.Image, , 0: r = 1	Integer [1]	Integer [1]
+stmt	o.PaintPicture Form1.P1.Image, 0: r = 1	err 450	err 450
+stmt	o.PaintPicture Form1.P1.Image, 0, , 5: r = 1	err 5	err 5
+stmt!v	o.PaintPicture Form1.P1.Image, 0, 0, v, v: r = 1	err 13	err 13
+stmt	o.PaintPicture , 0, 0: r = 1	err 91	err 91
+stmt	o.PaintPicture v, 0, 0: r = 1	err 13	err 13
+stmt!b	Form1.PaintPicture v, 0, 0: r = 1	err 424	err 424
+stmt	Form1.PaintPicture Form1.P1.Image, v, Null: r = 1	err 94	err 94
+stmt	Form1.P1.PaintPicture Form1.Icon, v, 0: r = 1	err 13	err 13

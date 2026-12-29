@@ -179,7 +179,6 @@ public class MaskedEdBoxModelTests
     [InlineData("unicode")]
     [InlineData("mask-character")]
     [InlineData("escape")]
-    [InlineData("negative-max")]
     [InlineData("clip-mode")]
     public void Unfinished_or_unmeasured_model_edges_refuse(string edge)
     {
@@ -192,7 +191,6 @@ public class MaskedEdBoxModelTests
             "unicode" => () => { box.Mask = "?"; box.Text = "é"; },
             "mask-character" => () => box.Mask = "!",
             "escape" => () => box.Mask = "\\",
-            "negative-max" => () => box.MaxLength = -1,
             _ => () => box.ClipMode = 3,
         };
         action.Should().Throw<NotImplementedException>();

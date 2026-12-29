@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using AwesomeAssertions.Execution;
@@ -841,6 +842,32 @@ public class DesignerRootPropertiesTests
             Client(view).Bounds.Size.Should().Be(new Size(360, 260));
             designer.CaptionIcon.Should().BeSameAs(icon);
             root.Asked.Should().Be(asked);
+        });
+    }
+
+    // #8883: at the top left and a DIP for each pixel, on any display, under the controls.
+    [AvaloniaTheory]
+    [InlineData(1)]
+    [InlineData(1.5)]
+    public void The_designer_shows_the_picture_a_form_was_saved_with(double scaling)
+    {
+        var image = IconBytes("avares://HexIDE.Runtime/form.ico");
+        byte[] record = [.. BitConverter.GetBytes(image.Length + 8), 0x6C, 0x74, 0, 0, .. BitConverter.GetBytes(image.Length), .. image];
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        using (var plain = Designer(form))
+            plain.BackgroundPicture.Should().BeNull();
+        form.Components[0].UnknownRawProperties.Add(new("Picture", ["   Picture         =   \"Form1.frx\":0000"], new Dictionary<int, byte[]> { [0] = record }));
+        using var designer = Designer(form);
+        var size = designer.BackgroundPicture!.PixelSize;
+
+        DesignerWindow(designer, (view, window) =>
+        {
+            window.SetRenderScaling(scaling);
+            window.UpdateLayout();
+            var picture = view.FindControl<Image>("FormPicture")!;
+            picture.Bounds.Should().Be(new Rect(0, 0, size.Width, size.Height));
+            picture.TranslatePoint(default, Client(view)).Should().Be(new Point(0, 0));
+            view.InputHitTest(picture.TranslatePoint(new Point(4, 4), view)!.Value).Should().NotBeSameAs(picture, "a click there is the form's");
         });
     }
 

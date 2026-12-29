@@ -22,7 +22,7 @@ internal static class RichTextBoxMembers
         {
             "enabled" => new(box.IsEnabled),
             "locked" => new(box.InputLocked),
-            "maxlength" => new(box.InputMaxLength),
+            "maxlength" => new((long)box.InputMaxLength),
             "multiline" => new(box.MultiLine),
             "scrollbars" => new(box.ScrollBars),
             "selprotected" => Mixed(box, r => new Vb6Value(r.Format.Protected)),
@@ -55,11 +55,11 @@ internal static class RichTextBoxMembers
         if (control is not VBRichTextBox box || Shared.Contains(name)) return false;
         switch (name.ToLowerInvariant())
         {
-            case "enabled": box.IsEnabled = Boolean(value); break;
-            case "locked": box.InputLocked = Boolean(value); break;
+            case "enabled": box.IsEnabled = InBoxValues.Boolean(value); break;
+            case "locked": box.InputLocked = InBoxValues.Boolean(value); break;
             case "maxlength":
             {
-                var limit = Integer(value);
+                var limit = (int)InBoxValues.Long(value);
                 if (limit is not (0 or 5 or 20)) throw Unsupported("MaxLength outside the measured 0, 5 and 20 values");
                 if (limit > 0 && box.Document.Text.Length > limit)
                     throw Unsupported("MaxLength reduction below existing text length");
@@ -92,14 +92,15 @@ internal static class RichTextBoxMembers
             case "selstrikethru": box.FormatSelection(f => f with { StrikeThrough = Boolean(value) }); break;
             case "selfontname":
             {
-                var face = Text(value);
+                // True is -1 here, as in an argument, and what's no text is 380 (measured, #8913).
+                var face = value.Value is bool yes ? yes ? "-1" : "0" : InBoxValues.Shown(Taken(() => Text(value)));
                 if (face.Length == 0) throw Unsupported("SelFontName empty-string restoration");
                 box.FormatSelection(f => f with { FontName = face });
                 break;
             }
             case "selfontsize":
             {
-                var size = Number(value);
+                var size = Taken(() => InBoxValues.Double(value));
                 if (size <= 0) break;
                 // Fractional point conversion beyond the recorded half-point sizes is not measured.
                 if (size * 2 != Math.Truncate(size * 2)) throw Unsupported("SelFontSize fractional conversion");
@@ -114,15 +115,14 @@ internal static class RichTextBoxMembers
             }
             case "selcolor":
             {
-                var color = Integer(value);
+                var color = (int)Taken(() => InBoxValues.Long(value));
                 if (color < 0) color = 0;
                 box.FormatSelection(f => f with { Color = color });
                 break;
             }
             case "selalignment":
             {
-                if (value.IsNull) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
-                var alignment = Integer(value);
+                var alignment = Taken(() => InBoxValues.Long(value));
                 if (alignment is < 0 or > 2) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
                 box.Align(alignment switch { 1 => "qr", 2 => "qc", _ => "ql" });
                 break;
@@ -150,29 +150,26 @@ internal static class RichTextBoxMembers
         return values.Length == 1 ? values[0] : Vb6Value.Null;
     }
 
-    private static bool Boolean(Vb6Value value, bool measuredBold = false)
+    // What the selection looks like is a Variant to VB6, and the control says 380 to whatever it can't turn (#8913). Null makes it bold: through
+    // Object it does in VB6 too, while an early-bound assignment raises 380.
+    private static bool Boolean(Vb6Value value, bool measuredBold = false) =>
+        measuredBold && value.IsNull || Taken(() => InBoxValues.Boolean(value));
+
+    private static T Taken<T>(Func<T> convert)
     {
-        if (value.Value is bool boolean) return boolean;
-        if (measuredBold && (value.IsNull || Vb6Value.TryNumericToDouble(value, out var number) && number == 5)) return true;
-        throw Unsupported("unmeasured Boolean conversion");
+        try
+        {
+            return convert();
+        }
+        catch (VBRunTimeException)
+        {
+            throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        }
     }
 
-    private static int Integer(Vb6Value value)
-    {
-        var number = Number(value);
-        if (number != Math.Truncate(number)) throw Unsupported("fractional integer conversion");
-        return Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value, CultureInfo.InvariantCulture);
-    }
+    private static long Position(Vb6Value value) =>
+        InBoxValues.Long(value) is >= 0 and var position ? position : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
 
-    private static double Number(Vb6Value value) =>
-        Vb6Value.TryNumericToDouble(value, out var number) && double.IsFinite(number)
-            ? number : throw Unsupported("unmeasured numeric conversion");
-    private static long Position(Vb6Value value)
-    {
-        var position = Integer(value);
-        return position < 0 ? throw new VBRunTimeException(VBStandardError.InvalidPropertyValue) : position;
-    }
-    private static string Text(Vb6Value value) => value.WithoutOddBytes("RichTextBoxMembers text use").Value is string text
-        ? text : throw Unsupported("unmeasured String conversion");
+    private static string Text(Vb6Value value) => InBoxValues.Text(value);
     private static NotImplementedException Unsupported(string name) => new($"RichTextBox {name} is not implemented (#1100)");
 }

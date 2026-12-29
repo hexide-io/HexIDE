@@ -92,10 +92,6 @@ public class MonthViewRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Width")]
-    [InlineData("Height")]
-    [InlineData("Left")]
-    [InlineData("Top")]
     [InlineData("Font")]
     [InlineData("BackColor")]
     [InlineData("ForeColor")]

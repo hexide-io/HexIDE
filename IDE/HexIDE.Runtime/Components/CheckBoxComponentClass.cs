@@ -19,6 +19,13 @@ public class CheckBoxComponentClass : ComponentBaseClass
         ToolTipTextProperty,
         CheckValueProperty,
         AppearanceProperty,
+        CommandButtonProperties.MarkAlignmentProperty,
+        CommandButtonProperties.ButtonStyleProperty,
+        PictureProperty,
+        ButtonPictureProperties.DownPictureProperty,
+        ButtonPictureProperties.DisabledPictureProperty,
+        ButtonPictureProperties.MaskColorProperty,
+        ButtonPictureProperties.UseMaskColorProperty,
         TabStopProperty,
         TabIndexProperty], [ClickEvent, GotFocusEvent, LostFocusEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, KeyDownEvent, KeyPressEvent, KeyUpEvent])
     {
@@ -35,6 +42,8 @@ public class CheckBoxComponentClass : ComponentBaseClass
         {
             Content = instance.GetPropertyOrDefault(CaptionProperty),
             Appearance = instance.GetPropertyOrDefault(AppearanceProperty),
+            Alignment = instance.GetPropertyOrDefault(CommandButtonProperties.MarkAlignmentProperty),
+            Style = instance.GetPropertyOrDefault(CommandButtonProperties.ButtonStyleProperty),
             Value = instance.GetPropertyOrDefault(CheckValueProperty),
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
             [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
@@ -42,6 +51,7 @@ public class CheckBoxComponentClass : ComponentBaseClass
             Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
             FlowDirection = instance.GetPropertyOrDefault(RightToLeftProperty) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
         };
+        checkBox.Pictures.Load(instance);
         return checkBox;
     }
 

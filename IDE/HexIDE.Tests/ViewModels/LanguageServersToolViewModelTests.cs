@@ -240,6 +240,57 @@ public partial class LanguageServersToolViewModelTests : IAsyncDisposable
         vm.Problems.Single().Message.Should().Contain("not valid JSON");
     }
 
+    [Fact]
+    public void OneMistakeInTheFileIsListedOnce()
+    {
+        // The registry read the file as HexIDE started, and the window reads it again for its own list (#8539).
+        var directory = Directory.CreateTempSubdirectory("hexide-problems-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "lsp-servers.json");
+            File.WriteAllText(path, """{ "servers": [ { "id": "mine" "command": "x" } ] }""");
+            var store = new LanguageServerEditorStore(path, [], Microsoft.Extensions.Logging.Abstractions.NullLogger<LanguageServerConfigLoader>.Instance,
+                new LanguageServerCommandStore(Path.Combine(directory, "seen.json")));
+            var registry = Substitute.For<ILanguageConnectionRegistry>();
+            registry.Connections.Returns([]);
+            var atStart = store.Load().Problems;
+            registry.ConfigurationProblems.Returns(atStart);
+
+            var vm = new LanguageServersToolViewModel(registry, new LocalizationService(), _capture, _events, _pseudonyms, editorStore: store);
+
+            atStart.Should().NotBeEmpty();
+            vm.Problems.Should().HaveSameCount(atStart).And.OnlyHaveUniqueItems(problem => problem.Message);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void AMistakeNamesItsServerAndANewCommandIsNoMistake()
+    {
+        var directory = Directory.CreateTempSubdirectory("hexide-problems-").FullName;
+        try
+        {
+            var path = Path.Combine(directory, "lsp-servers.json");
+            File.WriteAllText(path, """
+                { "servers": [
+                    { "id": "half", "extensions": [".cfg"], "transport": "stdio" },
+                    { "id": "whole", "extensions": [".md"], "languageId": "markdown", "transport": "stdio", "command": "x" }
+                ] }
+                """);
+            var loader = new LanguageServerConfigLoader(path, Microsoft.Extensions.Logging.Abstractions.NullLogger<LanguageServerConfigLoader>.Instance);
+            var registry = Substitute.For<ILanguageConnectionRegistry>();
+            registry.Connections.Returns([]);
+            registry.ConfigurationProblems.Returns(loader.Load([], new LanguageServerCommandStore(Path.Combine(directory, "seen.json"))).Problems);
+
+            var vm = new LanguageServersToolViewModel(registry, new LocalizationService(), _capture, _events, _pseudonyms);
+
+            vm.Problems.Should().ContainSingle().Which.Message.Should().StartWith("half: ").And.Contain("languageId, command");
+            vm.Notices.Should().ContainSingle().Which.Message.Should().StartWith("'whole' will run a command");
+            vm.ReportText.Should().Contain("] half: Required").And.NotContain("half: half").And.Contain("whole");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     // The registry's own refresh is marshalled too — it raises from transport and RPC callbacks — so its
     // test lives beside the arming one in HexIDE.Integration.Tests, where a dispatcher is bound. It sat
     // here for a while and passed on most runs (hexide-io/HexIDE#286).

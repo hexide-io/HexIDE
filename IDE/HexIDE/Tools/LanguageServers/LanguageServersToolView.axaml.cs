@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using Avalonia;
@@ -7,7 +8,6 @@ using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 
 namespace HexIDE.Tools.LanguageServers;
 
@@ -42,8 +42,7 @@ public partial class LanguageServersToolView : UserControl
     {
         _ageTimer.Stop();
         DataContextChanged -= OnDataContextChanged;
-        if (_languageSource is not null) _languageSource.LanguageChanged -= ResetLabelScopes;
-        _languageSource = null;
+        Listen(null);
         PropertyChanged -= OnVisibilityChanged;
         foreach (var visual in _visibilitySources)
             visual.PropertyChanged -= OnVisibilityChanged;
@@ -53,11 +52,36 @@ public partial class LanguageServersToolView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (_languageSource is not null) _languageSource.LanguageChanged -= ResetLabelScopes;
-        _languageSource = DataContext as LanguageServersToolViewModel;
-        if (_languageSource is not null) _languageSource.LanguageChanged += ResetLabelScopes;
+        Listen(DataContext as LanguageServersToolViewModel);
         ResetLabelScopes();
+        ShowWanted();
     }
+
+    private void Listen(LanguageServersToolViewModel? source)
+    {
+        if (_languageSource is not null)
+        {
+            _languageSource.LanguageChanged -= ResetLabelScopes;
+            _languageSource.WantedChanged -= ShowWanted;
+        }
+        _languageSource = source;
+        if (source is null) return;
+        source.LanguageChanged += ResetLabelScopes;
+        source.WantedChanged += ShowWanted;
+    }
+
+    // Once the cards are laid out, which on the window's first showing is later than this. The card goes to the top, because what it
+    // says about a failure is longer than the line that brought the person here.
+    private void ShowWanted() => Dispatcher.UIThread.Post(() =>
+    {
+        // An open server form hides the cards. They come back when it closes, and so does this.
+        if (_languageSource is not { Wanted: { } id, Editor: null } source || TopLevel.GetTopLevel(this) is null) return;
+        var card = this.GetVisualDescendants().OfType<Border>()
+            .FirstOrDefault(border => border.DataContext is LanguageServerRowViewModel row && row.Id == id);
+        if (card?.TranslatePoint(default, Cards) is not { } place) return;
+        Scroller.Offset = new Vector(0, Cards.Margin.Top + place.Y);
+        source.Shown();
+    }, DispatcherPriority.Background);
 
     private void ResetLabelScopes()
     {
@@ -93,8 +117,6 @@ public partial class LanguageServersToolView : UserControl
             foreach (var row in group.Rows)
                 row.AgeChanged();
     }
-
-    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
     /// <summary>
     /// Puts the whole window on the clipboard as text, pseudonymised.

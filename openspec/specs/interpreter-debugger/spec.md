@@ -229,14 +229,27 @@ Stepping from that stop retains the ordinary gate rules; its VB6 behavior remain
 - **AND** no `Class_Terminate` handlers run, matching VB6's `End`
 
 ### Requirement: A run SHALL end with its project
-The IDE SHALL end the run once the project it's running is unloaded. VB6 greys these commands instead while a program is stopped
-(measured, #8483).
+The IDE SHALL end the run once the project it's running is unloaded, and a command that takes that project away SHALL ask first, with
+the question that an edit during a run asks. VB6 greys these commands instead while a program is stopped (measured, #8483).
 
 #### Scenario: Replacing or removing the project during a run
 - **WHEN** a program is running or paused, in HexIDE's interpreter or an add-in's debugger, and the developer chooses New Project, Open Project, a
-  recent project or Remove Project
-- **THEN** the run SHALL end after any question about saving is answered, as the project is unloaded
-- **AND** Cancel at that question SHALL leave the program as it was
+  recent project or Remove Project, or has the project's own file read again
+- **THEN** the IDE SHALL ask whether to reset the project, before any question about saving
+- **AND** the run SHALL end after both are answered, as the project is unloaded
+- **AND** Cancel at either SHALL leave the program, the open projects and their files as they were
+
+#### Scenario: Removing a form or module during a run
+- **WHEN** the developer removes a form or module of the project that's running or paused
+- **THEN** the IDE SHALL ask the same question, and OK SHALL end the run before the form or module goes
+
+#### Scenario: Another project of the group
+- **WHEN** the developer removes a project that isn't the one running, or a form or module of one
+- **THEN** the IDE SHALL NOT ask about the run, and the run SHALL go on
+
+#### Scenario: Closing HexIDE during a run
+- **WHEN** the developer closes HexIDE while a program is running or paused
+- **THEN** the IDE SHALL NOT ask whether to reset the project
 
 ### Requirement: A fresh run SHALL be isolated from prior execution
 A walk suspended at a time-slice yield SHALL abort before executing its statement if the run ended or the debug

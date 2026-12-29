@@ -22,7 +22,7 @@ namespace HexIDE.Runtime.AvaloniaInterop;
 /// can't be set on this control". So is a separator's Enabled set to False, and it reads True. The value each already has is
 /// taken without an error.</item>
 /// <item>A Caption of "-" on an item is 395, "Cannot use separator bar as menu name for this control". A separator takes
-/// a new caption and becomes an item, which HexIDE refuses as not implemented.</item>
+/// a new caption and becomes an item.</item>
 /// <item>Hiding the last visible menu under a menu is 387, "'Visible' property can't be set on this control", whether
 /// that last one is an item or a separator. A top-level menu can be hidden.</item>
 /// <item>Left is not a member: vb6.exe refuses <c>mnuNew.Left</c> when it compiles. HexIDE refuses a member a menu
@@ -42,7 +42,7 @@ internal static class MenuMembers
         && FormRoot.View(controls.Form?.FormWindow)?.Context is { } owner
         && (owner.IsMdiForm || owner.Window is MdiChildFrame) ? owner : null;
 
-    public static bool IsMenu(Control control) => control is VBMenu or VBMenuSeparator;
+    public static bool IsMenu(Control control) => control is VBMenu;
 
     /// <summary>
     /// A menu's own member, read: true with its value, false for a member a menu does not have, null for one the shared
@@ -52,10 +52,10 @@ internal static class MenuMembers
     {
         value = default;
         if (ReferenceEquals(property, VBProperties.CaptionProperty))
-            value = new Vb6Value(menu is VBMenu item ? item.Header as string ?? "" : "-").AsFixedType();
+            value = new Vb6Value((menu as VBMenu)?.Header as string ?? "").AsFixedType();
         else if (ReferenceEquals(property, VBProperties.CheckedProperty))
             value = new Vb6Value(menu is VBMenu { Checked: true });
-        else if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)
+        else if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenu { IsSeparator: true })
             value = new Vb6Value(true);
         else if (ReferenceEquals(property, VBProperties.WindowListProperty))
         {
@@ -75,7 +75,7 @@ internal static class MenuMembers
         if (ReferenceEquals(property, VBProperties.CaptionProperty))
         {
             var caption = (string)AvaloniaInteroperability.ConvertForAssignment(property, value)!;
-            if (menu is VBMenu item)
+            if (menu is VBMenu item && (!item.IsSeparator || caption != "-"))
             {
                 if (caption == "-")
                     throw new VBRunTimeException(SeparatorAsName);
@@ -84,20 +84,18 @@ internal static class MenuMembers
                 item.Header = caption;
                 if (item.Parent is VBMenuBar updatedBar) updatedBar.PrepareItem(item);
             }
-            else if (caption != "-")
-                throw new System.NotImplementedException("Giving a menu separator a caption, which makes it an item, is not implemented (#1126)");
             return true;
         }
         if (ReferenceEquals(property, VBProperties.CheckedProperty))
         {
             var isChecked = (bool)AvaloniaInteroperability.ConvertForAssignment(property, value)!;
-            if (isChecked && (menu is not VBMenu { ItemCount: 0 } || menu.Parent is Menu))
+            if (isChecked && (menu is not VBMenu { ItemCount: 0, IsSeparator: false } || menu.Parent is Menu))
                 throw CantSet("Checked");
             if (menu is VBMenu item)
                 item.Checked = isChecked;
             return true;
         }
-        if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenuSeparator)
+        if (ReferenceEquals(property, VBProperties.EnabledProperty) && menu is VBMenu { IsSeparator: true })
             return (bool)AvaloniaInteroperability.ConvertForAssignment(property, value)! ? true : throw CantSet("Enabled");
         if (ReferenceEquals(property, VBProperties.VisibleProperty))
         {

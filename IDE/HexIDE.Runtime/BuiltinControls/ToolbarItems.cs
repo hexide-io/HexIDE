@@ -6,6 +6,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) : ICSharpAsyncProxy, ICSharpPropertyBag, INamedParameterSource
 {
     internal readonly List<ToolbarItem> Items = [];
+    internal VBToolbar Toolbar => toolbar;
+    internal IEnumerable<InBoxTag> Tags => Items.Select(item => item.OwnTag);
     public string TypeName => parent is null ? "IButtons" : "IButtonMenus";
 
     internal static NotImplementedException Unmeasured() => Unmeasured(1088);
@@ -30,37 +32,17 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
 
     internal static long Number(Vb6Value value) => value.Type == Vb6Value.ValueType.Integer || value.Type == Vb6Value.ValueType.Long
         ? Convert.ToInt64(value.Value, CultureInfo.InvariantCulture) : throw Unmeasured();
-    internal static string Text(Vb6Value value) => value.WithoutOddBytes("ToolbarItems text use").Type == Vb6Value.ValueType.String ? (string)value.Value! : throw Unmeasured();
-    internal static bool Boolean(Vb6Value value) => value.Type == Vb6Value.ValueType.Boolean ? (bool)value.Value! : throw Unmeasured();
-
     internal void ValidateKey(string key, ToolbarItem? except = null)
     {
-        if (key.Length == 0) return;
-        if (double.TryParse(key, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) throw Error(35603);
-        if (Items.Any(i => i != except && i.Key == key)) throw Error(35602);
+        InBoxValues.CheckKey(key, Items.Where(i => i != except).Select(i => i.Key));
     }
 
-    private int Position(Vb6Value value, bool adding = false)
-    {
-        if (!adding && value.Type == Vb6Value.ValueType.String)
-        {
-            var key = Text(value);
-            if (key.Length == 0) throw Error(35603);
-            var found = Items.FindIndex(i => i.Key == key);
-            return found >= 0 ? found : throw Error(35601);
-        }
-        double number;
-        if (value.Type == Vb6Value.ValueType.Single || value.Type == Vb6Value.ValueType.Double)
-            number = Convert.ToDouble(value.Value, CultureInfo.InvariantCulture);
-        else number = Number(value);
-        var position = Math.Round(number, MidpointRounding.ToEven);
-        return position >= 1 && position <= Items.Count + (adding ? 1 : 0) ? (int)position - 1 : throw Error(35600);
-    }
+    private int PositionOf(Vb6Value value) => InBoxValues.Position(value, Items.Count, key => Items.FindIndex(i => i.Key == key));
 
     public Vb6Value Item(IReadOnlyList<Vb6Value> args)
     {
         if (args.Count != 1) throw Unmeasured();
-        return new(Items[Position(args[0])]);
+        return new(Items[PositionOf(args[0])]);
     }
 
     public bool TryGetProperty(string name, out Vb6Value value)
@@ -92,16 +74,20 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
         {
             case "count": result = new Vb6Value((int)Items.Count); break;
             case "item": result = Item(args); break;
-            case "remove": Items.RemoveAt(Position(args.Single())); break;
-            case "clear": Items.Clear(); break;
+            case "remove":
+                var gone = PositionOf(args.Single());
+                Items[gone].OwnTag.Leave();
+                Items.RemoveAt(gone); break;
+            case "clear":
+                foreach (var held in Tags) held.Leave();
+                Items.Clear(); break;
             case "add":
                 Vb6Value Arg(int index) => index < args.Count ? args[index] : Vb6Value.Missing;
-                var at = Arg(0).IsMissing ? Items.Count : Position(Arg(0), true);
-                var key = Arg(1).IsMissing ? "" : Text(Arg(1));
+                var at = InBoxValues.NewPosition(Arg(0), Items.Count);
+                var key = InBoxValues.ArgumentKey(Arg(1));
                 ValidateKey(key);
-                var text = Arg(2).IsMissing ? "" : Text(Arg(2));
-                var style = parent is not null || Arg(3).IsMissing ? 0 : Number(Arg(3));
-                if (style is < 0 or > 5) throw Error(380);
+                var text = InBoxValues.Shown(InBoxValues.ArgumentText(Arg(2)));
+                var style = parent is not null || Arg(3).IsMissing ? 0 : InBoxValues.ArgumentWithin(Arg(3), 5);
                 if (parent is null && !Arg(4).IsMissing && toolbar.ImageList is null) throw Error(35613);
                 var image = parent is null && !Arg(4).IsMissing ? toolbar.ValidateImage(Arg(4)) : new Vb6Value(0);
                 var item = new ToolbarItem(this, parent, key, text, style) { Image = image };
@@ -160,7 +146,8 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
                 {
                     case "enabled": case "visible": case "mixedstate":
                         item.TrySetProperty(property, new Vb6Value(FileBoolean(field))); break;
-                    case "description": case "tooltiptext": case "tag":
+                    case "tag": item.OwnTag.Load(FileText(field)); break;
+                    case "description": case "tooltiptext":
                         item.TrySetProperty(property, new Vb6Value(FileText(field))); break;
                     case "value": case "width":
                         item.TrySetProperty(property, new Vb6Value((long)FileInteger(field))); break;
@@ -320,7 +307,9 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal bool ReadsSpecialGeometry => toolbar.ReadsSpecialGeometry &&
         (toolbar.ReadsWrappedRows || DrawingRowHeight == ButtonHeight);
     internal static float ReadHimetricTwips(float twips) => ReadRoundedHimetric(RoundToHimetric(twips));
-    internal static double RoundToHimetric(double twips) => Math.Round(twips * 2540d / 1440);
+    // The control library divides by the Single 0.5669291, keeps the quotient as a Single, and rounds a half to the even number. So 324 twips
+    // are 572 and 684 are 1206 (measured for 4800 lengths, #8913).
+    internal static double RoundToHimetric(double twips) => Math.Round((double)((float)twips / (1440f / 2540)));
     internal static float ReadRoundedHimetric(double himetric) => (float)himetric * (1440f / 2540);
     internal float Top(ToolbarItem item) => DrawingPosition(item).Top;
     internal float DrawingRowHeight => DrawingPosition(null).Height;
@@ -331,7 +320,7 @@ public sealed class ToolbarItems(VBToolbar toolbar, ToolbarItem? parent = null) 
     internal IEnumerable<ToolbarItem.SavedState> SaveState() => Items.SelectMany(item => item.SaveState());
 }
 
-public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
+public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag, ITagged
 {
     private readonly ToolbarItems owner;
     private readonly ToolbarItem? parent;
@@ -339,22 +328,27 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
     internal string Key;
     internal Vb6Value Image = new(0);
     internal void LoadMenus(Dictionary<string, object> bag) => menus!.Load(bag);
-    private string text, tag = "", description = "", toolTip = "";
+    private string text, description = "", toolTip = "";
+    private readonly InBoxTag tag = new();
+    InBoxTag ITagged.Tag => tag;
+    object? ITagged.TagOwner => owner.Toolbar;
+    internal InBoxTag OwnTag => tag;
     private long style, value;
     private bool enabled = true, visible = true, mixedState;
     private float width;
-    internal readonly record struct SavedState(ToolbarItem Item, string Key, string Text, string Tag,
+    internal readonly record struct SavedState(ToolbarItem Item, string Key, string Text, Vb6Value Tag,
         string Description, string ToolTip, long Style, long Value, bool Enabled, bool Visible, bool MixedState,
         float Width, Vb6Value Image);
 
     internal IEnumerable<SavedState> SaveState()
     {
-        yield return new SavedState(this, Key, text, tag, description, toolTip, style, value, enabled, visible, mixedState, width, Image);
+        yield return new SavedState(this, Key, text, tag.Value, description, toolTip, style, value, enabled, visible, mixedState, width, Image);
         if (menus is not null)
             foreach (var menu in menus.SaveState())
                 yield return menu;
     }
 
+    internal bool IsMenu => parent is not null;
     internal bool IsVisible => visible;
     internal bool IsPushButton => style == 0;
     internal bool IsSeparator => style == 3;
@@ -393,7 +387,7 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
             "key" => new(Key),
             "enabled" => new(enabled),
             "visible" => new(visible),
-            "tag" => new(tag),
+            "tag" => tag.Value,
             "text" when parent is not null => new(text),
             "parent" when parent is not null => new(parent),
             "caption" when parent is null => new(text),
@@ -432,37 +426,28 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
         {
             case "index": case "left": case "top": case "height": throw ToolbarItems.Error(383);
             case "key":
-                var key = ToolbarItems.Text(next);
+                var key = InBoxValues.Text(next);
                 owner.ValidateKey(key, this);
                 Key = key; return true;
-            case "enabled": enabled = ToolbarItems.Boolean(next); return true;
+            case "enabled": enabled = InBoxValues.Boolean(next); return true;
             case "visible":
-                var show = ToolbarItems.Boolean(next);
+                var show = InBoxValues.Boolean(next);
                 if (parent is null && visible && !show) owner.RefuseUnmeasuredLayoutChange();
                 visible = show; return true;
-            case "tag":
-                if (next.Value is VBToolbar && parent is null) throw ToolbarItems.Error(35700);
-                if (next.Type == Vb6Value.ValueType.Control || next.Type == Vb6Value.ValueType.Object || next.Value is ICSharpProxy)
-                    throw ToolbarItems.Unmeasured();
-                tag = ToolbarItems.Text(next); return true;
-            case "text" when parent is not null: text = ToolbarItems.Text(next); return true;
+            case "text" when parent is not null: text = InBoxValues.Shown(InBoxValues.Text(next)); return true;
             case "caption" when parent is null:
                 // A caption or style changes the shared button width. A loaded bar at Align 0 keeps its saved height, so a
                 // second row there is unmeasured too (#7432).
                 if (owner.KeepsLoadedGeometry) throw ToolbarItems.Unmeasured(7432);
-                text = next.Type == Vb6Value.ValueType.Integer || next.Type == Vb6Value.ValueType.Long
-                    ? ToolbarItems.Number(next).ToString(CultureInfo.InvariantCulture) : ToolbarItems.Text(next); return true;
-            case "description" when parent is null: description = ToolbarItems.Text(next); return true;
-            case "tooltiptext" when parent is null: toolTip = ToolbarItems.Text(next); return true;
-            case "mixedstate" when parent is null: mixedState = ToolbarItems.Boolean(next); return true;
+                text = InBoxValues.Shown(InBoxValues.Text(next)); return true;
+            case "description" when parent is null: description = InBoxValues.Shown(InBoxValues.Text(next)); return true;
+            case "tooltiptext" when parent is null: toolTip = InBoxValues.Shown(InBoxValues.Text(next)); return true;
+            case "mixedstate" when parent is null: mixedState = InBoxValues.Boolean(next); return true;
             case "style" when parent is null:
                 if (owner.KeepsLoadedGeometry) throw ToolbarItems.Unmeasured(7432);
-                var newStyle = ToolbarItems.Number(next);
-                if (newStyle is < 0 or > 5) throw ToolbarItems.Error(380);
-                style = newStyle; return true;
+                style = InBoxValues.Within(next, 5); return true;
             case "value" when parent is null:
-                var newValue = ToolbarItems.Number(next);
-                if (newValue is < 0 or > 1) throw ToolbarItems.Error(380);
+                var newValue = InBoxValues.Within(next, 1);
                 if (style == 2 && newValue == 1)
                 {
                     var index = owner.Items.IndexOf(this);
@@ -476,7 +461,7 @@ public sealed class ToolbarItem : ICSharpProxy, ICSharpPropertyBag
             case "width" when parent is null:
                 owner.RefuseUnmeasuredLayoutChange();
                 if (style != 4) throw ToolbarItems.Error(383);
-                var newWidth = (float)ToolbarItems.Number(next);
+                var newWidth = (float)InBoxValues.Double(next);
                 owner.CheckWidthChange(this, newWidth);
                 width = newWidth; return true;
         }

@@ -381,6 +381,37 @@ public class SetFocusTests
         VBProps.GetName(run.Focused("Form1")).Should().Be(expected);
     }
 
+    // A library's control has it as a TextBox does, or has no TabStop at all (measured on seventeen: the-members-every-control-has.md, #9011).
+    // A DTPicker can't have the focus yet (#1094), and an ImageCombo's form doesn't open (#1092).
+    [AvaloniaTheory]
+    [InlineData("MSComctlLib.ListView", true)]
+    [InlineData("MSComctlLib.TreeView", true)]
+    [InlineData("MSComctlLib.Slider", true)]
+    [InlineData("MSComctlLib.TabStrip", true)]
+    [InlineData("MSFlexGridLib.MSFlexGrid", true)]
+    [InlineData("RichTextLib.RichTextBox", true)]
+    [InlineData("TabDlg.SSTab", true)]
+    [InlineData("MSComCtl2.MonthView", true)]
+    [InlineData("MSComCtl2.UpDown", true)]
+    [InlineData("MSComCtl2.Animation", true)]
+    [InlineData("MSMask.MaskEdBox", true)]
+    [InlineData("MSComctlLib.ProgressBar", false)]
+    [InlineData("MSComctlLib.StatusBar", false)]
+    [InlineData("MSComctlLib.Toolbar", false)]
+    [InlineData("MSComCtl2.FlatScrollBar", false)]
+    public void Showing_focuses_a_librarys_control_that_is_first(string type, bool takes)
+    {
+        using var run = Start("""
+            Private Sub Form_Activate()
+                Debug.Print "activate " & ActiveControl.Name
+            End Sub
+            """, TextBox("Text1", 3000, "      TabIndex = 1\n") + $"   Begin {type} Lib\n      Height = 600\n      Left = 120\n      TabIndex = 0\n      Top = 120\n      Width = 2000\n   End\n");
+
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().StartWith(takes ? "activate Lib" : "activate Text1");
+        VBProps.GetName(run.Focused("Form1")).Should().Be(takes ? "Lib" : "Text1");
+    }
+
     [AvaloniaFact]
     public void Rejected_SetFocus_in_Load_still_leaves_the_first_control_focused()
     {

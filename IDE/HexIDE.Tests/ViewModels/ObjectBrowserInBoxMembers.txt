@@ -8,6 +8,13 @@ VB	CheckBox	RightToLeft	Property	Property RightToLeft	-
 VB	CheckBox	ToolTipText	Property	Property ToolTipText	-
 VB	CheckBox	Value	Property	Property Value	-
 VB	CheckBox	Appearance	Property	Property Appearance	-
+VB	CheckBox	Alignment	Property	Property Alignment	-
+VB	CheckBox	Style	Property	Property Style	-
+VB	CheckBox	Picture	Property	Property Picture	-
+VB	CheckBox	DownPicture	Property	Property DownPicture	-
+VB	CheckBox	DisabledPicture	Property	Property DisabledPicture	-
+VB	CheckBox	MaskColor	Property	Property MaskColor	-
+VB	CheckBox	UseMaskColor	Property	Property UseMaskColor	-
 VB	CheckBox	TabStop	Property	Property TabStop	-
 VB	CheckBox	TabIndex	Property	Property TabIndex	-
 VB	CheckBox	(Name)	Property	Property (Name)	-
@@ -82,6 +89,10 @@ VB	CommandButton	Appearance	Property	Property Appearance	-
 VB	CommandButton	Font	Property	Property Font	-
 VB	CommandButton	MousePointer	Property	Property MousePointer	-
 VB	CommandButton	Picture	Property	Property Picture	-
+VB	CommandButton	DownPicture	Property	Property DownPicture	-
+VB	CommandButton	DisabledPicture	Property	Property DisabledPicture	-
+VB	CommandButton	MaskColor	Property	Property MaskColor	-
+VB	CommandButton	UseMaskColor	Property	Property UseMaskColor	-
 VB	CommandButton	Style	Property	Property Style	-
 VB	CommandButton	Enabled	Property	Property Enabled	-
 VB	CommandButton	TabStop	Property	Property TabStop	-
@@ -340,7 +351,9 @@ VB	Form	WindowState	Property	Property WindowState	-
 VB	Form	ZOrder	Method	Method ZOrder	-
 VB	Frame	Caption	Property	Property Caption	-
 VB	Frame	Enabled	Property	Property Enabled	-
+VB	Frame	Appearance	Property	Property Appearance	-
 VB	Frame	BackColor	Property	Property BackColor	-
+VB	Frame	BorderStyle	Property	Property BorderStyle	-
 VB	Frame	ForeColor	Property	Property ForeColor	-
 VB	Frame	Font	Property	Property Font	-
 VB	Frame	MousePointer	Property	Property MousePointer	-
@@ -386,6 +399,7 @@ VB	HScrollBar	KeyUp	Event	Event KeyUp	-
 VB	Image	Picture	Property	Property Picture	-
 VB	Image	Stretch	Property	Property Stretch	-
 VB	Image	BorderStyle	Property	Property BorderStyle	-
+VB	Image	Appearance	Property	Property Appearance	-
 VB	Image	MousePointer	Property	Property MousePointer	-
 VB	Image	MouseIcon	Property	Property MouseIcon	-
 VB	Image	DragIcon	Property	Property DragIcon	-
@@ -500,6 +514,13 @@ VB	OptionButton	RightToLeft	Property	Property RightToLeft	-
 VB	OptionButton	ToolTipText	Property	Property ToolTipText	-
 VB	OptionButton	Value	Property	Property Value	-
 VB	OptionButton	Appearance	Property	Property Appearance	-
+VB	OptionButton	Alignment	Property	Property Alignment	-
+VB	OptionButton	Style	Property	Property Style	-
+VB	OptionButton	Picture	Property	Property Picture	-
+VB	OptionButton	DownPicture	Property	Property DownPicture	-
+VB	OptionButton	DisabledPicture	Property	Property DisabledPicture	-
+VB	OptionButton	MaskColor	Property	Property MaskColor	-
+VB	OptionButton	UseMaskColor	Property	Property UseMaskColor	-
 VB	OptionButton	TabStop	Property	Property TabStop	-
 VB	OptionButton	TabIndex	Property	Property TabIndex	-
 VB	OptionButton	(Name)	Property	Property (Name)	-
@@ -1307,6 +1328,7 @@ MSMask (no type library)	MaskEdBox	AutoTab	Property	Property AutoTab	-
 MSMask (no type library)	MaskEdBox	MaxLength	Property	Property MaxLength	-
 MSMask (no type library)	MaskEdBox	Mask	Property	Property Mask	-
 MSMask (no type library)	MaskEdBox	PromptChar	Property	Property PromptChar	-
+MSMask (no type library)	MaskEdBox	Enabled	Property	Property Enabled	-
 MSMask (no type library)	MaskEdBox	Text	Property	Property Text	-
 MSMask (no type library)	MaskEdBox	ClipText	Property	Property ClipText	-
 MSMask (no type library)	MaskEdBox	FormattedText	Property	Property FormattedText	-
@@ -1321,7 +1343,6 @@ MSMask (no type library)	MaskEdBox	Appearance	Property	Property Appearance	-
 MSMask (no type library)	MaskEdBox	BackColor	Property	Property BackColor	-
 MSMask (no type library)	MaskEdBox	Font	Property	Property Font	-
 MSMask (no type library)	MaskEdBox	ForeColor	Property	Property ForeColor	-
-MSMask (no type library)	MaskEdBox	Enabled	Property	Property Enabled	-
 MSMask (no type library)	MaskEdBox	BorderStyle	Property	Property BorderStyle	-
 MSMask (no type library)	MaskEdBox	OLEDragMode	Property	Property OLEDragMode	-
 MSMask (no type library)	MaskEdBox	OLEDropMode	Property	Property OLEDropMode	-

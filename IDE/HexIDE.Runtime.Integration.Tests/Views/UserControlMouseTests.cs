@@ -271,6 +271,12 @@ public class UserControlMouseTests
         { 0, "move 5400,960", "t own MouseMove 0 1560,840", "Text2" },
         // transparent, click on the Shape it loaded
         { 0, "click 5400,960 Left 1", "t own MouseDown 1 1560,840; t own MouseUp 1 1560,840; t own Click; t own MouseMove 0 1560,840", "t1" },
+        // transparent, click inside its Shape without a fill (measured), and on the line of it (not measured)
+        { 0, "click 6030,390 Left 1", "form MouseDown 1 6030,390; form MouseUp 1 6030,390; form Click; form MouseMove 0 6030,390", "Text2" },
+        { 0, "click 5880,390 Left 1", "t own MouseDown 1 2040,270; t own MouseUp 1 2040,270; t own Click; t own MouseMove 0 2040,270", "t1" },
+        // transparent, click in its filled circle, and in the corner beside it (not measured)
+        { 0, "click 6030,975 Left 1", "t own MouseDown 1 2190,855; t own MouseUp 1 2190,855; t own Click; t own MouseMove 0 2190,855", "t1" },
+        { 0, "click 5895,840 Left 1", "form MouseDown 1 5895,840; form MouseUp 1 5895,840; form Click; form MouseMove 0 5895,840", "Text2" },
         // transparent, move over nothing of it
         { 0, "move 4260,960", "form MouseMove 0 4260,960", "Text2" },
         // transparent, click on nothing of it
@@ -382,7 +388,8 @@ public class UserControlMouseTests
         }
         Add("UCo", 3600, 2400, EveryKind(0, 0), Mouse("UserControl", "own") + EveryMouse("in "));
         Add("UCt", 2400, 1200, "BackStyle = 0\nBegin VB.Label Label1\nEnabled = 0\nHeight = 300\nLeft = 120\nTop = 120\nWidth = 900\nEnd\n"
-            + "Begin VB.Shape Sh\nFillStyle = 0\nHeight = 300\nIndex = 0\nLeft = 1320\nTop = 120\nWidth = 600\nEnd\n",
+            + "Begin VB.Shape Sh\nFillStyle = 0\nHeight = 300\nIndex = 0\nLeft = 1320\nTop = 120\nWidth = 600\nEnd\n"
+            + "Begin VB.Shape Hollow\nHeight = 300\nLeft = 2040\nTop = 120\nWidth = 300\nEnd\nBegin VB.Shape Round\nFillStyle = 0\nHeight = 300\nLeft = 2040\nShape = 3\nTop = 705\nWidth = 300\nEnd\n",
             Mouse("UserControl", "t own") + Mouse("Label1", "t Label1") + "Private Sub UserControl_Show()\nLoad Sh(1)\nSh(1).Move 1320, 700\nSh(1).Visible = True\nEnd Sub\n");
         Add("UCc", 2400, 1200, "", "Public Mode As Integer\n" + Mouse("UserControl", "c own",
                 "If Mode = 1 Then Extender.Move 9000, 1500\nIf Mode = 2 Then UserControl.BackStyle = 0\nIf Mode = 3 Then Extender.Visible = False\n")

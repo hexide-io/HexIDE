@@ -3,8 +3,10 @@ using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public sealed partial class VBStatusBar : TemplatedControl
+public sealed partial class VBStatusBar : TemplatedControl, IHoldsTags
 {
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Panels.Items.Select(panel => ((ITagged)panel).Tag);
+
     public VBStatusBar() : this(null) { }
 
     internal VBStatusBar(Func<long, bool>? readKeyState)

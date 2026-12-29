@@ -10,7 +10,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Runtime;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.Serialization;
@@ -233,6 +235,136 @@ public class ComboBoxEventTests
             run.Errors.Should().BeEmpty(action);
             run.Printed.Should().Equal(lines, action);
         }
+    }
+
+    // The mouse marks an item of an open list, ListIndex is that item at once, and no event comes. A key goes on from there and chooses.
+    // VB6 SP6 with a real mouse and real keys, native code and p-code alike (#8908). KeyDown sees the ListIndex from before the key.
+    [AvaloniaTheory]
+    [InlineData(2, "Enter", "5", "KeyDown 13 5|Click 5|KeyPress 13 5")]
+    [InlineData(2, "Down", "6", "KeyDown 40 5|Click 6")]
+    [InlineData(2, "Up", "4", "KeyDown 38 5|Click 4")]
+    [InlineData(2, "Down Enter", "6", "KeyDown 40 5|Click 6|KeyDown 13 6|KeyPress 13 6")]
+    [InlineData(2, "Escape", "0", "KeyDown 27 5|KeyPress 27 0")]
+    [InlineData(2, "Down Escape", "6", "KeyDown 40 5|Click 6|KeyDown 27 6|KeyPress 27 6")]
+    [InlineData(2, "F4", "5", "KeyDown 115 5|Click 5")]
+    [InlineData(2, "Down F4", "6", "KeyDown 40 5|Click 6|KeyDown 115 6")]
+    [InlineData(2, "Tab", "0", null)]
+    [InlineData(0, "Enter", "0 item0", null)]
+    [InlineData(0, "F4", "5 item5", "KeyDown 115 5|Click 5")]
+    [InlineData(0, "Down Enter", "6 item6", null)]
+    [InlineData(0, "Escape", "0 item0", null)]
+    [InlineData(0, "Tab", "0 item0", null)]
+    public void The_mouse_marks_an_item_of_an_open_list_and_the_keys_go_on_from_it(int style, string keys, string after, string? events)
+    {
+        using var run = Start($"""
+            VERSION 5.00
+            Begin VB.Form Form1
+               ClientHeight = 6000
+               ClientWidth = 4000
+               Begin VB.ComboBox Combo1
+                  Height = 315
+                  Left = 120
+                  Style = {style}
+                  TabIndex = 0
+                  Top = 120
+                  Width = 1800
+               End
+               Begin VB.TextBox Text1
+                  Height = 315
+                  Left = 2400
+                  TabIndex = 1
+                  Top = 120
+                  Width = 900
+               End
+            End
+            Attribute VB_Name = "Form1"
+            Private Sub Form_Load()
+                Dim i
+                For i = 0 To 9: Combo1.AddItem "item" & i: Next
+                Combo1.ListIndex = 0
+            End Sub
+            Private Sub Combo1_Click()
+                Debug.Print "Click " & Combo1.ListIndex
+            End Sub
+            Private Sub Combo1_KeyDown(KeyCode As Integer, Shift As Integer)
+                Debug.Print "KeyDown " & KeyCode & " " & Combo1.ListIndex
+            End Sub
+            Private Sub Combo1_KeyPress(KeyAscii As Integer)
+                Debug.Print "KeyPress " & KeyAscii & " " & Combo1.ListIndex
+            End Sub
+
+            """);
+        var combo = run.Combo("Combo1");
+        int ListIndex() => AvaloniaInteroperability.TryGet(combo, VBProperties.ListIndexProperty, out var value) ? Convert.ToInt32(value.Value) : -2;
+        combo.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Perform(run, "Combo1", "F4");
+        run.Printed.Clear();
+        var item = combo.ContainerFromIndex(5)!;
+        var top = TopLevel.GetTopLevel(item)!;
+        foreach (var x in new[] { 10, 12 })
+            top.MouseMove(item.TranslatePoint(new Point(x, 5), top)!.Value);
+        Dispatcher.UIThread.RunJobs();
+        (ListIndex(), run.Printed.Count).Should().Be((5, 0));
+
+        foreach (var key in keys.Split(' '))
+            if (key == "Tab") Press(run, Key.Tab, PhysicalKey.Tab);
+            else Perform(run, "Combo1", key);
+
+        run.Errors.Should().BeEmpty();
+        (style == 2 ? $"{ListIndex()}" : $"{ListIndex()} {combo.Text}").Should().Be(after);
+        combo.IsDropDownOpen.Should().Be(keys is "Down" or "Up");
+        if (events is not null)
+            run.Printed.Should().Equal(events.Split('|'));
+        else
+            run.Printed.Where(line => line.StartsWith("Click", StringComparison.Ordinal)).Should().HaveCount(keys.StartsWith("Down", StringComparison.Ordinal) ? 1 : 0);
+    }
+
+    // A drive list's Change waits until its list closes, also by Escape. That takes back what the mouse marked, and not what a key chose.
+    [AvaloniaTheory]
+    [InlineData(true, "Enter", 1, 1)]
+    [InlineData(true, "F4", 1, 1)]
+    [InlineData(true, "Escape", 0, 0)]
+    [InlineData(true, "Down Enter", 2, 1)]
+    [InlineData(false, "Down Escape", 1, 1)]
+    [InlineData(false, "Enter", 0, 0)]
+    public void A_drive_lists_Change_comes_as_its_list_closes(bool mouse, string keys, int after, int changes)
+    {
+        var folder = System.IO.Path.GetTempPath();
+        var list = new VBDriveListBox(new VbFiles { ReadFileSystemDrives = () => [new('C', folder), new('D', folder), new('E', folder)] }) { Width = 120 };
+        list.SelectedIndex = 0;
+        var window = new Window { Width = 300, Height = 300, Content = new Canvas { Children = { list } } };
+        window.Show();
+        try
+        {
+            var raised = 0;
+            list.SelectionChanged += (_, _) => raised++;
+            void Send(Key key, PhysicalKey physical)
+            {
+                window.KeyPress(key, RawInputModifiers.None, physical, null);
+                window.KeyRelease(key, RawInputModifiers.None, physical, null);
+                Dispatcher.UIThread.RunJobs();
+            }
+            list.Focus();
+            Send(Key.F4, PhysicalKey.F4);
+            if (mouse)
+            {
+                var item = list.ContainerFromIndex(1)!;
+                var top = TopLevel.GetTopLevel(item)!;
+                foreach (var x in new[] { 10, 12 })
+                    top.MouseMove(item.TranslatePoint(new Point(x, 5), top)!.Value);
+                Dispatcher.UIThread.RunJobs();
+                list.ListIndex.Should().Be(1);
+            }
+            foreach (var key in keys.Split(' '))
+            {
+                raised.Should().Be(0, "the list is open");
+                if (key == "Down") Send(Key.Down, PhysicalKey.ArrowDown);
+                else Send(Enum.Parse<Key>(key), Enum.Parse<PhysicalKey>(key));
+            }
+            (list.IsDropDownOpen, list.SelectedIndex, raised).Should().Be((false, after, changes));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

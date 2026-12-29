@@ -849,7 +849,6 @@ blockSep
 blockStmt
     : appActivateStmt
     | attributeStmt
-    | beepStmt
     | chDirStmt
     | chDriveStmt
     | closeStmt
@@ -879,6 +878,8 @@ blockStmt
     | {!CallWithComparisonAhead($ctx)}? letStmt
     | lineInputStmt
     | lineLabel
+    // After the label, since `Beep:` alone on a line is one (measured, #8845).
+    | beepStmt
     | loadStmt
     | lockStmt
     | lsetStmt
@@ -1028,31 +1029,30 @@ filecopyStmt
 
 // `For _ Each` - WS? between the two keywords; see the note on selectCaseStmt.
 forEachStmt
-    : FOR WS? EACH WS ambiguousIdentifier typeHint? WS IN WS collection=implicitCallStmt_InStmt
+    : FOR WS? EACH WS (element=ambiguousIdentifier typeHint? | counterWith=withForCounter | counterMember=memberForCounter) WS IN WS collection=implicitCallStmt_InStmt
        {!System.Array.Exists(new[] { "Nothing", "True", "False", "Null", "Empty" }, keyword => string.Equals($collection.text, keyword, System.StringComparison.OrdinalIgnoreCase))}? blockSep (block blockSep)? NEXT (
-        WS ambiguousIdentifier
+        WS (ambiguousIdentifier | nextMember=memberForCounter | nextWith=withForCounter)
     )?
     ;
 
 forNextStmt
-    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | withForCounter | qualifiedForCounter | indexedCounter=indexedForCounter)
+    : FOR WS (iCS_S_VariableOrProcedureCall typeHint? (WS asTypeClause)? | counterWith=withForCounter | counterMember=memberForCounter)
         WS? EQ WS? valueStmt WS TO WS valueStmt (WS STEP WS valueStmt)? blockSep (block blockSep)?
-        NEXT ({$ctx.withForCounter() == null && $ctx.qualifiedForCounter() == null && $indexedCounter.ctx == null}? WS ambiguousIdentifier typeHint?
-            | {$ctx.withForCounter() != null}? WS iCS_S_MembersCall
-            | {$ctx.qualifiedForCounter() != null}? WS qualifiedNextCounter
-            | WS {$indexedCounter.ctx != null}? indexedNext=indexedForCounter)?
+        NEXT (WS (ambiguousIdentifier typeHint? | nextMember=memberForCounter | nextWith=withForCounter))?
     ;
 
 withForCounter
     : {InsideWith($ctx)}? iCS_S_MemberCall+
     ;
 
-qualifiedForCounter
-    : owner=ambiguousIdentifier DOT field=ambiguousIdentifier
+// `t.N`, `t.I.K`, `Module1.i`, `a(1)`, `u(1).N` and `Project1.Module1.r.A(1)`.
+memberForCounter
+    : forCounterPart (DOT forCounterPart)+
+    | ambiguousIdentifier typeHint? forCounterIndex
     ;
 
-qualifiedNextCounter
-    : qualifiedForCounter
+forCounterPart
+    : ambiguousIdentifier typeHint? forCounterIndex?
     ;
 
 functionStmt
@@ -1268,7 +1268,7 @@ resetStmt
     ;
 
 resumeStmt
-    : RESUME (WS (NEXT | ambiguousIdentifier))?
+    : RESUME (WS (NEXT | ambiguousIdentifier | INTEGERLITERAL | COLORLITERAL | OCTALLITERAL))?
     ;
 
 returnStmt
@@ -1506,6 +1506,10 @@ iCS_B_ProcedureCall
     // Measured keyword calls (#6602). Bare Beep belongs to beepStmt.
     | keyword=(ACCESS | TEXT) (WS argsCall)?
     | keyword=BEEP WS argsCall
+    // VB6 doesn't reserve these names: they're procedures of its libraries, and the program's own of the name comes first (#8845). A line
+    // that fits the statement's own rule belongs to it, since blockStmt asks for that before a call. A bare Reset or Randomize does as well.
+    | keyword=(APPACTIVATE | CHDIR | CHDRIVE | DELETESETTING | FILECOPY | KILL | LOAD | MKDIR | RANDOMIZE | RESET | RMDIR | SAVEPICTURE
+        | SAVESETTING | SENDKEYS | SETATTR | UNLOAD) (WS argsCall)?
     // Suffixed keyword calls reach the #7209 refusal in the walker instead of #6602's declaration check.
     | suffixedKeyword=(ACCESS | BEEP | DATE | ERROR | INPUT | LEN | MID | SEEK | SPC | STRING | TAB | TEXT | TIME)
       typeHint (WS argsCall)?
@@ -1695,16 +1699,28 @@ lineLabel
 // else-branch into the Then-block - a wrong value, silently. Mirrored from the interpreter's grammar.
 labelName
     : IDENTIFIER
+    | APPACTIVATE
     | BEEP
     | BEGIN
+    | CHDIR
+    | CHDRIVE
+    | DELETESETTING
     | ERROR
+    | FILECOPY
     | KILL
     | LINE
-   | LOAD
+    | LOAD
     | MID
+    | MKDIR
     | NAME
     | RESET
+    | RMDIR
+    | SAVEPICTURE
+    | SAVESETTING
+    | SENDKEYS
+    | SETATTR
     | TIME
+    | UNLOAD
     | WIDTH
     ;
 
@@ -1926,14 +1942,6 @@ lineNumber
     : INTEGERLITERAL
     ;
 
-indexedForCounter
-    : owner=ambiguousIdentifier (typeHint? | (DOT ambiguousIdentifier)+) forCounterIndex forCounterMember*
-    ;
-
 forCounterIndex
     : WS? LPAREN WS? argsCall WS? RPAREN
-    ;
-
-forCounterMember
-    : DOT ambiguousIdentifier forCounterIndex?
     ;

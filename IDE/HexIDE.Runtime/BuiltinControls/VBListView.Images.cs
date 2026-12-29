@@ -64,8 +64,7 @@ public sealed partial class VBListView
         if (Images(member) is not { } images || selector.Type == Vb6Value.ValueType.EmptyVariant || selector.Value is int zero && zero == 0)
             return;
         var image = (ImageListImage)images.Images.Item(selector).Value!;
-        image.TryGetProperty("Picture", out var picture);
-        using var bitmap = ToolbarImage.Decode((ImageListPictureObject)picture.Value!, images, VBProps.GetPictureLimit(this));
+        using var bitmap = ToolbarImage.Decode(image.Image, images, VBProps.GetPictureLimit(this));
         if (bitmap is null) return;
         if (selected || ghosted)
         {

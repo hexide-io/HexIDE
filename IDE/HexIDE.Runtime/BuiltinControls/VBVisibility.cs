@@ -82,7 +82,7 @@ internal static class VBVisibility
         // Label, Image, Shape, Line and menus keep their own value; every other control, a windowless UserControl included,
         // reads False while its form isn't shown (#4829, oracle page visible-before-a-form-is-shown.md). A top-level menu's
         // own value is what decides the menu bar (#1140).
-        if (control is not (VBLine or VBLabel or VBImage or VBShape or VBMenu or VBMenuSeparator) && FormRoot.View(control) is null
+        if (control is not (VBLine or VBLabel or VBImage or VBShape or VBMenu) && FormRoot.View(control) is null
             && (FormRoot.View((ControlEvents.DeclaringRoot(control) as VBWindowContext)?.Window)
                 ?? control.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault()) is { IsShown: false })
             return false;
@@ -95,23 +95,15 @@ internal static class VBVisibility
         if (!Get(control))
             return false;
 
-        // #7243: only the seven measured intrinsic types follow a hidden Frame or PictureBox.
-        // UserControls, OCX controls, other intrinsics and children of hidden SSTabs keep their existing reads.
-        if (control is not (VBTextBox or VBCommandButton or VBOptionButton or VBCheckBox
-            or (VBComboBox and not VBDriveListBox) or VBPictureBox or VBFrame))
+        // A control with a window of its own can't be seen in a hidden container, however deep. Measured on thirty controls, VB6's own and the
+        // libraries', in a Frame, a PictureBox, an SSTab and a Toolbar (#7243, #7309, #9011). A Label, an Image, a Line and a Shape have no
+        // window and read their own. A UserControl and an OLE container weren't measured, and read their own as before.
+        if (control is VBLine or VBLabel or VBImage or VBShape or VBMenu or VBUserControl or VBOLE || FormRoot.View(control) is not null)
             return true;
-
-        var hidden = false;
-        for (var parent = VBEnabled.ContainerOrParent(control); parent is not (null or IFormView);
-             parent = VBEnabled.ContainerOrParent(parent))
-        {
-            if (parent is VBSSTab && !GetOwn(parent))
-                return true;
-            // th1 (#7309) measured the ComboBox and TextBox in a Toolbar. The other five follow #7243 by inference.
-            if (parent is VBFrame or VBPictureBox or VBToolbar && !GetOwn(parent))
-                hidden = true;
-        }
-        return !hidden;
+        for (var parent = VBEnabled.ContainerOrParent(control); parent is not (null or IFormView); parent = VBEnabled.ContainerOrParent(parent))
+            if (parent is VBFrame or VBPictureBox or VBToolbar or VBSSTab && !GetOwn(parent))
+                return false;
+        return true;
     }
 
     internal static bool GetOwn(Control control) =>

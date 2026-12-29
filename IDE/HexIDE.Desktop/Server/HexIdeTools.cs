@@ -393,6 +393,16 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         }
     }
 
+    // One of the language's own that the designer lacks isn't a misspelling, and a caller told "not found" tries others (#8567).
+    private static string NoSuchProperty(ComponentInstance control, string property)
+    {
+        if (control.BaseClass is ILanguageProperties language && language.HasLanguageProperty(property))
+            return $"'{property}' is a property of {control.VBTypeName}, but the designer can't set it: HexIDE doesn't offer it there yet, or "
+                + "only a running program has it. Nothing was changed. Try setting it in code that runs as the form loads.";
+        var near = NearestName.Of(property, control.BaseClass.Properties.Select(known => known.Name.Trim('(', ')')));
+        return $"Property '{property}' not found on {control.VBTypeName}" + (near is null ? "" : $". Did you mean '{near}'?");
+    }
+
     private static bool IsWorkingCopy(ProjectDefinition project, string? path)
     {
         if (path is null || project.WorkingDirectory is not { } scratch)
@@ -899,7 +909,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ?? PropertyText.InWindowOrder(control.BaseClass).FirstOrDefault(p => string.Equals(
                        p.Name.Trim('(', ')'), property.Trim('(', ')'), StringComparison.OrdinalIgnoreCase));
             if (propClass is null)
-                return (null, null, $"Property '{property}' not found on {control.VBTypeName}");
+                return (null, null, NoSuchProperty(control, property));
 
             if (propClass == VBProperties.DesignIndexProperty)
             {
@@ -1053,7 +1063,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Naming(new MutateResult(false, cancel.After($"'{property}' is set in the IDE, but the file was not written. {refused.Message}")), target);
             // See the note on the other write tool: a refusal must not come back as success. (#147)
             return Naming(written
-                ? new MutateResult(true, null, cancel.After(stored + recoveryNote + " " + WriteLocationNote(target!.Project, target.AbsolutePath) + rewrites.Note))
+                ? new MutateResult(true, null, cancel.After(stored + " " + WriteLocationNote(target!.Project, target.AbsolutePath) + recoveryNote + rewrites.Note))
                 : new MutateResult(false, cancel.After($"'{property}' is set in the IDE. HexIDE cannot reproduce this file faithfully, so it was not "
                                         + "written and the copy on disk is unchanged.")), target);
         }
@@ -1377,7 +1387,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "run_project")]
-    [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start: the note lists each such procedure, which raises its error when first called, in the error dialog, whose Debug pauses on its declaration line), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
+    [Description("Follows F5's startup choice. With an installed make-and-start choice and no named runner, it refuses and gives the menu path. Where F5 would ask which runner, it lists them and starts nothing, and 'runner' picks one for this start only. The reply names the runner. Returns an error if no project is loaded, if it is already running, if a modal dialog is open, or if no run engine runs it (the error says what can). In the IDE, it also reports a start that never becomes a run: a syntax error in the startup form or in any standard or class module (the error names the module; many inside a procedure's body instead let the run start: the note lists each such procedure, which raises its error when first called, in the error dialog, whose Debug pauses on its declaration line), no startup form, a Sub Main project with no usable or with two Sub Mains, a startup form that cannot be built, or a declaration that cannot be loaded — in those cases nothing is running, the IDE has opened a runtime-error dialog, and get_last_runtime_error returns the same text. step_into, step_over, step_out and run_to_cursor report a failed start from idle the same way. The reply's 'note' says, after up to 2 s, whether it paused, is running, or ended. For runs in the IDE, a pause names the module and the line, counted from the top of the file as the code window numbers it. The note also names any run-time error it raised, including reaching a construct HexIDE does not implement, which ends the run, and says how much Debug.Print wrote, which 'printed' holds. A failed breakpoint condition still pauses; note names the condition and evaluation error, excluded from printed. For an add-in launch, the note can also say it is still starting (its debugger hasn't answered within the 2 s), and the reply says if no session became active; get_debug_state reports its state afterwards.")]
     public Task<MutateResult> RunProjectAsync(CancellationToken ct,
         [Description("Optional name from the reply's available runners, ignoring case unless that matches two, or the id a refusal gives. Applies to this start only. Omit it or leave it blank to follow F5's choice.")] string? runner = null) =>
         Dispatcher.UIThread.InvokeAsync(() => RunProjectOnUiAsync(runner, ct));
@@ -1387,6 +1397,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var service = ctx.ProjectRunnerService;
         if (service.GetStartupRunners() is not { } startup)
             return new MutateResult(false, WhyNoStart("No project loaded"));
+        if (DialogInTheWay() is { } inTheWay)
+            return new MutateResult(false, inTheWay);
 
         var (project, runners, asks) = startup;
         ContributedDebugLaunch? launch;
@@ -1702,7 +1714,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     private string NothingRunning(string refusal) => NoEngineNote() is { } none ? $"{refusal}. {none}" : refusal;
 
     [McpServerTool(Name = "get_last_runtime_error")]
-    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project and shutdown_ide both close open dialogs, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. For an external debug session's error, the message is the debugger's own and 'module' is the source file's path. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing. 'parserDetail' holds the parser's explanation and position and is omitted for errors from other sources.")]
+    [Description("Returns the last runtime error the running program raised, WITH ITS TEXT, and keeps it after the error dialog has been dismissed. That includes a compile error met while it ran, and the reason a start never became a run; a line such an error names counts from the top of the file, header included, as the code window numbers it. Use it after any run that might raise: stop_project closes the error dialog and shutdown_ide every dialog, so a run whose form silently did nothing is otherwise indistinguishable from a run whose error dialog was dismissed a moment earlier. run_project clears the message first, so a result here belongs to the most recent run. 'sequence' only ever increases and is not cleared — compare it across runs to tell 'no error' from 'the same error again', which message text cannot do. 'module' and 'line' say where it was raised, the line counted as the code window numbers it, when a statement raised it or parsing found a compile error with a line before the run began; errors without a location have neither. For an external debug session's error, the message is the debugger's own and 'module' is the source file's path. 'at' is when it was raised, in UTC like every other stamp the tools return. Returns raised:false when the current run has raised nothing. 'parserDetail' holds the parser's explanation and position and is omitted for errors from other sources.")]
     public async Task<RuntimeErrorResult> GetLastRuntimeErrorAsync(CancellationToken ct)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
@@ -1717,23 +1729,66 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "stop_project")]
-    [Description("Stops the currently running VB6 project in the IDE. The reply's 'note' says whether the IDE is back in design mode, and how much Debug.Print wrote since the run began or a reply last reported it, which 'printed' holds. For an external debug session, output is not captured by this tool; read the Immediate window instead.")]
+    [Description("Stops the currently running VB6 project in the IDE, and closes a run-time error dialog a run has left open, also when that run has ended already. Any other dialog stays. The reply's 'note' says whether the IDE is back in design mode, and how much Debug.Print wrote since the run began or a reply last reported it, which 'printed' holds. For an external debug session, output is not captured by this tool; read the Immediate window instead.")]
     public async Task<MutateResult> StopProjectAsync(CancellationToken ct)
     {
-        return await Dispatcher.UIThread.InvokeAsync(() =>
+        var answered = 0;
+        var reply = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (!ctx.ProjectRunnerService.CanEndProject)
-                return new MutateResult(false, NothingRunning("No project is currently running"));
+                return CloseErrorDialogs() is { } left
+                    ? new MutateResult(true, null, $"No program was running, as its run had ended already. {left}")
+                    : new MutateResult(false, NothingRunning("No project is currently running"));
             var isExternal = ctx.RootViewModel.ExternalDebugger?.IsActive == true;
             ctx.ProjectRunnerService.EndProject();
             if (isExternal)
                 return new MutateResult(true, null,
                     "Stop requested for the external session; get_debug_state reports when it has ended. " +
                     "External session output is not captured by this tool; read the Immediate window instead.");
-            return WithPrinted(new MutateResult(true, null, ctx.ProjectRunnerService.IsRunning
+            var closed = CloseErrorDialogs();
+            return WithPrinted(new MutateResult(true, null, (ctx.ProjectRunnerService.IsRunning
                 ? "Stop requested; the program has not ended yet. get_debug_state says when it has."
-                : "Stopped; the IDE is back in design mode."));
+                : "Stopped; the IDE is back in design mode.") + (closed is null ? "" : " " + closed)));
         });
+        // The answer goes on to whoever showed the dialog, which ends a program that runs by then. So it's let through before the
+        // reply, or it could end the next one.
+        if (answered > 0)
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        return reply;
+
+        // Answered with End, as a person would, once the program has ended: nothing is left for it to end (#8490).
+        string? CloseErrorDialogs()
+        {
+            foreach (var (_, answers) in OpenDialogs.RuntimeErrors(OpenDialogNote.Windows().Windows))
+            {
+                answers.End();
+                answered++;
+            }
+            return answered switch
+            {
+                0 => null,
+                1 => "Its run-time error dialog was still open, and is closed now.",
+                _ => $"{answered} run-time error dialogs were still open, and are closed now.",
+            };
+        }
+    }
+
+    /// <summary>
+    /// Why no program starts now: a modal dialog is open, behind which a person couldn't press F5 (#8490). Null when none is, or
+    /// when a program is running, whose own dialog it can be.
+    /// </summary>
+    private string? DialogInTheWay()
+    {
+        if (ctx.ProjectRunnerService.IsRunning)
+            return null;
+        var windows = OpenDialogNote.Windows().Windows;
+        if (OpenDialogs.Among(windows).LastOrDefault() is not { } dialog)
+            return null;
+        OpenDialogs.NamedInReply(dialog);
+        return $"{OpenDialogs.DescriptionOf(dialog)}, a modal dialog, is open, and a person couldn't start a program behind it. Nothing was started. "
+            + (OpenDialogs.RuntimeErrors(windows).Any(error => error.Window == dialog)
+                ? "A run that has ended left it open: stop_project closes it."
+                : OpenDialogs.HowToAnswer(dialog, "Answer it first") + ".");
     }
 
     [McpServerTool(Name = "get_window_state")]
@@ -2368,7 +2423,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // saying otherwise would be its own wrong answer -- but the file on disk does not have it, and
             // a caller who is told "saved" will not find out until something else reads that file.
             return written
-                ? spawned with { Form = null, Note = cancel.After(spawned.Note + recoveryNote + " " + WriteLocationNote(spawned.Form.Owner, OwnerModuleOf(spawned.Form)?.AbsolutePath ?? spawned.Form.AbsolutePath) + rewrites.Note) }
+                ? spawned with { Form = null, Note = cancel.After(spawned.Note + " " + WriteLocationNote(spawned.Form.Owner, OwnerModuleOf(spawned.Form)?.AbsolutePath ?? spawned.Form.AbsolutePath) + recoveryNote + rewrites.Note) }
                 : spawned with
                 {
                     Success = false, Form = null, Note = null,
@@ -2944,7 +2999,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return await outside;
 
         var (refused, outcome) = await StartAndAwaitStopAsync(
-            () => can() ? StartFailure(start) : new MutateResult(false,
+            () => can() ? DialogInTheWay() is { } inTheWay ? new MutateResult(false, inTheWay) : StartFailure(start) : new MutateResult(false,
                 ctx.RootViewModel.ExternalDebugger?.IsActive == true
                     ? "The external session must be paused and the adapter ready before stepping."
                     : WhyNoStart("No project to step — load a project first")),
@@ -3019,6 +3074,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // refuses one (#569, #591).
             if (OutsideDocument(document, [line], first: 1, "line") is { } outside)
                 return Naming(new MutateResult(false, outside), document);
+
+            if (DialogInTheWay() is { } inTheWay)
+                return Naming(new MutateResult(false, inTheWay), document);
 
             target = $"{document.Display} line {line}";
             return StartFailure(() => ctx.ProjectRunnerService.RunToCursorProject(document, line));
@@ -4828,25 +4886,25 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     }
 
     [McpServerTool(Name = "close_document_tab")]
-    [Description("Closes a tab; a save prompt can leave it open, which the note reports. Pass `name` (the document's VB6 name) and optional `project`, matched without regard to case through the same lookup as open_file. An ambiguous document is refused with candidates. If both code and designer tabs are open, pass `type`: code or designer. Alternatively pass `title` from get_document_tabs, including for tool tabs (type tool) and archive entries (type 'archive'); a duplicate title is refused, and a title no tab has is tried as a document name, used when one tab shows it. Pass either title or name, not both. The reply names the target's project and document when it has one, and its note identifies the active tab and count afterward.")]
+    [Description("Closes a tab; a save prompt can leave it open, which the note reports. Pass `name` (a form, module or carried file's name) and optional `project`, matched without regard to case through the same lookup as open_file. An ambiguous document is refused with candidates. If both code and designer tabs are open, pass `type`: code or designer. Alternatively pass `title` from get_document_tabs, including for tool tabs (type tool) and archive entries (type 'archive'); a duplicate title is refused, and a title no tab has is tried as a document name, used when one tab shows it. Pass either title or name, not both. The reply names the target's project and document when it has one, and its note identifies the active tab and count afterward.")]
     public async Task<MutateResult> CloseDocumentTabAsync(string? title = null, string? name = null,
         string? project = null, string? type = null, CancellationToken ct = default)
     {
         return await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var lookup = name is null ? default : ResolveDocument(name, project);
+            var lookup = name is null ? default : Find(name, project, carried: true);
             var (tab, error, matched) = FindTab(title, lookup, type, project);
             if (tab is null)
                 return Naming(new MutateResult(false, error), lookup);
             var document = (tab as BaseEditorWindowViewModel)?.OpenDocument;
             var closed = ctx.DocumentDockService.TryCloseAny(d => ReferenceEquals(d, tab));
             if (!closed)
-                return Naming(new MutateResult(false, "The tab could not be closed. " + TabStateNote()), document);
+                return Naming(Naming(new MutateResult(false, "The tab could not be closed. " + TabStateNote()), lookup), document);
             var stillOpen = ctx.DocumentDockService.AllTabs.Any(d => ReferenceEquals(d, tab));
-            return Naming(new MutateResult(true, null, matched + (stillOpen
+            return Naming(Naming(new MutateResult(true, null, matched + (stillOpen
                 ? $"'{tab.Title}' is still open: closing it is waiting on an answer, most likely a save prompt, which "
                   + "dump_visual_tree shows. " + TabStateNote()
-                : $"Closed '{tab.Title}'. " + TabStateNote())), document);
+                : $"Closed '{tab.Title}'. " + TabStateNote())), lookup), document);
         });
     }
 

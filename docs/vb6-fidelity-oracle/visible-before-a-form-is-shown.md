@@ -93,7 +93,7 @@ False.
 - **This fits the reading of the rows above:** a control with a window follows whether its window can be seen. Those rows
   found a windowless UserControl reading as a control with a window does. No UserControl is in this probe.
 
-**Not measured:**
+**Not measured** here. The OCX controls and the SSTab [followed on 2026-12-26](the-members-every-control-has.md#in-a-container-that-is-hidden-or-disabled) and fit the rule:
 - a UserControl, or an OCX control, inside a hidden container;
 - an SSTab as the container, or a control on a tab that isn't the current one;
 - a container hidden in the `.frm`.

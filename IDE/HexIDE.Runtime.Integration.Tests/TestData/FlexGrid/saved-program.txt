@@ -1,0 +1,12 @@
+Public Sub State()
+    Dim k As Long, i As Long, s As String
+    On Error Resume Next
+        s = xMSFlexGrid.Rows & "x" & xMSFlexGrid.Cols & " fixed " & xMSFlexGrid.FixedRows & "," & xMSFlexGrid.FixedCols & " at " & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & " widths"
+        For i = 0 To xMSFlexGrid.Cols - 1: s = s & " " & xMSFlexGrid.ColWidth(i) & "/" & xMSFlexGrid.ColAlignment(i) & "/" & xMSFlexGrid.FixedAlignment(i): Next
+        s = s & " heights"
+        For i = 0 To xMSFlexGrid.Rows - 1: s = s & " " & xMSFlexGrid.RowHeight(i): Next
+        s = s & " text"
+        For k = 0 To xMSFlexGrid.Rows - 1: s = s & " /": For i = 0 To xMSFlexGrid.Cols - 1: s = s & "[" & xMSFlexGrid.TextMatrix(k, i) & "]": Next: Next
+        s = s & " | " & xMSFlexGrid.Redraw & " border " & xMSFlexGrid.BorderStyle & " look " & xMSFlexGrid.Appearance & " resize " & xMSFlexGrid.AllowUserResizing & " merge " & xMSFlexGrid.MergeCells & " track " & xMSFlexGrid.ScrollTrack & " styles " & xMSFlexGrid.TextStyle & " " & xMSFlexGrid.TextStyleFixed & " line " & xMSFlexGrid.GridLineWidth & " min " & xMSFlexGrid.RowHeightMin & " [" & xMSFlexGrid.FormatString & "] " & xMSFlexGrid.Font.Name & " " & xMSFlexGrid.Font.Size & " " & xMSFlexGrid.Font.Bold & " cellfont " & xMSFlexGrid.CellFontName & " " & xMSFlexGrid.CellFontSize & " " & xMSFlexGrid.CellFontBold & " e" & Err.Number
+        Debug.Print s
+End Sub

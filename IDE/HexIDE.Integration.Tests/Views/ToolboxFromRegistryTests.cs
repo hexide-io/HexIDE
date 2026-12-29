@@ -219,7 +219,7 @@ public class ToolboxFromRegistryTests
 
     private static RuntimeLibrary Library(string name, string guid, string file) =>
         new(name, "A stand-in library", guid, "1.0", file, 1,
-            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Thing"] = 1 }, null);
+            new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Thing"] = 1 }, "never-read.json");
 
     private static IComponentClass Named(string name)
     {

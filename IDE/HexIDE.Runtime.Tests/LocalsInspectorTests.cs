@@ -332,6 +332,27 @@ public class LocalsInspectorTests : BaseVBTestFixture
         await run.Guarded();
     }
 
+    // As VB6's Locals window has them: docs/vb6-fidelity-oracle/an-argument-left-out-is-an-error-value.md (#7995).
+    [Fact]
+    public async Task An_argument_left_out_is_Missing_and_an_Error_value_has_its_number()
+    {
+        var (vb, dbg) = NewDebuggable(
+            "Greet\nSub Greet(Optional name, Optional ByVal n2 As Variant, Optional s As String)\nDim e, m\ne = CVErr(5)\nm = CVErr(2007)\nDebug.Print \"paused\"\nEnd Sub\n",
+            "Module1");
+        dbg.SetBreakpoints("Module1", new[] { 6 });
+
+        var stop = NextStop(dbg);
+        var run = vb.Execute();
+        await stop.Guarded();
+
+        string Row(string name) => Child(dbg.GetLocals()!, name) is var row ? row.Value + " | " + row.TypeName : "";
+        new[] { "name", "n2", "e", "m", "s" }.Select(Row).Should().Equal(
+            "Missing | Variant/Error", "Missing | Variant/Error", "Error 5 | Variant/Error", "Error 2007 | Variant/Error", "\"\" | String");
+
+        dbg.Stop();
+        await run.Guarded();
+    }
+
     [Fact]
     public async Task Locals_AsNewNeverUsed_ShowsNothing_AndMakesNoObject()
     {

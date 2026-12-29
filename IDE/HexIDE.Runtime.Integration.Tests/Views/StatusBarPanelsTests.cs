@@ -168,6 +168,22 @@ public class StatusBarPanelsTests
                 .Concat(error == "0" ? ["0", "2", readback] : [error == "6" ? "13" : error, "1"]));
     }
 
+    // Measured in #8913. StatusBar1.Panels(1) is bound early, p late.
+    [AvaloniaTheory]
+    [InlineData("StatusBar1.Panels(1).Text = Null", "94")]
+    [InlineData("StatusBar1.SimpleText = Null", "94")]
+    [InlineData("StatusBar1.Panels(1).Visible = CVErr(5)", "13")]
+    [InlineData("StatusBar1.Panels(1).Width = False", "380")]
+    [InlineData("StatusBar1.Panels(1).Width = 1E+20", "380")]
+    [InlineData("StatusBar1.Panels.Add , , Null", "13")]
+    [InlineData("StatusBar1.Panels.Add , , Nothing", "13")]
+    public async Task What_a_member_cant_use_raises_the_measured_error(string statement, string error) =>
+        (await Run($"Err.Clear\r\n{statement}\r\nDebug.Print Err.Number")).Should().Equal(error);
+
+    [AvaloniaFact]
+    public async Task A_new_panels_Boolean_text_is_its_number() =>
+        (await Run("StatusBar1.Panels.Add , , True\r\nDebug.Print StatusBar1.Panels(StatusBar1.Panels.Count).Text")).Should().Equal("-1");
+
     [AvaloniaFact]
     public async Task Tag_keeps_an_object_and_can_be_replaced()
     {
@@ -375,15 +391,6 @@ public class StatusBarPanelsTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Width")]
-    [InlineData("MinWidth")]
-    public async Task Lengths_above_the_measured_range_refuse(string member)
-    {
-        var assign = () => Run($"p.{member} = 2E+7");
-        await assign.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4882*");
-    }
-
-    [AvaloniaTheory]
     [InlineData("\"2000\"", "0", 2000.126f)]
     [InlineData("\" 2000 \"", "0", 2000.126f)]
     [InlineData("CCur(2000)", "0", 2000.126f)]
@@ -422,6 +429,7 @@ public class StatusBarPanelsTests
     [InlineData("491520", "380", 1440)]
     [InlineData("1E+6", "380", 1440)]
     [InlineData("1E+7", "380", 1440)]
+    [InlineData("1E+20", "380", 1440)]
     [InlineData("1E+39", "6", 1440)]
     public async Task Length_conversion(string value, string error, float readback)
     {

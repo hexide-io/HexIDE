@@ -55,20 +55,20 @@ public class MonthViewStateTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(-1)]
-    public void Enabled_accepts_measured_numbers(int setting)
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(-1, true)]
+    [InlineData(0, false)]
+    public void Enabled_accepts_measured_numbers(int setting, bool enabled)
     {
         Get("Enabled").Should().Be(new Vb6Value(true));
         Set("Enabled", new Vb6Value(setting));
-        Get("Enabled").Should().Be(new Vb6Value(true));
+        Get("Enabled").Should().Be(new Vb6Value(enabled));
     }
 
     [Theory]
     [InlineData("MousePointer", 3)]
     [InlineData("OLEDropMode", -1)]
-    [InlineData("Enabled", 0)]
     public void Unmeasured_scalar_values_are_refused(string name, int setting)
     {
         var before = Get(name);

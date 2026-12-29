@@ -46,35 +46,43 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
     }
 
     /// <summary>
-    /// Where a For Each over it has got to: the position of the item it is on, from 1, or 0 before the first. An item
-    /// added or removed at or before it moves it, so the loop goes on to the item that now follows the one it was on
-    /// (measured: removing the current item goes on to the next, an item added at the end is reached, and one added
-    /// before is not). A cursor holds no reference: when the last one goes, the Collection empties and the loop ends.
+    /// Where a For Each over it goes next: the index of the item it hands over next, or <see cref="NoMore"/>. It's settled as the item before
+    /// that is handed over, and as the loop starts for the first one, and stays with that item whatever is put before it. So an item added while
+    /// the loop is on the last one is never reached, and nor is one added right behind the one it's on. Where the next item is removed, the one
+    /// behind it takes its place (measured, #9054). A cursor holds no reference: when the last one goes, the Collection empties and the loop ends.
     /// </summary>
     internal sealed class Cursor
     {
-        public int Position;
+        public int Next;
     }
+
+    private const int NoMore = -1;
 
     public int Count => items.Count;
 
     internal Cursor StartEnumeration()
     {
-        var cursor = new Cursor();
+        var cursor = new Cursor { Next = items.Count > 0 ? 0 : NoMore };
         cursors.Add(cursor);
         return cursor;
     }
 
-    internal void EndEnumeration(Cursor cursor) => cursors.Remove(cursor);
+    internal void EndEnumeration(Cursor? cursor)
+    {
+        if (cursor is not null)
+            cursors.Remove(cursor);
+    }
 
     internal bool TryNext(Cursor cursor, out Vb6Value item)
     {
-        if (cursor.Position >= items.Count)
+        if (cursor.Next == NoMore)
         {
             item = default;
             return false;
         }
-        item = items[cursor.Position++].Value;
+        item = items[cursor.Next++].Value;
+        if (cursor.Next == items.Count)
+            cursor.Next = NoMore;
         return true;
     }
 
@@ -140,7 +148,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         return Item(args[0]);
     }
 
-    private Vb6Value Item(Vb6Value index) => items[Position(index) - 1].Value.AsVariant();
+    private Vb6Value Item(Vb6Value index) => items[Position(index) - 1].Value.FromVariant();
 
     private void Add(Vb6Value item, Vb6Value key, Vb6Value before, Vb6Value after)
     {
@@ -153,11 +161,13 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
             // A key that isn't a String is first looked up as Item would look up an index: one naming an item already there
             // is "already associated", 457, and anything else 13 (measured at Count 3: keys 1, 3, 1.5, CByte(2) and
             // CDate(2) are 457; 4, 0, 3.5, True, an array and a Collection are 13).
+            // Half a character at a String's end has no part in the key (measured).
+            key = key.WholeCharacters();
             if (key.Type != Vb6Value.ValueType.String)
                 throw new VBRunTimeException(NamesAnItem(key)
                     ? VBStandardError.ThisKeyIsAlreadyAssociatedWithAnElementOfThisCollection
                     : VBStandardError.TypeMismatch);
-            keyText = (string)key.WithoutOddBytes("VbCollection text use").Value!;
+            keyText = (string)key.Value!;
             if (byKey.ContainsKey(keyText))
                 throw new VBRunTimeException(VBStandardError.ThisKeyIsAlreadyAssociatedWithAnElementOfThisCollection);
         }
@@ -172,8 +182,8 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         if (keyText is not null)
             byKey.Add(keyText, entry);
         foreach (var cursor in cursors)
-            if (at < cursor.Position)
-                cursor.Position++;
+            if (at <= cursor.Next)
+                cursor.Next++;
     }
 
     private async Task Remove(Vb6Value index)
@@ -184,8 +194,12 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         if (entry.Key is not null)
             byKey.Remove(entry.Key);
         foreach (var cursor in cursors)
-            if (at < cursor.Position)
-                cursor.Position--;
+        {
+            if (at < cursor.Next)
+                cursor.Next--;
+            if (cursor.Next == items.Count)
+                cursor.Next = NoMore;
+        }
         await interpreter.ReleaseRef(entry.Value);
     }
 
@@ -196,7 +210,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         items.Clear();
         byKey.Clear();
         foreach (var cursor in cursors)
-            cursor.Position = 0;
+            cursor.Next = NoMore;
         foreach (var entry in held)
             await interpreter.ReleaseRef(entry.Value);
     }
@@ -208,13 +222,13 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
 
     private int Position(Vb6Value index)
     {
-        index.RefuseOddBytes("Collection.Item");
+        index = index.WholeCharacters();
         if (index.IsMissing || items.Count == 0)
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
         index = ControlAsValue(index);
         if (index.Type == Vb6Value.ValueType.String)
         {
-            if (!byKey.TryGetValue((string)index.WithoutOddBytes("VbCollection text use").Value!, out var entry))
+            if (!byKey.TryGetValue((string)index.Value!, out var entry))
                 throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
             return items.IndexOf(entry) + 1;
         }
@@ -317,7 +331,7 @@ public sealed class VbCollection(BasicInterpreter interpreter) : ICSharpAsyncPro
         if (given < least || (least > 0 && IsOmitted(0)))
             throw new VBCompileErrorException("Argument not optional");
 
-        bool IsOmitted(int index) => args is CallArgumentValues values ? values.Omitted.Contains(index) : args[index].IsMissing;
+        bool IsOmitted(int index) => args is CallArgumentValues values ? values.Omitted.Contains(index) : args[index].IsBlank;
     }
 }
 

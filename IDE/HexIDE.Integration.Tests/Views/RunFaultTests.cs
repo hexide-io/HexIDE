@@ -612,10 +612,10 @@ public class RunFaultTests
     {
         // The pre-pass runs while the interpreter is built. That used to happen outside the run's try, after
         // the debugger was reset to Running and the project claimed, so this left both that way (#590's shape).
-        // The sample is a declaration the pre-pass still refuses: an indexed Property Set in a standard module
-        // (PrePass.ParsePropertyMutator). It was a fixed-length String until #179, then an array As New until
-        // #4150, each implemented in turn. When this one is, pick another the pre-pass refuses.
-        var run = SubMainProject("Public Property Set Many(i As Integer, o As Object)\r\nEnd Property\r\n\r\n"
+        // The sample is a declaration the pre-pass still refuses: a Property Set without a parameter for the object
+        // (PrePass.ParsePropertyMutator). It was a fixed-length String until #179, an array As New until #4150, and an indexed
+        // one until #7580, each implemented in turn. When this one is, pick another the pre-pass refuses.
+        var run = SubMainProject("Public Property Set Many()\r\nEnd Property\r\n\r\n"
             + "Sub Main()\r\n    Debug.Print \"never\"\r\nEnd Sub\r\n");
 
         run.Runner.RunProject(run.Project);

@@ -64,6 +64,7 @@ public class ViewLocator : IDataTemplate
         Register<AddinsOverviewPageViewModel, AddinsOverviewPageView>();
         Register<AddinConsentDialogViewModel, AddinConsentDialog>();
         Register<AddinRevokedNoticeViewModel, AddinRevokedNotice>();
+        Register<AddinNotLoadedNoticeViewModel, AddinNotLoadedNotice>();
         Register<LanguageServerLaunchViewModel, LanguageServerLaunchView>();
         Register<ProgramPlacesViewModel, ProgramPlacesView>();
         Register<AdapterLaunchViewModel, AdapterLaunchView>();

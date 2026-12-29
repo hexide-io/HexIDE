@@ -112,7 +112,7 @@ public sealed partial class VBListView
                     }
                     DrawText(context, sub?.Text ?? "", subCell, column.Alignment,
                         foreground: Flag("FullRowSelect") && ShowSelection(item) && (IsFocused || !IsEnabled)
-                            ? SystemBrush(VbSystemColor.Highlighttext) : null,
+                            ? SystemBrush(VbSystemColor.Highlighttext) : sub is null ? null : VBColor.FromOle(sub.ForeColor).ToBrush(),
                         bold: sub is not null && sub.Bold);
                 }
                 x += columnCell.Width;
@@ -172,7 +172,7 @@ public sealed partial class VBListView
             }
         }
         var foreground = selected && (IsFocused || !IsEnabled) ? SystemBrush(VbSystemColor.Highlighttext)
-            : item.ForeColor == 255 ? Brushes.Red : SystemBrush(VbSystemColor.Windowtext);
+            : VBColor.FromOle(item.ForeColor).ToBrush();
         using (context.PushClip(unwrappedIcon ? new Rect(Bounds.Size) : cell))
             DrawText(context, item.Caption, label, icon ? 2 : 0, foreground, item.Bold, icon && Flag("LabelWrap"));
         if (IsFocused && ReferenceEquals(SelectedItem, item))

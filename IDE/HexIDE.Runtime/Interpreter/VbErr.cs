@@ -81,7 +81,10 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
     public void Raise(long number, string? source = null, string? description = null,
         string? helpFile = null, long? helpContext = null)
     {
-        number = number is 0 or 65536 or int.MaxValue ? 5 : MapNumber(number);
+        // No number to raise: 5 as VB6 raises it itself, and nothing that was given with it counts (measured on both sides of 65535, #8116 and #8869).
+        if (number is 0 or > ushort.MaxValue)
+            (number, source, description, helpFile, helpContext) = (5, null, null, null, null);
+        number = MapNumber(number);
         if (number == 0)
         {
             // &H800A0000 retains Description and Source (#5977). A prior nonzero Number is unmeasured.
@@ -96,9 +99,12 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
             Source = source;
         else if (Source.Length == 0)
             Source = projectName?.Invoke() ?? "";
+        // What the program set before stays, and so does the last error's, until Err.Clear or an error of VB6's own. With a text of its own, or one that was set
+        // before, every error has a topic of its own (measured, #8869).
+        HelpContext = helpContext ?? (HelpContext != 0 ? HelpContext
+            : number < 0 ? 1000440 : description is not null || descriptionSet ? OwnHelpTopic + number : DefaultHelpContext(number));
         Description = description ?? (descriptionSet ? Description : StandardDescription(number));
-        HelpFile = helpFile ?? "";
-        HelpContext = helpContext ?? (number < 0 ? 1000440 : DefaultHelpContext(number));
+        HelpFile = helpFile ?? HelpFile;
         throw new VBRunTimeException(new VBStandardError((int)number, Description))
             { VbSource = Source, VbHelpFile = HelpFile, VbHelpContext = HelpContext };
     }
@@ -109,6 +115,10 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
         // `Err.Raise w` raises 42, and a class with none raises 438). Without this an object raised number 0.
         for (var i = 0; i < Math.Min(3, args.Count); i++)
             args[i] = ObjectAsValue.Scalar(args[i], null);
+        // Its source and description may be left out further up (measured, #7995).
+        for (var i = 1; i < args.Count; i++)
+            if (args[i].IsLeftOut)
+                args[i] = Vb6Value.Missing;
         switch (method.ToLowerInvariant())
         {
             case "clear":
@@ -148,7 +158,7 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
         switch (name.ToLowerInvariant())
         {
             case "number":      Number = MapNumber(ToLong(value)); return true;
-            case "description": Description = VbDisplay.ToText(value); return true;
+            case "description": Description = VbDisplay.ToText(value.AsNumberText()); return true;
             case "helpfile":    HelpFile = HelpFileValue(value); return true;
             case "helpcontext": HelpContext = HelpContextValue(value); return true;
             case "lastdllerror": throw new VBCompileErrorException("Can't assign to read-only property");
@@ -175,11 +185,16 @@ public class VbErr(Func<string>? projectName = null) : ICSharpProxy, ICSharpProp
         throw new NotImplementedException("Err.HelpContext assignment conversion is not measured (#2527)");
     }
 
-    // #2527: built-in errors use their help topic; application-defined errors use topic 95.
-    private static long DefaultHelpContext(long number) =>
-        1000000 + (VbErrorMessages.For(number) == VbErrorMessages.ApplicationDefined ? 95 : number);
+    private const long OwnHelpTopic = 1000000;
 
-    private static long ToLong(Vb6Value v) => Vb6Value.TryNumericToDouble(v, out var d) ? (long)d : 0;
+    // Without a text, a number that VB6 has one for has its topic, and any other topic 95 (measured for every number from 1 to 65535 in VB6's IDE, #2527 and
+    // #8869). In a made EXE every number up to 746 has its own.
+    private static long DefaultHelpContext(long number) =>
+        OwnHelpTopic + (VbErrorMessages.For(number) == VbErrorMessages.ApplicationDefined ? 95 : number);
+
+    // As an assignment to a Long: "3.7" is 4, "abc" is 13 and Null is 94 (measured, #8116).
+    private static long ToLong(Vb6Value v) =>
+        Convert.ToInt64(VbNumeric.CoerceOnStore(v, Vb6Value.ValueType.Long, null).Value, CultureInfo.InvariantCulture);
 
     // The text Err.Raise takes when given no Description: the same table Error(n) answers from, measured (#1560). A
     // number HexIDE raises with words of its own, such as 340, is application-defined here, as it is in vb6.exe.

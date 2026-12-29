@@ -77,6 +77,8 @@ internal static class FocusMoves
     {
         if (Views.TryGetValue(view, out var moves) && moves is { Asking: true, Release: null })
             moves.ReleaseLost = true;
+        foreach (var held in view.GetVisualDescendants().OfType<IHeldControl>().ToArray())
+            held.LetGo();
     }
 
     internal static void Attach(Control root)

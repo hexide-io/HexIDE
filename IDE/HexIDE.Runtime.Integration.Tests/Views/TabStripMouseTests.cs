@@ -21,9 +21,11 @@ public class TabStripMouseTests
     [InlineData(false, false, "Down1Before1Up2(1,0,1050,150)Click2")]
     [InlineData(true, false, "Down1Before1Up1(1,0,1050,150)Click1")]
     [InlineData(false, true, "Down1Up1(2,0,1050,150)Click1")]
-    public void MouseUp_sees_selection_and_cancel_still_Clicks(bool cancel, bool right, string expected)
+    [InlineData(false, false, "Down1Before1Up2(1,0,1050,150)Click2", true)]
+    [InlineData(true, false, "Down1Before1Up1(1,0,1050,150)Click1", true)]
+    public void MouseUp_sees_selection_and_cancel_still_Clicks(bool cancel, bool right, string expected, bool array = false)
     {
-        var window = TabStripForm.Open(cancel, mouse: true);
+        var window = TabStripForm.Open(cancel, mouse: true, array: array);
         try
         {
             Click(window, new Point(70, 10), right ? MouseButton.Right : MouseButton.Left);

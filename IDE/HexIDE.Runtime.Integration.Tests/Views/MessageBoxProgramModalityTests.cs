@@ -358,6 +358,9 @@ public class MessageBoxProgramModalityTests
         var text = run.Other.GetVisualDescendants().OfType<VBTextBox>().Single();
         button.IsEffectivelyEnabled.Should().BeTrue();
         text.IsEffectivelyEnabled.Should().BeTrue();
+        // The box takes the focus, and its dotted line goes from the button with it (#9009).
+        run.Other.FocusManager!.Focus(null);
+        Pump();
         using var before = run.Other.CaptureRenderedFrame() ?? throw new InvalidOperationException("no frame");
         var waiting = run.OpenBox();
         waiting.IsCompleted.Should().BeFalse();

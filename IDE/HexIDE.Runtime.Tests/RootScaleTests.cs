@@ -153,6 +153,96 @@ public class RootScaleTests
         properties["ScaleWidth"].Should().Be("164.042");
     }
 
+    // #8959: made at 150%, 125% and 200%, where a pixel is 10, 12 and 7.5 twips. VB6 at 96 DPI writes all four lines anew. HexIDE
+    // leaves them, so that a changed caption changes one line: VB6 reads such a file as it always has.
+    [Theory]
+    [InlineData("VB.Form", 19090, 11950, "1909", "1195")]
+    [InlineData("VB.UserControl", 4044, 1260, "337", "105")]
+    [InlineData("VB.PropertyPage", 4044, 1260, "337", "105")]
+    [InlineData("VB.Form", 4500, 3000, "600", "400")]
+    public void A_pixel_scale_from_another_display_scaling_stays_while_the_size_does(string root, int width, int height, string scaleWidth, string scaleHeight)
+    {
+        var form = Load(OfAnotherScaling(root, width, height, scaleWidth, scaleHeight));
+        if (root == "VB.Form")
+            form.Components[0].SetProperty(CaptionProperty, "Changed");
+
+        var properties = RootProperties(Save(form));
+
+        properties["ClientWidth"].Should().Be(width.ToString());
+        properties["ClientHeight"].Should().Be(height.ToString());
+        properties["ScaleWidth"].Should().Be(scaleWidth);
+        properties["ScaleHeight"].Should().Be(scaleHeight);
+    }
+
+    // The model holds pixels, so the size goes through a division on its way in and a product on its way out.
+    [Theory]
+    [InlineData(10)]
+    [InlineData(12)]
+    public void No_size_made_at_another_scaling_is_taken_for_a_resized_one(int twipsPerPixel)
+    {
+        for (var pixels = 1; pixels < 4000; pixels += 13)
+        {
+            var form = Load(OfAnotherScaling("VB.Form", pixels * twipsPerPixel, 11950, pixels.ToString(), "1195"));
+
+            RootProperties(Save(form))["ScaleWidth"].Should().Be(pixels.ToString());
+        }
+    }
+
+    // The control's lines are in twips on a pixel form too, and VB6 SP6 puts it and saves it the same beside either pair of scale lines
+    // (measured for #8959).
+    [Fact]
+    public void Moving_a_control_in_such_a_form_changes_one_line()
+    {
+        var source = OfAnotherScaling("VB.Form", 19090, 11950, "1909", "1195").Replace("End\r\nAttribute",
+            "   Begin VB.CommandButton Command1 \r\n" +
+            "      Height          =   33\r\n" +
+            "      Left            =   113\r\n" +
+            "      TabIndex        =   0\r\n" +
+            "      Top             =   57\r\n" +
+            "      Width           =   200\r\n" +
+            "   End\r\nEnd\r\nAttribute");
+        var form = Load(source);
+        var before = Save(form).Split("\r\n");
+        form.Components[1].SetProperty(LeftProperty, 8d); // 120 twips
+
+        var after = Save(form).Split("\r\n");
+
+        before.Except(after).Should().Equal("      Left            =   113");
+        after.Except(before).Should().Equal("      Left            =   120");
+        after.Should().Contain("   ScaleWidth      =   1909").And.Contain("   ClientWidth     =   19090");
+    }
+
+    [Fact]
+    public void Once_such_a_form_is_resized_that_line_is_in_todays_pixels()
+    {
+        var form = Load(OfAnotherScaling("VB.Form", 19090, 11950, "1909", "1195"));
+        form.Components[0].SetProperty(WidthProperty, 800d);
+
+        var properties = RootProperties(Save(form));
+
+        properties["ClientWidth"].Should().Be("12000");
+        properties["ScaleWidth"].Should().Be("800");
+        properties["ScaleHeight"].Should().Be("1195", "that side is as it was");
+    }
+
+    // Twips beside ScaleMode = 3, as HexIDE itself once wrote (#92), and a scale no display has.
+    [Theory]
+    [InlineData("4800", "3600")]
+    [InlineData("240", "180")]
+    [InlineData("481.5", "361.5")]
+    public void A_pixel_scale_no_display_scaling_gives_is_worked_out_again(string scaleWidth, string scaleHeight)
+    {
+        var properties = RootProperties(Save(Load(OfAnotherScaling("VB.Form", 4800, 3600, scaleWidth, scaleHeight))));
+
+        properties["ScaleWidth"].Should().Be("320");
+        properties["ScaleHeight"].Should().Be("240");
+    }
+
+    private static string OfAnotherScaling(string root, int width, int height, string scaleWidth, string scaleHeight) =>
+        Root($"   ScaleHeight     =   {scaleHeight}\r\n   ScaleMode       =   3  'Pixel\r\n   ScaleWidth      =   {scaleWidth}\r\n")
+            .Replace("VB.Form", root).Replace("ClientWidth     =   4800", $"ClientWidth     =   {width}")
+            .Replace("ClientHeight    =   3600", $"ClientHeight    =   {height}");
+
     private static string Scaled(int scaleMode, string scaleWidth, string scaleHeight) =>
         Root($"   ScaleHeight     =   {scaleHeight}\r\n   ScaleMode       =   {scaleMode}\r\n   ScaleWidth      =   {scaleWidth}\r\n")
             .Replace("4800", "9300").Replace("3600", "4500");

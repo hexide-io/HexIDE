@@ -74,8 +74,8 @@ public partial class VB6BuiltIns
     {
         var app = ElementText(a[0]);
         var section = Supplied(a, 1) ? ElementText(a[1]) : null;
-        var key = Supplied(a, 2) ? ElementText(a[2]) : null;
         var path = SettingsPath(app, section);
+        var key = Supplied(a, 2) ? ElementText(a[2]) : null;
         var store = stdLib.Settings;
         if (key is not null)
         {

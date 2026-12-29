@@ -10,25 +10,35 @@ internal interface IListViewCollection
     Vb6Value Item(IReadOnlyList<Vb6Value> args);
 }
 
-internal abstract class ListViewTextObject : ICSharpAsyncProxy, ICSharpPropertyBag
+internal abstract class ListViewTextObject : ICSharpAsyncProxy, ICSharpPropertyBag, ITagged
 {
     internal string Key { get; set; } = "";
     internal string Text { get; set; } = "";
-    protected Vb6Value Tag = new("");
+    internal InBoxTag OwnTag { get; } = new();
+    InBoxTag ITagged.Tag => OwnTag;
+    public virtual void RequireTagChange() { }
+    object? ITagged.TagOwner => Control;
+    protected abstract object? Control { get; }
+    /// <summary>Raises what VB6 does for one that was removed.</summary>
+    protected abstract void Alive();
     internal Vb6Value DefaultText
     {
         get { TryGetProperty("Text", out var value); return value; }
     }
     public abstract bool TryGetProperty(string name, out Vb6Value value);
     public abstract bool TrySetProperty(string name, Vb6Value value);
+    protected abstract void CheckKey(string key);
 
     protected bool SetTextProperty(string name, Vb6Value value)
     {
         switch (name.ToLowerInvariant())
         {
-            case "text": Text = ListViewItems.Text(value, allowInteger42: false); return true;
-            case "key" or "tag":
-                throw new NotImplementedException($"ListView {name} assignment on this object is unmeasured (#1085)");
+            case "text": Text = InBoxValues.Shown(InBoxValues.Text(value)); return true;
+            case "key":
+                var key = InBoxValues.Text(value);
+                CheckKey(key);
+                Key = key;
+                return true;
             default: return false;
         }
     }
@@ -47,6 +57,8 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
     where T : ListViewTextObject
 {
     internal List<T> Entries { get; } = [];
+    /// <summary>The ListView, whose own items a Tag may not hold.</summary>
+    internal object? Control { get; init; }
     private int changes;
     protected abstract IReadOnlyList<string> AddParameters { get; }
     protected abstract T Create(List<Vb6Value> args, int at);
@@ -55,12 +67,15 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
     protected virtual void Added(T item, int at) { }
     protected virtual void Removing(T item) { }
 
-    internal int Position(Vb6Value value, bool adding = false)
+    // Add's text. A column takes what has none, such as Null, for an empty one.
+    protected virtual string AddedText(Vb6Value value) => InBoxValues.ArgumentText(value);
+
+    private int Position(Vb6Value value)
     {
         Alive();
-        return ListViewItems.Position(value, Entries.Select(e => e.Key).ToArray(), adding);
+        return InBoxValues.Position(value, Entries.Count, key => Entries.FindIndex(e => e.Key == key));
     }
-    internal void CheckKey(string key, T? except = null) => ListViewItems.CheckKey(key,
+    internal void CheckKey(string key, T? except = null) => InBoxValues.CheckKey(key,
         Entries.Where(e => e != except).Select(e => e.Key));
 
     public Vb6Value Item(IReadOnlyList<Vb6Value> args) => args.Count == 1
@@ -84,12 +99,12 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
             case "count": result = new Vb6Value((long)Entries.Count); break;
             case "item": result = Item(args); break;
             case "add":
-                var key = ListViewItems.Argument(args, 1).IsMissing ? "" : ListViewItems.Text(args[1]);
+                var key = InBoxValues.ArgumentKey(ListViewItems.Argument(args, 1));
                 CheckKey(key);
-                var at = ListViewItems.Argument(args, 0).IsMissing ? Entries.Count : Position(args[0], true);
+                var at = InBoxValues.NewPosition(ListViewItems.Argument(args, 0), Entries.Count);
                 var item = Create(args, at);
                 item.Key = key;
-                item.Text = ListViewItems.Argument(args, 2).IsMissing ? "" : ListViewItems.Text(args[2], allowInteger42: false);
+                item.Text = InBoxValues.Shown(AddedText(ListViewItems.Argument(args, 2)));
                 Entries.Insert(at, item);
                 changes++;
                 Added(item, at);
@@ -99,11 +114,15 @@ internal abstract class ListViewTextCollection<T> : ICSharpAsyncProxy, ICSharpPr
                 var removed = Entries[Position(args[0])];
                 Removing(removed);
                 Entries.Remove(removed);
+                removed.OwnTag.Leave();
                 changes++;
                 break;
             case "clear":
                 foreach (var entry in Entries.ToArray())
+                {
                     Removing(entry);
+                    entry.OwnTag.Leave();
+                }
                 Entries.Clear();
                 break;
             default: throw new NotImplementedException($"ListView collection {method} is not implemented (#1085)");
@@ -142,7 +161,7 @@ internal sealed class ListViewColumns(Action? changed = null, Func<Vb6Value, Vb6
             column.SetWidth(args[3], adding: true);
         if (!ListViewItems.Argument(args, 4).IsMissing)
         {
-            var alignment = ListViewItems.Enum(args[4], 2);
+            var alignment = InBoxValues.ArgumentWithin(args[4], 2);
             if (at == 0 && alignment != 0)
                 throw ListViewItems.Error(35604);
             column.Alignment = alignment;
@@ -150,6 +169,17 @@ internal sealed class ListViewColumns(Action? changed = null, Func<Vb6Value, Vb6
         if (!ListViewItems.Argument(args, 5).IsMissing)
             column.Icon = ValidateIcon(args[5]);
         return column;
+    }
+    protected override string AddedText(Vb6Value value)
+    {
+        try
+        {
+            return base.AddedText(value);
+        }
+        catch (VBRunTimeException)
+        {
+            return "";
+        }
     }
     protected override void Added(ListViewColumn item, int at) => DisplayOrder.Insert(at, item);
     protected override void Removing(ListViewColumn item)
@@ -163,19 +193,30 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
 {
     internal Vb6Value Icon = new(0);
     internal bool Removed { get; set; }
+    protected override object? Control => columns.Control;
+    protected override void Alive()
+    {
+        if (Removed)
+            throw new NotImplementedException("Removed ColumnHeader assignments are unmeasured (#1085)");
+    }
+    public override void RequireTagChange()
+    {
+        if (Removed)
+            throw ListViewItems.Error(35605);
+    }
     internal int Alignment { get; set; }
     private float width = 1440;
     internal float Width => width;
     internal void LoadProperties(float loadedWidth, string tag)
     {
         width = loadedWidth;
-        Tag = new Vb6Value(tag);
+        OwnTag.Load(tag);
     }
     public override bool TryGetProperty(string name, out Vb6Value value)
     {
         value = name.ToLowerInvariant() switch
         {
-            "text" => new Vb6Value(Text), "key" => new Vb6Value(Key), "tag" => Tag,
+            "text" => new Vb6Value(Text), "key" => new Vb6Value(Key), "tag" => OwnTag.Value,
             "index" => new Vb6Value((long)Index() + 1),
             "width" => new Vb6Value(width), "alignment" => new Vb6Value((long)Alignment),
             "position" => new Vb6Value(Position()),
@@ -194,14 +235,13 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
     private int Index() => columns.Entries.IndexOf(this) is var at && at >= 0 ? at
         : throw new NotImplementedException("Removed ColumnHeader geometry/index is unmeasured (#1085)");
 
+    protected override void CheckKey(string key) => columns.CheckKey(key, this);
+
     internal void SetWidth(Vb6Value value, bool adding)
     {
-        if (value.IsNull)
-            throw new VBRunTimeException(adding ? VBStandardError.TypeMismatch : VBStandardError.InvalidUseOfNull);
-
-        var number = value.Type == Vb6Value.ValueType.String ? VB6BuiltIns.ToNum(value)
-            : value.Value is true ? -1 : ListViewItems.Number(value);
-        if (number < 0)
+        var number = adding ? InBoxValues.ArgumentDouble(value) : InBoxValues.Double(value);
+        // 400000 twips are taken and 491505, which are 32767 pixels, aren't. Where between them it stops wasn't looked for.
+        if (number is < 0 or >= 491505)
             throw ListViewItems.Error(380);
 
         // #8071 measured whole HIMETRIC units with a Single readback. Keep the exact existing values
@@ -212,8 +252,6 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
             0 => 0f, 2117 => 1200.189f, 2540 => 1440f, 3528 => 2000.126f,
             _ => ToolbarItems.ReadRoundedHimetric(himetric),
         };
-        if (!float.IsFinite(readback))
-            throw new NotImplementedException("This ColumnHeader Width is outside the measured conversion range (#8071)");
         width = readback;
     }
 
@@ -232,14 +270,14 @@ internal sealed class ListViewColumn(ListViewColumns columns) : ListViewTextObje
                 SetWidth(value, adding: false);
                 break;
             case "alignment":
-                var alignment = ListViewItems.Enum(value, 2);
+                var alignment = InBoxValues.Within(value, 2);
                 if (Index() == 0 && alignment != 0)
                     throw ListViewItems.Error(35604);
                 Alignment = alignment;
                 break;
             case "position":
                 Index();
-                var position = ListViewItems.Enum(value, columns.Entries.Count);
+                var position = InBoxValues.Within(value, columns.Entries.Count, asInteger: true);
                 if (position == 0)
                     throw ListViewItems.Error(380);
                 columns.DisplayOrder.Remove(this);

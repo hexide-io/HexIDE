@@ -208,6 +208,7 @@ public sealed class VBProgram : IFormProgram
         if (compileOnDemand)
             interpreter.ModuleText = CurrentModuleText;
         interpreter.BuiltIns.HoldFormsForMessageBox = () => new Dialogs.MessageBoxFormHold(loaded);
+        interpreter.BuiltIns.InputTaken = InputTaken;
         if (project is not null)
             interpreter.SetAppInfo(AppInfo.FromProject(project));
         VBLoader.DescribeProject(interpreter, project);
@@ -478,6 +479,10 @@ public sealed class VBProgram : IFormProgram
             await LoadMdiChild(child);
         else
             await context.LoadAsync();
+        // End, Stop or a fault in Initialize or Load ended the run, and the event's boundary took that as a clean stop. The statement that wanted the form
+        // goes no further, as after a procedure (BasicInterpreter.RunProcedure): its Show was "Cannot re-show a closed window", an error 51.
+        if (IsOver)
+            throw new Debugging.StopExecutionSignal();
         if (form.FormUnloaded)
             throw new VBRunTimeException(VBStandardError.ObjectWasUnloaded);
     }
@@ -608,6 +613,14 @@ public sealed class VBProgram : IFormProgram
     }
 
     internal bool IsShowingModal(VBWindowContext context) => modals.Contains(context);
+
+    /// <summary>An InputBox or a common dialog opens over the program's forms. Whatever the mouse holds there is let go, as with a MsgBox (#8932).</summary>
+    internal void InputTaken()
+    {
+        foreach (var form in loaded.ToArray())
+            if (FormRoot.View(form.FormWindow) is Avalonia.Controls.Control root)
+                AvaloniaInterop.FocusMoves.InputTaken(root);
+    }
 
     /// <summary>
     /// Show a form modally, as <c>Show vbModal</c> does (#822): every other form is held, taking no input, and the statement

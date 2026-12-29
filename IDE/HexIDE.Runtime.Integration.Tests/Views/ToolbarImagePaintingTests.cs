@@ -63,7 +63,7 @@ public class ToolbarImagePaintingTests
     {
         var images = ToolbarImageListTests.Images();
         await images.Images.CallAsync("Clear", []);
-        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(pattern: true))]);
+        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(pattern: true).Picture)]);
         images.TrySetProperty("MaskColor", new Vb6Value(0xff00ff));
         images.TrySetProperty("UseMaskColor", new Vb6Value(true));
         var bar = new VBToolbar { Background = VBColor.FromSystemColor(VbSystemColor.Btnface).ToBrush() };
@@ -134,7 +134,7 @@ public class ToolbarImagePaintingTests
         var images = ToolbarImageListTests.Images();
         await images.Images.CallAsync("Clear", []);
         // Not the list's default mask colour, C0C0C0, which would leave nothing to draw.
-        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(0x40, 0x40, 0x40))]);
+        await images.Images.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(Picture(0x40, 0x40, 0x40).Picture)]);
         var bar = new VBToolbar { Background = VBColor.FromSystemColor(VbSystemColor.Btnface).ToBrush() };
         bar.TrySetProperty("ImageList", new Vb6Value((Control)images));
         await bar.Buttons.CallAsync("Add", [Vb6Value.Missing, Vb6Value.Missing, Vb6Value.Missing, new Vb6Value(0), new Vb6Value(1)]);
@@ -211,7 +211,7 @@ public class ToolbarImagePaintingTests
         var images = ToolbarImageListTests.Images();
         var disabled = ToolbarImageListTests.Images();
         await disabled.Images.CallAsync("Clear", []);
-        await disabled.Images.CallAsync("Add", [Vb6Value.Missing, new Vb6Value("navy"), new Vb6Value(Picture(128, 0, 0))]);
+        await disabled.Images.CallAsync("Add", [Vb6Value.Missing, new Vb6Value("navy"), new Vb6Value(Picture(128, 0, 0).Picture)]);
         var bar = new VBToolbar();
         bar.TrySetProperty("ImageList", new Vb6Value((Control)images));
         bar.TrySetProperty("DisabledImageList", new Vb6Value((Control)disabled));
@@ -284,7 +284,7 @@ public class ToolbarImagePaintingTests
     {
         var images = ToolbarImageListTests.Images();
         await images.Images.CallAsync("Clear", []);
-        await images.Images.CallAsync("Add", [Vb6Value.Missing, new Vb6Value("mask"), new Vb6Value(Picture())]);
+        await images.Images.CallAsync("Add", [Vb6Value.Missing, new Vb6Value("mask"), new Vb6Value(Picture().Picture)]);
         images.TrySetProperty("MaskColor", new Vb6Value(0xc0c0c0));
         images.TrySetProperty("UseMaskColor", new Vb6Value(true));
         var bar = new VBToolbar();

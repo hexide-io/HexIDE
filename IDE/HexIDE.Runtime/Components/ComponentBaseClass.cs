@@ -10,7 +10,7 @@ using static HexIDE.Runtime.Components.VBProperties;
 
 namespace HexIDE.Runtime.Components;
 
-public abstract class ComponentBaseClass : IDesignerComponentClass
+public abstract class ComponentBaseClass : IDesignerComponentClass, ILanguageProperties
 {
     public ComponentBaseClass(IReadOnlyList<PropertyClass> extendedProperties,
         IReadOnlyList<EventClass>? events = null)
@@ -73,6 +73,13 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     public IReadOnlyList<PropertyClass> Properties { get; }
 
     public IReadOnlyDictionary<string, PropertyClass> PropertiesByName { get; }
+
+    /// <inheritdoc/>
+    /// <remarks>From the class's own member table where it has one, or the measured list of the intrinsic controls (#1433).</remarks>
+    public bool HasLanguageProperty(string name) =>
+        Members.Any(member => member.Kind == InBox.MemberKind.Property && (member.Origin & InBox.MemberOrigin.HexIde) == 0
+            && member.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+        || Interpreter.VB6ControlMembers.KindOf(ClassName, name) is { } kind && kind != Interpreter.VB6ControlMembers.MemberKind.Method;
 
     public IReadOnlyList<EventClass> Events { get; }
 
@@ -187,18 +194,21 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         ToolTip.SetTip(control, instance.GetPropertyOrDefault(ToolTipTextProperty) is { Length: > 0 } tip ? tip : null);
         if (instance.GetPropertyOrDefault(TagProperty) is {} tag)
             control.Tag = tag;
-        KeyboardNavigation.SetTabIndex(control, instance.GetPropertyOrDefault(TabIndexProperty));
-        KeyboardNavigation.SetIsTabStop(control, instance.GetPropertyOrDefault(TabStopProperty));
+        // A menu's item has none, and 0 would put it before every control (#9055).
+        if (control is not MenuItem)
+            KeyboardNavigation.SetTabIndex(control, instance.GetPropertyOrDefault(TabIndexProperty));
+        KeyboardNavigation.SetIsTabStop(control, control is not MenuItem && instance.GetPropertyOrDefault(TabStopProperty));
         VBProps.SetName(control, instance.GetPropertyOrDefault(NameProperty));
         if (forRun)
         {
-            if (control is VBListView or VBTreeView or VBUserControl)
+            if (control is VBUserControl || AvaloniaInterop.ExtenderMembers.IsFromLibrary(control))
                 ApplyCarriedToolTipText(instance, control);
             ApplyUnreadableCompanionProperties(instance, control);
             VBEnabled.UseOwnStateForDrawing(control);
             // Most classes don't model it, so the designer's grid leaves it out and the file's own line is read: any number but 0.
             AttachedProperties.SetCausesValidation(control, instance.TryGetProperty(CausesValidationProperty, out var validates)
                 ? validates : VBLoader.RawDouble(instance, "CausesValidation") is not 0.0);
+            AvaloniaInterop.ExtenderMembers.Load(control, instance);
         }
         return control;
     }
@@ -206,16 +216,15 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
     // These controls carry the quoted line for saving. Read it for the running control without modelling it in the designer (#8034).
     private static void ApplyCarriedToolTipText(ComponentInstance instance, Control control)
     {
-        var property = instance.UnknownRawProperties.LastOrDefault(p =>
-            p.Name.Equals(ToolTipTextProperty.Name, StringComparison.OrdinalIgnoreCase));
-        if (property.Lines is not { Count: 1 } lines)
-            return;
-
-        var line = lines[0];
-        var text = (property.EditedValue ?? line[(line.IndexOf('=') + 1)..]).Trim();
-        if (text.Length >= 2 && text[0] == '"' && text[^1] == '"'
+        if (CarriedToolTipText(instance) is { Length: >= 2 } text && text[0] == '"' && text[^1] == '"'
             && VBLoader.DesignTimeValue(text).Value is string { Length: > 0 } tip)
             ToolTip.SetTip(control, tip);
+    }
+
+    private static string? CarriedToolTipText(ComponentInstance instance)
+    {
+        var property = instance.UnknownRawProperties.LastOrDefault(p => p.Name.Equals(ToolTipTextProperty.Name, StringComparison.OrdinalIgnoreCase));
+        return property.Lines is { Count: 1 } lines ? (property.EditedValue ?? lines[0][(lines[0].IndexOf('=') + 1)..]).Trim() : null;
     }
 
     internal static void ApplyUnreadableCompanionProperties(ComponentInstance instance, Control control)
@@ -224,6 +233,9 @@ public abstract class ComponentBaseClass : IDesignerComponentClass
         foreach (var (property, cause) in FormDeserializer.UnreadableCompanionProperties(instance))
             if (property == TagProperty.Name || property == ToolTipTextProperty.Name)
                 (unreadable ??= [])[property] = cause;
+        // VB6 keeps a long tip in the form's .frx. On a control that carries the line, no reader has seen it (#9011).
+        if (AvaloniaInterop.ExtenderMembers.IsFromLibrary(control) && CarriedToolTipText(instance) is { } tip && FormDeserializer.WholeCompanionCitation(tip) is not null)
+            (unreadable ??= []).TryAdd(ToolTipTextProperty.Name, FormDeserializer.UnsupportedCompanionPropertyCause);
         if (unreadable is not null)
             AttachedProperties.SetUnreadableCompanionProperties(control, unreadable);
     }

@@ -472,7 +472,8 @@ public partial class CodeEditorView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        (DataContext as CodeEditorViewModel)?.DropSelectionPastTheEnd();
+        if (DataContext is CodeEditorViewModel shown)
+            shown.DropChangedSelection(lostBox: IsActivePane && shown.IsRectangularSelection && TextEditor.TextArea.Selection is not RectangleSelection);
         if (_splitOwner is null && _secondPane is null && DataContext is CodeEditorViewModel { SplitRows: { } rows })
         {
             ToggleSplit();
@@ -897,6 +898,7 @@ public partial class CodeEditorView : UserControl
         if (_splitOwner is null && DataContext is CodeEditorViewModel owner)
             owner.SplitRows = _secondPane is null ? null :
                 (SplitHost.RowDefinitions[0].Height, SplitHost.RowDefinitions[2].Height);
+        (DataContext as CodeEditorViewModel)?.RememberSelection();
         base.OnDetachedFromVisualTree(e);
         if (_editorSelectionSync is not null)
         {

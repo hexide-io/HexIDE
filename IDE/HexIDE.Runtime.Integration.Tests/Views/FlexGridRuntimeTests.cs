@@ -45,6 +45,17 @@ public class FlexGridRuntimeTests
         return form;
     }
 
+    // 200000 rows beside a new grid's two columns are more cells than it takes, and beside the form's one column they aren't (#8913).
+    [AvaloniaTheory]
+    [InlineData("Rows = 200000\nCols = 1\nFixedCols = 0", "200000 1 1 0")]
+    [InlineData("Rows = 1\nCols = 300000\nFixedRows = 0", "1 300000 0 1")]
+    public async Task A_saved_grid_may_be_long_and_narrow(string lines, string expected)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form.Replace("Height = 750", "Height = 750\n" + lines));
+        var values = await ContainerRuntimeHarness.Run(ctx, env, "Debug.Print Grid1.Rows & \" \" & Grid1.Cols & \" \" & Grid1.FixedRows & \" \" & Grid1.FixedCols");
+        values.Single().Value.Should().Be(expected);
+    }
+
     [AvaloniaTheory]
     [InlineData(1, 1, false)]
     [InlineData(2, 0, true)]
@@ -85,6 +96,9 @@ public class FlexGridRuntimeTests
     [InlineData("SelectionMode", "1")]
     [InlineData("GridLineWidth", "2")]
     [InlineData("RowHeightMin", "300")]
+    [InlineData("MousePointer", "2")]
+    [InlineData("RightToLeft", "False")]
+    [InlineData("FormatString", "<A|^B|>C|D")]
     public async Task Saved_modelled_properties_are_applied(string member, string expected)
     {
         // Values from the oracle's saved-files probe; RowHeightMin is observed through its measured effect.
@@ -100,36 +114,29 @@ public class FlexGridRuntimeTests
             .Should().Equal(expected);
     }
 
-    [AvaloniaTheory]
-    [InlineData("Font")]
-    [InlineData("FormatString")]
-    [InlineData("Redraw")]
-    [InlineData("ScrollTrack")]
-    [InlineData("RightToLeft")]
-    [InlineData("TextStyle")]
-    [InlineData("TextStyleFixed")]
-    [InlineData("MergeCells")]
-    [InlineData("AllowUserResizing")]
-    [InlineData("PictureType")]
-    [InlineData("BorderStyle")]
-    [InlineData("Appearance")]
-    [InlineData("MousePointer")]
-    [InlineData("OLEDropMode")]
-    public void Unsupported_corpus_properties_refuse_by_name_at_F5(string member)
-    {
-        var form = ReadCorpus();
-        foreach (var grid in form.Components.Where(c => c.BaseClass is HexIDE.Runtime.Components.InBox.FlexGridComponentClass))
-            grid.UnknownRawProperties.RemoveAll(p => p.Name != member && !p.Name.StartsWith("_", StringComparison.Ordinal));
-        var act = () => VBLoader.SpawnComponents(form, new ModuleExecutionContext(), new ExecutionEnvironment());
-        act.Should().Throw<NotImplementedException>().WithMessage($"*MSFlexGrid.{member}*not implemented*#1099*");
-    }
-
+    /// <summary>Every property a form can save for the grid, each off its default, as VB6 wrote the file and as it read them back (the oracle's saved files).</summary>
     [AvaloniaFact]
-    public void The_complete_saved_corpus_refuses_at_F5()
+    public async Task The_complete_saved_corpus_loads()
     {
         var form = ReadCorpus();
-        var act = () => VBLoader.SpawnComponents(form, new ModuleExecutionContext(), new ExecutionEnvironment());
-        act.Should().Throw<NotImplementedException>().WithMessage("*MSFlexGrid.Redraw*not implemented*#1099*");
+        var ctx = new ModuleExecutionContext();
+        var env = new ExecutionEnvironment();
+        VBLoader.SpawnComponents(form, ctx, env);
+        var values = await ContainerRuntimeHarness.Run(ctx, env, """
+            Dim r As String, i As Long
+            With MSFlexGrid1
+                For i = 0 To 3: r = r & .TextMatrix(0, i) & " " & .ColAlignment(i) & " " & .FixedAlignment(i) & " " & .TextMatrix(1, i) & "/": Next
+                Debug.Print r & .Row & " " & .Col & " " & .Rows & " " & .Cols & " " & .FixedRows & " " & .FixedCols
+                Debug.Print .RowHeight(0) & " " & .RowHeight(4) & " " & .Redraw & " " & .ScrollTrack & " " & .RightToLeft & " " & .WordWrap & " " & .AllowBigSelection
+                Debug.Print .TextStyle & " " & .TextStyleFixed & " " & .MergeCells & " " & .AllowUserResizing & " " & .PictureType & " " & .BorderStyle & " " & .Appearance & " " & .OLEDropMode & " " & .MousePointer & " " & .GridLineWidth
+                Debug.Print .FormatString & " " & .Font.Name & " " & .Font.Size & " " & .Font.Bold & " " & .CellFontName & " " & .CellFontSize & " " & .CellFontBold
+                Debug.Print .ColWidth(0) & " " & .ColWidth(1) & " " & .ColWidth(2) & " " & .ColWidth(3)
+            End With
+            """);
+        values.Select(v => (string)v.Value!).Should().Equal(
+            ["A 1 1 /B 4 4 /C 7 7 /D 9 9 /2 0 5 4 2 0", "300 300 False True False True False", "1 2 3 3 1 0 0 1 2 2", "<A|^B|>C|D Arial 9.75 True Arial 9.75 True",
+                // Off Windows a text is measured in another font.
+                OperatingSystem.IsWindows() ? "225 225 225 225" : (string)values[4].Value!]);
     }
 
     [AvaloniaFact]
@@ -153,29 +160,42 @@ public class FlexGridRuntimeTests
         await read.Should().ThrowAsync<NotImplementedException>();
     }
 
+    [AvaloniaFact]
+    public async Task Sorting_by_a_column_sorts_every_row_but_the_fixed_one() =>
+        (await Run("""
+            Dim v As Variant, i As Integer
+            v = Split("pear,Apple,fig,banana", ",")
+            Grid1.Rows = 5
+            For i = 0 To 3: Grid1.TextMatrix(i + 1, 1) = v(i): Next
+            Grid1.TextMatrix(0, 1) = "Name"
+            Grid1.Col = 1: Grid1.Sort = 5
+            Debug.Print Grid1.TextMatrix(0, 1) & " " & Grid1.TextMatrix(1, 1) & " " & Grid1.TextMatrix(2, 1) & " " & Grid1.TextMatrix(3, 1) & " " & Grid1.TextMatrix(4, 1)
+            Grid1.Sort = 9
+            Debug.Print Grid1.TextMatrix(1, 1) & Grid1.Row & Grid1.RowSel
+            """)).Should().Equal("Name Apple banana fig pear", "Apple11");
+
     private sealed class CompareRoot(VBWindowContext context) : Decorator, IModuleExecutionRoot
     {
         public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) =>
             context.ExecuteSub(name, args);
         public bool Handles(string name) => context.Handles(name);
-        // Bind by name so this test also builds against the pre-Sort execution root.
-        public Task<int> CompareRowsAsync(string name, int a, int b, int cmp) =>
-            ((dynamic)context).CompareRowsAsync(name, a, b, cmp);
+        public Task<int> CompareRowsAsync(string name, int a, int b, int cmp, int? index = null) =>
+            context.CompareRowsAsync(name, a, b, cmp, index);
     }
 
+    // Cmp is 0 as the handler starts, so one that leaves it alone calls the rows equal (measured, #9001).
     [AvaloniaTheory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    public async Task Custom_Compare_runs_inline_on_the_owning_form_and_returns_ByRef_Cmp(int incomingCmp)
+    [InlineData("Cmp = CInt(Grid1.TextMatrix(Row2, 1)) - CInt(Grid1.TextMatrix(Row1, 1))", "2 1")]
+    [InlineData("If Grid1.TextMatrix(Row1, 1) < Grid1.TextMatrix(Row2, 1) Then Cmp = Cmp + 1", "2 1")]
+    [InlineData("Exit Sub", "1 2")]
+    public async Task Custom_Compare_runs_inline_on_the_owning_form_and_returns_ByRef_Cmp(string body, string order)
     {
         var library = Substitute.For<IBasicStandardLibrary>();
         var context = new VBWindowContext(library);
         context.SetCode($$"""
             Private Sub Grid1_Compare(ByVal Row1 As Long, ByVal Row2 As Long, Cmp As Integer)
-                {{(incomingCmp == 1 ? "Debug.Print Cmp" : incomingCmp == 2 ? "Exit Sub" : "")}}
                 Debug.Print Row1, Grid1.TextMatrix(Row1, 1), Row2, Grid1.TextMatrix(Row2, 1)
-                Cmp = CInt(Grid1.TextMatrix(Row2, 1)) - CInt(Grid1.TextMatrix(Row1, 1))
+                {{body}}
             End Sub
             """, "Form1");
         var project = new ProjectDefinition(VBProjectType.EXE, "SortTest");
@@ -190,18 +210,12 @@ public class FlexGridRuntimeTests
             Grid1.RowSel = 2
             Grid1.Sort = 9
             """);
-        if (incomingCmp != 0)
-        {
-            await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*initial Cmp*#1099*");
-            return;
-        }
         var printed = await act();
         var grid = ((DockPanel)content).Children.OfType<Canvas>().Single()
             .Children.OfType<VBMSFlexGrid>().Single();
-        grid.Model.GetText(1, 1).Should().Be("2");
-        grid.Model.GetText(2, 1).Should().Be("1");
-        printed.Select(value => value.Value)
-            .Should().Equal(1L, "1", 2L, "2", 1L, "1", 2L, "2", 1L, "2", 2L, "1");
+        (grid.Model.GetText(1, 1) + " " + grid.Model.GetText(2, 1)).Should().Be(order);
+        object[] asked = order == "2 1" ? [1L, "1", 2L, "2", 1L, "1", 2L, "2", 1L, "2", 2L, "1"] : [1L, "1", 2L, "2"];
+        printed.Select(value => value.Value).Should().Equal(asked);
         GC.KeepAlive(root);
     }
 
@@ -502,9 +516,11 @@ public class FlexGridRuntimeTests
             Grid1.ColSel = 0
             Grid1.FillStyle = 1
             Grid1.Text = "all"
+            On Error Resume Next
             Grid1.FillStyle = -1
             Grid1.FillStyle = 5
             Grid1.FillStyle = 2
+            On Error GoTo 0
             Debug.Print Grid1.FillStyle, Grid1.RowSel, Grid1.ColSel
             Grid1.TextArray(7) = "array"
             Debug.Print Grid1.TextMatrix(1, 0), Grid1.TextArray(7)
@@ -601,10 +617,6 @@ public class FlexGridRuntimeTests
             Grid1.Col = 1
             Debug.Print Grid1.{member}, Grid1.RowHeight(2)
             """)).Should().Equal(secondRead, firstRead, firstRead, "240");
-        var shrinkRows = () => Run($"Grid1.{member} = {first}\nGrid1.Rows = 1");
-        await shrinkRows.Should().ThrowAsync<NotImplementedException>().WithMessage("*resizing formatted cells*#1099*");
-        var shrinkCols = () => Run($"Grid1.{member} = {first}\nGrid1.Cols = 1");
-        await shrinkCols.Should().ThrowAsync<NotImplementedException>().WithMessage("*resizing formatted cells*#1099*");
         var empty = () => Run($"Grid1.Rows = 0\nGrid1.{member} = {first}");
         await empty.Should().ThrowAsync<NotImplementedException>().WithMessage("*without a current cell*#1099*");
     }
@@ -622,16 +634,48 @@ public class FlexGridRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Grid1.Clear")]
     [InlineData("Debug.Print Grid1.hWnd")]
-    [InlineData("Grid1.CellFontName = 42")]
-    [InlineData("Grid1.Clip = Grid1.Font")]
-    [InlineData("Grid1.AddItem Array(1)")]
-    [InlineData("Grid1.AddItem \"a\", 1.5")]
-    [InlineData("Grid1.Rows = 1.5")]
     public async Task Later_members_and_unmeasured_conversions_are_refused(string code)
     {
         var act = () => Run(code);
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*MSFlexGrid*not implemented*#1099*");
     }
+
+    // Measured in #8913. An Integer would overflow in Grid1.Rows * 1000.
+    [AvaloniaFact]
+    public async Task Numbers_have_the_measured_types() =>
+        (await Run("""
+            Debug.Print TypeName(Grid1.Rows), TypeName(Grid1.Cols), TypeName(Grid1.Row), TypeName(Grid1.Col), TypeName(Grid1.ColWidth(0))
+            Debug.Print TypeName(Grid1.FixedCols), TypeName(Grid1.RowSel), TypeName(Grid1.TopRow), TypeName(Grid1.LeftCol), TypeName(Grid1.SelectionMode)
+            Debug.Print TypeName(Grid1.GridLines), TypeName(Grid1.GridLineWidth), TypeName(Grid1.CellAlignment), TypeName(Grid1.CellFontSize)
+            """)).Should().Equal("Long", "Long", "Long", "Long", "Long", "Long", "Long", "Long", "Long", "Long", "Long", "Integer", "Integer", "Single");
+
+    // Measured in #8913.
+    [AvaloniaTheory]
+    [InlineData("Grid1.CellFontName = 42", "Grid1.CellFontName", "0", "42")]
+    [InlineData("Grid1.Rows = 2.5", "Grid1.Rows", "0", "2")]
+    [InlineData("Grid1.Rows = \"4\"", "Grid1.Rows", "0", "4")]
+    [InlineData("Grid1.WordWrap = 2", "Grid1.WordWrap", "0", "True")]
+    [InlineData("Grid1.CellFontSize = 10", "Grid1.CellFontSize", "0", "9.75")]
+    [InlineData("Grid1.CellFontSize = -1", "Grid1.CellFontSize", "0", "-0.75")]
+    [InlineData("Grid1.CellFontSize = 12: Grid1.CellFontSize = 0", "Grid1.CellFontSize", "0", "8.25")]
+    [InlineData("Grid1.CellFontName = \"Arial\": Grid1.CellFontName = \"\"", "Grid1.CellFontName", "0", "MS Sans Serif")]
+    [InlineData("Grid1.CellAlignment = 42", "Grid1.CellAlignment", "30005", "0")]
+    [InlineData("Grid1.CellAlignment = True", "Grid1.CellAlignment", "30005", "0")]
+    [InlineData("Grid1.GridLineWidth = 100000", "Grid1.GridLineWidth", "6", "1")]
+    [InlineData("Grid1.HighLight = -1", "Grid1.HighLight", "380", "1")]
+    [InlineData("Grid1.FocusRect = 42", "Grid1.FocusRect", "380", "1")]
+    [InlineData("Grid1.SelectionMode = -1", "Grid1.SelectionMode", "380", "0")]
+    [InlineData("Grid1.GridLines = 100000", "Grid1.GridLines", "380", "1")]
+    [InlineData("Grid1.ScrollBars = -1", "Grid1.ScrollBars", "380", "3")]
+    [InlineData("Grid1.BackColorFixed = True", "Grid1.BackColorFixed", "380", "-2147483633")]
+    [InlineData("Grid1.AllowBigSelection = \"text\"", "Grid1.AllowBigSelection", "13", "True")]
+    [InlineData("Grid1.AddItem Array(1)", "Grid1.Rows", "13", "2")]
+    [InlineData("Grid1.AddItem \"a\", 1.5", "Grid1.Rows", "0", "3")]
+    [InlineData("Grid1.AddItem \"a\", Null", "Grid1.Rows", "380", "2")]
+    [InlineData("Grid1.AddItem \"a\", \"text\"", "Grid1.Rows", "380", "2")]
+    [InlineData("Grid1.AddItem \"a\", -1", "Grid1.Rows", "30002", "2")]
+    [InlineData("Grid1.AddItem \"a\", Empty", "Grid1.Rows", "30001", "2")]
+    public async Task A_value_is_converted_as_measured(string statement, string read, string error, string value) =>
+        (await Run($"On Error Resume Next\n{statement}\nDebug.Print Err.Number, {read}")).Should().Equal(error, value);
 }

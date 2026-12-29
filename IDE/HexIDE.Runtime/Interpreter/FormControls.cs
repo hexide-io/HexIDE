@@ -94,14 +94,20 @@ public sealed class FormControls : ICSharpAsyncProxy
     /// <summary>The default member, <c>Controls(i)</c>, <c>Controls("Name")</c> and <c>Controls!Name</c>: Item.</summary>
     internal Vb6Value Item(IReadOnlyList<Vb6Value> args)
     {
-        if (args.Count != 1)
+        if (args.Count == 0)
             throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-        var index = args[0];
+        // A second index goes to what the first one gives: an array's element. A control takes none (measured, #9027).
+        if (args.Count > 1)
+            return args.Count == 2 && Item([args[0]]).Value is ControlArrayGroup array
+                ? ExpressionExecutor.ReadControlArrayElement(array, args[1], null)
+                : throw new VBRunTimeException(VBStandardError.MustSpecifyIndexForObjectArray);
+        // A control stands for its value (measured, #9027).
+        var index = args[0].Value is Control ? ObjectAsValue.Scalar(args[0], null) : args[0];
         if (index.IsNull)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (index.WithoutOddBytes("FormControls text use").Type == Vb6Value.ValueType.String && index.Value is string name && !(name.Length > 0 && char.IsAsciiDigit(name[0])))
             return Named(name);
-        var position = Convert.ToInt32(VB6BuiltIns.NarrowNum(index, Vb6Value.ValueType.Integer).Value);
+        var position = Convert.ToInt32(VB6BuiltIns.NumericArgument(index, Vb6Value.ValueType.Integer).Value);
         return position >= 0 && position < controls.Count
             ? new Vb6Value(controls[position])
             : throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);
@@ -241,7 +247,7 @@ public sealed class FormControls : ICSharpAsyncProxy
     // A class name or a control name, as Add reads it: a String as it is, a number as its text, Empty as "".
     private static string TextArgument(Vb6Value value, string which)
     {
-        if (value.IsNull)
+        if (value.IsNull || value.Type == Vb6Value.ValueType.Error)
             throw new VBRunTimeException(VBStandardError.DispatchTypeMismatch);
         if (value.Type == Vb6Value.ValueType.String)
             return (string)value.WithoutOddBytes("FormControls text use").Value!;
@@ -271,6 +277,9 @@ public sealed class FormControls : ICSharpAsyncProxy
             throw new VBRunTimeException(VBStandardError.NotAValidControlContainer("<Nothing>"));
         if (value.Type == Vb6Value.ValueType.String)
             throw new VBRunTimeException(VBStandardError.DispatchTypeMismatch);
+        // Left out further up as well: Add's third argument is no Variant (measured, #7995).
+        if (value.IsNull || value.Type == Vb6Value.ValueType.EmptyVariant || value.Type == Vb6Value.ValueType.Error)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         throw new NotImplementedException($"Controls.Add into a {value.Type} is not implemented (#1556)");
     }
 
@@ -287,6 +296,7 @@ public sealed class FormControls : ICSharpAsyncProxy
         var target = RemoveTarget(args[0]);
         if (!VBProps.GetAddedAtRunTime(target))
             throw new VBRunTimeException(VBStandardError.OnlyAddedControlsCanBeRemoved);
+        AvaloniaInterop.RuntimeDrawing.Release(target);
         (target.Parent as Panel)?.Children.Remove(target);
         // What it holds first, then itself.
         foreach (var gone in fileOrder.Where(c => !ReferenceEquals(c, target) && IsInside(c, target)).Append(target).ToList())

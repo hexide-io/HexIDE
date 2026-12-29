@@ -3,6 +3,8 @@
                     xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia">
 
     <Thickness x:Key="TabSelectionBorderThickness">0</Thickness>
+    <!-- The selected tab's outline, open to its page. A theme pack's tabSelectionBorderThickness replaces it. -->
+    <Thickness x:Key="SelectedTabBorderThickness">1,1,1,0</Thickness>
 
     <!--
         Classic VB6 theme colour palette.

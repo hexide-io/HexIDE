@@ -20,11 +20,34 @@ public class ControlArrayIndexTests : IDisposable
     public void Dispose() => Directory.Delete(directory, recursive: true);
 
     [AvaloniaFact]
-    public async Task Menu_SubItems_is_not_an_automation_property()
+    public async Task Menu_SubItems_is_not_an_automation_property() =>
+        (await Set("Menu1", "SubItems")).Should().Be("Property 'SubItems' not found on VB.Menu");
+
+    // A property of VB6's that HexIDE's designer doesn't have was answered as a misspelling is, so a caller tried others (#8567).
+    // The members are VB6's own lists: docs/vb6-fidelity-oracle/the-object-browsers-library-list.md and #1433's inventory.
+    [AvaloniaTheory]
+    [InlineData("Form1", "AutoRedraw", "'AutoRedraw' is a property of VB.Form")]
+    [InlineData("Form1", "scalemode", "'scalemode' is a property of VB.Form")]
+    [InlineData("Text1", "SelText", "'SelText' is a property of VB.TextBox")]
+    [InlineData("Text1", "OLEDropMode", "'OLEDropMode' is a property of VB.TextBox")]
+    public async Task A_property_of_VB6_that_the_designer_lacks_is_said_to_be_one(string control, string property, string expected) =>
+        (await Set(control, property)).Should().StartWith(expected).And.Contain("the designer can't set it").And.Contain("Nothing was changed")
+            .And.Contain("in code").And.NotContain("Did you mean");
+
+    [AvaloniaTheory]
+    [InlineData("Form1", "Captoin", "Property 'Captoin' not found on VB.Form. Did you mean 'Caption'?")]
+    [InlineData("Form1", "BackColour", "Property 'BackColour' not found on VB.Form. Did you mean 'BackColor'?")]
+    [InlineData("Text1", "Txt", "Property 'Txt' not found on VB.TextBox. Did you mean 'Text'?")]
+    [InlineData("Form1", "Refresh", "Property 'Refresh' not found on VB.Form")]
+    [InlineData("Text1", "Quatsch", "Property 'Quatsch' not found on VB.TextBox")]
+    public async Task A_misspelt_one_names_the_nearest(string control, string property, string expected) =>
+        (await Set(control, property)).Should().Be(expected);
+
+    private static async Task<string?> Set(string control, string property)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project,
-            "VERSION 5.00\nBegin VB.Form Form1\n   Begin VB.Menu Menu1\n   End\nEnd\n",
+            "VERSION 5.00\nBegin VB.Form Form1\n   Begin VB.TextBox Text1\n   End\n   Begin VB.Menu Menu1\n   End\nEnd\n",
             Substitute.For<IDeserializeErrorSink>())!;
         project.AddForm(form);
         var projects = Substitute.For<IProjectManager>();
@@ -33,9 +56,9 @@ public class ControlArrayIndexTests : IDisposable
         dock.OpenDocuments.Returns([]);
         using var context = new IdeContext(projects, dock, Substitute.For<ILspClient>(), null!, Substitute.For<IProjectRunnerService>(), null!, new EventBus(),
             null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, Substitute.For<ILocalizationService>(), null!);
-        var reply = await new HexIdeTools(context).SetControlPropertyAsync("Form1", "Menu1", "SubItems", "x");
+        var reply = await new HexIdeTools(context).SetControlPropertyAsync("Form1", control, property, "x");
         reply.Success.Should().BeFalse();
-        reply.Error.Should().Be("Property 'SubItems' not found on VB.Menu");
+        return reply.Error;
     }
 
     // #1397 / oracle PR #5234: the tool cannot ask a question; it names the two-call route instead.

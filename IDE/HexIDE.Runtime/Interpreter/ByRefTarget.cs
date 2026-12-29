@@ -102,6 +102,22 @@ public sealed record SlotRef(ExecutionState State, int Location) : IByRefTarget
         if (FixedStringWidth is { } width)
             value = FixedLengthString.Store(value, width);
         ModuleExecutionContext.CheckObjectStore(value, State.DeclaredClassOf(Location));
+        if (State.IsDeclaredArray(Location) && State[Location].Value is VBArray held)
+            CheckSharedArray(held, value);
         State[Location] = value;
+    }
+
+    // `p(0) = x` with a caller's array in p(0) does what `x = ...` does through a Variant parameter (measured, #9014): another array of its type goes
+    // in, anything else is 458, and an object, which only a Set brings here, 13. VB6 clears one with fixed bounds; it's 13 here, and keeps its values.
+    private void CheckSharedArray(VBArray held, Vb6Value value)
+    {
+        if (value.Type == Vb6Value.ValueType.Object)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        if (value.Value is not VBArray given || given.ElementType != held.ElementType)
+            throw new VBRunTimeException(VBStandardError.VariableUsesATypeNotSupportedInVisualBasic);
+        if (State.IsFixedArray(Location))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        given.DeclaredClass = held.DeclaredClass;
+        given.DeclaredControlView = held.DeclaredControlView;
     }
 }

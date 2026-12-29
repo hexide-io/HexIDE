@@ -57,10 +57,51 @@ at the top:
 
 **What was overturned.** #8132 first said that VB6 rounds the size to the nearest pixel.
 
+### An edge at exactly half a pixel, and which forms the rule is for (2026-12-26, `/make`, native and p-code, SP6)
+
+**The question.** Which way does an edge go that lies exactly between two pixels, such as `ClientLeft = 3000` with `ClientWidth = 4012.5`? Are the saved numbers rounded first? And does the rule hold for an MDI form, an MDI child, and a file with plain `Left` and `Width` lines?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, run on the Win10 guest's console at 96 dpi, on 2026-12-26. 639 readings of a place and a size, across and down, with fractions of .25, .4, .5, .6 and .75, left of zero too, read by `GetClientRect` and `ClientToScreen`. The two builds gave the same.
+
+**Each saved number is rounded to whole twips first, half to even. Then each edge goes to the nearest pixel, half up:**
+
+```text
+L = roundEven(ClientLeft)          W = roundEven(ClientWidth)
+left = floor(L / 15 + 0.5)         right = floor((L + W) / 15 + 0.5)
+```
+
+| `ClientLeft` | `ClientWidth` | The edges in pixels | VB6: from, wide | What it rules out |
+|---|---|---|---|---|
+| 3000 | 4012.5 | 200, 467.5 | 200, **267** | the edge half to even (268), half up (268) |
+| 3000 | 4027.5 | 200, 468.5 | 200, **269** | half to even (268), half down (268) |
+| 3000 | 4012.6 | 200, 467.507 | 200, 268 | cutting the twips (267) |
+| 22.5 | 4500 | 1.5, 301.5 | **1**, 300 | half to even (2), half up (2) |
+| 37.5 | 4500 | 2.5, 302.5 | **3**, 300 | half to even (2), half down (2) |
+| 22.5 | 4005 | 1.5, 268.5 | 1, **267** | rounding the sum of the two (268) |
+| 67 | 4007 | 4.467, 271.6 | 4, **268** | the width alone (267) |
+
+A half twip can only become a half pixel when the twips end in .5, so a whole number of twips never lies between two pixels, and half up, half down and half to even are the same for it.
+
+**Which forms:**
+
+| | Size | Place |
+|---|---|---|
+| sizable, `BorderStyle` 0, 1 and 4, `StartUpPosition` 0 | the rule | the rule |
+| an MDI form | the rule | the rule |
+| an MDI child with `BorderStyle` 0, 1 or 3 | **the rule** | not from the file: each new one 26 pixels further (here, in an MDI form of 6000 by 4000 twips, the fifth starts again at 0) |
+| a sizable MDI child | not from the file: Windows' own size for a child | the same |
+| `Left`, `Top`, `Width` and `Height` lines in place of the Client ones | the rule, then **8 pixels off the width and 27 off the height,** whatever the border | the rule, then 4 to the right and 23 down |
+
+The last row is a file no VB6 writes. VB6 reads it, and takes its own fixed numbers for the border and the title bar, with `BorderStyle = 0` as well.
+
+**Not measured here:** another DPI; `BorderStyle` 2 written out, 3 and 5 for a form that isn't an MDI child; a UserControl's edges.
+
+**In HexIDE.** An ordinary form follows the rule, whole twips first, since #8132. An MDI form, an MDI child and a file with plain
+`Left` and `Width` lines don't yet.
+
 ### Not measured
 
-- **A size with a decimal point that puts an edge exactly half-way.** No whole number of twips does.
-- **An MDI form, an MDI child, a UserControl or a PropertyPage.**
+- **A UserControl or a PropertyPage.**
 - **What the IDE saves** for the forms whose edges and size round differently.
 
 ## Dragging a form's edge in the designer, with a menu bar and without (2026-12-24, #8376, design-time, IDE, SP6)

@@ -17,9 +17,17 @@ public record LanguagePackRecord(
 /// <summary>A selectable language for the Options Language combo (one per distinct translation).</summary>
 /// <param name="Id">Neutral pack id (filename stem, e.g. <c>"en"</c>, <c>"fr"</c>, <c>"zh-Hans"</c>; or a
 /// synthetic id like <c>"system"</c>/<c>"pseudo"</c>).</param>
-/// <param name="DisplayName">Language name shown in the combo (e.g. "French").</param>
+/// <param name="DisplayName">The language's English name (e.g. "French"), which its pack's <c>name</c> repeats.</param>
 /// <param name="Direction"><c>"ltr"</c> or <c>"rtl"</c>.</param>
-public record LanguageInfo(string Id, string DisplayName, string Direction);
+public record LanguageInfo(string Id, string DisplayName, string Direction)
+{
+    /// <summary>
+    /// What the Language list shows: the language's own name and then the English one, "Français – French" (#8544). Whoever can't read
+    /// the language HexIDE is in finds their own by the first. The second is for everybody else, and for a machine that has no letters
+    /// for the first.
+    /// </summary>
+    public string ListName => LanguageManifest.OwnNames.TryGetValue(Id, out var own) && own != DisplayName ? $"{own} – {DisplayName}" : DisplayName;
+}
 
 /// <summary>A region under a language, shown in the dependent Region combo.</summary>
 /// <param name="Id">The region pack id (e.g. <c>"fr-FR"</c>, <c>"en-GB"</c>). Usually fileless — it
@@ -40,8 +48,8 @@ internal partial class LocalizationJsonContext : JsonSerializerContext { }
 /// a data-driven map keyed by neutral id — most region ids are <i>fileless</i> and resolve through their
 /// neutral via the 3-tier fallback; only a few (e.g. <c>en-GB</c>) ship a real pack. The synthetic
 /// pseudo-localization entries are appended by <see cref="LocalizationService"/>.</para>
-/// Adding a language = drop <c>{id}.json</c> in <c>Packs/</c> + one line in <see cref="Packs"/> (+ its
-/// regions in <see cref="Regions"/>). See docs/localization-regions.md for the curated catalog.
+/// Adding a language = drop <c>{id}.json</c> in <c>Packs/</c> + one line in <see cref="Packs"/> + its own name in
+/// <see cref="OwnNames"/> (+ its regions in <see cref="Regions"/>). See docs/localization-regions.md for the curated catalog.
 /// </summary>
 internal static class LanguageManifest
 {
@@ -91,6 +99,23 @@ internal static class LanguageManifest
         new LanguageInfo("lv", "Latvian", "ltr"),
         new LanguageInfo("eu", "Basque", "ltr"),
     ];
+
+    // What each language is called in itself, for the Language list (#8544). Every one of Packs has one. With a capital, as a list has it,
+    // though French, Czech and others write the word small in a sentence.
+    internal static readonly IReadOnlyDictionary<string, string> OwnNames =
+        new Dictionary<string, string>
+        {
+            ["en"] = "English", ["fr"] = "Français", ["ar"] = "العربية", ["zh-Hans"] = "简体中文",
+            ["zh-Hant"] = "繁體中文", ["de"] = "Deutsch", ["es"] = "Español", ["ca"] = "Català",
+            ["gl"] = "Galego", ["ja"] = "日本語", ["he"] = "עברית", ["bg"] = "Български",
+            ["cs"] = "Čeština", ["hr"] = "Hrvatski", ["sk"] = "Slovenčina", ["it"] = "Italiano",
+            ["ko"] = "한국어", ["ru"] = "Русский", ["uk"] = "Українська", ["pl"] = "Polski",
+            ["pt"] = "Português", ["tr"] = "Türkçe", ["th"] = "ไทย", ["id"] = "Bahasa Indonesia",
+            ["vi"] = "Tiếng Việt", ["nl"] = "Nederlands", ["sv"] = "Svenska", ["el"] = "Ελληνικά",
+            ["nb"] = "Norsk bokmål", ["da"] = "Dansk", ["fi"] = "Suomi", ["et"] = "Eesti",
+            ["sr-Latn"] = "Srpski (latinica)", ["ro"] = "Română", ["hu"] = "Magyar", ["sl"] = "Slovenščina",
+            ["lt"] = "Lietuvių", ["lv"] = "Latviešu", ["eu"] = "Euskara",
+        };
 
     // Regions under each language (the dependent Region combo), keyed by neutral id. The VM prepends a
     // synthetic "(Standard)" entry (the bare neutral). Only regions with terminology overrides ship a

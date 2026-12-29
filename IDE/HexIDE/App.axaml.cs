@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Globalization;
 using System.Threading.Tasks;
 using Avalonia;
@@ -13,6 +12,7 @@ using Avalonia.Media.Fonts;
 using Avalonia.Controls;
 using HexIDE.Infrastructure;
 using HexIDE.Keymaps;
+using HexIDE.Shared;
 using HexIDE.Themes;
 using HexIDE.VisualDesigner;
 using R3;
@@ -47,7 +47,6 @@ public partial class App : Application
         if (!isMacOS)
             return;
 
-        // This must precede Avalonia's after-setup callback, which otherwise supplies About Avalonia (#4511).
         var about = new NativeMenuItem();
         about.Bind(NativeMenuItem.HeaderProperty, this.GetResourceObservable("Str.Menu.MacApp.About"));
         about.Click += (_, _) =>
@@ -65,22 +64,7 @@ public partial class App : Application
                 viewModel.OpenOptions();
         };
 
-        var menu = new NativeMenu { Items = { about, settings } };
-        // Avalonia 12.1.6 appends its standard items to this collection before exporting the menu.
-        // Change the generated Hide Others item's gesture in place to keep its native action.
-        if (menu.Items is INotifyCollectionChanged items)
-        {
-            items.CollectionChanged += (_, e) =>
-            {
-                if (e.NewItems is null)
-                    return;
-                foreach (var item in e.NewItems)
-                    if (item is NativeMenuItem { Header: "Hide Others", Gesture: { Key: Key.Q } gesture } hideOthers
-                        && gesture.KeyModifiers == (KeyModifiers.Meta | KeyModifiers.Alt))
-                        hideOthers.Gesture = new KeyGesture(Key.H, gesture.KeyModifiers);
-            };
-        }
-        NativeMenu.SetMenu(this, menu);
+        MacAppMenu.Set(this, about, settings);
     }
 
     internal void LoadMarkup()

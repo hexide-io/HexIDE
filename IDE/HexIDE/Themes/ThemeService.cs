@@ -260,6 +260,8 @@ public sealed class ThemeService : IThemeService
             if (!double.IsFinite(thickness) || thickness is < 0 or > ThickestBorder)
                 throw new ArgumentException($"Tab selection border thickness must be between zero and {ThickestBorder}.");
             values.Add(("TabSelectionBorderThickness", new Thickness(thickness), false));
+            if (thickness > 0)
+                values.Add(("SelectedTabBorderThickness", new Thickness(thickness), false));
         }
         if (pack.ChromeBorderThickness is { } chromeThickness)
         {

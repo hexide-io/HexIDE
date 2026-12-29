@@ -200,6 +200,32 @@ public class SliderInputTests
         Draw().Where(d => d.Brush == null).Should().OnlyContain(d => d.Geometry!.Bounds.Right < slider.Bounds.Width / 2);
     }
 
+    // Measured: a held channel doesn't page while the pointer is off the control (#8932).
+    [AvaloniaFact]
+    public void A_held_channel_pages_only_while_the_pointer_is_over_the_slider()
+    {
+        var (canvas, _, _, _) = ContainerRuntimeHarness.Recorded(Form);
+        var slider = (VBSlider)ContainerRuntimeHarness.Child(canvas, "Slider1");
+        var window = (Window)TopLevel.GetTopLevel(slider)!;
+        try
+        {
+            var point = slider.TranslatePoint(new Point(slider.Bounds.Width * .8, slider.Bounds.Height / 2), window)!.Value;
+            var repeat = RepeatTimerDriver.For(slider);
+            window.MouseDown(point, MouseButton.Left);
+            slider.Value.Should().Be(5);
+
+            window.MouseMove(point + new Point(0, 100), RawInputModifiers.LeftMouseButton);
+            RepeatTimerDriver.Tick(repeat);
+            slider.Value.Should().Be(5);
+            window.MouseMove(point, RawInputModifiers.LeftMouseButton);
+            RepeatTimerDriver.Tick(repeat);
+            slider.Value.Should().Be(10);
+
+            window.MouseUp(point, MouseButton.Left);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(MouseButton.Left, 10)]
     [InlineData(MouseButton.Right, 0)]
@@ -213,15 +239,16 @@ public class SliderInputTests
             await ContainerRuntimeHarness.Run(ctx, env,
                 "Slider1.SelectRange = True\r\nSlider1.SelStart = 2\r\nSlider1.SelLength = 3");
             var point = slider.TranslatePoint(new Point(slider.Bounds.Width * .8, slider.Bounds.Height / 2), window)!.Value;
+            var repeat = RepeatTimerDriver.For(slider);
             window.MouseDown(point, button);
+            repeat.IsEnabled.Should().Be(button == MouseButton.Left);
             if (button == MouseButton.Left)
             {
                 slider.Value.Should().Be(5, "a channel press pages rather than jumping to the pointer");
-                var deadline = System.Diagnostics.Stopwatch.StartNew();
-                while (slider.Value != 10 && deadline.Elapsed < TimeSpan.FromSeconds(2))
-                    await Task.Delay(20, TestContext.Current.CancellationToken);
+                repeat.Interval.Should().Be(TimeSpan.FromMilliseconds(515), "VB6 pages about every half second (measured, #8932)");
+                RepeatTimerDriver.Tick(repeat);
                 slider.Value.Should().Be(10);
-                await Task.Delay(200, TestContext.Current.CancellationToken);
+                RepeatTimerDriver.Tick(repeat);
                 slider.Value.Should().Be(10, "holding beyond the pointer must not page back and forth");
             }
             window.MouseUp(point, button);

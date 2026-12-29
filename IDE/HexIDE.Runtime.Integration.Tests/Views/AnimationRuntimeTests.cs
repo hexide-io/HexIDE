@@ -255,9 +255,7 @@ public class AnimationRuntimeTests
     [InlineData("Animation1.OLEDrag")]
     [InlineData("Animation1.AboutBox")]
     [InlineData("Animation1.AutoPlay = Null")]
-    [InlineData("Animation1.CausesValidation = False")]
     [InlineData("Animation1.BackColor = 255")]
-    [InlineData("Animation1.HelpContextID = 1")]
     public async Task Unmeasured_members_refuse(string code)
     {
         var act = () => Run(code);

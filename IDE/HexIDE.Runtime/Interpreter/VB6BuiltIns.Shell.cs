@@ -42,7 +42,7 @@ public partial class VB6BuiltIns
         if (command.IndexOf('\0') is >= 0 and var nul)
             command = command[..nul];
         var style = Supplied(args, 1)
-            ? Convert.ToInt32(NarrowNum(args[1], Vb6Value.ValueType.Integer).Value) : 2;
+            ? Convert.ToInt32(NumericArgument(args[1], Vb6Value.ValueType.Integer).Value) : 2;
         if (style is < 0 or > 9 || command.Length == 0)
             throw InvalidCall();
 

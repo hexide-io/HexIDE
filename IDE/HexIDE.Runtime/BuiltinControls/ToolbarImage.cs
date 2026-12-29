@@ -40,8 +40,7 @@ internal sealed class ToolbarImage(VBToolbar bar, ToolbarItem item, Button butto
         normal.TryGetProperty("Index", out var index);
         if (Convert.ToInt32(index.Value) > list.Images.Count) return null;
         var image = (ImageListImage)list.Images.Item(index).Value!;
-        image.TryGetProperty("Picture", out var picture);
-        return (ImageListPictureObject)picture.Value!;
+        return image.Image;
     }
 
     /// <summary>

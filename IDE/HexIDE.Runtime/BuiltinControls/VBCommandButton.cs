@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Classic.Avalonia.Theme;
 using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.Interpreter;
@@ -11,7 +12,7 @@ using HexIDE.Runtime.BuiltinTypes;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public class VBCommandButton : Button
+public class VBCommandButton : Button, IPictureButton
 {
     protected override Type StyleKeyOverride => typeof(VBCommandButton);
 
@@ -22,6 +23,20 @@ public class VBCommandButton : Button
     {
         get => GetValue(StyleProperty);
         set => SetValue(StyleProperty, value);
+    }
+
+    private ButtonPictures? pictures;
+    internal ButtonPictures Pictures => pictures ??= new ButtonPictures(this, UpdateLook);
+    ButtonPictures IPictureButton.Pictures => Pictures;
+
+    /// <summary>What it shows above its caption now. With <c>Style</c> 0 VB6 keeps a picture and shows none (measured, #8896).</summary>
+    internal Bitmap? ShownPicture =>
+        Style == VBButtonStyle.Graphical ? pictures?.Shown(IsEnabled, IsPressed) : null;
+
+    private void UpdateLook()
+    {
+        layout?.InvalidateArrange();
+        layout?.InvalidateVisual();
     }
 
     // Alt and the caption's underlined letter: the control being left is asked first. The button has the focus in its Click, so a
@@ -37,6 +52,7 @@ public class VBCommandButton : Button
 
     private ContentPresenter? captionPresenter;
     private ClassicBorderDecorator? buttonEdge;
+    private CommandButtonCaptionPanel? layout;
 
     /// <summary>Alt and a letter its caption marks (<see cref="AvaloniaInterop.UserControlKeys"/>).</summary>
     internal void PressAccessKey() => OnAccessKey(new Avalonia.Interactivity.RoutedEventArgs());
@@ -48,6 +64,7 @@ public class VBCommandButton : Button
         base.OnApplyTemplate(e);
         captionPresenter = e.NameScope.Find<ContentPresenter>("PART_ContentPresenter");
         buttonEdge = e.NameScope.Find<ClassicBorderDecorator>("ButtonEdge");
+        layout = e.NameScope.Find<CommandButtonCaptionPanel>("Layout");
         if (buttonEdge != null)
             buttonEdge.PropertyChanged += OnEdgePropertyChanged;
         UpdateCaptionEffect();
@@ -64,9 +81,14 @@ public class VBCommandButton : Button
     {
         base.OnPropertyChanged(change);
         if (change.Property == StyleProperty)
+        {
             AttachedProperties.UpdateBackColor(this);
-        if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsEnabledProperty)
+            PseudoClasses.Set(":graphical", Style == VBButtonStyle.Graphical);
+        }
+        if (change.Property == IsEffectivelyEnabledProperty || change.Property == IsEnabledProperty || change.Property == StyleProperty)
             UpdateCaptionEffect();
+        if (change.Property == IsEnabledProperty || change.Property == StyleProperty || change.Property == IsPressedProperty)
+            UpdateLook();
     }
 
     private void UpdateCaptionEffect()
@@ -76,14 +98,21 @@ public class VBCommandButton : Button
         // VB6 SP6 draws a disabled caption in the edge's shadow colour over a copy in its highlight colour, one pixel
         // down and right (#4551 / #4586, oracle PR #5031). A drop shadow draws the copy and leaves one caption for
         // automation and access keys. It's set here because an effect in a style setter has no resource host.
-        captionPresenter.Effect = !VBEnabled.IsEnabledForDrawing(this) && buttonEdge?.BorderLightLightBrush is ISolidColorBrush highlight
+        // With Style 1 it's the system's grey text, with no copy (measured, #8896).
+        captionPresenter.Effect = !VBEnabled.IsEnabledForDrawing(this) && Style == VBButtonStyle.Standard && buttonEdge?.BorderLightLightBrush is ISolidColorBrush highlight
             ? new DropShadowEffect { OffsetX = 1, OffsetY = 1, BlurRadius = 0, Opacity = 1, Color = highlight.Color }
             : null;
     }
 
-    internal void SetDisplayAsDefault(bool value) => PseudoClasses.Set(":default", value);
+    /// <summary>Whether it has the black frame, the one with the focus or else the Default one.</summary>
+    internal bool IsDisplayedAsDefault { get; private set; }
 
-    internal PanelPicture? RuntimePicture { get; set; }
+    internal void SetDisplayAsDefault(bool value)
+    {
+        PseudoClasses.Set(":default", value);
+        IsDisplayedAsDefault = value;
+        UpdateLook();
+    }
 
     private bool defaultButton;
     private bool cancelButton;

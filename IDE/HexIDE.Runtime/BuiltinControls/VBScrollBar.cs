@@ -1,20 +1,28 @@
 using System;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public class VBScrollBar : ScrollBar
+public class VBScrollBar : ScrollBar, IHeldControl
 {
     private Thumb? dragThumb;
     private IPointer? dragPointer;
     private int dragStartValue;
     private bool thumbChangedValue;
     private VectorEventArgs? thumbMove;
+    private Point held;
+    private IPointer? heldBy;
+    private bool pressing;      // the press is still going through the parts
+    private bool lettingGo;
 
     protected override Type StyleKeyOverride => typeof(ScrollBar);
 
@@ -49,10 +57,24 @@ public class VBScrollBar : ScrollBar
         });
     }
 
+    private ScrollBarFace? face;
+    private Thumb? thumb;
+
     public VBScrollBar()
     {
+        // VB6's own look (#8906). Its type stays a ScrollBar's, which is what the names of its parts are given by.
+        Theme = Application.Current?.FindResource(typeof(VBScrollBar)) as ControlTheme;
         ValueChanged += OnValueChanged;
+        AddHandler(PointerPressedEvent, (_, e) => (held, heldBy, pressing, lettingGo) = (e.GetPosition(this), e.Pointer, true, false),
+            RoutingStrategies.Tunnel);
+        AddHandler(PointerMovedEvent, (_, e) => held = e.GetPosition(this), RoutingStrategies.Tunnel);
         AddHandler(PointerPressedEvent, OnThumbPressed, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            pressing = false;
+            if (lettingGo)
+                LetGo();
+        }, handledEventsToo: true);
         AddHandler(Thumb.DragDeltaEvent, (_, e) =>
         {
             if (thumbMove == e)
@@ -63,6 +85,52 @@ public class VBScrollBar : ScrollBar
             if (e.Source == dragThumb)
                 EndThumbDrag();
         }, handledEventsToo: true);
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        foreach (var part in new[] { "PART_LineUpButton", "PART_LineDownButton", "PART_PageUpButton", "PART_PageDownButton" })
+        {
+            if (e.NameScope.Find<RepeatButton>(part) is not { } button)
+                continue;
+            // The first step comes with the press, as VB6's does; Avalonia's waits for the release (#8932).
+            (button.ClickMode, button.Delay, button.Interval) = (ClickMode.Press, HeldScroll.First, HeldScroll.Next);
+            // Held, it steps only while the pointer is over the part that was pressed: a track stops at the pointer. This handler comes
+            // before the bar's own, which base adds below.
+            button.Click += (_, step) => step.Handled = lettingGo || button.IsPressed && !IsHeldOver(button);
+        }
+        base.OnApplyTemplate(e);
+        face = e.NameScope.Find<ScrollBarFace>("Face");
+        thumb = e.NameScope.Find<Thumb>("thumb");
+        UpdateThumb();
+    }
+
+    public void LetGo()
+    {
+        // A thumb being dragged stays where it is when a box opens, and no Change follows (measured, #8932).
+        if (dragThumb is not null)
+        {
+            thumbChangedValue = false;
+            EndThumbDrag(releaseCapture: true);
+            return;
+        }
+        if (heldBy?.Captured is not Visual part || part.FindAncestorOfType<RepeatButton>(includeSelf: true) is not { } button
+            || button.TemplatedParent != this)
+            return;
+        // A box that the press itself opened: the button starts its clock once the press is through, and only then can be stopped.
+        lettingGo = pressing;
+        if (!pressing)
+            heldBy.Capture(null);
+    }
+
+    private bool IsHeldOver(RepeatButton button) =>
+        button.TranslatePoint(default, this) is { } corner && new Rect(corner, button.Bounds.Size).Contains(held);
+
+    // What takes the mouse is as long as the thumb that's drawn.
+    private void UpdateThumb()
+    {
+        thumb?.SetValue(Orientation == Orientation.Vertical ? MinHeightProperty : MinWidthProperty,
+            ScrollBarLayout.ShortestThumb(Maximum - Minimum, LargeChange));
     }
 
     internal void SetRuntimeRange(int min, int max)
@@ -82,6 +150,9 @@ public class VBScrollBar : ScrollBar
         {
             settingRange = false;
         }
+        // Min or Max that puts Value out of range moves it to the nearest end, and Change comes once, during the assignment (measured, #8867).
+        if (VbValue != value)
+            this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
     }
 
     internal void MoveFromKey(Key key)
@@ -103,7 +174,7 @@ public class VBScrollBar : ScrollBar
 
     private void OnValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
     {
-        // Min or Max set by the program moves Value without raising anything.
+        // Setting Min and Max moves Value more than once on the way; SetRuntimeRange raises the one Change.
         if (settingRange)
             return;
 
@@ -141,6 +212,12 @@ public class VBScrollBar : ScrollBar
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == MinimumProperty || change.Property == MaximumProperty || change.Property == LargeChangeProperty)
+            UpdateThumb();
+        if (change.Property == ValueProperty || change.Property == MinimumProperty || change.Property == MaximumProperty
+            || change.Property == LargeChangeProperty || change.Property == IsEnabledProperty
+            || change.Property == IsEffectivelyEnabledProperty || change.Property == IsFocusedProperty)
+            face?.Update();
         if ((change.Property == IsEffectivelyEnabledProperty || change.Property == IsVisibleProperty)
             && !change.GetNewValue<bool>())
             EndThumbDrag(releaseCapture: true);
@@ -167,6 +244,8 @@ public class VBScrollBar : ScrollBar
             && (captured == thumb || thumb.IsVisualAncestorOf(captured)))
             pointer.Capture(null);
 
+        // The thumb goes from where the mouse left it to its value's own place, which raises nothing.
+        VbValue = VbValue;
         if (changed)
             this.ExecuteSub(ScrollBarComponentClass.ChangeEvent);
     }

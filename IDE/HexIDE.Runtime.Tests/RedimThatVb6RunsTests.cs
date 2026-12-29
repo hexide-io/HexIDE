@@ -120,7 +120,8 @@ public class RedimThatVb6RunsTests : BaseVBTestFixture
     [InlineData("String", "F(2) = \"7\"", "a(2)")]
     [InlineData("Object", "Set F(2) = Nothing", "7")]
     [InlineData("E1", "F(2) = 7", "a(2)")]
-    [InlineData("T1", "F(2).l = 7", "a(2).l")]
+    // `F(2).l = 7` here is VB6's compile error (measured, #8914).
+    [InlineData("T1", "", "7 + a(2).l")]
     public async Task Of_the_array_a_function_returns(string type, string set, string read)
     {
         await Main("Private Enum E1\nA1\nEnd Enum\nPrivate Type T1\nl As Long\nEnd Type",

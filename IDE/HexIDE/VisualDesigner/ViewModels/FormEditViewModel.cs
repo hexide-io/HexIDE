@@ -91,6 +91,9 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
     [Notify]
     private bool hasCaptionGlyph;
 
+    [Notify]
+    private Bitmap? backgroundPicture;
+
     private DesignerCaption? appliedCaption;
 
     // Designer measurements and the two stand-ins: #2716. The root's class says what its title bar shows (#5633),
@@ -101,11 +104,11 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         if (appliedCaption is { } applied
             && applied.UseFormGlyph == caption.UseFormGlyph && applied.Visible == caption.Visible
             && applied.TitleBar == caption.TitleBar && applied.FrameWidth == caption.FrameWidth
-            && (ReferenceEquals(applied.Image, caption.Image)
-                || (applied.Image is not null && caption.Image is not null && applied.Image.AsSpan().SequenceEqual(caption.Image))))
+            && Same(applied.Image, caption.Image) && Same(applied.Picture, caption.Picture))
             return;
 
-        var previous = CaptionIcon;
+        var (previous, previousPicture) = (CaptionIcon, BackgroundPicture);
+        BackgroundPicture = caption.Picture is { } picture ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(picture) : null;
         var image = caption.Image is { } bytes ? HexIDE.Imaging.FrxImageHelper.TryDecodeToAvaloniaBitmap(bytes, png: true) : null;
         CaptionIcon = image;
         HasCaptionIcon = caption.Visible;
@@ -117,6 +120,10 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         DesignerFramePadding = HasDesignerFrame ? new Thickness(Math.Max(2, caption.FrameWidth) - 2) : default;
         appliedCaption = caption;
         previous?.Dispose();
+        previousPicture?.Dispose();
+
+        static bool Same(byte[]? one, byte[]? other) =>
+            ReferenceEquals(one, other) || one is not null && other is not null && one.AsSpan().SequenceEqual(other);
     }
 
     public override void Dispose()
@@ -128,6 +135,8 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         base.Dispose();
         CaptionIcon?.Dispose();
         CaptionIcon = null;
+        BackgroundPicture?.Dispose();
+        BackgroundPicture = null;
     }
 
     private bool disposed;
@@ -1955,24 +1964,27 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
                 ? ($"Paste: {pastedEntries[0].Vm.Name}", DesignerUndoName.Localized("Str.Designer.Undo.Paste", pastedEntries[0].Vm.Name))
                 : ($"Paste: {pastedEntries.Count} controls", DesignerUndoName.Localized("Str.Designer.Undo.PasteControls", pastedEntries.Count));
             IDesignerCommand paste = new AddControlsCommand(pastedEntries, desc, displayName);
-            if (formDefinition is { } form && planned.Values.Any(p => p.Carried.Count > 0))
-                PushCarriedPaste(form, paste);
+            var carries = planned.Values.Any(p => p.Carried.Count > 0);
+            var libraries = pasted.Select(vm => DesignerClassCalls.PinnedLibraryOf(vm.Instance)).OfType<PinnedControlLibrary>().ToList();
+            if (formDefinition is { } form && (carries || libraries.Count > 0))
+                PushPasteWithLibraries(form, paste, reference => carries || libraries.Any(library => library.IsNamedIn(reference)));
             else
                 UndoStack.Push(paste);
         }
     }
 
-    private void PushCarriedPaste(FormDefinition form, IDesignerCommand paste)
+    // With the lines of the libraries that the pasted controls are in. A control HexIDE reads says which that is (#6394).
+    private void PushPasteWithLibraries(FormDefinition form, IDesignerCommand paste, Func<ObjectReference, bool> uses)
     {
         var commands = new List<IDesignerCommand>();
-        var references = MissingPasteProjectReferences(form.Owner);
+        var references = MissingPasteProjectReferences(form.Owner, uses);
         if (references.Count > 0)
         {
             var project = new AddProjectObjectLinesCommand(form.Owner, references, paste.Description, paste.DisplayName);
             project.Execute(this);
             commands.Add(project);
         }
-        if (MissingPasteDeclarations(form) is { Count: > 0 } lines)
+        if (MissingPasteDeclarations(form, uses) is { Count: > 0 } lines)
         {
             var header = new AddFormHeaderLinesCommand(form, lines, paste.Description, paste.DisplayName);
             header.Execute(this);
@@ -1993,7 +2005,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
     // VB6 loads a carried control by the project's Object= lines (#6129). Add them on a cross-project paste
     // so the cut control can still load in VB6 (#6130).
-    private List<(string Guid, string File, string Line)> MissingPasteProjectReferences(ProjectDefinition project)
+    private List<(string Guid, string File, string Line)> MissingPasteProjectReferences(ProjectDefinition project, Func<ObjectReference, bool> uses)
     {
         if (DesignerClipboard.IsFromProject(project) || !project.Offers.SetsComponents)
             return [];
@@ -2002,7 +2014,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         var missing = new List<(string Guid, string File, string Line)>();
         foreach (var line in DesignerClipboard.SourceDeclarations)
         {
-            if (!ObjectReference.TryParse(line, out var reference) || !declared.Add(reference.Guid))
+            if (!ObjectReference.TryParse(line, out var reference) || !uses(reference) || !declared.Add(reference.Guid))
                 continue;
             var named = ToolsBoxToolViewModel?.FindLibrary(reference)?.Pinned();
             missing.Add((reference.Guid, named?.File ?? reference.File, named?.ProjectLine ?? ProjectLineOf(line)));
@@ -2021,12 +2033,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
 
     // A carried control names only its class. Without reading type libraries, the paste brings every missing
     // declaration from the source form when it brings a carried block (#1458).
-    private static List<string> MissingPasteDeclarations(FormDefinition form)
+    private static List<string> MissingPasteDeclarations(FormDefinition form, Func<ObjectReference, bool> uses)
     {
         var declared = form.ObjectReferences.Select(reference => reference.Guid).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var missing = new List<string>();
         foreach (var line in DesignerClipboard.SourceDeclarations)
-            if (ObjectReference.TryParse(line, out var reference) && declared.Add(reference.Guid))
+            if (ObjectReference.TryParse(line, out var reference) && uses(reference) && declared.Add(reference.Guid))
                 missing.Add(line);
         return missing;
     }

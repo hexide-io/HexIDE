@@ -30,7 +30,12 @@ public class SavedListDesignerPictureTests
     private sealed class Host(ControlRenderer renderer) : IDesignerDrawingSurface
     {
         internal Control? Visual;
-        public void Attach(object visual) { Visual = (Control)visual; ((IDesignerDrawingSurface)renderer).Attach(visual); }
+        // On a scaled display the list is in a holder that draws it larger (#8964).
+        public void Attach(object visual)
+        {
+            Visual = visual is ListBox or ComboBox ? (Control)visual : (Control)((Control)visual).GetVisualChildren().Single();
+            ((IDesignerDrawingSurface)renderer).Attach(visual);
+        }
         public void Detach(object visual) => ((IDesignerDrawingSurface)renderer).Detach(visual);
         public void UpdateLayout() => renderer.UpdateLayout();
     }
@@ -85,11 +90,15 @@ public class SavedListDesignerPictureTests
         finally { window.Close(); }
     }
 
+    // The places are the control's own units, and every picture here is 160 of them wide (#8964).
+    private static int Pixel(double unit, int pictureWidth) => (int)Math.Round(unit * pictureWidth / 160);
+
     private static int Dark(DesignerPicture picture, int top, int bottom, int left = 3, int right = 65)
     {
         var count = 0;
-        for (var y = top; y < bottom; y++)
-            for (var x = left; x < right; x++)
+        var width = picture.PixelWidth;
+        for (var y = Pixel(top, width); y < Pixel(bottom, width); y++)
+            for (var x = Pixel(left, width); x < Pixel(right, width); x++)
             {
                 var at = (y * picture.PixelWidth + x) * 4;
                 if (picture.Pixels[at] + picture.Pixels[at + 1] + picture.Pixels[at + 2] < 600) count++;
@@ -99,16 +108,17 @@ public class SavedListDesignerPictureTests
 
     // Ink means R+G+B < 600. Both captures must use greyscale antialiasing: colour fringes can
     // cross that threshold at different pixels on Windows, even with identical text geometry (#5121).
-    private static (int Top, int Bottom, int Left, int Right) Ink(byte[] pixels, int width, int top, int bottom)
+    private static double[] Ink(byte[] pixels, int width, int top, int bottom)
     {
-        var points = Enumerable.Range(top, bottom - top).SelectMany(y =>
-            Enumerable.Range(3, 62).Where(x =>
+        var points = Enumerable.Range(Pixel(top, width), Pixel(bottom, width) - Pixel(top, width)).SelectMany(y =>
+            Enumerable.Range(Pixel(3, width), Pixel(62, width)).Where(x =>
             {
                 var at = (y * width + x) * 4;
                 return pixels[at] + pixels[at + 1] + pixels[at + 2] < 600;
             }).Select(x => (X: x, Y: y))).ToArray();
         points.Should().NotBeEmpty();
-        return (points.Min(p => p.Y), points.Max(p => p.Y), points.Min(p => p.X), points.Max(p => p.X));
+        // Top, bottom, left and right.
+        return [.. new[] { points.Min(p => p.Y), points.Max(p => p.Y), points.Min(p => p.X), points.Max(p => p.X) }.Select(at => at * 160.0 / width)];
     }
 
     [AvaloniaTheory]
@@ -130,16 +140,21 @@ public class SavedListDesignerPictureTests
             {
                 runtime.UpdateLayout();
                 TextOptions.SetTextRenderingMode(runtime, TextRenderingMode.Antialias);
-                using var target = new RenderTargetBitmap(new PixelSize(160, 90), new Vector(96, 96));
-                target.Render(runtime);
-                var pixels = new byte[160 * 90 * 4];
+                // As the screen has it, whose pixels a scaled display's layout goes by.
+                using var frame = window.CaptureRenderedFrame()!;
+                var across = frame.PixelSize.Width;
+                across.Should().Be((int)(160 * scaling));
+                var pixels = new byte[across * frame.PixelSize.Height * 4];
                 var pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-                try { target.CopyPixels(new PixelRect(0, 0, 160, 90), pin.AddrOfPinnedObject(), pixels.Length, 160 * 4); }
+                try { frame.CopyPixels(new PixelRect(frame.PixelSize), pin.AddrOfPinnedObject(), pixels.Length, across * 4); }
                 finally { pin.Free(); }
                 var height = arial ? 18 : 13;
                 for (var row = 0; row < 3; row++)
-                    Ink(picture.Pixels, picture.PixelWidth, 2 + row * height, 2 + (row + 1) * height).Should()
-                        .Be(Ink(pixels, 160, 2 + row * height, 2 + (row + 1) * height), $"row {row}, Arial={arial}, scaling={scaling}");
+                {
+                    var running = Ink(pixels, across, 2 + row * height, 2 + (row + 1) * height);
+                    Ink(picture.Pixels, picture.PixelWidth, 2 + row * height, 2 + (row + 1) * height).Should().Equal(running,
+                        $"row {row}, Arial={arial}, scaling={scaling}");
+                }
             }
             finally { window.Close(); }
         }, scaling);

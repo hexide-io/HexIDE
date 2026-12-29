@@ -150,6 +150,39 @@ public class DesignerClientSizeTests
         finally { window.Close(); }
     }
 
+    // #8959: a pixel form made at 150%, where a pixel is 10 twips.
+    [AvaloniaFact]
+    public void Changing_the_caption_of_a_form_from_another_display_scaling_changes_one_line()
+    {
+        var (vm, _, window) = Designed("""
+            VERSION 5.00
+            Begin VB.Form Form1
+               Caption         =   "Form1"
+               ClientHeight    =   11950
+               ClientLeft      =   50
+               ClientTop       =   380
+               ClientWidth     =   19090
+               ScaleHeight     =   1195
+               ScaleMode       =   3  'Pixel
+               ScaleWidth      =   1909
+            End
+            Attribute VB_Name = "Form1"
+            """);
+        try
+        {
+            string[] Saved() => new FormSerializer().Serialize(vm.FormDefinition!, "Form1.frm").Item1.ReplaceLineEndings("\n").Split('\n');
+            var before = Saved();
+
+            vm.Form.Instance.SetProperty(VBProperties.CaptionProperty, "Changed");
+            Dispatcher.UIThread.RunJobs();
+
+            Saved().Except(before).Should().Equal("   Caption         =   \"Changed\"");
+            before.Should().Contain(["   ClientHeight    =   11950", "   ClientLeft      =   50", "   ClientTop       =   380",
+                "   ClientWidth     =   19090", "   ScaleHeight     =   1195", "   ScaleWidth      =   1909"]);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Saving_an_unedited_form_keeps_its_fractional_client_rectangle()
     {
@@ -210,7 +243,7 @@ public class DesignerClientSizeTests
         finally { window.Close(); }
     }
 
-    private static string WithMenu(string source, int items = 1) => source.Replace("End" + Environment.NewLine + "Attribute",
+    private static string WithMenu(string source, int items = 1) => source.ReplaceLineEndings().Replace("End" + Environment.NewLine + "Attribute",
         string.Concat(Enumerable.Range(1, items).Select(i => string.Join(Environment.NewLine, $"   Begin VB.Menu mnu{i}",
             $"      Caption         =   \"A long menu name {i}\"", "   End", ""))) + "End" + Environment.NewLine + "Attribute");
 

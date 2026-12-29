@@ -200,6 +200,16 @@ jobs:
             lsp-metamodel-${{ runner.os }}-${{ hashFiles(
               'IDE/HexIDE.Tests/LspClient/LspSpecificationModel.cs') }}
 
+      # The debug adapter protocol's schema, pinned to a commit and checked by SHA-256 as the model above is. Without this every run
+      # downloaded it anew, and one failed download failed the whole run (#8793).
+      - name: Cache the DAP schema
+        uses: actions/cache@v6
+        with:
+          path: artifacts/dap-schema
+          key: >-
+            dap-schema-${{ runner.os }}-${{ hashFiles(
+              'IDE/HexIDE.Tests/DebugAdapter/DapSpecificationModel.cs') }}
+
       - name: Run Runtime Tests
         timeout-minutes: 30
         run: dotnet test --project HexIDE.Runtime.Tests/HexIDE.Runtime.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_RUNTIME }}
@@ -568,6 +578,16 @@ jobs:
           key: >-
             lsp-metamodel-${{ runner.os }}-${{ hashFiles(
               'IDE/HexIDE.Tests/LspClient/LspSpecificationModel.cs') }}
+
+      # The debug adapter protocol's schema, pinned to a commit and checked by SHA-256 as the model above is. Without this every run
+      # downloaded it anew, and one failed download failed the whole run (#8793).
+      - name: Cache the DAP schema
+        uses: actions/cache@v6
+        with:
+          path: artifacts/dap-schema
+          key: >-
+            dap-schema-${{ runner.os }}-${{ hashFiles(
+              'IDE/HexIDE.Tests/DebugAdapter/DapSpecificationModel.cs') }}
 
       - name: Run Runtime Tests
         timeout-minutes: 30

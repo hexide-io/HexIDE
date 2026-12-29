@@ -38,11 +38,13 @@ internal static class TabStripPersistence
         }
     }
 
-    internal static bool CanWrite(VBSerializedComponent saved)
+    /// <summary>Whether the strip can be written as it was read or, with <paramref name="toRun"/>, whether a program can have it as it is.</summary>
+    internal static bool CanWrite(VBSerializedComponent saved, bool toRun = false)
     {
         foreach (var name in saved.Properties.Keys)
             if (!OwnLine(name) && name is not ("Height" or "Left" or "Top" or "Width" or "TabIndex" or "TabStop"
-                or "Tag" or "Visible" or "_ExtentX" or "_ExtentY" or "_Version")) return false;
+                or "Tag" or "Visible" or "_ExtentX" or "_ExtentY" or "_Version")
+                && !(toRun && AvaloniaInterop.ExtenderMembers.IsNotOwn(name))) return false;
         foreach (var (name, _, boolean) in Properties)
         {
             if (!saved.Properties.TryGetValue(name, out var value)) continue;
@@ -134,7 +136,7 @@ internal static class TabStripPersistence
 
     internal static void Load(VBTabStrip strip, VBSerializedComponent saved, bool designer = false)
     {
-        if (!CanWrite(saved))
+        if (!CanWrite(saved, toRun: !designer))
             throw TabStripMembers.Refused("Tabs");
         foreach (var (name, _, boolean) in Properties)
             if (saved.Properties.GetValueOrDefault(name) is int value)
@@ -155,7 +157,7 @@ internal static class TabStripPersistence
                     throw TabStripMembers.Refused("Tab.Image");
                 var added = strip.Model.Add(caption: tab.GetValueOrDefault("Caption") as string ?? "", key: tab.GetValueOrDefault("Key") as string ?? "");
                 var wrapper = strip.Tabs.Wrap(added);
-                if (tab.GetValueOrDefault("Object.Tag") is string tag) wrapper.TrySetProperty("Tag", new Vb6Value(tag));
+                if (tab.GetValueOrDefault("Object.Tag") is string tag) wrapper.OwnTag.Load(tag);
                 if (tab.GetValueOrDefault("Object.ToolTipText") is string tip) wrapper.TrySetProperty("ToolTipText", new Vb6Value(tip));
             }
         }

@@ -51,8 +51,17 @@
                 </ClassicBorderDecorator>
             </ControlTemplate>
         </Setter>
-        <Style Selector="^:disabled /template/ ClassicBorderDecorator#TextEdge">
-            <Setter Property="Opacity" Value="{DynamicResource ThemeDisabledOpacity}" />
+        <!-- A disabled box keeps its back colour and its edge, and only its text turns grey (#8901). -->
+        <Style Selector="^:disabled /template/ TextPresenter#PART_TextPresenter">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource VBSystemColor.Graytext}" />
+        </Style>
+    </ControlTheme>
+    <ControlTheme x:Key="FlatVBTextBoxWithoutBorder"
+                  TargetType="builtinControls:VBTextBox"
+                  BasedOn="{StaticResource {x:Type builtinControls:VBTextBox}}">
+        <Setter Property="BorderThickness" Value="0" />
+        <Style Selector="^ /template/ ClassicBorderDecorator#TextEdge">
+            <Setter Property="BorderStyle" Value="None" />
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="FlatVBTextBox"
@@ -68,6 +77,8 @@
                   TargetType="builtinControls:VBCommandButton"
                   BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Padding" Value="0" />
+        <!-- The dotted line of its own shows the focus (#9009). -->
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
@@ -82,21 +93,28 @@
                                             BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
                                             BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}" />
                     <!-- The edge moves inward; the caption keeps its position. -->
-                    <builtinControls:CommandButtonCaptionPanel>
-                        <ContentPresenter x:Name="PART_ContentPresenter"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          RecognizesAccessKey="True" />
+                    <builtinControls:CommandButtonCaptionPanel x:Name="Layout">
+                        <builtinControls:CaptionLine Caption="{TemplateBinding Content}" IsCentred="True">
+                            <ContentPresenter x:Name="PART_ContentPresenter"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              RecognizesAccessKey="True" />
+                        </builtinControls:CaptionLine>
                     </builtinControls:CommandButtonCaptionPanel>
                 </Panel>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^:focus /template/ builtinControls|CommandButtonCaptionPanel#Layout">
+            <Setter Property="builtinControls:FocusDots.IsShown" Value="True" />
+        </Style>
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+        </Style>
+        <Style Selector="^:graphical:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource VBSystemColor.Graytext}" />
         </Style>
         <Style Selector="^:default /template/ Border#DefaultFrame">
             <Setter Property="IsVisible" Value="True" />
@@ -104,19 +122,36 @@
         <Style Selector="^:default /template/ ClassicBorderDecorator#ButtonEdge">
             <Setter Property="Margin" Value="1" />
         </Style>
+        <!-- Down, it has one grey line inside the black frame. With Style 1 it's sunken, with the darker line outside (measured, #8896). -->
         <Style Selector="^:pressed /template/ ClassicBorderDecorator#ButtonEdge">
+            <Setter Property="BorderStyle" Value="ThinRaised" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderLightBrush" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+            <Setter Property="BorderLightLightBrush" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+            <Setter Property="BorderDarkDarkBrush" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+        </Style>
+        <!-- Avalonia's own theme puts a grey ground behind the words of a pressed button (#9010). -->
+        <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{x:Null}" />
+        </Style>
+        <Style Selector="^:graphical:pressed /template/ ClassicBorderDecorator#ButtonEdge">
             <Setter Property="BorderStyle" Value="Sunken" />
             <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderLightBrush" Value="{DynamicResource VBSystemColor._3DLIGHT}" />
+            <Setter Property="BorderLightLightBrush" Value="{DynamicResource VBSystemColor.Btnhighlight}" />
+            <Setter Property="BorderDarkBrush" Value="{DynamicResource VBSystemColor._3DDKSHADOW}" />
+            <Setter Property="BorderDarkDarkBrush" Value="{DynamicResource VBSystemColor.Btnshadow}" />
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="{x:Type builtinControls:VBCheckBox}"
                   TargetType="builtinControls:VBCheckBox"
                   BasedOn="{StaticResource {x:Type CheckBox}}">
+        <!-- The dotted line of its own shows the focus (#9009). -->
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <!-- copy paste from Classic.Avalonia, with changed background template binding -->
-                <BulletDecorator Background="{TemplateBinding Background}">
-                    <BulletDecorator.Bullet>
+                <Border Background="{TemplateBinding Background}">
+                    <builtinControls:MarkedCaptionPanel x:Name="Marked">
                         <!-- Draw Checkmark border and tick mark -->
                         <!-- Width/Height pin the glyph to VB6's 13x13 check box. Without them the
                              decorator is measured from its child, so hiding the tick (rules below)
@@ -133,29 +168,34 @@
                                                 BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
                                                 BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
                                                 BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
+                            <!-- Seven columns of three pixels, as Windows draws it for VB6. -->
                             <Path x:Name="CheckMarkPath"
                                   Margin="1,1,1,1"
                                   Width="7"
                                   Height="7"
                                   FlowDirection="LeftToRight"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Top"
                                   Fill="{TemplateBinding Foreground}"
-                                  Data="M 0 2.0 L 0 4.8 L 2.5 7.4 L 7.1 2.8 L 7.1 0 L 2.5 4.6 Z" />
+                                  Data="M0,2 h1 v1 h1 v1 h1 v-1 h1 v-1 h1 v-1 h1 v-1 h1 v3 h-1 v1 h-1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 Z" />
                         </ClassicBorderDecorator>
-                    </BulletDecorator.Bullet>
-                    <ContentPresenter Name="PART_ContentPresenter"
-                                      TextOptions.TextRenderingMode="Antialias"
-                                      Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      IsVisible="{TemplateBinding Content,
-                                                                Converter={x:Static ObjectConverters.IsNotNull}}"
-                                      Margin="{TemplateBinding Padding}"
-                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                      TextElement.Foreground="{TemplateBinding Foreground}"
-                                      RecognizesAccessKey="True" />
-                </BulletDecorator>
+                        <builtinControls:CaptionLine Caption="{TemplateBinding Content}">
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              TextOptions.TextRenderingMode="Antialias"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              IsVisible="{TemplateBinding Content,
+                                                                        Converter={x:Static ObjectConverters.IsNotNull}}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              RecognizesAccessKey="True" />
+                        </builtinControls:CaptionLine>
+                        <builtinControls:FocusLine />
+                    </builtinControls:MarkedCaptionPanel>
+                </Border>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^:focus /template/ builtinControls|FocusLine">
+            <Setter Property="builtinControls:FocusDots.IsShown" Value="True" />
+        </Style>
         <!-- Tick visibility. The base CheckBox theme (SimpleTheme) drives a part it calls
              Path#checkMark; this template names its tick CheckMarkPath, so those rules never matched
              and the tick was painted in EVERY state — an unchecked box rendered ticked. Restated here
@@ -166,10 +206,21 @@
         <Style Selector="^:checked /template/ Path#CheckMarkPath">
             <Setter Property="IsVisible" Value="True" />
         </Style>
-        <!-- VB6 Value = 2 (Greyed) arrives as IsChecked = null: tick shown, in the grey text colour. -->
+        <!-- VB6 Value = 2 (Greyed) arrives as IsChecked = null: tick shown, in the shadow colour (measured, #7848). -->
         <Style Selector="^:indeterminate /template/ Path#CheckMarkPath">
             <Setter Property="IsVisible" Value="True" />
-            <Setter Property="Fill" Value="{DynamicResource VBSystemColor.Graytext}" />
+            <Setter Property="Fill" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+        </Style>
+        <!-- While the mouse holds it (measured, #8902). -->
+        <Style Selector="^:pressed /template/ ClassicBorderDecorator#CheckMark">
+            <Setter Property="Background" Value="{DynamicResource VBSystemColor.Btnface}" />
+        </Style>
+        <!-- By its own Enabled, since VB6 draws one in a disabled container as usual (#7848, #7788). -->
+        <Style Selector="^[IsEnabled=False] /template/ ClassicBorderDecorator#CheckMark">
+            <Setter Property="Background" Value="{DynamicResource VBSystemColor.Btnface}" />
+        </Style>
+        <Style Selector="^[IsEnabled=False] /template/ Path#CheckMarkPath">
+            <Setter Property="Fill" Value="{DynamicResource VBSystemColor.Btnshadow}" />
         </Style>
     </ControlTheme>
     <ControlTheme x:Key="FlatVBCheckBox"
@@ -180,50 +231,136 @@
         </Style>
     </ControlTheme>
 
+    <!-- With Style 1 either is a button that stays down while it's on (#8902). -->
+    <ControlTheme x:Key="{x:Type builtinControls:GraphicalCheckBox}"
+                  TargetType="builtinControls:VBCheckBox"
+                  BasedOn="{StaticResource {x:Type builtinControls:VBCheckBox}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <builtinControls:GraphicalMark x:Name="Face"
+                                               Face="{TemplateBinding Background}"
+                                               Highlight="{DynamicResource VBSystemColor.Btnhighlight}"
+                                               Light="{DynamicResource VBSystemColor._3DLIGHT}"
+                                               Shadow="{DynamicResource VBSystemColor.Btnshadow}"
+                                               DarkShadow="{DynamicResource VBSystemColor._3DDKSHADOW}">
+                    <builtinControls:CaptionLine Caption="{TemplateBinding Content}" IsCentred="True" WholeWords="True">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          TextOptions.TextRenderingMode="Antialias"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          RecognizesAccessKey="True" />
+                    </builtinControls:CaptionLine>
+                </builtinControls:GraphicalMark>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:focus /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="builtinControls:FocusDots.IsShown" Value="True" />
+        </Style>
+        <Style Selector="^:checked /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="IsOn" Value="True" />
+        </Style>
+        <Style Selector="^:pressed /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="IsHeld" Value="True" />
+        </Style>
+    </ControlTheme>
+
 
 
     <ControlTheme x:Key="{x:Type builtinControls:VBOptionButton}"
                   TargetType="builtinControls:VBOptionButton"
                   BasedOn="{StaticResource {x:Type RadioButton}}">
+        <!-- The dotted line of its own shows the focus (#9009). -->
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
         <Setter Property="Template">
             <ControlTemplate>
-                <!-- copy paste from Classic.Avalonia, with changed background template binding -->
-                <BulletDecorator Background="{TemplateBinding Background}">
-                    <BulletDecorator.Bullet>
-                        <!-- Draw Checkmark border and tick mark -->
+                <Border Background="{TemplateBinding Background}">
+                    <builtinControls:MarkedCaptionPanel x:Name="Marked" MarkLeft="1">
                         <ClassicBorderDecorator x:Name="Border"
                                                 Width="13"
                                                 Height="13"
                                                 BorderStyle="RadioButton"
+                                                RenderOptions.EdgeMode="Aliased"
                                                 Background="{DynamicResource VBSystemColor.Window}"
                                                 BorderThickness="2"
                                                 BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
                                                 BorderDarkDarkBrush="{DynamicResource VBSystemColor._3DDKSHADOW}"
                                                 BorderLightBrush="{DynamicResource VBSystemColor._3DLIGHT}"
                                                 BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}">
-                            <Ellipse x:Name="checkMark"
-                                     Fill="{TemplateBinding Foreground}"
-                                     Width="4"
-                                     Height="4"/>
+                            <!-- Four pixels square without its corners, as Windows draws it for VB6. -->
+                            <Path x:Name="Dot"
+                                  Fill="{TemplateBinding Foreground}"
+                                  Width="4"
+                                  Height="4"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Data="M1,0 h2 v1 h1 v2 h-1 v1 h-2 v-1 h-1 v-2 h1 Z" />
                         </ClassicBorderDecorator>
-                    </BulletDecorator.Bullet>
-                    <ContentPresenter Name="PART_ContentPresenter"
-                                      TextOptions.TextRenderingMode="Antialias"
-                                      Margin="{TemplateBinding Padding}"
-                                      Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                      RecognizesAccessKey="True"/>
-                </BulletDecorator>
+                        <builtinControls:CaptionLine Caption="{TemplateBinding Content}">
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              TextOptions.TextRenderingMode="Antialias"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              RecognizesAccessKey="True"/>
+                        </builtinControls:CaptionLine>
+                        <builtinControls:FocusLine />
+                    </builtinControls:MarkedCaptionPanel>
+                </Border>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^:focus /template/ builtinControls|FocusLine">
+            <Setter Property="builtinControls:FocusDots.IsShown" Value="True" />
+        </Style>
+        <Style Selector="^ /template/ Path#Dot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:checked /template/ Path#Dot">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:pressed /template/ ClassicBorderDecorator#Border">
+            <Setter Property="Background" Value="{DynamicResource VBSystemColor.Btnface}" />
+        </Style>
+        <Style Selector="^[IsEnabled=False] /template/ ClassicBorderDecorator#Border">
+            <Setter Property="Background" Value="{DynamicResource VBSystemColor.Btnface}" />
+        </Style>
+        <Style Selector="^[IsEnabled=False] /template/ Path#Dot">
+            <Setter Property="Fill" Value="{DynamicResource VBSystemColor.Btnshadow}" />
+        </Style>
     </ControlTheme>
     <ControlTheme x:Key="FlatVBOptionButton"
                   TargetType="builtinControls:VBOptionButton"
                   BasedOn="{StaticResource {x:Type builtinControls:VBOptionButton}}">
         <Style Selector="^ /template/ ClassicBorderDecorator#Border">
             <Setter Property="BorderBrush" Value="{DynamicResource VBSystemColor.Windowframe}" />
+        </Style>
+    </ControlTheme>
+
+    <!-- With Style 1 either is a button that stays down while it's on (#8902). -->
+    <ControlTheme x:Key="{x:Type builtinControls:GraphicalOptionButton}"
+                  TargetType="builtinControls:VBOptionButton"
+                  BasedOn="{StaticResource {x:Type builtinControls:VBOptionButton}}">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <builtinControls:GraphicalMark x:Name="Face"
+                                               Face="{TemplateBinding Background}"
+                                               Highlight="{DynamicResource VBSystemColor.Btnhighlight}"
+                                               Light="{DynamicResource VBSystemColor._3DLIGHT}"
+                                               Shadow="{DynamicResource VBSystemColor.Btnshadow}"
+                                               DarkShadow="{DynamicResource VBSystemColor._3DDKSHADOW}">
+                    <builtinControls:CaptionLine Caption="{TemplateBinding Content}" IsCentred="True" WholeWords="True">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          TextOptions.TextRenderingMode="Antialias"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          RecognizesAccessKey="True" />
+                    </builtinControls:CaptionLine>
+                </builtinControls:GraphicalMark>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:focus /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="builtinControls:FocusDots.IsShown" Value="True" />
+        </Style>
+        <Style Selector="^:checked /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="IsOn" Value="True" />
+        </Style>
+        <Style Selector="^:pressed /template/ builtinControls|GraphicalMark#Face">
+            <Setter Property="IsHeld" Value="True" />
         </Style>
     </ControlTheme>
 
@@ -244,34 +381,35 @@
                 <!-- The Panel carries the BackColor across the whole control, as VB6 does; the decorator
                      above it draws lines only. -->
                 <Panel Background="{TemplateBinding Background}">
-                    <!-- Top margin of 7 puts the etched edge through the middle of the caption's line,
-                         which is where Win32 draws it.
-
-                         The two 3D brushes are set explicitly for the same reason VBTimer.axaml sets them:
-                         ClassicBorderDecorator's defaults come from the Classic theme, and <ClassicTheme />
-                         is deliberately not loaded here — leave them unset and the decorator draws nothing
-                         at all, which is exactly what the first cut of this template did. -->
-                    <ClassicBorderDecorator BorderStyle="Etched"
-                                            BorderThickness="2"
-                                            Margin="0,7,0,0"
-                                            BorderDarkBrush="{DynamicResource VBSystemColor.Btnshadow}"
-                                            BorderLightLightBrush="{DynamicResource VBSystemColor.Btnhighlight}" />
+                    <!-- VBFrame places the lines and the caption, by the font's height and BorderStyle (#8905). -->
+                    <builtinControls:FrameEdge x:Name="Edge"
+                                               Dark="{DynamicResource VBSystemColor.Btnshadow}"
+                                               Light="{DynamicResource VBSystemColor.Btnhighlight}" />
                     <!-- The caption paints its own background over that edge. That mask is how a group box
                          breaks its border for the text; the frame's BackColor defaults to button face, so
                          there is always something to mask with. -->
                     <!-- The caption is drawn as VB6 draws it, && as one & and its access key marked (#920). -->
-                    <ContentPresenter Content="{TemplateBinding Header}"
-                                      ContentTemplate="{x:Static builtinControls:AccessTextDataTemplate.Access}"
-                                      Background="{TemplateBinding Background}"
-                                      Foreground="{TemplateBinding Foreground}"
-                                      Padding="3,0"
-                                      Margin="6,0,0,0"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Top" />
+                    <Border x:Name="CaptionMask"
+                            Margin="7,0,0,0"
+                            Background="{TemplateBinding Background}"
+                            Padding="2,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top">
+                        <builtinControls:CaptionLine>
+                            <ContentPresenter x:Name="PART_Caption"
+                                              Content="{TemplateBinding Header}"
+                                              ContentTemplate="{x:Static builtinControls:AccessTextDataTemplate.Access}"
+                                              Foreground="{TemplateBinding Foreground}" />
+                        </builtinControls:CaptionLine>
+                    </Border>
                     <ContentPresenter Content="{TemplateBinding ChildHost}" />
                 </Panel>
             </ControlTemplate>
         </Setter>
+        <!-- A flat frame's outer line has the window frame's colour (#8905). -->
+        <Style Selector="^[Appearance=Flat] /template/ builtinControls|FrameEdge#Edge">
+            <Setter Property="Dark" Value="{DynamicResource VBSystemColor.Windowframe}" />
+        </Style>
     </ControlTheme>
 
     <!-- The border is no longer hardcoded Sunken/2: it comes from VB6's BorderStyle and Appearance, so a
@@ -302,6 +440,181 @@
                 </ClassicBorderDecorator>
             </ControlTemplate>
         </Setter>
+        <Style Selector="^[ClientBorderStyle=Thin] /template/ ClassicBorderDecorator">
+            <Setter Property="BorderBrush" Value="{DynamicResource VBSystemColor.Windowframe}" />
+        </Style>
     </ControlTheme>
 
+    <!-- A ListBox, a DirListBox and a FileListBox. The width of the edge says which one it is; see ListEdge. -->
+    <ControlTheme x:Key="{x:Type builtinControls:VBListBox}" TargetType="builtinControls:VBListBox">
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <builtinControls:ListEdge Padding="{TemplateBinding BorderThickness}"
+                                          Background="{TemplateBinding Background}">
+                    <ScrollViewer Name="PART_ScrollViewer"
+                                  Background="Transparent"
+                                  AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
+                                  BringIntoViewOnFocusChange="{TemplateBinding (ScrollViewer.BringIntoViewOnFocusChange)}"
+                                  HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                  IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
+                                  VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
+                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                        Margin="{TemplateBinding Padding}"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </ScrollViewer>
+                </builtinControls:ListEdge>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!-- A ComboBox and a DriveListBox. VBComboBox.Drawing.cs has the parts it draws. -->
+    <ControlTheme x:Key="{x:Type builtinControls:VBComboBox}" TargetType="builtinControls:VBComboBox">
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <builtinControls:ListEdge Padding="2" Background="{TemplateBinding Background}">
+                    <Panel ClipToBounds="True">
+                        <Decorator Name="PART_Field" Margin="1,1,18,1" />
+                        <TextBox Name="PART_EditableTextBox"
+                                 Margin="0,0,17,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 Text="{TemplateBinding Text, Mode=TwoWay}" />
+                        <ToggleButton Name="toggle"
+                                      Width="17"
+                                      HorizontalAlignment="Right"
+                                      ClickMode="Press"
+                                      Focusable="False"
+                                      IsChecked="{TemplateBinding IsDropDownOpen, Mode=TwoWay}">
+                            <ToggleButton.Template>
+                                <ControlTemplate>
+                                    <Border Background="Transparent" />
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <builtinControls:ComboButtonFace Name="PART_Button"
+                                                         Width="17"
+                                                         HorizontalAlignment="Right"
+                                                         IsHitTestVisible="False"
+                                                         IsHeld="{Binding #toggle.IsPressed}"
+                                                         Face="{DynamicResource VBSystemColor.Btnface}"
+                                                         Highlight="{DynamicResource VBSystemColor.Btnhighlight}"
+                                                         Light="{DynamicResource VBSystemColor._3DLIGHT}"
+                                                         Shadow="{DynamicResource VBSystemColor.Btnshadow}"
+                                                         DarkShadow="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                                                         Arrow="{DynamicResource VBSystemColor.Btntext}" />
+                        <Popup Name="PART_Popup"
+                               Width="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                               MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               PlacementTarget="{TemplateBinding}"
+                               InheritsTransform="True">
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{DynamicResource VBSystemColor.Windowframe}"
+                                    BorderThickness="1">
+                                <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
+                                              VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}"
+                                              ScrollViewer.IsScrollChainingEnabled="False">
+                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Panel>
+                </builtinControls:ListEdge>
+            </ControlTemplate>
+        </Setter>
+        <!-- A Simple Combo: its edit box with its list under it, and no button (measured, #1603, #1655). Avalonia's ComboBox needs a
+             popup, which is there and never opens. -->
+        <Style Selector="^:simple">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <DockPanel>
+                        <builtinControls:ListEdge Name="PART_Edit" DockPanel.Dock="Top" Padding="2" Background="{TemplateBinding Background}">
+                            <Panel>
+                                <Decorator Name="PART_Field" Margin="1" />
+                                <TextBox Name="PART_EditableTextBox"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         Foreground="{TemplateBinding Foreground}"
+                                         Text="{TemplateBinding Text, Mode=TwoWay}" />
+                            </Panel>
+                        </builtinControls:ListEdge>
+                        <Popup Name="PART_Popup" DockPanel.Dock="Top" />
+                        <builtinControls:ListEdge Name="PART_List" Padding="2" Background="{TemplateBinding Background}">
+                            <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </ScrollViewer>
+                        </builtinControls:ListEdge>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </ControlTheme>
+
+    <!-- An HScrollBar or a VScrollBar. The face draws it all, and the parts over it take the mouse. -->
+    <ControlTheme x:Key="{x:Type builtinControls:VBScrollBar}" TargetType="ScrollBar">
+        <Setter Property="Cursor" Value="Arrow" />
+        <Setter Property="FocusAdorner" Value="{x:Null}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <builtinControls:ScrollBarFace x:Name="Face"
+                                                   Face="{DynamicResource VBSystemColor.Btnface}"
+                                                   Highlight="{DynamicResource VBSystemColor.Btnhighlight}"
+                                                   Light="{DynamicResource VBSystemColor._3DLIGHT}"
+                                                   Shadow="{DynamicResource VBSystemColor.Btnshadow}"
+                                                   DarkShadow="{DynamicResource VBSystemColor._3DDKSHADOW}"
+                                                   Arrow="{DynamicResource VBSystemColor.Btntext}"
+                                                   IsUpHeld="{Binding #PART_LineUpButton.IsPressed}"
+                                                   IsDownHeld="{Binding #PART_LineDownButton.IsPressed}"
+                                                   IsPageUpHeld="{Binding #PART_PageUpButton.IsPressed}"
+                                                   IsPageDownHeld="{Binding #PART_PageDownButton.IsPressed}" />
+                    <builtinControls:ScrollBarParts>
+                        <RepeatButton Name="PART_LineUpButton" Focusable="False" />
+                        <Track Name="Track"
+                               Maximum="{TemplateBinding Maximum}"
+                               Minimum="{TemplateBinding Minimum}"
+                               Orientation="{TemplateBinding Orientation}"
+                               ViewportSize="{TemplateBinding LargeChange}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_PageUpButton" Focusable="False" />
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_PageDownButton" Focusable="False" />
+                            </Track.IncreaseButton>
+                            <Thumb Name="thumb" AutomationProperties.Name="Position" />
+                        </Track>
+                        <RepeatButton Name="PART_LineDownButton" Focusable="False" />
+                    </builtinControls:ScrollBarParts>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:vertical /template/ Track">
+            <Setter Property="IsDirectionReversed" Value="True" />
+        </Style>
+        <Style Selector="^ /template/ RepeatButton">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ Thumb">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </ControlTheme>
 </ResourceDictionary>

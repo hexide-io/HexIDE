@@ -111,7 +111,7 @@ public class ListBoxScrollTests : WindowTestFixture
         await ContainerRuntimeHarness.Run(ctx, env, "For i = 0 To 19\r\nList1.AddItem CStr(i)\r\nNext\r\n");
         Dispatcher.UIThread.RunJobs();
         if (scaling == 1)
-            list.Scroll!.Viewport.Height.Should().Be(93);
+            list.Scroll!.Viewport.Height.Should().Be(91, "VB6's edge is two pixels wide, and seven rows are 91 high");
         var row = list.ContainerFromIndex(0)!.Bounds.Height;
         row.Should().BeApproximately(13, 0.01);
         ((int)System.Math.Floor(list.Scroll!.Viewport.Height / row)).Should().Be(7);
@@ -149,18 +149,16 @@ public class ListBoxScrollTests : WindowTestFixture
     }
 
     [AvaloniaFact]
-    public async Task Unmeasured_font_restores_theme_row()
+    public async Task Unmeasured_font_has_rows_as_high_as_its_line()
     {
         var (recorder, _, _) = await Loaded(SixtyItems);
         var list = recorder.List!;
-        var measuredPadding = ((ListBoxItem)list.ContainerFromIndex(0)!).Padding;
         AttachedProperties.SetFont(list, new HexIDE.Runtime.BuiltinTypes.VBFont("Unmeasured font", 8.25));
         list.UpdateLayout();
         var item = (ListBoxItem)list.ContainerFromIndex(0)!;
-        item.IsSet(Avalonia.Controls.Control.HeightProperty).Should().BeFalse();
-        item.Padding.Top.Should().BeGreaterThan(0);
-        measuredPadding.Left.Should().Be(item.Padding.Left);
-        measuredPadding.Right.Should().Be(item.Padding.Right);
+        var line = item.GetVisualDescendants().OfType<TextBlock>().Single().TextLayout.Height;
+        // Windows takes another font for one that isn't there, as in VB6, and that one's line can be a little lower than the drawn one's.
+        item.Bounds.Height.Should().BeApproximately(line, 1).And.Be(System.Math.Round(item.Bounds.Height));
     }
 
     private const string SixtyItems = "For i = 0 To 59\r\nList1.AddItem CStr(i)\r\nNext\r\n";

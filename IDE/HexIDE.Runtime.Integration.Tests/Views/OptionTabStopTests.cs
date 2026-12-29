@@ -160,9 +160,9 @@ public class OptionTabStopTests
             Pump();
         }
 
-        public void Press(PhysicalKey key)
+        public void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
         {
-            Window.KeyPressQwerty(key, RawInputModifiers.None);
+            Window.KeyPressQwerty(key, modifiers);
             Pump();
         }
 

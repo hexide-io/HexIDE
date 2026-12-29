@@ -21,7 +21,7 @@ internal static class ControlObjectType
         || ControlLibraries.ForTypeName(name) is { } library && library.Controls.ContainsKey(name[(library.Name.Length + 1)..]);
 
     internal static bool IsBuiltInControl(Avalonia.Controls.Control control) =>
-        IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) || Of(control) is not null || control is VBMSFlexGrid or VBSlider;
+        IsIntrinsic(VB6BuiltIns.ControlTypeName(control)) || Of(control) is not null;
 
     internal static string? Of(object? value)
     {
@@ -37,6 +37,8 @@ internal static class ControlObjectType
             VBMaskEdBox => "MSMask.MaskEdBox",
             VBRichTextBox => "RichTextLib.RichTextBox",
             VBCommonDialog => "MSComDlg.CommonDialog",
+            VBMSFlexGrid => "MSFlexGridLib.MSFlexGrid",
+            PendingControl pending => pending.Class.VBTypeName,
             _ => null,
         };
         if (other is not null) return other;
@@ -56,6 +58,7 @@ internal static class ControlObjectType
             ListViewSubItems => "ListSubItems",
             ListViewSubItem => "ListSubItem",
             VBTreeView => "TreeView",
+            VBSlider => "Slider",
             TreeNodes => "Nodes",
             TreeNode => "Node",
             VBStatusBar => "StatusBar",

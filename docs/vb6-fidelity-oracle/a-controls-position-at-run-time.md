@@ -107,7 +107,8 @@ form's own row.
 - **The TextBox's and CommandButton's height floor follows the font.** A TextBox's floor also follows its border.
 - **`Text1.Move` with 7 and 7** gives 150 x 285, and a TextBox holding text has the same floor.
 - **IntegralHeight snaps a ListBox's height to whole items** as it resizes: 495 read back as 450 after a change of
-  Width. So does a FileListBox's: 495 became 480.
+  Width. *(2026-12-25: it's 450 as soon as it's set, and Width plays no part:
+  [A ListBox's Height set in code](a-listboxs-loaded-height-in-whole-rows.md#a-listboxs-height-set-in-code-2026-12-25-8897-and-7864-make-native-and-p-code-sp6).)* So does a FileListBox's: 495 became 480.
 
 **The form.** `Me.Width = 7: Me.Height = 7` gave 2040 x 585, with a ScaleHeight of 0, on the console, with Windows 10's
 frame. In the probe runner's session, with the classic frame, it gave 1680 x 405. So a form's floor is the window

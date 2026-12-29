@@ -111,12 +111,14 @@ public class PropertyTextTests
         PropertyText.Shown(VBProperties.PictureProperty, new byte[] { 1, 2, 3 }).Should().Be("(3 bytes)");
     }
 
-    // The text a picture with none is shown as clears one, on all four picture rows, and is the only text one takes (#2872).
+    // The text a picture with none is shown as clears one, on every picture row, and is the only text one takes (#2872).
     [Theory]
     [InlineData("Picture")]
     [InlineData("Icon")]
     [InlineData("MouseIcon")]
     [InlineData("DragIcon")]
+    [InlineData("DownPicture")]
+    [InlineData("DisabledPicture")]
     public void None_clears_a_picture_and_no_other_text_reads_as_one(string name)
     {
         var property = name switch
@@ -124,6 +126,8 @@ public class PropertyTextTests
             "Picture" => VBProperties.PictureProperty,
             "Icon" => VBProperties.IconProperty,
             "MouseIcon" => VBProperties.MouseIconProperty,
+            "DownPicture" => ButtonPictureProperties.DownPictureProperty,
+            "DisabledPicture" => ButtonPictureProperties.DisabledPictureProperty,
             _ => VBProperties.DragIconProperty,
         };
 

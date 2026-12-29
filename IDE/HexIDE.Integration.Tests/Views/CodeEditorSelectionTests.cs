@@ -335,6 +335,53 @@ public class CodeEditorSelectionTests : IDisposable
         (vm.SelectionStart, vm.SelectionLength).Should().Be((start, 4));
     }
 
+    // A line more above it, and the old place covers other text, which the next key would replace (#8771).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASelectionWhoseTextHasMovedIsDroppedWhenItsTabIsShownAgain(bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    first = 1\r\n    second = 2\r\nEnd Sub\r\n"));
+        var view = Show(vm);
+        view.FindControl<TextEditor>("TextEditor")!.Select(vm.Document.Text.IndexOf("second", StringComparison.Ordinal), 6);
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+        var body = vm.Document.Text.IndexOf("Sub Main", StringComparison.Ordinal);
+
+        vm.ReloadFrom(vm.Document.Text[..body], "Sub Main()\r\n    zeroth = 0\r\n    first = 1\r\n    second = 2\r\nEnd Sub\r\n");
+        var text = vm.Document.Text;
+        var editor = ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!;
+
+        (vm.SelectionLength, editor.SelectionLength).Should().Be((0, 0));
+        editor.CaretOffset = text.IndexOf("End Sub", StringComparison.Ordinal);
+        editor.TextArea.PerformTextInput("x");
+        vm.Document.Text.Should().Be(text.Replace("End Sub", "xEnd Sub"), "the key replaces nothing");
+    }
+
+    // A box in a new view would be an ordinary selection, over all the text between its corners (#8771).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABoxStaysABoxOrGoesWhenItsTabIsShownAgain(bool sameView)
+    {
+        using var vm = MakeViewModel().Initialize(AModule("Sub Main()\r\n    first = 1\r\n    second = 2\r\nEnd Sub\r\n"));
+        var view = Show(vm);
+        var editor = view.FindControl<TextEditor>("TextEditor")!;
+        var line = editor.Document.GetLineByOffset(vm.Document.Text.IndexOf("first", StringComparison.Ordinal)).LineNumber;
+        editor.TextArea.Selection = new AvaloniaEdit.Editing.RectangleSelection(editor.TextArea,
+            new AvaloniaEdit.TextViewPosition(line, 5), new AvaloniaEdit.TextViewPosition(line + 1, 8));
+        vm.IsRectangularSelection.Should().BeTrue();
+        _windows.Single().Content = null;
+        Dispatcher.UIThread.RunJobs();
+
+        editor = ShowAgain(vm, sameView ? view : null).FindControl<TextEditor>("TextEditor")!;
+
+        vm.IsRectangularSelection.Should().Be(sameView);
+        (editor.TextArea.Selection is AvaloniaEdit.Editing.RectangleSelection).Should().Be(sameView);
+        (vm.SelectionLength > 0).Should().Be(sameView);
+        (editor.SelectionLength > 0).Should().Be(sameView);
+    }
+
     private async System.Threading.Tasks.Task Hide(CodeEditorViewModel vm, bool replaceAll)
     {
         _windows.Single().Content = null;

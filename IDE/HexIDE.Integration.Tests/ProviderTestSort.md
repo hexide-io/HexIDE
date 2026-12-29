@@ -38,6 +38,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/InspectItemCountTests.cs` | split |
 | `Automation/InspectPointerTests.cs` | split |
 | `Automation/InteractClickTests.cs` | split |
+| `Automation/LeftoverErrorDialogTests.cs` | split |
 | `Automation/OpenDialogsTests.cs` | split |
 | `Automation/OuterLineFormAutomationTests.cs` | split |
 | `Automation/PopupPlacementReadinessTests.cs` | split |
@@ -64,6 +65,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Controls/OptionButtonPropertyEditorTests.cs` | split |
 | `Controls/ProjectFileNodeTests.cs` | split |
 | `Controls/ProjectGroupExpansionTests.cs` | split |
+| `Controls/SelectedRowContrastTests.cs` | split |
 | `Controls/ToolFloatingTests.cs` | split |
 | `Debugging/CallStackReplyTests.cs` | split |
 | `Debugging/IdleBreakCommandsTests.cs` | split |
@@ -163,6 +165,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/GuardedEditorInputTests.cs` | split |
 | `Views/HaltOnErrorTests.cs` | split |
 | `Views/HeaderFoldTests.cs` | split |
+| `Views/ImmediateShownUnaskedTests.cs` | split |
 | `Views/ImplementationNavigationTests.cs` | split |
 | `Views/InBoxToolboxTests.cs` | split |
 | `Views/LabelAutoSizeDesignerTests.cs` | split |

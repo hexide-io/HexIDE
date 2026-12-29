@@ -127,6 +127,9 @@ internal sealed class RuntimeScale
         Math.Round(Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)
             / VBScaleModeExtensions.PixelToTwips) - inset;
 
+    /// <summary>False for a user scale that was saved without its extents, which isn't implemented (#4693).</summary>
+    internal bool IsKnown => mode != VBScaleMode.User || !missingMapping;
+
     public double Origin(bool vertical)
     {
         if (mode != VBScaleMode.User) return 0;
@@ -254,8 +257,14 @@ internal sealed class RuntimeScale
         // #1474: ScaleX on a PictureBox refuses an optional gap, including a positional blank.
         // #7584 extends the rule to ScaleX and ScaleY on a form or PictureBox.
         if ((owner is VBPictureBox || ControlMethodParameters.IsForm(owner))
-            && args.Count == 3 && args[1].IsMissing)
-            throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+            && args.Count == 3)
+        {
+            // Late-bound, an argument left out further up is an error value like any other (measured).
+            if (lateBound && args.Skip(1).Any(arg => arg.IsMissing && !arg.IsBlank) && !args[1].IsBlank)
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            if (args[1].IsMissing && (lateBound || !args[2].IsMissing))
+                throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
+        }
         var vertical = name.Equals("ScaleY", StringComparison.OrdinalIgnoreCase);
         var from = args.Count > 1 && !args[1].IsMissing ? Mode(args[1]) : 8;
         var to = args.Count > 2 && !args[2].IsMissing ? Mode(args[2]) : (int)scale.mode;

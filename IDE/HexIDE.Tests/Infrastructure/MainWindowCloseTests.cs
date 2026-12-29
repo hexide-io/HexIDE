@@ -21,7 +21,7 @@ public class MainWindowCloseTests
         Received.InOrder(() =>
         {
             runner.EndProject();
-            _ = projects.UnloadAllProjects();
+            _ = projects.UnloadAllProjects(closingIde: true);
             closeWindow();
         });
     }
@@ -54,7 +54,7 @@ public class MainWindowCloseTests
 
         await CloseAsync(forceCloseWithoutPrompt: true);
 
-        await projects.DidNotReceive().UnloadAllProjects();
+        await projects.DidNotReceive().UnloadAllProjects(Arg.Any<bool>());
         Received.InOrder(() =>
         {
             runner.EndProject();
@@ -80,7 +80,7 @@ public class MainWindowCloseTests
     {
         runner.CanEndProject.Returns(true);
         var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        projects.UnloadAllProjects().Returns(answer.Task);
+        projects.UnloadAllProjects(closingIde: true).Returns(answer.Task);
 
         var closing = CloseAsync(externalSessionActive: true);
         await stopExternalDebugger.DidNotReceive().Invoke();
@@ -90,7 +90,7 @@ public class MainWindowCloseTests
         runner.DidNotReceive().EndProject();
         Received.InOrder(() =>
         {
-            _ = projects.UnloadAllProjects();
+            _ = projects.UnloadAllProjects(closingIde: true);
             _ = stopExternalDebugger();
             closeWindow();
         });
@@ -100,5 +100,5 @@ public class MainWindowCloseTests
         MainWindowClose.ConfirmThenCloseAsync(runner, projects, () => externalSessionActive, stopExternalDebugger,
             forceCloseWithoutPrompt, closeWindow);
 
-    private void CancelSavePrompt() => projects.UnloadAllProjects().Returns(Task.FromCanceled(new CancellationToken(true)));
+    private void CancelSavePrompt() => projects.UnloadAllProjects(closingIde: true).Returns(Task.FromCanceled(new CancellationToken(true)));
 }

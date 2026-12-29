@@ -149,13 +149,16 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // Measured uses: docs/vb6-fidelity-oracle/an-object-used-as-a-value.md (#174).
     internal ValueTask<Vb6Value> ResolveDefaultMember(Vb6Value value, string? use = null,
         Stack<List<Vb6Value>>? callerFrames = null) =>
-        value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is null
-            ? new(value) : ResolveObjectDefaultMember(value, use, callerFrames);
+        value.Value is not VbObject obj ? new(value)
+        : DefaultMemberOf(value, obj) is not null ? ResolveObjectDefaultMember(value, use, callerFrames)
+        // Through an interface that has none, the object has no value, though its class may have a default member (measured, #7580).
+        : obj.ClassDef.PrePass.DefaultMember is null || use is not null && VB6BuiltIns.ReadsADefaultMemberIfAny.Contains(use) ? new(value)
+        : throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
 
     internal ValueTask<Vb6Value> ReadDefaultMemberOnce(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, "Date/Time assignment", callerFrames, allowObjectResult: true);
 
-    /// <summary>What an object in parentheses gives as an argument: its default member's value, an object too when that's what it is (#8106).</summary>
+    /// <summary>What an object in parentheses gives: its default member's value, an object too when that's what it is (#8106).</summary>
     internal ValueTask<Vb6Value> ReadDefaultMemberInParentheses(Vb6Value value, Stack<List<Vb6Value>> callerFrames) =>
         ResolveObjectDefaultMember(value, null, callerFrames, allowObjectResult: true);
 
@@ -171,7 +174,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private async ValueTask<Vb6Value> ResolveObjectDefaultMember(Vb6Value value, string? use,
         Stack<List<Vb6Value>>? callerFrames, bool allowObjectResult = false)
     {
-        if (value.Value is not VbObject obj || obj.ClassDef.PrePass.DefaultMember is not { } member)
+        if (value.Value is not VbObject obj || DefaultMemberOf(value, obj) is not { } member)
             return value;
         var assigningClock = use == "Date/Time assignment";
         if (member.Kind == PrePass.DefaultMemberKind.Sub && !assigningClock)
@@ -180,11 +183,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             if (use is "Format" or "Abs")
             {
-                if (!value.HeldAsVariant)
+                if (!ObjectAsValue.IsInAVariant(value))
                     throw new NotImplementedException("Typed Format/Abs of a Function default member is unmeasured (#174)");
                 throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
             }
-            if (use == "Case" || use == "Not" && value.HeldAsVariant)
+            if (use == "Case" || use == "Not" && ObjectAsValue.IsInAVariant(value))
                 throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         }
         Vb6Value result;
@@ -206,6 +209,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // #7696 / oracle PR #7837: the clock statements fail before running a member with a required argument.
                 if (assigningClock && proc is not null)
                     throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
+                // Through a Variant or As Object it's 449 wherever a value is wanted, but 450 for a Function in an operator, and for a
+                // property without a Get (measured, #174). Declared as the class, VB6 doesn't compile it.
+                if (!assigningClock && IsLateBound(value))
+                    throw new VBRunTimeException(proc is null || use == Operand && ObjectAsValue.IsInAVariant(value) && member.Kind == PrePass.DefaultMemberKind.Function
+                        ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment : VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
                 throw new NotImplementedException(assigningClock
                     ? "Date/Time assignment from a default member requiring arguments is not implemented (#7696)"
                     : "A default member requiring arguments is not implemented (#174)");
@@ -222,8 +230,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return IsLateBound(value) ? result.AsVariant() : result;
     }
 
-    internal static bool IsLateBound(Vb6Value value) =>
-        value.HeldAsVariant || string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
+    /// <summary>What <see cref="ResolveDefaultMember(Vb6Value, string?, Stack{List{Vb6Value}}?)"/> is told by an arithmetic or logical operator or <c>&amp;</c>.</summary>
+    internal const string Operand = "operand";
+
+    internal static bool IsLateBound(Vb6Value value) => value.HeldAsVariant || DeclaredObject(value);
+
+    private static bool DeclaredObject(Vb6Value value) => string.Equals(value.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether a call through <paramref name="receiver"/> finds the project's member as it runs: through a Variant, <c>As Object</c>,
@@ -252,20 +264,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             ? new VBMethodOrDataMemberNotFoundException(name, receiver.Type)
             : new VBRunTimeException(ctx, VBStandardError.MethodOrDataMemberNotFound, name));
 
+    /// <summary>A form's default member is its Controls: <c>Me("Text1")</c> is <c>Me.Controls("Text1")</c> (measured, #9027).</summary>
+    internal async Task<Vb6Value> FormsControl(VbObject form, IReadOnlyList<CallArg> args) =>
+        await Loading((Form: form, At: args.Select(arg => arg.Value).ToList()), static s => FormMembers.ReadControlsItem(s.Form, s.At));
+
     // Giving a class instance arguments calls its default member (#4606, #4747).
     internal async Task<Vb6Value> CallDefaultMember(Vb6Value value, List<CallArg> args,
         ParserRuleContext ctx, Stack<List<Vb6Value>>? frames, ExpressionExecutor indexer, bool fromVariable = false)
     {
         if (value.Value is null)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
+        if (args.Count > 0 && value.Value is VbObject { ClassDef: { Kind: InterpreterModuleKind.Form, PrePass.DefaultMember: null } } form)
+            return await FormsControl(form, args);
         if (fromVariable && UsesBuiltInDefault(value))
             return BuiltInDefaultMember(value, args, ctx, let: false);
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments on a class without a default member are unmeasured (#4906)");
-        if (DefaultThroughInterface(value, obj)?.Get is { } implemented)
-            return await RunProcedure(obj.ClassDef, implemented, args, obj.InstanceEnv, value, frames)
-                ?? throw new NotImplementedException("A default member without a value is unmeasured (#4906)");
-        if (obj.ClassDef.PrePass.DefaultMember is not { } member)
+        if (DefaultMemberOf(value, obj) is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Sub)
         {
@@ -285,8 +300,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw new VBCompileErrorException("Invalid use of property");
             throw new VBRunTimeException(ctx, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         }
-        return await RunProcedure(obj.ClassDef, proc, args, obj.InstanceEnv, value, frames)
+        // Late-bound, one that takes no argument is read, and the index is for the object it gives (measured, as for any other member, #8230).
+        var forItsResult = proc.Parameters.Count == 0 && args.Count > 0 && IsLateBound(value) && !NamedArguments.Any(args);
+        var given = await RunProcedure(obj.ClassDef, proc, forItsResult ? [] : args, obj.InstanceEnv, value, frames)
             ?? throw new NotImplementedException("A default member without a value is unmeasured (#4906)");
+        return forItsResult ? await indexer.IndexLateBound(given, CallArgumentValues.FromCallArgs(args), ctx) : given;
     }
 
     internal async Task LetDefaultMember(Vb6Value value, List<CallArg> args, Vb6Value assigned,
@@ -301,24 +319,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         if (value.Value is not VbObject obj)
             throw new NotImplementedException("Arguments assigned to a class without a default Property Let are unmeasured (#4906)");
-        if (DefaultThroughInterface(value, obj)?.Let is { } implemented)
-        {
-            await RunProcedure(obj.ClassDef, implemented, [.. args, new CallArg(assigned, null)], obj.InstanceEnv, value, frames);
-            return;
-        }
-        if (obj.ClassDef.PrePass.DefaultMember is not { } member)
+        if (DefaultMemberOf(value, obj) is not { } member)
             throw new VBRunTimeException(ctx, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (member.Kind == PrePass.DefaultMemberKind.Property
             && obj.ClassDef.PrePass.Properties.GetValueOrDefault(member.Name)?.Let is { } letter)
         {
-            // The assigned value follows the indexes, including any trailing Optional ones the call leaves out.
-            var indexCount = letter.Parameters.Count - 1;
-            if (args.Count < indexCount && !NamedArguments.Any(args)
-                && letter.Parameters.Skip(args.Count).Take(indexCount - args.Count).All(p => p.Optional))
-            {
-                while (args.Count < indexCount)
-                    args.Add(new CallArg(Vb6Value.Missing, null, Omitted: true));
-            }
             args.Add(new CallArg(assigned, null));
             await RunProcedure(obj.ClassDef, letter, args, obj.InstanceEnv, value, frames);
             return;
@@ -363,7 +368,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             || returned.Type == Vb6Value.ValueType.Nothing))
         {
             var returnedObject = returned.Value as VbObject;
-            var returnedDefault = returnedObject?.ClassDef.PrePass.DefaultMember;
+            // Declared to return an interface, it's the interface's default member (measured, #7865).
+            var returnedDefault = returnedObject is null ? null : DefaultMemberOf(returned, returnedObject);
             var property = returnedDefault is { Kind: PrePass.DefaultMemberKind.Property }
                 ? returnedObject!.ClassDef.PrePass.Properties.GetValueOrDefault(returnedDefault.Name) : null;
             if (property?.Let is { Parameters.Count: 1 } resultLetter)
@@ -401,16 +407,32 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             ? VBStandardError.ObjectNotACollection : VBStandardError.ObjectRequired);
     }
 
-    // Through a variable declared as an interface, the default member is the interface's: `ib(1)` runs `IBag_Item` (measured, #8369).
-    private PropertyInfo? DefaultThroughInterface(Vb6Value value, VbObject obj) =>
-        !IsLateBound(value) && ProjectClassFor(value.DeclaredAs ?? "") is { } view && !ReferenceEquals(view, obj.ClassDef)
-            && view.PrePass.DefaultMember is { Kind: PrePass.DefaultMemberKind.Property } byDefault
-            ? obj.ClassDef.PrePass.Properties.GetValueOrDefault(VbInterface.MangledName(view.Name, byDefault.Name)) : null;
+    /// <summary>
+    /// The default member that <paramref name="value"/> reaches: its class's own, or, through a reference to an interface, the
+    /// interface's, by the name the class has for it. Null where there's none, though the class may have one of its own (measured, #7580).
+    /// </summary>
+    internal PrePass.DefaultMemberInfo? DefaultMemberOf(Vb6Value value, VbObject obj) => DefaultMemberOf(ViewOf(value), obj);
+
+    /// <summary>
+    /// The class or the interface that <paramref name="value"/> is a reference to: by its declaration, or in a Variant or an Object by what it was
+    /// stored as (measured, #7865). Null where that's the object's own class.
+    /// </summary>
+    internal ModuleInfo? ViewOf(Vb6Value value) =>
+        IsLateBound(value) ? value.KeptInterface is { } kept ? ProjectClassFor(kept) : null : ProjectClassFor(value.DeclaredAs ?? "");
+
+    internal static PrePass.DefaultMemberInfo? DefaultMemberOf(ModuleInfo? view, VbObject obj)
+    {
+        if (view is null || ReferenceEquals(view, obj.ClassDef))
+            return obj.ClassDef.PrePass.DefaultMember;
+        // An interface's public variable is a property to the class that implements it.
+        return view.PrePass.DefaultMember is not { } member ? null : new(VbInterface.MangledName(view.Name, member.Name),
+            member.Kind == PrePass.DefaultMemberKind.Variable ? PrePass.DefaultMemberKind.Property : member.Kind);
+    }
 
     private static bool UsesBuiltInDefault(Vb6Value value) =>
         value.Value is not VbObject
         || value.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form, ClassDef.PrePass.DefaultMember: null }
-        && IsLateBound(value);
+        && IsLateBound(value) && value.KeptInterface is null;
 
     // The indexed variable rows in #4906 were measured with one positional argument.
     private static Vb6Value BuiltInDefaultMember(Vb6Value value, List<CallArg> args, ParserRuleContext ctx, bool let)
@@ -501,12 +523,13 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
     internal async Task<Vb6Value?> CallProxy(ICSharpProxy proxy, string name, List<Vb6Value> args)
     {
-        // A Collection keeps a String of an odd number of bytes as it is (measured, #8828).
-        var keepsFirst = proxy is VbCollection && name.Equals("Add", StringComparison.OrdinalIgnoreCase);
-        for (var i = keepsFirst ? 1 : 0; i < args.Count; i++) args[i].RefuseOddBytes(name);
-        if (proxy is VbErr && name.Equals("Raise", StringComparison.OrdinalIgnoreCase))
-            for (var i = 0; i < Math.Min(3, args.Count); i++)
-                args[i] = await ResolveDefaultMember(args[i]);
+        // A Collection keeps a String of an odd number of bytes as it is, and a key goes without its half character (measured, #8828, #8860).
+        var raises = proxy is VbErr && name.Equals("Raise", StringComparison.OrdinalIgnoreCase);
+        if (proxy is not VbCollection && !raises)
+            foreach (var arg in args) arg.RefuseOddBytes(name);
+        if (raises)
+            for (var i = 0; i < args.Count; i++)
+                args[i] = (i < 3 ? await ResolveDefaultMember(args[i]) : args[i]).AsNumberText();
         if (proxy is VbPropertyBag && VbPropertyBag.HasNameArgument(name, args.Count))
             args[0] = await ResolveDefaultMember(args[0]);
         if (proxy is not ICSharpAsyncProxy asyncProxy)
@@ -672,6 +695,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <list type="bullet">
     /// <item>one of VB's own, read out of the in-box type libraries (<see cref="VB6InBoxTypes"/>);</item>
     /// <item>a form, this one or another of the project's, none of which is a class;</item>
+    /// <item>a referenced control library's, such as <c>MSFlexGrid</c> or <c>Node</c>;</item>
     /// <item>qualified by a library the interpreter can't read, such as <c>ADODB.Connection</c>;</item>
     /// <item>or unqualified, in a project that references such a library, which may well declare it.</item>
     /// </list>
@@ -690,7 +714,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return true;
         }
         if (qualifier is null && (ProjectFormNames.Contains(typeName)
-                                  || Modules.TryGet(typeName, out var m) && m.Kind == InterpreterModuleKind.Form))
+                                  || Modules.TryGet(typeName, out var m) && m.Kind == InterpreterModuleKind.Form
+                                  || ControlClassFor(typeName) is not null))
             return true;
         return MayBeFromUnreadLibrary(qualifier);
     }
@@ -864,7 +889,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     array.DeclaredClass = ProjectClassFor(objectType)?.Name
                         ?? (ExpressionExecutor.IsCollectionType(objectType) ? "Collection"
                             : objectType.Equals("Object", StringComparison.OrdinalIgnoreCase) ? null
-                            : UnqualifiedVbClass(objectType));
+                            : ControlClassFor(objectType) ?? UnqualifiedVbClass(objectType));
                     array.IsFormField = "Form".Equals(array.DeclaredClass, StringComparison.OrdinalIgnoreCase) && ProjectClassFor("Form") is null;
                     if (f.AutoNewClass is { } arrayNew)
                         array.AutoNew = new AutoNew(arrayNew, f.Name);
@@ -939,6 +964,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                         fields[f.Name] = Vb6Value.Nothing;
                         objectFields[f.Name] = formModule.Name;
                         (builtinObjectFields ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(f.Name);
+                        continue;
+                    }
+                    if (ControlClassFor(objectName) is { } libraryClass)
+                    {
+                        fields[f.Name] = Vb6Value.Nothing;
+                        objectFields[f.Name] = libraryClass;
                         continue;
                     }
                     // The scalar object fields measured in #3924 and #7624 (native and p-code). OLE wasn't.
@@ -1164,7 +1195,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         foreach (var slot in slots)
         {
             var value = ExecutionContext.State[slot];
-            if (value.Value is not (VbObject or VbCollection or VBArray or VbUdt or LibraryObject))
+            if (value.Value is not (VbObject or VbCollection or VBArray or VbUdt or LibraryObject or ITagged))
                 continue;
             ExecutionContext.State[slot] = Vb6Value.Nothing;
             await ReleaseRef(value);
@@ -1192,8 +1223,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             o.RefCount++;
         else if (v.Value is VbCollection c)
             c.RefCount++;
-        else if (v.Value is StatusBarPanel panel)
-            panel.References++;
+        else if (v.Value is ITagged item)
+            item.Tag.Hold();
     }
 
     /// <summary>A new Collection (#1471), with no references yet: <c>New Collection</c> hands it back as <c>New</c> hands
@@ -1241,8 +1272,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // A Collection whose last reference goes releases what it holds, first to last (measured, #1471).
         else if (v.Value is VbCollection c && --c.RefCount <= 0)
             await c.ReleaseItems();
-        else if (v.Value is StatusBarPanel panel && --panel.References == 0)
-            await panel.ReleaseTagIfUnowned();
+        else if (v.Value is ITagged item && item.Tag.Drop() is { } held)
+            await ReleaseRef(held);
     }
 
     /// <summary>Run the instance's <c>Private Sub Class_Terminate</c> (if any), one-shot. Sets <see
@@ -1325,7 +1356,26 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     {
         foreach (var t in frame)
             await ReleaseRef(t);
+        await ReleaseLetGo();
     }
+
+    /// <summary>Releases what the Tags of a control's items let go of in the statement that ended. Each statement of a single-line If does
+    /// it too, where the line has one frame.</summary>
+    internal async Task ReleaseLetGo()
+    {
+        while (letGo is { } gone)
+        {
+            letGo = null;
+            foreach (var t in gone)
+                await ReleaseRef(t);
+        }
+    }
+
+    private List<Vb6Value>? letGo;
+
+    /// <summary>Releases what a control's item held, once the statement that ended it is over. The control's own code
+    /// can't await a Class_Terminate.</summary>
+    internal void ReleaseAfterStatement(Vb6Value v) => (letGo ??= []).Add(v);
 
     // Adopt a call's object return into the CALLER's current statement frame — a transfer, no AddRef. Called by
     // RunProcedure with the caller's own frame stack (threaded from the calling executor), so it targets the
@@ -1334,7 +1384,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // it are released at the caller's statement end, after whatever stored the result has copied it.
     private static void AdoptReturn(Vb6Value? ret, Stack<List<Vb6Value>>? callerFrames)
     {
-        if (ret is { Value: VbObject or VBArray or VbCollection or LibraryObject } r && callerFrames is { Count: > 0 })
+        if (ret is { Value: VbObject or VBArray or VbCollection or LibraryObject or ITagged } r && callerFrames is { Count: > 0 })
             callerFrames.Peek().Add(r);
     }
 
@@ -1746,8 +1796,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     private ModuleInfo BuildModule(string name, InterpreterModuleKind kind, string moduleCode, ExecutionEnvironment env,
         bool hostedControl = false) => ParseStack.Run(() =>
     {
-        var pp = new PrePass(env, ExecutionContext.State, allowIndexedLet: kind is InterpreterModuleKind.Standard or InterpreterModuleKind.Class,
-            allowIndexedSet: kind == InterpreterModuleKind.Class)
+        var pp = new PrePass(env, ExecutionContext.State)
         {
             ObjectModule = kind != InterpreterModuleKind.Standard,
             HostedControl = hostedControl,
@@ -1768,12 +1817,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
 
             void Report(ProcedureInfo? procedure)
             {
-                if (procedure?.DeferredCompile?.Error is not { } error)
-                    return;
-                var member = procedure.Accessor is { } accessor ? $"{procedure.Name}({accessor})" : procedure.Name;
-                var declared = procedure.Declaration!.Start.Line;
-                deferredProcedures.Add(new HexIDE.IDE.DeferredProcedure(member, error.Message, new HexIDE.IDE.ErrorLocation(name, error.Line ?? declared)));
-                ProcedureDeferred?.Invoke(name, member, declared, error.Line, error.Message);
+                if (procedure?.DeferredCompile?.Error is { } error)
+                    ReportDeferred(name, procedure, error);
             }
         }
         var module = new ModuleInfo(name, kind, pp, env)
@@ -1786,27 +1831,73 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return module;
     });
 
+    private void ReportDeferred(string module, ProcedureInfo procedure, VBCompileErrorException error)
+    {
+        var declared = procedure.Declaration!.Start.Line;
+        deferredProcedures.Add(new HexIDE.IDE.DeferredProcedure(procedure.ContextName, error.Message, new HexIDE.IDE.ErrorLocation(module, error.Line ?? declared)));
+        ProcedureDeferred?.Invoke(module, procedure.ContextName, declared, error.Line, error.Message);
+    }
+
     private void CheckKeywordProcedureCalls()
     {
         // These call forms were syntax errors without a declaration (#6602). Check names once every module's
         // declarations are available. The statement walker still resolves and executes the actual call.
         foreach (var module in Modules.All)
-            CheckKeywordProcedureCalls(module, module.PrePass.KeywordProcedureCalls);
+            CheckKeywordProcedureCalls(module, module.PrePass.KeywordProcedureCalls, mayDefer: compileOnDemand);
     }
 
-    private void CheckKeywordProcedureCalls(ModuleInfo module, List<IToken> calls)
+    private void CheckKeywordProcedureCalls(ModuleInfo module, List<VB6Parser.ICS_B_ProcedureCallContext> calls, bool mayDefer = false)
     {
-        foreach (var keyword in calls.OrderBy(token => token.TokenIndex))
+        foreach (var call in calls.OrderBy(call => call.Start.TokenIndex))
         {
+            var keyword = call.keyword;
             var name = keyword.Text;
             if (HasProcedure(module, name, publicOnly: false)
                 || Modules.All.Any(other => other.Kind == InterpreterModuleKind.Standard
                     && HasProcedure(other, name, publicOnly: true)))
                 continue;
 
-            var error = new VBCompileErrorException("Syntax error") { Line = keyword.Line };
+            var error = new VBCompileErrorException(StatementExecutor.WrongCount(name, call.argsCall()) ?? "Syntax error") { Line = keyword.Line };
             ErrorPlace.Note(error, module.Name, keyword.Line, procedure: null);
-            throw error;
+            // As a syntax error, it stops only its own procedure under Compile On Demand (#8845).
+            if (!mayDefer || !Defer(call, error))
+                throw error;
+        }
+
+        bool Defer(VB6Parser.ICS_B_ProcedureCallContext call, VBCompileErrorException error)
+        {
+            foreach (var (name, procedure) in module.PrePass.Procedures)
+                if (Holds(procedure))
+                {
+                    module.PrePass.Procedures[name] = Deferred(procedure);
+                    return true;
+                }
+            foreach (var property in module.PrePass.Properties.Values)
+            {
+                if (Holds(property.Get))
+                    property.Get = Deferred(property.Get!);
+                else if (Holds(property.Let))
+                    property.Let = Deferred(property.Let!);
+                else if (Holds(property.Set))
+                    property.Set = Deferred(property.Set!);
+                else
+                    continue;
+                return true;
+            }
+            return false;
+
+            bool Holds(ProcedureInfo? procedure) => procedure?.Declaration is { } declaration
+                && declaration.Start.TokenIndex <= call.Start.TokenIndex && call.Start.TokenIndex <= declaration.Stop.TokenIndex;
+
+            // The first error of a procedure is the one it stops with.
+            ProcedureInfo Deferred(ProcedureInfo procedure)
+            {
+                if (procedure.DeferredCompile is not null)
+                    return procedure;
+                ErrorPlace.NameProcedure(error, procedure.ContextName);
+                ReportDeferred(module.Name, procedure, error);
+                return procedure with { DeferredCompile = new DeferredCompile(error) };
+            }
         }
 
         static bool HasProcedure(ModuleInfo module, string name, bool publicOnly) =>
@@ -2323,7 +2414,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// (#435). An Initialize that raises leaves the variable Nothing, so the next use tries again, as VB6's does
     /// (measured: three uses, three Initializes, three errors).
     /// </summary>
-    private async Task MakeAutoInstance(AutoInstanceNeeded need)
+    internal async Task MakeAutoInstance(AutoInstanceNeeded need)
     {
         void Store(Vb6Value value)
         {
@@ -2754,6 +2845,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         bool countMe = me is not null && !IsLifecycleHook(proc.Name);
         var refSlots = new List<int>();
         var fixedStringCopies = new List<(int Slot, IByRefTarget Target)>();
+        List<ConvertedCopy>? objectCopies = null;
+        List<(Vb6Value Value, ConvertedCopy Copy)>? givenBack = null;
         Vb6Value? ret = null;
         bool completed = false;
         var suspensionsAtEntry = walkSuspensions;
@@ -2776,7 +2869,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     holdsMe = true;
                 }
             }
-            await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry, lateBound,
+            objectCopies = await BindParameters(proc, args, callee, owner, ownedSlots, refSlots, fixedStringCopies, isEntry, lateBound,
                 throughObject: me is { } through && IsLateBound(through));
             // The return slot is typed as the declaration says, so a failed store is raised inside the Function,
             // where its own handler traps it (measured, #1444).
@@ -2804,6 +2897,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 if (proc.ReturnType.IsArray && seed.Value is VBArray { ElementType: var element } && element == Vb6Value.ValueType.Object)
                     checkedArrayReturn = seed.Type;
                 ExecutionContext.AllocVariable(callee, proc.Name, seed, scalarReturn);
+                // A Variant's own name is one to whatever it's handed on to, as a local declared As Variant is (measured, #9006).
+                if (proc is { ReturnsVariant: true, ReturnsObject: false, ReturnType.IsArray: false } && callee.TryGetVariableLocation(proc.Name, out var own))
+                    ExecutionContext.State.MarkVariant(own);
+                if (proc.ReturnsObject && callee.TryGetOwnVariableLocation(proc.Name, out var result))
+                    ExecutionContext.State.MarkObject(result, proc.ReturnsVariant ? "Object" : "Collection");
                 if (!proc.ReturnType.IsArray && returnedDef is null)
                     ExecutionContext.SetReceiverReadView(callee, proc.Name, DeclaredReceiverView(proc.ReturnUdtTypeName));
                 hasReturnSlot = true;
@@ -2884,8 +2982,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     ? returned.AsFixedType()
                     : proc.ReturnUdtTypeName is { } className && ProjectClassFor(className) is { } declaredClass
                         ? returned.ViewedAs(declaredClass.Name)
-                    // As an Object variable reads: Nothing beside an operator is 91, where a Variant's is 13 (measured, #8795).
-                    : proc.ReturnsVariant ? proc.ReturnsObject ? returned.AsVariantSubtype().ViewedAs("Object") : returned.AsVariant()
+                    // Object is told from a Variant, by parentheses (measured, #8155) and by an operator, where its Nothing is 91 and a
+                    // Variant's 13 (measured, #8795).
+                    : proc.ReturnsVariant ? proc.ReturnsObject && returned.IsObject ? returned.AsVariant().ViewedAs("Object") : returned.AsVariant()
                     // The generic Control return view binds list members late, as an Object result does (#5135).
                     : returned.Type == Vb6Value.ValueType.Control && GenericReceiverView(proc.ReturnUdtTypeName) == "Control"
                         ? returned.ViewedFromSlot("Control")
@@ -2897,6 +2996,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     : returned;
             foreach (var (slot, target) in fixedStringCopies)
                 target.Write(ExecutionContext.State[slot]);
+            // Each copy's hold on its object goes over to the caller's variable, once the procedure's own variables have let go of theirs (measured, #7865).
+            if (objectCopies is not null)
+            {
+                givenBack = [.. objectCopies.Select(copy => (ExecutionContext.State[copy.Slot], copy))];
+                ownedSlots.RemoveAll(slot => objectCopies.Exists(copy => copy.Slot == slot));
+            }
             completed = true;
             // A suspended walk's waiting callers otherwise resume inline inside one another on normal return (#5152).
             // A synchronous call must not pay a dispatcher round trip merely because it sits at this depth.
@@ -2907,6 +3012,14 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         }
         catch (Exception signal) when (signal is VBRunTimeException or VBCompileErrorException or Debugging.StopExecutionSignal)
         {
+            // A late-bound call gives an Object back what the procedure set after an error too (measured, #7865).
+            if (lateBound && signal is VBRunTimeException)
+                foreach (var copy in objectCopies ?? [])
+                    if (copy.Declared == "Object")
+                    {
+                        AddRef(ExecutionContext.State[copy.Slot]);
+                        await GiveBack(ExecutionContext.State[copy.Slot], copy);
+                    }
             // Every UnwindYieldEvery procedures, give the thread back once on the way down (#3250). A debugger's time
             // slice leaves the frames it yielded across waiting on their callees, so each one's continuation runs inline
             // inside the catch below it as the signal unwinds. Each throw then costs more the deeper that nesting goes,
@@ -2966,6 +3079,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         // and after a fault that had ended the run (#762).
         if (Ending || DebugController?.IsAborting == true)
             throw new Debugging.StopExecutionSignal();
+        if (givenBack is not null)
+            await GiveBack(givenBack, ret);
         // Transfer the return object's hold to the CALLER's current statement frame (flushed at the caller's
         // statement end): a discarded result terminates then, an assigned one is out-lived by the store's AddRef.
         AdoptReturn(ret, callerFrames);
@@ -3129,7 +3244,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     internal static bool IsVisibleOutside(PropertyInfo property) =>
         property.Get is { IsPrivate: false } || property.Let is { IsPrivate: false } || property.Set is { IsPrivate: false };
 
-    private bool TryResolveNamedUdt(string name, ModuleInfo from, out UdtTypeDef def)
+    internal bool TryResolveNamedUdt(string name, ModuleInfo from, out UdtTypeDef def)
     {
         var dot = name.IndexOf('.');
         return dot < 0 ? TryResolveType(name, from, null, out def)
@@ -3209,6 +3324,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             || !Modules.TryGet(name, out _) && !IsProjectObjectType(name) && VB6InBoxLibraries.TryEnumType(name, out _);
     }
 
+    /// <summary>Whether a declaration in <paramref name="from"/> <c>As</c> <paramref name="name"/> declares an object: a class, a form, a control or a
+    /// library's object, and no Type, Enum or name for a number.</summary>
+    internal bool IsObjectType(string name, ModuleInfo from) =>
+        !TryResolveNamedUdt(name, from, out _) && !IsEnumType(name, from) && ResolveProcedureLibraryScalar(name, from) is null;
+
     // ---- namespace qualifiers: Module.Member, VBA.X, VBA.Math.X ----
 
     // #1637: an Enum wins over its hoisted member of the same name. A real variable
@@ -3230,6 +3350,23 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     /// <see cref="QualifierKind.ControlLibraryContainer"/>, the referenced control library (#1082).</param>
     public readonly record struct QualifierTarget(QualifierKind Kind, ModuleInfo? Module,
         Dictionary<string, long>? EnumMembers, string? Name = null, Components.InBox.RuntimeLibrary? RuntimeLibrary = null);
+
+    /// <summary>
+    /// The module whose name <c>Project1.G</c> is: one that every module can see, so neither a local of the caller's nor its module's own Private
+    /// (measured, #9007). Null for a name that none exports, and two of them are ambiguous, the caller's own module's among them.
+    /// </summary>
+    internal ModuleInfo? ExporterOf(string name)
+    {
+        if (ProjectExports?.TryGetOwner(name, out var exporter) == true)
+            return exporter;
+        ModuleInfo? found = null;
+        foreach (var module in Modules.All)
+            if (module.Kind == InterpreterModuleKind.Standard
+                && (TryGetModuleProcedure(module, name, out var procedure, own: false) && !procedure.IsPrivate
+                    || module.PrePass.Properties.TryGetValue(name, out var property) && IsVisibleOutside(property)))
+                found = found is null ? module : throw new VBCompileErrorException("Ambiguous name detected: " + name);
+        return found;
+    }
 
     /// <summary>Resolve a leading identifier as a namespace qualifier — a user module, an <c>Enum</c> type, or
     /// the <c>VBA</c>/<c>VB</c> libraries. The caller MUST check for a same-named variable first (it shadows the
@@ -3307,6 +3444,12 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             callee.SetByRefReceiverView(p.Name, declared);
     }
 
+    // The object type a ByRef parameter is, where the caller's variable is declared as another. A Variant's is shared. An untyped parameter shares an Object's too, and is an
+    // Object of its own for any other's (measured, #7865).
+    internal string? ConvertsTo(ParamInfo p, string? caller) =>
+        !p.IsArray && caller is not null && (p.DeclaredObject || p.ReadsAsVariant ? "Object" : ParameterView(p)) is { } declared
+            && !string.Equals(caller, declared, StringComparison.OrdinalIgnoreCase) ? declared : null;
+
     // The generic receiver's declaration decides member reads on parameters and Function results (#7539).
     private static string? GenericReceiverView(string? name) => name?.ToUpperInvariant() switch
     {
@@ -3340,15 +3483,82 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         !p.IsArray && (p.DeclaredCollection || p.TypeName is { } name && ExpressionExecutor.IsCollectionType(name))
             ? "Collection" : DeclaredReceiverView(p.TypeName);
 
-    private async Task BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
+    /// <summary>A ByRef parameter's own copy of the caller's reference, the variable it goes back to, and what that is declared as.</summary>
+    internal readonly record struct ConvertedCopy(int Slot, IByRefTarget Caller, string Declared);
+
+    /// <summary>
+    /// Puts what a copy holds back into the caller's variable, as a Set stores there, along with the hold on it: 13 where that can't hold such an object, and then it keeps
+    /// what it held (measured, #7865).
+    /// </summary>
+    internal async Task GiveBack(Vb6Value given, ConvertedCopy copy)
+    {
+        try
+        {
+            if (copy.Declared == "Control" && !new ObjectType("Control").Takes(given))
+                throw new VBRunTimeException(VBStandardError.TypeMismatch);
+            ModuleExecutionContext.CheckObjectStore(given, copy.Declared is "Object" or "Control" ? null : copy.Declared);
+        }
+        catch
+        {
+            await ReleaseRef(given);
+            throw;
+        }
+        var held = copy.Caller.Read();
+        copy.Caller.Write(given.KeptAs(copy.Declared));
+        await ReleaseRef(held);
+    }
+
+    // After one that can't go back, neither do those after it, and a Function's result has nobody left to take it.
+    private async Task GiveBack(List<(Vb6Value Value, ConvertedCopy Copy)> values, Vb6Value? result)
+    {
+        for (var i = 0; i < values.Count; i++)
+            try { await GiveBack(values[i].Value, values[i].Copy); }
+            catch
+            {
+                foreach (var (value, _) in values.Skip(i + 1))
+                    await ReleaseRef(value);
+                if (result is { } returned)
+                    await ReleaseRef(returned);
+                throw;
+            }
+    }
+
+    /// <summary>
+    /// A copy for a ByRef parameter whose type isn't what the argument's variable is declared as, in a slot of <paramref name="env"/> with a hold of its own, or null where
+    /// the two are the same or either isn't an object's.
+    /// </summary>
+    internal ConvertedCopy? CopyConverted(ParamInfo p, IByRefTarget caller, string? callers, ExecutionEnvironment env)
+    {
+        if (ConvertsTo(p, callers) is not { } declared)
+            return null;
+        // An object's variable like one that Dim makes, not a Variant's: a Let into it, from a procedure that it's handed on to as well, is the object's own (measured, #7865).
+        ExecutionContext.AllocVariable(env, p.Name, CopyForStore(caller.Read()), null, declaredClass: declared);
+        env.TryGetOwnVariableLocation(p.Name, out var slot);
+        AddRef(ExecutionContext.State[slot]);
+        return new ConvertedCopy(slot, caller, callers!);
+    }
+
+    /// <returns>The parameters that have a converted copy of the caller's reference, each with the slot it goes back to, or null.</returns>
+    private async Task<List<ConvertedCopy>?> BindParameters(ProcedureInfo proc, IReadOnlyList<CallArg> args, ExecutionEnvironment callee, ModuleInfo owner,
         List<int> ownedSlots, List<int> refSlots, List<(int Slot, IByRefTarget Target)> fixedStringCopies, bool isEntry, bool lateBound,
         bool throughObject)
     {
-        // With the index left out, the sole argument is the assigned value (#6616).
-        if (args.Count == 1 && proc.SupportsSingleOptionalPropertyIndex(owner))
-            args = [new CallArg(Vb6Value.Missing, null, Omitted: true), args[0]];
+        // The value given to a Property Let or Set is its last parameter's, and an Optional index left out before it takes its default
+        // (measured in a class, a form and a module, #177).
+        if (proc.Accessor is "Let" or "Set" && args.Count > 0 && args.Count < proc.Parameters.Count && !NamedArguments.Any(args)
+            && proc.Parameters.Skip(args.Count - 1).SkipLast(1).All(p => p is { Optional: true, ParamArray: false }))
+            args = [.. args.SkipLast(1), .. Enumerable.Repeat(new CallArg(Vb6Value.Missing, null, Omitted: true), proc.Parameters.Count - args.Count), args[^1]];
+        // A ParamArray before that value takes every index the parameters before it leave (measured, #7580).
+        IReadOnlyList<CallArg> indexes = args;
+        if (proc.Accessor is "Let" or "Set" && proc.Parameters is [.., { ParamArray: true }, _] && args.Count >= proc.Parameters.Count - 1)
+        {
+            indexes = [.. args.SkipLast(1)];
+            args = [.. indexes.Take(proc.Parameters.Count - 2), new CallArg(Vb6Value.Missing, null, Omitted: true), args[^1]];
+        }
+        List<ConvertedCopy>? objectCopies = null;
 
-        // A String or a Variant parameter takes such a String whole, and so does a ParamArray (measured, #8828).
+        // A String or a Variant parameter takes such a String whole, and so does a ParamArray (measured, #8828). One of another scalar
+        // type reads it as a number (#8860).
         for (var i = 0; i < args.Count; i++)
             if (!(i < proc.Parameters.Count ? proc.Parameters[i].TakesHalfCharacters : proc.Parameters is [.., { ParamArray: true }]))
                 args[i].Value.RefuseOddBytes("Argument to " + proc.Name);
@@ -3369,11 +3579,11 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             if (!p.ByRef && !p.Optional && p.TypeName is { } udtName
                 && TryResolveType(udtName, owner, null, out _))
                 throw new VBCompileErrorException("User-defined type may not be passed ByVal");
-            // A ParamArray is the last parameter, and takes every argument left (#2462).
+            // A ParamArray takes every argument left (#2462). It's the last parameter but for a Property Let's or Set's value.
             if (p.ParamArray)
             {
-                BindParamArray(p, args, i, callee, ownedSlots, refSlots);
-                return;
+                BindParamArray(p, indexes, i, callee, ownedSlots, refSlots);
+                continue;
             }
             // An Enum parameter is a Long: converted into one, and typed (measured, #1005: `c * m` with `c As MyEnum`
             // given 5 and `m As Long` 500000000 overflows, and `Select Case c` converts `Case 4.6` into 5). Resolved here,
@@ -3399,14 +3609,6 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 callee.SetByRefReceiverView(p.Name, receiverView);
 
             var supplied = i < args.Count && !args[i].Omitted;
-            if (supplied && args[i].Value.IsMissing)
-            {
-                if (!isEntry && ObjectTypeOf(p, owner) is not null)
-                    throw new VBRunTimeException(VBStandardError.ObjectRequired);
-                // Event arguments and conversions outside the measured types keep their old binding (#8186).
-                supplied = !isEntry && !p.IsArray && (p.ReadsAsVariant
-                    || DeclaredSlotType(p) is { } slotType && VbNumeric.ErrorStoreRaisesTypeMismatch(slotType));
-            }
             // A blank slot at this position (`Foo 1, , 3`) occupies it only so the arguments after it bind
             // correctly. It is NOT a value: fall through to the Optional branch so the parameter takes its
             // declared default, exactly as if the caller had stopped short.
@@ -3471,6 +3673,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // `x() As Variant` and to `v As Variant`), raised here as the call runs. A ByVal parameter takes a copy.
                 if (p.ByRef && arg.Location is { } argSlot && ExecutionContext.State.IsParamArray(argSlot))
                     throw new VBCompileErrorException("Invalid ParamArray use");
+                // Late-bound, an Empty given by value is Nothing to an object parameter, and one in a variable is 13 (measured, #8155).
+                if (lateBound && arg is { Location: null, Ref: null } && arg.Value.Type == Vb6Value.ValueType.EmptyVariant && ObjectTypeOf(p, owner) is not null)
+                    arg = arg with { Value = Vb6Value.Nothing };
                 CheckObjectArgument(p, arg.Value, owner, lateBound);
                 // A `v As Variant` shares its argument as an untyped `v` does, whatever the argument holds (measured:
                 // #970 for an array, which is what lets a Variant sort routine sort its caller's array and a ReDim reach
@@ -3484,31 +3689,32 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // A UDT field (#1451) or an array element (#1455) is shared the same way, by a slot that reads and writes it
                 // for the whole call: given to a ByRef parameter of its type, or an untyped or Variant one. One of another type
                 // is VB6's compile error "ByRef argument type mismatch" (measured), and is copied here, as a variable is.
-                var target = arg.Ref ?? (p.IsArray ? arg.ArrayFieldWithParentheses : null);
-                // A Type's array field matches by its whole array type, just as an array variable does (#8045).
-                var arrayField = p.IsArray && target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
+                var target = arg.Ref;
+                // A Type's array field matches by its whole array type, just as an array variable does (#8045). To a Variant parameter it's a declared
+                // array too, with bounds of its own or without (measured, #9014).
+                var arrayField = target is UdtFieldRef { IsVariant: false } ? arg.Value.Value as VBArray : null;
                 bool refAliasable = !aliasable && p.ByRef && target is not null
                     && (byRefType is null || byRefType == Vb6Value.ValueType.EmptyVariant
                         || byRefType == (arrayField is not null ? arg.Value.Type : target.DeclaredType));
-                if (aliasable)
-                {
-                    callee.DefineVariable(p.Name, arg.Location!.Value);            // ByRef: share the caller's slot
-                                                                                   // (NOT counted — the caller's slot already holds the ref)
-                    ReadAsDeclared(p, callee, arg.Location.Value);
-                }
-                else if (refAliasable)
+                if (aliasable || refAliasable)
                 {
                     var state = ExecutionContext.State;
-                    var slot = state.AllocRef(target!, callee);
-                    refSlots.Add(slot);
+                    var slot = aliasable ? arg.Location!.Value : state.AllocRef(target!, callee);
+                    if (!aliasable)
+                        refSlots.Add(slot);
+                    // A reference declared as another class, as an interface or As Object is converted, so the procedure has a copy of its own, and the caller's
+                    // variable gets it back as the call ends, whether the procedure set it or not. After an error it keeps what it held (measured, #8422, #7865).
+                    if (CopyConverted(p, aliasable ? new SlotRef(state, slot) : target!, state.ObjectTypeOf(slot), callee) is { } copy)
+                    {
+                        ownedSlots.Add(copy.Slot);
+                        (objectCopies ??= []).Add(copy);
+                        continue;
+                    }
+                    // ByRef: share the caller's slot (NOT counted — it already holds the ref)
                     callee.DefineVariable(p.Name, slot);
                     ReadAsDeclared(p, callee, slot);
-                    if (arrayField is not null)
-                    {
-                        state.MarkDeclaredArray(slot);
-                        if (!arrayField.IsDynamic)
-                            state.MarkFixedArray(slot);
-                    }
+                    if (!aliasable)
+                        MarkSharedArray(slot, target!);
                 }
                 else
                 {
@@ -3532,6 +3738,9 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                     var parameterView = ParameterView(p);
                     ExecutionContext.AllocVariable(callee, p.Name, stored, DeclaredSlotType(p),
                         declaredClass: parameterView);
+                    // Left out further up, and still of a type that HexIDE can't read.
+                    if (stored.IsNothingOrZero && parameterView is null)
+                        ExecutionContext.SetReceiverReadView(callee, p.Name, Vb6Value.UnreadType);
                     MarkParameterSlot(p, callee);
                     // A copied ByRef argument uses its parameter's read type and the existing concrete-member dispatch (#186).
                     if (p.ByRef && parameterView is not (null or "Form" or "Control")
@@ -3563,20 +3772,26 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 // docs/vb6-fidelity-oracle/ismissing-and-the-shape-of-an-omitted-argument.md):
                 //   a default    → that value, and IsMissing is False
                 //   a non-Variant declared type → that type's zero, and IsMissing is False
-                //   As Object, or As any object type → Nothing, and IsMissing is False (#8198)
-                //   an untyped or As Variant parameter → Missing (#866, native and in the IDE)
+                //   As Object, or As any object type → Nothing, and IsMissing is False (#8198). A type of a library that HexIDE can't
+                //   read may be a class or an Enum: by its name, or else as Vb6Value.UnreadType says
+                //   an untyped or As Variant parameter → left out, an Error value (#866, #7995)
+                var unread = p is { IsArray: false, Default: null, TypeName: not null, DeclaredType: null } && ObjectTypeOf(p, owner) is null;
+                var view = unread ? Vb6Value.UnreadType : ParameterView(p);
+                // ADODB.CursorTypeEnum, ListArrangeConstants: that's how the libraries name their Enums.
+                if (unread && (p.TypeName!.EndsWith("Enum", StringComparison.OrdinalIgnoreCase) || p.TypeName.EndsWith("Constants", StringComparison.OrdinalIgnoreCase)))
+                    p = p with { DeclaredType = Vb6Value.ValueType.Long };
                 var value = p.Default != null
-                    ? await new ExpressionExecutor(this, callee, owner, new Stack<Vb6Value>()).EvaluateValue(p.Default.valueStmt())
+                    ? await new ExpressionExecutor(this, callee, owner, new WithTargets()).EvaluateValue(p.Default.valueStmt())
                     : p.DeclaredType is { } declared && declared != Vb6Value.ValueType.EmptyVariant ? new Vb6Value(declared)
-                    : ObjectTypeOf(p, owner) is not null ? Vb6Value.Nothing
-                    : Vb6Value.Missing;
+                    : p.IsArray || p.ReadsAsVariant && !p.DeclaredObject ? Vb6Value.LeftOut
+                    : Vb6Value.Nothing;
                 // A default converts into the parameter's type too (measured, #874: `Optional x As String = 5` is "5",
                 // `As Date = "1/2/2003"` that date, `As Boolean = 1` True, and `As Integer = 2.5` 2).
                 if (DeclaredSlotType(p) is { } declaredSlot)
                     value = VbNumeric.CoerceOnStore(value, declaredSlot, proc.Body as Antlr4.Runtime.ParserRuleContext);
                 ExecutionContext.AllocVariable(callee, p.Name, value, DeclaredSlotType(p));
                 if (!p.IsArray)
-                    ExecutionContext.SetReceiverReadView(callee, p.Name, ParameterView(p));
+                    ExecutionContext.SetReceiverReadView(callee, p.Name, view);
                 MarkParameterSlot(p, callee);
                 // Left out, it's the procedure's own, ByRef or not (measured, #8014).
                 if (callee.TryGetOwnVariableLocation(p.Name, out var own))
@@ -3588,13 +3803,22 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
                 throw lateBound ? new VBRunTimeException(VBStandardError.TypeMismatch) : ArgumentLeftOut(p, proc);
             }
         }
+        return objectCopies;
     }
+
+    /// <summary>
+    /// Whether a parameter is declared as an object, for a caller that doesn't know which module declares it. It takes a Private Type or
+    /// Enum with a class's name for the class.
+    /// </summary>
+    internal bool TakesObject(ParamInfo p) => p.DeclaredObject || p.DeclaredCollection
+        || p is { IsArray: false, TypeName: { } name } && (p.DeclaredType is null || p.DeclaredType == Vb6Value.ValueType.EmptyVariant)
+            && NamedObjectType(name, null) is not null;
 
     // By the ParamInfo or ProcedureInfo that declares it, since a call asks each time.
     private readonly Dictionary<object, ObjectType?> objectTypes = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The object type a parameter is declared as, or null when it isn't an object's or isn't known.</summary>
-    private ObjectType? ObjectTypeOf(ParamInfo p, ModuleInfo owner)
+    internal ObjectType? ObjectTypeOf(ParamInfo p, ModuleInfo owner)
     {
         // One with a scalar type is an Enum or an alias, which BindParameters resolves into a record of the call's own.
         if (p.IsArray || p.TypeName is null && !p.DeclaredObject && !p.DeclaredCollection
@@ -3623,10 +3847,10 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         return type;
     }
 
-    private ObjectType? NamedObjectType(string typeName, ModuleInfo owner)
+    private ObjectType? NamedObjectType(string typeName, ModuleInfo? owner)
     {
         var (qualifier, name) = SplitTypeName(typeName);
-        if (TryResolveType(name, owner, qualifier, out _) || qualifier is null && TryResolveEnum(name, owner, out _))
+        if (owner is not null && (TryResolveType(name, owner, qualifier, out _) || qualifier is null && TryResolveEnum(name, owner, out _)))
             return null;
         if (qualifier is null && Modules.TryGet(name, out var module) && module.Kind is InterpreterModuleKind.Class or InterpreterModuleKind.Form)
             return new ObjectType(module.Name, module);
@@ -3686,7 +3910,7 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
     // One argument of a ParamArray (#2462), as a ByRef argument binds (measured): a variable is shared, and a store through the
     // element converts to its type, so 5.7 into an Integer is 6 and "abc" 13; a field or an array element is reached through a
     // slot that stands for it, so `Bump arr(2)` leaves 21. Anything else is the call's own copy: an expression, a variable in
-    // parentheses (`Bump (i)` leaves i), a constant, a control (#8106), a blank, which is Missing (`Show 1, , 3`), and a ParamArray passed on,
+    // parentheses (`Bump (i)` leaves i), a constant, a control (#8106), a blank, which is left out (`Show 1, , 3`), and a ParamArray passed on,
     // which arrives as one element holding a copy of the array.
     private IByRefTarget ParamArrayElement(CallArg arg, ExecutionEnvironment callee, List<int> ownedSlots, List<int> refSlots)
     {
@@ -3698,16 +3922,36 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
         {
             var refSlot = state.AllocRef(target, callee);
             refSlots.Add(refSlot);
+            MarkSharedArray(refSlot, target);
             return new SlotRef(state, refSlot);
         }
-        var copy = arg.Omitted ? Vb6Value.Missing : CopyForStore(arg.Value);
+        var copy = arg.Omitted ? Vb6Value.LeftOut : CopyForStore(arg.Value);
         var own = state.Alloc(copy);
+        state.MarkVariant(own);
         callee.AllocatedSlots?.Add(own);
         // Held for the call, as a ByVal argument is, and released when it returns.
         if (copy.Value is not (VBArray or VbUdt))
             AddRef(copy);
         ownedSlots.Add(own);
         return new SlotRef(state, own);
+    }
+
+    // A slot that stands for a caller's declared array takes what that takes, and keeps its bounds if they're fixed: a Type's field, and an
+    // element of a ParamArray that shares an array (measured, #9014). An array that a Variant holds isn't one.
+    private void MarkSharedArray(int slot, IByRefTarget target)
+    {
+        var state = ExecutionContext.State;
+        bool isFixed;
+        if (target is UdtFieldRef { IsVariant: false } && target.Read().Value is VBArray field)
+            isFixed = !field.IsDynamic;
+        else if (target is ArrayElementRef { Array: { IsParamArray: true } passed } element && passed.Alias(element.Index) is SlotRef caller
+                 && state.IsDeclaredArray(caller.Location))
+            isFixed = state.IsFixedArray(caller.Location);
+        else
+            return;
+        state.MarkDeclaredArray(slot);
+        if (isFixed)
+            state.MarkFixedArray(slot);
     }
 
     // A parameter's own slot says what it was declared as, for ReDim: `b()` an array, `v` or `v As Variant` a Variant.
@@ -3720,6 +3964,8 @@ public partial class BasicInterpreter : IAntlrErrorListener<IToken>, IAntlrError
             return;
         if (p.IsArray)
             ExecutionContext.State.MarkDeclaredArray(location);
+        else if (p.DeclaredObject)
+            ExecutionContext.State.MarkObject(location);
         else if (p.ReadsAsVariant)
             ExecutionContext.State.MarkVariant(location);
     }

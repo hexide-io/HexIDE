@@ -198,3 +198,77 @@ Windows enlarges VB6's picture. HexIDE draws the letters at the screen's own sca
 
 All of the above but: the edges are grey and not in ClearType's colours, off Windows a font is measured as the one that takes its place, and `.Print` inside
 a `With` prints. `Print` on an MDI form is refused, unmeasured.
+
+## Print on a form, third sitting: 3,120 random cases, `Cls` after a scale, and the function Windows measures with (2026-12-26, #989, `/make`, native code, SP6, Windows 10 and Server 2025)
+
+**The question.** Does HexIDE's `Print` go where VB6's goes, for lines that nobody chose? The first two sittings had about 200, all of them made to answer something.
+
+**The probe.** A generator wrote 52 programs of 60 cases each. A case has one of nine fonts in one of eight sizes, plain, bold or italic; a `ScaleMode` or a `Scale` of its
+own; and one to three `Print`, `TextWidth` or `TextHeight` lines of texts, numbers, dates, `Null`, errors, `Tab`, `Spc`, `,` and `;`. In 40 of the programs something changes between
+the lines: the font, the scale, `CurrentX`, an underline, or a line drawn. After each line it logged `Err`, `CurrentX` and `CurrentY`. VB6 and HexIDE ran on the same Windows 10.
+
+**The first run differed in 111 of 1,418 rows, for four causes,** which the rest of this page has. With them mended, **one of 6,244 rows differs,** by a pixel: a
+`Chr$(7)` in the middle of a text in Segoe UI. 85 more have another last digit, all in a scale of the program's own.
+
+### Where the pen is after `Cls`, and when a form opens
+
+**`Cls` goes to 0, 0 in the program's own units, and not to the corner.** After `Scale (0, 1000)-(1000, 0)` that's the bottom left, and what's printed there can't be seen.
+
+| Scale, from 500, 300 in twips | then | after `Cls` | after `Print "a"` |
+|---|---|---|---|
+| `ScaleLeft = -500` | 0, 300 | 0, 0 | -5, 195 |
+| `ScaleTop = 200` | 500, 500 | 0, 0 | 0, 200 |
+| `ScaleLeft = 33.3` | 533.3, 300 | 0.3, 0 | 3.3, 195 |
+| `Scale (0, 10)-(100, 0)` | 6.2539, 9.3994 | 0, 0 | 0, -0.3904 |
+| `Scale (100, 50)-(640, 480)` | 133.7711, 75.8258 | -0.03, -0.016 | -0.3002, 16.4264 |
+
+- **It's the nearest whole twip,** so 0 can read back as -0.03.
+- **A form and a PictureBox that were saved with a scale begin there too,** before any `Cls`: with `ScaleLeft` -500 and `ScaleTop` 200 in the file, `CurrentX` and `CurrentY` were 0.0125 and 0.
+- **Where 0 is too far away for a Long of twips, nothing is raised.** That's so in a chart over an hour with days for a unit, `Scale (46382.5, 0)-(46382.5417, 100)`. `Cls` puts the pen at the
+  smallest Long, -2147483648 twips, on either side, and `CurrentX` reads 34840.95. A new line's place is reckoned in 32 bits and starts again at the other end: after `Print "a"` it's
+  `-4.024653E+07` twips, and in `Scale (1000000, 0)-(1000001, 1)` `5.949346E+08`. A form that was saved with such a scale begins the same way. `CurrentX = 0`, `PSet (0, 0)` and
+  `Line -(0, 0)` raise error 6 there and move nothing. Twelve scales with 13 statements each were tried on a form and a PictureBox.
+- **These don't move the pen:** `Refresh`, `BackColor =`, `Set Picture =`, `AutoRedraw =`, `FontSize =`, `ForeColor =`, a new `Width`. All were tried on a form and a PictureBox, in twips and in a scale of its own.
+
+### A `Print` without a text leaves `CurrentY` alone
+
+From 107, 62 in twips, which is no whole pixel:
+
+| Statement | CurrentX, CurrentY |
+|---|---|
+| `Print ;` and `Print "";` | 107, 62 |
+| `Print Spc(3);`; `Print Tab(5);`; `Print ,` | 375, 62; 300, 62; 1050, 62 |
+| `Print "a";`; `Print vbTab;` | 195, 60; 600, 60 |
+| `Print`; `Print Tab(1);`; `Print vbCrLf;` | 0, 255 |
+
+So only a text and a new line go by whole pixels from top to bottom.
+
+### Every width is `GetTabbedTextExtent`'s
+
+`TextWidth` was read for 13 words and each character, in ten fonts, eight sizes, plain and bold, and compared with what Windows' own functions say on the same machine:
+
+| Function | 2,054 widths of words | 4,740 of the characters 0 to 31 and 127 |
+|---|---|---|
+| `GetTabbedTextExtentA` and `W` | **all** | **all** |
+| `GetCharacterPlacementW`, the sum of its `lpDx` | all | 662 |
+| `DrawText` with `DT_CALCRECT` | 1,963 | 4,530 |
+| `GetTextExtentPoint32`, with the font's `GetKerningPairs` added up | 1,951 | not counted |
+
+The 20,224 widths of the characters 128 to 255 are `GetTabbedTextExtent`'s too.
+
+- **A font's kerning pairs aren't the kerning.** Tahoma has a pair for `To` that is a whole pixel in 9.75 points, and Windows draws them no closer. `Total:` is 510 there, and 495 by the pairs. The second
+  sitting's rule, "the pairs are kerned", fitted Arial and was one off in Tahoma, Segoe UI and Calibri.
+- **Kanji, kana and hangul aren't kerned,** and the plain `GetTextExtentPoint32` has their widths too: 4,000 random pairs of each in twelve fonts, MS UI Gothic, SimSun and Malgun Gothic
+  among them, at 11 and 16 pixels. Only two codes that no letter has, U+3097 and U+3098, differ, in Yu Gothic.
+- **A control character's width belongs to the version of Windows.** The same VB6 program ran on both:
+
+| MS Sans Serif 8.25, in pixels | `Chr$(0)` | `Chr$(1)` | `Chr$(2)` | 3 to 8, 11, 14 to 27 | `Chr$(12)` | 28 to 31 |
+|---|---|---|---|---|---|---|
+| Windows 10 | 3 | 3 | 4 | 3 | 6 | 0 |
+| Server 2025 | 5 | 10 | 5 | 5 | 5 | 0 |
+
+  On both, all 27,018 widths of words and of the characters 0 to 31 and 127 to 255 were `GetTabbedTextExtent`'s.
+- **What's drawn for one** on Windows 10, in 12 points: a box for most, 8 pixels wide though the pen moves by 4 or 5; nothing for 0, 2 and 28 to 31.
+- **Segoe UI** has other kerning in the two versions, `Total:` in 8.25 points for one. The other nine fonts gave the same words.
+
+**In HexIDE:** all of this on Windows. Elsewhere the widths come from the font that's there.

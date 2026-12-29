@@ -670,12 +670,29 @@ public class LocalizationServiceTests
     }
 
     [AvaloniaFact]
-    public void AvailableLanguages_AfterSystemDefault_AreAlphaSortedByDisplayName()
+    public void AvailableLanguages_AfterSystemDefault_AreSortedByWhatTheListShows()
     {
         var langs = CreateSut().AvailableLanguages;
         langs[0].Id.Should().Be("system");   // sentinel pinned to top, exempt from the sort
-        langs.Skip(1).Select(l => l.DisplayName)
-            .Should().BeInAscendingOrder(StringComparer.OrdinalIgnoreCase);
+        langs.Skip(1).Select(l => l.ListName)
+            .Should().BeInAscendingOrder(StringComparer.InvariantCultureIgnoreCase);
+        langs.Select(l => l.Id).Where(id => id is "de" or "fr" or "cs" or "en" or "tr").Should().Equal(["cs", "de", "en", "fr", "tr"],
+            "each stands under the first letter of its own name");
+        langs.Take(5).Select(l => l.Id).Should().NotContain(["ar", "ja", "ru"], "the other alphabets come after the Latin one");
+    }
+
+    [Fact]
+    public void EveryLanguageIsListedByItsOwnName_AndNoOther()
+    {
+        LanguageManifest.OwnNames.Keys.Should().BeEquivalentTo(LanguageManifest.Packs.Select(l => l.Id));
+        LanguageManifest.OwnNames.Values.Should().OnlyHaveUniqueItems().And.NotContain(name => string.IsNullOrWhiteSpace(name));
+
+        string Listed(string id) => LanguageManifest.Packs.Single(l => l.Id == id).ListName;
+        Listed("de").Should().Be("Deutsch – German");
+        Listed("ja").Should().Be("日本語 – Japanese");
+        Listed("zh-Hant").Should().Be("繁體中文 – Chinese (Traditional)");
+        Listed("en").Should().Be("English", "once is enough where both are the same");
+        new LanguageInfo("pseudo", "Pseudo (LTR)", "ltr").ListName.Should().Be("Pseudo (LTR)");
     }
 
     [AvaloniaFact]

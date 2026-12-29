@@ -270,6 +270,34 @@ public class WithHoldsItsArrayTests : BaseVBTestFixture
         AssertDebugLog([expected]);
     }
 
+    // Written with the module's or the project's name in front it's the same array (measured, #8455).
+    [Theory]
+    [InlineData("With a(2)\nTouch .L\nEnd With\nSay a(2).L", "t10 9")]
+    [InlineData("With Module1.a(2)\nTouch .L\nEnd With\nSay a(2).L", "t10 9")]
+    [InlineData("With Project1.a(2)\nTouch .L\nEnd With\nSay a(2).L", "t10 9")]
+    [InlineData("With Project1.Module1.a(2)\nTouch .L\nEnd With\nSay a(2).L", "t10 9")]
+    [InlineData("With a(2)\nReDim a(1 To 5)\nSay \"e\" & Err.Number & \" \" & .L\nEnd With\nReDim a(1 To 4)\nSay \"e\" & Err.Number", "e10 7 e10")]
+    [InlineData("With Module1.a(2)\nReDim a(1 To 5)\nSay \"e\" & Err.Number & \" \" & .L\nEnd With\nReDim a(1 To 4)\nSay \"e\" & Err.Number", "e10 7 e10")]
+    [InlineData("With Project1.Module1.a(2)\nReDim a(1 To 5)\nSay \"e\" & Err.Number & \" \" & .L\nEnd With\nReDim a(1 To 4)\nSay \"e\" & Err.Number", "e10 7 e10")]
+    [InlineData("Touch a(2).L\nSay a(2).L", "t10 9")]
+    [InlineData("Touch Module1.a(2).L\nSay a(2).L", "t10 9")]
+    [InlineData("With r.A(1)\nReDim r.A(5)\nSay \"e\" & Err.Number\nEnd With", "e10")]
+    [InlineData("With Module1.r.A(1)\nReDim r.A(5)\nSay \"e\" & Err.Number\nEnd With", "e10")]
+    [InlineData("With Module1.r.A(1)\nTouchR .L\nEnd With\nSay r.A(1).L", "t10 9")]
+    [InlineData("With Module1.r\nReDim r.A(5)\nSay \"e\" & Err.Number\nEnd With", "e0")]
+    [InlineData("With Module1.a(2)\nWith .I\nTouch .L\nEnd With\nEnd With\nSay a(2).I.L", "t10 9")]
+    [InlineData("With Module1.a(9)\nx = 1\nEnd With\nSay \"e\" & Err.Number", "e9")]
+    [InlineData("With Module1.a(2)\n.L = 8\nEnd With\nSay a(2).L", "8")]
+    [InlineData("With Module1.va(1)\nReDim va(5)\nSay \"e\" & Err.Number\nEnd With", "e10")]
+    public async Task An_array_with_its_modules_name_is_held_too(string lines, string expected)
+    {
+        await Run("Public Type TI\nL As Long\nEnd Type\nPublic Type T1\nL As Long\nI As TI\nEnd Type\nPublic Type R1\nA() As T1\nEnd Type\nPublic a() As T1, r As R1, said As String, va() As Variant\n"
+            + "Public Sub Say(ByVal s As String)\nsaid = said & \" \" & s\nEnd Sub\n"
+            + "Private Sub Touch(x As Long)\nOn Error Resume Next\nReDim a(1 To 5)\nSay \"t\" & Err.Number\nx = 9\nEnd Sub\nPrivate Sub TouchR(x As Long)\nOn Error Resume Next\nReDim r.A(5)\nSay \"t\" & Err.Number\nx = 9\nEnd Sub\n"
+            + $"Private Sub Test()\nDim x As Long\nOn Error Resume Next\nReDim a(1 To 3): a(2).L = 7: a(2).I.L = 6: ReDim r.A(3): r.A(1).L = 5: ReDim va(3): Set va(1) = New Collection\n{lines}\nEnd Sub\nTest\nDebug.Print Mid$(said, 2)");
+        AssertDebugLog([expected]);
+    }
+
     // docs/vb6-fidelity-oracle/a-control-given-to-a-byref-parameter.md and arrays-copy-wherever-vb6-stores-one.md
     [Theory]
     [InlineData("Dim f(1, 1) As K1", "Set f(i, j) = New K1: f(i, j).Id = i & j", "Erase f", "T00 T10 T01 T11 ")]

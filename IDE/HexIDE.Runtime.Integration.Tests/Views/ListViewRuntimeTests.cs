@@ -204,21 +204,179 @@ public class ListViewRuntimeTests
         await action.Should().ThrowAsync<NotImplementedException>().WithMessage("*" + member + "*#1085*");
     }
 
-    [AvaloniaTheory]
-    [InlineData("a.Text = 43", "text conversion")]
-    [InlineData("a.Text = 42#", "text conversion")]
-    [InlineData("a.Text = CDate(42)", "text conversion")]
-    [InlineData("Debug.Print ListView1.ListItems(CDate(2)).Text", "index conversion")]
-    [InlineData("a.Tag = 42", "Tag value")]
-    [InlineData("ListView1.Checkboxes = 1", "Boolean conversion")]
-    [InlineData("Debug.Print ListView1.ListItems(\"A\").Text", "key case comparison")]
-    [InlineData("Call ListView1.ListItems.Add(, \"6\")", "numeric ListView key")]
-    [InlineData("Call ListView1.ListItems.Add(, \"a\")\nDebug.Print Err.Description", "error description")]
-    public async Task Unmeasured_values_refuse_instead_of_guessing(string code, string detail)
+    [AvaloniaFact]
+    public async Task A_Tag_with_its_own_list_raises_the_measured_text()
     {
-        Func<Task> action = async () => await Run("Dim a\nSet a = ListView1.ListItems.Add(, \"a\", \"Alpha\")\n" + code);
-        await action.Should().ThrowAsync<NotImplementedException>().WithMessage("*" + detail + "*#1085*");
+        // Measured in #8913, for every item with a Tag.
+        (await Run("""
+            Dim a
+            Set a = ListView1.ListItems.Add(, "a", "Alpha")
+            Set a.Tag = ListView1
+            Debug.Print Err.Number, Err.Description
+            """)).Should().Equal("35700", "Circular object referencing is not allowed");
     }
+
+    // #8913: the oracle's "Which values a ListView takes". Each row runs on a fresh item with the key "k", a second column's text "s1" and Tag "t".
+    [AvaloniaTheory]
+    [InlineData("a.SubItems(1) = 12.5", "a.SubItems(1)", "0", "12.5")]
+    [InlineData("a.SubItems(1) = 100000", "a.SubItems(1)", "0", "100000")]
+    [InlineData("a.SubItems(1) = 1.5!", "a.SubItems(1)", "0", "1.5")]
+    [InlineData("a.SubItems(1) = CCur(1.25)", "a.SubItems(1)", "0", "1.25")]
+    [InlineData("a.SubItems(1) = True", "a.SubItems(1)", "0", "True")]
+    [InlineData("a.SubItems(1) = #12/24/2026#", "a.SubItems(1)", "0", "24/12/2026")]
+    [InlineData("a.SubItems(1) = Empty", "a.SubItems(1)", "0", "")]
+    [InlineData("a.SubItems(1) = Null", "a.SubItems(1)", "94", "s1")]
+    [InlineData("a.SubItems(1) = Nothing", "a.SubItems(1)", "91", "s1")]
+    [InlineData("a.SubItems(1) = CVErr(5)", "a.SubItems(1)", "13", "s1")]
+    [InlineData("a.SubItems(1.5) = 7", "a.SubItems(2)", "0", "7")]
+    [InlineData("a.SubItems(100000) = 7", "a.SubItems(1)", "6", "s1")]
+    [InlineData("a.Text = 42#", "a.Text", "0", "42")]
+    [InlineData("a.ToolTipText = 7", "a.ToolTipText", "0", "7")]
+    [InlineData("a.Key = 7", "a.Key", "35603", "k")]
+    [InlineData("a.Key = 1E+20", "a.Key", "0", "1E+20")]
+    [InlineData("a.Key = True", "a.Key", "0", "True")]
+    [InlineData("a.Tag = 7", "TypeName(a.Tag) & a.Tag", "0", "Integer7")]
+    [InlineData("a.Tag = #12/24/2026#", "TypeName(a.Tag)", "0", "Date")]
+    [InlineData("a.Tag = Null", "TypeName(a.Tag)", "0", "Null")]
+    [InlineData("a.Tag = Empty", "TypeName(a.Tag) & a.Tag", "0", "String")]
+    [InlineData("a.Checked = 1", "a.Checked", "0", "True")]
+    [InlineData("a.Checked = \"True\"", "a.Checked", "0", "True")]
+    [InlineData("a.Checked = \"text\"", "a.Checked", "13", "False")]
+    [InlineData("a.Bold = 0.1", "a.Bold", "0", "True")]
+    [InlineData("a.ForeColor = vbBlue", "a.ForeColor", "0", "16711680")]
+    [InlineData("a.ForeColor = True", "a.ForeColor", "380", "-2147483630")]
+    [InlineData("ListView1.BackColor = vbRed", "ListView1.BackColor", "0", "255")]
+    [InlineData("ListView1.BackColor = -3", "ListView1.BackColor", "380", "-2147483633")]
+    [InlineData("ListView1.TabStop = 0", "ListView1.TabStop", "0", "False")]
+    [InlineData("ListView1.ColumnHeaders(2).Key = \"c\"", "ListView1.ColumnHeaders(\"c\").Index", "0", "2")]
+    [InlineData("ListView1.ColumnHeaders(2).Key = \"5\"", "ListView1.ColumnHeaders(2).Key", "35603", "")]
+    [InlineData("ListView1.ColumnHeaders(2).Tag = 5&", "TypeName(ListView1.ColumnHeaders(2).Tag)", "0", "Long")]
+    [InlineData("ListView1.ColumnHeaders(2).Width = 491505", "ListView1.ColumnHeaders(2).Width", "380", "1440")]
+    [InlineData("a.ListSubItems(1).Key = \"c\"", "a.ListSubItems(\"c\").Text", "0", "s1")]
+    [InlineData("a.ListSubItems(1).Tag = 12.5", "a.ListSubItems(1).Tag", "0", "12.5")]
+    [InlineData("a.ListSubItems(1).ToolTipText = 7", "a.ListSubItems(1).ToolTipText", "0", "7")]
+    [InlineData("a.ListSubItems(1).ForeColor = vbBlue", "a.ListSubItems(1).ForeColor", "0", "16711680")]
+    [InlineData("a.Text = \"a\" & Chr(0) & \"b\"", "a.Text", "0", "a")]
+    [InlineData("a.Key = \"a\" & Chr(0) & \"b\"", "Len(a.Key)", "0", "3")]
+    [InlineData("ListView1.GridLines = 5", "ListView1.GridLines", "0", "True")]
+    [InlineData("ListView1.View = 1.5", "ListView1.View", "0", "2")]
+    [InlineData("ListView1.View = \"2.5\"", "ListView1.View", "0", "2")]
+    [InlineData("ListView1.View = 100000", "ListView1.View", "380", "3")]
+    [InlineData("ListView1.SortKey = 100000", "ListView1.SortKey", "6", "0")]
+    [InlineData("ListView1.ColumnHeaders(2).Text = 5", "ListView1.ColumnHeaders(2).Text", "0", "5")]
+    public async Task A_property_takes_what_a_variable_of_its_type_takes(string statement, string read, string error, string value)
+    {
+        using var locale = VbLocale.Use(new CultureInfo("en-GB", false));
+        (await Run($"""
+            Dim a, i
+            ListView1.View = 3
+            ListView1.Checkboxes = True
+            For i = 1 To 3: ListView1.ColumnHeaders.Add , , "h" & i: Next
+            Set a = ListView1.ListItems.Add(, "k", "Alpha")
+            a.SubItems(1) = "s1"
+            a.Tag = "t"
+            Err.Clear
+            {statement}
+            Debug.Print Err.Number
+            Debug.Print {read}
+            """)).Should().Equal(error, value);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("Set b = ListView1.ListItems.Add(, , 12.5)", "0", "12.5")]
+    [InlineData("Set b = ListView1.ListItems.Add(, , True)", "0", "-1")]
+    [InlineData("Set b = ListView1.ListItems.Add(, , False)", "0", "0")]
+    [InlineData("Set b = ListView1.ListItems.Add(, , Null)", "13", "Alpha")]
+    [InlineData("Set b = ListView1.ColumnHeaders.Add(, , Null)", "0", "")]
+    [InlineData("Set b = ListView1.ColumnHeaders.Add(, , True)", "0", "-1")]
+    [InlineData("Set b = a.ListSubItems.Add(, , True)", "0", "-1")]
+    [InlineData("Set b = ListView1.ListItems.Add(, 7, \"x\")", "35603", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems.Add(, #12/24/2026#, \"x\")", "35603", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems.Add(, 1E+20, \"x\")", "0", "x")]
+    [InlineData("Set b = ListView1.ListItems.Add(\"1\", , \"x\")", "0", "x")]
+    [InlineData("Set b = ListView1.ListItems.Add(\"text\", , \"x\")", "13", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems.Add(Null, , \"x\")", "13", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems.Add(5, , \"x\")", "35600", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems(CDate(1))", "0", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems(\"1\")", "35601", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems(Null)", "35603", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems(Empty)", "35601", "Alpha")]
+    [InlineData("Set b = ListView1.ListItems(True)", "35600", "Alpha")]
+    public async Task An_argument_goes_to_the_control_as_it_is(string statement, string error, string text) =>
+        (await Run($"""
+            Dim a, b
+            Set a = ListView1.ListItems.Add(, "k", "Alpha")
+            Set b = a
+            Err.Clear
+            {statement}
+            Debug.Print Err.Number
+            Debug.Print b.Text
+            """)).Should().Equal(error, text);
+
+    [AvaloniaTheory]
+    [InlineData("5", "35603")]
+    [InlineData(" 5", "35603")]
+    [InlineData("1.5", "35603")]
+    [InlineData("-5", "35603")]
+    [InlineData("&H5", "35603")]
+    [InlineData("1e3", "35603")]
+    [InlineData("007", "35603")]
+    [InlineData("5a", "0")]
+    [InlineData("12/1", "0")]
+    [InlineData("True", "0")]
+    [InlineData(" ", "0")]
+    [InlineData("K", "0")]
+    [InlineData("k", "35602")]
+    public async Task A_key_is_no_number_and_capitals_differ(string key, string error)
+    {
+        using var locale = VbLocale.Use(new CultureInfo("en-GB", false));
+        (await Run($"""
+            ListView1.ListItems.Add , "k", "Alpha"
+            Err.Clear
+            ListView1.ListItems.Add , "{key}", "x"
+            Debug.Print Err.Number
+            """)).Should().Equal(error);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("a.ListSubItems.Add , , , , 7", "a.ListSubItems(2).ToolTipText", "7")]
+    [InlineData("ListView1.FindItem \"Alpha\", 1E+20", "Err.Number", "13")]
+    [InlineData("ListView1.FindItem \"Alpha\", 3", "Err.Number", "380")]
+    public async Task An_optional_argument_is_converted_by_the_control(string statement, string read, string value) =>
+        (await Run($"""
+            Dim a
+            ListView1.ColumnHeaders.Add
+            ListView1.ColumnHeaders.Add
+            Set a = ListView1.ListItems.Add(, "k", "Alpha")
+            a.SubItems(1) = "s1"
+            Err.Clear
+            {statement}
+            Debug.Print {read}
+            """)).Should().Equal(value);
+
+    [AvaloniaFact]
+    public async Task An_item_without_a_colour_of_its_own_follows_its_list() =>
+        (await Run("""
+            Dim a, b
+            ListView1.ColumnHeaders.Add
+            ListView1.ColumnHeaders.Add
+            Set a = ListView1.ListItems.Add
+            a.SubItems(1) = "s"
+            Set b = ListView1.ListItems.Add
+            b.ForeColor = vbGreen
+            b.SubItems(1) = "s"
+            ListView1.ForeColor = vbRed
+            Debug.Print a.ForeColor, a.ListSubItems(1).ForeColor, b.ForeColor, b.ListSubItems(1).ForeColor
+            """)).Should().Equal("255", "255", "65280", "255");
+
+    [AvaloniaFact]
+    public async Task A_key_is_found_only_as_it_was_written() =>
+        (await Run("""
+            ListView1.ListItems.Add , "abc", "one"
+            Err.Clear
+            Debug.Print ListView1.ListItems("ABC").Text
+            Debug.Print Err.Number
+            """)).Should().Equal("35601");
 
     [AvaloniaTheory]
     [InlineData("Call ListView1.ListItems.Add(, \"a\")", "35602")]
@@ -237,9 +395,18 @@ public class ListViewRuntimeTests
     [InlineData("Set ListView1.ListItems = Nothing", "438")]
     public async Task Measured_errors_leave_the_collection_intact(string statement, string error)
     {
-        var description = error == "35613" ? "\nDebug.Print Err.Description" : "";
-        string[] expected = error == "35613"
-            ? [error, "1", "Alpha", "ImageList must be initialized before it can be used"] : [error, "1", "Alpha"];
+        // Measured on 2026-12-25 for these five; the others' texts aren't.
+        var text = error switch
+        {
+            "35600" => "Index out of bounds",
+            "35601" => "Element not found",
+            "35602" => "Key is not unique in collection",
+            "35603" => "Invalid key",
+            "35613" => "ImageList must be initialized before it can be used",
+            _ => null,
+        };
+        var description = text is not null ? "\nDebug.Print Err.Description" : "";
+        string[] expected = text is not null ? [error, "1", "Alpha", text] : [error, "1", "Alpha"];
         (await Run("Dim a\nSet a = ListView1.ListItems.Add(, \"a\", \"Alpha\")\nErr.Clear\n"
             + statement + "\nDebug.Print Err.Number, ListView1.ListItems.Count, a.Text" + description))
             .Should().Equal(expected);

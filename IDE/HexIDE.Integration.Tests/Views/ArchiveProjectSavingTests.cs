@@ -191,7 +191,7 @@ public sealed class ArchiveProjectSavingTests : IDisposable
             Substitute.For<IReferenceLibraryService>(), Substitute.For<HexIDE.Sidecar.IUserSidecarService>(),
             new FileBaselineStore(), c.LocalizationService, Substitute.For<IHeaderRefresher>(),
             InBoxRegistry.Create(), archives);
-        await FluentActions.Awaiting(service.UnloadAllProjects).Should().ThrowAsync<OperationCanceledException>();
+        await FluentActions.Awaiting(() => service.UnloadAllProjects()).Should().ThrowAsync<OperationCanceledException>();
         manager.DidNotReceive().UnloadAllProjects();
         manager.LoadedProjects.Should().Equal(one, two);
         manager.CurrentGroup.Should().BeSameAs(group);

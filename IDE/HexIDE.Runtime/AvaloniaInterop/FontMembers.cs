@@ -136,6 +136,7 @@ internal static class FontMembers
             _ => With(font, strikethrough: Flag(value)),
         };
         AttachedProperties.SetFont(control, set);
+        ControlPositions.FitToRows(control);
         return true;
     }
 

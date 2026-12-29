@@ -90,7 +90,7 @@ public sealed class FailedSaveTests : IDisposable
         {
             "document" => () => service.SaveModule(module, saveAs: false),
             "project" => () => service.SaveAllProjects(saveAs: false),
-            "close" => service.UnloadAllProjects,
+            "close" => () => service.UnloadAllProjects(),
             _ => throw new ArgumentOutOfRangeException(nameof(route)),
         };
         (await save.Should().ThrowAsync<Exception>()).Which
@@ -326,7 +326,7 @@ public sealed class FailedSaveTests : IDisposable
             {
                 "form" => () => service.SaveForm(form, saveAs: false),
                 "project" => () => service.SaveAllProjects(saveAs: false),
-                "close" => service.UnloadAllProjects,
+                "close" => () => service.UnloadAllProjects(),
                 _ => () => service.UnloadProject(project),
             };
             await save.Should().ThrowAsync<InvalidOperationException>("whoever asked still learns of it");

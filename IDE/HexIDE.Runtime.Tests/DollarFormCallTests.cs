@@ -64,11 +64,65 @@ public class DollarFormCallTests : BaseVBTestFixture
             .WithMessage("*Type-declaration character does not match declared data type*");
     }
 
+    // Every one measured (2026-12-26): a name that gives a String takes the character, and so do the conversions, StrComp, UBound and LenB, which
+    // keep their own type.
+    [Theory]
+    [InlineData("Replace$(\"abc\", \"b\", \"x\")", "axc")]
+    [InlineData("Join$(Array(\"a\", \"b\"), \"\")", "ab")]
+    [InlineData("StrReverse$(\"ab\")", "ba")]
+    [InlineData("MonthName$(1)", null)]
+    [InlineData("WeekdayName$(1)", null)]
+    [InlineData("FormatNumber$(1.5)", null)]
+    [InlineData("FormatCurrency$(1.5)", null)]
+    [InlineData("FormatPercent$(1.5)", null)]
+    [InlineData("FormatDateTime$(#1/2/2000#)", null)]
+    [InlineData("TypeName$(1)", "Integer")]
+    [InlineData("GetSetting$(\"none\", \"a\", \"b\", \"c\")", "c")]
+    [InlineData("CStr$(5)", "5")]
+    [InlineData("CDbl$(\"1.5\")", 1.5)]
+    [InlineData("CInt$(\"1\")", 1)]
+    [InlineData("StrComp$(\"a\", \"b\")", -1)]
+    [InlineData("LenB$(\"a\")", 2L)]
+    [InlineData("UBound$(Array(1))", 0L)]
+    public async Task A_dollar_changes_nothing_on_these(string call, object? expected)
+    {
+        await Run($"Debug.Print {call} = {call.Replace("$", "")}\nDebug.Print {call}\n");
+
+        debug[0].Should().Be(new Vb6Value(true));
+        if (expected is null)
+            debug[1].Type.Should().Be(Vb6Value.ValueType.String);
+        else
+            debug[1].Value.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("Split$(\"a,b\", \",\")(0)")]
+    [InlineData("Filter$(Array(\"a\"), \"a\")(0)")]
+    [InlineData("Partition$(5, 0, 10, 5)")]
+    [InlineData("Switch$(True, \"a\")")]
+    [InlineData("Round$(1.5)")]
+    [InlineData("DateAdd$(\"d\", 1, #1/2/2000#)")]
+    [InlineData("DatePart$(\"d\", #1/2/2000#)")]
+    [InlineData("DateSerial$(2000, 1, 2)")]
+    [InlineData("Year$(#1/2/2000#)")]
+    [InlineData("IsNumeric$(\"1\")")]
+    [InlineData("VarType$(1)")]
+    [InlineData("RGB$(1, 2, 3)")]
+    [InlineData("AscB$(\"a\")")]
+    [InlineData("Sqr$(4)")]
+    public async Task A_dollar_on_these_does_not_compile(string call)
+    {
+        var run = () => Run($"On Error Resume Next\nDebug.Print {call}\n");
+
+        (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage("*Type-declaration character does not match declared data type*");
+        AssertDebugLog([]);
+    }
+
     [Fact]
     public async Task A_dollar_whose_answer_is_not_measured_stops_the_run_naming_742()
     {
-        var run = () => Run("Dim r\nr = Replace$(\"a\", \"a\", \"b\")\n");
+        var run = () => Run("Dim r\nr = CBool$(1)\n");
 
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Replace$*not measured*#742*");
+        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*CBool$*not measured*#742*");
     }
 }

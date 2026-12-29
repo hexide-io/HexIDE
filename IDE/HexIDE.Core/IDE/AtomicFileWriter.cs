@@ -22,8 +22,8 @@ public static class AtomicFileWriter
     /// is written and closed, before it replaces <paramref name="path"/>. What it puts on that file, such as a download mark
     /// (#7511), is in place the moment the new file is; if it throws, <paramref name="path"/> is left as it was.
     /// </summary>
-    internal static void WriteAllBytes(string path, byte[] content, Action<string>? beforeReplace) =>
-        Write(path, stream => stream.Write(content), null, beforeReplace);
+    internal static void WriteAllBytes(string path, byte[] content, Action<string>? beforeReplace, Action? lastLook = null) =>
+        Write(path, stream => stream.Write(content), null, beforeReplace, lastLook);
 
     /// <summary>On Linux and macOS the copy has its source's permissions, which say whether it can be started. On Windows a file it
     /// replaces keeps its own rights, as with a save.</summary>
@@ -152,20 +152,24 @@ public static class AtomicFileWriter
 
     public static void Write(string path, Action<Stream> write) => Write(path, write, null);
 
+    /// <summary>Gives the file at <paramref name="path"/> back what it held, with the permissions it had then, also where it's gone.</summary>
+    internal static void PutBack(string path, byte[] content, FilePermissions.Kept permissions) =>
+        Write(path, stream => stream.Write(content), null, asItWas: permissions);
+
     // Scoped to the caller's execution context so fault injection cannot affect another save.
     internal static readonly AsyncLocal<Func<string, FileStream>?> OpenStream = new();
 
     /// <param name="beforeReplace">Given the new file once it's complete, to change it. It's made writable for that where it isn't.</param>
-    /// <param name="lastLook">The last thing before the new file is moved into place, for a look at the old one. Where it throws, the
-    /// old one stays.</param>
+    /// <param name="lastLook">The last thing before the new file is moved into place, for a look at the old one, or for the file that
+    /// has to go in before it. Where it throws, the old one stays.</param>
     internal static void Write(string path, Action<Stream> write, Func<string, FileStream>? open, Action<string>? beforeReplace = null,
-        Action? lastLook = null)
+        Action? lastLook = null, FilePermissions.Kept? asItWas = null)
     {
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        var permissions = FilePermissions.Of(path);
+        var permissions = asItWas ?? FilePermissions.Of(path);
         // macOS puts no mark on a file its owner can't write, so a read-only one becomes so after the mark.
         var readOnlyLast = beforeReplace is not null && permissions.Mode is { } own && !own.HasFlag(UnixFileMode.UserWrite);
         var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

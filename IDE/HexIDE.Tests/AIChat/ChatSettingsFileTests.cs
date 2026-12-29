@@ -171,7 +171,8 @@ public sealed class ChatSettingsFileTests : IDisposable
         other.Pending().Should().BeFalse();
         send.IsCompleted.Should().BeTrue();
         chat.Messages.Last().IsError.Should().BeTrue();
-        chat.Messages.Last().RawContent.Should().Contain(status.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        chat.Messages.Last().RawContent.Should().Be(
+            "The service has moved, and AI Chat doesn't follow it to another address. Put the new address in baseUrl in chat-settings.json.");
         chat.InputText.Should().Be("hello");
     }
 }

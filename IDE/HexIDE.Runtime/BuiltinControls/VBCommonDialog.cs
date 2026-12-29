@@ -1,6 +1,7 @@
 using HexIDE.IDE;
 using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
 
@@ -63,6 +64,18 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
     {
         this.host = host;
         IsVisible = false;
+    }
+
+    /// <summary>For a control array's new element (measured, #9011).</summary>
+    internal void CopyTo(VBCommonDialog element)
+    {
+        (element.fileName, element.filter, element.dialogTitle, element.defaultExt, element.initDir) = (fileName, filter, dialogTitle, defaultExt, initDir);
+        (element.filterIndex, element.filterIndexUnknown, element.flags, element.color, element.cancelError) = (filterIndex, filterIndexUnknown, flags, color, cancelError);
+        (element.maxFileSize, element.copies, element.fromPage, element.toPage, element.min, element.max) = (maxFileSize, copies, fromPage, toPage, min, max);
+        (element.orientation, element.printerDefault) = (orientation, printerDefault);
+        (element.helpCommand, element.helpContext, element.helpFile, element.helpKey) = (helpCommand, helpContext, helpFile, helpKey);
+        (element.fontName, element.fontSize, element.fontBold, element.fontItalic) = (fontName, fontSize, fontBold, fontItalic);
+        (element.fontUnderline, element.fontStrikethru) = (fontUnderline, fontStrikethru);
     }
 
     /// <summary>Sets a property the form's file gives it, as code would set it.</summary>
@@ -243,6 +256,7 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
     {
         if (args.Count > 0)
             throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+        this.FindLogicalAncestorOfType<IFormView>()?.Context.Program?.InputTaken();
         switch (method.ToLowerInvariant())
         {
             case "showopen":

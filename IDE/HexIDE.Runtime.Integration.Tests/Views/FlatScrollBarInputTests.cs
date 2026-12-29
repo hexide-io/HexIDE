@@ -138,6 +138,68 @@ public class FlatScrollBarInputTests
         finally { window.Close(); }
     }
 
+    // Measured: a held track pages at the same times as an arrow, until the thumb is under the pointer, and goes on when the pointer does (#8932).
+    [AvaloniaTheory]
+    [InlineData(130, 10, 140)]
+    [InlineData(30, -10, 20)]
+    public void A_held_track_pages_until_the_thumb_is_under_the_pointer(int at, int page, int on)
+    {
+        var (window, bar, _, _) = Host();
+        try
+        {
+            window.MouseDown(At(bar, window, at), MouseButton.Left);
+            var repeat = RepeatTimerDriver.For(bar);
+            repeat.IsEnabled.Should().BeTrue();
+            repeat.Interval.Should().Be(TimeSpan.FromMilliseconds(400));
+            bar.Value.Should().Be(50 + page);
+            RepeatTimerDriver.Tick(repeat);
+            bar.Value.Should().Be(50 + 2 * page);
+            for (var tick = 0; tick < 10; tick++) RepeatTimerDriver.Tick(repeat);
+            bar.Value.Should().NotBe(0).And.NotBe(100);
+            var there = bar.Value;
+            RepeatTimerDriver.Tick(repeat);
+            bar.Value.Should().Be(there);
+            window.MouseMove(At(bar, window, on), RawInputModifiers.LeftMouseButton);
+            RepeatTimerDriver.Tick(repeat);
+            bar.Value.Should().Be(there + page);
+            window.MouseUp(At(bar, window, on), MouseButton.Left);
+            repeat.IsEnabled.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
+    // Measured: it pauses while the pointer is off the bar or over another part, and doesn't turn round (#8932).
+    [AvaloniaTheory]
+    [InlineData(152, 1)]
+    [InlineData(130, 10)]
+    public void A_held_bar_steps_only_while_the_pointer_is_over_the_part_that_was_pressed(int at, int step)
+    {
+        var (window, bar, _, _) = Host();
+        try
+        {
+            void Tick(Point point)
+            {
+                window.MouseMove(point, RawInputModifiers.LeftMouseButton);
+                RepeatTimerDriver.Tick(RepeatTimerDriver.For(bar));
+            }
+            var there = At(bar, window, at);
+            var repeat = RepeatTimerDriver.For(bar);
+            window.MouseDown(there, MouseButton.Left);
+            bar.Value.Should().Be(50 + step);
+
+            Tick(there + new Point(0, 100));
+            bar.Value.Should().Be(50 + step, "the pointer is off the bar");
+            Tick(At(bar, window, 20));
+            bar.Value.Should().Be(50 + step, "the pointer is behind the thumb");
+            Tick(there);
+            bar.Value.Should().Be(50 + 2 * step);
+
+            window.MouseUp(there, MouseButton.Left);
+            repeat.IsEnabled.Should().BeFalse();
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void Held_arrow_repeats_and_release_stops_it()
     {
@@ -147,10 +209,14 @@ public class FlatScrollBarInputTests
             window.MouseDown(At(bar, window, 152), MouseButton.Left);
             var repeat = RepeatTimerDriver.For(bar);
             repeat.IsEnabled.Should().BeTrue();
-            repeat.Interval.Should().Be(TimeSpan.FromMilliseconds(100));
+            repeat.Interval.Should().Be(TimeSpan.FromMilliseconds(400));
             bar.Value.Should().Be(51);
-            // The measured second is the initial step plus ten 100 ms repeats (#1097).
-            for (var tick = 0; tick < 10; tick++) RepeatTimerDriver.Tick(repeat);
+            // Measured: the second step comes 0.4 s after the first, and then one every 63 ms (#8932), so eleven in a second (#1097).
+            for (var tick = 0; tick < 10; tick++)
+            {
+                RepeatTimerDriver.Tick(repeat);
+                repeat.Interval.Should().Be(TimeSpan.FromMilliseconds(63));
+            }
             RepeatTimerDriver.Stall(TimeSpan.FromMilliseconds(200));
             bar.Value.Should().Be(61);
             root.Calls.Select(c => c.Name).Should().Equal(Enumerable.Repeat("Flat1_Change", 11));

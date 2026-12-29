@@ -386,6 +386,8 @@ public class ExternalDebugServiceTests
         var service = new ExternalDebugService(log, strings, store);
         var output = new List<string>();
         service.Output += output.Add;
+        var noticed = 0;
+        service.Noticed += () => noticed++;
         var file = await Configuration(directory, mode);
         try
         {
@@ -420,6 +422,7 @@ public class ExternalDebugServiceTests
                     else items[0].EnumerateObject().Select(property => property.Name).Should().Equal("line");
                 }
                 output.Count(line => line.Contains("conditions ignored", StringComparison.Ordinal)).Should().Be(capable ? 0 : iteration + 1);
+                noticed.Should().Be(capable ? 0 : iteration + 1, "it shows Immediate once a session");
                 await service.StopAsync();
                 await run.WaitAsync(Patience, Token);
             }
@@ -462,6 +465,8 @@ public class ExternalDebugServiceTests
         service.Failed += failures.Add;
         var output = new List<string>();
         service.Output += output.Add;
+        var noticed = 0;
+        service.Noticed += () => noticed++;
         try
         {
             var file = await Configuration(directory, mode, [new(module.AbsolutePath, [6, 8])]);
@@ -504,6 +509,7 @@ public class ExternalDebugServiceTests
                     }
                 }
                 output.Count(value => value == "ignored " + option + "\n").Should().Be(capable ? 0 : iteration + 1);
+                noticed.Should().Be(mode == "launch-options-all" ? 0 : iteration + 1, "it shows Immediate once a session, for all it ignores");
                 await service.StopAsync();
                 await run.WaitAsync(Patience, Token);
             }

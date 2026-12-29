@@ -220,3 +220,48 @@ A second form, with blocks `X1` Label, `X2` TextBox, `X3(5)` Label, `X4` TextBox
 
 **In HexIDE** (#8004): the same order, for `For Each` and `Controls(i)`. Tab order, which `Default` button wins, and
 [`Me`'s items in the Locals window](me-in-the-locals-window.md) still go by the file, as measured.
+
+## `Me("Text1")`, a form's default member (2026-12-26, #9027, #9026, `/make`, native and p-code, SP6)
+
+**The question.** `Me!Text1` finds a control (#8075), and a form in parentheses is its `Controls` (#8155). What do `Me("Text1")`, `f(0)` and
+`Forms(0)("Text1")` give, on either side of an assignment? And does an MDI form's own code reach its child by a bare `ActiveForm`?
+
+**The probe.** 146 programs of one statement each, built with `/make` as native code and as p-code, which agreed in every one, and run in the Win10 guest, in a session without a
+keyboard focus. `Form1` holds the TextBox `txtB` ("two"), the Label `lbl` ("cap0"), the OptionButtons `opt(0)` and `opt(1)` ("o0", "o1"), the
+Timer `tmr` and the menu `mnuA`. `f` is `As Form`, `g As Form1`, `x As Object`. The MDI form has a menu, and its child `frmDoc` a `Text1`.
+
+**The form's `Controls` are its default member, in every place where a value can stand:**
+
+| Statement | VB6 |
+|---|---|
+| `Me("txtB").Text`, `Me("TXTB").Name`, `Me("txt" & "B")`, `Form1("txtB")`, `g("txtB")`, `f("txtB")`, `x("txtB")`, `Forms(0)("txtB")` | the TextBox |
+| `Me("txtB").Text = "q"`, `Me("txtB").Move 5, 5`, `With Me("txtB")`, `Set k = Me("txtB")`, `c.Add Me("txtB")` | the TextBox |
+| `r = Me("txtB")`, `Len(Me("txtB"))`, `Me("txtB") + Me("lbl")`, `If Me("txtB") = "two"`, `v = Me("txtB")` with `v As Variant` | its value, "two" |
+| `Me(0)`, `Me(1)`, `Me(1.5)`, `Me("1")`, `Me("1e0")` | by position: `txtB`, then `opt` for the other four |
+| `Me(txtB)` with "lbl" in the TextBox | the Label: a control stands for its value |
+| `Me("opt")`, with `.Count`, `.LBound`, `(1)`, `("1")` | the array, and its elements; `TypeName` is `Object` |
+| `Me("opt", 1)` | **the element `opt(1)`** |
+| `Me("opt")(5)` | 340 |
+| `Me("txtB", 1)`, `Me.Controls("txtB", 1)`, `Me("txtB")("x")` | **344** "Must specify index for object array" |
+| `Me("nope")`, `Me("")` | 730, 728 |
+| `Me(99)`, `Me(-1)` | 9 |
+| `Me(Null)` | 13 |
+| `Me()` | 438 |
+| `For Each k In Me`, `For Each k In x` | `txtB opt opt tmr lbl mnuA` |
+| `Me.Count`, `x.Count`, and a bare `Count` in the form's code | 6, as `Me.Controls.Count`; a `Dim Count` of the procedure's comes first |
+| `Count = Count + 1`, `Me.Count = 5` | won't build, with the words below; `x.Count = 5` is **383** "'Count' property is read-only" |
+| a `Private Count` or a `Function Count` in the form | won't build: "Member already exists in a object module from which this object module derives" |
+
+**A value given to one goes to the control only where VB6 finds the member as the program runs:**
+
+| Statement | VB6 |
+|---|---|
+| `f("txtB") = "h"`, `x("txtB") = "j"`, `Forms(0)("txtB") = "n"`, and `x("txtB") = "z"` with `Set x = Me.Controls` | sets the text |
+| `Me("txtB") = "z"`, `Form1("txtB") = "x"`, `g("txtB") = "k"`, `Me.Controls("txtB") = "z"` | **won't build:** "Function or interface marked as restricted, or the function uses an Automation type not supported in Visual Basic" |
+
+**In the MDI form's own code** each of these runs: `ActiveForm.Caption = "n"`, `ActiveForm.Text1.Text = "c"`, `ActiveForm.Text1 = "c"`,
+`ActiveForm.Dirty = True` (the child's `Public` variable), `ActiveForm.Text1.SelStart = 0`, `Set ActiveForm.Text1.Font = Me.ActiveForm.Font`,
+`With ActiveForm`, `Unload ActiveForm`, `ActiveForm("Text1").Text = "x"` and `Screen.ActiveForm("Text1").Name`. `Me("mnuNew").Caption` is a menu's,
+and `Me(0)` the first menu. `ActiveForm("Text1") = "y"` won't build, with the words above.
+
+**What HexIDE had wrong.** All of the first table was 438, but for `For Each`, or refused as unmeasured (#4906) through an `Object`.

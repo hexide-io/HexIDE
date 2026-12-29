@@ -154,6 +154,37 @@ public sealed class DocumentTabsModifiedTests : IDisposable
         (await TabsAsync()).EnumerateArray().Select(Modified).Should().Equal(false, false, false);
     }
 
+    // close_document_tab refused a carried file by the very name this listing gives it (#8572).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Every_document_it_names_can_be_activated_and_closed_by_that_name(bool close)
+    {
+        var carried = Carried("text");
+        project.AddRelatedDocument(carried.RelatedDocument!);
+        Tabs(Designer(), carried);
+        var chosen = new List<IDockable>();
+        bool Choose(Func<IDockable, bool> which)
+        {
+            chosen.AddRange(dock.AllTabs.Where(which));
+            return true;
+        }
+        dock.TryCloseAny(Arg.Any<Func<IDockable, bool>>()).Returns(call => Choose(call.Arg<Func<IDockable, bool>>()));
+        dock.TryActivateAny(Arg.Any<Func<IDockable, bool>>()).Returns(call => Choose(call.Arg<Func<IDockable, bool>>()));
+
+        foreach (var tab in (await TabsAsync()).EnumerateArray())
+        {
+            var (name, owner) = (tab.GetProperty("document").GetString(), tab.GetProperty("project").GetString());
+            var reply = close ? await tools.CloseDocumentTabAsync(name: name, project: owner, ct: TestContext.Current.CancellationToken)
+                : await tools.ActivateDocumentTabAsync(name: name, project: owner, ct: TestContext.Current.CancellationToken);
+            reply.Error.Should().BeNull($"{name} is what the listing calls it");
+            reply.Success.Should().BeTrue();
+            (reply.Document, reply.Project).Should().Be((name, owner));
+        }
+
+        chosen.Should().Equal(dock.AllTabs);
+    }
+
     [AvaloniaFact]
     public async Task The_editor_listing_says_it_too()
     {

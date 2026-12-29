@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:looks="clr-namespace:HexIDE.Looks"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="260"
+             x:DataType="vm:AddinNotLoadedNoticeViewModel"
+             x:Class="HexIDE.Forms.Views.AddinNotLoadedNotice"
+             looks:CoreLook.Pinned="True">
+    <StackPanel Margin="16" Spacing="12" Width="460">
+
+        <TextBlock Text="{DynamicResource Str.Dialog.AddinNotLoaded.Title}" FontSize="15" FontWeight="Bold" />
+
+        <ScrollViewer MaxHeight="300">
+            <ItemsControl ItemsSource="{CompiledBinding Addins}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AddinNotLoadedNoticeViewModel+Row">
+                        <StackPanel Margin="0,0,8,12" Spacing="2">
+                            <TextBlock Text="{CompiledBinding Name}" FontWeight="Bold" TextWrapping="Wrap" />
+                            <TextBlock Text="{CompiledBinding Reason}" TextWrapping="Wrap" />
+                            <TextBlock Text="{CompiledBinding Folder}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Text="{DynamicResource Str.Dialog.AddinNotLoaded.Once}" TextWrapping="Wrap" />
+
+        <!-- It opens unprompted, so Close is the default and the cancel. A key meant for another window does nothing (AddinNotLoadedNotice.HoldBack). -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="{DynamicResource Str.Dialog.AddinNotLoaded.OpenOptions}" Command="{CompiledBinding OpenOptionsCommand}"
+                    MinWidth="84" />
+            <Button Content="{DynamicResource Str.Dialog.AddinNotLoaded.Close}" Command="{CompiledBinding CloseCommand}" MinWidth="84"
+                    IsDefault="True" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

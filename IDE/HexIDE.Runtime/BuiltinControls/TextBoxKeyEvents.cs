@@ -254,7 +254,7 @@ internal static class TextBoxKeyEvents
         {
             // #1509: multibyte KeyAscii replacements keep their existing refusal.
             if (!ansi.IsSingleByte)
-                throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#2325)");
+                throw new NotImplementedException("Non-ASCII KeyAscii conversion is not implemented (#8372)");
             ascii &= 0xff;
             if (ascii < 32)
                 return null;

@@ -464,6 +464,21 @@
                             </TextBlock.Text>
                         </TextBlock>
                     </chrome:Bevel>
+                    <!-- A language server for the file in front that couldn't start (#8539). It's a button, because the reason is in
+                         a window a person has to know of. -->
+                    <chrome:Bevel DockPanel.Dock="Right" Shape="ThinSunken" BorderThickness="1" Margin="1,0,0,0"
+                                  IsVisible="{CompiledBinding LanguageServerNotice.IsShown, FallbackValue=False}">
+                        <Button Focusable="False" Background="Transparent" BorderThickness="0" Padding="4,0"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Center"
+                                Command="{CompiledBinding LanguageServerNotice.ShowServerCommand}"
+                                ToolTip.Tip="{DynamicResource Str.StatusBar.LanguageServerFailedTip}"
+                                AutomationProperties.Name="{CompiledBinding LanguageServerNotice.Text}"
+                                AutomationProperties.AutomationId="StatusBar.LanguageServerFailed">
+                            <TextBlock Text="{CompiledBinding LanguageServerNotice.Text}" FontSize="11"
+                                       MaxWidth="280" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource {x:Static commonControls:SystemColors.WindowTextBrushKey}}" />
+                        </Button>
+                    </chrome:Bevel>
                     <!-- Message panel (fills remaining space) -->
                     <chrome:Bevel Shape="ThinSunken" BorderThickness="1"
                                   Margin="0,0,1,0">

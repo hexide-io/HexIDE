@@ -1,5 +1,7 @@
 ## In-box classes: a bare name binds to the first library (2026-10-27, #2265)
 
+Every control's name, and results, fields and parameters: [measured later](control-library-types-by-their-short-names.md).
+
 **The obvious guess is that a control library's class needs its library's name in a `Dim`. It doesn't:** with MSCOMCTL.OCX
 in the project, `Dim li As ListImage` compiles and runs. With two libraries that both declare `ListView`, the bare name
 takes the one whose `Object=` line comes first in the `.vbp`.

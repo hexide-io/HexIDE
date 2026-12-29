@@ -540,7 +540,7 @@ internal static class VbRecordFormat
                 else if (udt.IsVariantField(name))
                 {
                     if (current.Value is VBArray held && (held.IsLocked || held.EnumerateElements().Any(element =>
-                            element.Value is VBArray or VbUdt or VbObject or VbCollection or BasicInterpreter.LibraryObject or StatusBarPanel)))
+                            element.Value is VBArray or VbUdt or VbObject or VbCollection or BasicInterpreter.LibraryObject or ITagged)))
                         throw new NotImplementedException("Get replacing a locked or reference-holding array in a Variant Type field is unmeasured (#4925)");
                     udt.TrySet(name, ReadVariant(source));
                 }

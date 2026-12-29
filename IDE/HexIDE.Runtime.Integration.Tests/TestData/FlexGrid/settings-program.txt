@@ -1,0 +1,689 @@
+Private ev As String
+Private Sub W(ByVal s As String)
+    Debug.Print s
+End Sub
+Private Sub Fresh(ByVal rs As Long, ByVal cs As Long)
+    With xMSFlexGrid
+        .FillStyle = 0: .SelectionMode = 0: .FixedRows = 0: .FixedCols = 0: .Rows = 0: .Cols = 0
+        .Rows = rs: .Cols = cs: .FixedRows = 1: .FixedCols = 1: .Row = 1: .Col = 1
+    End With
+End Sub
+Private Sub Usual()
+    Dim r As Long, c As Long
+    With xMSFlexGrid
+        .Redraw = True: .MergeCells = 0: .RowHeightMin = 0: .GridLineWidth = 1: .BorderStyle = 1: .Appearance = 1: .Font.Name = "MS Sans Serif": .Font.Size = 8.25: .Font.Bold = False
+        Fresh 5, 5
+        For r = 0 To 4: For c = 0 To 4: .TextMatrix(r, c) = r & c: Next: Next
+        .Row = 2: .Col = 2
+    End With
+    ev = "": Err.Clear
+End Sub
+Private Function State() As String
+    Dim i As Long
+    On Error Resume Next
+    With xMSFlexGrid
+        State = "cell " & .Row & "," & .Col & " at " & .CellLeft & " " & .CellTop & " " & .CellWidth & " " & .CellHeight & " rows"
+        For i = 0 To .Rows - 1: State = State & " " & .RowPos(i) & "/" & .RowHeight(i) & "/" & CInt(.RowIsVisible(i)): Next
+        State = State & " cols"
+        For i = 0 To .Cols - 1: State = State & " " & .ColPos(i) & "/" & .ColWidth(i) & "/" & CInt(.ColIsVisible(i)): Next
+        State = State & " | top " & .TopRow & " left " & .LeftCol & " | " & .Redraw & " " & .AllowUserResizing & " " & .MergeCells & " " & CInt(.MergeRow(0)) & " " & .BorderStyle & " " & .Appearance & " " & .TextStyle & " " & .CellTextStyle & " " & .CellPictureAlignment & " | " & .Font.Name & " " & .Font.Size & " " & CInt(.Font.Bold) & " | " & .CellFontName & " " & .CellFontSize & " " & CInt(.CellFontBold) & " | " & .Left & " " & .Top & " " & .Width & " " & .Height
+    End With
+End Function
+Private Sub xMSFlexGrid_LeaveCell()
+    ev = ev & " LeaveCell(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_EnterCell()
+    ev = ev & " EnterCell" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_RowColChange()
+    ev = ev & " RowColChange" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_SelChange()
+    ev = ev & " SelChange" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Private Sub xMSFlexGrid_Scroll()
+    ev = ev & " Scroll" & "(" & xMSFlexGrid.Row & "," & xMSFlexGrid.Col & "-" & xMSFlexGrid.RowSel & "," & xMSFlexGrid.ColSel & ")"
+End Sub
+Public Sub P0()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.Redraw
+    W "read Redraw > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P1()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.AllowUserResizing
+    W "read AllowUserResizing > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P2()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeCells
+    W "read MergeCells > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P3()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeRow(0)
+    W "read MergeRow(0) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P4()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeRow(-1)
+    W "read MergeRow(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P5()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeRow(5)
+    W "read MergeRow(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P6()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeCol(0)
+    W "read MergeCol(0) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P7()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.MergeCol(5)
+    W "read MergeCol(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P8()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.BorderStyle
+    W "read BorderStyle > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P9()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.Appearance
+    W "read Appearance > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P10()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.ScrollTrack
+    W "read ScrollTrack > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P11()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.TextStyle
+    W "read TextStyle > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P12()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.TextStyleFixed
+    W "read TextStyleFixed > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P13()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.CellTextStyle
+    W "read CellTextStyle > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P14()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.PictureType
+    W "read PictureType > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P15()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.CellPictureAlignment
+    W "read CellPictureAlignment > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P16()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.RowPos(-1)
+    W "read RowPos(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P17()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.RowPos(5)
+    W "read RowPos(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P18()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.RowPos(9)
+    W "read RowPos(9) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P19()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.ColPos(-1)
+    W "read ColPos(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P20()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.ColPos(5)
+    W "read ColPos(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P21()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.RowIsVisible(-1)
+    W "read RowIsVisible(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P22()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.RowIsVisible(5)
+    W "read RowIsVisible(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P23()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.ColIsVisible(-1)
+    W "read ColIsVisible(-1) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P24()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.ColIsVisible(5)
+    W "read ColIsVisible(5) > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P25()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.Font.Name
+    W "read Font.Name > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P26()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.Font.Size
+    W "read Font.Size > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P27()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    v = xMSFlexGrid.Font.Bold
+    W "read Font.Bold > e" & Err.Number & " " & TypeName(v) & " " & v
+End Sub
+Public Sub P28()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = False
+    e = Err.Number: Err.Clear
+    W "Redraw = False > e" & e & ev & " | " & State()
+End Sub
+Public Sub P29()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = 0
+    e = Err.Number: Err.Clear
+    W "Redraw = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P30()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = 1
+    e = Err.Number: Err.Clear
+    W "Redraw = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P31()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = 2
+    e = Err.Number: Err.Clear
+    W "Redraw = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P32()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = "False"
+    e = Err.Number: Err.Clear
+    W "Redraw = ""False"" > e" & e & ev & " | " & State()
+End Sub
+Public Sub P33()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = "x"
+    e = Err.Number: Err.Clear
+    W "Redraw = ""x"" > e" & e & ev & " | " & State()
+End Sub
+Public Sub P34()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = Null
+    e = Err.Number: Err.Clear
+    W "Redraw = Null > e" & e & ev & " | " & State()
+End Sub
+Public Sub P35()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Redraw = Empty
+    e = Err.Number: Err.Clear
+    W "Redraw = Empty > e" & e & ev & " | " & State()
+End Sub
+Public Sub P36()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.AllowUserResizing = 1
+    e = Err.Number: Err.Clear
+    W "AllowUserResizing = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P37()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.AllowUserResizing = 3
+    e = Err.Number: Err.Clear
+    W "AllowUserResizing = 3 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P38()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.AllowUserResizing = 4
+    e = Err.Number: Err.Clear
+    W "AllowUserResizing = 4 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P39()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.AllowUserResizing = -1
+    e = Err.Number: Err.Clear
+    W "AllowUserResizing = -1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P40()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeCells = 1
+    e = Err.Number: Err.Clear
+    W "MergeCells = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P41()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeCells = 4
+    e = Err.Number: Err.Clear
+    W "MergeCells = 4 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P42()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeCells = 5
+    e = Err.Number: Err.Clear
+    W "MergeCells = 5 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P43()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeCells = -1
+    e = Err.Number: Err.Clear
+    W "MergeCells = -1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P44()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeRow(0) = True
+    e = Err.Number: Err.Clear
+    W "MergeRow(0) = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P45()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeRow(5) = True
+    e = Err.Number: Err.Clear
+    W "MergeRow(5) = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P46()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeRow(-1) = True
+    e = Err.Number: Err.Clear
+    W "MergeRow(-1) = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P47()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.MergeCol(-1) = True
+    e = Err.Number: Err.Clear
+    W "MergeCol(-1) = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P48()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.BorderStyle = 0
+    e = Err.Number: Err.Clear
+    W "BorderStyle = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P49()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.BorderStyle = 1
+    e = Err.Number: Err.Clear
+    W "BorderStyle = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P50()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.BorderStyle = 2
+    e = Err.Number: Err.Clear
+    W "BorderStyle = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P51()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Appearance = 0
+    e = Err.Number: Err.Clear
+    W "Appearance = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P52()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Appearance = 1
+    e = Err.Number: Err.Clear
+    W "Appearance = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P53()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Appearance = 2
+    e = Err.Number: Err.Clear
+    W "Appearance = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P54()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.ScrollTrack = True
+    e = Err.Number: Err.Clear
+    W "ScrollTrack = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P55()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.TextStyle = 1
+    e = Err.Number: Err.Clear
+    W "TextStyle = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P56()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.TextStyle = 5
+    e = Err.Number: Err.Clear
+    W "TextStyle = 5 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P57()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.CellTextStyle = 1
+    e = Err.Number: Err.Clear
+    W "CellTextStyle = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P58()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.CellTextStyle = 5
+    e = Err.Number: Err.Clear
+    W "CellTextStyle = 5 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P59()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.CellPictureAlignment = 4
+    e = Err.Number: Err.Clear
+    W "CellPictureAlignment = 4 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P60()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.CellPictureAlignment = 10
+    e = Err.Number: Err.Clear
+    W "CellPictureAlignment = 10 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P61()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Refresh
+    e = Err.Number: Err.Clear
+    W "Refresh > e" & e & ev & " | " & State()
+End Sub
+Public Sub P62()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Font.Size = 14
+    e = Err.Number: Err.Clear
+    W "Font.Size = 14 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P63()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Font.Bold = True
+    e = Err.Number: Err.Clear
+    W "Font.Bold = True > e" & e & ev & " | " & State()
+End Sub
+Public Sub P64()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.Font.Name = "Courier New"
+    e = Err.Number: Err.Clear
+    W "Font.Name = ""Courier New"" > e" & e & ev & " | " & State()
+End Sub
+Public Sub P65()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    Set xMSFlexGrid.Font = Font
+    e = Err.Number: Err.Clear
+    W "Set xMSFlexGrid.Font = Font > e" & e & ev & " | " & State()
+End Sub
+Public Sub P66()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.GridLineWidth = 1
+    e = Err.Number: Err.Clear
+    W "GridLineWidth = 1 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P67()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.GridLineWidth = 3
+    e = Err.Number: Err.Clear
+    W "GridLineWidth = 3 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P68()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.RowHeight(2) = 0
+    e = Err.Number: Err.Clear
+    W "RowHeight(2) = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P69()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.ColWidth(2) = 0
+    e = Err.Number: Err.Clear
+    W "ColWidth(2) = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P70()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.RowHeightMin = 400
+    e = Err.Number: Err.Clear
+    W "RowHeightMin = 400 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P71()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.FixedRows = 0
+    e = Err.Number: Err.Clear
+    W "FixedRows = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P72()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.FixedCols = 0
+    e = Err.Number: Err.Clear
+    W "FixedCols = 0 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P73()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.FixedRows = 2
+    e = Err.Number: Err.Clear
+    W "FixedRows = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P74()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.TopRow = 2
+    e = Err.Number: Err.Clear
+    W "TopRow = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P75()
+    Dim v As Variant, e As Long
+    On Error Resume Next
+    Usual
+    xMSFlexGrid.LeftCol = 2
+    e = Err.Number: Err.Clear
+    W "LeftCol = 2 > e" & e & ev & " | " & State()
+End Sub
+Public Sub P76()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 40, 12: ev = ""
+        For Each k In Array("1 1 1 1", "5 5 1 1", "11 1 1 1", "12 1 1 1", "13 1 1 1", "30 1 1 1", "1 5 1 1", "1 6 1 1", "1 9 1 1", "3 3 10 1", "10 1 10 1", "9 1 10 1", "0 3 10 5", "3 0 10 5", "39 11 28 8", "39 11 39 11", "20 7 10 5")
+            v = Split(k, " "): .Row = v(0): .Col = v(1): .TopRow = v(2): .LeftCol = v(3): ev = ""
+            W "cell " & v(0) & "," & v(1) & " with top " & v(2) & " left " & v(3) & " > " & .CellLeft & " " & .CellTop & " " & .CellWidth & " " & .CellHeight & ev & " | top " & .TopRow & " left " & .LeftCol & " | pos " & .RowPos(v(0)) & " " & .ColPos(v(1)) & " " & .RowIsVisible(v(0)) & " " & .ColIsVisible(v(1))
+        Next
+        .TopRow = 10: .LeftCol = 5: v = ""
+        For i = 0 To 39: v = v & " " & .RowPos(i) & "/" & CInt(.RowIsVisible(i)): Next
+        W "all rows at top 10 >" & v: v = ""
+        For i = 0 To 11: v = v & " " & .ColPos(i) & "/" & CInt(.ColIsVisible(i)): Next
+        W "all cols at left 5 >" & v
+        For Each k In Array(2985, 2970, 2955, 3015, 3030, 3090, 3180, 3240)
+            .Height = k: v = "": For i = 18 To 23: v = v & " " & CInt(.RowIsVisible(i)): Next
+            W "height " & k & " > " & .Height & v
+        Next
+        .Height = 3000
+        For Each k In Array("Rows = 0", "FixedRows = 0: Rows = 0", "Cols = 0")
+            .FixedRows = 0: .FixedCols = 0: If k = "Cols = 0" Then .Cols = 0 Else .Rows = 0
+            Err.Clear: v = .CellLeft: W k & " CellLeft > e" & Err.Number & " " & v: Err.Clear: v = .CellHeight: W k & " CellHeight > e" & Err.Number & " " & v: Err.Clear
+            .Rows = 5: .Cols = 5
+        Next
+    End With
+End Sub
+Public Sub P77()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        For Each k In Array(2, 3, 5, 9, 10, 11, 12, 13, 14, 20)
+            For Each v In Array(1, 2, 4, k - 2, k - 1)
+                If v > 0 And v < k Then
+                    Fresh CLng(k), 4: .TopRow = 1: ev = "": .TopRow = v: i = .TopRow
+                    W "TopRow = " & v & " of " & k & " > " & i & ev & " drawn " & .TopRow & " pos " & .RowPos(k - 1)
+                    .Rows = k + 1: i = .TopRow: .Rows = k: W "   Rows + 1 > " & i & ", back > " & .TopRow
+                End If
+            Next
+        Next
+        For Each k In Array(3, 4, 5, 6, 7, 8, 12)
+            For Each v In Array(1, 2, k - 2, k - 1)
+                If v > 0 And v < k Then
+                    Fresh 5, CLng(k): .LeftCol = 1: ev = "": .LeftCol = v: i = .LeftCol
+                    W "LeftCol = " & v & " of " & k & " > " & i & ev & " drawn " & .LeftCol & " pos " & .ColPos(k - 1)
+                End If
+            Next
+        Next
+    End With
+End Sub
+Public Sub P78()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        Fresh 40, 12: .Redraw = False: ev = "": .TopRow = 10: W "TopRow with Redraw off >" & ev & " " & .TopRow & " " & .RowPos(12) & " " & .RowIsVisible(12)
+    End With
+End Sub
+Public Sub P79()
+    Dim i As Long, k As Variant, v As Variant
+    On Error Resume Next
+    With xMSFlexGrid
+        .Redraw = False: .Rows = 3: .Redraw = False: W "still " & .Redraw: .Redraw = True
+    End With
+End Sub

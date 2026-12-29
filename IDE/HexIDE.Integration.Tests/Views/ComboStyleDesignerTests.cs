@@ -1,5 +1,9 @@
 using Avalonia;
+using Avalonia.VisualTree;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using System.Linq;
+using HexIDE.Controls;
 using HexIDE.IDE;
 using HexIDE.Localization;
 using HexIDE.Projects;
@@ -133,6 +137,48 @@ public class ComboStyleDesignerTests
             .GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(90, "snapping is idempotent");
     }
 
+    // Half of a wide border is outside the Shape, and the designer shows that half as the running form does (#8907).
+    [AvaloniaTheory]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(5, 2)]
+    [InlineData(5, 0, "BorderStyle = 6")]
+    public void The_whole_of_a_Shapes_border_is_drawn(int width, int beyond, string more = "")
+    {
+        var project = new ProjectDefinition(VBProjectType.EXE, "P");
+        var form = new FormDeserializer().Deserialize(project, ("VERSION 5.00\nBegin VB.Form Form1\n   BackColor = &HFFFFFF&\n   ClientHeight = 3000\n   ClientWidth = 3000\n   ScaleHeight = 3000\n   ScaleWidth = 3000\n"
+            + $"   Begin VB.Shape Shape1\n      BorderWidth = {width}\n      BorderColor = &HFF&\n      {more}\n      Height = 600\n      Left = 600\n      Top = 600\n      Width = 900\n   End\nEnd\nAttribute VB_Name = \"Form1\"\n").ReplaceLineEndings("\r\n"), new NullSink())!;
+        project.AddForm(form);
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
+        var vm = new FormEditViewModel(toolbox, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
+            Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
+        var window = new Window { Width = 600, Height = 500, Content = new HexIDE.VisualDesigner.FormEditView { DataContext = vm } };
+        window.Show();
+        try
+        {
+            for (var i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            var item = window.GetVisualDescendants().OfType<ControlItem>().Single();
+            var at = item.TranslatePoint(default, window)!.Value;
+            using var frame = Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window)!;
+            var stride = frame.PixelSize.Width * 4;
+            var pixels = new byte[stride * frame.PixelSize.Height];
+            using (var buffer = frame.Lock())
+                System.Runtime.InteropServices.Marshal.Copy(buffer.Address, pixels, 0, pixels.Length);
+            var bgr = frame.Format == Avalonia.Platform.PixelFormat.Bgra8888;
+            bool Red(int x, int y)
+            {
+                var p = ((int)at.Y + y) * stride + ((int)at.X + x) * 4;
+                return pixels[p + (bgr ? 2 : 0)] == 255 && pixels[p + 1] == 0;
+            }
+            var (left, right) = (Enumerable.Range(-6, 16).Where(x => Red(x, 20)).ToArray(), Enumerable.Range(50, 16).Where(x => Red(x, 20)).ToArray());
+            left.Should().HaveCount(width).And.StartWith(-beyond);
+            right.Should().HaveCount(width);
+            Enumerable.Range(-6, 16).Count(y => Red(30, y)).Should().Be(width);
+            item.Bounds.Size.Should().Be(new Size(60, 40));
+        }
+        finally { window.Close(); }
+    }
+
     // Only Style 2 does it: a Simple Combo keeps its Text.
     [AvaloniaFact]
     public void Setting_Style_1_keeps_the_Text()
@@ -143,5 +189,46 @@ public class ComboStyleDesignerTests
         Set(vm, combo, VBProperties.ComboStyleProperty, VBComboStyle.SimpleCombo);
 
         combo.GetPropertyOrDefault(VBProperties.TextProperty).Should().Be("zz");
+    }
+
+    // VB6 makes a drop-down as high as its font needs, whatever Height its file has, and the file keeps that Height (#8908).
+    [AvaloniaTheory]
+    [InlineData("ComboBox", 12, 21, 28)]
+    [InlineData("ComboBox", 12, 60, 28)]
+    [InlineData("DriveListBox", 12, 21, 28)]
+    [InlineData("DriveListBox", 8.25, 60, 21)]
+    [InlineData("TextBox", 12, 21, 21)]
+    public void The_whole_of_a_drop_down_is_drawn(string type, double points, double saved, double shown)
+    {
+        ComponentBaseClass kind = type switch
+        {
+            "ComboBox" => ComboBoxComponentClass.Instance,
+            "DriveListBox" => DriveListBoxComponentClass.Instance,
+            _ => TextBoxComponentClass.Instance,
+        };
+        var control = new ComponentInstance(kind, "c1").SetProperty(VBProperties.FontProperty, new VBFont("MS Sans Serif", points))
+            .SetProperty(VBProperties.LeftProperty, 10d).SetProperty(VBProperties.TopProperty, 10d)
+            .SetProperty(VBProperties.WidthProperty, 90d).SetProperty(VBProperties.HeightProperty, saved);
+        var form = new FormDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), FormComponentClass.Instance, "Form1");
+        form.UpdateComponents([.. form.Components, control]);
+        var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(),
+            InBoxRegistry.Create(), Substitute.For<ILocalizationService>());
+        using var vm = new FormEditViewModel(toolbox, Substitute.For<IEventBus>(), Substitute.For<IProjectService>(), null!, null!,
+            Substitute.For<ISettingsService>(), Substitute.For<ILocalizationService>()).Initialize(form);
+        var view = new FormEditView { DataContext = vm };
+        var window = new Window { Width = 800, Height = 600, Content = view };
+        window.Show();
+        try
+        {
+            for (var pass = 0; pass < 5; pass++)
+                Automation.DesignerOverlayTreeTests.Settle(window);
+            var item = view.GetVisualDescendants().OfType<ControlItem>().Single();
+            item.Bounds.Height.Should().Be(shown);
+            var picture = item.GetVisualDescendants().OfType<Image>().Single();
+            picture.Source!.Size.Height.Should().Be(shown);
+            picture.TranslatePoint(default, item).Should().Be(default(Point));
+            control.GetPropertyOrDefault(VBProperties.HeightProperty).Should().Be(saved);
+        }
+        finally { window.Close(); }
     }
 }

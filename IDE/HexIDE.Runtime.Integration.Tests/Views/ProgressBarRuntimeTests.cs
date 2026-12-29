@@ -244,7 +244,6 @@ public class ProgressBarRuntimeTests
     [InlineData("Debug.Print ProgressBar1.MouseIcon Is Nothing")]
     [InlineData("ProgressBar1.OLEDrag")]
     [InlineData("Debug.Print ProgressBar1.Align")]
-    [InlineData("ProgressBar1.WhatsThisHelpID = 5")]
     [InlineData("ProgressBar1.DragMode = 1")]
     public async Task What_HexIDE_does_not_implement_is_refused_as_such(string code)
     {

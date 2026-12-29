@@ -121,7 +121,8 @@ internal sealed class VBMenuBar : Menu
         if (matches is [{ HasSubMenu: true } submenu])
         {
             submenu.Open();
-            submenu.Items.OfType<MenuItem>().FirstOrDefault(menu => menu is { IsVisible: true, IsEnabled: true })?.Focus(NavigationMethod.Tab);
+            // Not a separator, which an item becomes that's given a caption.
+            submenu.Items.OfType<MenuItem>().FirstOrDefault(menu => menu is { IsVisible: true, IsEnabled: true, Focusable: true })?.Focus(NavigationMethod.Tab);
         }
         else if (matches is [{ } item])
         {

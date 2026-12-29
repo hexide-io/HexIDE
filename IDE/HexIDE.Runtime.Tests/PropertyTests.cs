@@ -121,22 +121,6 @@ public class PropertyTests : BaseVBTestFixture
         AssertDebugLog([]);
     }
 
-    [Theory]
-    [InlineData("Let", "ByVal i As Long, Optional ByVal j As Long = 7", "o.Item(1, 2) = 5", "Long")]
-    [InlineData("Set", "ByVal i As Long, Optional ByVal j As Long = 7", "Set o.Item(1, 2) = Nothing", "Object")]
-    [InlineData("Let", "ParamArray i() As Variant", "o.Item(2) = 5", "Long")]
-    [InlineData("Set", "ParamArray i() As Variant", "Set o.Item(2) = Nothing", "Object")]
-    public async Task IndexedPropertyStore_OtherOptionalOrParamArrayShapesStillRefuse(
-        string accessor, string indices, string statement, string valueType)
-    {
-        var run = () => RunClasses("Dim o As New CItem\n" + statement, ("CItem", $$"""
-            Public Property {{accessor}} Item({{indices}}, ByVal v As {{valueType}})
-            End Property
-            """));
-        (await run.Should().ThrowAsync<NotImplementedException>())
-            .WithMessage($"This indexed Property {accessor} assignment is not implemented (#177)");
-    }
-
     // VB6 SP6 /make, late-bound rows in native code and p-code: https://github.com/hexide-io/HexIDE/issues/6633
     // (oracle PR #6645).
     [Theory]
@@ -218,27 +202,6 @@ public class PropertyTests : BaseVBTestFixture
         var run = () => RunItemAccess(statement, ItemWithAccessors(getIndex, letIndex));
         (await run.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
             .Contain($"Argument not optional: '{missingParameter}'");
-        AssertDebugLog([]);
-    }
-
-    [Fact]
-    public async Task IndexedPropertySet_WithMatchingGetKeepsExistingRefusals()
-    {
-        // #6633 leaves this unmeasured pair on HexIDE's existing paths.
-        const string accessors = """
-            Public Property Get Obj(Optional ByVal i As Long = 7) As Object
-            End Property
-            Public Property Set Obj(Optional ByVal i As Long = 7, ByVal v As Object)
-                Debug.Print i
-            End Property
-            """;
-        var withIndex = () => RunClasses("Dim o As New CItem\nSet o.Obj(2) = Nothing", ("CItem", accessors));
-        (await withIndex.Should().ThrowAsync<NotImplementedException>())
-            .WithMessage("This indexed Property Set assignment is not implemented (#177)");
-
-        var withoutIndex = () => RunClasses("Dim o As New CItem\nSet o.Obj = Nothing", ("CItem", accessors));
-        (await withoutIndex.Should().ThrowAsync<VBCompileErrorException>()).Which.Message.Should()
-            .Contain("Argument not optional: 'v'");
         AssertDebugLog([]);
     }
 

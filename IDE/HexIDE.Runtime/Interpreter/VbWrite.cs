@@ -30,30 +30,26 @@ internal static class VbWrite
             string s => "\"" + s.Replace("\"", "\"\"") + "\"",
             bool b => b ? "#TRUE#" : "#FALSE#",
             VbDate date => Date(date.Instant),
-            float f => Floating(f.ToString("E6", CultureInfo.InvariantCulture), 7),
-            double d => Floating(d.ToString("E14", CultureInfo.InvariantCulture), 15),
+            float f => Floating(f, 7),
+            double d => VbDisplay.WithoutDigits(d) ?? Floating(d, 15),
             decimal m => NoLeadingZero(m.ToString("0.############################", CultureInfo.InvariantCulture)),
             byte or short or int or long => Convert.ToString(value.Value, CultureInfo.InvariantCulture)!,
             _ => throw new NotImplementedException($"Write # of {value.Type} is not implemented (#1521)"),
         };
     }
 
-    // `scientific` is the value to `precision` significant digits, as "d.dddE+xxx". Fixed while the fixed form needs at most
-    // `precision` digits: the whole part's, or the fraction's with its leading zeros.
     // The instant, rounded to the second as VB6 shows it: 1999-12-31 23:59:59.6 is #2000-01-01# (measured, #783).
     private static string Date(DateTime d) =>
         "#" + d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         + (d.TimeOfDay == TimeSpan.Zero ? "" : d.ToString(" HH:mm:ss", CultureInfo.InvariantCulture)) + "#";
 
-    private static string Floating(string scientific, int precision)
+    // CStr's digits. Fixed while the fixed form needs at most `precision` of them: the whole part's, or the fraction's with its leading zeros.
+    private static string Floating(double value, int precision)
     {
-        var sign = scientific.StartsWith('-') ? "-" : "";
-        var body = sign.Length > 0 ? scientific[1..] : scientific;
-        var e = body.IndexOf('E');
-        var digits = (body[0] + body[2..e]).TrimEnd('0');
-        var exponent = int.Parse(body[(e + 1)..], CultureInfo.InvariantCulture);
-        if (digits.Length == 0)
+        if (value == 0)
             return "0";
+        var sign = value < 0 ? "-" : "";
+        var (digits, exponent) = VbDisplay.SignificantDigits(Math.Abs(value), precision);
         if (exponent >= 0 && exponent < precision)
         {
             var whole = digits.Length > exponent + 1 ? digits[..(exponent + 1)] : digits.PadRight(exponent + 1, '0');

@@ -97,6 +97,8 @@ public class PictureExportTests
     [InlineData("Icon")]
     [InlineData("MouseIcon")]
     [InlineData("DragIcon")]
+    [InlineData("DownPicture")]
+    [InlineData("DisabledPicture")]
     public async Task ExportWritesOnlyThePayloadAndLeavesTheRecordUntouched(string name)
     {
         byte[] payload = [0, 0, 1, 0, 42, 99];
@@ -107,6 +109,8 @@ public class PictureExportTests
             "Icon" => VBProperties.IconProperty,
             "MouseIcon" => VBProperties.MouseIconProperty,
             "DragIcon" => VBProperties.DragIconProperty,
+            "DownPicture" => ButtonPictureProperties.DownPictureProperty,
+            "DisabledPicture" => ButtonPictureProperties.DisabledPictureProperty,
             _ => VBProperties.PictureProperty,
         };
         var windows = Substitute.For<IWindowManager>();

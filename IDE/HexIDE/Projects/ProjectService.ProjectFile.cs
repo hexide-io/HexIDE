@@ -53,6 +53,8 @@ public partial class ProjectService
             return false;
         }
 
+        // Both ways from here open the project again.
+        using var ending = await AskToEndProgram([project]);
         if (DiffersFromRead(path, baseHash) && await ChooseProjectFileReload(path))
         {
             await ReopenFromDisk(project, path);

@@ -12,8 +12,10 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // The measured single top row; additional layouts remain separate work (#1089).
-public sealed class VBTabStrip : Control
+public sealed class VBTabStrip : Control, IHoldsTags
 {
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Tabs.Tags;
+
     internal bool DesignerPreview { get; init; }
     internal TabStripModel Model { get; } = new();
     internal TabStripTabs Tabs { get; }

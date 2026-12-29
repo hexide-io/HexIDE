@@ -379,7 +379,7 @@ public class ButtonListKeyEventsTests
             run.Up(key, modifiers);
             Dispatcher.UIThread.RunJobs();
             run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-                .Which.Message.Should().Be("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#2325)");
+                .Which.Message.Should().Be("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#8372)");
         });
 
     private static void With1252(Action test)
@@ -411,7 +411,7 @@ public class ButtonListKeyEventsTests
         run.Up(key, modifiers);
         Dispatcher.UIThread.RunJobs();
         run.Faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#2325)");
+            .Which.Message.Should().Be("Changing KeyAscii for a synthesized Space or Ctrl+A is not implemented (#8372)");
         run.Log.Should().NotContain("Click");
     }
 

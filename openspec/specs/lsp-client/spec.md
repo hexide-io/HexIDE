@@ -3261,14 +3261,39 @@ resolve request, and a server without resolve support SHALL receive none.
 
 ### Requirement: The complete server list is scrollable
 
-The Language & Debug Servers view SHALL allow all content, including configuration problems and
-the final restart note, to scroll fully into its viewport at 100% and 150% display scaling.
+The Language & Debug Servers view SHALL allow all content to scroll fully into its viewport at 100% and 150% display scaling.
 
-#### Scenario: Configuration problems below a server card
+#### Scenario: Scrolling to the last server card
 
-- **WHEN** a server card and configuration problems make the view taller than its viewport
+- **WHEN** configuration problems and server cards make the view taller than its viewport
 - **AND** the user scrolls to the end
-- **THEN** the entire restart note SHALL be inside the viewport
+- **THEN** the end of the last card SHALL be inside the viewport
+
+### Requirement: What is wrong with the servers is said where a person looks
+
+The view SHALL list configuration problems, with the restart note, above everything else in it, and each problem once, naming the entry
+it concerns where there is one (#8539). A command or an address that is new to HexIDE, and an entry that is switched off, are no
+problems: the view SHALL list them after its last card, without that heading.
+While the document in front has a file extension that a language server with the state Failed claims, the status bar SHALL name that
+server and say that it couldn't start. Where several failed, it SHALL name the one the registry would pick first. Choosing it SHALL
+open the view with that server's card at the top.
+
+#### Scenario: A server for this file couldn't start
+
+- **WHEN** a Markdown file is in front and its only language server has failed
+- **THEN** the status bar names the server and says that it couldn't start
+- **AND** it no longer does once a file the server doesn't claim is in front, or the server runs after a restart
+
+#### Scenario: One mistake in the configuration file
+
+- **WHEN** the file can't be read as JSON
+- **THEN** the view's first entry is that problem, listed once
+
+#### Scenario: The window on a first start
+
+- **WHEN** no configuration file exists and HexIDE's own server is starting for the first time
+- **THEN** no configuration problem is listed
+- **AND** the command of that server is named after the last card
 
 ### Requirement: Server-requested project document navigation
 

@@ -11,6 +11,8 @@ using HexIDE.IDE;
 using HexIDE.Runtime;
 using HexIDE.Runtime.Dialogs;
 using HexIDE.Runtime.Interpreter;
+using HexIDE.Runtime.ProjectElements;
+using HexIDE.Shared;
 
 namespace HexIDE.Standalone;
 
@@ -25,6 +27,26 @@ public partial class App : Application
         VbLocale.Default = System.Globalization.CultureInfo.CurrentCulture;
         HexIDE.Automation.WaylandToolTips.Initialize();
         AvaloniaXamlLoader.Load(this);
+        ShowAsProgram(Program.Project, Environment.ProcessPath, OperatingSystem.IsMacOS());
+    }
+
+    /// <summary>
+    /// Gives a Mac's menu bar the program's own title, <c>App.Title</c> as it starts, where it said "Avalonia Application" and offered
+    /// "About Avalonia" (#8665). A VB6 program has its own About, in its own menu. One without a title goes by its file's name.
+    /// </summary>
+    public void ShowAsProgram(ProjectDefinition? project, string? program, bool isMacOS)
+    {
+        if (!isMacOS)
+            return;
+        Name = project is not null && AppInfo.FromProject(project).Title is { Length: > 0 } title ? title : NameOf(program);
+        MacAppMenu.Set(this);
+    }
+
+    // Only .exe comes off: a program made elsewhere has no extension, and its name can hold a dot.
+    private static string NameOf(string? program)
+    {
+        var name = program is null ? "" : Program.ShownName(program);
+        return name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
     }
 
     internal static string ErrorString(string key)
@@ -38,11 +60,9 @@ public partial class App : Application
     public static Window StartErrorWindow(string error, string? program)
     {
         var box = new MessageBox { Text = error, Icon = MessageBoxIcon.Error, Buttons = MessageBoxButtons.Ok };
-        var name = program is null ? "" : Program.ShownName(program);
         var window = new Window
         {
-            // Only .exe comes off: a program made elsewhere has no extension, and its name can hold a dot.
-            Title = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name,
+            Title = NameOf(program),
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico"))),
             Content = box,
             SizeToContent = SizeToContent.WidthAndHeight,

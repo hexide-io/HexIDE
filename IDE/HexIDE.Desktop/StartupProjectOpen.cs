@@ -22,7 +22,24 @@ internal sealed class StartupProjectOpen
         await projects.OpenProject(path);
     }
 
-    public void Attach(Window window, ContributedProjects types, Func<Task> consent)
+    /// <summary>
+    /// <paramref name="path"/> if it's named as a project Open Project offers, or null for any other argument, which stays
+    /// without a word as before (#8545). An add-in's project types count too. A new add-in brings them once it's allowed, so a
+    /// name that nothing offers yet waits for that answer.
+    /// </summary>
+    public async Task<string?> ProjectNotThere(string path)
+    {
+        var types = await _discovered.Task;
+        var fileName = Path.GetFileName(path);
+        if (!Offered())
+            await _consented.Task;
+        return Offered() ? path : null;
+
+        bool Offered() => types.OpenablePatterns.Any(pattern => ContributedProjects.Matches(pattern, fileName));
+    }
+
+    /// <param name="notLoaded">What to say once the questions are answered. A project waiting for them doesn't wait for it.</param>
+    public void Attach(Window window, ContributedProjects types, Func<Task> consent, Func<Task>? notLoaded = null)
     {
         // First-load consent needs the shown window as its owner, in Release as well as Debug, and that window at its place (#8514).
         window.Opened += async (_, _) =>
@@ -35,6 +52,10 @@ internal sealed class StartupProjectOpen
             }
             catch (Exception ex) { Serilog.Log.Error(ex, "Add-in consent pass failed"); }
             finally { _consented.TrySetResult(); }
+            if (notLoaded is null)
+                return;
+            try { await notLoaded(); }
+            catch (Exception ex) { Serilog.Log.Error(ex, "Couldn't say which add-ins weren't loaded"); }
         };
         _discovered.SetResult(types);
     }

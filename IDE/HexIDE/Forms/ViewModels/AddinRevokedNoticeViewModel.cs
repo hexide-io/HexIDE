@@ -37,13 +37,16 @@ public sealed partial class AddinRevokedNoticeViewModel(IReadOnlyList<string> ad
     /// right-to-left override), line- or paragraph-separator character, or broken UTF-16, shows as <c>?</c>, so a title
     /// can't break the notice's lines or reorder its text. The joiners U+200C and U+200D stay, as add-in titles allow them.
     /// </summary>
-    internal static string Shown(string title)
+    internal static string Shown(string title) => Cut(title, MaxTitleLength);
+
+    /// <summary><see cref="Shown"/>, at another length.</summary>
+    internal static string Cut(string title, int most)
     {
         var text = new StringBuilder();
         var count = 0;
         foreach (var rune in title.EnumerateRunes())
         {
-            if (count == MaxTitleLength)
+            if (count == most)
                 return text.Append('…').ToString();
             text.Append(Refused(rune) ? "?" : rune.ToString());
             count++;

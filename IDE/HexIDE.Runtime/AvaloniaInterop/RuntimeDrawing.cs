@@ -1,13 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
@@ -17,7 +21,8 @@ using HexIDE.Runtime.Printing;
 namespace HexIDE.Runtime.AvaloniaInterop;
 
 // #988: docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md and the coordinate-system page.
-// State belongs to the running object, not the designer. #991 separates the kept picture from the window.
+// State belongs to the running object, not the designer. There are two pictures: what the window shows, and what AutoRedraw keeps, which
+// Image reads. A smaller box, AutoRedraw off and what's drawn while it's off leave the kept one alone: what-is-kept-of-a-drawing.md.
 internal sealed partial class RuntimeDrawing
 {
     private static readonly ConditionalWeakTable<Control, RuntimeDrawing> drawings = new();
@@ -27,7 +32,6 @@ internal sealed partial class RuntimeDrawing
     private readonly Control owner;
     private readonly Canvas host;
     private readonly DrawingState state;
-    private readonly bool ordinaryForm;
     private readonly IBasicStandardLibrary? standardLibrary;
     private bool autoRedraw;
     private readonly PixelBuffer pixels = new();
@@ -37,6 +41,7 @@ internal sealed partial class RuntimeDrawing
     private int bitmapWidth, bitmapHeight;
     private WriteableBitmap? bitmap;
     private bool dirty;
+    private bool drawnOn; // FontTransparent counts at once until something is drawn (measured).
 
     private RuntimeDrawing(Control owner, Canvas host, ComponentInstance component, DrawingHandles handles)
     {
@@ -44,8 +49,8 @@ internal sealed partial class RuntimeDrawing
         this.handles = handles;
         windowHandle = handles.Issue(this);
         this.host = host;
-        ordinaryForm = owner is Window && component.BaseClass is FormComponentClass and not MDIFormRootClass;
-        if (ordinaryForm && FormRoot.View(owner)?.Context is { } context)
+        isForm = owner is not (VBPictureBox or VBUserControl) && component.BaseClass is FormComponentClass and not MDIFormRootClass;
+        if (isForm && FormRoot.View(owner)?.Context is { } context)
             standardLibrary = context.Program?.StandardLibrary ?? context.StandardLibrary;
         state = new DrawingState(owner,
             VBLoader.RawNumber(component, "DrawWidth") ?? 1,
@@ -53,19 +58,22 @@ internal sealed partial class RuntimeDrawing
             VBLoader.RawNumber(component, "DrawMode") ?? 13,
             VBLoader.RawNumber(component, "FillStyle") ?? (int)component.GetPropertyOrDefault(VBProperties.FillStyleProperty),
             SavedFillColor(component), (VBLoader.RawDouble(component, "FontTransparent") ?? -1) != 0);
+        state.GoToStart();
         autoRedraw = VBLoader.RawDouble(component, "AutoRedraw") is { } savedAuto
             ? savedAuto != 0 : component.GetPropertyOrDefault(VBProperties.AutoRedrawProperty);
         if (autoRedraw) redrawHandle = handles.Issue(this);
+        if (HasPicture) TakeSavedPicture(component);
+        TakeUpFontTransparent();
         drawings.Add(owner, this);
         drawings.Add(host, this);
         if (owner is VBPictureBox picture)
         {
-            if (autoRedraw) RememberPictureSize(picture);
+            if (autoRedraw) RememberSize();
             picture.PropertyChanged += (_, e) =>
             {
                 if (autoRedraw && (e.Property == Layoutable.WidthProperty || e.Property == Layoutable.HeightProperty
                     || e.Property == VBPictureBox.ClientInsetProperty))
-                    RememberPictureSize(picture);
+                    RememberSize();
             };
         }
         owner.SizeChanged += (_, _) => Republish();
@@ -108,11 +116,15 @@ internal sealed partial class RuntimeDrawing
         if (Of(owner) is not { } drawing) return false;
         switch (name.ToUpperInvariant())
         {
+            case "PICTURE" when drawing.HasPicture:
+                value = new Vb6Value(drawing.FormPicture());
+                return true;
             case "HDC":
                 drawing.EnsureSurface();
                 value = new Vb6Value((long)(drawing.autoRedraw ? drawing.redrawHandle : drawing.windowHandle));
                 return true;
             case "AUTOREDRAW": value = new Vb6Value(drawing.autoRedraw); return true;
+            case "IMAGE": value = new Vb6Value(ImageOf(owner)); return true;
             default: return drawing.state.TryGet(name, out value);
         }
     }
@@ -123,6 +135,9 @@ internal sealed partial class RuntimeDrawing
         switch (name.ToUpperInvariant())
         {
             case "HDC" when owner is VBUserControl: return false;
+            case "IMAGE":
+                throw new VBRunTimeException(new VBStandardError(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty.ErrNo,
+                    "'Image' property is read-only"));
             case "HDC": throw new NotImplementedException("Assigning PictureBox.hDC is unmeasured and not implemented (#4915)");
             case "AUTOREDRAW":
                 var enabled = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
@@ -133,35 +148,51 @@ internal sealed partial class RuntimeDrawing
                     drawing.autoRedraw = enabled;
                     if (enabled)
                     {
-                        // Enabling without a preceding Refresh is unmeasured; retain today's visible drawing.
-                        if (owner is VBPictureBox picture) drawing.RememberPictureSize(picture);
-                        var (copyWidth, copyHeight) = owner is VBPictureBox box
-                            ? PictureClient(box) : (drawing.pixels.Width, drawing.pixels.Height);
-                        drawing.keptPixels.CopyFrom(drawing.pixels, copyWidth, copyHeight);
+                        // What was drawn while it was off stays in the window until its next repaint, and isn't kept (measured).
+                        drawing.TakeUpFontTransparent();
+                        if (drawing.IsBox) drawing.RememberSize();
                         drawing.redrawHandle = drawing.handles.Issue(drawing);
                     }
                 }
                 return true;
-            case "BACKCOLOR" when drawing.ordinaryForm || owner is VBPictureBox:
-                var before = drawing.Background();
-                if (!AvaloniaInteroperability.TrySet(owner, VBProperties.BackColorProperty, value)) return false;
-                // It wipes what's drawn, with AutoRedraw on or off, and the kept picture with it. It leaves CurrentX, and a Picture shows
-                // again. A PictureBox's marks go at every assignment, the colour it has already included, and a form's when the colour
-                // changes (#7862, measured).
-                if (owner is not VBPictureBox && drawing.Background() == before || drawing.pixels.Data.Length == 0)
-                    return true;
-                drawing.EnsureSurface();
-                drawing.pixels.Clear();
-                drawing.keptPixels.Clear();
-                drawing.Changed();
+            case "BACKCOLOR" when drawing.isForm || owner is VBPictureBox:
+                drawing.ChangeBackColor(value, () => AvaloniaInteroperability.TrySet(owner, VBProperties.BackColorProperty, value));
+                return true;
+            case "FONTTRANSPARENT" when !drawing.drawnOn:
+                drawing.state.TrySet(name, value);
+                drawing.TakeUpFontTransparent();
                 return true;
             default: return drawing.state.TrySet(name, value);
         }
     }
 
+    /// <summary>A new BackColor wipes what's drawn, with AutoRedraw on or off, and the kept picture with it. It leaves CurrentX, and a
+    /// Picture shows again. A PictureBox's drawing goes at every assignment. A form's stays when it's given the number it has. One that VB6
+    /// refuses is error 380, and the drawing stays (#7862, measured).</summary>
+    internal void ChangeBackColor(Vb6Value value, Action assign)
+    {
+        var number = unchecked((int)AvaloniaInteroperability.OleColor(value));
+        if (owner is not VBPictureBox && unchecked((int)AvaloniaInteroperability.OleColor(Read(VBProperties.BackColorProperty))) == number)
+            return;
+        Wipe(assign);
+    }
+
+    internal void Wipe(Action assign)
+    {
+        LetGoOfImage(cleared: true);
+        assign();
+        TakeUpFontTransparent();
+        if (pixels.Data.Length == 0) return;
+        EnsureSurface();
+        pixels.Clear();
+        keptPixels.Clear();
+        Changed();
+    }
+
     internal static bool IsMethod(string name) => name.Equals("Cls", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Point", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Refresh", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase)
         || IsMeasure(name);
 
     internal static Vb6Value Call(Control owner, string name, IReadOnlyList<Vb6Value> args)
@@ -172,10 +203,8 @@ internal sealed partial class RuntimeDrawing
         if (name.Equals("Refresh", StringComparison.OrdinalIgnoreCase) && args.Count == 0)
         {
             drawing.EnsureSurface();
-            drawing.pixels.Clear();
-            drawing.pixels.CopyFrom(drawing.keptPixels, drawing.pixels.Width, drawing.pixels.Height);
-            drawing.dirty = true;
-            drawing.Publish();
+            drawing.ShowKept();
+            drawing.Changed();
             RuntimePaint.Raise(owner);
             return Vb6Value.Nothing;
         }
@@ -183,9 +212,24 @@ internal sealed partial class RuntimeDrawing
         {
             drawing.EnsureSurface();
             drawing.RenewRedrawHandle();
-            drawing.ClearPixels();
-            drawing.state.CurrentX = drawing.state.CurrentY = 0;
+            drawing.TakeUpFontTransparent();
+            // Without AutoRedraw the window shows what's kept again, and the Image stays (measured).
+            if (drawing.autoRedraw)
+            {
+                drawing.LetGoOfImage(cleared: true);
+                drawing.keptPixels.Clear();
+            }
+            drawing.ShowKept();
+            drawing.state.GoToStart();
             drawing.Changed();
+            return Vb6Value.Nothing;
+        }
+        if (name.Equals("PaintPicture", StringComparison.OrdinalIgnoreCase))
+        {
+            // Late-bound, too few or too many are this (measured). Early-bound, VB6 doesn't build it.
+            if (args.Count is < 3 or > 10)
+                throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+            drawing.PaintPicture(args);
             return Vb6Value.Nothing;
         }
         if (name.Equals("Point", StringComparison.OrdinalIgnoreCase) && args.Count == 2)
@@ -199,14 +243,6 @@ internal sealed partial class RuntimeDrawing
         throw Refused(name + " with this argument count");
     }
 
-    /// <summary>Takes away what was drawn, as a new BackColor does on a UserControl (measured, #7123).</summary>
-    internal void Clear()
-    {
-        if (pixels.Data.Length == 0) return;
-        ClearPixels();
-        Changed();
-    }
-
     private int PointPixel(Vb6Value value, bool vertical)
     {
         var number = Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
@@ -217,252 +253,11 @@ internal sealed partial class RuntimeDrawing
 
     internal static NotImplementedException Refused(string what) => new(what + " is not implemented (#988)");
 
-    private void CheckPen()
-    {
-        if (state.DrawStyle != 0) throw Refused("Drawing with DrawStyle other than 0");
-        if (state.DrawMode != 13) throw Refused("Drawing with DrawMode other than 13");
-        if (state.FillStyle is not (0 or 1)) throw Refused("Drawing with FillStyle other than 0 or 1");
-    }
-
-    internal static void Statement(Control owner, string method, IReadOnlyList<Vb6Value> args,
-        bool firstStep, bool secondStep = false, bool shortLine = false, string? box = null)
-    {
-        var drawing = Of(owner) ?? throw Refused(method + " on this object");
-        if (method == "Circle")
-        {
-            drawing.Circle(args, firstStep);
-            return;
-        }
-        drawing.CheckPen();
-        var state = drawing.state;
-        if (state.DrawWidth != 1 && (method != "PSet" || state.DrawWidth is not (>= 2 and <= 12)))
-            throw Refused("Drawing with DrawWidth above 1");
-        var x1 = shortLine ? state.CurrentX : state.Twips(args[0], false, firstStep, state.CurrentX);
-        var y1 = shortLine ? state.CurrentY : state.Twips(args[1], true, firstStep, state.CurrentY);
-        var end = shortLine ? 0 : 2;
-        var x2 = method == "PSet" ? x1 : state.Twips(args[end], false, secondStep, x1);
-        var y2 = method == "PSet" ? y1 : state.Twips(args[end + 1], true, secondStep, y1);
-        var colourIndex = method == "PSet" || shortLine ? 2 : 4;
-        var colour = args.Count > colourIndex && !args[colourIndex].IsMissing
-            ? MethodColor(args[colourIndex]) : drawing.Foreground();
-        drawing.EnsureSurface();
-        var px1 = DrawingState.Whole((double)x1 / VBScaleModeExtensions.PixelToTwips);
-        var py1 = DrawingState.Whole((double)y1 / VBScaleModeExtensions.PixelToTwips);
-        var px2 = DrawingState.Whole((double)x2 / VBScaleModeExtensions.PixelToTwips);
-        var py2 = DrawingState.Whole((double)y2 / VBScaleModeExtensions.PixelToTwips);
-        if (method == "PSet")
-        {
-            if (state.DrawWidth == 1) drawing.Put(px1, py1, colour);
-            else drawing.Stamp(px1, py1, colour, PointPens[state.DrawWidth]);
-        }
-        else if (box is not null) drawing.Box(px1, py1, px2, py2, colour, box.Equals("BF", StringComparison.OrdinalIgnoreCase));
-        else drawing.Line(px1, py1, px2, py2, colour);
-        state.CurrentX = x2;
-        state.CurrentY = y2;
-        drawing.Changed();
-    }
-
-    private void Circle(IReadOnlyList<Vb6Value> args, bool step)
-    {
-        static float Number(Vb6Value value) =>
-            Convert.ToSingle(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Single, null).Value);
-        var radius = Number(args[2]);
-        var start = args.Count > 4 && !args[4].IsMissing ? Number(args[4]) : 0;
-        var end = args.Count > 5 && !args[5].IsMissing ? Number(args[5]) : 2 * Math.PI;
-        if (radius < 0 || Math.Abs(start) > 2 * Math.PI || Math.Abs(end) > 2 * Math.PI)
-            throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
-        CheckPen();
-        if (args.Count > 4 && !args[4].IsMissing || args.Count > 5 && !args[5].IsMissing)
-            throw Refused("Circle arcs and sectors");
-        var unit = Math.Abs(Scale.TwipsPerUnit(false));
-        if (unit != Math.Abs(Scale.TwipsPerUnit(true)))
-            throw Refused("Circle with unequal scale units");
-        if (state.DrawWidth != 1 && (state.DrawWidth is not (2 or 3) || state.FillStyle != 1
-            || radius * unit != 10 * VBScaleModeExtensions.PixelToTwips))
-            throw Refused("Circle with this thick pen shape or fill");
-        var x = state.Twips(args[0], false, step, state.CurrentX);
-        var y = state.Twips(args[1], true, step, state.CurrentY);
-        var aspect = args.Count > 6 && !args[6].IsMissing ? Math.Abs(Number(args[6])) : 1;
-        if (state.DrawWidth != 1 && (aspect != 1
-            || (args.Count > 6 && !args[6].IsMissing && Number(args[6]) != 1)
-            || x % VBScaleModeExtensions.PixelToTwips != 0 || y % VBScaleModeExtensions.PixelToTwips != 0))
-            throw Refused("Circle with this thick pen shape or fill");
-        var r = DrawingState.Whole(radius * unit);
-        var rx = DrawingState.Whole((aspect > 1 ? r / aspect : r) / VBScaleModeExtensions.PixelToTwips);
-        var ry = DrawingState.Whole((aspect > 1 ? r : r * aspect) / VBScaleModeExtensions.PixelToTwips);
-        var colour = args.Count > 3 && !args[3].IsMissing ? MethodColor(args[3]) : Foreground();
-        EnsureSurface();
-        if (state.DrawWidth != 1)
-            Stamp(x / VBScaleModeExtensions.PixelToTwips, y / VBScaleModeExtensions.PixelToTwips, colour, CirclePens[state.DrawWidth - 2]);
-        else if (r != 0)
-            Ellipse(DrawingState.Whole((double)x / VBScaleModeExtensions.PixelToTwips),
-                DrawingState.Whole((double)y / VBScaleModeExtensions.PixelToTwips), rx, ry, colour);
-        state.CurrentX = x;
-        state.CurrentY = y;
-        Changed();
-    }
-
-    private void Ellipse(int cx, int cy, int rx, int ry, int colour)
-    {
-        // #4720 / oracle PR #4719: flatten before rasterising, keeping the fractional vertices.
-        // Rounding each vertex first, or rasterising an ideal ellipse, changes the measured grids.
-        var count = 1;
-        while (Math.Max(rx, ry) * (1 - Math.Cos(Math.PI / (4 * count))) > 0.5) count *= 2;
-        var points = new Point[count + 1];
-        var k = 4d / 3 * Math.Tan(Math.PI / 8);
-        for (var i = 0; i <= count; i++)
-        {
-            var t = (double)i / count;
-            var u = 1 - t;
-            points[i] = new Point(rx * (3 * u * u * t * k + 3 * u * t * t + t * t * t),
-                ry * (u * u * u + 3 * u * u * t + 3 * u * t * t * k));
-        }
-        if (state.FillStyle == 0 && ry != 0)
-        {
-            var fill = MethodColor(new Vb6Value((long)state.FillColor.ToOle()));
-            for (var y = Math.Max(0, cy - ry); y <= Math.Min(height - 1, cy + ry); y++)
-            {
-                var offset = Math.Abs(y - cy);
-                for (var i = 1; i <= count; i++)
-                {
-                    var a = points[i - 1];
-                    var b = points[i];
-                    if (offset > a.Y || offset < b.Y || a.Y == b.Y) continue;
-                    var edge = DrawingState.Whole(a.X + (offset - a.Y) * (b.X - a.X) / (b.Y - a.Y));
-                    for (var x = Math.Max(0, cx - edge + 1); x < Math.Min(width, cx + edge); x++) Put(x, y, fill);
-                    break;
-                }
-            }
-        }
-        void Plot(int x, int y)
-        {
-            Put(cx + x, cy + y, colour);
-            Put(cx - x, cy + y, colour);
-            Put(cx + x, cy - y, colour);
-            Put(cx - x, cy - y, colour);
-        }
-        bool? previousHorizontal = null;
-        for (var i = 1; i <= count; i++)
-        {
-            var a = points[i - 1];
-            var b = points[i];
-            var dx = b.X - a.X;
-            var dy = b.Y - a.Y;
-            if (dx == 0 && dy == 0) { Plot(DrawingState.Whole(a.X), DrawingState.Whole(a.Y)); continue; }
-            var horizontal = Math.Abs(dx) >= Math.Abs(dy);
-            var first = horizontal ? a.X : b.Y;
-            var last = horizontal ? b.X : a.Y;
-            var centre = horizontal ? cx : cy;
-            var extent = horizontal ? width : height;
-            // Each reflected half has its own visible interval, even when the centre is offscreen.
-            foreach (var sign in new[] { -1, 1 })
-            {
-                var low = Math.Max((int)Math.Ceiling(first), sign > 0 ? -centre : centre - extent + 1);
-                var high = Math.Min((int)Math.Floor(last), sign > 0 ? extent - 1 - centre : centre);
-                for (var major = low; major <= high; major++)
-                {
-                    var minor = horizontal ? DrawingState.Whole(a.Y + (major - a.X) * dy / dx)
-                        : DrawingState.Whole(a.X + (major - a.Y) * dx / dy);
-                    Plot(horizontal ? major : minor, horizontal ? minor : major);
-                }
-            }
-            if (previousHorizontal is { } previous && previous != horizontal)
-                Plot(DrawingState.Whole(a.X), DrawingState.Whole(a.Y));
-            previousHorizontal = horizontal;
-        }
-    }
-
-    // #4813/#4841: measured finite pen footprints from the two drawing oracle pages. No symmetry or
-    // ideal-circle rule is imposed on these asymmetric pixels. PSet widths above 12 remain unmeasured.
-    private sealed record PenPixels(int X, int Y, string[] Rows);
-
-    private static readonly PenPixels?[] PointPens =
-    [
-        null,
-        null,
-        new(-1, 0, ["##", "##"]),
-        new(-1, -1, [".#.", "###", "###", ".#."]),
-        new(-2, -1, [".###", "####", ".###", ".###"]),
-        new(-2, -2, [".###.", "#####", "#####", "#####", "#####", ".###."]),
-        new(-3, -2, ["..###.", ".#####", "######", ".#####", ".#####", "..###."]),
-        new(-3, -3, ["..###..", ".#####.", "#######", "#######", "#######", "#######", ".#####.", "..###.."]),
-        new(-4, -3, ["..#####.", ".#######", ".#######", "########", "########", ".#######", ".#######", "..#####."]),
-        new(-4, -4, ["...###...", ".#######.", ".#######.", "#########", "#########", "#########", "#########", ".#######.", ".#######.", "...###..."]),
-        new(-5, -4, ["...#####..", "..#######.", ".#########", ".#########", "##########", "##########", ".#########", ".#########", "..#######.", "...#####.."]),
-        new(-5, -5, ["....###....", "..#######..", ".#########.", ".#########.", "###########", "###########", "###########", "###########", ".#########.", ".#########.", "..#######..", "....###...."]),
-        new(-6, -5, ["....#####...", "..#########.", "..#########.", ".###########", ".###########", "############", "############", ".###########", ".###########", "..#########.", "..#########.", "....#####..."]),
-    ];
-
-    private static readonly PenPixels[] CirclePens =
-    [
-        new(-11, -10,
-        [
-            ".......#########......",
-            ".....#############....",
-            "....####.......####...",
-            "...###...........###..",
-            "...##.............##..",
-            "..##...............##.",
-            ".###...............###",
-            ".##.................##",
-            ".##.................##",
-            ".##.................##",
-            "##..................##",
-            ".##.................##",
-            ".##.................##",
-            ".##.................##",
-            ".###...............###",
-            "..##...............##.",
-            "...##.............##..",
-            "...###...........###..",
-            "....####.......####...",
-            ".....#############....",
-            ".......#########......",
-        ]),
-        new(-11, -11,
-        [
-            ".........####..........",
-            "......###########......",
-            ".....#############.....",
-            "...#######....######...",
-            "...####.........####...",
-            "..####...........####..",
-            ".####.............####.",
-            ".###...............###.",
-            "####...............####",
-            "###.................###",
-            "###.................###",
-            "###.................###",
-            "###.................###",
-            "###.................###",
-            ".##.................##.",
-            ".###...............###.",
-            ".####.............####.",
-            "..####...........####..",
-            "...####.........####...",
-            "...#######....######...",
-            ".....#############.....",
-            "......###########......",
-            ".........####..........",
-        ]),
-    ];
-
-    private void Stamp(int x, int y, int colour, PenPixels? pen)
-    {
-        if (pen is null) throw Refused("Drawing with DrawWidth above 1");
-        for (var row = 0; row < pen.Rows.Length; row++)
-        for (var column = 0; column < pen.Rows[row].Length; column++)
-            if (pen.Rows[row][column] == '#') Put(x + pen.X + column, y + pen.Y + row, colour);
-    }
-
     private int Background() => PropertyColor(VBProperties.BackColorProperty);
     private int Foreground() => PropertyColor(VBProperties.ForeColorProperty);
-    private int PropertyColor(PropertyClass property)
-    {
-        if (owner is VBUserControl control) return MethodColor(control.ReadOwn(property.Name));
-        if (!AvaloniaInteroperability.TryGet(owner, property, out var value)) throw Refused(property.Name);
-        return MethodColor(value);
-    }
+    private int PropertyColor(PropertyClass property) => MethodColor(Read(property));
+    private Vb6Value Read(PropertyClass property) => owner is VBUserControl control ? control.ReadOwn(property.Name)
+        : AvaloniaInteroperability.TryGet(owner, property, out var value) ? value : throw Refused(property.Name);
 
     private static int MethodColor(Vb6Value value)
     {
@@ -480,17 +275,13 @@ internal sealed partial class RuntimeDrawing
 
     private static int ToOle(int argb) => (argb >> 16 & 255) | (argb & 0xFF00) | (argb & 255) << 16;
 
-    private int ReadPixel(int x, int y)
-    {
-        var layer = autoRedraw ? keptPixels : pixels;
-        var colour = x < layer.Width && y < layer.Height ? layer[x, y] : 0;
-        // A letter's edge covers a part of its pixel, and the background shows through the rest.
-        return colour >>> 24 == 255 ? colour : Beneath(colour, Background());
-    }
+    // A letter's edge covers a part of its pixel, and what's beneath shows through the rest: the Picture, or the background.
+    private int ReadPixel(int x, int y) => PixelNow(x, y, GroundNow());
 
     private void Put(int x, int y, int colour)
     {
         if (x < 0 || y < 0 || x >= width || y >= height) return;
+        drawnOn = true;
         if (x < pixels.Width && y < pixels.Height) pixels[x, y] = colour;
         if (!autoRedraw) return;
         GrowKept(x, y);
@@ -505,57 +296,42 @@ internal sealed partial class RuntimeDrawing
         keptPixels.Resize(w, h);
     }
 
-    private void Line(int x1, int y1, int x2, int y2, int colour)
-    {
-        // An integer pen, with the terminal pixel excluded. Iterate the visible major axis only, even for offscreen ends.
-        var dx = Math.Abs((long)x2 - x1);
-        var dy = Math.Abs((long)y2 - y1);
-        var horizontal = dx >= dy;
-        var major = horizontal ? dx : dy;
-        if (major == 0) return;
-        var minor = horizontal ? dy : dx;
-        var sx = Math.Sign(x2 - x1);
-        var sy = Math.Sign(y2 - y1);
-        var minorDirection = horizontal ? sy : sx;
-        var bias = minorDirection < 0 ? major / 2 : (major - 1) / 2;
-        var start = horizontal ? x1 : y1;
-        var direction = horizontal ? sx : sy;
-        var extent = horizontal ? width : height;
-        var first = Math.Max(0L, direction > 0 ? -(long)start : (long)start - extent + 1);
-        var last = Math.Min(major - 1, direction > 0 ? (long)extent - 1 - start : start);
-        for (var i = first; i <= last; i++)
-        {
-            var offset = (i * minor + bias) / major;
-            Put((int)(x1 + (horizontal ? i : offset) * sx), (int)(y1 + (horizontal ? offset : i) * sy), colour);
-        }
-    }
-
-    private void Box(int x1, int y1, int x2, int y2, int colour, bool filled)
-    {
-        var left = Math.Min(x1, x2);
-        var right = Math.Max(x1, x2);
-        var top = Math.Min(y1, y2);
-        var bottom = Math.Max(y1, y2);
-        var fill = filled ? colour : MethodColor(new Vb6Value((long)state.FillColor.ToOle()));
-        for (var y = Math.Max(0, top); y <= Math.Min(height - 1, bottom); y++)
-        for (var x = Math.Max(0, left); x <= Math.Min(width - 1, right); x++)
-            if (filled || x == left || x == right || y == top || y == bottom)
-                Put(x, y, colour);
-            else if (state.FillStyle == 0)
-                Put(x, y, fill);
-    }
-
-    private bool KeepsExtendedSurface => autoRedraw && (ordinaryForm || owner is VBPictureBox);
-
     private static (int Width, int Height) PictureClient(VBPictureBox box) =>
         ((int)Math.Max(0, RuntimeScale.PictureClientPixels(box, false)),
             (int)Math.Max(0, RuntimeScale.PictureClientPixels(box, true)));
 
-    private void RememberPictureSize(VBPictureBox box)
+    // A UserControl draws and keeps as a PictureBox does (measured).
+    private bool IsBox => owner is VBPictureBox or VBUserControl;
+
+    private (int Width, int Height) BoxClient() => owner is VBUserControl control
+        ? ((int)Math.Max(0, control.OwnSize.Width - 2 * control.ClientInset), (int)Math.Max(0, control.OwnSize.Height - 2 * control.ClientInset))
+        : PictureClient((VBPictureBox)owner);
+
+    /// <summary>A UserControl has taken another size, perhaps one of several before anything is laid out.</summary>
+    internal void Resized()
     {
-        var (w, h) = PictureClient(box);
+        if (autoRedraw) RememberSize();
+    }
+
+    private void RememberSize()
+    {
+        var (w, h) = BoxClient();
         pictureWidth = Math.Max(pictureWidth, w);
         pictureHeight = Math.Max(pictureHeight, h);
+    }
+
+    // What AutoRedraw keeps has the screen's size on a form, and on a PictureBox or a UserControl the largest it has been.
+    private (int Width, int Height) KeptSize(int clientWidth, int clientHeight)
+    {
+        if (IsBox)
+        {
+            RememberSize();
+            return (pictureWidth, pictureHeight);
+        }
+        if (!isForm || TopLevel.GetTopLevel(owner) is not Window window)
+            return (clientWidth, clientHeight);
+        var screen = FormScreenSize(window);
+        return (Math.Max(clientWidth, (int)Math.Floor(screen.Width)), Math.Max(clientHeight, (int)Math.Floor(screen.Height)));
     }
 
     private Size FormScreenSize(Window window)
@@ -584,42 +360,48 @@ internal sealed partial class RuntimeDrawing
         };
         var w = Math.Max(1, (int)Math.Ceiling(clientWidth) + 1);
         var h = Math.Max(1, (int)Math.Ceiling(clientHeight) + 1);
-        // #7862: the kept picture has its own bounds. Publish only the part the client can show.
         (bitmapWidth, bitmapHeight) = (width, height) = (w, h);
-        if (KeepsExtendedSurface)
+        if (autoRedraw)
         {
-            if (owner is VBPictureBox picture)
-            {
-                (bitmapWidth, bitmapHeight) = PictureClient(picture);
-                RememberPictureSize(picture);
-                (width, height) = (pictureWidth, pictureHeight);
-            }
-            else
-            {
-                var screen = FormScreenSize((Window)owner);
-                (bitmapWidth, bitmapHeight) = (w - 1, h - 1);
-                width = Math.Max(bitmapWidth, (int)Math.Floor(screen.Width));
-                height = Math.Max(bitmapHeight, (int)Math.Floor(screen.Height));
-            }
-        }
-        if (pixels.Width == w && pixels.Height == h) return;
-        pixels.Resize(w, h);
-        if (KeepsExtendedSurface)
-        {
+            // The kept picture has its own bounds. Publish only the part the client can show.
+            (bitmapWidth, bitmapHeight) = IsBox ? BoxClient() : (w - 1, h - 1);
+            (width, height) = KeptSize(bitmapWidth, bitmapHeight);
             keptPixels.Resize(Math.Max(keptPixels.Width, bitmapWidth), Math.Max(keptPixels.Height, bitmapHeight));
-            pixels.CopyFrom(keptPixels, w, h);
         }
-        else
-            keptPixels.Resize(w, h);
+        // Before the first mark on a larger one: the picture a program already has as its Image keeps the size it had.
+        if (image is not null && image.Size != ImageSize())
+            LetGoOfImage(cleared: false);
+        if (pixels.Width == w && pixels.Height == h) return;
+        pixels.Resize(w, h, keptPixels); // What wasn't in the window shows what's kept (measured).
         dirty = true;
         RenewRedrawHandle();
     }
 
-    private void ClearPixels()
+    /// <summary>A form that has unloaded, or a control that's taken out, gives back what it and everything in it was drawn with: its old
+    /// window can outlive it. An Image that a program still has keeps its own.</summary>
+    internal static void Release(Control gone)
     {
-        // Zero is a pixel with nothing drawn on it. The background shows there, and so does a Picture, which Cls keeps (measured).
+        foreach (var control in gone.GetSelfAndLogicalDescendants().OfType<Control>().ToList())
+            if (Of(control) is { } drawing && ReferenceEquals(drawing.owner, control))
+                drawing.Release();
+    }
+
+    private void Release()
+    {
+        LetGoOfImage(cleared: true);
+        handles.Retire(windowHandle);
+        handles.Retire(redrawHandle);
+        pixels.Drop();
+        keptPixels.Drop();
+        (formPicture, formPixels, pictureShown, backdrop) = (null, null, null, null);
+        (bitmapWidth, bitmapHeight, dirty) = (0, 0, false);
+    }
+
+    // Zero is a pixel with nothing drawn on it. The background shows there, and so does a Picture, which Cls keeps (measured).
+    private void ShowKept()
+    {
         pixels.Clear();
-        if (autoRedraw) keptPixels.Clear();
+        pixels.CopyFrom(keptPixels, pixels.Width, pixels.Height);
     }
 
     private sealed class PixelBuffer
@@ -694,20 +476,28 @@ internal sealed partial class RuntimeDrawing
             Sharp = null;
         }
 
-        internal void Resize(int width, int height)
+        /// <summary>Hands its pixels over to somebody who keeps them, and goes on with others: the same, or none drawn on yet.</summary>
+        internal int[] LetGo(bool cleared)
+        {
+            var data = Data;
+            Data = cleared ? new int[data.Length] : (int[])data.Clone();
+            if (cleared) Sharp = null;
+            return data;
+        }
+
+        internal void Drop() => (Data, Width, Height, Sharp) = ([], 0, 0, null);
+
+        /// <param name="behind">What the part that's new shows, or null for nothing.</param>
+        internal void Resize(int width, int height, PixelBuffer? behind = null)
         {
             if (width == Width && height == Height) return;
-            var resized = new int[checked(width * height)];
-            CopyRows(Data, Width, Height, resized, width, height, width, height);
-            if (Sharp is not null)
-            {
-                var sharp = new int[checked(Edge(width) * Edge(height))];
-                CopyRows(Sharp, SharpWidth, SharpHeight, sharp, Edge(width), Edge(height), Edge(width), Edge(height));
-                Sharp = sharp;
-            }
-            Data = resized;
-            Width = width;
-            Height = height;
+            var (data, sharp, oldWidth, oldHeight, sharpWidth, sharpHeight) = (Data, Sharp, Width, Height, SharpWidth, SharpHeight);
+            (Data, Width, Height) = (new int[checked(width * height)], width, height);
+            if (sharp is not null) Sharp = new int[checked(SharpWidth * SharpHeight)];
+            if (behind is not null) CopyFrom(behind, width, height);
+            CopyRows(data, oldWidth, oldHeight, Data, width, height, width, height);
+            if (sharp is not null) CopyRows(sharp, sharpWidth, sharpHeight, Sharp!, SharpWidth, SharpHeight, SharpWidth, SharpHeight);
+            else if (Sharp is not null) EnlargeAll(Math.Min(width, oldWidth), Math.Min(height, oldHeight));
         }
 
         internal void CopyFrom(PixelBuffer source, int width, int height)
@@ -776,15 +566,25 @@ internal sealed partial class RuntimeDrawing
 
     internal bool AutoRedraw => autoRedraw;
 
+    // Many statements can draw before the window is drawn again, and showing the picture copies all of it. So it's copied once, when the
+    // thread is free: a program that runs gives it up now and then, and this comes before the program's own next statement (#8268).
+    private bool publishing;
+
     private void Changed()
     {
         dirty = true;
-        Publish();
+        if (publishing) return;
+        publishing = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            publishing = false;
+            if (dirty && host.IsAttachedToVisualTree()) Publish();
+        }, DispatcherPriority.Render);
     }
 
     private void Republish()
     {
-        if (pixels.Data.Length == 0) return;
+        if (pixels.Data.Length == 0 && formPixels is null) return;
         EnsureSurface();
         Publish();
     }
@@ -809,8 +609,14 @@ internal sealed partial class RuntimeDrawing
         if (dirty)
         {
             using var buffer = bitmap.Lock();
+            var picture = formPixels is null ? null : PictureShown(bitmap.PixelSize, scale);
+            var laid = picture is null ? null : new int[across];
             for (var y = 0; y < down; y++)
-                Marshal.Copy(shown, y * stride, IntPtr.Add(buffer.Address, y * buffer.RowBytes), across);
+            {
+                if (laid is not null)
+                    LayOver(shown.AsSpan(y * stride, across), picture.AsSpan(y * across, across), laid);
+                Marshal.Copy(laid ?? shown, laid is null ? y * stride : 0, IntPtr.Add(buffer.Address, y * buffer.RowBytes), across);
+            }
             dirty = false;
         }
         host.Background = new ImageBrush(bitmap)

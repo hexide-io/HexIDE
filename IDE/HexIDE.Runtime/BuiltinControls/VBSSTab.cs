@@ -282,6 +282,23 @@ public sealed class VBSSTab : Decorator, IVBContainerControl
             strip?.RefreshFocus();
     }
 
+    /// <summary>
+    /// For a control array's new element, which has the tabs with their captions and pictures and shows the same one. TabEnabled and TabVisible aren't
+    /// kept (measured, #9011).
+    /// </summary>
+    internal void CopyTo(VBSSTab element)
+    {
+        (element.tabsPerRow, element.style, element.wordWrap, element.showFocusRect) = (tabsPerRow, style, wordWrap, showFocusRect);
+        (element.tabHeightHimetric, element.tabMaxWidthHimetric, element.orientation) = (tabHeightHimetric, tabMaxWidthHimetric, orientation);
+        if (element.Tabs != Tabs)
+            element.Tabs = Tabs;
+        for (var i = 0; i < Tabs; i++)
+            (element.captions[i], element.pictures[i]) = (captions[i], pictures[i]);
+        if (element.Tab != Tab && element.visible[Tab])
+            element.Tab = Tab;
+        element.strip.Refresh();
+    }
+
     public void CheckIndex(int index)
     {
         if (index < 0 || index >= Tabs)

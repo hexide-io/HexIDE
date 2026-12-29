@@ -305,6 +305,7 @@ Late-bound, `0.4` raised **380** and `32768` **6**, as early-bound.
 **It has no Container, Left or Top:**
 - Early-bound, `cd2.Container`, `Set cd2.Container = Frame1` and `cd(0).Container` don't compile: "Method or data member not found".
 - Late-bound, Container raises **438**, and Left and Top raise **393**. That was so for the element inside the Frame too.
+- In a Variant, Container is **438** as well, to read, to Set and to assign, also for what `For Each` gives. An ImageList and a Timer do the same, and `Parent` is the form for all three (2026-12-26, #9011, native and p-code).
 - `Parent` is the form, and `Tag` and `Name` read.
 
 **Unmeasured:**

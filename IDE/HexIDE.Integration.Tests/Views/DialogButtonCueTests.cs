@@ -231,9 +231,10 @@ public class DialogButtonCueTests
         var policies = new (string View, string? Default, string Focus)[]
         {
             ("SaveChangesView", "Str.Dialog.SaveChanges.Button.Yes", "default"),
-            ("NewProjectView", null, "first"),
-            ("NewProjectExisting", null, "text"),
-            ("NewProjectRecent", null, "first"),
+            // Without a template or a recent project here. With one, its item has the focus (NewProjectKeyboardTests, #8467).
+            ("NewProjectView", "Str.Dialog.NewProject.Button.Open", "default"),
+            ("NewProjectExisting", "Str.Dialog.NewProject.Button.Open", "text"),
+            ("NewProjectRecent", "Str.Dialog.NewProject.Button.Open", "default"),
             ("FindReplaceView", "Str.Dialog.FindReplace.Button.FindNext", "text"),
             ("AddWatchDialog", "Str.Dialog.AddWatch.Ok", "text"),
             ("QuickWatchDialog", "Str.Tool.Project.Menu.Add", "default"),

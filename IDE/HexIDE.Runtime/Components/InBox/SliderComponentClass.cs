@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using static HexIDE.Runtime.Components.VBProperties;
 
@@ -49,7 +50,8 @@ public sealed class SliderComponentClass : InBoxComponentClass
         var values = FileProperties.ToDictionary(n => n, FileDefault, StringComparer.OrdinalIgnoreCase);
         foreach (var raw in instance.UnknownRawProperties)
         {
-            if (raw.Name.Equals("Text", StringComparison.OrdinalIgnoreCase) || raw.Name is "_ExtentX" or "_ExtentY" or "_Version")
+            if (raw.Name.Equals("Text", StringComparison.OrdinalIgnoreCase) || raw.Name is "_ExtentX" or "_ExtentY" or "_Version"
+                || ExtenderMembers.IsNotOwn(raw.Name))
                 continue;
             if (!values.ContainsKey(raw.Name) || raw.Lines.Count != 1)
                 throw new NotImplementedException($"Slider file property {raw.Name} is not implemented (#1091).");

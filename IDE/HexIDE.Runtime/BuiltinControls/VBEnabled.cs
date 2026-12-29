@@ -52,7 +52,7 @@ internal static class VBEnabled
     /// </summary>
     public static bool Get(Control control)
     {
-        if (control is VBMenu or VBMenuSeparator or VBTimer)
+        if (control is VBMenu or VBTimer)
             return control.IsEnabled;
         for (Control? current = control; current is not null; current = ContainerOrParent(current))
         {

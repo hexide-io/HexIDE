@@ -152,11 +152,10 @@ public static class AvaloniaInteroperability
         Register<VBLabel, bool>(VBProperties.AutoSizeProperty, LabelAutoSize.Get, LabelAutoSize.Set);
         Register<VBPictureBox, bool>(VBProperties.AutoSizeProperty, box => box.AutoSize, (box, value) => box.SetRuntimeAutoSize(value));
         Register<VBImage, bool>(VBProperties.StretchProperty, image => image.Stretch, (image, value) => image.SetRuntimeStretch(value));
-        Register<VBImage, VBBorder>(VBProperties.BorderStyleProperty, image => image.BorderStyle, (image, value) =>
-        {
-            image.BorderStyle = value;
-            image.InvalidateVisual();
-        });
+        Register<VBFrame, VBBorder>(VBProperties.BorderStyleProperty, frame => frame.BorderStyle, (frame, value) => frame.BorderStyle = value);
+        Register<VBFrame, VBAppearance>(VBProperties.AppearanceProperty, frame => frame.Appearance, (frame, value) => frame.Appearance = value);
+        Register<VBImage, VBAppearance>(VBProperties.AppearanceProperty, image => image.Appearance, (image, value) => image.Appearance = value);
+        Register<VBImage, VBBorder>(VBProperties.BorderStyleProperty, image => image.BorderStyle, (image, value) => image.SetRuntimeBorderStyle(value));
         Register<Control, VBCursorType>(VBProperties.MousePointerProperty, AttachedProperties.GetMousePointer, (control, value) =>
         {
             control.Cursor = value.ToCursor();
@@ -181,8 +180,22 @@ public static class AvaloniaInteroperability
         RegisterCausesValidation<VBComboBox>();
         RegisterCausesValidation<VBScrollBar>();
         RegisterCausesValidation<VBPictureBox>();
-        // ToolTipText, on the twenty controls registered here (#1403, #8034), and on no other: an intrinsic scroll bar, Shape, Line,
-        // Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where none was given.
+        Register<Control, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation,
+            ExtenderMembers.TakesFocus);
+        Register<Control, int>(VBProperties.HelpContextIDProperty, AttachedProperties.GetHelpContextID, AttachedProperties.SetHelpContextID,
+            c => ExtenderMembers.HasShared(c, "HelpContextID"));
+        Register<Control, int>(VBProperties.WhatsThisHelpIdProperty, AttachedProperties.GetWhatsThisHelpID, AttachedProperties.SetWhatsThisHelpID,
+            c => ExtenderMembers.HasShared(c, "WhatsThisHelpID"));
+        Register<Control, int>(OleComponentClass.DragMode, AttachedProperties.GetDragMode, (c, mode) =>
+        {
+            // HexIDE doesn't drag a control yet, so it doesn't say that it will.
+            if (mode == 1)
+                throw ExtenderMembers.Dragging(c);
+            AttachedProperties.SetDragMode(c, mode);
+        }, c => ExtenderMembers.HasShared(c, "DragMode"));
+        // ToolTipText, on the built-in controls registered here, on a UserControl and on a library's (#1403, #8034, #9011), and on no other:
+        // an intrinsic scroll bar, Shape, Line, Timer, menu or form has none (measured, #1403). The tip shown is the value, and "" where
+        // none was given.
         RegisterToolTipText<VBCommandButton>();
         RegisterToolTipText<VBTextBox>();
         RegisterToolTipText<VBComboBox>();
@@ -193,16 +206,8 @@ public static class AvaloniaInteroperability
         RegisterToolTipText<VBPictureBox>();
         RegisterToolTipText<VBLabel>();
         RegisterToolTipText<VBImage>();
-        RegisterToolTipText<VBStatusBar>();
-        RegisterToolTipText<VBAnimation>();
-        RegisterToolTipText<VBFlatScrollBar>();
-        RegisterToolTipText<VBProgressBar>();
-        RegisterToolTipText<VBSlider>();
-        RegisterToolTipText<VBListView>();
-        RegisterToolTipText<VBTreeView>();
-        RegisterToolTipText<VBTabStrip>();
-        RegisterToolTipText<VBToolbar>();
         RegisterToolTipText<VBUserControl>();
+        RegisterToolTipText<Control>(c => ExtenderMembers.IsFromLibrary(c) && !ExtenderMembers.Lacks(c, "ToolTipText"));
         // TabIndex and TabStop, on the controls VB6 gives them (measured, #1974). A TabIndex set renumbers the form.
         Register<Control, int>(VBProperties.TabIndexProperty, TabOrder.Get, TabOrder.Set,
             c => !UserControlMembers.IsUserControl(c) && TabOrder.HasTabIndex(c));
@@ -220,6 +225,12 @@ public static class AvaloniaInteroperability
         Register<MdiChildFrame, string>(VBProperties.CaptionProperty, child => child.Caption, (child, value) => child.Caption = value);
 
         Register<VBCheckBox, VBAppearance>(VBProperties.AppearanceProperty, VBCheckBox.AppearanceProperty);
+        Register<VBCheckBox, VBMarkAlignment>(CommandButtonProperties.MarkAlignmentProperty, checkBox => checkBox.Alignment, (checkBox, value) => checkBox.Alignment = value);
+        Register<VBCheckBox, VBButtonStyle>(CommandButtonProperties.ButtonStyleProperty, checkBox => checkBox.Style,
+            (_, _) => throw TextBoxMembers.ReadOnlyAtRunTime("Style"));
+        Register<VBOptionButton, VBMarkAlignment>(CommandButtonProperties.MarkAlignmentProperty, option => option.Alignment, (option, value) => option.Alignment = value);
+        Register<VBOptionButton, VBButtonStyle>(CommandButtonProperties.ButtonStyleProperty, option => option.Style,
+            (_, _) => throw TextBoxMembers.ReadOnlyAtRunTime("Style"));
         // A Label's BackStyle can be set by a program, as VB6 measured (#795): opaque, then a BackColor paints. Bound,
         // because without it the assignment was a trappable 461 that On Error Resume Next swallowed, and the
         // transparent-Label rule then dropped the BackColor that followed, a wrong value with no error.
@@ -249,6 +260,12 @@ public static class AvaloniaInteroperability
 
         Register<VBCommandButton, VBButtonStyle>(CommandButtonProperties.ButtonStyleProperty, button => button.Style,
             (_, _) => throw TextBoxMembers.ReadOnlyAtRunTime("Style"));
+        Register<VBCommandButton, VBColor>(ButtonPictureProperties.MaskColorProperty, button => button.Pictures.MaskColor, (button, value) => button.Pictures.MaskColor = value);
+        Register<VBCommandButton, bool>(ButtonPictureProperties.UseMaskColorProperty, button => button.Pictures.UseMaskColor, (button, value) => button.Pictures.UseMaskColor = value);
+        Register<VBCheckBox, VBColor>(ButtonPictureProperties.MaskColorProperty, checkBox => checkBox.Pictures.MaskColor, (checkBox, value) => checkBox.Pictures.MaskColor = value);
+        Register<VBCheckBox, bool>(ButtonPictureProperties.UseMaskColorProperty, checkBox => checkBox.Pictures.UseMaskColor, (checkBox, value) => checkBox.Pictures.UseMaskColor = value);
+        Register<VBOptionButton, VBColor>(ButtonPictureProperties.MaskColorProperty, option => option.Pictures.MaskColor, (option, value) => option.Pictures.MaskColor = value);
+        Register<VBOptionButton, bool>(ButtonPictureProperties.UseMaskColorProperty, option => option.Pictures.UseMaskColor, (option, value) => option.Pictures.UseMaskColor = value);
         Register<VBCommandButton, bool>(VBProperties.DefaultProperty, button => button.Default, (button, value) => button.Default = value);
         Register<VBCommandButton, bool>(VBProperties.CancelProperty, button => button.Cancel, (button, value) => button.Cancel = value);
 
@@ -277,7 +294,8 @@ public static class AvaloniaInteroperability
 
         Register<VBTimer, int>(VBProperties.IntervalProperty, VBTimer.IntervalProperty);
 
-        Register<ComboBox, int>(VBProperties.ListIndexProperty, SelectingItemsControl.SelectedIndexProperty);
+        // In an open list the mouse moves a combo box's (#8908).
+        Register<ComboBox, int>(VBProperties.ListIndexProperty, c => c is VBComboBox v ? v.ListIndex : c.SelectedIndex, (c, index) => c.SelectedIndex = index);
         // A multi-select list's ListIndex is its focused item, not a selected one (#1413).
         Register<ListBox, int>(VBProperties.ListIndexProperty, l => l is VBListBox v ? v.ListIndex : l.SelectedIndex,
             (l, index) => l.SelectedIndex = index);
@@ -319,7 +337,7 @@ public static class AvaloniaInteroperability
     private static void RegisterCausesValidation<TControl>() where TControl : Control =>
         Register<TControl, bool>(VBProperties.CausesValidationProperty, AttachedProperties.GetCausesValidation, AttachedProperties.SetCausesValidation);
 
-    private static void RegisterToolTipText<TControl>() where TControl : Control =>
+    private static void RegisterToolTipText<TControl>(Predicate<TControl>? appliesTo = null) where TControl : Control =>
         Register<TControl, string?>(VBProperties.ToolTipTextProperty,
             c => (c is VBSlider slider ? slider.HoverTip : ToolTip.GetTip(c) as string) ?? "",
             (c, tip) =>
@@ -329,7 +347,7 @@ public static class AvaloniaInteroperability
                     slider.HoverTip = text;
                 else
                     ToolTip.SetTip(c, text);
-            });
+            }, appliesTo);
 
     private static void Register<TControl, TProperty>(PropertyClass<TProperty> property,
         Func<TControl, TProperty> getter,
@@ -373,15 +391,10 @@ public static class AvaloniaInteroperability
         TrySet(control, property, value, byReference, fromMove: false);
 
     // CallByName also accepts Nothing on Picture (#7569), including on a PictureBox.
-    internal static bool TrySetCallByNamePicture(Control control, Vb6Value value)
+    internal static bool TrySetCallByNamePicture(Control control, PropertyClass property, Vb6Value value)
     {
-        if (control is VBCommandButton button)
-        {
-            var picture = value.Value as PanelPicture;
-            picture?.RequireDrawable();
-            button.RuntimePicture = picture ?? new PanelPicture([]);
-            return true;
-        }
+        if (control is IPictureButton)
+            return TrySet(control, property, value, byReference: true);
         if (control is VBPictureBox && value == Vb6Value.Nothing)
             value = new Vb6Value(new PanelPicture([]));
         return TrySet(control, VBProperties.PictureProperty, value, byReference: true);
@@ -399,8 +412,8 @@ public static class AvaloniaInteroperability
             MdiFormLayout.Of(control)?.RefuseRightBoxChange(control, "Align");
         if (control is VBTimer && !TimerMembers.HasProperty(property.Name))
             return false;
-        // Style shares its name with other controls' properties; refuse before their conversion/checks (#913).
-        if (control is VBCommandButton && property.Name.Equals("Style", StringComparison.OrdinalIgnoreCase))
+        // Style shares its name with other controls' properties; refuse before their conversion/checks (#913, #8905).
+        if (control is VBCommandButton or VBCheckBox or VBOptionButton && property.Name.Equals("Style", StringComparison.OrdinalIgnoreCase))
             throw TextBoxMembers.ReadOnlyAtRunTime("Style");
         CheckScrollBarColour(control, property.Name);
         if (control is VBTimer && ControlPositions.IsPosition(property))
@@ -416,6 +429,8 @@ public static class AvaloniaInteroperability
         }
         if (control is VBPictureBox box && ReferenceEquals(property, VBProperties.PictureProperty))
         {
+            if (byReference && value == Vb6Value.Nothing)
+                RuntimeDrawing.BeforePicture(box);
             if (byReference && value == Vb6Value.Nothing && box.TryClearRuntimePicture())
             {
                 controlPictures.Remove(box);
@@ -424,10 +439,21 @@ public static class AvaloniaInteroperability
             if (value.Value is not PanelPicture picture)
                 throw UnmeasuredAssignment(property, value);
             var drawn = picture.DrawingBytes;
+            RuntimeDrawing.BeforePicture(box);
             box.PictureData = drawn;
             // Fitting it raises Resize, whose handler can have given the box another picture, which was remembered then.
             if (ReferenceEquals(box.PictureData, drawn))
                 RememberPicture(box, drawn, value, byReference);
+            return true;
+        }
+        if (ButtonPictures.Of(control) is { } pictures && ButtonPictures.KindOf(property) is { } kind)
+        {
+            // Measured (#8896): a number or a String is 13, and an object that's no picture is 481.
+            if (value.Value is not PanelPicture && !(byReference && value == Vb6Value.Nothing))
+                throw byReference && value.Type == Vb6Value.ValueType.Object ? new VBRunTimeException(VBStandardError.InvalidPicture)
+                    : value.Value is string or short or int or double ? new VBRunTimeException(VBStandardError.TypeMismatch)
+                    : UnmeasuredAssignment(property, value);
+            pictures.Give(kind, value.Value as PanelPicture);
             return true;
         }
         // #7168: a Frame ignores its PictureBox's Align assignment. Keep the refusal for unmeasured conversions.
@@ -521,15 +547,28 @@ public static class AvaloniaInteroperability
                 }
                 if (ambientChanged)
                     FormAmbients.Changed(control, ambient!);
-                // VB6 resets BackColor with a Label's Appearance (measured, #796).
-                if (control is VBLabel label && ReferenceEquals(property, VBProperties.AppearanceProperty))
-                    label.BackColor = VBColor.FromSystemColor(label.Appearance == VBAppearance._3D
-                        ? VbSystemColor.Btnface : VbSystemColor.Window);
+                if (ReferenceEquals(property, VBProperties.AppearanceProperty) && converted is VBAppearance appearance)
+                    TakeColoursOf(appearance, control);
                 return true;
             }
         }
 
         return false;
+    }
+
+    // Any assignment to Appearance, one of the value it has included, gives these controls both colours of that look, whatever a program
+    // chose before (measured, #796 and #8905). A TextBox, ListBox and ComboBox keep theirs.
+    private static void TakeColoursOf(VBAppearance appearance, Control control)
+    {
+        if (control is not (VBLabel or VBFrame or VBCheckBox or VBOptionButton))
+            return;
+        var flat = appearance == VBAppearance.Flat;
+        var back = VBColor.FromSystemColor(flat ? VbSystemColor.Window : VbSystemColor.Btnface);
+        if (control is VBLabel label)
+            label.BackColor = back;
+        else
+            AttachedProperties.SetBackColor(control, back);
+        AttachedProperties.SetForeColor(control, VBColor.FromSystemColor(flat ? VbSystemColor.Windowtext : VbSystemColor.Btntext));
     }
 
     /// <summary>A scroll bar's Value outside either ordering of Min..Max is 380 in VB6, from a String too.</summary>
@@ -628,9 +667,10 @@ public static class AvaloniaInteroperability
             var integer = ReferenceEquals(property, VBProperties.ListIndexProperty) || ReferenceEquals(property, VBProperties.ValueProperty)
                 || ReferenceEquals(property, VBProperties.TabIndexProperty) || ReferenceEquals(property, VBProperties.MinProperty)
                 || ReferenceEquals(property, VBProperties.MaxProperty) || ReferenceEquals(property, VBProperties.SmallChangeProperty)
-                || ReferenceEquals(property, VBProperties.LargeChangeProperty);
+                || ReferenceEquals(property, VBProperties.LargeChangeProperty) || ReferenceEquals(property, OleComponentClass.DragMode);
             var number = System.Convert.ToInt32(Coerce(value, integer ? Vb6Value.ValueType.Integer : Vb6Value.ValueType.Long));
-            if (ReferenceEquals(property, VBProperties.IntervalProperty) && number is < 0 or > 65535)
+            if (ReferenceEquals(property, VBProperties.IntervalProperty) && number is < 0 or > 65535
+                || ReferenceEquals(property, OleComponentClass.DragMode) && number is not (0 or 1))
                 throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
             return number;
         }
@@ -715,9 +755,9 @@ public static class AvaloniaInteroperability
             value = new Vb6Value(PictureOf(c, c is VBPictureBox box ? box.PictureForProgram : ((VBImage)c).Picture));
             return true;
         }
-        if (ReferenceEquals(property, VBProperties.PictureProperty) && c is VBCommandButton { RuntimePicture: { } buttonPicture })
+        if (ButtonPictures.Of(c) is { } pictures && ButtonPictures.KindOf(property) is { } kind)
         {
-            value = new Vb6Value(buttonPicture);
+            value = new Vb6Value(pictures.Read(kind));
             return true;
         }
         if (ReferenceEquals(property, VBProperties.AlignProperty) && c is VBPictureBox { LoadedAlign: { } align })
@@ -725,7 +765,7 @@ public static class AvaloniaInteroperability
             value = new Vb6Value((int)align);
             return true;
         }
-        if (ReferenceEquals(property, VBProperties.DragIconProperty) && c is VBPictureBox or VBImage)
+        if (ReferenceEquals(property, VBProperties.DragIconProperty) && ExtenderMembers.HasShared(c, "DragIcon"))
         {
             value = new Vb6Value(ControlDragIcon.Read(c));
             return true;
@@ -774,6 +814,8 @@ public static class AvaloniaInteroperability
                 value = raw switch
                 {
                     VBColor colour => new Vb6Value((long)colour.ToOle()),
+                    int number when ReferenceEquals(property, VBProperties.HelpContextIDProperty) || ReferenceEquals(property, VBProperties.WhatsThisHelpIdProperty)
+                        => new Vb6Value((long)number),
                     null when ReferenceEquals(property, VBProperties.TagProperty) => new Vb6Value("").AsFixedType(),
                     string text when property is PropertyClass<string> || ReferenceEquals(property, VBProperties.TagProperty)
                         => new Vb6Value(text).AsFixedType(),

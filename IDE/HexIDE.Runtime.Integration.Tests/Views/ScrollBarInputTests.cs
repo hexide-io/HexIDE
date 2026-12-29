@@ -60,6 +60,99 @@ public class ScrollBarInputTests
         run.Log.Should().Equal(expected);
     }
 
+    // Measured in VB6 (#8932): 0.4 s after the first step, then a step every 63 ms, on an arrow and on the track.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_held_arrow_or_track_waits_before_it_repeats(bool vertical)
+    {
+        using var run = new Run(vertical);
+
+        var buttons = run.Bar.GetVisualDescendants().OfType<RepeatButton>().ToArray();
+
+        buttons.Should().HaveCount(4);
+        buttons.Should().OnlyContain(button => button.Delay == 400 && button.Interval == 63);
+    }
+
+    // Measured in VB6 (#8932): the first Change comes with the press, and the release adds none.
+    [AvaloniaTheory]
+    [InlineData("PART_LineDownButton", false, 51)]
+    [InlineData("PART_LineUpButton", true, 49)]
+    [InlineData("PART_PageDownButton", true, 60)]
+    [InlineData("PART_PageUpButton", false, 40)]
+    public void A_press_on_an_arrow_or_the_track_steps_at_once_and_its_release_does_not(string part, bool vertical, int value)
+    {
+        using var run = new Run(vertical);
+        var button = run.Bar.GetVisualDescendants().OfType<RepeatButton>().Single(b => b.Name == part);
+        button.Delay = 600_000;
+        var point = button.TranslatePoint(new Rect(button.Bounds.Size).Center, run.Window)!.Value;
+
+        run.Press(point);
+        run.Log.Should().Equal($"Change {value}");
+
+        run.Release(point);
+        run.Log.Should().Equal($"Change {value}");
+    }
+
+    // Measured in VB6 (#8932): a held track pages until the thumb is under the pointer, goes on when the pointer does, and doesn't turn round. Off the
+    // bar it pauses.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_held_track_steps_only_while_the_pointer_is_over_the_part_that_was_pressed(bool vertical)
+    {
+        using var run = new Run(vertical);
+        Point By(Point point, double along, double across = 0) => point + (vertical ? new Point(across, along) : new Point(along, across));
+        var page = run.Part("PART_PageDownButton");
+        page.Delay = 600_000;
+        var point = run.Center(page);
+
+        run.Press(point);
+        run.Bar.VbValue.Should().Be(60);
+        for (var i = 0; i < 10; i++) run.Repeat(page);
+        var there = run.Bar.VbValue;
+        there.Should().BeInRange(61, 99);
+        var thumb = run.Bar.GetVisualDescendants().OfType<Thumb>().Single();
+        new Rect(thumb.TranslatePoint(default, run.Window)!.Value, thumb.Bounds.Size).Contains(point).Should().BeTrue();
+
+        run.Move(By(point, -80));
+        run.Repeat(page);
+        run.Bar.VbValue.Should().Be(there, "the pointer is behind the thumb");
+        run.Move(By(point, 20, 60));
+        run.Repeat(page);
+        run.Bar.VbValue.Should().Be(there, "the pointer is off the bar");
+        run.Move(By(point, 20));
+        run.Repeat(page);
+        run.Bar.VbValue.Should().BeGreaterThan(there);
+        run.Release(By(point, 20));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_held_arrow_pauses_while_the_pointer_is_off_it(bool vertical)
+    {
+        using var run = new Run(vertical);
+        var arrow = run.Part("PART_LineDownButton");
+        arrow.Delay = 600_000;
+        var point = run.Center(arrow);
+
+        run.Press(point);
+        run.Repeat(arrow);
+        run.Bar.VbValue.Should().Be(52);
+        foreach (var away in new[] { new Point(60, 0), new Point(-60, 0), new Point(0, 60), new Point(0, -60) })
+        {
+            run.Move(point + away);
+            run.Repeat(arrow);
+        }
+        run.Bar.VbValue.Should().Be(52);
+        run.Move(point);
+        run.Repeat(arrow);
+        run.Bar.VbValue.Should().Be(53);
+        run.Release(point);
+        run.Bar.VbValue.Should().Be(53);
+    }
+
     [AvaloniaFact]
     public void Pressing_and_releasing_the_thumb_without_moving_is_silent()
     {
@@ -247,7 +340,12 @@ public class ScrollBarInputTests
             Log.Clear();
         }
 
-        private Point Center(Control element) => element.TranslatePoint(new Rect(element.Bounds.Size).Center, Window)!.Value;
+        public Point Center(Control element) => element.TranslatePoint(new Rect(element.Bounds.Size).Center, Window)!.Value;
+
+        public RepeatButton Part(string name) => Bar.GetVisualDescendants().OfType<RepeatButton>().Single(button => button.Name == name);
+
+        // What a held button's timer does.
+        public void Repeat(RepeatButton button) { button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button)); Pump(); }
 
         public void Press(Point point) { Window.MouseDown(point, MouseButton.Left); Pump(); }
         public void Move(Point point) { Window.MouseMove(point, RawInputModifiers.LeftMouseButton); Pump(); }

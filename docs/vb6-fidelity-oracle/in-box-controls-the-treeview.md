@@ -174,6 +174,7 @@ The ListView's colour properties read blank through the same late-bound helper, 
 | nodes added | none, and `Nothing` |
 | `Selected = True` on b, then on a1 | a1 alone, and a1 |
 | `Selected = False` on a1 | none, **and SelectedItem still a1** |
+| `Selected = True` on a child of a collapsed root (2026-12-25, SP6, native and p-code) | the child. **The root is expanded, and Expand is raised** |
 | `Set SelectedItem = a11` | a11, and a11 |
 | `Set SelectedItem = Nothing` | **none, and `Nothing`**. The ListView left its item selected |
 | a1 selected, then its parent a collapsed | **a**, and a |
@@ -572,6 +573,25 @@ inside AfterLabelEdit too. It changed only after AfterLabelEdit returned.
   - BorderStyle 1 with Appearance 1 adds a line inside the sunken edge.
   - Appearance 0 with BorderStyle 1 draws a single flat line.
   - Appearance 0 with BorderStyle 0 draws no border at all.
+
+### The selected node without the focus, and in a disabled TreeView (2026-12-26, SP6)
+
+**The question.** Is a disabled TreeView's selected node drawn grey, and does `HideSelection` still count there?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code alike, 36 rows each on the oracle guest at 96 dpi with Windows' own colours. Three root nodes, the second one selected.
+The pixels of each node's label were counted, with the focus in the tree and elsewhere, with the tree disabled, disabled while it had the focus, and in a disabled form.
+
+| The selected node | Behind the text | The text |
+|---|---|---|
+| with the focus | Highlight, `0078D7` | HighlightText, white |
+| the focus elsewhere, `HideSelection = True` | nothing | black |
+| the focus elsewhere, `HideSelection = False` | **the button face, `F0F0F0`** | black |
+| the TreeView disabled, `HideSelection = True` | **nothing** | **black** |
+| the TreeView disabled, `HideSelection = False` | the button face | **GrayText, `6D6D6D`** |
+| the form disabled, `HideSelection = False` | the button face | black |
+
+- **The other nodes stay black in a disabled TreeView** (discriminating: a disabled TextBox's text is grey throughout; rules out that `Enabled = False` greys the control).
+- **The grey text wins over the node's own `ForeColor`:** a red node is grey while it's selected with `HideSelection = False`, and red with True. A node that isn't selected keeps its yellow `BackColor`.
 
 ### The saved files
 

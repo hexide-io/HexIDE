@@ -30,10 +30,9 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 // Validate before storing; Contents must never silently substitute another wire type.
                 using (var stream = new MemoryStream())
                 using (var writer = new BinaryWriter(stream)) WriteValue(writer, value);
-                if (args.Count == 3)
-                {
-                    if (EqualsDefault(value, args[2])) return Task.FromResult<Vb6Value?>(null);
-                }
+                // Left out further up, the value is stored as one, and the default is as if not written (measured, #7995).
+                if (args.Count == 3 && !args[2].IsMissing && EqualsDefault(value, args[2]))
+                    return Task.FromResult<Vb6Value?>(null);
                 // Whether writing moves the read position is unmeasured; leave it unchanged (#5978).
                 entries.Add(new Entry(name.ToLowerInvariant(), Copy(value)));
                 return Task.FromResult<Vb6Value?>(null);
@@ -49,12 +48,15 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                         return Task.FromResult<Vb6Value?>(Copy(entries[i].Value));
                     }
                 }
-                if (args.Count == 2) return Task.FromResult<Vb6Value?>(args[1]);
+                if (args.Count == 2 && !args[1].IsMissing) return Task.FromResult<Vb6Value?>(args[1]);
                 throw new VBRunTimeException(new VBStandardError(327, $"Data value named '{key}' not found"));
             default:
                 throw new VBCompileErrorException("Method or data member not found");
         }
     }
+
+    // An argument left out, as COM writes it and VB6 stores it (measured, #7995).
+    private const uint LeftOutCode = 0x80020004;
 
     private static void Count(List<Vb6Value> args, int min, int max)
     {
@@ -121,7 +123,8 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
         if (value.Type == Vb6Value.ValueType.Error || fallback.Type == Vb6Value.ValueType.Error)
         {
             if (value.Type == fallback.Type) return value.Equals(fallback);
-            if (value.Type == Vb6Value.ValueType.Integer || fallback.Type == Vb6Value.ValueType.Integer) return false;
+            if (value.Type == Vb6Value.ValueType.Integer || fallback.Type == Vb6Value.ValueType.Integer
+                || value.Type == Vb6Value.ValueType.String || fallback.Type == Vb6Value.ValueType.String) return false;
             throw UnmeasuredComparison();
         }
         if (value.Value is VBArray storedArray)
@@ -309,7 +312,7 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 else if (value.Value is PanelPicture picture) WritePicture(writer, picture);
                 else writer.Write(new byte[16]);
                 return;
-            case 10: writer.Write(0x800A0000u | (ushort)value.Value!); return;
+            case 10: writer.Write(value.IsLeftOut ? LeftOutCode : 0x800A0000u | (ushort)value.Value!); return;
             case 11: writer.Write((short)((bool)value.Value! ? -1 : 0)); return;
             case 14:
                 var bits = decimal.GetBits((decimal)value.Value!);
@@ -399,7 +402,9 @@ internal sealed class VbPropertyBag : ICSharpAsyncProxy, ICSharpPropertyBag
                 return Vb6Value.Nothing;
             case 10:
                 var scode = reader.ReadUInt32();
-                // Only VB's own facility (an Error from CVErr) was measured; another SCODE, such as a Missing argument's, is not.
+                if (scode == LeftOutCode)
+                    return Vb6Value.LeftOut;
+                // Only VB's own facility (an Error from CVErr) was measured; another SCODE is not.
                 if ((scode & 0xFFFF0000) != 0x800A0000)
                     throw new NotImplementedException("PropertyBag Error entries outside VB's facility are unmeasured (#4741)");
                 return Vb6Value.NewError((ushort)scode);

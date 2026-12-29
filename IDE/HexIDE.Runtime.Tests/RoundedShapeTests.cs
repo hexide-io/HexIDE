@@ -1,4 +1,3 @@
-using Avalonia;
 using HexIDE.Runtime.BuiltinControls;
 
 namespace HexIDE.Runtime.Tests;
@@ -29,12 +28,12 @@ public class RoundedShapeTests
     [InlineData(60, 100, 15)]
     [InlineData(301, 120, 30)]
     public void RoundedRectangle_UsesMeasuredDiameter(int width, int height, int diameter) =>
-        VBShape.RoundedCornerRadius(new Size(width, height)).Should().Be(diameter / 2d);
+        VBShape.RoundedCorner(width, height).Should().Be(diameter);
 
     [Theory]
     [InlineData(100, 60, 15)]
     [InlineData(60, 100, 15)]
     [InlineData(150, 150, 37)]
     public void RoundedSquare_UsesMeasuredDiameter(int width, int height, int diameter) =>
-        VBShape.RoundedCornerRadius(new Size(width, height)).Should().Be(diameter / 2d);
+        VBShape.RoundedCorner(width, height).Should().Be(diameter);
 }

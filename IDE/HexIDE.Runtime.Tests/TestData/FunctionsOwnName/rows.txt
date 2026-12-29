@@ -1,0 +1,45 @@
+# call<TAB>function<TAB>VB6's answer. Made from VB6's own log, never by hand: see FunctionsOwnNameTests. \n is a new line. Five more programs don't compile in VB6.
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then F(1) = 99\nEnd Function	err 424 Empty  calls 10
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then F(0) = 98: F(1) = 97\nEnd Function	err 424 Empty  calls 2
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = F(n - 1): F = x(1)\nEnd Function	err 13 Empty  calls 3
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = F(n - 1)(0): F = x\nEnd Function	err 13 Empty  calls 3
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then F = F(n - 1)(1)\nEnd Function	err 13 Empty  calls 3
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = F(0): F = x\nEnd Function	err 0 Variant():Long 0,Long 0, calls 2
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = F(1): F = x\nEnd Function	err 0 Empty  calls 10
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = F: F = x(1)\nEnd Function	err 0 Long 20 calls 1
+r = F(2)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = Array(n, n * 10)\nIf n > 0 Then x = UBound(F): F = x\nEnd Function	err 0 Long 1 calls 1
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then x = F(n - 1)(0): gN = gN + 100 * x\nEnd Function	err 0 Long():Long 2,Long 20, calls 103
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then x = F(1): gN = gN + 100\nEnd Function	err 0 Long():Long 2,Long 20, calls 910
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then x = UBound(F(n - 1))\nEnd Function	err 0 Long():Long 2,Long 20, calls 3
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then a = F(n - 1): F = a\nEnd Function	err 0 Long():Long 0,Long 0, calls 3
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then ReDim F(3)\nEnd Function	err 0 Long():Long 0,Long 0,Long 0,Long 0, calls 1
+r = F(2)	Private Function F(ByVal n As Long) As Long()\nDim a() As Long\ngN = gN + 1\nIf gN > 9 Then Exit Function\nReDim a(1): a(0) = n: a(1) = n * 10\nF = a\nIf n > 0 Then x = F(n - 1)(1): a(0) = x: F = a\nEnd Function	err 0 Long():Long 10,Long 20, calls 3
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then x = F(n - 1)(1): F.Add x\nEnd Function	err 0 Collection3:Long 2,Long 20,Long 1, calls 3
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then x = F(n - 1).Count: F.Add x\nEnd Function	err 0 Collection3:Long 2,Long 20,Long 3, calls 3
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then x = F(1): F.Add x\nEnd Function	err 91 Empty  calls 10
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then x = F.Item(1): F.Add x + 0.5\nEnd Function	err 0 Collection3:Long 2,Long 20,Double 2.5, calls 1
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then Set F = F(n - 1)\nEnd Function	err 0 Collection2:Long 0,Long 0, calls 3
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then F.Remove 1\nEnd Function	err 0 Collection1:Long 20, calls 1
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then F(n - 1).Add 5\nEnd Function	err 0 Collection2:Long 2,Long 20, calls 3
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then\nWith F(n - 1)\ngN = gN + .Count * 100\nEnd With\nEnd If\nEnd Function	err 0 Collection2:Long 2,Long 20, calls 403
+Set r = F(2)	Private Function F(ByVal n As Long) As Collection\ngN = gN + 1\nIf gN > 9 Then Exit Function\nSet F = New Collection: F.Add n: F.Add n * 10\nIf n > 0 Then\nWith F\n.Add 77\nEnd With\nEnd If\nEnd Function	err 0 Collection3:Long 2,Long 20,Integer 77, calls 1
+r = F(2)	Private Function F$(ByVal n As Long)\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF$ = "v" & n\nIf n > 0 Then F$ = F$(n - 1) & "x"\nEnd Function	err 0 String v0xx calls 3
+r = F(2)	Private Function F$(ByVal n As Long)\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF$ = "v" & n\nIf n > 0 Then F = F$(n - 1) & "y"\nEnd Function	err 0 String v0yy calls 3
+r = F(2)	Private Function F$(ByVal n As Long)\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF$ = "v" & n\nIf n > 0 Then F$ = F(n - 1) & "z"\nEnd Function	err 0 String v0zz calls 3
+r = F(2)	Private Function F$(ByVal n As Long)\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF$ = "v" & n\nIf n > 0 Then F$ = F$ & "w"\nEnd Function	err 0 String v2w calls 1
+r = F(2)	Private Function F$(ByVal n As Long)\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF$ = "v" & n\nIf n > 0 Then F$ = F & Left$(F$(n - 1), 1)\nEnd Function	err 0 String v2v calls 3
+r = F(2)	Private Function F(ByVal n As Long) As String\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = "v" & n\nIf n > 0 Then F$ = F$(n - 1) & "x"\nEnd Function	err 0 String v0xx calls 3
+r = F(2)	Private Function F(ByVal n As Long) As String\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = "v" & n\nIf n > 0 Then F = F$(n - 1) & "y"\nEnd Function	err 0 String v0yy calls 3
+r = F(2)	Private Function F(ByVal n As Long) As String\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = "v" & n\nIf n > 0 Then F$ = F(n - 1) & "z"\nEnd Function	err 0 String v0zz calls 3
+r = F(2)	Private Function F(ByVal n As Long) As String\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = "v" & n\nIf n > 0 Then F$ = F$ & "w"\nEnd Function	err 0 String v2w calls 1
+r = F(2)	Private Function F(ByVal n As Long) As String\ngN = gN + 1\nIf gN > 9 Then Exit Function\nF = "v" & n\nIf n > 0 Then F$ = F & Left$(F$(n - 1), 1)\nEnd Function	err 0 String v2v calls 3
+r = F(2)	Private Function F&(ByVal n As Long)\ngN = gN + 1\nF& = 5\nIf n > 0 Then F& = F&(n - 1) + F&\nEnd Function	err 0 Long 15 calls 3
+r = F()	Private Function F() As Long\ngN = gN + 1\nF = 5\nIf gN < 4 Then F = F() + 1\nEnd Function	err 0 Long 8 calls 4
+r = F()	Private Function F() As Long\ngN = gN + 1\nF = 5\nF = F + 1\nEnd Function	err 0 Long 6 calls 1
+r = F()	Private Function F() As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\nF = Array(1, 2, 3)\nF(1) = 9\nEnd Function	err 13 Empty  calls 7
+r = F(3)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\nF = Array(1, 2, 3)\nF(1) = 9\nEnd Function	err 424 Empty  calls 7
+Set r = F()	Private Function F() As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\nSet F = New Collection: F.Add 5\nF(1) = 9\nEnd Function	err 13 Empty  calls 7
+Set r = F(3)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\nSet F = New Collection: F.Add 5\nF(1) = 9\nEnd Function	err 424 Empty  calls 7
+Set r = F()	Private Function F() As Collection\ngN = gN + 1: If gN > 6 Then Exit Function\nSet F = New Collection: F.Add 5\nF(1) = 9\nEnd Function	err 91 Empty  calls 7
+r = F()	Private Function F() As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\n\nF(1) = 9\nEnd Function	err 13 Empty  calls 7
+r = F(3)	Private Function F(ByVal n As Long) As Variant\ngN = gN + 1: If gN > 6 Then Exit Function\n\nF(1) = 9\nEnd Function	err 424 Empty  calls 7

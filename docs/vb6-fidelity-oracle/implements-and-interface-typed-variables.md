@@ -203,6 +203,46 @@ So an interface's Private function is on it. A review of HexIDE's code expected 
 
 The last two are what a wrong interface pointer does, and nothing can depend on them.
 
+### Every shape of a member, through an interface in an Object (2026-12-26, #7865, `/make`, native and p-code, SP6)
+
+**The question.** The sections above read a property and a function. What about the rest: an accessor that the interface doesn't declare, an index, a method with the wrong arguments, a public variable, a form?
+
+**The probe.** 99 statements and expressions, each on fresh objects. `x As IAll` holds a `C1`, `o As Object` was set from it, and `v As Variant` too. `C1` implements more than `IAll` declares: a Let and a Set of `R`,
+and a Get of `WO`. Its own default member is `RW`, which gives `"own"`. Both builds logged the same 125 lines.
+
+| `IAll` declares | Statement | Error | What ran |
+|---|---|---|---|
+| `Public N As Long` | `o.N = 5`; `o.N` | 0 | the Let; the Get |
+| `R`, a Get only | `o.R = 5`, `o.R = c`, `o.R(1) = 5` | 451 | the Get. The class's extra Let never does |
+| | `Set o.R = c` | 450 | nothing |
+| `WO`, a Let only | `o.WO = 5` | 0 | the Let |
+| | reading `o.WO`; `Set o.WO = c` | 450 | nothing. The class's extra Get never does |
+| `RW`, with Get, Let and Set | `o.RW = c`; `Set o.RW = c` | 0 | the Let, given the object; the Set |
+| `It(i)`, the default member | `o.It(3) = 5`, `o(3) = 5`, and both with `Set` | 0 | the Let; the Set |
+| | `o.It = 5`, `o = 5`, `o = c`; reading `o.It`, `o & ""`, `Len(o)`, `o = "own"` | 449 | nothing |
+| `Sub DoIt(a)` | `o.DoIt 4`, `Call o.DoIt(4)`; `r = o.DoIt(4)` gives Empty | 0 | the Sub |
+| | `o.DoIt`; `o.DoIt 1, 2`; `o.DoIt "x"` | 449; 450; 13 | nothing |
+| | `o.DoIt = 5`, `o.Fn = 5` | 450 | nothing |
+| `Function Fn(Optional a = 7)` | `o.Fn`, `o.Fn(3)`, `o.Fn(a:=9)` | 0 | 7, 3, 9 |
+| nothing | `o.Nope`, `o.Nope = 5`, `Set o.Nope = c`, `o.IAll_N`, `v.Nope 1` | 438 | nothing |
+
+`CallByName` gave the same answers. `VbMethod` on `RW` is 450, and `VbGet + VbMethod` reads it. `VarType(o)` is 9: the default member needs an index, so it isn't read.
+
+**Passed `ByRef`,** `As Object` and `As Variant`, the reference stays the interface: from `x` itself, from an array's element and from a Type's field, all declared as the interface. Where the procedure puts another object into the
+parameter, `Set q = k` with `k As C1`, the caller's `Object` or Variant is a `C1` afterwards.
+
+**From one interface to another and back,** `Set p = x: Set b = p: Set r = b: Set a = r: Set p = a`, with `b As IGet` and `a As IAll`: `r.V` is `IGet`'s, and `p.RW` is `IAll`'s.
+
+**A form that implements `IGet`,** with `gf As IGet` holding it:
+
+| Expression | Result |
+|---|---|
+| `Set o = gf`: `o.V`; `o.Caption` | 11; 438 |
+| `Set f = gf`, with `f As Form`: `f.Caption` | the form's |
+| then `Set o = f`: `o.V`; `o.Caption` | 22; the form's |
+
+(discriminating: `f As Form` from `gf`; rules out "only a class's own name asks the object for itself".)
+
 ## A `ByRef` parameter As an interface, given a variable declared otherwise (2026-12-24, #8422, `/make`, native and p-code, SP6)
 
 **The question.** `Sub Render(s As IShape)` is given `sq As Square`, where Square implements IShape. Whose members does `s.Draw` find? And what is in `sq`
@@ -226,12 +266,89 @@ a `Get`, a `Let`, a `Set`, a Function and an indexed property, bare, in a `With`
 
 | In the procedure | Afterwards |
 |---|---|
-| nothing, `Exit Sub`, or an error | what it held |
+| nothing, `Exit Sub`, or an error | what it held. As the parameter's type, where the variable is an `Object`: see below |
 | `Set s = New Square`, or `Set s = Nothing` | the new object, or Nothing. The old one terminates **when the call ends** |
 | `Set s = New Square`, and then an error | **what it held.** The new one terminates |
 
 So VB6 gives the procedure a converted copy of the reference, and writes it back when the call ends without an error. A variable that is itself `As IFoo` is shared, and
 keeps the new object after an error too.
 
-**In HexIDE:** the members are as in VB6 except for `p As Object` given a variable `As IFoo`, which finds the class's own. The variable is shared in every case, so
-after `Set` and an error it holds the new object, and the old one terminates at the `Set`.
+### What the converted copy leaves in the caller's variable (2026-12-26, #7865, `/make`, native and p-code, SP6)
+
+`Round1` implements `IShape` and has a `Radius` of its own, and `Both` implements it and has a `Draw` and a `V` of its own as well. `Look(q As IShape)` and `LookC(q As Round1)` do
+nothing at all.
+
+- **The copy is written back when the procedure sets nothing, too, and an `Object` then holds what the parameter was declared as.** (discriminating: after `Set o = New Both: Look o`, `o.V` is the interface's 11, where it was 22
+  before the call)
+
+| Before | The call | `o` afterwards |
+|---|---|---|
+| `Set o = New Round1` | `Look o` | the interface's: `o.Draw` runs `IShape_Draw`, and `o.Radius` is 438 |
+| `Set s = New Round1: Set o = s`, with `s As IShape` | `LookC o` | the class's own: `o.Radius` is 7, and `o.Draw` 438 |
+| either | `LookO(q As Object)` | as it was |
+| `Set o = New Both` | `LookV(q As Variant)`, or one with `ByVal q As IShape` | as it was |
+| nothing | `Make(q As Round1)`, which sets `q` from an `IShape` variable | the class's own |
+| nothing | `GetShape(q As IShape)`, which sets `q = New Both` | the interface's |
+| a form as its interface | `AsAForm(p As Form)` | the form's own: `o.Caption` is there |
+
+**What counts is what the variable is declared as, on both sides,** and every pair of two different object types is converted: a class, an interface, `Object`, `Form`, `Control` and a control's class. So a `p As Object` given `s As IShape` has the
+class's own members after `Set p = New Round1`, and `s` gets it as an IShape at the end. So has a caller's `Object` that is itself a `ByVal` parameter, one that was left out, a `Static` one, a Function's own name, or an `Object` by `DefObj`.
+
+**An untyped `p`, or one `As Variant`, shares only an `Object`'s variable and a Variant's (discriminating, 674 rows).** For a variable of any other object type it's an `Object` of its own, which goes back as the call ends. The obvious guess, and
+HexIDE's, was that it always shares. It shows where the variable changes while the procedure runs:
+
+| `Sub Gone(p)` does `Set x = Nothing`, with `Gone x` | `p` in there | `x` after the call |
+|---|---|---|
+| `x As Object`, `As Variant`, or an element or a field of those | Nothing | Nothing |
+| `x` as a class, an interface, `Collection`, `Form`, one of the project's forms, `Control`, `CommandButton`, `StdFont` or `StdPicture`, also with `As New`, or an element or a field of a class's type | **still the object** | **the object again** |
+
+- The other way round, `x` still has its object after `Set p = Nothing` in there, and loses it as the call ends. After an error it keeps it.
+- **A form's own name counts as a variable of the form's type.** With `Set Form1 = Nothing` in `Form_Unload`, `CloseIt Form1` with `f As Form` or `As Object` leaves the old form in `Form1`, with the values of its variables, and no new one is made. With
+  `f As Form1` or `ByVal` the name is empty, and the next use makes a new form.
+- **VB6 doesn't look at what an untyped `p` gives back to an element of a `Class1` array:** after `Set p = New Class2` the element holds a Class2, and there's no error. For a variable and for a `p As Object` it's 13. That's a hole in VB6, so HexIDE has 13 there too.
+
+An element of an `Object` array and a `Type`'s `Object` field do the same. What isn't a variable has nowhere to go back to: `Look col(1)` leaves the Collection as it was.
+
+- **13 where the caller's variable can't take it back,** at the call and after the procedure has run: `Give(q As IShape, s As IShape)` sets `q` to a `Both`, and the variable is `As Round1`. It keeps what it held.
+- **It goes back when the procedure's own variables are gone:** `Class_Terminate` of a local object runs before that of the object the caller's variable had.
+- **An event's listeners share one copy.** The second finds what the first one set, and it goes back after the last. The caller's old object ends then.
+- **Resisted:** `Look o, Other(o)`, where `Other` sets `o`, hands on the old object in native code and the new one in p-code. HexIDE does as p-code.
+- The caller's variable doesn't change until the call ends: given to two parameters at once, `q As IShape` and `o As Object`, `o` still has the old object after `Set q = s`.
+- **Late-bound, `x.Look o` with `x As Object`, an `Object` gets the copy back after an error too.** Early-bound it keeps what it held, as above.
+- **Late-bound, a Variant can't be given to such a parameter at all: 13,** whatever it holds, `Nothing` included, and the procedure doesn't run. `x.Look (v)` does. Early-bound it doesn't compile.
+- An `Optional q As IShape` that was left out is `As IShape` like any other, also handed on from there `As Object`.
+
+**An `As Object` parameter takes any object while the procedure runs (#9049):** `Set o = New Class2` is no error there, whether the caller's variable is `As Class1`, a `Type`'s field, an array's element or `As Collection`. If it still holds
+the Class2 as the call ends, that's 13 at the call, and the variable keeps what it held. A `For Each o In items` in the procedure walks over objects of any class.
+
+**A parameter as a `For Each`'s variable (161 rows, native and p-code alike):**
+
+| The parameter | The loop | It and the caller's variable afterwards |
+|---|---|---|
+| `As Object` or a class, `ByRef`, `ByVal` or `Optional` | walks | `Nothing`, also after an empty collection. The caller's, too, if it's `ByRef` |
+| `As Class1`, an object of another class after the first | 13 there | `Nothing` |
+| untyped, given a Variant, `ByVal` or left out | walks | `Empty` |
+| **untyped, given a variable or an element that is an object's,** also `As Object` | **13 at the `For Each`,** over a Collection and an array | as it was |
+
+With `On Error Resume Next` in the procedure itself, that last loop runs its body once, with the variable as it was, and goes on after the `Next`. `Err` stays 13, where a loop over `Nothing` has 92 by then.
+
+**An object given to a property through an interface in an `Object`,** where the class has it as a `Private Property Let IHost_Data`:
+
+| The interface's property | `o.Data = h`, with `h` of a class whose default member is 5 | with `b`, whose class has none |
+|---|---|---|
+| a `Let` alone, `As Variant`, `As Object` or with an index | **the object.** Its default member isn't read | the object |
+| a `Let` `As String` or `As Long`, with a `Get` or without | "5" and 5 | **13.** Early-bound, `x.Num = b` is 438 |
+| a `Let` `As Held`, the class of `h` | the object | 13 |
+| a `Get` alone | the `Get` runs, then 451. The default member isn't read | the same |
+| a Function | 450, and nothing runs | the same |
+
+**A form through its interface.** `CallByName(o, "V", VbGet)` finds the interface's `V`, and `o.Caption`, `o.Hide`, `o!Cmd`, `Load o.Cmd(1)` and `CallByName(o, "Caption", VbGet)` are 438.
+
+- **A Let into such a parameter is the object's own default member,** also from a procedure that it's handed on to: with `Reset t`, `Sub Reset(o As Object)` calling `SetIt o, "new"` and `v = n` in `SetIt(v, ByVal n)`, the text of the box `t` is
+  "new", and `t` still holds the box. The same with an object of a class, `As Control`, and `ByVal o As Object`.
+- **App, Screen, Clipboard and Printer in a variable As Control** go to a `d As Object` and come back without an error. A form is 13 at `Set k = Form1` already.
+- **An element's array isn't locked while a converted copy is out:** with `d() As Class1`, `ReDim d(5)` in `Sub X(p As Object)` runs, given `d(1)`, and the new array has the object in `d(1)` as the call ends. Given to a `p As Class1`, or an
+  element of an `Object` array to a `p As Object`, it's error 10.
+- `CallByName h, "P", VbSet, o` gives the copy back, so an `Object` has the interface's members afterwards where the property's parameter is `ByRef`. `Set h.P = o` doesn't, early- or late-bound.
+
+**In HexIDE:** all of it is as in VB6, but for these: an element's array is locked while a copy is out, too, and `ReDim` is error 10; a Class2 given back to an element of a `Class1` array is 13; variables `As StdFont` and `As StdPicture` are shared by such parameters; and three things run: `o.Hide` and `o!Cmd` on a form through its interface, and a Variant given late-bound, which the procedure then shares.

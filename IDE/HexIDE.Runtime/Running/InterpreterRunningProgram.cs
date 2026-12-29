@@ -43,7 +43,7 @@ public sealed class InterpreterRunningProgram : IRunningProgram
 
     public bool IsMenuItem(object element) => element is VBMenu;
 
-    public bool NeverShows(object element) => element is VBTimer or VBCommonDialog;
+    public bool NeverShows(object element) => element is VBTimer or VBCommonDialog or PendingControl;
 
     public (bool? On, LockKeySource Source) ReadLockKey(LockKey key)
     {

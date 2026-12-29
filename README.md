@@ -257,9 +257,6 @@ with HexIDE, and `Book.dll`, which holds your project. On Linux and the Mac the 
 you chose. Copy them together, and keep both names. In VB6 the `.exe` was enough, and could have any name. A program made
 with VB6's own compiler is still a single `.exe`.
 
-On Linux, Make puts a dot behind the program's name, as in `Book.` ([#8765](https://github.com/hexide-io/HexIDE/issues/8765)). It
-runs like that, and also when you take the dot away.
-
 **The program carries your source.** `Book.dll` is a zip archive of your forms and modules, as text. Anybody you give the
 program to can open it and read them, so don't put passwords or keys in the code. A program made with VB6's own compiler
 holds no source, though the text in its strings can still be read. To use that one, choose it under **File → Make Uses**; it

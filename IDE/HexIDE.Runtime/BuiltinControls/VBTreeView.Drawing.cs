@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components.InBox;
 
 namespace HexIDE.Runtime.BuiltinControls;
@@ -54,12 +55,17 @@ internal sealed partial class VBTreeView
                 }
                 x += 16;
             }
-            var selected = node.Selected && (IsFocused || !hideSelection);
+            var focused = IsFocused && IsEnabled;
+            var selected = node.Selected && (focused || !hideSelection);
             var text = new FormattedText(node.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 new Typeface(FontFamily.Default, FontStyle.Normal, node.Bold ? FontWeight.Bold : FontWeight.Normal),
-                13, selected && IsFocused ? Brushes.White : Brushes.Black);
+                13, selected && focused ? Brushes.White : selected && !IsEnabled ? SystemBrush(VbSystemColor.Graytext)
+                    : VBColor.FromOle(node.ForeColor).ToBrush());
+            if (!selected && node.BackColor != unchecked((int)0x80000005))
+                context.DrawRectangle(VBColor.FromOle(node.BackColor).ToBrush(), null, new Rect(x, y, text.Width + 4, height));
+            // Without the focus it's on the button's grey, and a disabled TreeView's text is grey too (measured, #1086).
             if (selected)
-                context.DrawRectangle(IsFocused ? Brushes.Navy : Brushes.LightGray, null,
+                context.DrawRectangle(focused ? Brushes.Navy : SystemBrush(VbSystemColor.Btnface), null,
                     new Rect(x, y, text.Width + 4, height));
             context.DrawText(text, new Point(x + 2, y));
             if (node.Expanded)
@@ -67,12 +73,14 @@ internal sealed partial class VBTreeView
         }
     }
 
+    private static IBrush SystemBrush(VbSystemColor color) => VBColor.FromSystemColor(color).ToBrush();
+
     private static int SubtreeRows(TreeNode node) => 1 +
         (node.Expanded ? node.ChildNodes.Sum(SubtreeRows) : 0);
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsFocusedProperty) InvalidateVisual();
+        if (change.Property == IsFocusedProperty || change.Property == IsEnabledProperty) InvalidateVisual();
     }
 }

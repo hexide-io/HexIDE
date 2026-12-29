@@ -113,7 +113,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                         throw MDIFormRunRefusal.For($"MDIForm (empty Toolbar Style {style})");
                     // #7268's additional button heights were measured on ordinary forms only.
                     if (properties.GetValueOrDefault("ButtonHeight") is not (582 or 1005))
-                        throw MDIFormRunRefusal.For("MDIForm (empty Toolbar Style 1)", 7268);
+                        throw MDIFormRunRefusal.For("MDIForm (empty Toolbar Style 1)", 7824);
                 }
                 var toolbarEdge = (VBAlign)toolbarAlign;
                 CheckEdge(toolbarEdge, ToolbarComponentClass.Instance,
@@ -140,7 +140,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
                         hasWindowList = true;
                     }
                     continue;
-                case TimerComponentClass or CommonDialogComponentClass or ImageListComponentClass:
+                case TimerComponentClass or CommonDialogComponentClass or ImageListComponentClass or PendingComponentClass:
                     continue;
                 case PictureBoxComponentClass when ReferenceEquals(component.Container, root) || component.Container is null:
                 case StatusBarComponentClass when ReferenceEquals(component.Container, root) || component.Container is null:
@@ -201,7 +201,7 @@ internal sealed class MdiFormLayout(Window window, Menu menu, MdiWorkspace works
             if (root.PreservedChildSubtrees.Count != 0 || definition.Components.Any(component =>
                     !ReferenceEquals(component, root) && !pictures.Contains(component)
                     && component.BaseClass is not (MenuComponentClass or TimerComponentClass or CommonDialogComponentClass
-                        or ImageListComponentClass)))
+                        or ImageListComponentClass or PendingComponentClass)))
                 throw RightBoxRefusal("control", "at load");
         }
 

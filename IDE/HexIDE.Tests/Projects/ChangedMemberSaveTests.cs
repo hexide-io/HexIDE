@@ -156,7 +156,7 @@ public sealed class ChangedMemberSaveTests : IDisposable
         {
             "document" => () => Save(member),
             "project" => () => service.SaveAllProjects(saveAs: false),
-            "close" => service.UnloadAllProjects,
+            "close" => () => service.UnloadAllProjects(),
             _ => () => MainWindowClose.ConfirmThenCloseAsync(runner, service, () => false, () => Task.CompletedTask, false, closeWindow),
         };
 

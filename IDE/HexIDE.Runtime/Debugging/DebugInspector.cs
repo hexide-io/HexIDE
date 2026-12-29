@@ -464,6 +464,9 @@ public static class DebugInspector
     {
         if (v.Type == Vb6Value.ValueType.Null) return "Null";
         if (v.Type == Vb6Value.ValueType.EmptyVariant) return "Empty";
+        // As VB6's Locals window has them (measured, #7995). The Immediate window prints "Error 448" for the first.
+        if (v.IsLeftOut) return "Missing";
+        if (v.Type == Vb6Value.ValueType.Error) return VbPrint.ErrorText(v);
         switch (v.Value)
         {
             case null: return "Nothing";

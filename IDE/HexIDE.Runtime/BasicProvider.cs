@@ -85,7 +85,7 @@ public sealed class BasicProvider : IAddin
     ];
 
     /// <summary>The control libraries it registers, in the order the Components dialog and the toolbox have always had them.</summary>
-    internal static IReadOnlyList<RuntimeLibrary> Libraries => ControlLibraries.All;
+    internal static IReadOnlyList<RuntimeLibrary> Libraries => ControlLibraries.Registered;
 
     /// <summary>
     /// What <paramref name="library"/> offers: the in-box controls HexIDE implements that it declares, in their order. Asked

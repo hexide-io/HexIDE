@@ -1,0 +1,134 @@
+# range<TAB>which of the Bytes 0, 1, 254 and 255 it holds, or e and the error number. bt and bf are Booleans holding True and False, vt and vf Variants that do, li a Long 5
+# and vy a Variant holding CByte(200). Measured on 2026-12-26 in p-code (#8383).
+True To True	- - - -
+True To False	Y - - -
+True To bt	- - - -
+True To bf	Y - - -
+True To vt	Y Y Y Y
+True To vf	Y - - -
+True To (by = by)	- - - -
+True To 0	Y - - -
+True To 1	Y Y - -
+True To 255	Y Y Y Y
+True To -1	e6
+True To li	Y Y - -
+True To vy	Y Y - -
+True To CByte(True)	Y Y Y Y
+False To True	- - - -
+False To bt	- - - -
+False To bf	Y - - -
+False To vt	Y Y Y Y
+False To vf	Y - - -
+False To CByte(True)	Y Y Y Y
+bt To True	- - - -
+bt To False	Y - - -
+bt To bt	- - - -
+bt To bf	Y - - -
+bt To vt	Y Y Y Y
+bt To vf	Y - - -
+bt To (by = by)	- - - -
+bt To 0	Y - - -
+bt To 1	Y Y - -
+bt To 255	Y Y Y Y
+bt To -1	e6
+bt To li	Y Y - -
+bt To vy	Y Y - -
+bt To CByte(True)	Y Y Y Y
+bf To True	- - - -
+bf To False	Y - - -
+bf To bt	- - - -
+bf To bf	Y - - -
+bf To vt	Y Y Y Y
+bf To vf	Y - - -
+bf To (by = by)	- - - -
+bf To 0	Y - - -
+bf To 1	Y Y - -
+bf To 255	Y Y Y Y
+bf To -1	e6
+bf To li	Y Y - -
+bf To vy	Y Y - -
+bf To CByte(True)	Y Y Y Y
+vt To True	- - - Y
+vt To False	- - - -
+vt To bt	- - - Y
+vt To bf	- - - -
+vt To vt	- - - Y
+vt To vf	- - - -
+vt To (by = by)	- - - Y
+vt To 0	- - - -
+vt To 1	- - - -
+vt To 255	- - - Y
+vt To -1	e6
+vt To li	- - - -
+vt To vy	- - - -
+vt To CByte(True)	- - - Y
+vf To True	Y Y Y Y
+vf To False	Y - - -
+vf To bt	Y Y Y Y
+vf To bf	Y - - -
+vf To vt	Y Y Y Y
+vf To vf	Y - - -
+vf To (by = by)	Y Y Y Y
+vf To 0	Y - - -
+vf To 1	Y Y - -
+vf To 255	Y Y Y Y
+vf To -1	e6
+vf To li	Y Y - -
+vf To vy	Y Y - -
+vf To CByte(True)	Y Y Y Y
+(by = by) To True	- - - -
+(by = by) To bt	- - - -
+(by = by) To bf	Y - - -
+(by = by) To vt	Y Y Y Y
+(by = by) To vf	Y - - -
+(by = by) To CByte(True)	Y Y Y Y
+0 To True	Y Y Y Y
+0 To bt	Y Y Y Y
+0 To bf	Y - - -
+0 To vt	Y Y Y Y
+0 To vf	Y - - -
+0 To CByte(True)	Y Y Y Y
+1 To True	- Y Y Y
+1 To bt	- Y Y Y
+1 To bf	- - - -
+1 To vt	- Y Y Y
+1 To vf	- - - -
+1 To CByte(True)	- Y Y Y
+255 To True	- - - Y
+255 To bt	- - - Y
+255 To bf	- - - -
+255 To vt	- - - Y
+255 To vf	- - - -
+255 To CByte(True)	- - - Y
+-1 To True	e6
+-1 To bt	e6
+-1 To bf	e6
+-1 To vt	e6
+-1 To vf	e6
+-1 To CByte(True)	e6
+li To True	- - Y Y
+li To bt	- - Y Y
+li To bf	- - - -
+li To vt	- - Y Y
+li To vf	- - - -
+li To CByte(True)	- - Y Y
+vy To True	- - Y Y
+vy To bt	- - Y Y
+vy To bf	- - - -
+vy To vt	- - Y Y
+vy To vf	- - - -
+vy To CByte(True)	- - Y Y
+CByte(True) To True	- - - Y
+CByte(True) To False	- - - -
+CByte(True) To bt	- - - Y
+CByte(True) To bf	- - - -
+CByte(True) To vt	- - - Y
+CByte(True) To vf	- - - -
+CByte(True) To (by = by)	- - - Y
+CByte(True) To 0	- - - -
+CByte(True) To 1	- - - -
+CByte(True) To 255	- - - Y
+CByte(True) To -1	e6
+CByte(True) To li	- - - -
+CByte(True) To vy	- - - -
+CByte(True) To CByte(True)	- - - Y

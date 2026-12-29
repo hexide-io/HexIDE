@@ -264,6 +264,13 @@
                                    Width="{CompiledBinding ClientWidth}"
                                    Height="{CompiledBinding ClientHeight}"
                                    Background="{CompiledBinding Form.BackColor}">
+                            <Panel>
+                            <!-- The form's own Picture (#8883), at the top left and at its size, as the running form has it. -->
+                            <Canvas IsHitTestVisible="False" ClipToBounds="True">
+                                <Image x:Name="FormPicture" Source="{CompiledBinding BackgroundPicture}" Stretch="Fill"
+                                       Width="{CompiledBinding BackgroundPicture.PixelSize.Width}"
+                                       Height="{CompiledBinding BackgroundPicture.PixelSize.Height}" />
+                            </Canvas>
                             <Border x:Name="GridPatternBorder" DoubleTapped="OnFormDoubleTapped">
                                 <Border.Background>
                                     <VisualBrush SourceRect="0,0,8,8"
@@ -294,11 +301,11 @@
                                                 <Setter Property="Template">
                                                     <ControlTemplate TargetType="controls:ControlItem">
                                                         <!-- #5603, #5796: the item takes a click from its first frame,
-                                                             rather than only once its preview image has rendered. -->
+                                                             rather than only once its preview image has rendered.
+                                                             The preview clips itself: a Shape's wide border goes beyond it. -->
                                                         <ContentPresenter Name="PART_ContentPresenter"
                                                                           Background="Transparent"
                                                                           Content="{TemplateBinding Content}"
-                                                                          ClipToBounds="True"
                                                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
                                                     </ControlTemplate>
                                                 </Setter>
@@ -432,6 +439,7 @@
                                     </Canvas>
                                 </Panel>
                             </Border>
+                            </Panel>
                         </DockPanel>
                     </DockPanel>
                 </ClassicBorderDecorator>

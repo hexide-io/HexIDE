@@ -122,6 +122,15 @@ internal sealed class MaskedEdBoxModel
         return true;
     }
 
+    /// <summary>For a control array's new element, which has the mask and no text (measured, #9011).</summary>
+    internal void CopyTo(MaskedEdBoxModel copy)
+    {
+        (copy.PromptInclude, copy.AllowPrompt, copy.AutoTab, copy.clipMode) = (PromptInclude, AllowPrompt, AutoTab, clipMode);
+        if (mask.Length != 0 && copy.mask != mask)
+            copy.Mask = mask;
+        copy.maxLength = maxLength;
+    }
+
     internal bool PromptInclude { get; set; } = true;
     internal bool AllowPrompt { get; set; }
     internal bool AutoTab { get; set; }
@@ -179,8 +188,7 @@ internal sealed class MaskedEdBoxModel
         get => maxLength;
         set
         {
-            if (value == 0) throw Invalid();
-            if (value < 0) throw new NotImplementedException("Negative MaskEdBox MaxLength is unmeasured (#1098)");
+            if (value <= 0) throw Invalid();
             maxLength = value;
         }
     }

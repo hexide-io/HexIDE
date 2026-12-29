@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HexIDE.Runtime.Printing;
 
 namespace HexIDE.Runtime.Components.InBox;
 
@@ -23,37 +24,119 @@ internal sealed class FlexGridModel
         ["backcolorbkg"] = 0x808080, ["gridcolor"] = 0xc0c0c0, ["gridcolorfixed"] = 0,
         ["gridlines"] = 1, ["gridlinesfixed"] = 2, ["gridlinewidth"] = 1,
         ["focusrect"] = 1, ["highlight"] = 1, ["wordwrap"] = 0, ["scrollbars"] = 3,
+        ["redraw"] = 1, ["borderstyle"] = 1, ["appearance"] = 1, ["textstyle"] = 0, ["textstylefixed"] = 0,
+        ["scrolltrack"] = 0, ["allowuserresizing"] = 0, ["mergecells"] = 0, ["picturetype"] = 0, ["oledropmode"] = 0,
     };
+
+    /// <summary>With it off nothing new is drawn, also not by Refresh, and everything else goes on as with it on (measured, #9046).</summary>
+    internal bool Redraw => Appearance["redraw"] != 0;
+
+    /// <summary>The border's width in pixels: a sunken edge with Appearance 1, and a line with 0 (measured, #9046).</summary>
+    internal int Border => Appearance["borderstyle"] == 0 ? 0 : Appearance["appearance"] == 0 ? 1 : 2;
+
+    /// <summary>What CellLeft and CellTop count besides, in twips: a pixel more than the sunken edge has (measured, #9046).</summary>
+    internal int CellInset => Border switch { 0 => 0, 1 => 15, _ => 45 };
+
+    private VBFont font = VBFont.Default;
+    private int fontHeight = 13;
+
+    /// <summary>The grid's font. A row nobody gave a height is as high as it needs, and a column four times as wide (measured, #9046).</summary>
+    internal VBFont Font
+    {
+        get => font;
+        set
+        {
+            if (font == value) return;
+            font = value;
+            fontHeight = value.IsPlainDefault() ? 13 : InFont(metrics => metrics.Height);
+            WriteHeadings();
+        }
+    }
+
+    private int LineHeight => (fontHeight + 3) * 15;
+
+    /// <summary>Where a row or a column starts in the grid as it's scrolled now, in twips.</summary>
+    internal int RowPlace(int index)
+    {
+        if (index < 0 || index >= rows) throw InvalidRow();
+        return Place(index, fixedRows, TopRow, GetRowHeight);
+    }
+
+    internal int ColPlace(int index)
+    {
+        if (index < 0 || index >= cols) throw InvalidColumn();
+        return Place(index, fixedCols, LeftCol, GetColWidth);
+    }
+
+    private static int Place(int index, int fixedCount, int first, Func<int, int> size)
+    {
+        var place = 0;
+        for (var i = 0; i < index; i++) place += size(i);
+        if (index >= fixedCount)
+            for (var i = fixedCount; i < first; i++) place -= size(i);
+        return place;
+    }
+
+    private T InFont<T>(Func<IPrinterFontMetrics, T> measure)
+    {
+        using var metrics = PrinterTextMetrics.Instance.Open(new PrinterTextStyle(font.FontFamilyName, Math.Max(1, (int)Math.Round(font.ToFontSize())), font.Bold, font.Italic)
+        {
+            Charset = (byte)font.Charset,
+        });
+        return measure(metrics);
+    }
 
     internal object? CellFormat(int r, int c, string member) =>
         cellFormatting.GetValueOrDefault((r, c, member));
 
-    internal void ScrollTo(int firstRow, int firstCol)
+    // Fewer rows or columns can move the first one shown, and no Scroll tells of that (measured, #9023).
+    internal void ScrollTo(int firstRow, int firstCol, bool raises = true)
     {
         if (TopRow != firstRow)
         {
             TopRow = firstRow;
-            CellEvent?.Invoke("Scroll");
+            if (raises) CellEvent?.Invoke("Scroll");
+            firstCol = Math.Min(firstCol, Math.Max(fixedCols, cols - 1));
         }
         if (LeftCol != firstCol)
         {
             LeftCol = firstCol;
-            CellEvent?.Invoke("Scroll");
+            if (raises) CellEvent?.Invoke("Scroll");
         }
     }
 
-    // Saved-file probe: cursor and viewport start at the first non-fixed cell.
+    // Saved-file probe: cursor and viewport start at the first cell that isn't fixed, whether the grid has one or not (measured, #9023).
     internal void LoadFixedCells(int loadedRows, int loadedCols)
     {
-        if (loadedRows >= rows && rows != 0 || loadedCols >= cols && cols != 0
-            || rows == 0 && loadedRows != 0 || cols == 0 && loadedCols != 0)
-            throw new NotImplementedException("MSFlexGrid saved fixed dimensions are not implemented (#1099)");
-        fixedRows = loadedRows;
-        fixedCols = loadedCols;
-        row = rowSel = rows == 0 ? -1 : fixedRows;
-        col = colSel = cols == 0 ? -1 : fixedCols;
-        TopRow = fixedRows;
-        LeftCol = fixedCols;
+        fixedRows = row = rowSel = TopRow = Math.Min(loadedRows, rows);
+        fixedCols = col = colSel = LeftCol = Math.Min(loadedCols, cols);
+    }
+
+    /// <summary>
+    /// What another number of rows does to the fixed ones, the current one, the end of the selection and the first one shown, and the same for columns. All
+    /// may be fixed. A current one that is fixed goes to the first that isn't, or to the last there is, and takes the selection along; one that is
+    /// gone goes to the last. No event tells of it (measured: an-msflexgrid-with-only-its-header.md, #9023).
+    /// </summary>
+    private static (int Fixed, int Current, int Selected, int First) Fit(int count, int fixedCount, int current, int selected, int first)
+    {
+        fixedCount = Math.Min(fixedCount, count);
+        if (current < fixedCount) current = selected = fixedCount;
+        return (fixedCount, Math.Min(current, count - 1), Math.Min(selected, count - 1), Math.Clamp(first, fixedCount, Math.Max(fixedCount, count - 1)));
+    }
+
+    /// <summary>For a control array's new element: how the grid is laid out and what it looks like, not what's in the cells (measured, #9011).</summary>
+    internal void CopyTo(FlexGridModel copy)
+    {
+        foreach (var (name, value) in Appearance)
+            copy.Appearance[name] = value;
+        (copy.rows, copy.cols) = (rows, cols);
+        copy.DiscardRemoved();
+        copy.LoadFixedCells(fixedRows, fixedCols);
+        (copy.fillStyle, copy.selectionMode, copy.AllowBigSelection) = (fillStyle, selectionMode, AllowBigSelection);
+        if (RowHeightMin > 0)
+            copy.SetRowHeightMin(RowHeightMin);
+        if (formatString.Length != 0)
+            copy.FormatString = formatString;
     }
 
     public int Rows
@@ -62,12 +145,12 @@ internal sealed class FlexGridModel
         set
         {
             if (value < 0) throw InvalidRow();
-            RefuseRemovedFormatting(value, cols);
+            if (value == rows) return;
+            CheckCells(value, cols);
+            var fewer = value < rows;
             rows = value;
-            fixedRows = Math.Min(fixedRows, Math.Max(0, rows - 1));
-            row = Math.Min(row, rows - 1);
-            rowSel = Math.Min(rowSel, rows - 1);
-            DiscardRemovedText();
+            (fixedRows, row, rowSel, TopRow) = Fit(rows, fixedRows, row, rowSel, TopRow);
+            if (fewer) DiscardRemoved();
         }
     }
 
@@ -77,12 +160,12 @@ internal sealed class FlexGridModel
         set
         {
             if (value < 0) throw InvalidColumn();
-            RefuseRemovedFormatting(rows, value);
+            if (value == cols) return;
+            CheckCells(rows, value);
+            var fewer = value < cols;
             cols = value;
-            fixedCols = Math.Min(fixedCols, Math.Max(0, cols - 1));
-            col = Math.Min(col, cols - 1);
-            colSel = Math.Min(colSel, cols - 1);
-            DiscardRemovedText();
+            (fixedCols, col, colSel, LeftCol) = Fit(cols, fixedCols, col, colSel, LeftCol);
+            if (fewer) DiscardRemoved();
         }
     }
 
@@ -93,8 +176,7 @@ internal sealed class FlexGridModel
         {
             if (value < 0) throw InvalidRow();
             if (value >= rows) throw Error(30016, "FixedRows must be at least one less than Rows value");
-            fixedRows = value;
-            row = rowSel = TopRow = value;
+            if (value != fixedRows) fixedRows = row = rowSel = TopRow = value;
         }
     }
 
@@ -103,8 +185,9 @@ internal sealed class FlexGridModel
         get => fixedCols;
         set
         {
+            if (value < 0) throw InvalidColumn();
             if (value >= cols) throw Error(30017, "FixedCols must be at least one less than Cols value");
-            throw new NotImplementedException("Assigning MSFlexGrid.FixedCols requires measured cursor effects");
+            if (value != fixedCols) fixedCols = col = colSel = LeftCol = value;
         }
     }
 
@@ -114,10 +197,7 @@ internal sealed class FlexGridModel
         set
         {
             CheckRow(value);
-            if (row == value) return;
-            CellEvent?.Invoke("LeaveCell");
-            row = rowSel = value;
-            EnterCell();
+            MoveTo(value, col);
         }
     }
 
@@ -127,131 +207,206 @@ internal sealed class FlexGridModel
         set
         {
             CheckColumn(value);
-            if (col == value) return;
-            CellEvent?.Invoke("LeaveCell");
-            col = colSel = value;
-            EnterCell();
+            if (NoSuchRow) throw InvalidRow();
+            MoveTo(row, value);
         }
     }
+
+    // Row and Col take the selection away, both its rows and its columns, also where they're set to what they are (measured, #9023).
+    private void MoveTo(int toRow, int toCol)
+    {
+        var moved = (toRow, toCol) != (row, col);
+        if (moved) Leave(ref toRow, ref toCol);
+        (row, rowSel, col, colSel) = (toRow, toRow, toCol, toCol);
+        if (moved) EnterCell();
+    }
+
+    // A form's file with all its rows fixed has the row behind them as the current one, where there is none. It stays so until the program or the user goes
+    // to another, or adds one (measured, #9023).
+    internal bool NoSuchRow => rows > 0 && row >= rows;
 
     public int RowSel { get => rowSel; set { CheckRow(value); rowSel = value; } }
     public int ColSel { get => colSel; set { CheckColumn(value); colSel = value; } }
-    public int FillStyle { get => fillStyle; set { if (value is 0 or 1) fillStyle = value; } }
+    public int FillStyle { get => fillStyle; set => fillStyle = Choice(value, 1); }
 
-    public int SelectionMode { get => selectionMode; set { if (value is >= 0 and <= 2) selectionMode = value; } }
+    public int SelectionMode { get => selectionMode; set => selectionMode = Choice(value, 2); }
 
     public bool AllowBigSelection { get; set; } = true;
 
-    internal bool SelectMouseCell(int atRow, int atCol, bool extend)
+    /// <summary>
+    /// What pressing the left button on a cell selects, before MouseDown is told of it (measured with real clicks in every SelectionMode, #9035). With whole rows the
+    /// current cell is in the row's first column that isn't fixed, and with whole columns in the column's first row. A heading selects its column or its row
+    /// with AllowBigSelection, and the corner everything. With Shift the current cell stays, but for a heading's side. It returns whether it took whole rows or
+    /// whole columns, which a drag after it leaves whole.
+    /// </summary>
+    internal (bool Rows, bool Columns) SelectMouseCell(int atRow, int atCol, bool extend)
     {
-        if (atRow < 0 || atCol < 0 || atRow >= rows || atCol >= cols
-            || rows <= fixedRows || cols <= fixedCols) return false;
-        var old = (row, col, rowSel, colSel);
-        atRow = Math.Max(fixedRows, atRow);
-        atCol = Math.Max(fixedCols, atCol);
-        if (extend)
+        var heading = AllowBigSelection && atRow < fixedRows && selectionMode != 1;
+        var side = AllowBigSelection && atCol < fixedCols && selectionMode != 2;
+        var corner = AllowBigSelection && atRow < fixedRows && atCol < fixedCols;
+        // With nothing but fixed cells, the current one stays (measured, #9023).
+        if (rows <= fixedRows || cols <= fixedCols)
         {
-            rowSel = atRow;
-            colSel = atCol;
+            if (heading) rowSel = rows - 1;
+            if (side) colSel = cols - 1;
+            return (true, true);
         }
-        else
-        {
-            var moved = row != atRow || col != atCol;
-            if (moved) CellEvent?.Invoke("LeaveCell");
-            row = rowSel = atRow;
-            col = colSel = atCol;
-            if (moved) EnterCell();
-        }
-        return old != (row, col, rowSel, colSel);
+        (atRow, atCol) = (Math.Max(atRow, fixedRows), Math.Max(atCol, fixedCols));
+        var wholeColumn = heading || corner || selectionMode == 2;
+        var wholeRow = side || corner || selectionMode == 1;
+        var toRow = wholeColumn ? fixedRows : extend ? row : atRow;
+        var toCol = wholeRow ? fixedCols : extend ? col : atCol;
+        var moved = (toRow, toCol) != (row, col);
+        if (moved) Leave(ref toRow, ref toCol);
+        (row, rowSel, col, colSel) = (toRow, toRow, toCol, toCol);
+        if (moved) EnterCell();
+        rowSel = wholeColumn ? rows - 1 : Math.Min(atRow, rows - 1);
+        colSel = wholeRow ? cols - 1 : Math.Min(atCol, cols - 1);
+        return (wholeRow, wholeColumn);
     }
 
-    internal void SelectKeyboardCell(int atRow, int atCol, bool extend)
+    // The program's LeaveCell or Scroll may take rows or columns away, the one gone to among them. VB6 goes there all the same (measured, #9035).
+    private void Leave(ref int toRow, ref int toCol)
     {
-        if (extend)
+        CellEvent?.Invoke("LeaveCell");
+        (toRow, toCol) = Within(toRow, toCol);
+    }
+
+    private (int Row, int Col) Within(int r, int c) => (Math.Clamp(r, 0, Math.Max(0, rows - 1)), Math.Clamp(c, 0, Math.Max(0, cols - 1)));
+
+    /// <summary>Drags the end of the selection to a cell, but for whole rows or columns. Over the headings it's the first cell shown.</summary>
+    internal void DragSelection(int atRow, int atCol, (bool Rows, bool Columns) whole)
+    {
+        var end = Within(atRow < fixedRows ? TopRow : atRow, atCol < fixedCols ? LeftCol : atCol);
+        if (!whole.Columns) rowSel = end.Row;
+        if (!whole.Rows) colSel = end.Col;
+    }
+
+    internal (int Row, int Col, int RowSel, int ColSel) Selected => (row, col, rowSel, colSel);
+
+    /// <summary>
+    /// Goes to a cell as a key does, or takes the end of the selection there with Shift (measured from every edge in every SelectionMode, #9035). Whole rows or
+    /// columns are widened to in a step of their own, which SelChange tells of again. Scroll comes after LeaveCell, or before that second step.
+    /// </summary>
+    internal void SelectKeyboardCell(int atRow, int atCol, bool extend, Action<int, int> scroll)
+    {
+        var whole = selectionMode != 0;
+        if (!extend)
         {
-            var endRow = selectionMode == 2 ? rows - 1 : atRow;
-            var endCol = selectionMode == 1 ? cols - 1 : atCol;
-            if (selectionMode != 0 && rowSel == endRow && colSel == endCol) return;
-            rowSel = endRow;
-            colSel = endCol;
-            CellEvent?.Invoke("SelChange");
-            return;
+            var moved = (atRow, atCol) != (row, col);
+            var changed = Selected != (atRow, atCol, atRow, atCol);
+            if (moved) Leave(ref atRow, ref atCol);
+            if (!whole) scroll(atRow, atCol);
+            (atRow, atCol) = Within(atRow, atCol);
+            (row, rowSel, col, colSel) = (atRow, atRow, atCol, atCol);
+            if (changed) CellEvent?.Invoke("SelChange");
+            if (moved) EnterCell();
+            if (!whole) return;
         }
-        var moved = row != atRow || col != atCol;
-        if (selectionMode == 0 && !moved) return;
-        if (moved) CellEvent?.Invoke("LeaveCell");
-        row = rowSel = atRow;
-        col = colSel = atCol;
-        // Preserve the cell events; row/column selection adds the measured SelChange (#1099).
-        if (moved || selectionMode == 1) CellEvent?.Invoke("SelChange");
-        if (moved) EnterCell();
-        if (selectionMode == 1) colSel = cols - 1;
-        if (selectionMode == 2) rowSel = rows - 1;
-        if (selectionMode != 0) CellEvent?.Invoke("SelChange");
+        (atRow, atCol) = Within(atRow, atCol);
+        var end = (Row: selectionMode == 2 ? rows - 1 : atRow, Col: selectionMode == 1 ? cols - 1 : atCol);
+        var widens = end != (rowSel, colSel);
+        // With Shift, a key that changes nothing doesn't scroll to the cell either.
+        if (widens || !extend) scroll(atRow, atCol);
+        if (!widens) return;
+        (rowSel, colSel) = Within(end.Row, end.Col);
+        CellEvent?.Invoke("SelChange");
     }
 
     private readonly Dictionary<int, int> columnWidths = new();
     private readonly Dictionary<int, int> rowHeights = new();
     private readonly Dictionary<int, int> columnAlignments = new();
+    private readonly Dictionary<int, int> fixedAlignments = new();
+    private readonly Dictionary<int, int> rowData = new();
+    private readonly Dictionary<int, int> columnData = new();
+    private readonly Dictionary<int, int> mergedRows = new();
+    private readonly Dictionary<int, int> mergedColumns = new();
+
+    public bool GetMergeRow(int index) { CheckRow(index); return mergedRows.ContainsKey(index); }
+    public bool GetMergeCol(int index) { CheckColumn(index); return mergedColumns.ContainsKey(index); }
+    public void SetMergeRow(int index, bool value) { CheckRow(index); Set(mergedRows, index, value); }
+    public void SetMergeCol(int index, bool value) { CheckColumn(index); Set(mergedColumns, index, value); }
+
+    /// <summary>Whether MergeCells makes this cell one with a neighbour of the same text.</summary>
+    internal bool IsMerged(int r, int c)
+    {
+        if (Appearance["mergecells"] == 0) return false;
+        var own = GetText(r, c);
+        return mergedRows.ContainsKey(r) && (c > 0 && GetText(r, c - 1) == own || c < cols - 1 && GetText(r, c + 1) == own)
+            || mergedColumns.ContainsKey(c) && (r > 0 && GetText(r - 1, c) == own || r < rows - 1 && GetText(r + 1, c) == own);
+    }
+
+    private static void Set(Dictionary<int, int> flags, int index, bool value)
+    {
+        if (value) flags[index] = 1;
+        else flags.Remove(index);
+    }
 
     public int GetColWidth(int index)
     {
-        if (index == -1) throw new NotImplementedException("MSFlexGrid.ColWidth(-1) read is not implemented (#1099)");
         CheckColumn(index);
-        return columnWidths.GetValueOrDefault(index, 960);
+        return columnWidths.GetValueOrDefault(index, LineHeight * 4);
     }
 
     public void SetColWidth(int index, int value)
     {
         if (index != -1) CheckColumn(index);
         if (value < -1) throw Error(30014, "Invalid Column Width Value");
-        var width = value == -1 ? 960 : PixelTwips(value);
-        if (index == -1)
-            for (var c = 0; c < cols; c++) columnWidths[c] = width;
-        else columnWidths[index] = width;
+        foreach (var c in index == -1 ? Enumerable.Range(0, cols) : [index])
+            if (value == -1) columnWidths.Remove(c);
+            else columnWidths[c] = PixelTwips(value);
     }
 
     public int GetRowHeight(int index)
     {
-        if (index == -1) throw new NotImplementedException("MSFlexGrid.RowHeight(-1) is not implemented (#1099)");
         CheckRow(index);
-        return rowHeights.GetValueOrDefault(index, 240);
+        return rowHeights.TryGetValue(index, out var height) ? height : Math.Max(LineHeight, PixelTwips(RowHeightMin));
     }
 
+    /// <summary>A row given a height keeps it, also one under RowHeightMin. -1 as the height takes it back, and -1 as the row is every row there is
+    /// (measured, #9041).</summary>
     public void SetRowHeight(int index, int value)
     {
-        if (index == -1) throw new NotImplementedException("MSFlexGrid.RowHeight(-1) is not implemented (#1099)");
-        CheckRow(index);
+        if (index != -1) CheckRow(index);
         if (value < -1) throw Error(30013, "Invalid Row Height Value");
-        rowHeights[index] = value == -1 ? 240 : PixelTwips(value);
+        foreach (var r in index == -1 ? Enumerable.Range(0, rows) : [index])
+            if (value == -1) rowHeights.Remove(r);
+            else rowHeights[r] = PixelTwips(value);
     }
 
+    public int RowHeightMin { get; private set; }
     public void SetRowHeightMin(int value)
     {
         if (value < 0) throw Error(30013, "Invalid Row Height Value");
-        var height = PixelTwips(value);
-        for (var r = 0; r < rows; r++)
-            if (GetRowHeight(r) < height) rowHeights[r] = height;
+        RowHeightMin = value;
     }
 
     public int GetAlignment(int index, bool fixedCell = false)
     {
         if (index < 0 || index >= cols) throw Error(30004, "Application-defined or object-defined error");
-        return fixedCell ? 9 : columnAlignments.GetValueOrDefault(index, 9);
+        // A FixedAlignment nobody set is the column's own (measured, #9046).
+        return fixedCell && fixedAlignments.TryGetValue(index, out var own) ? own : columnAlignments.GetValueOrDefault(index, 9);
+    }
+
+    public void SetFixedAlignment(int index, int value)
+    {
+        if (index < 0 || index >= cols) throw Error(30004, "Application-defined or object-defined error");
+        if (value is < 0 or > 9) throw Error(30005, "Invalid Alignment value");
+        fixedAlignments[index] = value;
     }
 
     public void SetColAlignment(int index, int value)
     {
-        if (index < 0 || index >= cols) throw new NotImplementedException("MSFlexGrid.ColAlignment index error is not implemented (#1099)");
+        if (index < -1 || index >= cols) throw Error(30004, "Application-defined or object-defined error");
         if (value < 0 || value > 9) throw Error(30005, "Invalid Alignment value");
-        columnAlignments[index] = value;
+        foreach (var c in index == -1 ? Enumerable.Range(0, cols) : [index]) columnAlignments[c] = value;
     }
 
     private static int PixelTwips(int value) => checked((int)(Math.Round(value / 15.0) * 15));
 
     public string Text
     {
-        get => GetText(row, col);
+        get => NoSuchRow ? "" : GetText(row, col);
         set
         {
             if (fillStyle == 0) SetText(row, col, value);
@@ -289,6 +444,7 @@ internal sealed class FlexGridModel
     {
         get
         {
+            if (NoSuchRow) throw new VBRunTimeException(VBStandardError.OutOfMemory);
             var lines = new List<string>();
             for (var r = Math.Min(row, rowSel); r <= Math.Max(row, rowSel); r++)
             {
@@ -301,6 +457,7 @@ internal sealed class FlexGridModel
         }
         set
         {
+            if (NoSuchRow) throw InvalidRow();
             var lines = value.Split('\r');
             var firstRow = Math.Min(row, rowSel);
             var firstCol = Math.Min(col, colSel);
@@ -314,80 +471,123 @@ internal sealed class FlexGridModel
     }
 
     private readonly Dictionary<(int Row, int Col, string Member), object> cellFormatting = new();
+    internal static readonly string[] CellFormats =
+    [
+        "cellbackcolor", "cellforecolor", "cellalignment", "cellfontname", "cellfontsize", "cellfontbold", "cellfontitalic", "cellfontunderline", "cellfontstrikethrough",
+        "celltextstyle", "cellpicturealignment",
+    ];
 
     public object GetCellFormat(string member)
     {
+        if (NoSuchRow)
+            return member switch
+            {
+                "cellfontname" => "",
+                "cellfontsize" => 0.0,
+                "cellfontbold" => false,
+                "cellbackcolor" or "cellforecolor" or "cellalignment" => throw InvalidRow(),
+                _ => throw new NotImplementedException($"MSFlexGrid.{member} without a current row is not implemented (#1099)"),
+            };
         CheckFormattingCell();
         if (cellFormatting.TryGetValue((row, col, member), out var value)) return value;
         return member switch
         {
-            "cellfontname" => "MS Sans Serif",
-            "cellfontsize" => 8.25,
-            "cellfontbold" => false,
-            "cellbackcolor" or "cellforecolor" => 0L,
+            "cellfontname" => font.FontFamilyName,
+            "cellfontsize" => font.Size,
+            "cellfontbold" => font.Bold,
+            "cellfontitalic" => font.Italic,
+            "cellfontunderline" => font.Underline,
+            "cellfontstrikethrough" => font.Strikethrough,
+            "cellbackcolor" or "cellforecolor" or "celltextstyle" => 0L,
+            "cellpicturealignment" => 0,
+            // 0 for a cell nothing was set for, though it's drawn as 9 is (measured, #8913), or as its column's ColAlignment (#9041).
+            "cellalignment" => 0,
             _ => throw new NotImplementedException($"MSFlexGrid.{member} default is not implemented (#1099)"),
         };
     }
 
     public void SetCellFormat(string member, object value)
     {
+        if (NoSuchRow)
+        {
+            if (member == "cellfontbold") return;
+            throw member == "cellbackcolor" ? InvalidRow()
+                : new NotImplementedException($"MSFlexGrid.{member} without a current row is not implemented (#1099)");
+        }
         CheckFormattingCell();
         if (member == "cellalignment")
         {
             var alignment = (int)value;
-            if (alignment == 10) throw Error(30005, "Invalid Alignment value");
-            if (alignment < 0 || alignment > 10)
-                throw new NotImplementedException("MSFlexGrid.CellAlignment validation is not implemented (#1099)");
+            if (alignment is < 0 or > 9) throw Error(30005, "Invalid Alignment value");
         }
-        if (fillStyle == 0) cellFormatting[(row, col, member)] = value;
-        else
-            foreach (var cell in Selection()) cellFormatting[(cell.Row, cell.Col, member)] = value;
+        if (member == "celltextstyle") Choice((int)(long)value, 4);
+        foreach (var cell in fillStyle == 0 ? [(row, col)] : Selection())
+            // No name and no size give back the grid's own (measured, #8913).
+            if (value is "" or 0.0) cellFormatting.Remove((cell.Item1, cell.Item2, member));
+            else cellFormatting[(cell.Item1, cell.Item2, member)] = value;
     }
 
     public void AddItem(string item, int? index = null)
     {
         var at = index ?? rows;
         if (at >= 0 && at < fixedRows) throw Error(30001, "Cannot use AddItem on a fixed row");
-        if (at < 0) throw new NotImplementedException("MSFlexGrid.AddItem negative index is not implemented (#1099)");
-        if (at > rows) throw Error(30002, "Grid does not contain that row");
-        RefuseRowEditEdges();
+        if (at < 0 || at > rows) throw Error(30002, "Grid does not contain that row");
         var fields = item.Split('\t');
-        var moved = new Dictionary<(int Row, int Col), string>();
-        foreach (var cell in text)
-            moved[(cell.Key.Row >= at ? cell.Key.Row + 1 : cell.Key.Row, cell.Key.Col)] = cell.Value;
         Rows++;
-        text.Clear();
-        foreach (var cell in moved) text[cell.Key] = cell.Value;
+        if (at < rows - 1) MoveRows(r => r >= at ? r + 1 : r);
         for (var c = 0; c < fields.Length && c < cols; c++) SetText(at, c, fields[c]);
+    }
+
+    /// <summary>Takes the text and the looks of every cell, the fixed ones included. The sizes, the alignment of a column and the current cell stay (measured, #1099).</summary>
+    public void Clear()
+    {
+        text.Clear();
+        cellFormatting.Clear();
     }
 
     public void RemoveItem(int index)
     {
         if (index >= 0 && index < fixedRows) throw Error(30000, "Cannot do a RemoveItem on a fixed row");
         if (index < 0) throw new NotImplementedException("MSFlexGrid.RemoveItem negative index is not implemented (#1099)");
+        // With only its fixed row left, the row behind it takes that one away, and no error (measured, #9023).
+        if (rows == 1 && fixedRows == 1 && index == 1)
+        {
+            Rows = 0;
+            return;
+        }
         if (index >= rows) throw Error(30002, "Grid does not contain that row");
         if (rows - fixedRows == 1) throw Error(30015, "Can not remove last non-fixed row");
-        RefuseRowEditEdges();
-        var moved = new Dictionary<(int Row, int Col), string>();
-        foreach (var cell in text)
-            if (cell.Key.Row != index)
-                moved[(cell.Key.Row > index ? cell.Key.Row - 1 : cell.Key.Row, cell.Key.Col)] = cell.Value;
+        if (cols == 0) throw new NotImplementedException("MSFlexGrid.RemoveItem without a column is not implemented (#1099)");
+        Keep(text, cell => cell.Row != index);
+        Keep(cellFormatting, cell => cell.Row != index);
+        rowHeights.Remove(index);
+        rowData.Remove(index);
+        mergedRows.Remove(index);
+        MoveRows(r => r > index ? r - 1 : r);
         Rows--;
-        text.Clear();
-        foreach (var cell in moved) text[cell.Key] = cell.Value;
     }
 
     public async Task SortAsync(int setting, Func<int, int, Task<int>>? compare = null)
     {
-        if (setting == 10) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
-        if (setting < 1 || setting > 9)
-            throw new NotImplementedException("MSFlexGrid.Sort setting is not implemented (#1099)");
-        if (rows == 0 || cols == 0 || rowHeights.Count != 0 || cellFormatting.Count != 0)
-            throw new NotImplementedException("MSFlexGrid.Sort with empty dimensions, formatting or row heights is not implemented (#1099)");
-        var first = Math.Max(fixedRows, Math.Min(row, rowSel));
-        var last = Math.Max(row, rowSel);
+        if (setting is < 0 or > 9) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        if (setting == 0) return;
+        if (rows == 0 || cols == 0)
+            throw new NotImplementedException("MSFlexGrid.Sort with empty dimensions is not implemented (#1099)");
+        // With one row selected it's the whole grid, wherever that row is, and the fixed rows stay (measured, #9001).
+        var (first, last) = row == rowSel ? (fixedRows, rows - 1) : (Math.Max(fixedRows, Math.Min(row, rowSel)), Math.Max(row, rowSel));
         var firstCol = Math.Min(col, colSel);
         var lastCol = Math.Max(col, colSel);
+        var ended = false;
+
+        // After the first pass, a Cmp above 1 ends the sort and leaves the rows as they are then. So does running off the top of the grid, which a handler
+        // that answers 1 for equal rows leads to; it's asked about the rows above the range on the way, the fixed one too (measured, #9001).
+        async Task<int> Ask(int a, int b)
+        {
+            if (ended) return 0;
+            if (a >= 0 && await Compare(a, b) is var result and <= 1) return result;
+            ended = true;
+            return 0;
+        }
 
         async Task<int> Compare(int a, int b)
         {
@@ -414,6 +614,7 @@ internal sealed class FlexGridModel
             return 0;
         }
 
+        // Whatever belongs to a row moves with it (measured, #9001).
         void Swap(int a, int b)
         {
             if (a == b) return;
@@ -422,38 +623,47 @@ internal sealed class FlexGridModel
                 var saved = GetText(a, c);
                 SetText(a, c, GetText(b, c));
                 SetText(b, c, saved);
+                if (cellFormatting.Count != 0)
+                    foreach (var member in CellFormats) SwapEntries(cellFormatting, (a, c, member), (b, c, member));
             }
+            SwapEntries(rowHeights, a, b);
+            SwapEntries(rowData, a, b);
+            SwapEntries(mergedRows, a, b);
         }
 
+        // The smaller part is a call and the larger one goes on here, so equal rows by the thousand don't go deep.
         async Task QuickSort(int lo, int hi)
         {
-            if (hi <= lo) return;
-            var mid = (lo + hi) / 2;
-            if (await Compare(lo, mid) > 0) Swap(lo, mid);
-            if (await Compare(lo, hi) > 0) Swap(lo, hi);
-            if (await Compare(mid, hi) > 0) Swap(mid, hi);
-            if (hi - lo < 2) return;
-            Swap(mid, hi - 1);
-            var pivot = hi - 1;
-            var i = lo;
-            var j = pivot;
-            while (true)
+            while (!ended && hi > lo)
             {
-                do { i++; } while (await Compare(i, pivot) < 0);
-                do { j--; } while (await Compare(j, pivot) > 0);
-                if (i >= j) break;
-                Swap(i, j);
-            }
-            Swap(i, pivot);
-            if (i - lo <= hi - i)
-            {
-                await QuickSort(lo, i - 1);
-                await QuickSort(i + 1, hi);
-            }
-            else
-            {
-                await QuickSort(i + 1, hi);
-                await QuickSort(lo, i - 1);
+                var mid = (lo + hi) / 2;
+                if (await Ask(lo, mid) > 0) Swap(lo, mid);
+                if (await Ask(lo, hi) > 0) Swap(lo, hi);
+                if (await Ask(mid, hi) > 0) Swap(mid, hi);
+                if (ended || hi - lo < 2) return;
+                Swap(mid, hi - 1);
+                var pivot = hi - 1;
+                var i = lo;
+                var j = pivot;
+                while (true)
+                {
+                    do { i++; } while (await Ask(i, pivot) < 0);
+                    do { j--; } while (await Ask(j, pivot) > 0);
+                    if (ended) return;
+                    if (i >= j) break;
+                    Swap(i, j);
+                }
+                Swap(i, pivot);
+                if (i - lo <= hi - i)
+                {
+                    await QuickSort(lo, i - 1);
+                    lo = i + 1;
+                }
+                else
+                {
+                    await QuickSort(i + 1, hi);
+                    hi = i - 1;
+                }
             }
         }
 
@@ -466,37 +676,137 @@ internal sealed class FlexGridModel
             }
     }
 
-    private void RefuseRowEditEdges()
+    private static void SwapEntries<TKey, TValue>(Dictionary<TKey, TValue> entries, TKey a, TKey b) where TKey : notnull
     {
-        if (rows == 0 || cols == 0 || cellFormatting.Count != 0 || rowHeights.Count != 0)
-            throw new NotImplementedException("MSFlexGrid row operations with empty dimensions, formatting or row heights are not implemented (#1099)");
+        var hadA = entries.Remove(a, out var ofA);
+        if (entries.Remove(b, out var ofB)) entries[a] = ofB;
+        if (hadA) entries[b] = ofA!;
+    }
+
+    public int GetRowData(int index)
+    {
+        CheckRow(index);
+        return rowData.GetValueOrDefault(index);
+    }
+
+    public void SetRowData(int index, int value)
+    {
+        CheckRow(index);
+        rowData[index] = value;
+    }
+
+    public int GetColData(int index)
+    {
+        CheckColumn(index);
+        return columnData.GetValueOrDefault(index);
+    }
+
+    public void SetColData(int index, int value)
+    {
+        CheckColumn(index);
+        columnData[index] = value;
+    }
+
+    /// <summary>RowPosition: puts a row at another place, and the ones between move up or down (measured, #9041).</summary>
+    public void PutRow(int from, int to)
+    {
+        CheckPlaces(from, to, rows);
+        MoveRows(r => Moved(r, from, to));
+    }
+
+    /// <summary>ColPosition, the same for a column.</summary>
+    public void PutColumn(int from, int to)
+    {
+        CheckPlaces(from, to, cols);
+        Move(text, cell => (cell.Row, Moved(cell.Col, from, to)));
+        Move(cellFormatting, cell => (cell.Row, Moved(cell.Col, from, to), cell.Member));
+        foreach (var entries in new[] { columnWidths, columnAlignments, fixedAlignments, columnData, mergedColumns }) Move(entries, c => Moved(c, from, to));
+    }
+
+    private static void CheckPlaces(int from, int to, int count)
+    {
+        if (from < 0 || from >= count || to < 0 || to >= count) throw Error(381, "Subscript out of range");
+    }
+
+    private static int Moved(int index, int from, int to) =>
+        index == from ? to : index > from && index <= to ? index - 1 : index < from && index >= to ? index + 1 : index;
+
+    // A row's looks, its height and its RowData move with it (measured, #9041).
+    private void MoveRows(Func<int, int> to)
+    {
+        Move(text, cell => (to(cell.Row), cell.Col));
+        Move(cellFormatting, cell => (to(cell.Row), cell.Col, cell.Member));
+        Move(rowHeights, to);
+        Move(rowData, to);
+        Move(mergedRows, to);
+    }
+
+    private static void Move<TKey, TValue>(Dictionary<TKey, TValue> entries, Func<TKey, TKey> to) where TKey : notnull
+    {
+        if (entries.Count == 0) return;
+        var moved = new List<KeyValuePair<TKey, TValue>>(entries);
+        entries.Clear();
+        foreach (var (key, value) in moved) entries[to(key)] = value;
+    }
+
+    private static void Keep<TKey, TValue>(Dictionary<TKey, TValue> entries, Func<TKey, bool> stays) where TKey : notnull
+    {
+        foreach (var key in entries.Keys)
+            if (!stays(key)) entries.Remove(key);   // Which doesn't end the loop, as adding one would.
     }
 
     private string formatString = "";
+    /// <summary>
+    /// The headings: texts for the fixed row, and after a semicolon those for the fixed column. It reads back as it was set, whatever came of it.
+    /// </summary>
     public string FormatString
     {
         get => formatString;
         set
         {
             formatString = value;
-            if (fixedRows == 0 && fixedCols == 0) return;
-            var sections = value.Split(';', 2);
-            var columns = sections[0].Split('|');
-            if (columns.Length > cols) Cols = columns.Length;
-            if (fixedRows > 0)
-                for (var c = 0; c < columns.Length; c++)
-                {
-                    var heading = columns[c];
-                    if (heading.Length > 0 && heading[0] is '<' or '^' or '>') heading = heading[1..];
-                    SetText(0, c, heading.TrimEnd(' '));
-                }
-            if (fixedCols > 0 && sections.Length == 2)
-            {
-                var headings = sections[1].Split('|');
-                for (var r = 0; r < headings.Length && r < rows; r++)
-                    SetText(r, 0, headings[r]);
-            }
+            WriteHeadings();
         }
+    }
+
+    /// <summary>
+    /// Puts the headings in, when FormatString is set and again with every change of the font, so what a program put there in the meantime is gone (measured with 20
+    /// texts beside every number of fixed rows and columns, #9046). A tab parts them as well as a bar, and a new line as well as the semicolon.
+    /// </summary>
+    private void WriteHeadings()
+    {
+        // Without a fixed row nothing comes of it, and with texts for the fixed column that isn't there, nothing but more columns.
+        if (formatString.Length == 0 || fixedRows == 0) return;
+        var end = formatString.AsSpan().IndexOfAny(";\r\n");
+        var across = (end < 0 ? formatString : formatString[..end]).Split('|', '\t');
+        var down = end < 0 ? null : formatString[(end + (formatString.AsSpan(end).StartsWith("\r\n") ? 2 : 1))..].Split('|', '\t');
+        if (across.Length > cols) Cols = across.Length;
+        if (down is not null)
+        {
+            if (fixedCols == 0) return;
+            if (down.Length > rows) Rows = down.Length;
+        }
+        InFont(metrics =>
+        {
+            // The spaces count for the width, and aren't in the text. A width that's there already, a program's or that of longer headings, isn't made smaller.
+            void Widen(int c, string heading) => columnWidths[c] = Math.Max(columnWidths.GetValueOrDefault(c), (metrics.Measure(heading) + 6) * 15);
+            for (var c = 0; c < across.Length; c++)
+            {
+                var heading = across[c];
+                var mark = heading.AsSpan().IndexOfAny("<^>");
+                columnAlignments[c] = mark < 0 ? 9 : heading[mark] switch { '<' => 1, '^' => 4, _ => 7 };
+                // Wherever the sign is, it's the first letter that goes.
+                if (mark >= 0) heading = heading[1..];
+                SetText(0, c, heading.Trim(' '));
+                Widen(c, heading);
+            }
+            for (var r = 0; r < down?.Length; r++)
+            {
+                SetText(r, 0, down[r].Trim(' '));
+                Widen(0, down[r]);
+            }
+            return true;
+        });
     }
 
     private IEnumerable<(int Row, int Col)> Selection()
@@ -518,19 +828,19 @@ internal sealed class FlexGridModel
             throw new NotImplementedException("MSFlexGrid formatting without a current cell is not implemented (#1099)");
     }
 
-    private void RefuseRemovedFormatting(int newRows, int newCols)
+    // What went with a row or a column doesn't come back with it: its cells' texts and looks, a row's height, a column's width and alignment (measured, #9041).
+    private void DiscardRemoved()
     {
-        foreach (var cell in cellFormatting.Keys)
-            if (cell.Row >= newRows || cell.Col >= newCols)
-                throw new NotImplementedException("MSFlexGrid resizing formatted cells is not implemented (#1099)");
-    }
-
-    private void DiscardRemovedText()
-    {
-        var removed = new List<(int Row, int Col)>();
-        foreach (var cell in text.Keys)
-            if (cell.Row >= rows || cell.Col >= cols) removed.Add(cell);
-        foreach (var cell in removed) text.Remove(cell);
+        Keep(text, cell => cell.Row < rows && cell.Col < cols);
+        Keep(cellFormatting, cell => cell.Row < rows && cell.Col < cols);
+        Keep(rowHeights, r => r < rows);
+        Keep(columnWidths, c => c < cols);
+        Keep(columnAlignments, c => c < cols);
+        Keep(fixedAlignments, c => c < cols);
+        Keep(rowData, r => r < rows);
+        Keep(columnData, c => c < cols);
+        Keep(mergedRows, r => r < rows);
+        Keep(mergedColumns, c => c < cols);
     }
 
     private void CheckRow(int value) { if (value < 0 || value >= rows) throw InvalidRow(); }
@@ -543,6 +853,15 @@ internal sealed class FlexGridModel
     {
         if (index < 0 || index >= (long)rows * cols) throw Error(381, "Subscript out of range");
     }
+    // Every setting out of range is 380, however it's written (measured, 13 properties, #8913).
+    internal static int Choice(int value, int maximum) => value >= 0 && value <= maximum ? value : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+
+    // 350,000 cells are taken and one row or column more isn't, whatever the shape (measured, #8913).
+    private static void CheckCells(int newRows, int newCols)
+    {
+        if ((long)newRows * newCols > 350_000) throw Error(30006, "Unable to Allocate Memory For FlexGrid");
+    }
+
     private static VBRunTimeException InvalidRow() => Error(30009, "Invalid Row Value");
     private static VBRunTimeException InvalidColumn() => Error(30010, "Invalid Column Value");
     private static VBRunTimeException Error(int number, string description) => new(new VBStandardError(number, description));

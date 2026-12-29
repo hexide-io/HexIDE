@@ -33,11 +33,20 @@ public class ImageComboModelTests : BaseVBTestFixture
             "Set combo.SelectedItem = combo.ComboItems(2)\nDebug.Print combo.Text, b.Selected, a.Selected\n" +
             "a.Selected = True\nDebug.Print combo.Text, a.Selected, b.Selected\n" +
             "combo.SelectedItem = b\nDebug.Print combo.Text\n");
-        Func<Task> writeWhileSelected = () => Run("combo.Text = \"Alpha\"\n");
-        await writeWhileSelected.Should().ThrowAsync<NotImplementedException>();
         await Run("Set combo.SelectedItem = Nothing\nDebug.Print combo.Text\ncombo.Text = \"Alpha\"\n" +
             "Debug.Print combo.SelectedItem Is Nothing, combo.Text\n");
         AssertDebugLog(["Bravo", true, false, "Alpha", true, false, "Bravo", "Bravo", true, "Alpha"]);
+    }
+
+    // Measured in #8913.
+    [Fact]
+    public async Task Text_leaves_nothing_selected_and_False_selects()
+    {
+        Load();
+        await Run("Set a = combo.ComboItems.Add(, , \"Alpha\")\nSet b = combo.ComboItems.Add(, , \"Bravo\")\n" +
+            "b.Selected = True\ncombo.Text = \"Alpha\"\nDebug.Print combo.Text, combo.SelectedItem Is Nothing, a.Selected\n" +
+            "a.Selected = False\nDebug.Print combo.Text, a.Selected\na.Selected = 0\nDebug.Print a.Selected\n");
+        AssertDebugLog(["Alpha", true, false, "Alpha", true, true]);
     }
 
     [Fact]
@@ -65,10 +74,9 @@ public class ImageComboModelTests : BaseVBTestFixture
             "combo.Locked = 1\nDebug.Print combo.Locked\ncombo.Locked = -1\nDebug.Print combo.Locked\n" +
             "combo.Locked = True\nDebug.Print combo.Locked\ncombo.Locked = False\nDebug.Print combo.Locked\n");
         AssertDebugLog([2, 4, true, "locked text", true, true, true, false]);
-        Func<Task> otherIndentation = () => Run("combo.Indentation = 3\n");
-        await otherIndentation.Should().ThrowAsync<NotImplementedException>();
-        Func<Task> longLocked = () => Run("combo.Locked = CLng(1)\n");
-        await longLocked.Should().ThrowAsync<NotImplementedException>();
+        await Run("combo.Indentation = 3.5\ncombo.Locked = CLng(1)\nOn Error Resume Next\ncombo.Indentation = 101\n" +
+            "Debug.Print Err.Number, combo.Indentation, combo.Locked\n");
+        AssertDebugLog([2, 4, true, "locked text", true, true, true, false, new Vb6Value(380L), 4, true]);
     }
 
     [Fact]

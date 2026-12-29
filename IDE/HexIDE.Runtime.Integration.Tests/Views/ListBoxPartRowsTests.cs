@@ -238,16 +238,19 @@ public class ListBoxPartRowsTests : WindowTestFixture
         foreach (var text in texts)
         {
             var row = text.FindAncestorOfType<ListBoxItem>()!;
-            var bottom = text.TranslatePoint(new Point(0, text.TextLayout.Height), row)!.Value.Y;
-            bottom.Should().BeLessThanOrEqualTo(row.Bounds.Height + 0.01);
-            (bottom - text.TextLayout.Height).Should().BeGreaterThan(-4, "only the line's spare room goes above the row");
+            // The letters themselves, and not their line: they stand on VB6's baseline (#8908).
+            var top = text.TranslatePoint(default, row)!.Value.Y;
+            CaptionLine.Tails(text, top).Should().BeLessThanOrEqualTo(row.Bounds.Height + 0.5, "less than half a pixel isn't seen");
+            var ink = text.TextLayout.TextLines[0].TextRuns.OfType<Avalonia.Media.TextFormatting.ShapedTextRun>().Single().GlyphRun.InkBounds;
+            // The bounds are rounded outwards on a Mac.
+            (top + ink.Top).Should().BeGreaterThan(OperatingSystem.IsWindows() ? 0 : -1);
         }
     }
 
-    // Only the letters moved for #8332. The heights are VB6's: 2205 twips hold eleven rows of 13 pixels, or nine of 16.
+    // Only the letters moved for #8332. The heights are VB6's: 2205 twips have 143 pixels inside, eleven rows of 13, or eight of 16 and a part.
     [AvaloniaTheory]
     [InlineData("List1.FontSize = 8.25", 13, 11)]
-    [InlineData("List1.FontSize = 9.75", 16, 9)]
+    [InlineData("List1.FontSize = 9.75", 16, 8)]
     public void A_row_stays_where_it_was(string code, int height, int shown)
     {
         using var run = Start(Part, 2205, "For i = 0 To 59\nList1.AddItem \"gypsy \" & i\nNext\n", code);
@@ -261,8 +264,8 @@ public class ListBoxPartRowsTests : WindowTestFixture
         {
             rows[i].TranslatePoint(default, list)!.Value.Y.Should().BeApproximately(top + i * height, 0.01);
             rows[i].Bounds.Height.Should().Be(height);
-            // The selected row's colour and the dotted line fill the row.
-            foreach (var part in rows[i].GetVisualChildren().Single().GetVisualChildren())
+            // The dotted line fills the row, and so does its colour.
+            foreach (var part in rows[i].GetVisualChildren().Single().GetVisualChildren().Where(part => part is not TextBlock))
                 part.Bounds.Height.Should().BeApproximately(height, 0.01);
             foreach (var y in new[] { 0.5, height - 0.5 })
             {

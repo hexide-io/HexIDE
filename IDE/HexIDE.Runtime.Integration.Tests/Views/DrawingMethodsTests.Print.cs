@@ -99,8 +99,6 @@ public partial class DrawingMethodsTests
     [InlineData("CurrentX = 1000\nPrint \"a\" & vbTab & \"x\";", "1275, 0")]
     [InlineData("s = TextWidth(\"a\" & vbTab & \"x\") & \" \"", "675 0, 0")]
     [InlineData("Print \"aaaaaaaaa\" & vbTab & \"x\";", "1275, 0")]
-    [InlineData("Print \"a\" & Chr$(0) & \"b\";", "225, 0")]
-    [InlineData("s = TextWidth(\"a\" & Chr$(0) & \"b\") & \" \" & TextWidth(Chr$(1)) & \" \"", "225 45 0, 0")]
     [InlineData("Print \"a\"; , \"b\";", "1140, 0")]
     [InlineData("Print \"a\", , \"b\";", "2190, 0")]
     [InlineData("CurrentX = 1000\nPrint , \"x\";", "2175, 0")]
@@ -148,6 +146,7 @@ public partial class DrawingMethodsTests
     [InlineData("Scale (1000, 0)-(0, 1000)\nCurrentX = 500: CurrentY = 500\nPrint \"a\";\ns = Format$(TextWidth(\"abc\"), \"0.0000\") & \" \"", "-45.0000 485, 500")]
     [InlineData("Scale (1000, 0)-(0, 1000)\nPrint Tab(5); \"a\";", "-65, 0")]
     [InlineData("ScaleLeft = -500: ScaleTop = 200\nPrint \"a\"", "-5, 395")]
+    [InlineData("ScaleLeft = 3997.5\nPrint \"a\"", "7.5, 195")]
     [InlineData("CurrentX = 7: CurrentY = 8\nPrint \"a\";", "90, 15")]
     [InlineData("CurrentX = 22: CurrentY = 23\nPrint \"a\";", "105, 30")]
     [InlineData("CurrentX = 7: CurrentY = 8\nPrint \"\";", "7, 8")]
@@ -356,11 +355,13 @@ public partial class DrawingMethodsTests
 
                 form.ExecuteSub("Draw");
                 form.ExecuteSub("Tell");
+                Settle();
 
                 var across = Shown().Width / host.Bounds.Width;
                 across.Should().BeApproximately(scaling, 0.01);
                 CheckLetters(window, host, scaling);
                 form.ExecuteSub("Wipe");
+                Settle();
                 (Shown().Width / host.Bounds.Width).Should().BeApproximately(1, 0.01, "nothing is left that needs more than VB6's pixels");
             }, procedures);
             run.Errors.Should().BeEmpty();

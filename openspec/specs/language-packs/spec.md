@@ -26,7 +26,8 @@ NOT be carried in the project's public repositories (#2817).
 
 ### Requirement: A language SHALL be one declarative file plus one manifest entry
 A pack SHALL be a single data file declaring the language's English display name, its text direction, and its
-key-to-string map, and SHALL become available by being listed in the manifest of offered languages.
+key-to-string map, and SHALL become available by being listed in the manifest of offered languages, which also holds the
+language's own name.
 
 #### Scenario: Adding a language
 - **WHEN** a new language is contributed

@@ -164,8 +164,8 @@ public class SSTabRuntimeTests : WindowTestFixture
             Debug.Print Text1.Enabled
             """);
         values.Select(v => v.Value).Should().Equal(false, true);
-        Func<Task> unmeasured = async () => await ContainerRuntimeHarness.Run(ctx, env, "SSTab1.Enabled = Null");
-        await unmeasured.Should().ThrowAsync<NotImplementedException>();
+        (await ContainerRuntimeHarness.Run(ctx, env, "On Error Resume Next\nSSTab1.Enabled = Null\nDebug.Print Err.Number"))
+            .Single().Value.Should().Be(94L);
     }
 
     [AvaloniaFact]
@@ -404,10 +404,19 @@ public class SSTabRuntimeTests : WindowTestFixture
         ContainerRuntimeHarness.Child(canvas, "SSTab1").Should().BeAssignableTo<IVBContainerControl>();
     }
 
+    // Measured in #8913.
     [AvaloniaTheory]
-    [InlineData("Tab = 1.5")]
-    [InlineData("TabEnabled(0) = 0")]
-    [InlineData("Caption = 1")]
+    [InlineData("Tab = 1.5", "Tab", "2")]
+    [InlineData("TabEnabled(0) = 0", "TabEnabled(0)", "False")]
+    [InlineData("Caption = 1", "Caption", "1")]
+    [InlineData("WordWrap = \"0\"", "WordWrap", "False")]
+    public async Task A_value_is_converted_as_in_a_variable(string statement, string read, string value)
+    {
+        var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
+        (await ContainerRuntimeHarness.Run(ctx, env, $"SSTab1.{statement}\nDebug.Print CStr(SSTab1.{read})")).Single().Value.Should().Be(value);
+    }
+
+    [AvaloniaTheory]
     [InlineData("Tabs = 0")]
     [InlineData("x = SSTab1.hWnd")]
     public async Task UnimplementedMembersAndUnmeasuredConversionsRefuse(string statement)

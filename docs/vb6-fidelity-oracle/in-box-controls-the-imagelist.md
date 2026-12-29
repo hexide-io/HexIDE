@@ -446,6 +446,7 @@ the section on #7588's conversions above. (Added 2026-12-22 from the probe's sou
 | nothing | 35607, "Required argument is missing" |
 | a 16 by 12 bitmap, first | accepted; `ImageWidth` and `ImageHeight` read 16 and 12, and its `Picture` 423 by 318 HIMETRIC |
 | a 24 by 24 bitmap, then `Form1.Icon` | both accepted, and the size stays 16 by 12 |
+| `ImageHeight = 16`, `ImageWidth = 16` on an empty list, then `Form1.Icon` first (2026-12-25) | `ImageWidth` stays 16. The first picture gives the size only where none was set |
 | `ImageWidth = 32` with images in the list | 35611 |
 | `ListImages.Clear` | the size reads 0 by 0 |
 
@@ -461,3 +462,23 @@ the section on #7588's conversions above. (Added 2026-12-22 from the probe's sou
 | `Width`, `Visible`, `Enabled`, `Container`, `ToolTipText`, `TabIndex`, `hWnd` | 438 |
 
 **Not measured:** an ImageList's saved `Images` group.
+
+### One of ImageWidth and ImageHeight set before the first picture (2026-12-26, SP6)
+
+**The question.** The first picture gives an empty list its size, and a size set before stays. What if only one of the two is set?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code alike, on the oracle guest at 96 dpi: six icon files and a 20 by 20 bitmap from `LoadPicture`, each added first to a list with
+no size, with one of the two, and with both. Each image of an icon has its own colour, so that what was drawn says which was taken.
+
+| Set before the first `Add` | An icon with 16, 32 and 48 | An icon with 16 and 48 | A 20 by 20 bitmap |
+|---|---|---|---|
+| nothing | 32 x 32 | 16 x 16 | 20 x 20 |
+| `ImageWidth = 16` | **16 x 32** | 16 x 16 | **16 x 20** |
+| `ImageHeight = 16` | **32 x 16** | 16 x 16 | **20 x 16** |
+| both 16 | 16 x 16 | 16 x 16 | 16 x 16 |
+| both 48 | 48 x 48 | 48 x 48 | 48 x 48 |
+
+- **Each of the two stands on its own:** what's set stays, and what's 0 comes from the picture.
+- **Which image of an icon is taken doesn't depend on the list's size** (discriminating: with both at 16 it's still the 32 by 32 one of three; rules out the nearest size). It's the first 32 by 32, or else the first.
+- **`ListImages(1).Picture` keeps its own size,** 32 x 32 in a list of 16 x 16. `Draw`, a ListView's `Icons` and `SmallIcons` and a Toolbar all draw it stretched to the list's size.
+- **A Toolbar's button** is 7 pixels wider and 6 higher than the list's size.

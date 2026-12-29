@@ -625,6 +625,48 @@ open SHALL be named in the next. An add-in whose code never loaded SHALL be revo
 - **WHEN** another add-in is revoked while the notice is open
 - **THEN** a second notice names it once the first is answered
 
+### Requirement: What a start didn't load SHALL be said once
+After the start, and after its consent questions, HexIDE SHALL say in one message which add-ins it didn't load, why, and what to
+do about each. It covers an add-in that can't be verified, is incompatible, is revoked or failed. It SHALL be said once for each
+add-in, build and reason, and SHALL NOT offer a way to load one. A project waiting for the consent questions SHALL NOT wait for it.
+
+#### Scenario: An add-in signed under a retired root
+- **WHEN** HexIDE starts with an add-in signed under a root it has retired
+- **THEN** the message names it and its folder, and says its publisher has to sign it again and that updating HexIDE won't help
+
+#### Scenario: A root this build doesn't know
+- **WHEN** the add-in's chain verifies only under a root this build neither carries nor has retired
+- **THEN** the message says it may be for a newer HexIDE or a forgery, and doesn't advise an update
+
+#### Scenario: The next start
+- **WHEN** HexIDE starts again with the same add-ins, and nothing about them has changed
+- **THEN** there is no message, and Options goes on showing each with its status
+
+#### Scenario: A key meant for another question
+- **WHEN** Enter, Space or Escape is pressed within two seconds of the message opening or coming to the front
+- **THEN** the message stays open
+
+#### Scenario: Closed before it could be read
+- **WHEN** the message is closed within two seconds of opening, other than by its button that opens Options
+- **THEN** the next start says it again
+
+#### Scenario: The list of add-ins that are turned off can't be read
+- **WHEN** a start can't read which add-ins the person turned off, and the message is shown
+- **THEN** the file that holds them is left as it is
+
+#### Scenario: A choice the person made
+- **WHEN** an add-in was turned off, or blocked at its consent question
+- **THEN** the message leaves it out
+
+#### Scenario: An old package beside the new one
+- **WHEN** a package that can't be verified has the id of an add-in that is running
+- **THEN** the message leaves it out
+- **AND** one that is verified is named, since it may be the newer of the two
+
+#### Scenario: A hostile name
+- **WHEN** a refused add-in's title holds a line break or a right-to-left override, or is very long
+- **THEN** those characters show as `?`, and the title is cut
+
 ### Requirement: Options SHALL show the revocation check's state
 While an add-in package is installed, Options → Add-Ins SHALL say when the revocation list was last checked and which list
 is in use, that the last check failed and when one last worked, or that checking is off. It SHALL NOT say a list was

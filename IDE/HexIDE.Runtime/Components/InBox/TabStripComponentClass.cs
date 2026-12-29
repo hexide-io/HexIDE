@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Serialization;
 
@@ -46,7 +47,7 @@ public sealed class TabStripComponentClass : InBoxComponentClass
         new("MouseIcon", MemberKind.Property, Both, IsFrmProperty: true, Implemented: false),
         new("OLEDropMode", MemberKind.Property, Both, IsFrmProperty: true, Implemented: true),
         new("DeselectAll", MemberKind.Method, Version6, IsFrmProperty: false, Implemented: true),
-        new("Refresh", MemberKind.Method, Both, IsFrmProperty: false, Implemented: false),
+        new("Refresh", MemberKind.Method, Both, IsFrmProperty: false, Implemented: true),
         new("OLEDrag", MemberKind.Method, Both, IsFrmProperty: false, Implemented: false),
         new("BeforeClick", MemberKind.Event, Both, IsFrmProperty: false, Implemented: true),
         new("Click", MemberKind.Event, Both, IsFrmProperty: false, Implemented: true),
@@ -74,7 +75,8 @@ public sealed class TabStripComponentClass : InBoxComponentClass
     {
         // Saved fields outside the measured property bag must not be silently ignored.
         foreach (var property in instance.UnknownRawProperties)
-            if (!designer && property.Name is not ("_ExtentX" or "_ExtentY" or "_Version") && !TabStripPersistence.OwnLine(property.Name))
+            if (!designer && property.Name is not ("_ExtentX" or "_ExtentY" or "_Version") && !TabStripPersistence.OwnLine(property.Name)
+                && !ExtenderMembers.IsNotOwn(property.Name))
                 throw new NotImplementedException($"Loading TabStrip {property.Name} is not implemented (#1089)");
         var strip = new VBTabStrip { DesignerPreview = designer };
         if (instance.GetPropertyOrDefault(TabStripPersistence.SavedProperty) is { } saved)

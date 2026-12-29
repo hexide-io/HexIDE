@@ -1,0 +1,333 @@
+# expression<TAB>VB6's answer. nul is a Variant that holds Null and emp one that is Empty. An answer is Null, Err and the number, or TypeName and the text in
+# brackets, where <Chr(0)> stands for that character. Measured on 2026-12-23 under en-GB, native and p-code alike (#8022).
+Format("a",emp)	String [a]
+Format(5,emp)	String [5]
+Left("abc",nul)	Err 94
+Left("abc",emp)	String []
+Right("abc",nul)	Err 94
+Right("abc",emp)	String []
+Mid("abc",nul)	Err 94
+Mid("abc",emp)	Err 5
+Mid("abc",1,nul)	Err 94
+Mid("abc",1,emp)	String []
+Mid("abc",nul,1)	Err 94
+Mid("abc",emp,1)	Err 5
+Left(nul,1)	Null
+Left(emp,1)	String []
+Right(nul,1)	Null
+Right(emp,1)	String []
+Mid(nul,1)	Null
+Mid(emp,1)	String []
+Left$(nul,1)	Err 94
+Left$(emp,1)	String []
+Right$(nul,1)	Err 94
+Right$(emp,1)	String []
+Mid$(nul,1)	Err 94
+Mid$(emp,1)	String []
+Space(nul)	Err 94
+Space(emp)	String []
+Space$(nul)	Err 94
+Space$(emp)	String []
+String(3,nul)	Null
+String(3,emp)	String [<Chr(0)><Chr(0)><Chr(0)>]
+String$(3,nul)	Err 94
+String$(3,emp)	String [<Chr(0)><Chr(0)><Chr(0)>]
+String(nul,"a")	Err 94
+String(emp,"a")	String []
+String$(nul,"a")	Err 94
+String$(emp,"a")	String []
+Chr(nul)	Err 94
+Chr(emp)	String [<Chr(0)>]
+Chr$(nul)	Err 94
+Chr$(emp)	String [<Chr(0)>]
+Asc(nul)	Err 94
+Asc(emp)	Err 5
+Hex(nul)	Null
+Hex(emp)	String [0]
+Hex$(nul)	Err 94
+Hex$(emp)	String [0]
+Oct(nul)	Null
+Oct(emp)	String [0]
+Oct$(nul)	Err 94
+Oct$(emp)	String [0]
+Str(nul)	Null
+Str(emp)	String [ 0]
+Str$(nul)	Err 94
+Str$(emp)	String [ 0]
+Val(nul)	Err 94
+Val(emp)	Double [0]
+Int(nul)	Null
+Int(emp)	Integer [0]
+Fix(nul)	Null
+Fix(emp)	Integer [0]
+Abs(nul)	Null
+Abs(emp)	Integer [0]
+Sgn(nul)	Err 94
+Sgn(emp)	Integer [0]
+Sqr(nul)	Err 94
+Sqr(emp)	Double [0]
+Exp(nul)	Err 94
+Exp(emp)	Double [1]
+Sin(nul)	Err 94
+Sin(emp)	Double [0]
+Cos(nul)	Err 94
+Cos(emp)	Double [1]
+Tan(nul)	Err 94
+Tan(emp)	Double [0]
+Atn(nul)	Err 94
+Atn(emp)	Double [0]
+Log(nul)	Err 94
+Log(emp)	Err 5
+Round(nul)	Null
+Round(emp)	Integer [0]
+Round(1.25,nul)	Err 94
+Round(1.25,emp)	Double [1]
+Rnd(nul)	Err 94
+Rnd(emp)	Single [1.953125E-02]
+LCase(nul)	Null
+LCase(emp)	String []
+LCase$(nul)	Err 94
+LCase$(emp)	String []
+UCase(nul)	Null
+UCase(emp)	String []
+UCase$(nul)	Err 94
+UCase$(emp)	String []
+Trim(nul)	Null
+Trim(emp)	String []
+Trim$(nul)	Err 94
+Trim$(emp)	String []
+LTrim(nul)	Null
+LTrim(emp)	String []
+LTrim$(nul)	Err 94
+LTrim$(emp)	String []
+RTrim(nul)	Null
+RTrim(emp)	String []
+RTrim$(nul)	Err 94
+RTrim$(emp)	String []
+Len(nul)	Null
+Len(emp)	Long [0]
+LenB(nul)	Null
+LenB(emp)	Long [0]
+StrReverse(nul)	Err 94
+StrReverse(emp)	String []
+StrConv(nul,1)	Null
+StrConv(emp,1)	String []
+StrConv("a",nul)	Err 94
+StrConv("a",emp)	String [a]
+InStr(nul,"abc","b")	Err 94
+InStr(emp,"abc","b")	Err 5
+InStr(nul,"b")	Null
+InStr(emp,"b")	Long [0]
+InStr("abc",nul)	Null
+InStr("abc",emp)	Long [1]
+InStr(1,"abc",nul)	Null
+InStr(1,"abc",emp)	Long [1]
+InStr(1,nul,"b")	Null
+InStr(1,emp,"b")	Long [0]
+InStrRev(nul,"b")	Err 94
+InStrRev(emp,"b")	Long [0]
+InStrRev("abc",nul)	Err 94
+InStrRev("abc",emp)	Long [3]
+InStrRev("abc","b",nul)	Err 94
+InStrRev("abc","b",emp)	Err 5
+StrComp(nul,"b")	Null
+StrComp(emp,"b")	Integer [-1]
+StrComp("b",nul)	Null
+StrComp("b",emp)	Integer [1]
+StrComp("a","b",nul)	Err 94
+StrComp("a","b",emp)	Integer [-1]
+Replace(nul,"a","b")	Err 94
+Replace(emp,"a","b")	String []
+Replace("a",nul,"b")	Err 94
+Replace("a",emp,"b")	String [a]
+Replace("a","a",nul)	Err 94
+Replace("a","a",emp)	String []
+UBound(Split(nul))	Err 94
+UBound(Split(emp))	Long [-1]
+UBound(Split("a,b",nul))	Err 94
+UBound(Split("a,b",emp))	Long [0]
+Join(Array("a",nul),",")	Err 94
+Join(Array("a",emp),",")	String [a,]
+Filter(Array("a"),nul)(0)	Err 94
+Filter(Array("a"),emp)(0)	String [a]
+Year(nul)	Null
+Year(emp)	Integer [1899]
+Month(nul)	Null
+Month(emp)	Integer [12]
+Day(nul)	Null
+Day(emp)	Integer [30]
+Weekday(nul)	Null
+Weekday(emp)	Integer [7]
+Hour(nul)	Null
+Hour(emp)	Integer [0]
+Minute(nul)	Null
+Minute(emp)	Integer [0]
+Second(nul)	Null
+Second(emp)	Integer [0]
+DateAdd("d",nul,#1/2/2003#)	Err 94
+DateAdd("d",emp,#1/2/2003#)	Date [02/01/2003]
+DateAdd("d",1,nul)	Null
+DateAdd("d",1,emp)	Date [31/12/1899]
+DateAdd(nul,1,#1/2/2003#)	Err 94
+DateAdd(emp,1,#1/2/2003#)	Err 5
+DateDiff("d",nul,#1/2/2003#)	Null
+DateDiff("d",emp,#1/2/2003#)	Long [37623]
+DateDiff("d",#1/2/2003#,nul)	Null
+DateDiff("d",#1/2/2003#,emp)	Long [-37623]
+DatePart("d",nul)	Null
+DatePart("d",emp)	Integer [30]
+DateSerial(nul,1,1)	Err 94
+DateSerial(emp,1,1)	Date [01/01/2000]
+DateSerial(2003,nul,1)	Err 94
+DateSerial(2003,emp,1)	Date [01/12/2002]
+TimeSerial(nul,1,1)	Err 94
+TimeSerial(emp,1,1)	Date [00:01:01]
+DateValue(nul)	Err 94
+DateValue(emp)	Err 13
+TimeValue(nul)	Err 94
+TimeValue(emp)	Err 13
+MonthName(nul)	Err 94
+MonthName(emp)	Err 5
+WeekdayName(nul)	Err 94
+WeekdayName(emp)	Err 5
+FormatNumber(nul)	String []
+FormatNumber(emp)	String []
+FormatCurrency(nul)	String []
+FormatCurrency(emp)	String []
+FormatPercent(nul)	String []
+FormatPercent(emp)	String []
+FormatDateTime(nul)	String []
+FormatDateTime(emp)	String [00:00:00]
+FormatNumber(5,nul)	Err 94
+FormatNumber(5,emp)	String [5]
+CStr(nul)	Err 94
+CStr(emp)	String []
+CLng(nul)	Err 94
+CLng(emp)	Long [0]
+CInt(nul)	Err 94
+CInt(emp)	Integer [0]
+CDbl(nul)	Err 94
+CDbl(emp)	Double [0]
+CSng(nul)	Err 94
+CSng(emp)	Single [0]
+CBool(nul)	Err 94
+CBool(emp)	Boolean [False]
+CDate(nul)	Err 94
+CDate(emp)	Date [00:00:00]
+CByte(nul)	Err 94
+CByte(emp)	Byte [0]
+CCur(nul)	Err 94
+CCur(emp)	Currency [0]
+CDec(nul)	Err 94
+CDec(emp)	Decimal [0]
+CVar(nul)	Null
+CVar(emp)	Empty []
+CVErr(nul)	Err 94
+CVErr(emp)	Error value
+IIf(nul,1,2)	Integer [2]
+IIf(emp,1,2)	Integer [2]
+Choose(nul,1,2)	Err 94
+Choose(emp,1,2)	Null
+Switch(nul,1)	Null
+Switch(emp,1)	Null
+RGB(nul,0,0)	Err 94
+RGB(emp,0,0)	Long [0]
+QBColor(nul)	Err 94
+QBColor(emp)	Long [0]
+IsNumeric(nul)	Boolean [False]
+IsNumeric(emp)	Boolean [True]
+IsDate(nul)	Boolean [False]
+IsDate(emp)	Boolean [False]
+Error(nul)	Err 94
+Error(emp)	String []
+Error$(nul)	Err 94
+Error$(emp)	String []
+Environ(nul)	Err 94
+Environ(emp)	Err 5
+Partition(nul,0,10,5)	Null
+Partition(emp,0,10,5)	String [ 0: 4]
+TypeName(nul)	String [Null]
+TypeName(emp)	String [Empty]
+VarType(nul)	Long [1]
+VarType(emp)	Long [0]
+CurDir(nul)	Err 13
+CurDir(emp)	Err 13
+Dir(nul)	Err 13
+Dir(emp)	Err 13
+nul &"x"	String [x]
+emp &"x"	String [x]
+nul +1	Null
+emp +1	Integer [1]
+- nul	Null
+- emp	Integer [0]
+Not(nul)	Null
+Not(emp)	Integer [-1]
+(nul=1)	Null
+(emp=1)	Boolean [False]
+VBA.Time$	String [the time]
+VBA.Date$	String [the date as mm-dd-yyyy]
+VBA.Time	Date [the time]
+VBA.Left$(nul,1)	Err 94
+VBA.Left(nul,1)	Null
+VBA.Left$("abc",1)	String [a]
+VBA.Mid$("abc",2)	String [bc]
+VBA.Chr$(65)	String [A]
+VBA.Strings.Left$("abc",1)	String [a]
+VBA.UCase$("a")	String [A]
+VBA.Format$(5,"0.0")	String [5.0]
+VBA.Hex$(255)	String [FF]
+VBA.Hex$(nul)	Err 94
+VBA.Str$(5)	String [ 5]
+Format("1,5","0.00")	String [15.00]
+Format("1,234.5","0.00")	String [1234.50]
+FormatNumber("1,5")	String [15.00]
+Str("1,5")	String [ 15]
+Str("12")	String [ 12]
+Str(" 12 ")	String [ 12]
+Str("1.50")	String [ 1.5]
+Str("-3")	String [-3]
+Str("abc")	Err 13
+Str("&H10")	String [ 16]
+Str("1e3")	String [ 1000]
+Str(True)	String [True]
+Str(#1/2/2003#)	String [02/01/2003]
+Str("")	Err 13
+Hex("255")	String [FF]
+Hex("abc")	Err 13
+Hex("")	Err 13
+Oct("8")	String [10]
+Int("2.7")	Double [2]
+Fix("-2.7")	Double [-2]
+Abs("-3")	Double [3]
+Sgn("-3")	Integer [-1]
+Sqr("9")	Double [3]
+Round("2.567",1)	Double [2.6]
+Int("")	Err 13
+Abs("")	Err 13
+Space("2")&"|"	String [  |]
+String("3","a")	String [aaa]
+String(3,"97")	String [999]
+String(3,97)	String [aaa]
+String(3,"")	Err 5
+Chr("65")	String [A]
+Left("abc","2")	String [ab]
+Left("abc",1.5)	String [ab]
+Left("abc",2.5)	String [ab]
+Left("abc",True)	Err 5
+nul And True	Null
+nul And False	Boolean [False]
+nul Or True	Boolean [True]
+nul Or False	Null
+emp And True	Integer [0]
+emp Or True	Integer [-1]
+IsNull(nul)	Boolean [True]
+nul & nul	Null
+emp & emp	String []
+nul Like "a"	Null
+"a" Like nul	Null
+nul Xor True	Null
+nul Mod 2	Null
+emp Mod 2	Integer [0]
+2 Mod nul	Null
+nul ^ 2	Null
+emp ^ 2	Double [0]

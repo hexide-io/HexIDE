@@ -1326,12 +1326,28 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
         Document.UndoStack.ClearAll();
     }
 
-    /// <summary>Forgets a selection that runs past the end of the text.</summary>
-    /// <remarks>No view keeps the selection in step while the tab is hidden, and a reload or a Replace All can shorten the text then.
-    /// Dropped, not shortened: a shortened one covers text nobody selected, and the next key would replace it (#8746).</remarks>
-    internal void DropSelectionPastTheEnd()
+    // The selected text as it was when a view last let go of it. A selection placed since then, by a search or a server, is as it was asked for.
+    private string? hiddenSelection;
+
+    private void OnSelectionStartChanged() => hiddenSelection = null;
+    private void OnSelectionLengthChanged() => hiddenSelection = null;
+
+    /// <summary>A view of this document goes: remembers the text that is selected.</summary>
+    internal void RememberSelection() =>
+        hiddenSelection = SelectionLength > 0 && SelectionStart + SelectionLength <= Document.TextLength
+            ? Document.GetText(SelectionStart, SelectionLength) : null;
+
+    /// <summary>Forgets a selection that no longer covers the text that was selected, or that runs past the end.</summary>
+    /// <remarks>No view keeps the selection in step while the tab is hidden, and a reload or a Replace All can change the text then.
+    /// Dropped, not shortened or moved: it would cover text nobody selected, and the next key would replace it (#8746, #8771).</remarks>
+    /// <param name="lostBox">A box was selected, and the view that shows the document now is a new one, without it. As an ordinary
+    /// selection it would cover all the text between its corners.</param>
+    internal void DropChangedSelection(bool lostBox)
     {
-        if (SelectionStart + SelectionLength <= Document.TextLength) return;
+        var selected = hiddenSelection;
+        hiddenSelection = null;
+        if (!lostBox && SelectionStart + SelectionLength <= Document.TextLength
+            && (selected is null || Document.GetText(SelectionStart, SelectionLength) == selected)) return;
         SelectionLength = 0;
         SelectionStart = CaretOffset = Math.Clamp(CaretOffset, 0, Document.TextLength);
         IsRectangularSelection = false;

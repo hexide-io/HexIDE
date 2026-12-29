@@ -1,10 +1,12 @@
 using System;
+using System.Threading.Tasks;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HexIDE.Conversations;
 using HexIDE.IDE;
@@ -59,7 +61,7 @@ public class LanguageServersScrollTests
     [AvaloniaTheory]
     [InlineData(1.0)]
     [InlineData(1.5)]
-    public void ScrollingToEndShowsTheWholeRestartNote(double scaling)
+    public void TheProblemsStandFirst_AndScrollingToTheEndShowsTheWholeLastCard(double scaling)
     {
         var registry = Substitute.For<ILanguageConnectionRegistry>();
         registry.Connections.Returns([new LanguageServerConnection(
@@ -96,15 +98,50 @@ public class LanguageServersScrollTests
             var note = view.GetVisualDescendants().OfType<TextBlock>()
                 .Single(t => t.Text == localization.GetString("Str.Tool.LanguageServers.RestartNote"));
             note.Bounds.Height.Should().BeGreaterThan(0);
+            var add = view.GetVisualDescendants().OfType<Button>().First();
+            note.TranslatePoint(new Point(0, note.Bounds.Height), presenter)!.Value.Y.Should()
+                .BeLessThan(add.TranslatePoint(default, presenter)!.Value.Y, "the problems come before everything else (#8539)");
+            var card = view.GetVisualDescendants().OfType<Border>().First(b => b.DataContext is LanguageServerRowViewModel);
             scroll.Extent.Height.Should().BeGreaterThan(scroll.Viewport.Height);
             scroll.ScrollToEnd();
             window.UpdateLayout();
-            var bottom = note.TranslatePoint(new Point(0, note.Bounds.Height), presenter)!.Value.Y;
+            var bottom = card.TranslatePoint(new Point(0, card.Bounds.Height), presenter)!.Value.Y;
             var measurement = $"scale={scaling}: extent={scroll.Extent.Height}, viewport={scroll.Viewport.Height}, "
-                + $"offset={scroll.Offset.Y}, presenter={presenter.Bounds.Height}, noteBottom={bottom}";
+                + $"offset={scroll.Offset.Y}, presenter={presenter.Bounds.Height}, cardBottom={bottom}";
             Console.WriteLine(measurement);
             scroll.Offset.Y.Should().BeApproximately(scroll.Extent.Height - scroll.Viewport.Height, 0.01);
             bottom.Should().BeLessThanOrEqualTo(presenter.Bounds.Height, measurement);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AServerAskedForStandsAtTheTop_WhetherTheWindowWasShowingOrNot(bool showing)
+    {
+        LanguageServerConnection Server(string id) => new(id, id, LanguageConnectionKind.LanguageServer, LanguageConnectionState.Failed,
+            [".md"], "markdown", null, LanguageConnectionTransport.Stdio, null, 0, DateTimeOffset.UtcNow, null);
+        var registry = Substitute.For<ILanguageConnectionRegistry>();
+        registry.Connections.Returns([.. Enumerable.Range(1, 9).Select(n => Server("server" + n))]);
+        registry.ConfigurationProblems.Returns([]);
+        var vm = new LanguageServersToolViewModel(registry, new LocalizationService(), new ConversationLog(),
+            Substitute.For<IEventBus>(), new Pseudonymiser());
+        var view = new LanguageServersToolView();
+        var window = new Window { Content = view, Width = 700, Height = 400 };
+        try
+        {
+            if (showing) { view.DataContext = vm; window.Show(); window.UpdateLayout(); }
+            vm.ShowServer("server5");
+            if (!showing) { view.DataContext = vm; window.Show(); }
+            for (var i = 0; i < 3; i++) await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+
+            var scroll = view.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var card = view.GetVisualDescendants().OfType<Border>()
+                .First(b => b.DataContext is LanguageServerRowViewModel { Id: "server5" });
+            card.TranslatePoint(default, scroll)!.Value.Y.Should().BeApproximately(0, 1);
+            vm.Wanted.Should().BeNull("a later look at the window starts where the person left it");
         }
         finally { window.Close(); }
     }

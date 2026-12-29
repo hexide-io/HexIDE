@@ -84,6 +84,15 @@ public class MsgBoxTitleTests
         lib.LastCaption.Should().BeEmpty();
     }
 
+    // Measured on VB6 SP6 (#7995): the box has no title, and not the program's name.
+    [Theory]
+    [InlineData("MsgBox \"hello\", , Empty")]
+    [InlineData("r = InputBox(\"hello\", Empty)")]
+    public async Task An_Empty_title_is_a_title(string statement)
+    {
+        (await Run("Dim r\n" + statement)).LastCaption.Should().Be("");
+    }
+
     [Fact]
     public async Task MsgBox_still_passes_the_title_when_buttons_are_omitted_by_position()
     {

@@ -25,6 +25,24 @@ translated text.
 - **THEN** each item automation peer reports the text the item shows, rather than record details or a
   theme pack's id
 
+### Requirement: The Language list SHALL name each language in itself
+Each shipped language in the Language list SHALL show its own name and then its English name, whatever language the IDE is in,
+or the name once where both are the same (#8544). The list SHALL be sorted by the text it shows, in an order that doesn't depend
+on the machine's culture, with "System default" first. Typing letters while the list has the focus SHALL go to the first language whose own name begins with
+them, or else whose English name does, accents aside, and SHALL NOT pick it: picking a language switches to it at once.
+
+#### Scenario: Finding one's own language in an IDE one can't read
+- **GIVEN** the IDE is in Japanese
+- **WHEN** a German speaker opens the Language list
+- **THEN** a row reads "Deutsch – German", under D
+
+#### Scenario: Typing a language's name
+- **GIVEN** the Language list has the focus
+- **WHEN** the user types "de"
+- **THEN** the list is open at "Deutsch – German", and the language hasn't changed
+- **WHEN** the user presses Enter
+- **THEN** the IDE is in German, with the question whether to keep it
+
 ### Requirement: Program results about IDE-owned text SHALL be English
 Refusals of edits to text only the IDE changes, and a save's notes about text it rewrote, SHALL be
 English when returned to a program, including automation replies and add-in results. Where they name a

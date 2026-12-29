@@ -99,4 +99,18 @@ public class LineLabelTests
         VbDiagnosticsProvider.GetDiagnostics("Sub S()\r\nChk: If True Then\r\n    Debug.Print 1\r\nEnd If\r\nEnd Sub\r\n")
             .Should().BeEmpty();
     }
+
+    // vb6.exe compiles each of the first seven, and says "Syntax error" to the last (#8785). The grammar had names alone.
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("10", false)]
+    [InlineData("0&", false)]
+    [InlineData("0%", false)]
+    [InlineData("00", false)]
+    [InlineData("010", false)]
+    [InlineData("&H0", false)]
+    [InlineData("-1", true)]
+    public void Resume_takes_a_line_number(string target, bool refused) =>
+        VbDiagnosticsProvider.GetDiagnostics($"Sub Main()\nOn Error GoTo h\n10 Beep\nh:\nResume {target}\nEnd Sub\n")
+            .Any(diagnostic => diagnostic.Severity == 1).Should().Be(refused);
 }

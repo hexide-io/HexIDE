@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -588,6 +589,93 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             LoadEntry(ctx, result, result.IsVerified ? AddinStatus.Loaded : AddinStatus.DeveloperUnsigned, host);
         }
     }
+
+    // ── What wasn't loaded at the start (#8628) ──────────────────
+
+    /// <summary>Opens Options on the page of the add-in in this package folder.</summary>
+    internal Action<string> OpenAddinOptions { get; set; } = folder => Static.RootViewModel?.OpenAddInOptions(folder);
+
+    /// <summary>
+    /// Said once for each add-in, version and reason. One that the person turned off or blocked isn't among them. It comes after
+    /// the consent questions, so an add-in that failed once allowed is in it.
+    /// </summary>
+    public async Task TellWhatWasNotLoadedAsync()
+    {
+        if (_host is null || _disposed)
+            return;
+        var refused = _contexts
+            .Where(ctx => ctx.Status is AddinStatus.Untrusted or AddinStatus.Incompatible or AddinStatus.Error or AddinStatus.Revoked
+                && !ctx.RevokedMidSession && !IsBesideItsOwnReplacement(ctx))
+            .Select(ctx => (ctx.Info, ctx.Status, Told: ToldKey(ctx)))
+            .ToList();
+        var told = LoadTold();
+        var untold = refused.Where(addin => !told.Contains(addin.Told)).ToList();
+        var options = false;
+        var opened = Stopwatch.GetTimestamp();
+        if (untold.Count > 0)
+        {
+            try
+            {
+                options = await _windowManager.ShowDialog(new AddinNotLoadedNoticeViewModel(
+                    [.. untold.Select(addin => (addin.Info, addin.Status))], _localization));
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "AddinRegistry: couldn't show the notice for add-ins that weren't loaded");
+                return;
+            }
+        }
+        // Said only once it has been there to read: a key meant for another window closes it, and it opens by itself. An add-in that
+        // loads again, or is gone, is dropped, so a later refusal is said again.
+        if (untold.Count == 0 || options || Stopwatch.GetElapsedTime(opened) >= TimeToRead)
+            SaveTold(told, [.. refused.Select(addin => addin.Told).Distinct()]);
+        if (options && !_disposed)
+            OpenAddinOptions(untold[0].Info.AssemblyPath);
+    }
+
+    // An old package, no longer verified, left beside the one that runs under its id: whoever has the new one misses nothing.
+    // A verified one is said, since it may be the newer of the two.
+    private bool IsBesideItsOwnReplacement(AddinContext refused) => refused.Info.Chain is null && refused.Info.Id.Length > 0
+        && _contexts.Any(ctx => ctx.Status is AddinStatus.Loaded or AddinStatus.DeveloperUnsigned
+            && string.Equals(ctx.Info.Id, refused.Info.Id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>How long the message has to be open to count as read; for tests, which close it at once.</summary>
+    internal TimeSpan TimeToRead { get; set; } = TimeSpan.FromSeconds(2);
+
+    // Which refusals have been said (ToldKey), in a file of its own. addins.json holds what the person turned off, and is written
+    // only when they turn something on or off: written here, at a start, a list that couldn't be read would be saved as empty.
+    private string ToldFile => Path.Combine(Path.GetDirectoryName(_stateFilePath)!, "addins-told.json");
+
+    private HashSet<string> LoadTold()
+    {
+        try
+        {
+            return File.Exists(ToldFile)
+                ? new HashSet<string>(JsonSerializer.Deserialize<string[]>(File.ReadAllText(ToldFile)) ?? [], StringComparer.Ordinal) : [];
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "AddinRegistry: Failed to read {Path}, so what it holds is said again", ToldFile);
+            return [];
+        }
+    }
+
+    private void SaveTold(HashSet<string> before, string[] told)
+    {
+        if (before.SetEquals(told))
+            return;
+        try
+        {
+            AtomicFileWriter.WriteRecoverableText(ToldFile, JsonSerializer.Serialize(told, s_jsonOptions));
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "AddinRegistry: Failed to save {Path}, so it's said again at the next start", ToldFile);
+        }
+    }
+
+    private static string ToldKey(AddinContext ctx) =>
+        $"{ctx.Status}|{ctx.Info.UnrecognisedRootFingerprint}|{ctx.Info.ManifestHash}|{ctx.PackageDirectory}";
 
     // Marks a pending add-in Revoked when the active list now refuses it, by the identity verified at load. Says whether it did.
     private bool RefuseIfRevoked(AddinContext ctx, PackageVerificationResult result)

@@ -270,13 +270,24 @@ public class Program
         if (packed)
         {
             var tempPath = Directory.CreateTempSubdirectory("hexide-program-").FullName;
-            ZipFile.ExtractToDirectory(projectPath, tempPath);
-
             var actualProjectPath = Path.Join(tempPath,
                 Path.ChangeExtension(Path.GetFileNameWithoutExtension(projectPath), "vbp"));
+            var isWhole = true;
+            try { ZipFile.ExtractToDirectory(projectPath, tempPath); }
+            catch (InvalidDataException) { isWhole = false; }
+            // Both files can be renamed together. The project inside keeps the name that they were made with (#8648).
+            if (isWhole && !File.Exists(actualProjectPath) && Directory.GetFiles(tempPath, "*.vbp") is [var only])
+                actualProjectPath = only;
 
-            if (!File.Exists(actualProjectPath))
-                return (null, $"{projectPath} is not a valid project");
+            // A copy or a download that broke off (#8648). Whoever starts a made program may never have heard of an archive.
+            if (!isWhole || !File.Exists(actualProjectPath))
+            {
+                try { Directory.Delete(tempPath, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                return (null, given is null && program is not null
+                    ? string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        App.ErrorString("Str.MakeProject.FileDamaged"), ShownName(program), ShownName(projectPath))
+                    : $"{projectPath} is not a valid project");
+            }
 
             projectPath = actualProjectPath;
         }

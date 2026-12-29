@@ -25,17 +25,7 @@ internal sealed class AnthropicClient(HttpClient http)
         if (!string.IsNullOrWhiteSpace(settings.WorkspaceId))
             request.Headers.Add("anthropic-workspace-id", settings.WorkspaceId);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            var errorBody = await response.Content.ReadAsStringAsync(ct);
-            string? message = null;
-            try { message = JsonNode.Parse(errorBody)?["error"]?["message"]?.GetValue<string>(); }
-            catch (JsonException) { /* Non-JSON responses retain the HTTP status diagnostic. */ }
-            if (!string.IsNullOrEmpty(message))
-                throw new HttpRequestException(message, null, response.StatusCode);
-            response.EnsureSuccessStatusCode();
-        }
+        using var response = await ServiceError.SendAsync(http, request, apiKey, baseUrl, ct);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         using var reader = new StreamReader(stream);
         var blocks = new SortedDictionary<int, JsonObject>();
@@ -60,8 +50,8 @@ internal sealed class AnthropicClient(HttpClient http)
             switch (frame["type"]?.GetValue<string>())
             {
                 case "error":
-                    // Provider diagnostics are external text, just as HTTP failures are on the other transport.
-                    throw new HttpRequestException(frame["error"]?.ToJsonString());
+                    // The provider's text, so it's treated as a refusal's is.
+                    throw new HttpRequestException(ServiceError.Shown(ServiceError.ReasonIn(frame), apiKey, baseUrl));
                 case "content_block_start":
                 {
                     var index = frame["index"]!.GetValue<int>();

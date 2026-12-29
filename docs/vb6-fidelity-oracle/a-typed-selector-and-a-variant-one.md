@@ -576,3 +576,19 @@ So the return is a Long as the body assigns it, not only a typed value when it c
 
 HexIDE differed in nine of the eleven rows ([#7946](https://github.com/hexide-io/HexIDE/issues/7946)), and returned 2.6 as a Double and 5 as an Integer
 ([#7927](https://github.com/hexide-io/HexIDE/issues/7927)).
+
+### Every text function beside a number (2026-12-26, #8987, `/make`, native and p-code, SP6)
+
+**The question.** The sections above sorted most of the library's functions into those that give a Variant and those that give a type of their own. Which are
+the rest, `Environ`, `CurDir`, `Error`, `Partition` and those with a B?
+
+**The probe.** Each call gives "16" where it can. `Select Case` on it before `Case Is > 4` tells the two apart: a Variant's "16" counts as a number, above, and a
+String is compared as text, below. Where the text isn't a number, `call > 4` does: a String raises 13, and a Variant doesn't.
+
+| It gives | Functions |
+|---|---|
+| **a Variant** | `Environ`, `CurDir`, `Error`, `Partition`, `LeftB`, `RightB`, `MidB`, `Left`, `Right`, `Mid`, `UCase`, `LCase`, `Trim`, `LTrim`, `RTrim`, `StrConv`, `Hex`, `Oct`, `Str`, `CVar`, `Choose`, `Switch`, `IIf`, `Input`, `InputB`, and an element read from the call, `Split(...)(0)` and `Filter(...)(0)` |
+| **a String** | `StrReverse`, `Replace`, `Join`, `CStr`, `FormatNumber`, `FormatPercent`, `FormatDateTime`, `GetSetting`, `MonthName`, `WeekdayName`, `TypeName`, `Dir`; also `App.Path`, `App.Title`, `Err.Description`, `Err.Source` and `s & ""` of a String |
+| **not told apart here** | `Chr`, `ChrW`, `Space`, `String`, `Format`, `Date` and `Time` (Variants by the sections above); `Command`; `FormatCurrency`, whose text begins with the currency's sign; `ChrB(49) & ChrB(0)`, an expression |
+
+So `MonthName` and `WeekdayName` are typed, and `Error` isn't, which an earlier section had left open. HexIDE raised 13 for `Environ(1) > 4`, `CurDir > 4`, `Error(5) > 4` and `Partition(...) > 4`.

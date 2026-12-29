@@ -63,4 +63,7 @@ public class Static
     public static Action<DISetup, IClassicDesktopStyleApplicationLifetime>? DesktopStartupHook { get; set; }
 
     public static Func<IProjectService, IProjectManager, Task>? StartupProjectHook { get; set; }
+
+    /// <summary>The path of the project HexIDE was started with, where there's no such file, or null for none (#8545).</summary>
+    public static Func<Task<string?>>? StartupProjectNotThere { get; set; }
 }

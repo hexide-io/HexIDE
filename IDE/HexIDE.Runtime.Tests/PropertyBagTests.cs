@@ -817,10 +817,10 @@ public class PropertyBagTests : BaseVBTestFixture
     [Fact]
     public async Task An_Error_entry_outside_VBs_facility_is_refused()
     {
-        // Refusal-policy guard: only CVErr's 0x800A facility was measured (#4741's review). This is a Missing argument's SCODE.
+        // Refusal-policy guard: only CVErr's 0x800A facility was measured (#4741's review), and an argument's that was left out (#7995).
         var act = async () => await Run($"""
             Dim q As New PropertyBag
-            {InputBytes(Convert.FromHexString("93B200001C0000000A00010061000000000000006100040002800000"))}
+            {InputBytes(Convert.FromHexString("93B200001C0000000A00010061000000000000006100050007800000"))}
             q.Contents = b
             """);
         await act.Should().ThrowAsync<NotImplementedException>().WithMessage("*#4741*");

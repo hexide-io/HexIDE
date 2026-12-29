@@ -16,12 +16,12 @@ internal sealed partial class TreeNodes : ICSharpAsyncProxy, ICSharpPropertyBag,
                 if (args.Count > 6) throw new NotImplementedException();
                 var relative = Argument(args, 0);
                 var relationship = Argument(args, 1);
-                int? relation = relationship.IsMissing ? null : Relationship(relationship);
+                int? relation = relationship.IsMissing ? null : InBoxValues.ArgumentWithin(relationship, 4);
                 // There is no bound ImageList in this slice. VB6 refuses any supplied image in that state.
                 if (!Argument(args, 4).IsMissing) throw Error(35613);
                 if (!Argument(args, 5).IsMissing) throw new NotImplementedException();
-                result = Wrap(Add(relative.IsMissing ? null : LookupValue(relative), relation,
-                    OptionalText(Argument(args, 2)), OptionalText(Argument(args, 3))));
+                result = Wrap(Add(Relative(relative), relation, InBoxValues.ArgumentKey(Argument(args, 2)),
+                    InBoxValues.Shown(InBoxValues.ArgumentText(Argument(args, 3)))));
                 break;
             case "item":
                 RequireArguments(args, 1);
@@ -29,7 +29,7 @@ internal sealed partial class TreeNodes : ICSharpAsyncProxy, ICSharpPropertyBag,
                 break;
             case "remove":
                 RequireArguments(args, 1);
-                Remove(LookupValue(args[0]));
+                Remove(Find(args[0]));
                 result = null;
                 break;
             case "clear":
@@ -63,45 +63,22 @@ internal sealed partial class TreeNodes : ICSharpAsyncProxy, ICSharpPropertyBag,
     internal Vb6Value Default(IReadOnlyList<Vb6Value> args)
     {
         RequireArguments(args, 1);
-        return Wrap(Item(LookupValue(args[0])));
+        return Wrap(Find(args[0]));
     }
 
     internal static Vb6Value Wrap(TreeNode? node) => node is null
         ? Vb6Value.Nothing : new Vb6Value(node);
 
-    internal static object LookupValue(Vb6Value value) => value.Value switch
-    {
-        TreeNode node => node,
-        string text => text,
-        short n => n,
-        int n => n,
-        long n => n,
-        double n => n,
-        _ => throw new NotImplementedException(),
-    };
+    private TreeNode Find(Vb6Value index) => items[InBoxValues.Position(index, items.Count,
+        key => byKey.TryGetValue(key, out var node) ? node.Position - 1 : -1)];
 
-    private static int Relationship(Vb6Value value)
-    {
-        if (value.WithoutOddBytes("TreeNodeAutomation text use").Value is string text && !double.TryParse(text, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out _))
-            throw Error(13);
-        var number = LookupValue(value);
-        return number switch
-        {
-            short n => n,
-            int n => n,
-            long n when n is >= int.MinValue and <= int.MaxValue => (int)n,
-            _ => throw new NotImplementedException(),
-        };
-    }
+    // The node Add puts the new one beside or under. Null and a missing argument name none, and an object that is no node is invalid.
+    private TreeNode? Relative(Vb6Value value) => value.Value is TreeNode node ? node
+        : value.IsMissing || value.IsNull ? null
+        : value.Type == Vb6Value.ValueType.Error ? throw Error(13)
+        : InBoxValues.IsObject(value) ? throw Error(35610)
+        : Find(value);
 
-    internal static string TextValue(Vb6Value value) => value.WithoutOddBytes("TreeNodeAutomation text use").Value is string text
-        ? text : throw new NotImplementedException();
-
-    internal static bool BooleanValue(Vb6Value value) => value.Value is bool flag
-        ? flag : throw new NotImplementedException();
-
-    private static string OptionalText(Vb6Value value) => value.IsMissing ? "" : TextValue(value);
     private static Vb6Value Argument(IReadOnlyList<Vb6Value> args, int index) =>
         index < args.Count ? args[index] : Vb6Value.Missing;
 
@@ -122,13 +99,19 @@ internal sealed partial class TreeNodes : ICSharpAsyncProxy, ICSharpPropertyBag,
     }
 }
 
-internal sealed partial class TreeNode : ICSharpAsyncProxy, ICSharpPropertyBag
+internal sealed partial class TreeNode : ICSharpAsyncProxy, ICSharpPropertyBag, ITagged
 {
+    internal InBoxTag OwnTag { get; } = new();
+    InBoxTag ITagged.Tag => OwnTag;
+    object? ITagged.TagOwner => Owner.Control ?? Owner;
+
     void ICSharpProxy.Call(string method, List<Vb6Value> args) =>
         throw new InvalidOperationException();
 
     public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args)
     {
+        if (args.Count == 0 && InBoxTag.IsTag(method))
+            return Task.FromResult<Vb6Value?>(OwnTag.Value);
         RequireAlive();
         TreeNodes.RequireArguments(args, 0);
         if (method.Equals("EnsureVisible", StringComparison.OrdinalIgnoreCase))
@@ -139,12 +122,18 @@ internal sealed partial class TreeNode : ICSharpAsyncProxy, ICSharpPropertyBag
 
     public bool TryGetProperty(string name, out Vb6Value value)
     {
+        value = OwnTag.Value;
+        if (InBoxTag.IsTag(name))
+            return true;
         RequireAlive();
         value = name.ToLowerInvariant() switch
         {
             "text" => new(Text),
             "key" => new(Key),
-            "tag" => new(""),
+            "forecolor" => new(ForeColor),
+            "backcolor" => new(BackColor),
+            // No ImageList can be bound yet, so no node has a picture.
+            "image" or "selectedimage" or "expandedimage" => Vb6Value.Variant,
             "bold" => new(Bold),
             "index" => new(Index),
             "children" => new(Children),
@@ -172,14 +161,16 @@ internal sealed partial class TreeNode : ICSharpAsyncProxy, ICSharpPropertyBag
         switch (name.ToLowerInvariant())
         {
             case "text":
-                Text = value.Type == Vb6Value.ValueType.Integer ? VbDisplay.ToText(value) : TreeNodes.TextValue(value);
+                Text = InBoxValues.Shown(InBoxValues.Text(value));
                 break;
-            case "key": Key = TreeNodes.TextValue(value); break;
-            case "expanded": Expanded = TreeNodes.BooleanValue(value); break;
-            case "selected": Selected = TreeNodes.BooleanValue(value); break;
-            case "bold": Bold = TreeNodes.BooleanValue(value); break;
-            case "checked": Checked = TreeNodes.BooleanValue(value); break;
-            case "sorted": Sorted = TreeNodes.BooleanValue(value); break;
+            case "key": Key = InBoxValues.Text(value); break;
+            case "forecolor": ForeColor = AvaloniaInterop.AvaloniaInteroperability.OleColor(value); break;
+            case "backcolor": BackColor = AvaloniaInterop.AvaloniaInteroperability.OleColor(value); break;
+            case "expanded": Expanded = InBoxValues.Boolean(value); break;
+            case "selected": Selected = InBoxValues.Boolean(value); break;
+            case "bold": Bold = InBoxValues.Boolean(value); break;
+            case "checked": Checked = InBoxValues.Boolean(value); break;
+            case "sorted": Sorted = InBoxValues.Boolean(value); break;
             case "parent": throw TreeNodes.Error(438);
             case "index" or "children" or "fullpath" or "visible" or "child" or "root"
                 or "firstsibling" or "lastsibling" or "next" or "previous": throw TreeNodes.Error(383);
@@ -193,7 +184,6 @@ internal sealed partial class TreeNode : ICSharpAsyncProxy, ICSharpPropertyBag
         RequireAlive();
         switch (name.ToLowerInvariant())
         {
-            case "tag" when value.Value is Avalonia.Controls.Control: throw TreeNodes.Error(35700);
             case "parent":
                 if (value.Value is not null && value.Value is not TreeNode) throw new NotImplementedException();
                 Parent = (TreeNode?)value.Value;

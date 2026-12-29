@@ -91,7 +91,7 @@ Each of these logged the same on both:
 |---|---|---|
 | Click the right arrow, then the left | Change 51, Change 50 | the same, **and the bar takes the focus**: LostFocus on Text1, GotFocus |
 | Click the track right of the thumb, then left | Change 60; Change 40 | the same |
-| Hold the right arrow down for a second | **eleven Changes**, 51 to 61 | the same |
+| Hold the right arrow down for a second | **eleven Changes**, 51 to 61. When each comes is [measured below](#when-a-held-arrow-or-track-repeats-2026-12-25-8932-sp6) | the same |
 | Drag the thumb 40 pixels right in four steps | **Scroll 50 first**, then Scroll 59, 68, 77 and 86, then Change 86 at the release | Scroll 58, 67, 76 and 85, then Change 85. **No Scroll before the thumb moves** |
 
 **The FlatScrollBar never takes the focus.**
@@ -318,3 +318,72 @@ refuses with 380.
 | 3E9 | 6 | 6 | 6 | 6 |
 
 Each reads back as a Long. **Not measured:** a saved `MouseIcon`, and how the cursor draws.
+
+### When a held arrow or track repeats (2026-12-25, #8932, SP6)
+
+**The question.** How long can a press last and still be one step, and how fast do the steps follow after that? We had a count for one second, and
+HexIDE spread it evenly, 100 ms apart.
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, on the oracle guest's console with a real button press (`mouse_event`). Each control ran 0 to 1000 with
+LargeChange 10, from 500. A Timer released the button after 30, 90, 130, 180, 230, 280, 350, 450, 600, 1000 and 2000 ms, and each Change noted the time
+since the press. 77 rows a build, and both gave the same picture. The guest's keyboard settings were delay 1 and speed 31.
+
+| Held for | FlatScrollBar, HScrollBar and VScrollBar, an arrow | Their track (the VScrollBar's not asked) | Slider, its channel | UpDown |
+|---|---|---|---|---|
+| up to 350 ms | **one step** | one page | one page | one step |
+| 450 ms | 2 | 2 | 1 | 1 |
+| 600 ms | 4 | 4 or 5 | 2 | 2 |
+| 1000 ms | 10 | 10 or 11 | 2 | 5 |
+| 2000 ms | 26 or 27 | 26 or 27 | 4 | 13 |
+
+- **A scroll bar's second step comes about 0.4 s after the first, and then one every 63 ms.** One hold's Changes, in ms: 35, 441, 500, 563, 625, 703, 766,
+  828, 891, 954 (discriminating: 280 ms gave one step; rules out that the steps are evenly spaced).
+- **The Slider pages about every half second,** the first repeat included: 2 pages at 600 ms and still 2 at 1016 ms, 4 at 2016 ms. Its Change comes once, at the
+  release.
+- **The UpDown** steps 0.53 s after the first and then every 0.12 s or so, as [its page](in-box-controls-the-updown.md) has it.
+- **Whether a held track stops at the pointer** is [measured below](#what-a-held-bar-does-when-the-pointer-moves-2026-12-26-8932-sp6).
+- **Not measured:** other mouse or keyboard settings of Windows.
+
+### What a held bar does when the pointer moves (2026-12-26, #8932, SP6)
+
+**The question.** Does a held track page past the pointer? And what happens when the pointer moves on, behind the thumb or off the bar while the button is down?
+
+**The probe.** VB6 SP6 `/make`, native code and p-code, on the oracle guest's console with a real button press (`mouse_event`), 30 holds a build. Each bar was 300 pixels long and
+ran 0 to 1000 with LargeChange 40. A Timer moved the pointer (`SetCursorPos`) and released the button; the thumb's place is Windows' own `SBM_GETSCROLLBARINFO`.
+The two builds gave the same steps, but for one more or less at a hold's end.
+
+**HScrollBar, VScrollBar and FlatScrollBar, all alike:**
+
+| Held | What it does |
+|---|---|
+| the track, the pointer at 150, from 0 or from 1000 | pages to 520 and **stops there, the thumb at 150 to 160, under the pointer** |
+| then the pointer moves on along the track, to 210 | **pages on at once,** every 63 ms, to 720 |
+| the track, and the pointer moves behind the thumb | stops, and **doesn't turn round** |
+| the track, and the pointer goes 100 pixels off the bar | **stops, and goes on at once** when it comes back |
+| an arrow, and the pointer goes off the bar | the same |
+| an arrow, and the pointer moves onto the track | stops |
+
+- **So a held bar steps only while the pointer is over the part that was pressed** (discriminating: the pointer behind the thumb, still on the track; rules out that any
+  place on the track pages towards the pointer).
+- **The Slider** pages towards the pointer the same way, about twice a second, and pauses while it's off the control. Its Scroll comes with each page and its one Change with the release.
+
+### A box ends the hold (2026-12-26, #8932, SP6)
+
+**The question.** A held bar's `Change` shows a MsgBox. Does the bar go on stepping behind the box, or once it's answered? And a thumb that's being dragged?
+
+**The probe.** As above, with a real press. The handler's first event shows a `MsgBox`, or a second form with `Show vbModal`. The button is let go over the form while the box is up,
+over the box, or only after the answer. 28 holds of arrows and tracks and 17 of thumbs and an UpDown in native code and p-code, with the same events in both. Thirteen more in
+native code alone: the HScrollBar's thumb, its modal form, and the Slider's channel with the box in Scroll.
+
+| Held | The box is in | What happens |
+|---|---|---|
+| an arrow or the track of an HScrollBar, a VScrollBar or a FlatScrollBar | Change | **one step and one box in every row.** Nothing steps behind the box, nor after the answer, even with the button still down |
+| the HScrollBar's thumb | Scroll | it **stays where it was when the box opened,** also when the pointer goes on afterwards. **No Change comes** |
+| the FlatScrollBar's thumb | Scroll | it stays too, and **its Change comes as the box opens** |
+| the Slider's channel | Scroll | one page, and its Change comes as the box opens. None comes with the release |
+| the Slider's thumb | Scroll | it stays. As the box opens it raises **a second Scroll and then its Change,** as a release does, so the handler's box opens twice |
+| the Slider's thumb | Change | the Change comes with the release, and then once more, each after a Scroll. So this box opens twice as well |
+| an UpDown's half | Change | one step. **Let go after the answer, its UpClick still comes;** let go while the box is up, over the form or the box, none does |
+
+- **A modal form ends the hold as a box does** (HScrollBar, native code, two rows). An UpDown let go while the modal form is up raises its UpClick, where under a MsgBox it doesn't.
+- **HexIDE leaves out the Slider's second Scroll and second Change.** Nobody wants the same box twice, and the value is the same.

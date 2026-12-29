@@ -25,7 +25,7 @@ internal sealed partial class RuntimeDrawing : IPrintedTextDevice
     internal static bool IsPrint(string name) => name.Equals("Print", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a Print on this object is measured. What one on an MDI form does isn't.</summary>
-    internal bool TakesPrint => owner is not Window || ordinaryForm;
+    internal bool TakesPrint => owner is not Window || isForm;
 
     /// <summary>Prints a list that has been read to its end.</summary>
     internal void Print(PrintedTextLayout.Whole list)
@@ -107,11 +107,12 @@ internal sealed partial class RuntimeDrawing : IPrintedTextDevice
     int IPrintedTextDevice.X
     {
         get => ToPixel(state.CurrentX);
-        set => MoveTo(value, ToPixel(state.CurrentY));
+        // Only a text moves CurrentY to a whole pixel, and Tab, Spc and a comma leave it as it is (measured).
+        set => state.CurrentX = ToTwips(value);
     }
 
     // CurrentX is 0 after a new line in the program's own units, wherever ScaleLeft puts that (measured).
-    int IPrintedTextDevice.Start => ToPixel(DrawingState.Whole(-Scale.Origin(false) * Scale.TwipsPerUnit(false)));
+    int IPrintedTextDevice.Start => DrawingState.WholeOrLeast(-Scale.Origin(false) * Scale.TwipsPerUnit(false) / VBScaleModeExtensions.PixelToTwips);
 
     IPrinterFontMetrics IPrintedTextDevice.OpenFont() => new KeptFont(Font());
 
@@ -134,11 +135,10 @@ internal sealed partial class RuntimeDrawing : IPrintedTextDevice
 
     private static int ToPixel(int twips) => DrawingState.Whole((double)twips / VBScaleModeExtensions.PixelToTwips);
 
-    private void MoveTo(int x, int y)
-    {
-        state.CurrentX = DrawingState.Whole((double)x * VBScaleModeExtensions.PixelToTwips);
-        state.CurrentY = DrawingState.Whole((double)y * VBScaleModeExtensions.PixelToTwips);
-    }
+    // A place too far for a Long starts again at the other end, as in VB6 (measured, #9016).
+    private static int ToTwips(int pixel) => unchecked(pixel * (int)VBScaleModeExtensions.PixelToTwips);
+
+    private void MoveTo(int x, int y) => (state.CurrentX, state.CurrentY) = (ToTwips(x), ToTwips(y));
 
     // DrawMode, DrawWidth and DrawStyle have no part in it (measured).
     private void DrawText(string text, int advance, IPrinterFontMetrics metrics)
@@ -206,6 +206,7 @@ internal sealed partial class RuntimeDrawing : IPrintedTextDevice
     private void Blend(int x, int y, int colour, int coverage, bool alone)
     {
         if (coverage == 0) return;
+        drawnOn = true;
         if (x < pixels.Width && y < pixels.Height) pixels.Blend(x, y, colour, coverage, alone);
         if (!autoRedraw) return;
         GrowKept(x, y);

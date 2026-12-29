@@ -36,7 +36,8 @@ internal static class VbBitwise
     /// <c>CDbl(3.5) And 3</c> is 0, which is only consistent with rounding 3.5 up to 4. That is .NET's
     /// default <see cref="Math.Round(double)"/>, so it costs nothing to match.
     /// </summary>
-    internal static bool TryUnpack(Vb6Value value, out long bits, out Width width)
+    /// <param name="besideVariant">Whether an operand is a Variant's, which is where "True" is a Boolean.</param>
+    internal static bool TryUnpack(Vb6Value value, bool besideVariant, out long bits, out Width width)
     {
         bits = 0;
         width = Width.Long;
@@ -86,24 +87,33 @@ internal static class VbBitwise
         {
             // #5914: a Date contributes its serial, rounded as a Double.
             if (!Vb6Value.TryNumericToDouble(value, out var d)
-                || (value.Type == Vb6Value.ValueType.Date && !VbDate.InRange(d))
-                || double.IsNaN(d) || double.IsInfinity(d) || d < int.MinValue || d > int.MaxValue)
+                || (value.Type == Vb6Value.ValueType.Date && !VbDate.InRange(d)))
                 return false;
-            bits = (long)Math.Round(d, MidpointRounding.ToEven);
+            // A number past a Long is 6, not 13 (measured, #8138).
+            var rounded = Math.Round(d, MidpointRounding.ToEven);
+            if (rounded is not (>= int.MinValue and <= int.MaxValue))
+                throw new VBRunTimeException(VBStandardError.Overflow);
+            bits = (long)rounded;
             width = Width.Long;
             return true;
         }
         if (value.Type == Vb6Value.ValueType.Currency || value.Type == Vb6Value.ValueType.Decimal)
         {
-            var m = (decimal)value.Value!;
+            var m = Math.Round((decimal)value.Value!, MidpointRounding.ToEven);
             if (m < int.MinValue || m > int.MaxValue)
-                return false;
-            bits = (long)Math.Round(m, MidpointRounding.ToEven);
+                throw new VBRunTimeException(VBStandardError.Overflow);
+            bits = (long)m;
             width = Width.Long;
             return true;
         }
         if (value.Type == Vb6Value.ValueType.String)
         {
+            if (VbNumeric.TryTruthWord(value, besideVariant, out var truth))
+            {
+                bits = truth ? -1L : 0L;
+                width = Width.Boolean;
+                return true;
+            }
             // A numeric string reports LONG, not Integer: `"12" And 10` is 8 as a Long.
             // #5914: narrow after rounding, so "2147483647.4" fits and "3000000000" raises 6.
             try

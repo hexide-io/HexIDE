@@ -76,9 +76,15 @@ HexIDE → Why → Status**.
 ### D44. New, Open and Remove Project stay available while a program is stopped, and end it
 - **VB6:** greys them, and everything else on File but Exit, while a program is stopped
   (measured, oracle PR [#8500](https://github.com/hexide-io/HexIDE/pull/8500)).
-- **HexIDE:** leaves them available. Once the question about saving is answered and the project goes, its run ends, whether HexIDE or an
-  add-in's debugger runs it. Cancel leaves the program as it was.
-- **Why:** the developer's next step is one command instead of two, and nothing typed is lost.
+- **HexIDE:** leaves them available, and asks first: *This action will reset your project, proceed anyway?*, the question that
+  typing asks. OK goes on to the question about saving. Once that's answered and the project goes, its run ends, whether HexIDE or an
+  add-in's debugger runs it. Cancel at either question leaves the program as it was. A recent project, a reload from the project's
+  own file, and removing a form or module of the running project ask the same.
+- **Why:** the developer's next step is one command instead of two. The question is there because with everything saved no other box
+  would come, and a wrong click on a recent project would throw away a stop that took a quarter of an hour to reach.
+- **Not asked:** removing another project of the group, or a form or module of one, which leaves the program alone. Nor on closing HexIDE,
+  which ends the program at once, as VB6 does
+  ([measured](vb6-fidelity-oracle/end-fires-no-class_terminate.md#closing-the-ide-with-a-program-running-ends-the-program-as-end-does-2026-12-12-5665)).
 - **Status:** by decision ([#8483](https://github.com/hexide-io/HexIDE/issues/8483)).
 
 ## Edit-and-Continue

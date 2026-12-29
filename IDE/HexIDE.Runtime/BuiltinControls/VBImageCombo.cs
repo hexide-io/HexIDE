@@ -7,9 +7,10 @@ using HexIDE.Runtime.Serialization;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // Loaded only: the designer keeps the original block until the writer is implemented (#1092).
-internal sealed class VBImageCombo : TemplatedControl, ICSharpAsyncProxy, ICSharpPropertyBag
+internal sealed class VBImageCombo : TemplatedControl, ICSharpAsyncProxy, ICSharpPropertyBag, IHoldsTags
 {
     internal ImageComboModel Model { get; }
+    IEnumerable<InBoxTag> IHoldsTags.Tags => Model.Items.Tags;
     internal VBImageCombo(EventPump events, Func<Task> change) => Model = new ImageComboModel(events, change);
 
     internal void Load(VBSerializedComponent block)

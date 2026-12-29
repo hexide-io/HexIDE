@@ -109,6 +109,12 @@ public class ExecutionEnvironment
 
     internal ObjectType? ObjectTypeOf(string name) => procedure is null ? null : interpreter!.ObjectTypeOf(name, procedure, procedureOwner!);
 
+    // Declared As Object, where ReturnsVariant is true as well.
+    internal bool ReturnsObject => procedure?.ReturnsObject == true;
+
+    /// <summary>The class a Function is declared to return.</summary>
+    internal string? ReturnClass => procedure?.ReturnUdtTypeName;
+
     // Only RunProcedure enables ownership; a clone never inherits another activation's slots.
     internal List<int>? AllocatedSlots { get; set; }
 

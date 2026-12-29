@@ -179,6 +179,7 @@ public sealed class VBMaskEdBox : TextBox, ICSharpPropertyBag
             "AutoTab" => new(Model.AutoTab),
             "ClipMode" => new((long)Model.ClipMode),
             "MaxLength" when Model.MaxLength <= short.MaxValue && !Model.Mask.Any(c => c is '<' or '>' or '\\') => new(Model.MaxLength),
+            "Enabled" => new(VBEnabled.Get(this)),
             "SelStart" => new((long)Model.SelStart),
             "SelLength" => new((long)Model.SelLength),
             "SelText" => new(Model.SelText),
@@ -195,7 +196,6 @@ public sealed class VBMaskEdBox : TextBox, ICSharpPropertyBag
             if (name.StartsWith("Font", StringComparison.OrdinalIgnoreCase)) throw Refused(name);
             return false;
         }
-        // Only assignments of the measured property type are pinned; conversions need a probe.
         switch (member.Name)
         {
             case "Text": Model.Text = String(value); break;
@@ -206,9 +206,9 @@ public sealed class VBMaskEdBox : TextBox, ICSharpPropertyBag
             case "AutoTab": Model.AutoTab = Boolean(value); break;
             case "ClipMode": Model.ClipMode = Integer(value); break;
             case "MaxLength":
-                if (value.Type != Vb6Value.ValueType.Integer) throw Refused("MaxLength conversion");
-                Model.MaxLength = Integer(value);
+                Model.MaxLength = (int)InBoxValues.Integer(value);
                 break;
+            case "Enabled": IsEnabled = Boolean(value); break;
             case "SelText": Model.SetSelectedText(String(value)); break;
             case "SelStart": Model.SelStart = Integer(value); break;
             case "SelLength": Model.SelLength = Integer(value); break;
@@ -218,16 +218,8 @@ public sealed class VBMaskEdBox : TextBox, ICSharpPropertyBag
         return true;
     }
 
-    private static string String(Vb6Value value) => value.Type == Vb6Value.ValueType.String
-        ? (string)value.WithoutOddBytes("VBMaskEdBox text use").Value! : throw Refused("String conversion");
-    private static bool Boolean(Vb6Value value) => value.Type == Vb6Value.ValueType.Boolean
-        ? (bool)value.Value! : throw Refused("Boolean conversion");
-    private static int Integer(Vb6Value value)
-    {
-        if (value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long)
-            throw Refused("integer conversion");
-        var number = Convert.ToInt64(value.Value, System.Globalization.CultureInfo.InvariantCulture);
-        return number is >= int.MinValue and <= int.MaxValue ? (int)number : throw Refused("large integer assignment");
-    }
+    private static string String(Vb6Value value) => InBoxValues.Shown(InBoxValues.Text(value));
+    private static bool Boolean(Vb6Value value) => InBoxValues.Boolean(value);
+    private static int Integer(Vb6Value value) => (int)InBoxValues.Long(value);
     internal static NotImplementedException Refused(string name) => new($"MaskEdBox {name} is not implemented (#1098)");
 }

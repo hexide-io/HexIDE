@@ -39,6 +39,8 @@ public partial class OptionsViewModel : ObservableObject, IDialog
     private readonly string _originalLanguage;
     private readonly List<IOptionsPage> _pages = [];
     private readonly List<AddinOptionsPageViewModel> _addinPages = [];
+    // By package folder.
+    private readonly Dictionary<string, OptionsNodeViewModel> _addinNodes = new(StringComparer.Ordinal);
     private readonly List<OptionsNodeViewModel> _keyedNodes = [];
 
     public string Title => _localization.GetString("Str.Options.Title");
@@ -69,7 +71,7 @@ public partial class OptionsViewModel : ObservableObject, IDialog
                             ILocalizationService localization, IEventBus eventBus, string? initialNodeKey = null, IWindowManager? windows = null,
                             Func<string, Task<bool>>? confirmAddinWithdrawal = null,
                             Func<IReadOnlyList<HexIDE.Lsp.ServerChatToolsCandidate>>? serverChatTools = null,
-                            Func<IOptionsPage?>? lookPage = null)
+                            Func<IOptionsPage?>? lookPage = null, string? initialAddin = null)
     {
         _confirmAddinWithdrawal = confirmAddinWithdrawal;
         _serverChatTools = serverChatTools;
@@ -87,7 +89,8 @@ public partial class OptionsViewModel : ObservableObject, IDialog
         _originalLanguage = languageSwitch.ActiveLanguage;
 
         BuildTree(windows);
-        SelectedNode = RootNodes.FirstOrDefault(n => n.Key == initialNodeKey) ?? FirstLeaf(RootNodes);
+        SelectedNode = (initialAddin is not null ? _addinNodes.GetValueOrDefault(initialAddin) : null)
+            ?? RootNodes.FirstOrDefault(n => n.Key == initialNodeKey) ?? FirstLeaf(RootNodes);
 
         // The Language page lives in this dialog and previews live, so re-localize the tree (and the
         // dialog title) when the language changes mid-dialog. Unsubscribed on close (Ok/Cancel).
@@ -165,9 +168,11 @@ public partial class OptionsViewModel : ObservableObject, IDialog
             var page = new AddinOptionsPageViewModel(_addinRegistry, info, _addinOptions.GetFactoryFor(info.AssemblyPath), _confirmAddinWithdrawal, _localization, _settings, _addinOptions.ServersFor(info.Id));
             _addinPages.Add(page);
             // Add-in node label is the add-in's own name — not localized (no key).
-            group.Add(string.IsNullOrWhiteSpace(info.Title)
+            var node = string.IsNullOrWhiteSpace(info.Title)
                 ? Group("Str.Options.Addin.Unnamed", page)
-                : new OptionsNodeViewModel(page.Title, page));
+                : new OptionsNodeViewModel(page.Title, page);
+            _addinNodes[info.AssemblyPath] = node;
+            group.Add(node);
         }
         RootNodes.Add(group);
     }

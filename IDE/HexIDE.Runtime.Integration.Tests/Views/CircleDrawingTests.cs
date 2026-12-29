@@ -365,41 +365,6 @@ public class CircleDrawingTests
         run.Printed.Last().Should().Be(statement.Contains("40.5") ? "40.53333|40.53333" : "40|40");
     }
 
-    public static IEnumerable<object[]> ArcRefusals()
-    {
-        foreach (var target in new[] { "", "Picture1." })
-        foreach (var arguments in new[] { "0, 1.5708", "1.5708, 0", "0.7854, 3.927", "-0.0001, -1.5708", "-1.5708, -3.1416" })
-            yield return [target, arguments];
-    }
-
-    [AvaloniaTheory]
-    [MemberData(nameof(ArcRefusals))]
-    public void Circle_arcs_and_sectors_refuse_until_all_measured_grids_match(string target, string angles)
-    {
-        var run = RunLoad(Form, $"On Error Resume Next\n{target}Circle (40, 40), 10, , {angles}\nDebug.Print \"continued\"");
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("Circle arcs and sectors is not implemented (#988)");
-        run.Printed.Should().BeEmpty();
-    }
-
-    public static IEnumerable<object[]> SingleAngleRefusals()
-    {
-        foreach (var target in new[] { "", "Picture1." })
-        foreach (var angles in new[] { "0", ", 1.5708" })
-            yield return [target, angles];
-    }
-
-    // #4771: the other angle's default is unmeasured, so a single angle refuses rather than guess it.
-    [AvaloniaTheory]
-    [MemberData(nameof(SingleAngleRefusals))]
-    public void Circle_with_only_one_angle_refuses_without_guessing_the_other(string target, string angles)
-    {
-        var run = RunLoad(Form, $"On Error Resume Next\n{target}Circle (40, 40), 10, , {angles}\nDebug.Print \"continued\"");
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Be("Circle arcs and sectors is not implemented (#988)");
-        run.Printed.Should().BeEmpty();
-    }
-
     public static IEnumerable<object[]> Colours()
     {
         foreach (var target in new[] { "", "Picture1." })
@@ -456,23 +421,5 @@ public class CircleDrawingTests
             """);
         run.Errors.Should().BeEmpty();
         run.Printed.Should().Equal("5", "0");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("DrawWidth = 2")]
-    [InlineData("FillStyle = 2")]
-    [InlineData("FillStyle = 3")]
-    [InlineData("FillStyle = 4")]
-    [InlineData("FillStyle = 5")]
-    [InlineData("FillStyle = 6")]
-    [InlineData("FillStyle = 7")]
-    [InlineData("ScaleMode = vbCharacters")]
-    [InlineData("Scale (0, 0)-(100, 200)")]
-    public void Unmeasured_Circle_modes_refuse_even_under_Resume_Next(string setup)
-    {
-        var run = RunLoad(Form, "On Error Resume Next\n" + setup + "\nCircle (40, 40), 10\nDebug.Print \"continued\"");
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>()
-            .Which.Message.Should().Contain("#988");
-        run.Printed.Should().BeEmpty();
     }
 }

@@ -423,13 +423,14 @@ public class ParameterizedDefaultMemberTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value("91 keep")]);
     }
 
+    // An array's element keeps the target's value, and a Collection's item doesn't (measured, #8992).
     [Theory]
-    [InlineData("Dim col As New Collection\ncol.Add New ThingN\nx = col(1)")]
-    [InlineData("Dim arr(1 To 1) As Object\nSet arr(1) = New ThingN\nx = arr(1)")]
-    public async Task Non_class_default_temporaries_keep_today_s_target(string statement)
+    [InlineData("Dim col As New Collection\ncol.Add New ThingN\nx = col(1)", "")]
+    [InlineData("Dim arr(1 To 1) As Object\nSet arr(1) = New ThingN\nx = arr(1)", "keep")]
+    public async Task Non_class_defaults(string statement, string left)
     {
         await RunClasses("Dim x As Variant\nx = \"keep\"\nOn Error Resume Next\n" + statement + "\nDebug.Print CStr(Err.Number) & \" \" & x\n",
             ("ThingN", "Public Sub F()\nEnd Sub\n"));
-        AssertDebugLog([new Vb6Value("438 keep")]);
+        AssertDebugLog([new Vb6Value("438 " + left)]);
     }
 }

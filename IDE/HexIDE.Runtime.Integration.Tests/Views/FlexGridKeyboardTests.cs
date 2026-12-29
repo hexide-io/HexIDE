@@ -75,20 +75,20 @@ public class FlexGridKeyboardTests
         root.Key(key);
         var expected = new List<string> { "LeaveCell:2,2:2,2", $"SelChange:{row},{col}:{row},{col}",
             $"EnterCell:{row},{col}:{row},{col}", $"RowColChange:{row},{col}:{row},{col}" };
-        if (key == Key.End) expected.Insert(0, "Scroll");
+        if (key == Key.End) expected.Insert(1, "Scroll");
         if (keyUp != 0) expected.Add($"KeyUp:{row},{col}:{row},{col}:{keyUp},0");
         root.Log.Should().Equal(expected);
     }
 
     [AvaloniaFact]
-    public void Right_scrolls_before_any_cell_event_when_the_column_is_not_wholly_visible()
+    public void Right_scrolls_after_LeaveCell_when_the_column_is_not_wholly_visible()
     {
         using var root = new Root();
         root.Grid.Model.Col = 3;
         root.Log.Clear();
         root.Key(Key.Right);
         root.Grid.Model.LeftCol.Should().Be(2);
-        root.Log.Should().Equal("Scroll", "LeaveCell:1,3:1,3", "SelChange:1,4:1,4",
+        root.Log.Should().Equal("LeaveCell:1,3:1,3", "Scroll", "SelChange:1,4:1,4",
             "EnterCell:1,4:1,4", "RowColChange:1,4:1,4");
     }
 
@@ -100,28 +100,28 @@ public class FlexGridKeyboardTests
         root.Key(Key.End, RawInputModifiers.Control);
         root.Grid.Model.TopRow.Should().BeGreaterThan(1);
         root.Grid.Model.LeftCol.Should().BeGreaterThan(1);
-        root.Log.Should().Equal("Scroll", "Scroll", "LeaveCell:1,1:1,1",
+        root.Log.Should().Equal("LeaveCell:1,1:1,1", "Scroll", "Scroll",
             "SelChange:29,5:29,5", "EnterCell:29,5:29,5", "RowColChange:29,5:29,5", "KeyUp:29,5:29,5:35,2");
         root.Log.Clear();
         root.Key(Key.Home, RawInputModifiers.Control);
         root.Grid.Model.TopRow.Should().Be(1);
         root.Grid.Model.LeftCol.Should().Be(1);
-        root.Log.Should().Equal("Scroll", "Scroll", "LeaveCell:29,5:29,5",
+        root.Log.Should().Equal("LeaveCell:29,5:29,5", "Scroll", "Scroll",
             "SelChange:1,1:1,1", "EnterCell:1,1:1,1", "RowColChange:1,1:1,1", "KeyUp:1,1:1,1:36,2");
     }
 
     [AvaloniaFact]
-    public void Page_keys_move_a_page_and_scroll_before_the_cell_events()
+    public void Page_keys_move_a_page_and_scroll_after_LeaveCell()
     {
         using var root = new Root();
         root.Key(Key.PageDown);
         root.Grid.Model.TopRow.Should().Be(2);
-        root.Log.Should().Equal("Scroll", "LeaveCell:1,1:1,1", "SelChange:11,1:11,1",
+        root.Log.Should().Equal("LeaveCell:1,1:1,1", "Scroll", "SelChange:11,1:11,1",
             "EnterCell:11,1:11,1", "RowColChange:11,1:11,1", "KeyUp:11,1:11,1:34,0");
         root.Log.Clear();
         root.Key(Key.PageUp);
         root.Grid.Model.TopRow.Should().Be(1);
-        root.Log.Should().Equal("Scroll", "LeaveCell:11,1:11,1", "SelChange:1,1:1,1",
+        root.Log.Should().Equal("LeaveCell:11,1:11,1", "Scroll", "SelChange:1,1:1,1",
             "EnterCell:1,1:1,1", "RowColChange:1,1:1,1", "KeyUp:1,1:1,1:33,0");
     }
 
@@ -452,58 +452,6 @@ public class FlexGridKeyboardTests
     }
 
     [AvaloniaTheory]
-    [InlineData(Key.Up, RawInputModifiers.None)]
-    [InlineData(Key.Down, RawInputModifiers.Control)]
-    public void Unmeasured_navigation_modifiers_refuse(Key key, RawInputModifiers mods)
-    {
-        using var root = new Root();
-        var act = () => root.Key(key, mods);
-        act.Should().Throw<NotImplementedException>();
-        root.Grid.Model.Row.Should().Be(1);
-        root.Grid.Model.Col.Should().Be(1);
-    }
-
-    [AvaloniaTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Keyboard_selection_without_a_nonfixed_current_cell_refuses(bool empty)
-    {
-        using var root = new Root();
-        if (empty) root.Grid.Model.Rows = 0;
-        else root.Grid.Model.Row = 0;
-        Action input = () => root.Key(Key.Down);
-        input.Should().Throw<NotImplementedException>();
-    }
-
-    [AvaloniaFact]
-    public void Unmeasured_input_is_reported_as_a_run_fault_even_without_a_key_handler()
-    {
-        var grid = new VBMSFlexGrid { Width = 333, Height = 200 };
-        grid.Model.Row = 0;
-        var window = new VBFormRuntime { Content = grid };
-        var faults = new List<Exception>();
-        void Faulted(VBWindowContext context, Exception error)
-        {
-            if (ReferenceEquals(context, window.Context)) faults.Add(error);
-        }
-        VBWindowContext.Faulted += Faulted;
-        try
-        {
-            KeepingContext(() => { window.Show(); grid.Focus(); });
-            Action input = () => KeepingContext(() => window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.None, null));
-            input.Should().NotThrow("an unsupported grid input must stop the run, not escape Avalonia's input dispatch");
-            KeepingContext(() => Avalonia.Threading.Dispatcher.UIThread.RunJobs());
-            faults.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>();
-            grid.Model.Row.Should().Be(0);
-        }
-        finally
-        {
-            VBWindowContext.Faulted -= Faulted;
-            KeepingContext(window.Close);
-        }
-    }
-
-    [AvaloniaTheory]
     [InlineData(1, true)]
     [InlineData(1, false)]
     [InlineData(2, true)]
@@ -517,7 +465,8 @@ public class FlexGridKeyboardTests
         model.AllowBigSelection = big;
         void Start()
         {
-            root.Grid.SetFirstCell(1, 1);
+            root.Grid.SetTopRow(1);
+            root.Grid.SetLeftCol(1);
             model.Row = 3;
             model.Col = 2;
             model.RowSel = 3;
@@ -567,21 +516,8 @@ public class FlexGridKeyboardTests
         Check(Key.End, RawInputModifiers.None, mode == 1 ? 4 : 3, mode == 1 ? 2 : 5, mode == 1 ? 4 : 29, 5, 2);
     }
 
-    [AvaloniaTheory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void Nondefault_mode_mouse_selection_remains_refused(int mode)
-    {
-        using var root = new Root();
-        FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(mode));
-        var point = root.Grid.TranslatePoint(new Point(148, 40), root)!.Value;
-        Action click = () => KeepingContext(() => root.MouseDown(point, MouseButton.Left));
-        click.Should().Throw<NotImplementedException>().WithMessage("*SelectionMode*#1099*");
-        (root.Grid.Model.Row, root.Grid.Model.Col).Should().Be((1, 1));
-    }
-
     [AvaloniaFact]
-    public void SelectionMode_keeps_code_selection_and_ignores_the_measured_invalid_enum_values()
+    public void SelectionMode_keeps_code_selection_and_refuses_what_is_out_of_range()
     {
         using var root = new Root();
         root.Grid.Model.Row = 3;
@@ -592,47 +528,13 @@ public class FlexGridKeyboardTests
             FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(mode));
             foreach (var invalid in new[] { -1, 5 })
             {
-                FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(invalid));
+                var assign = () => FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(invalid));
+                assign.Should().Throw<VBRunTimeException>().Which.Error.ErrNo.Should().Be(380);
                 FlexGridMembers.Read(root.Grid, "SelectionMode", []).Value.Should().Be(mode);
             }
             (root.Grid.Model.Row, root.Grid.Model.Col, root.Grid.Model.RowSel, root.Grid.Model.ColSel)
                 .Should().Be((3, 2, 3, 2));
         }
-        root.Log.Should().BeEmpty();
-    }
-
-    [AvaloniaTheory]
-    [InlineData(1, Key.Up)]
-    [InlineData(1, Key.PageDown)]
-    [InlineData(1, Key.PageUp)]
-    [InlineData(2, Key.Up)]
-    [InlineData(2, Key.Down)]
-    [InlineData(2, Key.PageDown)]
-    [InlineData(2, Key.PageUp)]
-    public void Modes_refuse_unmeasured_plain_vertical_event_counts(int mode, Key key)
-    {
-        using var root = new Root();
-        FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(mode));
-        root.Grid.Model.Row = 3;
-        root.Grid.Model.Col = 2;
-        root.Key(Key.Down, RawInputModifiers.Shift);
-        root.Log.Clear();
-        Action input = () => root.Key(key);
-        input.Should().Throw<NotImplementedException>().WithMessage("*SelectionMode*#1099*");
-        root.Log.Should().BeEmpty();
-        (root.Grid.Model.Row, root.Grid.Model.Col, root.Grid.Model.RowSel, root.Grid.Model.ColSel)
-            .Should().Be(mode == 1 ? (3, 2, 4, 5) : (3, 2, 29, 2));
-    }
-
-    [AvaloniaFact]
-    public void Column_mode_refuses_an_unmeasured_plain_horizontal_key_that_moves_nothing()
-    {
-        using var root = new Root();
-        FlexGridMembers.Write(root.Grid, "SelectionMode", [], new Vb6Value(2));
-        root.Grid.Model.Row = 3;
-        root.Log.Clear();
-        Action input = () => root.Key(Key.Home);
-        input.Should().Throw<NotImplementedException>().WithMessage("*SelectionMode*#1099*");
         root.Log.Should().BeEmpty();
     }
 

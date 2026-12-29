@@ -90,13 +90,14 @@ public class MakeProjectMessageTests
         finally { Directory.Delete(ide, true); }
     }
 
-    // Browser and unsupported-host branches cannot be reached on this test host. Guard all six call sites too.
+    // Browser and unsupported-host branches cannot be reached on this test host. Guard every call site too.
     [Theory]
     [InlineData("NoStartup")]
     [InlineData("Browser")]
     [InlineData("UnsupportedPlatform")]
     [InlineData("RuntimeNotFound")]
     [InlineData("ProgramIsArchive")]
+    [InlineData("ProgramIsOpen")]
     [InlineData("Failed")]
     public void Every_make_message_reads_its_localization_key(string name)
     {

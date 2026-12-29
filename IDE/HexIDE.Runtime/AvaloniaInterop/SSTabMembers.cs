@@ -28,9 +28,9 @@ internal static class SSTabMembers
         var index = Index(tab, name, args);
         switch (name.ToLowerInvariant())
         {
-            case "tabcaption": tab.Caption(index, Text(value)); break;
-            case "tabenabled": tab.TabEnabled(index, Boolean(value)); break;
-            case "tabvisible": tab.TabVisible(index, Boolean(value)); break;
+            case "tabcaption": tab.Caption(index, InBoxValues.Shown(InBoxValues.Text(value))); break;
+            case "tabenabled": tab.TabEnabled(index, InBoxValues.Boolean(value)); break;
+            case "tabvisible": tab.TabVisible(index, InBoxValues.Boolean(value)); break;
             default: tab.TabPicture(index, Picture(value)); break;
         }
     }
@@ -74,14 +74,14 @@ internal static class SSTabMembers
             case "tabsperrow": tab.TabsPerRow = Choice(value, 1, 99); break;
             case "rows": throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             case "picture": tab.TabPicture(tab.Tab, Picture(value)); break;
-            case "caption": tab.Caption(tab.Tab, Text(value)); break;
+            case "caption": tab.Caption(tab.Tab, InBoxValues.Shown(InBoxValues.Text(value))); break;
             case "style": tab.VbStyle = Choice(value, 0, 1); break;
             case "taborientation": tab.TabOrientation = Choice(value, 0, 3); break;
             case "tabheight": tab.TabHeightHimetric = Dimension(tab, value, true); break;
             case "tabmaxwidth": tab.TabMaxWidthHimetric = Dimension(tab, value, false); break;
-            case "enabled": tab.IsEnabled = Boolean(value); break;
-            case "wordwrap": tab.WordWrap = Boolean(value); break;
-            case "showfocusrect": tab.ShowFocusRect = Boolean(value); break;
+            case "enabled": tab.IsEnabled = InBoxValues.Boolean(value); break;
+            case "wordwrap": tab.WordWrap = InBoxValues.Boolean(value); break;
+            case "showfocusrect": tab.ShowFocusRect = InBoxValues.Boolean(value); break;
             default: return false;
         }
         return true;
@@ -113,31 +113,17 @@ internal static class SSTabMembers
     {
         if (args.Count != 1)
             throw new NotImplementedException("SSTab indexed argument counts are not measured");
-        var index = name.Equals("tabpicture", StringComparison.OrdinalIgnoreCase)
-            ? Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value) : Integer(args[0]);
+        var index = Integer(args[0]);
         tab.CheckIndex(index);
         return index;
     }
 
-    // The oracle records ranges, but not coercions. Refuse those rather than borrowing another control's rules.
-    private static double Number(Vb6Value value) => value.Value switch
-    {
-        short n => n, int n => n, long n => n, float n => n, double n => n,
-        _ => throw new NotImplementedException("SSTab property conversion is not measured"),
-    };
-
-    private static int Integer(Vb6Value value)
-    {
-        var number = Number(value);
-        if (!double.IsFinite(number) || number != Math.Truncate(number) || number < int.MinValue || number > int.MaxValue)
-            throw new NotImplementedException("SSTab integer conversion is not measured");
-        return (int)number;
-    }
+    private static int Integer(Vb6Value value) => (int)InBoxValues.Integer(value);
 
     private static int Choice(Vb6Value value, int min, int max)
     {
-        var n = Integer(value);
-        return n >= min && n <= max ? n : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        var n = InBoxValues.Long(value);
+        return n >= min && n <= max ? (int)n : throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
     }
 
     private static VBScaleMode DimensionScale(VBSSTab tab) =>
@@ -161,7 +147,7 @@ internal static class SSTabMembers
 
     private static double Dimension(VBSSTab tab, Vb6Value value, bool height)
     {
-        var n = Number(value);
+        var n = InBoxValues.Double(value);
         if (height ? n <= 0 : n < 0)
             throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
         var mode = DimensionScale(tab);
@@ -174,11 +160,6 @@ internal static class SSTabMembers
         var kept = Math.Ceiling(himetric - 0.5);
         return kept == 0 ? 0 : kept;
     }
-
-    private static bool Boolean(Vb6Value value) => value.Value is bool b ? b
-        : throw new NotImplementedException("SSTab Boolean conversion is not measured");
-    private static string Text(Vb6Value value) => value.WithoutOddBytes("SSTabMembers text use").Value is string s ? s
-        : throw new NotImplementedException("SSTab text conversion is not measured");
 
     private static void RefuseUnimplemented(string name)
     {

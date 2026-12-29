@@ -40,7 +40,7 @@ public partial class ProjectService
         // computer. HostFilePath.Equals makes both full with GetFullPath, which expands a short name through any link on
         // the way: a member folder that became a link to a share after load contacted that host on save, from the very
         // check that refuses it (RefuseNotLocal, through MemberDirty and IsDirty) (#6906).
-        .Where(member => MemberPath(member) is { } memberPath && IsItsOwnFile(memberPath, path))
+        .Where(member => OwnPath(member) is { } memberPath && IsItsOwnFile(memberPath, path))
         .ToList();
 
     // A project's own file too, which a group save judges against the group file's folder (#5983). Every answer comes from

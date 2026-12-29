@@ -116,7 +116,8 @@ public sealed class ProgramSystemColourTests : IDisposable
         instance.SetProperty(VBProperties.ForeColorProperty, VBColor.FromOle(0x000000FF));
         instance.SetProperty(VBProperties.FontProperty, new VBFont("Arial", 9.75, bold: true, italic: true));
         instance.SetProperty(VBProperties.AppearanceProperty, VBAppearance.Flat);
-        var flat = component.InstantiateForDesigner(instance).Should().BeAssignableTo<VBListBox>().Subject;
+        var flat = component.InstantiateForDesigner(instance).Should().BeAssignableTo<ItemsControl>().Subject;
+        flat.Should().BeAssignableTo(name == "Drive" ? typeof(VBComboBox) : typeof(VBListBox));
         flat.ItemCount.Should().Be(0);
         flat.IsEnabled.Should().BeTrue();
         flat.IsVisible.Should().BeTrue();
@@ -142,7 +143,8 @@ public sealed class ProgramSystemColourTests : IDisposable
             using var frame = window.CaptureRenderedFrame();
             frame.Should().NotBeNull();
             Count(frame!, Color.FromRgb(255, 255, 192)).Should().BeGreaterThan(0);
-            Count(frame!, Resolved(VbSystemColor.Windowframe)).Should().BeGreaterThan(0, "the flat list has a border");
+            if (name != "Drive")
+                Count(frame!, Resolved(VbSystemColor.Windowframe)).Should().BeGreaterThan(0, "the flat list has a border, and a flat drive list is sunken");
             Count(frame!, Resolved(VbSystemColor.Btnshadow)).Should().BeGreaterThan(0, "the 3D list has a sunken border");
         }
         finally { window.Close(); }

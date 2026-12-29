@@ -6,6 +6,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Serilog;
 
 namespace HexIDE.VbLspServer;
@@ -204,11 +205,22 @@ internal class DocumentStore
     private void Refresh(string uri, string source, List<LspDiagnostic> diagnostics,
                          VisualBasic6Parser.StartRuleContext? tree)
     {
-        InlayHints[uri]    = VbInlayHintProvider.GetHints(tree, source);
         Diagnostics[uri]   = diagnostics;
-        Symbols[uri]       = VbSymbolProvider.GetSymbols(tree);      // shares the tree (no reparse)
-        Foldings[uri]      = VbFoldingProvider.GetFoldings(source);  // regex, no parse
-        DeclaredTypes[uri] = tree is not null ? VbScopeAnalyzer.GetDeclaredTypes(tree) : EmptyTypes;
+        Symbols[uri]       = OrNone(() => VbSymbolProvider.GetSymbols(tree), []);      // shares the tree (no reparse)
+        Foldings[uri]      = OrNone(() => VbFoldingProvider.GetFoldings(source), []);  // regex, no parse
+        DeclaredTypes[uri] = OrNone(() => tree is not null ? VbScopeAnalyzer.GetDeclaredTypes(tree) : EmptyTypes, EmptyTypes);
+        InlayHints[uri]    = OrNone(() => VbInlayHintProvider.GetHints(tree, source), []);
+
+        // One that fails, on a line half written, must not take the others and the diagnostics with it.
+        T OrNone<T>(Func<T> read, T none, [CallerArgumentExpression(nameof(read))] string what = "")
+        {
+            try { return read(); }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "{What} failed for {Uri}, and is left out until the next change", what, uri);
+                return none;
+            }
+        }
     }
 
     private List<LspDiagnostic> PriorDiagnostics(string uri) =>

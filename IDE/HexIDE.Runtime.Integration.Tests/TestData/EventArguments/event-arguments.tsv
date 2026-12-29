@@ -1,0 +1,169 @@
+event	assigned	the parameter, before > after	then
+press		Integer 97 > Integer 97	in the box: 97
+press	True	Integer 97 > Integer -1	in the box: 255
+press	65.5	Integer 97 > Integer 66	in the box: 66
+press	66.5	Integer 97 > Integer 66	in the box: 66
+press	"66"	Integer 97 > Integer 66	in the box: 66
+press	vbYes	Integer 97 > Integer 6	in the box: empty
+press	&H142	Integer 97 > Integer 322	in the box: 66
+press	100000	Integer 97 > Integer 97 e6	in the box: 97
+press	"abc"	Integer 97 > Integer 97 e13	in the box: 97
+press	Empty	Integer 97 > Integer 0	in the box: empty
+press	Null	Integer 97 > Integer 97 e94	in the box: 97
+press	0	Integer 97 > Integer 0	in the box: empty
+press	0.25	Integer 97 > Integer 0	in the box: empty
+press	5	Integer 97 > Integer 5	in the box: empty
+press	"True"	Integer 97 > Integer 97 e13	in the box: 97
+press	-1	Integer 97 > Integer -1	in the box: 255
+press	CByte(66)	Integer 97 > Integer 66	in the box: 66
+press	66@	Integer 97 > Integer 66	in the box: 66
+press	#1/5/1900#	Integer 97 > Integer 6	in the box: empty
+press	-0.4	Integer 97 > Integer 0	in the box: empty
+press	40000	Integer 97 > Integer 97 e6	in the box: 97
+press	""	Integer 97 > Integer 97 e13	in the box: 97
+press	256	Integer 97 > Integer 256	in the box: empty
+press	&H8142	Integer 97 > Integer -32446	in the box: 66
+down		Integer 65 > Integer 65	in the box: 97
+down	True	Integer 65 > Integer -1	in the box: 97
+down	65.5	Integer 65 > Integer 66	in the box: 97
+down	66.5	Integer 65 > Integer 66	in the box: 97
+down	"66"	Integer 65 > Integer 66	in the box: 97
+down	vbYes	Integer 65 > Integer 6	in the box: 97
+down	&H142	Integer 65 > Integer 322	in the box: 97
+down	100000	Integer 65 > Integer 65 e6	in the box: 97
+down	"abc"	Integer 65 > Integer 65 e13	in the box: 97
+down	Empty	Integer 65 > Integer 0	in the box: 97
+down	Null	Integer 65 > Integer 65 e94	in the box: 97
+down	0	Integer 65 > Integer 0	in the box: 97
+down	0.25	Integer 65 > Integer 0	in the box: 97
+down	5	Integer 65 > Integer 5	in the box: 97
+down	"True"	Integer 65 > Integer 65 e13	in the box: 97
+down	-1	Integer 65 > Integer -1	in the box: 97
+down	CByte(66)	Integer 65 > Integer 66	in the box: 97
+down	66@	Integer 65 > Integer 66	in the box: 97
+down	#1/5/1900#	Integer 65 > Integer 6	in the box: 97
+down	-0.4	Integer 65 > Integer 0	in the box: 97
+down	40000	Integer 65 > Integer 65 e6	in the box: 97
+down	""	Integer 65 > Integer 65 e13	in the box: 97
+down	256	Integer 65 > Integer 256	in the box: 97
+down	&H8142	Integer 65 > Integer -32446	in the box: 97
+down, Left arrow		Integer 37 > Integer 37	the caret at 1
+down, Left arrow	True	Integer 37 > Integer -1	the caret at 2
+down, Left arrow	65.5	Integer 37 > Integer 66	the caret at 2
+down, Left arrow	66.5	Integer 37 > Integer 66	the caret at 2
+down, Left arrow	"66"	Integer 37 > Integer 66	the caret at 2
+down, Left arrow	vbYes	Integer 37 > Integer 6	the caret at 2
+down, Left arrow	&H142	Integer 37 > Integer 322	the caret at 2
+down, Left arrow	100000	Integer 37 > Integer 37 e6	the caret at 1
+down, Left arrow	"abc"	Integer 37 > Integer 37 e13	the caret at 1
+down, Left arrow	Empty	Integer 37 > Integer 0	the caret at 2
+down, Left arrow	Null	Integer 37 > Integer 37 e94	the caret at 1
+down, Left arrow	0	Integer 37 > Integer 0	the caret at 2
+down, Left arrow	0.25	Integer 37 > Integer 0	the caret at 2
+down, Left arrow	5	Integer 37 > Integer 5	the caret at 2
+down, Left arrow	"True"	Integer 37 > Integer 37 e13	the caret at 1
+down, Left arrow	-1	Integer 37 > Integer -1	the caret at 2
+down, Left arrow	CByte(66)	Integer 37 > Integer 66	the caret at 2
+down, Left arrow	66@	Integer 37 > Integer 66	the caret at 2
+down, Left arrow	#1/5/1900#	Integer 37 > Integer 6	the caret at 2
+down, Left arrow	-0.4	Integer 37 > Integer 0	the caret at 2
+down, Left arrow	40000	Integer 37 > Integer 37 e6	the caret at 1
+down, Left arrow	""	Integer 37 > Integer 37 e13	the caret at 1
+down, Left arrow	256	Integer 37 > Integer 256	the caret at 2
+down, Left arrow	&H8142	Integer 37 > Integer -32446	the caret at 2
+validate		Boolean False > Boolean False	the focus in t2
+validate	True	Boolean False > Boolean True	the focus in t1
+validate	65.5	Boolean False > Boolean True	the focus in t1
+validate	66.5	Boolean False > Boolean True	the focus in t1
+validate	"66"	Boolean False > Boolean True	the focus in t1
+validate	vbYes	Boolean False > Boolean True	the focus in t1
+validate	&H142	Boolean False > Boolean True	the focus in t1
+validate	100000	Boolean False > Boolean True	the focus in t1
+validate	"abc"	Boolean False > Boolean False e13	the focus in t2
+validate	Empty	Boolean False > Boolean False	the focus in t2
+validate	Null	Boolean False > Boolean False e94	the focus in t2
+validate	0	Boolean False > Boolean False	the focus in t2
+validate	0.25	Boolean False > Boolean True	the focus in t1
+validate	5	Boolean False > Boolean True	the focus in t1
+validate	"True"	Boolean False > Boolean True	the focus in t1
+validate	-1	Boolean False > Boolean True	the focus in t1
+validate	CByte(66)	Boolean False > Boolean True	the focus in t1
+validate	66@	Boolean False > Boolean True	the focus in t1
+validate	#1/5/1900#	Boolean False > Boolean True	the focus in t1
+validate	-0.4	Boolean False > Boolean True	the focus in t1
+validate	40000	Boolean False > Boolean True	the focus in t1
+validate	""	Boolean False > Boolean False e13	the focus in t2
+validate	256	Boolean False > Boolean True	the focus in t1
+validate	&H8142	Boolean False > Boolean True	the focus in t1
+tab by code		Integer 0 > Integer 0	tab 2
+tab by code	True	Integer 0 > Integer -1	tab 1
+tab by code	65.5	Integer 0 > Integer 66	tab 1
+tab by code	66.5	Integer 0 > Integer 66	tab 1
+tab by code	"66"	Integer 0 > Integer 66	tab 1
+tab by code	vbYes	Integer 0 > Integer 6	tab 1
+tab by code	&H142	Integer 0 > Integer 322	tab 1
+tab by code	100000	Integer 0 > Integer 0 e6	tab 2
+tab by code	"abc"	Integer 0 > Integer 0 e13	tab 2
+tab by code	Empty	Integer 0 > Integer 0	tab 2
+tab by code	Null	Integer 0 > Integer 0 e94	tab 2
+tab by code	0	Integer 0 > Integer 0	tab 2
+tab by code	0.25	Integer 0 > Integer 0	tab 2
+tab by code	5	Integer 0 > Integer 5	tab 1
+tab by code	"True"	Integer 0 > Integer 0 e13	tab 2
+tab by code	-1	Integer 0 > Integer -1	tab 1
+tab by code	CByte(66)	Integer 0 > Integer 66	tab 1
+tab by code	66@	Integer 0 > Integer 66	tab 1
+tab by code	#1/5/1900#	Integer 0 > Integer 6	tab 1
+tab by code	-0.4	Integer 0 > Integer 0	tab 2
+tab by code	40000	Integer 0 > Integer 0 e6	tab 2
+tab by code	""	Integer 0 > Integer 0 e13	tab 2
+tab by code	256	Integer 0 > Integer 256	tab 1
+tab by code	&H8142	Integer 0 > Integer -32446	tab 1
+queryunload		Integer 0 > Integer 0	gone
+queryunload	True	Integer 0 > Integer -1	still loaded
+queryunload	65.5	Integer 0 > Integer 66	still loaded
+queryunload	66.5	Integer 0 > Integer 66	still loaded
+queryunload	"66"	Integer 0 > Integer 66	still loaded
+queryunload	vbYes	Integer 0 > Integer 6	still loaded
+queryunload	&H142	Integer 0 > Integer 322	still loaded
+queryunload	100000	Integer 0 > Integer 0 e6	gone
+queryunload	"abc"	Integer 0 > Integer 0 e13	gone
+queryunload	Empty	Integer 0 > Integer 0	gone
+queryunload	Null	Integer 0 > Integer 0 e94	gone
+queryunload	0	Integer 0 > Integer 0	gone
+queryunload	0.25	Integer 0 > Integer 0	gone
+queryunload	5	Integer 0 > Integer 5	still loaded
+queryunload	"True"	Integer 0 > Integer 0 e13	gone
+queryunload	-1	Integer 0 > Integer -1	still loaded
+queryunload	CByte(66)	Integer 0 > Integer 66	still loaded
+queryunload	66@	Integer 0 > Integer 66	still loaded
+queryunload	#1/5/1900#	Integer 0 > Integer 6	still loaded
+queryunload	-0.4	Integer 0 > Integer 0	gone
+queryunload	40000	Integer 0 > Integer 0 e6	gone
+queryunload	""	Integer 0 > Integer 0 e13	gone
+queryunload	256	Integer 0 > Integer 256	still loaded
+queryunload	&H8142	Integer 0 > Integer -32446	still loaded
+unload		Integer 0 > Integer 0	gone
+unload	True	Integer 0 > Integer -1	still loaded
+unload	65.5	Integer 0 > Integer 66	still loaded
+unload	66.5	Integer 0 > Integer 66	still loaded
+unload	"66"	Integer 0 > Integer 66	still loaded
+unload	vbYes	Integer 0 > Integer 6	still loaded
+unload	&H142	Integer 0 > Integer 322	still loaded
+unload	100000	Integer 0 > Integer 0 e6	gone
+unload	"abc"	Integer 0 > Integer 0 e13	gone
+unload	Empty	Integer 0 > Integer 0	gone
+unload	Null	Integer 0 > Integer 0 e94	gone
+unload	0	Integer 0 > Integer 0	gone
+unload	0.25	Integer 0 > Integer 0	gone
+unload	5	Integer 0 > Integer 5	still loaded
+unload	"True"	Integer 0 > Integer 0 e13	gone
+unload	-1	Integer 0 > Integer -1	still loaded
+unload	CByte(66)	Integer 0 > Integer 66	still loaded
+unload	66@	Integer 0 > Integer 66	still loaded
+unload	#1/5/1900#	Integer 0 > Integer 6	still loaded
+unload	-0.4	Integer 0 > Integer 0	gone
+unload	40000	Integer 0 > Integer 0 e6	gone
+unload	""	Integer 0 > Integer 0 e13	gone
+unload	256	Integer 0 > Integer 256	still loaded
+unload	&H8142	Integer 0 > Integer -32446	still loaded

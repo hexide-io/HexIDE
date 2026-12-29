@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Interpreter;
 
 using HexIDE.Integration.Tests.Views;
@@ -132,6 +133,45 @@ public class TreeViewDrawingTests
         tree.TrySetProperty("HideSelection", new Vb6Value(false));
         Draw(tree).Count.Should().BeGreaterThan(hidden);
     }
+
+    // Measured on VB6 SP6, native and p-code (2026-12-26): only HideSelection = False shows the selected node, on the button's grey,
+    // and its text is grey while the TreeView itself is disabled.
+    [AvaloniaTheory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
+    public void A_selected_node_without_the_focus(bool enabled, bool hideSelection, bool shown)
+    {
+        var tree = new VBTreeView();
+        tree.TrySetProperty("Style", new Vb6Value(0));
+        tree.TrySetProperty("HideSelection", new Vb6Value(hideSelection));
+        tree.IsEnabled = enabled;
+        var root = tree.Nodes.Add(text: "root");
+        tree.Nodes.Add(text: "other");
+        var plain = Draw(tree);
+        tree.Nodes.SelectedItem = root;
+
+        var drawn = Draw(tree);
+
+        drawn.Count.Should().Be(plain.Count + (shown ? 1 : 0));
+        Ink(drawn).Should().Equal(shown && !enabled ? Windows(VbSystemColor.Graytext) : Colors.Black, Colors.Black);
+        if (shown)
+            drawn.OfType<GeometryDrawing>().Last().Brush.Should().BeAssignableTo<ISolidColorBrush>()
+                .Which.Color.Should().Be(Windows(VbSystemColor.Btnface));
+    }
+
+    private static Color Windows(VbSystemColor color) => ((ISolidColorBrush)VBColor.FromSystemColor(color).ToBrush()).Color;
+
+    private static IEnumerable<Color> Ink(IEnumerable<Drawing> drawings) =>
+        drawings.SelectMany(Texts).Select(text => ((ISolidColorBrush)text.Foreground!).Color);
+
+    private static IEnumerable<GlyphRunDrawing> Texts(Drawing drawing) => drawing switch
+    {
+        GlyphRunDrawing text => [text],
+        DrawingGroup group => group.Children.SelectMany(Texts),
+        _ => [],
+    };
 
     [AvaloniaFact]
     public void Indentation_moves_the_label_and_bold_changes_its_typeface()

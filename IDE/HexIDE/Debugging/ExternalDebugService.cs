@@ -54,6 +54,22 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
     public LanguageServerConnection? Connection { get; private set; }
     public event Action? Changed;
     public event Action<string>? Output;
+
+    /// <summary>
+    /// <see cref="Output"/> has the session's first line about something that was asked of the debugger and isn't happening. Nobody
+    /// would look for it there, so it's time to show Immediate.
+    /// </summary>
+    public event Action? Noticed;
+    private bool noticed;
+
+    private void SayIgnored(string line)
+    {
+        Output?.Invoke(line + "\n");
+        if (noticed) return;
+        noticed = true;
+        Noticed?.Invoke();
+    }
+
     public event Action<string>? Failed;
 
     internal Action<DapSession>? BeforeStartupThreads { get; set; }
@@ -301,6 +317,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
             exceptionFilters = null;
             filtersSent = null;
             filtersReady = false;
+            noticed = false;
             ThreadId = null;
             ClearInspection();
             ResetBreakpoints();
@@ -409,7 +426,7 @@ public sealed partial class ExternalDebugService(ConversationLog capture, ILocal
                         if (awaitsFirstStop && stopping is null)
                         {
                             var strings = localization ?? new LocalizationService();
-                            Output?.Invoke(string.Format(strings.GetString("Str.Debug.External.DidNotStop"), DebuggerName(strings)) + "\n");
+                            SayIgnored(string.Format(strings.GetString("Str.Debug.External.DidNotStop"), DebuggerName(strings)));
                         }
                         awaitsFirstStop = false;
                         _ = StopAsync();

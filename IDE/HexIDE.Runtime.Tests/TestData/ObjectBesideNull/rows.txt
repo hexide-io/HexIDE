@@ -1,0 +1,573 @@
+# an operator, what X is, X's side, what holds Null, and VB6 SP6's answer: a value, or e and the error. Native and p-code alike, 2026-12-26 (#8155).
+&	Empty	Null op X	Null	String
+&	Empty	Null op X	a Variant with Null	String
+&	Empty	X op Null	Null	String
+&	Empty	X op Null	a Variant with Null	String
+&	Nothing in a Variant	Null op X	Null	e13
+&	Nothing in a Variant	Null op X	a Variant with Null	e13
+&	Nothing in a Variant	X op Null	Null	e13
+&	Nothing in a Variant	X op Null	a Variant with Null	e13
+&	a Collection in a Variant	Null op X	Null	e438
+&	a Collection in a Variant	Null op X	a Variant with Null	e438
+&	a Collection in a Variant	X op Null	Null	e438
+&	a Collection in a Variant	X op Null	a Variant with Null	e438
+&	a Nothing Object variable	Null op X	Null	e91
+&	a Nothing Object variable	Null op X	a Variant with Null	e91
+&	a Nothing Object variable	X op Null	Null	e91
+&	a Nothing Object variable	X op Null	a Variant with Null	e91
+&	a String 'abc'	Null op X	Null	String abc
+&	a String 'abc'	Null op X	a Variant with Null	String abc
+&	a String 'abc'	X op Null	Null	String abc
+&	a String 'abc'	X op Null	a Variant with Null	String abc
+&	an Error value	Null op X	Null	e13
+&	an Error value	Null op X	a Variant with Null	e13
+&	an Error value	X op Null	Null	e13
+&	an Error value	X op Null	a Variant with Null	e13
+&	an array in a Variant	Null op X	Null	e13
+&	an array in a Variant	Null op X	a Variant with Null	e13
+&	an array in a Variant	X op Null	Null	e13
+&	an array in a Variant	X op Null	a Variant with Null	e13
+&	an object with one in a Variant	Null op X	Null	String 5
+&	an object with one in a Variant	Null op X	a Variant with Null	String 5
+&	an object with one in a Variant	X op Null	Null	String 5
+&	an object with one in a Variant	X op Null	a Variant with Null	String 5
+&	an object with one, typed	Null op X	Null	String 5
+&	an object with one, typed	Null op X	a Variant with Null	String 5
+&	an object with one, typed	X op Null	Null	String 5
+&	an object with one, typed	X op Null	a Variant with Null	String 5
+&	an object without a default member in a Variant	Null op X	Null	e438
+&	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+&	an object without a default member in a Variant	X op Null	Null	e438
+&	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+&	an object without one, typed	Null op X	Null	e438
+&	an object without one, typed	Null op X	a Variant with Null	e438
+&	an object without one, typed	X op Null	Null	e438
+&	an object without one, typed	X op Null	a Variant with Null	e438
+*	Empty	Null op X	Null	Null
+*	Empty	Null op X	a Variant with Null	Null
+*	Empty	X op Null	Null	Null
+*	Empty	X op Null	a Variant with Null	Null
+*	Nothing in a Variant	Null op X	Null	Null
+*	Nothing in a Variant	Null op X	a Variant with Null	Null
+*	Nothing in a Variant	X op Null	Null	Null
+*	Nothing in a Variant	X op Null	a Variant with Null	Null
+*	a Collection in a Variant	Null op X	Null	Null
+*	a Collection in a Variant	Null op X	a Variant with Null	Null
+*	a Collection in a Variant	X op Null	Null	Null
+*	a Collection in a Variant	X op Null	a Variant with Null	Null
+*	a Nothing Object variable	Null op X	Null	e91
+*	a Nothing Object variable	Null op X	a Variant with Null	e91
+*	a Nothing Object variable	X op Null	Null	e91
+*	a Nothing Object variable	X op Null	a Variant with Null	e91
+*	a String 'abc'	Null op X	Null	e13
+*	a String 'abc'	Null op X	a Variant with Null	e13
+*	a String 'abc'	X op Null	Null	e13
+*	a String 'abc'	X op Null	a Variant with Null	e13
+*	an Error value	Null op X	Null	e13
+*	an Error value	Null op X	a Variant with Null	e13
+*	an Error value	X op Null	Null	e13
+*	an Error value	X op Null	a Variant with Null	e13
+*	an array in a Variant	Null op X	Null	e13
+*	an array in a Variant	Null op X	a Variant with Null	e13
+*	an array in a Variant	X op Null	Null	e13
+*	an array in a Variant	X op Null	a Variant with Null	e13
+*	an object with one in a Variant	Null op X	Null	Null
+*	an object with one in a Variant	Null op X	a Variant with Null	Null
+*	an object with one in a Variant	X op Null	Null	Null
+*	an object with one in a Variant	X op Null	a Variant with Null	Null
+*	an object with one, typed	Null op X	Null	Null
+*	an object with one, typed	Null op X	a Variant with Null	Null
+*	an object with one, typed	X op Null	Null	Null
+*	an object with one, typed	X op Null	a Variant with Null	Null
+*	an object without a default member in a Variant	Null op X	Null	Null
+*	an object without a default member in a Variant	Null op X	a Variant with Null	Null
+*	an object without a default member in a Variant	X op Null	Null	Null
+*	an object without a default member in a Variant	X op Null	a Variant with Null	Null
++	Empty	Null op X	Null	Null
++	Empty	Null op X	a Variant with Null	Null
++	Empty	X op Null	Null	Null
++	Empty	X op Null	a Variant with Null	Null
++	Nothing in a Variant	Null op X	Null	Null
++	Nothing in a Variant	Null op X	a Variant with Null	Null
++	Nothing in a Variant	X op Null	Null	Null
++	Nothing in a Variant	X op Null	a Variant with Null	Null
++	a Collection in a Variant	Null op X	Null	Null
++	a Collection in a Variant	Null op X	a Variant with Null	Null
++	a Collection in a Variant	X op Null	Null	Null
++	a Collection in a Variant	X op Null	a Variant with Null	Null
++	a Nothing Object variable	Null op X	Null	e91
++	a Nothing Object variable	Null op X	a Variant with Null	e91
++	a Nothing Object variable	X op Null	Null	e91
++	a Nothing Object variable	X op Null	a Variant with Null	e91
++	a String 'abc'	Null op X	Null	Null
++	a String 'abc'	Null op X	a Variant with Null	Null
++	a String 'abc'	X op Null	Null	Null
++	a String 'abc'	X op Null	a Variant with Null	Null
++	an Error value	Null op X	Null	e13
++	an Error value	Null op X	a Variant with Null	e13
++	an Error value	X op Null	Null	e13
++	an Error value	X op Null	a Variant with Null	e13
++	an array in a Variant	Null op X	Null	e13
++	an array in a Variant	Null op X	a Variant with Null	e13
++	an array in a Variant	X op Null	Null	e13
++	an array in a Variant	X op Null	a Variant with Null	e13
++	an object with one in a Variant	Null op X	Null	Null
++	an object with one in a Variant	Null op X	a Variant with Null	Null
++	an object with one in a Variant	X op Null	Null	Null
++	an object with one in a Variant	X op Null	a Variant with Null	Null
++	an object with one, typed	Null op X	Null	Null
++	an object with one, typed	Null op X	a Variant with Null	Null
++	an object with one, typed	X op Null	Null	Null
++	an object with one, typed	X op Null	a Variant with Null	Null
++	an object without a default member in a Variant	Null op X	Null	Null
++	an object without a default member in a Variant	Null op X	a Variant with Null	Null
++	an object without a default member in a Variant	X op Null	Null	Null
++	an object without a default member in a Variant	X op Null	a Variant with Null	Null
++	an object without one, typed	Null op X	Null	e438
++	an object without one, typed	Null op X	a Variant with Null	e438
++	an object without one, typed	X op Null	Null	e438
++	an object without one, typed	X op Null	a Variant with Null	e438
+-	Empty	Null op X	Null	Null
+-	Empty	Null op X	a Variant with Null	Null
+-	Empty	X op Null	Null	Null
+-	Empty	X op Null	a Variant with Null	Null
+-	Nothing in a Variant	Null op X	Null	Null
+-	Nothing in a Variant	Null op X	a Variant with Null	Null
+-	Nothing in a Variant	X op Null	Null	Null
+-	Nothing in a Variant	X op Null	a Variant with Null	Null
+-	a Collection in a Variant	Null op X	Null	Null
+-	a Collection in a Variant	Null op X	a Variant with Null	Null
+-	a Collection in a Variant	X op Null	Null	Null
+-	a Collection in a Variant	X op Null	a Variant with Null	Null
+-	a Nothing Object variable	Null op X	Null	e91
+-	a Nothing Object variable	Null op X	a Variant with Null	e91
+-	a Nothing Object variable	X op Null	Null	e91
+-	a Nothing Object variable	X op Null	a Variant with Null	e91
+-	a String 'abc'	Null op X	Null	e13
+-	a String 'abc'	Null op X	a Variant with Null	e13
+-	a String 'abc'	X op Null	Null	e13
+-	a String 'abc'	X op Null	a Variant with Null	e13
+-	an Error value	Null op X	Null	e13
+-	an Error value	Null op X	a Variant with Null	e13
+-	an Error value	X op Null	Null	e13
+-	an Error value	X op Null	a Variant with Null	e13
+-	an array in a Variant	Null op X	Null	e13
+-	an array in a Variant	Null op X	a Variant with Null	e13
+-	an array in a Variant	X op Null	Null	e13
+-	an array in a Variant	X op Null	a Variant with Null	e13
+-	an object with one in a Variant	Null op X	Null	Null
+-	an object with one in a Variant	Null op X	a Variant with Null	Null
+-	an object with one in a Variant	X op Null	Null	Null
+-	an object with one in a Variant	X op Null	a Variant with Null	Null
+-	an object with one, typed	Null op X	Null	Null
+-	an object with one, typed	Null op X	a Variant with Null	Null
+-	an object with one, typed	X op Null	Null	Null
+-	an object with one, typed	X op Null	a Variant with Null	Null
+-	an object without a default member in a Variant	Null op X	Null	Null
+-	an object without a default member in a Variant	Null op X	a Variant with Null	Null
+-	an object without a default member in a Variant	X op Null	Null	Null
+-	an object without a default member in a Variant	X op Null	a Variant with Null	Null
+/	Empty	Null op X	Null	Null
+/	Empty	Null op X	a Variant with Null	Null
+/	Empty	X op Null	Null	Null
+/	Empty	X op Null	a Variant with Null	Null
+/	Nothing in a Variant	Null op X	Null	Null
+/	Nothing in a Variant	Null op X	a Variant with Null	Null
+/	Nothing in a Variant	X op Null	Null	Null
+/	Nothing in a Variant	X op Null	a Variant with Null	Null
+/	a Collection in a Variant	Null op X	Null	Null
+/	a Collection in a Variant	Null op X	a Variant with Null	Null
+/	a Collection in a Variant	X op Null	Null	Null
+/	a Collection in a Variant	X op Null	a Variant with Null	Null
+/	a Nothing Object variable	Null op X	Null	e91
+/	a Nothing Object variable	Null op X	a Variant with Null	e91
+/	a Nothing Object variable	X op Null	Null	e91
+/	a Nothing Object variable	X op Null	a Variant with Null	e91
+/	a String 'abc'	Null op X	Null	e13
+/	a String 'abc'	Null op X	a Variant with Null	e13
+/	a String 'abc'	X op Null	Null	e13
+/	a String 'abc'	X op Null	a Variant with Null	e13
+/	an Error value	Null op X	Null	e13
+/	an Error value	Null op X	a Variant with Null	e13
+/	an Error value	X op Null	Null	e13
+/	an Error value	X op Null	a Variant with Null	e13
+/	an array in a Variant	Null op X	Null	e13
+/	an array in a Variant	Null op X	a Variant with Null	e13
+/	an array in a Variant	X op Null	Null	e13
+/	an array in a Variant	X op Null	a Variant with Null	e13
+/	an object with one in a Variant	Null op X	Null	Null
+/	an object with one in a Variant	Null op X	a Variant with Null	Null
+/	an object with one in a Variant	X op Null	Null	Null
+/	an object with one in a Variant	X op Null	a Variant with Null	Null
+/	an object with one, typed	Null op X	Null	Null
+/	an object with one, typed	Null op X	a Variant with Null	Null
+/	an object with one, typed	X op Null	Null	Null
+/	an object with one, typed	X op Null	a Variant with Null	Null
+/	an object without a default member in a Variant	Null op X	Null	Null
+/	an object without a default member in a Variant	Null op X	a Variant with Null	Null
+/	an object without a default member in a Variant	X op Null	Null	Null
+/	an object without a default member in a Variant	X op Null	a Variant with Null	Null
+/	an object without one, typed	Null op X	Null	e438
+/	an object without one, typed	Null op X	a Variant with Null	e438
+/	an object without one, typed	X op Null	Null	e438
+/	an object without one, typed	X op Null	a Variant with Null	e438
+<	Empty	Null op X	Null	Null
+<	Empty	Null op X	a Variant with Null	Null
+<	Empty	X op Null	Null	Null
+<	Empty	X op Null	a Variant with Null	Null
+<	Nothing in a Variant	Null op X	Null	e91
+<	Nothing in a Variant	Null op X	a Variant with Null	e91
+<	Nothing in a Variant	X op Null	Null	e91
+<	Nothing in a Variant	X op Null	a Variant with Null	e91
+<	a Collection in a Variant	Null op X	Null	e450
+<	a Collection in a Variant	Null op X	a Variant with Null	e450
+<	a Collection in a Variant	X op Null	Null	e450
+<	a Collection in a Variant	X op Null	a Variant with Null	e450
+<	a Nothing Object variable	Null op X	Null	e91
+<	a Nothing Object variable	Null op X	a Variant with Null	e91
+<	a Nothing Object variable	X op Null	Null	e91
+<	a Nothing Object variable	X op Null	a Variant with Null	e91
+<	a String 'abc'	Null op X	Null	Null
+<	a String 'abc'	Null op X	a Variant with Null	Null
+<	a String 'abc'	X op Null	Null	Null
+<	a String 'abc'	X op Null	a Variant with Null	Null
+<	an Error value	Null op X	Null	e13
+<	an Error value	Null op X	a Variant with Null	e13
+<	an Error value	X op Null	Null	e13
+<	an Error value	X op Null	a Variant with Null	e13
+<	an array in a Variant	Null op X	Null	e13
+<	an array in a Variant	Null op X	a Variant with Null	e13
+<	an array in a Variant	X op Null	Null	e13
+<	an array in a Variant	X op Null	a Variant with Null	e13
+<	an object with one in a Variant	Null op X	Null	Null
+<	an object with one in a Variant	Null op X	a Variant with Null	Null
+<	an object with one in a Variant	X op Null	Null	Null
+<	an object with one in a Variant	X op Null	a Variant with Null	Null
+<	an object with one, typed	Null op X	Null	Null
+<	an object with one, typed	Null op X	a Variant with Null	Null
+<	an object with one, typed	X op Null	Null	Null
+<	an object with one, typed	X op Null	a Variant with Null	Null
+<	an object without a default member in a Variant	Null op X	Null	e438
+<	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+<	an object without a default member in a Variant	X op Null	Null	e438
+<	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+=	Empty	Null op X	Null	Null
+=	Empty	Null op X	a Variant with Null	Null
+=	Empty	X op Null	Null	Null
+=	Empty	X op Null	a Variant with Null	Null
+=	Nothing in a Variant	Null op X	Null	e91
+=	Nothing in a Variant	Null op X	a Variant with Null	e91
+=	Nothing in a Variant	X op Null	Null	e91
+=	Nothing in a Variant	X op Null	a Variant with Null	e91
+=	a Collection in a Variant	Null op X	Null	e450
+=	a Collection in a Variant	Null op X	a Variant with Null	e450
+=	a Collection in a Variant	X op Null	Null	e450
+=	a Collection in a Variant	X op Null	a Variant with Null	e450
+=	a Nothing Object variable	Null op X	Null	e91
+=	a Nothing Object variable	Null op X	a Variant with Null	e91
+=	a Nothing Object variable	X op Null	Null	e91
+=	a Nothing Object variable	X op Null	a Variant with Null	e91
+=	a String 'abc'	Null op X	Null	Null
+=	a String 'abc'	Null op X	a Variant with Null	Null
+=	a String 'abc'	X op Null	Null	Null
+=	a String 'abc'	X op Null	a Variant with Null	Null
+=	an Error value	Null op X	Null	e13
+=	an Error value	Null op X	a Variant with Null	e13
+=	an Error value	X op Null	Null	e13
+=	an Error value	X op Null	a Variant with Null	e13
+=	an array in a Variant	Null op X	Null	e13
+=	an array in a Variant	Null op X	a Variant with Null	e13
+=	an array in a Variant	X op Null	Null	e13
+=	an array in a Variant	X op Null	a Variant with Null	e13
+=	an object with one in a Variant	Null op X	Null	Null
+=	an object with one in a Variant	Null op X	a Variant with Null	Null
+=	an object with one in a Variant	X op Null	Null	Null
+=	an object with one in a Variant	X op Null	a Variant with Null	Null
+=	an object with one, typed	Null op X	Null	Null
+=	an object with one, typed	Null op X	a Variant with Null	Null
+=	an object with one, typed	X op Null	Null	Null
+=	an object with one, typed	X op Null	a Variant with Null	Null
+=	an object without a default member in a Variant	Null op X	Null	e438
+=	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+=	an object without a default member in a Variant	X op Null	Null	e438
+=	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+And	Empty	Null op X	Null	Integer 0
+And	Empty	Null op X	a Variant with Null	Integer 0
+And	Empty	X op Null	Null	Integer 0
+And	Empty	X op Null	a Variant with Null	Integer 0
+And	Nothing in a Variant	Null op X	Null	e13
+And	Nothing in a Variant	Null op X	a Variant with Null	e13
+And	Nothing in a Variant	X op Null	Null	e13
+And	Nothing in a Variant	X op Null	a Variant with Null	e13
+And	a Collection in a Variant	Null op X	Null	e438
+And	a Collection in a Variant	Null op X	a Variant with Null	e438
+And	a Collection in a Variant	X op Null	Null	e438
+And	a Collection in a Variant	X op Null	a Variant with Null	e438
+And	a Nothing Object variable	Null op X	Null	e91
+And	a Nothing Object variable	Null op X	a Variant with Null	e91
+And	a Nothing Object variable	X op Null	Null	e91
+And	a Nothing Object variable	X op Null	a Variant with Null	e91
+And	a String 'abc'	Null op X	Null	e13
+And	a String 'abc'	Null op X	a Variant with Null	e13
+And	a String 'abc'	X op Null	Null	e13
+And	a String 'abc'	X op Null	a Variant with Null	e13
+And	an Error value	Null op X	Null	e13
+And	an Error value	Null op X	a Variant with Null	e13
+And	an Error value	X op Null	Null	e13
+And	an Error value	X op Null	a Variant with Null	e13
+And	an array in a Variant	Null op X	Null	e13
+And	an array in a Variant	Null op X	a Variant with Null	e13
+And	an array in a Variant	X op Null	Null	e13
+And	an array in a Variant	X op Null	a Variant with Null	e13
+And	an object with one in a Variant	Null op X	Null	Null
+And	an object with one in a Variant	Null op X	a Variant with Null	Null
+And	an object with one in a Variant	X op Null	Null	Null
+And	an object with one in a Variant	X op Null	a Variant with Null	Null
+And	an object with one, typed	Null op X	Null	Null
+And	an object with one, typed	Null op X	a Variant with Null	Null
+And	an object with one, typed	X op Null	Null	Null
+And	an object with one, typed	X op Null	a Variant with Null	Null
+And	an object without a default member in a Variant	Null op X	Null	e438
+And	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+And	an object without a default member in a Variant	X op Null	Null	e438
+And	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+Like	Empty	Null op X	Null	Null
+Like	Empty	Null op X	a Variant with Null	Null
+Like	Empty	X op Null	Null	Null
+Like	Empty	X op Null	a Variant with Null	Null
+Like	Nothing in a Variant	Null op X	Null	e91
+Like	Nothing in a Variant	Null op X	a Variant with Null	e91
+Like	Nothing in a Variant	X op Null	Null	e91
+Like	Nothing in a Variant	X op Null	a Variant with Null	e91
+Like	a Collection in a Variant	Null op X	Null	e450
+Like	a Collection in a Variant	Null op X	a Variant with Null	e450
+Like	a Collection in a Variant	X op Null	Null	e450
+Like	a Collection in a Variant	X op Null	a Variant with Null	e450
+Like	a Nothing Object variable	Null op X	Null	e91
+Like	a Nothing Object variable	Null op X	a Variant with Null	e91
+Like	a Nothing Object variable	X op Null	Null	e91
+Like	a Nothing Object variable	X op Null	a Variant with Null	e91
+Like	a String 'abc'	Null op X	Null	Null
+Like	a String 'abc'	Null op X	a Variant with Null	Null
+Like	a String 'abc'	X op Null	Null	Null
+Like	a String 'abc'	X op Null	a Variant with Null	Null
+Like	an Error value	Null op X	Null	e13
+Like	an Error value	Null op X	a Variant with Null	e13
+Like	an Error value	X op Null	Null	e13
+Like	an Error value	X op Null	a Variant with Null	e13
+Like	an array in a Variant	Null op X	Null	e13
+Like	an array in a Variant	Null op X	a Variant with Null	e13
+Like	an array in a Variant	X op Null	Null	e13
+Like	an array in a Variant	X op Null	a Variant with Null	e13
+Like	an object with one in a Variant	Null op X	Null	Null
+Like	an object with one in a Variant	Null op X	a Variant with Null	Null
+Like	an object with one in a Variant	X op Null	Null	Null
+Like	an object with one in a Variant	X op Null	a Variant with Null	Null
+Like	an object with one, typed	Null op X	Null	Null
+Like	an object with one, typed	Null op X	a Variant with Null	Null
+Like	an object with one, typed	X op Null	Null	Null
+Like	an object with one, typed	X op Null	a Variant with Null	Null
+Like	an object without a default member in a Variant	Null op X	Null	e438
+Like	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+Like	an object without a default member in a Variant	X op Null	Null	e438
+Like	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+Mod	Empty	Null op X	Null	Null
+Mod	Empty	Null op X	a Variant with Null	Null
+Mod	Empty	X op Null	Null	Null
+Mod	Empty	X op Null	a Variant with Null	Null
+Mod	Nothing in a Variant	Null op X	Null	e13
+Mod	Nothing in a Variant	Null op X	a Variant with Null	e13
+Mod	Nothing in a Variant	X op Null	Null	e13
+Mod	Nothing in a Variant	X op Null	a Variant with Null	e13
+Mod	a Collection in a Variant	Null op X	Null	e438
+Mod	a Collection in a Variant	Null op X	a Variant with Null	e438
+Mod	a Collection in a Variant	X op Null	Null	e438
+Mod	a Collection in a Variant	X op Null	a Variant with Null	e438
+Mod	a Nothing Object variable	Null op X	Null	e91
+Mod	a Nothing Object variable	Null op X	a Variant with Null	e91
+Mod	a Nothing Object variable	X op Null	Null	e91
+Mod	a Nothing Object variable	X op Null	a Variant with Null	e91
+Mod	a String 'abc'	Null op X	Null	e13
+Mod	a String 'abc'	Null op X	a Variant with Null	e13
+Mod	a String 'abc'	X op Null	Null	e13
+Mod	a String 'abc'	X op Null	a Variant with Null	e13
+Mod	an Error value	Null op X	Null	e13
+Mod	an Error value	Null op X	a Variant with Null	e13
+Mod	an Error value	X op Null	Null	e13
+Mod	an Error value	X op Null	a Variant with Null	e13
+Mod	an array in a Variant	Null op X	Null	e13
+Mod	an array in a Variant	Null op X	a Variant with Null	e13
+Mod	an array in a Variant	X op Null	Null	e13
+Mod	an array in a Variant	X op Null	a Variant with Null	e13
+Mod	an object with one in a Variant	Null op X	Null	Null
+Mod	an object with one in a Variant	Null op X	a Variant with Null	Null
+Mod	an object with one in a Variant	X op Null	Null	Null
+Mod	an object with one in a Variant	X op Null	a Variant with Null	Null
+Mod	an object with one, typed	Null op X	Null	Null
+Mod	an object with one, typed	Null op X	a Variant with Null	Null
+Mod	an object with one, typed	X op Null	Null	Null
+Mod	an object with one, typed	X op Null	a Variant with Null	Null
+Mod	an object without a default member in a Variant	Null op X	Null	e438
+Mod	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+Mod	an object without a default member in a Variant	X op Null	Null	e438
+Mod	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+Or	Empty	Null op X	Null	Null
+Or	Empty	Null op X	a Variant with Null	Null
+Or	Empty	X op Null	Null	Null
+Or	Empty	X op Null	a Variant with Null	Null
+Or	Nothing in a Variant	Null op X	Null	e13
+Or	Nothing in a Variant	Null op X	a Variant with Null	e13
+Or	Nothing in a Variant	X op Null	Null	e13
+Or	Nothing in a Variant	X op Null	a Variant with Null	e13
+Or	a Collection in a Variant	Null op X	Null	e438
+Or	a Collection in a Variant	Null op X	a Variant with Null	e438
+Or	a Collection in a Variant	X op Null	Null	e438
+Or	a Collection in a Variant	X op Null	a Variant with Null	e438
+Or	a Nothing Object variable	Null op X	Null	e91
+Or	a Nothing Object variable	Null op X	a Variant with Null	e91
+Or	a Nothing Object variable	X op Null	Null	e91
+Or	a Nothing Object variable	X op Null	a Variant with Null	e91
+Or	a String 'abc'	Null op X	Null	e13
+Or	a String 'abc'	Null op X	a Variant with Null	e13
+Or	a String 'abc'	X op Null	Null	e13
+Or	a String 'abc'	X op Null	a Variant with Null	e13
+Or	an Error value	Null op X	Null	e13
+Or	an Error value	Null op X	a Variant with Null	e13
+Or	an Error value	X op Null	Null	e13
+Or	an Error value	X op Null	a Variant with Null	e13
+Or	an array in a Variant	Null op X	Null	e13
+Or	an array in a Variant	Null op X	a Variant with Null	e13
+Or	an array in a Variant	X op Null	Null	e13
+Or	an array in a Variant	X op Null	a Variant with Null	e13
+Or	an object with one in a Variant	Null op X	Null	Long 5
+Or	an object with one in a Variant	Null op X	a Variant with Null	Long 5
+Or	an object with one in a Variant	X op Null	Null	Long 5
+Or	an object with one in a Variant	X op Null	a Variant with Null	Long 5
+Or	an object with one, typed	Null op X	Null	Long 5
+Or	an object with one, typed	Null op X	a Variant with Null	Long 5
+Or	an object with one, typed	X op Null	Null	Long 5
+Or	an object with one, typed	X op Null	a Variant with Null	Long 5
+Or	an object without a default member in a Variant	Null op X	Null	e438
+Or	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+Or	an object without a default member in a Variant	X op Null	Null	e438
+Or	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+Xor	Empty	Null op X	Null	Null
+Xor	Empty	Null op X	a Variant with Null	Null
+Xor	Empty	X op Null	Null	Null
+Xor	Empty	X op Null	a Variant with Null	Null
+Xor	Nothing in a Variant	Null op X	Null	e13
+Xor	Nothing in a Variant	Null op X	a Variant with Null	e13
+Xor	Nothing in a Variant	X op Null	Null	e13
+Xor	Nothing in a Variant	X op Null	a Variant with Null	e13
+Xor	a Collection in a Variant	Null op X	Null	e438
+Xor	a Collection in a Variant	Null op X	a Variant with Null	e438
+Xor	a Collection in a Variant	X op Null	Null	e438
+Xor	a Collection in a Variant	X op Null	a Variant with Null	e438
+Xor	a Nothing Object variable	Null op X	Null	e91
+Xor	a Nothing Object variable	Null op X	a Variant with Null	e91
+Xor	a Nothing Object variable	X op Null	Null	e91
+Xor	a Nothing Object variable	X op Null	a Variant with Null	e91
+Xor	a String 'abc'	Null op X	Null	e13
+Xor	a String 'abc'	Null op X	a Variant with Null	e13
+Xor	a String 'abc'	X op Null	Null	e13
+Xor	a String 'abc'	X op Null	a Variant with Null	e13
+Xor	an Error value	Null op X	Null	e13
+Xor	an Error value	Null op X	a Variant with Null	e13
+Xor	an Error value	X op Null	Null	e13
+Xor	an Error value	X op Null	a Variant with Null	e13
+Xor	an array in a Variant	Null op X	Null	e13
+Xor	an array in a Variant	Null op X	a Variant with Null	e13
+Xor	an array in a Variant	X op Null	Null	e13
+Xor	an array in a Variant	X op Null	a Variant with Null	e13
+Xor	an object with one in a Variant	Null op X	Null	Null
+Xor	an object with one in a Variant	Null op X	a Variant with Null	Null
+Xor	an object with one in a Variant	X op Null	Null	Null
+Xor	an object with one in a Variant	X op Null	a Variant with Null	Null
+Xor	an object with one, typed	Null op X	Null	Null
+Xor	an object with one, typed	Null op X	a Variant with Null	Null
+Xor	an object with one, typed	X op Null	Null	Null
+Xor	an object with one, typed	X op Null	a Variant with Null	Null
+Xor	an object without a default member in a Variant	Null op X	Null	e438
+Xor	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+Xor	an object without a default member in a Variant	X op Null	Null	e438
+Xor	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+\	Empty	Null op X	Null	Null
+\	Empty	Null op X	a Variant with Null	Null
+\	Empty	X op Null	Null	Null
+\	Empty	X op Null	a Variant with Null	Null
+\	Nothing in a Variant	Null op X	Null	e13
+\	Nothing in a Variant	Null op X	a Variant with Null	e13
+\	Nothing in a Variant	X op Null	Null	e13
+\	Nothing in a Variant	X op Null	a Variant with Null	e13
+\	a Collection in a Variant	Null op X	Null	e438
+\	a Collection in a Variant	Null op X	a Variant with Null	e438
+\	a Collection in a Variant	X op Null	Null	e438
+\	a Collection in a Variant	X op Null	a Variant with Null	e438
+\	a Nothing Object variable	Null op X	Null	e91
+\	a Nothing Object variable	Null op X	a Variant with Null	e91
+\	a Nothing Object variable	X op Null	Null	e91
+\	a Nothing Object variable	X op Null	a Variant with Null	e91
+\	a String 'abc'	Null op X	Null	e13
+\	a String 'abc'	Null op X	a Variant with Null	e13
+\	a String 'abc'	X op Null	Null	e13
+\	a String 'abc'	X op Null	a Variant with Null	e13
+\	an Error value	Null op X	Null	e13
+\	an Error value	Null op X	a Variant with Null	e13
+\	an Error value	X op Null	Null	e13
+\	an Error value	X op Null	a Variant with Null	e13
+\	an array in a Variant	Null op X	Null	e13
+\	an array in a Variant	Null op X	a Variant with Null	e13
+\	an array in a Variant	X op Null	Null	e13
+\	an array in a Variant	X op Null	a Variant with Null	e13
+\	an object with one in a Variant	Null op X	Null	Null
+\	an object with one in a Variant	Null op X	a Variant with Null	Null
+\	an object with one in a Variant	X op Null	Null	Null
+\	an object with one in a Variant	X op Null	a Variant with Null	Null
+\	an object with one, typed	Null op X	Null	Null
+\	an object with one, typed	Null op X	a Variant with Null	Null
+\	an object with one, typed	X op Null	Null	Null
+\	an object with one, typed	X op Null	a Variant with Null	Null
+\	an object without a default member in a Variant	Null op X	Null	e438
+\	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+\	an object without a default member in a Variant	X op Null	Null	e438
+\	an object without a default member in a Variant	X op Null	a Variant with Null	e438
+^	Empty	Null op X	Null	Null
+^	Empty	Null op X	a Variant with Null	Null
+^	Empty	X op Null	Null	Null
+^	Empty	X op Null	a Variant with Null	Null
+^	Nothing in a Variant	Null op X	Null	e13
+^	Nothing in a Variant	Null op X	a Variant with Null	e13
+^	Nothing in a Variant	X op Null	Null	e13
+^	Nothing in a Variant	X op Null	a Variant with Null	e13
+^	a Collection in a Variant	Null op X	Null	e438
+^	a Collection in a Variant	Null op X	a Variant with Null	e438
+^	a Collection in a Variant	X op Null	Null	e438
+^	a Collection in a Variant	X op Null	a Variant with Null	e438
+^	a Nothing Object variable	Null op X	Null	e91
+^	a Nothing Object variable	Null op X	a Variant with Null	e91
+^	a Nothing Object variable	X op Null	Null	e91
+^	a Nothing Object variable	X op Null	a Variant with Null	e91
+^	a String 'abc'	Null op X	Null	e13
+^	a String 'abc'	Null op X	a Variant with Null	e13
+^	a String 'abc'	X op Null	Null	e13
+^	a String 'abc'	X op Null	a Variant with Null	e13
+^	an Error value	Null op X	Null	e13
+^	an Error value	Null op X	a Variant with Null	e13
+^	an Error value	X op Null	Null	e13
+^	an Error value	X op Null	a Variant with Null	e13
+^	an array in a Variant	Null op X	Null	e13
+^	an array in a Variant	Null op X	a Variant with Null	e13
+^	an array in a Variant	X op Null	Null	e13
+^	an array in a Variant	X op Null	a Variant with Null	e13
+^	an object with one in a Variant	Null op X	Null	Null
+^	an object with one in a Variant	Null op X	a Variant with Null	Null
+^	an object with one in a Variant	X op Null	Null	Null
+^	an object with one in a Variant	X op Null	a Variant with Null	Null
+^	an object with one, typed	Null op X	Null	Null
+^	an object with one, typed	Null op X	a Variant with Null	Null
+^	an object with one, typed	X op Null	Null	Null
+^	an object with one, typed	X op Null	a Variant with Null	Null
+^	an object without a default member in a Variant	Null op X	Null	e438
+^	an object without a default member in a Variant	Null op X	a Variant with Null	e438
+^	an object without a default member in a Variant	X op Null	Null	e438
+^	an object without a default member in a Variant	X op Null	a Variant with Null	e438

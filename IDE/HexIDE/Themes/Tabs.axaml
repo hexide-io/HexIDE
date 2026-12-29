@@ -1,0 +1,92 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia">
+    <!-- The tabs of every dialog and tool window (#8887). SimpleTheme writes them in a large font and a pale colour, with nothing that
+         ties a tab to its page. These are control themes rather than styles, so a look's own go over them (#7491). -->
+    <Styles.Resources>
+        <ControlTheme x:Key="{x:Type TabControl}" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Padding="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalAlignment}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <DockPanel>
+                            <ItemsPresenter Name="PART_ItemsPresenter" ZIndex="1" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            <Border Name="tabPage" ClipToBounds="True"
+                                    Background="{DynamicResource ThemeBackgroundBrush}"
+                                    BorderBrush="{DynamicResource ThemeBorderMidBrush}"
+                                    BorderThickness="1">
+                                <Panel>
+                                    <ContentPresenter Name="PART_SelectedContentHost2"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                      IsVisible="False" />
+                                    <ContentPresenter Name="PART_SelectedContentHost"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                </Panel>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <!-- The page's top line runs under the tabs, and the selected one covers it. -->
+            <Style Selector="^[TabStripPlacement=Top] /template/ Border#tabPage">
+                <Setter Property="Margin" Value="0,-1,0,0" />
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="{x:Type TabItem}" TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+            <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeForegroundBrush}" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSizeNormal}" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeBorderMidBrush}" />
+            <!-- Not under a condition, or it would go over a theme pack's own border (ChromeBorders.axaml). -->
+            <Setter Property="BorderThickness" Value="1,1,1,0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel Name="tabPlace">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Padding="{TemplateBinding Padding}"
+                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Background="{TemplateBinding Background}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          CornerRadius="{TemplateBinding CornerRadius}" />
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+            <!-- Room around a tab is the template's own, not the tab's Margin, which a look's theme would take over with the rest.
+                 Along the top, the others stand two pixels lower than the selected one, and end above the page's line. -->
+            <Style Selector="^:selected">
+                <Setter Property="BorderThickness" Value="{DynamicResource SelectedTabBorderThickness}" />
+            </Style>
+            <Style Selector="^[TabStripPlacement=Top] /template/ Panel#tabPlace">
+                <Setter Property="Margin" Value="0,2,2,1" />
+            </Style>
+            <Style Selector="^[TabStripPlacement=Top]:selected /template/ Panel#tabPlace">
+                <Setter Property="Margin" Value="0,0,2,0" />
+            </Style>
+            <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource ThemeBackgroundBrush}" />
+            </Style>
+            <!-- SimpleTheme fades the whole tab, its outline too. Here only the text is grey. -->
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
+            </Style>
+            <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Opacity" Value="1" />
+            </Style>
+        </ControlTheme>
+    </Styles.Resources>
+</Styles>

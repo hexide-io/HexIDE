@@ -70,3 +70,46 @@ pixels wide in that font, and the long sentence 211.
 - **Only a space breaks a line.** A hyphen, a slash, a backslash, a comma, a full stop and a semicolon don't.
 - **The widths are GDI's whole pixels:** the sentence fits in 211 pixels and not in 210.
 - **`WordWrap` changed nothing** in any row, and the three builds drew the same.
+
+## Where a Label's lines and letters are, and how it breaks Japanese (2026-12-26, #5017, `/make`, SP6)
+
+**The question.** On which row of pixels do a Label's letters stand, in the usual fonts? What shows of a line that has only half its height? And where does
+a caption without spaces break?
+
+**The probe.** Two forms of Labels, built with `/make` as native code and pictured on the Win10 guest's screen at 96 DPI. The first has 36 Labels in MS Sans Serif, Arial,
+Tahoma, Verdana and Segoe UI: on one line and on several, with both kinds of border, at the right and centred, and with `AutoSize`. The second has 58 Japanese ones and ran on the
+same Windows switched to Japanese (`GetACP` 932, user locale 1041), in MS P Gothic 9 and MS Sans Serif 8.25 with `Charset` 128. Letters in 24 more sizes of six fonts are on
+[another page](the-edge-the-rows-and-the-heights-of-list-and-combo-boxes.md#in-other-fonts-the-same-day).
+
+**The lines:**
+- **The first line begins at the very top** of the Label, or of the room inside its border. Each line is as high as Windows has it for the font (`tmHeight`), and the letters
+  stand on Windows' line (`tmAscent`).
+- **A line that has only a part of its height shows that part.** "Right or centred lines of a longer text" is on three lines in a box of 96 by 38 pixels inside its border,
+  Arial 8.25. The third one shows the upper 10 of its 14 rows.
+- **The space where a line was broken stays on that line** if it fits there, and counts when the line is centred or put at the right: "Right or centred" ends 3 pixels before the
+  others' edge. Where the space doesn't fit, the line ends at the edge.
+- **Bold letters in MS Sans Serif** are the plain ones, each a pixel wider: "AutoSize bold" is 79 pixels wide.
+
+**On a Japanese Windows** a line breaks after any full-width letter, and at a space as elsewhere. The breaks, with `|`:
+
+| Caption | 110 pixels | 75 pixels | 50 pixels |
+|---|---|---|---|
+| `日本語の文章は空白なしで続きます` | `日本語の文章は空白`, `なしで続きます` | `日本語の文章`, `は空白なしで`, `続きます` | `日本語の`, `文章は空`, `白なしで`, `続きます` |
+| `ファイルを保存しますか。はい、いいえ` | `ファイルを保存します`, `か。はい、いいえ` | `ファイルを保存`, `しますか。はい`, `、いいえ` | `ファイル`, `を保存し`, `ますか。`, and the rest cut off |
+| `「開く」を押してください（必須）` | `「開く」を押してくださ`, `い（必須）` | `「開く」を押して`, `ください（必須）` | `「開く」を`, `押してくだ`, `さい（必須`, `）` |
+| `ABCDEF日本語XYZ` | one line | `ABCDEF日本`, `語XYZ` | `ABCDEF日`, `本語XYZ` |
+| `保存 Save ファイル File` | `保存 Save ファイル`, `File` | `保存 Save フ`, `ァイル File` | `保存`, `Save ファ`, `イル File` |
+| `ｶﾀｶﾅﾊﾝｶｸﾓｼﾞ` | one line | one line | one line, cut off |
+| `ab-cd/ef.gh` | one line | one line | one line, cut off |
+
+- **Punctuation is like any other letter.** A line can begin with a comma, and in MS Sans Serif one began with the full stop of the sentence before.
+- **It doesn't break before a full-width letter that follows a Latin one.** `ABCDEF日` stayed whole at 50 pixels and was cut off.
+- **`AutoSize` with `WordWrap` breaks there too,** and doesn't widen the box: five captions kept their 900 twips, and the first grew to 720 high.
+
+Not run: Chinese, Korean and Thai. A plain `DrawText` outside VB6, on an English Windows 11, broke Chinese and Korean in the same way, and Thai between its words.
+
+**In HexIDE:** all of this, except these:
+- **A drawn letter can be wider or narrower than VB6's,** because the fonts are drawn by outlines and without VB6's whole-pixel widths. A line that wouldn't fit any more has its letters
+  drawn closer, up to a fifth of their width.
+- **A centred line that was broken** stands a pixel or two further to the right.
+- **Thai** breaks between any two letters.

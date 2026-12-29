@@ -50,6 +50,7 @@ HexIDE.Addins.AddinProjectType.Maker.get -> HexIDE.IDE.IProjectMaker?
 HexIDE.Addins.AddinProjectType.Maker.init -> void
 HexIDE.Addins.IAddinCodeEditorActions.GoToLocationAsync(string! uri, HexIDE.Lsp.Messages.Range! range, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<bool>!
 HexIDE.Addins.IAddinLoader.StartRevocationChecks() -> void
+HexIDE.Addins.IAddinLoader.TellWhatWasNotLoadedAsync() -> System.Threading.Tasks.Task!
 HexIDE.Addins.IAddinProjectTemplate.Create(string! name, HexIDE.IDE.IProjectFileFormat! format) -> HexIDE.Runtime.ProjectElements.ProjectDefinition!
 HexIDE.Addins.IAddinServerConnection.GoToLocationAsync(string! uri, HexIDE.Lsp.Messages.Range! range, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 HexIDE.Addins.IHexIdeHost.RegisterControlLibrary(HexIDE.Runtime.Components.IControlLibrary! library, System.Func<System.Collections.Generic.IReadOnlyList<HexIDE.Runtime.Components.IComponentClass!>!>! controls) -> System.IDisposable!
@@ -655,6 +656,8 @@ HexIDE.Runtime.Components.DesignerCaption.FrameWidth.get -> int
 HexIDE.Runtime.Components.DesignerCaption.FrameWidth.init -> void
 HexIDE.Runtime.Components.DesignerCaption.Image.get -> byte[]?
 HexIDE.Runtime.Components.DesignerCaption.Image.init -> void
+HexIDE.Runtime.Components.DesignerCaption.Picture.get -> byte[]?
+HexIDE.Runtime.Components.DesignerCaption.Picture.init -> void
 HexIDE.Runtime.Components.DesignerCaption.TitleBar.get -> HexIDE.Runtime.Components.DesignerTitleBar
 HexIDE.Runtime.Components.DesignerCaption.TitleBar.init -> void
 HexIDE.Runtime.Components.DesignerCaption.UseFormGlyph.get -> bool
@@ -665,6 +668,8 @@ HexIDE.Runtime.Components.DesignerDrawRequest
 HexIDE.Runtime.Components.DesignerDrawRequest.Deconstruct(out int PixelWidth, out int PixelHeight, out (double X, double Y) LineTwipsPerUnit) -> void
 HexIDE.Runtime.Components.DesignerDrawRequest.DesignerDrawRequest() -> void
 HexIDE.Runtime.Components.DesignerDrawRequest.DesignerDrawRequest(int PixelWidth, int PixelHeight, (double X, double Y) LineTwipsPerUnit) -> void
+HexIDE.Runtime.Components.DesignerDrawRequest.Display.get -> (int Width, int Height, double Scale)?
+HexIDE.Runtime.Components.DesignerDrawRequest.Display.init -> void
 HexIDE.Runtime.Components.DesignerDrawRequest.Equals(HexIDE.Runtime.Components.DesignerDrawRequest other) -> bool
 HexIDE.Runtime.Components.DesignerDrawRequest.LineTwipsPerUnit.get -> (double X, double Y)
 HexIDE.Runtime.Components.DesignerDrawRequest.LineTwipsPerUnit.init -> void
@@ -698,6 +703,8 @@ HexIDE.Runtime.Components.DesignerPicture.MinHeight.get -> double
 HexIDE.Runtime.Components.DesignerPicture.MinHeight.init -> void
 HexIDE.Runtime.Components.DesignerPicture.MinWidth.get -> double
 HexIDE.Runtime.Components.DesignerPicture.MinWidth.init -> void
+HexIDE.Runtime.Components.DesignerPicture.Overhang.get -> int
+HexIDE.Runtime.Components.DesignerPicture.Overhang.init -> void
 HexIDE.Runtime.Components.DesignerPicture.PixelHeight.get -> int
 HexIDE.Runtime.Components.DesignerPicture.PixelHeight.init -> void
 HexIDE.Runtime.Components.DesignerPicture.PixelWidth.get -> int

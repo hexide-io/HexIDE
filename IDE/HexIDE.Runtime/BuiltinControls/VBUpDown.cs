@@ -13,7 +13,7 @@ using HexIDE.Runtime.Interpreter;
 namespace HexIDE.Runtime.BuiltinControls;
 
 // VB6 SP6, native and p-code: oracle "In-box controls: the UpDown", groups 1–2 (#1093).
-public sealed class VBUpDown : Control, ICSharpPropertyBag
+public sealed class VBUpDown : Control, ICSharpPropertyBag, IHeldControl
 {
     private int min, max = 10, current, increment = 1, alignment = 1, dropMode;
     private short acceleration;
@@ -24,6 +24,7 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
 
     private readonly DispatcherTimer repeat = new();
     private bool? pressedUp;
+    private bool? letGoUp;      // a box ended the hold, and the button may still be down
     internal bool Horizontal { get; set; }
 
     static VBUpDown()
@@ -58,18 +59,31 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
         if (!IsEffectivelyEnabled || e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
         var point = e.GetPosition(this);
         pressedUp = Horizontal ? point.X >= Bounds.Width / 2 : point.Y < Bounds.Height / 2;
+        letGoUp = null;
         e.Pointer.Capture(this);
         Step(pressedUp.Value);
-        repeat.Interval = TimeSpan.FromSeconds(0.53);
-        repeat.Start();
+        // Its Change can have opened a box, which ends the hold.
+        if (pressedUp is not null)
+        {
+            repeat.Interval = TimeSpan.FromSeconds(0.53);
+            repeat.Start();
+        }
+        InvalidateVisual();
+    }
+
+    // It steps no more. Let go over it once the box has gone, it still raises its UpClick or DownClick (measured, #8932).
+    public void LetGo()
+    {
+        repeat.Stop();
+        (letGoUp, pressedUp) = (pressedUp ?? letGoUp, null);
         InvalidateVisual();
     }
 
     private void Release(PointerReleasedEventArgs e)
     {
-        if (e.InitialPressMouseButton != MouseButton.Left || pressedUp is not { } up) return;
+        if (e.InitialPressMouseButton != MouseButton.Left || (pressedUp ?? letGoUp) is not { } up) return;
         repeat.Stop();
-        pressedUp = null;
+        pressedUp = letGoUp = null;
         e.Pointer.Capture(null);
         InvalidateVisual();
         this.ExecuteSub(up ? UpDownComponentClass.UpClickEvent : UpDownComponentClass.DownClickEvent);
@@ -78,7 +92,7 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         repeat.Stop();
-        pressedUp = null;
+        pressedUp = letGoUp = null;
         InvalidateVisual();
         base.OnPointerCaptureLost(e);
     }
@@ -404,19 +418,9 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag
         if (value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long) throw Unimplemented("property conversion");
     }
 
-    private static int Long(Vb6Value value)
-    {
-        if (value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long && value.Type != Vb6Value.ValueType.Single
-            && value.Type != Vb6Value.ValueType.Double && value.Type != Vb6Value.ValueType.String) throw Unimplemented("numeric conversion");
-        return Convert.ToInt32(VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Long, null).Value);
-    }
+    private static int Long(Vb6Value value) => (int)InBoxValues.Long(value);
 
-    private static bool Boolean(Vb6Value value)
-    {
-        if (value.Type != Vb6Value.ValueType.Boolean && value.Type != Vb6Value.ValueType.Integer && value.Type != Vb6Value.ValueType.Long)
-            throw Unimplemented("Boolean conversion");
-        return (bool)VB6BuiltIns.CBool(value).Value!;
-    }
+    private static bool Boolean(Vb6Value value) => InBoxValues.Boolean(value);
 
     private static VBRunTimeException Invalid() => new(VBStandardError.InvalidPropertyValue);
     private static NotImplementedException Unimplemented(string member) => new($"UpDown {member} is not implemented (#1093)");

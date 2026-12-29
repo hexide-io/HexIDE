@@ -334,3 +334,22 @@ Both builds logged the same.
 | `Date#` | compile error "Variable not defined" |
 
 **Not settled:** one line that joined several of these with `&` after `Lg "..."` was refused with "Variable required - can't assign to this expression". Split into single statements it compiled, and which part was refused wasn't isolated.
+
+### `$` on the library names the rows above leave out (2026-12-26, #742, `/make`, native and p-code, SP6)
+
+**The question.** Which other library functions take a `$`? A program with `Replace$(s, ",", "")` in it builds in VB6, and HexIDE stopped at it.
+
+**The probe.** 40 names, each called with a `$` as the whole right side of an assignment to a Variant, in a Sub of its own. A statement VB6 didn't compile was taken out
+and noted. Both builds logged the same.
+
+| With a `$` | Names |
+|---|---|
+| **runs, and gives a String** as it does without | `Replace`, `Join`, `StrReverse`, `CStr`, `TypeName`, `MonthName`, `WeekdayName`, `FormatNumber`, `FormatCurrency`, `FormatPercent`, `FormatDateTime`, `GetSetting`, and `InputBox`, which was only compiled |
+| **runs, and keeps its own type** | `CDbl` a Double, `CInt` an Integer, `CDate` a Date, `StrComp` an Integer, `LenB` a Long, `UBound` a Long |
+| **"Type-declaration character does not match declared data type"** | `Split`, `Filter`, `Partition`, `Switch`, `Round`, `DateAdd`, `DatePart`, `DateSerial`, `Year`, `IsNumeric`, `VarType`, `RGB`, `AscB`, `Now`, `Timer`, `FreeFile`, `Shell`, `EOF`, `Rnd`, `Sqr` |
+| **"Sub or Function not defined"** | `StrConv` |
+
+**So a function declared `As String` takes the character, and one that gives a Variant without having a `$` twin doesn't:** `Partition$` is refused, though its result is text. The
+conversions, `LenB`, `StrComp` and `UBound` ignore it, as `Len`, `Abs` and `CLng` do.
+
+**Not run:** the other conversions (`CBool`, `CByte`, `CCur`, `CSng`, `CDec`, `CVErr`), and any name not in the table. HexIDE stops at those, naming #742.

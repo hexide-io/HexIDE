@@ -49,6 +49,31 @@ public class NumericStringStoreTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(error)]);
     }
 
+    // Measured in #8913: each of these is 13 and leaves the variable as it was. The numbers used to become 0.
+    [Theory]
+    [InlineData("Byte")]
+    [InlineData("Integer")]
+    [InlineData("Long")]
+    [InlineData("Single")]
+    [InlineData("Double")]
+    [InlineData("Currency")]
+    [InlineData("Date")]
+    [InlineData("Boolean")]
+    [InlineData("String")]
+    public async Task An_array_is_no_number_and_no_text(string type)
+    {
+        await Run($"""
+            Dim n As {type}, before As {type}, v As Variant
+            n = 5
+            before = n
+            v = Array(1, 2)
+            On Error Resume Next
+            n = v
+            Debug.Print Err.Number, n = before
+            """);
+        AssertDebugLog([new Vb6Value(13L), new Vb6Value(true)]);
+    }
+
     [Theory]
     [InlineData("0.12345", "0.1234")]
     [InlineData(HexInteger, "65535")]

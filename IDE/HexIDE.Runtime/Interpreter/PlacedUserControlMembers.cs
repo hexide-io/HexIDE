@@ -48,6 +48,18 @@ internal static class PlacedUserControlMembers
     internal static void RefuseUnexposedMember(Vb6Value reference, VbObject instance, ModuleInfo caller,
         VbObject? callerInstance, string? name, Access access, ParserRuleContext context)
     {
+        // Through an interface, `name` is the class's own for one of its members, and Private or not doesn't matter (measured, #7865).
+        if (name is not null && VbInterface.LateView(reference) is { } view)
+        {
+            // Or as it's written, where the caller hasn't looked it up: `Load o.Cmd(1)`.
+            var prefix = VbInterface.MangledName(view.Name, "");
+            var (accessors, method) = VbInterface.MembersThrough(view, instance, name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? name[prefix.Length..] : name);
+            if (method is null && (access != Access.Read || accessors?.Get is null))
+                throw new VBRunTimeException(context, accessors is not null
+                    ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment
+                    : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+            return;
+        }
         if (instance.ClassDef.HostedControl)
         {
             if (instance.ClassDef != caller && RuntimeScale.IsLateBound(reference)
@@ -56,7 +68,17 @@ internal static class PlacedUserControlMembers
             return;
         }
 
-        if (instance.ClassDef.Kind != InterpreterModuleKind.Class || name is null)
+        if (name is null)
+            return;
+        // A form's property too: a Private Get isn't there for other code, and late-bound it's 450 (measured, #7580). Through a variable As an interface it's what the form has
+        // for one of the interface's, and it's always Private.
+        if (instance.ClassDef.Kind == InterpreterModuleKind.Form && instance.ClassDef != caller
+            && !(reference.DeclaredAs is { } seenAs && VbInterface.Implements(instance.ClassDef, seenAs))
+            && instance.ClassDef.PrePass.Properties.GetValueOrDefault(name) is { } owned && access == Access.Read && owned.Get is { IsPrivate: true })
+            throw !RuntimeScale.IsLateBound(reference) ? new VBCompileErrorException("Method or data member not found")
+                : new VBRunTimeException(context, IsPublic(owned.Let) || IsPublic(owned.Set)
+                    ? VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment : VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        if (instance.ClassDef.Kind != InterpreterModuleKind.Class)
             return;
         // #6826, oracle PR #6831: Object and Variant hide Private and Friend, even inside the class.
         if (IsLateBoundClass(reference, instance))

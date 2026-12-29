@@ -22,8 +22,10 @@ public partial class StatementExecutor
         if (groups.Count > 1)
         {
             var at = await expressionExecutor.ResolveCallArgs(last);
-            await StoreAtIndex(await expressionExecutor.ReadButLastIndex(receiver, member, groups, context), at, value, isSet,
-                copied: true, context);
+            var before = await expressionExecutor.ReadButLastIndex(receiver, member, groups, context);
+            if (!isSet && IsObjectReference(before) && ClassPast(receiver, obj, UdtFieldName(member), groups) is null)
+                before = before.AsVariant();
+            await StoreAtIndex(before, at, value, isSet, copied: true, context);
             return true;
         }
 
@@ -46,6 +48,7 @@ public partial class StatementExecutor
             return false;
         }
 
+        RefuseHiddenOnForm(receiver, obj, name, isSet ? property => property.Set : property => property.Let);
         // A Get or a Function without parameters. A Let to a class's that has no Let is LetEarlyBoundMember's.
         var property = declared.Properties.GetValueOrDefault(name);
         var getter = property is null ? declared.Procedures.GetValueOrDefault(name) : property.Get;
@@ -103,6 +106,8 @@ public partial class StatementExecutor
     {
         if (held.Value is VBArray array)
         {
+            if (isSet)
+                RefuseSetIntoValues(held, array);
             var at = await expressionExecutor.ResolveSubscripts([.. index.Select(argument => argument.Value)]);
             // Held for the statement, so an object made for it ends with it where nothing keeps it.
             interpreter.AddRef(value);
@@ -126,6 +131,11 @@ public partial class StatementExecutor
             }
             return;
         }
+        // Its item is read-only, and the value isn't read (measured, #7580).
+        if (!isSet && held.Value is VbCollection readOnly)
+            throw readOnly.ItemAssigned(held, [.. index.Select(argument => argument.Value)], VbCollection.ItemAssignment.Index);
+        if (!isSet)
+            value = await ForIndexOf(held, value, context);
         if (!IsObjectReference(held) && held.Type != Vb6Value.ValueType.Nothing)
             throw held.HasFixedType ? new VBCompileErrorException("Type mismatch")
                 : new VBRunTimeException(context, VBStandardError.TypeMismatch);
@@ -133,10 +143,15 @@ public partial class StatementExecutor
             throw new VBRunTimeException(context, VBStandardError.ObjectVariableOrWithBlockVariableNotSet);
         if (isSet)
             await SetDefaultMember(held, index, value, context);
-        else if (held.Value is VbCollection items)
-            throw items.ItemAssigned(held, [.. index.Select(argument => argument.Value)], VbCollection.ItemAssignment.Index);
-        else
-            await interpreter.LetDefaultMember(held, index, value, context, stmtFrames, expressionExecutor, fromVariable: true);
+        else if (!await LetIntoFormsControl(held, index, value, context.GetText(), context))
+            await interpreter.LetDefaultMember(held, index, await ForDefaultOf(held, value, context), context, stmtFrames, expressionExecutor, fromVariable: true);
+    }
+
+    // `Set n(1) = x` with n an array of Long or String doesn't compile (measured, #9007). Through a Variant it wasn't measured.
+    private static void RefuseSetIntoValues(Vb6Value holder, VBArray array)
+    {
+        if (!holder.HeldAsVariant && array.ElementType is { } type && VbNumeric.IsDeclarableScalar(type))
+            throw new VBCompileErrorException("Object required");
     }
 
     /// <summary>
@@ -151,13 +166,20 @@ public partial class StatementExecutor
             throw new NotImplementedException("Set through this object's default member is not implemented (#8801)");
         var late = BasicInterpreter.IsLateBound(held);
         // Through an interface, the default member is the interface's.
-        var seen = late ? obj.ClassDef : interpreter.ProjectClassFor(held.DeclaredAs ?? "") ?? obj.ClassDef;
+        var seen = interpreter.ViewOf(held) ?? obj.ClassDef;
         if (seen.PrePass.DefaultMember is not { } byDefault)
             throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
         if (byDefault.Kind == PrePass.DefaultMemberKind.Variable)
             throw new NotImplementedException("Set through a default member that is a variable is not implemented (#8801)");
         var name = ReferenceEquals(seen, obj.ClassDef) ? byDefault.Name : VbInterface.MangledName(seen.Name, byDefault.Name);
-        if (obj.ClassDef.PrePass.Properties.GetValueOrDefault(name)?.Set is not { Parameters.Count: > 1 } setter)
+        var property = obj.ClassDef.PrePass.Properties.GetValueOrDefault(name);
+        // One that gives a Variant or an Object is read first, and 424 when that's no object (measured through an interface, #7580).
+        if (!late && property?.Set is null && !ReferenceEquals(seen, obj.ClassDef)
+            && (property?.Get ?? obj.ClassDef.PrePass.Procedures.GetValueOrDefault(name)) is { } reader && (reader.ReturnsVariant || reader.ReturnsObject)
+            && await interpreter.RunProcedure(obj.ClassDef, reader, index, obj.InstanceEnv, held, stmtFrames) is var read
+            && !IsObjectReference(read ?? Vb6Value.Variant))
+            throw new VBRunTimeException(context, VBStandardError.ObjectRequired);
+        if (property?.Set is not { Parameters.Count: > 1 } setter)
             throw late ? new VBRunTimeException(context, VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment)
                 : new VBCompileErrorException("Type mismatch");
         await interpreter.RunProcedure(obj.ClassDef, setter, [.. index, new CallArg(value, null)], obj.InstanceEnv, held, stmtFrames);

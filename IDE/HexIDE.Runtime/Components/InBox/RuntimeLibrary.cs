@@ -13,11 +13,10 @@ namespace HexIDE.Runtime.Components.InBox;
 /// </remarks>
 public sealed class RuntimeLibrary : IControlLibrary, IControlLibraryContents
 {
-    private readonly string? constantsResource;
     private readonly Lazy<Constants> constants;
 
     internal RuntimeLibrary(string name, string description, string guid, string version, string file, int persistedVersion,
-        IReadOnlyDictionary<string, int> controls, string? constantsResource)
+        IReadOnlyDictionary<string, int> controls, string constantsResource)
     {
         Name = name;
         Description = description;
@@ -26,8 +25,7 @@ public sealed class RuntimeLibrary : IControlLibrary, IControlLibraryContents
         File = file;
         PersistedVersion = persistedVersion;
         Controls = controls;
-        this.constantsResource = constantsResource;
-        constants = new Lazy<Constants>(Load, isThreadSafe: true);
+        constants = new Lazy<Constants>(() => Load(constantsResource), isThreadSafe: true);
     }
 
     public RuntimeLibrary(string name, string guid, string version,
@@ -143,12 +141,13 @@ public sealed class RuntimeLibrary : IControlLibrary, IControlLibraryContents
     internal string? ContainerName(string name) =>
         constants.Value.Containers.TryGetValue(name, out _) ? constants.Value.ContainerNames[name] : null;
 
-    private Constants Load()
+    /// <summary>How many constants the library's enums have together.</summary>
+    internal int ConstantCount => constants.Value.Containers.Values.Sum(members => members.Count);
+
+    private static Constants Load(string constantsResource)
     {
-        if (constantsResource is null) return new Constants(new(StringComparer.OrdinalIgnoreCase),
-            new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
         var asm = typeof(RuntimeLibrary).Assembly;
-        var resource = asm.GetManifestResourceNames().Single(n => n.EndsWith(constantsResource!, StringComparison.Ordinal));
+        var resource = asm.GetManifestResourceNames().Single(n => n.EndsWith(constantsResource, StringComparison.Ordinal));
         using var stream = asm.GetManifestResourceStream(resource)!;
         using var doc = JsonDocument.Parse(stream);
         var bare = new Dictionary<string, Vb6Value>(StringComparer.OrdinalIgnoreCase);
@@ -193,7 +192,7 @@ public static class ControlLibraries
         ControlClasses = ["ImageList", "ListImages", "ListImage", "ListView", "ListItems", "ListItem",
             "ColumnHeaders", "ColumnHeader", "TreeView", "Nodes", "Node", "ProgressBar",
             "StatusBar", "Panels", "Panel", "Toolbar", "Buttons", "Button", "TabStrip", "Tabs", "Tab",
-            "ListSubItems", "ListSubItem", "ButtonMenus", "ButtonMenu", "ImageCombo", "ComboItems", "ComboItem"],
+            "ListSubItems", "ListSubItem", "ButtonMenus", "ButtonMenu", "ImageCombo", "ComboItems", "ComboItem", "Slider"],
     };
 
     /// <summary>COMCTL32.OCX, Microsoft Windows Common Controls 5.0: the same controls but ImageCombo, which 6.0 added.</summary>
@@ -209,12 +208,15 @@ public static class ControlLibraries
     {
         ControlClasses = ["ImageList", "ListImages", "ListImage", "ListView", "ListItems", "ListItem",
             "ColumnHeaders", "ColumnHeader", "TreeView", "Nodes", "Node", "ProgressBar",
-            "StatusBar", "Panels", "Panel", "Toolbar", "Buttons", "Button", "TabStrip", "Tabs", "Tab"],
+            "StatusBar", "Panels", "Panel", "Toolbar", "Buttons", "Button", "TabStrip", "Tabs", "Tab", "Slider"],
     };
 
     public static readonly RuntimeLibrary MSFlexGridLib = new("MSFlexGridLib", "MSFLXGRD.OCX",
         "{5E9E78A0-531B-11CF-91F6-C2863C385E30}", "1.0", "MSFLXGRD.OCX", 393216,
-        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["MSFlexGrid"] = 1099 }, null);
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["MSFlexGrid"] = 1099 }, "msflxgrd-constants.json")
+    {
+        ControlClasses = ["MSFlexGrid"],
+    };
 
     public static readonly RuntimeLibrary TabDlg = new("TabDlg", "TabDlg",
         "{BDC217C8-ED16-11CD-956C-0000C04E4C0A}", "1.1", "TABCTL32.OCX", 393216,
@@ -256,13 +258,43 @@ public static class ControlLibraries
     // Its registry description is unmeasured; the dialog uses the recorded library name.
     public static readonly RuntimeLibrary RichTextLib = new("RichTextLib", "RichTextLib",
         "{3B7C8863-D78F-101B-B9B5-04021C009402}", "1.2", "RICHTX32.OCX", 393217,
-        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["RichTextBox"] = 1100 }, null)
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["RichTextBox"] = 1100 }, "richtx32-constants.json")
     {
         ControlClasses = ["RichTextBox"],
     };
 
+    /// <summary>MSWINSCK.OCX, Microsoft Winsock Control 6.0 (SP6).</summary>
+    public static readonly RuntimeLibrary MSWinsockLib = new("MSWinsockLib", "Microsoft Winsock Control 6.0 (SP6)",
+        "{248DD890-BB45-11CF-9ABC-0080C7E7B78D}", "1.0", "MSWINSCK.OCX", 393216,
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Winsock"] = 6394 }, "mswinsck-constants.json")
+    {
+        ControlClasses = ["Winsock"],
+    };
+
+    /// <summary>MSINET.OCX, Microsoft Internet Transfer Control 6.0 (SP6).</summary>
+    public static readonly RuntimeLibrary InetCtlsObjects = new("InetCtlsObjects", "Microsoft Internet Transfer Control 6.0 (SP6)",
+        "{48E59290-9880-11CF-9754-00AA00C00908}", "1.0", "MSINET.OCX", 393216,
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Inet"] = 6395 }, "msinet-constants.json")
+    {
+        ControlClasses = ["Inet"],
+    };
+
+    /// <summary>MSCOMM32.OCX, Microsoft Comm Control 6.0.</summary>
+    public static readonly RuntimeLibrary MSCommLib = new("MSCommLib", "Microsoft Comm Control 6.0",
+        "{648A5603-2C6E-101B-82B6-000000000014}", "1.1", "MSCOMM32.OCX", 393216,
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["MSComm"] = 9039 }, "mscomm32-constants.json")
+    {
+        ControlClasses = ["MSComm"],
+    };
+
+    /// <summary>
+    /// Those the IDE is told of, for the Components dialog, the toolbox and the Object Browser. The others' controls can be on a form, and there's
+    /// nothing to place or to use yet (#6394), so the dialog goes on saying that HexIDE doesn't implement them.
+    /// </summary>
+    public static IReadOnlyList<RuntimeLibrary> Registered { get; } = [MSComctlLib, ComctlLib, MSFlexGridLib, TabDlg, MSComDlg, MSComCtl2, MSMask, RichTextLib];
+
     /// <summary>Every in-box control library HexIDE knows.</summary>
-    public static IReadOnlyList<RuntimeLibrary> All { get; } = [MSComctlLib, ComctlLib, MSFlexGridLib, TabDlg, MSComDlg, MSComCtl2, MSMask, RichTextLib];
+    public static IReadOnlyList<RuntimeLibrary> All { get; } = [.. Registered, MSWinsockLib, InetCtlsObjects, MSCommLib];
 
     /// <summary>The library <paramref name="reference"/> names, or null for one HexIDE doesn't know.</summary>
     public static RuntimeLibrary? For(ObjectReference reference) => All.FirstOrDefault(l => l.IsNamedBy(reference));

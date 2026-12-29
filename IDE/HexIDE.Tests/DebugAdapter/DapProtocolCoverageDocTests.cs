@@ -10,7 +10,8 @@ public class DapProtocolCoverageDocTests
         var messages = DapSpecificationModel.All();
         DapSpecificationModel.Failure.Should().BeNull("a corrupt schema must fail even outside CI");
         if (Environment.GetEnvironmentVariable("HEXIDE_REQUIRE_FOREIGN_LSP") is "1" or "true" or "yes")
-            messages.Should().NotBeNull("CI must obtain the DAP schema rather than skip its coverage guard");
+            messages.Should().NotBeNull("CI must obtain the DAP schema rather than skip its coverage guard (the download gave {0})",
+                DapSpecificationModel.DownloadFailure ?? "no error");
     }
 
     [DapSchemaFact]

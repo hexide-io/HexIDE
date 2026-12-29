@@ -40,7 +40,8 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// </summary>
 public class VBListBox : ListBox
 {
-    protected override Type StyleKeyOverride => typeof(ListBox);
+    // A theme of its own, so that the look of the IDE's lists doesn't reach a program's.
+    protected override Type StyleKeyOverride => typeof(VBListBox);
 
     // Whether the press now held is a left press on an item, which raises Click at its release.
     private bool pressedOnItem;
@@ -65,22 +66,43 @@ public class VBListBox : ListBox
     private double? columnBeforeResize;
     private double wheelLines;
     private bool scrollIntoViewOnLayout;
-    private bool rowsNeedPadding;
+    private bool rowsNeedHeight;
     private readonly HashSet<int> checks = [];
     private int savedStyle;
     private int columns;
     private bool designer;
-    private Thickness rowMargins;
 
     internal int SavedStyle { get => savedStyle; init { savedStyle = value; ConfigureLayout(); } }
     internal int Columns { get => columns; init { columns = value; ConfigureLayout(); } }
+
+    /// <summary>IntegralHeight, which can't change at run time: a height that code sets ends after a whole row (measured, #8897).</summary>
+    internal bool FitsWholeRows { get; init; }
+
+    /// <summary>Appearance 0, whose border is a pixel on each side where the 3-D one is two.</summary>
+    internal bool IsFlat { get; init; }
     internal bool HasChecks => savedStyle == 1 && !IsMultiSelect;
     internal bool Sorted { get; init; }
     private bool HasColumns => columns > 0;
-    private bool DrawRuntimeRows => !designer && (savedStyle == 0 || HasChecks);
-    // A disabled list's rows keep the theme's margins. A multi-column list's don't, as its columns would change width and
-    // leave another item at the top (#7788).
-    private bool RowsReachEdges => DrawRuntimeRows && (HasColumns || VBEnabled.IsEnabledForDrawing(this));
+
+    /// <summary>Its Appearance, which VB6 lets the designer set only (#8908).</summary>
+    internal VBAppearance LoadedAppearance
+    {
+        set => BorderThickness = new Thickness(value == VBAppearance.Flat ? 1 : HasOuterLine ? 3 : 2);
+    }
+
+    // Whether a line in the window frame's colour goes round the sunken edge.
+    private protected virtual bool HasOuterLine => false;
+
+    /// <summary>Whether its text is grey while it's disabled.</summary>
+    private protected virtual bool IsGreyWhenDisabled => true;
+
+    /// <summary>How far from the edge a row's text begins (measured, #8908).</summary>
+    private protected virtual double TextStart(object? row) => HasChecks ? 16 : HasColumns ? 0 : 2;
+
+    /// <summary>Draws what a row has before its text.</summary>
+    private protected virtual void DrawPicture(DrawingContext context, object? row, double height)
+    {
+    }
 
     internal void UseDesignerLayout()
     {
@@ -90,37 +112,18 @@ public class VBListBox : ListBox
 
     private void ConfigureLayout()
     {
-        if (HasChecks)
-            ItemTemplate = new FuncDataTemplate<string>((text, _) =>
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, IsHitTestVisible = false };
-                row.Children.Add(new CheckGlyph(this));
-                row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-                return row;
-            });
         if (HasColumns)
         {
             ItemsPanel = new FuncTemplate<Panel?>(() => new ColumnsPanel(this));
             ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Auto);
             ScrollViewer.SetVerticalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
         }
+        else   // A line wider than the list is cut off, and gets no bar (measured, #8827).
+            ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
     }
 
     // #5473 / oracle PR #5502: selection survives focus loss; ListIndex alone gets the focus mark.
-    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) =>
-        DrawRuntimeRows ? new RuntimeItem(this) : base.CreateContainerForItemOverride(item, index, recycleKey);
-
-    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
-    {
-        base.OnApplyTemplate(e);
-        if (DrawRuntimeRows)
-        {
-            ClearValue(PaddingProperty);
-            rowMargins = Padding;
-            if (RowsReachEdges) Padding = new Thickness(0, Padding.Top, 0, Padding.Bottom);
-            rowsNeedPadding = true;
-        }
-    }
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey) => new RuntimeItem(this);
 
     private void RefreshRows()
     {
@@ -131,124 +134,109 @@ public class VBListBox : ListBox
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        var enabledChanged = change.Property == IsEffectivelyEnabledProperty || change.Property == IsEnabledProperty;
-        if (enabledChanged && DrawRuntimeRows) rowsNeedPadding = true;
         // The columns' width comes from the list's, which the panel in its ScrollViewer isn't measured again for.
         if (change.Property == WidthProperty && HasColumns) ColumnLayout?.InvalidateMeasure();
-        if (enabledChanged || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
+        // Its own Enabled counts and not its container's: VB6 draws a disabled Frame's controls as before (measured, #7788).
+        if (change.Property == IsEnabledProperty || change.Property == IsKeyboardFocusWithinProperty || change.Property == BackgroundProperty
             || change.Property == ForegroundProperty)
             RefreshRows();
     }
 
     private sealed class RuntimeItem : ListBoxItem
     {
-        protected override Type StyleKeyOverride => typeof(ListBoxItem);
+        // The list draws its rows itself, so no theme's look for one has a part in it.
+        protected override Type StyleKeyOverride => typeof(RuntimeItem);
         private readonly VBListBox list;
-        private FocusMark? mark;
-        private readonly IControlTemplate runtimeTemplate;
+        private readonly ListRowPanel panel;
 
         internal RuntimeItem(VBListBox list)
         {
             this.list = list;
             FocusAdorner = null;
-            Template = runtimeTemplate = new FuncControlTemplate<ListBoxItem>((item, scope) =>
-            {
-                var presenter = new Avalonia.Controls.Presenters.ContentPresenter { Name = "RowContent", Background = Brushes.Transparent };
-                presenter.Bind(Avalonia.Controls.Presenters.ContentPresenter.ContentProperty, item.GetObservable(ContentProperty));
-                presenter.Bind(Avalonia.Controls.Presenters.ContentPresenter.ContentTemplateProperty, item.GetObservable(ContentTemplateProperty));
-                presenter.Bind(ForegroundProperty, item.GetObservable(ForegroundProperty));
-                presenter.Bind(PaddingProperty, item.GetObservable(PaddingProperty));
-                presenter.Bind(VerticalContentAlignmentProperty, item.GetObservable(VerticalContentAlignmentProperty));
-                var panel = new Grid();
-                panel.Children.Add(presenter);
-                mark = new FocusMark(this) { IsHitTestVisible = false };
-                RenderOptions.SetEdgeMode(mark, EdgeMode.Aliased);
-                panel.Children.Add(mark);
-                return panel;
-            });
+            UseLayoutRounding = false;
+            panel = new ListRowPanel(list);
+            if (list.HasChecks)
+                panel.Children.Add(new CheckGlyph(this));
+            Template = new FuncControlTemplate<RuntimeItem>((_, _) => panel);
+        }
+
+        // Kept here, as the list can't say it while it's making the row.
+        private int index = -1;
+
+        internal void Refresh(int index)
+        {
+            this.index = index;
+            Refresh();
         }
 
         internal void Refresh()
         {
-            if (VBEnabled.IsEnabledForDrawing(this))
-            {
-                Template = runtimeTemplate;
-                Foreground = IsSelected
-                    ? VBColor.FromSystemColor(VbSystemColor.Highlighttext).ToBrush() : list.Foreground;
-            }
-            else
-            {
-                // Disabled drawing is outside #5473; retain the existing theme.
-                ClearValue(TemplateProperty);
-                ClearValue(ForegroundProperty);
-            }
+            panel.Start = list.TextStart(Content);
+            Foreground = !list.IsEnabled && list.IsGreyWhenDisabled ? VBColor.FromSystemColor(VbSystemColor.Graytext).ToBrush()
+                : IsSelected ? VBColor.FromSystemColor(VbSystemColor.Highlighttext).ToBrush() : list.Foreground;
+            var marked = list.IsKeyboardFocusWithin && index >= 0 && index == list.ListIndex;
+            panel.Mark(marked ? RowBackground : null, Start);
+            foreach (var part in panel.Children)
+                part.InvalidateVisual();
             InvalidateVisual();
-            mark?.InvalidateVisual();
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
             base.OnPropertyChanged(change);
-            if ((change.Property == IsSelectedProperty || change.Property == IsEffectivelyEnabledProperty
-                || change.Property == IsEnabledProperty) && list is not null) Refresh();
+            if (list is null)
+                return;
+            if (change.Property == ContentProperty)
+                panel.TextAtStops(Content?.ToString());
+            if (change.Property == ContentProperty || change.Property == IsSelectedProperty)
+                Refresh();
         }
 
+        internal VBListBox List => list;
         private IBrush RowBackground => IsSelected
             ? VBColor.FromSystemColor(VbSystemColor.Highlight).ToBrush() : list.Background ?? Brushes.Transparent;
         private double Start => list.HasChecks ? 15 : 0;
 
         public override void Render(DrawingContext context)
         {
-            if (!VBEnabled.IsEnabledForDrawing(this))
-            {
-                base.Render(context);
-                return;
-            }
             context.FillRectangle(list.Background ?? Brushes.Transparent, new Rect(Bounds.Size));
-            context.FillRectangle(RowBackground, new Rect(Start, 0, Math.Max(0, Bounds.Width - Start), Bounds.Height));
-        }
-
-        private sealed class FocusMark(RuntimeItem item) : Control
-        {
-            public override void Render(DrawingContext context)
-            {
-                if (!item.list.IsKeyboardFocusWithin || item.list.IndexFromContainer(item) != item.list.ListIndex
-                    || item.RowBackground is not ISolidColorBrush solid)
-                    return;
-                var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-                var left = (int)Math.Round(item.Start * scale);
-                var right = (int)Math.Round(Bounds.Width * scale) - 1;
-                var bottom = (int)Math.Round(Bounds.Height * scale) - 1;
-                var color = solid.Color;
-                var inverse = new SolidColorBrush(Color.FromRgb((byte)(color.R ^ 255), (byte)(color.G ^ 255), (byte)(color.B ^ 255)));
-                void Dot(int x, int y) => context.FillRectangle(inverse, new Rect(x / scale, y / scale, 1 / scale, 1 / scale));
-                for (var x = left; x <= right; x++)
-                {
-                    if ((x - left) % 2 == 0) Dot(x, 0);
-                    if ((x - left + bottom) % 2 == 0) Dot(x, bottom);
-                }
-                for (var y = 1; y < bottom; y++)
-                {
-                    if (y % 2 == 0) Dot(left, y);
-                    if ((right - left + y) % 2 == 0) Dot(right, y);
-                }
-            }
+            if (IsSelected)
+                context.FillRectangle(RowBackground, new Rect(Start, 0, Math.Max(0, Bounds.Width - Start), Bounds.Height));
+            list.DrawPicture(context, Content, Bounds.Height);
         }
     }
 
-    private sealed class CheckGlyph(VBListBox list) : Control
+    // The box before a row's text: white whatever the list's colours are, and grey while the list is disabled (measured, #8908).
+    private sealed class CheckGlyph : Control
     {
-        protected override Size MeasureOverride(Size availableSize) => new(list.designer || !VBEnabled.IsEnabledForDrawing(list) ? 16 : 15, 16);
+        private const int Side = 11;
+        private readonly RuntimeItem item;
+
+        internal CheckGlyph(RuntimeItem item)
+        {
+            this.item = item;
+            RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+        }
+
+        // The tick's lines, from the third of the box's.
+        private static readonly (int Left, int Width)[][] Tick =
+            [[(8, 1)], [(7, 2)], [(2, 1), (6, 3)], [(2, 2), (5, 3)], [(2, 5)], [(3, 3)], [(4, 1)]];
+
+        protected override Size MeasureOverride(Size availableSize) => new(2 + Side, Side);
+
         public override void Render(DrawingContext context)
         {
-            var pen = new Pen(list.Foreground, 1);
-            context.DrawRectangle(list.Background, pen, new Rect(1, 2, 11, 11));
-            var index = list.IndexFromContainer(this.FindAncestorOfType<ListBoxItem>()!);
-            if (list.checks.Contains(index))
-            {
-                context.DrawLine(pen, new Point(3, 7), new Point(6, 10));
-                context.DrawLine(pen, new Point(6, 10), new Point(10, 4));
-            }
+            var list = item.List;
+            var line = VBColor.FromSystemColor(VbSystemColor.Btnshadow).ToBrush();
+            var box = new Rect(2, Math.Floor((Bounds.Height - Side) / 2), Side, Side);
+            context.FillRectangle(VBColor.FromSystemColor(list.IsEnabled ? VbSystemColor.Window : VbSystemColor.Btnface).ToBrush(), box);
+            FrameEdge.Ring(context, box, line, line);
+            if (!list.checks.Contains(list.IndexFromContainer(item)))
+                return;
+            var ink = list.IsEnabled ? VBColor.FromSystemColor(VbSystemColor.Windowtext).ToBrush() : line;
+            for (var row = 0; row < Tick.Length; row++)
+                foreach (var (left, width) in Tick[row])
+                    context.FillRectangle(ink, new Rect(box.X + left, box.Y + 2 + row, width, 1));
         }
     }
 
@@ -266,8 +254,8 @@ public class VBListBox : ListBox
             Rows = Math.Max(1, (int)Math.Floor(availableSize.Height / height));
             var before = ColumnWidth;
             ColumnWidth = list.designer ? 120 : list.columns == 1
-                ? Math.Max(1, list.Bounds.Width - list.BorderThickness.Left - list.BorderThickness.Right
-                    - list.Padding.Left - list.Padding.Right)
+                // From its own width: a new list has no bounds yet.
+                ? Math.Max(1, (double.IsNaN(list.Width) ? list.Bounds.Width : list.Width) - list.BorderThickness.Left - list.BorderThickness.Right)
                 : Math.Max(1, Math.Floor((Math.Floor(list.Width + 0.5) - 3) / list.columns));
             if (ColumnWidth != before && list.Scroll is { Offset.X: > 0 } scroll)
                 list.columnBeforeResize ??= Math.Round(scroll.Offset.X / before);
@@ -319,6 +307,9 @@ public class VBListBox : ListBox
     {
         var room = !HasColumns && !designer && Scroll is { Viewport.Height: > 0 } scroll && Lines() is { Size: > 0, Last: > 0 } lines
             ? Math.Max(0, lines.Last * lines.Size + scroll.Viewport.Height - (ItemCount * lines.Size + Padding.Top + Padding.Bottom - lastPageRoom)) : 0;
+        // Whole pixels of the screen: layout would round a part of one away, and the last page would begin a row too early.
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
+        room = Math.Ceiling(Math.Round(room * scale, 3)) / scale;
         if (Math.Abs(room - lastPageRoom) < 0.01)
             return false;
         Padding = new Thickness(Padding.Left, Padding.Top, Padding.Right, Padding.Bottom + room - lastPageRoom);
@@ -473,11 +464,11 @@ public class VBListBox : ListBox
         AutoScrollToSelectedItem = false;
         LayoutUpdated += (_, _) =>
         {
-            if (rowsNeedPadding)
+            if (rowsNeedHeight)
             {
-                rowsNeedPadding = false;
+                rowsNeedHeight = false;
                 UpdateRows();
-                // The rows shown are counted next, and the theme's padding hid part of one.
+                // The rows shown are counted next.
                 if (scrollIntoViewOnLayout)
                     UpdateLayout();
             }
@@ -518,15 +509,17 @@ public class VBListBox : ListBox
     protected override void PrepareContainerForItemOverride(Control container, object? item, int index)
     {
         base.PrepareContainerForItemOverride(container, item, index);
-        if (container is RuntimeItem runtimeItem) runtimeItem.Refresh();
-        if (container is ListBoxItem listItem && ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is { } height)
-        {
-            listItem.UseLayoutRounding = false;
-            listItem.Height = MeasuredRowHeight(height);
-            rowsNeedPadding = true;
-        }
-        else
-            ApplyRowHeight(container);
+        if (container is not RuntimeItem row)
+            return;
+        row.Height = RowPixels(CaptionLine.Height(this));
+        row.Refresh(index);
+        rowsNeedHeight = true;
+    }
+
+    protected override void ContainerIndexChangedOverride(Control container, int oldIndex, int newIndex)
+    {
+        base.ContainerIndexChangedOverride(container, oldIndex, newIndex);
+        (container as RuntimeItem)?.Refresh(newIndex);
     }
 
     // The list keeps the keyboard when the row that has it goes, by RemoveItem or Clear.
@@ -537,53 +530,16 @@ public class VBListBox : ListBox
         base.ClearContainerForItemOverride(container);
     }
 
+    // Each is as high as a line of its font is in VB6, from the edge on (measured, #4073).
     private void UpdateRows()
     {
-        // VB6's first row starts at the list's inner edge: the theme's top padding pushed the last of 1,425 twips' seven
-        // rows partly out of view (#4073, seen live). The bottom padding stays: it is the scroll slack that lets
-        // SetTopIndexFromCode reach the measured last page when the viewport isn't a whole number of rows.
-        // Runtime rows now reach both inner edges, as measured in #5473.
-        ClearValue(PaddingProperty);
-        rowMargins = Padding;
-        var measured = ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is not null;
-        Padding = new Thickness(RowsReachEdges ? 0 : Padding.Left, measured ? 0 : Padding.Top,
-            RowsReachEdges ? 0 : Padding.Right, Padding.Bottom + lastPageRoom);
+        var height = RowPixels(CaptionLine.Height(this));
         foreach (var container in GetRealizedContainers())
-            ApplyRowHeight(container);
+            container.Height = height;
+        RefreshRows();
     }
 
-    private int MeasuredRowHeight(int height) => HasChecks ? ListBoxRowHeights.CheckboxRowHeight(height) : height;
-
-    private void ApplyRowHeight(Control container)
-    {
-        if (container is not ListBoxItem item)
-            return;
-        if (ListBoxRowHeights.Find(AttachedProperties.GetFont(this)) is { } height)
-        {
-            item.UseLayoutRounding = false;
-            item.Height = MeasuredRowHeight(height);
-            item.ClearValue(PaddingProperty);
-            var padding = item.Padding;
-            item.Padding = RuntimeRowPadding(new Thickness(padding.Left, ListBoxRowHeights.LineTop(this, item.Height, top: 0), padding.Right, 0));
-        }
-        else
-        {
-            item.ClearValue(UseLayoutRoundingProperty);
-            item.ClearValue(HeightProperty);
-            item.ClearValue(PaddingProperty);
-            item.Padding = RuntimeRowPadding(item.Padding);
-        }
-    }
-
-    private Thickness RuntimeRowPadding(Thickness padding)
-    {
-        if (!DrawRuntimeRows) return padding;
-        // Bare lists keep their zero inset; loaded fonts retain the existing themed row padding.
-        var inner = AttachedProperties.GetFont(this) is null ? default : padding;
-        if (!RowsReachEdges) return inner;
-        return new Thickness(HasChecks ? 0 : inner.Left + rowMargins.Left, inner.Top,
-            HasChecks ? 0 : inner.Right + rowMargins.Right, inner.Bottom);
-    }
+    private protected virtual double RowPixels(double line) => HasChecks ? ListBoxRowHeights.CheckboxRowHeight((int)line) : line;
 
     // #3275: TopIndex assignments raise Scroll only when the resulting top row changes.
     internal int TopIndex

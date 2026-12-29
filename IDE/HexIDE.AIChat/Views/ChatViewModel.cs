@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
+using System.Net;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -244,7 +246,31 @@ public sealed class ChatViewModel : INotifyPropertyChanged
                 ? value as string ?? stop.ResourceKey : stop.ResourceKey;
             if (!string.IsNullOrEmpty(stop.Explanation)) message += " " + stop.Explanation;
         }
-        Messages.Add(new ChatMessageViewModel("assistant", ex is ChatStopException ? message : ChatStrings.Format("Str.AIChat.Error", message), isError: true));
+        else message = ex is HttpRequestException refusal ? Describe(refusal) : ChatStrings.Format("Str.AIChat.Error", message);
+        Messages.Add(new ChatMessageViewModel("assistant", message, isError: true));
+    }
+
+    // What the service said comes from ServiceError, which has taken any key and address out of it. None of the sentences here
+    // names an address either: people show an error to somebody else, and theirs may be nobody's business.
+    private string Describe(HttpRequestException ex)
+    {
+        if (ex.StatusCode is { } status)
+        {
+            var number = (int)status;
+            // A redirect isn't followed: a message is for the service that was set (ChatClient.NewHttpClient).
+            if (number is >= 300 and < 400) return ChatStrings.GetString("Str.AIChat.ServiceMoved");
+            var said = ex.Message.Length > 0
+                ? ChatStrings.Format("Str.AIChat.ServiceError", number, ex.Message)
+                : ChatStrings.Format("Str.AIChat.ServiceErrorNoReason", number);
+            // Services answer so for a wrong path and for a model they don't have.
+            return status == HttpStatusCode.NotFound ? said + " " + ChatStrings.GetString("Str.AIChat.ServiceErrorNotFound") : said;
+        }
+        return ex.HttpRequestError switch
+        {
+            HttpRequestError.ConnectionError when ServiceOf(_settings.BaseUrl) == ThisMachine => ChatStrings.GetString("Str.AIChat.NothingAnswers"),
+            HttpRequestError.NameResolutionError => ChatStrings.GetString("Str.AIChat.NoSuchService"),
+            _ => ChatStrings.Format("Str.AIChat.Error", ex.Message),
+        };
     }
 
     public void Stop() => _responseCancellation?.Cancel();

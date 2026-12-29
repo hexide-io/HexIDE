@@ -24,7 +24,7 @@ public sealed class ShownItemNameConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
     {
         LanguageInfo { Id: "system" } language => Shown("Str.Options.Language.SystemDefault") ?? language.DisplayName,
-        LanguageInfo language => language.DisplayName,
+        LanguageInfo language => language.ListName,
         "HighContrastLight" or "HighContrastDark" => Shown("Str.Theme." + value) ?? value,
         _ => value?.ToString(),
     };

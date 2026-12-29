@@ -64,7 +64,8 @@ public class SimpleComboHeightTests
                 row.Bounds.Height.Should().Be(height);
                 var text = row.GetVisualDescendants().OfType<TextBlock>().Single();
                 var at = text.TranslatePoint(default, row)!.Value;
-                (at.Y + text.TextLayout.Height).Should().BeLessThanOrEqualTo(height + 0.01);
+                // The letters themselves, and not their line: they stand on VB6's baseline (#8908).
+                CaptionLine.Tails(text, at.Y).Should().BeLessThanOrEqualTo(height + 0.5, "less than half a pixel isn't seen");
             }
         });
 
@@ -118,9 +119,9 @@ public class SimpleComboHeightTests
     {
         Run(font, size, 400, 1, false, "", (combo, _) =>
         {
-            combo.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "PART_EditableTextBox")
+            combo.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "PART_Edit")
                 .Bounds.Height.Should().Be(expected);
-            combo.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_List")
+            combo.GetVisualDescendants().OfType<Control>().Single(b => b.Name == "PART_List")
                 .IsVisible.Should().BeFalse();
         });
     }

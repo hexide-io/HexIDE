@@ -36,9 +36,10 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// So Click is raised where the input is taken, not from Avalonia's selection, which also moves for a list edit that
 /// raises nothing.
 /// </remarks>
-public class VBComboBox : ComboBox
+public partial class VBComboBox : ComboBox
 {
-    protected override Type StyleKeyOverride => typeof(ComboBox);
+    // A theme of its own, so that the look of the IDE's combo boxes doesn't reach a program's.
+    protected override Type StyleKeyOverride => typeof(VBComboBox);
 
     internal bool Sorted { get; init; }
     internal VBAppearance LoadedAppearance { get; init; } = VBAppearance._3D;
@@ -53,9 +54,10 @@ public class VBComboBox : ComboBox
     // Set while the box takes the selected item's text, or code's: neither raises Change from here.
     private bool textFromSelection;
     private bool textFromCode;
+    private readonly HeldChange byHand;
     private TextBox? editBox;
-    private Border? listBorder;
-    private bool measuredRowsStyled;
+    private Control? editEdge;
+    private Control? listBorder;
 
     static VBComboBox()
     {
@@ -63,6 +65,15 @@ public class VBComboBox : ComboBox
         AvaloniaInterop.TabOrder.AsOneStop<VBComboBox>();
         // One GotFocus as the combo is entered, whether the combo or its text box takes the focus (measured, #1101).
         AttachedEvents.AttachFocusEvents<VBComboBox>();
+        AttachedProperties.FontProperty.Changed.AddClassHandler<VBComboBox>((combo, _) =>
+        {
+            // A drop-down's Height reads as the file has it, until it's given a font (measured, #8908).
+            if (!combo.IsSimpleCombo)
+                combo.Height = combo.EditHeight;
+            combo.textMargins = default;
+            combo.FitToFont();
+        });
+        WidthProperty.Changed.AddClassHandler<VBComboBox>((combo, change) => combo.TakeTextMargins(change.GetOldValue<double>()));
     }
 
     public VBComboBox() : this(VBComboStyle.DropdownCombo)
@@ -73,25 +84,17 @@ public class VBComboBox : ComboBox
     public VBComboBox(VBComboStyle comboStyle)
     {
         ComboStyle = comboStyle;
+        byHand = new HeldChange(() => this.ExecuteSub(TextBoxComponentClass.ChangeEvent));
         // Its edit box and a Simple Combo's list are one stop with it (measured, #8026). A default for the type had no effect.
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Once);
         IsEditable = !IsDropdownList;
         if (IsSimpleCombo)
         {
-            Template = SimpleTemplate;
-            // vb6.exe's rows are 13 pixels at its default font, a line of text and no more (measured, #1603).
-            Styles.Add(new Style(x => x.OfType<ComboBoxItem>())
-            {
-                Setters = { new Setter(PaddingProperty, new Thickness(2, 0)), new Setter(MinHeightProperty, 0d) },
-            });
+            PseudoClasses.Set(":simple", true);
             // On the way down, so the press is the list's before an item takes it.
             AddHandler(PointerPressedEvent, PressList, RoutingStrategies.Tunnel);
             AddHandler(PointerReleasedEvent, ReleaseList, RoutingStrategies.Tunnel);
         }
-        // A Dropdown List shows its item in the combo's own padding, too deep for a combo's height: its text was cut off at
-        // the bottom, as the edit box's was.
-        Padding = new Thickness(2, 0);
-        VerticalContentAlignment = VerticalAlignment.Center;
         if (IsEditable)
             TextSearch.SetTextBinding(this, NoItemMatches);
         // On the way down, so the edit box does not take them first.
@@ -104,46 +107,6 @@ public class VBComboBox : ComboBox
     public bool IsDropdownList => ComboStyle == VBComboStyle.DropdownList;
 
     public bool IsSimpleCombo => ComboStyle == VBComboStyle.SimpleCombo;
-
-    // The edit box's height at VB6's default font, MS Sans Serif 8, where vb6.exe drew it 21 pixels high (measured, #1603).
-    private const double SimpleEditHeight = 21;
-
-    /// <summary>
-    /// A Simple Combo: its edit box, with its list under it when rows fit, and no button (measured, #1603, #1655).
-    /// The list scrolls when its items don't fit. Avalonia's ComboBox requires a popup, which is there and never opens.
-    /// </summary>
-    private static readonly FuncControlTemplate<VBComboBox> SimpleTemplate = new((combo, scope) =>
-    {
-        var edit = new TextBox
-        {
-            Name = "PART_EditableTextBox",
-            Height = SimpleComboHeights.Find(AttachedProperties.GetFont(combo) ?? VBFont.Default)?.Edit ?? SimpleEditHeight,
-            [DockPanel.DockProperty] = Dock.Top,
-            [!!TextBox.TextProperty] = combo[!!TextProperty],
-            [!TextBox.BackgroundProperty] = combo[!BackgroundProperty],
-            [!TextBox.ForegroundProperty] = combo[!ForegroundProperty],
-        }.RegisterInNameScope(scope);
-        var items = new ItemsPresenter
-        {
-            Name = "PART_ItemsPresenter",
-            [!ItemsPresenter.ItemsPanelProperty] = combo[!ItemsPanelProperty],
-        }.RegisterInNameScope(scope);
-        var popup = new Popup { Name = "PART_Popup", [DockPanel.DockProperty] = Dock.Top }.RegisterInNameScope(scope);
-        var list = new Border
-        {
-            Name = "PART_List",
-            BorderThickness = new Thickness(1),
-            [!Border.BorderBrushProperty] = combo[!BorderBrushProperty],
-            [!Border.BackgroundProperty] = combo[!BackgroundProperty],
-            Child = new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = items,
-            },
-        }.RegisterInNameScope(scope);
-        return new DockPanel { LastChildFill = true, Children = { edit, popup, list } };
-    });
 
     // A press on a Simple Combo's list picks the item under it, or the last item when it is below them, the one already
     // selected too, as vb6.exe's list does on the press: the selection has moved when GotFocus runs, and its Click follows.
@@ -199,22 +162,36 @@ public class VBComboBox : ComboBox
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        if (editBox is not null)
+            selectedEarly = TextSelection;
         editBox = e.NameScope.Find<TextBox>("PART_EditableTextBox");
-        listBorder = e.NameScope.Find<Border>("PART_List");
+        editEdge = e.NameScope.Find<Control>("PART_Edit");
+        listBorder = e.NameScope.Find<Control>("PART_List");
         UpdateEditDecorations();
-        UpdateSimpleLayout();
+        FindDrawnParts(e.NameScope);
         if (editBox is not { } box)
             return;
         box.MinHeight = 0;
         // The whole height, not its line of text's, which left a gap above and below where a click opened the list (#8140).
         box.VerticalAlignment = VerticalAlignment.Stretch;
-        box.Padding = new Thickness(2, 0);
-        box.VerticalContentAlignment = VerticalAlignment.Center;
+        box.FocusAdorner = null;
+        box.SelectionBrush = SystemBrush(VbSystemColor.Highlight);
+        box.SelectionForegroundBrush = SystemBrush(VbSystemColor.Highlighttext);
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Disabled);
         ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Hidden);
         box.ClearSelectionOnLostFocus = false;
         box.IsInactiveSelectionHighlightEnabled = false;
         box.AddHandler(PointerPressedEvent, PressBesideTheText, RoutingStrategies.Tunnel);
+        // Before its binding would, so that there's a text to select in. The binding stays.
+        box.SetCurrentValue(TextBox.TextProperty, Text);
+        SelectIn(box);
+        byHand.WatchKeys(box);
+        box.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (ShiftDelete.Is(e))
+                ShiftDelete.Do(box, e);
+        }, RoutingStrategies.Tunnel);
+        byHand.WatchClipboard(box);
     }
 
     // Avalonia's text box ignores a press on its own border, and that's what lies above and below a line of text in the middle of it. The text
@@ -260,29 +237,10 @@ public class VBComboBox : ComboBox
 
     private void UpdateSimpleLayout()
     {
-        if (!IsSimpleCombo || SimpleComboHeights.Find(AttachedProperties.GetFont(this) ?? VBFont.Default) is not { } metrics)
-            return;
-        if (editBox is { } edit)
-            edit.Height = metrics.Edit;
+        if (editEdge is { } edit)
+            edit.Height = EditHeight;
         if (listBorder is { } list)
-        {
-            list.BorderThickness = new Thickness(list.BorderThickness.Left, 2, list.BorderThickness.Right, 2);
-            list.IsVisible = double.IsNaN(Height) || Height > metrics.Edit;
-        }
-        // The four-pixel border and row heights are VB6's, not the host font's (#1655).
-        if (!measuredRowsStyled)
-        {
-            measuredRowsStyled = true;
-            Styles.Add(new Style(x => x.OfType<ComboBoxItem>())
-            {
-                Setters =
-                {
-                    new Setter(HeightProperty, (double)metrics.Row),
-                    new Setter(UseLayoutRoundingProperty, false),
-                    new Setter(PaddingProperty, new Thickness(2, ListBoxRowHeights.LineTop(this, metrics.Row, top: 2), 2, 0)),
-                },
-            });
-        }
+            list.IsVisible = double.IsNaN(Height) || Height > EditHeight;
     }
 
     internal void UpdateEditDecorations()
@@ -321,10 +279,11 @@ public class VBComboBox : ComboBox
             return;
         }
         base.OnPropertyChanged(change);
+        OnDrawnPropertyChanged(change.Property);
         if (change.Property == HeightProperty)
             UpdateSimpleLayout();
         if (change.Property == TextProperty && IsEditable && !textFromSelection && !textFromCode)
-            this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
+            byHand.Changed();
         else if (change.Property == IsDropDownOpenProperty && change.GetNewValue<bool>())
         {
             // A Simple Combo has nothing to drop, and raises no DropDown (measured, #1603).
@@ -341,7 +300,10 @@ public class VBComboBox : ComboBox
         if (!base.UpdateSelectionFromEvent(container, eventArgs))
             return false;
         if (eventArgs is PointerEventArgs)
+        {
+            chosenByKey = null;
             Picked();
+        }
         return true;
     }
 
@@ -354,26 +316,51 @@ public class VBComboBox : ComboBox
             Picked();
     }
 
-    // Up and Down move the selection at once, list open or closed, and raise Click when they move it; Enter in the open
-    // list only closes it (measured). Avalonia moves only the focus in an open list, and from no selection Up selects
-    // nothing; VB6's selects the first item.
+    /// <summary>
+    /// ListIndex as VB6 reads it: in an open list the item with the bar, which goes with the mouse and raises nothing by that (measured, #8908).
+    /// </summary>
+    internal int ListIndex => IsDropDownOpen && highlighted < ItemCount ? highlighted : SelectedIndex;
+
+    // What a key chose in a drive list that's open. Its Change waits until the list closes, which any key does (measured, #8908).
+    private int? chosenByKey;
+
+    /// <summary>Closes an open list as a key does: F4 chooses the item with the bar, and so does Enter, but not in a Dropdown Combo.</summary>
+    internal void CloseList(Key key)
+    {
+        var marked = ListIndex;
+        if (key == Key.F4 || key == Key.Enter && IsDropdownList) chosenByKey = null;
+        else marked = chosenByKey ?? SelectedIndex;
+        SetCurrentValue(IsDropDownOpenProperty, false);
+        if (marked == SelectedIndex)
+            return;
+        SelectedIndex = marked;
+        Picked();
+    }
+
+    // Up and Down move the selection at once, list open or closed, and raise Click when they move it. In an open list they go on from the
+    // item the mouse marked, which Enter and F4 choose, but not Enter in a Dropdown Combo; Escape and Tab let it go (measured).
+    // Avalonia moves only the focus in an open list, and from no selection Up selects nothing; VB6's selects the first item.
     private void TakeKey(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) || ItemCount == 0)
             return;
-        if (e.Key == Key.Enter && IsDropDownOpen)
+        if (IsDropDownOpen && e.Key is Key.F4 or Key.Tab)
         {
-            SetCurrentValue(IsDropDownOpenProperty, false);
-            e.Handled = true;
+            CloseList(e.Key);
+            e.Handled = e.Key == Key.F4;
             return;
         }
         if (e.Key is not (Key.Up or Key.Down))
             return;
         e.Handled = true;
-        var index = SelectedIndex < 0 ? 0 : Math.Clamp(SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, ItemCount - 1);
-        if (index == SelectedIndex)
+        var index = ListIndex < 0 ? 0 : Math.Clamp(ListIndex + (e.Key == Key.Down ? 1 : -1), 0, ItemCount - 1);
+        if (index == ListIndex)
             return;
-        SelectedIndex = index;
+        if (IsDropDownOpen && this is VBDriveListBox)
+            chosenByKey = index;
+        else
+            SelectedIndex = index;
+        Highlight(index);
         if (IsDropDownOpen)
             ContainerFromIndex(index)?.Focus(NavigationMethod.Directional);
         Picked();
@@ -403,9 +390,16 @@ public class VBComboBox : ComboBox
     /// <summary><c>ListIndex = n</c> from code: Click when it moves the selection, and none when it doesn't (measured).</summary>
     internal void SetListIndexFromCode(int index)
     {
-        if (index == SelectedIndex)
+        if (index == ListIndex)
             return;
         SelectedIndex = index;
+        // All of it is selected while the combo box has the focus, as after a pick by hand (measured, #9028).
+        if (IsEditable)
+            SelectText(0, IsKeyboardFocusWithin ? VBText.Length : 0);
+        Highlight(index);
+        if (IsSimpleCombo)
+            // Once the list has its rows, which it hasn't while the form loads.
+            Avalonia.Threading.Dispatcher.UIThread.Post(ShowTheChosenFirst, Avalonia.Threading.DispatcherPriority.Loaded);
         this.ExecuteSub(ComponentBaseClass.ClickEvent);
     }
 
@@ -418,16 +412,7 @@ public class VBComboBox : ComboBox
     {
         if (string.Equals(Text ?? "", text, StringComparison.Ordinal))
             return;
-        textFromCode = true;
-        try
-        {
-            SelectedIndex = -1;
-            Text = text;
-        }
-        finally
-        {
-            textFromCode = false;
-        }
+        PutText(text, 0);
         this.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
 

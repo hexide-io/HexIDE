@@ -333,8 +333,9 @@ public partial class ProjectService : IProjectService
             projectManager.CurrentGroup = new ProjectGroupDefinition("Group1");
     }
 
-    public async Task UnloadAllProjects()
+    public async Task UnloadAllProjects(bool closingIde = false)
     {
+        using var ending = closingIde ? LetProgramEnd() : await AskToEndProgram(projectManager.LoadedProjects);
         await ResolveProjectFileTabs();
         // A group can hold no projects, and goes as any other does.
         if (projectManager.LoadedProjects.Count == 0 && projectManager.CurrentGroup is null)
@@ -395,6 +396,7 @@ public partial class ProjectService : IProjectService
             return;
         }
 
+        using var ending = await AskToEndProgram([document.Project]);
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         var changed = new SaveChangesViewModel();
         if (document.Form is { } form && IsDirty(form)) changed.Add(form);
@@ -413,6 +415,9 @@ public partial class ProjectService : IProjectService
             }
         }
 
+        // Its project stays, so nothing else ends the program.
+        if (ProgramOf([document.Project]) is { } program)
+            program.EndProject();
         TakeOut(document);
     }
 
@@ -433,6 +438,7 @@ public partial class ProjectService : IProjectService
 
     public async Task UnloadProject(ProjectDefinition project)
     {
+        using var ending = await AskToEndProgram([project]);
         project = await ResolveProjectFileTab(project);
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
 
@@ -1303,13 +1309,16 @@ public partial class ProjectService : IProjectService
                                         && refusing is null && !failure.Data.Contains(FailureSaid))
         {
             var words = FailedWriteWords(failure);
-            Log.Warning(failure, "Not everything was saved: {Reason}", words);
+            // Last in the box, as what comes before it also offers Save As, which doesn't help here.
+            var companion = failure.Data[CompanionLeft] is string left
+                ? "\n\n" + string.Format(localization.GetString("Str.Dialog.Save.CompanionNotPutBack"), left) : "";
+            Log.Warning(failure, "Not everything was saved: {Reason}", words + companion);
             if (interactive)
             {
                 // One save can run inside another, as a project file's tab saves the members it is about to reload.
                 Note(failure, FailureSaid, true);
                 await windowManager.MessageBox(
-                    string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), words),
+                    string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), words) + companion,
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             }
             throw;
@@ -1318,6 +1327,7 @@ public partial class ProjectService : IProjectService
 
     private const string FailedFile = "HexIDE.FailedFile";
     private const string FailureSaid = "HexIDE.FailureSaid";
+    private const string CompanionLeft = "HexIDE.CompanionLeft";
 
     /// <summary>
     /// Runs one file's render, write or delete, and has a failure carry the file's path, the innermost one where they nest.
@@ -1992,6 +2002,7 @@ public partial class ProjectService : IProjectService
                 throw new OperationCanceledException(unreadable.Message, unreadable);
             }
         }
+        using var ending = await AskToEndProgram([project]);
         if (ProjectFileTab(project) is { Applying: false, IsModified: true } tab
             && !await ConfirmProjectFileClose(tab))
             throw new OperationCanceledException();
@@ -2845,7 +2856,8 @@ public partial class ProjectService : IProjectService
             make.Reached(MakeOutcomes.Stage.AtPicker);
             exePath = await ChooseSavePath(new FilePickerSaveOptions()
             {
-                DefaultExtension = OperatingSystem.IsWindows() ? "exe" : "",
+                // Null, not empty, where a program has no extension: an empty one leaves its dot behind the name (#8765).
+                DefaultExtension = OperatingSystem.IsWindows() ? "exe" : null,
                 SuggestedFileName = Suggest(projectDefinition.Name + (OperatingSystem.IsWindows() ? ".exe" : "")),
                 FileTypeChoices = OperatingSystem.IsWindows() ? [new("Windows EXE") { Patterns = ["*.exe"] }] : [new(localization.GetString("Str.FilePicker.AllFiles")) { Patterns = ["*.*"] }]
             }, directory: startIn, make: make);
@@ -2892,7 +2904,18 @@ public partial class ProjectService : IProjectService
             }
             make.Reached(MakeOutcomes.Stage.Writing);
         }
-        foreach (var other in placed is null ? beside.Where(File.Exists) : [])
+        // Not before the question about where it goes: that can be another computer.
+        if (beside.Prepend(exePath).FirstOrDefault(ProgramInUse.IsOpen) is { } open)
+        {
+            make.NotMade($"{open} is still open, so it can't be replaced and nothing was written", true);
+            await windowManager.MessageBox(string.Format(localization.GetString("Str.MakeProject.ProgramIsOpen"), open),
+                icon: MessageBoxIcon.Information);
+            throw new OperationCanceledException();
+        }
+        // Nobody needs asking about what this project's last Make wrote there, if it's still as it was (#8772).
+        bool Ours(string file) => projectDefinition.AbsolutePath is { } of && contributed.Toolchains.OwnerIdOf(toolchain) is { } owner
+            && runRecords.IsLastMade(of, file, owner, toolchain.Id);
+        foreach (var other in placed is null ? beside.Where(file => File.Exists(file) && !Ours(file)) : [])
         {
             // Make waits on the question, and an automation caller is told so (#2718). A No used to leave through the
             // cancelled-picker arm, and was reported as a save dialog cancelled.
@@ -2931,6 +2954,9 @@ public partial class ProjectService : IProjectService
         // survivable while this block could not fail; a refused form makes it an early exit. (#148)
         var refused = new List<string>();
         var replaced = false;
+        foreach (var (member, original) in originalFormPaths.Select(own => ((object)own.x, own.AbsolutePath))
+                     .Concat(originalModulePaths.Select(own => ((object)own.x, own.AbsolutePath))))
+            ownPaths[member] = original;
         try
         {
             foreach (var form in projectDefinition.Forms)
@@ -2996,6 +3022,7 @@ public partial class ProjectService : IProjectService
                 module.AbsolutePath = original;
             foreach (var (designer, original) in originalDesignerPaths)
                 designer.AbsolutePath = original;
+            ownPaths.Clear();
 
             try { Directory.Delete(tempPath, true); } catch { /* best effort — the temp dir is disposable */ }
         }
@@ -3808,9 +3835,9 @@ public partial class ProjectService : IProjectService
         //                     refuses the form. That is outcome 0: loud, and recoverable.
         //
         // Neither is correct, but a crash should fail towards the one the developer is told about.
-        WriteCompanionBinary(formPath, frxContent, form);
         NotingLineEnds(form.Owner, FormFormatOf(form.Owner), form.AbsolutePath, formPath, encodedText, rewrites,
-            () => AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath, markOf: form));
+            () => AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath, markOf: form,
+                companionFirst: () => WriteCompanionBinary(formPath, frxContent, form)));
         if (adoptHeader)
         {
             RememberCopy(form, formPath, frmText, frxContent);
@@ -3906,24 +3933,36 @@ public partial class ProjectService : IProjectService
     ///
     /// Only a previously cited companion beside the form's own current file is ours to delete.
     /// </summary>
-    private void WriteCompanionBinary(string sourcePath, byte[]? content, FormDefinition form)
+    /// <returns>What gives the companion back what it held, or null where nothing was written or deleted. See
+    /// <see cref="PuttingBack"/>.</returns>
+    private Func<string?>? WriteCompanionBinary(string sourcePath, byte[]? content, FormDefinition form)
     {
         // Every format names one for a file whose render has one: an add-in's that doesn't has had its render refused.
         if (CompanionPathOf(form.Owner, sourcePath) is not { } companionPath)
-            return;
+            return null;
 
         if (content is { Length: > 0 })
         {
-            AtomicWriteBytes(companionPath, content);
-            return;
+            var putBack = PuttingBack(companionPath, Path.GetDirectoryName(sourcePath), content);
+            try
+            {
+                AtomicWriteBytes(companionPath, content);
+            }
+            catch
+            {
+                // A file server can report this as failed and have done it. What putBack returns is for a companion that was replaced.
+                putBack();
+                throw;
+            }
+            return putBack;
         }
 
         if (!File.Exists(companionPath))
-            return;
+            return null;
 
         // A different destination's companion is not ours to delete, even after replacing its designer file (#4505).
         if (!IsItsOwnFile(form.AbsolutePath, sourcePath))
-            return;
+            return null;
 
         // Producing no blobs means "delete it" only if this form had blobs to lose. A companion NOTHING
         // cites is read by falling back to a flat walk, so it yields records the model never captured and
@@ -3938,12 +3977,96 @@ public partial class ProjectService : IProjectService
             Log.Warning("Leaving {Companion} untouched — {Source} cites no companion content, so this file "
                       + "is not one this save produced or can account for.",
                         Path.GetFileName(companionPath), Path.GetFileName(sourcePath));
-            return;
+            return null;
         }
 
-        NamingTheFile(companionPath, () => File.Delete(companionPath));
+        var restore = PuttingBack(companionPath, Path.GetDirectoryName(sourcePath), null);
+        try
+        {
+            NamingTheFile(companionPath, () => File.Delete(companionPath));
+        }
+        catch
+        {
+            restore();
+            throw;
+        }
         baselineStore.Remove(companionPath);
         renderBaselines.Remove(companionPath);
+        return restore;
+    }
+
+    /// <summary>
+    /// What gives a companion back what it holds now, for when the file it belongs to can't be written after all (#9013). That file
+    /// names each picture and longer text by its place in the companion, so beside a newer one they are as good as lost.
+    /// </summary>
+    /// <param name="folder">The folder it's in. One that leads from there to another computer isn't read, and stays as written.</param>
+    /// <param name="written">What the save is about to write there, or null where it deletes the companion.</param>
+    /// <returns>It gives back the companion's path where the two files no longer fit each other, and null otherwise.</returns>
+    private Func<string?> PuttingBack(string companionPath, string? folder, byte[]? written)
+    {
+        // Such a one can still be replaced. That save goes on as it always did, and only one that fails has to say so.
+        if (!CompanionReachable(companionPath, folder))
+            return () => companionPath;
+        byte[]? before;
+        FilePermissions.Kept permissions;
+        try
+        {
+            permissions = FilePermissions.Of(companionPath);
+            before = BytesIfThere(companionPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning(e, "{Companion} can't be read, so it can't be given back if the file it belongs to can't be written", companionPath);
+            return () => companionPath;
+        }
+        var (known, rendered) = (baselineStore.TryGet(companionPath), renderBaselines.GetValueOrDefault(companionPath));
+        return () =>
+        {
+            // An edit of the code alone writes the same bytes again.
+            var same = Equal(before, written);
+            for (var tries = 1; !same; tries++)
+            {
+                try
+                {
+                    var now = BytesIfThere(companionPath);
+                    // As it was already, where an earlier try worked and was reported as failed. And another program's version, written
+                    // there since, isn't the save's to undo. One that's gone is no version of anybody's.
+                    if (Equal(now, before) || now is not null && !Equal(now, written))
+                        break;
+                    if (before is null) File.Delete(companionPath);
+                    else AtomicFileWriter.PutBack(companionPath, before, permissions);
+                    lspClient?.Invoke().NotifyWatchedFile(companionPath, before is null ? 3 : written is null ? 1 : 2);
+                    break;
+                }
+                catch (Exception e) when (tries < 5 && e is IOException or UnauthorizedAccessException)
+                {
+                    // Programs that sync, index or scan open a new file for a moment.
+                    Thread.Sleep(200);
+                }
+                catch (Exception e)
+                {
+                    // Whatever it is, the failure that brought it here stays the one that's thrown.
+                    Log.Error(e, "{Companion} no longer fits the file it belongs to, and couldn't be given back what it held", companionPath);
+                    // Where there was none, the file it belongs to names nothing in it.
+                    return before is null ? null : companionPath;
+                }
+            }
+            if (known is null) baselineStore.Remove(companionPath);
+            else baselineStore.Record(companionPath, known);
+            if (rendered is null) renderBaselines.Remove(companionPath);
+            else renderBaselines[companionPath] = rendered;
+            return null;
+        };
+
+        static bool Equal(byte[]? one, byte[]? other) => one is null ? other is null : other is not null && one.AsSpan().SequenceEqual(other);
+
+        // Null only where the file is known not to be there, or is a link that leads nowhere: File.Exists also says no when the folder
+        // can't be reached.
+        static byte[]? BytesIfThere(string path)
+        {
+            try { return RegularFile.ReadAllBytes(path); }
+            catch (FileNotFoundException) { return null; }
+        }
     }
 
     /// <summary>
@@ -3987,10 +4110,44 @@ public partial class ProjectService : IProjectService
     // markFrom names the file whose code this is, the same file for a save and the old one for a Save As, so a file from
     // outside this computer keeps its mark until its code is allowed to run (#7511). markOf is the member whose code it is,
     // for code crash recovery put back with no file of its own (#7619).
-    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null)
+    //
+    // companionFirst writes the file beside it, once this one is complete on disk and only has to be moved into place. What it returns
+    // undoes that where the move fails, since the file is read-only or open in another program (#9013).
+    private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null,
+        Func<Func<string?>?>? companionFirst = null)
     {
         var existed = File.Exists(targetPath);
-        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath)));
+        Func<string?>? undo = null;
+        var hadIt = false;
+        try
+        {
+            NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath), () =>
+            {
+                hadIt = companionFirst is not null && HasIt();
+                undo = companionFirst?.Invoke();
+            }));
+        }
+        catch (Exception failure)
+        {
+            if (undo is null)
+                throw;
+            if (!hadIt && HasIt())
+                // A file server can report a move as failed that it has made after all, and then the two fit each other already.
+                baselineStore.Record(targetPath, bytes);
+            else if (undo() is { } left && existed && !hadIt)
+                // With the same text, or with none before, no file is left that names the wrong places.
+                Note(failure, CompanionLeft, left);
+            throw;
+        }
+        bool HasIt()
+        {
+            try
+            {
+                return CompanionReachable(targetPath, Path.GetDirectoryName(targetPath)) && File.Exists(targetPath)
+                    && RegularFile.ReadAllBytes(targetPath).AsSpan().SequenceEqual(bytes);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, bytes);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -4126,11 +4283,10 @@ public partial class ProjectService : IProjectService
         var encodedText = Vb6TextFile.EncodeDocument(module.Name, text, module.TextEncoding);
         // Companion first — see SerializeFormToFile for why the order is the difference between a crash
         // leaving a laundered file and a crash leaving a refused one.
-        if (designerPart is not null)
-            WriteCompanionBinary(modulePath, companion, designerPart);
         NotingLineEnds(module.Owner, designerPart is not null ? FormFormatOf(module.Owner) : FormatOf(module.Owner, module),
             module.AbsolutePath, modulePath, encodedText, rewrites,
-            () => AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath, markOf: module));
+            () => AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath, markOf: module,
+                companionFirst: designerPart is null ? null : () => WriteCompanionBinary(modulePath, companion, designerPart)));
         if (adoptHeader)
         {
             RememberCopy(module, modulePath, text, companion);
@@ -4579,13 +4735,19 @@ public partial class ProjectService : IProjectService
         eventBus.Publish(new FormReadOnlyChangedEvent(designer));
     }
 
+    // Each member's own file while File > Make points it at a copy. A tab can look at any moment, and compared with the copy,
+    // which holds what was just written, unsaved work looked saved (#8799).
+    private readonly Dictionary<object, string?> ownPaths = new(ReferenceEqualityComparer.Instance);
+
+    private string? OwnPath(object member) => ownPaths.TryGetValue(member, out var own) ? own : MemberPath(member);
+
     private bool IsDirty(FormDefinition form)
     {
         // Nothing can render it, and it opens read-only, so it can't have been edited.
         if (!form.Owner.Offers.WritesForms)
             return false;
 
-        var path = form.AbsolutePath;
+        var path = OwnPath(form);
         if (path is null || IsScratchFile(form.Owner, path))
             return true;
 
@@ -4612,7 +4774,7 @@ public partial class ProjectService : IProjectService
         if (DesignerPartOf(module) is not null && !module.Owner.Offers.WritesForms)
             return false;
 
-        var path = module.AbsolutePath;
+        var path = OwnPath(module);
         if (path is null || IsScratchFile(module.Owner, path))
             return true;
 

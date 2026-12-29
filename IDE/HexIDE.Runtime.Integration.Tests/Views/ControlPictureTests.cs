@@ -148,21 +148,12 @@ public class ControlPictureTests : WindowTestFixture
     }
 
     [AvaloniaTheory]
-    [InlineData("Picture1", "Nothing")]
     [InlineData("Image1", "Image1")]
     [InlineData("Picture1", "New Collection")]
-    [InlineData("Image1", "asVariant")]
-    [InlineData("Picture1", "emptyVariant")]
-    [InlineData("Image1", "scalarVariant")]
-    [InlineData("Image1", "Empty")]
-    [InlineData("Picture1", "Null")]
     public async Task UnmeasuredDragIconAssignmentsRefuse(string control, string expression)
     {
         var (_, _, ctx, env) = ContainerRuntimeHarness.Spawn(Form);
         var run = () => ContainerRuntimeHarness.Run(ctx, env, $"""
-            Dim asVariant As Variant, emptyVariant As Variant, scalarVariant As Variant
-            Set asVariant = LoadPicture()
-            scalarVariant = 1
             Set {control}.DragIcon = {expression}
             """);
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*(#6531)");

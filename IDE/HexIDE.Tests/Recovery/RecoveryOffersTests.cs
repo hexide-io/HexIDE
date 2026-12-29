@@ -71,7 +71,7 @@ public sealed class RecoveryOffersTests : IDisposable
         public readonly ContributedProjects Types;
 
         public Session(ContributedProjects? contributed = null, bool realManager = false, Func<Session, CodeTrust>? trust = null,
-            ILocalizationService? strings = null, OutsideSaveConsent? outsideSaves = null)
+            ILocalizationService? strings = null, OutsideSaveConsent? outsideSaves = null, IProjectRunnerService? runner = null)
         {
             Types = contributed ?? Vb6Types.Alone();
             Dock.OpenDocuments.Returns(Tabs);
@@ -95,7 +95,7 @@ public sealed class RecoveryOffersTests : IDisposable
                 Windows, Bus, Manager, Substitute.For<IRecentProjectsService>(),
                 Substitute.For<IReferenceLibraryService>(), sidecar, Store, strings ?? Substitute.For<ILocalizationService>(),
                 Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create(), contributed: Types, documents: Dock,
-                outsideSaves: outsideSaves, trust: (Trust = trust?.Invoke(this)));
+                outsideSaves: outsideSaves, trust: (Trust = trust?.Invoke(this)), runner: runner is null ? null : () => runner);
         }
 
         public ProjectDefinition Project => Loaded.Single();
@@ -180,6 +180,55 @@ public sealed class RecoveryOffersTests : IDisposable
         .ToDictionary(f => Path.GetFileName(f)!, File.ReadAllBytes);
 
     private static ModuleDefinition Module(ProjectDefinition project, string name) => project.Modules.Single(m => m.Name == name);
+
+    // The recovered text went into a running or stopped program's module at once, and the program ran on with the code it had
+    // started with (#8991).
+    [Theory]
+    [InlineData("its program", MessageBoxResult.Ok)]
+    [InlineData("its program", MessageBoxResult.Cancel)]
+    [InlineData("another project's program", null)]
+    [InlineData("its program, and nothing to bring back", null)]
+    public async Task A_restore_into_a_running_program_asks_as_typing_does(string running, MessageBoxResult? answer)
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        Module(first.Project, "Module1").UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        Crash(first);
+        var program = Substitute.For<IProjectRunnerService>();
+        var second = new Session(runner: program);
+        await second.Service.OpenProject(vbp);
+        var module = Module(second.Project, "Module1");
+        if (running.EndsWith("bring back", StringComparison.Ordinal))
+            module.UpdateCode("Public Sub Edited()\r\nEnd Sub\r\n");
+        var before = module.Code;
+        var runs = true;
+        program.Runs(second.Project).Returns(_ => runs && running.StartsWith("its", StringComparison.Ordinal));
+        var codeWhenItEnded = "";
+        program.When(p => p.EndProject()).Do(_ => (runs, codeWhenItEnded) = (false, module.Code));
+        var asked = 0;
+        second.Windows.TaskModalMessageBox(Arg.Any<string>(), Arg.Any<string?>(), MessageBoxButtons.OkCancel, MessageBoxIcon.Warning,
+            Arg.Any<Avalonia.Controls.Window?>()).Returns(_ => { asked++; return answer!.Value; });
+        var offers = Offers(second);
+        answers.Enqueue(Restore);
+
+        await offers.ShowPendingAsync();
+
+        asked.Should().Be(answer is null ? 0 : 1);
+        messages.Should().BeEmpty();
+        if (answer == MessageBoxResult.Cancel)
+        {
+            module.Code.Should().Be(before);
+            offers.WaitingCount.Should().Be(1, "it can still be restored");
+            shown.Single().Items.Should().ContainSingle();
+            program.DidNotReceive().EndProject();
+            return;
+        }
+        module.Code.Should().Contain("Edited");
+        offers.WaitingCount.Should().Be(0);
+        program.Received(answer is null ? 0 : 1).EndProject();
+        if (answer is not null)
+            codeWhenItEnded.Should().Be(before, "the program ends before its code changes");
+    }
 
     private static ProjectFileDocumentViewModel ProjectTab(Session session)
     {

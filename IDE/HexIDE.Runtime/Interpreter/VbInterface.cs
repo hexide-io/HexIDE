@@ -25,10 +25,10 @@ internal static class VbInterface
     /// The name to look up on <paramref name="target"/>'s own class for <paramref name="memberName"/>, given
     /// the static type the reference was read through, or null when the member is not reachable that way.
     ///
-    /// A reference read through its own class (or through a Variant, or through <c>Object</c>) reaches
-    /// everything the class declares. One read through an interface reaches ONLY that interface's members —
-    /// measured: <c>x.Own</c> where <c>x As IFoo</c> is "Method or data member not found", even though the
-    /// object really does have an <c>Own</c>.
+    /// A reference read through its own class reaches everything the class declares. One read through an interface
+    /// reaches ONLY that interface's members — measured: <c>x.Own</c> where <c>x As IFoo</c> is "Method or data member
+    /// not found", even though the object really does have an <c>Own</c>. In a Variant or an <c>Object</c> it's still
+    /// the one or the other, whichever it was stored as (measured, #7865).
     /// </summary>
     internal static string? ResolveMember(Vb6Value reference, VbObject target, string memberName)
     {
@@ -39,7 +39,11 @@ internal static class VbInterface
             || string.Equals(view, "Object", StringComparison.OrdinalIgnoreCase)
             // `As Control` is a late-binding view like Object, not an interface (#4737).
             || string.Equals(view, "Control", StringComparison.OrdinalIgnoreCase))
-            return memberName;
+        {
+            if (reference.KeptInterface is not { } kept)
+                return memberName;
+            view = kept;
+        }
 
         // Read through a name declared As some OTHER class. If the object implements it, the interface's
         // members are what is reachable; if it does not, nothing is (a Set of a non-implementer is refused
@@ -48,6 +52,37 @@ internal static class VbInterface
             return null;
         var mangled = MangledName(view, memberName);
         return Declares(target.ClassDef, mangled) ? mangled : null;
+    }
+
+    /// <summary>
+    /// The interface that <paramref name="reference"/> is to, where it's found as the program runs, or null for its object's own class and
+    /// for a reference declared as something.
+    /// </summary>
+    internal static ModuleInfo? LateView(Vb6Value reference) =>
+        reference.KeptInterface is { } kept && BasicInterpreter.CallsLateBound(reference) && reference.Value is VbObject instance
+            ? instance.Interpreter?.ProjectClassFor(kept) : null;
+
+    /// <summary>
+    /// What <paramref name="target"/> has for a member of <paramref name="view"/>, with the accessors that the interface declares. The class
+    /// may have more, which aren't the interface's (measured, #7580, #7865). A Private member of the interface is there too, late-bound
+    /// (measured, #7865).
+    /// </summary>
+    internal static (PropertyInfo? Property, ProcedureInfo? Procedure) MembersThrough(ModuleInfo view, VbObject target, string memberName)
+    {
+        var name = MangledName(view.Name, memberName);
+        if (view.PrePass.Procedures.ContainsKey(memberName))
+            return (null, target.ClassDef.PrePass.Procedures.GetValueOrDefault(name));
+        if (target.ClassDef.PrePass.Properties.GetValueOrDefault(name) is not { } implemented)
+            return default;
+        if (view.PrePass.Properties.GetValueOrDefault(memberName) is not { } declared)
+            return view.PrePass.PublicVariables.Contains(memberName) ? (implemented, null) : default;
+        return (new PropertyInfo
+        {
+            Name = name,
+            Get = declared.Get is null ? null : implemented.Get,
+            Let = declared.Let is null ? null : implemented.Let,
+            Set = declared.Set is null ? null : implemented.Set,
+        }, null);
     }
 
     /// <summary>Whether <paramref name="classDef"/> claims <paramref name="interfaceName"/> via <c>Implements</c>.</summary>

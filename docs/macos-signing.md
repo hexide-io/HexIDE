@@ -18,7 +18,7 @@ The measurements on [#4507](https://github.com/hexide-io/HexIDE/issues/4507) cor
 that tar avoided Gatekeeper. macOS says it cannot verify HexIDE because the build is not notarised.
 The user then chooses Done, and Open Anyway in System Settings → Privacy & Security, which asks for an
 administrator's password and opens the app. That was measured on macOS 15.5 with a bundle sealed this way.
-On 27.2.1 the warning is the same, and Open Anyway wasn't checked. Before the bundle was sealed, macOS
+On 27.2.1 the warning is the same, and Open Anyway leads to the question for the password (2026-12-25). Before the bundle was sealed, macOS
 called the download "damaged" and offered no Open Anyway at all (#4507).
 Notarisation is still needed to remove that warning.
 

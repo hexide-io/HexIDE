@@ -24,11 +24,12 @@ public partial class VB6BuiltIns
             if (x < 0) throw InvalidCall();
             return new Vb6Value(self.UsesX87Math(x) ? X87Math.Sqrt(x) : Math.Sqrt(x));
         };
-        d["Sin"]   = (self, a, _) => self.Trig(a[0], X87Math.Sin, Math.Sin);
-        d["Cos"]   = (self, a, _) => self.Trig(a[0], X87Math.Cos, Math.Cos);
+        d["Sin"]   = (self, a, _) => self.Trig(a[0], X87Math.Sin, Math.Sin, limited: true);
+        d["Cos"]   = (self, a, _) => self.Trig(a[0], X87Math.Cos, Math.Cos, limited: true);
         d["Tan"]   = (self, a, _) =>
         {
             var x = AsDouble(a[0]);
+            self.RefusePastTrigLimit(x);
             if (self.UsesX87Math(x))
                 return new Vb6Value(X87Math.Tan(x));
             if (!self.RDCoreAdditions && self.VbaBitness == VbaBitness.Bit64 && Math.Abs(x) < X87Math.ArgumentLimit)
@@ -43,16 +44,25 @@ public partial class VB6BuiltIns
         d["Log"]   = (_, a, _) => { var x = AsDouble(a[0]); if (x <= 0) throw InvalidCall(); return new Vb6Value(Math.Log(x)); };
         d["Round"] = (_, a, _) => Round(a[0], !Supplied(a, 1) || a[1].Type == VT.EmptyVariant ? 0
             : a[1].IsNull ? throw InvalidUseOfNull() : AsInt(a[1]));
-        d["Rnd"]   = (self, a, _) => new Vb6Value(self.Rnd(Supplied(a, 0) ? (float)AsDouble(a[0]) : 1f));
+        d["Rnd"]   = (self, a, _) => new Vb6Value(self.Rnd(Supplied(a, 0) ? (float)NumericArgument(a[0], VT.Single).Value! : 1f));
     }
 
     private bool UsesX87Math(double x) =>
         !RDCoreAdditions && VbaBitness is VbaBitness.None or VbaBitness.Bit32 &&
         Math.Abs(x) < X87Math.ArgumentLimit;
 
-    private Vb6Value Trig(Vb6Value argument, Func<double, double> x87, Func<double, double> ieee)
+    // The x87 instructions behind VB6's Sin, Cos and Tan take nothing from 2^63 up, and VB6 raises 5 there. It asks of the number as a
+    // Single, so 9.223372E+18, which rounds to 2^63, is 5 as well, and 9.22337E+18 isn't (measured at 25 numbers, #8138).
+    private void RefusePastTrigLimit(double x)
+    {
+        if (!RDCoreAdditions && VbaBitness == VbaBitness.None && Math.Abs((float)x) >= X87Math.ArgumentLimit)
+            throw InvalidCall();
+    }
+
+    private Vb6Value Trig(Vb6Value argument, Func<double, double> x87, Func<double, double> ieee, bool limited = false)
     {
         var x = AsDouble(argument);
+        if (limited) RefusePastTrigLimit(x);
         return new Vb6Value(UsesX87Math(x) ? x87(x) : ieee(x));
     }
 
@@ -133,21 +143,27 @@ public partial class VB6BuiltIns
 
     private static double RoundHalfEven(double x, int digits)
     {
+        // Nothing is left to round past 15 places, or in a number this large.
         if (digits > 15 || !double.IsFinite(x) || Math.Abs(x) >= 1e16)
-            return Math.Round(x, digits, MidpointRounding.ToEven);
+            return x;
         var power = PowersOfTen[digits];
         return Math.Round(x * power, MidpointRounding.ToEven) / power;
     }
 
     private static Vb6Value Whole(Vb6Value v, bool truncate)
     {
-        if (v.Value is int or long or byte) return v;   // already integral
+        if (v.Value is int or long or byte || v.IsNull) return v;   // already integral, or Null
+        if (v.Value is null or bool) return new Vb6Value(v.Value is true ? -1 : 0);      // an Integer (measured, #8138)
+        if (v.Value is decimal m)
+        {
+            m = truncate ? Math.Truncate(m) : Math.Floor(m);
+            return v.Type == VT.Currency ? Vb6Value.NewCurrency(m) : Vb6Value.NewDecimal(m);
+        }
         double d = AsDouble(v);
         double r = truncate ? Math.Truncate(d) : Math.Floor(d);
         return v.Value switch
         {
             float => new Vb6Value((float)r),
-            decimal => v.Type == VT.Currency ? Vb6Value.NewCurrency((decimal)r) : Vb6Value.NewDecimal((decimal)r),
             // A Date stays a Date, cut on its serial: Int and Fix of 1999-12-31 23:59:59.6 are both 31/12/1999, where
             // CStr of the date itself is 01/01/2000 (measured, #783). Only Int can leave the range, from a time on 1 January 100.
             VbDate when VbDate.InRange(r) => new Vb6Value(new VbDate(r)),

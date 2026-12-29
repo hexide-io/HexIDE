@@ -21,6 +21,9 @@ internal sealed class DriveListBoxComponentClass : FileSystemListBoxComponentCla
     public override (int Width, int Height) AddedSize => (1215, 315);
     public override string DesignerDoubleClickEvent => "Change";
 
+    public override IReadOnlyList<PropertyChange> ApplyDesignerConsequences(ComponentInstance instance, PropertyClass property) =>
+        ReferenceEquals(property, FontProperty) ? ComboBoxComponentClass.HeightForFont(this, instance) : [];
+
     static DriveListBoxComponentClass()
     {
         BackColorProperty.OverrideDefault<DriveListBoxComponentClass>(VBColor.FromSystemColor(VbSystemColor.Window));

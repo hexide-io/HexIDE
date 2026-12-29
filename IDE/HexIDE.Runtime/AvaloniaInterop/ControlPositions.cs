@@ -86,8 +86,6 @@ internal static class ControlPositions
             return FormFrame.RememberWindowSize(form, IsVertical(property),
                 FormFrame.ClientFor(form, IsVertical(property), twips)
                 + (IsVertical(property) && FormRoot.View(form)?.Context.MdiLayout is null ? MenuBarHeight(form) : 0));
-        if (control is VBFlatScrollBar && IsSize(property) && twips == 0)
-            twips = 30;
         if (IsSize(property))
         {
             if (control is VBDriveListBox && IsVertical(property))
@@ -122,6 +120,8 @@ internal static class ControlPositions
         VBCommandButton or VBLabel or VBTextBox or VBPictureBox or VBFrame or VBCheckBox or VBOptionButton or VBComboBox
             or VBListBox or VBScrollBar or VBDriveListBox or VBDirListBox or VBFileListBox or VBShape or VBImage =>
             Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
+        _ when ExtenderMembers.IsFromLibrary(control) =>
+            Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
         _ => false,
     };
 
@@ -133,9 +133,12 @@ internal static class ControlPositions
     }
 
     // #4071, oracle PRs #4069/#4095: compare pixels rounded half up, but retain accepted whole twips.
-    // Only CommandButton, TextBox and Label were measured for this rule; other controls keep their prior comparison.
+    // Only CommandButton, TextBox, Label, the scroll bars and the libraries' controls (#9011) were measured for this rule; other controls
+    // keep their prior comparison.
     private static double ApplyMinimum(Control control, bool vertical, double twips, bool fromMove = false)
     {
+        if (vertical && WholeRows(control, twips) is { } whole)
+            return whole;
         var minimum = MinimumSize(control, vertical);
         // #6665, oracle PR #7663 measured only direct Width assignments to a form-level 3-D Simple Combo.
         var simpleComboWidth = !fromMove && !vertical && control is VBComboBox { IsSimpleCombo: true, LoadedAppearance: VBAppearance._3D } combo
@@ -144,10 +147,33 @@ internal static class ControlPositions
             && ContainerMembers.TryGet(combo, "Container", out var container)
             && container.Type == Vb6Value.ValueType.Object
             && container.Value is VbObject { ClassDef.Kind: InterpreterModuleKind.Form };
-        if (control is VBCommandButton or VBTextBox or VBLabel || simpleComboWidth)
+        if (control is VBCommandButton or VBTextBox or VBLabel or VBScrollBar || simpleComboWidth || ExtenderMembers.IsFromLibrary(control))
             return Math.Floor(twips / VBScaleModeExtensions.PixelToTwips + 0.5)
                 < minimum / VBScaleModeExtensions.PixelToTwips ? minimum : twips;
         return Math.Max(twips, minimum);
+    }
+
+    /// <summary>
+    /// A ListBox's height in twips, so that it ends after a whole row: the height itself where it holds whole rows already, and otherwise the rows that
+    /// fit, at least one, or none in a list with check boxes (measured, #8897). Null with IntegralHeight False, and in a font whose rows nobody has measured.
+    /// </summary>
+    private static double? WholeRows(Control control, double twips)
+    {
+        if (control is not VBListBox { FitsWholeRows: true } list || ListBoxRowHeights.Find(AttachedProperties.GetFont(list)) is not { } row)
+            return null;
+        var pixels = twips / VBScaleModeExtensions.PixelToTwips;
+        var fitted = ListBoxRowHeights.SnapHeight(pixels, row, list.HasChecks, list.IsFlat);
+        return fitted == pixels ? twips : fitted * VBScaleModeExtensions.PixelToTwips;
+    }
+
+    /// <summary>A ListBox given another font fits its height to the new rows at once (measured, #8897).</summary>
+    internal static void FitToRows(Control control)
+    {
+        if (control is not VBListBox || double.IsNaN(control.Height))
+            return;
+        var twips = Math.Round(control.Height * VBScaleModeExtensions.PixelToTwips);
+        if (WholeRows(control, twips) is { } whole && whole != twips)
+            control.Height = whole / VBScaleModeExtensions.PixelToTwips;
     }
 
     public static void EnforceOtherDimension(Control control, PropertyClass assigned)
@@ -228,6 +254,12 @@ internal static class ControlPositions
             case VBListBox:
                 return vertical ? 255 : 135;
             case VBScrollBar:
+                return 30;
+            // A Toolbar's height is its buttons', and an SSTab's least size its tabs'. Neither rule is known (#9011).
+            case VBToolbar when vertical:
+            case VBSSTab:
+                return double.NegativeInfinity;
+            case not null when ExtenderMembers.IsFromLibrary(control):
                 return 30;
             case VBFrame or VBPictureBox or VBImage or VBShape or VBLabel:
                 return 15;

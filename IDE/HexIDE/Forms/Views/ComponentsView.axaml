@@ -3,7 +3,6 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewModels="clr-namespace:HexIDE.Forms.ViewModels"
-             xmlns:commonControls="clr-namespace:Classic.CommonControls;assembly=Classic.CommonControls.Avalonia"
              mc:Ignorable="d" MinWidth="448" MinHeight="378"
              x:DataType="viewModels:ComponentsViewModel"
              x:Class="HexIDE.Forms.Views.ComponentsView">
@@ -16,11 +15,6 @@
                       Content="{CompiledBinding Name}" />
         </DataTemplate>
     </UserControl.DataTemplates>
-    <UserControl.Styles>
-        <Style Selector="ListBoxItem:selected CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static commonControls:SystemColors.HighlightTextBrushKey}}" />
-        </Style>
-    </UserControl.Styles>
     <Grid Margin="7" RowDefinitions="*,7,Auto">
 
         <TabControl>

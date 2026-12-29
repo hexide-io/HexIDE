@@ -1,16 +1,22 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Rendering;
+using Avalonia.VisualTree;
+using HexIDE.Runtime.AvaloniaInterop;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public class VBShape : Control
+public class VBShape : Control, ICustomHitTest
 {
     public static readonly StyledProperty<ShapeTypes> ShapeTypeProperty = AvaloniaProperty.Register<VBShape, ShapeTypes>("ShapeType");
 
@@ -81,200 +87,258 @@ public class VBShape : Control
 
     static VBShape()
     {
-        AffectsRender<VBShape>(ShapeTypeProperty,
-            BorderWidthProperty,
-            FillColorProperty,
-            BorderColorProperty,
-            BorderStyleProperty,
-            FillStyleProperty,
-            BackColorProperty,
-            BackStyleProperty);
+        AffectsRender<VBShape>(Looks);
     }
 
-    /// <summary>
-    /// The dash pattern for a border style, or null for the two that draw a continuous line.
-    ///
-    /// NOT oracle-verified: the patterns are GDI's documented pen styles, and matching VB6's exact dash
-    /// lengths would need a pixel comparison against a running VB6 form rather than a `/make`. What IS
-    /// verified is the value-to-name mapping, which comes from VB6's own comments in the corpus. VB6 also
-    /// collapses styles 2-5 to solid when BorderWidth is greater than 1, a GDI limitation that is
-    /// deliberately not reproduced here — it is a limitation rather than an intent.
-    /// </summary>
-    private static IDashStyle? DashStyleFor(BorderStyles style) => style switch
-    {
-        BorderStyles.Dash => new DashStyle([4, 2], 0),
-        BorderStyles.Dot => new DashStyle([1, 2], 0),
-        BorderStyles.DashDot => new DashStyle([4, 2, 1, 2], 0),
-        BorderStyles.DashDotDot => new DashStyle([4, 2, 1, 2, 1, 2], 0),
-        _ => null,
-    };
+    private static readonly AvaloniaProperty[] Looks =
+    [
+        ShapeTypeProperty, BorderWidthProperty, FillColorProperty, BorderColorProperty, BorderStyleProperty, FillStyleProperty, BackColorProperty, BackStyleProperty,
+    ];
 
     // VB6 uses a quarter-side ellipse diameter, truncated (#916, oracle PR #5220).
-    // Use the full Shape size in DIPs, independently of the stroke inset.
-    internal static double RoundedCornerRadius(Size size) => Math.Truncate(Math.Min(size.Width, size.Height) / 4) / 2;
+    internal static int RoundedCorner(int width, int height) => Math.Min(width, height) / 4;
+
+    // What's drawn: the part of the shape and its border that's inside its container, from there on the shape. Null until it's wanted, and
+    // again after a change. Filled is the inside of a pattern, whose gaps are the shape's too.
+    private Drawing? picture;
+    private sealed record Drawing(PixelSize Size, PixelRect Part, PixelPoint Grid, WriteableBitmap Bitmap, IReadOnlyList<PenShapes.Row> Filled);
+    private Control? container;
+    private Rect? viewport;
+    private const int Large = 1 << 22;
+
+    public VBShape() => EffectiveViewportChanged += (_, e) =>
+    {
+        viewport = e.EffectiveViewport;
+        if (Bounds.Width * Bounds.Height > Large) InvalidateVisual();
+    };
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        container = this.GetVisualParent() as Control;
+        if (container is not null) container.SizeChanged += ContainerSized;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (container is not null) container.SizeChanged -= ContainerSized;
+        container = null;
+        LetGo();
+    }
+
+    private void LetGo()
+    {
+        picture?.Bitmap.Dispose();
+        picture = null;
+    }
+
+    private void ContainerSized(object? sender, SizeChangedEventArgs e) => InvalidateVisual();
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (Array.IndexOf(Looks, change.Property) >= 0) LetGo();
+        else if (change.Property == BoundsProperty) InvalidateVisual(); // Another part may show, and a pattern's lines stay where they are on the form.
+    }
+
+    // Half of a wide border is outside the shape, unless it's an inside one.
+    internal int Around => BorderStyle is BorderStyles.Transparent or BorderStyles.InsideSolid ? 0 : Math.Max(1, (int)BorderWidth) / 2;
+
+    /// <summary>What it's drawn as now, for a test to see whether it's drawn again.</summary>
+    internal WriteableBitmap? Drawn => picture?.Bitmap;
+
+    private Drawing? Picture()
+    {
+        if (Bounds.Width < 1 || Bounds.Height < 1)
+            return null;
+        var size = new PixelSize((int)Math.Round(Bounds.Width), (int)Math.Round(Bounds.Height));
+        var at = new PixelPoint((int)Math.Round(Bounds.X), (int)Math.Round(Bounds.Y));
+        var part = new PixelRect(-Around, -Around, size.Width + 2 * Around, size.Height + 2 * Around);
+        if (container is { Bounds.Size: var inside })
+            part = part.Intersect(new(-at.X, -at.Y, (int)Math.Ceiling(inside.Width), (int)Math.Ceiling(inside.Height)));
+        // Of a large one only what's to be seen, as on a drawing board that's scrolled in its frame.
+        if ((long)part.Width * part.Height > Large && viewport is { } seen)
+            part = part.Intersect(PixelRect.FromRect(seen, 1));
+        if (part.Width < 1 || part.Height < 1)
+            return null;
+        var grid = FillStyle > FillStyles.Transparent ? at : default;
+        if (picture is null || picture.Size != size || picture.Part != part || picture.Grid != grid)
+        {
+            LetGo();
+            picture = Draw(size, part, grid);
+        }
+        return picture;
+    }
 
     public override void Render(DrawingContext context)
     {
-        base.Render(context);
-        IBrush? fillBrush = FillStyle == FillStyles.Solid ? FillColor.ToBrush() : null;
+        if (Picture() is not { } drawn)
+            return;
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            context.DrawImage(drawn.Bitmap, new Rect(new Point(drawn.Part.X, drawn.Part.Y), drawn.Bitmap.Size));
+    }
 
-        // Every style but Transparent draws a border. This used to test for Solid alone, so the five
-        // patterned styles — which did not exist on the enum at all — drew nothing: a shape declaring
-        // `BorderStyle = 6  'Inside Solid` came out with no outline. About Dialog.frm is the corpus case.
-        var drawsABorder = BorderStyle != BorderStyles.Transparent;
-        IPen? borderPen = drawsABorder
-            ? new Pen(BorderColor.ToBrush(), BorderWidth, DashStyleFor(BorderStyle))
-            : null;
+    /// <summary>The mouse meets what's drawn, and not the empty middle or the corners beside a circle.</summary>
+    public bool HitTest(Point point)
+    {
+        if (Picture() is not { } drawn)
+            return false;
+        var (x, y) = ((int)Math.Floor(point.X) - drawn.Part.X, (int)Math.Floor(point.Y) - drawn.Part.Y);
+        if (x < 0 || y < 0 || x >= drawn.Part.Width || y >= drawn.Part.Height)
+            return false;
+        using var buffer = drawn.Bitmap.Lock();
+        return Marshal.ReadInt32(buffer.Address, y * buffer.RowBytes + x * 4) != 0 || drawn.Filled.Any(row => row.Y == y && x >= row.Left && x < row.Right);
+    }
 
-        var width = Bounds.Width - (drawsABorder ? BorderWidth : 0);
-        var height = Bounds.Height - (drawsABorder ? BorderWidth : 0);
-        // Inside Solid draws the whole stroke within the shape's edge rather than centred on it, so it
-        // is not inset by half the pen the way the centred styles are.
-        var inset = BorderStyle is BorderStyles.Transparent or BorderStyles.InsideSolid ? 0 : BorderWidth / 2;
-        var x = inset;
-        var y = inset;
-        var size = Math.Min(width, height);
+    // The pixels Windows lights for VB6 at 96 DPI, larger ones at a greater scaling, as Circle and the Line control have them:
+    // docs/vb6-fidelity-oracle/a-shapes-border-and-fill-and-an-images-border.md.
+    private Drawing Draw(PixelSize size, PixelRect part, PixelPoint grid)
+    {
+        var (width, height) = (size.Width, size.Height);
+        const int invisible = 5, inside = 6;
+        var wide = Math.Max(1, (int)BorderWidth);
+        // Its DrawStyle. Only a pen one pixel wide is dashed.
+        var style = BorderStyle switch
+        {
+            BorderStyles.Transparent => invisible,
+            BorderStyles.InsideSolid => inside,
+            _ => wide > 1 ? 0 : (int)BorderStyle - 1,
+        };
+        // Everything from here on is counted from the corner of the part that shows.
+        var (across, down) = (part.Width, part.Height);
+        var pixels = new int[checked(across * down)];
+        var filled = new List<PenShapes.Row>();
 
-        IReadOnlyList<Control>? visualBrush = null;
-        if (FillStyle == FillStyles.HorizontalLine)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(0, 7),
-                    EndPoint = new Point(8, 7)
-                }
-            ];
-        }
-        else if (FillStyle == FillStyles.VerticalLine)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(7, 0),
-                    EndPoint = new Point(7, 8)
-                }
-            ];
-        }
-        else if (FillStyle == FillStyles.UpwardDiagonal)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(0, 0),
-                    EndPoint = new Point(8, 8)
-                }
-            ];
-        }
-        else if (FillStyle == FillStyles.DownwardDiagonal)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(8, 0),
-                    EndPoint = new Point(0, 8)
-                }
-            ];
-        }
-        else if (FillStyle == FillStyles.Cross)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(0, 0),
-                    EndPoint = new Point(8, 0)
-                },
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(0, 0),
-                    EndPoint = new Point(0, 8)
-                }
-            ];
-        }
-        else if (FillStyle == FillStyles.DiagonalCross)
-        {
-            visualBrush =
-            [
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(0, 0),
-                    EndPoint = new Point(8, 8)
-                },
-                new Line()
-                {
-                    StrokeThickness = 1,
-                    Stroke = FillColor.ToBrush(),
-                    StartPoint = new Point(8, 0),
-                    EndPoint = new Point(0, 8)
-                }
-            ];
-        }
-
-        if (visualBrush != null)
-        {
-            var panel = new Panel();
-            RenderOptions.SetEdgeMode(panel, EdgeMode.Aliased);
-            panel.Children.AddRange(visualBrush);
-            fillBrush = new VisualBrush(panel)
-            {
-                SourceRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-                DestinationRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-                TileMode = TileMode.Tile,
-                Stretch = Stretch.None,
-            };
-        }
-
-        var rect = new Rect(x, y, width, height);
-
+        int left = -part.X, top = -part.Y;
         if (ShapeType is ShapeTypes.Square or ShapeTypes.Circle or ShapeTypes.RoundedSquare)
         {
-            rect = new Rect(Bounds.Width / 2 - size / 2, Bounds.Height / 2 - size / 2, size, size);
+            var side = Math.Min(width, height);
+            (left, top) = (left + (width - side) / 2, top + (height - side) / 2);
+            width = height = side;
         }
 
-        switch (ShapeType)
+        var (edge, fill, back) = (Argb(BorderColor), Argb(FillColor), BackStyle == BackStyles.Opaque ? Argb(BackColor) : 0);
+        // The lines of a pattern stand on the form's own grid, and not on the shape's.
+        var (columns, rows) = (grid.X + part.X, grid.Y + part.Y);
+        var fills = FillStyle != FillStyles.Transparent || back != 0;
+
+        if (ShapeType is ShapeTypes.Rectangle or ShapeTypes.Square)
+            Box();
+        else
+            Curve();
+
+        var bitmap = new WriteableBitmap(new PixelSize(across, down), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (var buffer = bitmap.Lock())
+            for (var y = 0; y < down; y++)
+                Marshal.Copy(pixels, y * across, IntPtr.Add(buffer.Address, y * buffer.RowBytes), across);
+        return new(size, part, grid, bitmap, filled);
+
+        void Box()
         {
-            case ShapeTypes.Rectangle:
-            case ShapeTypes.Square:
-                if (BackStyle == BackStyles.Opaque)
-                    context.FillRectangle(BackColor.ToBrush(), rect);
-                context.DrawRectangle(fillBrush, borderPen, rect);
-                break;
-            case ShapeTypes.Oval:
-            case ShapeTypes.Circle:
-                if (BackStyle == BackStyles.Opaque)
-                    context.DrawEllipse(BackColor.ToBrush(), null, rect);
-                context.DrawEllipse(fillBrush, borderPen, rect);
-                break;
-            case ShapeTypes.RoundedRectangle:
-            case ShapeTypes.RoundedSquare:
-                var radius = RoundedCornerRadius(Bounds.Size);
-                if (BackStyle == BackStyles.Opaque)
-                    context.DrawRectangle(BackColor.ToBrush(), null, rect, radius, radius);
-                context.DrawRectangle(fillBrush, borderPen, rect, radius, radius);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException();
+            if (style == invisible)
+            {
+                // Without an edge it's a pixel smaller.
+                Brush(Rows(left, top, left + width - 1, top + height - 1));
+                return;
+            }
+            if (wide == 1)
+            {
+                Brush(Rows(left + 1, top + 1, left + width - 1, top + height - 1));
+                var (first, last) = (PenShapes.Place.Pixel(left, top), PenShapes.Place.Pixel(left + width - 1, top + height - 1));
+                Stroke([new(last.X, first.Y), first, new(first.X, last.Y), last, new(last.X, first.Y)]);
+                return;
+            }
+            // A wide edge has square corners, and reaches out half its width unless it's an inside one.
+            var out1 = style == inside ? 0 : wide / 2;
+            var out2 = style == inside ? 0 : (wide - 1) / 2;
+            Pen(Rows(left - out1, top - out1, left + width + out2, top + height + out2));
+            var inner = Rows(left - out1 + wide, top - out1 + wide, left + width + out2 - wide, top + height + out2 - wide);
+            foreach (var row in inner)
+                Array.Clear(pixels, row.Y * across + row.Left, row.Right - row.Left);
+            Brush(inner);
+        }
+
+        void Curve()
+        {
+            var first = PenShapes.Place.Pixel(left, top);
+            var last = PenShapes.Place.Pixel(left + width - 1, top + height - 1);
+            if (style == inside && wide > 1)
+            {
+                if (wide > Math.Min(width, height))
+                {
+                    // A pen wider than the shape fills it.
+                    Pen(PenShapes.Fill([Outline(first, last + new PenShapes.Place(16, 16)).Points], across, down));
+                    return;
+                }
+                var half = wide * 8L;
+                (first, last) = (first + new PenShapes.Place(half, half), last + new PenShapes.Place(16 - half, 16 - half));
+            }
+            else if (style == invisible)
+                (first, last) = (first - new PenShapes.Place(4, 4), last - new PenShapes.Place(12, 12));
+            var run = Outline(first, last);
+            // Windows widens the straight pieces of a shape it fills, and the curve itself of one it doesn't.
+            var band = style == invisible || wide == 1 ? null
+                : PenShapes.Fill(PenShapes.Thick(fills ? run with { Ways = null } : run, wide, closed: true), across, down);
+            if (fills)
+                Brush(PenShapes.Fill([run.Points], across, down));
+            if (band is not null)
+                Pen(band);
+            else if (style != invisible)
+                Stroke(run.Points);
+        }
+
+        PenShapes.Run Outline(PenShapes.Place first, PenShapes.Place last)
+        {
+            if (ShapeType is ShapeTypes.Oval or ShapeTypes.Circle)
+                return PenShapes.Ellipse(first, last);
+            // The corner shrinks with the outline, by as much as that's smaller than the shape. Rounded so, a single pixel differs from VB6
+            // in all the rounded shapes measured.
+            long Corner(long outline, int size) => (RoundedCorner(width, height) * outline + (style == 0 ? size - 1 : 0)) / size;
+            return PenShapes.Rounded(first, last, new(Corner(last.X - first.X, width), Corner(last.Y - first.Y, height)));
+        }
+
+        IReadOnlyList<PenShapes.Row> Rows(int from, int above, int to, int below)
+        {
+            var some = new List<PenShapes.Row>();
+            (from, to) = (Math.Max(from, 0), Math.Min(to, across));
+            for (var y = Math.Max(above, 0); y < Math.Min(below, down) && from < to; y++)
+                some.Add(new(y, from, to));
+            return some;
+        }
+
+        void Pen(IEnumerable<PenShapes.Row> some)
+        {
+            foreach (var row in some)
+                pixels.AsSpan(row.Y * across + row.Left, row.Right - row.Left).Fill(edge);
+        }
+
+        void Stroke(IReadOnlyList<PenShapes.Place> points)
+        {
+            foreach (var (x, y, index) in PenShapes.Thin(points, across, down))
+                pixels[y * across + x] = PenShapes.IsDash(style, index) ? edge : back;
+        }
+
+        void Brush(IEnumerable<PenShapes.Row> some)
+        {
+            if (!fills)
+                return;
+            foreach (var row in some)
+            {
+                if (FillStyle > FillStyles.Transparent && back == 0) filled.Add(row);
+                for (var x = row.Left; x < row.Right; x++)
+                    pixels[row.Y * across + x] = FillStyle switch
+                    {
+                        FillStyles.Solid => fill,
+                        FillStyles.Transparent => back,
+                        _ => PenShapes.IsHatch((int)FillStyle, x + columns, row.Y + rows) ? fill : back,
+                    };
+            }
         }
     }
+
+    private static int Argb(VBColor colour) =>
+        colour.ToBrush() is ISolidColorBrush { Color: var c } ? unchecked((int)(0xFF000000 | (uint)c.R << 16 | (uint)c.G << 8 | c.B)) : 0;
 
     public IReadOnlyList<PropertyClass> AccessibleProperties { get; } =
     [

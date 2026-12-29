@@ -296,7 +296,7 @@ public sealed class LookActivationTests : IDisposable
     [Fact]
     public void Every_dialog_is_decided_and_none_that_asks_a_security_question_may_take_a_look()
     {
-        Type[] core = [typeof(AddinRevokedNoticeViewModel), typeof(TrustChainViewModel)];
+        Type[] core = [typeof(AddinNotLoadedNoticeViewModel), typeof(AddinRevokedNoticeViewModel), typeof(TrustChainViewModel)];
         var dialogs = typeof(MainWindow).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IDialog).IsAssignableFrom(type)).ToList();
         dialogs.Should().HaveCountGreaterThan(20);
         foreach (var dialog in dialogs)

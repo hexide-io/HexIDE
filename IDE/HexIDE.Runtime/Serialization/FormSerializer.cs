@@ -349,7 +349,8 @@ public class FormSerializer
             // 3015 twips, and writing 2.09375 changed a form nobody edited. A new number gets VB6's three decimals, a tie
             // rounding up (#7769, oracle PR #7779). The inner rounding drops the division's error, which would hide a tie.
             var derivedScale = twips / twipsPerUnit;
-            var scaleSize = declaredScale is { } declared && (isUserScale || Math.Abs(declared - derivedScale) <= ScaleTolerance)
+            var scaleSize = declaredScale is { } declared
+                && (isUserScale || Math.Abs(declared - derivedScale) <= ScaleTolerance || IsOfAnotherScaling(declared))
                 ? declared
                 : scaleMode is VBScaleMode.Twip or VBScaleMode.User
                     ? Math.Round(derivedScale, 6)
@@ -366,6 +367,12 @@ public class FormSerializer
                 }
             }
             vb.WriteProperty("Scale" + property.Name, property.PropertyType, scaleSize);
+
+            // Pixels of the display the form was made on, from 100% to 500%, where one is 15 to 3 twips. They say this client's size as
+            // well, so they stand until it changes. VB6 writes its own display's pixels at every save (#8959, by decision).
+            bool IsOfAnotherScaling(double declaredPixels) => scaleMode == VBScaleMode.Pixel
+                && loadedClientTwips is { } loaded && twips == loaded
+                && declaredPixels == Math.Floor(declaredPixels) && loaded / declaredPixels is >= 3 and <= 15;
         }
 
         void WriteClientPosition(string name, double pixels)

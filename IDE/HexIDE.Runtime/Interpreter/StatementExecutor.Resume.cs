@@ -173,7 +173,7 @@ public partial class StatementExecutor
     private async Task SuspendConstruct(VBRunTimeException error, Func<Task<ControlFlow>> run, Vb6Value held, Action? end = null)
     {
         var frame = stmtFrames.Peek();
-        if (held.Value is VbObject or VbCollection or BasicInterpreter.LibraryObject or StatusBarPanel
+        if (held.Value is VbObject or VbCollection or BasicInterpreter.LibraryObject or ITagged
             && !frame.Exists(value => ReferenceEquals(value.Value, held.Value)))
         {
             interpreter.AddRef(held);

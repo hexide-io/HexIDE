@@ -23,42 +23,78 @@ public partial class VB6BuiltIns
         d["Time"]  = (_, _, _) => new Vb6Value(VbDate.FromDateTime(Epoch + WholeSeconds(DateTime.Now).TimeOfDay));
         d["Timer"] = (_, _, _) => new Vb6Value((float)DateTime.Now.TimeOfDay.TotalSeconds);
 
-        // Parts -> Integer.
-        d["Year"]    = (_, a, _) => new Vb6Value(AsDate(a[0]).Year);
-        d["Month"]   = (_, a, _) => new Vb6Value(AsDate(a[0]).Month);
-        d["Day"]     = (_, a, _) => new Vb6Value(AsDate(a[0]).Day);
-        d["Hour"]    = (_, a, _) => new Vb6Value(AsDate(a[0]).Hour);
-        d["Minute"]  = (_, a, _) => new Vb6Value(AsDate(a[0]).Minute);
-        d["Second"]  = (_, a, _) => new Vb6Value(AsDate(a[0]).Second);
-        d["Weekday"] = (_, a, _) => new Vb6Value(WeekdayNum(AsDate(a[0]), Fdow(a, 1)));
+        // Parts -> Integer, or Null of Null (measured, #8138).
+        d["Year"]    = (_, a, _) => OfDate(a[0], date => date.Year);
+        d["Month"]   = (_, a, _) => OfDate(a[0], date => date.Month);
+        d["Day"]     = (_, a, _) => OfDate(a[0], date => date.Day);
+        d["Hour"]    = (_, a, _) => OfDate(a[0], date => date.Hour);
+        d["Minute"]  = (_, a, _) => OfDate(a[0], date => date.Minute);
+        d["Second"]  = (_, a, _) => OfDate(a[0], date => date.Second);
+        // The first day is a typed argument, converted before the date is read but checked after it: Weekday("x", -1) is 13.
+        d["Weekday"] = (_, a, _) => { var fdow = FdowArgument(a, 1); return OfDate(a[0], date => WeekdayNum(date, FirstDay(fdow))); };
 
         // Constructors -> Date.
-        d["DateSerial"] = (_, a, _) => DateSerial(AsInteger(a[0]), AsInteger(a[1]), AsInteger(a[2]));
-        d["TimeSerial"] = (_, a, _) => TimeSerial(AsInteger(a[0]), AsInteger(a[1]), AsInteger(a[2]));
+        // Typed arguments convert last to first, so DateSerial(Null, 1, "") is 13 (measured, #8138).
+        d["DateSerial"] = (_, a, _) => { int day = AsInteger(a[2]), month = AsInteger(a[1]), year = AsInteger(a[0]); return DateSerial(year, month, day); };
+        d["TimeSerial"] = (_, a, _) => { int s = AsInteger(a[2]), m = AsInteger(a[1]), h = AsInteger(a[0]); return TimeSerial(h, m, s); };
         // Each takes its part of the instant, the date rounded to the second: DateValue of 1999-12-31 23:59:59.6 is
         // 1 January 2000, and TimeValue of 12:00:00.6 exactly 12:00:01 (measured, #783).
         d["DateValue"]  = (_, a, _) => new Vb6Value(VbDate.FromDateTime(AsDateText(a[0]).Date));
         d["TimeValue"]  = (_, a, _) => new Vb6Value(VbDate.FromDateTime(Epoch + AsDateText(a[0]).TimeOfDay));
 
         // Arithmetic.
-        d["DateAdd"]  = (_, a, _) => DateAdd(Interval(a[0]), DateAddCount(a[1]), AsSerialDate(a[2]));
-        d["DateDiff"] = (_, a, _) => new Vb6Value(DateDiff(Interval(a[0]), AsDate(a[1]), AsDate(a[2]), Fdow(a, 3)));
-        d["DatePart"] = (_, a, _) => new Vb6Value(DatePart(Interval(a[0]), AsDate(a[1]), Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
+        // A Null date gives Null, once the typed arguments have converted (measured, #8138).
+        d["DateAdd"]  = (_, a, _) =>
+        {
+            var count = DateAddCount(a[1]);
+            var interval = Interval(a[0]);
+            return a[2].IsNull ? Vb6Value.Null : DateAdd(interval, count, AsSerialDate(a[2]));
+        };
+        d["DateDiff"] = (_, a, _) =>
+        {
+            if (Supplied(a, 4))
+                _ = AsInt(a[4]);
+            var fdow = FdowArgument(a, 3);
+            var interval = Interval(a[0]);
+            if (a[1].IsNull || a[2].IsNull) return Vb6Value.Null;
+            var count = DateDiff(interval, AsDate(a[1]), AsDate(a[2]), fdow);
+            return count is >= int.MinValue and <= int.MaxValue ? new Vb6Value(count) : new Vb6Value((double)count);   // measured, #8138
+        };
+        d["DatePart"] = (_, a, _) =>
+        {
+            int firstWeek = Supplied(a, 3) ? AsInt(a[3]) : 1, fdow = FdowArgument(a, 2);
+            var interval = Interval(a[0]);
+            return OfDate(a[1], date => DatePart(interval, date, fdow, firstWeek));
+        };
 
         // Names -> String (current culture).
-        d["MonthName"]   = (_, a, _) => MonthName(AsInt(a[0]), Supplied(a, 1) && AsDouble(a[1]) != 0);
-        d["WeekdayName"] = (_, a, _) => WeekdayName(AsInt(a[0]), Supplied(a, 1) && AsDouble(a[1]) != 0, Fdow(a, 2, omitted: 0));
+        d["MonthName"]   = (_, a, _) => { var brief = Abbreviated(a); return MonthName(AsInt(a[0]), brief); };
+        d["WeekdayName"] = (_, a, _) =>
+        {
+            var fdow = FdowArgument(a, 2, omitted: 0);
+            var brief = Abbreviated(a);
+            return WeekdayName(AsInt(a[0]), brief, FirstDay(fdow));
+        };
     }
 
-    private static string Interval(Vb6Value v) => AsStr(v).Trim().ToLowerInvariant();
+    // MonthName's and WeekdayName's Abbreviate, a Boolean read as CBool reads it.
+    private static bool Abbreviated(IReadOnlyList<Vb6Value> a) =>
+        Supplied(a, 1) && (a[1].Type == Vb6Value.ValueType.Error ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : CBool(a[1]).Value is true);
+
+    private static Vb6Value OfDate(Vb6Value v, Func<DateTime, int> part) => v.IsNull ? Vb6Value.Null : new Vb6Value(part(AsDate(v)));
+
+    private static string Interval(Vb6Value v) => StringArgument(v).Trim().ToLowerInvariant();
 
     private static DateTime WholeSeconds(DateTime t) => new(t.Ticks - t.Ticks % TimeSpan.TicksPerSecond, t.Kind);
 
     // The FirstDayOfWeek argument at index i. Left out it is vbSunday, but for WeekdayName vbUseSystemDayOfWeek, 0, which is
     // the regional setting's first day (measured under en-GB, en-US and de-DE, #7846).
-    private static int Fdow(IReadOnlyList<Vb6Value> a, int i, int omitted = 1)
+    private static int Fdow(IReadOnlyList<Vb6Value> a, int i) => FirstDay(FdowArgument(a, i));
+
+    private static int FdowArgument(IReadOnlyList<Vb6Value> a, int i, int omitted = 1) => Supplied(a, i) ? AsInt(a[i]) : omitted;
+
+    private static int FirstDay(int f)
     {
-        int f = Supplied(a, i) ? AsInt(a[i]) : omitted;
         if (f is < 0 or > 7) throw InvalidCall();   // measured, #7846
         return f == 0 ? (int)VbLocale.Current.DateTimeFormat.FirstDayOfWeek + 1 : f;
     }
@@ -79,6 +115,7 @@ public partial class VB6BuiltIns
     internal static DateTime OnZeroDateIfTimeOnly(DateTime parsed)
         => parsed.Date == DateTime.MinValue ? Epoch + parsed.TimeOfDay : parsed;
 
+    private static readonly Regex ZerosInFront = new(@"(?<![0-9])0+(?=[0-9]{2})", RegexOptions.CultureInvariant);
     private static readonly Regex DotBetweenDigits = new(@"(?<=\d)\.(?=\d)", RegexOptions.CultureInvariant);
     private static readonly Regex CommaBetweenDigits = new(@"(?<=\d) *, *(?=\d)", RegexOptions.CultureInvariant);
     private static readonly Regex TwoNumbers = new(@"^\s*(\d{1,4})\s*[/\- ]\s*(\d{1,4})\s*$", RegexOptions.CultureInvariant);
@@ -106,7 +143,7 @@ public partial class VB6BuiltIns
     // what VB6 reads between them. A dot is not among them: under en-GB, "1.2.2003" is not a date at all (measured).
     private static readonly Regex LeadingDayAndMonth = new(@"^(\s*)(\d{1,2})([/\- ]+)(\d{1,2})(?!\d)", RegexOptions.CultureInvariant);
 
-    private static readonly Regex DayMonthWithTime = new(@"^\s*(\d{1,2}\s*[/\-]\s*\d{1,2})\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*$",
+    private static readonly Regex DayMonthWithTime = new(@"^\s*(\d{1,2}\s*[/\-]\s*\d{1,2})\s+(\d{1,2}:\d{1,2}(?::\d{1,2})?(?:\s*[AP]M)?)\s*$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     /// <summary>
@@ -129,6 +166,16 @@ public partial class VB6BuiltIns
     private static bool TryReadDateCore(string text, out DateTime result)
     {
         text = UntilNul(text);
+        // Date text between # signs is no date (measured, #8138). .NET's parser passes over them.
+        if (text.Contains('#'))
+        {
+            result = default;
+            return false;
+        }
+        // Only a number's value counts in a date or a time, however many zeros it begins with: "1:030" is 1:30, "0.00001" 00:01 and "01/02/0002" the
+        // year 2002. Digits and nothing else are still no date, and neither is "0.001." (measured for 379 texts, #8749).
+        if (text.Contains('0') && !text.EndsWith('.'))
+            text = ZerosInFront.Replace(text, "");
         var culture = VbLocale.Current;
         // A dot between two digits separates a time's parts, never a date's (measured under en-GB, #967): "1.5" is 01:05,
         // "10.30.15" 10:30:15, "1.5 PM" 13:05 and "1/2/2003 1.5" 01:05 on that day, while "1.2.2003" and "13.1.2003" are
@@ -140,6 +187,8 @@ public partial class VB6BuiltIns
         // "1,13" 13 January and "1,5 10:30" 10:30 on 1 May. Not where a comma is the decimal separator, which is not measured.
         if (culture.NumberFormat.NumberDecimalSeparator != "," && text.Contains(','))
             text = CommaBetweenDigits.Replace(text, culture.DateTimeFormat.DateSeparator);
+        if (TryMonthNameAndNumber(text, culture, out result) is { } isDate)
+            return isDate;
         if (DateTime.TryParse(text, culture, DateTimeStyles.NoCurrentDateDefault, out result))
             return true;
         // Text in exactly the shapes CStr writes always reads back. The lenient parse above does not guarantee it:
@@ -170,6 +219,62 @@ public partial class VB6BuiltIns
         return TryMonthAndYear(text, culture, out result);
     }
 
+    private static readonly Regex MonthNameAndNumber = new(
+        @"^(?:(?<time>[0-9]+:[0-9:]+ *(?:[AP]M?)?|[0-9]+ *[AP]M?) +)?(?:(?<number>[0-9]{1,5})(?<dot>\.?)(?<gap>[ \-,/]*)(?<name>\p{L}+)\.?|(?<name>\p{L}+)(?<gap>\.?[ \-,/]*)(?<number>[0-9]{1,5}))"
+        + @"(?: +(?<time>[0-9]+:[0-9:]+ *(?:[AP]M?)?|[0-9]+ *[AP]M?))?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    // A month's name and one number is that day of the month this year, "Jan 2" and "2 Jan" alike, and with a number the month hasn't got, it's the first of
+    // the month in that year: "31 February" is 1 February 2031 and "Jan 00" 1 January 2000. A time stands before it or after it (measured for 80 texts).
+    // .NET takes any number for the year. Null for a text of another kind.
+    private static bool? TryMonthNameAndNumber(string text, CultureInfo culture, out DateTime result)
+    {
+        result = default;
+        if (MonthNameAndNumber.Match(text) is not { Success: true } match)
+            return null;
+        var month = MonthNamed(match.Groups["name"].Value, culture);
+        if (month == 0)
+            return null;
+        // "Sep5" and "5. Sep" are no dates.
+        if (match.Groups["gap"].Length == 0 || match.Groups["dot"].Length > 0 && culture.DateTimeFormat.DateSeparator != "." || match.Groups["time"].Captures.Count > 1)
+            return false;
+        var number = int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture);
+        if (number >= 1 && number <= DateTime.DaysInMonth(DateTime.Now.Year, month))
+            result = new DateTime(DateTime.Now.Year, month, number);
+        else if (!TryFirstOfMonth(month, number, culture, out result))
+            return false;
+        if (match.Groups["time"] is not { Success: true, Value: var written })
+            return true;
+        // "10:30A" is 10:30 AM.
+        if (written[^1] is 'A' or 'a' or 'P' or 'p')
+            written += "M";
+        if (!DateTime.TryParse(written, culture, DateTimeStyles.NoCurrentDateDefault, out var time) || time.Date != DateTime.MinValue)
+            return false;
+        result += time.TimeOfDay;
+        return true;
+    }
+
+    // The name in full or cut short, to three letters at the least: "Sept", "Septem" (measured under en-GB). A language's own short names count too. One cut
+    // short that fits two months, as "jui" does in French, or that is a day of the week's short name, as "mar" is, is left to .NET, as it was: what VB6 makes of it isn't measured.
+    private static int MonthNamed(string name, CultureInfo culture)
+    {
+        var format = culture.DateTimeFormat;
+        foreach (var names in (string[][])[format.MonthNames, format.AbbreviatedMonthNames, format.MonthGenitiveNames, format.AbbreviatedMonthGenitiveNames])
+            for (var i = 0; i < 12; i++)
+                if (names[i].Length > 0 && string.Compare(names[i].TrimEnd('.'), name, ignoreCase: true, culture) == 0)
+                    return i + 1;
+        if (name.Length < 3 || Array.Exists(format.AbbreviatedDayNames, day => string.Compare(day.TrimEnd('.'), name, ignoreCase: true, culture) == 0))
+            return 0;
+        var month = 0;
+        for (var i = 0; i < 12; i++)
+            if (culture.CompareInfo.IsPrefix(format.MonthNames[i], name, CompareOptions.IgnoreCase))
+            {
+                if (month > 0)
+                    return 0;
+                month = i + 1;
+            }
+        return month;
+    }
+
     // Two numbers that are no day and month either way round are a month and a year, or failing that a year and a month,
     // on the first of the month, with a year below 100 in the regional window (measured under en-GB, #967): "1,000" and
     // "1 000" are 1 January 2000, "12,345" 1 December 345, and "0,5" 1 May 2000. "31,13" is neither, and is the number
@@ -198,26 +303,28 @@ public partial class VB6BuiltIns
     // VB6 date serial (OLE Automation) — accepts a Date, a numeric serial, or a String as CDate reads it, a serial
     // included (measured, #967: DateAdd("d", 1, "36526") is 02/01/2000, Year("1,000") 2000, Format("36526", "dd/mm/yyyy")
     // 01/01/2000, and DateAdd("d", 1, "2958466") 13). The serial is kept exactly, a fraction of a second included (#783).
-    private static VbDate AsSerialDate(Vb6Value v)
+    // These arguments are Variants, so a number past the Date range is 13, but FormatDateTime's is 6 (measured, #8138).
+    private static VbDate AsSerialDate(Vb6Value v, VBStandardError? outOfRange = null)
     {
         if (v.Value is VbDate date) return date;
+        if (v.IsNull) throw InvalidUseOfNull();
         if (v.WithoutOddBytes("VB6BuiltIns.DateTime text use").Value is string s)
             return (VbDate)StringToDate(s, null).Value!;
-        if (Vb6Value.TryNumericToDouble(v, out var serial))
-            return VbDate.InRange(serial) ? new VbDate(serial) : throw InvalidCall();
-        throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        var serial = AsDouble(v);
+        return VbDate.InRange(serial) ? new VbDate(serial) : throw new VBRunTimeException(outOfRange ?? VBStandardError.TypeMismatch);
     }
 
     // The instant a date function reads: the serial rounded to the second, as VB6 shows it (#783, VbDate.Instant).
     private static DateTime AsDate(Vb6Value v) => AsSerialDate(v).Instant;
 
-    // DateValue and TimeValue read a String as date text only, with no serial (measured, #967: DateValue("36526") and
-    // TimeValue("36526.5") are 13, where TimeValue("1.5") is 01:05). Anything else is read as AsDate reads it.
+    // DateValue and TimeValue take a String, and read it as date text only, with no serial (measured, #967: DateValue("36526")
+    // and TimeValue("36526.5") are 13, where TimeValue("1.5") is 01:05). So a number is its text too: DateValue(36526) is 13
+    // and TimeValue(1.5) 01:05 (measured, #8138).
     private static DateTime AsDateText(Vb6Value v)
     {
-        if (v.Value is not string s)
+        if (v.Value is VbDate)
             return AsDate(v);
-        return TryReadDate(s.Trim(), out var date)
+        return TryReadDate(StringArgument(v).Trim(), out var date)
             ? OnZeroDateIfTimeOnly(date) : throw new VBRunTimeException(VBStandardError.TypeMismatch);
     }
 
@@ -259,14 +366,7 @@ public partial class VB6BuiltIns
     // ("yyyy", -0.6, d) count 0, ("h", -1.6, d) counts -1, and 2147483648 is Overflow (measured, #783).
     private static int DateAddCount(Vb6Value v)
     {
-        if (v.Value is int i) return i;
-        if (v.Value is long l) return (int)l;
-        if (v.Value is byte b) return b;
-        double count;
-        if (Vb6Value.TryNumericToDouble(v, out var d)) count = d;
-        else if (v.Type == Vb6Value.ValueType.String) count = ToNum(v);
-        else throw new VBRunTimeException(VBStandardError.TypeMismatch);
-        count = Math.Truncate(count);
+        var count = Math.Truncate(AsDouble(v));
         if (count < int.MinValue || count > int.MaxValue)
             throw new VBRunTimeException(VBStandardError.Overflow);
         return (int)count;
@@ -325,7 +425,7 @@ public partial class VB6BuiltIns
         "m" => (d2.Year * 12 + d2.Month) - (d1.Year * 12 + d1.Month),
         "y" or "d" => (long)(d2.Date - d1.Date).TotalDays,
         "w" => (d2.Date - d1.Date).Days / 7,
-        "ww" => (WeekStart(d2.Date, fdow) - WeekStart(d1.Date, fdow)).Days / 7,
+        "ww" => (WeekStart(d2.Date, FirstDay(fdow)) - WeekStart(d1.Date, FirstDay(fdow))).Days / 7,
         "h" => (long)(Floor(d2, "h") - Floor(d1, "h")).TotalHours,
         "n" => (long)(Floor(d2, "n") - Floor(d1, "n")).TotalMinutes,
         "s" => (long)(Floor(d2, "s") - Floor(d1, "s")).TotalSeconds,
@@ -339,8 +439,8 @@ public partial class VB6BuiltIns
         "m" => dt.Month,
         "y" => dt.DayOfYear,
         "d" => dt.Day,
-        "w" => WeekdayNum(dt, fdow),
-        "ww" => WeekOfYear(dt, fdow, firstWeek),
+        "w" => WeekdayNum(dt, FirstDay(fdow)),
+        "ww" => WeekOfYear(dt, FirstDay(fdow), firstWeek),
         "h" => dt.Hour,
         "n" => dt.Minute,
         "s" => dt.Second,

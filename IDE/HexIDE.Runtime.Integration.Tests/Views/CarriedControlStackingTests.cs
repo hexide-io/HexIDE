@@ -515,6 +515,9 @@ public class CarriedControlStackingTests
 
     private static void ClickAtOverlap(Window window, Control target)
     {
+        // One step a click, however long the machine takes between the two (#8932).
+        foreach (var repeating in window.GetVisualDescendants().Where(control => control is VBFlatScrollBar or VBUpDown))
+            RepeatTimerDriver.For(repeating);
         var point = target.TranslatePoint(new Point(5, 3), window)!.Value;
         window.MouseDown(point, MouseButton.Left);
         window.MouseUp(point, MouseButton.Left);

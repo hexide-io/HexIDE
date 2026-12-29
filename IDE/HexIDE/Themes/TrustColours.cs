@@ -47,7 +47,7 @@ internal sealed record TrustColours(IReadOnlyDictionary<object, object> Resource
             if (app.TryGetResource(key, variant, out var found) && Copy(found) is { } own)
                 resources[key] = own;
         }
-        foreach (var key in new[] { "TextControlPlaceholderOpacity", "TabSelectionBorderThickness" })
+        foreach (var key in new[] { "TextControlPlaceholderOpacity", "TabSelectionBorderThickness", "SelectedTabBorderThickness" })
         {
             if (app.TryGetResource(key, variant, out var found) && found is not null)
                 resources[key] = found;

@@ -40,8 +40,8 @@ public partial class BasicInterpreter
             throw new NotImplementedException("CallByName name/call-type conversion is not implemented (#4520)");
         var name = (string)callArgs[1].Value.Value!;
         var kind = Convert.ToInt64(callArgs[2].Value.Value);
-        // A read's result is a Variant, with VbGet or VbMethod Or VbGet (3) alike (#7539, #7624).
-        Vb6Value GetResult(Vb6Value result) => kind is 2 or 3 ? result.AsVariant() : result;
+        // The result is a Variant, with VbGet, VbMethod and the two together alike (#7539, #7624, measured beside a Date, #8138).
+        static Vb6Value GetResult(Vb6Value result) => result.AsVariant();
         // #6899: VbGet on the form's placed control reaches its public Enabled getter once.
         if (kind == 2 && callArgs.Count == 3 && name.Equals("Enabled", StringComparison.OrdinalIgnoreCase)
             && PlacedUserControlMembers.Instance(receiver) is { } placed
@@ -97,34 +97,38 @@ public partial class BasicInterpreter
             throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportNamedArguments);
         ProcedureInfo? procedure;
         var indexesResult = false;
-        if (obj.ClassDef.PrePass.Procedures.TryGetValue(name, out var method))
+        // A reference to an interface finds what the interface declares, and nothing of the class's own (measured, #7865).
+        var through = receiver.KeptInterface is { } kept ? ProjectClassFor(kept) : null;
+        var (property, method) = through is not null ? VbInterface.MembersThrough(through, obj, name)
+            : (obj.ClassDef.PrePass.Properties.GetValueOrDefault(name), obj.ClassDef.PrePass.Procedures.GetValueOrDefault(name));
+        bool Found(ProcedureInfo? member) => through is not null ? member is not null : PlacedUserControlMembers.IsPublic(member);
+        if (method is not null)
         {
-            if (isForm && IsFormEventProcedure(obj, method)) throw CallByNameMissingMember();
-            if (obj.ClassDef.HostedControl && method.IsPrivate)
+            if (isForm && through is null && IsFormEventProcedure(obj, method)) throw CallByNameMissingMember();
+            if (obj.ClassDef.HostedControl && through is null && method.IsPrivate)
                 throw new NotImplementedException("CallByName private members are not implemented (#4520)");
-            if (!obj.ClassDef.HostedControl && !PlacedUserControlMembers.IsPublic(method)) throw CallByNameMissingMember();
+            if (!obj.ClassDef.HostedControl && !Found(method)) throw CallByNameMissingMember();
             if (kind is not (1 or 3))
                 throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
             // 3 is a read as well as a call, so an argument to a procedure that takes none is an index into its result.
             indexesResult = kind == 3 && method.Parameters.Count == 0 && memberArgs.Count > 0;
             procedure = method;
         }
-        else if (obj.ClassDef.PrePass.Properties.TryGetValue(name, out var property))
+        else if (property is not null)
         {
             procedure = kind switch { 2 or 3 => property.Get, 4 => property.Let, 8 => property.Set, _ => null };
-            if (obj.ClassDef.HostedControl && procedure is { IsPrivate: true })
+            if (obj.ClassDef.HostedControl && through is null && procedure is { IsPrivate: true })
                 throw new NotImplementedException("CallByName property accessor is not implemented (#4520)");
             if (!obj.ClassDef.HostedControl)
             {
-                if (!PlacedUserControlMembers.IsPublic(property.Get) && !PlacedUserControlMembers.IsPublic(property.Let)
-                    && !PlacedUserControlMembers.IsPublic(property.Set))
+                if (!Found(property.Get) && !Found(property.Let) && !Found(property.Set))
                     throw CallByNameMissingMember();
-                if (!PlacedUserControlMembers.IsPublic(procedure)) procedure = null;
+                if (!Found(procedure)) procedure = null;
             }
             if (procedure is null)
             {
                 // With no Let, a Property Get that takes no argument is read, and the value has nowhere to go: 451.
-                if (kind != 4 || !PlacedUserControlMembers.IsPublic(property.Get))
+                if (kind != 4 || !Found(property.Get))
                     throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
                 if (property.Get!.Parameters.Count > 0)
                     throw new NotImplementedException("CallByName VbLet on a Property Get with parameters and no Let is not implemented (#7723)");
@@ -133,6 +137,8 @@ public partial class BasicInterpreter
             }
             indexesResult |= kind is 2 or 3 && procedure.Parameters.Count == 0 && memberArgs.Count > 0;
         }
+        else if (through is not null)
+            throw CallByNameMissingMember();
         else if (obj.ClassDef.PrePass.PublicVariables.Contains(name))
         {
             NoteMemberAccess(obj, name);
@@ -148,8 +154,7 @@ public partial class BasicInterpreter
             return IndexCallByNameResult(await RunProcedure(obj.ClassDef, procedure, [], obj.InstanceEnv, receiver, callerFrames)
                 ?? new Vb6Value(Vb6Value.ValueType.EmptyVariant));
 
-        // For VbLet, the binder supplies the omitted Optional index (#6616).
-        // CallByName also leaves trailing optional indexes out of a Property Set (#7723).
+        // An Optional index left out before the value, as the binder fills it in; here so the count below is right.
         if (procedure.Accessor is "Let" or "Set" && memberArgs.Count > 0 && memberArgs.Count < procedure.Parameters.Count
             && procedure.Parameters.Skip(memberArgs.Count - 1).SkipLast(1).All(p => p.Optional && !p.ParamArray))
         {

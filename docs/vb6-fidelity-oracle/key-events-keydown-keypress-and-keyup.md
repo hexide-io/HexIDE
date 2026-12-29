@@ -617,3 +617,30 @@ sitting 9, for hexide-mcp. A TextBox on the Win10 console, UK keyboard, code pag
 - **With `KeyPreview`,** the form's KeyPress gets the same number first, 233 and 128.
 
 **Not measured:** another code page or keyboard.
+
+## Shift+Delete, Shift+Insert and the clipboard (2026-12-26, #9064, `/make`, native, SP6, real keys)
+
+A TextBox with one line, one with `MultiLine` and a Dropdown Combo, each with `abcdef`, and `clp` on the clipboard. All three gave the same. The caret is `SelStart`.
+
+| Before | The key | Text, caret | Clipboard |
+|---|---|---|---|
+| `bc` selected | Shift+Delete | `adef`, 1 | `bc` |
+| then the caret at the end | Shift+Insert | `adefbc`, 6 | `bc` |
+| nothing selected, the caret at 3 | Shift+Delete | `abdef`, 2 | `clp` |
+| the caret at the end, 6 | Shift+Delete | `abcde`, 5 | `clp` |
+| the caret at 0 | Shift+Delete | `abcdef`, 0 | `clp` |
+| `bc` selected | Ctrl+Insert | `abcdef`, `bc` still selected | `bc` |
+| nothing selected | Ctrl+Insert | `abcdef` | `clp` |
+| `bc` selected | Shift+Insert | `aclpdef`, 4 | `clp` |
+
+- **Shift+Delete cuts, and with nothing selected it takes the letter before the caret,** where Delete takes the one behind it.
+- **At the start of a line in a box with `MultiLine`** it takes the whole line break: `ab`, `cd` with the caret before `c` became `abcd`, the caret at 2.
+- **In a TextBox with `Locked`** it does nothing, with a selection or without. The clipboard stays `clp`, while Ctrl+X copies there (#5300). A ComboBox with `Locked` is
+  the same.
+- **In a TextBox with `PasswordChar`,** `bc` selected, Shift+Delete, Ctrl+X, Ctrl+C and Ctrl+Insert do nothing at all: the text, the selection and the clipboard stay.
+  With nothing selected Shift+Delete takes the letter before the caret there too. Delete and Shift+Insert work as in any box. That's the keys' side of
+  [what `WM_CUT` and `WM_COPY` did there](a-textboxs-passwordchar-alignment-and-borderstyle.md) (#8898).
+- **Shift+Delete raises no KeyPress.** Neither does Shift+Insert.
+
+**Probes:** `sw28`, `sw31`, `sw34`.
+

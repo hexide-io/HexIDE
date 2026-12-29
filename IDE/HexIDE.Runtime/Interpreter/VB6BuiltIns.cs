@@ -33,6 +33,9 @@ public partial class VB6BuiltIns
 
     internal Func<IDisposable>? HoldFormsForMessageBox { get; set; }
 
+    /// <summary>Set by the program: an InputBox opens over its forms.</summary>
+    internal Action? InputTaken { get; set; }
+
     // The 713-entry flat name-to-value table that used to live here is gone. It could not answer VB6
     // correctly: the qualifier SELECTS, so vbCancel is 2 through VBA and 0 through VBRUN, and a
     // library-blind map has to be wrong about one of them. It also built every value through
@@ -89,7 +92,12 @@ public partial class VB6BuiltIns
         if (!isAsync && !Builtins.TryGetValue(name, out fn))
             return null;
 
-        if (name.Equals("ChrB", StringComparison.OrdinalIgnoreCase)) CheckChrBArgument(args[0].Value is Avalonia.Controls.Control ? ObjectAsValue.Scalar(args[0], null) : args[0]);
+        for (var i = 0; i < args.Count; i++)
+            if (args[i].IsLeftOut && MayBeLeftOut(name, i))
+                args[i] = Vb6Value.Missing;
+            else
+                args[i] = HalfCharacterAsUsed(name, i, args.Count, args[i]);
+
         CheckOddByteArguments(name, args);
         CheckValueBeforeObject(name, args);
         for (var i = 0; i < args.Count; i++)
@@ -100,7 +108,10 @@ public partial class VB6BuiltIns
                 && ResolveDefaultForUse is { } resolve)
                 arg = await resolve(arg, name.Equals("Format", StringComparison.OrdinalIgnoreCase) ? "Format"
                     : name.Equals("Abs", StringComparison.OrdinalIgnoreCase) ? "Abs" : name);
-            args[i] = ArgumentAsUsed(name, i, arg);
+            arg = ArgumentAsUsed(name, i, arg);
+            if (arg.IsNull && !args[i].IsNull && NullOfAnObjectRaises(name, args, i))
+                throw InvalidUseOfNull();
+            args[i] = HalfCharacterAsUsed(name, i, args.Count, arg);
             CheckOddByteArgument(name, i, args.Count, args[i]);
             if (args[i].Type == Vb6Value.ValueType.LongLong
                 && (i != 0 || !LongLongInputs.Contains(name)
@@ -116,6 +127,36 @@ public partial class VB6BuiltIns
             return await InputBox(args);
         return fn!(this, args, compareText);
     }
+
+    // With a Null these give Null, or count it as False, but an object whose default member is Null is 94 in them, a control too, as a DTPicker without a
+    // date is. In every other function the two are alike (measured for 105 calls, with the object in a Variant, As Object and As its class).
+    private static bool NullOfAnObjectRaises(string name, List<Vb6Value> args, int index) => name.ToUpperInvariant() switch
+    {
+        "YEAR" or "MONTH" or "DAY" or "WEEKDAY" or "HOUR" or "MINUTE" or "SECOND" or "STR" or "HEX" or "OCT" or "IIF" => index == 0,
+        "PARTITION" => true,
+        "STRING" => index == 1,
+        // Nothing is read after a condition that holds.
+        "SWITCH" => index % 2 == 0 && args.Count % 2 == 0
+            && !Enumerable.Range(0, index / 2).Any(i => args[2 * i] is var before && !IsNothing(before) && before.Value is not Avalonia.Controls.Control && Holds(before)),
+        _ => false,
+    };
+
+    /// <summary>
+    /// The arguments that VB6's own functions take as Variants, so that one left out further up counts as not written here:
+    /// <c>Mid("abc", 2, v)</c> is "bc". In every other argument it's an Error value, and 13 (measured for 100 of them, #7995).
+    /// </summary>
+    private static bool MayBeLeftOut(string name, int index) => name.ToUpperInvariant() switch
+    {
+        "FORMAT" or "SPLIT" or "JOIN" => index == 1,
+        "DELETESETTING" => index is 1 or 2,
+        "MID" or "MIDB" => index == 2,
+        "RND" or "CURDIR" or "FREEFILE" or "DIR" or "ERROR" or "LOADPICTURE" => index == 0,
+        "IRR" or "INPUTBOX" => index >= 1,
+        "MSGBOX" => index >= 2,
+        "PMT" or "FV" or "PV" or "NPER" or "RATE" or "GETSETTING" => index >= 3,
+        "IPMT" or "PPMT" or "DDB" => index >= 4,
+        _ => false,
+    };
 
     // Measured (#959, p41): these typed value arguments convert before a class in the text slot is read.
     // Keep the existing order for object numeric arguments and other combinations, which were not measured.
@@ -194,15 +235,29 @@ public partial class VB6BuiltIns
     private static readonly System.Collections.Generic.HashSet<string> ReadHalfCharacters = new(StringComparer.OrdinalIgnoreCase)
     {
         "Len", "LenB", "TypeName", "VarType", "IsNull", "StrConv", "AscB", "MidB", "LeftB", "RightB", "CStr", "CVar",
-        "Left", "Right", "Mid", "UCase", "LCase", "Trim", "LTrim", "RTrim", "StrReverse", "Replace", "Split",
+        "Left", "Right", "Mid", "UCase", "LCase", "Trim", "LTrim", "RTrim", "StrReverse", "Replace", "Split", "StrComp",
     };
     private static readonly System.Collections.Generic.HashSet<string> PassHalfCharactersOn = new(StringComparer.OrdinalIgnoreCase)
         { "IIf", "Choose", "Switch", "Array" };
+
+    // A String of an odd number of bytes as each of these reads it (measured): a number takes the half as a character, and a text to
+    // look for or in goes without it.
+    private static Vb6Value HalfCharacterAsUsed(string name, int index, int count, Vb6Value arg) => !arg.IsOddByteString ? arg
+        : (name.ToUpperInvariant(), index) switch
+        {
+            ("ABS" or "SGN" or "SQR" or "INT" or "FIX" or "ROUND" or "HEX" or "OCT" or "CHR" or "SPACE" or "STRING" or "STR" or "VAL"
+                or "ISNUMERIC" or "CINT" or "CLNG" or "CDBL" or "CSNG" or "CBYTE" or "CCUR" or "CDEC" or "CBOOL" or "CDATE" or "WEEKDAY", 0)
+                or ("LEFT" or "MID" or "DATEADD", 1) => arg.AsNumberText(),
+            ("INSTR", _) when index == (count >= 3 ? 1 : 0) || index == (count >= 3 ? 2 : 1) => arg.WholeCharacters(),
+            ("INSTRREV", 0 or 1) or ("ASC" or "ASCW", 0) or ("REPLACE" or "SPLIT" or "STRING", 1) => arg.WholeCharacters(),
+            _ => arg,
+        };
 
     private static void CheckOddByteArgument(string name, int index, int count, Vb6Value arg)
     {
         if (arg.IsOddByteString
             && !(index == 0 && ReadHalfCharacters.Contains(name)) && !PassHalfCharactersOn.Contains(name)
+            && !(index == 1 && name.Equals("StrComp", StringComparison.OrdinalIgnoreCase))
             && !(name.Equals("InStrB", StringComparison.OrdinalIgnoreCase)
                 && (index == (count >= 3 ? 1 : 0) || index == (count >= 3 ? 2 : 1))))
             throw Vb6Value.OddBytesNotImplemented(name);
@@ -218,9 +273,10 @@ public partial class VB6BuiltIns
             return arg;
         if (ReadsADefaultMemberIfAny.Contains(name))
             return ObjectAsValue.DefaultMemberIfAny(arg);
-        // Nothing in a Variant is 13 in these four, as in arithmetic, and 91 in every other function (measured, #8795).
-        if (index == 0 && ObjectAsValue.IsNothingInAVariant(arg) && RoundsItsArgument.Contains(name))
-            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        // In these four a Variant's object is what it is in arithmetic: Nothing is 13 and a Collection 438. In every other function they're 91
+        // and 450 (measured, #8795, and for Abs of a Collection #8155).
+        if (index == 0 && RoundsItsArgument.Contains(name))
+            return ObjectAsValue.IsNothingInAVariant(arg) ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : ObjectAsValue.Operand(arg, null);
         return ObjectAsValue.Scalar(arg, null);
     }
 
@@ -229,7 +285,7 @@ public partial class VB6BuiltIns
     private static readonly HashSet<string> TakesTheArgumentItself = new(StringComparer.OrdinalIgnoreCase)
         { "TypeName", "IsObject", "IsMissing", "Array", "CVar", "ObjPtr", "StrPtr", "VarPtr" };
 
-    private static readonly HashSet<string> ReadsADefaultMemberIfAny = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> ReadsADefaultMemberIfAny = new(StringComparer.OrdinalIgnoreCase)
         { "VarType", "IsNumeric", "IsEmpty", "IsNull", "IsDate", "IsError", "IsArray" };
 
     private static readonly HashSet<string> TakesAnArrayFirst = new(StringComparer.OrdinalIgnoreCase)
@@ -287,19 +343,19 @@ public partial class VB6BuiltIns
             : throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
         // FreeFile is an Integer, 1 with nothing open, and FreeFile(1) the first from 256 (measured, #1145).
         d["FreeFile"] = (self, a, _) => new Vb6Value(self.Files.FreeFile(Supplied(a, 0) ? AsInt(a[0]) : 0));
-        d["CurDir"] = (self, a, _) => new Vb6Value(self.Files.CurDir(Supplied(a, 0) ? (a[0].IsNull ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : AsStr(a[0])) : ""));
+        d["CurDir"] = (self, a, _) => new Vb6Value(self.Files.CurDir(Supplied(a, 0) ? PathArgument(a[0]) : ""));
         d["FileLen"] = (self, a, _) => new Vb6Value((long)self.Files.FileLength(AsStr(a[0])));
         // Whole seconds, as Now is (measured, #783), and as the file time showed when a fraction was still cut off.
         d["FileDateTime"] = (self, a, _) => a[0].IsNull ? throw InvalidUseOfNull()
             : new Vb6Value(VbDate.FromDateTime(WholeSeconds(self.Files.FileDateTime(AsStr(a[0])))));
         d["GetAttr"] = (self, a, _) => new Vb6Value((long)self.Files.GetAttributes(AsStr(a[0])));
-        d["Dir"] = (self, a, _) => new Vb6Value(self.Files.Dir(Supplied(a, 0) ? (a[0].IsNull ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : AsStr(a[0])) : null, Supplied(a, 1) ? AsInt(a[1]) : 0));
+        d["Dir"] = (self, a, _) => new Vb6Value(self.Files.Dir(Supplied(a, 0) ? PathArgument(a[0]) : null, Supplied(a, 1) ? AsInt(a[1]) : 0));
         d["FileAttr"] = (self, a, _) =>
         {
-            var number = Convert.ToInt32(NarrowNum(a[0], Vb6Value.ValueType.Integer).Value);
+            var number = Convert.ToInt32(NumericArgument(a[0], Vb6Value.ValueType.Integer).Value);
             // ReturnType converts as CInt, including banker's rounding (#4145).
             return new Vb6Value(self.Files.FileAttr(number, Supplied(a, 1)
-                ? Convert.ToInt64(NarrowNum(a[1], Vb6Value.ValueType.Integer).Value) : 1));
+                ? Convert.ToInt64(NumericArgument(a[1], Vb6Value.ValueType.Integer).Value) : 1));
         };
         d["EOF"] = (self, a, _) => new Vb6Value(self.Files.Eof(AsInt(a[0])));
         // LOF, Loc and Seek are Longs, and Input a String (measured, #1645). Input's file number may be written #n: the
@@ -347,22 +403,27 @@ public partial class VB6BuiltIns
     /// Only a MIDDLE argument can be skipped: VB6 rejects a trailing `f(x, )` as a syntax error (measured),
     /// so a short list really does mean "the rest were omitted".
     /// </summary>
-    private static bool Supplied(IReadOnlyList<Vb6Value> a, int i) =>
-        a.Count > i && a[i].Type != Vb6Value.ValueType.Missing;
+    // The Variant CurDir and Dir take. Null and Empty are 13 (measured, #1561 and #8022).
+    private static string PathArgument(Vb6Value v) =>
+        v.IsNull || v.Type == Vb6Value.ValueType.EmptyVariant ? throw new VBRunTimeException(VBStandardError.TypeMismatch) : AsStr(v);
 
+    private static bool Supplied(IReadOnlyList<Vb6Value> a, int i) =>
+        a.Count > i && !a[i].IsBlank;
+
+    // An argument VB6 declares As Long, read as CLng reads it: Empty is 0, True -1, Null 94, and past a Long 6 (measured, #8138).
     private static int AsInt(Vb6Value v)
     {
         if (v.Value is int i) return i;
-        if (v.Value is long l) return (int)l;
         if (v.Value is byte b) return b;
-        if (Vb6Value.TryNumericToDouble(v, out var d)) return (int)Math.Round(d, MidpointRounding.ToEven);
-        if (v.Type == Vb6Value.ValueType.String) return (int)Math.Round(ToNum(v), MidpointRounding.ToEven);
-        throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        var d = Math.Round(AsDouble(v), MidpointRounding.ToEven);
+        return d is >= int.MinValue and <= int.MaxValue ? (int)d : throw new VBRunTimeException(VBStandardError.Overflow);
     }
 
     private static double AsDouble(Vb6Value v)
     {
         if (v.Value is bool bo) return bo ? -1 : 0;
+        if (v.IsNull) throw InvalidUseOfNull();
+        if (v.Type == Vb6Value.ValueType.EmptyVariant) return 0;
         if (Vb6Value.TryNumericToDouble(v, out var d)) return d;
         // A NUMERIC string is a valid operand in VB6 and a non-numeric one is Err 13 — measured: `Abs("5")`
         // is 5 (as a Double), `Abs(" 5 ")` is 5, `Abs("&H10")` is 16, `Abs("5abc")` and `Abs("")` are both
@@ -374,15 +435,34 @@ public partial class VB6BuiltIns
         throw new VBRunTimeException(VBStandardError.TypeMismatch);
     }
 
+    // A box's text, title or first answer, and null where it isn't given. Null is 94, and Empty no text (measured, #7995).
+    private static string? BoxText(List<Vb6Value> args, int i) =>
+        !Supplied(args, i) ? null : args[i].IsNull ? throw new VBRunTimeException(VBStandardError.InvalidUseOfNull) : VbDisplay.ToText(args[i]);
+
+    // A box's help file and its context, which HexIDE has no use for: one without the other is 5 (measured, #7995).
+    private static void CheckHelp(List<Vb6Value> args, int helpFile)
+    {
+        if (Supplied(args, helpFile) != Supplied(args, helpFile + 1))
+            throw InvalidCall();
+        if (BoxText(args, helpFile) is not null)
+            _ = NumericArgument(args[helpFile + 1], Vb6Value.ValueType.Long);
+    }
+
     private async Task<Vb6Value> InputBox(List<Vb6Value> args)
     {
-        var prompt = args.Count >= 1 ? VbDisplay.ToTextOrNull(args[0]) : "";
+        var prompt = BoxText(args, 0);
         // InputBox(Prompt, [Title], [Default], ...) — the Title was read, but an omitted one arrived as
         // "" and so could never take the application-name default. Same null-vs-empty rule as MsgBox.
-        var caption = args.Count >= 2 ? VbDisplay.ToTextOrNull(args[1]) : null;
+        var caption = BoxText(args, 1);
         caption ??= AppTitle?.Invoke();
-        var defaultText = args.Count >= 3 ? VbDisplay.ToTextOrNull(args[2]) : "";
+        var defaultText = BoxText(args, 2);
+        // Its place on the screen, which HexIDE has no use for.
+        for (var i = 3; i < 5; i++)
+            if (Supplied(args, i))
+                _ = NumericArgument(args[i], Vb6Value.ValueType.Single);
+        CheckHelp(args, 5);
         var runEnded = WatchRunEnd?.Invoke();
+        InputTaken?.Invoke();
         var result = await stdLib.InputBox(prompt ?? "", caption, defaultText ?? "");
         // A box closed because its run ended answers nothing, as a MsgBox does, and the statement is abandoned with the
         // run. Cancel, which a person can press, is also null, and is "" (#1010 review: after Restart, the old run's
@@ -394,16 +474,14 @@ public partial class VB6BuiltIns
 
     private async Task<Vb6Value> MsgBox(List<Vb6Value> args)
     {
-        var text = args.Count >= 1
-            ? args[0].Type == Vb6Value.ValueType.Error ? VbPrint.ErrorText(args[0]) : VbDisplay.ToTextOrNull(args[0])
-            : "";
+        var text = BoxText(args, 0);
         // The style is a Long, coerced as CLng does. It was read only when it arrived as an Integer, so every Long
         // was style 0, an OK button and no icon: every in-box constant is a Long, so `vbYesNo + vbQuestion` showed
         // OK alone and its Yes branch could never run. Measured: a Long, "4" and 4.5 (banker's: 4) are all Yes/No;
         // Empty is OK; Null is 94, "abc" 13, Nothing 91 and an array 13, all before any dialog.
         // An omitted style (`MsgBox "x", , "t"`) is Missing, not supplied, and stays 0.
         var style = (VBMsgBoxStyle)(Supplied(args, 1)
-            ? (int)Convert.ToInt64(NarrowNum(args[1], Vb6Value.ValueType.Long).Value)
+            ? (int)Convert.ToInt64(NumericArgument(args[1], Vb6Value.ValueType.Long).Value)
             : 0);
         // A style with any field out of range is a plain OK box with no icon, whatever its other fields say. Measured:
         // buttons 6 to 15 (6 + vbCritical shows no icon), an icon of 80 or 112 beside vbYesNo, and a default button of
@@ -447,7 +525,8 @@ public partial class VB6BuiltIns
         // was OMITTED. Collapsing the two would make `MsgBox "x", 0, ""` sprout a caption the author
         // deliberately suppressed. Supplying the omitted-case default is the caller's job — and properly
         // it is App.Title, which does not exist yet (#136).
-        var title = args.Count >= 3 ? VbDisplay.ToTextOrNull(args[2]) : null;
+        var title = BoxText(args, 2);
+        CheckHelp(args, 3);
         // Omitted (null) takes App.Title, as in VB6. An explicitly empty title is NOT omitted and stays
         // empty — see #131 — so this substitutes only for null.
         title ??= AppTitle?.Invoke();

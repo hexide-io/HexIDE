@@ -278,6 +278,20 @@ An answer or some typing in the middle of a restore could leave the project half
 - **WHEN** a member has to go because another has its name now, and opening the project alone has changed it
 - **THEN** it goes without a question
 
+### Requirement: A restore SHALL ask before it changes the code of a running program
+
+Before a restore changes a project whose program runs or is stopped, in the IDE or in an add-in's debugger, it SHALL ask with the
+question that typing asks (#8991). OK SHALL end the program first, and then restore. Cancel SHALL leave the program, the code and the
+waiting work as they are. It SHALL NOT ask where the backup has nothing the project doesn't hold already, or where the program is
+another project's.
+
+#### Scenario: Restore while the program runs
+
+- **GIVEN** a project whose unsaved work was put off with Decide Later, and whose program runs
+- **WHEN** the developer chooses File > Recover Unsaved Work, and Restore
+- **THEN** the question comes before the code changes
+- **AND** after Cancel the program runs on, and the work can still be restored
+
 ### Requirement: A save SHALL ask before restored work goes over a newer file
 Restored work SHALL count as based on its file as the backup saw it (#8863). Where the file on disk is another version by then, the
 next save SHALL ask before it writes over it, as a save does for a file that changed while its project was open. A document with

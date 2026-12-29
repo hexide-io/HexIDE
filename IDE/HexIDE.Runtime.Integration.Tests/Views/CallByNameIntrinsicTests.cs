@@ -64,6 +64,8 @@ public sealed class CallByNameIntrinsicTests : IDisposable
     [InlineData("", "v = CallByName(Label1, \"Nope\", VbGet)\nDebug.Print CStr(Err.Number)", "438")]
     [InlineData("", "v = CallByName(Frame1, \"Caption\", VbGet)\nDebug.Print TypeName(v) & \"|\" & v", "String|Fra")]
     [InlineData("", "CallByName Frame1, \"Caption\", VbLet, \"new\"\nv = Frame1.Caption\nDebug.Print TypeName(v) & \"|\" & v", "String|new")]
+    [InlineData("", "v = CallByName(Frame1, \"BorderStyle\", VbGet)\nDebug.Print TypeName(v) & \"|\" & v", "Integer|1")]
+    [InlineData("", "CallByName Frame1, \"BorderStyle\", VbLet, 1\nv = Frame1.BorderStyle\nDebug.Print TypeName(v) & \"|\" & v", "Integer|1")]
     [InlineData("Frame1.Caption = \"new\"", "v = CallByName(Frame1, \"\", VbGet)\nDebug.Print TypeName(v) & \"|\" & v", "String|new")]
     [InlineData("Frame1.Caption = \"new\"", "v = CallByName(Frame1, \"_Default\", VbGet)\nDebug.Print TypeName(v) & \"|\" & v", "String|new")]
     [InlineData("Frame1.Caption = \"new\"", "CallByName Frame1, \"_Default\", VbLet, 1\nDebug.Print CStr(Err.Number) & \"|\" & Frame1.Caption", "0|1")]
@@ -158,10 +160,8 @@ public sealed class CallByNameIntrinsicTests : IDisposable
 
     // These members have no runtime model. Item 5 of #7569 keeps the direct access refusal.
     [AvaloniaTheory]
-    [InlineData("v = CallByName(Check1, \"Alignment\", VbGet)", "CheckBox.Alignment")]
-    [InlineData("CallByName Check1, \"Alignment\", VbLet, 1", "CheckBox.Alignment")]
-    [InlineData("v = CallByName(Frame1, \"BorderStyle\", VbGet)", "Frame.BorderStyle")]
-    [InlineData("CallByName Frame1, \"BorderStyle\", VbLet, 1", "Frame.BorderStyle")]
+    [InlineData("v = CallByName(Frame1, \"ClipControls\", VbGet)", "Frame.ClipControls")]
+    [InlineData("CallByName Frame1, \"ClipControls\", VbLet, 1", "Frame.ClipControls")]
     public async Task Unmodeled_properties_keep_the_direct_refusal(string code, string member)
     {
         var run = () => Run("", code);

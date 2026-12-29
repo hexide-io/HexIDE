@@ -154,12 +154,71 @@ public sealed class DamagedProjectFileTests : IDisposable
     [InlineData(Whole + "FavorPentiumPro(tm)=0\r\n")]   // VB6 writes this one itself, into nearly every project file
     [InlineData(Whole + "FavorPentiumPro(tm)=-1\r\nSome Add-in's own key=1\r\n")]
     [InlineData("Type=Exe\r\nForm=Form1.frm\r\nStartup=\"For")]
-    [InlineData(Whole + "HelpFile=\"\"\r\nExeName32=\"P.exe\"\r\nCondComp=\"A = 1\"\r\nObject={831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0; MSCOMCTL.OCX\r\n\r\n[Tail]\r\nHello\r\n")]
+    [InlineData(Whole + "HelpFile=\"\"\r\nExeName32=\"P.exe\"\r\nCondComp=\"A = 1\"\r\nObject={831FDD16-0C5C-11D2-A9FC-0000F8754DA1}#2.0#0; MSCOMCTL.OCX\r\n\r\n[Tail]\r\nHello=1\r\n")]
     public async Task What_VB6_opens_without_a_word_opens_without_one_here(string text)
     {
         (await Open(text)).ProjectType.Should().Be(VBProjectType.EXE);
 
         said.Should().BeEmpty();
+    }
+
+    private const string Section = "\r\n[MS Transaction Server]\r\nAutoRefresh=1\r\n";
+
+    // A power cut can leave zero bytes where the end of a file was. VB6 says that it's corrupt, HexIDE opened it without a word, and a
+    // save kept them, so VB6 went on refusing it.
+    [Theory]
+    [InlineData(Whole, 300, 0, "Chr$(0) × 300")]
+    [InlineData(Whole + Section, 300, 0, "Chr$(0) × 300")]
+    [InlineData(Whole + Section, 1, 0, "Chr$(0) × 1")]
+    [InlineData(Whole + Section, 1, 26, "Chr$(26) × 1")]
+    [InlineData(Whole, 1, 0, null)]    // VB6 opens these two
+    [InlineData(Whole, 1, 26, null)]
+    public async Task Zero_bytes_at_the_end_are_named_and_a_save_leaves_them_out(string text, int count, int character, string? named)
+    {
+        var project = await Open(text + new string((char)character, count));
+
+        said.Should().HaveCount(named is null ? 0 : 1);
+        if (named is not null) said[0].Should().EndWith("LineNotRead " + named);
+        project.Forms.Should().ContainSingle();
+        project.Modules.Should().ContainSingle();
+        project.Description = "neu";
+        await service.SaveProject(project, saveAs: false);
+        var bytes = File.ReadAllBytes(FileOf("P.vbp"));
+        bytes.Should().NotContain([(byte)0]).And.NotContain([(byte)26]);
+        if (text.Contains('[')) File.ReadAllText(FileOf("P.vbp")).Should().EndWith(Section);
+        said.Clear();
+        await service.UnloadAllProjects();
+        await service.OpenProject(FileOf("P.vbp"));
+        said.Should().BeEmpty();
+    }
+
+    // VB6 opens none of these (measured).
+    [Theory]
+    [InlineData("Hello")]
+    [InlineData("=1")]
+    public async Task A_sections_line_without_a_key_is_named_and_kept(string line)
+    {
+        var project = await Open(Whole + Section + line + "\r\n");
+
+        said.Should().ContainSingle().Which.Should().EndWith("LineNotRead " + line);
+        project.Description = "neu";
+        await service.SaveProject(project, saveAs: false);
+        File.ReadAllText(FileOf("P.vbp")).Should().EndWith(Section + line + "\r\n");
+    }
+
+    // Further up something may be missing between them, so the line stays.
+    [Theory]
+    [InlineData("\0\0\0Title=\"T\"", "Chr$(0) × 3 Title=\"T\"")]
+    [InlineData("Titel\0\0", "Titel Chr$(0) × 2")]
+    [InlineData("[MS Transaction Server]\r\nAuto\0\0Refresh=1", "Auto Chr$(0) × 2 Refresh=1")]
+    public async Task Zero_bytes_in_a_line_are_named_and_kept(string lines, string named)
+    {
+        var project = await Open(Whole + lines + "\r\n");
+
+        said.Should().ContainSingle().Which.Should().EndWith("LineNotRead " + named);
+        project.Description = "neu";
+        await service.SaveProject(project, saveAs: false);
+        File.ReadAllText(FileOf("P.vbp")).Should().Contain(lines);
     }
 
     // ── In a group, on a reload, and in the project's own tab ───────

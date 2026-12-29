@@ -17,6 +17,8 @@ using HexIDE.Localization;
 using HexIDE.Lsp;
 using HexIDE.Lsp.Messages;
 using HexIDE.Projects;
+using HexIDE.Runtime.BuiltinControls;
+using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Themes;
@@ -53,6 +55,26 @@ public class AutomationNameGuardTests
         window.GetVisualDescendants().OfType<Control>()
             .Where(c => c.IsEffectivelyVisible && (c is ListBoxItem or TreeViewItem) && c.DataContext is T)
             .Should().NotBeEmpty(typeof(T).Name + " must have a realized row for the guard to cover it");
+    }
+
+    // A program's combo box draws itself, and its button is named as the IDE's own are (#8908).
+    [AvaloniaTheory]
+    [InlineData(VBComboStyle.DropdownCombo)]
+    [InlineData(VBComboStyle.DropdownList)]
+    public void The_button_of_a_programs_combo_box_has_a_name(VBComboStyle style)
+    {
+        var (own, plain) = (new VBComboBox(style) { Width = 90 }, new ComboBox { Width = 90 });
+        var window = new Window { Content = new StackPanel { Children = { own, plain } } };
+        window.Resources["Str.Automation.ToggleList"] = "Its list";
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            string? Name(Control combo) => Avalonia.Automation.AutomationProperties.GetName(
+                combo.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single());
+            (Name(plain), Name(own)).Should().Be(("Its list", "Its list"));
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaFact]

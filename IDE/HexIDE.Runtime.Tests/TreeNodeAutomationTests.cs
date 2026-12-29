@@ -81,8 +81,9 @@ public class TreeNodeAutomationTests : BaseVBTestFixture
             Debug.Print Err.Number
             """);
         AssertDebugLog([new("b\\c"), new((short)3), new("a"), new("c"), new(35614L), new(35610L), new(438L), new(383L), new(383L)]);
-        Func<Task> tag = () => Run("Dim n As Object: Set n = nodes.Add(): Set n.Tag = n");
-        await tag.Should().ThrowAsync<NotImplementedException>();
+        debug.Clear();
+        await Run("On Error Resume Next\nDim n As Object: Set n = nodes.Add(): Set n.Tag = n\nDebug.Print Err.Number, n.Tag");
+        AssertDebugLog([new(35700L), new("")]);
     }
 
     [Fact]
@@ -133,6 +134,23 @@ public class TreeNodeAutomationTests : BaseVBTestFixture
             Debug.Print Err.Number
             """);
         AssertDebugLog([new(35602L), new(35603L), new(35601L), new(35600L), new(380L), new(13L), new(35613L), new(383L)]);
+        debug.Clear();
+        await Run("""
+            Dim n As Object
+            On Error Resume Next
+            Set n = nodes.Add(, , "key")
+            Debug.Print Err.Description
+            Set n = nodes.Add(, , "5")
+            Debug.Print Err.Description
+            Set n = nodes.Add("missing")
+            Debug.Print Err.Description
+            Set n = nodes.Add(999)
+            Debug.Print Err.Description
+            Set n = nodes.Add(, , , , 1)
+            Debug.Print Err.Description
+            """);
+        AssertDebugLog(["Key is not unique in collection", "Invalid key", "Element not found", "Index out of bounds",
+            "ImageList must be initialized before it can be used"]);
         Func<Task> selectedImage = () => Run("Dim n As Object: Set n = nodes.Add(, , , , , 1)");
         await selectedImage.Should().ThrowAsync<NotImplementedException>();
     }
@@ -184,7 +202,7 @@ public class TreeNodeAutomationTests : BaseVBTestFixture
     }
 
     [Fact]
-    public async Task Setting_a_node_tag_to_a_control_raises_35700()
+    public async Task A_node_tag_takes_another_control()
     {
         Seed();
         context.AllocVariable(rootEnv, "control", new Vb6Value(new Avalonia.Controls.TextBox()));
@@ -193,8 +211,9 @@ public class TreeNodeAutomationTests : BaseVBTestFixture
             Set n = nodes.Add()
             On Error Resume Next
             Set n.Tag = control
-            Debug.Print Err.Number, n.Tag
+            Debug.Print Err.Number, n.Tag Is control
             """);
-        AssertDebugLog([new(35700L), new("")]);
+        // Only its own TreeView and what is in it raise 35700 (measured, #8913).
+        AssertDebugLog([new(0L), new(true)]);
     }
 }

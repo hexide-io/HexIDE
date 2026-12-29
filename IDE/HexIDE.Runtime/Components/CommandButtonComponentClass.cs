@@ -4,6 +4,7 @@ using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.BuiltinTypes;
 using static HexIDE.Runtime.Components.VBProperties;
 using static HexIDE.Runtime.Components.CommandButtonProperties;
+using static HexIDE.Runtime.Components.ButtonPictureProperties;
 
 namespace HexIDE.Runtime.Components;
 
@@ -15,10 +16,13 @@ public class CommandButtonComponentClass : ComponentBaseClass
         AppearanceProperty,
         FontProperty,
         MousePointerProperty,
-        // Registered so the blob it cites survives a save, not because a graphical button's picture renders yet.
-        // An unmodelled blob-backed property makes the whole FORM refuse to save, so this is what lets
+        // An unmodelled property that cites the companion file makes the whole FORM refuse to save, so these are also what lets
         // VB6's own Mover ListBox.frm and Button ListBox.frm round-trip at all.
         PictureProperty,
+        DownPictureProperty,
+        DisabledPictureProperty,
+        MaskColorProperty,
+        UseMaskColorProperty,
         ButtonStyleProperty,
         EnabledProperty,
         TabStopProperty,
@@ -36,7 +40,7 @@ public class CommandButtonComponentClass : ComponentBaseClass
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
-        return new VBCommandButton()
+        var button = new VBCommandButton()
         {
             Style = instance.GetPropertyOrDefault(ButtonStyleProperty),
             Default = instance.GetPropertyOrDefault(DefaultProperty),
@@ -47,6 +51,8 @@ public class CommandButtonComponentClass : ComponentBaseClass
             [AttachedProperties.FontProperty] = instance.GetPropertyOrDefault(FontProperty),
             Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
         };
+        button.Pictures.Load(instance);
+        return button;
     }
 
     public static CommandButtonComponentClass Instance { get; } = new();

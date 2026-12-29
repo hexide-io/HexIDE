@@ -608,6 +608,15 @@ public class MainViewViewModelTests : IDisposable
             vm => vm.SelectedNode != null && vm.SelectedNode.Key == "Str.Options.Node.AddIns"));
     }
 
+    [AvaloniaFact]
+    public void Options_for_an_add_in_that_has_no_page_opens_at_AddIns()
+    {
+        _sut.OpenAddInOptions("not there");
+
+        _windowManager.Received(1).ShowDialog(Arg.Is<HexIDE.Forms.ViewModels.OptionsViewModel>(
+            vm => vm.SelectedNode != null && vm.SelectedNode.Key == "Str.Options.Node.AddIns"));
+    }
+
     /// <summary>
     /// The view model over the given runner. A substitute serves most tests; a real runner lets a test start
     /// where F5 does and end at what the user is shown.
@@ -1512,8 +1521,52 @@ public class MainViewViewModelTests : IDisposable
 
     private int closings;
 
+    // The line that Break on All Errors has no effect is of no use in a closed window (#8925). Nobody asked for the window, so the
+    // code keeps the keyboard, and a person who closes it again isn't shown it a second time.
+    [AvaloniaTheory]
+    [InlineData("closed")]
+    [InlineData("in front")]
+    [InlineData("behind another tab")]
+    public async Task A_line_on_what_a_debugger_ignores_shows_Immediate_once(string immediate)
+    {
+        const string line = "Break on All Errors has no effect";
+        var keyboard = new List<object>();
+        _localization.GetString("Str.Debug.External.NoFilterForAllErrors").Returns(line);
+        await WithOutsideErrorAsync((sut, external, _) =>
+        {
+            Lines(sut).Should().Be(1);
+            sut.IsToolInLayout(sut.Immediate).Should().BeTrue();
+            ((Dock.Model.Core.IDock)sut.Immediate.Owner!).ActiveDockable.Should().BeSameAs(sut.Immediate);
+            keyboard.Should().NotContain(sut.Immediate);
+
+            sut.SetToolWindowVisible("immediate", false).Error.Should().BeNull();
+            external.ErrorTrapping = HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnUnhandledErrors;
+            external.ErrorTrapping = HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnAllErrors;
+
+            Lines(sut).Should().Be(2);
+            sut.IsToolInLayout(sut.Immediate).Should().BeFalse();
+            return Task.CompletedTask;
+        }, "error-filters", (sut, external) =>
+        {
+            if (immediate != "closed") sut.OpenImmediateTool();
+            if (immediate == "behind another tab")
+            {
+                var tabs = (Dock.Model.Core.IDock)sut.Immediate.Owner!;
+                var other = new Dock.Model.Mvvm.Controls.Tool { Id = "other", Owner = tabs };
+                tabs.VisibleDockables!.Add(other);
+                tabs.ActiveDockable = other;
+            }
+            sut.IsToolInLayout(sut.Immediate).Should().Be(immediate != "closed");
+            sut.KeyboardFocusRequested += (dockable, _) => keyboard.Add(dockable);
+            external.ErrorTrapping = HexIDE.Runtime.Debugging.ErrorTrapping.BreakOnAllErrors;
+        });
+
+        static int Lines(MainViewViewModel sut) => sut.Immediate.Document.Text.Split(line).Length - 1;
+    }
+
     private async Task WithOutsideErrorAsync(System.Func<MainViewViewModel, HexIDE.Debugging.ExternalDebugService,
-        List<(HexIDE.Forms.ViewModels.RuntimeErrorViewModel Dialog, Task<bool> Answered)>, Task> test)
+        List<(HexIDE.Forms.ViewModels.RuntimeErrorViewModel Dialog, Task<bool> Answered)>, Task> test, string mode = "error-stop",
+        System.Action<MainViewViewModel, HexIDE.Debugging.ExternalDebugService>? before = null)
     {
         var directory = System.IO.Directory.CreateTempSubdirectory("hexide-outside-error-").FullName;
         await using var log = new ConversationLog();
@@ -1531,7 +1584,8 @@ public class MainViewViewModelTests : IDisposable
         });
         var external = new HexIDE.Debugging.ExternalDebugService(log, _localization) { ErrorInfoWait = System.TimeSpan.FromMinutes(1) };
         var sut = Build(_runnerService, external: external);
-        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, "error-stop"));
+        before?.Invoke(sut, external);
+        var run = external.StartUnaskedAsync(await DebugAdapter.ExternalDebugServiceTests.Configuration(directory, mode));
         try
         {
             await DebugAdapter.ExternalDebugServiceTests.WaitFor(external, () => external.Error is not null && external.CanEvaluate);
@@ -2565,6 +2619,33 @@ public class MainViewViewModelTests : IDisposable
         }
 
         opened.Should().BeTrue("the restored work and the project named on the command line are both wanted");
+    }
+
+    // #8545: an old shortcut used to open the New Project window without a word about the project it named.
+    [AvaloniaTheory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task OnInitialized_NamesAProjectThatIsNotThere_AndGoesOnAsUsual(bool isProject, bool restored)
+    {
+        var offers = Substitute.For<HexIDE.Recovery.IRecoveryOffers>();
+        offers.OfferAtStartAsync().Returns(restored);
+        _settingsService.PromptForProjectOnStartup.Returns(true);
+        var previous = Static.StartupProjectNotThere;
+        Static.StartupProjectNotThere = () => Task.FromResult(isProject ? "Gone.vbp" : null);
+        try
+        {
+            Build(_runnerService, recoveryOffers: offers).OnInitialized();
+            await Task.Yield();
+        }
+        finally
+        {
+            Static.StartupProjectNotThere = previous;
+        }
+
+        await _windowManager.Received(isProject ? 1 : 0).MessageBox(Arg.Is<string>(text => text.EndsWith("\n\nGone.vbp")),
+            Arg.Any<string>(), MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+        await _projectService.Received(restored ? 0 : 1).CreateNewProject();
     }
 
     // --- An error the program carries on after (#759) ---

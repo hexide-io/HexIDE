@@ -14,7 +14,7 @@ internal static class TabStripForm
         public void LogError(string message) { }
     }
 
-    internal static Window Open(bool cancel = false, bool mouse = false, bool multi = false, bool focus = false)
+    internal static Window Open(bool cancel = false, bool mouse = false, bool multi = false, bool focus = false, bool array = false)
     {
         var source = $$"""
             VERSION 5.00
@@ -76,6 +76,17 @@ internal static class TabStripForm
                 Text1.Text = Text1.Text & "Click" & TabStrip1.SelectedItem.Index
             End Sub
             """;
+        if (array)
+        {
+            // Element 3 of a control array, whose events have its Index first.
+            source = source.Replace("TabStrip TabStrip1", "TabStrip TabStrip1\nIndex = 3");
+            var load = source.IndexOf("End Sub", StringComparison.Ordinal);
+            source = source[..load].Replace("TabStrip1.", "TabStrip1(3).") + source[load..].Replace("TabStrip1.", "TabStrip1(Index).")
+                .Replace("(Cancel As", "(Index As Integer, Cancel As")
+                .Replace("Sub TabStrip1_MouseDown(", "Sub TabStrip1_MouseDown(Index As Integer, ").Replace("Sub TabStrip1_MouseUp(", "Sub TabStrip1_MouseUp(Index As Integer, ")
+                .Replace("TabStrip1_GotFocus()", "TabStrip1_GotFocus(Index As Integer)").Replace("TabStrip1_LostFocus()", "TabStrip1_LostFocus(Index As Integer)")
+                .Replace("TabStrip1_Click()", "TabStrip1_Click(Index As Integer)");
+        }
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, source, new Sink())!;
         project.AddForm(form);

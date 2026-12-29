@@ -348,11 +348,12 @@ public class CommonDialogTests
     [AvaloniaTheory]
     [InlineData("Set v = o.Container")]
     [InlineData("Set o.Container = Frame1")]
-    public void Variant_Container_is_explicitly_unmeasured(string statement)
+    public void Container_through_a_Variant_is_438(string statement)
     {
         var ran = Run(Form(Dialog + "   Begin VB.Frame Frame1\n      Caption = \"Frame1\"\n   End\n",
-            $"Dim o As Variant\nSet o = dlg\nDim v As Object\n{statement}\n"), Opening());
-        ran.Failures.Should().ContainSingle().Which.Should().Contain("Variant-held CommonDialog's Container").And.Contain("#4148");
+            $"Dim o As Variant\nSet o = dlg\nDim v As Object\nOn Error Resume Next\n{statement}\nDebug.Print Err.Number\n"), Opening());
+        ran.Failures.Should().BeEmpty();
+        ran.Printed.Select(s => s.Trim()).Should().Equal("438");
     }
 
     [AvaloniaFact]

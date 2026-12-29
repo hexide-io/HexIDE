@@ -27,7 +27,7 @@ internal static class MainWindowClose
             EndProjectIfRunning(runner, externalSessionActive());
             // Raises the save-changes prompt for anything dirty, saves what the user ticks,
             // and throws OperationCanceledException if they choose Cancel.
-            if (!forceCloseWithoutPrompt) await projects.UnloadAllProjects();
+            if (!forceCloseWithoutPrompt) await projects.UnloadAllProjects(closingIde: true);
             await stopExternalDebugger();
         }
         catch (OperationCanceledException)

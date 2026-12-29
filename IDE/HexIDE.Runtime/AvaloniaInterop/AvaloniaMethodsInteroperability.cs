@@ -51,6 +51,9 @@ public static class AvaloniaMethodsInteroperability
         ["SetFocus"] = new(0, 0, (c, _) => SetFocus(c)),
     };
 
+    /// <summary>Move, ZOrder or SetFocus, whose arguments have been counted.</summary>
+    internal static void CallCommon(Control control, string name, IReadOnlyList<Vb6Value> args) => CommonMethods[name].Invoke(control, args);
+
     private static Method? ResolveMethod(Control control, string name)
     {
         if (control is ItemsControl && !FileSystemListMembers.IsFileSystemList(control)
@@ -95,6 +98,10 @@ public static class AvaloniaMethodsInteroperability
             VB6ControlMembers.RefuseUnlisted(control, method, VB6ControlMembers.Access.Call, args.Count);
         if (c is VBOLE ole)
             return OleMembers.Call(ole, method, args);
+        if (ExtenderMembers.TryCall(receiver, c, method, args))
+            return Vb6Value.Nothing;
+        if (c is PendingControl pending)
+            return pending.DoesNothing(method, args.Count) ? Vb6Value.Nothing : throw pending.Refuse(receiver, method);
         if (c is not VBUserControl && RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
@@ -204,6 +211,11 @@ public static class AvaloniaMethodsInteroperability
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
         }
 
+        // Measured on eighteen controls, late-bound (#9011). Early-bound, VB6 refuses the statement at compile time.
+        if (CommonMethods.TryGetValue(method, out var common) && (args.Count < common.Min || args.Count > common.Max) && FormRoot.View(c) is null
+            && receiver is { } late && ExpressionExecutor.IsLateBoundMemberRead(late))
+            throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+
         if (ResolveMethod(c, method) is { } resolved
             && (!method.Equals("SetFocus", StringComparison.OrdinalIgnoreCase) || args.Count == 0))
             return resolved.Invoke(c, args);
@@ -243,6 +255,8 @@ public static class AvaloniaMethodsInteroperability
         var view = form ?? c.GetLogicalAncestors().OfType<IFormView>().FirstOrDefault();
         if (view is not { IsShown: true } || form is null && (!c.IsEffectivelyVisible || !c.IsEffectivelyEnabled))
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
+        if (form is null && !c.Focusable)
+            throw new NotImplementedException($"{VB6BuiltIns.ControlTypeName(c)}.SetFocus is not implemented (#1094)");
         view.ActivateForm();
         // Some platforms report the activation later. The form is the active one once this returns (measured, #8063).
         if (form is { HeldBy: null } and not MdiChildFrame)
@@ -276,11 +290,13 @@ public static class AvaloniaMethodsInteroperability
             throw MDIFormRunRefusal.For($"MDIForm ({VB6BuiltIns.ControlTypeName(c)} Move)");
         if (c is VBPictureBox box && layout?.SharesEdge(box) == true)
             throw MDIFormRunRefusal.For("MDIForm (PictureBox Move on a shared edge)");
+        RefuseLeftOut(c, args);
+        args = MoveArguments(args);
         // #1474: a TextBox's optional gap, by name or position, raises 448 before anything moves.
         if (c is VBTextBox && args.Skip(1).Any(a => a.IsMissing))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
         // #7584 extends the gap rule to the other measured control types before any geometry is set.
-        if (ControlMethodParameters.HasMeasuredMove(c) && args.Count is 3 or 4 && !args[0].IsMissing
+        if ((ControlMethodParameters.HasMeasuredMove(c) || ExtenderMembers.IsFromLibrary(c)) && args.Count is 3 or 4 && !args[0].IsMissing
             && args.Skip(1).SkipWhile(a => !a.IsMissing).Any(a => !a.IsMissing))
             throw new VBRunTimeException(VBStandardError.NamedArgumentNotFound);
         // Unmeasured omissions, and Move with none at all, retain their refusal.
@@ -333,6 +349,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value MoveForm(Window form, IReadOnlyList<Vb6Value> args)
     {
+        args = MoveArguments(args);
         CheckFormMoveArguments(args);
         // #4793, docs/vb6-fidelity-oracle/a-forms-move.md: 384 only while shown; a never-shown form still moves.
         if (form.IsVisible && form.WindowState != WindowState.Normal)
@@ -356,6 +373,7 @@ public static class AvaloniaMethodsInteroperability
 
     private static Vb6Value MoveChild(MdiChildFrame child, IReadOnlyList<Vb6Value> args)
     {
+        args = MoveArguments(args);
         CheckFormMoveArguments(args);
         var minimized = child.State == WindowState.Minimized;
         Span<double> twips = stackalloc double[4];
@@ -375,6 +393,25 @@ public static class AvaloniaMethodsInteroperability
         child.SetGeometry(twips[0], args.Count > 1 ? twips[1] : null,
             args.Count > 2 ? twips[2] : null, args.Count > 3 ? twips[3] : null);
         return Vb6Value.Nothing;
+    }
+
+    // Move and ZOrder of a control that isn't VB's own are the form's, not the control's, and take no argument that was left out further up: 13
+    // (measured on a UserControl, #7995).
+    private static void RefuseLeftOut(Control c, IReadOnlyList<Vb6Value> args)
+    {
+        if (args.Any(a => a.IsLeftOut) && !ControlObjectType.IsIntrinsic(VB6BuiltIns.ControlTypeName(c)))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+    }
+
+    // What a Move is given of arguments left out further up: the first is 13, and those at the end aren't written, as in `Text1.Move 10, v`. One
+    // before another that is written stays, and is 448 (measured, #7995).
+    private static IReadOnlyList<Vb6Value> MoveArguments(IReadOnlyList<Vb6Value> args)
+    {
+        if (args.Count > 0 && args[0].IsLeftOut)
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
+        while (args.Count > 1 && args[^1].IsLeftOut)
+            args = args.Take(args.Count - 1).ToList();
+        return args;
     }
 
     private static void CheckFormMoveArguments(IReadOnlyList<Vb6Value> args)
@@ -410,6 +447,7 @@ public static class AvaloniaMethodsInteroperability
     /// </summary>
     private static Vb6Value ZOrder(Control c, IReadOnlyList<Vb6Value> args)
     {
+        RefuseLeftOut(c, args);
         MdiFormLayout.Of(c)?.RefuseRightBoxChange(c, "ZOrder");
         if (args.Count > 1)
             throw new NotImplementedException("The ZOrder method with more than one argument is not implemented");
@@ -418,7 +456,7 @@ public static class AvaloniaMethodsInteroperability
         {
             if (args[0].IsNull)
                 throw new VBRunTimeException(VBStandardError.TypeMismatch);
-            position = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value);
+            position = Convert.ToInt32(VB6BuiltIns.NumericArgument(args[0], Vb6Value.ValueType.Integer).Value);
         }
         if (position is not (0 or 1))
             throw new VBRunTimeException(VBStandardError.InvalidProcedureCall);
@@ -487,9 +525,13 @@ public static class AvaloniaMethodsInteroperability
     // 5, "Invalid procedure call or argument", after the form has loaded (measured, #822).
     private static bool IsModal(IReadOnlyList<Vb6Value> args)
     {
+        // Null is 13 as either argument, and Empty as the owner (measured, #7995).
+        if (args.Count > 0 && args[0].IsNull || args.Count > 1
+                && (args[1].IsNull || args[1].Type == Vb6Value.ValueType.EmptyVariant || args[1].Type == Vb6Value.ValueType.Error && !args[1].IsMissing))
+            throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (args.Count == 0 || args[0].IsMissing)
             return false;
-        var style = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value,
+        var style = Convert.ToInt32(VB6BuiltIns.NumericArgument(args[0], Vb6Value.ValueType.Integer).Value,
             System.Globalization.CultureInfo.InvariantCulture);
         return style switch
         {

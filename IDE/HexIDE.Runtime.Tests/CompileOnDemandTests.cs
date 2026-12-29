@@ -861,4 +861,51 @@ public class CompileOnDemandTests : BaseVBTestFixture
             return pending.Task;
         }
     }
+
+    // A line that calls one of VB6's statements with the wrong arguments parses, since the program may have a procedure of the name (#8845). It
+    // waits for its procedure's call all the same.
+    [Theory]
+    [InlineData("Kill \"a\", 5", "Wrong number of arguments or invalid property assignment")]
+    [InlineData("Load", "Argument not optional")]
+    [InlineData("SaveSetting \"a\", \"b\", \"c\"", "Argument not optional")]
+    [InlineData("Beep 1, 2", "Wrong number of arguments or invalid property assignment")]
+    [InlineData("Access", "Syntax error")]
+    public async Task A_statement_with_the_wrong_arguments_waits_for_the_call(string statement, string message)
+    {
+        var code = $"""
+            Sub Main()
+                Debug.Print "ran"
+                Bad
+            End Sub
+            Sub Bad()
+                Debug.Print "in it"
+                {statement}
+                {statement}
+            End Sub
+            """;
+        var vb = Build(code);
+
+        vb.DeferredProcedures.Should().ContainSingle().Which.Member.Should().Be("Bad");
+        var error = await CompileError(() => vb.ExecuteSub("Main"));
+        Check(error, message, "Module1", 7);
+        ErrorPlace.Of(error)!.Value.Procedure.Should().Be("Bad");
+        AssertDebugLog(["ran"]);
+        var whole = () => new BasicInterpreter(new MockStdLib(debug), context, rootEnv, code, "Module1", null, null);
+        whole.Should().Throw<VBCompileErrorException>().WithMessage("Compile error:\n\n" + message);
+    }
+
+    [Theory]
+    [InlineData("Get", "Debug.Print CStr(c.P)")]
+    [InlineData("Let", "c.P = 1")]
+    [InlineData("Set", "Set c.P = c")]
+    public async Task In_a_property_it_waits_for_that_accessor(string accessor, string use)
+    {
+        string Body(string of) => of == accessor ? "Kill \"a\", 5" : "Debug.Print \"fine\"";
+        var vb = Build($"Sub Main()\nDim c As New C1\nDebug.Print \"ran\"\n{use}\nEnd Sub",
+            ("C1", $"Property Get P()\n{Body("Get")}\nEnd Property\nProperty Let P(v)\n{Body("Let")}\nEnd Property\nProperty Set P(v)\n{Body("Set")}\nEnd Property"));
+
+        vb.DeferredProcedures.Should().ContainSingle().Which.Member.Should().Be($"P({accessor})");
+        Check(await CompileError(() => vb.ExecuteSub("Main")), "Wrong number of arguments or invalid property assignment", "C1", accessor switch { "Get" => 2, "Let" => 5, _ => 8 });
+        AssertDebugLog(["ran"]);
+    }
 }

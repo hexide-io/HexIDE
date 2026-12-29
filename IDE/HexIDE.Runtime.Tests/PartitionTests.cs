@@ -54,16 +54,15 @@ public class PartitionTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value((long)number)]);
     }
 
+    // VB6 SP6, native and p-code, 2026-12-23 (#8138).
     [Theory]
     [InlineData("25, 0, Null, 10")]
     [InlineData("25, 0, 100, Null")]
-    public async Task Null_as_Stop_or_Interval_is_refused_until_measured(string arguments)
+    [InlineData("25, Null, 100, 10")]
+    [InlineData("Null, 0, 100, 10")]
+    public async Task Null_as_any_argument_gives_Null(string arguments)
     {
-        var run = () => Run($"""
-            Dim result
-            result = Partition({arguments})
-            """);
-
-        (await run.Should().ThrowAsync<NotImplementedException>()).WithMessage("*Null as Stop or Interval*#2526*");
+        await Run($"Debug.Print IsNull(Partition({arguments}))\n");
+        AssertDebugLog([true]);
     }
 }

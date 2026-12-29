@@ -11,12 +11,16 @@ public partial class VB6BuiltIns
         d["DDB"] = (_, a, _) =>
         {
             FinancialArguments(a, 4, 5);
-            var cost = FinancialNumber.FromDouble(FinancialArgument(a[0]));
-            var salvage = FinancialNumber.FromDouble(FinancialArgument(a[1]));
-            var life = FinancialArgument(a[2]);
-            var period = FinancialArgument(a[3]);
-            var factor = Supplied(a, 4) ? FinancialArgument(a[4]) : 2;
-            if (life == 0 || period < 1 || period > life || factor == 0 || !double.IsFinite((cost - salvage).ToDouble())) throw InvalidCall();
+            var v = new double[5];
+            v[4] = 2;
+            FinancialValues(a, 4, v);
+            var cost = FinancialNumber.FromDouble(v[0]);
+            var salvage = FinancialNumber.FromDouble(v[1]);
+            double life = v[2], period = v[3], factor = v[4];
+            // A salvage or a factor below 0 is 5, a period within the first is the first, and a cost of 0 or less gives 0 (measured, #8138).
+            if (v[1] < 0 || factor < 0 || life == 0 || period <= 0 || period > life || factor == 0 || !double.IsFinite((cost - salvage).ToDouble())) throw InvalidCall();
+            if (v[0] <= 0) return new Vb6Value(0.0);
+            period = Math.Max(1, period);
             var rate = FinancialNumber.FromDouble(factor) / FinancialNumber.FromDouble(life);
             // #2524's approved closest model spills only the base to Double.
             var basis = FinancialNumber.FromDouble((1 - rate).ToDouble());
@@ -36,27 +40,32 @@ public partial class VB6BuiltIns
             var book = cost * power;
             var amount = book * rate;
             double depreciation = Math.Min(amount.ToDouble(), (book - salvage).ToDouble());
-            // #4883's zero and negative bases gave 0 in period 2. DDB(2400, 3000, 10, 1) is -600, so period 1 isn't floored.
-            if (baseValue <= 0 && exponent > 0) depreciation = Math.Max(0, depreciation);
+            // Past period 1 it's never below 0, however large the salvage (measured, #4883 and #8138). DDB(2400, 3000, 10, 1) is
+            // -600, so period 1 isn't floored.
+            if (exponent > 0) depreciation = Math.Max(0, depreciation);
             return Finite(depreciation);
         };
         d["SLN"] = (_, a, _) =>
         {
             FinancialArguments(a, 3, 3);
-            var cost = DepreciationNumber.From(FinancialArgument(a[0]));
-            var salvage = DepreciationNumber.From(FinancialArgument(a[1]));
-            var life = FinancialArgument(a[2]);
+            var v = new double[3];
+            FinancialValues(a, 3, v);
+            var cost = DepreciationNumber.From(v[0]);
+            var salvage = DepreciationNumber.From(v[1]);
+            var life = v[2];
             if (life == 0) throw InvalidCall();
             return Finite(((cost - salvage) / DepreciationNumber.From(life)).ToDouble());
         };
         d["SYD"] = (_, a, _) =>
         {
             FinancialArguments(a, 4, 4);
-            var cost = DepreciationNumber.From(FinancialArgument(a[0]));
-            var salvage = DepreciationNumber.From(FinancialArgument(a[1]));
-            var life = FinancialArgument(a[2]);
-            var period = FinancialArgument(a[3]);
-            if (period < 1 || period > life || !double.IsFinite((cost - salvage).ToDouble())) throw InvalidCall();
+            var v = new double[4];
+            FinancialValues(a, 4, v);
+            var cost = DepreciationNumber.From(v[0]);
+            var salvage = DepreciationNumber.From(v[1]);
+            double life = v[2], period = v[3];
+            // A salvage below 0 is 5, and a period may be a part of the first (measured, #8138).
+            if (v[1] < 0 || period <= 0 || period > life || !double.IsFinite((cost - salvage).ToDouble())) throw InvalidCall();
             var n = DepreciationNumber.From(life);
             var remaining = n - DepreciationNumber.From(period) + DepreciationNumber.From(1);
             return Finite(((cost - salvage) * remaining * DepreciationNumber.From(2)

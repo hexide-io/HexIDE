@@ -507,9 +507,10 @@ handles SHALL save the client size the drag leaves. That size SHALL be the old o
 grid, which is for controls ([VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md#dragging-a-forms-edge-in-the-designer-with-a-menu-bar-and-without-2026-12-24-8376-design-time-ide-sp6), #8376).
 Drawing the whole window at the client size put a margin around every running form (#924).
 
-For an ordinary VB6 form, the designer and runtime SHALL divide each saved client edge by 15 twips per pixel and
+For an ordinary VB6 form, the designer and runtime SHALL round each saved client number to whole twips, half to even,
+and only then divide each client edge by 15 twips per pixel and
 round it to the nearest whole layout pixel. The right edge is `ClientLeft + ClientWidth` and the bottom edge is
-`ClientTop + ClientHeight`. The width and height are the differences between the rounded edges. An omitted
+`ClientTop + ClientHeight`, of the rounded numbers. The width and height are the differences between the rounded edges. An omitted
 `ClientLeft` or `ClientTop` counts as zero. Opening and saving the form without edits SHALL keep the saved measurements.
 [VB6 SP6 measurements](../../../docs/vb6-fidelity-oracle/a-forms-saved-client-size-in-whole-pixels.md)
 
@@ -528,6 +529,11 @@ round it to the nearest whole layout pixel. The right edge is `ClientLeft + Clie
 - **WHEN** it is opened in the designer or run
 - **THEN** its client area is 200 by 200 pixels
 
+#### Scenario: A saved number lies between two twips
+- **GIVEN** a form with `ClientLeft = 3000` and `ClientWidth = 4027.5`
+- **WHEN** it is opened in the designer or run
+- **THEN** the width counts as 4028 twips, and the client area is 269 pixels wide
+
 #### Scenario: The form caption is wider than its title bar
 - **GIVEN** a framed form whose caption exceeds the space in the title bar
 - **WHEN** the designer draws the form
@@ -543,6 +549,10 @@ The running form's title bar was observed on Windows in [#6764](https://github.c
 - **GIVEN** a form with a button whose bottom edge is the client area's
 - **WHEN** the form gets its first menu
 - **THEN** the form is drawn taller by the menu bar, the whole button still shows, and `ClientHeight` stays as it was
+
+#### Scenario: A form with a Picture of its own
+- **WHEN** a form that was saved with a Picture is opened in the designer
+- **THEN** the picture is drawn at the top left of the client area, a designer pixel for each of its own, over BackColor and under the controls
 
 ### Requirement: A form's menus SHALL open and lead to their code in the designer
 The designer SHALL show a form's menus as the running form does: each caption with its marked letter underlined, a rule for `-`, and a menu
@@ -766,9 +776,10 @@ Copying a container SHALL copy what it holds and retain the contents' container-
 
 A paste of cut or copied controls that includes a carried control SHALL add the source form's missing
 `Object =` lines to the target form, as written, once per library GUID. An existing declaration with the same
-GUID SHALL count regardless of its version or spelling. A paste containing only modelled controls SHALL leave
-the header and project `Object=` lines alone. A paste that brings a carried control into another project SHALL
-add the source form's missing library references to the destination `.vbp`, once per GUID, and name the added
+GUID SHALL count regardless of its version or spelling. A modelled control of a control library SHALL bring its
+own library's line only (#6394). A paste containing only VB6's own controls SHALL leave the header and project
+`Object=` lines alone. A paste that brings a carried control, or a modelled one of a library, into another project
+SHALL add the source form's missing library references to the destination `.vbp`, once per GUID, and name the added
 components and destination project in one temporary status message. For a library listed in Components it SHALL
 use the library's project line. For other libraries it SHALL write the source declaration's identity and file as
 written, in `.vbp` spelling. A paste within a project SHALL leave its `Object=` lines alone. Undo and Redo SHALL
@@ -936,6 +947,26 @@ bullet's aliased edges (#917).
 #### Scenario: An outline font supplies a control caption
 - **WHEN** a CommandButton is previewed in the designer, or a CheckBox or OptionButton is rendered at run time
 - **THEN** its caption contains intermediate shades at glyph edges rather than only foreground and background pixels
+
+### Requirement: Control previews are drawn at the display's scale
+The designer SHALL ask for each control's picture by the control's own size and, on a scaled display, by the number of the display's pixels that
+the control covers. The in-process drawer SHALL lay the control out at the size it has when it runs and draw it with one pixel for each of those, so that a control in the designer is as sharp as the running one
+on a scaled display. A picture of any size SHALL fill the control's place, so that a drawer which leaves the scale out still shows the whole
+control. When the display's scale changes, or the designer comes into a window with another one, it SHALL ask for the pictures again (#8964).
+
+#### Scenario: A form on a display at 150%
+- **GIVEN** a display at 150%, and a control 100 by 40 units large
+- **WHEN** the designer shows it
+- **THEN** its picture is 150 by 60 pixels, and each covers one pixel of the screen
+
+#### Scenario: The window moves to another display
+- **WHEN** the window with the designer moves from a display at 100% to one at 150%
+- **THEN** the pictures are drawn again at the new scale
+
+#### Scenario: A drawer that doesn't know the scale
+- **GIVEN** a display at 150%, and a drawer that draws a control 100 by 40 units large in 100 by 40 pixels
+- **WHEN** the designer shows it
+- **THEN** the picture fills the control's place, enlarged, with nothing cut off
 
 ### Requirement: Export a picture property's payload
 The Properties window SHALL offer Export picture on modeled Picture, Icon, MouseIcon and DragIcon properties

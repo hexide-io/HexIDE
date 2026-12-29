@@ -13,6 +13,8 @@ internal static class DapSpecificationModel
     internal sealed record Message(string Name, string Kind, string Direction);
     private static readonly Lazy<IReadOnlyList<Message>?> Cached = new(Load);
     internal static string? Failure { get; private set; }
+    /// <summary>Why the schema couldn't be downloaded, where that's what went wrong. A machine with no network is no <see cref="Failure"/>.</summary>
+    internal static string? DownloadFailure { get; private set; }
     internal static IReadOnlyList<Message>? All() => Cached.Value;
 
     internal static string Root()
@@ -52,6 +54,7 @@ internal static class DapSpecificationModel
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
+            DownloadFailure = $"{exception.GetType().Name}: {exception.Message}";
             return null;
         }
         catch (Exception exception)
@@ -96,6 +99,6 @@ public sealed class DapSchemaFactAttribute : FactAttribute
         : base(sourceFilePath, sourceLineNumber)
     {
         if (DapSpecificationModel.All() is null)
-            Skip = $"DAP schema unavailable; set {DapSpecificationModel.PathVariable} to the pinned schema for offline use. {DapSpecificationModel.Failure}";
+            Skip = $"DAP schema unavailable; set {DapSpecificationModel.PathVariable} to the pinned schema for offline use. {DapSpecificationModel.Failure ?? DapSpecificationModel.DownloadFailure}";
     }
 }

@@ -51,9 +51,9 @@ public class MenuMembersTests : WindowTestFixture
         Attribute VB_Name = "Form1"
         """;
 
-    private static async Task<List<string>> Printed(string code)
+    private static async Task<List<string>> Printed(string code, string form = Form)
     {
-        var (_, _, ctx, env) = Spawn(Form);
+        var (_, _, ctx, env) = Spawn(form);
         return (await ContainerRuntimeHarness.Run(ctx, env, code + "\r\n")).Select(v => System.Convert.ToString(v.Value, System.Globalization.CultureInfo.InvariantCulture) ?? "").ToList();
     }
 
@@ -143,6 +143,38 @@ public class MenuMembersTests : WindowTestFixture
             "395",
             // vb6.exe's text names the element, "Control array element '5' doesn't exist", and HexIDE's doesn't.
             "340");
+    }
+
+    // #8912: a recent-files menu, the whole of it from a program VB6 SP6 ran with the same lines, native code and p-code.
+    [AvaloniaFact]
+    public async Task A_loaded_copy_of_a_separator_becomes_an_item_with_its_caption()
+    {
+        var form = Form.ReplaceLineEndings("\n").Replace("mnuSep1\n", "mnuRecent\n").Replace("         =   \"-\"\n",
+            "         =   \"-\"\n         Visible         =   0   'False\n         Index           =   0\n");
+        var printed = await Printed("""
+            Dim i As Integer
+            For i = 1 To 2
+                Load mnuRecent(i)
+                mnuRecent(i).Caption = "&" & i & " file" & i & ".txt"
+                mnuRecent(i).Tag = "file" & i
+                mnuRecent(i).Visible = True
+                mnuRecent(0).Visible = True
+                Debug.Print mnuRecent(i).Caption & " " & mnuRecent(i).Visible & " " & mnuRecent(i).Index & " " & mnuRecent(i).Tag
+            Next
+            Load mnuRecent(3)
+            With mnuRecent(3)
+                .Caption = "&3 file3.txt"
+                .Checked = True
+                Debug.Print .Caption & " " & .Checked & " " & .Enabled
+                .Enabled = False
+                Debug.Print .Enabled & " " & mnuRecent(3).Enabled
+            End With
+            Debug.Print mnuRecent.Count & " " & mnuRecent.LBound & " " & mnuRecent.UBound & " " & mnuRecent(0).Visible & " " & mnuRecent(0).Caption
+            Unload mnuRecent(3)
+            Debug.Print mnuRecent.Count & " " & mnuRecent.UBound
+            """, form);
+
+        printed.Should().Equal("&1 file1.txt True 1 file1", "&2 file2.txt True 2 file2", "&3 file3.txt True True", "False False", "4 0 3 True -", "3 2");
     }
 
     [AvaloniaFact]

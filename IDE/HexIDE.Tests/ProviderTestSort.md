@@ -26,7 +26,9 @@ A test that reaches the provider only at run time, through the application's com
 | `Addins/RegisterControlLibraryTests.cs` | split |
 | `Addins/RegisterLanguageEditingTests.cs` | split |
 | `AppOrderCompositionTests.cs` | split |
+| `Components/PropertyTextTests.cs` | provider |
 | `CompositionTestBase.cs` | split |
+| `Controls/Vb6FoldingAdapterTests.cs` | split |
 | `Converters/VBColorBrushesTests.cs` | split |
 | `Corpus/AddinRouteCorpusTests.cs` | split |
 | `Corpus/ProjectCorpusSmokeTests.cs` | split |
@@ -54,6 +56,7 @@ A test that reaches the provider only at run time, through the application's com
 | `IDE/Vb6ToolchainSwitchTests.cs` | split |
 | `IDE/WindowsRightsOnSaveTests.cs` | split |
 | `InBoxRegistry.cs` | split |
+| `Infrastructure/AbsoluteProjectLaunchTests.cs` | split |
 | `Infrastructure/ArchiveFileToolsTests.cs` | split |
 | `Infrastructure/ControlArrayIndexTests.cs` | split |
 | `Infrastructure/DesignPositionsTests.cs` | split |
@@ -104,10 +107,12 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/DesignerHalfSaveTests.cs` | split |
 | `Projects/DocumentSavedAnnouncementTests.cs` | split |
 | `Projects/DuplicateProjectOpenTests.cs` | split |
+| `Projects/EndingTheProgramTests.cs` | split |
 | `Projects/ExternalFormChangeTests.cs` | split |
 | `Projects/ExternalProjectChangeTests.cs` | split |
 | `Projects/FailedSaveTests.cs` | split |
 | `Projects/FileComesBackTests.cs` | split |
+| `Projects/FormAndCompanionTogetherTests.cs` | split |
 | `Projects/FormFontSaveTests.cs` | split |
 | `Projects/FormNestingSaveTests.cs` | split |
 | `Projects/GroupProjectReachTests.cs` | split |
@@ -207,6 +212,7 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ObjectBrowserComponentLibraryTests.cs` | split |
 | `ViewModels/ObjectBrowserExtensionTests.cs` | split |
 | `ViewModels/ObjectBrowserInBoxMembersTests.cs` | split |
+| `ViewModels/PictureExportTests.cs` | split |
 | `ViewModels/ProjectToolViewModelTests.cs` | split |
 | `ViewModels/RawPropertyRowsTests.cs` | split |
 | `ViewModels/ReadOnlyRegionReaderSeamTests.cs` | split |

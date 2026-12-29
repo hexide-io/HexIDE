@@ -310,6 +310,27 @@ public class MDIAlignedControlsTests
         run.Log.Should().Contain("3|100");
     }
 
+    [AvaloniaFact]
+    public void Winsock_Inet_and_MSComm_can_load()
+    {
+        var run = Run("""
+            Load MDIForm1
+            Debug.Print MDIForm1.Controls.Count & "|" & MDIForm1.W.Tag
+            """, mdiBlocks: """
+               Begin MSWinsockLib.Winsock W
+                  Tag = "w"
+               End
+               Begin InetCtlsObjects.Inet N
+                  Tag = ""
+               End
+               Begin MSCommLib.MSComm M
+                  Tag = ""
+               End
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("3|w");
+    }
+
     [AvaloniaTheory]
     [InlineData("VB.Label", "Label")]
     [InlineData("MSComctlLib.Toolbar", "Toolbar Align 0")]
@@ -317,15 +338,14 @@ public class MDIAlignedControlsTests
         Refuses($"   Begin {type} Control1\r\n      Tag = \"\"\r\n   End", $"MDIForm ({name})");
 
     [AvaloniaFact]
-    public void An_ordinary_form_refuses_a_carried_Winsock_at_Load() =>
-        LoadWithCarriedControl("Begin MSWinsockLib.Winsock Winsock1\r\n   Tag = \"\"\r\nEnd", ordinaryForm: true)
+    public void An_ordinary_form_refuses_a_carried_WebBrowser_at_Load() =>
+        LoadWithCarriedControl("Begin SHDocVwCtl.WebBrowser WebBrowser1\r\n   Tag = \"\"\r\nEnd", ordinaryForm: true)
             .Should().BeOfType<NotImplementedException>().Which.Message.Should()
-            .Be("HexIDE cannot create Winsock1 (MSWinsockLib.Winsock), which isn't implemented yet (#6394).");
+            .Be("HexIDE cannot create WebBrowser1 (SHDocVwCtl.WebBrowser), which isn't implemented yet (#6995).");
 
     // #7500 records the VB6 rule for an unaligned control saved directly on an MDI form.
     [AvaloniaTheory]
-    [InlineData("MSWinsockLib.Winsock", "Winsock1", "")]
-    [InlineData("InetCtlsObjects.Inet", "Inet1", "")]
+    [InlineData("SHDocVwCtl.WebBrowser", "WebBrowser1", "")]
     [InlineData("ThirdParty.Widget", "Widget1", "")]
     [InlineData("ThirdParty.Widget", "Widget1", "\r\n   Align = 0")]
     [InlineData("ComctlLib.ImageList", "ImageList1", "")]

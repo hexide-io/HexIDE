@@ -398,6 +398,13 @@ public class VBWindowContext : IModuleExecutionRoot
             // A Terminate handler can unload a later element after OrderedUserControls has grouped it.
             if (FormControls.TryOf(control, out _))
                 await StopControl(control, nested, standaloneUnload);
+        // An object that Set put into the Tag of a ListView's item and the like ends with the form's controls, before the
+        // statement after Unload (measured, #8913).
+        var tags = EnsureInstance().Controls?.All.OfType<IHoldsTags>().SelectMany(control => control.Tags).ToArray() ?? [];
+        foreach (var tag in tags)
+            tag.Leave();
+        if (tags.Length != 0)
+            await interpreter!.FlushFrame([]);
         controlsStarted = false;
         controlsShown = false;
     }
@@ -729,6 +736,8 @@ public class VBWindowContext : IModuleExecutionRoot
             runtime.HideForm();
         else if (Window is not null)
             Window.IsVisible = false;
+        if (Window is not null)
+            AvaloniaInterop.RuntimeDrawing.Release(Window);
         terminatePending = true;
         if (Program is { } program)
             await program.Unloaded(this);
@@ -765,7 +774,7 @@ public class VBWindowContext : IModuleExecutionRoot
     private async Task<bool> Cancelled(VbObject form, string name, int? mode)
     {
         var state = ExecutionContext.State;
-        var cancel = state.Alloc(new Vb6Value(0));
+        var cancel = state.Alloc(new Vb6Value(0), Vb6Value.ValueType.Integer);   // so True put into it is -1 (measured, #8990)
         var args = new List<CallArg> { new(state[cancel], cancel) };
         if (mode is { } unloadMode)
             args.Add(new CallArg(new Vb6Value(unloadMode), null));
@@ -999,7 +1008,7 @@ public class VBWindowContext : IModuleExecutionRoot
                 if (!started)
                     await EnsureDeclarations();
                 var state = ExecutionContext.State;
-                var slot = state.Alloc(args[writable]);
+                var slot = state.Alloc(args[writable], Vb6Value.ValueType.Integer);
                 var callArgs = new List<CallArg>();
                 for (var i = 0; i < args.Count; i++)
                     callArgs.Add(new CallArg(args[i], i == writable ? slot : null));
@@ -1110,23 +1119,19 @@ public class VBWindowContext : IModuleExecutionRoot
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Raise(name, args, coalescing, when: when);
 
-    public async Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp)
+    public async Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp, int? index = null)
     {
         if (!Handles(name)) return cmp;
         if (!started) await EnsureDeclarations();
         var state = ExecutionContext.State;
         var argument = new Vb6Value(cmp);
         var result = state.Alloc(argument, Vb6Value.ValueType.Integer);
-        state.RefuseUntilAssigned(result, "MSFlexGrid.Compare initial Cmp is not implemented (#1099)");
         // A sort raises Compare n log n times, so the slot is freed after each one rather than left for the run.
         try
         {
-            await interpreter!.RaiseFormEvent(EnsureInstance(), name, new List<CallArg>
-            {
-                new(new Vb6Value(row1), null),
-                new(new Vb6Value(row2), null),
-                new(argument, result),
-            });
+            var args = new List<CallArg> { new(new Vb6Value(row1), null), new(new Vb6Value(row2), null), new(argument, result) };
+            if (index is { } element) args.Insert(0, new(new Vb6Value(element), null));
+            await interpreter!.RaiseFormEvent(EnsureInstance(), name, args);
             return state[result].Value switch
             {
                 short n => n,
@@ -1156,10 +1161,6 @@ public class VBWindowContext : IModuleExecutionRoot
         var key = argList is { Count: > 0 } ? $"{name}({argList[0].Value})" : name;
         Raise(name, () => argList, EventCoalescing.Timer, key, when);
     }
-
-    // Input the control cannot implement must use the run's fault boundary, even without an event handler (#1099).
-    internal void RefuseInput(NotImplementedException error) =>
-        Events.Raise("Input", async () => { await Report(() => Task.FromException(error)); });
 
     internal void ExecuteControlInput(string name, Func<Task> work)
     {

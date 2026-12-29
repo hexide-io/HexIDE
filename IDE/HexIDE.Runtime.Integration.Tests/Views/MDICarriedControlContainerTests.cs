@@ -299,7 +299,7 @@ public class MDICarriedControlContainerTests
     public void An_uncreatable_carried_control_names_its_saved_MDI_PictureBox()
     {
         var run = Run("Load MDIForm1", mdiBlocks: InAlignedPictureBox("Begin VB.Image Image1", """
-            Begin MSWinsockLib.Winsock Control1
+            Begin SHDocVwCtl.WebBrowser Control1
                 Left = 900
                 Top = 405
                 Width = 900
@@ -309,7 +309,7 @@ public class MDICarriedControlContainerTests
             """), errorSink: Substitute.For<IDeserializeErrorSink>());
 
         run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should()
-            .Be("HexIDE cannot create Control1, inside Picture1 (VB.PictureBox), which isn't implemented yet (#6394).");
+            .Be("HexIDE cannot create Control1, inside Picture1 (VB.PictureBox), which isn't implemented yet (#6995).");
         run.Log.Should().BeEmpty();
     }
 

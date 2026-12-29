@@ -305,14 +305,18 @@ public partial class ProjectRunnerService : IProjectRunnerService
         eventBus.Subscribe<EndProjectRequestedEvent>(_ => EndProject());
 
         // A program can't outlive its project: New, Open and Remove Project, and a reload from the file, end the run once the
-        // project goes. That's after the question about saving, so Cancel there leaves the program as it was (#8483).
+        // project goes. They have asked first (ProjectService.AskToEndProgram), and about saving after that, so Cancel at either
+        // leaves the program as it was (#8483).
         projectManager.ProjectUnloaded += project =>
         {
-            if (ReferenceEquals(RunningProject, project)
-                || externalDebugger?.IsActive == true && ReferenceEquals(externalProject, project))
+            if (Runs(project))
                 EndProject();
         };
     }
+
+    /// <inheritdoc/>
+    public bool Runs(ProjectDefinition project) => ReferenceEquals(RunningProject, project)
+        || externalDebugger?.IsActive == true && ReferenceEquals(externalProject, project);
 
     private void OnIsRunningChanged() => CommandManager.InvalidateRequerySuggested();
 

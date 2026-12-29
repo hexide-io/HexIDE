@@ -13,9 +13,9 @@ internal static class SimpleComboHeights
         ("Courier New", 9.75, 24, 16), ("Times New Roman", 14.25, 29, 21),
     ];
 
-    internal static (int Edit, int Row)? Find(VBFont font)
+    internal static (int Edit, int Row)? Find(VBFont? wanted)
     {
-        if (font.Weight != VBFont.NormalWeight || font.Italic)
+        if (wanted is not { } font || font.Weight != VBFont.NormalWeight || font.Italic)
             return null;
         foreach (var (name, size, edit, row) in Metrics)
             if (string.Equals(font.FontFamilyName, name, StringComparison.OrdinalIgnoreCase) && font.Size == size)

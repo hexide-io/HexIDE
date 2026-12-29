@@ -352,7 +352,7 @@ internal static class ListMembers
     /// <summary><c>RemoveItem index</c>: 0 to ListCount - 1; the selection follows its item, or empties with it.</summary>
     public static void RemoveItem(ItemsControl list, IReadOnlyList<Vb6Value> args)
     {
-        if (args.Count != 1 || args[0].IsMissing)
+        if (args.Count != 1 || args[0].IsBlank)
             throw new VBRunTimeException(VBStandardError.ArgumentNotOptionalOrInvalidPropertyAssignment);
         var index = Integer(args[0]);
         if (index < 0 || index >= list.ItemCount)

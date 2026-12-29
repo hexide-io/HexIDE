@@ -41,6 +41,19 @@ public class PictureThroughAFormTests
            Top = 700
            Width = 600
         End
+        Begin VB.Image Img
+           Height = 300
+           Index = 0
+           Top = 1100
+           Width = 300
+        End
+        Begin VB.Image Img
+           Height = 300
+           Index = 1
+           Left = 400
+           Top = 1100
+           Width = 300
+        End
         Begin VB.Label Arr
            Height = 255
            Index = 1
@@ -399,13 +412,17 @@ public class PictureThroughAFormTests
         Printed(run).Should().BeEmpty();
     }
 
-    [AvaloniaFact]
-    public void A_DragIcon_given_an_empty_Variant_is_refused()
+    // Measured (#9011).
+    [AvaloniaTheory]
+    [InlineData("Empty")]
+    [InlineData("Null")]
+    [InlineData("v")]
+    public void A_DragIcon_given_what_is_no_object(string value)
     {
-        var run = Run("On Error Resume Next\nDim v As Variant\nSet Picture1.DragIcon = v\nDebug.Print \">after\"", inForm: true);
+        var run = Run($"On Error Resume Next\nDim v As Variant\nSet Picture1.DragIcon = {value}\nDebug.Print \">\" & Err.Number", inForm: true);
 
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Contain("#6531");
-        Printed(run).Should().BeEmpty();
+        run.Errors.Should().BeEmpty();
+        Printed(run).Should().Equal(">424");
     }
 
     // A picture where a number is wanted is its Handle, which HexIDE doesn't have.
@@ -435,11 +452,8 @@ public class PictureThroughAFormTests
 
     // Not implemented yet, and never a value that isn't there.
     [AvaloniaTheory]
-    [InlineData("Set Command1.Picture = B$", "#7123")]
-    [InlineData("Set Form1.Command1.Picture = B$", "#7123")]
     [InlineData("Set Form1.Picture1.MouseIcon = I$", "#7123")]
     [InlineData("Set Text1.MouseIcon = I$", "#7123")]
-    [InlineData("Set Me.Picture = B$", "form's own Picture")]
     public void A_property_that_isnt_there_is_refused(string statement, string reason)
     {
         var run = Run($"On Error Resume Next\n{statement.Replace("B$", PictureFile("x24.bmp")).Replace("I$", PictureFile("x.ico"))}\nDebug.Print \">after\"", inForm: true);

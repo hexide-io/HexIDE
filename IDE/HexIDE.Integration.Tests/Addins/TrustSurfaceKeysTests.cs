@@ -19,6 +19,7 @@ public partial class TrustSurfaceKeysTests
         ("TrustChainView.axaml", "TrustChainViewModel.cs"),
         ("WorkspaceArtifactConsentView.axaml", "WorkspaceArtifactConsentViewModel.cs"),
         ("AddinRevokedNotice.axaml", "AddinRevokedNoticeViewModel.cs"),
+        ("AddinNotLoadedNotice.axaml", "AddinNotLoadedNoticeViewModel.cs"),
         (Path.Combine("Options", "AddinOptionsPageView.axaml"), Path.Combine("Options", "AddinOptionsPageViewModel.cs")),
         (Path.Combine("Options", "AddinsOverviewPageView.axaml"), Path.Combine("Options", "AddinsOverviewPageViewModel.cs")),
     ];

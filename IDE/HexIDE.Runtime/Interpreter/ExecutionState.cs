@@ -88,7 +88,7 @@ public class ExecutionState
         {
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
         }
-        memory[loc] = value;
+        memory[loc] = value.KeptAs(declaredClass);
         if (declaredType != null)
             declaredTypes[loc] = declaredType;
         if (declaredClass != null)
@@ -127,6 +127,14 @@ public class ExecutionState
     internal void SetReceiverReadView(int location, string view) =>
         (receiverReadViews ??= new())[location] = view;
     internal string? ReceiverReadViewOf(int location) => receiverReadViews?.GetValueOrDefault(location);
+
+    // The types of slots whose reads find them out in another way: an As Object parameter's, given ByVal or left out, and a Function's own name's, As Object or As Collection.
+    private readonly Dictionary<int, string> objectLocations = new();
+    internal void MarkObject(int location, string type = "Object") => objectLocations[location] = type;
+
+    /// <summary>The object type that a slot is declared as, however its reads find that out, or null for a Variant's and any other.</summary>
+    internal string? ObjectTypeOf(int location) => DeclaredViewOf(location) ?? (objectLocations.GetValueOrDefault(location) is { } type ? type
+        : ReceiverReadViewOf(location) is { } view && view != Vb6Value.UnreadType ? view : null);
 
     /// <summary>Mark a slot as never-writable. Used for Enum members, which VB6 treats as constants.</summary>
     public void MarkReadOnly(int location) => readOnlyLocations.Add(location);
@@ -243,6 +251,25 @@ public class ExecutionState
 
     internal bool HasRefTarget(int location) => refSlots.ContainsKey(location);
 
+    /// <summary>
+    /// Whether what a slot stands for is a Variant's own place. One that stands for an element of a ParamArray, or of an array reached through a
+    /// Variant, reads as a Variant, though it can be the caller's Long, String or object (#8992).
+    /// </summary>
+    internal bool IsVariantsOwn(int location)
+    {
+        if (!IsVariant(location))
+            return false;
+        if (!refSlots.TryGetValue(location, out var target))
+            return true;
+        if (target is SlotRef argument)
+            return IsVariantsOwn(argument.Location);
+        if (target is not ArrayElementRef { Array: var array } element)
+            return target.IsVariant;
+        if (array.ElementType is { } type && type != Vb6Value.ValueType.EmptyVariant)
+            return false;
+        return !array.IsParamArray || array.Alias(element.Index) is SlotRef caller && IsVariantsOwn(caller.Location);
+    }
+
     /// <summary>Whether any call is running with a ByRef parameter given a field or an element, so an array may be locked.</summary>
     public bool HasRefSlots => refSlots.Count > 0;
 
@@ -262,6 +289,23 @@ public class ExecutionState
         arrayEnumerations--;
     }
 
+    /// <summary>The object type that an element or a field is declared as, or null.</summary>
+    internal static string? ObjectTypeOf(IByRefTarget target)
+    {
+        var view = target switch
+        {
+            ArrayElementRef { IsVariant: false } element => element.Array.ObjectElementView,
+            UdtFieldRef field => field.Bag.DeclaredObjectClassOf(field.Name),
+            _ => null,
+        };
+        return view?.ToUpperInvariant() switch
+        {
+            "CONTROL" or "VB.CONTROL" => "Control",
+            "FORM" or "VB.FORM" => "Form",
+            _ => view,
+        };
+    }
+
     /// <summary>
     /// A slot that stands for <paramref name="target"/>, as a ByRef parameter's slot stands for its caller's. It is declared
     /// as the target is, so a read through it is typed or a Variant's as a read of the target is (#987), and a store converts
@@ -269,22 +313,14 @@ public class ExecutionState
     /// </summary>
     public int AllocRef(IByRefTarget target, ExecutionEnvironment env)
     {
-        var value = target.Read();
+        // A ParamArray's element is its argument, which may be another one's element itself (measured, #9006).
+        if (target is ArrayElementRef { Array.IsParamArray: true } passed && passed.Array.Alias(passed.Index) is { } argument)
+            target = argument;
         // Carry the Control view of an aliased element or field into the parameter's read (#7539).
-        var view = target switch
-        {
-            ArrayElementRef { IsVariant: false } element => element.Array.ObjectElementView,
-            UdtFieldRef field => field.Bag.DeclaredObjectClassOf(field.Name),
-            _ => null,
-        };
-        var loc = Alloc(value, target.DeclaredType, view?.ToUpperInvariant() switch
-        {
-            "CONTROL" or "VB.CONTROL" => "Control",
-            "FORM" or "VB.FORM" => "Form",
-            _ => view,
-        });
+        var loc = Alloc(target.Read(), target.DeclaredType, ObjectTypeOf(target));
         env.AllocatedSlots?.Add(loc);
-        if (target.IsVariant)
+        // An object variable isn't one, though a store into it converts nothing.
+        if (target is SlotRef variable ? IsVariant(variable.Location) : target.IsVariant)
             MarkVariant(loc);
         refSlots[loc] = target;
         target.Lock();
@@ -316,6 +352,7 @@ public class ExecutionState
         specificReadLocations.Remove(location);
         valueLocations.Remove(location);
         receiverReadViews?.Remove(location);
+        objectLocations.Remove(location);
         variantLocations.Remove(location);
         declaredArrayLocations.Remove(location);
         fixedArrayLocations.Remove(location);
@@ -353,7 +390,7 @@ public class ExecutionState
                 ref var stored = ref CollectionsMarshal.GetValueRefOrNullRef(memory, location);
                 if (Unsafe.IsNullRef(ref stored))
                     throw new InvalidOperationException($"Execution slot {location} is out of scope.");
-                stored = value;
+                stored = value.Type == Vb6Value.ValueType.Object ? value.KeptAs(DeclaredViewOf(location)) : value;
             }
             unmeasuredInputs.Remove(location);
         }

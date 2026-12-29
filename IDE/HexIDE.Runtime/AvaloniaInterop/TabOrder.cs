@@ -36,7 +36,7 @@ internal static class TabOrder
             or VBPictureBox or VBTextBox or VBProgressBar or VBSlider or VBStatusBar or VBSSTab or VBUpDown or VBAnimation or VBDTPicker;
 
     /// <summary>Whether to use the control's TabStop in initial focus selection and the shared bindings.</summary>
-    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : UsesFormKeyOrder(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
+    public static bool HasTabStop(Control c) => (UserControlMembers.IsUserControl(c) ? UserControlMembers.HasTabStop(c) : UsesFormKeyOrder(c) || ExtenderMembers.TakesFocus(c)) && c is not (VBLabel or VBFrame or VBProgressBar or VBStatusBar);
 
     public static int Get(Control c) => KeyboardNavigation.GetTabIndex(c);
 

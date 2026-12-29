@@ -176,3 +176,67 @@ scales added here; and any scaling but 96 dpi.
 **In HexIDE,** read at main `c94ade99c`: a fractional line is fitted only for the plain list on a twips form, and the other
 shapes keep the rounded value unfitted. On a point, character, inch, millimetre or centimetre form, a fractional position
 or size stays fractional (#7707).
+
+## A ListBox's Height set in code (2026-12-25, #8897 and #7864, `/make`, native and p-code, SP6)
+
+**The question.** A loaded height is fitted to whole rows. Is one that code sets, and when: at once, once the form is shown, or only after a new `Width`, as
+[A control's position at run time](a-controls-position-at-run-time.md) has it for 495?
+
+**The probe.** VB6 SP6, `/make`: eight ListBoxes on a twips form, 1500 wide, in MS Sans Serif 8.25 but for the last. The same 36 statements ran on each in `Form_Load`, and again in a
+program that had shown the form first. After each, `Height` was read at once, and again after a `DoEvents`, with the window's own height from `GetWindowRect`. Native code and p-code, shown and
+not shown, at once and later: all the same.
+
+- **The rule is the loaded height's,** applied in the assignment itself: the height is kept where it holds whole rows, and otherwise becomes the rows that fit, at least one, and the border.
+- **A list with check boxes may have no row at all:** `Height = 10` gives 60, its border.
+- **A flat list's border is two pixels, not four,** so its heights are 30 twips less, and 1000 is five whole rows and stays.
+- **A new font fits the height it has to the new rows,** and the old font again doesn't bring the old height back: 1230, 960, 840.
+- **`Width`, `Left`, a `Move` without a height, `Visible`, `Enabled`, `AddItem` and `Refresh` change nothing.**
+- **With `IntegralHeight = False`** every height is kept, down to 255.
+
+**What was overturned:** "495 read back as 450 after a change of Width". It's 450 at once, and `Width` plays no part.
+
+| Statement | plain | `Style = 1` | `MultiSelect = 2` | `Columns = 2` | `Appearance = 0` | `IntegralHeight = False` | hidden | Arial 12 |
+|---|---|---|---|---|---|---|---|---|
+| as loaded, from `Height = 1230` | 1230 | 1185 | 1230 | 1230 | 1200 | 1230 | 1230 | 1140 |
+| `Height = 1000` | 840 | 960 | 840 | 840 | 1000 | 1000 | 840 | 870 |
+| `Height = 1000` | 840 | 960 | 840 | 840 | 1000 | 1000 | 840 | 870 |
+| `Height = 1005` | 840 | 960 | 840 | 840 | 1005 | 1005 | 840 | 870 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Width = 1400` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Width = 1400` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Left = Left` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Left = Left + 15` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Height = 1100` | 1035 | 960 | 1035 | 1035 | 1005 | 1100 | 1035 | 870 |
+| `Height = 300` | 255 | 285 | 255 | 255 | 225 | 300 | 255 | 330 |
+| `Height = 10` | 255 | 60 | 255 | 255 | 225 | 255 | 255 | 330 |
+| `Height = 2000` | 1815 | 1860 | 1815 | 1815 | 1980 | 2000 | 1815 | 1950 |
+| `Height = 652` | 652 | 510 | 652 | 652 | 615 | 652 | 652 | 600 |
+| `Height = 658` | 645 | 510 | 645 | 645 | 615 | 658 | 645 | 600 |
+| `Move Left, Top, 1500, 1000` | 840 | 960 | 840 | 840 | 1000 | 1000 | 840 | 870 |
+| `Move Left, Top, 1500, 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Move Left + 15` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 330 |
+| `Height = 1230` | 1230 | 1185 | 1230 | 1230 | 1200 | 1230 | 1230 | 1140 |
+| `FontSize = 12` | 960 | 1050 | 960 | 960 | 930 | 1230 | 960 | 1140 |
+| `Height = 1000` | 960 | 720 | 960 | 960 | 930 | 1000 | 960 | 870 |
+| `FontSize = 8.25` | 840 | 510 | 840 | 840 | 810 | 1000 | 840 | 690 |
+| `FontBold = True` | 840 | 510 | 840 | 840 | 810 | 1000 | 840 | 690 |
+| `FontBold = False` | 840 | 510 | 840 | 840 | 810 | 1000 | 840 | 690 |
+| `Height = 1000` | 840 | 960 | 840 | 840 | 1000 | 1000 | 840 | 900 |
+| `Visible = False` | 840 | 960 | 840 | 840 | 1000 | 1000 | 840 | 900 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+| `Visible = True` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+| `Enabled = False` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+| `Height = 1100` | 1035 | 960 | 1035 | 1035 | 1005 | 1100 | 1035 | 900 |
+| `AddItem` | 1035 | 960 | 1035 | 1035 | 1005 | 1100 | 1035 | 900 |
+| `Height = 495` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+| `AddItem` | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+| Refresh | 450 | 285 | 450 | 450 | 420 | 495 | 450 | 480 |
+
+**Row heights this gives beside the known ones:** MS Sans Serif 12 has 20 pixels, 22 with check boxes, and Arial 8.25 has 14.
+
+**Not measured:** a FileListBox, a list with items when `Columns` gives it a scroll bar, a flat list's height in a save, and other DPIs.
+
+**In HexIDE** `ListBoxSetHeightTests` runs all of it. In a font whose rows nobody has measured, the height is kept as it's set.

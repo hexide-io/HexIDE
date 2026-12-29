@@ -46,7 +46,7 @@ public class LenTests : BaseVBTestFixture
     public async Task A_typed_variable_returns_its_byte_size(string type, string value, long size)
     {
         await Run($"Dim x As {type}\nx = {value}\nDebug.Print Len(x)\n");
-        AssertDebugLog([new Vb6Value(size)]);
+        AssertDebugLog([new Vb6Value((int)size)]);   // an Integer, where a String's is a Long (measured, #8138)
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public class LenTests : BaseVBTestFixture
     public async Task Strings_and_Variants_keep_their_text_lengths()
     {
         await Run("Dim b As Byte, s As String, v As Variant\nb = 5\ns = \"12345\"\nDebug.Print Len(b)\nDebug.Print Len(s)\nDebug.Print Len(v)\nv = 5\nDebug.Print Len(v)\nv = 12345\nDebug.Print Len(v)\n");
-        AssertDebugLog([new Vb6Value(1L), new Vb6Value(5L), new Vb6Value(0L), new Vb6Value(1L), new Vb6Value(5L)]);
+        AssertDebugLog([new Vb6Value(1), new Vb6Value(5L), new Vb6Value(0L), new Vb6Value(1L), new Vb6Value(5L)]);
     }
 
     [Theory]
@@ -82,7 +82,7 @@ public class LenTests : BaseVBTestFixture
             Module2.S = "abc"
             Debug.Print Len({operand})
             """, ("Module2", Module2));
-        AssertDebugLog([new Vb6Value(length)]);
+        AssertDebugLog([operand.EndsWith(".S") ? new Vb6Value(length) : new Vb6Value((int)length)]);
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public class LenTests : BaseVBTestFixture
             n = 9
             Debug.Print Len({operand})
             """, ("Module2", Module2));
-        AssertDebugLog([new Vb6Value(length)]);
+        AssertDebugLog([operand.EndsWith(".S") ? new Vb6Value(length) : new Vb6Value((int)length)]);
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public class LenTests : BaseVBTestFixture
             End Sub
             Main
             """, ("Module2", Module2));
-        AssertDebugLog([new Vb6Value(4L)]);
+        AssertDebugLog([new Vb6Value(4)]);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class LenTests : BaseVBTestFixture
             End Sub
             Main
             """);
-        AssertDebugLog([new Vb6Value(4L)]);
+        AssertDebugLog([new Vb6Value(4)]);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class LenTests : BaseVBTestFixture
             End Sub
             Main
             """);
-        AssertDebugLog([new Vb6Value(4L)]);
+        AssertDebugLog([new Vb6Value(4)]);
     }
 
     [Theory]
@@ -173,7 +173,7 @@ public class LenTests : BaseVBTestFixture
             End Sub
             Main
             """);
-        AssertDebugLog([new Vb6Value(4L)]);
+        AssertDebugLog([new Vb6Value(4)]);
     }
 
     [Theory]
@@ -182,7 +182,7 @@ public class LenTests : BaseVBTestFixture
     public async Task A_type_character_read_returns_its_declared_size(string name, string type, string operand, int value, long size)
     {
         await Run($"Dim {name} As {type}\n{name} = {value}\nDebug.Print Len({operand})");
-        AssertDebugLog([new Vb6Value(size)]);
+        AssertDebugLog([new Vb6Value((int)size)]);
     }
 
     [Theory]
@@ -257,5 +257,46 @@ public class LenTests : BaseVBTestFixture
             End With
             """, ("Class1", "Public X As Long"));
         AssertDebugLog([new Vb6Value(6L)]);
+    }
+
+    // Whatever gives a Variant has its text's length, however it's written (VB6 SP6, native and p-code, #8986).
+    [Theory]
+    [InlineData("12345", 5L)]
+    [InlineData("2.5", 3L)]
+    [InlineData("True", 4L)]
+    [InlineData("CByte(7)", 1L)]
+    [InlineData("CCur(1.5)", 3L)]
+    [InlineData("Empty", 0L)]
+    public async Task A_Variant_from_a_Get_or_a_Function_has_its_texts_length(string value, long length)
+    {
+        string[] written = ["PV", "PT", "FV", "FV()", "M.PV", "M.FV", "M.FV()", "k.PV", "k.FV", "k.FV()", "o.PV", "o.FV()", "(PV)"];
+        var members = $"Public Property Get PV()\nPV = {value}\nEnd Property\nPublic Function FV()\nFV = {value}\nEnd Function\n";
+        var module = "Attribute VB_Name = \"M\"\n" + members + $"Public Property Get PT() As Variant\nPT = {value}\nEnd Property\n"
+            + "Sub Main()\nDim k As New K1, o As Object\nSet o = k\n" + string.Concat(written.Select(e => $"Debug.Print Len({e})\nDebug.Print LenB({e})\n")) + "End Sub\n";
+
+        await RunModulesAndClasses("M.Main", [("M", module)], [("K1", members)]);
+
+        AssertDebugLog([.. written.SelectMany(_ => new[] { new Vb6Value(length), new Vb6Value(length * 2) })]);
+    }
+
+    // A Variant parameter that shares a typed variable is a Variant to Len too (VB6 SP6, native and p-code, #8986).
+    [Theory]
+    [InlineData("Long", "12345", 5L)]
+    [InlineData("Integer", "123", 3L)]
+    [InlineData("Double", "2.5", 3L)]
+    [InlineData("Single", "1.25", 4L)]
+    [InlineData("Boolean", "True", 4L)]
+    [InlineData("Currency", "1.5", 3L)]
+    [InlineData("Byte", "7", 1L)]
+    [InlineData("String", "\"abcdef\"", 6L)]
+    [InlineData("String * 5", "\"ab\"", 5L)]
+    public async Task A_Variant_parameter_has_its_texts_length(string type, string value, long length)
+    {
+        await Run($"Dim n As {type}\nn = {value}\nUntyped n\nTyped n\nLeft_ n\nOn_ n\nCopied n\n"
+            + "Private Sub Untyped(x)\nDebug.Print Len(x)\nDebug.Print LenB(x)\nEnd Sub\n"
+            + "Private Sub Typed(x As Variant)\nUntyped x\nEnd Sub\nPrivate Sub Left_(Optional x)\nUntyped x\nEnd Sub\n"
+            + "Private Sub On_(x)\nTyped x\nEnd Sub\nPrivate Sub Copied(ByVal x)\nDebug.Print Len(x)\nDebug.Print LenB(x)\nEnd Sub\n");
+
+        AssertDebugLog([.. Enumerable.Repeat(new[] { new Vb6Value(length), new Vb6Value(length * 2) }, 5).SelectMany(pair => pair)]);
     }
 }

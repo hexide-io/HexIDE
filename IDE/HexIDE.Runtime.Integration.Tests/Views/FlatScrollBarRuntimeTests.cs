@@ -164,11 +164,11 @@ public class FlatScrollBarRuntimeTests
             Debug.Print v, TypeName(v)
             Debug.Print TypeOf Flat1 Is MSComCtl2.FlatScrollBar
             On Error Resume Next
-            Debug.Print Flat1.TabStop
-            Debug.Print Err.Number
-            Err.Clear
             Dim o As Object
             Set o = Flat1
+            Debug.Print o.TabStop
+            Debug.Print Err.Number
+            Err.Clear
             o.SetFocus
             Debug.Print Err.Number
             Debug.Print Flat1.ToolTipText

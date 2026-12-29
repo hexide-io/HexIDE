@@ -1,0 +1,464 @@
+c	V	Gone	in Class1 Nothing e0 e0 Class1 True
+c	V	Anew	in False e0 e0 Class1 True
+c	V	Mine	in Nothing Class1 e0 e0 Nothing False
+c	V	Late	in False e0 e0 Class1 False
+c	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+c	W	Gone	in Class1 Nothing e0 e0 Class1 True
+c	W	Anew	in False e0 e0 Class1 True
+c	W	Mine	in Nothing Class1 e0 e0 Nothing False
+c	W	Late	in False e0 e0 Class1 False
+c	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+c	O	Gone	in Class1 Nothing e0 e0 Class1 True
+c	O	Anew	in False e0 e0 Class1 True
+c	O	Mine	in Nothing Class1 e0 e0 Nothing False
+c	O	Late	in False e0 e0 Class1 False
+c	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+c	X	Gone	in Class1 Nothing e0 e0 Class1 True
+c	X	Anew	in False e0 e0 Class1 True
+c	X	Mine	in Nothing Class1 e0 e0 Nothing False
+c	X	Late	in False e0 e0 Class1 False
+c	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+c	B	Gone	in Class1 Nothing e0 e0 Nothing False
+c	B	Anew	in False e0 e0 Class1 False
+c	B	Mine	in Nothing Class1 e0 e0 Class1 True
+c	B	Late	in False e0 e0 Class1 True
+c	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+i	V	Gone	in Class1 Nothing e0 e0 Class1 True
+i	V	Anew	in False e0 e0 Class1 True
+i	V	Mine	in Nothing Class1 e0 e0 Nothing False
+i	V	Late	in False e0 e0 Class1 False
+i	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+i	W	Gone	in Class1 Nothing e0 e0 Class1 True
+i	W	Anew	in False e0 e0 Class1 True
+i	W	Mine	in Nothing Class1 e0 e0 Nothing False
+i	W	Late	in False e0 e0 Class1 False
+i	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+i	O	Gone	in Class1 Nothing e0 e0 Class1 True
+i	O	Anew	in False e0 e0 Class1 True
+i	O	Mine	in Nothing Class1 e0 e0 Nothing False
+i	O	Late	in False e0 e0 Class1 False
+i	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+i	X	Gone	in Class1 Nothing e0 e0 Class1 True
+i	X	Anew	in False e0 e0 Class1 True
+i	X	Mine	in Nothing Class1 e0 e0 Nothing False
+i	X	Late	in False e0 e0 Class1 False
+i	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+i	B	Gone	in Class1 Nothing e0 e0 Nothing False
+i	B	Anew	in False e0 e0 Class1 False
+i	B	Mine	in Nothing Class1 e0 e0 Class1 True
+i	B	Late	in False e0 e0 Class1 True
+i	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+o	V	Gone	in Nothing Nothing e0 e0 Nothing False
+o	V	Anew	in True e0 e0 Class2 False
+o	V	Mine	in Nothing Nothing e0 e0 Nothing False
+o	V	Late	in True e0 e0 Class2 False
+o	V	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+o	W	Gone	in Nothing Nothing e0 e0 Nothing False
+o	W	Anew	in True e0 e0 Class2 False
+o	W	Mine	in Nothing Nothing e0 e0 Nothing False
+o	W	Late	in True e0 e0 Class2 False
+o	W	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+o	O	Gone	in Nothing Nothing e0 e0 Nothing False
+o	O	Anew	in True e0 e0 Class2 False
+o	O	Mine	in Nothing Nothing e0 e0 Nothing False
+o	O	Late	in True e0 e0 Class2 False
+o	O	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+o	X	Gone	in Nothing Nothing e0 e0 Nothing False
+o	X	Anew	in True e0 e0 Class2 False
+o	X	Mine	in Nothing Nothing e0 e0 Nothing False
+o	X	Late	in True e0 e0 Class2 False
+o	X	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+o	B	Gone	in Class1 Nothing e0 e0 Nothing False
+o	B	Anew	in False e0 e0 Class2 False
+o	B	Mine	in Nothing Class1 e0 e0 Class1 True
+o	B	Late	in False e0 e0 Class1 True
+o	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+v	V	Gone	in Nothing Nothing e0 e0 Nothing False
+v	V	Anew	in True e0 e0 Class2 False
+v	V	Mine	in Nothing Nothing e0 e0 Nothing False
+v	V	Late	in True e0 e0 Class2 False
+v	V	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+v	W	Gone	in Nothing Nothing e0 e0 Nothing False
+v	W	Anew	in True e0 e0 Class2 False
+v	W	Mine	in Nothing Nothing e0 e0 Nothing False
+v	W	Late	in True e0 e0 Class2 False
+v	W	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+v	X	Gone	in Nothing Nothing e0 e0 Nothing False
+v	X	Anew	in True e0 e0 Class2 False
+v	X	Mine	in Nothing Nothing e0 e0 Nothing False
+v	X	Late	in True e0 e0 Class2 False
+v	X	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+v	B	Gone	in Class1 Nothing e0 e0 Nothing False
+v	B	Anew	in False e0 e0 Class2 False
+v	B	Mine	in Nothing Class1 e0 e0 Class1 True
+v	B	Late	in False e0 e0 Class1 True
+v	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+cl	V	Gone	in Collection Nothing e0 e0 Collection True
+cl	V	Anew	in False e0 e0 Collection True
+cl	V	Mine	in Nothing Collection e0 e0 Nothing False
+cl	V	Late	in False e0 e0 Collection False
+cl	V	Hand	in Nothing Collection e0 after Nothing Collection e0 e0 Nothing False
+cl	W	Gone	in Collection Nothing e0 e0 Collection True
+cl	W	Anew	in False e0 e0 Collection True
+cl	W	Mine	in Nothing Collection e0 e0 Nothing False
+cl	W	Late	in False e0 e0 Collection False
+cl	W	Hand	in Nothing Collection e0 after Nothing Collection e0 e0 Nothing False
+cl	O	Gone	in Collection Nothing e0 e0 Collection True
+cl	O	Anew	in False e0 e0 Collection True
+cl	O	Mine	in Nothing Collection e0 e0 Nothing False
+cl	O	Late	in False e0 e0 Collection False
+cl	O	Hand	in Nothing Collection e0 after Nothing Collection e0 e0 Nothing False
+cl	X	Gone	in Collection Nothing e0 e0 Collection True
+cl	X	Anew	in False e0 e0 Collection True
+cl	X	Mine	in Nothing Collection e0 e0 Nothing False
+cl	X	Late	in False e0 e0 Collection False
+cl	X	Hand	in Nothing Collection e0 after Nothing Collection e0 e0 Nothing False
+cl	B	Gone	in Collection Nothing e0 e0 Nothing False
+cl	B	Anew	in False e0 e0 Collection False
+cl	B	Mine	in Nothing Collection e0 e0 Collection True
+cl	B	Late	in False e0 e0 Collection True
+cl	B	Hand	in Nothing Collection e0 after Nothing Collection e0 e0 Collection True
+nw	V	Gone	in Class1 Class1 e0 e0 Class1 True
+nw	V	Anew	in False e0 e0 Class1 True
+nw	V	Mine	in Nothing Class1 e0 e0 Class1 False
+nw	V	Late	in False e0 e0 Class1 False
+nw	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 False
+nw	W	Gone	in Class1 Class1 e0 e0 Class1 True
+nw	W	Anew	in False e0 e0 Class1 True
+nw	W	Mine	in Nothing Class1 e0 e0 Class1 False
+nw	W	Late	in False e0 e0 Class1 False
+nw	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 False
+nw	O	Gone	in Class1 Class1 e0 e0 Class1 True
+nw	O	Anew	in False e0 e0 Class1 True
+nw	O	Mine	in Nothing Class1 e0 e0 Class1 False
+nw	O	Late	in False e0 e0 Class1 False
+nw	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 False
+nw	X	Gone	in Class1 Class1 e0 e0 Class1 True
+nw	X	Anew	in False e0 e0 Class1 True
+nw	X	Mine	in Nothing Class1 e0 e0 Class1 False
+nw	X	Late	in False e0 e0 Class1 False
+nw	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 False
+nw	B	Gone	in Class1 Class1 e0 e0 Class1 False
+nw	B	Anew	in False e0 e0 Class1 False
+nw	B	Mine	in Nothing Class1 e0 e0 Class1 True
+nw	B	Late	in False e0 e0 Class1 True
+nw	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+a(1)	V	Gone	in Class1 Nothing e0 e0 Class1 True
+a(1)	V	Anew	in False e0 e0 Class1 True
+a(1)	V	Mine	in Nothing Class1 e0 e0 Nothing False
+a(1)	V	Late	in False e0 e0 Class1 False
+a(1)	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+a(1)	W	Gone	in Class1 Nothing e0 e0 Class1 True
+a(1)	W	Anew	in False e0 e0 Class1 True
+a(1)	W	Mine	in Nothing Class1 e0 e0 Nothing False
+a(1)	W	Late	in False e0 e0 Class1 False
+a(1)	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+a(1)	O	Gone	in Class1 Nothing e0 e0 Class1 True
+a(1)	O	Anew	in False e0 e0 Class1 True
+a(1)	O	Mine	in Nothing Class1 e0 e0 Nothing False
+a(1)	O	Late	in False e0 e0 Class1 False
+a(1)	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+a(1)	X	Gone	in Class1 Nothing e0 e0 Class1 True
+a(1)	X	Anew	in False e0 e0 Class1 True
+a(1)	X	Mine	in Nothing Class1 e0 e0 Nothing False
+a(1)	X	Late	in False e0 e0 Class1 False
+a(1)	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+a(1)	B	Gone	in Class1 Nothing e0 e0 Nothing False
+a(1)	B	Anew	in False e0 e0 Class1 False
+a(1)	B	Mine	in Nothing Class1 e0 e0 Class1 True
+a(1)	B	Late	in False e0 e0 Class1 True
+a(1)	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+ao(1)	V	Gone	in Nothing Nothing e0 e0 Nothing False
+ao(1)	V	Anew	in True e0 e0 Class2 False
+ao(1)	V	Mine	in Nothing Nothing e0 e0 Nothing False
+ao(1)	V	Late	in True e0 e0 Class2 False
+ao(1)	V	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+ao(1)	W	Gone	in Nothing Nothing e0 e0 Nothing False
+ao(1)	W	Anew	in True e0 e0 Class2 False
+ao(1)	W	Mine	in Nothing Nothing e0 e0 Nothing False
+ao(1)	W	Late	in True e0 e0 Class2 False
+ao(1)	W	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+ao(1)	O	Gone	in Nothing Nothing e0 e0 Nothing False
+ao(1)	O	Anew	in True e0 e0 Class2 False
+ao(1)	O	Mine	in Nothing Nothing e0 e0 Nothing False
+ao(1)	O	Late	in True e0 e0 Class2 False
+ao(1)	O	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+ao(1)	X	Gone	in Nothing Nothing e0 e0 Nothing False
+ao(1)	X	Anew	in True e0 e0 Class2 False
+ao(1)	X	Mine	in Nothing Nothing e0 e0 Nothing False
+ao(1)	X	Late	in True e0 e0 Class2 False
+ao(1)	X	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+ao(1)	B	Gone	in Class1 Nothing e0 e0 Nothing False
+ao(1)	B	Anew	in False e0 e0 Class2 False
+ao(1)	B	Mine	in Nothing Class1 e0 e0 Class1 True
+ao(1)	B	Late	in False e0 e0 Class1 True
+ao(1)	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+av(1)	V	Gone	in Nothing Nothing e0 e0 Nothing False
+av(1)	V	Anew	in True e0 e0 Class2 False
+av(1)	V	Mine	in Nothing Nothing e0 e0 Nothing False
+av(1)	V	Late	in True e0 e0 Class2 False
+av(1)	V	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+av(1)	W	Gone	in Nothing Nothing e0 e0 Nothing False
+av(1)	W	Anew	in True e0 e0 Class2 False
+av(1)	W	Mine	in Nothing Nothing e0 e0 Nothing False
+av(1)	W	Late	in True e0 e0 Class2 False
+av(1)	W	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+av(1)	X	Gone	in Nothing Nothing e0 e0 Nothing False
+av(1)	X	Anew	in True e0 e0 Class2 False
+av(1)	X	Mine	in Nothing Nothing e0 e0 Nothing False
+av(1)	X	Late	in True e0 e0 Class2 False
+av(1)	X	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+av(1)	B	Gone	in Class1 Nothing e0 e0 Nothing False
+av(1)	B	Anew	in False e0 e0 Class2 False
+av(1)	B	Mine	in Nothing Class1 e0 e0 Class1 True
+av(1)	B	Late	in False e0 e0 Class1 True
+av(1)	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+t.c	V	Gone	in Class1 Nothing e0 e0 Class1 True
+t.c	V	Anew	in False e0 e0 Class1 True
+t.c	V	Mine	in Nothing Class1 e0 e0 Nothing False
+t.c	V	Late	in False e0 e0 Class1 False
+t.c	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+t.c	W	Gone	in Class1 Nothing e0 e0 Class1 True
+t.c	W	Anew	in False e0 e0 Class1 True
+t.c	W	Mine	in Nothing Class1 e0 e0 Nothing False
+t.c	W	Late	in False e0 e0 Class1 False
+t.c	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+t.c	O	Gone	in Class1 Nothing e0 e0 Class1 True
+t.c	O	Anew	in False e0 e0 Class1 True
+t.c	O	Mine	in Nothing Class1 e0 e0 Nothing False
+t.c	O	Late	in False e0 e0 Class1 False
+t.c	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+t.c	X	Gone	in Class1 Nothing e0 e0 Class1 True
+t.c	X	Anew	in False e0 e0 Class1 True
+t.c	X	Mine	in Nothing Class1 e0 e0 Nothing False
+t.c	X	Late	in False e0 e0 Class1 False
+t.c	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+t.c	B	Gone	in Class1 Nothing e0 e0 Nothing False
+t.c	B	Anew	in False e0 e0 Class1 False
+t.c	B	Mine	in Nothing Class1 e0 e0 Class1 True
+t.c	B	Late	in False e0 e0 Class1 True
+t.c	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+t.o	V	Gone	in Nothing Nothing e0 e0 Nothing False
+t.o	V	Anew	in True e0 e0 Class2 False
+t.o	V	Mine	in Nothing Nothing e0 e0 Nothing False
+t.o	V	Late	in True e0 e0 Class2 False
+t.o	V	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+t.o	W	Gone	in Nothing Nothing e0 e0 Nothing False
+t.o	W	Anew	in True e0 e0 Class2 False
+t.o	W	Mine	in Nothing Nothing e0 e0 Nothing False
+t.o	W	Late	in True e0 e0 Class2 False
+t.o	W	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+t.o	O	Gone	in Nothing Nothing e0 e0 Nothing False
+t.o	O	Anew	in True e0 e0 Class2 False
+t.o	O	Mine	in Nothing Nothing e0 e0 Nothing False
+t.o	O	Late	in True e0 e0 Class2 False
+t.o	O	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+t.o	X	Gone	in Nothing Nothing e0 e0 Nothing False
+t.o	X	Anew	in True e0 e0 Class2 False
+t.o	X	Mine	in Nothing Nothing e0 e0 Nothing False
+t.o	X	Late	in True e0 e0 Class2 False
+t.o	X	Hand	in Nothing Nothing e0 after Nothing Nothing e0 e0 Nothing False
+t.o	B	Gone	in Class1 Nothing e0 e0 Nothing False
+t.o	B	Anew	in False e0 e0 Class2 False
+t.o	B	Mine	in Nothing Class1 e0 e0 Class1 True
+t.o	B	Late	in False e0 e0 Class1 True
+t.o	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+d(1)	V	Gone	in Class1 Nothing e0 e0 Class1 True
+d(1)	V	Anew	in False e0 e0 Class1 True
+d(1)	V	Mine	in Nothing Class1 e0 e0 Nothing False
+d(1)	V	Late	in False e0 e0 Class1 False
+d(1)	V	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+d(1)	W	Gone	in Class1 Nothing e0 e0 Class1 True
+d(1)	W	Anew	in False e0 e0 Class1 True
+d(1)	W	Mine	in Nothing Class1 e0 e0 Nothing False
+d(1)	W	Late	in False e0 e0 Class1 False
+d(1)	W	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+d(1)	O	Gone	in Class1 Nothing e0 e0 Class1 True
+d(1)	O	Anew	in False e0 e0 Class1 True
+d(1)	O	Mine	in Nothing Class1 e0 e0 Nothing False
+d(1)	O	Late	in False e0 e0 Class1 False
+d(1)	O	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+d(1)	X	Gone	in Class1 Nothing e0 e0 Class1 True
+d(1)	X	Anew	in False e0 e0 Class1 True
+d(1)	X	Mine	in Nothing Class1 e0 e0 Nothing False
+d(1)	X	Late	in False e0 e0 Class1 False
+d(1)	X	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Nothing False
+d(1)	B	Gone	in Class1 Nothing e0 e0 Nothing False
+d(1)	B	Anew	in False e0 e0 Class1 False
+d(1)	B	Mine	in Nothing Class1 e0 e0 Class1 True
+d(1)	B	Late	in False e0 e0 Class1 True
+d(1)	B	Hand	in Nothing Class1 e0 after Nothing Class1 e0 e0 Class1 True
+c	V	Fail	in False e77 Class1 True
+c	V	FailN	e77 Class1 True
+c	V	Wrong	in0 Class2 e13 Class1 True
+c	W	Fail	in False e77 Class1 True
+c	W	FailN	e77 Class1 True
+c	W	Wrong	in0 Class2 e13 Class1 True
+c	O	Fail	in False e77 Class1 True
+c	O	FailN	e77 Class1 True
+c	O	Wrong	in0 Class2 e13 Class1 True
+c	X	Fail	in False e77 Class1 True
+c	X	FailN	e77 Class1 True
+c	X	Wrong	in0 Class2 e13 Class1 True
+c	B	Fail	in False e77 Class1 True
+c	B	FailN	e77 Class1 True
+c	B	Wrong	in0 Class2 e0 Class1 True
+i	V	Fail	in False e77 Class1 True
+i	V	FailN	e77 Class1 True
+i	V	Wrong	in0 Class2 e13 Class1 True
+i	W	Fail	in False e77 Class1 True
+i	W	FailN	e77 Class1 True
+i	W	Wrong	in0 Class2 e13 Class1 True
+i	O	Fail	in False e77 Class1 True
+i	O	FailN	e77 Class1 True
+i	O	Wrong	in0 Class2 e13 Class1 True
+i	X	Fail	in False e77 Class1 True
+i	X	FailN	e77 Class1 True
+i	X	Wrong	in0 Class2 e13 Class1 True
+i	B	Fail	in False e77 Class1 True
+i	B	FailN	e77 Class1 True
+i	B	Wrong	in0 Class2 e0 Class1 True
+o	V	Fail	in True e77 Class2 False
+o	V	FailN	e77 Nothing False
+o	V	Wrong	in0 Class2 e0 Class2 False
+o	W	Fail	in True e77 Class2 False
+o	W	FailN	e77 Nothing False
+o	W	Wrong	in0 Class2 e0 Class2 False
+o	O	Fail	in True e77 Class2 False
+o	O	FailN	e77 Nothing False
+o	O	Wrong	in0 Class2 e0 Class2 False
+o	X	Fail	in True e77 Class2 False
+o	X	FailN	e77 Nothing False
+o	X	Wrong	in0 Class2 e0 Class2 False
+o	B	Fail	in False e77 Class1 True
+o	B	FailN	e77 Class1 True
+o	B	Wrong	in0 Class2 e0 Class1 True
+v	V	Fail	in True e77 Class2 False
+v	V	FailN	e77 Nothing False
+v	V	Wrong	in0 Class2 e0 Class2 False
+v	W	Fail	in True e77 Class2 False
+v	W	FailN	e77 Nothing False
+v	W	Wrong	in0 Class2 e0 Class2 False
+v	X	Fail	in True e77 Class2 False
+v	X	FailN	e77 Nothing False
+v	X	Wrong	in0 Class2 e0 Class2 False
+v	B	Fail	in False e77 Class1 True
+v	B	FailN	e77 Class1 True
+v	B	Wrong	in0 Class2 e0 Class1 True
+cl	V	Fail	in False e77 Collection True
+cl	V	FailN	e77 Collection True
+cl	V	Wrong	in0 Class2 e13 Collection True
+cl	W	Fail	in False e77 Collection True
+cl	W	FailN	e77 Collection True
+cl	W	Wrong	in0 Class2 e13 Collection True
+cl	O	Fail	in False e77 Collection True
+cl	O	FailN	e77 Collection True
+cl	O	Wrong	in0 Class2 e13 Collection True
+cl	X	Fail	in False e77 Collection True
+cl	X	FailN	e77 Collection True
+cl	X	Wrong	in0 Class2 e13 Collection True
+cl	B	Fail	in False e77 Collection True
+cl	B	FailN	e77 Collection True
+cl	B	Wrong	in0 Class2 e0 Collection True
+nw	V	Fail	in False e77 Class1 True
+nw	V	FailN	e77 Class1 True
+nw	V	Wrong	in0 Class2 e13 Class1 True
+nw	W	Fail	in False e77 Class1 True
+nw	W	FailN	e77 Class1 True
+nw	W	Wrong	in0 Class2 e13 Class1 True
+nw	O	Fail	in False e77 Class1 True
+nw	O	FailN	e77 Class1 True
+nw	O	Wrong	in0 Class2 e13 Class1 True
+nw	X	Fail	in False e77 Class1 True
+nw	X	FailN	e77 Class1 True
+nw	X	Wrong	in0 Class2 e13 Class1 True
+nw	B	Fail	in False e77 Class1 True
+nw	B	FailN	e77 Class1 True
+nw	B	Wrong	in0 Class2 e0 Class1 True
+a(1)	V	Fail	in False e77 Class1 True
+a(1)	V	FailN	e77 Class1 True
+a(1)	V	Wrong	in0 Class2 e0 Class2 False
+a(1)	W	Fail	in False e77 Class1 True
+a(1)	W	FailN	e77 Class1 True
+a(1)	W	Wrong	in0 Class2 e0 Class2 False
+a(1)	O	Fail	in False e77 Class1 True
+a(1)	O	FailN	e77 Class1 True
+a(1)	O	Wrong	in0 Class2 e13 Class1 True
+a(1)	X	Fail	in False e77 Class1 True
+a(1)	X	FailN	e77 Class1 True
+a(1)	X	Wrong	in0 Class2 e0 Class2 False
+a(1)	B	Fail	in False e77 Class1 True
+a(1)	B	FailN	e77 Class1 True
+a(1)	B	Wrong	in0 Class2 e0 Class1 True
+ao(1)	V	Fail	in True e77 Class2 False
+ao(1)	V	FailN	e77 Nothing False
+ao(1)	V	Wrong	in0 Class2 e0 Class2 False
+ao(1)	W	Fail	in True e77 Class2 False
+ao(1)	W	FailN	e77 Nothing False
+ao(1)	W	Wrong	in0 Class2 e0 Class2 False
+ao(1)	O	Fail	in True e77 Class2 False
+ao(1)	O	FailN	e77 Nothing False
+ao(1)	O	Wrong	in0 Class2 e0 Class2 False
+ao(1)	X	Fail	in True e77 Class2 False
+ao(1)	X	FailN	e77 Nothing False
+ao(1)	X	Wrong	in0 Class2 e0 Class2 False
+ao(1)	B	Fail	in False e77 Class1 True
+ao(1)	B	FailN	e77 Class1 True
+ao(1)	B	Wrong	in0 Class2 e0 Class1 True
+av(1)	V	Fail	in True e77 Class2 False
+av(1)	V	FailN	e77 Nothing False
+av(1)	V	Wrong	in0 Class2 e0 Class2 False
+av(1)	W	Fail	in True e77 Class2 False
+av(1)	W	FailN	e77 Nothing False
+av(1)	W	Wrong	in0 Class2 e0 Class2 False
+av(1)	X	Fail	in True e77 Class2 False
+av(1)	X	FailN	e77 Nothing False
+av(1)	X	Wrong	in0 Class2 e0 Class2 False
+av(1)	B	Fail	in False e77 Class1 True
+av(1)	B	FailN	e77 Class1 True
+av(1)	B	Wrong	in0 Class2 e0 Class1 True
+t.c	V	Fail	in False e77 Class1 True
+t.c	V	FailN	e77 Class1 True
+t.c	V	Wrong	in0 Class2 e13 Class1 True
+t.c	W	Fail	in False e77 Class1 True
+t.c	W	FailN	e77 Class1 True
+t.c	W	Wrong	in0 Class2 e13 Class1 True
+t.c	O	Fail	in False e77 Class1 True
+t.c	O	FailN	e77 Class1 True
+t.c	O	Wrong	in0 Class2 e13 Class1 True
+t.c	X	Fail	in False e77 Class1 True
+t.c	X	FailN	e77 Class1 True
+t.c	X	Wrong	in0 Class2 e13 Class1 True
+t.c	B	Fail	in False e77 Class1 True
+t.c	B	FailN	e77 Class1 True
+t.c	B	Wrong	in0 Class2 e0 Class1 True
+t.o	V	Fail	in True e77 Class2 False
+t.o	V	FailN	e77 Nothing False
+t.o	V	Wrong	in0 Class2 e0 Class2 False
+t.o	W	Fail	in True e77 Class2 False
+t.o	W	FailN	e77 Nothing False
+t.o	W	Wrong	in0 Class2 e0 Class2 False
+t.o	O	Fail	in True e77 Class2 False
+t.o	O	FailN	e77 Nothing False
+t.o	O	Wrong	in0 Class2 e0 Class2 False
+t.o	X	Fail	in True e77 Class2 False
+t.o	X	FailN	e77 Nothing False
+t.o	X	Wrong	in0 Class2 e0 Class2 False
+t.o	B	Fail	in False e77 Class1 True
+t.o	B	FailN	e77 Class1 True
+t.o	B	Wrong	in0 Class2 e0 Class1 True
+d(1)	V	Fail	in False e77 Class1 True
+d(1)	V	FailN	e77 Class1 True
+d(1)	V	Wrong	in0 Class2 e0 Class2 False
+d(1)	W	Fail	in False e77 Class1 True
+d(1)	W	FailN	e77 Class1 True
+d(1)	W	Wrong	in0 Class2 e0 Class2 False
+d(1)	O	Fail	in False e77 Class1 True
+d(1)	O	FailN	e77 Class1 True
+d(1)	O	Wrong	in0 Class2 e13 Class1 True
+d(1)	X	Fail	in False e77 Class1 True
+d(1)	X	FailN	e77 Class1 True
+d(1)	X	Wrong	in0 Class2 e0 Class2 False
+d(1)	B	Fail	in False e77 Class1 True
+d(1)	B	FailN	e77 Class1 True
+d(1)	B	Wrong	in0 Class2 e0 Class1 True

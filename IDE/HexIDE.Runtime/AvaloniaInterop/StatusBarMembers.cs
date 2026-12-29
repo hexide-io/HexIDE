@@ -43,9 +43,9 @@ internal static class StatusBarMembers
         {
             case "panels": throw StatusBarPanels.Error(383);
             case "style": bar.Style = StatusBarPanels.Choice(value, 1); break;
-            case "simpletext": bar.SimpleText = StatusBarPanels.Text(value); break;
-            case "showtips": bar.ShowTips = (bool)VB6BuiltIns.CBool(value).Value!; break;
-            case "enabled": bar.IsEnabled = (bool)VB6BuiltIns.CBool(value).Value!; break;
+            case "simpletext": bar.SimpleText = InBoxValues.Shown(InBoxValues.Text(value)); break;
+            case "showtips": bar.ShowTips = InBoxValues.Boolean(value); break;
+            case "enabled": bar.IsEnabled = InBoxValues.Boolean(value); break;
             case "mousepointer" or "oledropmode":
                 throw new NotImplementedException($"StatusBar {name} assignment has not been measured (#4882)");
             case "align":

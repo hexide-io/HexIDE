@@ -107,7 +107,7 @@ cell never given one,** not the grid's BackColor.
 | `Row = Rows`, `Row = -1` | 30009 |
 | `Col = 0`, a fixed column | taken |
 | `Col = Cols` | 30010 |
-| `Row = n` | **RowSel becomes n too.** `Col = n` sets ColSel |
+| `Row = n` | **RowSel becomes n too,** and ColSel becomes Col. `Col = n` sets both as well ([more](#fixedcols-and-the-first-row-shown-when-others-go-2026-12-26-9023-make-native-and-p-code-sp6)) |
 | `RowSel = 3`, `ColSel = 3` | taken, and Row and Col unchanged |
 | `RowSel = 0` | taken: a selection running up into the fixed row |
 | `RowSel = 9` | 30009 |
@@ -222,7 +222,8 @@ cell never given one,** not the grid's BackColor.
 
 ### Sort
 
-**Sort sorts the rows from Row to RowSel, keyed on the columns from Col to ColSel, left to right.**
+**Sort sorts the rows from Row to RowSel, keyed on the columns from Col to ColSel, left to right.** With `Row` equal to `RowSel` it sorts every row but the fixed ones, and a `Compare` that answers more than 1 ends it: [measured
+later](a-flexgrids-sort.md).
 - The whole row moves, the fixed column's text too.
 - The fixed rows don't move.
 - The keys were the non-fixed column 1, holding `10`, `9`, `b`, `B` and `a` in rows r1 to r5:
@@ -454,6 +455,41 @@ single cell. The first key then widened it to the row or the column.
   them. This probe pressed no plain Up or Down in mode 2 after the selection had widened, so it doesn't show whether a
   key that moves nothing raises two SelChanges here, as it does in mode 1.
 
+### Keys at the edges, and clicks in every SelectionMode (2026-12-26, #9035, `/make`, native and p-code, SP6)
+
+**The question.** What does an arrow do in the last row, Page Down with less than a page left, or a key pressed while a fixed cell is current? And what does a click select with whole rows or columns?
+
+**The probe:**
+- **The grids:** 4 by 4 cells with one fixed row and column, 5000 by 3000 twips; 30 by 4 and 30 by 10, which don't fit; and some without fixed cells or with nothing but them.
+- **The input:** real keys, plain, with Shift, Ctrl and both, from up to nine starting cells in each SelectionMode, and real clicks and drags, plain, with Shift and double, inside the cells and beside them.
+- **The rows:** 780 for the keys and 273 for the mouse, all in `IDE/HexIDE.Runtime.Integration.Tests/TestData/FlexGrid`, as the tests read them.
+- **The builds:** native and p-code agreed in every row. In five rows of the mouse only p-code counts, since another window had the foreground in the native run.
+
+**The keys:**
+- **At an edge a key does nothing,** and raises no event. If the current cell is out of sight it's scrolled to, with a `Scroll`, even so. With Shift it isn't.
+- **`Scroll` comes after `LeaveCell` and before `SelChange`,** the rows' before the columns'. The table above says "Scroll first", and HexIDE took that as before `LeaveCell`; these rows have the same step, Right from 1,3 to 1,4, and every one has `LeaveCell` first.
+- **With whole rows or columns `Scroll` comes later,** after `RowColChange` and before the second `SelChange`.
+- **With Ctrl every key goes as far as there are cells:** Up, Page Up and Home to the first row, Down, Page Down and End to the last, Left and Right to the first and last column. Home and End change both. Alt+Home does nothing.
+- **Page Up and Page Down go as far as there are rows,** and not a page or nothing.
+- **From a fixed cell Down, Right, Home, End and Page Down go into the data.** Up and Left leave it where it is. Page Up from the header goes to the first row that isn't fixed.
+- **With whole rows or columns a key sets the one cell first and widens it after that.** Each of the two raises `SelChange` where it changes something: two for a whole row that moves, one for a key that only widens, none at an edge with
+  the row already whole. (discriminating: `Up` from 1,1 with nothing else selected raises one, and from 2,2 to 3,3 `Left` raises two)
+
+**Code that moves the current cell doesn't scroll:** after `Row = 40` and `Col = 9` in a grid on the screen, TopRow and LeftCol are still 1, and no `Scroll` comes, after `Refresh` neither. The next key goes to that cell. HexIDE scrolled at once.
+
+**A `LeaveCell` handler can't change where the cell goes.** With `Col = 3` in it, `Row = 4` from 2,2 raises the events for 2,3 in between and ends at 4,2. So do a key and a click. If the handler takes the rows away, `Rows = 2`, VB6 goes to row 3 of two all the
+same. HexIDE stays on the last row there is.
+
+**A click:**
+- **Under the last row, or right of the last column, it counts for the nearest cell,** in `MouseRow` and `MouseCol` too.
+- **In MouseDown a heading's column or row is selected whole already.** The table above has RowSel 29 after MouseDown; these rows read it in the event itself.
+- **`SelChange` comes when the button goes up, before `MouseUp`.** A drag raises one, however many cells it crosses.
+- **SelectionMode 1:** the current cell is in the row's first column that isn't fixed, and ColSel is the last. A column's heading selects the first row, the corner everything.
+- **SelectionMode 2** is the same turned: Row is the first that isn't fixed, and RowSel the last.
+- **Shift+click on a heading** takes the whole column, or the row, and moves the current cell to its start: from 2,2 a Shift+click on the heading of column 1 gives Row 1, Col 2, RowSel 3 and ColSel 1.
+- **With AllowBigSelection False** a heading counts as the first cell beside it, and so does the corner.
+- **A second press of a double click selects nothing.** It raises `SelChange` once more where the first click had changed the selection.
+
 ### Drawing
 
 Screenshots on Windows 10 at 96 dpi, one fresh form per state, native code:
@@ -612,6 +648,160 @@ GridLineWidth, FormatString, the Font block, OLEDropMode
 **`Row`** takes a Long and refuses one it doesn't have with 30009, "Invalid Row Value": 5, 5.5, `"5"`, True and 99 on a grid of five rows. 4.5 is 4, and `"a"` is 13. `TextArray(99)` and
 `TextArray(True)` are 381.
 
+### FixedCols, and the first row shown when others go (2026-12-26, #9023, `/make`, native and p-code, SP6)
+
+A grid 3000 by 1500 twips, with one fixed row and column. Shown and not shown, the answers are the same.
+
+| The steps | Row RowSel | Col ColSel | FixedRows FixedCols | TopRow LeftCol | |
+|---|---|---|---|---|---|
+| 5 rows, `Row = 3`, `RowSel = 4`, `FixedRows = 1` | 3 4 | 1 1 | 1 1 | 1 1 | **it's 1 already, so nothing moves** |
+| the same, `FixedRows = 2` | 2 2 | 1 1 | 2 1 | 2 1 | |
+| 5 columns, `Col = 3`, `ColSel = 4`, `FixedCols = 1` | 1 1 | 3 4 | 1 1 | 1 1 | nothing moves |
+| the same, `FixedCols = 2` | 1 1 | 2 2 | 1 2 | 1 2 | |
+| the same, `FixedCols = 0` | 1 1 | 0 0 | 1 0 | 1 0 | |
+| the same, `FixedCols = -1` | 1 1 | 3 4 | 1 1 | 1 1 | 30010 |
+| 5 columns, `FixedCols = 5` or 6 | 1 1 | 1 1 | 1 1 | 1 1 | 30017 |
+| 50 rows, `TopRow = 20` | 1 1 | 1 1 | 1 1 | 20 1 | one `Scroll` |
+| the same, `Rows = 51` or 40, `AddItem`, `RemoveItem 3`, `Clear`, `Cols = 6`, `FixedRows = 1` | 1 1 | 1 1 | 1 1 | 20 1 | no event |
+| the same, `Rows = 21`, 20 or 10 | 1 1 | 1 1 | 1 1 | **17, 16, 6** | **the last page, and no `Scroll`** |
+| the same, `FixedRows = 2` | 2 2 | 1 1 | 2 1 | 2 1 | |
+| 50 columns, `LeftCol = 20`, `Cols = 10` | 1 1 | 1 1 | 1 1 | 1 8 | |
+| 50 rows, `Row = 40` | 40 40 | 1 1 | 1 1 | **1** 1 | the grid doesn't scroll to it |
+
+**`Row = n` and `Col = n` take the whole selection away,** its rows and its columns, without a `SelChange`. On a grid of 6 by 6 with 2,2 to 4,4 selected:
+
+| Then | Row RowSel | Col ColSel | |
+|---|---|---|---|
+| `Row = 2`, which it is, or `Col = 2` | 2 2 | 2 2 | **no event, and nothing is selected any more** |
+| `Row = 3` | 3 3 | **2 2** | LeaveCell, EnterCell, RowColChange |
+| `Col = 3` | **2 2** | 3 3 | the same three |
+| `RowSel = 3`; `ColSel = 3` | 2 3; 2 4 | 2 4; 2 3 | the other end stays |
+| `FixedRows = 2` | 2 2 | 2 4 | the columns stay selected |
+| `FixedCols = 2` | 2 4 | 2 2 | the rows stay selected |
+| `Rows = 4`; `Cols = 4` | 2 3; 2 4 | 2 4; 2 3 | cut to what's there |
+| `Rows = 2`; `Cols = 2` | 1 1; 2 4 | 2 4; 1 1 | |
+| `Rows = 7`, `AddItem`, `RemoveItem 4`, `Clear`, `Sort = 1`, `SelectionMode = 1`, `TopRow = 2`, `Row = 9` (30009) | 2 4 | 2 4 | stays |
+
+**`Clear` keeps `RowHeight` and `RowData`** as well as the widths and the alignment of the columns, and takes every cell's text, colours, `CellFontBold` and `CellAlignment`. **`AddItem x, n` and `RemoveItem n` move the heights, the
+`RowData` and the cells' looks with their rows;** a new row has the usual height and no colours.
+
+What happens to the fixed rows when `Rows` becomes less than they are, and a grid with only its header, is on a page of its own, `an-msflexgrid-with-only-its-header.md`.
+
+### Rows and columns that come, go and change places, and what is theirs (2026-12-26, #9041, `/make`, native and p-code, SP6)
+
+A grid was painted in one cell of row 3 and column 2 (`CellBackColor`, `CellFontBold`, `CellAlignment`), with a `RowHeight`, a `ColWidth`, a `ColAlignment`, `RowData` and `ColData`. Then the program changed the
+grid and read all of it back.
+
+- **What a row has goes with it:** its texts, its cells' looks, its `RowHeight` and its `RowData`. `AddItem x, n` and `RemoveItem n` move them, a new row has none of them, and what the removed row had is gone.
+- **`Rows` and `Cols` made smaller lose what was in the rows and columns that go,** for good: made larger again, the row is 240 high, the column 960 wide, `ColAlignment` 9, `RowData` and `ColData` 0, and no cell has a
+  look. A painted row that stays keeps everything, also as the last one. (discriminating: `Rows = 4` with row 3 painted keeps it, `Rows = 3` doesn't)
+- **`RowPosition(3) = 1` and `ColPosition(3) = 1` put a row or a column at another place,** with everything that is its own, and those between move by one. The current cell and the selection stay where they are. The same
+  place does nothing. A place that isn't there, on either side, is **381**.
+- **`RowData` and `ColData` hold a Long,** 0 at first: `"12"` is 12, 1.5 is 2 and 2.5 is 2, `True` is -1, `Empty` is 0, `"x"` is 13, `Null` is 94 and 3000000000 is 6. The index is converted the same way. A row that isn't
+  there is 30009 and a column 30010, as for `RowHeight` and `ColWidth`.
+- **`CellAlignment` of a cell that was given none reads 0,** also where its column has a `ColAlignment`.
+
+**Heights.** `RowHeightMin` counts for the rows that were given no height: they are at least that high, and go back when it's taken down again. A row with a `RowHeight` keeps it, also one that is lower. (discriminating:
+heights 300, 900 and 100 stayed through a `RowHeightMin` of 400, 200, 1000 and 0, while the other rows were 405, 240, 1005 and 240) `RowHeight(n) = -1` takes a row's own height back. `RowHeight(-1) = 500`,
+`ColWidth(-1) = 700` and `ColAlignment(-1) = 1` set every row or column there is, and not those that come later. Reading `RowHeight(-1)` is 30009.
+
+**`TopRow` and `LeftCol`.** A row that isn't there or is fixed is 30009, a column 30010.
+
+- **Where the grid has room for all its rows, `TopRow` still goes to any of them,** so `TopRow = Rows - 1` shows the last row alone under the headings. It stays until there is another number of rows, and then it's 1 again.
+  Where the rows don't all fit, it stops at the last full page. (discriminating: 12 rows of 240 fit into 2940, and `TopRow = 11` is 11; with 13 it's 2)
+- **`LeftCol` doesn't:** where all columns fit it stays.
+- So a log that does `AddItem` and `TopRow = Rows - 1` shows one line at a time until the grid is full, and from then on the last page.
+
+**Keys in grids with more headings.** Two and three fixed rows and columns, and a grid where every row is fixed, 273 presses:
+
+- **A step goes into the data from a heading, whichever way:** Up from row 1 of two fixed ones goes to row 2, Left from column 1 to column 2, Down from row 0 to row 2. Page Up from row 0 goes to row 2 as well.
+- **Only row 0 has nothing above it** and column 0 nothing to its left, so Up and Left do nothing there.
+- Where all rows are fixed, Down, Page Up and Page Down go to the last one, and Up from row 1 of three goes to row 2.
+
+**A handler that takes away the cell gone to.** VB6 goes there all the same, and `Row` then names no row. HexIDE stays on the last one there is.
+
+**Overturned: a Shift key doesn't always raise `SelChange`.** In two sittings Shift+Down in the same grid raised none, where three earlier ones had it each time. What decides it is a click: until somebody has pressed the
+mouse button in the grid, a Shift key, and the wider half of a key under `SelectionMode` 1 and 2, change `RowSel` and `ColSel` without a word. After the first click each raises `SelChange`. (discriminating: the same key was
+pressed after each of 22 statements and mouse moves, and only the click made the difference) The documentation has it raised whenever the selection changes, so HexIDE does that from the start.
+
+### Settings, headings, places, and sizing with the mouse (2026-12-26, #9046, `/make`, native and p-code, SP6)
+
+**`Redraw = False` stops the drawing and nothing else.** `TopRow`, `RowPos`, `RowIsVisible`, keys and their events answer as with it on.
+
+- A cell coloured meanwhile stays as it was on the screen, also after the grid's and the form's `Refresh`. Hidden and shown again, the grid is empty.
+- `Redraw = True` draws with the next message, not at once. `Refresh` draws at once.
+- It takes a Boolean: 2 is `True`, `Empty` is `False`, `"x"` is 13 and `Null` is 94.
+
+**The settings and their limits.** Each reads back as a Long, but for the two Booleans. A value past the last is **380** and leaves the one before.
+
+| Member | At first | Takes |
+|---|---|---|
+| `AllowUserResizing` | 0 | 0 to 3 |
+| `MergeCells` | 0 | 0 to 4 |
+| `TextStyle`, `TextStyleFixed`, `CellTextStyle` | 0 | 0 to 4 |
+| `BorderStyle`, `Appearance` | 1 | 0 and 1 |
+| `ScrollTrack` | `False` | a Boolean |
+| `OLEDropMode`, `PictureType` | 0 | 0 and 1 |
+| `RightToLeft` | `False` | `True` is 380, on an English Windows |
+| `MergeRow(n)`, `MergeCol(n)` | `False` | a Boolean. A row that isn't there is 30009, a column 30010, to read as well |
+
+**A form's file isn't checked:** `AllowUserResizing = 7`, `MergeCells = 9`, `BorderStyle = 3`, `Appearance = 2` and `TextStyle = 9` load, and read 7, 9, 3, 2 and 9.
+
+**The border.** With `Appearance` 1 it's a sunken edge two pixels wide, with 0 a line of one, and with `BorderStyle` 0 there's none. The scroll bars are 17 pixels wide and inside it. The mouse events count from inside it.
+
+**Where the cells are.**
+
+- `RowPos(n)` and `ColPos(n)` count from the first cell of all, without the border. A row scrolled away at the top has a negative one: with `TopRow = 10`, `RowPos(1)` is -1920 and `RowPos(10)` 240.
+- `RowIsVisible(n)` is True for a fixed row and for one that's partly in sight, also when it starts right at the lower edge and nothing of it shows. (discriminating: a row at 176 pixels in a room of 176 is True, one at 192 in 191 False)
+- **`CellLeft` and `CellTop` are `ColPos` and `RowPos` plus 45,** plus 15 with `Appearance` 0 and plus 0 with `BorderStyle` 0. So with the sunken edge they're one pixel more than the border has.
+- **`CellWidth` and `CellHeight` are 15 less than `ColWidth` and `RowHeight`,** -15 for a hidden column or row.
+- **Reading any of the four scrolls the grid to the current cell,** with a Scroll for the row and one for the column, also with `Redraw` off. `RowPos`, `RowIsVisible` and `CellAlignment` don't.
+- With `Rows = 0` they're 45, 45, 945 and 225.
+- **With a bar at the bottom there are two last pages.** `TopRow = Rows - 1` scrolls as far as the rows fit above the bar. Where `Rows` is made smaller than the row shown first, the grid goes to the last page that fits without the bar,
+  so its last row is behind it. (discriminating: 3000 by 1500 with 3 columns and `TopRow = 20` of 50 rows: after `Rows = 20`, `TopRow` is 16, and `TopRow = 19` makes it 17. With 2 columns, and no bar, both are 16)
+- **Overturned:** read as methods with an index, `CellLeft(1)` or `RowPos()`, they don't compile.
+
+**The font.** `Font` changes the size of whatever has none of its own:
+
+- **A row is as high as the font and three pixels, a column four times that:** 240 and 960 in MS Sans Serif 8.25, 405 and 1620 in 13.5, 255 and 1020 in Courier New 8.25. Bold makes neither higher in MS Sans Serif.
+- A `RowHeight` and a `ColWidth` that were set stay. -1 gives them back to the font.
+- **`CellFontSize` of a cell without a size is the one that was asked for, in whole pixels:** after `Font.Size = 14`, `Font.Size` reads 13.5, the size MS Sans Serif has, and `CellFontSize` 14.25. `Font.Bold` or
+  `Font.Name` after it makes that 13.5 as well. The other `CellFont` members follow the grid's font too, but for a cell with a value of its own: `CellFontBold = False` stays through `Font.Bold = True`.
+
+**`FormatString`, with 20 texts beside every number of fixed rows and columns.** This adds to the section above, and corrects two lines of it.
+
+- **Without a fixed row nothing happens,** not even with a fixed column and texts for it alone. The text reads back all the same.
+- **Texts for the fixed column need one:** without it, nothing comes of the whole text but more columns.
+- **`Rows` grows as `Cols` does:** `x;|b|c|d|e|f` on 4 rows makes 6.
+- **Overturned: a width is never made smaller.** A column gets the text's width where it has none, and otherwise the wider of the two. So an empty part gets 90 only in a column without a width, and a `ColWidth` of 705 becomes 750 for a longer
+  heading of the fixed column.
+- **Overturned: the texts of the fixed column are trimmed** like the others, `| z ` is `z`. Their `<`, `^` and `>` do stay.
+- The sign can be anywhere in a part, and then the part's first letter goes: `a^b` is centred and reads `^b`.
+- **A tab parts the texts as `|` does, and a new line as `;` does.** `&` is a letter like any other.
+- `ColAlignment` becomes 9 for each part without a sign. `FixedAlignment` stays if a program set it.
+- **`FormatString = ""` does nothing.**
+- **Every change of the font puts the headings in again,** texts, `ColAlignment` and all, over whatever a program put there since, and also after `Clear`. (discriminating: `TextMatrix(0, 0)` set to something else after `FormatString` is
+  `Name` again after `Font.Size = 12`)
+
+**`FixedAlignment`** reads the column's `ColAlignment` until it's set. It takes 0 to 9; another value is 30005, and a column that isn't there 30004, to read as well. The same for `ColAlignment`, which takes -1 for every column. Reading
+`ColWidth(-1)` is 30010, and `ColAlignment(-1)` 30004.
+
+**`MergeRow` and `MergeCol` go with their row and column,** through `AddItem`, `RemoveItem`, `RowPosition`, `ColPosition` and `Sort`, and stay through `Clear`.
+
+**The text styles** draw the text over copies of itself, one pixel up and to the left and one down and to the right: 1 has white there and grey here, 2 the other way round. 3 is the white one of 1 alone, 4 that of 2.
+
+**Sizing with the mouse, under `AllowUserResizing` 1 (columns), 2 (rows) and 3,** about 100 drags with the real button:
+
+- **A column is taken by its right edge in any fixed row, a row by its lower edge in any fixed column.** That's the last two pixels of the heading and the first one of the next, but not the first pixel of the first cell that isn't fixed. The
+  pointer changes there, whatever `MousePointer` says. In the corner, where both edges meet, the column goes first.
+- **The size changes when the button comes up,** to where the pointer is: pressed on the last pixel but one and brought back there, a column of 64 pixels becomes 63. Until then a black line shows the place. A click without a move changes nothing.
+- One pixel is the least, for a row also under `RowHeightMin`. The pointer counts up to four pixels before the grid's own edge.
+- **The program is told nothing:** no MouseDown, MouseUp or Click.
+- With Shift held nothing happens at all, and the right button is an ordinary click. The second click of a double click raises DblClick and MouseUp.
+- A hidden column can't be drawn out again: the edge there is that of the column before it. Without a fixed row no column can be sized, and without a fixed column no row.
+
+**Resisted.** A press on a row, dragged to the first pixel of another one, selected up to the row before. It was seen once with one distance, and there's no rule to it yet.
+
 ### In HexIDE
 
-HexIDE doesn't model the MSFlexGrid (#1099). The designer draws it as an empty box (#157), and running a form that holds one is refused, as for any control HexIDE can't create (#857).
+The program's side is modelled, and `docs/MISSING_LANGUAGE.md` lists what isn't yet (#1099). The designer draws the grid as an empty box (#157).

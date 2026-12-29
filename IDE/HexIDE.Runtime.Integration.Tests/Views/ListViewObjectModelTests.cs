@@ -1001,12 +1001,9 @@ public class ListViewObjectModelTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Debug.Print subitem.ForeColor", "default ForeColor")]
-    [InlineData("subitem.ForeColor = 255", "ForeColor values")]
     [InlineData("item.ListSubItems.Remove 1\nDebug.Print subitem.Text", "Removed ListSubItem")]
     [InlineData("ListView1.ListItems.Remove 1\nDebug.Print held.Count", "after removing its owner")]
     [InlineData("ListView1.ColumnHeaders.Remove 1\nDebug.Print a.Index", "Removed ColumnHeader")]
-    [InlineData("ListView1.BackColor = 255", "BackColor assignment")]
     [InlineData("ListView1.MouseIcon = 1", "MouseIcon")]
     [InlineData("Set ListView1.Icons = Nothing", "Icons assignment")]
     [InlineData("Set ListView1.SmallIcons = Nothing", "SmallIcons assignment")]
@@ -1022,29 +1019,6 @@ public class ListViewObjectModelTests
             Set held = item.ListSubItems
             """ + "\n" + code);
         await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*" + detail + "*#1085*");
-    }
-
-    [AvaloniaTheory]
-    [InlineData("column.Text = 42")]
-    [InlineData("subitem.Text = 42")]
-    [InlineData("Call ListView1.ColumnHeaders.Add(, , 42)")]
-    [InlineData("Call item.ListSubItems.Add(, , 42)")]
-    [InlineData("column.Key = \"changed\"")]
-    [InlineData("column.Tag = \"tag\"")]
-    [InlineData("subitem.Key = \"changed\"")]
-    [InlineData("subitem.Tag = \"tag\"")]
-    [InlineData("item.ToolTipText = \"tip\"")]
-    [InlineData("subitem.ToolTipText = \"tip\"")]
-    [InlineData("Call item.ListSubItems.Add(, , , , \"tip\")")]
-    public async Task Assignments_not_measured_for_these_members_refuse(string statement)
-    {
-        Func<Task> run = async () => await Run("""
-            Dim column, item, subitem
-            Set column = ListView1.ColumnHeaders.Add
-            Set item = ListView1.ListItems.Add
-            Set subitem = item.ListSubItems.Add
-            """ + "\n" + statement);
-        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*unmeasured*#1085*");
     }
 
     [AvaloniaTheory]

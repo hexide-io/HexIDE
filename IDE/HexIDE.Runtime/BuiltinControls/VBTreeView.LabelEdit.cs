@@ -42,7 +42,7 @@ internal sealed partial class VBTreeView
         {
             var args = new[] { new Vb6Value((short)0), new Vb6Value(text) };
             await RaiseEditAsync("AfterLabelEdit", args);
-            return Cancelled(args[0]) ? null : TreeNodes.TextValue(args[1]);
+            return Cancelled(args[0]) ? null : InBoxValues.Text(args[1]);
         }, text => node.Text = text, () =>
         {
             if (editor is { } current) labelHost.Children.Remove(current);

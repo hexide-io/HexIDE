@@ -212,9 +212,12 @@ public class RunEngineSeamTests
         _projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(TestHelpers.CreateProject("Library"));
         _runner.IsRunning.Should().BeTrue();
         _runner.RunningProject.Should().BeSameAs(_project);
+        _runner.Runs(_project).Should().BeTrue();
+        _runner.Runs(TestHelpers.CreateProject("Library")).Should().BeFalse();
 
         _projects.ProjectUnloaded += Raise.Event<Action<ProjectDefinition>>(_project);
         _runner.IsRunning.Should().BeFalse();
+        _runner.Runs(_project).Should().BeFalse();
         _runner.RunningProject.Should().BeNull();
         _runFailures.Should().BeEmpty();
         _debugger.Received().Stop();

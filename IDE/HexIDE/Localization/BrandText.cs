@@ -92,6 +92,10 @@ internal static partial class BrandText
         "Str.Dialog.AddinRevoked.Body",
         "Str.Dialog.AddinRevoked.Close",
         "Str.Dialog.AddinRevoked.Later",
+        "Str.Dialog.AddinNotLoaded.RetiredRoot",
+        "Str.Dialog.AddinNotLoaded.UnrecognisedRoot",
+        "Str.Dialog.AddinNotLoaded.Unverified",
+        "Str.Dialog.AddinNotLoaded.Revoked",
         "Str.LspArtifact.Prompt",
         "Str.LspArtifact.Allow",
         "Str.LspArtifact.Deny",
@@ -108,7 +112,8 @@ internal static partial class BrandText
     [
         // What the buttons of every message box say, and of the dialogs that share their words.
         "Str.Dialog.MessageBox.Button.*", "Str.Options.Shell.Buttons.*",
-        "Str.AdapterLaunch.*", "Str.CodeTrust.*", "Str.Dialog.AddinConsent.*", "Str.Dialog.AddinRevoked.*", "Str.Dialog.BuildSwitches.*",
+        "Str.AdapterLaunch.*", "Str.CodeTrust.*", "Str.Dialog.AddinConsent.*", "Str.Dialog.AddinNotLoaded.*", "Str.Dialog.AddinRevoked.*",
+        "Str.Dialog.BuildSwitches.*",
         "Str.Dialog.NetworkOutput.*", "Str.Dialog.ProgramPlace.*", "Str.Dialog.SaveOutside.*", "Str.Dialog.TrustChain.*",
         "Str.FilePicker.ReplaceExisting", "Str.LspArtifact.*", "Str.Tool.LanguageServers.Trial.*",
         // What a screen reader calls the scroll bar's buttons, which a long question has.

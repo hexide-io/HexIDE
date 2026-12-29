@@ -16,7 +16,7 @@ internal sealed class VbPrinters(bool metric) : ICSharpAsyncProxy
     {
         if (args.Count != 1 || args[0].Value is not (string or byte or int or long or float or double or decimal))
             throw Refused("Item arguments");
-        var index = Convert.ToInt32(VB6BuiltIns.NarrowNum(args[0], Vb6Value.ValueType.Integer).Value);
+        var index = Convert.ToInt32(VB6BuiltIns.NumericArgument(args[0], Vb6Value.ValueType.Integer).Value);
         return index >= 0 && index < Count
             ? new Vb6Value(NewPrinter())
             : throw new VBRunTimeException(VBStandardError.SubscriptOutOfRange);

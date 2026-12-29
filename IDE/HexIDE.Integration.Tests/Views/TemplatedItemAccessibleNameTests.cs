@@ -19,7 +19,7 @@ public class TemplatedItemAccessibleNameTests
     [AvaloniaTheory]
     [InlineData(0)]
     [InlineData(1)]
-    public void LanguagePage_ItemsAreNamedByDisplayName(int comboIndex)
+    public void LanguagePage_ItemsAreNamedByTheTextTheyShow(int comboIndex)
     {
         var settings = Substitute.For<ISettingsService>();
         settings.ActiveLanguage.Returns("en");
@@ -36,7 +36,8 @@ public class TemplatedItemAccessibleNameTests
         CheckCombo(view, comboIndex, item => item switch
         {
             LanguageInfo { Id: "system" } => "Valeur du système",
-            LanguageInfo language => language.DisplayName,
+            LanguageInfo { Id: "ar" } => "العربية – Arabic",
+            LanguageInfo { Id: "en" } => "English",
             RegionInfo region => region.DisplayName,
             _ => throw new InvalidOperationException(),
         });

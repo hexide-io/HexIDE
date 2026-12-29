@@ -1,0 +1,495 @@
+# VB6 SP6, 2026-12-26, p-code: an object given to what a Function or a Get returns, and to a class without a default member (#8946). As held-elsewhere.txt.
+a early w.FBVar("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar("k") = h	function runs; Item got Held, object True; Err 0
+a early w.FBVar("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar("k") = p	function runs; Item got Plain, object True; Err 0
+a early w.FBVar("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar("k") = hn	function runs; Item got Nothing, object True; Err 0
+a early w.FBVar("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FBVar("k") = cc	function runs; Item got Collection, object True; Err 0
+a early w.FObj("k"), BVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FObj("k") = h	function runs; Item got Held, object True; Err 0
+a early w.FObj("k"), BVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FObj("k") = p	function runs; Item got Plain, object True; Err 0
+a early w.FObj("k"), BVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FObj("k") = hn	function runs; Item got Nothing, object True; Err 0
+a early w.FObj("k"), BVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	w.FObj("k") = cc	function runs; Item got Collection, object True; Err 0
+a late w.FBVar("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar("k") = h	function runs; Err 451
+a late w.FBVar("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar("k") = p	function runs; Err 451
+a late w.FBVar("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar("k") = hn	function runs; Err 451
+a late w.FBVar("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FBVar("k") = cc	function runs; Err 451
+a late w.FObj("k"), BVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FObj("k") = h	function runs; Err 451
+a late w.FObj("k"), BVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FObj("k") = p	function runs; Err 451
+a late w.FObj("k"), BVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FObj("k") = hn	function runs; Err 451
+a late w.FObj("k"), BVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BVar: Set wo = w	wo.FObj("k") = cc	function runs; Err 451
+a early w.FBLng("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng("k") = h	default read; function runs; Item got Long, object False; Err 0
+a early w.FBLng("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng("k") = p	Err 438
+a early w.FBLng("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng("k") = hn	Err 91
+a early w.FBLng("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FBLng("k") = cc	Err 450
+a early w.FObj("k"), BLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FObj("k") = h	function runs; default read; Item got Long, object False; Err 0
+a early w.FObj("k"), BLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FObj("k") = p	function runs; Err 13
+a early w.FObj("k"), BLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FObj("k") = hn	function runs; Err 13
+a early w.FObj("k"), BLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	w.FObj("k") = cc	function runs; Err 13
+a late w.FBLng("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng("k") = h	function runs; Err 451
+a late w.FBLng("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng("k") = p	function runs; Err 451
+a late w.FBLng("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng("k") = hn	function runs; Err 451
+a late w.FBLng("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FBLng("k") = cc	function runs; Err 451
+a late w.FObj("k"), BLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FObj("k") = h	function runs; Err 451
+a late w.FObj("k"), BLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FObj("k") = p	function runs; Err 451
+a late w.FObj("k"), BLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FObj("k") = hn	function runs; Err 451
+a late w.FObj("k"), BLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New BLng: Set wo = w	wo.FObj("k") = cc	function runs; Err 451
+b x As Plain: x = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As New Plain\nq.N = 8	q = h	Err 438
+b x As Plain: x = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As New Plain\nq.N = 8	q = p	Err 438
+b x As Plain: x = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As New Plain\nq.N = 8	q = hn	Err 438
+b x As Plain: x = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As New Plain\nq.N = 8	q = cc	Err 438
+b q As Object, a Plain: q = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As Object\nSet q = New Plain	q = h	Err 438
+b q As Object, a Plain: q = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As Object\nSet q = New Plain	q = p	Err 438
+b q As Object, a Plain: q = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As Object\nSet q = New Plain	q = hn	Err 438
+b q As Object, a Plain: q = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim q As Object\nSet q = New Plain	q = cc	Err 438
+b a(0) As Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim a(1) As Plain\nSet a(0) = New Plain	a(0) = h	Err 438
+b a(0) As Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim a(1) As Plain\nSet a(0) = New Plain	a(0) = p	Err 438
+b a(0) As Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim a(1) As Plain\nSet a(0) = New Plain	a(0) = hn	Err 438
+b a(0) As Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim a(1) As Plain\nSet a(0) = New Plain	a(0) = cc	Err 438
+b oa(0) As Object, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim oa(1) As Object\nSet oa(0) = New Plain	oa(0) = h	Err 438
+b oa(0) As Object, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim oa(1) As Object\nSet oa(0) = New Plain	oa(0) = p	Err 438
+b oa(0) As Object, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim oa(1) As Object\nSet oa(0) = New Plain	oa(0) = hn	Err 438
+b oa(0) As Object, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim oa(1) As Object\nSet oa(0) = New Plain	oa(0) = cc	Err 438
+b t.p As Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.p = New Plain	t.p = h	Err 438
+b t.p As Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.p = New Plain	t.p = p	Err 438
+b t.p As Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.p = New Plain	t.p = hn	Err 438
+b t.p As Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.p = New Plain	t.p = cc	Err 438
+b t.o As Object, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.o = New Plain	t.o = h	Err 438
+b t.o As Object, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.o = New Plain	t.o = p	Err 438
+b t.o As Object, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.o = New Plain	t.o = hn	Err 438
+b t.o As Object, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim t As TRec\nSet t.o = New Plain	t.o = cc	Err 438
+b early w.GPlain, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GPlain = h	get runs; Err 438
+b early w.GPlain, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GPlain = p	get runs; Err 438
+b early w.GPlain, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GPlain = hn	get runs; Err 438
+b early w.GPlain, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GPlain = cc	get runs; Err 438
+b late w.GPlain(), a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GPlain() = h	get runs; get runs; Err 438
+b late w.GPlain(), a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GPlain() = p	get runs; get runs; Err 438
+b late w.GPlain(), a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GPlain() = hn	get runs; get runs; Err 438
+b late w.GPlain(), a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GPlain() = cc	get runs; get runs; Err 438
+b early w.GObj, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GObj = h	get runs; Err 438
+b early w.GObj, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GObj = p	get runs; Err 438
+b early w.GObj, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GObj = hn	get runs; Err 438
+b early w.GObj, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.GObj = cc	get runs; Err 438
+b late w.GObj(), a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GObj() = h	get runs; get runs; Err 438
+b late w.GObj(), a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GObj() = p	get runs; get runs; Err 438
+b late w.GObj(), a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GObj() = hn	get runs; get runs; Err 438
+b late w.GObj(), a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.GObj() = cc	get runs; get runs; Err 438
+b early w.FPlain, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FPlain = h	function runs; Err 438
+b early w.FPlain, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FPlain = p	function runs; Err 438
+b early w.FPlain, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FPlain = hn	function runs; Err 438
+b early w.FPlain, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FPlain = cc	function runs; Err 438
+b late w.FPlain(), a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FPlain() = h	function runs; Err 438
+b late w.FPlain(), a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FPlain() = p	function runs; Err 438
+b late w.FPlain(), a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FPlain() = hn	function runs; Err 438
+b late w.FPlain(), a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FPlain() = cc	function runs; Err 438
+b early w.FObj, a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FObj = h	function runs; Err 438
+b early w.FObj, a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FObj = p	function runs; Err 438
+b early w.FObj, a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FObj = hn	function runs; Err 438
+b early w.FObj, a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	w.FObj = cc	function runs; Err 438
+b late w.FObj(), a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FObj() = h	function runs; Err 438
+b late w.FObj(), a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FObj() = p	function runs; Err 438
+b late w.FObj(), a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FObj() = hn	function runs; Err 438
+b late w.FObj(), a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New Plain: Set wo = w	wo.FObj() = cc	function runs; Err 438
+b MakePlain() = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakePlain() = h	make runs; Err 438
+b MakePlain() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakePlain() = p	make runs; Err 438
+b MakePlain() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakePlain() = hn	make runs; Err 438
+b MakePlain() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakePlain() = cc	make runs; Err 438
+b MakeObj(), a Plain = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakeObj() = h	make runs; Err 438
+b MakeObj(), a Plain = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakeObj() = p	make runs; Err 438
+b MakeObj(), a Plain = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakeObj() = hn	make runs; Err 438
+b MakeObj(), a Plain = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New Plain	MakeObj() = cc	make runs; Err 438
+c MakeDVar() = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar() = h	make runs; Value got Held, object True; Err 0
+c MakeDVar() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar() = p	make runs; Value got Plain, object True; Err 0
+c MakeDVar() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar() = hn	make runs; Value got Nothing, object True; Err 0
+c MakeDVar() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar() = cc	make runs; Value got Collection, object True; Err 0
+c MakeDVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar = h	make runs; Value got Held, object True; Err 0
+c MakeDVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar = p	make runs; Value got Plain, object True; Err 0
+c MakeDVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar = hn	make runs; Value got Nothing, object True; Err 0
+c MakeDVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeDVar = cc	make runs; Value got Collection, object True; Err 0
+c M.MakeDVar() = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar() = h	make runs; Value got Held, object True; Err 0
+c M.MakeDVar() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar() = p	make runs; Value got Plain, object True; Err 0
+c M.MakeDVar() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar() = hn	make runs; Value got Nothing, object True; Err 0
+c M.MakeDVar() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar() = cc	make runs; Value got Collection, object True; Err 0
+c M.MakeDVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar = h	make runs; Value got Held, object True; Err 0
+c M.MakeDVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar = p	make runs; Value got Plain, object True; Err 0
+c M.MakeDVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar = hn	make runs; Value got Nothing, object True; Err 0
+c M.MakeDVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeDVar = cc	make runs; Value got Collection, object True; Err 0
+c M.MakeDVar() = 5	Set gKeep = New DVar	M.MakeDVar() = 5	make runs; Value got Integer, object False; Err 0
+c MakeDVar() = 5	Set gKeep = New DVar	MakeDVar() = 5	make runs; Value got Integer, object False; Err 0
+c MakeDLng() = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng() = h	default read; make runs; Value got Long, object False; Err 0
+c MakeDLng() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng() = p	Err 438
+c MakeDLng() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng() = hn	Err 91
+c MakeDLng() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng() = cc	Err 450
+c MakeDLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng = h	default read; make runs; Value got Long, object False; Err 0
+c MakeDLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng = p	Err 438
+c MakeDLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng = hn	Err 91
+c MakeDLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeDLng = cc	Err 450
+c M.MakeDLng() = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng() = h	default read; make runs; Value got Long, object False; Err 0
+c M.MakeDLng() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng() = p	Err 438
+c M.MakeDLng() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng() = hn	Err 91
+c M.MakeDLng() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng() = cc	Err 450
+c M.MakeDLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng = h	default read; make runs; Value got Long, object False; Err 0
+c M.MakeDLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng = p	Err 438
+c M.MakeDLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng = hn	Err 91
+c M.MakeDLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeDLng = cc	Err 450
+c M.MakeDLng() = 5	Set gKeep = New DLng	M.MakeDLng() = 5	make runs; Value got Long, object False; Err 0
+c MakeDLng() = 5	Set gKeep = New DLng	MakeDLng() = 5	make runs; Value got Long, object False; Err 0
+c MakeBVar("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	MakeBVar("k") = h	make runs; Item got Held, object True; Err 0
+c MakeBVar("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	MakeBVar("k") = p	make runs; Item got Plain, object True; Err 0
+c MakeBVar("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	MakeBVar("k") = hn	make runs; Item got Nothing, object True; Err 0
+c MakeBVar("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	MakeBVar("k") = cc	make runs; Item got Collection, object True; Err 0
+c M.MakeBVar("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	M.MakeBVar("k") = h	make runs; Item got Held, object True; Err 0
+c M.MakeBVar("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	M.MakeBVar("k") = p	make runs; Item got Plain, object True; Err 0
+c M.MakeBVar("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	M.MakeBVar("k") = hn	make runs; Item got Nothing, object True; Err 0
+c M.MakeBVar("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BVar	M.MakeBVar("k") = cc	make runs; Item got Collection, object True; Err 0
+c MakeBLng("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	MakeBLng("k") = h	default read; make runs; Item got Long, object False; Err 0
+c MakeBLng("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	MakeBLng("k") = p	Err 438
+c MakeBLng("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	MakeBLng("k") = hn	Err 91
+c MakeBLng("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	MakeBLng("k") = cc	Err 450
+c M.MakeBLng("k") = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	M.MakeBLng("k") = h	default read; make runs; Item got Long, object False; Err 0
+c M.MakeBLng("k") = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	M.MakeBLng("k") = p	Err 438
+c M.MakeBLng("k") = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	M.MakeBLng("k") = hn	Err 91
+c M.MakeBLng("k") = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New BLng	M.MakeBLng("k") = cc	Err 450
+c MakeRec().PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PVar = h	make runs; PVar got Held, object True; Err 0
+c MakeRec().PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PVar = p	make runs; PVar got Plain, object True; Err 0
+c MakeRec().PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PVar = hn	make runs; PVar got Nothing, object True; Err 0
+c MakeRec().PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PVar = cc	make runs; PVar got Collection, object True; Err 0
+c M.MakeRec().PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PVar = h	make runs; PVar got Held, object True; Err 0
+c M.MakeRec().PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PVar = p	make runs; PVar got Plain, object True; Err 0
+c M.MakeRec().PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PVar = hn	make runs; PVar got Nothing, object True; Err 0
+c M.MakeRec().PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PVar = cc	make runs; PVar got Collection, object True; Err 0
+c M.MakeObj().PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PVar = h	make runs; PVar got Held, object True; Err 0
+c M.MakeObj().PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PVar = p	make runs; PVar got Plain, object True; Err 0
+c M.MakeObj().PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PVar = hn	make runs; PVar got Nothing, object True; Err 0
+c M.MakeObj().PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PVar = cc	make runs; PVar got Collection, object True; Err 0
+c MakeRec().PHel = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PHel = h	make runs; PHel got Held, object True; Err 0
+c MakeRec().PHel = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PHel = p	Err 13
+c MakeRec().PHel = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PHel = hn	make runs; PHel got Nothing, object True; Err 0
+c MakeRec().PHel = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PHel = cc	Err 13
+c M.MakeRec().PHel = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PHel = h	make runs; PHel got Held, object True; Err 0
+c M.MakeRec().PHel = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PHel = p	Err 13
+c M.MakeRec().PHel = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PHel = hn	make runs; PHel got Nothing, object True; Err 0
+c M.MakeRec().PHel = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PHel = cc	Err 13
+c M.MakeObj().PHel = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PHel = h	make runs; PHel got Held, object True; Err 0
+c M.MakeObj().PHel = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PHel = p	make runs; Err 13
+c M.MakeObj().PHel = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PHel = hn	make runs; PHel got Nothing, object True; Err 0
+c M.MakeObj().PHel = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PHel = cc	make runs; Err 13
+c MakeRec().PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PLng = h	default read; make runs; PLng got Long, object False; Err 0
+c MakeRec().PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PLng = p	Err 438
+c MakeRec().PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PLng = hn	Err 91
+c MakeRec().PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	MakeRec().PLng = cc	Err 450
+c M.MakeRec().PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PLng = h	default read; make runs; PLng got Long, object False; Err 0
+c M.MakeRec().PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PLng = p	Err 438
+c M.MakeRec().PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PLng = hn	Err 91
+c M.MakeRec().PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeRec().PLng = cc	Err 450
+c M.MakeObj().PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PLng = h	make runs; default read; PLng got Long, object False; Err 0
+c M.MakeObj().PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PLng = p	make runs; Err 13
+c M.MakeObj().PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PLng = hn	make runs; Err 13
+c M.MakeObj().PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = x	M.MakeObj().PLng = cc	make runs; Err 13
+c M.MakeRec().PLng = 3	Set gKeep = x	M.MakeRec().PLng = 3	make runs; PLng got Long, object False; Err 0
+c M.MakeRec.PLng = 3	Set gKeep = x	M.MakeRec.PLng = 3	make runs; PLng got Long, object False; Err 0
+d early w.GObj.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PLng = h	get runs; default read; PLng got Long, object False; Err 0
+d early w.GObj.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PLng = p	get runs; Err 13
+d early w.GObj.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PLng = hn	get runs; Err 13
+d early w.GObj.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PLng = cc	get runs; Err 13
+d early w.GObj.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PLng = 5	get runs; PLng got Long, object False; Err 0
+d late w.GObj.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PLng = h	get runs; default read; PLng got Long, object False; Err 0
+d late w.GObj.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PLng = p	get runs; Err 13
+d late w.GObj.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PLng = hn	get runs; Err 13
+d late w.GObj.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PLng = cc	get runs; Err 13
+d late w.GObj.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PLng = 5	get runs; PLng got Long, object False; Err 0
+d early w.GObj.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PVar = h	get runs; PVar got Held, object True; Err 0
+d early w.GObj.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PVar = p	get runs; PVar got Plain, object True; Err 0
+d early w.GObj.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d early w.GObj.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d early w.GObj.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GObj.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d late w.GObj.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PVar = h	get runs; PVar got Held, object True; Err 0
+d late w.GObj.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PVar = p	get runs; PVar got Plain, object True; Err 0
+d late w.GObj.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d late w.GObj.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d late w.GObj.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GObj.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d early w.GVar.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PLng = h	get runs; default read; PLng got Long, object False; Err 0
+d early w.GVar.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PLng = p	get runs; Err 13
+d early w.GVar.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PLng = hn	get runs; Err 13
+d early w.GVar.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PLng = cc	get runs; Err 13
+d early w.GVar.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PLng = 5	get runs; PLng got Long, object False; Err 0
+d late w.GVar.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PLng = h	get runs; default read; PLng got Long, object False; Err 0
+d late w.GVar.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PLng = p	get runs; Err 13
+d late w.GVar.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PLng = hn	get runs; Err 13
+d late w.GVar.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PLng = cc	get runs; Err 13
+d late w.GVar.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PLng = 5	get runs; PLng got Long, object False; Err 0
+d early w.GVar.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PVar = h	get runs; PVar got Held, object True; Err 0
+d early w.GVar.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PVar = p	get runs; PVar got Plain, object True; Err 0
+d early w.GVar.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d early w.GVar.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d early w.GVar.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GVar.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d late w.GVar.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PVar = h	get runs; PVar got Held, object True; Err 0
+d late w.GVar.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PVar = p	get runs; PVar got Plain, object True; Err 0
+d late w.GVar.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d late w.GVar.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d late w.GVar.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GVar.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d early w.GRec.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PLng = h	default read; get runs; PLng got Long, object False; Err 0
+d early w.GRec.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PLng = p	Err 438
+d early w.GRec.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PLng = hn	Err 91
+d early w.GRec.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PLng = cc	Err 450
+d early w.GRec.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PLng = 5	get runs; PLng got Long, object False; Err 0
+d late w.GRec.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PLng = h	get runs; default read; PLng got Long, object False; Err 0
+d late w.GRec.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PLng = p	get runs; Err 13
+d late w.GRec.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PLng = hn	get runs; Err 13
+d late w.GRec.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PLng = cc	get runs; Err 13
+d late w.GRec.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PLng = 5	get runs; PLng got Long, object False; Err 0
+d early w.GRec.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PVar = h	get runs; PVar got Held, object True; Err 0
+d early w.GRec.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PVar = p	get runs; PVar got Plain, object True; Err 0
+d early w.GRec.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d early w.GRec.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d early w.GRec.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.GRec.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d late w.GRec.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PVar = h	get runs; PVar got Held, object True; Err 0
+d late w.GRec.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PVar = p	get runs; PVar got Plain, object True; Err 0
+d late w.GRec.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PVar = hn	get runs; PVar got Nothing, object True; Err 0
+d late w.GRec.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PVar = cc	get runs; PVar got Collection, object True; Err 0
+d late w.GRec.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.GRec.PVar = 5	get runs; PVar got Integer, object False; Err 0
+d early w.FObj.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PLng = h	function runs; default read; PLng got Long, object False; Err 0
+d early w.FObj.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PLng = p	function runs; Err 13
+d early w.FObj.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PLng = hn	function runs; Err 13
+d early w.FObj.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PLng = cc	function runs; Err 13
+d early w.FObj.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PLng = 5	function runs; PLng got Long, object False; Err 0
+d late w.FObj.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PLng = h	function runs; default read; PLng got Long, object False; Err 0
+d late w.FObj.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PLng = p	function runs; Err 13
+d late w.FObj.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PLng = hn	function runs; Err 13
+d late w.FObj.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PLng = cc	function runs; Err 13
+d late w.FObj.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PLng = 5	function runs; PLng got Long, object False; Err 0
+d early w.FObj.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PVar = h	function runs; PVar got Held, object True; Err 0
+d early w.FObj.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PVar = p	function runs; PVar got Plain, object True; Err 0
+d early w.FObj.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PVar = hn	function runs; PVar got Nothing, object True; Err 0
+d early w.FObj.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PVar = cc	function runs; PVar got Collection, object True; Err 0
+d early w.FObj.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FObj.PVar = 5	function runs; PVar got Integer, object False; Err 0
+d late w.FObj.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PVar = h	function runs; PVar got Held, object True; Err 0
+d late w.FObj.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PVar = p	function runs; PVar got Plain, object True; Err 0
+d late w.FObj.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PVar = hn	function runs; PVar got Nothing, object True; Err 0
+d late w.FObj.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PVar = cc	function runs; PVar got Collection, object True; Err 0
+d late w.FObj.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FObj.PVar = 5	function runs; PVar got Integer, object False; Err 0
+d early w.FVar.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PLng = h	function runs; default read; PLng got Long, object False; Err 0
+d early w.FVar.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PLng = p	function runs; Err 13
+d early w.FVar.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PLng = hn	function runs; Err 13
+d early w.FVar.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PLng = cc	function runs; Err 13
+d early w.FVar.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PLng = 5	function runs; PLng got Long, object False; Err 0
+d late w.FVar.PLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PLng = h	function runs; default read; PLng got Long, object False; Err 0
+d late w.FVar.PLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PLng = p	function runs; Err 13
+d late w.FVar.PLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PLng = hn	function runs; Err 13
+d late w.FVar.PLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PLng = cc	function runs; Err 13
+d late w.FVar.PLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PLng = 5	function runs; PLng got Long, object False; Err 0
+d early w.FVar.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PVar = h	function runs; PVar got Held, object True; Err 0
+d early w.FVar.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PVar = p	function runs; PVar got Plain, object True; Err 0
+d early w.FVar.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PVar = hn	function runs; PVar got Nothing, object True; Err 0
+d early w.FVar.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PVar = cc	function runs; PVar got Collection, object True; Err 0
+d early w.FVar.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	w.FVar.PVar = 5	function runs; PVar got Integer, object False; Err 0
+d late w.FVar.PVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PVar = h	function runs; PVar got Held, object True; Err 0
+d late w.FVar.PVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PVar = p	function runs; PVar got Plain, object True; Err 0
+d late w.FVar.PVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PVar = hn	function runs; PVar got Nothing, object True; Err 0
+d late w.FVar.PVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PVar = cc	function runs; PVar got Collection, object True; Err 0
+d late w.FVar.PVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = x: Set wo = w	wo.FVar.PVar = 5	function runs; PVar got Integer, object False; Err 0
+e late w.GObj, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj = h	get runs; Value got Held, object True; Err 0
+e late w.GObj, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj = p	get runs; Value got Plain, object True; Err 0
+e late w.GObj, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GObj, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj = cc	get runs; Value got Collection, object True; Err 0
+e late w.GObj, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj = 5	get runs; Value got Integer, object False; Err 0
+e late w.GObj(), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj() = h	get runs; Value got Held, object True; Err 0
+e late w.GObj(), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj() = p	get runs; Value got Plain, object True; Err 0
+e late w.GObj(), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj() = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GObj(), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj() = cc	get runs; Value got Collection, object True; Err 0
+e late w.GObj(), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GObj() = 5	get runs; Value got Integer, object False; Err 0
+e early w.GObj, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GObj = h	get runs; Value got Held, object True; Err 0
+e early w.GObj, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GObj = p	get runs; Value got Plain, object True; Err 0
+e early w.GObj, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GObj = hn	get runs; Value got Nothing, object True; Err 0
+e early w.GObj, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GObj = cc	get runs; Value got Collection, object True; Err 0
+e early w.GObj, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GObj = 5	get runs; Value got Integer, object False; Err 0
+e late w.GVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar = h	get runs; Value got Held, object True; Err 0
+e late w.GVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar = p	get runs; Value got Plain, object True; Err 0
+e late w.GVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar = cc	get runs; Value got Collection, object True; Err 0
+e late w.GVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar = 5	get runs; Value got Integer, object False; Err 0
+e late w.GVar(), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar() = h	get runs; Value got Held, object True; Err 0
+e late w.GVar(), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar() = p	get runs; Value got Plain, object True; Err 0
+e late w.GVar(), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar() = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GVar(), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar() = cc	get runs; Value got Collection, object True; Err 0
+e late w.GVar(), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GVar() = 5	get runs; Value got Integer, object False; Err 0
+e early w.GVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GVar = h	get runs; Value got Held, object True; Err 0
+e early w.GVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GVar = p	get runs; Value got Plain, object True; Err 0
+e early w.GVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GVar = hn	get runs; Value got Nothing, object True; Err 0
+e early w.GVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GVar = cc	get runs; Value got Collection, object True; Err 0
+e early w.GVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GVar = 5	get runs; Value got Integer, object False; Err 0
+e late w.GDVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar = h	get runs; Value got Held, object True; Err 0
+e late w.GDVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar = p	get runs; Value got Plain, object True; Err 0
+e late w.GDVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GDVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar = cc	get runs; Value got Collection, object True; Err 0
+e late w.GDVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar = 5	get runs; Value got Integer, object False; Err 0
+e late w.GDVar(), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar() = h	get runs; Value got Held, object True; Err 0
+e late w.GDVar(), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar() = p	get runs; Value got Plain, object True; Err 0
+e late w.GDVar(), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar() = hn	get runs; Value got Nothing, object True; Err 0
+e late w.GDVar(), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar() = cc	get runs; Value got Collection, object True; Err 0
+e late w.GDVar(), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.GDVar() = 5	get runs; Value got Integer, object False; Err 0
+e early w.GDVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GDVar = h	get runs; Value got Held, object True; Err 0
+e early w.GDVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GDVar = p	get runs; Value got Plain, object True; Err 0
+e early w.GDVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GDVar = hn	get runs; Value got Nothing, object True; Err 0
+e early w.GDVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GDVar = cc	get runs; Value got Collection, object True; Err 0
+e early w.GDVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.GDVar = 5	get runs; Value got Integer, object False; Err 0
+e early w.FVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.FVar = h	function runs; Value got Held, object True; Err 0
+e early w.FVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.FVar = p	function runs; Value got Plain, object True; Err 0
+e early w.FVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.FVar = hn	function runs; Value got Nothing, object True; Err 0
+e early w.FVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.FVar = cc	function runs; Value got Collection, object True; Err 0
+e early w.FVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	w.FVar = 5	function runs; Value got Integer, object False; Err 0
+e late w.FVar(), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FVar() = h	function runs; Value got Held, object True; Err 0
+e late w.FVar(), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FVar() = p	function runs; Value got Plain, object True; Err 0
+e late w.FVar(), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FVar() = hn	function runs; Value got Nothing, object True; Err 0
+e late w.FVar(), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FVar() = cc	function runs; Value got Collection, object True; Err 0
+e late w.FVar(), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DVar: Set wo = w	wo.FVar() = 5	function runs; Value got Integer, object False; Err 0
+f MakeVar(), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar() = h	make runs; Value got Held, object True; Err 0
+f MakeVar(), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar() = p	make runs; Value got Plain, object True; Err 0
+f MakeVar(), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar() = hn	make runs; Value got Nothing, object True; Err 0
+f MakeVar(), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar() = cc	make runs; Value got Collection, object True; Err 0
+f MakeVar(), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar() = 5	make runs; Value got Integer, object False; Err 0
+f MakeVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar = h	make runs; Value got Held, object True; Err 0
+f MakeVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar = p	make runs; Value got Plain, object True; Err 0
+f MakeVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar = hn	make runs; Value got Nothing, object True; Err 0
+f MakeVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar = cc	make runs; Value got Collection, object True; Err 0
+f MakeVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	MakeVar = 5	make runs; Value got Integer, object False; Err 0
+f M.MakeVar, DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeVar = h	make runs; Value got Held, object True; Err 0
+f M.MakeVar, DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeVar = p	make runs; Value got Plain, object True; Err 0
+f M.MakeVar, DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeVar = hn	make runs; Value got Nothing, object True; Err 0
+f M.MakeVar, DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeVar = cc	make runs; Value got Collection, object True; Err 0
+f M.MakeVar, DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.MakeVar = 5	make runs; Value got Integer, object False; Err 0
+f PickObj(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickObj(1) = h	pick runs 1; Value got Held, object True; Err 0
+f PickObj(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickObj(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickObj(1), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickObj(1) = hn	pick runs 1; Value got Nothing, object True; Err 0
+f PickObj(1), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickObj(1) = cc	pick runs 1; Value got Collection, object True; Err 0
+f PickObj(1), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickObj(1) = 5	pick runs 1; Value got Integer, object False; Err 0
+f M.PickObj(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickObj(1) = h	pick runs 1; Value got Held, object True; Err 0
+f M.PickObj(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickObj(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickObj(Ia()) = Va(), DVar	Set gKeep = New DVar	PickObj(Ia()) = Va()	value; index; pick runs 1; Value got Held, object True; Err 0
+f PickVar(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickVar(1) = h	pick runs 1; Value got Held, object True; Err 0
+f PickVar(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickVar(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickVar(1), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickVar(1) = hn	pick runs 1; Value got Nothing, object True; Err 0
+f PickVar(1), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickVar(1) = cc	pick runs 1; Value got Collection, object True; Err 0
+f PickVar(1), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickVar(1) = 5	pick runs 1; Value got Integer, object False; Err 0
+f M.PickVar(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickVar(1) = h	pick runs 1; Value got Held, object True; Err 0
+f M.PickVar(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickVar(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickVar(Ia()) = Va(), DVar	Set gKeep = New DVar	PickVar(Ia()) = Va()	value; index; pick runs 1; Value got Held, object True; Err 0
+f PickDVar(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickDVar(1) = h	pick runs 1; Value got Held, object True; Err 0
+f PickDVar(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickDVar(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickDVar(1), DVar = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickDVar(1) = hn	pick runs 1; Value got Nothing, object True; Err 0
+f PickDVar(1), DVar = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickDVar(1) = cc	pick runs 1; Value got Collection, object True; Err 0
+f PickDVar(1), DVar = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	PickDVar(1) = 5	pick runs 1; Value got Integer, object False; Err 0
+f M.PickDVar(1), DVar = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickDVar(1) = h	pick runs 1; Value got Held, object True; Err 0
+f M.PickDVar(1), DVar = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DVar	M.PickDVar(1) = p	pick runs 1; Value got Plain, object True; Err 0
+f PickDVar(Ia()) = Va(), DVar	Set gKeep = New DVar	PickDVar(Ia()) = Va()	value; index; pick runs 1; Value got Held, object True; Err 0
+e late w.GObj, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj = h	get runs; default read; Value got Long, object False; Err 0
+e late w.GObj, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj = p	get runs; Err 13
+e late w.GObj, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj = hn	get runs; Err 13
+e late w.GObj, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj = cc	get runs; Err 13
+e late w.GObj, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj = 5	get runs; Value got Long, object False; Err 0
+e late w.GObj(), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj() = h	get runs; default read; Value got Long, object False; Err 0
+e late w.GObj(), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj() = p	get runs; Err 13
+e late w.GObj(), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj() = hn	get runs; Err 13
+e late w.GObj(), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj() = cc	get runs; Err 13
+e late w.GObj(), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GObj() = 5	get runs; Value got Long, object False; Err 0
+e early w.GObj, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GObj = h	get runs; default read; Value got Long, object False; Err 0
+e early w.GObj, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GObj = p	get runs; Err 13
+e early w.GObj, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GObj = hn	get runs; Err 13
+e early w.GObj, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GObj = cc	get runs; Err 13
+e early w.GObj, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GObj = 5	get runs; Value got Long, object False; Err 0
+e late w.GVar, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar = h	get runs; default read; Value got Long, object False; Err 0
+e late w.GVar, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar = p	get runs; Err 13
+e late w.GVar, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar = hn	get runs; Err 13
+e late w.GVar, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar = cc	get runs; Err 13
+e late w.GVar, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar = 5	get runs; Value got Long, object False; Err 0
+e late w.GVar(), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar() = h	get runs; default read; Value got Long, object False; Err 0
+e late w.GVar(), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar() = p	get runs; Err 13
+e late w.GVar(), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar() = hn	get runs; Err 13
+e late w.GVar(), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar() = cc	get runs; Err 13
+e late w.GVar(), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.GVar() = 5	get runs; Value got Long, object False; Err 0
+e early w.GVar, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GVar = h	get runs; default read; Value got Long, object False; Err 0
+e early w.GVar, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GVar = p	get runs; Err 13
+e early w.GVar, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GVar = hn	get runs; Err 13
+e early w.GVar, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GVar = cc	get runs; Err 13
+e early w.GVar, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.GVar = 5	get runs; Value got Long, object False; Err 0
+e early w.FVar, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.FVar = h	function runs; default read; Value got Long, object False; Err 0
+e early w.FVar, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.FVar = p	function runs; Err 13
+e early w.FVar, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.FVar = hn	function runs; Err 13
+e early w.FVar, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.FVar = cc	function runs; Err 13
+e early w.FVar, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	w.FVar = 5	function runs; Value got Long, object False; Err 0
+e late w.FVar(), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FVar() = h	function runs; default read; Value got Long, object False; Err 0
+e late w.FVar(), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FVar() = p	function runs; Err 13
+e late w.FVar(), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FVar() = hn	function runs; Err 13
+e late w.FVar(), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FVar() = cc	function runs; Err 13
+e late w.FVar(), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nDim w As New Hold, wo As Object\nSet w.K = New DLng: Set wo = w	wo.FVar() = 5	function runs; Value got Long, object False; Err 0
+f MakeVar(), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar() = h	make runs; default read; Value got Long, object False; Err 0
+f MakeVar(), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar() = p	make runs; Err 13
+f MakeVar(), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar() = hn	make runs; Err 13
+f MakeVar(), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar() = cc	make runs; Err 13
+f MakeVar(), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar() = 5	make runs; Value got Long, object False; Err 0
+f MakeVar, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar = h	make runs; default read; Value got Long, object False; Err 0
+f MakeVar, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar = p	make runs; Err 13
+f MakeVar, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar = hn	make runs; Err 13
+f MakeVar, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar = cc	make runs; Err 13
+f MakeVar, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	MakeVar = 5	make runs; Value got Long, object False; Err 0
+f M.MakeVar, DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeVar = h	make runs; default read; Value got Long, object False; Err 0
+f M.MakeVar, DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeVar = p	make runs; Err 13
+f M.MakeVar, DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeVar = hn	make runs; Err 13
+f M.MakeVar, DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeVar = cc	make runs; Err 13
+f M.MakeVar, DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.MakeVar = 5	make runs; Value got Long, object False; Err 0
+f PickObj(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickObj(1) = h	pick runs 1; default read; Value got Long, object False; Err 0
+f PickObj(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickObj(1) = p	pick runs 1; Err 13
+f PickObj(1), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickObj(1) = hn	pick runs 1; Err 13
+f PickObj(1), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickObj(1) = cc	pick runs 1; Err 13
+f PickObj(1), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickObj(1) = 5	pick runs 1; Value got Long, object False; Err 0
+f M.PickObj(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickObj(1) = h	pick runs 1; default read; Value got Long, object False; Err 0
+f M.PickObj(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickObj(1) = p	pick runs 1; Err 13
+f PickObj(Ia()) = Va(), DLng	Set gKeep = New DLng	PickObj(Ia()) = Va()	value; index; pick runs 1; default read; Value got Long, object False; Err 0
+f PickVar(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickVar(1) = h	pick runs 1; default read; Value got Long, object False; Err 0
+f PickVar(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickVar(1) = p	pick runs 1; Err 13
+f PickVar(1), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickVar(1) = hn	pick runs 1; Err 13
+f PickVar(1), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickVar(1) = cc	pick runs 1; Err 13
+f PickVar(1), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickVar(1) = 5	pick runs 1; Value got Long, object False; Err 0
+f M.PickVar(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickVar(1) = h	pick runs 1; default read; Value got Long, object False; Err 0
+f M.PickVar(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickVar(1) = p	pick runs 1; Err 13
+f PickVar(Ia()) = Va(), DLng	Set gKeep = New DLng	PickVar(Ia()) = Va()	value; index; pick runs 1; default read; Value got Long, object False; Err 0
+f PickDLng(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickDLng(1) = h	default read; pick runs 1; Value got Long, object False; Err 0
+f PickDLng(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickDLng(1) = p	Err 438
+f PickDLng(1), DLng = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickDLng(1) = hn	Err 91
+f PickDLng(1), DLng = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickDLng(1) = cc	Err 450
+f PickDLng(1), DLng = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	PickDLng(1) = 5	pick runs 1; Value got Long, object False; Err 0
+f M.PickDLng(1), DLng = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickDLng(1) = h	default read; pick runs 1; Value got Long, object False; Err 0
+f M.PickDLng(1), DLng = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = New DLng	M.PickDLng(1) = p	Err 438
+f PickDLng(Ia()) = Va(), DLng	Set gKeep = New DLng	PickDLng(Ia()) = Va()	value; default read; index; pick runs 1; Value got Long, object False; Err 0
+f MakeNum() = held	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum() = h	make runs; Err 424
+f MakeNum() = plain	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum() = p	make runs; Err 424
+f MakeNum() = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum() = hn	make runs; Err 424
+f MakeNum() = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum() = cc	make runs; Err 424
+f MakeNum() = 5	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum() = 5	make runs; Err 424
+f MakeNum = held	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum = h	make runs; Err 424
+f MakeNum = plain	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum = p	make runs; Err 424
+f MakeNum = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum = hn	make runs; Err 424
+f MakeNum = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum = cc	make runs; Err 424
+f MakeNum = 5	Dim hn As Held, cc As Object\nSet cc = New Collection	MakeNum = 5	make runs; Err 424
+g MakeObj(), Nothing = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeObj() = h	make runs; Err 91
+g MakeObj(), Nothing = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeObj() = p	make runs; Err 91
+g MakeObj(), Nothing = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeObj() = hn	make runs; Err 91
+g MakeObj(), Nothing = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeObj() = cc	make runs; Err 91
+g MakeObj(), Nothing = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeObj() = 5	make runs; Err 91
+g MakeVar(), Nothing = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeVar() = h	make runs; Err 91
+g MakeVar(), Nothing = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeVar() = p	make runs; Err 91
+g MakeVar(), Nothing = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeVar() = hn	make runs; Err 91
+g MakeVar(), Nothing = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeVar() = cc	make runs; Err 91
+g MakeVar(), Nothing = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeVar() = 5	make runs; Err 91
+g MakeDVar(), Nothing = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDVar() = h	make runs; Err 91
+g MakeDVar(), Nothing = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDVar() = p	make runs; Err 91
+g MakeDVar(), Nothing = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDVar() = hn	make runs; Err 91
+g MakeDVar(), Nothing = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDVar() = cc	make runs; Err 91
+g MakeDVar(), Nothing = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDVar() = 5	make runs; Err 91
+g MakeDLng(), Nothing = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDLng() = h	default read; make runs; Err 91
+g MakeDLng(), Nothing = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDLng() = p	Err 438
+g MakeDLng(), Nothing = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDLng() = hn	Err 91
+g MakeDLng(), Nothing = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDLng() = cc	Err 450
+g MakeDLng(), Nothing = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	MakeDLng() = 5	make runs; Err 91
+g PickDLng(1), Nothing = held	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	PickDLng(1) = h	default read; pick runs 1; Err 91
+g PickDLng(1), Nothing = plain	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	PickDLng(1) = p	Err 438
+g PickDLng(1), Nothing = Nothing	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	PickDLng(1) = hn	Err 91
+g PickDLng(1), Nothing = Collection	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	PickDLng(1) = cc	Err 450
+g PickDLng(1), Nothing = 5	Dim hn As Held, cc As Object\nSet cc = New Collection\nSet gKeep = Nothing	PickDLng(1) = 5	pick runs 1; Err 91

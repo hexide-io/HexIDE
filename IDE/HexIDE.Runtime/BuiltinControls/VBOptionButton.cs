@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
@@ -10,7 +11,7 @@ using HexIDE.Runtime.Components;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
-public class VBOptionButton : RadioButton
+public class VBOptionButton : RadioButton, IPictureButton
 {
     public static readonly StyledProperty<VBAppearance> AppearanceProperty = AvaloniaProperty.Register<VBOptionButton, VBAppearance>(nameof(Appearance), VBAppearance._3D);
 
@@ -31,6 +32,62 @@ public class VBOptionButton : RadioButton
         get => GetValue(ValueProperty);
         set => SetValue(ValueProperty, value);
     }
+
+    internal static readonly StyledProperty<VBMarkAlignment> AlignmentProperty = AvaloniaProperty.Register<VBOptionButton, VBMarkAlignment>("Alignment");
+
+    internal VBMarkAlignment Alignment
+    {
+        get => GetValue(AlignmentProperty);
+        set => SetValue(AlignmentProperty, value);
+    }
+
+    internal static readonly StyledProperty<VBButtonStyle> StyleProperty = AvaloniaProperty.Register<VBOptionButton, VBButtonStyle>("Style");
+
+    internal VBButtonStyle Style
+    {
+        get => GetValue(StyleProperty);
+        set => SetValue(StyleProperty, value);
+    }
+
+    // With Style 1 it's a button, and VB6 draws that the same for either Appearance (measured, #8902).
+    private void UpdateTheme()
+    {
+        object? key = Style == VBButtonStyle.Graphical ? typeof(GraphicalOptionButton) : Appearance == VBAppearance.Flat ? "FlatVBOptionButton" : null;
+        Theme = key is null ? null : Application.Current?.FindResource(key) as ControlTheme;
+    }
+
+    private ButtonPictures? pictures;
+    internal ButtonPictures Pictures => pictures ??= new ButtonPictures(this, () => face?.Update());
+    ButtonPictures IPictureButton.Pictures => Pictures;
+
+    private GraphicalMark? face;
+    private MarkedCaptionPanel? marked;
+    private ContentPresenter? caption;
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        base.OnApplyTemplate(e);
+        caption = e.NameScope.Find<ContentPresenter>("PART_ContentPresenter");
+        face = e.NameScope.Find<GraphicalMark>("Face");
+        marked = e.NameScope.Find<MarkedCaptionPanel>("Marked");
+        if (marked is not null)
+            marked.MarkOnRight = Alignment == VBMarkAlignment.RightJustify;
+        UpdateCaption();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsEnabledProperty)
+        {
+            UpdateCaption();
+            face?.Update();
+        }
+        else if (change.Property == AlignmentProperty && marked is not null)
+            marked.MarkOnRight = Alignment == VBMarkAlignment.RightJustify;
+    }
+
+    private void UpdateCaption() => DisabledCaption.Update(this, caption, plain: Style == VBButtonStyle.Graphical);
 
     // An option takes the focus first, which selects it, and its Click follows its GotFocus (measured, #7947).
     protected override void OnAccessKey(Avalonia.Interactivity.RoutedEventArgs e) => AvaloniaInterop.FocusMoves.ByUser(this, () =>
@@ -78,13 +135,8 @@ public class VBOptionButton : RadioButton
             option.tabStop = e.GetNewValue<bool>();
             option.UpdateGroupTabStops();
         });
-        AppearanceProperty.Changed.AddClassHandler<VBOptionButton>((option, e) =>
-        {
-            if (option.Appearance == VBAppearance._3D)
-                option.Theme = null;
-            else
-                option.Theme = Application.Current?.FindResource("FlatVBOptionButton") as ControlTheme;
-        });
+        AppearanceProperty.Changed.AddClassHandler<VBOptionButton>((option, _) => option.UpdateTheme());
+        StyleProperty.Changed.AddClassHandler<VBOptionButton>((option, _) => option.UpdateTheme());
 
         // Value → IsChecked, including the FALSE direction. `Option1.Value = False` on the selected member
         // of a group is honoured by VB6 and leaves the group with NOTHING selected — it is not refused, and

@@ -15,12 +15,7 @@
         <!-- Compact tab strip to match VB6 Win32 density (~18 px) -->
         <Style Selector="TabControl#TabProperties TabItem">
             <Setter Property="Padding" Value="6,2" />
-            <Setter Property="MinHeight" Value="0" />
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
-        </Style>
-        <Style Selector="TabControl#TabProperties TabItem:selected">
-            <Setter Property="Background" Value="{DynamicResource {x:Static commonControls:SystemColors.ControlBrushKey}}" />
         </Style>
         <!-- Compact object-selector ComboBox to match Win32 combo height (~21 px) -->
         <Style Selector="ComboBox#ObjectSelector">
@@ -158,9 +153,11 @@
                  Text="{CompiledBinding FilterText, Mode=TwoWay}"
                  PlaceholderText="{DynamicResource Str.Tool.Properties.Filter}"
                  AutomationProperties.Name="{DynamicResource Str.Tool.Properties.Filter}" />
-        <TabControl Grid.Row="2" Name="TabProperties">
+        <!-- The page's outline is the lists' own. -->
+        <TabControl Grid.Row="2" Name="TabProperties" Padding="0">
             <TabItem Header="{DynamicResource Str.Tool.Properties.Tab.Alphabetic}" x:Name="AlphabeticPropertiesTab">
                 <ListBox SelectedItem="{CompiledBinding SelectedProperty}"
+                         BorderThickness="0"
                          ItemsSource="{CompiledBinding Properties}"
                          x:Name="AlphabeticProperties">
                     <ListBox.DataTemplates>
@@ -183,6 +180,7 @@
             </TabItem>
             <TabItem Header="{DynamicResource Str.Tool.Properties.Tab.Categorized}" x:Name="CategorizedPropertiesTab">
                 <controls:PropertyCategoryListBox SelectedItem="{CompiledBinding SelectedProperty}"
+                         BorderThickness="0"
                          ItemsSource="{CompiledBinding CategorizedProperties}"
                          x:Name="CategorizedProperties">
                     <ListBox.Styles>

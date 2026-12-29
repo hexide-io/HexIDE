@@ -1,0 +1,69 @@
+{
+  "note": "Every constant of MSWINSCK.OCX, from corpus/inbox-controls/typelib/MSWINSCK-constants.jsonl.",
+  "containers": {
+    "ProtocolConstants": {
+      "kind": "enum",
+      "members": {
+        "sckTCPProtocol": 0,
+        "sckUDPProtocol": 1
+      }
+    },
+    "StateConstants": {
+      "kind": "enum",
+      "members": {
+        "sckClosed": 0,
+        "sckOpen": 1,
+        "sckListening": 2,
+        "sckConnectionPending": 3,
+        "sckResolvingHost": 4,
+        "sckHostResolved": 5,
+        "sckConnecting": 6,
+        "sckConnected": 7,
+        "sckClosing": 8,
+        "sckError": 9
+      }
+    },
+    "ErrorConstants": {
+      "kind": "enum",
+      "members": {
+        "sckInvalidPropertyValue": 380,
+        "sckGetNotSupported": 394,
+        "sckSetNotSupported": 383,
+        "sckOutOfMemory": 7,
+        "sckBadState": 40006,
+        "sckInvalidArg": 40014,
+        "sckSuccess": 40017,
+        "sckUnsupported": 40018,
+        "sckInvalidOp": 40020,
+        "sckOutOfRange": 40021,
+        "sckWrongProtocol": 40026,
+        "sckOpCanceled": 10004,
+        "sckInvalidArgument": 10014,
+        "sckWouldBlock": 10035,
+        "sckInProgress": 10036,
+        "sckAlreadyComplete": 10037,
+        "sckNotSocket": 10038,
+        "sckMsgTooBig": 10040,
+        "sckPortNotSupported": 10043,
+        "sckAddressInUse": 10048,
+        "sckAddressNotAvailable": 10049,
+        "sckNetworkSubsystemFailed": 10050,
+        "sckNetworkUnreachable": 10051,
+        "sckNetReset": 10052,
+        "sckConnectAborted": 10053,
+        "sckConnectionReset": 10054,
+        "sckNoBufferSpace": 10055,
+        "sckAlreadyConnected": 10056,
+        "sckNotConnected": 10057,
+        "sckSocketShutdown": 10058,
+        "sckTimedout": 10060,
+        "sckConnectionRefused": 10061,
+        "sckNotInitialized": 10093,
+        "sckHostNotFound": 11001,
+        "sckHostNotFoundTryAgain": 11002,
+        "sckNonRecoverableError": 11003,
+        "sckNoData": 11004
+      }
+    }
+  }
+}

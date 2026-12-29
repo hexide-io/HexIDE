@@ -14,7 +14,14 @@ public interface IProjectService
     /// slice 10b). Today that's VB6's.
     /// </summary>
     Task CreateDefaultProject();
-    Task UnloadAllProjects();
+    /// <param name="closingIde">HexIDE itself closes, which ends a program without asking.</param>
+    Task UnloadAllProjects(bool closingIde = false);
+
+    /// <summary>
+    /// Asks, with the question typing asks, before <paramref name="project"/>'s code changes under its program, running or stopped,
+    /// and ends the program once the developer agrees (#8991). False on Cancel. True without a question where no program of its runs.
+    /// </summary>
+    Task<bool> EndProgramToChange(ProjectDefinition project);
     Task<bool> SaveProjectFileText(HexIDE.Forms.ViewModels.ProjectFileDocumentViewModel tab);
     Task<bool> ConfirmProjectFileClose(HexIDE.Forms.ViewModels.ProjectFileDocumentViewModel tab);
     Task UnloadProject(ProjectDefinition project);
