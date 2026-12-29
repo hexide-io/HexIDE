@@ -150,3 +150,39 @@ The Sub compiled early-bound too: VB6 didn't refuse a default member that return
 | a Sub with no arguments, or with one Optional | the Sub runs once, then 13 |
 | a Sub or a Function with a required argument | 449, and it doesn't run |
 | a Function returning a Date, with one Optional argument | it runs with the default, then 70, unelevated |
+
+### `Date$ =` and `Time$ =` read text by a rule of their own (2026-12-25, #8790, `/make`, native and p-code, SP6)
+
+**The question,** from hexide-int: the sections above give the `$` forms only a good date. What do they raise for other values, and which text do they take?
+
+**The probe.** VB6 SP6 `/make`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6), under en-GB, each row alone under `On Error Resume Next`. 712 rows: 65 values and 113 texts, given to `Date$`,
+`Time$`, `Date` and `Time`. The two builds logged the same. **70, "Permission denied", means the value was taken:** the program had no right to set the clock, and the clock didn't move.
+
+| Value | `Date$ =` | `Time$ =` | `Date =` and `Time =` |
+|---|---|---|---|
+| Null, and an object whose default is Null | **94** | **94** | 13 |
+| Empty, `""`, `True`, `False`, `-1`, `CSng(0.5)`, `CDbl(Date)`, `"garbage"` | **5** | **5** | 13 |
+| `Now` | 5 | 5 | 70 |
+| 5 as an Integer, Long, Byte, Currency, Decimal or text; `0` | 5 | **70: an hour** | 13 |
+| `Date`, a Variant holding it, `CStr(Date)`, an object whose default is a Date | 70 | 5 | 70 |
+| `CVErr(5)`, `Array(1)` in a Variant | 13 | 13 | 13 |
+| an Integer array | compile error "Type mismatch" | the same | 13 |
+| `Nothing` written out | compile error "Invalid use of object" | the same | 91 |
+| an Object or a Variant that is Nothing | 91 | 91 | 91 |
+| an object with no default member | 438 | 438 | 438 |
+| an object whose default is Nothing | 91 | 91 | 13 |
+
+**The `$` forms make a String of the value first, and then read the text.** (discriminating: Null, 94, which is what a String raises for it; rules out reading the value as a date, 13)
+
+**The text `Date$ =` takes** (scope: 58 texts): three numbers with the same separator twice, `-` or `/`. One or two digits, one or two, and one to four. Spaces only around the whole.
+
+- **Taken:** `12-22-2026`, `12/22/2026`, ` 12-22-2026`, `1/1/0`, `1/1/99`, `1/1/1752`, `1/1/9999`, `13/1/2026`, `99-99-9999`, `0/0/0`, `2/30/2026`. The numbers themselves aren't looked at before the right to set the clock is.
+- **Error 5:** `12/22-2026`, `12.22.2026`, `12 22 2026`, `2026-12-22`, `1/1`, `1/1/02026`, `1/1/10000`, `100/1/2026`, `12- 22-2026`, `22-Dec-2026`, `1/1/2026 1:00`, `12222026`.
+
+**The text `Time$ =` takes** (scope: 55 texts): `h`, `h:m` or `h:m:s`, each of one or two digits, 0 to 23 and 0 to 59. Spaces only around the whole.
+
+- **Taken:** `0`, `5`, `05`, `23`, `5:5`, `5:05`, `5:5:5`, `23:59:59`, ` 5:05`.
+- **Error 5:** `24`, `005`, `24:00`, `23:60`, `23:59:60`, `5:`, `:30`, `1:001`, `1:2:3:4`, `12:30:15.5`, `12.30`, `12-30`, `5: 05`, `12:30 PM`, `10:00:00 PM`, `1a`. The range is checked at once, where `Date$` leaves it.
+- `Date` and `Time` take `12:30 PM`, `22-Dec-2026` and `2026-12-22`, which the `$` forms refuse.
+
+**Not measured:** what a program that may set the clock gets for `99-99-9999`; other regional settings.

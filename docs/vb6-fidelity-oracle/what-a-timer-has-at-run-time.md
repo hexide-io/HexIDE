@@ -233,3 +233,17 @@ control's event. In HexIDE the row with `DoEvents` runs B and A inside it, befor
 
 **So `Enabled = False` drops a tick that's waiting, and a new `Interval` doesn't,** even 0, which stops the Timer after that one.
 However long the handler took, one tick waits and not several: `tmrT.Interval = 0` was followed by 1.
+
+### `Parent` written by its bare name (2026-12-25, #7704, `/make`, native and p-code, SP6)
+
+**The question.** `Form1.Timer1.Parent = Form2` is a compile error, as above. Is `Timer1.Parent = Form2` in the form's own code, which wasn't run?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row, the statement in a Sub of `Form1`. Native and p-code logged the same lines.
+
+| Statement | VB6 |
+|---|---|
+| `Timer1.Parent = Form2`; `Me.Timer1.Parent = Form2` | compile error, "Invalid use of property" |
+| `Set Timer1.Parent = Form2`; `Timer1.Parent = 5` | the same |
+
+**So the spelling doesn't matter.** Early-bound, no assignment to a Timer's `Parent` compiles. (scope: the rows here and above)

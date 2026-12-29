@@ -182,3 +182,19 @@ Timer and the five menus.** Enabled again, each read what it had been given, inc
 | any other item | taken | taken | taken | taken |
 
 So the refusals are of a value that would do something the menu can't show. Setting what it already is never fails.
+
+## A RichTextBox, a MaskEdBox and an SSTab drawn inside a disabled Frame (2026-12-25, #7788, #8061, `/make`, native and p-code, SP6)
+
+**The question.** The sections above have this for other controls. Do these three turn grey there?
+
+**The probe.** VB6 SP6 `/make`, run on the Win10 guest on 2026-12-25 (hexide-vb6). Three Frames stand side by side, each holding a RichTextBox, a MaskEdBox, an SSTab, a TextBox, a CommandButton and a CheckBox. One is enabled, one is disabled at run time, one is saved with `Enabled = 0`. Every control's whole window was read from the screen and compared, pixel by pixel, with the one in the enabled Frame.
+
+| | Pixels that differ from the enabled Frame's |
+|---|---|
+| `Frame1.Enabled = False` at run time, all six controls | **0** |
+| `Enabled = 0` in the .frm, all six | **0** |
+| both Frames enabled again | 0 |
+| **each control's own `Enabled = False`,** the Frame enabled | RichTextBox 2394, MaskEdBox 114, SSTab 92, TextBox 99, CommandButton 240, CheckBox 307 |
+
+- **So nothing changes inside a disabled Frame,** neither the text nor the background.
+- **A control's own `Enabled = False`** greys the text, and a RichTextBox's background turns from white to the button colour too. The MaskEdBox and the TextBox keep a white background.

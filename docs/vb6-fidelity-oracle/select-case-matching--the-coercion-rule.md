@@ -103,3 +103,17 @@ expressions that raise 5, 6, 9, 11 or 13, 15 blocks of Cases each, and each bloc
 As p-code the error leaves the whole block, and the line after `End Select` runs next. HexIDE matches p-code, so it's right as it is
 ([#8129](https://github.com/hexide-io/HexIDE/issues/8129)). No rule is offered for native code: `Case 0` and a `Case Else` alone don't run after a
 Long's error there, while `Case 0.1` does.
+
+**On one line it's different** (2026-12-26). The nine at the top fit that row, where both builds do the same, so for them the first reading may have been right. Thirteen expressions that raise an error, six lists of Cases and seven layouts, 546 blocks, native and p-code. Run on the Win10 guest on 2026-12-25 (hexide-vb6).
+
+| Layout, under `On Error Resume Next` | p-code | native |
+|---|---|---|
+| over several lines | **no Case runs, no `Case Else` either;** on after `End Select` | on to the Cases |
+| each `Case` and its body on one line, the first `Case` on the `Select Case` line, or all but `End Select` on one line | the same | on to the Cases |
+| **the whole block on one line,** `End Select` included, also with a statement before or behind it | **on to the Cases** | on to the Cases |
+
+(discriminating: `Select Case 1 \ z: Case 0: … : Case Else: … : End Select` runs `Case 0`, and with a line break before `End Select` nothing; rules out both "the block is skipped" and "VB6 goes on to the Cases")
+
+**What goes on to the Cases there is the value as it started:** 0 for a typed expression, so `Case 0`, `Case 0.1` (0 as a Long) and `Case Empty` run; Empty for one with a Variant in it. `1 / z` is an infinite Double, so only `Case Else` runs.
+
+HexIDE 0.12.0 leaves the block in every layout. That's right for the first two rows and wrong for the third ([#8952](https://github.com/hexide-io/HexIDE/issues/8952)).

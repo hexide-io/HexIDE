@@ -327,7 +327,7 @@ public class ProgressBarSerializationTests
                 ?.EndsWith(".ProgressBar", StringComparison.Ordinal) == true)
             .ToList();
 
-        bars.Should().HaveCount(30).And.OnlyContain(c => c.BaseClass is ProgressBarComponentClass);
+        bars.Should().HaveCount(32).And.OnlyContain(c => c.BaseClass is ProgressBarComponentClass);
         bars.Select(c => c.GetPropertyOrDefault(InBoxComponentClass.LoadedTypeNameProperty)).Distinct()
             .Should().BeEquivalentTo(["MSComctlLib.ProgressBar", "ComctlLib.ProgressBar"]);
     }

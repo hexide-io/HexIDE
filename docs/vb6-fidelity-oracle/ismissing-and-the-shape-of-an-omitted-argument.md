@@ -105,3 +105,23 @@ a scalar one is its type's zero. `(discriminating: `IsMissing(p)`; rules out eve
 method, early and late bound, a Property Get with a second, optional index, and `CallByName` of either. `Show` after `Show 1, t` is Nothing too.
 `As MainForm`, a form of the project's, and `As Proj5.Thing` and `As Proj5.MainForm`, with the project's name in front, are also Nothing,
 and `IsMissing` of each is False. So are `As VB.Form`, `As VB.Control` and `As VBA.Collection`, with the library's name in front.
+
+## An omitted Variant passed on to a typed parameter (2026-12-25, #8186, `/make`, native and p-code, SP6)
+
+**The question.** `Sub A(Optional v)` is called without `v`, and passes it on: `B v`. What does a typed parameter of `B` get? A Single was the type nobody had asked about.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. Each type was tried as a required `ByVal x As T`, and as an `Optional ByVal x As T` with a
+default, 7 for a number. Native and p-code logged the same lines.
+
+| The parameter's type | Required | Optional, with a default |
+|---|---|---|
+| Byte, Integer, Long, **Single**, Double, Currency | error 13 | error 13 |
+| Boolean, Date, String | error 13 | error 13 |
+| Object | error 424 | error 424 |
+| Variant | runs; `TypeName(x)` is Error | the same |
+
+- **A Single is no different.** A missing value is an Error Variant, and it converts to no number, whether or not the parameter is Optional.
+- **The default isn't used,** since the argument was passed. (discriminating: `Optional ByVal x As Single = 7`; rules out 7)
+
+**Not measured:** a `ByRef` typed parameter, which takes only a variable of its own type; a class's own type.

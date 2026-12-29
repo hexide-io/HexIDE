@@ -129,3 +129,44 @@ Both builds logged the same.
   declared as an array of Variants, `va(0) = 5` is refused, as above.
 - **Reading a file into the array walked is refused as well:** `Get #1, 1, v`, `Input #1, v` and `Line Input #1, v` raise 10.
 - **A procedure given `v` in a `ParamArray p()`** is refused `p(0) = 5`, and an object made for the store goes at once.
+
+### `For Each v In v`, the array's own variable as the loop's (2026-12-25, #7998, `/make`, native and p-code, SP6)
+
+**The question.** The loop locks its array. What if the loop variable is the Variant that holds the array, or holds a Collection? PR #8297 stops the first with error 10, and nobody had run it.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. `v` is a Variant and `n` counts the passes. Native and p-code logged the same lines.
+
+| Program | VB6 |
+|---|---|
+| `v = Array(1, 2, 3)`, `For Each v In v` | **error 10**, "This array is fixed or temporarily locked", before the first pass; `v` still holds the array |
+| `ReDim v(2)` and three elements set, the same loop | the same |
+| `v = w`, a copy of another Variant's array, the same loop | the same |
+| `Set v = New Collection` with three items, `For Each v In v` | **no pass and no error;** `v` is Empty afterwards |
+| `For Each i In v`, with `v = 5` in the second pass | error 10 at `v = 5`, after two passes; `v` still holds the array |
+
+Under `On Error Resume Next` the first three ran the body once, with `v` still the array, and `Err.Number` was 10 after the loop.
+
+- **The array is locked before the first element is stored,** so storing it in the same variable is refused, as any other assignment to it is.
+- **A Collection isn't locked.** The loop had nothing to walk. (no rule fits)
+
+**Not measured:** an object of a class with an enumerator; a String array in a Variant.
+
+### A loop that walks its own variable (2026-12-25, #7998, `/make`, native and p-code, SP6)
+
+**The question,** for hexide-mcp: `For Each v In v`, where `v` holds the array or the Collection that the loop walks.
+
+**The probe.** VB6 SP6 `/make`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6). 24 rows, logged the same by the two builds.
+
+| `v` holds | `For Each v In v` | `v` afterwards |
+|---|---|---|
+| `Array(1, 2, 3)`; a copy of a Long or a Variant array; `Split("p q r")`; an array of arrays; the same in a module variable | **error 10 on the `For Each` line,** and no round | the whole array |
+| `Array()`, with no items | **error 10 as well** | the same |
+| a Collection that another variable holds too | walks all of it | Empty |
+| a Collection that only `v` holds | **no round, and no error** | Empty |
+| an Object variable with a Collection of Collections held elsewhere | walks all of it | Nothing |
+
+- **The array is locked before the loop's variable is given its first item,** and that variable is the array. (discriminating: `Array()`, which has no item to give; rules out an error from storing the first one)
+- **Under `On Error Resume Next`** the body ran once with `v` still the array, and `Err` was 10 again after `Next`.
+- **A Collection that only `v` held** is let go when the loop takes the variable over, before anything is walked.
+- `For Each v In (v)` is a syntax error.

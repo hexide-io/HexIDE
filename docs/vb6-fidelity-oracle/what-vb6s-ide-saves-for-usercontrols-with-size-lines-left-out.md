@@ -132,3 +132,12 @@ shorter than the 1005 the same size gave UCA. (no rule fits)
 So one Client size line alone is dropped, and the default is 4800 × 3600 in either scale.
 
 **Not measured:** a `.ctl` with `ClientHeight` alone; extents that are negative or not numbers; another DPI.
+
+### The same by Save Project (2026-12-25, #7684, IDE, SP6)
+
+**The question.** The rows above came from Save As and from Ctrl+S, which saves the one form. Does *Save Project* write the same extents?
+
+**The probe.** VB6's IDE, SP6 (6.00.9782), a fresh vb6.exe for each case, in a Windows 10 guest's console session through the agent on 2026-12-25 (hexide-vb6), en-GB, 96 dpi. A form with the section's seven UCA placements, P1 to P5, P8 and P9, had a
+comment line added in its code. In one run Ctrl+S saved it, and in the other *File, Save Project*.
+
+**The two saved the same `.frm`, byte for byte,** with the extents of the table above in all seven placements. So how the form is saved doesn't matter: Save As, Ctrl+S and *Save Project* agree.

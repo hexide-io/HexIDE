@@ -901,3 +901,46 @@ remains unimplemented after merging #1083. Unmeasured conversions,
 member edges and error descriptions are refused rather than supplied with inferred values; see MISSING_LANGUAGE.md's
 ListView implementation
 boundaries, including the unresolved SortOrder timing. These are implementation notes, not additional measurements.
+
+### Two texts that differ only in their punctuation (2026-12-25, #8223, `/make`, native and p-code, SP6)
+
+**The question.** The Sorting rows above have a hyphen or an apostrophe count for nothing except to break a tie. Which way does it break when both texts have one?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, MSCOMCTL.OCX 6.01.9782. A ListView in report view with `Sorted` True. Each pair was
+added in both orders, with `SortOrder` ascending and descending, then `Refresh`, and `ListItems(1)` and `(2)` were read. The same two texts went to `StrComp` with
+`vbTextCompare`, and to Windows' `lstrcmpi`. Native and p-code logged the same lines.
+
+| The pair | Ascending | `StrComp`, text | by character code |
+|---|---|---|---|
+| `coop`, `co-op` | `coop`, `co-op` | -1 | 1 |
+| `co-op`, `co'op` | `co'op`, `co-op` | 1 | 1 |
+| `co-op`, `coo-p` | `coo-p`, `co-op` | 1 | -1 |
+| `co'op`, `coo'p` | `coo'p`, `co'op` | 1 | -1 |
+| `co-op`, `c-o-op` | `co-op`, `c-o-op` | -1 | 1 |
+| `co'op`, `c'o'op` | `co'op`, `c'o'op` | -1 | 1 |
+| `co-op`, `Co'op` | `Co'op`, `co-op` | 1 | 1 |
+| `Co-op`, `co'op` | `co'op`, `Co-op` | 1 | -1 |
+| `co-op`, `CO-OP` | as added | 0 | 1 |
+| `co-op`, `co--op` | `co-op`, `co--op` | -1 | 1 |
+| `co-'op`, `co'-op` | `co'-op`, `co-'op` | 1 | 1 |
+| `-coop`, `coop-` | `coop-`, `-coop` | 1 | -1 |
+| `co-op`, `co op` | `co op`, `co-op` | 1 | 1 |
+| `co-op`, `co_op` | `co_op`, `co-op` | 1 | -1 |
+| `co-op`, `co.op` | `co.op`, `co-op` | 1 | -1 |
+| `co-op`, `coop'` | `coop'`, `co-op` | 1 | -1 |
+| `c-oop`, `co'op` | `co'op`, `c-oop` | 1 | -1 |
+| `c'oop`, `co-op` | `co-op`, `c'oop` | 1 | -1 |
+
+- **The order is `StrComp`'s with `vbTextCompare`,** in all 18 pairs, and descending is its reverse. `lstrcmpi` gave the same signs.
+  (discriminating: `co-op`, `coo-p`; rules out breaking the tie by character code)
+- **Read from the left, the text whose mark comes later goes first,** `coo-p` before `co-op`. With the marks in one place, an apostrophe goes before a hyphen. With the same
+  letters, one mark goes before two. (scope: the rows above)
+- **Two texts that `StrComp` calls equal keep the order they were added in,** ascending and descending alike: `co-op` and `CO-OP`.
+- **A space, an underscore and a full stop aren't like a hyphen.** They count where they stand, and go before the letters.
+
+Nine of them in one ascending list: `co-o`, `coop`, `coop'`, `coo-p`, `co'op`, `co-op`, `Co-op`, `c-o-op`, `coops`.
+
+**Not measured:** another locale; a sort by a sub-item; punctuation other than these; texts over 127.
+
+**In HexIDE,** by #8223, run on main on 2026-12-23: the second `Add` of such a pair stops the program.

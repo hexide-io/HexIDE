@@ -176,3 +176,43 @@ releasing the old objects.
 A `Class_Terminate` that asks for `UBound(a, 2)` gets the new bound, 1, each time. A plain `ReDim` shows the old one there.
 
 **In HexIDE:** every row, in `RedimPreserveTests`. It refused the statement as a compile error or as not implemented where `u.V` held another type or no array, and ended the objects row by row.
+
+### The lower bound of an array in a Variant (2026-12-25, `/make`, native and p-code, SP6)
+
+*(Measured a day before [an array that a Variant holds may move its lower bound](#an-array-that-a-variant-holds-may-move-its-lower-bound-2026-12-26-8796-make-native-and-p-code-sp6), further up, and the same. Here a declared array stands beside each.)*
+
+**The question.** `ReDim Preserve` raises 9 when it would move a declared array's lower bound. Is that so for an array in a Variant?
+
+**The probe.** VB6 SP6 `/make`, each EXE run unelevated on the Win10 guest's console on 2026-12-25 (hexide-vb6). The two builds logged the same 124 lines. Random programs had found one row.
+The declared arrays were `As Long`, `As Variant` and `As String`, with the same bounds after in all three. The Variants held a copy of a Long array, a copy of a Variant array, or an array made
+by `ReDim v(...)`, again with the same bounds in all three. Elements were numbered from 101 for a lower bound of 1 and from 100 for 0. The last column shows the copy of the Long array; for two dimensions it shows the first row.
+
+| From | `ReDim Preserve` to | A declared array | An array in a Variant |
+|---|---|---|---|
+| (1 To 5) | (3) | 9, and nothing changes | 0 To 3: 101, 102, 103, 104 |
+| (1 To 5) | (5) | 9, and nothing changes | 0 To 5: 101, 102, 103, 104, 105, 0 |
+| (1 To 5) | (7) | 9, and nothing changes | 0 To 7: 101, 102, 103, 104, 105, 0, 0, 0 |
+| (1 To 5) | (0) | 9, and nothing changes | 0 To 0: 101 |
+| (1 To 5) | (0 To 5) | 9, and nothing changes | 0 To 5: 101, 102, 103, 104, 105, 0 |
+| (1 To 5) | (2 To 6) | 9, and nothing changes | 2 To 6: 101, 102, 103, 104, 105 |
+| (1 To 5) | (2 To 5) | 9, and nothing changes | 2 To 5: 101, 102, 103, 104 |
+| (1 To 5) | (1 To 3) | 1 To 3 | 1 To 3: 101, 102, 103 |
+| (1 To 5) | (1 To 9) | 1 To 9 | 1 To 9: 101, 102, 103, 104, 105, 0, 0, 0, 0 |
+| (5) | (1 To 5) | 9, and nothing changes | 1 To 5: 100, 101, 102, 103, 104 |
+| (5) | (1 To 6) | 9, and nothing changes | 1 To 6: 100, 101, 102, 103, 104, 105 |
+| (5) | (3) | 0 To 3 | 0 To 3: 100, 101, 102, 103 |
+| (5) | (2, 2) | 9, and nothing changes | 9, and nothing changes |
+| (1 To 5) | (-3 To 1) | 9, and nothing changes | -3 To 1: 101, 102, 103, 104, 105 |
+| (2, 1 To 3) | (2, 3) | 9, and nothing changes | 0 To 2, 0 To 3: 101, 102, 103, 0 |
+| (2, 1 To 3) | (2, 1 To 5) | 0 To 2, 1 To 5 | 0 To 2, 1 To 5: 101, 102, 103, 0, 0 |
+| (1 To 2, 1 To 3) | (2, 1 To 3) | 9, and nothing changes | 9, and nothing changes |
+| (2, 2) | (3, 2) | 9, and nothing changes | 9, and nothing changes |
+| (2, 2) | (8) | 9, and nothing changes | 9, and nothing changes |
+| (2, 2) | (2, 2, 1) | 9, and nothing changes | 9, and nothing changes |
+
+- **An array in a Variant may move its last dimension's lower bound,** up or down, and grow or shrink with it. A declared one raises 9. (discriminating: `(1 To 5)` to `(3)`; rules out one rule for both)
+- **The elements keep their order and not their index.** The first stays first: after `(1 To 5)` to `(2 To 6)`, `v(2)` is what `v(1)` was. Those past the new size are dropped, and new ones are 0, Empty or an empty String.
+- **The other limits are the same:** the number of dimensions, and every dimension but the last, are 9 in both.
+- `v = Array(100, 101, ...)`, then `ReDim Preserve v(1 To 5)`, does it too.
+
+**Not measured:** a Variant given to a ByRef parameter; an array of objects or of a Type.

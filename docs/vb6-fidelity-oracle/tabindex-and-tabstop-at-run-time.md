@@ -213,3 +213,18 @@ a FileListBox, a DriveListBox, a CommandButton, a PictureBox, an HScrollBar and 
 - **Down in the ListBox** moved ListIndex and kept the focus there.
 - **Turned off while it had the focus,** the ListBox, the MonthView and both combos with an edit box kept it, and Tab went to Text2.
 - **`TabStop` read back** as False on all twelve when loaded, and True once set.
+
+### A control of any kind saved with no `TabIndex` line (2026-12-25, #7880, `/make`, native and p-code, SP6)
+
+**The question.** A Toolbar whose block has no `TabIndex` line went last. Is that so for other kinds, and does it matter where the block is in the file? VB6 always writes the line, so only a file from elsewhere lacks it.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. Each form has three TextBoxes with `TabIndex` 0, 1 and 2, and a control
+`X` with no `TabIndex` line, written first, second or last. A fourth form has two such controls, `X` and `Y`, written last. `TabIndex` was read as the form loaded, and again after `T1.TabIndex = T1.TabIndex`. Native and p-code logged the same lines.
+
+**In all 120 reads the TextBoxes kept 0, 1 and 2, `X` was 3, and `Y` was 4.** The 15 kinds were CommandButton, Frame, ImageCombo, Label, ListBox, ListView, MonthView, MSFlexGrid, PictureBox, ProgressBar, Slider, StatusBar, TextBox, Toolbar and TreeView.
+
+- **A control with no line goes after every control that has one,** wherever it is in the file, and two of them go in the file's order. (discriminating: `X` written first; rules out both 0 and the block's place in the file)
+- **Its number is settled as the form loads.** Setting another control's `TabIndex` to what it was changed nothing.
+
+**Not measured:** one inside a Frame or a PictureBox; a gap or a repeat among the numbers that are there.

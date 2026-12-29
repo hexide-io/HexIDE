@@ -109,3 +109,32 @@ Heights followed the same rule in every row.
 - `Left` and `Top` with a half twip;
 - a half unit in another `ScaleMode`, such as 206.5 assigned in pixels;
 - other dpi settings.
+
+## Very small boxes, and when `Resize` comes (2026-12-28, #9117, `/make`, native and p-code, SP6)
+
+**The question.** What do `ScaleWidth` and `ScaleHeight` say when a box is no larger than its border, and which change of size raises `Resize`?
+
+**The probe.** Boxes with a 3-D border, a flat one and none, each from the file and set by code, on a form that was only loaded and on a shown one, on the desktop at 96 dpi. `Width` and `Height` were set to 0, 1, 7, 8, 15, 30, 45, 60, 75, 90 and 1500 in every pair, and `GetWindowRect` and `GetClientRect` were read beside the properties: 1,694 rows. Another 14 sizes stood in the form's file. **The rule below fits every row,** loaded and shown, from the file and by code, native and p-code.
+
+**A box set by code is at least one pixel each way.** `Width = 0`, 1 or 7 reads back as 15, and 8 as 8. All are one pixel. A box saved with `Width` 0 stays at 0.
+
+**Inside, in whole pixels:**
+
+| | `ScaleWidth` and `ScaleHeight` |
+|---|---|
+| no border | the whole box |
+| 3-D | the box less 4 pixels each way. **If either side is under 4 pixels there's no border at all,** and it's the whole box both ways |
+| flat | each side less 2 pixels, never under 0, each for itself |
+
+| `Width`, with `Height` 1500 | 0, 1, 15 | 30 | 45 | 60 | 75 | 90 |
+|---|---|---|---|---|---|---|
+| 3-D: `ScaleWidth`, `ScaleHeight` | 15, **1500** | 30, 1500 | 45, 1500 | **0, 1440** | 15, 1440 | 30, 1440 |
+| flat | 0, 1470 | 0, 1470 | 15, 1470 | 30, 1470 | 45, 1470 | 60, 1470 |
+| none | 15, 1500 | 30, 1500 | 45, 1500 | 60, 1500 | 75, 1500 | 90, 1500 |
+
+The same with `Height` small and `Width` 1500. Both at 45 are 45, 45 in 3-D, and both at 60 are 0, 0. No value is negative.
+
+**`Resize` comes when the inside changes, in whole pixels.** Every step between 0, 1, 7, 8, 15, 30, 45 and 60 and from those to 22 and 23, for `Width` and for `Height`:
+- 0 to 1, 0 to 15 and 15 to 22 raise none: one pixel each time. 15 to 23 raises one.
+- **In a flat box 15 to 30 raises none,** though the box grows from one pixel to two: the inside is 0 both times.
+- That's also why `BorderStyle` and `Appearance` raise it while the box keeps its size.

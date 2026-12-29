@@ -441,3 +441,53 @@ assigned to `Contents` (`:288`), where VB6 accepts them. Only VB6's defect produ
 The "8" is reasoned to be the old header's length, left in the field the next entry's type should overwrite. It's read
 off two rows, not measured. Not tried: a second write after the lost one, and a failed write of something other than a
 `Collection`.
+
+### Arrays, other objects, more defaults, and font names (2026-12-25, #4741, `/make`, native and p-code, SP6)
+
+**The questions.** The sections above left these: an array that isn't of Bytes; an object that isn't a font or a picture; a default comparison with an Error, a Date or two Byte arrays; a name that's an object with no default member; and a font whose name is long or outside ASCII, or whose flag byte is `01`.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB. Each row wrote one value to a `New PropertyBag`, dumped `Contents`,
+copied the bytes into a second bag and read the value back. Native and p-code logged the same lines.
+
+**1. Arrays.** Only a Byte array can be written. It keeps its bounds: `By(3 To 5)` came back as 3 To 5.
+- **Every other array is error 328,** "Illegal parameter.  Can't write arrays", and the bag stays empty: Integer, Long, Single, Double, Currency, Date, Boolean, String and Variant arrays, one of two dimensions, one with no bounds yet, and `Array(1, 2)`.
+
+**2. Objects.**
+
+| Object | Written? |
+|---|---|
+| a Collection, a class of the project, a Scripting.Dictionary, a PropertyBag, `App`, `Screen` | error 330, "Can't write object because it does not support persistence" |
+| a disconnected ADODB.Recordset of one row | yes, and it reads back as a new Recordset with the row |
+| an MSXML `DOMDocument60` | yes, as its CLSID and then its XML, with no length. **It reads back only if the entry needs no padding** |
+| `Nothing` | yes, as sixteen zero bytes, and reads back as Nothing |
+
+- **The entry is the CLSID and what the object saves, padded with zeros to four bytes.** The bag doesn't say how much of that is padding. Under the one-letter name `a`, documents of 6 and 10 characters, their line break included, fill the entry exactly and came back. Those of 7, 8, 9, 11, 12 and 13 are padded, and raised `&HC00CE508` on reading. (discriminating: 6 and 10 beside the rest; rules out a document never coming back)
+
+**3. The default.** "Written" means the value differs from the default:
+
+| Value and default | Written? |
+|---|---|
+| two Byte arrays, the same bytes or not | **yes** |
+| one Byte array given as both | no |
+| `CVErr(5)` and `CVErr(5)` | no |
+| `CVErr(5)` and `CVErr(6)`; an Error value and anything else, either way round: 5, 5#, True, Empty, Null, "Error 5", and its own Long, -2146828283 | yes |
+| a Date and its Double, either way round; a Date and "02/01/2003" | no |
+| a Decimal and an equal Integer, either way round | no |
+| `CByte(5)` and 5; and 261 | no; yes |
+| `CSng(0.1)` and `0.1`; `0.1` and `CSng(0.1)` | no; **yes** |
+| 5 and `" 5 "` | no |
+| `Nothing` and `Nothing` | no |
+
+- **All of these fit the rule above,** the default converted to the value's type and then compared, but for the Byte arrays: two with the same bytes count as different. Only the very same array matches.
+
+**4. A name that's an object,** in a Variant: with no default member, error 438, writing and reading. A Collection, whose default member needs an argument, 450. Null is 94. Through a late-bound call the class is 13.
+
+**5. Font names.**
+- **A name is stored as ANSI,** on this guest code page 1252: U+00DC, `n`, U+00EF is `DC 6E EF`, U+20AC is `80`, and U+30B4 is `3F`, a question mark. A `Charset` of 128 doesn't change that.
+- **31 characters is the most a font takes.** 32 is error 380, and the name stays as it was. So are 33, 40, 100 and 256. The 40-character row, which didn't finish in the first run above, finished here.
+- **These are the bytes of a font whose properties weren't read first.** Reading `Name` puts in the font Windows chose, and that's what is written after: MS Sans Serif for each name here that no font has, or MS PGothic with `Charset` 128.
+
+**6. The flag byte.** Set to `01`, `10` or `80` by hand, the font read as with `00`, Bold False with it. `FF` gave italic, underline and strikethrough. So `01` isn't Bold. The byte is kept as it was when the font is written again.
+
+**Not measured:** an object another program registers as persistable but can't save; a font name on a system with another code page.

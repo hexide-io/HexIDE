@@ -435,6 +435,98 @@ key. A probe that reads no key event should check this first.
 only while its `Controls.Count` is 0 (`IDE/HexIDE.Runtime/BuiltinControls/ControlKeyEvents.cs:147`). So kh0 is the
 only one of these forms that raises them (#7352).
 
+### Keys with Shift, Ctrl and Alt, a held key, a combo's arrows, and a modal form opened by a key (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The questions.** What the lists of unmeasured keys above left: Enter, Esc and Tab with a modifier on an empty form; a ComboBox with `Style = 1`, and the arrows after typing in either kind; a scroll bar's keys with Shift, Ctrl or Alt; a key held down; and a modal form shown from a key handler.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, UK keyboard. Real keys, sent with `keybd_event` to a form in the foreground, one keystroke for each row, more than 500 rows. Native and p-code logged the same lines.
+
+#### An empty form, with a modifier
+
+| Key | KeyPress |
+|---|---|
+| Enter, Shift+Enter | 13 |
+| Ctrl+Enter | **10** |
+| Esc, Shift+Esc | 27 |
+| Space, Shift+Space, Ctrl+Space | 32 |
+| Tab, Shift+Tab | 9 |
+| Ctrl+Backspace | 127 |
+| Ctrl+Shift+A | 1 |
+| Alt+Enter, Ctrl+Alt+Enter, Ctrl+Shift+Enter, Ctrl+Shift+Space, Ctrl+Tab, Ctrl+Shift+Tab | **none** |
+
+- **KeyDown and KeyUp came for every one of them but Tab and Shift+Tab,** which have no KeyUp 9. Ctrl+Tab and Ctrl+Shift+Tab have one. (discriminating: Ctrl+Tab; rules out Tab never having one)
+- `KeyPreview` changed nothing. Ctrl+Esc, Alt+Esc, Alt+Tab and Alt+Space weren't sent, since Windows takes them.
+
+#### A ComboBox: `Style = 1`, and the arrows after typing
+
+The list held `apple`, `banana`, `berry` and `cherry`. **A simple combo raised the same events and ended the same as a dropdown combo with its list closed,** in all 80 rows asked of both, and in the 105 below. With `banana` chosen:
+
+| Key | What it does |
+|---|---|
+| Down, Up, with Shift or Ctrl too | the next or previous item: KeyDown, **Click**, KeyUp, and no Change, though `Text` changes |
+| Page Down, Page Up | the last item, or the first, as Down |
+| Home, End, Left, Right, Shift+Right | only the caret moves. KeyDown and KeyUp |
+| a letter, Space, Backspace, Delete | edits the text, with Change. `ListIndex` goes to -1 |
+| Alt+Down, F4, in a simple combo | KeyDown and KeyUp, and **no DropDown** |
+| Enter, Esc | the Default or the Cancel button's Click, with no key event. With no such button, their three key events |
+| Ctrl+Enter, Shift+Enter, with a Default button | the key events, KeyPress 10 and 13, and **no Click of the button** |
+
+**When nothing is chosen, Down and Up both choose the same item, and which depends on how the text got there:**
+
+| `Text`, `ListIndex` -1 | Down, or Up |
+|---|---|
+| `ber` typed; `BE` typed | `berry`, **the first item that starts with it,** in any case |
+| `zz`, `bez` or `berries` typed: no item starts with it | `apple`, the first item |
+| `ban` set by the program | **the item the list was last on.** After `berry` had been matched, `berry` |
+
+- **So text set by code isn't looked up, and text that's typed is.** (discriminating: `cherry` set by code after `ban` had been typed, which gave `banana`; rules out matching the text) From there Down goes one item at a time.
+- Shift and Ctrl make no difference to any of it. The first run looked as if they did, because the list had been typed in between.
+
+#### A scroll bar with a modifier
+
+- **Shift, Ctrl and both together change nothing.** An arrow still moves by `SmallChange`, Page Up and Page Down by `LargeChange`, and Home and End to the ends, on an HScrollBar and a VScrollBar alike.
+- **With Alt none of them moves the bar.** The key events come, and no Change.
+- **A bar moves by the `KeyCode` its KeyDown leaves.** Setting it to 39 made Left, Home and even `k` move the bar right by one. Setting it to 34 moved it by `LargeChange`, and setting it to 65 stopped it. `k`'s KeyPress still came.
+
+#### A key held down
+
+Four key-downs 40 ms apart, and then one key-up:
+
+| Held | Raised |
+|---|---|
+| `k` in a TextBox, a ComboBox, a PictureBox, on a button or an empty form | KeyDown and KeyPress **four times**, with a Change each time where there's text, and one KeyUp |
+| Right or Shift in a TextBox | KeyDown four times, and one KeyUp |
+| Space on a CommandButton or a CheckBox | KeyDown and KeyPress four times, one KeyUp, and **one Click, at the end** |
+| **Enter on a CommandButton, or in a TextBox with a Default button** | **Click four times,** and no key event |
+| Down in a ListBox or a ComboBox | KeyDown and Click four times, one item each time |
+| Right on a scroll bar; End | KeyDown and Change four times; KeyDown four times and one Change |
+| Tab in a TextBox | the focus moves four times |
+| Down on the first of three option buttons | the second, the third, and then out of the group to the next control in the tab order, which got the last KeyDown and the KeyUp |
+
+- **When the program is too slow for the repeats, Windows merges them.** Four key-downs sent at once gave one KeyDown and one KeyPress. A TextBox still typed all four letters, with a Change for each. A list moved by one item, a scroll bar by one step, and Enter clicked once.
+
+#### A modal form or a MsgBox shown from a key handler
+
+`k` was typed in a TextBox, or Space on a CommandButton, and its handler showed a modal form with a TextBox on it, which was closed with Alt+F4:
+
+| Shown from | What follows |
+|---|---|
+| KeyDown | **KeyPress and Change run on the first form while the new one is opening,** before it takes the focus. The KeyUp goes to the new form |
+| KeyPress | the KeyUp goes to the new form. **Change waits until it's closed.** A button's **Click runs while it's opening** |
+| KeyUp | a button's Click runs while it's opening |
+
+- **After a modal form or MsgBox opened by a button's KeyDown, the Space clicks nothing:** its KeyUp went elsewhere. If the key is still down when the form closes, the button gets its KeyUp, and still no Click.
+- **The keys that close it leave their KeyUps behind.** Alt+F4 gave the first form's control KeyUp 115 and KeyUp 18, and Enter on a MsgBox gave the TextBox KeyUp 13. The button got none after a MsgBox.
+
+#### A control that could take the focus when none has it
+
+**That state ends itself.** A form was shown with both its controls disabled, and none had the focus. `Enabled = True` on one of them gave it the focus there and then, and its GotFocus came at the next `DoEvents`.
+
+**With only one control that can take the focus, Tab is that control's own key:** KeyDown 9 and KeyPress 9, with no KeyUp, on a TextBox and on a CommandButton. Shift+Tab does the same.
+
+**Not measured:** code page 932 and the other double-byte ones; a menu opened with the mouse.
+
 ### Modal forms, MDI children, more keys, and a form's menu (2026-12-18, #7386 and #7387, `/make`, native and p-code, SP6)
 
 **The questions.** The section above left four cases unmeasured. Does a form whose controls can't take the focus
@@ -595,6 +687,162 @@ FileListBox and DriveListBox, and as the form's own KeyPress with no control to 
 
 **Not measured:** a double-byte code page, and an emoji with only one of its two events changed.
 
+### Characters above 127 typed in an MSFlexGrid (2026-12-25, #7866, `/make`, native and p-code, SP6)
+
+**The question.** A TextBox and a ComboBox raise KeyPress with the code page's byte for `é` and `£`. Does a grid? PR #8074 drops them.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, code page 1252, MSFLXGRD.OCX. Real keys, by `keybd_event`, with the
+United Kingdom keyboard, typed in a TextBox and then in an MSFlexGrid on the same form. Native and p-code logged the same lines.
+
+| Typed | Character | KeyPress | KeyDown, code and Shift |
+|---|---|---|---|
+| a | a | 97 | KeyDown 65 0 |
+| Shift+3 | £ | 163 | KeyDown 16 1, KeyDown 51 1 |
+| AltGr+E | é | 233 | KeyDown 17 2, KeyDown 18 6, KeyDown 69 6 |
+| Shift+AltGr+E | É | 201 | KeyDown 17 2, KeyDown 18 6, KeyDown 16 7, KeyDown 69 7 |
+| AltGr+4 | € | 128 | KeyDown 17 2, KeyDown 18 6, KeyDown 52 6 |
+| the key left of 1 | \` | 96 | KeyDown 223 0 |
+| Shift and that key | ¬ | 172 | KeyDown 16 1, KeyDown 223 1 |
+
+- **The grid raised exactly what the TextBox did** for each of the seven, KeyUp included. KeyPress gives the byte in the code page: 163 for `£`, 233 for `é`, 128 for `€`.
+- **AltGr is Ctrl and Alt** to KeyDown, and KeyPress comes all the same.
+
+**Not measured:** a dead key; a character the code page doesn't have; another code page.
+
+### KeyPress on Japanese, Chinese and Korean Windows (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The question.** `KeyAscii` is an Integer. What does a character of two bytes give, in one KeyPress or two, and what's
+typed when the handler changes the number? (#8372)
+
+**The probe.** VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6). The two builds logged the same lines. For each code page the system locale, the user's locale and
+the user's keyboard were set to that language and Windows was restarted. The program itself logged `GetACP`,
+`GetUserDefaultLCID` and `GetKeyboardLayout`:
+
+| Windows set to | Code page | User locale | Keyboard layout |
+|---|---|---|---|
+| Japanese | 932 | &H411 | &H4110411 |
+| Chinese, PRC | 936 | &H804 | &H8040804 |
+| Korean | 949 | &H412 | &H4120412 |
+| Chinese, Taiwan | 950 | &H404 | &H4040404 |
+
+Characters were sent to a TextBox with `SendInput` and KEYEVENTF_UNICODE, and again as WM_IME_CHAR, the message an input
+method sends. The two gave the same KeyPress and text in every row, and WM_IME_CHAR raised no KeyDown or KeyUp.
+
+**What KeyPress gets,** and what's typed when the handler leaves it, where that isn't the character itself:
+
+| Typed | 932 | 936 | 949 | 950 |
+|---|---|---|---|---|
+| `a` | 97 | 97 | 97 | 97 |
+| `あ` | -32096 (&H82A0) | -23390 (&HA4A2) | -21854 (&HAAA2) | 63, and `?` |
+| `ｱ` | 177 | 63, and `?` | 63, and `?` | 63, and `?` |
+| `漢` | -30017 (&H8ABF) | -25240 (&H9D68) | -1581 (&HF9D3) | -17794 (&HBA7E) |
+| `ソ` | -31908 (&H835C) | -23107 (&HA5BD) | -21571 (&HABBD) | 63, and `?` |
+| `中` | -28026 (&H9286) | -10544 (&HD6D0) | -3607 (&HF1E9) | -23388 (&HA4A4) |
+| `가` | 63, and `?` | 63, and `?` | -20319 (&HB0A1) | 63, and `?` |
+| `一` | -30486 (&H88EA) | -11589 (&HD2BB) | -4887 (&HECE9) | -23488 (&HA440) |
+| `£` | -32366 (&H8192), and `￡` | -24086 (&HA1EA), and `￡` | -24116 (&HA1CC), and `￡` | -23993 (&HA247), and `￡` |
+| `é` | 101, and `e` | -22362 (&HA8A6) | 101, and `e` | 101, and `e` |
+| `€` | 63, and `?` | 128 | -23834 (&HA2E6) | -23583 (&HA3E1) |
+| `Ａ` | -32160 (&H8260) | -23615 (&HA3C1) | -23615 (&HA3C1) | -23857 (&HA2CF) |
+
+- **One KeyPress for each character,** with one Change after it. (discriminating: `あ` on 932 gave -32096 once; rules out one KeyPress for each byte)
+- **The number is what `Asc` gives:** negative for two bytes. This held for all 48, `Asc` being asked in the same sitting.
+- **Set to 0,** nothing is typed, the whole character included.
+- `KeyAscii = Asc(UCase$(Chr$(KeyAscii)))` gave `A` for `a`, and left `あ`, `漢`, `ソ`, `中`, `一` and the full-width `Ａ` as they were.
+- **A ComboBox, a ListBox and a CommandButton** got the same numbers. A list with `あx` and `中y` in it went to `中y` for `中`, and to `あx` for `あ`. (On 950, which has no `あ`, both were `?`.)
+- **With `KeyPreview`** the form gets the same number first.
+
+**What a handler can set,** with A typed and the number set in KeyPress:
+
+| KeyAscii set to | 932 | 936 | 949 | 950 |
+|---|---|---|---|---|
+| 65 | `A` | `A` | `A` | `A` |
+| 127 | U+007F | U+007F | U+007F | U+007F |
+| 128 | U+0080 | `€` | U+0080 | U+0080 |
+| 129 | `・`, with no Change | nothing | nothing | nothing |
+| 130 | `・`, with no Change | nothing | nothing | nothing |
+| 160 | U+F8F0 | nothing | nothing | nothing |
+| 161 | `｡` | nothing | nothing | nothing |
+| 177 | `ｱ` | nothing | nothing | nothing |
+| 223 | `ﾟ` | nothing | nothing | nothing |
+| 224 | `・`, with no Change | nothing | nothing | nothing |
+| 252 | `・`, with no Change | nothing | nothing | nothing |
+| 253 | U+F8F1 | nothing | nothing | nothing |
+| 255 | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| 321 | `A` | `A` | `A` | `A` |
+| -32448 (&H8140) | `　` | `丂` | nothing | U+EEB8 |
+| -32096 (&H82A0) | `あ` | `偁` | `궇` | nothing |
+| -30017 (&H8ABF) | `漢` | `娍` | `듌` | U+F49A |
+| -31908 (&H835C) | `ソ` | `僜` | nothing | U+F00E |
+| -20319 (&HB0A1) | `｡` | `啊` | `가` | `陛` |
+| -23488 (&HA440) | `@` | U+E5E6 | nothing | `一` |
+| -23615 (&HA3C1) | `ﾁ` | `Ａ` | `Ａ` | nothing |
+| 16895 (&H41FF) | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| 16770 (&H4182) | `・`, with no Change | nothing | nothing | nothing |
+| -1 | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+| -100 | `・`, with no Change | nothing | nothing | nothing |
+| 32767 (&H7FFF) | U+F8F3 | U+F8F5 | U+F8F7 | U+F8F8 |
+
+256, 257, -32768, 13, 8 and 1 typed nothing on any of them.
+
+**The rule that fits all 120 cells** (scope: the rows above). Split the number into a high and a low byte:
+- **The high byte starts a two-byte character on that code page, and the two are one:** that character is typed. (discriminating: &H82A0 on 932 typed `あ`; rules out the low byte alone, which is what code page 1252 does)
+- **It starts one, but the two aren't a character:** nothing is typed on 936, 949 and 950, as with &H8140 on 949. On 932 see below.
+- **It doesn't start one:** the low byte is read alone, as on 1252. &HA440 typed `@` on 932, where &HA4 is a half-width character by itself, and `一` on 950.
+- **A low byte that itself starts a two-byte character** types nothing on 936, 949 and 950. On 932 it leaves `・` in the box, and **no Change is raised for it.**
+
+**On 932, a pair that isn't a character makes KeyPress run again.** Setting &H8220, &H82FF, &H8200 or &H827F raised a second KeyPress, 69, for the same key. **A handler that sets the same number each time is called again and again:** the probe stopped itself after the seventh call, and without that it was still busy when it was ended after 90 seconds.
+Set once, it typed `・`, whose bytes are `81 45`, and &H45 is 69. The other three code pages type nothing for these and go on.
+
+**Two keys, one byte each.** With A and then B typed, and the handler setting the first byte and then the second:
+
+| Bytes | 932 | 936 | 949 | 950 |
+|---|---|---|---|---|
+| `&H82A0` | `あ` | nothing | nothing | nothing |
+| `&H8140` | `　` | `@` | `@` | `@` |
+| `&HB0A1` | `ｰ` and `｡` | nothing | nothing | nothing |
+| `&HA440` | `､` and `@` | `@` | `@` | `@` |
+
+Only 932 puts the two together.
+
+**The keyboard layout counts, not only the code page.** On code page 932 with a UK keyboard and user, the numbers were different, and wrong for the character:
+
+| Sent | KeyAscii | Typed |
+|---|---|---|
+| `a` | 97 | `a` |
+| `あ` | 63 | `?` |
+| `£` | 163 | `｣` |
+| `é` | -5633 (&HE9FF) | `・` |
+| `あ`, as WM_IME_CHAR | -32001 (&H82FF) | `・` |
+
+- **As if the character were first converted to the layout's own code page,** 1252 there, and its first byte read back in the system's: `£` is &HA3 on 1252, and &HA3 is `｣` on 932. That fits the four `SendInput` rows, and the Polish and Greek rows of the 1252 section above. It's reasoned from them, not checked further.
+- `LoadKeyboardLayout` from the program changed nothing. The user's language and a restart did.
+
+**HexIDE:** #8372 has what it does today.
+
+**Not measured:** a real input method composing text; half-width katakana on a Japanese keyboard in kana mode; code page 1361.
+
+### Enter with KeyAscii changed, a list with check boxes, and the form's own KeyPress (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The question.** #8585 measured Space, Ctrl+A and a letter with `KeyAscii` changed on controls other than a TextBox. What about Enter, a ListBox
+with check boxes, an item that starts with a space, and a form with `KeyPreview` that makes the change? (#8372)
+
+**The probe.** VB6 SP6 `/make`, native and p-code, real keys on a Windows 10 guest's console on 2026-12-25 (hexide-vb6), code page
+1252. The two builds logged the same 208 lines, on eleven controls. The lists held `abc`, `bcd` and ` x`, which starts with a space.
+#8585's rows were asked again and came out the same.
+
+- **Enter on a CommandButton raises no key event at all,** only Click, so no handler can change it.
+- **Enter on a list or a combo set to 98** went to `bcd`, or typed `b` in an editable combo. Set to 32 it went to ` x`. On a CheckBox and an OptionButton it did nothing, whatever it was set to.
+- **A changed character of 32 finds an item that starts with a space** in a ListBox and a Style 2 combo. With `MultiSelect = 1`, or check boxes, it finds nothing.
+  (discriminating: `a` set to 32 went to ` x` in the plain list and nowhere in the other two; rules out one search for every list)
+- **A ListBox with check boxes** ticks its current item at KeyDown, before KeyPress. The changed character then moves `ListIndex` and ticks nothing, as with `MultiSelect = 1`.
+- **From the form, with `KeyPreview`:** the changed number goes to the control's own KeyPress, and 0 stops that one. **The button was still clicked,** and the ListBox had already selected its item at KeyDown.
+- **An HScrollBar** did nothing for any of them.
+
+**Not measured:** a UserControl or an OCX; the file list boxes.
+
 ### KeyPress above 127 (2026-12-23, #7939, `/make`, native and p-code, SP6)
 
 **The question.** `KeyAscii` is an Integer. For `é` and `€`, is it the code page's byte or the Unicode number? (hexide-docs,
@@ -643,6 +891,53 @@ A TextBox with one line, one with `MultiLine` and a Dropdown Combo, each with `a
 - **Shift+Delete raises no KeyPress.** Neither does Shift+Insert.
 
 **Probes:** `sw28`, `sw31`, `sw34`.
+
+### KeyAscii changed for Space, Ctrl+A and a letter, outside a TextBox (2026-12-25, #8372, `/make`, native and p-code, SP6)
+
+**The question.** `Command1_KeyPress` sets `KeyAscii` to another key's code while Space is pressed. Does the button still click? What do a list and a combo do?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, with real keys. Each control's KeyPress set `KeyAscii` to 0, 65 (A),
+99 (c), 32 (Space) or 13 (Enter), or left it. The lists and combos hold apple, banana, cherry and Avocado, unsorted, with apple selected. Native and p-code logged the same lines.
+
+**A CommandButton, a CheckBox and an OptionButton: what KeyPress sets changes nothing.**
+
+| Key | Raised, whatever `KeyAscii` was set to |
+|---|---|
+| Space | KeyPress 32, then Click. The CheckBox was ticked and the option selected |
+| Ctrl+A | KeyPress 1, and no Click |
+| b | KeyPress 98, and no Click |
+
+- **Space clicks even with `KeyAscii = 0`, and no other key clicks by being turned into 32** (discriminating: b; rules out the click following what KeyPress leaves). Whether
+  `KeyCode = 0` in its KeyDown stops the click wasn't asked here.
+
+**A ListBox, and a ComboBox with `Style = 2`, look for the character KeyPress leaves.** Both gave these answers:
+
+| Key | unchanged | 0 | 65 | 99 | 32 | 13 |
+|---|---|---|---|---|---|---|
+| Space | stays on apple | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+| Ctrl+A | Avocado, Click | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+| b | banana, Click | stays on apple | Avocado, Click | cherry, Click | stays on apple | stays on apple |
+
+- **The change is what counts, for Space too:** set to 65 it finds the next item with an A, and to 99 the C.
+- **Ctrl+A finds an A by itself,** though its `KeyAscii` is 1. Set to 0 it doesn't.
+- **A ListBox with `MultiSelect = 1` moves the same way,** without selecting where it lands. Space still toggles the item it started on, and does so before KeyPress runs, so
+  `KeyAscii = 0` is too late there.
+
+**A ComboBox with `Style = 0`, empty to start with, types the character KeyPress leaves:**
+
+| Key | unchanged | 0 | 65 | 99 | 32 | 13 |
+|---|---|---|---|---|---|---|
+| Space | a space | nothing | `A` | `c` | a space | nothing |
+| Ctrl+A | nothing | nothing | `A` | `c` | a space | nothing |
+| b | `b` | nothing | `A` | `c` | a space | nothing |
+
+**A PictureBox** raised KeyPress for each, and nothing else.
+
+**Not measured:** a system with a double-byte code page, such as 932; and what #8372 lists beside these: Enter, Esc and Tab with a modifier on an empty form, a ComboBox with
+`Style = 1`, the arrows in a combo's edit part, a scroll bar moved with a modifier, and auto-repeat.
+
+**In HexIDE,** by #8372, read on main on 2026-12-24: another key set for a Space or a Ctrl+A stops the program as not implemented.
 
 ## Korean typed into a ComboBox and other controls (2026-12-29, #9219, `/make`, native, SP6, real keys)
 

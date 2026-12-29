@@ -481,6 +481,49 @@ the Line's first end, and read those numbers back in twips: 10, 5 in the first b
 
 **Not measured:** `ScaleWidth = 0`; what VB6's IDE writes for these files; a Line in a UserControl's own designer.
 
+### A scale saved as 0, a UserControl's own surface, and what the IDE writes (2026-12-25, #7556, `/make`, native and p-code, and IDE, SP6)
+
+**The questions.** What the section above left: a saved `ScaleWidth` or `ScaleHeight` of 0; a Line and a control on a UserControl's own surface, when that has a User scale; and what VB6's IDE writes for such files.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi. A Line saved at 10, 5 to 60, 45 beside a Label, in a PictureBox of
+3000 by 3000 twips and on a form of 6000 by 4005, one project for each row. Native and p-code logged the same lines.
+
+**A side saved as 0 is as if its line were missing:** one twip a unit, and the other side keeps its own scale.
+
+| Saved scale | The PictureBox reads | The Line, in twips |
+|---|---|---|
+| 0, 0, **0** × 50 | 3000 × 50 | 10, 300 to 60, 2700 |
+| 0, 0, 100 × **0** | 100 × 3000 | 300, 5 to 1800, 45 |
+| 0, 0, **0 × 0** | 3000 × 3000 | 10, 5 to 60, 45 |
+| 10, 20, **0** × 50 | 10, 20, 3000 × 50 | 0, -900 to 50, 1500 |
+| `ScaleMode = 3`, `ScaleWidth = 0` | 200 × 200, pixels | 150, 75 to 900, 675 |
+| `ScaleWidth = 0`, `ScaleHeight = 0`, and no `ScaleMode` | 3000 × 3000, and `ScaleMode` 1 | 10, 5 to 60, 45 |
+
+- **No row raised an error,** and the form went by the same rule. (discriminating: the first row; rules out a refusal, and the control's size as the scale's)
+
+**A UserControl's own surface follows the PictureBox's rule.** Six UserControls of 3000 by 3000 twips in their `.ctl`, each holding a Line in the scale's units, and a CommandButton saved at 600, 750, 900 × 450:
+
+| Its saved scale | The button's `Left`, `Top`, `Width` × `Height` inside | Its scale, placed at 3000 × 3000 | at 1500 × 3000 | at 3000 × 6000 |
+|---|---|---|---|---|
+| 0, 0, 100 × 50 | 20, 12.5, 30 × 7.5 | 100 × 50 | 50 × 50 | 100 × 100 |
+| 10, 20, 100 × 50 | 30, 32.5, 30 × 7.5 | 100 × 50 | 50 × 50 | 100 × 100 |
+| 0, 100, 100 × **−100** | 20, 75, 30 × 15 | 100 × −100 | 50 × −100 | 100 × −200 |
+| `ScaleMode = 0` and nothing else | 600, 750, 900 × 450 | 3000 × 3000 | 1500 × 3000 | 3000 × 6000 |
+| 0, 0, **0** × 50 | 600, 12.5, 900 × 7.5 | 3000 × 50 | 1500 × 50 | 3000 × 100 |
+| pixels | 40, 50, 60 × 30 | 200 × 200 | 100 × 200 | 200 × 400 |
+
+- **Its units stay the size they are in the `.ctl`.** Placed half as wide, the scale reads half as much, and nothing inside moves. (discriminating: the second placing; rules out stretching the saved scale over the new size)
+- **A position there is saved in twips, and read and written in the scale's units.** `Cb.Left = 20` and `Cb.Top = 30` in the third put it at 600, 2100 in twips. The Line's ends are saved in the units, as in a PictureBox.
+- **So a form, a PictureBox and a UserControl's surface go by one rule.** Controls *placed in* a ControlContainer UserControl are the exception, in twips, as the section below has them.
+
+**What the IDE writes.** The nine PictureBoxes, a form and a `.ctl` were opened in the designer, a comment was added in the code, and Ctrl+S saved them:
+- **A Line's ends are written in the container's units, to three decimals,** as they read: 1, 3 to 5, 7 in the 2000 × 2000 scale came back as 1.333, 2.667 to 5.333, 6.667. On a form whose height VB6 had made 4005, 90 became 90.012.
+- **A scale saved as 0, or left out, is written with the number it reads:** `ScaleWidth = 3000`.
+- A Label's place is written in twips, as it was.
+
+**Not measured:** a PropertyPage's surface; a UserControl's scale changed by its own code before it's sized.
+
 ### Controls placed in a ControlContainer UserControl are in twips, whatever its scale
 
 **The question.** A control on a form can sit inside a UserControl whose `ControlContainer` is True, and that UserControl can
@@ -500,3 +543,33 @@ The program read them, then again after the UserControl set its own `ScaleMode =
 
 HP gave the same numbers at every step. **So the UserControl's scale plays no part:** positions, sizes and a Line's ends in
 it are saved, read and assigned in twips.
+
+### On a form with its own scale, saved between whole pixels (2026-12-25, #8132, `/make`, native and p-code, SP6)
+
+**The question.** A form saved at 3007 twips opens 201 pixels wide, though 3007 is 200.47. Does a Line on a user scale work its ends out from the saved size or from the whole pixels it opened at? PR #8446 changes the form, and PR #8360 places the Line.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi. Four forms with `ScaleMode = 0` and `ScaleWidth = 100`, each
+with twelve vertical Lines at the `X1` in the first column. The rows of the window were read with `GetPixel`, and each cell is the first column of pixels that isn't the background. Native and p-code logged the same lines.
+
+| `X1` | `ClientLeft` 64, `ClientWidth` 3007: opens at 201 | 68, 3008: opens at 200 | 60, 3000: 200 | 60, 3015: 201 |
+|---|---|---|---|---|
+| 10 | 20 | 20 | 20 | 20 |
+| 25 | 50 | 50 | 50 | 50 |
+| 50 | 101 | 100 | 100 | 101 |
+| 75 | 151 | 150 | 150 | 151 |
+| 80 | 161 | 160 | 160 | 161 |
+| 85 | 171 | 170 | 170 | 171 |
+| 90 | 181 | 180 | 180 | 181 |
+| 95 | 191 | 190 | 190 | 191 |
+| 97 | 195 | 194 | 194 | 195 |
+| 98 | 197 | 196 | 196 | 197 |
+| 99 | 199 | 198 | 198 | 199 |
+| 99.5 | 200 | 199 | 199 | 200 |
+
+- **It's worked out from the whole pixels the form opened at:** `X1` × 201 ÷ 100 or × 200 ÷ 100, to the nearest pixel, in all 48. The saved size, 200.47 or 200.53 pixels, gives another answer in 15 of them.
+  (discriminating: 3007 at `X1 = 50`, column 101; rules out 100.2)
+- **So 3007 gives what 3015 gives, and 3008 what 3000 gives.**
+- **`X1` read afterwards has gone to whole twips of the width the form opened at.** On the forms of 201 pixels, 3015 twips, 50 is 1507.5 twips, and it read 50.01658, which is 1508. On the others, 3000 twips, it read 50.
+
+**Not measured:** a horizontal Line; a Shape; a scale with an origin or a negative size.
