@@ -144,7 +144,11 @@ public class WorkflowActionTests
             .ToArray();
         reports.Select(suite => suite.Project).Should().Equal(
             "HexIDE.Runtime.Tests/HexIDE.Runtime.Tests.csproj",
+            "HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj",
             "HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj");
+        // The second run takes exactly what the first one leaves out (#7023).
+        Regex.Matches(job, @"--filter-(?:not-)?class \S+ \S+ \S+$", RegexOptions.Multiline).Select(match => match.Value).Should().Equal(
+            "--filter-class ${{ env.X86_FIRST_HALF }}", "--filter-not-class ${{ env.X86_FIRST_HALF }}");
         var checks = Regex.Matches(job, @"(?m)^        if: \$\{\{ !cancelled\(\) \}\}\n        shell: bash\n        run: bash \.\./scripts/check-xunit-report\.sh --require-32-bit (\S+)$")
             .Select(match => match.Groups[1].Value);
         checks.Should().Equal(reports.Select(suite => suite.Report));

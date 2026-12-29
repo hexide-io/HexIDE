@@ -115,6 +115,55 @@ public sealed class FileComesBackTests : IDisposable
         return until();
     }
 
+    // The window says that its text isn't the file's, and Redo still brings the edit back (#8852).
+    [AvaloniaFact]
+    public async Task The_star_stays_after_keep_and_an_undo()
+    {
+        await Open("Module1.bas", window: true);
+        using var watcher = Watch();
+        var editor = open.OfType<CodeEditorViewModel>().Single();
+        editor.Document.Insert(editor.Document.TextLength, Edit);
+        editor.IsModified.Should().BeTrue();
+        await Wait(() => false, 600);
+        File.AppendAllText(FileOf("Module1.bas"), Theirs);
+        (await Wait(() => questions.Count > 0)).Should().BeTrue();
+        answered.SetResult();
+        await Wait(() => false, 600);
+
+        editor.Document.UndoStack.Undo();
+
+        editor.Document.Text.Should().NotContain(Edit);
+        editor.IsModified.Should().BeTrue("the file holds something else");
+        await Wait(() => false, 1500);
+        editor.Document.UndoStack.Redo();
+        editor.Document.Text.Should().EndWith(Edit);
+    }
+
+    // By Redo the window can come back to what was last saved, and then a save wrote nothing, though the file held the other version (#8852).
+    [AvaloniaFact]
+    public async Task The_star_stays_after_keep_and_a_redo_to_the_last_save()
+    {
+        var module = await Open("Module1.bas", window: true);
+        using var watcher = Watch();
+        var editor = open.OfType<CodeEditorViewModel>().Single();
+        editor.Document.Insert(editor.Document.TextLength, Edit);
+        (await service.SaveModule(module, saveAs: false)).Should().BeTrue();
+        editor.IsModified.Should().BeFalse();
+        editor.Document.UndoStack.Undo();
+        await Wait(() => false, 600);
+        File.AppendAllText(FileOf("Module1.bas"), Theirs);
+        (await Wait(() => questions.Count > 0)).Should().BeTrue();
+        answered.SetResult();
+        await Wait(() => false, 600);
+
+        editor.Document.UndoStack.Redo();
+
+        editor.Document.Text.Should().EndWith(Edit);
+        editor.IsModified.Should().BeTrue("the file holds something else");
+        (await service.SaveModule(module, saveAs: false)).Should().BeTrue();
+        File.ReadAllText(FileOf("Module1.bas")).Should().EndWith(Edit);
+    }
+
     // A save writes CRLF, so the file never held what a save would write, and HexIDE asked about modules nobody had touched (#8578).
     [AvaloniaTheory]
     [InlineData("Module1.bas", false, false)]

@@ -635,3 +635,16 @@ Built alone, `Form1.Move`, `Form1.Move , 900` and `Form1.Move Width:=3000` are t
 **Null in `Move`:** as a second, third or fourth argument it's error 13, early-bound and through an Object, shown and minimized. As the first it's 94 early-bound, and 13 through an Object.
 
 **Measured, but no rule I'd defend:** each child was shown, hidden and unloaded before the next, and the six opened at 0, 780, 1560, 0, 780 and 1560, two steps of the usual 390 apart.
+
+## Tab in a child (2026-12-28, #9142, `/make`, native, SP6)
+
+**The probe.** An MDI form and a child with three controls, in one program three text boxes and in another a text box, a button and a list. Real keys from outside, on the Win10 guest's
+desktop (sw63): a letter, then Tab or Shift+Tab, five letters in all. The events of all controls are written to a file.
+
+| Keys | The control that hears each letter |
+|---|---|
+| Tab between the letters | 1st, 2nd, 3rd, **1st**, 2nd |
+| Shift+Tab between the letters | 1st, 3rd, 2nd, **1st**, 3rd |
+
+- **Tab goes round inside the child,** as it does in a form that isn't one. The other children and the MDI form's own controls aren't in its order.
+- **In a child whose only control is a text box,** Tab leaves the focus there and raises KeyDown 9 and KeyPress 9, with no KeyUp. That was measured with a second child open.

@@ -95,6 +95,9 @@ dotnet_diagnostic.RS0016.severity = error
 [Language/IDeclarationReader.cs]
 dotnet_diagnostic.RS0016.severity = error
 
+[Language/INewNameReader.cs]
+dotnet_diagnostic.RS0016.severity = error
+
 [Language/IReadOnlyRegionReader.cs]
 dotnet_diagnostic.RS0016.severity = error
 

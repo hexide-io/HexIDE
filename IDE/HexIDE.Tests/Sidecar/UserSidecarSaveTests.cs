@@ -670,6 +670,312 @@ public sealed class UserSidecarSaveTests : IDisposable
         Lines(written, "codeBookmarks", "Form1").Should().Equal(2);
     }
 
+    // ── Two HexIDEs with one project open (#8733) ─────────────
+
+    /// <summary>One HexIDE with the project open: its own marks, and its own view of the file.</summary>
+    private sealed class Session(UserSidecarService service, BookmarkService bookmarks, BreakpointService breakpoints, ProjectDefinition project)
+    {
+        public ProjectDefinition Project => project;
+        public BreakpointService Breakpoints => breakpoints;
+        public BookmarkService Bookmarks => bookmarks;
+        public DocumentIdentity Module => DocumentIdentity.For(project.Modules[0]);
+        public DocumentIdentity Class => DocumentIdentity.For(project.Modules[1]);
+        public Task Save() => service.SaveAsync(project);
+
+        public async Task Break(params int[] lines)
+        {
+            breakpoints.SetDocument(Module, lines.Select(line => line + HeaderLines));
+            await service.SaveAsync(project);
+        }
+
+        public async Task Mark(params int[] lines)
+        {
+            bookmarks.SetBookmarks(Module, [.. lines.Select(line => line + HeaderLines)]);
+            await service.SaveAsync(project);
+        }
+
+        public async Task Condition(int line, string? expression)
+        {
+            breakpoints.SetCondition(Module, line + HeaderLines, expression);
+            await service.SaveAsync(project);
+        }
+
+        public int[] Shown => [.. breakpoints.GetBreakpoints(Module).Select(line => line - HeaderLines)];
+        private int HeaderLines => DocumentContent.TextOf(Module, null).HeaderLineCount;
+    }
+
+    private async Task<(Session First, Session Second)> OpenTwice(string? sidecar = null, Action<ModuleDefinition>? prepare = null)
+    {
+        if (sidecar is not null) File.WriteAllText(SidecarOf(Project()), sidecar);
+        var sessions = new List<Session>();
+        for (var i = 0; i < 2; i++)
+        {
+            var (bookmarks, breakpoints) = (new BookmarkService(), new BreakpointService());
+            var (service, project) = (Service(bookmarks, breakpoints), Project());
+            project.AddModule(new ModuleDefinition(project, "Class1", ModuleKind.ClassModule));
+            prepare?.Invoke(project.Modules[0]);
+            await service.LoadAsync(project);
+            sessions.Add(new Session(service, bookmarks, breakpoints, project));
+        }
+        return (sessions[0], sessions[1]);
+    }
+
+    private int[] InFile(string kind = "codeBreakpoints") =>
+        File.Exists(SidecarOf(Project())) && Read(SidecarOf(Project()))[kind]?["Module1"] is JsonArray lines
+            ? [.. lines.Select(line => line!.GetValue<int>())] : [];
+
+    [Vb6Format]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EachOfTwoSessionsKeepsTheOthersMarks(bool startsWithSome)
+    {
+        var (first, second) = await OpenTwice(startsWithSome
+            ? """{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[2]},"codeBookmarks":{"Module1":[1]}}""" : null);
+        int[] start = startsWithSome ? [2] : [];
+
+        await first.Break([.. start, 6]);
+        await second.Break([.. start, 7]);
+        await first.Break([.. start, 4, 6]);
+        await second.Mark([.. startsWithSome ? [1] : Array.Empty<int>(), 9]);
+
+        InFile().Should().Equal([.. start, 4, 6, 7]);
+        InFile("codeBookmarks").Should().Equal(startsWithSome ? [1, 9] : [9]);
+        await first.Mark([.. startsWithSome ? [1] : Array.Empty<int>(), 3]);
+        InFile("codeBookmarks").Should().Equal(startsWithSome ? [1, 3, 9] : [3, 9]);
+        first.Shown.Should().Equal([.. start, 4, 6]);
+        second.Shown.Should().Equal([.. start, 7]);
+    }
+
+    // What the other took away stays away, although this one still shows it.
+    [Vb6Format]
+    [Theory]
+    [InlineData("Module1")]
+    [InlineData("vb6://module/module1")] // as older files spell it
+    public async Task AMarkRemovedInOneOfTwoSessionsIsNotBroughtBackByTheOther(string key)
+    {
+        var (first, second) = await OpenTwice($$$"""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"{{{key}}}":[2,5]}}""");
+
+        await first.Break(2);
+        InFile().Should().Equal(2);
+        await second.Break(2, 5, 8);
+        InFile().Should().Equal(2, 8);
+        await second.Break(2, 5, 8, 9);
+        InFile().Should().Equal(2, 8, 9);
+
+        // Set anew here, it's a change made here.
+        await second.Break(2, 8, 9);
+        await second.Break(2, 5, 8, 9);
+        InFile().Should().Equal(2, 5, 8, 9);
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task AMarkOfTheOtherSessionGoesOnceItWasSetAndRemovedHereToo()
+    {
+        var (first, second) = await OpenTwice();
+        await first.Break(6);
+        await second.Break(6);
+        InFile().Should().Equal(6);
+
+        await second.Break();
+
+        InFile().Should().BeEmpty();
+        await first.Break(6, 7);
+        InFile().Should().Equal(7);
+    }
+
+    [Vb6Format]
+    [Fact]
+    public async Task ABreakpointsConditionGoesWithItAndTheOneChangedHereWins()
+    {
+        var (first, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[2,3]},"codeBreakpointConditions":{"Module1":{"2":"a","3":"b"}}}""");
+
+        await first.Break(2, 3, 6);
+        await first.Condition(6, "mine");
+        await first.Condition(2, "changed in the first");
+        await second.Condition(3, "changed in the second");
+
+        InFile().Should().Equal(2, 3, 6);
+        Same(Read(SidecarOf(first.Project))["codeBreakpointConditions"]!["Module1"],
+            """{"2":"changed in the first","3":"changed in the second","6":"mine"}""").Should().BeTrue(File.ReadAllText(SidecarOf(first.Project)));
+
+        await first.Condition(2, null);
+        await second.Break(2, 3, 9);
+
+        Same(Read(SidecarOf(first.Project))["codeBreakpointConditions"]!["Module1"],
+            """{"3":"changed in the second","6":"mine"}""").Should().BeTrue(File.ReadAllText(SidecarOf(first.Project)));
+    }
+
+    // A class's header lines are counted in the file and kept under names of their own.
+    [Vb6Format]
+    [Fact]
+    public async Task MarksInAClassesHeaderAreKeptAsThoseInItsCodeAre()
+    {
+        var (first, second) = await OpenTwice();
+        DocumentContent.TextOf(first.Class, null).HeaderLineCount.Should().BeGreaterThan(4);
+        first.Breakpoints.SetDocument(first.Class, [2]);
+        first.Bookmarks.SetBookmarks(first.Class, [1]);
+        first.Breakpoints.SetCondition(first.Class, 2, "mine");
+        await first.Save();
+        second.Breakpoints.SetDocument(second.Class, [3]);
+        second.Bookmarks.SetBookmarks(second.Class, [2]);
+        second.Breakpoints.SetCondition(second.Class, 3, "yours");
+        await second.Save();
+        first.Breakpoints.SetCondition(first.Class, 2, null);
+        first.Breakpoints.SetDocument(first.Class, [2, 4]);
+        await first.Save();
+
+        var file = Read(SidecarOf(first.Project));
+        Lines(file, "headerBreakpoints", "Class1").Should().Equal(2, 3, 4);
+        Lines(file, "headerBookmarks", "Class1").Should().Equal(1, 2);
+        Same(file["headerBreakpointConditions"]!["Class1"], """{"3":"yours"}""").Should().BeTrue(file.ToJsonString());
+    }
+
+    // A copy saved somewhere else holds the marks this window shows. The other window still has the project where it was.
+    [Vb6Format]
+    [Fact]
+    public async Task ASaveSomewhereElseTakesThisSessionsMarksOnly()
+    {
+        var (first, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[2]},"codeBookmarks":{"Module1":[1]}}""");
+        await second.Break(2, 7);
+        await second.Mark(1, 8);
+        await first.Break(2, 6);
+        var before = File.ReadAllText(SidecarOf(first.Project));
+
+        first.Project.AbsolutePath = Elsewhere(first.Project);
+        await first.Save();
+
+        var copy = Read(SidecarOf(first.Project));
+        Lines(copy, "codeBreakpoints", "Module1").Should().Equal(2, 6);
+        Lines(copy, "codeBookmarks", "Module1").Should().Equal(1);
+        File.ReadAllText(SidecarOf(second.Project)).Should().Be(before);
+        InFile().Should().Equal(2, 6, 7);
+    }
+
+    // An entry for a module the project doesn't have is carried as it was written, and only once.
+    [Vb6Format]
+    [Fact]
+    public async Task AnEntryForAModuleThatIsNotThereKeepsItsOwnSpelling()
+    {
+        var (first, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"vb6://module/Gone":[4]}}""");
+        await first.Break(6);
+        await second.Break(7);
+        await first.Break(6, 8);
+
+        Same(Read(SidecarOf(first.Project))["codeBreakpoints"], """{"vb6://module/Gone":[4],"Module1":[6,7,8]}""")
+            .Should().BeTrue(File.ReadAllText(SidecarOf(first.Project)));
+    }
+
+    // The third line moved into the header on loading, so everything behind it has one less than an older build's numbers.
+    private static void HeaderCollected(ModuleDefinition module) =>
+        (module.LoadedLineMap, module.LoadedOldHeaderLines) = ([.. Enumerable.Range(0, 13).Select(line => line < 3 ? line : line - 1)], 1);
+
+    [Vb6Format]
+    [Fact]
+    public async Task AModuleWhoseHeaderWasCollectedKeepsTheOthersMarksToo()
+    {
+        var (first, second) = await OpenTwice(prepare: HeaderCollected);
+        await first.Break(6);
+        await second.Break(7);
+        await first.Break(4, 6);
+        InFile().Should().Equal(4, 6, 7);
+    }
+
+    // Both read the older numbers, and the first has written the new ones since. What the second one sets must be there.
+    [Vb6Format]
+    [Fact]
+    public async Task AMarkSetHereIsNotTakenForOneOfTheOlderNumbers()
+    {
+        var (_, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[6]}}""", HeaderCollected);
+        var (first, _) = await OpenTwice(prepare: HeaderCollected);
+        await first.Break(5, 9);
+        second.Shown.Should().Equal(5);
+
+        await second.Break(5, 6);
+
+        InFile().Should().Contain([5, 6]);
+    }
+
+    // A HexIDE from before module headers were collected counts such a module's lines otherwise. Its numbers are moved on loading,
+    // so they can't be compared with the ones here until this build has written the file.
+    [Vb6Format]
+    [Fact]
+    public async Task LinesCountedTheOlderWayAreNotMixedWithThese()
+    {
+        var project = Project();
+        HeaderCollected(project.Modules[0]);
+        var older = """{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[6]}}""";
+        File.WriteAllText(SidecarOf(project), older);
+        var (bookmarks, breakpoints) = (new BookmarkService(), new BreakpointService());
+        var service = Service(bookmarks, breakpoints);
+        await service.LoadAsync(project);
+        var session = new Session(service, bookmarks, breakpoints, project);
+        session.Shown.Should().Equal(5);
+
+        await session.Break(5, 9);
+        InFile().Should().Equal(5, 9);
+
+        // From now on the file counts as this build does, and another session's marks are kept.
+        var mine = Read(SidecarOf(project));
+        mine["collectedModuleHeaders"]!.AsArray().Select(name => name!.GetValue<string>()).Should().Equal("Module1");
+        mine["codeBreakpoints"]!["Module1"]!.AsArray().Add(11);
+        File.WriteAllText(SidecarOf(project), mine.ToJsonString());
+        await session.Break(5);
+        InFile().Should().Equal(5, 11);
+
+        // The older build writes it again: its numbers aren't these, so this session's marks stand.
+        File.WriteAllText(SidecarOf(project), older);
+        await session.Break(5, 10);
+        InFile().Should().Equal(5, 10);
+    }
+
+    // Renamed here, this session's marks go under the new name. The other still has the module by its old one.
+    [Vb6Format]
+    [Fact]
+    public async Task ARenameInOneOfTwoSessionsLeavesTheOthersMarksWhereItHasThem()
+    {
+        var (first, second) = await OpenTwice();
+        await first.Break(6);
+        await second.Break(7);
+
+        first.Project.Modules[0].Name = "Renamed";
+        await first.Break(6);
+
+        InFile().Should().Equal(7);
+        Lines(Read(SidecarOf(first.Project)), "codeBreakpoints", "Renamed").Should().Equal(6);
+    }
+
+    // The last mark and the last condition too, though this window still shows them and writes the file for another reason.
+    [Vb6Format]
+    [Fact]
+    public async Task TheLastMarkAndConditionRemovedInOneAreNotBroughtBackByTheOther()
+    {
+        var (first, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[5]},"codeBreakpointConditions":{"Module1":{"5":"a"}}}""");
+
+        await first.Condition(5, null);
+        await second.Mark(3);
+        Read(SidecarOf(first.Project)).ContainsKey("codeBreakpointConditions").Should().BeFalse(File.ReadAllText(SidecarOf(first.Project)));
+        InFile().Should().Equal(5);
+
+        await first.Break();
+        await second.Mark(3, 4);
+        InFile().Should().BeEmpty();
+        InFile("codeBookmarks").Should().Equal(3, 4);
+    }
+
+    // A mark that couldn't be placed is still dropped from the file, as before (#574), and nobody else's is.
+    [Vb6Format]
+    [Fact]
+    public async Task ALineTheDocumentDoesNotHaveStillLeavesTheFile()
+    {
+        var (first, second) = await OpenTwice("""{"kind":"hexide.user-sidecar","version":3,"codeBreakpoints":{"Module1":[2,900]}}""");
+        await second.Break(2, 5);
+        InFile().Should().Equal(2, 5);
+        await first.Break(2, 6);
+        InFile().Should().Equal(2, 5, 6);
+    }
+
     [Vb6Format]
     [Fact]
     public async Task ASidecarWithNoVersionIsWrittenAsThisVersion()

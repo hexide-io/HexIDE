@@ -103,6 +103,8 @@
     <ItemGroup>
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfile.cs" Link="Infrastructure\TemporaryProfile.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfileTests.cs" Link="Infrastructure\TemporaryProfileTests.cs" />
+        <Compile Include="..\HexIDE.Integration.Tests\NoConnections.cs" Link="Infrastructure\NoConnections.cs" />
+        <Compile Include="..\HexIDE.Integration.Tests\NoConnectionsTests.cs" Link="Infrastructure\NoConnectionsTests.cs" />
     </ItemGroup>
 
 </Project>

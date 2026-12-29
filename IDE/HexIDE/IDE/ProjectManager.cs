@@ -26,12 +26,21 @@ public partial class ProjectManager : IProjectManager
     public event Action? ReloadFinished;
     private int reloadDepth;
 
-    public IDisposable BeginReload()
+    public bool ReopensInPlace { get; private set; }
+
+    public IDisposable BeginReload(bool inPlace = false)
     {
-        if (reloadDepth++ == 0) ReloadStarted?.Invoke();
+        if (reloadDepth++ == 0)
+        {
+            ReopensInPlace = inPlace;
+            ReloadStarted?.Invoke();
+        }
         return new HexIDE.Utils.ActionDisposable(() =>
         {
-            if (--reloadDepth == 0) ReloadFinished?.Invoke();
+            if (--reloadDepth > 0) return;
+            editorService.ForgetPlaces();
+            ReloadFinished?.Invoke();
+            ReopensInPlace = false;
         });
     }
 
@@ -82,6 +91,8 @@ public partial class ProjectManager : IProjectManager
     public void UnloadProject(ProjectDefinition proj)
     {
         editorService.SaveOpenDocuments(proj);
+        if (reloadDepth == 0)
+            editorService.ForgetPlaces();
         foreach (var form in proj.Forms)
             eventBus.Publish(new FormUnloadedEvent(form));
         eventBus.Publish(new ProjectUnloadedEvent(proj));

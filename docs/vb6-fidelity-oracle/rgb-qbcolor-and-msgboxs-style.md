@@ -379,6 +379,35 @@ Escape was tried with the bits 0 and 512 only.
 - **Where it ran:** session 0, where the box isn't displayed. The keys were posted messages, not typed. The close rows above, the same Timer method, gave the same answers on the console (#4768).
 - **The box with `vbDefaultButton4` and a Help button** (16384) wasn't run.
 
+### Where the next key goes once a box is closed (2026-12-28, #9122, #9123, `/make`, SP6, real keys)
+
+**The question.** A box is closed with Enter and a letter is typed. Which control gets it, whichever form, module or class has shown the box?
+
+**The probe.** 28 programs on Windows 10. A TextBox's KeyDown, a button's Click or a LostFocus shows `MsgBox` or `InputBox`, itself or through a module or a class. Then Enter, a pause of 400 ms, and X. Native code.
+
+| The box comes up over | X goes to | Before it |
+|---|---|---|
+| an ordinary form, or an MDI child | the control that had the focus, or the one that a `SetFocus` after the box names | **the KeyUp of the Enter,** in that control |
+| the second of two forms that are both shown | the second form. It has no Deactivate and no LostFocus | the same |
+| a form that `Sub Main` has shown, modeless or modal | that form | the same |
+
+- **Enter closes an `InputBox`,** as OK does.
+- **A box shown by a button's Click, with no `SetFocus` after it:** the button has X, and no KeyUp of the Enter.
+- **A module's box and a class's box** are no different from the form's own.
+
+**Whose the box is when the form has just gone.** 18 more programs, `MsgBox` and `InputBox` alike, with each window's owner read from outside while the box was up:
+
+| Before the box | Its owner in VB6 |
+|---|---|
+| `Me.Hide` or `Unload Me`, and no other form is shown | none. The box is in front, and Enter answers it. The same in a program that starts with `Sub Main` |
+| `Me.Hide` or `Unload Me`, and another form is shown | that other form, which has its Activate and GotFocus while the box is up, and the next key afterwards |
+| the form is minimised, and a Timer shows the box | the minimised form. **The box is there but not in front,** and neither Enter nor a click on it reached it |
+| two forms are minimised, and a Timer of the first shows the box | the second one. Recorded, not explained |
+
+**In HexIDE** `BoxOwnerTests` and `InputBoxKeysTests` pin it. The KeyUp of the Enter doesn't come, since a box answers as the key is let go.
+The owners are VB6's in the first two rows of the second table. Over a minimised form the box comes to the front, so that it can be answered, and the form stays minimised. A box over the next form comes
+up before that one's Activate and GotFocus, which wait for the running handler.
+
 ### What `Enabled` reads while a box waits, and a form loaded then (2026-12-22, #7583, `/make`, native and p-code, SP6)
 
 **The question.** A waiting box disables every form's window. Does `Form.Enabled` say so, and what happens to a form

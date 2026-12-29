@@ -258,12 +258,12 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var engines = Service(Grant("a"));
         var engine = Engine();
         if (atPrepare)
-            engine.Prepare(default!).ReturnsForAnyArgs(_ => throw new FormatException("Prepare"));
+            engine.PrepareAsync(default!, default).ReturnsForAnyArgs((Func<NSubstitute.Core.CallInfo, Task<RunStart>>)(_ => throw new FormatException("Prepare")));
         else
         {
             var run = Substitute.For<IEngineRun>();
             run.RunToEndAsync().Returns(Task.FromException<RunFailure?>(new FormatException("RunToEndAsync")));
-            engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(run));
+            engine.PrepareAsync(default!, default).ReturnsForAnyArgs(RunStart.Started(run));
         }
         var debugger = new DebuggerForwarder(engines);
         var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
@@ -280,8 +280,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeSameAs(registration);
     }
 
-    // #7311: Start With Full Compile's request goes through the forwarder to the registered engine. Were the forwarder to
-    // take IRunEngine's default for the overload, the request would end there and the engine would build as F5 does.
+    // #7311: Start With Full Compile's request goes through the forwarder to the registered engine.
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -290,8 +289,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var engines = Service(Grant("a"));
         var engine = Engine();
         var run = new HeldRun([]);
-        engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(run));
-        engine.Prepare(default!, default!).ReturnsForAnyArgs(RunStart.Started(run));
+        engine.PrepareAsync(default!, default).ReturnsForAnyArgs(RunStart.Started(run));
         var debugger = new DebuggerForwarder(engines);
         var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
         using var registration = engines.Register(_ => engine, Owner("a"));
@@ -299,16 +297,8 @@ public sealed class RunEngineRegistrationTests : IDisposable
         runner.RunProject(Project(), fullCompile: fullCompile);
 
         runner.IsRunning.Should().BeTrue();
-        if (fullCompile)
-        {
-            engine.Received(1).Prepare(Arg.Any<ProjectDefinition>(), new RunPreparation(CompileEverythingFirst: true));
-            engine.DidNotReceive().Prepare(Arg.Any<ProjectDefinition>());
-        }
-        else
-        {
-            engine.Received(1).Prepare(Arg.Any<ProjectDefinition>());
-            engine.DidNotReceiveWithAnyArgs().Prepare(default!, default!);
-        }
+        engine.ReceivedWithAnyArgs(1).PrepareAsync(default!, default);
+        engine.Received(1).PrepareAsync(Arg.Is<RunRequest>(request => request.CompileEverythingFirst == fullCompile), Arg.Any<CancellationToken>());
         runner.EndProject();
         Dispatcher.UIThread.RunJobs();
     }
@@ -320,7 +310,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var engines = Service(Grant("a"));
         var engine = Engine();
         var left = new List<DeferredProcedure> { new("Bad", "Syntax error", new ErrorLocation("Module1", 4)) };
-        engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(new HeldRun([]), left));
+        engine.PrepareAsync(default!, default).ReturnsForAnyArgs(RunStart.Started(new HeldRun([]), left));
         left.Clear();
         var debugger = new DebuggerForwarder(engines);
         var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
@@ -336,8 +326,8 @@ public sealed class RunEngineRegistrationTests : IDisposable
         service.DeferredUntilFirstCall.Should().BeEmpty("no program is running");
     }
 
-    // #7311's fail direction: an engine with no separate compile step leaves the overload to IRunEngine's default, and
-    // Start With Full Compile then starts the program as F5 would.
+    // #7311's fail direction: an engine with no separate compile step takes no notice of the request, and Start With Full
+    // Compile then starts the program as F5 would.
     [AvaloniaFact]
     public void An_engine_without_a_full_compile_starts_as_F5_does()
     {
@@ -403,7 +393,7 @@ public sealed class RunEngineRegistrationTests : IDisposable
         var calls = new List<string>();
         engine.Debugger.When(d => d.Stop()).Do(_ => calls.Add("Stop"));
         var run = new HeldRun(calls);
-        engine.Prepare(default!).ReturnsForAnyArgs(RunStart.Started(run));
+        engine.PrepareAsync(default!, default).ReturnsForAnyArgs(RunStart.Started(run));
         var debugger = new DebuggerForwarder(engines);
         var forwarder = new RunEngineForwarder(engines, debugger);
         var runner = Runner(forwarder, debugger);
@@ -425,6 +415,137 @@ public sealed class RunEngineRegistrationTests : IDisposable
         engines.Current.Should().BeNull();
         RunningProgram.Current.Should().BeOfType<EmptyRunningProgram>();
         debugger.State.Should().Be(DebugState.Running, "with no engine, what a debugger that has never run answers");
+    }
+
+    [AvaloniaFact]
+    public void Withdrawing_an_engine_that_is_still_starting_cancels_the_start_and_ends_what_it_brings()
+    {
+        var engines = Service(Grant("a"));
+        var engine = new StandInRunEngine { RunsIt = true, TakesTime = true };
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        var failures = new List<string>();
+        runner.StartFailed += failures.Add;
+        runner.RunFailed += failures.Add;
+        var registration = engines.Register(_ => engine, Owner("a"));
+        runner.RunProject(Project());
+        var start = engine.Starts.Single();
+        start.Cancellation.IsCancellationRequested.Should().BeFalse();
+
+        registration.Dispose();
+        Dispatcher.UIThread.RunJobs();
+
+        start.Cancellation.IsCancellationRequested.Should().BeTrue();
+        engines.Current.Should().BeNull();
+        runner.IsRunning.Should().BeFalse("nobody waits for an engine that's gone");
+        start.Answer.SetResult(RunStart.Started(engine.Run));
+        Dispatcher.UIThread.RunJobs();
+        engine.Run.Ends.Should().Be(1, "nobody else is left to end it");
+        engine.Run.Runs.Should().Be(0);
+        runner.IsRunning.Should().BeFalse();
+        runner.RunningProject.Should().BeNull();
+        failures.Should().BeEmpty();
+    }
+
+    // The answer is there, on a thread of the engine's own, but the withdrawal stands before it in the UI thread's queue. The cancellation comes too late for the start then.
+    [AvaloniaFact]
+    public void An_engine_withdrawn_just_as_it_answers_gets_no_program_to_run()
+    {
+        var engines = Service(Grant("a"));
+        var engine = new StandInRunEngine { RunsIt = true, TakesTime = true };
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        var registration = engines.Register(_ => engine, Owner("a"));
+        // As F5 does it: at input's priority, so what follows the start waits behind the withdrawal.
+        Dispatcher.UIThread.Post(() => runner.RunProject(Project()), DispatcherPriority.Input);
+        Dispatcher.UIThread.RunJobs();
+        runner.IsRunning.Should().BeTrue();
+
+        registration.Dispose();
+        Task.Run(() => engine.Starts.Single().Answer.SetResult(RunStart.Started(engine.Run))).Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+        engines.Current.Should().NotBeNull("the withdrawal is only queued");
+        Dispatcher.UIThread.RunJobs();
+
+        engines.Current.Should().BeNull();
+        registration.Should().BeOfType<AddinRunEngineService.Registration>().Which.ActiveRun.Should().BeNull();
+        engine.Run.Runs.Should().Be(0);
+        engine.Run.Ends.Should().Be(1);
+        runner.IsRunning.Should().BeFalse();
+        runner.RunningProject.Should().BeNull();
+    }
+
+    // What an engine hangs onto its token runs inside End, or inside the withdrawal.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_engine_that_throws_as_its_start_is_cancelled_keeps_nothing_running(bool withdrawn)
+    {
+        var engines = Service(Grant("a"));
+        var engine = new StandInRunEngine { RunsIt = true, TakesTime = true };
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        using var registration = engines.Register(_ => engine, Owner("a"));
+        runner.RunProject(Project());
+        var start = engine.Starts.Single();
+        start.Cancellation.Register(() => throw new InvalidOperationException("the engine's own"));
+
+        if (withdrawn)
+        {
+            registration.Dispose();
+            Dispatcher.UIThread.RunJobs();
+        }
+        else
+            runner.EndProject();
+
+        start.Cancellation.IsCancellationRequested.Should().BeTrue();
+        runner.IsRunning.Should().BeFalse();
+        runner.RunningProject.Should().BeNull();
+        runner.Starting.IsCompleted.Should().BeTrue();
+        start.Answer.SetResult(RunStart.Started(engine.Run));
+        Dispatcher.UIThread.RunJobs();
+        engine.Run.Runs.Should().Be(0);
+        engine.Run.Ends.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public async Task A_program_that_was_ended_before_it_ran_is_never_run()
+    {
+        var engines = Service(Grant("a"));
+        using var registration = engines.Register(_ => Engine(), Owner("a"));
+        var program = new StandInRun();
+        var tracked = new AddinRunEngineService.TrackedRun(engines.Current!, program);
+
+        tracked.EndInner();
+
+        (await tracked.RunToEndAsync()).Should().BeNull();
+        program.Runs.Should().Be(0);
+        program.Ends.Should().Be(1);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_start_that_throws_after_it_took_time_is_torn_down_and_not_shown(bool asCancelled)
+    {
+        var engines = Service(Grant("a"));
+        var engine = new StandInRunEngine { RunsIt = true, TakesTime = true };
+        var debugger = new DebuggerForwarder(engines);
+        var runner = Runner(new RunEngineForwarder(engines, debugger), debugger);
+        var failures = new List<string>();
+        runner.StartFailed += failures.Add;
+        using var registration = engines.Register(_ => engine, Owner("a"));
+        runner.RunProject(Project());
+        runner.IsRunning.Should().BeTrue();
+
+        // Nobody cancelled it, so an engine that says so is one that threw.
+        engine.Starts.Single().Answer.SetException(asCancelled ? new OperationCanceledException() : new FormatException("Prepare"));
+        Dispatcher.UIThread.RunJobs();
+
+        runner.IsRunning.Should().BeFalse();
+        runner.RunningProject.Should().BeNull();
+        runner.Starting.IsCompleted.Should().BeTrue();
+        failures.Should().BeEmpty("a throw is logged, as before engines registered, not shown");
+        engines.Current.Should().BeSameAs(registration);
     }
 
     [AvaloniaFact]

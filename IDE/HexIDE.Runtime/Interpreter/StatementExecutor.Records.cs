@@ -162,10 +162,12 @@ public partial class StatementExecutor
         Convert.ToInt64(VbNumeric.CoerceOnStore(await expressionExecutor.EvaluateValue(context), Vb6Value.ValueType.Long, context).Value,
             System.Globalization.CultureInfo.InvariantCulture);
 
-    private void StoreRecordValue(CallArg arg, Vb6Value value)
+    private void StoreRecordValue(CallArg arg, Vb6Value value) => StoreInto(interpreter.ExecutionContext.State, arg, value);
+
+    internal static void StoreInto(ExecutionState state, CallArg arg, Vb6Value value)
     {
         if (arg.Location is { } location)
-            new SlotRef(interpreter.ExecutionContext.State, location).Write(value);
+            new SlotRef(state, location).Write(value);
         else
             arg.Ref!.Write(value);
     }
@@ -182,32 +184,10 @@ public partial class StatementExecutor
         string objectRefused)
     {
         var state = interpreter.ExecutionContext.State;
-        if (arg.Location is { } location)
-        {
-            if (forGet && (state.IsConstant(location) || state.IsReadOnly(location)))
-                throw new VBCompileErrorException(VariableRequired);
-            var held = state[location];
-            if (held.Value is VbUdt)
-                return (arg, new RecordOperand(RecordOperandKind.Udt));
-            if (state.IsDeclaredArray(location))
-                return (arg, new RecordOperand(RecordOperandKind.Array));
-            // As Object and As Control among them, which DeclaredClassOf leaves out.
-            if (state.DeclaredViewOf(location) is not null)
-                throw new VBCompileErrorException(objectRefused);
-            if (state.FixedStringWidthOf(location) is { } width)
-                return (arg, new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width));
-            return (arg, OperandOfType(state.DeclaredTypeOf(location), objectRefused));
-        }
-        if (arg.Ref is { } reference)
-        {
-            if (reference.Read().Value is VbUdt)
-                return (arg, new RecordOperand(RecordOperandKind.Udt));
-            if (reference.FixedStringWidth is { } width)
-                return (arg, new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width));
-            if (reference.IsVariant)
-                return (arg, new RecordOperand(RecordOperandKind.Variant));
-            return (arg, OperandOfType(reference.DeclaredType ?? Vb6Value.ValueType.Object, objectRefused));
-        }
+        if (forGet && arg.Location is { } constant && (state.IsConstant(constant) || state.IsReadOnly(constant)))
+            throw new VBCompileErrorException(VariableRequired);
+        if (VariableOperandOf(state, arg, objectRefused) is { } variable)
+            return (arg, variable);
         if (forGet)
             throw new VBCompileErrorException(VariableRequired);
         var value = arg.Value;
@@ -222,11 +202,40 @@ public partial class StatementExecutor
             $"Put of {target.GetText()} is not implemented: whether VB6 writes it as a Variant or as its value was not measured (#1646)");
     }
 
-    private static RecordOperand OperandOfType(Vb6Value.ValueType? declared, string objectRefused)
+    /// <summary>
+    /// What a variable, an element or a field is, by its declaration, or null for anything else. One declared as an object is the compile error
+    /// <paramref name="objectRefused"/>, or for null just that.
+    /// </summary>
+    internal static RecordOperand? VariableOperandOf(ExecutionState state, CallArg arg, string? objectRefused)
+    {
+        if (arg.Location is { } location)
+        {
+            if (state[location].Value is VbUdt)
+                return new RecordOperand(RecordOperandKind.Udt);
+            if (state.IsDeclaredArray(location))
+                return new RecordOperand(RecordOperandKind.Array);
+            // As Object and As Control among them, which DeclaredClassOf leaves out.
+            if (state.DeclaredViewOf(location) is not null)
+                return OperandOfType(Vb6Value.ValueType.Object, objectRefused);
+            return state.FixedStringWidthOf(location) is { } fixedWidth
+                ? new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, fixedWidth)
+                : OperandOfType(state.DeclaredTypeOf(location), objectRefused);
+        }
+        if (arg.Ref is not { } reference)
+            return null;
+        if (reference.Read().Value is VbUdt)
+            return new RecordOperand(RecordOperandKind.Udt);
+        if (reference.FixedStringWidth is { } width)
+            return new RecordOperand(RecordOperandKind.Typed, Vb6Value.ValueType.String, width);
+        return reference.IsVariant ? new RecordOperand(RecordOperandKind.Variant)
+            : OperandOfType(reference.DeclaredType ?? Vb6Value.ValueType.Object, objectRefused);
+    }
+
+    private static RecordOperand OperandOfType(Vb6Value.ValueType? declared, string? objectRefused)
     {
         if (declared is null || declared == Vb6Value.ValueType.EmptyVariant)
             return new RecordOperand(RecordOperandKind.Variant);
-        if (IsRecordScalar(declared))
+        if (IsRecordScalar(declared) || objectRefused is null)
             return new RecordOperand(RecordOperandKind.Typed, declared);
         throw new VBCompileErrorException(objectRefused);
     }

@@ -93,8 +93,9 @@ public sealed class StandaloneRun : IDisposable
         IsReporting = true;
         // Set the abort gate before showing the box: newcomers cannot run, and unwinding fires no Terminate.
         controller.Stop();
-        // The exit after the box goes past every step that would close them, and somebody may want the log while it's up.
-        CloseFiles();
+        // The exit after the box goes past every step that would close its files, and somebody may want the log while it's up. Its
+        // connections end here as well.
+        CloseAtEnd(byError: true);
         var message = error switch
         {
             VBRunTimeException or VBCompileErrorException => error.Message,
@@ -119,8 +120,8 @@ public sealed class StandaloneRun : IDisposable
     }
 
     /// <summary>
-    /// The process is ending. One the system ends with nothing to ask gets here with its run still going, so the files it has open
-    /// close here, or the last of what it printed to them never reaches the disk.
+    /// The process is ending. One the system ends with nothing to ask gets here with its run still going, so the files and
+    /// connections it has open close here, or the last of what it printed to them never reaches the disk.
     /// </summary>
     public void Dispose()
     {
@@ -128,14 +129,14 @@ public sealed class StandaloneRun : IDisposable
         VBWindowContext.CompileError -= OnCompileError;
         VBWindowContext.Faulted -= OnFault;
         controller.Stop();
-        CloseFiles();
+        CloseAtEnd();
     }
 
-    private void CloseFiles()
+    private void CloseAtEnd(bool byError = false)
     {
         try
         {
-            program?.Interpreter.BuiltIns.Files.CloseAll();
+            program?.Interpreter.BuiltIns.CloseAtEnd(byError);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

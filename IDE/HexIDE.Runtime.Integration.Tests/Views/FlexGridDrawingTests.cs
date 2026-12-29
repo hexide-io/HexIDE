@@ -424,14 +424,14 @@ public class FlexGridDrawingTests
     [InlineData(1, 0, 1, 15)]
     [InlineData(0, 1, 0, 0)]
     [InlineData(0, 0, 0, 0)]
-    public void The_border_has_the_width_that_VB6_gives_it(int border, int appearance, int pixels, int cellLeft)
+    public async Task The_border_has_the_width_that_VB6_gives_it(int border, int appearance, int pixels, int cellLeft)
     {
         var grid = Grid();
         Set(grid, "BorderStyle", border);
         Set(grid, "Appearance", appearance);
         grid.Model.Border.Should().Be(pixels);
-        FlexGridMembers.Read(grid, "CellLeft", []).Value.Should().Be(960L + cellLeft);
-        FlexGridMembers.Read(grid, "CellTop", []).Value.Should().Be(240L + cellLeft);
+        (await FlexGridMembers.ReadAsync(grid, "CellLeft", [])).Value.Should().Be(960L + cellLeft);
+        (await FlexGridMembers.ReadAsync(grid, "CellTop", [])).Value.Should().Be(240L + cellLeft);
         // Counted from inside: a heading's corner is green and ends where the first cell starts.
         var drawn = Draw(grid);
         drawn[0, 0].Should().Be(0x00ff00);

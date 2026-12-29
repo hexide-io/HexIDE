@@ -27,7 +27,7 @@ internal static class HeadlessRun
         try
         {
             projectPath = Program.FullPath(projectPath);
-            project = new ProjectLoader().LoadAsync(projectPath, sink).GetAwaiter().GetResult().Project;
+            project = new ProjectLoader { IsForRun = true }.LoadAsync(projectPath, sink).GetAwaiter().GetResult().Project;
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {

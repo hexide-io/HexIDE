@@ -41,6 +41,7 @@ internal sealed partial class VbFiles
 
     public void ChangeDirectory(string path)
     {
+        path = VB6BuiltIns.UntilNul(path);
         if (path.Length == 0) Fail(VBStandardError.PathNotFound);
         var full = FullPath(path);
         if (!DirectoryExists(full)) Fail(VBStandardError.PathNotFound);
@@ -130,8 +131,10 @@ internal sealed partial class VbFiles
         if (path.IndexOfAny(['*', '?']) >= 0) Fail(VBStandardError.BadFileNameOrNumber);
     }
 
+    // A path ends at a NUL everywhere, as in a String * 260 that an API has filled (measured, 2026-12-28).
     private string Existing(string path)
     {
+        path = VB6BuiltIns.UntilNul(path);
         NoWildcards(path);
         if (path.Length == 0) Fail(VBStandardError.FileNotFound);
         var full = FullPath(path);
@@ -143,7 +146,7 @@ internal sealed partial class VbFiles
     {
         var full = Existing(path);
         // FileLen and FileDateTime accept a folder's name, but a trailing backslash leaves no name (#8005).
-        if (path.EndsWith('\\')) Fail(VBStandardError.FileNotFound);
+        if (VB6BuiltIns.UntilNul(path).EndsWith('\\')) Fail(VBStandardError.FileNotFound);
         return full;
     }
 
@@ -160,8 +163,13 @@ internal sealed partial class VbFiles
         catch (IOException) { Fail(VBStandardError.PathFileAccessError); }
     }
 
+    // That somebody has the file open: ERROR_SHARING_VIOLATION, and EWOULDBLOCK, which is 11 on Linux and 35 on macOS.
+    private static bool IsHeld(IOException e) =>
+        OperatingSystem.IsWindows() ? (e.HResult & 0xFFFF) == 32 : e.HResult == (OperatingSystem.IsMacOS() ? 35 : 11);
+
     public void MakeDirectory(string path)
     {
+        path = VB6BuiltIns.UntilNul(path);
         if (path.Length == 0) Fail(VBStandardError.PathNotFound);
         var full = Path.TrimEndingDirectorySeparator(FullPath(path));
         if (File.Exists(full) || Directory.Exists(full)) Fail(VBStandardError.PathFileAccessError);
@@ -171,6 +179,7 @@ internal sealed partial class VbFiles
 
     public void RemoveDirectory(string path)
     {
+        path = VB6BuiltIns.UntilNul(path);
         if (path.Length == 0 || path.IndexOfAny(['*', '?']) >= 0) Fail(VBStandardError.PathNotFound);
         var full = FullPath(path);
         if (!Directory.Exists(full)) Fail(VBStandardError.PathNotFound);
@@ -180,7 +189,7 @@ internal sealed partial class VbFiles
     public int FileLength(string path)
     {
         var full = ExistingWithName(path);
-        return Directory.Exists(full) ? 0 : checked((int)new FileInfo(full).Length);
+        return Directory.Exists(full) ? 0 : unchecked((int)new FileInfo(full).Length);   // a Long's 32 bits, the low ones (measured)
     }
 
     public DateTime FileDateTime(string path)
@@ -201,6 +210,8 @@ internal sealed partial class VbFiles
 
     public void Copy(string source, string destination)
     {
+        (source, destination) = (VB6BuiltIns.UntilNul(source), VB6BuiltIns.UntilNul(destination));
+        if (source.Length == 0) Fail(VBStandardError.PathFileAccessError);   // whatever the other is (measured, 2026-12-28)
         var from = Existing(source);
         NoWildcards(destination);
         var to = FullPath(destination);
@@ -219,7 +230,16 @@ internal sealed partial class VbFiles
         {
             // File.Copy propagates attributes. Write bytes instead: VB6 creates an Archive copy.
             var lastWriteTime = File.GetLastWriteTimeUtc(from);
-            File.WriteAllBytes(to, File.ReadAllBytes(from));
+            try
+            {
+                using var read = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+                // Nobody else may have the target open in any way, so it's never the source by another name, such as a link (measured, 2026-12-28). Outside Windows
+                // that's a lock that some network folders don't have. So it's cut to its length only at the end: then a file copied onto itself is still whole.
+                using var written = new FileStream(to, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1);
+                read.CopyTo(written, 1024 * 1024);
+                written.SetLength(written.Position);
+            }
+            catch (IOException e) when (IsHeld(e)) { Fail(VBStandardError.PermissionDenied); }
             File.SetLastWriteTimeUtc(to, lastWriteTime);
             File.SetAttributes(to, FileAttributes.Archive);
         });
@@ -227,6 +247,8 @@ internal sealed partial class VbFiles
 
     public void Rename(string source, string destination)
     {
+        (source, destination) = (VB6BuiltIns.UntilNul(source), VB6BuiltIns.UntilNul(destination));
+        if (source.Length == 0) Fail(VBStandardError.PathFileAccessError);
         var from = Existing(source);
         NoWildcards(destination);
         var to = FullPath(destination);
@@ -264,24 +286,40 @@ internal sealed partial class VbFiles
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
-    private string[] Entries(string pattern, int attributes)
+    private string[] Entries(string pattern, int attributes, VBStandardError closed)
     {
         var full = FullPath(pattern.Length == 0 ? "." + Path.DirectorySeparatorChar : pattern);
         var trailing = Path.EndsInDirectorySeparator(full);
         var parent = trailing ? full : Path.GetDirectoryName(full)!;
         var mask = trailing ? "*" : Path.GetFileName(full);
+        if (File.Exists(Path.TrimEndingDirectorySeparator(parent))) Fail(closed);   // a.txt\x (measured)
         if (!Directory.Exists(parent)) return [];
-        var found = Directory.EnumerateFileSystemEntries(parent).Where(p => Matches(Path.GetFileName(p), mask)).ToList();
+        List<(string Name, FileAttributes Attributes)> found = [];
+        try
+        {
+            // "If Dir(f) <> "" Then" asks for one name, and a folder can have thousands. Windows takes these signs for wildcards of its own.
+            if (OperatingSystem.IsWindows() && full.Length < 260 && mask.IndexOfAny(['*', '?', '<', '>', '"']) < 0)
+            {
+                if (WindowsFileEntry.Find(full) is { } one)
+                    found = [one];
+            }
+            else
+                // One that has gone in the meantime has no attributes.
+                found = new DirectoryInfo(parent).EnumerateFileSystemInfos().Where(entry => Matches(entry.Name, mask)).Select(entry => (entry.Name, entry.Attributes))
+                    .Where(entry => (int)entry.Attributes != -1).ToList();
+        }
+        catch (DirectoryNotFoundException) { }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException) { Fail(closed); }
         // Where the file system tells case apart, a name means the entry it spells, when there is one, and not other spellings.
         // A folder counts: `Kill "readme"` beside a folder of that name mustn't go on to delete README.
-        if (mask.IndexOfAny(['*', '?']) < 0 && found.Find(p => Path.GetFileName(p) == mask) is { } spelled) found = [spelled];
+        if (mask.IndexOfAny(['*', '?']) < 0 && found.FindIndex(entry => entry.Name == mask) is >= 0 and var spelled) found = [found[spelled]];
         var names = found
-            .Where(p =>
+            .Where(entry =>
             {
-                var flags = (int)File.GetAttributes(p);
+                var flags = (int)entry.Attributes;
                 return (flags & 2) <= (attributes & 2) && (flags & 4) <= (attributes & 4)
                     && ((flags & 16) == 0 || (attributes & 16) != 0);
-            }).Select(Path.GetFileName).Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            }).Select(entry => entry.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
         if ((attributes & 16) != 0)
         {
             if (Matches("..", mask)) names.Insert(0, "..");
@@ -292,13 +330,14 @@ internal sealed partial class VbFiles
 
     public void Kill(string pattern)
     {
+        pattern = VB6BuiltIns.UntilNul(pattern);
         // The path must end in a name (measured, #7956). `Dir "t\"` lists the folder, so a path like that must never reach
         // Entries from here: `Kill App.Path & "\" & sName` with an empty sName would delete the program's own folder's files.
         // Both checks are needed: what the program wrote, and the full path, which loses a last part of only dots and spaces.
         if (pattern[(pattern.LastIndexOfAny(['\\', '/']) + 1)..].Trim().Length == 0) Fail(VBStandardError.FileNotFound);
         var full = FullPath(pattern);
         if (Path.EndsInDirectorySeparator(full)) Fail(VBStandardError.FileNotFound);
-        var names = Entries(pattern, 0);
+        var names = Entries(pattern, 0, VBStandardError.FileNotFound);
         if (names.Length == 0) Fail(VBStandardError.FileNotFound);
         // A name means one file. Where two differ from it only in case, nothing says which, so neither is deleted.
         if (names.Length > 1 && Path.GetFileName(full).IndexOfAny(['*', '?']) < 0) Fail(VBStandardError.FileNotFound);
@@ -316,8 +355,10 @@ internal sealed partial class VbFiles
         if (attributes < 0 || (attributes & ~63) != 0) Fail(VBStandardError.InvalidProcedureCall);
         if (pattern is not null)
         {
-            listing = attributes == 8 ? [] : Entries(pattern, attributes);
+            // A folder that may not be listed is 52, and the listing before is over (measured, 2026-12-28).
+            listing = [];
             listingIndex = 0;
+            if (attributes != 8) listing = Entries(VB6BuiltIns.UntilNul(pattern), attributes, VBStandardError.BadFileNameOrNumber);
         }
         else if (listing is null) Fail(VBStandardError.InvalidProcedureCall);
         if (listingIndex < listing!.Length) return listing[listingIndex++];

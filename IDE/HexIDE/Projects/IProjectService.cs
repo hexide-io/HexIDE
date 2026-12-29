@@ -125,14 +125,16 @@ public interface IProjectService
     /// <summary>
     /// Re-reads <paramref name="form"/>'s <c>.frm</c> (and companion <c>.frx</c>) from disk and updates the
     /// existing in-memory model in place (code + components), refreshing the on-disk baseline. Returns
-    /// false if the file is missing or fails to parse. Used by the file watcher to adopt external changes.
+    /// false if the file is missing or fails to parse, or if the form was edited while it was read. Used by the file watcher to
+    /// adopt external changes.
     /// </summary>
     Task<bool> ReloadFormFromDisk(FormDefinition form);
 
     /// <summary>
     /// Re-reads <paramref name="module"/>'s source from disk and updates the existing in-memory model in
     /// place (code, plus the FormPart for UserControl/PropertyPage), refreshing the on-disk baseline.
-    /// Returns false if the file is missing. Used by the file watcher to adopt external changes.
+    /// Returns false if the file is missing, or if the module was edited while it was read. Used by the file watcher to adopt
+    /// external changes.
     /// </summary>
     Task<bool> ReloadModuleFromDisk(ModuleDefinition module);
 
@@ -169,10 +171,49 @@ public interface IProjectService
     bool IsToBeReloaded(object member);
 
     /// <summary>
+    /// Says that a form or module was kept as it is over another program's version of its file, or that the question about that was closed without an answer. It
+    /// counts as unsaved until it's saved or read again, also once the edit that was kept is undone (#8852).
+    /// </summary>
+    void KeptOver(object member);
+
+    /// <summary>
     /// The version of its file, and of its companion, that a form or module was last read from or written as: the hash of what each
     /// held, null for one that wasn't there. Each project's copy of a shared file has its own (#2756). Null for a member that has none.
     /// </summary>
     (string? File, string? Companion)? VersionReadFrom(object member);
+
+    /// <summary>
+    /// Whether a form or module was left behind when another project's copy of the same file was saved, by No to updating it. Its
+    /// text is in no file any more, though it counts as saved (#8741).
+    /// </summary>
+    bool WasKeptBack(object member);
+
+    /// <summary>
+    /// Whether HexIDE is writing files: a save is under way, or a Make, during which a project's own paths name copies. What a
+    /// project file on disk says then can't be taken over.
+    /// </summary>
+    bool IsWritingFiles { get; }
+
+    /// <summary>
+    /// Called when an open project's own file has changed on disk, as after a switch of git branch (#8586). With nothing unsaved
+    /// the project is opened again from it, as Reload in a save's question does. Where only settings changed that the IDE passes
+    /// through, they're taken over and everything stays open. It waits a few seconds for files the project file names.
+    /// </summary>
+    /// <param name="project">The open project.</param>
+    /// <param name="busy">Whether the user is in the middle of something, such as a dialog.</param>
+    /// <param name="keptBack">The forms and modules of which <see cref="WasKeptBack"/> before any project was opened again.</param>
+    Task<ProjectFileChange> TakeProjectFileChange(ProjectDefinition project, Func<bool> busy, IReadOnlyCollection<object> keptBack);
+
+    /// <summary>
+    /// Opens a project again from its changed file, once the user has chosen that. What's unsaved is asked about first, as closing
+    /// asks, except in <paramref name="givenUp"/>: the forms and modules that the question named, each as <see cref="AsTheyAre"/>
+    /// said when it was answered. One that was typed into since is asked about. The ones in <paramref name="keptBack"/> are asked
+    /// about as unsaved ones are. False where that was cancelled, or the file can't be read, and then everything is as it was.
+    /// </summary>
+    Task<bool> ReloadProjectFile(ProjectDefinition project, IReadOnlyDictionary<object, string> givenUp, IReadOnlyCollection<object> keptBack);
+
+    /// <summary>What these forms and modules hold now, unsaved text and pictures included, to tell later whether they still do.</summary>
+    IReadOnlyDictionary<object, string> AsTheyAre(IEnumerable<object> members);
 
     /// <summary>The project-file counterpart, using the save prompt's dirty check.</summary>
     bool HasUnsavedChanges(ProjectDefinition project);
@@ -199,6 +240,11 @@ public interface IProjectService
     /// whatever an open editor or designer holds ahead of its model, as a save does.
     /// </summary>
     IReadOnlyList<HexIDE.Recovery.UnsavedProject> CaptureUnsavedWork();
+
+    /// <summary>
+    /// The files that the last <see cref="CaptureUnsavedWork"/> couldn't write as they are now. It has the copy from before of each, or none.
+    /// </summary>
+    IReadOnlyList<(ProjectDefinition Project, string File)> NotCopied { get; }
 
     /// <summary>
     /// Puts recovered work into <paramref name="form"/>, as a reload from disk would, but leaves its baselines as they

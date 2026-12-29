@@ -512,9 +512,9 @@ there, and SHALL fail with the designer file's name (#9013). It SHALL try that a
 companion open. Where it can't be given back, and the designer file no longer fits it, a message about the failed save SHALL say so.
 
 What another program has written to the companion since SHALL stay, and so SHALL the new companion where the designer file turns out to
-be in place after all, as on a file server that lost its answer. A companion that can't be read beforehand, or that leads to another
-computer, SHALL be replaced as ever, and can't be given back. An end of HexIDE between the two replacements leaves the new companion
-beside the old designer file.
+be in place after all, as on a file server that lost its answer. A companion that leads to another computer SHALL be
+replaced as ever, and can't be given back. One that can't be read ends the save before anything is replaced (#8945). An end of HexIDE
+between the two replacements leaves the new companion beside the old designer file.
 
 #### Scenario: A read-only form whose picture was changed
 - **WHEN** a form's picture is changed and saved while its `.frm` is read-only, or open in a program that doesn't let it be replaced
@@ -1388,13 +1388,15 @@ rights or a full disk, the IDE SHALL say so in one message that names the file a
 leave whatever was not saved open and marked as unsaved, and the file on disk as it was. This SHALL hold for Save, Save As, Save
 Project, and the save a close, an exit or a reload offers; none of these SHALL go on after it. The message SHALL NOT say that nothing
 was written, since a save of several files may have written the first. Make, and Make with VB6, SHALL report it in their own
-message instead. An automation caller SHALL receive the failure in its reply, with no dialog.
+message instead. An automation caller SHALL receive the failure in its reply, with no dialog. Linux and macOS let a new file take
+the place of one that may not be written to, so there the IDE SHALL refuse a file the account has no right to write (#8758).
 
 #### Scenario: Save on a read-only file
 
 - **GIVEN** a module with an unsaved edit, whose file is read-only
 - **WHEN** the user saves it
 - **THEN** one message names the file and the reason, the tab stays marked as unsaved, and the file is unchanged
+- **AND** that is so on Windows, Linux and macOS alike
 
 #### Scenario: Exit with a file that can't be written
 
@@ -1600,11 +1602,18 @@ archive and executable untouched. The archive SHALL be staged and flushed throug
 Make SHALL encode the package's project, form and module source copies as UTF-8 with a BOM, without
 changing the source documents' encodings. The source-encoding refusal before Make SHALL still apply.
 Standalone `--check` SHALL read project and form files with the IDE's source decoder.
+A form's companion SHALL go into the package byte for byte. The package's project file SHALL name the code page its texts are in, for
+each form, UserControl and property page, and the program SHALL read them with that one, on every machine (#9127).
 
 #### Scenario: A package made from ANSI sources runs on another code page
 - **WHEN** Make packages source text held in an ANSI document
 - **THEN** each packaged source file declares UTF-8 with a BOM and preserves that text
 - **AND** the original document retains its encoding
+
+#### Scenario: Texts that a form keeps in its companion
+- **GIVEN** a form saved with code page 1251, whose Label has a caption of Cyrillic letters in the `.frx`, and whose ListBox has such items
+- **WHEN** Make makes a program of it, and that runs on a machine with another code page
+- **THEN** the program shows the caption and the items as the IDE does
 
 #### Scenario: Check reads an ANSI project from disk
 - **WHEN** Standalone checks a project whose project or form files contain ANSI text
@@ -1889,6 +1898,63 @@ file without a question. An unchanged disk file SHALL save without a conflict qu
 - **GIVEN** an opened `.vbp` with no local project edit and different bytes now on disk
 - **WHEN** the user saves the project
 - **THEN** the external project bytes survive without a conflict question
+
+### Requirement: A save SHALL NOT write over another program's change to a project group unasked
+
+A save SHALL treat a `.vbg` that changed since HexIDE read or wrote it as it treats a project's own file (#8848). Where HexIDE has
+nothing of its own to write there, it SHALL leave the file as it is and say so in the status bar. Otherwise it SHALL offer Reload,
+Keep My Changes and Cancel before any file is written. Reload SHALL open the group again, with unsaved work in its projects asked
+about first, and a file that lists no project any more SHALL leave the open group as it is.
+
+#### Scenario: Another program added a project
+- **GIVEN** an open group with nothing changed in the group itself
+- **WHEN** another program adds a project to the `.vbg`, and the developer edits a module and saves
+- **THEN** the module is saved, the `.vbg` keeps the project the other program added, and the status bar says it was left
+
+#### Scenario: Both changed the group
+- **GIVEN** a group whose startup project the developer has changed, and whose `.vbg` another program has changed
+- **WHEN** the developer saves
+- **THEN** the question names the `.vbg`, and Cancel writes nothing at all
+
+### Requirement: A save SHALL look at each file again just before it replaces it
+
+A save asks about all its files first and then writes them one after the other. Just before it replaces or deletes one, it SHALL look
+at what the file holds. Where that isn't what it held when the questions were settled, and isn't what is about to be written, the
+save SHALL leave the file, and ask its questions again for that file and the ones after it (#8945). One that has gone SHALL be
+written. One that can't be read then SHALL end the save with the reason. A form or module and its companion SHALL both be looked at
+before either is replaced.
+
+No question about a change covers a file picked in this save, unless another open project has it too. What counts for one SHALL be what
+it held when it was picked, or when it was asked about, and one that holds something else by the time it's written SHALL end the save, by
+name. Two projects picked onto one file SHALL be refused before anything is written.
+
+The questions about a file changed outside SHALL name the files already saved, and no message
+about that save SHALL say that nothing was saved once a file was. In a save the developer starts, so SHALL the status bar
+where it ends before all are. What follows such a save SHALL come after the last file, also for the files written before it ended early,
+and SHALL leave out a project that has been closed since. Another open project that shares a file it wrote SHALL still be offered the
+new text.
+
+The time between the look and the file's replacement remains. It's as long as the move of one file, or of two for a form with a
+companion.
+
+#### Scenario: A checkout while a project is being saved
+
+- **GIVEN** a project whose Form1, Module1 and Module2 have unsaved edits
+- **WHEN** another program changes `Module2.bas` while Save Project writes `Form1.frm`
+- **THEN** Form1 and Module1 are saved, and the save asks about `Module2.bas`, naming both as already saved
+- **AND** Cancel leaves the other program's `Module2.bas`, and Module2 keeps its edit
+
+#### Scenario: A form's picture changes just before the form is written
+
+- **GIVEN** an edited form with a `.frx`
+- **WHEN** another program changes either of the two files while the save prepares them
+- **THEN** neither is replaced before the question is answered
+
+#### Scenario: A file picked in Save As appears meanwhile
+
+- **GIVEN** a Save As to a name that no file has
+- **WHEN** another program makes a file of that name before the save writes it
+- **THEN** the save says that the file was changed, leaves it, and the module keeps its own file
 
 ### Requirement: A save asks before it writes over a form or module changed outside
 

@@ -3878,7 +3878,7 @@ public static partial class UiAutomationDriver
             // selection it replaces in hand, since taking the selection first would leave the run under nothing.
             // A box selection is written over as typing writes over it, on each of its lines, by the editor's own
             // replacement; its surrounding span is more than the box, so it is not placed past a run (#1040 review).
-            if (AreaOf(surface) is { Selection: RectangleSelection { IsEmpty: false } box } boxArea)
+            if (AreaOf(surface) is { } boxArea && HexIDE.Forms.Views.CodeEditorView.BoxToWriteOver(boxArea) is { } box)
             {
                 HexIDE.Forms.Views.CodeEditorView.WriteOverBox(boxArea, box, insertedText);
                 return new InteractOutcome(true, TypedMechanism,

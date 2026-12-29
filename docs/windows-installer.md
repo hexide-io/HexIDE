@@ -21,7 +21,8 @@ every other asset, so hexide.io can link it through `releases/latest/download/`.
 Installation requires administrator approval and defaults to `{autopf}\HexIDE` (64-bit Program
 Files). It creates a common Start-menu shortcut and an uninstaller, with no file associations.
 `addins/` remains beneath the installation directory, inheriting Program Files permissions;
-the script grants no user write access. Settings remain in the user's existing profile.
+the script grants no user write access. Settings remain in the user's existing profile, and so do the add-ins the user installs
+(#8605), which get the same checks as those beneath the installation directory.
 
 The workflow always downloads and installs pinned **Inno Setup 6.7.3**, regardless of the
 runner image's compiler. Before executing the installer it checks its size (10592232 bytes)

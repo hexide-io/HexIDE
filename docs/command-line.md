@@ -326,6 +326,18 @@ anchor below the hovered word. This works around [AvaloniaUI/Avalonia#22780](htt
 whose pointer placement omits the client-side decoration inset (#3604). Explicit placements such as the
 slider's remain unchanged. Context menus still use the affected pointer path; X11 and XWayland are unchanged.
 
+## Running programs without a network
+
+Set the environment variable `HEXIDE_NO_CONNECTIONS` to `1`, and no program that HexIDE runs gets a connection to another computer
+([#6394](https://github.com/hexide-io/HexIDE/issues/6394)). It's for running programs whose code you haven't read, such as a collection of old
+projects: they may call whatever address is in them.
+
+- **It covers** F5, `HexIDE.Standalone`, a made program, and a program that one of these starts with `Shell`.
+- **A Winsock's `Connect` then fails as on a computer without a network:** the `Error` event comes with 10051. No name is looked up.
+- **Anything but `0` or an empty value turns connections off.**
+- **It isn't a sandbox.** A program can still start another one that connects, such as a browser. See
+  [code from outside this computer](untrusted-code.md).
+
 ## Standalone: --headless
 
 ```text

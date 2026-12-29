@@ -13,6 +13,13 @@ public class StandaloneStandardLib : IBasicStandardLibrary
 {
     private readonly Window _parent;
 
+    /// <summary>The window of the program's active form. The program sets it.</summary>
+    internal Func<Window?>? ActiveWindow { get; set; }
+
+    // Whichever form, module or class shows a box, it's the active form's, and Windows gives that one the keyboard back as the box closes. With another owner no
+    // window of the program was active then, and no key arrived until the next click (#9122).
+    private Window Owner => ActiveWindow?.Invoke() is { IsVisible: true } active ? active : _parent;
+
     public StandaloneStandardLib(Window parent, string fallbackTitle)
     {
         _parent = parent;
@@ -37,7 +44,7 @@ public class StandaloneStandardLib : IBasicStandardLibrary
     {
         var msgBox = new MessageBox { Text = text, Buttons = buttons, Icon = icon, Layout = layout };
         var window = BoxWindow(caption ?? OmittedTitleStandIn, msgBox, ProgramBox.Message);
-        return await msgBox.ShowAndWait(window, _parent);
+        return await msgBox.ShowAndWait(window, Owner);
     }
 
     public async Task<string?> InputBox(string prompt, string? title, string defaultText)
@@ -47,8 +54,9 @@ public class StandaloneStandardLib : IBasicStandardLibrary
         var window = BoxWindow(title ?? OmittedTitleStandIn, inputBox, ProgramBox.Input);
         inputBox.ApplyProgramChrome(window);
         inputBox.TextRequest += r => { result = r; window.Close(); };
-        if (_parent.IsVisible)
-            await window.ShowDialog(_parent);
+        var owner = Owner;
+        if (owner.IsVisible)
+            await window.ShowDialog(owner);
         else
         {
             // Before the form is shown, as from Form_Load, which now runs first (#822). Avalonia refuses a dialog over a
@@ -59,10 +67,10 @@ public class StandaloneStandardLib : IBasicStandardLibrary
             // Closed, unanswered, with its owner, as a MsgBox is: ending the run closes the form, even one never shown,
             // and a box left open would hand the ended run an answer (#1010 review).
             void OnOwnerClosed(object? sender, EventArgs e) => window.Close();
-            _parent.Closed += OnOwnerClosed;
+            owner.Closed += OnOwnerClosed;
             window.Show();
             await closed.Task;
-            _parent.Closed -= OnOwnerClosed;
+            owner.Closed -= OnOwnerClosed;
         }
         return result;
     }
@@ -96,7 +104,7 @@ public class StandaloneStandardLib : IBasicStandardLibrary
     {
         if (HostDialogs.File is { } application)
             return await application(request);
-        var provider = TopLevel.GetTopLevel(_parent)?.StorageProvider
+        var provider = TopLevel.GetTopLevel(Owner)?.StorageProvider
                        ?? throw new NotImplementedException("A CommonDialog needs a window to show its dialog over (#4148)");
         var start = await VbFileDialogOptions.StartFolder(provider, request);
         if (request.Save)

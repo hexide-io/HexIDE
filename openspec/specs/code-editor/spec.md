@@ -521,6 +521,15 @@ whole buffer while leaving the caret at the declaration's end; Shift+Left SHALL 
 character before that point. Select-to-document-end from above the run SHALL select only to the declaration's
 end. This edge case is retained by decision #1019; the measured VB6-saved files all have a final line break.
 
+A box selection that covers code SHALL NOT write into a member's attribute lines on its way, folded or not, with any key (#8632). That
+holds as well while the text just typed leaves no declaration there for them to describe. A paste of several lines SHALL put each of its
+lines on a line of code. A box over nothing but attribute lines that describe nothing MAY write into them.
+
+#### Scenario: Typing "Private" over a boxed column of "Public"
+- **GIVEN** three variables under each other, two of them with an attribute line folded into their line
+- **WHEN** the developer selects "Public" on all three with a box and types "Private"
+- **THEN** all three read "Private", and the attribute lines are as they were
+
 #### Scenario: Typing a member attribute one key at a time
 - **WHEN** a developer types `Attribute Bar.VB_UserMemId = -4` under Bar's declaration and then types `5`
 - **THEN** every key writes, leaving `-45`, and the line can still be finished or deleted
@@ -1138,6 +1147,48 @@ With the completion list open, Home and End SHALL close it and move the caret as
 code window does ([measured](../../../docs/vb6-fidelity-oracle/list-members-and-complete-word-enter-tab-and-space.md#home-end-and-the-page-keys-in-vb6s-list-2026-12-24-8290-design-time-ide-sp6)).
 Enter and Space SHALL put in an item only where one is selected. In a list that typing a letter opened, Tab SHALL put in the outlined item, and
 SHALL leave the word alone where it matches nothing in the list (#8290).
+
+A list that typing a letter opened SHALL close as soon as the word at the caret is an item that would change nothing, and SHALL NOT open beside such a word, so that
+the arrows and Enter are the caret's again, as they are in VB6, which opens no list beside a bare word
+([measured](../../../docs/vb6-fidelity-oracle/the-completion-list-when-it-opens-and-what-each-key-does.md), #8317). An item that writes more than its name, such as a
+snippet with fields or an import, does change something. A list opened by a dot, by another of the server's trigger characters or by Complete Word SHALL stay, as VB6's does after
+a dot, and there Down followed by Enter takes the next item. Enter alone SHALL leave a finished word as it is and start a new line. Shift+Enter SHALL do what Enter does.
+Whether a word is finished goes by the items: beside a name that the language server doesn't know, a list with a longer one stays open, and Down goes into it.
+
+A list SHALL go on only with what's typed. A paste, a drop or an undo SHALL close it. An open list SHALL take Esc for itself, so a snippet being filled in and the
+parameter info stay. A click or a tap on an item SHALL take that item, and a press on the list's scroll bar SHALL take none.
+
+While no item is selected, the list SHALL draw a dotted outline around the item that Tab and the first arrow take, as VB6's does (#9086).
+
+Esc, and any move of the caret out of the word, SHALL also stop a list that's still on its way.
+
+A list that typing a letter opened SHALL stay shut, and SHALL close, where no item in it fits the word at the caret. In the code window an item fits when it begins
+with the word, whatever the case, and in a carried file when it has the word's letters in that order, and there Tab SHALL take the first that fits. Where the item's own
+range begins before the word, as at a CSS name with a hyphen, all that it covers up to the word's end counts as the word. A letter SHALL open no list where the language's
+`LanguageEditing.NewNames` helper says that the word is a name being made up. For the VB family that's after `Dim`, `Static`, `Const`, `Global`, `Private`, `Public`,
+`Friend`, `WithEvents`, `Sub`, `Function`, `Property Get`, `Let` and `Set`, `Type`, `Enum` and `Event`, after a comma among variables, for a parameter, and at the start
+of a line between `Type` or `Enum` and its `End`, except where the item that Tab would take is a keyword that may stand there, such as `Sub` for `Su` after `Private` (#8707). Complete Word SHALL open the list or complete the word in all of these places, as VB6's
+does.
+
+#### Scenario: Going on after a finished word
+- **GIVEN** `Exit Sub` typed, in a list that has `Sub` and `Then`
+- **WHEN** Down and then Enter are pressed
+- **THEN** the line still reads `Exit Sub`, and the new line starts at the line below
+
+#### Scenario: A paste beside an open list
+- **GIVEN** `Me.` typed, with its list open
+- **WHEN** `Label1.Caption` is pasted and Enter is pressed
+- **THEN** the line reads `Me.Label1.Caption`, and a new line starts
+
+#### Scenario: Esc before the list has opened
+- **GIVEN** a letter typed, and a language server that hasn't answered yet
+- **WHEN** Esc is pressed and the answer comes
+- **THEN** no list opens
+
+#### Scenario: Making up a name
+- **WHEN** `Private Sub Neues` or `Dim ab` is typed in a form's code window
+- **THEN** no list opens beside the name
+- **AND** Ctrl+Space there completes it to the one item that begins with it, or opens the list
 
 #### Scenario: Finishing a line with End and Enter
 - **GIVEN** `n` typed inside the brackets of `x = Abs()`, with the list open

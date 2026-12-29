@@ -66,6 +66,32 @@ internal static class ProjectEncodingRecords
         return null;
     }
 
+    // A package's texts are all UTF-8, but what a form's companion holds is still bytes of the code page the form was written in. Only a package's project file has these lines.
+    private const string CompanionKey = "Companion ";
+
+    /// <summary>The line that says which code page the texts in <paramref name="path"/>'s companion are in.</summary>
+    public static string CompanionLine(string path, Vb6TextEncoding encoding) => $"{CompanionKey}{path}={encoding.CodePage}\r\n";
+
+    /// <summary>The code page of the texts in a member's companion, or null where the project file doesn't say, or says one that isn't.</summary>
+    public static Vb6TextEncoding? ReadCompanion(string? tail, string memberPath)
+    {
+        foreach (var line in HexIdeProjectSection.Lines(tail))
+            if (line.StartsWith(CompanionKey, StringComparison.OrdinalIgnoreCase) && line.LastIndexOf('=') is var separator && separator > CompanionKey.Length
+                && line[CompanionKey.Length..separator].Trim().Equals(memberPath, StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(line[(separator + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var page))
+                try
+                {
+                    var encoding = new Vb6TextEncoding(page);
+                    encoding.GetEncoding();
+                    return encoding;
+                }
+                catch (Exception e) when (e is ArgumentException or NotSupportedException)
+                {
+                    return null;
+                }
+        return null;
+    }
+
     private static bool TryRecord(string line, out string path)
     {
         var separator = line.LastIndexOf('=');

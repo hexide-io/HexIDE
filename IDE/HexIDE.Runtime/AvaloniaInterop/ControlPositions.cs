@@ -109,7 +109,7 @@ internal static class ControlPositions
     }
 
     // A size under 0 is 380, and leaves the control as it was. It counts once it's a whole number of twips, so -0.5, which
-    // rounds to 0, is taken as 0 (measured on each of these, #4071 and a-controls-minimum-size.md). A form's fractions
+    // rounds to 0, is taken as 0 (measured on each of these, #4071 and a-controls-minimum-size.md; on a UserControl only -5, #9104). A form's fractions
     // weren't measured, and a drop-down's Height can't be set at all.
     private static bool RefusesNegativeSize(Control control, PropertyClass property, double value) => control switch
     {
@@ -118,7 +118,7 @@ internal static class ControlPositions
         // Any size given to these is refused as unmeasured, further on (#7495).
         VBPictureBox when MdiFormLayout.Of(control) is { HasRightPictureBox: true } layout && layout.Contains(control) => false,
         VBCommandButton or VBLabel or VBTextBox or VBPictureBox or VBFrame or VBCheckBox or VBOptionButton or VBComboBox
-            or VBListBox or VBScrollBar or VBDriveListBox or VBDirListBox or VBFileListBox or VBShape or VBImage =>
+            or VBListBox or VBScrollBar or VBDriveListBox or VBDirListBox or VBFileListBox or VBShape or VBImage or VBUserControl =>
             Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,
         _ when ExtenderMembers.IsFromLibrary(control) =>
             Math.Abs(Math.Round(value * TwipsPerUnit(control, property), MidpointRounding.ToEven)) >= 1,

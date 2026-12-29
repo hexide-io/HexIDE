@@ -19,6 +19,9 @@ public class FileConflictViewModel : ObservableObject, IDialog
 
     public ObservableCollection<ConflictedFileViewModel> Files { get; } = new();
 
+    /// <summary>The files a save had already written when it came to this question (#8945), as a sentence, or null.</summary>
+    public string? AlreadySaved { get; init; }
+
     /// <summary>True if the user chose Reload-all; false if Keep-all, or neither. Valid after the dialog closes.</summary>
     public bool ReloadChosen { get; private set; }
 

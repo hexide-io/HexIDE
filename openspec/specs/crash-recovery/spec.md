@@ -30,10 +30,15 @@ A VB6 developer expects the file on disk to be what they last saved. A backup el
 - **WHEN** the developer works in a new project and saves nothing
 - **THEN** the text of each of its documents is backed up
 
+#### Scenario: Typed just before the program starts
+- **WHEN** the developer types, starts the program at once, and it runs into a loop that never ends and has no `DoEvents`
+- **THEN** what was typed is backed up all the same
+
 ### Requirement: A backup that can't be written SHALL be visible
 While unsaved work can't be backed up, the status bar SHALL say so and give the reason, until a backup succeeds or nothing is
 unsaved (#8591). It SHALL NOT interrupt typing with a dialog. The log SHALL give each reason once. A failed backup SHALL leave the
-last good one in place, and no files of its own.
+last good one in place, and no files of its own. Where only one document can't be written, as after a fault in its designer, the
+backup SHALL hold that document as it last could be written since it was last saved, beside the others as they are now.
 
 #### Scenario: The disk is full
 - **WHEN** a module has unsaved text, and the disk that holds the backups has no room left
@@ -42,6 +47,10 @@ last good one in place, and no files of its own.
 #### Scenario: There is room again
 - **WHEN** a later backup succeeds
 - **THEN** the status bar no longer says so
+
+#### Scenario: A form that can't be written any more
+- **WHEN** a form's unsaved work has been backed up, and a fault then keeps the form from being written
+- **THEN** the backup goes on holding the form as it was before the fault, with the other documents' newer text
 
 ### Requirement: Pending project-file text SHALL be recovered as an edit
 The IDE SHALL capture a modified VB6 `.vbp` tab's text separately from the project model's rendered file,
@@ -65,6 +74,9 @@ marked modified, without writing the file. A carried file SHALL be found by its 
 when the project has moved. Text the file already holds SHALL NOT be offered. When the project no longer carries the file, or
 it can't be read, the restore SHALL say so and keep the backup. So it SHALL where the file's editor holds other unsaved text, which stays.
 
+A file that was added after the project was last saved isn't in the project's file. The restore SHALL add it to the project again, as long
+as the project's file is the one the backup was taken over, and the file is still there and may be read (#9020).
+
 #### Scenario: Recovering a README
 - **WHEN** a run ends uncleanly with unsaved typing in a `README.md` the project carries, and the project is opened again
 - **THEN** recovery offers it, and restoring shows the typing in the file's editor with the file unchanged
@@ -73,6 +85,10 @@ it can't be read, the restore SHALL say so and keep the backup. So it SHALL wher
 - **WHEN** somebody else changed the `README.md` after the crash, and its typing is restored and saved
 - **THEN** HexIDE asks before it writes over their change, as it does when the file changes while it's open
 - **AND** it still asks when HexIDE ended uncleanly once more in between
+
+#### Scenario: The file had only just been added
+- **WHEN** a run ends uncleanly with typing in a file that was added to a saved project, and the project wasn't saved after that
+- **THEN** restoring adds the file to the project and shows the typing in its editor
 
 #### Scenario: The file has been removed from the project
 - **WHEN** the project no longer lists the file at the restore
@@ -200,6 +216,19 @@ Such a backup is what a crash in the moment a project loads leaves, and every an
 #### Scenario: Restored work is unsaved
 - **WHEN** a saved project's work is restored
 - **THEN** its files on disk are unchanged, and the restored documents are saved only when the developer saves them
+
+### Requirement: A restored backup SHALL stay until its work is backed up again
+The IDE SHALL delete a backup it has restored only once this run's own backup holds that project's work. What was restored can end the
+IDE again, as a form that can't be drawn does when it's opened, before the next regular backup. While the work can't be backed up,
+the old backup SHALL stay under File → Recover Unsaved Work.
+
+#### Scenario: The IDE ends again straight after a restore
+- **WHEN** work has been restored, and the IDE ends before it has been saved
+- **THEN** the next start offers that work again
+
+#### Scenario: The disk is full at the restore
+- **WHEN** restored work can't be backed up
+- **THEN** its old backup stays, and is still listed under File → Recover Unsaved Work
 
 ### Requirement: A restore SHALL NOT replace unsaved work
 A document in the open project with unsaved changes that somebody made, and that doesn't hold the backup's content already,
@@ -397,6 +426,9 @@ A project that is never reopened would otherwise keep its recovered work out of 
 unasked would destroy the developer's work, which is the one thing this capability must never do.
 Discarding SHALL ask first, with No as the default, since it can't be undone (#8511).
 
+A backup that has been restored or discarded SHALL NOT be offered again, also where another program held one of its files as it was
+deleted (#8960). One that's there but can't be read SHALL still be offered.
+
 A project restored from there that a group file had listed SHALL be judged against that group's folder when its own file is
 saved, as in the session that ended (#6030). A backup that names no group SHALL change nothing.
 
@@ -408,6 +440,11 @@ saved, as in the session that ended (#6030). A backup that names no group SHALL 
 #### Scenario: Enter on the question about discarding
 - **WHEN** the developer chooses Discard and presses Enter on the question that follows
 - **THEN** nothing is discarded, and the work is still offered
+
+#### Scenario: A virus scanner reads the backup's list as it's deleted
+- **GIVEN** a backup whose work has been restored, and of which only the list could not be deleted
+- **WHEN** the IDE starts again
+- **THEN** nothing is offered, and what is left of the backup is deleted
 
 #### Scenario: A project that isn't reopened
 - **WHEN** the IDE ended uncleanly with work in a saved project, and that project isn't opened again

@@ -112,7 +112,7 @@ public class DeferredAtStartTests
         var engine = new HexIDE.Runtime.Running.InterpreterRunEngine(
             TestRunners.Services(Substitute.For<IProgramHost>()), new DebugController());
 
-        var start = fullCompile ? engine.Prepare(project, new RunPreparation(CompileEverythingFirst: true)) : engine.Prepare(project);
+        var start = engine.Prepare(project, compileOnDemand: !fullCompile);
 
         if (fullCompile)
         {

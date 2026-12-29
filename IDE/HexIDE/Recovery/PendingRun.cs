@@ -25,6 +25,11 @@ namespace HexIDE.Recovery;
 /// already claimed is left to it. The handle is released before the folder is deleted, which Windows would otherwise
 /// refuse.
 /// </para>
+/// <para>
+/// <b>A backup that was dealt with isn't offered again.</b> Deleting its folder goes on past a file that another program holds, such as a
+/// virus scanner, and then <c>run.json</c> can be all that's left of it (#8960). So a run whose texts are gone is over, and the deletion is
+/// tried again after a moment.
+/// </para>
 /// </remarks>
 internal sealed class PendingRun : IDisposable
 {
@@ -34,6 +39,8 @@ internal sealed class PendingRun : IDisposable
     // written in it for this long. Last write rather than creation: Linux can't set a birth time, which leaves creation
     // unmeasurable in a test, and a run writes its record within moments of making the folder anyway.
     private static readonly TimeSpan RecordGrace = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan[] DeleteAgainAfter = [TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(3)];
 
     private readonly List<RecoveryRun.ProjectRecord> projects;
     private RecoveryRun.RunRecord record;
@@ -110,8 +117,21 @@ internal sealed class PendingRun : IDisposable
             DeleteClaimed(folder, claim);
             return null;
         }
+        if (HasLostItsTexts(folder, record))
+        {
+            Log.Information("Crash recovery deletes the run in {Folder}: its record is all that's left of it", folder);
+            DeleteClaimed(folder, claim);
+            return null;
+        }
         return new PendingRun(folder, record, claim);
     }
+
+    // A capture's folder is made with its first text, so one that names no text, such as a project with a module taken out, has none.
+    // One that's there but can't be read is offered, and the restore says so.
+    private static bool HasLostItsTexts(string folder, RecoveryRun.RunRecord record) =>
+        record.Projects.Any(project => project.ProjectFile is not null || project.ProjectFileEdit is not null
+            || project.CarriedFiles is { Count: > 0 } || project.Documents.Any(document => document.File is not null))
+        && !Directory.Exists(Inside(folder, record.Capture!));
 
     /// <summary>
     /// Whether the process <paramref name="processId"/>, started at <paramref name="processStart"/>, is still running.
@@ -194,11 +214,13 @@ internal sealed class PendingRun : IDisposable
 
     private string ReadText(string relative) => File.ReadAllText(Inside(relative), Encoding.UTF8);
 
+    private string Inside(string relative) => Inside(Folder, relative);
+
     // The record names files by paths relative to the folder; one that climbs out of it is not read.
-    private string Inside(string relative)
+    private static string Inside(string folder, string relative)
     {
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder)) + Path.DirectorySeparatorChar;
-        var full = Path.GetFullPath(Path.Combine(Folder, relative.Replace('/', Path.DirectorySeparatorChar)));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(folder, relative.Replace('/', Path.DirectorySeparatorChar)));
         return full.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
             ? full
             : throw new IOException($"The recovery record names '{relative}', which is outside its run's folder.");
@@ -219,8 +241,49 @@ internal sealed class PendingRun : IDisposable
 
     private static void DeleteClaimed(string folder, FileStream claim)
     {
+        if (Delete(folder, claim) is not null)
+            _ = DeleteAgainAsync(folder);
+    }
+
+    // Away from the UI thread, and only while no other IDE has it.
+    private static async Task DeleteAgainAsync(string folder)
+    {
+        Exception? failure = null;
+        foreach (var wait in DeleteAgainAfter)
+        {
+            await Task.Delay(wait).ConfigureAwait(false);
+            try
+            {
+                if (!Directory.Exists(folder) || Claim(folder) is not { } claim)
+                    return;
+                failure = Delete(folder, claim);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                failure = ex;
+            }
+            if (failure is null)
+                return;
+        }
+        Log.Warning(failure, "Crash recovery could not delete {Folder}, which has been dealt with", folder);
+    }
+
+    private static Exception? Delete(string folder, FileStream claim)
+    {
         claim.Dispose();
-        Directory.Delete(folder, recursive: true);
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex;
+        }
     }
 
     private static bool SameFolder(string a, string b) => string.Equals(

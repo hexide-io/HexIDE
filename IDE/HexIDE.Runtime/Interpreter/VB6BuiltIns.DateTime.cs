@@ -64,6 +64,9 @@ public partial class VB6BuiltIns
         {
             int firstWeek = Supplied(a, 3) ? AsInt(a[3]) : 1, fdow = FdowArgument(a, 2);
             var interval = Interval(a[0]);
+            // A name that doesn't exist is told before anything is said of the date, but for a Null one. DateAdd and DateDiff look at the date first (measured).
+            if (!a[1].IsNull && interval is not ("yyyy" or "q" or "m" or "y" or "d" or "w" or "ww" or "h" or "n" or "s"))
+                throw InvalidCall();
             return OfDate(a[1], date => DatePart(interval, date, fdow, firstWeek));
         };
 
@@ -115,10 +118,6 @@ public partial class VB6BuiltIns
     internal static DateTime OnZeroDateIfTimeOnly(DateTime parsed)
         => parsed.Date == DateTime.MinValue ? Epoch + parsed.TimeOfDay : parsed;
 
-    private static readonly Regex ZerosInFront = new(@"(?<![0-9])0+(?=[0-9]{2})", RegexOptions.CultureInvariant);
-    private static readonly Regex DotBetweenDigits = new(@"(?<=\d)\.(?=\d)", RegexOptions.CultureInvariant);
-    private static readonly Regex CommaBetweenDigits = new(@"(?<=\d) *, *(?=\d)", RegexOptions.CultureInvariant);
-    private static readonly Regex TwoNumbers = new(@"^\s*(\d{1,4})\s*[/\- ]\s*(\d{1,4})\s*$", RegexOptions.CultureInvariant);
 
     /// <summary>
     /// A String read as a Date, by <c>CDate</c> and by a store into a Date alike, which VB6 gives one answer through
@@ -139,164 +138,28 @@ public partial class VB6BuiltIns
             : throw new VBRunTimeException(ctx, VBStandardError.TypeMismatch);
     }
 
-    // The first two numbers of a date, when they could be a day and a month: one or two digits each, separated by
-    // what VB6 reads between them. A dot is not among them: under en-GB, "1.2.2003" is not a date at all (measured).
-    private static readonly Regex LeadingDayAndMonth = new(@"^(\s*)(\d{1,2})([/\- ]+)(\d{1,2})(?!\d)", RegexOptions.CultureInvariant);
+    private const int LongestDate = 250;
 
-    private static readonly Regex DayMonthWithTime = new(@"^\s*(\d{1,2}\s*[/\-]\s*\d{1,2})\s+(\d{1,2}:\d{1,2}(?::\d{1,2})?(?:\s*[AP]M)?)\s*$",
-        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex Blanks { get; }
 
-    /// <summary>
-    /// Text a program reads as a date, in its locale (#777). When the locale's order makes an impossible date, VB6
-    /// reads the first two numbers the other way round, and so does this (#793).
-    /// </summary>
-    /// <remarks>
-    /// Measured under en-GB, which puts the day first: <c>CDate("1/13/2003")</c> is 13 January 2003, with or without
-    /// a time after it, with dashes, spaces or mixed separators, and with a two-digit year (<c>"1/13/30"</c> is 2030)
-    /// or none (<c>"1/13"</c> is 13 January this year). <c>"12/1/2003"</c> is still 12 January: the swap happens only
-    /// when the locale's order fails. It does not rescue a date impossible both ways round (<c>"31/2/2003"</c>,
-    /// <c>"13/13/2003"</c>), a year first (<c>"2003/13/1"</c>), or a month and a year (<c>"13/2003"</c>): each is Type
-    /// mismatch. A locale that puts the month first is taken to swap the same way, which is not measured.
-    /// </remarks>
-    // .NET 11 can read "24.0" as a time rolling into year 1. VB6 reads serial 24,
-    // but IsDate is False (SP6 String-to-Date measurements, #967; CDate repeated in #4017).
-    internal static bool TryReadDate(string text, out DateTime result)
-        => TryReadDateCore(text, out result) && (result.Year >= 100 || result.Date == DateTime.MinValue);
+    /// <summary>Text a program reads as a date, in its region (#777), by <see cref="DateText"/>'s rules.</summary>
+    internal static bool TryReadDate(string text, out DateTime result) => TryReadDate(text, VbLocale.Current, out result);
 
-    private static bool TryReadDateCore(string text, out DateTime result)
+    internal static bool TryReadDate(string text, CultureInfo culture, out DateTime result)
     {
-        text = UntilNul(text);
-        // Date text between # signs is no date (measured, #8138). .NET's parser passes over them.
+        text = UntilNul(text).Trim();
+        result = default;
+        // No date is this long but for its blanks, of which VB6 minds not even 3000, and a whole file isn't looked through for one.
+        if (text.Length > LongestDate && (text = Blanks.Replace(text, " ")).Length > LongestDate)
+            return false;
+        // Date text between # signs is no date (measured, #8138).
         if (text.Contains('#'))
-        {
-            result = default;
             return false;
-        }
-        // Only a number's value counts in a date or a time, however many zeros it begins with: "1:030" is 1:30, "0.00001" 00:01 and "01/02/0002" the
-        // year 2002. Digits and nothing else are still no date, and neither is "0.001." (measured for 379 texts, #8749).
-        if (text.Contains('0') && !text.EndsWith('.'))
-            text = ZerosInFront.Replace(text, "");
-        var culture = VbLocale.Current;
-        // A dot between two digits separates a time's parts, never a date's (measured under en-GB, #967): "1.5" is 01:05,
-        // "10.30.15" 10:30:15, "1.5 PM" 13:05 and "1/2/2003 1.5" 01:05 on that day, while "1.2.2003" and "13.1.2003" are
-        // no date (#800), and "1.60" and "24.0" no time. .NET takes a dot as a date separator in any culture. A locale
-        // whose own date separator is a dot is left to its own reading, which is not measured.
-        if (culture.DateTimeFormat.DateSeparator != "." && text.Contains('.'))
-            text = DotBetweenDigits.Replace(text, culture.DateTimeFormat.TimeSeparator);
-        // A comma between two numbers separates a date's parts, as a slash does (measured under en-GB): "1,5" is 1 May,
-        // "1,13" 13 January and "1,5 10:30" 10:30 on 1 May. Not where a comma is the decimal separator, which is not measured.
-        if (culture.NumberFormat.NumberDecimalSeparator != "," && text.Contains(','))
-            text = CommaBetweenDigits.Replace(text, culture.DateTimeFormat.DateSeparator);
-        if (TryMonthNameAndNumber(text, culture, out result) is { } isDate)
-            return isDate;
-        if (DateTime.TryParse(text, culture, DateTimeStyles.NoCurrentDateDefault, out result))
-            return true;
-        // Text in exactly the shapes CStr writes always reads back. The lenient parse above does not guarantee it:
-        // on macOS, whose ICU data differs, it could not read the date CStr had just written under ar-SA.
-        var format = culture.DateTimeFormat;
-        if (DateTime.TryParseExact(text.Trim(),
-                [format.ShortDatePattern + " " + format.LongTimePattern, format.ShortDatePattern, format.LongTimePattern],
-                format, DateTimeStyles.NoCurrentDateDefault, out result))
-            return true;
-        var leading = LeadingDayAndMonth.Match(text);
-        if (leading.Success)
-        {
-            var swapped = leading.Groups[1].Value + leading.Groups[4].Value + leading.Groups[3].Value + leading.Groups[2].Value
-                          + text[leading.Length..];
-            if (DateTime.TryParse(swapped, culture, DateTimeStyles.NoCurrentDateDefault, out result))
-                return true;
-        }
-        // .NET refuses a yearless numeric date followed by a time (#1445). Read the date alone through
-        // this same reader so its locale order (and impossible-order fallback) stays the untimed one's.
-        var timedPair = DayMonthWithTime.Match(text);
-        if (timedPair.Success && TryReadDate(timedPair.Groups[1].Value, out var day)
-            && day.Year == DateTime.Now.Year
-            && DateTime.TryParse(timedPair.Groups[2].Value, culture, DateTimeStyles.NoCurrentDateDefault, out var time))
-        {
-            result = day.Date.Add(time.TimeOfDay);
-            return true;
-        }
-        return TryMonthAndYear(text, culture, out result);
-    }
-
-    private static readonly Regex MonthNameAndNumber = new(
-        @"^(?:(?<time>[0-9]+:[0-9:]+ *(?:[AP]M?)?|[0-9]+ *[AP]M?) +)?(?:(?<number>[0-9]{1,5})(?<dot>\.?)(?<gap>[ \-,/]*)(?<name>\p{L}+)\.?|(?<name>\p{L}+)(?<gap>\.?[ \-,/]*)(?<number>[0-9]{1,5}))"
-        + @"(?: +(?<time>[0-9]+:[0-9:]+ *(?:[AP]M?)?|[0-9]+ *[AP]M?))?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-
-    // A month's name and one number is that day of the month this year, "Jan 2" and "2 Jan" alike, and with a number the month hasn't got, it's the first of
-    // the month in that year: "31 February" is 1 February 2031 and "Jan 00" 1 January 2000. A time stands before it or after it (measured for 80 texts).
-    // .NET takes any number for the year. Null for a text of another kind.
-    private static bool? TryMonthNameAndNumber(string text, CultureInfo culture, out DateTime result)
-    {
-        result = default;
-        if (MonthNameAndNumber.Match(text) is not { Success: true } match)
-            return null;
-        var month = MonthNamed(match.Groups["name"].Value, culture);
-        if (month == 0)
-            return null;
-        // "Sep5" and "5. Sep" are no dates.
-        if (match.Groups["gap"].Length == 0 || match.Groups["dot"].Length > 0 && culture.DateTimeFormat.DateSeparator != "." || match.Groups["time"].Captures.Count > 1)
+        var region = DateText.For(culture);
+        if ((region.Read(text) ?? region.ReadAsDotNet(text)) is not { } date || date.Year < 100 && date.Date != DateTime.MinValue)
             return false;
-        var number = int.Parse(match.Groups["number"].Value, CultureInfo.InvariantCulture);
-        if (number >= 1 && number <= DateTime.DaysInMonth(DateTime.Now.Year, month))
-            result = new DateTime(DateTime.Now.Year, month, number);
-        else if (!TryFirstOfMonth(month, number, culture, out result))
-            return false;
-        if (match.Groups["time"] is not { Success: true, Value: var written })
-            return true;
-        // "10:30A" is 10:30 AM.
-        if (written[^1] is 'A' or 'a' or 'P' or 'p')
-            written += "M";
-        if (!DateTime.TryParse(written, culture, DateTimeStyles.NoCurrentDateDefault, out var time) || time.Date != DateTime.MinValue)
-            return false;
-        result += time.TimeOfDay;
-        return true;
-    }
-
-    // The name in full or cut short, to three letters at the least: "Sept", "Septem" (measured under en-GB). A language's own short names count too. One cut
-    // short that fits two months, as "jui" does in French, or that is a day of the week's short name, as "mar" is, is left to .NET, as it was: what VB6 makes of it isn't measured.
-    private static int MonthNamed(string name, CultureInfo culture)
-    {
-        var format = culture.DateTimeFormat;
-        foreach (var names in (string[][])[format.MonthNames, format.AbbreviatedMonthNames, format.MonthGenitiveNames, format.AbbreviatedMonthGenitiveNames])
-            for (var i = 0; i < 12; i++)
-                if (names[i].Length > 0 && string.Compare(names[i].TrimEnd('.'), name, ignoreCase: true, culture) == 0)
-                    return i + 1;
-        if (name.Length < 3 || Array.Exists(format.AbbreviatedDayNames, day => string.Compare(day.TrimEnd('.'), name, ignoreCase: true, culture) == 0))
-            return 0;
-        var month = 0;
-        for (var i = 0; i < 12; i++)
-            if (culture.CompareInfo.IsPrefix(format.MonthNames[i], name, CompareOptions.IgnoreCase))
-            {
-                if (month > 0)
-                    return 0;
-                month = i + 1;
-            }
-        return month;
-    }
-
-    // Two numbers that are no day and month either way round are a month and a year, or failing that a year and a month,
-    // on the first of the month, with a year below 100 in the regional window (measured under en-GB, #967): "1,000" and
-    // "1 000" are 1 January 2000, "12,345" 1 December 345, and "0,5" 1 May 2000. "31,13" is neither, and is the number
-    // 3113. .NET reads "1/2003" so but not "1/000", and never a year first.
-    private static bool TryMonthAndYear(string text, CultureInfo culture, out DateTime result)
-    {
-        result = default;
-        var pair = TwoNumbers.Match(text);
-        if (!pair.Success || !int.TryParse(pair.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var first)
-            || !int.TryParse(pair.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var second))
-            return false;
-        return TryFirstOfMonth(first, second, culture, out result) || TryFirstOfMonth(second, first, culture, out result);
-    }
-
-    private static bool TryFirstOfMonth(int month, int year, CultureInfo culture, out DateTime result)
-    {
-        result = default;
-        if (month is < 1 or > 12 || year > 9999)
-            return false;
-        if (year < 100)
-            year = culture.DateTimeFormat.Calendar.ToFourDigitYear(year);
-        result = new DateTime(year, month, 1);
+        result = date;
         return true;
     }
 

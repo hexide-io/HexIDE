@@ -169,6 +169,8 @@ public class VBLoader
                 dialog.host = standardLibrary ?? throw new NotImplementedException("A CommonDialog needs a dialog host (#4148)");
                 dialog.Files = program?.Interpreter.BuiltIns.Files;
             }
+            if (control is VBRichTextBox text && standardLibrary is not null && !forPreview)
+                RichText.RichTextNotice.Tell((object?)program ?? standardLibrary, standardLibrary, $"{element.Name}.{component.GetPropertyOrDefault(VBProperties.NameProperty)}", text);
             placed[component] = control;
             if (control is IVBContainerControl { ChildHost: { } childHost })
                 AvaloniaInterop.ContainerMembers.Register(childHost, new Vb6Value(control));
@@ -1926,7 +1928,7 @@ public class VBLoader
             if (!program.Ended.IsCompleted)
                 program.Abandon();
             program.Events.Close();
-            program.Interpreter.BuiltIns.Files.CloseAll();
+            program.Interpreter.BuiltIns.CloseAtEnd();
         }
     }
 
@@ -2010,9 +2012,16 @@ public class VBLoader
         void Ended()
         {
             context.Events.Close();
-            // The program's files close with it, so what it printed reaches the disk (#1145).
-            context.CloseFiles();
-            run.TrySetResult();
+            // The program's files close with it, so what it printed reaches the disk (#1145), and so do its connections. A file
+            // that can't be written doesn't keep the run from being over.
+            try
+            {
+                context.CloseAtEnd();
+            }
+            finally
+            {
+                run.TrySetResult();
+            }
         }
         token.Register(() =>
         {

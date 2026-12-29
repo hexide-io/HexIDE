@@ -133,3 +133,39 @@ the runner and a registered engine SHALL pass the request on.
 #### Scenario: Other starts
 - **WHEN** F5, F8, Run To Cursor or Restart starts a project
 - **THEN** the engine is asked to build as F5 does
+
+### Requirement: A program's connections SHALL be its own and end with it
+Only a running program's own call SHALL connect to another computer or look up a name (#6394). Loading a form, showing it in
+the designer, and reading a control in the debugger SHALL do neither. No program SHALL be able to wait for others to connect
+until that is decided. Every connection SHALL close as the run ends, however it ends, and none SHALL begin after that.
+
+#### Scenario: The run ends
+- **WHEN** a program with an open connection ends, by End, a stop, an error, its last form closing or the system shutting down
+- **THEN** the other computer sees the connection close
+- **AND** nothing that wasn't sent by then goes out
+
+#### Scenario: Files are closed in the middle of a run
+- **WHEN** a program closes all its files with `Close` or `Reset`
+- **THEN** its connections stay open
+
+#### Scenario: The run ends while a name is looked up
+- **WHEN** a program ends before the system has answered
+- **THEN** the run doesn't wait for the answer, and nothing connects when it comes
+
+### Requirement: What a program doesn't fetch SHALL have a limit
+HexIDE SHALL stop reading from a connection while 64 MB that arrived on it wait to be fetched, so that the other computer
+has to wait. Nothing SHALL be lost by it, and reading SHALL go on once the program fetches some. Immediate SHALL say so once
+for each connection.
+
+#### Scenario: A program fetches nothing
+- **WHEN** another computer sends more than 64 MB and the program fetches none of it
+- **THEN** that computer can't send on, and everything sent arrives in order once the program fetches it
+
+### Requirement: The environment SHALL be able to take connections away
+With `HEXIDE_NO_CONNECTIONS` set to anything but `0` or nothing, no program that HexIDE or its runner starts SHALL get a
+connection or look up a name. It SHALL see what a program sees on a computer without a network. Every test suite that can run a
+program SHALL set it.
+
+#### Scenario: A program connects
+- **WHEN** the variable is `1` and a program connects to an address or a name
+- **THEN** its connection fails with the error for a network that can't be reached, and the program goes on

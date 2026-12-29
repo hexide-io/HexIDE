@@ -151,6 +151,10 @@ public static class AvaloniaInteroperability
         Register<Control, double>(VBProperties.WidthProperty, Layoutable.WidthProperty);
         Register<VBLabel, bool>(VBProperties.AutoSizeProperty, LabelAutoSize.Get, LabelAutoSize.Set);
         Register<VBPictureBox, bool>(VBProperties.AutoSizeProperty, box => box.AutoSize, (box, value) => box.SetRuntimeAutoSize(value));
+        Register<VBPictureBox, VBBorder>(VBProperties.BorderStyleProperty, box => box.BorderStyle,
+            (box, value) => box.SetBorder(value, box.Appearance));
+        Register<VBPictureBox, VBAppearance>(VBProperties.AppearanceProperty, box => box.Appearance,
+            (box, value) => box.SetBorder(box.BorderStyle, value));
         Register<VBImage, bool>(VBProperties.StretchProperty, image => image.Stretch, (image, value) => image.SetRuntimeStretch(value));
         Register<VBFrame, VBBorder>(VBProperties.BorderStyleProperty, frame => frame.BorderStyle, (frame, value) => frame.BorderStyle = value);
         Register<VBFrame, VBAppearance>(VBProperties.AppearanceProperty, frame => frame.Appearance, (frame, value) => frame.Appearance = value);
@@ -434,6 +438,7 @@ public static class AvaloniaInteroperability
             if (byReference && value == Vb6Value.Nothing && box.TryClearRuntimePicture())
             {
                 controlPictures.Remove(box);
+                box.ExecuteSub(TextBoxComponentClass.ChangeEvent);
                 return true;
             }
             if (value.Value is not PanelPicture picture)
@@ -444,6 +449,8 @@ public static class AvaloniaInteroperability
             // Fitting it raises Resize, whose handler can have given the box another picture, which was remembered then.
             if (ReferenceEquals(box.PictureData, drawn))
                 RememberPicture(box, drawn, value, byReference);
+            // Every assignment, even the same Picture again, after any Resize (#9119).
+            box.ExecuteSub(TextBoxComponentClass.ChangeEvent);
             return true;
         }
         if (ButtonPictures.Of(control) is { } pictures && ButtonPictures.KindOf(property) is { } kind)
@@ -462,6 +469,14 @@ public static class AvaloniaInteroperability
             && value.Value is byte or int or long
             && Convert.ToInt64(value.Value) is >= (long)VBAlign.vbNone and <= (long)VBAlign.vbAlignRight)
             return true;
+        if (ReferenceEquals(property, VBProperties.AlignProperty)
+            && control is VBPictureBox { LoadedAlign: VBAlign.vbNone } unaligned
+            && value.Value is byte or int or long && Convert.ToInt64(value.Value) == (long)VBAlign.vbAlignTop
+            && FormPictureBoxLayout.Of(unaligned) is { } layout)
+        {
+            layout.AlignTop(unaligned);
+            return true;
+        }
         if (ReferenceEquals(property, VBProperties.FontProperty) && ControlFont.AppliesTo(control))
         {
             if (value.Type != Vb6Value.ValueType.String)

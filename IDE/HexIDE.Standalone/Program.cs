@@ -297,7 +297,7 @@ public class Program
         ProjectDefinition project;
         try
         {
-            project = new ProjectLoader().LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
+            project = new ProjectLoader { IsForRun = true }.LoadAsync(projectPath, new NullErrorSink()).GetAwaiter().GetResult().Project;
         }
         catch (HexIDE.IDE.UnreadableProjectFileException unreadable)
         {

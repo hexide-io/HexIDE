@@ -175,6 +175,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
         _ => throw BasicInterpreter.NestedDefaultMember(),
     };
 
+    // The default member's value, or the object itself where it has none.
+    private async ValueTask<Vb6Value> DefaultIfAny(Vb6Value given) =>
+        given.Value is Control ? ControlMembers.DefaultIfAny(given) : await interpreter.ResolveDefaultMember(given, callerFrames: stmtFrames);
+
     // The operands of arithmetic and of the logical operators, where a Variant that holds Nothing is 13, or Null beside a Null for
     // `+ - * /`, and so is one that holds a Collection or an object without a default member: those have no value to give, and raise nothing
     // beside a Null (measured, #8795 and #8155).
@@ -1111,6 +1115,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     public async Task<List<Vb6Value>> EvaluateMemberArgs(Vb6Value reference, string member, VB6Parser.ArgsCallContext? context)
     {
         var target = reference.Value;
+        // They write into the variable, element or field they're given (#6394).
+        if (target is VBWinsock && VBWinsock.WritesInto(member))
+            return CallArgumentValues.FromCallArgs(ArgSlots(context).Any(slot => slot?.valueStmt() is VB6Parser.VsAssignContext)
+                ? throw new NotImplementedException($"Named arguments to {member} are not implemented yet (#6394)") : await ResolveCallArgs(context));
         var control = ControlMethodParameters.IsTarget(target);
         var source = target is VbClipboard && BasicInterpreter.IsLateBound(reference) ? null
             : target as INamedParameterSource ?? (control ? new ControlMethodParameters(target!) : null);
@@ -1124,6 +1132,10 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                 && !positional[0].HeldAsVariant && ArgSlots(context)[0]?.valueStmt() is { } operand
                 && TryGetArgLocation(operand) is { } location && interpreter.ExecutionContext.State.IsDeclaredArray(location))
                 throw new VBCompileErrorException("Type mismatch");
+            // An object is sent as its default member's value, unless a Variant holds it (measured, #6394).
+            if (target is VBWinsock && member.Equals("SendData", StringComparison.OrdinalIgnoreCase)
+                && positional is [{ HeldAsVariant: false, Value: VbObject or Control } sent])
+                return [await DefaultIfAny(sent)];
             return positional;
         }
         // A control or form held as Object/Variant takes no names, even correct or repeated ones (#1474), while one
@@ -2311,6 +2323,7 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
             ImageListImages images => images.Item(new Vb6Value(key)),
             // A Controls collection's item is a Variant, as its default and Item reads are: late through it (#7539).
             FormControls controls => controls.ReadItem([new Vb6Value(key)]),
+            VBUserControl.RootObject { Owner.Context.FormInstance: { } own } => FormMembers.ReadControlsItem(own, [new Vb6Value(key)]),
             // Forms has no keys, so `Forms!Form1` is 13 (measured, #2496).
             VbForms forms => forms.Item([new Vb6Value(key)]),
             VbObject { ClassDef.Kind: InterpreterModuleKind.Form } form =>
@@ -2901,6 +2914,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
                     throw new NotImplementedException($"{name}$ on a member of the form is not implemented (#742)");
                 return await interpreter.Loading((Form: form, Args: formArgs), static s => FormMembers.ReadControlsItem(s.Form, s.Args));
             }
+            if (form.UserControlHost is not null && name.Equals("ContainedControls", StringComparison.OrdinalIgnoreCase))
+                return await IndexResult(FormMembers.Read(form, name), formArgs, procOrArrayCall);
             // `ActiveForm("Text1")` is one of that form's controls (measured, #9027).
             if (form.ClassDef.IsMdiForm && name.Equals("ActiveForm", StringComparison.OrdinalIgnoreCase))
                 return await IndexResult(FormMembers.Read(form, name), formArgs, procOrArrayCall);
@@ -3095,6 +3110,8 @@ public partial class ExpressionExecutor : VB6Visitor<Task<object?>>
     {
         RequireMemberReceiver(variable, ctx);
         await RequireObjectHeld(variable, MemberArgs(member), ctx, beforeLast);
+        if (variable.Value is VBUserControl.RootObject)
+            variable = VBUserControl.RootObject.Holding(variable, MemberName(member));
         // VB6 crashed on this read (measured 2026-12-21, #7539). HexIDE raises 438.
         if (variable.ReadFromObjectArray && variable.Value is not (null or Control or VbObject { ClassDef.HostedControl: true })
             && !IsLateBoundMemberRead(variable) && variable.DeclaredAs is { } declaredClass

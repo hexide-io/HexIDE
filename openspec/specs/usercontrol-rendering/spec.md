@@ -205,7 +205,8 @@ interpreter and event queue.
 
 At run time Container assignment into a ControlContainer UserControl SHALL preserve Left and Top;
 assignment into a plain or InvisibleAtRuntime UserControl SHALL raise 425. ContainedControls.Count
-SHALL count the placed children. Alignable SHALL expose Align initially as Integer 0 and Negotiate
+SHALL count the placed children, and its items SHALL be those controls, the one in front first (#9085). An index
+with no control SHALL raise 381. A control put into it at run time SHALL lie in front of the others there. Alignable SHALL expose Align initially as Integer 0 and Negotiate
 reads SHALL raise 393. Align 2 SHALL span the form width at its bottom, preserving the control height.
 BackStyle 0 SHALL show the underlying form rather than paint the UserControl BackColor.
 

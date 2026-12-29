@@ -101,8 +101,8 @@ public sealed class BasicProvider : IAddin
     }
 
     /// <summary>
-    /// The VB family's editing helpers (#5403): its interpreter's <c>#If</c> reader, and its lexer for the parentheses and the
-    /// declarations. For <c>vb6</c>, the code window's id for every VB-family project's members, VBA's and RDCore's included,
+    /// The VB family's editing helpers (#5403): its interpreter's <c>#If</c> reader, and its lexer for the parentheses, the
+    /// declarations and the names being made up. For <c>vb6</c>, the code window's id for every VB-family project's members, VBA's and RDCore's included,
     /// and for <c>twinbasic</c>, a twinBASIC container's sources in the archive view.
     /// </summary>
     /// <remarks>
@@ -115,6 +115,7 @@ public sealed class BasicProvider : IAddin
         ConditionalCode = new InterpreterConditionalCode(),
         Brackets = new InterpreterBrackets(),
         Declarations = new VbFamilyDeclarationCollector(),
+        NewNames = new VbNewNames(),
     };
 
     private readonly List<IDisposable> registrations = [];

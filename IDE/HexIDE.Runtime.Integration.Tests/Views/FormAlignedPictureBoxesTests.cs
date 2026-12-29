@@ -53,6 +53,94 @@ public class FormAlignedPictureBoxesTests
         Form1.ReadBoxes
         """;
 
+    // #9117 and #9119: loading the saved picture and its fitted size raises neither event.
+    [AvaloniaTheory]
+    [InlineData("Load Form1")]
+    [InlineData("Form1.Show")]
+    public void A_saved_picture_and_size_raise_nothing(string main)
+    {
+        var run = Run(Picture(1, 0, 0, 1575, 1215, extra: """
+            AutoSize = -1
+            Picture = "Form1.frx":0000
+            """), main, menu: false, boxes: 1, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            Private Sub Picture1_Change()
+                Debug.Print "change"
+            End Sub
+            """, load: """Debug.Print Picture1.Width & "|" & Picture1.Height""");
+        run.Log.Should().Equal(main == "Load Form1" ? ["540|300"] : ["540|300", "Form Resize|4560|3015"]);
+    }
+
+    // #9117 counted both Resizes, without recording their order. #7168 measured the top and side dimensions.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Aligning_a_box_resizes_it_and_the_side_box(bool shown)
+    {
+        var blocks = string.Join("\n", Picture(1, 0, 0, 1575, 600), Picture(2, 3, 1, 900, 3015));
+        const string assign = """
+            Debug.Print "before"
+            Picture1.Align = 1
+            Debug.Print "after"
+            """;
+        var run = Run(blocks, shown ? "Form1.Show\nForm1.Assign" : "Load Form1", load: shown ? "" : assign,
+            menu: false, boxes: 2, scaling: 1.5, code: $"Public Sub Assign()\n{assign}\nEnd Sub");
+        var events = run.Log.SkipWhile(line => line != "before").ToArray();
+        events.Should().HaveCount(4);
+        events[1..3].Should().BeEquivalentTo(new[] { "P1 Resize|4560|600", "P2 Resize|900|2415" });
+        events[3].Should().Be("after");
+    }
+
+    // #922, autosize-on-a-label-and-a-picturebox.md: one Resize inside a Pixel-scale PictureBox during Load.
+    [AvaloniaFact]
+    public void Fitting_a_nested_box_during_Load_raises_Resize_before_Change()
+    {
+        var blocks = Picture(1, 0, 0, 1575, 1215, extra: $"""
+            ScaleMode = 3
+            Picture = "Form1.frx":0000
+            {Picture(2, 0, 1, 101, 61, extra: "AutoSize = -1")}
+            """);
+        var run = Run(blocks, "Load Form1", load: "Set Picture2.Picture = Picture1.Picture", menu: false, boxes: 2,
+            frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            Private Sub Picture2_Change()
+                Debug.Print "change"
+            End Sub
+            """);
+        run.Log.Should().Equal("P2 Resize|36|20", "change");
+    }
+
+    // #922, autosize-on-a-label-and-a-picturebox.md: a fit during Load on a saved top box gives two Resizes.
+    [AvaloniaFact]
+    public void Fitting_a_top_box_during_Load_raises_both_Resizes_before_Change()
+    {
+        var blocks = string.Join("\n", Picture(1, 1, 0, 12015, 1215, extra: "AutoSize = -1"),
+            Picture(2, 0, 1, 1575, 1215, extra: """Picture = "Form1.frx":0000"""));
+        var run = Run(blocks, "Form1.Show", load: "Set Picture1.Picture = Picture2.Picture", menu: false, boxes: 2,
+            clientWidth: 12000, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()), code: """
+            Private Sub Picture1_Change()
+                Debug.Print "change"
+            End Sub
+            """);
+        run.Log.Should().Equal("P1 Resize|12000|300", "P1 Resize|12000|300", "change", "Form Resize|12000|3015");
+    }
+
+    // #922, autosize-on-a-label-and-a-picturebox.md: a fitted box raises two Resizes per BorderStyle change.
+    [AvaloniaFact]
+    public void Changing_a_fitted_box_border_resizes_and_refits_it()
+    {
+        var run = Run(Picture(1, 0, 0, 1575, 1215, extra: """
+            AutoSize = -1
+            Picture = "Form1.frx":0000
+            """), "Load Form1", menu: false, boxes: 1, frx: PictureLimitTests.Record(PictureBoxAutoSizeTests.Bitmap32By16()),
+            load: """
+                Picture1.BorderStyle = 0
+                Debug.Print Picture1.Width & "|" & Picture1.Height
+                Picture1.BorderStyle = 1
+                Debug.Print Picture1.Width & "|" & Picture1.Height
+                """);
+        run.Log.Select(line => line.StartsWith("P1 Resize", StringComparison.Ordinal) ? "resize" : line)
+            .Should().Equal("resize", "resize", "480|240", "resize", "resize", "540|300");
+    }
+
     // #922, oracle PR #6663: the top box fits the picture's height and spans the form.
     [AvaloniaTheory]
     [InlineData("AutoSize = -1\n      Picture = \"Form1.frx\":0000", "")]

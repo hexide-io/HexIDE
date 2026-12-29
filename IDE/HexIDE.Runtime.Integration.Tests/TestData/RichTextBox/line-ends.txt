@@ -1,0 +1,376 @@
+abc|de 0,5 x none > x|de 1,0
+abc|de 0,5 ~ none > |de 2,0
+abc|de 0,5 {BS} none > de 0,0
+abc|de 0,5 {DEL} none > de 0,0
+abc|de 0,5 ^x none > de 0,0 abc|
+abc|de 0,5 ^v Q > Qde 1,0
+abc|de 0,5 ^v Q|R > Q|Rde 4,0
+abc|de 0,5 ^v Q| > Q|de 3,0
+abc|de 1,4 x none > ax|de 2,0
+abc|de 1,4 ~ none > a|de 3,0
+abc|de 1,4 {BS} none > ade 1,0
+abc|de 1,4 {DEL} none > a|de 1,0
+abc|de 1,4 ^x none > a|de 1,0 bc
+abc|de 1,4 ^v Q > aQ|de 2,0
+abc|de 1,4 ^v Q|R > aQ|R|de 5,0
+abc|de 1,4 ^v Q| > aQ||de 4,0
+abc|de 2,3 x none > abx|de 3,0
+abc|de 2,3 ~ none > ab|de 4,0
+abc|de 2,3 {BS} none > abde 2,0
+abc|de 2,3 {DEL} none > ab|de 2,0
+abc|de 2,3 ^x none > ab|de 2,0 c
+abc|de 2,3 ^v Q > abQ|de 3,0
+abc|de 2,3 ^v Q|R > abQ|R|de 6,0
+abc|de 2,3 ^v Q| > abQ||de 5,0
+abc|de 3,2 x none > abcx|de 4,0
+abc|de 3,2 ~ none > abc|de 5,0
+abc|de 3,2 {BS} none > abcde 3,0
+abc|de 3,2 {DEL} none > abcde 3,0
+abc|de 3,2 ^x none > abcde 3,0 |
+abc|de 3,2 ^v Q > abcQde 4,0
+abc|de 3,2 ^v Q|R > abcQ|Rde 7,0
+abc|de 3,2 ^v Q| > abcQ|de 6,0
+abc|de 0,9 x none > x 1,0
+abc|de 0,9 ~ none > | 2,0
+abc|de 0,9 {BS} none > - 0,0
+abc|de 0,9 {DEL} none > - 0,0
+abc|de 0,9 ^x none > - 0,0 abc|de
+abc|de 0,9 ^v Q > Q 1,0
+abc|de 0,9 ^v Q|R > Q|R 4,0
+abc|de 0,9 ^v Q| > Q| 3,0
+abc|de 1,8 x none > ax 2,0
+abc|de 1,8 ~ none > a| 3,0
+abc|de 1,8 {BS} none > a 1,0
+abc|de 1,8 {DEL} none > a 1,0
+abc|de 1,8 ^x none > a 1,0 bc|de
+abc|de 1,8 ^v Q > aQ 2,0
+abc|de 1,8 ^v Q|R > aQ|R 5,0
+abc|de 1,8 ^v Q| > aQ| 4,0
+abc|de 2,7 x none > abx 3,0
+abc|de 2,7 ~ none > ab| 4,0
+abc|de 2,7 {BS} none > ab 2,0
+abc|de 2,7 {DEL} none > ab 2,0
+abc|de 2,7 ^x none > ab 2,0 c|de
+abc|de 2,7 ^v Q > abQ 3,0
+abc|de 2,7 ^v Q|R > abQ|R 6,0
+abc|de 2,7 ^v Q| > abQ| 5,0
+abc|de 3,6 x none > abcx 4,0
+abc|de 3,6 ~ none > abc| 5,0
+abc|de 3,6 {BS} none > abc 3,0
+abc|de 3,6 {DEL} none > abc 3,0
+abc|de 3,6 ^x none > abc 3,0 |de
+abc|de 3,6 ^v Q > abcQ 4,0
+abc|de 3,6 ^v Q|R > abcQ|R 7,0
+abc|de 3,6 ^v Q| > abcQ| 6,0
+abc|de 5,4 x none > abc|x 6,0
+abc|de 5,4 ~ none > abc|| 7,0
+abc|de 5,4 {BS} none > abc| 5,0
+abc|de 5,4 {DEL} none > abc| 5,0
+abc|de 5,4 ^x none > abc| 5,0 de
+abc|de 5,4 ^v Q > abc|Q 6,0
+abc|de 5,4 ^v Q|R > abc|Q|R 9,0
+abc|de 5,4 ^v Q| > abc|Q| 8,0
+abc|de 6,3 x none > abc|dx 7,0
+abc|de 6,3 ~ none > abc|d| 8,0
+abc|de 6,3 {BS} none > abc|d 6,0
+abc|de 6,3 {DEL} none > abc|d 6,0
+abc|de 6,3 ^x none > abc|d 6,0 e
+abc|de 6,3 ^v Q > abc|dQ 7,0
+abc|de 6,3 ^v Q|R > abc|dQ|R 10,0
+abc|de 6,3 ^v Q| > abc|dQ| 9,0
+abc|de 7,2 x none > abc|dex 8,0
+abc|de 7,2 ~ none > abc|de| 9,0
+abc|de 7,2 {BS} none > abc|de 7,0
+abc|de 7,2 {DEL} none > abc|de 7,0
+abc|de 7,2 ^x none > abc|de 7,0 -
+abc|de 7,2 ^v Q > abc|deQ 8,0
+abc|de 7,2 ^v Q|R > abc|deQ|R 11,0
+abc|de 7,2 ^v Q| > abc|deQ| 10,0
+abc| 0,5 x none > x| 1,0
+abc| 0,5 ~ none > | 2,0
+abc| 0,5 {BS} none > - 0,0
+abc| 0,5 {DEL} none > - 0,0
+abc| 0,5 ^x none > - 0,0 abc|
+abc| 0,5 ^v Q > Q 1,0
+abc| 0,5 ^v Q|R > Q|R 4,0
+abc| 0,5 ^v Q| > Q| 3,0
+abc| 1,4 x none > ax| 2,0
+abc| 1,4 ~ none > a| 3,0
+abc| 1,4 {BS} none > a 1,0
+abc| 1,4 {DEL} none > a| 1,0
+abc| 1,4 ^x none > a| 1,0 bc
+abc| 1,4 ^v Q > aQ| 2,0
+abc| 1,4 ^v Q|R > aQ|R| 5,0
+abc| 1,4 ^v Q| > aQ|| 4,0
+abc| 2,3 x none > abx| 3,0
+abc| 2,3 ~ none > ab| 4,0
+abc| 2,3 {BS} none > ab 2,0
+abc| 2,3 {DEL} none > ab| 2,0
+abc| 2,3 ^x none > ab| 2,0 c
+abc| 2,3 ^v Q > abQ| 3,0
+abc| 2,3 ^v Q|R > abQ|R| 6,0
+abc| 2,3 ^v Q| > abQ|| 5,0
+abc| 3,2 x none > abcx| 4,0
+abc| 3,2 ~ none > abc| 5,0
+abc| 3,2 {BS} none > abc 3,0
+abc| 3,2 {DEL} none > abc 3,0
+abc| 3,2 ^x none > abc 3,0 |
+abc| 3,2 ^v Q > abcQ 4,0
+abc| 3,2 ^v Q|R > abcQ|R 7,0
+abc| 3,2 ^v Q| > abcQ| 6,0
+abc| 0,7 x none > x 1,0
+abc| 0,7 ~ none > | 2,0
+abc| 0,7 {BS} none > - 0,0
+abc| 0,7 {DEL} none > - 0,0
+abc| 0,7 ^x none > - 0,0 abc|
+abc| 0,7 ^v Q > Q 1,0
+abc| 0,7 ^v Q|R > Q|R 4,0
+abc| 0,7 ^v Q| > Q| 3,0
+abc| 1,6 x none > ax 2,0
+abc| 1,6 ~ none > a| 3,0
+abc| 1,6 {BS} none > a 1,0
+abc| 1,6 {DEL} none > a 1,0
+abc| 1,6 ^x none > a 1,0 bc|
+abc| 1,6 ^v Q > aQ 2,0
+abc| 1,6 ^v Q|R > aQ|R 5,0
+abc| 1,6 ^v Q| > aQ| 4,0
+abc| 2,5 x none > abx 3,0
+abc| 2,5 ~ none > ab| 4,0
+abc| 2,5 {BS} none > ab 2,0
+abc| 2,5 {DEL} none > ab 2,0
+abc| 2,5 ^x none > ab 2,0 c|
+abc| 2,5 ^v Q > abQ 3,0
+abc| 2,5 ^v Q|R > abQ|R 6,0
+abc| 2,5 ^v Q| > abQ| 5,0
+abc| 3,4 x none > abcx 4,0
+abc| 3,4 ~ none > abc| 5,0
+abc| 3,4 {BS} none > abc 3,0
+abc| 3,4 {DEL} none > abc 3,0
+abc| 3,4 ^x none > abc 3,0 |
+abc| 3,4 ^v Q > abcQ 4,0
+abc| 3,4 ^v Q|R > abcQ|R 7,0
+abc| 3,4 ^v Q| > abcQ| 6,0
+abc| 5,2 x none > abc|x 6,0
+abc| 5,2 ~ none > abc|| 7,0
+abc| 5,2 {BS} none > abc| 5,0
+abc| 5,2 {DEL} none > abc| 5,0
+abc| 5,2 ^x none > abc| 5,0 -
+abc| 5,2 ^v Q > abc|Q 6,0
+abc| 5,2 ^v Q|R > abc|Q|R 9,0
+abc| 5,2 ^v Q| > abc|Q| 8,0
+|ab 0,2 x none > x|ab 1,0
+|ab 0,2 ~ none > |ab 2,0
+|ab 0,2 {BS} none > ab 0,0
+|ab 0,2 {DEL} none > ab 0,0
+|ab 0,2 ^x none > ab 0,0 |
+|ab 0,2 ^v Q > Qab 1,0
+|ab 0,2 ^v Q|R > Q|Rab 4,0
+|ab 0,2 ^v Q| > Q|ab 3,0
+|ab 0,6 x none > x 1,0
+|ab 0,6 ~ none > | 2,0
+|ab 0,6 {BS} none > - 0,0
+|ab 0,6 {DEL} none > - 0,0
+|ab 0,6 ^x none > - 0,0 |ab
+|ab 0,6 ^v Q > Q 1,0
+|ab 0,6 ^v Q|R > Q|R 4,0
+|ab 0,6 ^v Q| > Q| 3,0
+|ab 2,4 x none > |x 3,0
+|ab 2,4 ~ none > || 4,0
+|ab 2,4 {BS} none > | 2,0
+|ab 2,4 {DEL} none > | 2,0
+|ab 2,4 ^x none > | 2,0 ab
+|ab 2,4 ^v Q > |Q 3,0
+|ab 2,4 ^v Q|R > |Q|R 6,0
+|ab 2,4 ^v Q| > |Q| 5,0
+|ab 3,3 x none > |ax 4,0
+|ab 3,3 ~ none > |a| 5,0
+|ab 3,3 {BS} none > |a 3,0
+|ab 3,3 {DEL} none > |a 3,0
+|ab 3,3 ^x none > |a 3,0 b
+|ab 3,3 ^v Q > |aQ 4,0
+|ab 3,3 ^v Q|R > |aQ|R 7,0
+|ab 3,3 ^v Q| > |aQ| 6,0
+|ab 4,2 x none > |abx 5,0
+|ab 4,2 ~ none > |ab| 6,0
+|ab 4,2 {BS} none > |ab 4,0
+|ab 4,2 {DEL} none > |ab 4,0
+|ab 4,2 ^x none > |ab 4,0 -
+|ab 4,2 ^v Q > |abQ 5,0
+|ab 4,2 ^v Q|R > |abQ|R 8,0
+|ab 4,2 ^v Q| > |abQ| 7,0
+ab||cd 0,4 x none > x||cd 1,0
+ab||cd 0,4 ~ none > ||cd 2,0
+ab||cd 0,4 {BS} none > |cd 0,0
+ab||cd 0,4 {DEL} none > |cd 0,0
+ab||cd 0,4 ^x none > |cd 0,0 ab|
+ab||cd 0,4 ^v Q > Q|cd 1,0
+ab||cd 0,4 ^v Q|R > Q|R|cd 4,0
+ab||cd 0,4 ^v Q| > Q||cd 3,0
+ab||cd 2,2 x none > abx||cd 3,0
+ab||cd 2,2 ~ none > ab||cd 4,0
+ab||cd 2,2 {BS} none > ab|cd 2,0
+ab||cd 2,2 {DEL} none > ab|cd 2,0
+ab||cd 2,2 ^x none > ab|cd 2,0 |
+ab||cd 2,2 ^v Q > abQ|cd 3,0
+ab||cd 2,2 ^v Q|R > abQ|R|cd 6,0
+ab||cd 2,2 ^v Q| > abQ||cd 5,0
+ab||cd 0,6 x none > x|cd 1,0
+ab||cd 0,6 ~ none > |cd 2,0
+ab||cd 0,6 {BS} none > cd 0,0
+ab||cd 0,6 {DEL} none > cd 0,0
+ab||cd 0,6 ^x none > cd 0,0 ab||
+ab||cd 0,6 ^v Q > Qcd 1,0
+ab||cd 0,6 ^v Q|R > Q|Rcd 4,0
+ab||cd 0,6 ^v Q| > Q|cd 3,0
+ab||cd 2,4 x none > abx|cd 3,0
+ab||cd 2,4 ~ none > ab|cd 4,0
+ab||cd 2,4 {BS} none > abcd 2,0
+ab||cd 2,4 {DEL} none > ab|cd 2,0
+ab||cd 2,4 ^x none > ab|cd 2,0 |
+ab||cd 2,4 ^v Q > abQ|cd 3,0
+ab||cd 2,4 ^v Q|R > abQ|R|cd 6,0
+ab||cd 2,4 ^v Q| > abQ||cd 5,0
+ab||cd 0,10 x none > x 1,0
+ab||cd 0,10 ~ none > | 2,0
+ab||cd 0,10 {BS} none > - 0,0
+ab||cd 0,10 {DEL} none > - 0,0
+ab||cd 0,10 ^x none > - 0,0 ab||cd
+ab||cd 0,10 ^v Q > Q 1,0
+ab||cd 0,10 ^v Q|R > Q|R 4,0
+ab||cd 0,10 ^v Q| > Q| 3,0
+ab||cd 2,8 x none > abx 3,0
+ab||cd 2,8 ~ none > ab| 4,0
+ab||cd 2,8 {BS} none > ab 2,0
+ab||cd 2,8 {DEL} none > ab 2,0
+ab||cd 2,8 ^x none > ab 2,0 ||cd
+ab||cd 2,8 ^v Q > abQ 3,0
+ab||cd 2,8 ^v Q|R > abQ|R 6,0
+ab||cd 2,8 ^v Q| > abQ| 5,0
+ab||cd 6,4 x none > ab||x 7,0
+ab||cd 6,4 ~ none > ab||| 8,0
+ab||cd 6,4 {BS} none > ab|| 6,0
+ab||cd 6,4 {DEL} none > ab|| 6,0
+ab||cd 6,4 ^x none > ab|| 6,0 cd
+ab||cd 6,4 ^v Q > ab||Q 7,0
+ab||cd 6,4 ^v Q|R > ab||Q|R 10,0
+ab||cd 6,4 ^v Q| > ab||Q| 9,0
+ab||cd 8,2 x none > ab||cdx 9,0
+ab||cd 8,2 ~ none > ab||cd| 10,0
+ab||cd 8,2 {BS} none > ab||cd 8,0
+ab||cd 8,2 {DEL} none > ab||cd 8,0
+ab||cd 8,2 ^x none > ab||cd 8,0 -
+ab||cd 8,2 ^v Q > ab||cdQ 9,0
+ab||cd 8,2 ^v Q|R > ab||cdQ|R 12,0
+ab||cd 8,2 ^v Q| > ab||cdQ| 11,0
+a_b_c|d_e|f 0,7 x none > x|d_e|f 1,0
+a_b_c|d_e|f 0,7 ~ none > |d_e|f 2,0
+a_b_c|d_e|f 0,7 {BS} none > d_e|f 0,0
+a_b_c|d_e|f 0,7 {DEL} none > d_e|f 0,0
+a_b_c|d_e|f 0,7 ^x none > d_e|f 0,0 a_b_c|
+a_b_c|d_e|f 0,7 ^v Q > Qd_e|f 1,0
+a_b_c|d_e|f 0,7 ^v Q|R > Q|Rd_e|f 4,0
+a_b_c|d_e|f 0,7 ^v Q| > Q|d_e|f 3,0
+a_b_c|d_e|f 2,5 x none > a_x|d_e|f 3,0
+a_b_c|d_e|f 2,5 ~ none > a_|d_e|f 4,0
+a_b_c|d_e|f 2,5 {BS} none > a_d_e|f 2,0
+a_b_c|d_e|f 2,5 {DEL} none > a_|d_e|f 2,0
+a_b_c|d_e|f 2,5 ^x none > a_|d_e|f 2,0 b_c
+a_b_c|d_e|f 2,5 ^v Q > a_Q|d_e|f 3,0
+a_b_c|d_e|f 2,5 ^v Q|R > a_Q|R|d_e|f 6,0
+a_b_c|d_e|f 2,5 ^v Q| > a_Q||d_e|f 5,0
+a_b_c|d_e|f 4,3 x none > a_b_x|d_e|f 5,0
+a_b_c|d_e|f 4,3 ~ none > a_b_|d_e|f 6,0
+a_b_c|d_e|f 4,3 {BS} none > a_b_d_e|f 4,0
+a_b_c|d_e|f 4,3 {DEL} none > a_b_|d_e|f 4,0
+a_b_c|d_e|f 4,3 ^x none > a_b_|d_e|f 4,0 c
+a_b_c|d_e|f 4,3 ^v Q > a_b_Q|d_e|f 5,0
+a_b_c|d_e|f 4,3 ^v Q|R > a_b_Q|R|d_e|f 8,0
+a_b_c|d_e|f 4,3 ^v Q| > a_b_Q||d_e|f 7,0
+a_b_c|d_e|f 0,12 x none > x|f 1,0
+a_b_c|d_e|f 0,12 ~ none > |f 2,0
+a_b_c|d_e|f 0,12 {BS} none > f 0,0
+a_b_c|d_e|f 0,12 {DEL} none > f 0,0
+a_b_c|d_e|f 0,12 ^x none > f 0,0 a_b_c|d_e|
+a_b_c|d_e|f 0,12 ^v Q > Qf 1,0
+a_b_c|d_e|f 0,12 ^v Q|R > Q|Rf 4,0
+a_b_c|d_e|f 0,12 ^v Q| > Q|f 3,0
+a_b_c|d_e|f 2,10 x none > a_x|f 3,0
+a_b_c|d_e|f 2,10 ~ none > a_|f 4,0
+a_b_c|d_e|f 2,10 {BS} none > a_f 2,0
+a_b_c|d_e|f 2,10 {DEL} none > a_|f 2,0
+a_b_c|d_e|f 2,10 ^x none > a_|f 2,0 b_c|d_e
+a_b_c|d_e|f 2,10 ^v Q > a_Q|f 3,0
+a_b_c|d_e|f 2,10 ^v Q|R > a_Q|R|f 6,0
+a_b_c|d_e|f 2,10 ^v Q| > a_Q||f 5,0
+a_b_c|d_e|f 4,8 x none > a_b_x|f 5,0
+a_b_c|d_e|f 4,8 ~ none > a_b_|f 6,0
+a_b_c|d_e|f 4,8 {BS} none > a_b_f 4,0
+a_b_c|d_e|f 4,8 {DEL} none > a_b_|f 4,0
+a_b_c|d_e|f 4,8 ^x none > a_b_|f 4,0 c|d_e
+a_b_c|d_e|f 4,8 ^v Q > a_b_Q|f 5,0
+a_b_c|d_e|f 4,8 ^v Q|R > a_b_Q|R|f 8,0
+a_b_c|d_e|f 4,8 ^v Q| > a_b_Q||f 7,0
+a_b_c|d_e|f 7,5 x none > a_b_c|x|f 8,0
+a_b_c|d_e|f 7,5 ~ none > a_b_c||f 9,0
+a_b_c|d_e|f 7,5 {BS} none > a_b_c|f 7,0
+a_b_c|d_e|f 7,5 {DEL} none > a_b_c|f 7,0
+a_b_c|d_e|f 7,5 ^x none > a_b_c|f 7,0 d_e|
+a_b_c|d_e|f 7,5 ^v Q > a_b_c|Qf 8,0
+a_b_c|d_e|f 7,5 ^v Q|R > a_b_c|Q|Rf 11,0
+a_b_c|d_e|f 7,5 ^v Q| > a_b_c|Q|f 10,0
+a_b_c|d_e|f 9,3 x none > a_b_c|d_x|f 10,0
+a_b_c|d_e|f 9,3 ~ none > a_b_c|d_|f 11,0
+a_b_c|d_e|f 9,3 {BS} none > a_b_c|d_f 9,0
+a_b_c|d_e|f 9,3 {DEL} none > a_b_c|d_|f 9,0
+a_b_c|d_e|f 9,3 ^x none > a_b_c|d_|f 9,0 e
+a_b_c|d_e|f 9,3 ^v Q > a_b_c|d_Q|f 10,0
+a_b_c|d_e|f 9,3 ^v Q|R > a_b_c|d_Q|R|f 13,0
+a_b_c|d_e|f 9,3 ^v Q| > a_b_c|d_Q||f 12,0
+a_b_c|d_e|f 0,15 x none > x 1,0
+a_b_c|d_e|f 0,15 ~ none > | 2,0
+a_b_c|d_e|f 0,15 {BS} none > - 0,0
+a_b_c|d_e|f 0,15 {DEL} none > - 0,0
+a_b_c|d_e|f 0,15 ^x none > - 0,0 a_b_c|d_e|f
+a_b_c|d_e|f 0,15 ^v Q > Q 1,0
+a_b_c|d_e|f 0,15 ^v Q|R > Q|R 4,0
+a_b_c|d_e|f 0,15 ^v Q| > Q| 3,0
+a_b_c|d_e|f 2,13 x none > a_x 3,0
+a_b_c|d_e|f 2,13 ~ none > a_| 4,0
+a_b_c|d_e|f 2,13 {BS} none > a_ 2,0
+a_b_c|d_e|f 2,13 {DEL} none > a_ 2,0
+a_b_c|d_e|f 2,13 ^x none > a_ 2,0 b_c|d_e|f
+a_b_c|d_e|f 2,13 ^v Q > a_Q 3,0
+a_b_c|d_e|f 2,13 ^v Q|R > a_Q|R 6,0
+a_b_c|d_e|f 2,13 ^v Q| > a_Q| 5,0
+a_b_c|d_e|f 4,11 x none > a_b_x 5,0
+a_b_c|d_e|f 4,11 ~ none > a_b_| 6,0
+a_b_c|d_e|f 4,11 {BS} none > a_b_ 4,0
+a_b_c|d_e|f 4,11 {DEL} none > a_b_ 4,0
+a_b_c|d_e|f 4,11 ^x none > a_b_ 4,0 c|d_e|f
+a_b_c|d_e|f 4,11 ^v Q > a_b_Q 5,0
+a_b_c|d_e|f 4,11 ^v Q|R > a_b_Q|R 8,0
+a_b_c|d_e|f 4,11 ^v Q| > a_b_Q| 7,0
+a_b_c|d_e|f 7,8 x none > a_b_c|x 8,0
+a_b_c|d_e|f 7,8 ~ none > a_b_c|| 9,0
+a_b_c|d_e|f 7,8 {BS} none > a_b_c| 7,0
+a_b_c|d_e|f 7,8 {DEL} none > a_b_c| 7,0
+a_b_c|d_e|f 7,8 ^x none > a_b_c| 7,0 d_e|f
+a_b_c|d_e|f 7,8 ^v Q > a_b_c|Q 8,0
+a_b_c|d_e|f 7,8 ^v Q|R > a_b_c|Q|R 11,0
+a_b_c|d_e|f 7,8 ^v Q| > a_b_c|Q| 10,0
+a_b_c|d_e|f 9,6 x none > a_b_c|d_x 10,0
+a_b_c|d_e|f 9,6 ~ none > a_b_c|d_| 11,0
+a_b_c|d_e|f 9,6 {BS} none > a_b_c|d_ 9,0
+a_b_c|d_e|f 9,6 {DEL} none > a_b_c|d_ 9,0
+a_b_c|d_e|f 9,6 ^x none > a_b_c|d_ 9,0 e|f
+a_b_c|d_e|f 9,6 ^v Q > a_b_c|d_Q 10,0
+a_b_c|d_e|f 9,6 ^v Q|R > a_b_c|d_Q|R 13,0
+a_b_c|d_e|f 9,6 ^v Q| > a_b_c|d_Q| 12,0
+a_b_c|d_e|f 12,3 x none > a_b_c|d_e|x 13,0
+a_b_c|d_e|f 12,3 ~ none > a_b_c|d_e|| 14,0
+a_b_c|d_e|f 12,3 {BS} none > a_b_c|d_e| 12,0
+a_b_c|d_e|f 12,3 {DEL} none > a_b_c|d_e| 12,0
+a_b_c|d_e|f 12,3 ^x none > a_b_c|d_e| 12,0 f
+a_b_c|d_e|f 12,3 ^v Q > a_b_c|d_e|Q 13,0
+a_b_c|d_e|f 12,3 ^v Q|R > a_b_c|d_e|Q|R 16,0
+a_b_c|d_e|f 12,3 ^v Q| > a_b_c|d_e|Q| 15,0

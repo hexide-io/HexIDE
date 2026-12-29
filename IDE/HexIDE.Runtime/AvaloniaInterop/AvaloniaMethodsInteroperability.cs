@@ -101,7 +101,7 @@ public static class AvaloniaMethodsInteroperability
         if (ExtenderMembers.TryCall(receiver, c, method, args))
             return Vb6Value.Nothing;
         if (c is PendingControl pending)
-            return pending.DoesNothing(method, args.Count) ? Vb6Value.Nothing : throw pending.Refuse(receiver, method);
+            return pending.TryCall(method, args) ? Vb6Value.Nothing : throw pending.Refuse(receiver, method);
         if (c is not VBUserControl && RuntimeDrawing.Of(c) is not null && RuntimeDrawing.IsMethod(method))
             return RuntimeDrawing.Call(c, method, args);
         if (c is not VBUserControl && RuntimeScale.Of(c) is not null && RuntimeScale.IsConversion(method))
@@ -165,7 +165,7 @@ public static class AvaloniaMethodsInteroperability
         // is 438 late-bound (measured).
         if (SliderMembers.TryCall(c, method) is { } slider)
             return slider ? Vb6Value.Nothing : throw new VBMethodOrDataMemberNotFoundException(method, Vb6Value.ValueType.Control);
-        RichTextBoxMembers.RefuseMethod(c, method);
+        if (RichTextBoxMembers.TryCall(c, method, args, out var fromBox)) return fromBox;
         if (c is VBSSTab && Components.InBox.SSTabComponentClass.Instance.Member(method) is { Implemented: false })
             throw new NotImplementedException($"SSTab {method} is not implemented");
         if ((StatusBarMembers.TryCall(c, method) ?? ProgressBarMembers.TryCall(c, method, args)) is { } inBox)
@@ -317,6 +317,9 @@ public static class AvaloniaMethodsInteroperability
             : null;
         // A UserControl's new Width and Height raise one Resize (measured, #7123).
         using var once = (c as VBUserControl)?.Moving();
+        // So do a PictureBox's (measured, #9117).
+        using var resize = c is VBPictureBox moving && args.Count == 4 && thickness is null && layout is null
+            ? moving.ResizeOnce() : null;
         for (var i = 0; i < args.Count; i++)
         {
             var property = MoveOrder[i];

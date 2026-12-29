@@ -24,7 +24,7 @@ namespace HexIDE.Addins;
 /// </para>
 /// <para>
 /// <b>Withdrawal never waits.</b> Disposing the handle can happen on any thread, including one the UI thread is waiting on.
-/// It only refuses new starts and posts the rest to the UI thread: there a program still running is ended as End ends it,
+/// It only refuses new starts and posts the rest to the UI thread: there a program still running, or still starting, is ended as End ends it,
 /// and the engine is let go and, if it's <see cref="IDisposable"/>, disposed (<see cref="Withdraw"/>).
 /// </para>
 /// </remarks>
@@ -109,6 +109,9 @@ internal sealed class AddinRunEngineService
     // paused at a breakpoint unwinds), then the engine is let go.
     private void Withdraw(Registration registration)
     {
+        // A start that hasn't brought its program yet. The program it may still bring is ended by the forwarder.
+        if (registration.PendingStart is { } pending)
+            Call(registration, pending.Cancel, nameof(IRunEngine.PrepareAsync));
         if (registration.ActiveRun is { } run)
         {
             Call(registration, registration.Engine.Debugger.Stop, "Debugger.Stop");
@@ -168,6 +171,9 @@ internal sealed class AddinRunEngineService
         /// <summary>The run it started that hasn't ended, which withdrawal ends.</summary>
         internal TrackedRun? ActiveRun { get; set; }
 
+        /// <summary>The start it was asked for and hasn't answered, which withdrawal cancels.</summary>
+        internal CancellationTokenSource? PendingStart { get; set; }
+
         /// <summary>Whether it's being withdrawn: it starts no more runs from the moment its handle is disposed.</summary>
         internal bool Withdrawing
         {
@@ -190,11 +196,14 @@ internal sealed class AddinRunEngineService
     /// <summary>A run the engine started, followed so withdrawal can end it, its throws contained.</summary>
     internal sealed class TrackedRun(Registration registration, IEngineRun inner) : IEngineRun
     {
+        private bool ended;
+
         public async Task<RunFailure?> RunToEndAsync()
         {
             try
             {
-                return await inner.RunToEndAsync();
+                // Withdrawn before it was run, it's never run.
+                return ended ? null : await inner.RunToEndAsync();
             }
             catch (Exception ex)
             {
@@ -210,8 +219,12 @@ internal sealed class AddinRunEngineService
             }
         }
 
-        public void End() => Call(registration, inner.End, nameof(IEngineRun.End));
+        public void End() => Call(registration, EndInner, nameof(IEngineRun.End));
 
-        internal void EndInner() => inner.End();
+        internal void EndInner()
+        {
+            ended = true;
+            inner.End();
+        }
     }
 }

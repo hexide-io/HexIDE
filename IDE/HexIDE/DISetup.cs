@@ -230,7 +230,10 @@ public partial class DISetup
                     (uri, _) => Avalonia.Controls.TopLevel.GetTopLevel(Static.MainView)!.Launcher.LaunchUriAsync(uri));
                 return new EditorService(windows, scope, documentDock, codeEditors, relatedDocuments, projectDocuments, formEditors,
                     projectManager, localization, events, projects,
-                    target => navigation.ShowExternalAsync(Distribution.DisplayName, target, default), status);
+                    target => navigation.ShowExternalAsync(Distribution.DisplayName, target, default), status)
+                {
+                    CarriedFileRecoveryRoot = UserDataPath.For("project-recovery"),
+                };
             })
             .Bind().As(Singleton).To<DockFactoryReference>()
             .Bind().As(Singleton).To<HexIDE.Printing.PrintedDocumentsViewModel>()

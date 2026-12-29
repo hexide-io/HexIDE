@@ -16,7 +16,7 @@ public sealed class AvaloniaTextClipboard(Func<IClipboard?> resolve) : ITextClip
     private IClipboard Clipboard => resolve()
         ?? throw new NotImplementedException("The host has no system clipboard (#1156)");
 
-    private static readonly DataFormat<byte[]> RtfFormat = DataFormat.CreateBytesPlatformFormat(
+    internal static readonly DataFormat<byte[]> RtfFormat = DataFormat.CreateBytesPlatformFormat(
         OperatingSystem.IsWindows() ? "Rich Text Format" : OperatingSystem.IsMacOS() ? "public.rtf" : "text/rtf");
 
     // Avalonia Win32 ClipboardFormatRegistry.cs:39-47 names these text companions this way (#5078).

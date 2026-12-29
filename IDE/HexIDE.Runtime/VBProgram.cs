@@ -207,8 +207,11 @@ public sealed class VBProgram : IFormProgram
         };
         if (compileOnDemand)
             interpreter.ModuleText = CurrentModuleText;
+        if (StandardLibrary is StandaloneStandardLib library)
+            library.ActiveWindow = () => active?.Window is Avalonia.Visual form ? Avalonia.Controls.TopLevel.GetTopLevel(form) as Avalonia.Controls.Window : null;
         interpreter.BuiltIns.HoldFormsForMessageBox = () => new Dialogs.MessageBoxFormHold(loaded);
         interpreter.BuiltIns.InputTaken = InputTaken;
+        interpreter.BuiltIns.Events = Events;
         if (project is not null)
             interpreter.SetAppInfo(AppInfo.FromProject(project));
         VBLoader.DescribeProject(interpreter, project);

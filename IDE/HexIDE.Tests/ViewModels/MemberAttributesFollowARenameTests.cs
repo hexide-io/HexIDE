@@ -671,8 +671,8 @@ public sealed class MemberAttributesFollowARenameTests : IDisposable
     public async Task AFileNamedInAnotherCaseIsTheDocumentsOwnWhereTheFileSystemSaysSo()
     {
         // A write of the project to its own directory names each member's file after the member, so a class read from
-        // `namesnothing.cls` is written to `NamesNothing.cls`. On Windows that is the file it was read from, and the
-        // write is a project save like any other; elsewhere it is another file, and the member has moved.
+        // `namesnothing.cls` is written to `NamesNothing.cls`. Where the disk ignores case, as on Windows and most Macs, that is the file it was
+        // read from, and the write is a project save like any other; elsewhere it is another file, and the member has moved.
         var service = MakeService();
         File.WriteAllText(Path.Join(dir, "namesnothing.cls"), Vb6NamesNothingInput);
         var vbp = Path.Join(dir, "Test.vbp");
@@ -680,10 +680,11 @@ public sealed class MemberAttributesFollowARenameTests : IDisposable
         await service.OpenProject(vbp);
         var module = loaded.Single().Modules.Single();
         module.Name.Should().Be("NamesNothing", "the premise: the file is named in another case from its module");
+        var isOneFile = File.Exists(Path.Join(dir, "NamesNothing.cls"));
 
         await service.SaveProjectToDirectory(loaded.Single(), dir);
 
-        Decoded(module.AbsolutePath!).Should().Be(OperatingSystem.IsWindows() ? Vb6NamesNothingInput : Vb6NamesNothingSavedAs);
+        Decoded(module.AbsolutePath!).Should().Be(isOneFile ? Vb6NamesNothingInput : Vb6NamesNothingSavedAs);
     }
 
     [AvaloniaFact]

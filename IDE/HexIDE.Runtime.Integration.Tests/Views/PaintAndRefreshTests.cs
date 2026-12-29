@@ -38,6 +38,15 @@ public partial class DrawingMethodsTests
         run.Printed.Should().Equal("L", "R", "A", "P", "p");
     }
 
+    // #9117: a size change in Load runs Resize there, leaving only the usual first-show Paint (#991).
+    [AvaloniaFact]
+    public void PictureBox_growth_in_Load_raises_Resize_without_posting_an_extra_Paint()
+    {
+        var run = RunLoad(PaintForm, "Picture1.Width = 3000\nDebug.Print \"next\"", procedures: PaintHandlers);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("r", "next", "R", "A", "P", "p");
+    }
+
     [AvaloniaTheory]
     [InlineData("Width = Width + 600", "R|next|P")]
     [InlineData("Height = Height + 600", "R|next|P")]

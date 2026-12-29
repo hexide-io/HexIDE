@@ -277,6 +277,21 @@ The buffer SHALL remain unsaved.
 - **THEN** a warning notice names the file, code page 28591, ✓, U+2713 and the offending line
 - **AND** the original bytes remain unchanged and the buffer remains unsaved
 
+### Requirement: Saving a project SHALL save the files it carries
+Save Project and Save Project As SHALL save every carried file of the projects they save that has an unsaved edit, once their forms, modules and
+project files are written (#8779). One that can't be saved SHALL say why and stay unsaved, and SHALL NOT keep the modules or another carried file from
+being saved. The version a save replaces SHALL be kept in the IDE's profile, and nothing of the IDE's own left in the file's folder (#9021). Where the profile can't take it, as on a full
+disk, it SHALL be kept beside the file, and the edit saved.
+
+#### Scenario: A module and a README are edited
+- **WHEN** the developer edits both and chooses Save Project
+- **THEN** both files have the new text, and neither tab is marked as unsaved
+
+#### Scenario: The README's encoding can't hold its text
+- **WHEN** Save Project meets such a README beside an edited module
+- **THEN** the module is saved, the message says what can't be stored, and the README stays marked with its text
+- **AND** where a module can't be saved, or the save is cancelled, no carried file is written
+
 ### Requirement: Unsaved carried text is asked about before its editor closes
 A carried file's editor holds the only copy of an unsaved edit, so the IDE SHALL ask before anything closes it. Closing
 the tab SHALL show the save-changes prompt for that file. Closing the project, reloading it, opening or creating another
@@ -296,7 +311,7 @@ included, and Cancel SHALL keep that tab and those not yet asked about.
 - **AND** a file left unticked isn't saved, and closing the tab with its project asks nothing more
 
 #### Scenario: The save fails
-- **WHEN** the developer answers Yes and the file can't be written, such as a read-only one on Windows
+- **WHEN** the developer answers Yes and the file can't be written, such as a read-only one
 - **THEN** a message names the file and gives the reason
 - **AND** the tab stays open with its text, unsaved, and so does the project if that was closing
 

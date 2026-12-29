@@ -24,6 +24,11 @@
             <TextBlock TextWrapping="WrapWithOverflow" DockPanel.Dock="Top" Margin="0,0,0,10"
                        Text="{DynamicResource Str.Dialog.FileConflict.Prompt}" />
 
+            <!-- Long lists end in an ellipsis, and the tip has them all. -->
+            <TextBlock TextWrapping="WrapWithOverflow" DockPanel.Dock="Bottom" Margin="0,10,0,0" MaxLines="3" TextTrimming="CharacterEllipsis"
+                       Text="{CompiledBinding AlreadySaved}" ToolTip.Tip="{CompiledBinding AlreadySaved}"
+                       IsVisible="{CompiledBinding AlreadySaved, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
             <ListBox ItemsSource="{CompiledBinding Files}">
                 <ListBox.Styles>
                     <Style Selector="ListBoxItem:selected">

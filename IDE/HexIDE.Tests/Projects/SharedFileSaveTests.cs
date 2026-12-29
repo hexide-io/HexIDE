@@ -85,6 +85,108 @@ public sealed class SharedFileSaveTests : IDisposable
         questions.Clear();
     }
 
+    // The disk says whether two spellings are one file: a Mac's usually ignores case, and so does a Windows drive seen from Linux.
+    public static bool DiskIgnoresCase
+    {
+        get
+        {
+            var name = "hexide-case-" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(Path.Join(Path.GetTempPath(), name), "");
+            try { return File.Exists(Path.Join(Path.GetTempPath(), name.ToUpperInvariant())); }
+            finally { File.Delete(Path.Join(Path.GetTempPath(), name)); }
+        }
+    }
+
+    public static bool DiskHeedsCase => !DiskIgnoresCase;
+
+    public static TheoryData<string, bool, string> SpelledTwice
+    {
+        get
+        {
+            var data = new TheoryData<string, bool, string>();
+            foreach (var then in new[] { "save", "save twice", "exit", "edit the other", "edit both" })
+                foreach (var inOneFolder in new[] { true, false })
+                    foreach (var second in new[] { "Shared.bas", "SHARED.BAS" })
+                        data.Add(then, inOneFolder, second);
+            data.Add("edit the other", false, "folder");
+            return data;
+        }
+    }
+
+    private async Task OpenSpelledTwice(bool inOneFolder, string second)
+    {
+        var common = second == "folder" ? "Common" : "";
+        Directory.CreateDirectory(Path.Join(root, common));
+        path = Path.Join(root, common, "Shared.bas");
+        File.WriteAllText(path, "Attribute VB_Name = \"Shared\"\r\n'original\r\n");
+        foreach (var (name, file) in new[] { ("P1", second == "folder" ? "Common\\Shared.bas" : "Shared.bas"), ("P2", second == "folder" ? "COMMON\\Shared.bas" : second) })
+        {
+            if (!inOneFolder) Directory.CreateDirectory(Path.Join(root, name));
+            File.WriteAllText(inOneFolder ? Path.Join(root, name + ".vbp") : Path.Join(root, name, name + ".vbp"),
+                $"Type=Exe\r\nModule=Shared; {(inOneFolder ? "" : "..\\")}{file}\r\nName=\"{name}\"\r\n");
+            if (OperatingSystem.IsWindows() || second != "SHARED.BAS" || DiskIgnoresCase) continue;
+            File.WriteAllText(Path.Join(root, second), "Attribute VB_Name = \"Shared\"\r\n'original\r\n");
+        }
+        File.WriteAllText(Path.Join(root, "Together.vbg"),
+            inOneFolder ? "VBGROUP 5.0\r\nProject=P1.vbp\r\nStartupProject=P2.vbp\r\n" : "VBGROUP 5.0\r\nProject=P1\\P1.vbp\r\nStartupProject=P2\\P2.vbp\r\n");
+        await service.OpenProject(Path.Join(root, "Together.vbg"));
+        foreach (var project in manager.LoadedProjects)
+            foreach (var spelled in new[] { path, Path.Join(root, "SHARED.BAS"), Path.Join(root, "COMMON", "Shared.bas") })
+                outsideSaves.Grant(project.AbsolutePath!, spelled);
+        copies = manager.LoadedProjects.Select(p => (object)p.Modules.Single()).ToArray();
+        questions.Clear();
+        windows.ShowDialog(Arg.Any<SaveChangesViewModel>()).Returns(call =>
+        {
+            var vm = call.Arg<SaveChangesViewModel>();
+            while (vm.SelectedFiles.Count > 1) vm.SelectedFiles.RemoveAt(1);
+            vm.Yes();
+            return true;
+        });
+    }
+
+    // Two projects of a group name one file, one of them in capitals. VB6 never minded, so old projects do.
+    [Theory(Skip = "Needs a disk that ignores case", SkipUnless = nameof(DiskIgnoresCase))]
+    [MemberData(nameof(SpelledTwice))]
+    public async Task A_shared_file_that_two_projects_spell_with_another_case_keeps_the_edit(string then, bool inOneFolder, string second)
+    {
+        await OpenSpelledTwice(inOneFolder, second);
+        Edit(0, "edit");
+        if (then == "edit both") Edit(1, "other");
+        answers.Enqueue(MessageBoxResult.No);
+
+        await service.SaveAllProjects(false);
+        if (then == "save twice") await service.SaveAllProjects(false);
+        if (then == "exit") await service.UnloadAllProjects();
+        if (then == "edit the other")
+        {
+            Edit(1, "other");
+            await service.SaveAllProjects(false);
+        }
+
+        File.ReadAllText(path).Should().Contain("'edit").And.NotContain("'other");
+        questions.Select(question => question.Split(' ')[0]).Should().Equal(then switch
+        {
+            "edit both" => ["Str.Dialog.SharedFile.MultipleModified", "Str.Dialog.SharedFile.Update"],
+            "edit the other" => ["Str.Dialog.SharedFile.Update", "Str.Dialog.SharedFile.DiskChanged"],
+            _ => new[] { "Str.Dialog.SharedFile.Update" },
+        });
+    }
+
+    // Where the disk tells them apart, they're two files, and each is saved by itself.
+    [Fact(Skip = "Needs a disk that tells case apart", SkipUnless = nameof(DiskHeedsCase))]
+    public async Task Two_files_whose_names_differ_only_in_case_stay_two()
+    {
+        await OpenSpelledTwice(inOneFolder: true, "SHARED.BAS");
+        Edit(0, "edit");
+
+        await service.SaveAllProjects(false);
+
+        questions.Should().BeEmpty();
+        File.ReadAllText(path).Should().Contain("'edit");
+        File.ReadAllText(Path.Join(root, "SHARED.BAS")).Should().Contain("'original");
+        Dirty(1).Should().BeFalse();
+    }
+
     private string Code(int copy) => copies[copy] is FormDefinition form ? form.Code : ((ModuleDefinition)copies[copy]).Code;
     private void Edit(int copy, string text)
     {
@@ -105,6 +207,42 @@ public sealed class SharedFileSaveTests : IDisposable
     }
     public static TheoryData<string, int> EachCopy => new() { { "bas", 0 }, { "bas", 1 }, { "cls", 0 }, { "cls", 1 }, { "frm", 0 }, { "frm", 1 } };
     public static TheoryData<string, bool> EachAnswer => new() { { "bas", false }, { "bas", true }, { "cls", false }, { "cls", true }, { "frm", false }, { "frm", true } };
+
+    // Three projects have it. While the question about the second one's edits is up, the third one's window is typed into (found by hexide-read).
+    [Fact]
+    public async Task A_copy_thats_typed_into_while_another_is_asked_about_is_asked_about_too()
+    {
+        path = Path.Join(root, "Shared.bas");
+        File.WriteAllText(path, "Attribute VB_Name = \"Shared\"\r\n'original\r\n");
+        var group = "VBGROUP 5.0\r\nStartupProject=P1.vbp\r\nProject=P2.vbp\r\nProject=P3.vbp\r\n";
+        foreach (var name in new[] { "P1", "P2", "P3" })
+            File.WriteAllText(Path.Join(root, name + ".vbp"), $"Type=Exe\r\nModule=Shared; Shared.bas\r\nName=\"{name}\"\r\n");
+        File.WriteAllText(Path.Join(root, "Three.vbg"), group);
+        await service.OpenProject(Path.Join(root, "Three.vbg"));
+        copies = [.. manager.LoadedProjects.Select(project => project.Modules.Single())];
+        questions.Clear();
+        Edit(0, "saved");
+        Edit(1, "second");
+        string? window = null;
+        events.Subscribe<HexIDE.Events.ApplyAllUnsavedChangesEvent>(_ =>
+        {
+            if (window is not { } text) return;
+            window = null;
+            Edit(2, text);
+        });
+        whileAsking = () =>
+        {
+            if (questions.Count(question => question.StartsWith("Str.Dialog.SharedFile.DiscardChanges")) == 1) window ??= "third";
+        };
+        answers.Enqueue(MessageBoxResult.Yes);   // to the other copies being updated, and then No to each one's edits being given up
+
+        (await Save(0)).Should().BeTrue();
+
+        Code(1).Should().Contain("second");
+        Code(2).Should().Contain("third");
+        questions.Select(question => question.Split(' ')[0]).Should().Equal("Str.Dialog.SharedFile.Update", "Str.Dialog.SharedFile.DiscardChanges",
+            "Str.Dialog.SharedFile.DiscardChanges");
+    }
 
     // --- A file that another member of the same project has isn't a shared one (#8584) ---
 
@@ -418,7 +556,7 @@ public sealed class SharedFileSaveTests : IDisposable
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             var save = () => Save(0);
-            await save.Should().ThrowAsync<UnauthorizedAccessException>("the write is refused, and that is said");
+            await save.Should().ThrowAsync<IOException>("it can't be looked at before it's replaced, and that is said");
         }
 
         AskedAboutTheDisk.Should().Be(1);

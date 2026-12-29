@@ -52,8 +52,9 @@ public partial class VB6BuiltIns
     /// A String's bytes, as VB6 makes them when a String is stored into a Byte() (measured, #998): two to a character, low
     /// byte first, from 0, so "ab" is 97 0 98 0, ChrW(256) is 0 1, and "" is a Byte() 0 To -1.
     /// </summary>
-    internal static Vb6Value StringBytes(Vb6Value text) =>
-        MakeArray(Vb6Value.ValueType.Byte, [.. text.StringBytes().Select(each => new Vb6Value(each))]);
+    internal static Vb6Value StringBytes(Vb6Value text) => ByteArray(text.StringBytes());
+
+    internal static Vb6Value ByteArray(byte[] bytes) => MakeArray(Vb6Value.ValueType.Byte, [.. bytes.Select(each => new Vb6Value(each))]);
 
     // Split(expr, [delimiter=" "], [limit=-1], [compare]) -> a 0-based String array.
     private static Vb6Value Split(IReadOnlyList<Vb6Value> a, bool compareText)

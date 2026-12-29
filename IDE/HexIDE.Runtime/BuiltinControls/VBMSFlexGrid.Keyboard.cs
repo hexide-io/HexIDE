@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using HexIDE.Runtime.AvaloniaInterop;
@@ -31,11 +32,16 @@ public sealed partial class VBMSFlexGrid
         var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if ((e.KeyModifiers & ~(KeyModifiers.Shift | KeyModifiers.Control)) != 0) return;
         e.Handled = true;
+        InTurn(() => GoAsAKeyDoes(e.Key, control, extend));
+    }
+
+    private async ValueTask GoAsAKeyDoes(Key key, bool control, bool extend)
+    {
         // Where the current row isn't there, as a form's file can have it, only Down goes anywhere (measured, #9023).
         // The same for a column and Right is reasoned.
-        if (Model.Rows == 0 || Model.Cols == 0 || Model.NoSuchRow && e.Key != Key.Down || Model.Col >= Model.Cols && e.Key != Key.Right) return;
+        if (Model.Rows == 0 || Model.Cols == 0 || Model.NoSuchRow && key != Key.Down || Model.Col >= Model.Cols && key != Key.Right) return;
         var (fromRow, fromCol) = extend ? (Model.RowSel, Model.ColSel) : (Model.Row, Model.Col);
-        var row = e.Key switch
+        var row = key switch
         {
             Key.Up or Key.PageUp or Key.Home when control => Model.FixedRows,
             Key.Down or Key.PageDown or Key.End when control => Model.Rows - 1,
@@ -45,7 +51,7 @@ public sealed partial class VBMSFlexGrid
             Key.PageDown => fromRow + PageRows(fromRow, 1),
             _ => fromRow,
         };
-        var col = e.Key switch
+        var col = key switch
         {
             Key.Left when control => Model.FixedCols,
             Key.Right when control => Model.Cols - 1,
@@ -57,16 +63,13 @@ public sealed partial class VBMSFlexGrid
         };
         // A step goes into the data also from a heading, whichever way, but the first row or column has none before it (measured with one, two and three
         // fixed ones, and with all of them fixed, #9041).
-        row = row == fromRow || row < 0 && e.Key == Key.Up ? fromRow : Math.Min(Math.Max(row, Model.FixedRows), Model.Rows - 1);
-        col = col == fromCol || col < 0 && e.Key == Key.Left ? fromCol : Math.Min(Math.Max(col, Model.FixedCols), Model.Cols - 1);
+        row = row == fromRow || row < 0 && key == Key.Up ? fromRow : Math.Min(Math.Max(row, Model.FixedRows), Model.Rows - 1);
+        col = col == fromCol || col < 0 && key == Key.Left ? fromCol : Math.Min(Math.Max(col, Model.FixedCols), Model.Cols - 1);
         // Up and Down don't leave a whole column, nor Left and Right a whole row.
         if (Model.SelectionMode == 1) col = extend ? Model.ColSel : Model.Col;
         if (Model.SelectionMode == 2) row = extend ? Model.RowSel : Model.Row;
-        Model.SelectKeyboardCell(row, col, extend, (toRow, toCol) =>
-        {
-            if (Model.Rows == 0 || Model.Cols == 0) return;
-            BringIntoView(Model.SelectionMode == 2 ? null : toRow, Model.SelectionMode == 1 ? null : toCol);
-        });
+        await Model.SelectKeyboardCell(row, col, extend, (toRow, toCol) => Model.Rows == 0 || Model.Cols == 0 ? ValueTask.CompletedTask
+            : BringIntoView(Model.SelectionMode == 2 ? null : toRow, Model.SelectionMode == 1 ? null : toCol));
         RefreshView();
     }
 

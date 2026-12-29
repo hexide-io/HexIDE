@@ -31,6 +31,9 @@ options {
     internal void CacheSllConflictMerges() =>
         Interpreter = HexIDE.VbLspServer.CachedSllPrediction.For(this, Interpreter);
 
+    // `DoEvents:` runs DoEvents, any number of times in a procedure. It's the one reserved word that the lexer gives as a name (measured, #9121).
+    private bool AtDoEvents() => TokenStream.LT(1) is { Type: IDENTIFIER } name && name.Text.Equals("DoEvents", StringComparison.OrdinalIgnoreCase);
+
     private bool LetterLedFrxOffsetAhead()
     {
         if (TokenStream.LT(2).Text is not { Length: >= 4 } offset) return false;
@@ -1689,38 +1692,54 @@ letterrange
 // lineHead (sharing its line with a statement) and as a blockStmt (standing alone on its line); the two
 // never compete. Mirrored from the interpreter's grammar.
 lineLabel
-    : labelName WS? COLON (WS? COLON)*
+    : {!AtDoEvents()}? labelName WS? COLON (WS? COLON)*
     ;
 
 // WHICH NAMES MAY BE A LABEL - measured one probe per word, and not derivable from anything. `Reset:` is
 // a label; `Randomize:` is the Randomize statement. `Beep:` is a label; `Stop:` is a syntax error. No
 // structural property separates those pairs. It must be narrow: a label rule taking any
 // ambiguousIdentifier eats the `Else:` of a block If (ELSE is an ambiguousKeyword) and swallows the whole
-// else-branch into the Then-block - a wrong value, silently. Mirrored from the interpreter's grammar.
+// else-branch into the Then-block - a wrong value, silently. In brackets every name is one, `[DoEvents]:`
+// too (#9121). Mirrored from the interpreter's grammar.
 labelName
     : IDENTIFIER
+    | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword)+ R_SQUARE_BRACKET
+    | ACCESS
+    | ALIAS
     | APPACTIVATE
+    | APPEND
     | BEEP
     | BEGIN
+    | BINARY
     | CHDIR
     | CHDRIVE
+    | CLASS
+    | COLLECTION
     | DELETESETTING
     | ERROR
     | FILECOPY
     | KILL
+    | LIB
     | LINE
     | LOAD
     | MID
     | MKDIR
     | NAME
+    | OBJECT
+    | OUTPUT
+    | RANDOM
+    | READ
     | RESET
     | RMDIR
     | SAVEPICTURE
     | SAVESETTING
     | SENDKEYS
     | SETATTR
+    | STEP
+    | TEXT
     | TIME
     | UNLOAD
+    | VERSION
     | WIDTH
     ;
 

@@ -105,11 +105,18 @@ public interface IProjectRunnerService : INotifyPropertyChanged
     string? CodeEditNote(bool edit = false);
 
     /// <summary>
+    /// The start under way in the engine: it completes once the program runs, <see cref="StartFailed"/> has been raised, or
+    /// End has ended the start. Already completed when nothing is starting, so whoever starts a run awaits this straight after
+    /// the call. While it hasn't completed the project reads as running (<see cref="IsRunning"/>).
+    /// </summary>
+    Task Starting { get; }
+
+    /// <summary>
     /// A start that never became a run: a module the run loads has a syntax error, the project has no startup
     /// form, a Sub Main project has no usable Main or two of them, the startup form could not
-    /// be built, or a Sub Main project's code could not be loaded. Raised synchronously, before the start call
-    /// returns, with the text to show.
-    /// Nothing is running afterwards.
+    /// be built, or a Sub Main project's code could not be loaded. Raised with the text to show, before
+    /// <see cref="Starting"/> completes: before the start call returns when the engine answers at once, and later when it has
+    /// to launch a process first. Nothing is running afterwards.
     /// </summary>
     event Action<string>? StartFailed;
 

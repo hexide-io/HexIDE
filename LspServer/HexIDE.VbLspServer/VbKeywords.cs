@@ -39,6 +39,7 @@ internal static class VbKeywords
         // Procedures
         Kw("Sub"),
         Kw("Function"),
+        Kw("End"),
         Kw("End Sub"),
         Kw("End Function"),
         Kw("Property Get"),

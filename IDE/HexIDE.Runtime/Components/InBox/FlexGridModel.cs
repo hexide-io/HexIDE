@@ -13,6 +13,19 @@ internal sealed class FlexGridModel
     private readonly Dictionary<(int Row, int Col), string> text = new();
 
     public Action<string>? CellEvent { get; set; }
+
+    /// <summary>
+    /// Waits for the handlers that <see cref="CellEvent"/> has started. One can stand at a MsgBox, and in every run with a debugger mostly at its first
+    /// statement, when CellEvent returns. The grid goes on once it's through, as in VB6, or what LeaveCell saves lands in the next cell (#9106).
+    /// </summary>
+    internal Func<ValueTask>? HandlersDone { get; set; }
+
+    private ValueTask Raise(string name)
+    {
+        CellEvent?.Invoke(name);
+        return HandlersDone?.Invoke() ?? ValueTask.CompletedTask;
+    }
+
     public int TopRow { get; private set; } = 1;
     public int LeftCol { get; private set; } = 1;
 
@@ -89,21 +102,23 @@ internal sealed class FlexGridModel
     internal object? CellFormat(int r, int c, string member) =>
         cellFormatting.GetValueOrDefault((r, c, member));
 
-    // Fewer rows or columns can move the first one shown, and no Scroll tells of that (measured, #9023).
-    internal void ScrollTo(int firstRow, int firstCol, bool raises = true)
+    internal async ValueTask ScrollTo(int firstRow, int firstCol)
     {
         if (TopRow != firstRow)
         {
             TopRow = firstRow;
-            if (raises) CellEvent?.Invoke("Scroll");
+            await Raise("Scroll");
             firstCol = Math.Min(firstCol, Math.Max(fixedCols, cols - 1));
         }
         if (LeftCol != firstCol)
         {
             LeftCol = firstCol;
-            if (raises) CellEvent?.Invoke("Scroll");
+            await Raise("Scroll");
         }
     }
+
+    // Fewer rows or columns can move the first one shown, and no Scroll tells of that (measured, #9023).
+    internal void StartAt(int firstRow, int firstCol) => (TopRow, LeftCol) = (firstRow, firstCol);
 
     // Saved-file probe: cursor and viewport start at the first cell that isn't fixed, whether the grid has one or not (measured, #9023).
     internal void LoadFixedCells(int loadedRows, int loadedCols)
@@ -194,31 +209,42 @@ internal sealed class FlexGridModel
     public int Row
     {
         get => row;
-        set
-        {
-            CheckRow(value);
-            MoveTo(value, col);
-        }
+        set => AtOnce(SetRow(value));
     }
 
     public int Col
     {
         get => col;
-        set
-        {
-            CheckColumn(value);
-            if (NoSuchRow) throw InvalidRow();
-            MoveTo(row, value);
-        }
+        set => AtOnce(SetCol(value));
+    }
+
+    // Where no program runs that could have a handler. A statement of a program awaits SetRow or SetCol.
+    internal static void AtOnce(ValueTask moving)
+    {
+        if (!moving.IsCompleted) throw new InvalidOperationException("The program's LeaveCell isn't through yet: await SetRow or SetCol.");
+        moving.GetAwaiter().GetResult();
+    }
+
+    internal ValueTask SetRow(int value)
+    {
+        CheckRow(value);
+        return MoveTo(value, col);
+    }
+
+    internal ValueTask SetCol(int value)
+    {
+        CheckColumn(value);
+        if (NoSuchRow) throw InvalidRow();
+        return MoveTo(row, value);
     }
 
     // Row and Col take the selection away, both its rows and its columns, also where they're set to what they are (measured, #9023).
-    private void MoveTo(int toRow, int toCol)
+    private async ValueTask MoveTo(int toRow, int toCol)
     {
         var moved = (toRow, toCol) != (row, col);
-        if (moved) Leave(ref toRow, ref toCol);
+        if (moved) (toRow, toCol) = await Leave(toRow, toCol);
         (row, rowSel, col, colSel) = (toRow, toRow, toCol, toCol);
-        if (moved) EnterCell();
+        if (moved) await EnterCell();
     }
 
     // A form's file with all its rows fixed has the row behind them as the current one, where there is none. It stays so until the program or the user goes
@@ -239,7 +265,7 @@ internal sealed class FlexGridModel
     /// with AllowBigSelection, and the corner everything. With Shift the current cell stays, but for a heading's side. It returns whether it took whole rows or
     /// whole columns, which a drag after it leaves whole.
     /// </summary>
-    internal (bool Rows, bool Columns) SelectMouseCell(int atRow, int atCol, bool extend)
+    internal async ValueTask<(bool Rows, bool Columns)> SelectMouseCell(int atRow, int atCol, bool extend)
     {
         var heading = AllowBigSelection && atRow < fixedRows && selectionMode != 1;
         var side = AllowBigSelection && atCol < fixedCols && selectionMode != 2;
@@ -257,19 +283,19 @@ internal sealed class FlexGridModel
         var toRow = wholeColumn ? fixedRows : extend ? row : atRow;
         var toCol = wholeRow ? fixedCols : extend ? col : atCol;
         var moved = (toRow, toCol) != (row, col);
-        if (moved) Leave(ref toRow, ref toCol);
+        if (moved) (toRow, toCol) = await Leave(toRow, toCol);
         (row, rowSel, col, colSel) = (toRow, toRow, toCol, toCol);
-        if (moved) EnterCell();
+        if (moved) await EnterCell();
         rowSel = wholeColumn ? rows - 1 : Math.Min(atRow, rows - 1);
         colSel = wholeRow ? cols - 1 : Math.Min(atCol, cols - 1);
         return (wholeRow, wholeColumn);
     }
 
     // The program's LeaveCell or Scroll may take rows or columns away, the one gone to among them. VB6 goes there all the same (measured, #9035).
-    private void Leave(ref int toRow, ref int toCol)
+    private async ValueTask<(int Row, int Col)> Leave(int toRow, int toCol)
     {
-        CellEvent?.Invoke("LeaveCell");
-        (toRow, toCol) = Within(toRow, toCol);
+        await Raise("LeaveCell");
+        return Within(toRow, toCol);
     }
 
     private (int Row, int Col) Within(int r, int c) => (Math.Clamp(r, 0, Math.Max(0, rows - 1)), Math.Clamp(c, 0, Math.Max(0, cols - 1)));
@@ -288,29 +314,29 @@ internal sealed class FlexGridModel
     /// Goes to a cell as a key does, or takes the end of the selection there with Shift (measured from every edge in every SelectionMode, #9035). Whole rows or
     /// columns are widened to in a step of their own, which SelChange tells of again. Scroll comes after LeaveCell, or before that second step.
     /// </summary>
-    internal void SelectKeyboardCell(int atRow, int atCol, bool extend, Action<int, int> scroll)
+    internal async ValueTask SelectKeyboardCell(int atRow, int atCol, bool extend, Func<int, int, ValueTask> scroll)
     {
         var whole = selectionMode != 0;
         if (!extend)
         {
             var moved = (atRow, atCol) != (row, col);
             var changed = Selected != (atRow, atCol, atRow, atCol);
-            if (moved) Leave(ref atRow, ref atCol);
-            if (!whole) scroll(atRow, atCol);
+            if (moved) (atRow, atCol) = await Leave(atRow, atCol);
+            if (!whole) await scroll(atRow, atCol);
             (atRow, atCol) = Within(atRow, atCol);
             (row, rowSel, col, colSel) = (atRow, atRow, atCol, atCol);
-            if (changed) CellEvent?.Invoke("SelChange");
-            if (moved) EnterCell();
+            if (changed) await Raise("SelChange");
+            if (moved) await EnterCell();
             if (!whole) return;
         }
         (atRow, atCol) = Within(atRow, atCol);
         var end = (Row: selectionMode == 2 ? rows - 1 : atRow, Col: selectionMode == 1 ? cols - 1 : atCol);
         var widens = end != (rowSel, colSel);
         // With Shift, a key that changes nothing doesn't scroll to the cell either.
-        if (widens || !extend) scroll(atRow, atCol);
+        if (widens || !extend) await scroll(atRow, atCol);
         if (!widens) return;
         (rowSel, colSel) = Within(end.Row, end.Col);
-        CellEvent?.Invoke("SelChange");
+        await Raise("SelChange");
     }
 
     private readonly Dictionary<int, int> columnWidths = new();
@@ -816,10 +842,10 @@ internal sealed class FlexGridModel
                 yield return (r, c);
     }
 
-    private void EnterCell()
+    private async ValueTask EnterCell()
     {
-        CellEvent?.Invoke("EnterCell");
-        CellEvent?.Invoke("RowColChange");
+        await Raise("EnterCell");
+        await Raise("RowColChange");
     }
 
     private void CheckFormattingCell()

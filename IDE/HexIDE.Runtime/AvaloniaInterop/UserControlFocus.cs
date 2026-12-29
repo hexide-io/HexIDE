@@ -106,7 +106,7 @@ internal static class UserControlFocus
         var hidden = from[..(to.Count + 1)];
         Raise(form, hidden, to);
         if (hidden.Count < from.Count)
-            PressOrder.Raise(() => from[^1].ExecuteSub(ComponentBaseClass.LostFocusEvent));
+            PressOrder.Raise(from[^1], () => from[^1].ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     /// <summary>Takes the focus on to where VB6 has it in a UserControl, and raises the events of the whole move. False for a move that
@@ -250,7 +250,7 @@ internal static class UserControlFocus
         var loaded = WhileLoaded(form);
         void Own(VBUserControl control, string name) => control.ExecuteSubIf(name, null, loaded);
 
-        PressOrder.Raise(() =>
+        PressOrder.Raise(form as Control, () =>
         {
             using var together = form?.Context.Events.Together();
             for (var i = to.Count - 1; i >= same && !entered; i--)

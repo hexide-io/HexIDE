@@ -659,7 +659,8 @@ public partial class SettingsService : ObservableObject, ISettingsService
             AutoQuickInfo = data.AutoQuickInfo;
             AutoIndent = data.AutoIndent;
             TabWidth = data.TabWidth;
-            EditorFontFamily = data.EditorFontFamily;
+            // The file has the default too, as if it had been chosen, and this was the default everywhere until 0.12.0 (#8479).
+            EditorFontFamily = data.EditorFontFamily == "Courier New,Monospace" ? SettingsDefaults.EditorFontFamily : data.EditorFontFamily;
             EditorFontSize = data.EditorFontSize;
             EditorColorOverrides = data.EditorColorOverrides;
             FormatOnSave = data.FormatOnSave;

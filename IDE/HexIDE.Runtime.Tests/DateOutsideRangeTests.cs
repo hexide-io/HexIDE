@@ -67,6 +67,45 @@ public class DateOutsideRangeTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value(5L)]);
     }
 
+    // The name before the date in DatePart alone, and a Null date before the name (docs/vb6-fidelity-oracle/a-date-outside-the-date-range.md).
+    [Theory]
+    [InlineData("2958466", 5, 13)]
+    [InlineData("-700000", 5, 13)]
+    [InlineData("1E+20", 5, 13)]
+    [InlineData("\"abc\"", 5, 13)]
+    [InlineData("\"\"", 5, 13)]
+    [InlineData("CVErr(5)", 5, 13)]
+    // Not VB6's, which is 5 for the wrong names here too: an object is asked for its value before any function gets it.
+    [InlineData("Nothing", 91, 91)]
+    [InlineData("Empty", 5, 0)]
+    [InlineData("DateSerial(2000, 1, 2)", 5, 0)]
+    [InlineData("Null", 0, 0)]
+    public async Task DatePart_looks_at_its_name_first(string date, int wrongName, int rightName)
+    {
+        await Run($"""
+            Dim v As Variant, r As Variant, n As Variant
+            On Error Resume Next
+            {(date == "Nothing" ? "Set " : "")}v = {date}
+            For Each n In Array("dd", "x", "", "yyyy", "Yyyy")
+            Err.Clear
+            r = DatePart(n, v)
+            Debug.Print Err.Number
+            Next
+            """);
+        AssertDebugLog([new Vb6Value((long)wrongName), new Vb6Value((long)wrongName), new Vb6Value((long)wrongName), new Vb6Value((long)rightName), new Vb6Value((long)rightName)]);
+    }
+
+    [Theory]
+    [InlineData("DateAdd(\"dd\", 1, 2958466)")]
+    [InlineData("DateAdd(\"dd\", 1, \"abc\")")]
+    [InlineData("DateDiff(\"dd\", 2958466, 1)")]
+    [InlineData("DateDiff(\"dd\", \"abc\", 1)")]
+    public async Task DateAdd_and_DateDiff_look_at_the_date_first(string expression)
+    {
+        await Run($"On Error Resume Next\nDim r\nr = {expression}\nDebug.Print Err.Number");
+        AssertDebugLog([new Vb6Value(13L)]);
+    }
+
     // Contents and ReadProperty retain the Date subtype (docs/vb6-fidelity-oracle/a-date-outside-the-date-range.md).
     [Theory]
     [InlineData(2958466.0)]

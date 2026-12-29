@@ -41,7 +41,9 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
                 return null;
         }
 
-        return pictures.Count == 0 || carriedBlocks.Any(block => block.Split('\n').Any(HasSavedAlignment))
+        if (pictures.Count == 0 && !placed.Values.Any(control => control is VBPictureBox && control.Parent == canvas))
+            return null;
+        return carriedBlocks.Any(block => block.Split('\n').Any(HasSavedAlignment))
             ? null
             : new FormPictureBoxLayout(window, menu, canvas, pictures.Select(picture => (picture.Value, picture.Key.Edge)).ToArray());
     }
@@ -55,6 +57,15 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
 
     internal static FormPictureBoxLayout? Of(Control control) =>
         RuntimePaint.Form(control)?.Context.PictureBoxLayout;
+
+    // #9117: the first aligned box can arrive in Form_Load. It goes inside any already on this edge (#7168).
+    internal void AlignTop(VBPictureBox control)
+    {
+        control.LoadedAlign = VBAlign.vbAlignTop;
+        var index = Array.FindLastIndex(pictures, picture => picture.Edge == VBAlign.vbAlignTop) + 1;
+        pictures = [.. pictures[..index], (control, VBAlign.vbAlignTop), .. pictures[index..]];
+        Layout(raiseEvents: true);
+    }
 
     // Apply the saved client's layout at load. The first event pass is at Show or a size assignment from VB.
     // A Visible assignment can also start that pass (#7168).
@@ -84,7 +95,7 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
         // The layout leaves a hidden box the height it has, and gives it that when it shows.
         if (!VBVisibility.GetOwn(control))
             control.Height = height;
-        Layout(raiseEvents: shown, index, height);
+        Layout(raiseEvents: true, index, height);
         if (shown && grew)
             RuntimePaint.Post(control);
         return true;
@@ -159,6 +170,8 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
 
     private void Layout(bool raiseEvents, int assigned = -1, double? thickness = null)
     {
+        if (pictures.Length == 0)
+            return;
         var client = new Size(ControlPositions.ClientPixels(window, false, menu), ControlPositions.ClientPixels(window, true, menu));
         var entries = new AlignedControlLayout.Entry[pictures.Length];
         var bounds = new Rect[pictures.Length];
@@ -198,13 +211,13 @@ internal sealed class FormPictureBoxLayout(Window window, Menu menu, Canvas canv
         }
 
         if (assigned >= 0 && resized[assigned])
-            pictures[assigned].Control.ExecuteSub(RuntimePaint.ResizeEvent);
+            entries[assigned].Control.ExecuteSub(RuntimePaint.ResizeEvent);
 
         void RaiseResize(int start, int end, bool visible)
         {
             for (var i = start; i < end; i++)
                 if (entries[i].Visible == visible && (initialResize || (i != assigned && resized[i])))
-                    pictures[i].Control.ExecuteSub(RuntimePaint.ResizeEvent);
+                    entries[i].Control.ExecuteSub(RuntimePaint.ResizeEvent);
         }
     }
 }

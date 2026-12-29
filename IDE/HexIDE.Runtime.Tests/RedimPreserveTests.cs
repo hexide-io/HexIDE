@@ -203,4 +203,104 @@ public class RedimPreserveTests : BaseVBTestFixture
 
         (await run.Should().ThrowAsync<VBCompileErrorException>()).WithMessage(message);
     }
+
+    // Measured on 2026-12-28 (redim-preserve.md): a Type's Variant is a Variant.
+    [Theory]
+    [InlineData("u.V = d: ReDim Preserve u.V(1 To 4) As String", "13 3 Long()")]
+    [InlineData("u.V = d: ReDim Preserve u.V(1 To 4) As Long", "0 4 Long()")]
+    [InlineData("u.V = d: ReDim u.V(1 To 4) As String", "0 4 String()")]
+    [InlineData("u.V = Empty: ReDim Preserve u.V(1 To 4) As String", "13 - Empty")]
+    [InlineData("u.V = 5: ReDim Preserve u.V(1 To 4) As String", "13 - Integer")]
+    public async Task A_Types_Variant_given_another_element_type_is_13(string code, string expected)
+    {
+        await RunModules("""
+            Private Type R
+            V As Variant
+            End Type
+            Sub Main()
+            Dim u As R, d() As Long, e As Long
+            On Error Resume Next
+            ReDim d(1 To 3)
+            CODE
+            e = Err.Number
+            Debug.Print e & " " & IIf(IsArray(u.V), Bound(u.V), "-") & " " & TypeName(u.V)
+            End Sub
+            Function Bound(ByVal v As Variant) As String
+            On Error Resume Next
+            Bound = UBound(v)
+            End Function
+            Main
+            """.Replace("CODE", code));
+        debug.Single().Value.Should().Be(expected);
+    }
+
+    // As a variable does, in each of these.
+    [Theory]
+    [InlineData("Empty", "ReDim u.V(1 To 4)", "0 Variant()")]
+    [InlineData("Empty", "ReDim u.V(1 To 4) As String", "0 String()")]
+    [InlineData("Empty", "ReDim Preserve u.V(1 To 4)", "13 Empty")]
+    [InlineData("Empty", "ReDim u.V(5 To 4)", "9 Empty")]
+    [InlineData("Empty", "ReDim u.V(5 To 2)", "7 Empty")]
+    [InlineData("Empty", "ReDim u.V(1 To 4) As Long", "0 Long()")]
+    [InlineData("5", "ReDim u.V(1 To 4)", "0 Variant()")]
+    [InlineData("5", "ReDim u.V(1 To 4) As String", "0 String()")]
+    [InlineData("5", "ReDim Preserve u.V(1 To 4)", "13 Integer")]
+    [InlineData("5", "ReDim u.V(5 To 4)", "9 Integer")]
+    [InlineData("5", "ReDim u.V(5 To 2)", "7 Empty")]
+    [InlineData("5", "ReDim u.V(1 To 4) As Long", "0 Long()")]
+    [InlineData("\"text\"", "ReDim u.V(1 To 4)", "0 Variant()")]
+    [InlineData("\"text\"", "ReDim u.V(1 To 4) As String", "0 String()")]
+    [InlineData("\"text\"", "ReDim Preserve u.V(1 To 4)", "13 String")]
+    [InlineData("\"text\"", "ReDim u.V(5 To 4)", "9 String")]
+    [InlineData("\"text\"", "ReDim u.V(5 To 2)", "7 Empty")]
+    [InlineData("\"text\"", "ReDim u.V(1 To 4) As Long", "0 Long()")]
+    [InlineData("d", "ReDim u.V(1 To 4)", "0 Long()")]
+    [InlineData("d", "ReDim u.V(1 To 4) As String", "0 String()")]
+    [InlineData("d", "ReDim Preserve u.V(1 To 4)", "0 Long()")]
+    [InlineData("d", "ReDim u.V(5 To 4)", "9 Long()")]
+    [InlineData("d", "ReDim u.V(5 To 2)", "7 Empty")]
+    [InlineData("d", "ReDim u.V(1 To 4) As Long", "0 Long()")]
+    public async Task A_Types_Variant_is_redimensioned_as_a_variable_is(string held, string code, string expected)
+    {
+        await RunModules("""
+            Private Type R
+            V As Variant
+            End Type
+            Sub Main()
+            Dim u As R, v As Variant, d() As Long, e As Long
+            On Error Resume Next
+            ReDim d(1 To 3)
+            u.V = HELD
+            v = u.V
+            FIELD
+            Debug.Print Err.Number & " " & TypeName(u.V)
+            Err.Clear
+            VARIABLE
+            Debug.Print Err.Number & " " & TypeName(v)
+            End Sub
+            Main
+            """.Replace("HELD", held).Replace("FIELD", code).Replace("VARIABLE", code.Replace("u.V", "v")));
+        debug.Select(line => line.Value).Should().Equal(expected, expected);
+    }
+
+    // The first subscript turns fastest, as when an array is erased, and the array has its new bound already.
+    [Theory]
+    [InlineData("ReDim a(1 To 2, 1 To 3): For i = 1 To 2: For j = 1 To 3: Set a(i, j) = New Class1: a(i, j).N = i & j: Next: Next: Order = \"\": ReDim Preserve a(1 To 2, 1 To 1)", "12 22 13 23 ")]
+    [InlineData("ReDim a(1 To 2, 1 To 2, 1 To 3): For i = 1 To 2: For j = 1 To 2: For k = 1 To 3: Set a(i, j, k) = New Class1: a(i, j, k).N = i & j & k: Next: Next: Next: Order = \"\": ReDim Preserve a(1 To 2, 1 To 2, 1 To 1)",
+        "112 212 122 222 113 213 123 223 ")]
+    [InlineData("ReDim a(1 To 4): For i = 1 To 4: Set a(i) = New Class1: a(i).N = i: Next: Order = \"\": ReDim Preserve a(1 To 2)", "3 4 ")]
+    public async Task Objects_that_fall_out_end_in_the_order_they_are_held_in(string code, string expected)
+    {
+        await RunClasses($"""
+            Public Order As String
+            Dim a() As Class1
+            Sub Main()
+            Dim i As Long, j As Long, k As Long
+            {code}
+            Debug.Print Order
+            End Sub
+            Main
+            """, ("Class1", "Public N As String\nPrivate Sub Class_Terminate()\nOrder = Order & N & \" \"\nEnd Sub"));
+        debug.Single().Value.Should().Be(expected);
+    }
 }

@@ -55,6 +55,42 @@ public class FileConflictViewIntegrationTests
         finally { window.Close(); }
     }
 
+    // A save that stopped half-way names what it has written (#8945). However many those are, the window keeps its size, and the list
+    // and the buttons stay in it.
+    [AvaloniaTheory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(80)]
+    public void What_is_already_saved_is_shown_below_the_files(int saved)
+    {
+        var text = saved == 0 ? null : "Already saved: " + string.Join(", ", Enumerable.Range(1, saved).Select(i => $"Module{i}.bas"));
+        var question = new FileConflictViewModel { AlreadySaved = text };
+        question.Add("Form1.frm");
+        var view = new FileConflictView { DataContext = question };
+        var window = new Window { Content = view, SizeToContent = SizeToContent.WidthAndHeight };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+
+            // By its place: without a language loaded the question itself has no text either.
+            var line = view.GetVisualDescendants().OfType<TextBlock>().Single(block => DockPanel.GetDock(block) == Avalonia.Controls.Dock.Bottom);
+            var list = view.GetVisualDescendants().OfType<ListBox>().Single();
+
+            view.Bounds.Height.Should().Be(270);
+            list.Bounds.Height.Should().BeGreaterThan(40);
+            line.IsVisible.Should().Be(text is not null);
+            line.Text.Should().Be(text);
+            if (text is not null)
+            {
+                line.Bounds.Top.Should().BeGreaterThanOrEqualTo(list.Bounds.Bottom);
+                line.Bounds.Bottom.Should().BeLessThanOrEqualTo(((Control)line.Parent!).Bounds.Height);
+                ToolTip.GetTip(line).Should().Be(text);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void View_WithNoFiles_RendersWithoutErrors()
     {

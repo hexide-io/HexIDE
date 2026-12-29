@@ -353,6 +353,28 @@ public class NegativeSizeSaveTests : IDisposable
         File.Exists(copy).Should().BeTrue();
     }
 
+    // A project can name its form with other capitals than the disk does, and the picker shows the disk's.
+    [Vb6Format]
+    [Theory(Skip = "Needs a disk that ignores case", SkipType = typeof(SharedFileSaveTests), SkipUnless = nameof(SharedFileSaveTests.DiskIgnoresCase))]
+    [InlineData("FORM1.FRM")]
+    [InlineData("form1.frm")]
+    public async Task Choosing_the_original_with_other_capitals_asks_again_too(string picked)
+    {
+        var (_, form, original) = Load();
+        var service = MakeService();
+        picker.MessageBox(Arg.Any<string>(), buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
+            layout: MessageBoxLayout.SecondButtonDefault).Returns(MessageBoxResult.Yes);
+        var copy = Path.Join(dir, "Recovered.frm");
+        picker.SaveFilePickerAsync(Arg.Any<FilePickerSaveOptions>(), Arg.Any<string?>())
+            .Returns(Task.FromResult<string?>(Path.Join(dir, picked)), Task.FromResult<string?>(copy));
+
+        await service.SaveForm(form, false);
+
+        await picker.Received(1).MessageBox("Localized warning for Form1: choose another file.", icon: MessageBoxIcon.Warning);
+        File.ReadAllText(Path.Join(dir, "Form1.frm")).Should().Be(original);
+        File.Exists(copy).Should().BeTrue();
+    }
+
     [Vb6Format]
     [Fact]
     public async Task Choosing_a_new_path_shows_no_warning()

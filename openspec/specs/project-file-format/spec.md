@@ -43,10 +43,38 @@ remains unsaved after saving (#2756).
 - **WHEN** Yes to the update question would replace another project's unsaved changes
 - **THEN** a separate confirmation names that project before its model and open views are reloaded
 
+#### Scenario: Two spellings of one file
+- **WHEN** two projects name a shared file with different capitals, in its own name or a folder's, and the disk has one file for both names, as a Mac's usually does
+- **THEN** a save of either asks about the other's copy as for one name (#9110)
+- **AND** where the disk has a file for each name, they stay two files
+
 #### Scenario: A selected shared copy remains unsaved during closing
 - **WHEN** the developer declines a shared overwrite, cancels the copy choice, or keeps another selected copy's edits
 - **THEN** other selected files can finish saving, but the project close or reload is cancelled
 - **AND** the group keeps its name, project order and startup project, with unsaved copies still loaded
+
+### Requirement: Closing SHALL ask about everything that is unsaved
+Exit, Remove Project, and a command that closes the open projects for another SHALL ask about each form, module, project file and carried file with something
+unsaved, save what's chosen, and look again before anything closes. Whatever is unsaved by then SHALL be asked about, unless it's something that wasn't chosen and
+is as it was. A save can take as long as a language server takes to start again, and it can leave something unsaved.
+
+#### Scenario: Something is typed while the files are saved
+- **WHEN** a module is typed into after its question was answered and before its project has closed
+- **THEN** the IDE asks about that module, and closes nothing before that is answered
+
+#### Scenario: A form gets a new file on the way out
+- **WHEN** a form that loaded with errors is saved under a new name as the project closes
+- **THEN** the IDE asks about the project file, which has to name the new file
+
+#### Scenario: Something wasn't to be saved
+- **WHEN** the developer clears a file's box in the question and saves the rest
+- **THEN** that file isn't asked about again unless it's typed into
+- **AND** a project file is asked about again if one of its forms or modules got a new file in that save, which no project would name otherwise
+- **AND** a file that was saved and hasn't changed since isn't asked about again
+
+#### Scenario: A save fails
+- **WHEN** a file can't be written as the projects close
+- **THEN** nothing closes, and the question doesn't come again by itself
 
 ### Requirement: Unattended shared saves SHALL refuse when consent is needed
 An unattended save SHALL refuse before writing a shared file that needs a question, with an English reason for its
@@ -523,6 +551,22 @@ forget it there, after which the next save of that file asks again (#5984).
 - **WHEN** a member lies under a link inside the project's folder that leads outside it
 - **THEN** it counts as outside, and the question names where the write would land
 
+#### Scenario: A member that is itself a link
+- **WHEN** a member's file, a form's companion, a project's own file or a carried file is a link to another file, and it's saved
+- **THEN** the file it leads to is written, the one the question named where that is outside, and the link stays (#8756)
+- **AND** a file that has neither a project's folder nor a group's to be judged against, as a lone project's own, is outside where its link leads out of its own folder
+- **AND** where the link has come to lead elsewhere before the write, nothing is written to either, and the save asks about the new place
+- **AND** a link that leads nowhere, or round in a circle, is replaced by a file of the member's own
+
+#### Scenario: Two open files with one file behind them
+- **WHEN** a member's file, a form's companion or a project's own file is a link, and the file it leads to is open too, in any loaded project, or is where another
+  open file's link leads
+- **THEN** its save replaces the link by a file of its own and doesn't write the one behind, so neither text replaces the other
+- **AND** where that place is outside the project's folder, the save asks before it writes there, as for any member
+- **AND** where the file behind is outside the project's folder, the save asks before what that file holds comes into the folder, and names that file. The answer holds for that
+  link and that file in this session, isn't kept in the profile, and consent to write the file doesn't cover it. An automation caller is refused
+- **AND** one link that several projects list is one file, and is written through
+
 #### Scenario: A project opened from a share
 - **WHEN** a project opened from a network share is saved, and its members lie in its folder there
 - **THEN** nothing is asked
@@ -548,6 +592,7 @@ forget it there, after which the next save of that file asks again (#5984).
 #### Scenario: Paths HexIDE or the developer chose
 - **WHEN** a path is picked in the save's own picker, or Make copies the sources into a folder of its own
 - **THEN** nothing is asked
+- **AND** a link at that name, or at its companion's, is replaced by a file. What it led to isn't written, and the pick is no consent for it (#8756)
 
 #### Scenario: A carried file outside the folder
 - **WHEN** a carried file the project names at `..\Common\Notes.txt` is edited in its own editor and saved

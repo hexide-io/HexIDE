@@ -419,6 +419,7 @@ public sealed class RecoveryOffers : IRecoveryOffers
 
         // Off the list before anything opens, or the opening would offer the same work again.
         waiting.Remove(w);
+        var into = opened;
         var restored = false;
         var unplaced = new List<string>();
         var inTheWay = new List<string>();
@@ -438,13 +439,14 @@ public sealed class RecoveryOffers : IRecoveryOffers
                         projects.RecoveredListing(path, groupFile);
                     await projects.OpenProject(path);
                 }
-                restored = LoadedAt(path) is { } loaded && await OverlayAsync(loaded, backup, unplaced, inTheWay);
+                into = LoadedAt(path);
+                restored = into is not null && await OverlayAsync(into, backup, unplaced, inTheWay);
             }
             else if (record.Path is null || record.Scratch)
             {
                 if (await projects.RestoreUnsavedProject(backup, unplaced) is { } rebuilt)
                 {
-                    restored = true;
+                    (restored, into) = (true, rebuilt);
                     OverlayCarried(rebuilt, backup, unplaced, inTheWay);
                 }
             }
@@ -483,7 +485,15 @@ public sealed class RecoveryOffers : IRecoveryOffers
             await Failed(string.Join(", ", unplaced), string.Join(", ", inTheWay));
             return true;
         }
-        Resolve(w);
+        // Not before this run has a copy of its own. What's restored can end HexIDE again, as a form that can't be drawn does as soon as it's
+        // opened, and the next backup is up to five seconds away. Without that copy the old one stays, for the File menu.
+        if (await recovery.BackUpNowAsync(into!))
+            Resolve(w);
+        else
+        {
+            Log.Warning("Crash recovery kept the backup of {Project}: what was restored from it couldn't be backed up again yet", record.Name);
+            waiting.Add(w);
+        }
         return true;
     }
 
@@ -671,9 +681,9 @@ public sealed class RecoveryOffers : IRecoveryOffers
         }
     }
 
-    // Puts each carried file's text back in its editor, as unsaved typing (#8296). One the project no longer carries, or can't read, has
-    // no editor to put it in, and is named in unplaced. One whose editor holds other unsaved text keeps that (#8722), and is named in
-    // inTheWay.
+    // Puts each carried file's text back in its editor, as unsaved typing (#8296). One that was added after the project was last saved is
+    // added again (#9020). One the project no longer carries, or can't read, has no editor to put it in, and is named in unplaced. One
+    // whose editor holds other unsaved text keeps that (#8722), and is named in inTheWay.
     private void OverlayCarried(ProjectDefinition project, UnsavedProject backup, ICollection<string> unplaced, ICollection<string> inTheWay)
     {
         var folder = project.AbsolutePath is { } own ? FolderOf(own) : null;
@@ -683,6 +693,12 @@ public sealed class RecoveryOffers : IRecoveryOffers
             if (HoldsText(path, text.Content.Text, folder))
                 continue;
             var carried = project.RelatedDocuments.FirstOrDefault(document => document.AbsolutePath is { } at && SamePath(at, path));
+            // Every file in the backup was the project's at the crash. A project file that somebody changed since says what they want, and
+            // one that lists it as a form or module can't have it twice. Where its path leads is judged before anything asks for it (#6908).
+            if (carried is null && project.Offers.ChangesMembership && IsAsBackedUp(project, backup)
+                && !DocumentLookup.DocumentsOf(project).Any(member => PathOf(member.Definition) is { } at && SamePath(at, path))
+                && MayRead(path, folder) && FileExists(path))
+                project.AddRelatedDocument(carried = new RelatedDocumentDefinition(project, Path.GetFileName(path), path));
             if (carried is not null)
                 editors.EditRelatedDocument(carried);
             var tab = carried is null ? null

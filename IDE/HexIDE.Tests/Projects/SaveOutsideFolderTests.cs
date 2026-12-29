@@ -18,9 +18,10 @@ namespace HexIDE.Tests.Projects;
 /// unwritten and isn't kept. The project here is <c>P\P.vbp</c>, with <c>Main.bas</c> beside it and
 /// <c>..\Common\Util.bas</c> outside, the shared-module shape real VB6 projects have.
 /// </summary>
-public sealed class SaveOutsideFolderTests : IDisposable
+public sealed partial class SaveOutsideFolderTests : IDisposable
 {
     private const string Prompt = "Str.Dialog.SaveOutside.Prompt";
+    private const string CopyPrompt = "Str.Dialog.SaveOutside.CopyPrompt";
     private readonly string root = ResolvedTemp.CreateDirectory("hexide-outside-");
     private readonly List<ProjectDefinition> loaded = [];
     private readonly IProjectManager projects = Substitute.For<IProjectManager>();
@@ -48,8 +49,8 @@ public sealed class SaveOutsideFolderTests : IDisposable
             Arg.Any<Avalonia.Controls.Window?>(), Arg.Any<MessageBoxLayout>()).Returns(call =>
         {
             var text = call.ArgAt<string>(0);
-            if (!text.StartsWith(Prompt, StringComparison.Ordinal))
-                return MessageBoxResult.Ok;
+            if (!text.StartsWith(Prompt, StringComparison.Ordinal) && !text.StartsWith(CopyPrompt, StringComparison.Ordinal))
+                return text.StartsWith("Str.FilePicker.ReplaceExisting", StringComparison.Ordinal) ? MessageBoxResult.Yes : MessageBoxResult.Ok;
             asked.Add(text);
             whileAsking?.Invoke();
             return answers.Count > 0 ? answers.Dequeue() : MessageBoxResult.No;
@@ -78,6 +79,7 @@ public sealed class SaveOutsideFolderTests : IDisposable
         var strings = Substitute.For<ILocalizationService>();
         strings.GetString(Arg.Any<string>()).Returns(call => call.Arg<string>() + " {0}");
         strings.GetString(Prompt).Returns(Prompt + " {0} | {1} | {2}");
+        strings.GetString(CopyPrompt).Returns(CopyPrompt + " {0} | {1} | {2}");
         if (sidecar is null)
         {
             sidecar = Substitute.For<IUserSidecarService>();

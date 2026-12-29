@@ -24,8 +24,9 @@ or a UserControl in the designer SHALL NOT run its code either.
 ### Requirement: Code from outside this computer SHALL run only once the developer says so
 Before a project's first run in a session, HexIDE SHALL ask whether to run it when any file of its code came from
 outside this computer. The question SHALL name the project and each such file with where it came from, SHALL say the
-code runs with the developer's rights, and SHALL have No as its default button. It SHALL be asked before the run is
-claimed or the program built.
+code runs with the developer's rights and can change files, start other programs and connect to other computers, and SHALL
+have No as its default button. It SHALL be asked before the run is claimed or the program built. The question before a build
+that may run the code, and the one about the command a launch file starts, SHALL say the same of what they allow (#6394).
 
 #### Scenario: One downloaded module
 - **WHEN** F5 starts a project of which only `Module1.bas` is marked as downloaded

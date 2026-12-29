@@ -256,23 +256,26 @@ public sealed class VBCommonDialog : Control, ICSharpPropertyBag, ICSharpAsyncPr
     {
         if (args.Count > 0)
             throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
-        this.FindLogicalAncestorOfType<IFormView>()?.Context.Program?.InputTaken();
+        var program = this.FindLogicalAncestorOfType<IFormView>()?.Context.Program;
+        program?.InputTaken();
+        // What the program has sent with a Winsock goes out while the dialog is up (measured, #6394).
+        Task Up(Task dialog) => program is { Events: var events } ? events.UnderWindow(dialog) : dialog;
         switch (method.ToLowerInvariant())
         {
             case "showopen":
-                await ShowFile(save: false);
+                await Up(ShowFile(save: false));
                 break;
             case "showsave":
-                await ShowFile(save: true);
+                await Up(ShowFile(save: true));
                 break;
             case "showcolor":
-                await ShowColor();
+                await Up(ShowColor());
                 break;
             case "showprinter":
-                await ShowPrinter();
+                await Up(ShowPrinter());
                 break;
             case "showfont":
-                await ShowFont();
+                await Up(ShowFont());
                 break;
             case "showhelp":
                 if (helpCommand is not (0 or 2 or 3))

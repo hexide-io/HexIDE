@@ -28,19 +28,19 @@ internal static class RichTextBoxMembers
             "selprotected" => Mixed(box, r => new Vb6Value(r.Format.Protected)),
             "appearance" => new(box.Appearance),
             "borderstyle" => new(box.BorderStyle),
-            "text" => new(box.Document.Text),
-            "textrtf" => new(box.WriteRtf()),
+            "text" => new(RtfDocument.AsRead(box.Document.Text)),
+            "textrtf" => new(box.Document.Write()),
             "selstart" => new((long)box.Start),
             "sellength" => new((long)box.Length),
-            "seltext" => new(box.Document.Text.Substring(box.Start, Math.Min(box.Length, box.Document.Text.Length - box.Start))),
-            "selrtf" => new(box.Document.WriteSelection(box.Start, Math.Min(box.Length, box.Document.Text.Length - box.Start))),
+            "seltext" => new(RtfDocument.AsRead(box.Document.Text.Substring(box.Start, box.TextLength))),
+            "selrtf" => new(box.Document.WriteSelection(box.Start, box.TextLength, box.Start + box.Length > box.Document.Text.Length + 1)),
             "selbold" => Mixed(box, r => new Vb6Value(r.Format.Bold)),
             "selitalic" => Mixed(box, r => new Vb6Value(r.Format.Italic)),
             "selunderline" => Mixed(box, r => new Vb6Value(r.Format.Underline)),
             "selstrikethru" => Mixed(box, r => new Vb6Value(r.Format.StrikeThrough)),
             "selfontname" => Mixed(box, r => new Vb6Value(r.Format.FontName)),
             "selfontsize" => Mixed(box, r => new Vb6Value(r.Format.PointSize)),
-            "selcolor" => Color(box),
+            "selcolor" => Mixed(box, r => new Vb6Value((long)r.Format.Color)),
             "selalignment" => Mixed(box, r => new Vb6Value(r.Paragraph.Alignment switch { "qr" => 1, "qc" => 2, _ => 0 })),
             _ => throw Unsupported(name)
         };
@@ -53,6 +53,10 @@ internal static class RichTextBoxMembers
     internal static bool TrySet(Control control, string name, Vb6Value value)
     {
         if (control is not VBRichTextBox box || Shared.Contains(name)) return false;
+        // Text that's protected keeps its looks. SelText, Text and TextRTF replace it all the same (measured, #9004). The words are VB6's own.
+        if (name.ToLowerInvariant() is "selbold" or "selitalic" or "selunderline" or "selstrikethru" or "selcolor" or "selfontname" or "selfontsize" or "selalignment" or "selrtf"
+            && box.SelectedRuns.Any(r => r.Format.Protected))
+            throw new VBRunTimeException(new VBStandardError(32011, "The operation cannot be preformed on protected text"));
         switch (name.ToLowerInvariant())
         {
             case "enabled": box.IsEnabled = InBoxValues.Boolean(value); break;
@@ -73,17 +77,17 @@ internal static class RichTextBoxMembers
             case "borderstyle":
                 throw new VBRunTimeException(VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty);
             case "text": box.SetText(Text(value)); break;
-            case "textrtf": box.SetDocument(RtfDocument.Read(Text(value)), false); break;
-            case "selstart": box.Select((int)Math.Min(Position(value), box.Document.Text.Length), 0); break;
-            case "sellength": box.Select(box.Start, (int)Math.Min(Position(value), box.Document.Text.Length + 2L - box.Start)); break;
-            case "seltext": box.ReplaceSelection(RtfDocument.FromText(Text(value)), true); break;
+            case "textrtf": box.SetRtf(RtfDocument.Read(RtfDocument.InCodePage(Text(value)), box.OwnFormat)); break;
+            case "selstart": box.SelectText(Position(value), 0); break;
+            case "sellength": box.SelectText(box.Start, Position(value)); break;
+            // Unlike Text it ends at a Chr$(0) (measured, #9004).
+            case "seltext": box.ReplaceSelection(RtfDocument.FromText(Text(value).Split('\0')[0]), true); break;
             case "selrtf":
             {
-                var replacement = RtfDocument.Read(Text(value));
-                if (replacement.Text.Contains('\r') || replacement.Text.Contains('\n')
-                    || replacement.Runs.Any(r => r.Paragraph.Controls.Length != 0))
-                    throw Unsupported("paragraph SelRTF insertion and bullet font remapping");
-                box.ReplaceSelection(replacement, false);
+                var rtf = RtfDocument.ReadSelection(RtfDocument.InCodePage(Text(value)), box.SelectedFormat);
+                // A text that isn't RTF takes the selection's place in two steps, and the handlers see both (measured, #9004).
+                if (rtf is { IsPlainText: true, Text.Length: > 0 } && box.Length > 0) box.ReplaceSelection(RtfDocument.FromText(""), true);
+                box.ReplaceSelection(rtf, false);
                 break;
             }
             case "selbold": box.FormatSelection(f => f with { Bold = Boolean(value, measuredBold: true) }); break;
@@ -95,7 +99,7 @@ internal static class RichTextBoxMembers
                 // True is -1 here, as in an argument, and what's no text is 380 (measured, #8913).
                 var face = value.Value is bool yes ? yes ? "-1" : "0" : InBoxValues.Shown(Taken(() => Text(value)));
                 if (face.Length == 0) throw Unsupported("SelFontName empty-string restoration");
-                box.FormatSelection(f => f with { FontName = face });
+                box.SetFontName(face);
                 break;
             }
             case "selfontsize":
@@ -117,7 +121,7 @@ internal static class RichTextBoxMembers
             {
                 var color = (int)Taken(() => InBoxValues.Long(value));
                 if (color < 0) color = 0;
-                box.FormatSelection(f => f with { Color = color });
+                box.FormatSelection(f => f with { Color = color, OwnBlack = false });
                 break;
             }
             case "selalignment":
@@ -132,16 +136,33 @@ internal static class RichTextBoxMembers
         return true;
     }
 
-    internal static void RefuseMethod(Control control, string name)
-    {
-        if (control is VBRichTextBox && !Shared.Contains(name)) throw Unsupported(name);
-    }
+    internal static bool IsMethod(Control control, string name) =>
+        control is VBRichTextBox && name.ToLowerInvariant() is "find" or "span" or "upto" or "getlinefromchar";
 
-    private static Vb6Value Color(VBRichTextBox box)
+    internal static bool TryCall(Control control, string name, IReadOnlyList<Vb6Value> args, out Vb6Value result)
     {
-        if (box.SelectedRuns.Select(r => r.Format.Color).Distinct().Take(2).Count() == 2)
-            return Vb6Value.Null;
-        throw Unsupported("SelColor scalar reads (Variant subtype 19)");
+        result = Vb6Value.Nothing;
+        if (control is not VBRichTextBox box || Shared.Contains(name)) return false;
+        var most = name.ToLowerInvariant() switch { "find" => 4, "span" or "upto" => 3, "getlinefromchar" => 1, _ => throw Unsupported(name) };
+        if (args.Count == 0 || args.Count > most || args[0].IsMissing)
+            throw new VBRunTimeException(VBStandardError.WrongNumberOfArgumentsOrInvalidPropertyAssignment);
+        bool Given(int index) => index < args.Count && !args[index].IsMissing;
+        long? Number(int index) => Given(index) ? Taken(() => InBoxValues.Long(args[index])) : null;
+        bool Flag(int index, bool usual) => Given(index) ? Taken(() => InBoxValues.Boolean(args[index])) : usual;
+        switch (name.ToLowerInvariant())
+        {
+            case "find":
+                result = new((long)box.Find(Text(args[0]), Number(1), Number(2), Number(3) ?? 0));
+                break;
+            case "span": box.Span(Text(args[0]), Flag(1, true), Flag(2, false)); break;
+            case "upto": box.UpTo(Text(args[0]), Flag(1, true), Flag(2, false)); break;
+            default:
+                var position = InBoxValues.Long(args[0]);
+                if (position < 0) throw new VBRunTimeException(new VBStandardError(32000, "Invalid character position"));
+                result = new((long)box.LineOf(position));
+                break;
+        }
+        return true;
     }
 
     private static Vb6Value Mixed(VBRichTextBox box, Func<RtfRun, Vb6Value> read)

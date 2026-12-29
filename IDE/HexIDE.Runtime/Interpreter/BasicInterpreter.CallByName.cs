@@ -81,6 +81,15 @@ public partial class BasicInterpreter
         if (receiver.Value is VbErr err && name.Equals("Number", StringComparison.OrdinalIgnoreCase)
             && kind == 2 && callArgs.Count == 3)
             return GetResult(new Vb6Value(err.Number));
+        if (receiver.Value is VbApp app)
+        {
+            if (kind == 2 && callArgs.Count == 3 && app.TryGetStandardExeProperty(name, out var value))
+                return GetResult(value);
+            if (kind == 4 && callArgs.Count == 4 && app.TrySetStandardExeProperty(name, callArgs[3].Value, lateBound: true))
+                return new Vb6Value(Vb6Value.ValueType.EmptyVariant);
+            if (kind == 8 && callArgs.Count == 4)
+                VbApp.RefuseWindowsMember(name);
+        }
         throw new NotImplementedException("CallByName for this member/call type is not implemented (#4520)");
     }
 

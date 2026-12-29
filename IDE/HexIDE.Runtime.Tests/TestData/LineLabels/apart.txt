@@ -1,0 +1,76 @@
+r = 0|CBool: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CBool|r = 9|CBool: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CByte: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CByte|r = 9|CByte: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CCur: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CCur|r = 9|CCur: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CDate: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CDate|r = 9|CDate: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CDec: r = r + 1	refused: Argument not optional	Integer 1
+r = 0|GoTo CDec|r = 9|CDec: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CDbl: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CDbl|r = 9|CDbl: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CInt: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CInt|r = 9|CInt: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CLng: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CLng|r = 9|CLng: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CSng: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CSng|r = 9|CSng: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CStr: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CStr|r = 9|CStr: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CVar: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CVar|r = 9|CVar: r = r + 1	refused: Syntax error	Integer 1
+r = 0|CVErr: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo CVErr|r = 9|CVErr: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Fix: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Fix|r = 9|Fix: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Int: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Int|r = 9|Int: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Abs: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Abs|r = 9|Abs: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Sgn: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Sgn|r = 9|Sgn: r = r + 1	refused: Syntax error	Integer 1
+r = 0|LenB: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo LenB|r = 9|LenB: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Array: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Array|r = 9|Array: r = r + 1	refused: Syntax error	Integer 1
+r = 0|InputB: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo InputB|r = 9|InputB: r = r + 1	refused: Syntax error	Integer 1
+r = 0|LBound: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo LBound|r = 9|LBound: r = r + 1	refused: Syntax error	Integer 1
+r = 0|UBound: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo UBound|r = 9|UBound: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Any: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Any|r = 9|Any: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Attribute: r = r + 1	Integer 0	refused: Syntax error
+r = 0|Debug: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Debug|r = 9|Debug: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Decimal: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Decimal|r = 9|Decimal: r = r + 1	refused: Syntax error	Integer 1
+r = 0|EndIf: r = r + 1	refused: End If without block If	Integer 1
+r = 0|GoTo EndIf|r = 9|EndIf: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Exit: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Exit|r = 9|Exit: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Local: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Local|r = 9|Local: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Option: r = r + 1	refused: Syntax error	Integer 1
+r = 0|GoTo Option|r = 9|Option: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Print: r = r + 1	refused: Method not valid without suitable object	NotImplementedException: Bare Print in a standard or class module is not implemented; VB6 behaviour is unmeasured (#993)
+r = 0|GoTo DoEvents|r = 9|[DoEvents]: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Call DoEvents: r = r + 1	refused: Syntax error	Integer 1
+r = 0|Now: Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|~10: Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|Lab: Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|r = 0: Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|If r = 0 Then Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 1|Now	refused: Invalid use of property	Integer 1
+r = 0|Call Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|GoTo [Randomize]|r = 9|[Randomize]: r = r + 1	refused: Label not defined	Integer 1
+r = 0|GoTo Randomize|r = 9|[Randomize]: r = r + 1	refused: Label not defined	Integer 1
+r = 0|VBA.Interaction.DoEvents: r = r + 1	Integer 1	refused: Method or data member not found (Interaction)
+r = 0|VBA.Now: r = r + 1	refused: Invalid use of property	Integer 1
+r = 0|Date$: r = r + 1	refused: Invalid use of property	NotImplementedException: Call statement `Date$` is not implemented (#7209)
+r = 0|Zz%: r = r + 1	Integer 1	NotImplementedException: Call statement `Zz%` is not implemented (#7209)
+Dim i As Long, j As Long: r = 0|GoTo [my label]|r = 9|[my label]: r = r + 1	1	refused: Syntax error
+Dim i As Long, j As Long: r = 0|If r = 0 Then|r = 1|DoEvents: Else: r = 2|End If	refused: Syntax error	Integer 1
+Dim i As Long, j As Long: r = 0|GoTo [2nd one]|r = 9|[2nd one]: r = r + 1	1	refused: Syntax error

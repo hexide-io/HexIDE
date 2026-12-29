@@ -71,6 +71,9 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         savedClient = new(form.GetPropertyOrDefault(VBProperties.WidthProperty), form.GetPropertyOrDefault(VBProperties.HeightProperty));
         UseLayoutRounding = false;
         Focusable = true;
+        // Tab goes round in the child, as in a form of its own, and the frame isn't one of its stops (measured, #9142).
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetIsTabStop(this, false);
         MessageBoxFormHold.HoldInput(this);
 
         title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0) };
@@ -296,7 +299,8 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         workspace?.ParentForm.BlurControl();
         BlurControl();
         focusedControl = control;
-        PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
+        var member = FormControls.TryOf(control, out _);
+        PressOrder.Raise(control, () => control.ExecuteSubIf(ComponentBaseClass.GotFocusEvent, () => !member || FormControls.TryOf(control, out _)));
     }
 
     public Control? FocusedControl => focusedControl;
@@ -335,7 +339,7 @@ internal sealed class MdiChildFrame : UserControl, IRuntimeFormView, IModuleExec
         if (previous is VBUserControl left)
             UserControlFocus.Leave(this, left);
         else if (previous is not null)
-            PressOrder.Raise(() => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
+            PressOrder.Raise(previous, () => previous.ExecuteSub(ComponentBaseClass.LostFocusEvent));
     }
 
     public void RestoreControlFocus()

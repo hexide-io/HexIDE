@@ -111,13 +111,20 @@ Initialize declares `textDocument.completion` with all 25 LSP completion kinds, 
 Completion resolve advertises `resolveSupport.properties: ["documentation", "detail"]`. Commit
 characters, context and other list item defaults are not advertised.
 This follows the [LSP 3.17 completion capability contract](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#completionClientCapabilities).
-Items from all servers are ordered by `sortText ?? label`, ordinal. Matching uses `filterText ?? label`,
+Items from all servers are ordered by `sortText ?? label`, ordinal, but for the VB6 code window where no item has a `sortText`: there by label as in a dictionary, ignoring case, as VB6's list is (#9087). Matching uses `filterText ?? label`,
 while the displayed label and insertion fallback remain the label. The full list stays visible. Matching
 ignores case and prefers a whole-word match over a prefix match. Within each, a preselected item comes first,
 followed by list order. An empty or unmatched word leaves no item selected. In the VB6 code window, a list
 opened by typing a letter keeps the match as the Tab target with no selection. VB6 SP6 opens no list for
 a bare word, so this keeps ordinary typing on Space and Enter while still offering suggestions.
 The first Down or Up selects that match, as VB6's first Down selects its outlined item (#3056).
+A list opened by typing a letter closes when the word is whole and its item would change nothing, in the code window and in a carried file, and Esc or a move out of
+the word also stops one that hasn't been answered yet (#8317). In the code window case doesn't count for that. In a carried file it does, and the item spelt like the
+word is matched first. An item is matched against all that its own `textEdit` range covers up to the end of the word, so `background-c` finds the CSS server's
+`background-color`, and `"ver` the JSON server's `"version"`. A snippet whose text is the word itself has no fields, and counts as a plain item: the JSON server marks all
+of its items as snippets. A letter opens no list, and closes the one it opened, where no item fits the word: in the code window one that begins with it, in a carried file
+one that has its letters in that order. Nor does it beside a name being made up, as after `Dim` or in the lines of a `Type`, which the language's own helper tells (`LanguageEditing.NewNames`,
+#8707). Complete Word and the server's trigger characters open the whole list wherever they did.
 Trigger-character and Complete Word lists select matches. VB6 was measured for
 [#3613](https://github.com/hexide-io/HexIDE/issues/3613).
 

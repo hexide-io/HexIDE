@@ -259,6 +259,32 @@ public sealed class GroupSaveOutsideFolderTests : IDisposable
     // The tab's check comes before three awaited steps: the reload question, the replace confirmation and the member
     // questions. Where the write lands is judged again just before it, with no question, so a link made meanwhile can't
     // take the write anywhere consent doesn't cover (#5983, the supervisor's review).
+    public static bool CanLink => SymbolicLinks.RunTests;
+
+    // Only its own folder can judge a group's own file (#8756).
+    [Theory(Skip = SymbolicLinks.SkipReason, SkipUnless = nameof(CanLink))]
+    [InlineData(MessageBoxResult.No)]
+    [InlineData(MessageBoxResult.Yes)]
+    public async Task A_group_file_that_leads_out_of_its_folder_is_asked_about(MessageBoxResult answer)
+    {
+        var real = Path.Join(root, "real.vbg");
+        File.WriteAllText(real, "");
+        File.CreateSymbolicLink(GroupFile, real);
+        var (service, inner, _) = await OpenedGroup();
+        var before = File.ReadAllText(real);
+        manager.StartupProject = Loaded("O");
+        inner.Description = "edited";
+        answers.Enqueue(answer);
+
+        await service.SaveAllProjects(saveAs: false);
+
+        asked.Should().ContainSingle().Which.Should().Contain("G.vbg").And.Contain(real);
+        (File.ReadAllText(real) == before).Should().Be(answer == MessageBoxResult.No);
+        new FileInfo(GroupFile).LinkTarget.Should().Be(real);
+        File.ReadAllText(Inner).Should().Contain("edited", "the rest is saved");
+        status.Count(text => text.StartsWith(GroupNotSaved) && text.Contains("G.vbg")).Should().Be(answer == MessageBoxResult.No ? 1 : 0);
+    }
+
     [Fact]
     public async Task The_project_file_tab_writes_nothing_when_its_file_became_a_link_elsewhere_after_the_check()
     {

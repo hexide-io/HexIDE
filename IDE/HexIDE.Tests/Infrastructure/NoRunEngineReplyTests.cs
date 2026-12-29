@@ -17,10 +17,10 @@ internal static class NoRunEngineReplySteps
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     public static HexIdeTools ToolsOver(DISetup composition, IProjectRunnerService runner, IProjectManager projects,
-        HexIDE.Localization.ILocalizationService? strings = null) =>
+        HexIDE.Localization.ILocalizationService? strings = null, TimeSpan? startReplyWait = null) =>
         new(new IdeContext(projects, Substitute.For<IDocumentDockService>(), Substitute.For<ILspClient>(), null!, runner, null!,
             null!, null!, null!, composition.DebugController, composition.Root, null!, null!, null!, null!, composition.Capture,
-            null!, strings ?? composition.LocalizationService, null!));
+            null!, strings ?? composition.LocalizationService, null!)) { StartReplyWait = startReplyWait ?? TimeSpan.FromSeconds(10) };
 
     public static HexIdeTools Tools(DISetup composition) =>
         ToolsOver(composition, composition.ProjectRunnerService, composition.ProjectManager);
@@ -43,7 +43,8 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
 {
     private const string NoEngine = NoRunEngineReplySteps.NoEngine;
     private static CancellationToken Ct => NoRunEngineReplySteps.Ct;
-    private HexIdeTools ToolsOver(IProjectRunnerService runner, IProjectManager projects) => NoRunEngineReplySteps.ToolsOver(Composition, runner, projects);
+    private HexIdeTools ToolsOver(IProjectRunnerService runner, IProjectManager projects, TimeSpan? startReplyWait = null) =>
+        NoRunEngineReplySteps.ToolsOver(Composition, runner, projects, startReplyWait: startReplyWait);
     private HexIdeTools Tools() => NoRunEngineReplySteps.Tools(Composition);
     private ProjectDefinition AnAddInsProjectAtStartup() => NoRunEngineReplySteps.AnAddInsProjectAtStartup(Composition);
 
@@ -405,6 +406,55 @@ public class NoRunEngineReplyTests : IdeCompositionTestBase
 
         reply.Success.Should().BeFalse();
         reply.Error.Should().Contain("No startup form").And.Contain("'RDCore' was unavailable");
+    }
+
+    // An engine that launches a process first answers later, and the reply waits for it.
+    [AvaloniaFact]
+    public async Task Run_project_tells_of_a_start_that_failed_after_it_took_time()
+    {
+        var runner = Substitute.For<IProjectRunnerService>();
+        var projects = Substitute.For<IProjectManager>();
+        var project = TestHelpers.CreateProject("Invoices");
+        projects.StartupProject.Returns(project);
+        runner.CanRunStartupProject.Returns(true);
+        runner.GetStartupRunners().Returns((project, new[] { ("In the IDE", (HexIDE.Debugging.ContributedDebugLaunch?)null) }, false));
+        runner.GetDefaultRunner(project).Returns(((HexIDE.Debugging.ContributedDebugLaunch?)null, (string?)null));
+        var starting = new TaskCompletionSource();
+        runner.Starting.Returns(starting.Task);
+
+        var called = new TaskCompletionSource();
+        runner.When(service => service.StartWithRunner(project, null)).Do(_ => called.SetResult());
+
+        var reply = ToolsOver(runner, projects).RunProjectAsync(Ct);
+        await called.Task;
+        reply.IsCompleted.Should().BeFalse("the start hasn't settled");
+        runner.StartFailed += Raise.Event<Action<string>>("Syntax error");
+        starting.SetResult();
+
+        (await reply).Success.Should().BeFalse();
+        (await reply).Error.Should().Contain("Syntax error");
+    }
+
+    // The reply doesn't wait for ever, and what's said of the start then isn't a refusal.
+    [AvaloniaFact]
+    public async Task Run_project_says_when_the_program_is_still_starting()
+    {
+        var runner = Substitute.For<IProjectRunnerService>();
+        var projects = Substitute.For<IProjectManager>();
+        var project = TestHelpers.CreateProject("Invoices");
+        projects.StartupProject.Returns(project);
+        runner.CanRunStartupProject.Returns(true);
+        runner.GetStartupRunners().Returns((project, new[] { ("In the IDE", (HexIDE.Debugging.ContributedDebugLaunch?)null) }, false));
+        runner.GetDefaultRunner(project).Returns(((HexIDE.Debugging.ContributedDebugLaunch?)null, "rdcore/RDCore"));
+        runner.Starting.Returns(new TaskCompletionSource().Task);
+        var tools = ToolsOver(runner, projects, startReplyWait: TimeSpan.FromMilliseconds(50));
+
+        var reply = await tools.RunProjectAsync(Ct);
+
+        reply.Success.Should().BeTrue();
+        reply.Error.Should().BeNull();
+        reply.Note.Should().StartWith("The program is still starting").And.Contain("'RDCore' was unavailable");
+        (await tools.GetDebugStateAsync(Ct)).Note.Should().Be("The program is still starting.");
     }
 
     [Fact]

@@ -237,12 +237,16 @@ public sealed class AddinNotLoadedNoticeTests : IDisposable
         registry.GetStatus(Path.Combine(Addins, "a")).Should().Be(AddinStatus.Untrusted, "neither answer loads it");
     }
 
-    // Someone who installed the new version beside the old one, which HexIDE no longer accepts, has what they need.
+    // Someone who installed the new version beside the old one has what they need, whether or not HexIDE still accepts the old one.
     [Theory]
-    [InlineData(AddinStatus.Loaded, false, false)]
-    [InlineData(AddinStatus.ConsentDenied, false, true)]
-    [InlineData(AddinStatus.Loaded, true, true)]
-    public async Task An_old_package_beside_the_one_that_runs_is_left_out(AddinStatus other, bool oldIsVerified, bool said)
+    [InlineData(AddinStatus.Loaded, null, "1", false)]
+    [InlineData(AddinStatus.ConsentDenied, null, "1", true)]
+    [InlineData(AddinStatus.Loaded, "probe", "1", false)]
+    [InlineData(AddinStatus.ConsentDenied, "probe", "1", true)]
+    [InlineData(AddinStatus.Loaded, "probe", "2", true)]
+    [InlineData(AddinStatus.Loaded, "probe", "3", true)]
+    [InlineData(AddinStatus.Loaded, "somebody", "1", true)]
+    public async Task An_old_package_beside_the_one_that_runs_is_left_out(AddinStatus other, string? oldPublisher, string oldVersion, bool said)
     {
         using var registry = await Start();
         var contexts = (List<AddinContext>)typeof(AddinRegistry).GetField("_contexts",
@@ -253,7 +257,8 @@ public sealed class AddinNotLoadedNoticeTests : IDisposable
             Intermediate = new TrustLink("Marketplace", "marketplace", "key"), Root = new TrustLink("Root", "root", "key"),
         };
         contexts.Add(new AddinContext(new AddinInfo(Path.Combine(Addins, "new"), "Probe", "", "2", "", Id: "probe.tools", Chain: chain)) { Status = other });
-        contexts.Add(new AddinContext(new AddinInfo(Path.Combine(Addins, "old"), "Probe", "", "1", "", Id: "Probe.Tools", Chain: oldIsVerified ? chain : null)
+        contexts.Add(new AddinContext(new AddinInfo(Path.Combine(Addins, "old"), "Probe", "", oldVersion, "", Id: "Probe.Tools",
+            Chain: oldPublisher is null ? null : chain with { Publisher = chain.Publisher with { Id = oldPublisher } })
             { LoadError = new AddinMessage("Str.Addins.DuplicateId", "probe.tools", "new") }) { Status = AddinStatus.Error, RefusedAtLoad = true });
 
         await registry.TellWhatWasNotLoadedAsync();

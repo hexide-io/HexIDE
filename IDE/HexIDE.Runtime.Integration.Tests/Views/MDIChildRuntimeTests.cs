@@ -252,6 +252,20 @@ public class MDIChildRuntimeTests
             "Form1 QueryUnload|1", "Form1 Unload", .. AfterQueuedUnload(reload)]);
     }
 
+    // VB6 SP6, native and p-code, 2026-12-28 (#9120): the MDI form loads first, and stands before the child.
+    [AvaloniaTheory]
+    [InlineData("Forms.Add \"Form1\"")]
+    [InlineData("Load Form1")]
+    public void Forms_Add_of_a_child_loads_the_MDI_form_first(string load)
+    {
+        var run = Run($"""
+            {load}
+            Debug.Print Forms.Count & "|" & TypeName(Forms(0)) & "|" & TypeName(Forms(1))
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Log.Should().Contain("2|MDIForm1|Form1");
+    }
+
     internal static Result RunQueuedActivation(bool reload, bool ordinaryForm) => Run($"""
         Form1.Show
         DoEvents
@@ -1662,7 +1676,7 @@ public class MDIChildRuntimeTests
         int mdiClientHeight = 3015, string? userControlName = null, bool userControlPlaceholder = false,
         string? userControlSource = null, bool thirdChild = false, bool logChildFocus = false, string form1Activate = "",
         string form1Deactivate = "", string form2Deactivate = "", bool form1Deactivates = true, bool logQueuedActivation = false,
-        string form1Declarations = "")
+        string form1Declarations = "", params string[] extraForms)
     {
         var project = CreateProject(main, designerLines, cancelChild, ordinaryForm, otherClientSize, mdiBlocks,
             mdiResize, mdiEvents, mdiLoad: mdiLoad, childLoadVisible: childLoadVisible, form1Resize: form1Resize,
@@ -1672,6 +1686,8 @@ public class MDIChildRuntimeTests
             userControlSource: userControlSource, thirdChild: thirdChild, logChildFocus: logChildFocus,
             form1Activate: form1Activate, form1Deactivate: form1Deactivate, form2Deactivate: form2Deactivate,
             form1Deactivates: form1Deactivates, logQueuedActivation: logQueuedActivation, form1Declarations: form1Declarations);
+        foreach (var extraForm in extraForms)
+            project.AddForm(new FormDeserializer().Deserialize(project, extraForm.ReplaceLineEndings("\r\n"), new Sink())!);
 
         var run = new Result([], []);
         var owner = new Window();

@@ -38,6 +38,8 @@ internal static class UserControlContainers
         if (control is VBToolbar toolbar)
             toolbar.RefuseUnmeasuredLayoutChange();
         old.Children.Remove(control);
+        // In front of what is there (measured, a-controls-container-set-at-run-time.md, and by ContainedControls, #9085).
+        ControlStacking.PlaceOver(control, ControlStacking.IsWindowless(control), uc.ContainerHost);
         uc.ContainerHost.Children.Add(control);
         if (control is VBLine line)
             line.UseTwips();

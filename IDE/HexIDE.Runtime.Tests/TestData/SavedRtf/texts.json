@@ -1,0 +1,1024 @@
+[
+{
+"name": "plain",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\f0\\fs20 One \\b two\\b0  three\\par}",
+"text": "One two three",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs20 One \\b two\\b0  three\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs20 One \\b two\\b0  three\r\n\\par }\r\n"
+},
+{
+"name": "no fonttbl",
+"rtf": "{\\rtf1\\ansi One \\b two\\b0  three\\par}",
+"text": "One two three",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One \\b two\\b0  three\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One \\b two\\b0  three\r\n\\par }\r\n"
+},
+{
+"name": "stylesheet",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\stylesheet{\\ql \\li0\\ri0\\widctlpar\\aspalpha\\aspnum\\faauto\\adjustright\\rin0\\lin0\\itap0 \\fs24\\lang1033 \\snext0 Normal;}{\\s1\\ql \\li0\\ri0\\sb240\\sa60\\keepn\\widctlpar\\outlinelevel0 \\b\\fs32\\kerning32 \\sbasedon0 \\snext0 heading 1;}{\\*\\cs10 \\additive Default Paragraph Font;}}\\pard\\plain \\s1\\ql \\keepn\\outlinelevel0 \\b\\fs32 Title\\par \\pard\\plain \\ql \\fs24 Body.\\par}",
+"text": "Title\r\nBody.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\stylesheet{ Normal;}{\\s1 heading 1;}}\r\n\\viewkind4\\uc1\\pard\\keepn\\s1\\lang1033\\b\\f0\\fs32 Title\r\n\\par \\pard\\b0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\stylesheet{ Normal;}{\\s1 heading 1;}}\r\n\\viewkind4\\uc1\\pard\\keepn\\s1\\lang1033\\b\\f0\\fs32 Title\r\n\\par \\pard\\b0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "stylesheet, not used",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\stylesheet{\\s0 Normal;}}\\pard\\s0 Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "info",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\info{\\title A title}{\\author Somebody}{\\operator Else}{\\creatim\\yr2001\\mo2\\dy3\\hr4\\min5}{\\version3}{\\edmins7}{\\nofpages1}{\\nofwords2}}\\pard Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "generator",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\*\\generator Msftedit 5.41.15.1507;}\\viewkind4\\uc1\\pard Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "Word 2007 groups",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\*\\latentstyles\\lsdstimax267\\lsdlockeddef0{\\lsdlockedexcept \\lsdqformat1 Normal;}}{\\*\\rsidtbl \\rsid1010101\\rsid2020202}{\\mmathPr\\mmathFont34\\mbrkBin0}{\\*\\themedata 504b0304}{\\*\\xmlnstbl {\\xmlns1 http://example.com/a}}\\pard\\plain \\ltrpar\\ql {\\rtlch\\fcs1 \\af0 \\ltrch\\fcs0 \\insrsid1010101 Body.}{\\rtlch\\fcs1 \\af0 \\ltrch\\fcs0 \\insrsid2020202 \\par }}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\ltrpar\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "table",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Before\\par\\trowd\\trgaph108\\trleft-108\\cellx2000\\cellx4000\\pard\\intbl One\\cell Two\\cell\\row\\trowd\\trgaph108\\trleft-108\\cellx2000\\cellx4000\\pard\\intbl Three\\cell Four\\cell\\row\\pard After\\par}",
+"text": "Before\r\nOne\tTwo\t\r\nThree\tFour\t\r\nAfter",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Before\r\n\\par \\trowd\\trgaph108\\trleft-108\\cellx2000\\cellx4000\\pard\\intbl One\\cell Two\\cell\\row\r\n\\intbl Three\\cell Four\\cell\\row\r\n\\pard After\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Before\r\n\\par \\trowd\\trgaph108\\trleft-108\\cellx2000\\cellx4000\\pard\\intbl One\\cell Two\\cell\\row\r\n\\intbl Three\\cell Four\\cell\\row\r\n\\pard After\r\n\\par }\r\n"
+},
+{
+"name": "table, borders and shading",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\trowd\\trgaph70\\trbrdrt\\brdrs\\brdrw10 \\clbrdrt\\brdrs\\brdrw10 \\clcbpat3\\cellx2000\\clvertalc\\cellx4000\\pard\\plain \\ql\\widctlpar\\intbl\\aspalpha {One\\cell Two\\cell }\\pard \\intbl {\\trowd\\cellx2000\\cellx4000\\row }\\pard After\\par}",
+"text": "One\tTwo\t\r\nAfter",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\trowd\\trgaph70\\trbrdrt\\brdrs\\brdrw10 \\cellx2000\\cellx4000\\pard\\intbl\\lang1033\\f0\\fs24 One\\cell Two\\cell\\row\r\n\\pard After\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\trowd\\trgaph70\\trbrdrt\\brdrs\\brdrw10 \\cellx2000\\cellx4000\\pard\\intbl\\lang1033\\f0\\fs24 One\\cell Two\\cell\\row\r\n\\pard After\r\n\\par }\r\n"
+},
+{
+"name": "picture, metafile",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 0100090000031d0000000000070000000000050000000b0200000000050000000c0264006400070000001b045a005a000a000a00030000000000}B\\par}",
+"text": "A B",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 \r\n0100090000031d0000000000070000000000050000000b0200000000050000000c026400640007\r\n0000001b045a005a000a000a00030000000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 \r\n0100090000031d0000000000070000000000050000000b0200000000050000000c026400640007\r\n0000001b045a005a000a000a00030000000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n"
+},
+{
+"name": "picture, DIB",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\pict\\dibitmap0\\wbmbitspixel24\\wbmplanes1\\wbmwidthbytes12\\picw4\\pich4\\picwgoal600\\pichgoal600 28000000040000000400000001001800000000003000000000000000000000000000000000000000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000}B\\par}",
+"text": "A B",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1058\\pich1058\\picwgoal600\\pichgoal600 \r\n0100090000035000000000003a0000000000050000000b0200000000050000000c02220422043a\r\n000000430f2000cc00000004000400000000002204220400000000280000000400000004000000\r\n010018000000000030000000c40e0000c40e00000000000000000000ff0000ff0000ff0000ff00\r\n00ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff00000300\r\n00000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1058\\pich1058\\picwgoal600\\pichgoal600 \r\n0100090000035000000000003a0000000000050000000b0200000000050000000c02220422043a\r\n000000430f2000cc00000004000400000000002204220400000000280000000400000004000000\r\n010018000000000030000000c40e0000c40e00000000000000000000ff0000ff0000ff0000ff00\r\n00ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff0000ff00000300\r\n00000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n"
+},
+{
+"name": "picture, PNG",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\pict\\pngblip\\picw1\\pich1\\picwgoal600\\pichgoal600 89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc00000030101006705be0b0000000049454e44ae426082}B\\par}",
+"text": "AB",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n"
+},
+{
+"name": "picture, Word 97's pair",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\*\\shppict{\\pict{\\*\\picprop\\shplid1025{\\sp{\\sn fLine}{\\sv 0}}}\\picscalex100\\picscaley100\\pngblip\\picw1\\pich1\\picwgoal600\\pichgoal600 89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc00000030101006705be0b0000000049454e44ae426082}}{\\nonshppict{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 0100090000031d0000000000070000000000050000000b0200000000050000000c0264006400070000001b045a005a000a000a00030000000000}}B\\par}",
+"text": "A B",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 \r\n0100090000031d0000000000070000000000050000000b0200000000050000000c026400640007\r\n0000001b045a005a000a000a00030000000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 A\\f1\\fs17{\\pict\\wmetafile8\\picw1000\\pich1000\\picwgoal600\\pichgoal600 \r\n0100090000031d0000000000070000000000050000000b0200000000050000000c026400640007\r\n0000001b045a005a000a000a00030000000000\r\n}\\f0\\fs24 B\r\n\\par }\r\n"
+},
+{
+"name": "picture, empty",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\pict\\wmetafile8\\picw10\\pich10 }B\\par}",
+"text": "AB",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n"
+},
+{
+"name": "picture, raw bytes",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\pict\\wmetafile8\\picw10\\pich10\\bin4 }}}}}B\\par}",
+"text": "AB",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n"
+},
+{
+"name": "list, Word 97",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}{\\*\\listtable{\\list\\listtemplateid1\\listsimple{\\listlevel\\levelnfc23\\leveljc0\\levelstartat1{\\leveltext\\'01\\u-3913 ?;}{\\levelnumbers;}\\f1\\fi-360\\li720 }{\\listname ;}\\listid11}}{\\*\\listoverridetable{\\listoverride\\listid11\\listoverridecount0\\ls1}}\\pard {\\listtext\\pard\\plain\\f1 \\'b7\\tab}\\fi-360\\li720\\ls1\\ilvl0 First\\par {\\listtext\\pard\\plain\\f1 \\'b7\\tab}Second\\par\\pard After\\par}",
+"text": "\u00b7\tFirst\r\n\u00b7\tSecond\r\nAfter",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset2 Symbol;}{\\f1\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\fi-360\\li720\\lang1033\\f0\\fs24\\'b7\\tab\\f1 First\r\n\\par \\f0\\'b7\\tab\\f1 Second\r\n\\par \\pard After\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset2 Symbol;}{\\f1\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\fi-360\\li720\\lang1033\\f0\\fs24\\'b7\\tab\\f1 First\r\n\\par \\f0\\'b7\\tab\\f1 Second\r\n\\par \\pard After\r\n\\par }\r\n"
+},
+{
+"name": "list, old bullets",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard{\\pntext\\f1\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf1\\pnindent200{\\pntxtb\\'B7}}\\fi-200\\li200 First\\par{\\pntext\\f1\\'B7\\tab}Second\\par\\pard After\\par}",
+"text": "First\r\nSecond\r\nAfter",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}}\r\n\\viewkind4\\uc1\\pard{\\pntext\\f1\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf1\\pnindent200{\\pntxtb\\'B7}}\\fi-200\\li200\\lang1033\\f0\\fs24 First\r\n\\par {\\pntext\\f1\\'B7\\tab}Second\r\n\\par \\pard After\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}}\r\n\\viewkind4\\uc1\\pard{\\pntext\\f1\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf1\\pnindent200{\\pntxtb\\'B7}}\\fi-200\\li200\\lang1033\\f0\\fs24 First\r\n\\par {\\pntext\\f1\\'B7\\tab}Second\r\n\\par \\pard After\r\n\\par }\r\n"
+},
+{
+"name": "list, old numbers",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard{\\pntext\\f0 1.\\tab}{\\*\\pn\\pnlvlbody\\pnf0\\pnindent300\\pnstart1\\pndec{\\pntxta.}}\\fi-300\\li300 First\\par{\\pntext\\f0 2.\\tab}Second\\par\\pard After\\par}",
+"text": "First\r\nSecond\r\nAfter",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard{\\pntext\\f0 1.\\tab}{\\*\\pn\\pnlvlbody\\pnf0\\pnindent300\\pnstart1\\pndec{\\pntxta.}}\r\n\\fi-300\\li300\\lang1033\\f0\\fs24 First\r\n\\par {\\pntext\\f0 2.\\tab}Second\r\n\\par \\pard After\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard{\\pntext\\f0 1.\\tab}{\\*\\pn\\pnlvlbody\\pnf0\\pnindent300\\pnstart1\\pndec{\\pntxta.}}\r\n\\fi-300\\li300\\lang1033\\f0\\fs24 First\r\n\\par {\\pntext\\f0 2.\\tab}Second\r\n\\par \\pard After\r\n\\par }\r\n"
+},
+{
+"name": "link",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard See {\\field{\\*\\fldinst { HYPERLINK \"http://example.com/\" }}{\\fldrslt {\\cs15\\ul\\cf2 this page}}} now.\\par}",
+"text": "See this page <http://example.com/> now.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red0\\green0\\blue255;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See \\cf1\\ul this page <http://example.com/>\\cf0\\ulnone  now.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red0\\green0\\blue255;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See \\cf1\\ul this page <http://example.com/>\\cf0\\ulnone  now.\r\n\\par }\r\n"
+},
+{
+"name": "link, plain groups",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard See {\\field{\\*\\fldinst{HYPERLINK \"http://example.com/\"}}{\\fldrslt{this page}}} now.\\par}",
+"text": "See this page <http://example.com/> now.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See this page <http://example.com/> now.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See this page <http://example.com/> now.\r\n\\par }\r\n"
+},
+{
+"name": "link, no star",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard See {\\field{\\fldinst HYPERLINK \"http://example.com/\"}{\\fldrslt this page}} now.\\par}",
+"text": "See this page <http://example.com/> now.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See this page <http://example.com/> now.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 See this page <http://example.com/> now.\r\n\\par }\r\n"
+},
+{
+"name": "field, page number",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Page {\\field\\fldedit{\\*\\fldinst { PAGE }}{\\fldrslt {\\lang1024 3}}} of {\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 9}}.\\par}",
+"text": "Page 3 of 9.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Page \\lang1024 3\\lang1033  of 9.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Page \\lang1024 3\\lang1033  of 9.\r\n\\par }\r\n"
+},
+{
+"name": "header and footer",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\sectd{\\header \\pard Top\\par}{\\footer \\pard Bottom\\par}{\\headerl \\pard Left\\par}\\pard Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "footnote and bookmark",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard {\\*\\bkmkstart mark}Body{\\*\\bkmkend mark}{\\super\\chftn}{\\footnote \\pard {\\super\\chftn} The note.} more.\\par}",
+"text": "Body more.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body more.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body more.\r\n\\par }\r\n"
+},
+{
+"name": "comment",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body{\\*\\atnid AB}{\\*\\atnauthor Somebody}\\chatn{\\*\\annotation \\pard A remark.} more.\\par}",
+"text": "Body more.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body more.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body more.\r\n\\par }\r\n"
+},
+{
+"name": "object",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\object\\objemb{\\*\\objclass Package}\\objw600\\objh600{\\*\\objdata 0105}{\\result {shown}}}B\\par}",
+"text": "AshownB",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AshownB\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AshownB\r\n\\par }\r\n"
+},
+{
+"name": "form field and shape",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard A{\\shp{\\*\\shpinst\\shpleft0\\shptop0\\shpright100\\shpbottom100{\\sp{\\sn shapeType}{\\sv 1}}{\\shptxt \\pard In the shape\\par}}{\\shprslt{\\*\\do\\dobxpage}}}B\\par}",
+"text": "AB",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 AB\r\n\\par }\r\n"
+},
+{
+"name": "section and page",
+"rtf": "{\\rtf1\\ansi\\deff0\\paperw11906\\paperh16838\\margl1800\\margr1800\\deftab720\\widowctrl\\ftnbj\\aenddoc\\formshade\\viewkind1\\viewscale100{\\fonttbl{\\f0 Arial;}}\\sectd\\linex0\\headery708\\footery708\\cols2\\colsx708\\endnhere\\sectdefaultcl\\pard Body.\\sect\\sectd More.\\par}",
+"text": "Body.More.",
+"written": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.More.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.More.\r\n\\par }\r\n"
+},
+{
+"name": "breaks and dashes",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\tab b\\line c\\page d\\column e\\emdash f\\endash g\\lquote h\\rquote i\\ldblquote j\\rdblquote k\\bullet l\\~m\\-n\\_o\\emspace p\\enspace q\\softline r\\zwj s\\par}",
+"text": "a\tb\r\nc\r\nde-f-g'h'i\"j\"k\u2022l m\u00adn-o p qr?s",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab b\r\n\\par c\r\n\\par de-f-g'h'i\"j\"k\\bullet l m\\-n-o p qr\\u8205?s\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab b\r\n\\par c\r\n\\par de-f-g'h'i\"j\"k\\bullet l m\\-n-o p qr\\u8205?s\r\n\\par }\r\n"
+},
+{
+"name": "Unicode",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\uc1\\pard \\u8217'x \\u1046?y \\u-3913?z \\u12354\\'82\\'a0w \\u8364?v\\par}",
+"text": "'x ?y ?z ? w \u20acv",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 'x \\u1046?y \\u61623?z \\u12354? w \\'80v\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\rquote x \\u1046?y \\u61623?z \\u12354?\\~w \\'80v\r\n\\par }\r\n"
+},
+{
+"name": "Unicode, uc0 and uc2",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard\\uc0 a\\u8217 b\\u1046 c{\\uc2 \\u8217 ??d}\\u8217 e\\par}",
+"text": "a'b?c'd'e",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'b\\u1046?c'd'e\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\rquote b\\u1046?c\\rquote d\\rquote e\r\n\\par }\r\n"
+},
+{
+"name": "Unicode pair",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\uc1\\pard a\\u-10179?\\u-8704?b\\par}",
+"text": "a??b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\u55357?\\u56832?b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\u55357?\\u56832?b\r\n\\par }\r\n"
+},
+{
+"name": "upr",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard {\\upr{\\*\\bkmkstart a?}{\\*\\ud{\\*\\bkmkstart a\\u1046 }}}Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "letters by code",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\'41\\'e9\\'80\\'92\\'00x\\'0dy\\'09z\\'zz!\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\'41\\'e9\\'80\\'92\\'00x\\'0dy\\'09z\\'zz!\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard \\\\'41\\\\'e9\\\\'80\\\\'92\\\\'00x\\\\'0dy\\\\'09z\\\\'zz!\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard \\\\'41\\\\'e9\\\\'80\\\\'92\\\\'00x\\\\'0dy\\\\'09z\\\\'zz!\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "character formats",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\strike a\\strike0 \\striked1 b\\striked0 \\scaps C\\scaps0 \\caps D\\caps0 \\outl e\\outl0 \\shad f\\shad0 \\embo g\\embo0 {\\super h}{\\sub i}{\\up6 j}{\\dn6 k}{\\v hidden}{\\highlight3 l}{\\cb3 m}{\\chcbpat3 n}{\\expnd4 o}{\\expndtw20 p}{\\charscalex150 q}{\\kerning8 r}\\par}",
+"text": "abCDefghijkhiddenlmnopqr",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\strike\\f0\\fs24 a\\strike0 b\\scaps C\\scaps0\\caps D\\caps0\\outl e\\outl0\\shad f\\shad0\\embo g\\super\\embo0 h\\sub i\\nosupersub\\up6 j\\dn6 k\\v\\up0 hidden\\highlight1\\v0 l\\highlight0 mno\\expndtw20 p\\expndtw0 q\\kerning8 r\\kerning0 \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\strike\\f0\\fs24 a\\strike0 b\\scaps C\\scaps0\\caps D\\caps0\\outl e\\outl0\\shad f\\shad0\\embo g\\super\\embo0 h\\sub i\\nosupersub\\up6 j\\dn6 k\\v\\up0 hidden\\highlight1\\v0 l\\highlight0 mno\\expndtw20 p\\expndtw0 q\\kerning8 r\\kerning0 \r\n\\par }\r\n"
+},
+{
+"name": "underlines",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\ul a\\ulnone \\uld b\\ulnone \\uldb c\\ulnone \\ulw d\\ulnone \\uldash e\\ulnone \\ulwave f\\ulnone \\ulth g\\ul0 h\\par}",
+"text": "abcdefgh",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\ul\\f0\\fs24 a\\uld b\\uldb c\\ulw d\\uldash e\\ulwave f\\ulth g\\ulnone h\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\ul\\f0\\fs24 a\\uld b\\uldb c\\ulw d\\uldash e\\ulwave f\\ulth g\\ulnone h\r\n\\par }\r\n"
+},
+{
+"name": "paragraph formats",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard\\qj a\\par\\pard\\sl360\\slmult1 b\\par\\pard\\sb120\\sa240 c\\par\\pard\\box\\brdrs\\brdrw15 d\\par\\pard\\cbpat3 e\\par\\pard\\tqr\\tx2000\\tqc\\tx3000\\tldot\\tx4000 f\\par\\pard\\fi-360\\li720\\ri500 g\\par\\pard\\keep\\keepn\\pagebb h\\par\\pard\\rtlpar i\\par\\pard\\qc j\\par\\pard\\qr k\\par}",
+"text": "a\r\nb\r\nc\r\nd\r\ne\r\nf\r\ng\r\nh\r\ni\r\nj\r\nk",
+"written": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\ltrpar\\qj\\lang1033\\f0\\fs24 a\r\n\\par \\pard\\ltrpar\\sl360\\slmult1 b\r\n\\par \\pard\\ltrpar\\sb120\\sa240 c\r\n\\par \\pard\\box\\brdrs\\brdrw20 \\ltrpar d\r\n\\par \\pard\\cbpat1\\ltrpar e\r\n\\par \\pard\\ltrpar\\tqr\\tx2000\\tqc\\tx3000\\tldot\\tx4000 f\r\n\\par \\pard\\ltrpar\\fi-360\\li720\\ri500 g\r\n\\par \\pard\\ltrpar\\keep\\keepn\\pagebb h\r\n\\par \\pard\\rtlpar i\r\n\\par \\pard\\ltrpar\\qc j\r\n\\par \\pard\\ltrpar\\qr k\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\ltrpar\\qj\\lang1033\\f0\\fs24 a\r\n\\par \\pard\\ltrpar\\sl360\\slmult1 b\r\n\\par \\pard\\ltrpar\\sb120\\sa240 c\r\n\\par \\pard\\box\\brdrs\\brdrw20 \\ltrpar d\r\n\\par \\pard\\cbpat1\\ltrpar e\r\n\\par \\pard\\ltrpar\\tqr\\tx2000\\tqc\\tx3000\\tldot\\tx4000 f\r\n\\par \\pard\\ltrpar\\fi-360\\li720\\ri500 g\r\n\\par \\pard\\ltrpar\\keep\\keepn\\pagebb h\r\n\\par \\pard\\rtlpar i\r\n\\par \\pard\\ltrpar\\qc j\r\n\\par \\pard\\ltrpar\\qr k\r\n\\par }\r\n"
+},
+{
+"name": "fonts and sizes",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard\\f2 a\\f9 b\\f0\\fs3 c\\fs0 d\\fs400 e\\fs e\\fs25 f\\plain g\\par}",
+"text": "abcdeefg",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\froman\\fprq2\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\\fs3 c\\fs0 d\\fs400 e\\fs0 e\\fs25 f\\fs24 g\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\froman\\fprq2\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\\fs3 c\\fs0 d\\fs400 e\\fs0 e\\fs25 f\\fs24 g\r\n\\par }\r\n"
+},
+{
+"name": "colours",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard\\cf1 a\\cf9 b\\cf0 c\\cf3 d\\par}",
+"text": "abcd",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green0\\blue0;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\cf1\\lang1033\\f0\\fs24 ab\\cf0 c\\cf2 d\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n{\\colortbl ;\\red255\\green0\\blue0;\\red255\\green255\\blue0;}\r\n\\viewkind4\\uc1\\pard\\cf1\\lang1033\\f0\\fs24 ab\\cf0 c\\cf2 d\r\n\\par }\r\n"
+},
+{
+"name": "colour table after the text",
+"rtf": "{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\pard a\\cf1 b{\\colortbl;\\red0\\green128\\blue0;}\\cf1 c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\r\n{\\colortbl ;\\red0\\green128\\blue0;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\\cf1 c\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\r\n{\\colortbl ;\\red0\\green128\\blue0;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\\cf1 c\r\n\\par }\r\n"
+},
+{
+"name": "unknown word",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\nosuch b\\nosuch5 c\\nosuch-5d e\\par}",
+"text": "abcd e",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abcd e\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abcd e\r\n\\par }\r\n"
+},
+{
+"name": "unknown group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\nosuch inside}b{\\nosuch{\\deeper inside}}c\\par}",
+"text": "ainsidebinsidec",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ainsidebinsidec\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ainsidebinsidec\r\n\\par }\r\n"
+},
+{
+"name": "unknown group with star",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\nosuch inside}b{\\*\\nosuch{\\b deeper}}c{\\* \\nosuch in}d\\par}",
+"text": "abc ind",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abc ind\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abc ind\r\n\\par }\r\n"
+},
+{
+"name": "star on a known word",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\b bold}b{\\*\\par}c{\\*\\fonttbl{\\f5 Courier New;}}d\\par}",
+"text": "aboldb\r\ncd",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b bold\\b0 b\r\n\\par cd\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b bold\\b0 b\r\n\\par cd\r\n\\par }\r\n"
+},
+{
+"name": "words in capitals",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\B b\\Par c\\tab d\\par}",
+"text": "ab\r\nc\td",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b b\r\n\\par c\\tab d\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b b\r\n\\par c\\tab d\r\n\\par }\r\n"
+},
+{
+"name": "Mac and PC pages",
+"rtf": "{\\rtf1\\mac\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\\pard \\'8e\\'d5\\par}",
+"text": "\u017d\u00d5",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}{\\f1\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\fs24\\'8e\\'d5\\f1 \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}{\\f1\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\fs24\\'8e\\'d5\\f1 \r\n\\par }\r\n"
+},
+{
+"name": "PC page 437",
+"rtf": "{\\rtf1\\pc\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\\pard \\'82\\'84\\par}",
+"text": "\u201a\u201e",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}{\\f1\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\fs24\\'82\\'84\\f1 \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}{\\f1\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\fs24\\'82\\'84\\f1 \r\n\\par }\r\n"
+},
+{
+"name": "line breaks in the source",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard one\r\ntwo\nthree \\b\r\nfour\\b0\r\n five\t six\\par\r\n}\r\n",
+"text": "onetwothree four five\t six",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 onetwothree \\b four\\b0  five\\tab  six\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 onetwothree \\b four\\b0  five\\tab  six\r\n\\par }\r\n"
+},
+{
+"name": "backslash and a line break",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard one\\\r\ntwo\\\nthree\\par}",
+"text": "one\r\ntwo\r\nthree",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 one\r\n\\par two\r\n\\par three\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 one\r\n\\par two\r\n\\par three\r\n\\par }\r\n"
+},
+{
+"name": "escaped signs",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\{a\\}\\\\b\\:c\\|d\\par}",
+"text": "{a}\\bcd",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{a\\}\\\\bcd\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{a\\}\\\\bcd\r\n\\par }\r\n"
+},
+{
+"name": "no \\par at the end",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "two \\par at the end",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par\\par}",
+"text": "Body.\r\n",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par \r\n\\par }\r\n"
+},
+{
+"name": "a brace too few",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard {\\b Body.\\par",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard {\\b Body.\\par",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\b\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard \\{\\\\b Body.\\\\par\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\b\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard \\{\\\\b Body.\\\\par\r\n\\par }\r\n"
+},
+{
+"name": "a brace too many",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.}\\par more}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "text after the end",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par} after it",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "only the start",
+"rtf": "{\\rtf1",
+"text": "{\\rtf1",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\r\n\\par }\r\n"
+},
+{
+"name": "no version",
+"rtf": "{\\rtf\\ansi One\\par}",
+"text": "One",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One\r\n\\par }\r\n"
+},
+{
+"name": "version 2",
+"rtf": "{\\rtf2\\ansi One\\par}",
+"text": "One",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 One\r\n\\par }\r\n"
+},
+{
+"name": "empty",
+"rtf": "",
+"text": "",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\f0\\fs17 \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\f0\\fs17 \r\n\\par }\r\n"
+},
+{
+"name": "no RTF",
+"rtf": "just text",
+"text": "just text",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 just text\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 just text\r\n\\par }\r\n"
+},
+{
+"name": "a space in front",
+"rtf": " {\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par}",
+"text": " {\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17  \\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard Body.\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17  \\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard Body.\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a line break in front",
+"rtf": "\r\n{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par}",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "a zero byte behind",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard Body.\\par}\u0000",
+"text": "Body.",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 Body.\r\n\\par }\r\n"
+},
+{
+"name": "60 groups deep",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{{\\b deep}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}b\\par}",
+"text": "adeepb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b deep\\b0 b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b deep\\b0 b\r\n\\par }\r\n"
+},
+{
+"name": "code 41",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'41b\\par}",
+"text": "aAb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 aAb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 aAb\r\n\\par }\r\n"
+},
+{
+"name": "code 0d",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'0db\\par}",
+"text": "a\r\nb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n"
+},
+{
+"name": "code 0a",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'0ab\\par}",
+"text": "a\r\nb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n"
+},
+{
+"name": "code 09",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'09b\\par}",
+"text": "a\tb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab b\r\n\\par }\r\n"
+},
+{
+"name": "code 00",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'00b\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "code 01",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'01b\\par}",
+"text": "a\u0001b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\'01b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\'01b\r\n\\par }\r\n"
+},
+{
+"name": "code zz",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'zzb\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'zzb\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\'zzb\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\'zzb\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "code 4z",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'4zb\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'4zb\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\'4zb\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\'4zb\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "code 7f",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'7fb\\par}",
+"text": "a\u007fb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\u007fb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\u007fb\r\n\\par }\r\n"
+},
+{
+"name": "code 81",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'81b\\par}",
+"text": "a\u0081b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\'81b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\'81b\r\n\\par }\r\n"
+},
+{
+"name": "quotes by word",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\lquote b\\rquote c\\ldblquote d\\rdblquote e\\emdash f\\endash g\\par}",
+"text": "a'b'c\"d\"e-f-g",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'b'c\"d\"e-f-g\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'b'c\"d\"e-f-g\r\n\\par }\r\n"
+},
+{
+"name": "quotes by code",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\'91b\\'92c\\'93d\\'94e\\'97f\\'96g\\par}",
+"text": "a'b'c\"d\"e-f-g",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'b'c\"d\"e-f-g\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\lquote b\\rquote c\\ldblquote d\\rdblquote e\\emdash f\\endash g\r\n\\par }\r\n"
+},
+{
+"name": "quotes by u",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\uc1 a\\u8216?b\\u8217?c\\u8220?d\\u8221?e\\u8212?f\\u8211?g\\u8230?h\\par}",
+"text": "a'b'c\"d\"e-f-g\u2026h",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'b'c\"d\"e-f-g\\'85h\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\lquote b\\rquote c\\ldblquote d\\rdblquote e\\emdash f\\endash g\\'85h\r\n\\par }\r\n"
+},
+{
+"name": "nbsp by sign, code, u",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\~b\\'a0c\\uc1\\u160?d\\par}",
+"text": "a b c d",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a b c d\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a b\\~c\\~d\r\n\\par }\r\n"
+},
+{
+"name": "hyphens",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\-b\\_c\\'add\\'1fe\\'1ef\\par}",
+"text": "a\u00adb-c\u00add\u001fe\u001ef",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\-b-c\\-d\\'1fe\\'1ef\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\-b-c\\-d\\'1fe\\'1ef\r\n\\par }\r\n"
+},
+{
+"name": "ltrpar",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\ltrpar a\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "after ltrpar",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "rtlpar",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\rtlpar a\\par}",
+"text": "a",
+"written": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\rtlpar\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\rtlpar\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "after rtlpar",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "ltrch",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard {\\ltrch a}\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\fbidis\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\ltrpar\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "protect",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\protect b}c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\protect b\\protect0 c\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\protect b\\protect0 c\r\n\\par }\r\n"
+},
+{
+"name": "deleted and revised",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\deleted b}{\\revised c}d\\par}",
+"text": "abcd",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\deleted b\\revised\\deleted0 c\\revised0 d\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\deleted b\\revised\\deleted0 c\\revised0 d\r\n\\par }\r\n"
+},
+{
+"name": "lang",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\lang1031 a\\lang9 b\\noproof c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1031\\f0\\fs24 a\\lang9 bc\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1031\\f0\\fs24 a\\lang9 bc\r\n\\par }\r\n"
+},
+{
+"name": "hich loch dbch",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\hich\\af0\\dbch\\af1\\loch\\f0 a\\hich b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a cell without a row",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\cell b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a row without cells",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\trowd\\cellx1000\\intbl a\\row b\\par}",
+"text": "a\t\r\nb ",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\trowd\\cellx1000\\pard\\intbl\\lang1033\\f0\\fs24 a\\cell\\row\r\n\\pard b \r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\trowd\\cellx1000\\pard\\intbl\\lang1033\\f0\\fs24 a\\cell\\row\r\n\\pard b \r\n\\par }\r\n"
+},
+{
+"name": "a word and a sign",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\b.b\\b0,c\\b;d\\par}",
+"text": "a.b,c;d",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b .b\\b0 ,c\\b ;d\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\b .b\\b0 ,c\\b ;d\r\n\\par }\r\n"
+},
+{
+"name": "a long number",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\fs99999999999 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\fs409 b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\fs409 b\r\n\\par }\r\n"
+},
+{
+"name": "a long word",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "minus",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\li-300 a\\cf-1 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\li-300\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\li-300\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "bin in text",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin3 {{{b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin3 {{{b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin3 \\{\\{\\{b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin3 \\{\\{\\{b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a group left open inside",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\b b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\b b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\b b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\b b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a group closed too often inside",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a}b\\par}",
+"text": "a",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par }\r\n"
+},
+{
+"name": "nested fields",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst {IF {\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}}}{\\fldrslt yes}}b\\par}",
+"text": "ayesb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ayesb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ayesb\r\n\\par }\r\n"
+},
+{
+"name": "link with a bookmark",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK \"http://example.com/x\" \\\\l \"mark\" \\\\o \"A tip\"}{\\fldrslt here}}b\\par}",
+"text": "ahere <http://example.com/x>b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahere <http://example.com/x>b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahere <http://example.com/x>b\r\n\\par }\r\n"
+},
+{
+"name": "link inside the document",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK \\\\l \"mark\"}{\\fldrslt here}}b\\par}",
+"text": "ahereb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahereb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahereb\r\n\\par }\r\n"
+},
+{
+"name": "a bare address",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a http://example.com/ b\\par}",
+"text": "a http://example.com/ b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a http://example.com/ b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a http://example.com/ b\r\n\\par }\r\n"
+},
+{
+"name": "link, the result is the address",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a {\\field{\\*\\fldinst HYPERLINK \"http://example.com/\"}{\\fldrslt http://example.com/}} b\\par}",
+"text": "a <http://example.com/> b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a <http://example.com/> b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a <http://example.com/> b\r\n\\par }\r\n"
+},
+{
+"name": "link without a result",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK \"http://example.com/\"}}b\\par}",
+"text": "a \"http://example.com/\"b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a \"http://example.com/\"b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a \"http://example.com/\"b\r\n\\par }\r\n"
+},
+{
+"name": "link without quotes",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK http://example.com/}{\\fldrslt here}}b\\par}",
+"text": "ahereb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahereb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ahereb\r\n\\par }\r\n"
+},
+{
+"name": "no font table, \\f0",
+"rtf": "{\\rtf1\\ansi\\f0 a\\f1 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 ab\r\n\\par }\r\n"
+},
+{
+"name": "a font without a name",
+"rtf": "{\\rtf1\\ansi{\\fonttbl{\\f0 ;}{\\f1;}}\\f0 a\\f1 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil ;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil ;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "font table without inner groups",
+"rtf": "{\\rtf1\\ansi{\\fonttbl\\f0 Arial;\\f1 Courier New;}\\f0 a\\f1 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fnil Courier New;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fnil Courier New;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\r\n\\par }\r\n"
+},
+{
+"name": "a word of 20",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a word of 30",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a word of 31",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a word of 32",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a word of 33",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 39",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 40",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 48",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 49",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 50",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 31 in a star group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in}b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a word of 33 in a star group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in}b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in}b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\*\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in\\}b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\*\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in\\}b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a word of 50 in a star group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in}b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in}b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\*\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in\\}b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\{\\\\*\\\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx in\\}b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a number of 5",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li11111 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\li11111\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\li11111\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a number of 9",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li111111111 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a number of 10",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li1111111111 b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "a number of 12",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li111111111111 b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li111111111111 b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li111111111111 b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li111111111111 b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a number of 20",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li11111111111111111111 b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li11111111111111111111 b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li11111111111111111111 b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li11111111111111111111 b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "a number of 40",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li1111111111111111111111111111111111111111 b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\li1111111111111111111111111111111111111111 b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li1111111111111111111111111111111111111111 b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\li1111111111111111111111111111111111111111 b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "bin3 of letters",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin3 xyzb\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin3 xyzb\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin3 xyzb\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin3 xyzb\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "bin3 in a star group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*\\nosuch\\bin3 {{{}b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "bin3 of brace pairs",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin2 {}b\\par}",
+"text": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\bin2 {}b\\par}",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin2 \\{\\}b\\\\par\\}\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24\\{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\{\\\\fonttbl\\{\\\\f0\\\\fswiss\\\\fcharset0 Arial;\\}\\{\\\\f1\\\\fnil\\\\fcharset2 Symbol;\\}\\{\\\\f2\\\\froman\\\\fcharset0\\\\fprq2\\{\\\\*\\\\panose 02020603050405020304\\}Times New Roman\\{\\\\*\\\\falt Times\\};\\}\\}\\{\\\\colortbl;\\\\red255\\\\green0\\\\blue0;\\\\red0\\\\green0\\\\blue255;\\\\red255\\\\green255\\\\blue0;\\}\\\\pard a\\\\bin2 \\{\\}b\\\\par\\}\r\n\\par }\r\n"
+},
+{
+"name": "page",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\page b\\par}",
+"text": "a\r\nb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n"
+},
+{
+"name": "line",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\line b\\par}",
+"text": "a\r\nb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par b\r\n\\par }\r\n"
+},
+{
+"name": "column",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\column b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "par then page",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\par\\page b\\par}",
+"text": "a\r\n\r\nb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par \r\n\\par b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par \r\n\\par b\r\n\\par }\r\n"
+},
+{
+"name": "u without a sign behind",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\u1046b\\par}",
+"text": "a?",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\u1046?\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\u1046?\r\n\\par }\r\n"
+},
+{
+"name": "u with a space",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\u8217 b\\par}",
+"text": "a'",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\rquote \r\n\\par }\r\n"
+},
+{
+"name": "u with a group",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\u8217{b}c\\par}",
+"text": "a'bc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a'bc\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\rquote bc\r\n\\par }\r\n"
+},
+{
+"name": "star, space, word",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\* \\nosuch in}b\\par}",
+"text": "a inb",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a inb\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a inb\r\n\\par }\r\n"
+},
+{
+"name": "star alone",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*}b\\par}",
+"text": "ab",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 ab\r\n\\par }\r\n"
+},
+{
+"name": "star and text",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\*b}c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abc\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 abc\r\n\\par }\r\n"
+},
+{
+"name": "backslash at the end",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\\\par}",
+"text": "a\\par",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\\\par\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\\\par\r\n\\par }\r\n"
+},
+{
+"name": "a tab word and a sign",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a\\tab,b\\par}",
+"text": "a\t,b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab ,b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\tab ,b\r\n\\par }\r\n"
+},
+{
+"name": "f9",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\f2 a\\f9 b\\f1 c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\froman\\fprq2\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}{\\f2\\fnil\\fcharset2 Symbol;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\\f2 c\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\froman\\fprq2\\fcharset0 Times New Roman;}{\\f1\\fswiss\\fcharset0 Arial;}{\\f2\\fnil\\fcharset2 Symbol;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\\f1 b\\f2 c\r\n\\par }\r\n"
+},
+{
+"name": "fs without a number",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\fs40 a\\fs b\\fs30 c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs40 a\\fs0 b\\fs30 c\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs40 a\\fs0 b\\fs30 c\r\n\\par }\r\n"
+},
+{
+"name": "b with a number",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard \\b1 a\\b2 b\\b0 c\\par}",
+"text": "abc",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\b\\f0\\fs24 ab\\b0 c\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\b\\f0\\fs24 ab\\b0 c\r\n\\par }\r\n"
+},
+{
+"name": "field result with a paragraph",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK \"http://example.com/\"}{\\fldrslt one\\par two}}b\\par}",
+"text": "a\r\nonetwo <http://example.com/>b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par onetwo <http://example.com/>b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 a\r\n\\par onetwo <http://example.com/>b\r\n\\par }\r\n"
+},
+{
+"name": "mailto",
+"rtf": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}{\\f2\\froman\\fcharset0\\fprq2{\\*\\panose 02020603050405020304}Times New Roman{\\*\\falt Times};}}{\\colortbl;\\red255\\green0\\blue0;\\red0\\green0\\blue255;\\red255\\green255\\blue0;}\\pard a{\\field{\\*\\fldinst HYPERLINK \"mailto:a@example.com\"}{\\fldrslt write}}b\\par}",
+"text": "awrite <mailto:a@example.com>b",
+"written": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 awrite <mailto:a@example.com>b\r\n\\par }\r\n",
+"savedByVB6": "{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss\\fcharset0 Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs24 awrite <mailto:a@example.com>b\r\n\\par }\r\n"
+}
+]

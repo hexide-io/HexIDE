@@ -102,6 +102,36 @@ public sealed class DocumentSessionTests : IDisposable
         new DocumentSessionStore(Path.Combine(directory, "sessions")).Load(project.AbsolutePath).Should().HaveCount(3);
     }
 
+    // Opened again from other files, as after a switch of git branch: the next key goes in where it would have (#8586).
+    [StandInProjectFormat]
+    // Opened again in one go, as a switch of git branch does it. After closing alone the text isn't kept.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheCaretComesBackToItsTextWhenTheProjectIsOpenedAgain(bool inOneGo)
+    {
+        const string text = "Sub A()\r\nEnd Sub\r\n\r\nSub B()\r\n    x = 1\r\nEnd Sub\r\n";
+        var project = Project();
+        project.Modules[0].UpdateCode(text);
+        manager.AddProject(project);
+        editors.EditCode(project.Modules[0]);
+        var editor = tabs[0].Should().BeOfType<CodeEditorViewModel>().Subject;
+        editor.CaretOffset = editor.Document.Text.IndexOf("= 1", StringComparison.Ordinal);
+        using (inOneGo ? manager.BeginReload() : null)
+        {
+            manager.UnloadProject(project);
+
+            var reopened = Project();
+            reopened.Modules[0].UpdateCode("' new\r\n' lines\r\n" + text);
+            manager.AddProject(reopened);
+            bus.Publish(new ProjectOpenedEvent(reopened));
+        }
+
+        var again = tabs[0].Should().BeOfType<CodeEditorViewModel>().Subject;
+        again.Should().NotBeSameAs(editor);
+        again.CaretOffset.Should().Be(inOneGo ? again.Document.Text.IndexOf("= 1", StringComparison.Ordinal) : 0);
+    }
+
     [AvaloniaFact]
     public void CarriedFilesProjectViewAndUserControlDesignerAreRestored()
     {

@@ -446,6 +446,7 @@ VB	Label	DblClick	Event	Event DblClick	-
 VB	Label	MouseDown	Event	Event MouseDown	-
 VB	Label	MouseMove	Event	Event MouseMove	-
 VB	Label	MouseUp	Event	Event MouseUp	-
+VB	Label	Change	Event	Event Change	-
 VB	ListBox	Enabled	Property	Property Enabled	-
 VB	ListBox	Font	Property	Property Font	-
 VB	ListBox	ForeColor	Property	Property ForeColor	-
@@ -576,6 +577,7 @@ VB	PictureBox	KeyPress	Event	Event KeyPress	-
 VB	PictureBox	KeyUp	Event	Event KeyUp	-
 VB	PictureBox	Paint	Event	Event Paint	-
 VB	PictureBox	Resize	Event	Event Resize	-
+VB	PictureBox	Change	Event	Event Change	-
 VB	Shape	BackColor	Property	Property BackColor	-
 VB	Shape	BackStyle	Property	Property BackStyle	-
 VB	Shape	Shape	Property	Property Shape	-

@@ -311,10 +311,8 @@ public sealed class VBUpDown : Control, ICSharpPropertyBag, IHeldControl
         {
             if (buddyProperty == "(Invalid)") throw new VBRunTimeException(VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             var property = buddyProperty ?? DefaultProperty(buddy);
-            Write(buddy, property, new Vb6Value((long)number));
             // Measured for UpDown's Caption synchronization, before its own Change (#1093).
-            if (buddy is VBLabel && property.Equals("Caption", StringComparison.OrdinalIgnoreCase))
-                buddy.ExecuteSub(UpDownComponentClass.ChangeEvent);
+            Write(buddy, property, new Vb6Value((long)number));
         }
         this.ExecuteSub(UpDownComponentClass.ChangeEvent);
     }

@@ -29,6 +29,9 @@ public partial class EditorService : IEditorService
     private readonly Func<string, Task<bool>>? followExternalLink;
     private readonly IStatusBarService? linkStatus;
 
+    /// <summary>Where a carried file's editor keeps the versions its saves replace. Null keeps them beside the file.</summary>
+    internal string? CarriedFileRecoveryRoot { get; init; }
+
     /// <param name="projectManager">
     /// Resolved lazily, and that is load-bearing rather than stylistic: <c>ProjectManager</c> takes an
     /// <see cref="IEditorService"/> of its own, so asking for it directly here closes a construction cycle
@@ -437,6 +440,7 @@ public partial class EditorService : IEditorService
         // A carried file's editor writes it itself, so it asks the project service first, as a member's save does (#6002).
         if (projects is { } service)
             editor.WriteGate = (document, path) => service().MayWriteCarriedFile(document, path);
+        editor.RecoveryRoot = CarriedFileRecoveryRoot;
         documentDockService.OpenDocument(editor.Initialize(relatedDocument), takeFocus);
     }
 

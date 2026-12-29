@@ -130,11 +130,14 @@ public class RelatedDocumentEditorViewModelTests : IDisposable
                 Substitute.For<ILocalizationService>(), Substitute.For<ISettingsService>(), editors: null),
             () => throw new InvalidOperationException("not a project document"),
             () => throw new InvalidOperationException("not a designer"),
-            () => Substitute.For<IProjectManager>(), Substitute.For<ILocalizationService>(), projects: () => projects);
+            () => Substitute.For<IProjectManager>(), Substitute.For<ILocalizationService>(), projects: () => projects)
+        { CarriedFileRecoveryRoot = "in the profile" };
 
         editors.EditRelatedDocument(document);
         opened.Should().NotBeNull();
         _created.Add(opened!);
+        opened!.RecoveryRoot.Should().Be("in the profile", "that's where its earlier versions go (#9021)");
+        opened.RecoveryRoot = null;
         opened!.Document.Text = "edited";
 
         await opened.SaveAsync();

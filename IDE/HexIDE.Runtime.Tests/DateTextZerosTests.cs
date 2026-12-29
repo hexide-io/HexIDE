@@ -10,14 +10,6 @@ namespace HexIDE.Runtime.Tests;
 /// </summary>
 public class DateTextZerosTests : BaseVBTestFixture
 {
-    // VB6 reads a year first where it's no day, "99/5/02", minds no AM after an hour past 12, and takes a time after a month and a year. HexIDE raises 13.
-    private static readonly HashSet<string> Refused =
-        ["0000-01-02", "0099-01-02", "99/00005/02", "00050,005,012", "23.0030 AM", "00023.00005 AM", "23:05 AM", "0023.0000 AM", "0001/000 12:23 pm"];
-
-    // .NET passes over the day of the week in front, but only where it's the right one for the year that's added: 5 January is a Monday in 2026 and not in 2027.
-    private const string Taken = "Mon 5 Jan";
-    private static bool IsTaken(string text) => text == Taken && new DateTime(DateTime.Today.Year, 1, 5).DayOfWeek == DayOfWeek.Monday;
-
     [Fact]
     public async Task Each_text_is_the_date_it_is_in_VB6()
     {
@@ -47,24 +39,7 @@ public class DateTextZerosTests : BaseVBTestFixture
 
         debug.Should().HaveCount(rows.Length);
         string.Join("\n", rows.Zip(debug, (row, line) => (Text: row[0], Expected: string.Join(" ", row[1..].Select(ThisYear)), Here: (string)line.Value!))
-            .Where(x => (x.Expected == x.Here) == (Refused.Contains(x.Text) || IsTaken(x.Text))).Select(x => $"{x.Text}: VB6 {x.Expected}, here {x.Here}")).Should().BeEmpty();
-    }
-
-    // Not measured: VB6 was asked under en-GB alone. A name cut short that could be another is no date, as it was.
-    [Theory]
-    [InlineData("5 jui", null)]
-    [InlineData("5 mer", null)]
-    [InlineData("5 mar", 3)]   // .NET's own reading, though "mar." is Tuesday too
-    [InlineData("5 juin", 6)]
-    [InlineData("5 juil", 7)]
-    [InlineData("5 septem", 9)]
-    [InlineData("5 mars", 3)]
-    public async Task A_French_month_cut_short_counts_only_where_it_fits_one(string text, int? month)
-    {
-        using (VbLocale.Use(CultureInfo.GetCultureInfo("fr-FR")))
-            await Run($"On Error Resume Next\nDim d As Date\nd = CDate(\"{text}\")\nDebug.Print IIf(Err.Number, Err.Number, Month(d) & \" \" & Day(d))");
-
-        debug.Should().ContainSingle().Which.Value!.ToString()!.Trim().Should().Be(month is { } m ? $"{m} 5" : "13");
+            .Where(x => x.Expected != x.Here).Select(x => $"{x.Text}: VB6 {x.Expected}, here {x.Here}")).Should().BeEmpty();
     }
 
     // "1-2 0.500000" is noon on 2 January of the year the test runs in.

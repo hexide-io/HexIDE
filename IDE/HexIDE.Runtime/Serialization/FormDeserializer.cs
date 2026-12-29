@@ -214,6 +214,11 @@ public class FormDeserializer
         IReadOnlyDictionary<string, ComponentBaseClass>? extraComponents = null) =>
         Deserialize(owner, source, errorSink, frxBlobs, extraComponents, normalizeTabIndexes: true);
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FormDefinition, Vb6TextEncoding> CompanionPages = new();
+
+    /// <summary>The code page of the texts in the companion that <paramref name="form"/> was read with, for a control that was kept unread and is read as the form is made.</summary>
+    internal static Vb6TextEncoding CompanionPageOf(FormDefinition form) => CompanionPages.TryGetValue(form, out var page) ? page : form.TextEncoding;
+
     internal static Vb6TextEncoding? CompanionTextEncoding(Vb6TextEncoding encoding, bool byteForByte) =>
         byteForByte || encoding.CodePage == 65001 ? null : encoding;
 
@@ -336,6 +341,8 @@ public class FormDeserializer
 
         dropped.Sort((left, right) => left.BeginLine.CompareTo(right.BeginLine));
         var form = new FormDefinition(owner, Array.Empty<ComponentInstance>(), "") { LoadedWithErrors = dropped.Count > 0 || lostText };
+        if (companionEncoding is not null)
+            CompanionPages.Add(form, companionEncoding);
         foreach (var control in dropped)
             errorSink.LogError("Str.ProjectLoad.NestingLimit", "Line {0}: Maximum nesting level for controls exceeded with {1}.",
                 control.PropertiesEndLine, control.Name);
@@ -1272,6 +1279,8 @@ public class FormDeserializer
                 instance.SetProperty(CarriedUnreadableCompanionPropertiesProperty, carriedUnreadableCompanionProperties);
             if (loadedComments is { Count: > 0 })
                 instance.SetProperty(LoadedPropertyCommentsProperty, loadedComments);
+            if (companionEncoding is not null && companionEncoding != Vb6TextEncoding.Source && instance.GetPropertyOrDefault(VBProperties.ListProperty) is not null)
+                instance.SetProperty(ListItemState.CodePageProperty, companionEncoding);
 
             if (parent is null && (rootScaleMode is not null || rootScaleWidth is not null || rootScaleHeight is not null))
             {

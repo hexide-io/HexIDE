@@ -192,6 +192,78 @@ public sealed class ChangedMemberSaveTests : IDisposable
         }
     }
 
+    // The watcher's Keep takes the file's version as known, and says that the member was kept over it. Nothing in the member is edited, as after an Undo (#8852).
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", "keep")]
+    [InlineData("Module1.bas", "reload")]
+    [InlineData("Form1.frm", "keep")]
+    [InlineData("Form1.frm", "reload")]
+    [InlineData("Form1.frx", "keep")]
+    [InlineData("Form1.frx", "reload")]
+    public async Task One_that_was_kept_over_its_file_is_unsaved_until_its_saved_or_read(string file, string with)
+    {
+        var member = Member(await Open(), Path.GetFileNameWithoutExtension(file));
+        var code = CodeOf(member);
+        if (file.EndsWith(".frx")) File.WriteAllBytes(FileOf(file), [4, 0, 0, 0, 9, 9, 9, 9]);
+        else ChangeOutside(file);
+        var theirs = File.ReadAllBytes(FileOf(file));
+        known.Record(FileOf(file), theirs);
+        Unsaved().Should().BeFalse();
+
+        service.KeptOver(member);
+
+        Unsaved().Should().BeTrue();
+        Answer(with);
+        var save = () => service.SaveAllProjects(saveAs: false);
+        if (with == "keep") await save();
+        else await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().ContainSingle().Which.Should().Equal(Path.ChangeExtension(file, Path.GetExtension(file) == ".bas" ? ".bas" : ".frm"));
+        File.ReadAllBytes(FileOf(file)).AsSpan().SequenceEqual(theirs).Should().Be(with == "reload");
+        (CodeOf(member) == code).Should().Be(with == "keep" || file.EndsWith(".frx"));
+        Unsaved().Should().BeFalse();
+
+        bool Unsaved() => member is FormDefinition form ? service.HasUnsavedChanges(form) : service.HasUnsavedChanges((ModuleDefinition)member);
+    }
+
+    // The backup of one whose edit was undone holds the text from before the other program's version. So it names the file that text was read from: the offer to
+    // restore can then say that the file has changed since, and the save after it asks. One that's still edited was kept over the other version on purpose.
+    [AvaloniaTheory]
+    [InlineData("Module1.bas", true)]
+    [InlineData("Module1.bas", false)]
+    [InlineData("Form1.frm", true)]
+    [InlineData("Form1.frm", false)]
+    [InlineData("Form1.frx", true)]
+    [InlineData("Form1.frx", false)]
+    public async Task A_backup_of_one_that_was_kept_names_the_version_its_text_is_from(string file, bool undone)
+    {
+        var name = Path.GetFileNameWithoutExtension(file);
+        var member = Member(await Open(), name);
+        var before = HexIDE.IDE.FileHasher.Hash(File.ReadAllBytes(FileOf(file)));
+        if (!undone) Edit(member);
+        if (file.EndsWith(".frx")) File.WriteAllBytes(FileOf(file), [4, 0, 0, 0, 9, 9, 9, 9]);
+        else ChangeOutside(file);
+        var theirs = File.ReadAllBytes(FileOf(file));
+        known.Record(FileOf(file), theirs);
+        service.KeptOver(member);
+
+        var backup = service.CaptureUnsavedWork().Single().Documents.Single(document => document.Name == name);
+
+        backup.Content.Should().NotBeNull();
+        (file.EndsWith(".frx") ? backup.CompanionDiskBaseline!.Hash : backup.DiskHash).Should().Be(undone ? before : HexIDE.IDE.FileHasher.Hash(theirs));
+
+        // HexIDE has crashed, and the backup is restored into the project as it is now.
+        loaded.Clear();
+        await service.OpenProject(FileOf("P.vbp"));
+        member = Member(loaded.Single(), name);
+        (member is FormDefinition form ? service.ApplyRecovered(form, backup) : service.ApplyRecovered((ModuleDefinition)member, backup)).Should().BeTrue();
+        Answer("cancel");
+        var save = () => Save(member);
+        if (undone) await save.Should().ThrowAsync<OperationCanceledException>();
+        else (await save()).Should().BeTrue();
+        questions.Should().HaveCount(undone ? 1 : 0);
+        File.ReadAllBytes(FileOf(file)).AsSpan().SequenceEqual(theirs).Should().Be(undone);
+    }
+
     // Another open project carries the module's file, and its tab was saved. HexIDE wrote that itself, and this project has still
     // not seen it (#8413).
     [AvaloniaFact]
@@ -421,6 +493,39 @@ public sealed class ChangedMemberSaveTests : IDisposable
         status.Should().BeEmpty();
         File.ReadAllText(FileOf("Form1.frm")).Should().Be(text);
         CodeOf(form).Should().Be(edited);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        questions.Should().HaveCount(2, "the next save asks again");
+    }
+
+    // Its box can stay up for long. What another file's window was typed into since, nobody has given up (found by hexide-read).
+    [AvaloniaFact]
+    public async Task Whats_typed_while_that_is_said_stays()
+    {
+        var project = await Open();
+        var (form, module) = (Member(project, "Form1"), Member(project, "Module1"));
+        Edit(form);
+        Edit(module);
+        File.WriteAllText(FileOf("Form1.frm"), "<<<<<<< HEAD\r\nVERSION 5.00\r\n");
+        ChangeOutside("Module1.bas");
+        Answer("reload");
+        // A code window has its text put into the module when it's told to.
+        string? window = null;
+        events.Subscribe<HexIDE.Events.ApplyAllUnsavedChangesEvent>(_ =>
+        {
+            if (window is not { } text) return;
+            window = null;
+            Edit(module, text);
+        });
+        windows.MessageBox(default!).ReturnsForAnyArgs(_ =>
+        {
+            window = "' seitdem\r\n";
+            return MessageBoxResult.Ok;
+        });
+
+        var save = () => service.SaveAllProjects(saveAs: false);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+
+        CodeOf(module).Should().Contain("seitdem").And.Contain(Ours).And.NotContain(Theirs);
         await save.Should().ThrowAsync<OperationCanceledException>();
         questions.Should().HaveCount(2, "the next save asks again");
     }

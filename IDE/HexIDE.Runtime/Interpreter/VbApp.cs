@@ -190,6 +190,15 @@ public class VbApp(AppInfo info) : ICSharpProxy, ICSharpPropertyBag
     private string? helpFile = info.HasProjectHelpFile ? null : "";
     private bool taskVisible = true;
 
+    // Standard EXE, native and p-code (#8842). A null message title follows App.Title even after it changes.
+    private long serverBusyTimeout = 10000;
+    private long requestPendingTimeout = 5000;
+    private bool serverBusyRaiseError;
+    private string serverBusyMsgText = "";
+    private string requestPendingMsgText = "";
+    private string? serverBusyMsgTitle;
+    private string? requestPendingMsgTitle;
+
     /// <summary>The project's folder, empty for an unsaved project: where a relative file path is resolved (#1145).</summary>
     public string Path => info.Path;
 
@@ -228,7 +237,7 @@ public class VbApp(AppInfo info) : ICSharpProxy, ICSharpPropertyBag
 
             case "previnstance": value = info.HasPreviousInstance; return true;
 
-            default: value = default; return false;
+            default: return TryGetStandardExeProperty(name, out value);
         }
     }
 
@@ -249,7 +258,77 @@ public class VbApp(AppInfo info) : ICSharpProxy, ICSharpPropertyBag
                 return true;
             case "startmode": throw new VBCompileErrorException("Can't assign to read-only property");
             case "logpath": throw new VBCompileErrorException("Can't assign to read-only property");
-            default: return false;
+            default: return TrySetStandardExeProperty(name, value, lateBound: false);
         }
+    }
+
+    // Only these App properties have a CallByName path (#8842).
+    internal bool TryGetStandardExeProperty(string name, out Vb6Value value)
+    {
+        switch (name.ToLowerInvariant())
+        {
+            case "oleserverbusytimeout": value = new Vb6Value(serverBusyTimeout); return true;
+            case "olerequestpendingtimeout": value = new Vb6Value(requestPendingTimeout); return true;
+            case "oleserverbusyraiseerror": value = serverBusyRaiseError; return true;
+            case "oleserverbusymsgtext": value = serverBusyMsgText; return true;
+            case "olerequestpendingmsgtext": value = requestPendingMsgText; return true;
+            case "oleserverbusymsgtitle": value = serverBusyMsgTitle ?? title; return true;
+            case "olerequestpendingmsgtitle": value = requestPendingMsgTitle ?? title; return true;
+            case "nonmodalallowed": value = true; return true;
+            case "retainedproject":
+            case "unattendedapp": value = false; return true;
+            default:
+                RefuseWindowsMember(name);
+                value = default;
+                return false;
+        }
+    }
+
+    internal bool TrySetStandardExeProperty(string name, Vb6Value value, bool lateBound)
+    {
+        switch (name.ToLowerInvariant())
+        {
+            case "oleserverbusytimeout": serverBusyTimeout = Timeout(value); return true;
+            case "olerequestpendingtimeout": requestPendingTimeout = Timeout(value); return true;
+            case "oleserverbusyraiseerror":
+                serverBusyRaiseError = (bool)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.Boolean, null).Value!;
+                return true;
+            case "oleserverbusymsgtext": serverBusyMsgText = MessageText(value); return true;
+            case "olerequestpendingmsgtext": requestPendingMsgText = MessageText(value); return true;
+            case "oleserverbusymsgtitle": serverBusyMsgTitle = MessageTitle(value); return true;
+            case "olerequestpendingmsgtitle": requestPendingMsgTitle = MessageTitle(value); return true;
+            case "nonmodalallowed":
+            case "retainedproject":
+            case "unattendedapp":
+                if (!lateBound) throw new VBCompileErrorException("Can't assign to read-only property");
+                throw new VBRunTimeException(name.Equals("NonModalAllowed", StringComparison.OrdinalIgnoreCase)
+                    ? VBStandardError.PropertySetCantBeUsedWithAReadOnlyProperty
+                    : VBStandardError.PropertySetCantBeExecutedAtRunTime);
+            default:
+                RefuseWindowsMember(name);
+                return false;
+        }
+    }
+
+    private static long Timeout(Vb6Value value)
+    {
+        var timeout = (long)VB6BuiltIns.NumericArgument(value, Vb6Value.ValueType.Long).Value!;
+        if (timeout < 0) throw new VBRunTimeException(VBStandardError.InvalidPropertyValue);
+        return timeout;
+    }
+
+    private static string MessageText(Vb6Value value) =>
+        value.IsNull ? throw new VBRunTimeException(VBStandardError.InvalidUseOfNull) : VbDisplay.ToText(value);
+
+    private string? MessageTitle(Vb6Value value)
+    {
+        var text = MessageText(value);
+        return text.Length == 0 || text == title ? null : text;
+    }
+
+    internal static void RefuseWindowsMember(string name)
+    {
+        if (name.Equals("hInstance", StringComparison.OrdinalIgnoreCase) || name.Equals("ThreadID", StringComparison.OrdinalIgnoreCase))
+            throw new NotImplementedException($"App.{name} is not implemented (#6383)");
     }
 }

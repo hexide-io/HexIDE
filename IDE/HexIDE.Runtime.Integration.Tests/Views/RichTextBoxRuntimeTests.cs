@@ -27,7 +27,7 @@ public class RichTextBoxRuntimeTests
         public void LogError(string _) { }
     }
 
-    private static List<string> Run(string body, string extra = "", string savedProperties = "", byte[]? companion = null)
+    internal static List<string> Run(string body, string extra = "", string savedProperties = "", byte[]? companion = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var source = "VERSION 5.00\r\nBegin VB.Form Form1\r\nClientWidth = 4500\r\nClientHeight = 3000\r\n"
@@ -181,15 +181,16 @@ public class RichTextBoxRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Single_line_unmeasured_RTF_and_selection_paragraph_edits_refuse()
+    public void A_saved_box_for_one_line_takes_the_first_of_an_RTF()
     {
         var instance = new ComponentInstance(RichTextBoxComponentClass.Instance, "r");
         instance.UnknownRawProperties.Add(new("MultiLine", ["MultiLine = 0"]));
         var control = RichTextBoxComponentClass.Instance.Instantiate(instance);
-        Action rtf = () => RichTextBoxMembers.TrySet(control, "TextRTF", new Vb6Value(RtfDocument.FromText("a\r\nb").Write()));
-        rtf.Should().Throw<NotImplementedException>().WithMessage("*single-line TextRTF*#1100*");
-        Action selection = () => RichTextBoxMembers.TrySet(control, "SelText", new Vb6Value("a\r\nb"));
-        selection.Should().Throw<NotImplementedException>().WithMessage("*single-line selection*#1100*");
+        foreach (var end in new[] { "par", "line", "page" })
+        {
+            RichTextBoxMembers.TrySet(control, "TextRTF", new Vb6Value($@"{{\rtf1\ansi one\{end} two}}"));
+            ((VBRichTextBox)control).Document.Text.Should().Be("one", "measured, #9004");
+        }
     }
 
     [AvaloniaTheory]
@@ -305,7 +306,7 @@ public class RichTextBoxRuntimeTests
         Run("collecting = True\nr.Text = \"abc\"\nr.SelStart = 1\nr.SelStart = 1\nr.SelLength = 1\nr.SelBold = True\nr.SelText = \"Q\"",
             "Private collecting As Boolean\nPrivate Sub r_Change()\nIf collecting Then Debug.Print \"Change\"\nEnd Sub\n"
             + "Private Sub r_SelChange()\nIf collecting Then Debug.Print \"SelChange\"\nEnd Sub\n")
-            .Should().Equal("SelChange", "Change", "SelChange", "SelChange", "Change", "SelChange", "Change");
+            .Should().Equal("Change", "SelChange", "SelChange", "Change", "SelChange", "Change");
     }
 
     [AvaloniaTheory]
@@ -358,10 +359,6 @@ public class RichTextBoxRuntimeTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Find")]
-    [InlineData("Span")]
-    [InlineData("UpTo")]
-    [InlineData("GetLineFromChar")]
     [InlineData("LoadFile")]
     [InlineData("SaveFile")]
     [InlineData("SelPrint")]
@@ -405,30 +402,32 @@ public class RichTextBoxRuntimeTests
     }
 
     [AvaloniaFact]
-    public void Fontless_SelRTF_refuses_the_unmeasured_insertion_format_conversion()
+    public void Fontless_SelRTF_looks_as_what_it_replaces()
     {
         FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
         var control = type!.Instantiate(new ComponentInstance(type, "r"));
         RichTextBoxMembers.TrySet(control, "TextRTF", new Vb6Value(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 The quick brown fox}"));
         RichTextBoxMembers.TrySet(control, "SelLength", new Vb6Value(3));
-        Action replace = () => RichTextBoxMembers.TrySet(control, "SelRTF",
-            new Vb6Value(@"{\rtf1{\colortbl;\red0\green0\blue255;}\cf1 BLUE}"));
-        replace.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        RichTextBoxMembers.TrySet(control, "SelRTF", new Vb6Value(@"{\rtf1{\colortbl;\red0\green0\blue255;}\cf1 BLUE}"));
+        var first = ((VBRichTextBox)control).Document.Runs[0];
+        (first.Text, first.Format.FontName, first.Format.PointSize, first.Format.Color).Should().Be(("BLUE", "Arial", 10f, 0xFF0000), "measured, #9004");
     }
 
+    /// <summary>A letter outside ASCII is written in the font's character set (measured), and what would end the entry as a code, so that the name comes back.</summary>
     [AvaloniaTheory]
-    [InlineData("Bad;Name")]
-    [InlineData("é")]
-    [InlineData("No Such Font")]
-    public void Font_table_names_need_measured_encoding_or_face_metadata(string name)
+    [InlineData("Bad;Name", @"Bad\'3bName")]
+    [InlineData("é", @"\'e9")]
+    public void A_font_with_any_name_is_written_and_read_back(string name, string written)
     {
         FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
         var control = type!.Instantiate(new ComponentInstance(type, "r"));
         RichTextBoxMembers.TrySet(control, "Text", new Vb6Value("Hello"));
         RichTextBoxMembers.TrySet(control, "SelLength", new Vb6Value(5));
         RichTextBoxMembers.TrySet(control, "SelFontName", new Vb6Value(name));
-        Action write = () => RichTextBoxMembers.TryGet(control, "TextRTF", out _);
-        write.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        RichTextBoxMembers.TryGet(control, "TextRTF", out var rtf);
+        ((string)rtf.Value!).Should().Contain(written + ";}");
+        RichTextBoxMembers.TrySet(control, "TextRTF", rtf);
+        ((VBRichTextBox)control).Document.Runs[0].Format.FontName.Should().Be(name);
     }
 
     [AvaloniaFact]
@@ -446,29 +445,55 @@ public class RichTextBoxRuntimeTests
         read.Runs.Single().Format.FontName.Should().Be("Courier New");
     }
 
-    [AvaloniaFact]
-    public void Paragraph_SelRTF_refuses_unmeasured_paragraph_and_bullet_font_remapping()
+    /// <summary>A box with MultiLine False takes the first line of what code puts in, though SelText with nothing but a line's end puts that in (102 rows of VB6's, native and
+    /// p-code, SP6, 2026-12-27, #9004). Each row is what comes of `abc` with a selection from 1,0, 3,0, 1,1 and 0,3.</summary>
+    [AvaloniaTheory]
+    [InlineData("SelText", "x@y", "axbc abcx axc x")]
+    [InlineData("SelText", "x@", "axbc abcx axc x")]
+    [InlineData("SelText", "@", "a@bc abc@ a@c @")]
+    [InlineData("SelText", "@y", "abc abc ac -")]
+    [InlineData("SelText", "x\ny", "axbc abcx axc x")]
+    [InlineData("SelText", "x\vy", "axbc abcx axc x")]
+    [InlineData("SelRTF", "x\\par }", "axbc abcx axc x")]
+    [InlineData("SelRTF", "x\\par y\\par }", "axbc abcx axc x")]
+    [InlineData("SelRTF", "x\\line y}", "axbc abcx axc x")]
+    [InlineData("SelRTF", "\\par }", "abc abc ac -")]
+    [InlineData("SelRTF", "\\par y}", "abc abc ac -")]
+    [InlineData("Text", "x@y", "x x x x")]
+    [InlineData("Text", "@y", "- - - -")]
+    [InlineData("TextRTF", "x\\par y}", "x x x x")]
+    [InlineData("TextRTF", "\\par y}", "- - - -")]
+    public void A_box_for_one_line_takes_the_first(string member, string put, string expected)
     {
-        FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
-        var control = type!.Instantiate(new ComponentInstance(type, "r"));
-        Action replace = () => RichTextBoxMembers.TrySet(control, "SelRTF",
-            new Vb6Value(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 \qc first\par second}"));
-        replace.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        var box = new VBRichTextBox { MultiLine = false };
+        var value = member.EndsWith("RTF", StringComparison.Ordinal) ? "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}}\\uc1\\pard\\lang1033\\f0\\fs20 " + put : put.Replace("@", "\r\n");
+        var seen = new[] { (1, 0), (3, 0), (1, 1), (0, 3) }.Select(at =>
+        {
+            box.SetText("abc");
+            box.Select(at.Item1, at.Item2);
+            RichTextBoxMembers.TrySet(box, member, new Vb6Value(value));
+            return box.Document.Text.Length == 0 ? "-" : box.Document.Text.Replace("\r\n", "@");
+        });
+        string.Join(' ', seen).Should().Be(expected);
     }
 
     [AvaloniaFact]
-    public void Caret_formatting_RTF_output_refuses_unmeasured_insertion_format_serialization()
+    public void SelRTF_takes_paragraphs_and_a_list()
     {
         FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
         var control = type!.Instantiate(new ComponentInstance(type, "r"));
-        RichTextBoxMembers.TrySet(control, "Text", new Vb6Value("Hello"));
-        RichTextBoxMembers.TrySet(control, "SelBold", new Vb6Value(true));
-        Action write = () => RichTextBoxMembers.TryGet(control, "TextRTF", out _);
-        write.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        void Put(string rtf) => RichTextBoxMembers.TrySet(control, "SelRTF", new Vb6Value(rtf));
+        Put(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 \qc first\par second}");
+        RichTextBoxMembers.TryGet(control, "Text", out var text);
+        text.Value.Should().Be("first\r\nsecond");
+        Put("{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}{\\f1\\fnil\\fcharset2 Symbol;}}\r\n\\pard{\\pntext\\f1\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf1\\pnindent0{\\pntxtb\\'B7}}\\f0\\fs20 one\r\n\\par }");
+        // Its lines as VB6 writes a list's (measured, #9089).
+        RichTextBoxMembers.TryGet(control, "TextRTF", out var written);
+        ((string)written.Value!).Should().Contain("{\\pntext\\f2\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf2\\pnindent0{\\pntxtb\\'B7}}secondone\r\n");
     }
 
     [AvaloniaFact]
-    public void SelColor_reads_Null_for_a_mix_and_refuses_the_unrepresented_scalar_subtype()
+    public void SelColor_reads_Null_for_a_mix_and_a_Long_otherwise()
     {
         FormDeserializer.TryGetComponentClass("RichTextLib.RichTextBox", out var type).Should().BeTrue();
         var control = type!.Instantiate(new ComponentInstance(type, "r"));
@@ -481,8 +506,8 @@ public class RichTextBoxRuntimeTests
         RichTextBoxMembers.TryGet(control, "SelColor", out var mixed);
         mixed.IsNull.Should().BeTrue();
         RichTextBoxMembers.TrySet(control, "SelStart", new Vb6Value(5));
-        Action read = () => RichTextBoxMembers.TryGet(control, "SelColor", out _);
-        read.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        RichTextBoxMembers.TryGet(control, "SelColor", out var red);
+        (red.Type, red.Value).Should().Be((Vb6Value.ValueType.Long, 255L), "it's a Long early and late (measured, #9004)");
     }
 
     [AvaloniaTheory]

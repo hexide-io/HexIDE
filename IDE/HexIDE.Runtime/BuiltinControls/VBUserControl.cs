@@ -93,6 +93,7 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
         RuntimeScale.Initialize(this, canvas, definition);
         RuntimeDrawing.Initialize(this, canvas, VBLoader.FormComponentOf(definition), Context.ExecutionContext.State.DrawingHandles);
         Context.FormInstance!.UserControlHost = this;
+        ownTag = VBLoader.FormComponentOf(definition).GetPropertyOrDefault(VBProperties.TagProperty)?.ToString() ?? "";
         area.Children.AddRange([contents, ContainerHost]);
         ApplyBackground();
         var value = new Vb6Value(new RootObject(this));
@@ -154,6 +155,14 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
         return bag;
     }
 
+    // What the form puts inside it comes after this, and isn't there to be counted yet (measured, #9085).
+    internal async Task ReadProperties(VBWindowContext context, UserControlPropertyBag bag)
+    {
+        beforeContents = true;
+        try { await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(bag)]); }
+        finally { beforeContents = false; }
+    }
+
     internal async Task StartLoaded(Control template, UserControlPropertyBag bag)
     {
         if (Context is { } context)
@@ -161,7 +170,7 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
             await InitializeInstance(context);
             await context.StartControls();
             loadedLike = template;
-            await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(bag)]);
+            await ReadProperties(context, bag);
             loadedLike = null;
         }
 
@@ -284,12 +293,34 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
         else
             completed(Convert.ToInt32(args[writable].Value));
     }
+    // Each kind of event goes the way it does on a form: a Timer's tick is dropped while its own handler runs, a waiting MouseMove gives way to the next, and what a
+    // handler puts into a ByRef argument comes back (#9128).
+    public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
+        Context?.ExecuteEvent(name, args, coalescing, when);
+    public void ExecuteTimer(string name, IReadOnlyList<Vb6Value>? args = null, Func<bool>? when = null) => Context?.ExecuteTimer(name, args, when);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed)
+    {
+        if (Context is { } context)
+            context.ExecuteEventByRef(name, args, byRefIndex, completed);
+        else
+            completed(args[byRefIndex]);
+    }
+    public Task ExecuteEditEventAsync(string name, IList<Vb6Value> args) => Context?.ExecuteEditEventAsync(name, args) ?? Task.CompletedTask;
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context?.ExecuteControlEventAsync(name, args) ?? Task.CompletedTask;
+    public Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp, int? index = null) =>
+        Context?.CompareRowsAsync(name, row1, row2, cmp, index) ?? Task.FromResult(cmp);
     public EventPump? Events => Context?.Events;
     public bool Handles(string name) => Context?.Handles(name) == true;
     // The measured root surface is implemented here; other members remain an explicit engine refusal.
     internal sealed class RootObject(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
     {
         internal VBUserControl Owner => owner;
+
+        /// <summary>The object that has <paramref name="name"/>: <paramref name="value"/>, or, where that is <c>UserControl</c> and a control placed
+        /// on it has the name, the instance it is a member of. VB6's own member goes first, before a Label called Tag, and a Public member of the
+        /// project's control isn't to be had this way (measured, #9085).</summary>
+        internal static Vb6Value Holding(Vb6Value value, string name) => value.Value is RootObject { Owner.Context.FormInstance: { Controls: { } placed } instance }
+            && !VB6FormMembers.TryGetUserControl(name, out _) && placed.Has(name) ? Vb6Value.NewObject(instance) : value;
 
         public void Call(string method, List<Vb6Value> args)
         {
@@ -312,17 +343,33 @@ internal sealed partial class VBUserControl : Decorator, IModuleExecutionRoot
         }
     }
 
-    private sealed class ContainedControls(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag
+    /// <summary>The controls a form puts inside this one, as they lie, the one in front first: a Label is behind every windowed control. Measured
+    /// on 2026-12-27, native and p-code (#9085).</summary>
+    internal sealed class ContainedControls(VBUserControl owner) : ICSharpAsyncProxy, IListViewCollection, IIndexedControlCollection
     {
-        public void Call(string method, List<Vb6Value> args) => throw new NotImplementedException($"ContainedControls.{method}");
-        public bool TryGetProperty(string name, out Vb6Value value)
+        public void Call(string method, List<Vb6Value> args) => throw new InvalidOperationException("ContainedControls calls must be awaited");
+
+        public Task<Vb6Value?> CallAsync(string method, List<Vb6Value> args) => Task.FromResult<Vb6Value?>(method.ToLowerInvariant() switch
         {
-            if (!name.Equals("Count", StringComparison.OrdinalIgnoreCase))
-                throw new NotImplementedException($"ContainedControls.{name}");
-            value = new Vb6Value(owner.ContainerHost.Children.Count);
-            return true;
+            // There's no place to look before it is on the form, in Initialize.
+            "count" when args.Count == 0 => owner.sited ? new Vb6Value((long)FromTheFront().Count)
+                : throw new VBRunTimeException(new VBStandardError(398, "Client Site not available")),
+            "item" => Item(args),
+            _ => throw new NotImplementedException($"ContainedControls.{method} is not implemented (#9085)"),
+        });
+
+        public Vb6Value Item(IReadOnlyList<Vb6Value> args)
+        {
+            if (args.Count != 1)
+                throw new NotImplementedException("ContainedControls with other than one index is not implemented (#9085)");
+            var position = Convert.ToInt32(VB6BuiltIns.NumericArgument(args[0], Vb6Value.ValueType.Long).Value);
+            return FromTheFront().ElementAtOrDefault(position) is { } control ? new Vb6Value(control).AsVariant()
+                : throw new VBRunTimeException(VBStandardError.InvalidPropertyArrayIndex);
         }
-        public bool TrySetProperty(string name, Vb6Value value) => throw new NotImplementedException($"ContainedControls.{name}");
+
+        IEnumerable<Vb6Value> IIndexedControlCollection.EnumerateByIndex() => FromTheFront().Select(control => new Vb6Value(control));
+
+        private List<Control> FromTheFront() => owner.beforeContents ? [] : [.. owner.ContainerHost.Children.OrderByDescending(control => control.ZIndex)];
     }
 
     internal sealed class Extender(VBUserControl owner) : ICSharpProxy, ICSharpPropertyBag, ICSharpAsyncPropertyBag

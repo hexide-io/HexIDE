@@ -179,6 +179,24 @@ older one's format would have the newer version read it as something else. And a
 content this version does not understand in its entirety, so rewriting it would delete all of it. Its marks are
 not saved until it is repaired or removed and the project opened again, which the log says.
 
+### Requirement: Two sessions with one project open SHALL keep each other's marks
+Where a project is open in two HexIDEs, each SHALL write only the breakpoints and bookmarks that were set or removed in it
+since it last read or wrote the sidecar (#8733). A breakpoint's condition goes with it. Where both have the breakpoint, the
+condition of the one that changed it SHALL stand. Each window goes on showing its own marks until the project is opened again. A
+mark is a line number, so one that a session wrote stays at that number when the other inserts lines above it.
+
+#### Scenario: Marks set in both
+- **WHEN** a developer sets a breakpoint in one of two sessions and then one in the other, and then another in the first
+- **THEN** the sidecar holds all three
+
+#### Scenario: A mark removed in one
+- **WHEN** a breakpoint that both sessions read is removed in one, and the other then sets one elsewhere
+- **THEN** the sidecar doesn't hold the removed one, although the other session still shows it
+
+#### Scenario: Saved elsewhere from one
+- **WHEN** one of two sessions saves the project to another folder
+- **THEN** the sidecar beside the copy holds that session's marks only, and the other's stay with the project it has open
+
 ### Requirement: Saving a project elsewhere SHALL carry the sidecar content
 A project saved elsewhere SHALL take its sidecar's content with it, and a sidecar already at the new place
 SHALL be replaced, as the project file beside it is.

@@ -51,10 +51,11 @@ public static class AtomicFileWriter
     /// As <see cref="WriteRecoverableBytes(string, byte[])"/>, with <paramref name="mayReplace"/> given what the file holds in the
     /// last moment. Where it says no, nothing is written, the file stays as it is, and this returns false.
     /// </summary>
-    internal static bool WriteRecoverableBytes(string path, byte[] content, Func<byte[], bool>? mayReplace) =>
-        WriteRecoverableBytes(path, content, null, mayReplace);
-
-    private static bool WriteRecoverableBytes(string path, byte[] content, string? recoveryFolder, Func<byte[], bool>? mayReplace)
+    /// <param name="recoveryFolder">As <see cref="WriteRecoverableText(string, string, string?)"/>'s.</param>
+    /// <param name="besideInstead">Told why <paramref name="recoveryFolder"/> couldn't take the previous bytes, as on a full disk. They go beside the file then, and
+    /// it's written. Null writes nothing in that case, and throws.</param>
+    internal static bool WriteRecoverableBytes(string path, byte[] content, string? recoveryFolder, Func<byte[], bool>? mayReplace,
+        Action<Exception>? besideInstead = null)
     {
         // What the copies are named after, and lie beside.
         var kept = recoveryFolder is null ? path : Path.Combine(recoveryFolder, Path.GetFileName(path));
@@ -63,13 +64,13 @@ public static class AtomicFileWriter
         HexIDE.IO.RegularFile.ThrowIfIrregular(path);
         try
         {
-            Write(path, stream => stream.Write(content), null, lastLook: () => made = KeepWhatIsReplaced(path, kept, content, mayReplace));
+            Write(path, stream => stream.Write(content), null, lastLook: () => made = KeepWhatIsReplaced(path, ref kept, content, mayReplace, besideInstead));
         }
         catch (ReplacingRefused)
         {
             return false;
         }
-        if (recoveryFolder is null || Directory.Exists(recoveryFolder))
+        if (kept == path || Directory.Exists(recoveryFolder))
             PruneRecoveryCopies(kept, made);
         return true;
     }
@@ -78,7 +79,7 @@ public static class AtomicFileWriter
 
     // Looks again after each copy, until the file still holds what was copied: another program can write it meanwhile, and that
     // version would be gone from the file and from every copy (#8413).
-    private static string? KeepWhatIsReplaced(string path, string copyBeside, byte[] content, Func<byte[], bool>? mayReplace)
+    private static string? KeepWhatIsReplaced(string path, ref string copyBeside, byte[] content, Func<byte[], bool>? mayReplace, Action<Exception>? besideInstead)
     {
         byte[]? kept = null;
         string? made = null;
@@ -95,7 +96,16 @@ public static class AtomicFileWriter
             if (kept is not null && now.AsSpan().SequenceEqual(kept)) break;
             if (mayReplace?.Invoke(now) == false) throw new ReplacingRefused();
             if (now.AsSpan().SequenceEqual(content)) break;
-            made = CopyForRecovery(copyBeside, now, permissions);
+            try
+            {
+                made = CopyForRecovery(copyBeside, now, permissions);
+            }
+            catch (Exception e) when (besideInstead is not null && copyBeside != path && e is (IOException or UnauthorizedAccessException))
+            {
+                besideInstead(e);
+                copyBeside = path;
+                made = CopyForRecovery(copyBeside, now, permissions);
+            }
             kept = now;
         }
         return made;

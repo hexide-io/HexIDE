@@ -1,35 +1,121 @@
 using System.Text;
+using HexIDE.IDE;
 
 namespace HexIDE.Runtime.RichText;
 
-// Measured RICHTX32 document shapes. Unmodelled RTF is refused, never flattened.
-internal sealed class RtfDocument
+/// <summary>A RichTextBox's text with its looks. It holds what VB6 keeps, whether HexIDE draws it or not.</summary>
+internal sealed partial class RtfDocument
 {
-    private const string FontTable = "{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}}\r\n";
-    private const string DefaultHeader = "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033" + FontTable + "\\viewkind4\\uc1\\pard\\f0\\fs17 ";
-    private const string TextHeader = "{\\rtf1\\ansi\\deff0" + FontTable + "\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs17 ";
-    private const string Footer = "\r\n\\par }\r\n";
     private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
-    private readonly bool isDefault;
-    private RtfFormattedDocument? formatted;
-    public IReadOnlyList<RtfRun> Runs => formatted?.Runs ?? [new RtfRun(Text, new RtfCharacterFormat())];
+    private readonly RtfHeader header;
+    private readonly RtfParagraphFormat emptyLine;
+    // The names of the RTF's own styles, of which VB6 writes those in use.
+    private readonly IReadOnlyDictionary<int, string> styles;
 
-    private RtfDocument(string text, bool isDefault = false)
+    internal RtfDocument(IEnumerable<RtfRun> runs, RtfHeader header, RtfCharacterFormat? end = null, RtfParagraphFormat? endParagraph = null, IReadOnlyDictionary<int, string>? styles = null)
     {
-        Text = text;
-        this.isDefault = isDefault;
+        var joined = new List<RtfRun>();
+        // Equal neighbours become one. Their texts are put together at the end: a long text comes in thousands of lines.
+        var parts = new List<string>();
+        void Join()
+        {
+            if (parts.Count > 1) joined[^1] = joined[^1] with { Text = string.Concat(parts) };
+            parts.Clear();
+        }
+        foreach (var run in runs)
+        {
+            if (joined.Count == 0 || joined[^1].Format != run.Format || joined[^1].Paragraph != run.Paragraph)
+            {
+                Join();
+                joined.Add(run);
+            }
+            parts.Add(run.Text);
+        }
+        Join();
+        Runs = joined;
+        Text = string.Concat(joined.Select(run => run.Text));
+        this.header = header;
+        End = end ?? joined.LastOrDefault()?.Format ?? new();
+        this.styles = styles ?? new Dictionary<int, string>();
+        emptyLine = endParagraph ?? joined.LastOrDefault()?.Paragraph ?? new();
     }
 
     public string Text { get; }
-    public static RtfDocument Empty => new("", true);
+    public IReadOnlyList<RtfRun> Runs { get; }
 
-    public static RtfDocument FromText(string text) => new(Ansi.GetString(Ansi.GetBytes(text)));
+    /// <summary>A line has gone from right to left, after which VB6 names every line's direction, for as long as the box is there (measured, #9089).</summary>
+    internal bool HasDirections => header.Bidi;
 
-    internal RtfDocument WithRuns(IEnumerable<RtfRun> runs)
+    internal RtfDocument WithDirections()
     {
-        var next = RtfFormattedDocument.FromRuns(runs, formatted);
-        return new RtfDocument(next.Text) { formatted = next };
+        // A font without a character set gets 0 in such a box (measured, #9089).
+        static RtfCharacterFormat Named(RtfCharacterFormat format) => format.Charset is null ? format with { Charset = 0 } : format;
+        return new([.. Runs.Select(run => run with { Format = Named(run.Format) })], header with { Bidi = true }, Named(End), EndParagraph, styles);
     }
+
+    internal static byte[] AnsiBytes(string text) => Ansi.GetBytes(text);
+    internal static string AnsiText(byte[] bytes) => Ansi.GetString(bytes);
+
+    /// <summary>
+    /// The text as this machine's ANSI code page has it: what isn't in that is the nearest letter there, or a question mark. A letter that's in it and not in Windows-1252 is
+    /// refused, since the RTF here is that one's, and another letter in its place would be a wrong text without a word (#9072).
+    /// </summary>
+    internal static string InCodePage(string text)
+    {
+        if (System.Text.Ascii.IsValid(text)) return text;
+        var kept = MachinePage() is { } machine ? machine.GetString(machine.GetBytes(text)) : text;
+        return Ansi.GetString(Ansi.GetBytes(kept)) == kept ? kept : throw OtherLetters();
+    }
+
+    /// <summary>What a program sees of a text: a letter that this machine's code page hasn't got is a question mark to it, though the box shows it (measured, #9089).</summary>
+    internal static string AsRead(string text)
+    {
+        if (System.Text.Ascii.IsValid(text)) return text;
+        var page = MachinePage() ?? Ansi;
+        return string.Concat(text.Select(letter => letter < 128 || page.GetString(page.GetBytes([letter])) is [var same] && same == letter ? letter : '?'));
+    }
+
+    /// <summary>A typed letter's number in the machine's code page, which KeyPress has (measured with 1252, #9047).</summary>
+    internal static int CodeOf(char letter) =>
+        letter < 128 ? letter : (MachinePage() ?? Ansi).GetBytes([letter]) is [var number] ? number : throw OtherLetters();
+
+    private static Encoding? MachinePage() => CodePagesEncodingProvider.Instance.GetEncoding(Vb6TextEncoding.Ansi.CodePage);
+
+    private static NotImplementedException OtherLetters() => new("RichTextBox letters that Windows-1252 hasn't got are not implemented (#9072)");
+
+    /// <summary>The end of the text has a format of its own, which can be another than the last letter's (measured, #9004).</summary>
+    public RtfCharacterFormat End { get; }
+
+    /// <summary>The last line's paragraph format. An empty one has its own, though no letter shows it (measured, #9004).</summary>
+    public RtfParagraphFormat EndParagraph => Text.Length > 0 && Text[^1] is not ('\r' or '\n') ? Runs.Last(run => run.Text.Length > 0).Paragraph : emptyLine;
+
+    public static RtfDocument Empty => EmptyIn(new());
+
+    /// <summary>What a box holds that hasn't been given a text, or lost it.</summary>
+    public static RtfDocument EmptyIn(RtfCharacterFormat format) => new([], RtfHeader.OfANewBox, format);
+
+    public static RtfDocument FromText(string text, RtfCharacterFormat? format = null) =>
+        new([new RtfRun(InCodePage(text), format ?? new())], default);
+
+    /// <summary>This document with another text, whose styles are from this one or from <paramref name="inserted"/>. An empty last line keeps this one's format, or has
+    /// <paramref name="endParagraph"/>.</summary>
+    internal RtfDocument WithRuns(IEnumerable<RtfRun> runs, RtfDocument? inserted = null, RtfParagraphFormat? endParagraph = null) =>
+        new(runs, inserted is { header.Bidi: true } ? header with { Bidi = true } : header, End, endParagraph ?? EndParagraph, styles.Count > 0 || inserted is null ? styles : inserted.styles);
+
+    /// <summary>It was given as RTF and isn't any, so it's a text as it stands.</summary>
+    internal bool IsPlainText { get; init; }
+
+    internal RtfDocument EndingIn(RtfCharacterFormat format) => new(Runs, header, format, EndParagraph, styles);
+
+    /// <summary>Whether TextRTF can give back everything in it.</summary>
+    internal bool CanBeWritten => NotWritten.Length == 0;
+
+    /// <summary>The words in it that HexIDE can't write yet, and doesn't draw either.</summary>
+    internal string[] NotWritten => [.. Runs.SelectMany(run => new[] { run.Format.Unwritten, run.Paragraph.Unwritten, run.Text.Any(FromRightToLeft) ? LettersFromRightToLeft : null }).OfType<string>().Distinct()];
+
+    internal const string LettersFromRightToLeft = "letters that go from right to left";
+
+    private static bool FromRightToLeft(char letter) => letter is >= '\u0590' and <= '\u08FF' or >= '\uFB1D' and <= '\uFDFF' or >= '\uFE70' and <= '\uFEFF';
 
     internal IEnumerable<RtfRun> Slice(int start, int length)
     {
@@ -43,110 +129,5 @@ internal sealed class RtfDocument
         }
     }
 
-    public string WriteSelection(int start, int length)
-    {
-        if (start < 0 || length < 0 || start > Text.Length - length)
-            throw new ArgumentOutOfRangeException(nameof(start));
-        if (length == 0) return "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1033\\uc1 }\r\n";
-        return (formatted ?? RtfFormattedDocument.Read(Write())).WriteSelection(start, length);
-    }
-
-    public string Write()
-    {
-        if (formatted != null) return formatted.Write();
-        var body = new StringBuilder();
-        var bytes = Ansi.GetBytes(Text);
-        for (var index = 0; index < bytes.Length; index++)
-        {
-            var value = bytes[index];
-            switch (value)
-            {
-                case 13 when index + 1 < bytes.Length && bytes[index + 1] == 10:
-                    body.Append("\r\n\\par "); index++; break;
-                case 9: body.Append("\\tab "); break;
-                case (byte)'\\': case (byte)'{': case (byte)'}':
-                    body.Append('\\').Append((char)value);
-                    break;
-                case >= 128:
-                    body.Append("\\'").Append(value.ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
-                    break;
-                case < 32:
-                    throw Unsupported("writing control characters and paragraph breaks");
-                default: body.Append((char)value); break;
-            }
-        }
-        return (isDefault ? DefaultHeader : TextHeader) + body + Footer;
-    }
-
-    public static RtfDocument Read(string source)
-    {
-        if (!source.StartsWith("{\\rtf", StringComparison.Ordinal) || !HasBalancedGroups(source))
-            return FromText(source);
-
-        var isDefault = source.StartsWith(DefaultHeader, StringComparison.Ordinal);
-        var header = isDefault ? DefaultHeader : TextHeader;
-        if (!source.StartsWith(header, StringComparison.Ordinal) || !source.EndsWith(Footer, StringComparison.Ordinal))
-            return ReadFormatted(source);
-
-        var body = source.AsSpan(header.Length, source.Length - header.Length - Footer.Length);
-        var text = new StringBuilder();
-        for (var index = 0; index < body.Length; index++)
-        {
-            var character = body[index];
-            if (character == '\\')
-            {
-                if (++index >= body.Length)
-                    throw Unsupported("a trailing escape");
-                character = body[index];
-                if (character is '\\' or '{' or '}')
-                    text.Append(character);
-                else if (character == '\'' && index + 2 < body.Length &&
-                         byte.TryParse(body.Slice(index + 1, 2), System.Globalization.NumberStyles.HexNumber,
-                             System.Globalization.CultureInfo.InvariantCulture, out var value))
-                {
-                    text.Append(Ansi.GetString([value]));
-                    index += 2;
-                }
-                else if (body[index..].StartsWith("tab ", StringComparison.Ordinal))
-                {
-                    text.Append('\t');
-                    index += 3;
-                }
-                else
-                    return ReadFormatted(source);
-            }
-            else if (character is '{' or '}' || character < 32)
-                return ReadFormatted(source);
-            else
-                text.Append(character);
-        }
-        return new RtfDocument(Ansi.GetString(Ansi.GetBytes(text.ToString())), isDefault);
-    }
-
-    private static RtfDocument ReadFormatted(string source)
-    {
-        var parsed = RtfFormattedDocument.Read(source);
-        return new RtfDocument(parsed.Text) { formatted = parsed };
-    }
-
-    private static bool HasBalancedGroups(string source)
-    {
-        var depth = 0;
-        for (var index = 0; index < source.Length; index++)
-        {
-            if (source[index] == '\\')
-            {
-                if (source.AsSpan(index + 1).StartsWith("bin", StringComparison.Ordinal))
-                    throw Unsupported("binary RTF");
-                index++;
-                continue;
-            }
-            if (source[index] == '{') depth++;
-            if (source[index] == '}' && --depth < 0) return false;
-        }
-        return depth == 0;
-    }
-
-    private static NotImplementedException Unsupported(string detail) =>
-        new($"RichTextBox RTF: {detail} is not implemented (#1100)");
+    private static NotImplementedException Unsupported(string detail) => new($"RichTextBox RTF: {detail} is not implemented (#1100)");
 }

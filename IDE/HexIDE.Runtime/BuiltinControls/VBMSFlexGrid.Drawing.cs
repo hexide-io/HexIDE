@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -9,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using HexIDE.Runtime.BuiltinTypes;
+using HexIDE.Runtime.Utils;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -27,8 +29,9 @@ public sealed partial class VBMSFlexGrid
         LogicalChildren.Add(vertical);
         VisualChildren.Add(horizontal);
         LogicalChildren.Add(horizontal);
-        vertical.ValueChanged += (_, _) => { if (!updating) SetTopRow((int)vertical.Value); };
-        horizontal.ValueChanged += (_, _) => { if (!updating) SetLeftCol((int)horizontal.Value); };
+        // At once, also while a handler runs: the thumb is where the user has pulled it, and Scroll tells of it when its turn comes.
+        vertical.ValueChanged += (_, _) => { if (!updating) SetTopRow((int)vertical.Value).AsTask().ListenErrors(); };
+        horizontal.ValueChanged += (_, _) => { if (!updating) SetLeftCol((int)horizontal.Value).AsTask().ListenErrors(); };
     }
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
@@ -76,33 +79,26 @@ public sealed partial class VBMSFlexGrid
         return Math.Max(fixedCount, first);
     }
 
-    internal void SetTopRow(int row)
+    internal async ValueTask SetTopRow(int row)
     {
         // Also where every row is fixed and TopRow names none (measured, #9023, #9041).
         if (row < Model.FixedRows || row >= Model.Rows)
             throw new VBRunTimeException(new VBStandardError(30009, "Invalid Row Value"));
-        // Where all rows fit, VB6 still scrolls to any of them, until there's another number of rows (measured, #9041). It doesn't for columns.
-        if (Overflow(Model.Rows, RowSize, viewport.Height)) SetFirstCell(row, Model.LeftCol);
-        else
-        {
-            scrolledTo = (row, Model.Rows);
-            Model.ScrollTo(row, Model.LeftCol);
-            RefreshView();
-        }
+        // Where all rows fit the first one stays, as for columns. Where the list was once too long for the grid VB6 still scrolls there, by a range left over inside
+        // the control, and hides rows that no bar brings back: not here, on purpose (measured, #9041).
+        if (Overflow(Model.Rows, RowSize, viewport.Height)) await SetFirstCell(row, Model.LeftCol);
     }
 
-    private (int Row, int Of)? scrolledTo;
-
-    internal void SetLeftCol(int col)
+    internal async ValueTask SetLeftCol(int col)
     {
         if (col < Model.FixedCols || col >= Model.Cols)
             throw new VBRunTimeException(new VBStandardError(30010, "Invalid Column Value"));
-        SetFirstCell(Model.TopRow, col);
+        await SetFirstCell(Model.TopRow, col);
     }
 
     /// <summary>CellLeft, CellTop, CellWidth and CellHeight: the current cell's place in the control, scrolled to if it's out of sight, and its size without the
     /// line beside it. Without a cell they're those of one at the grid's start (measured, #9046).</summary>
-    internal int CellPlace(string member)
+    internal async ValueTask<int> CellPlace(string member)
     {
         var there = Model.Row >= 0 && Model.Row < Model.Rows && Model.Col >= 0 && Model.Col < Model.Cols;
         // VB6 gives the whole of a merged one, which isn't drawn as one here.
@@ -111,7 +107,7 @@ public sealed partial class VBMSFlexGrid
         if (there)
         {
             UpdateViewport();
-            BringIntoView(Model.Row, Model.Col);
+            await BringIntoView(Model.Row, Model.Col);
             RefreshView();
         }
         return member switch
@@ -143,9 +139,9 @@ public sealed partial class VBMSFlexGrid
     private static bool Shows(int place, int index, int fixedCount, int first, double room) =>
         (index < fixedCount || index >= first) && place / 15.0 <= room;
 
-    private void SetFirstCell(int row, int col)
+    private async ValueTask SetFirstCell(int row, int col)
     {
-        Model.ScrollTo(Math.Min(row, LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight, RowSize)),
+        await Model.ScrollTo(Math.Min(row, LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight, RowSize)),
             Math.Min(col, LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)));
         UpdateBars();
         Repaint();
@@ -161,7 +157,7 @@ public sealed partial class VBMSFlexGrid
         return first;
     }
 
-    private void BringIntoView(int? row, int? col) => Model.ScrollTo(
+    private ValueTask BringIntoView(int? row, int? col) => Model.ScrollTo(
         row is { } r ? KeepVisible(r, Model.TopRow, Model.FixedRows, viewport.Height - FixedHeight, RowSize) : Model.TopRow,
         col is { } c ? KeepVisible(c, Model.LeftCol, Model.FixedCols, viewport.Width - FixedWidth, ColSize) : Model.LeftCol);
 
@@ -186,11 +182,8 @@ public sealed partial class VBMSFlexGrid
         // (measured, #9046).
         if (top > last && Model.Rows < rowsBefore && horizontal.IsVisible) last = LastPage(Model.Rows, Model.FixedRows, viewport.Height - FixedHeight + BarSize, RowSize);
         rowsBefore = Model.Rows;
-        if (scrolledTo != (Model.TopRow, Model.Rows) || Overflow(Model.Rows, RowSize, viewport.Height)) scrolledTo = null;
         if (viewport.Width > 0 && viewport.Height > 0 && Model.Rows > 0 && Model.Cols > 0)
-            Model.ScrollTo(scrolledTo?.Row
-                    ?? Math.Min(top, last),
-                Math.Min(Math.Max(Model.FixedCols, Model.LeftCol), LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)), raises: false);
+            Model.StartAt(Math.Min(top, last), Math.Min(Math.Max(Model.FixedCols, Model.LeftCol), LastPage(Model.Cols, Model.FixedCols, viewport.Width - FixedWidth, ColSize)));
         UpdateBars();
     }
 

@@ -216,7 +216,7 @@ public class PrePass : VB6BaseVisitor<object?>
         foreach (var local in procedure.DeclaredLocals)
             Declare(local.ambiguousIdentifier().GetText(), local.Start.Line);
         // A bare Cls: is a label, including VB6's duplicate-declaration check (#988).
-        var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var labels = new Dictionary<string, int>(LineNames.Comparer);
         if (procedure.Body is { } body)
             CheckBody(body);
 

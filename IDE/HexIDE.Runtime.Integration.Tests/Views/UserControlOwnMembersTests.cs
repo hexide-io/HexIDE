@@ -303,15 +303,187 @@ public class UserControlOwnMembersTests
     }
 
     [AvaloniaTheory]
-    [InlineData("Tag = \"a\"", "Method or data member not found")]
     [InlineData("Out UserControl.CanGetFocus", "Method or data member not found")]
     [InlineData("Out UserControl.hWnd", "UserControl.hWnd is not implemented (#7123)")]
     [InlineData("Out hWnd", "UserControl.hWnd is not implemented (#7123)")]
     public void What_it_lacks_is_refused_by_name(string statement, string message)
     {
-        using var run = new Run(false, $"Public Sub S0()\n{(statement.StartsWith("Tag") ? "UserControl." : "")}{statement}\nEnd Sub\n", "Public Sub Step0()\nu1.S0\nEnd Sub\n");
+        using var run = new Run(false, $"Public Sub S0()\n{statement}\nEnd Sub\n", "Public Sub Step0()\nu1.S0\nEnd Sub\n");
         run.Call("Step0");
         run.Errors.Should().ContainSingle().Which.Message.Should().Contain(message);
+    }
+
+    // VB6 SP6 built each as a program of its own on 2026-12-27, and logged what they log, native and p-code alike (#9085). Those that start with - are
+    // its "Method or data member not found".
+    [AvaloniaFact]
+    public void What_VB6_builds_in_its_code_runs_and_the_rest_is_refused()
+    {
+        const string lines = """
+            UserControl.Tag = "a" ⏎ v = UserControl.Tag ¦ a
+            UserControl.Tag = "a" ⏎ v = Tag ¦ a
+            Tag = "a" ⏎ v = UserControl.Tag ¦ a
+            With UserControl ⏎ .Tag = "a" ⏎ v = .Tag ⏎ End With ¦ a
+            Extender.Tag = "a" ⏎ v = UserControl.Tag & Tag & Extender.Tag ¦ its fileits filea
+            UserControl.Tag = 5 ⏎ v = TypeName(Tag) & Tag ⏎ Tag = True ⏎ v = v & Tag ⏎ Tag = Empty ⏎ v = v & "." & Tag & "." ¦ String5True..
+            On Error Resume Next ⏎ UserControl.Tag = Null ⏎ v = Err.Number & Tag ⏎ Err.Clear ¦ 94its file
+            UserControl.Tag = "w" ⏎ Changed UserControl.Tag ⏎ v = Tag ¦ w
+            - Me.Tag = "a"
+            - v = Me.Tag
+            Set o = UserControl.ContainedControls(0) ⏎ v = o.Name ¦ Inside
+            Set c = UserControl.ContainedControls(0) ⏎ v = c.Name ¦ Inside
+            Set o = ContainedControls(0) ⏎ v = o.Name ¦ Inside
+            Set o = UserControl.ContainedControls.Item(0) ⏎ v = o.Name ¦ Inside
+            v = UserControl.ContainedControls(0).Name ¦ Inside
+            v = UserControl.ContainedControls.Count & ContainedControls.Count & TypeName(ContainedControls.Count) & TypeName(ContainedControls) ¦ 33LongContainedControls
+            For Each o In UserControl.ContainedControls ⏎ v = v & " " & o.Name ⏎ Next ¦ Inside Beside Under
+            v = ContainedControls(1).Name & ContainedControls(2).Name & ContainedControls("0").Name & ContainedControls(0.6).Name ¦ BesideUnderInsideBeside
+            ContainedControls(0).ZOrder 1 ⏎ For Each o In ContainedControls ⏎ v = v & " " & o.Name ⏎ Next ⏎ v = v & ContainedControls(0).Name ¦ Beside Inside UnderBeside
+            On Error Resume Next ⏎ Set o = UserControl.ContainedControls(3) ⏎ v = Err.Number & Err.Description & (o Is Nothing) ⏎ Err.Clear ¦ 381Invalid property array indexTrue
+            On Error Resume Next ⏎ Set o = ContainedControls(-1) ⏎ v = Err.Number ⏎ Err.Clear ⏎ Set o = ContainedControls("Inside") ⏎ v = v & " " & Err.Number ⏎ Err.Clear ¦ 381 13
+            On Error Resume Next ⏎ v = UserControl.ContainedControls ⏎ v = Err.Number ⏎ Err.Clear ¦ 450
+            v = (ContainedControls(0) Is Form1.Inside) & ContainedControls(0).Container.Name ¦ Trueu1
+            - Set o = Me.ContainedControls(0)
+            UserControl.Label1.Caption = "a" ⏎ v = Label1.Caption ¦ a
+            Label1.Caption = "a" ⏎ v = UserControl.Label1.Caption ¦ a
+            With UserControl ⏎ .Label1.Caption = "a" ⏎ v = .Label1.Caption ⏎ End With ¦ a
+            UserControl!Label1.Caption = "a" ⏎ v = UserControl!Label1.Caption ¦ a
+            Set o = UserControl.Label1 ⏎ v = o.Name ¦ Label1
+            UserControl.Label1 = "a" ⏎ v = UserControl.Label1 ¦ a
+            UserControl.Lab(1).Caption = "a" ⏎ v = Lab(1).Caption & UserControl.Lab.Count ¦ a2
+            UserControl.Label1.Move 30, 45 ⏎ v = Label1.Left & " " & Label1.Top ¦ 30 45
+            With UserControl.Label1 ⏎ .Caption = "a" ⏎ End With ⏎ v = Label1.Caption ¦ a
+            UserControl.Text1.Text = "a" ⏎ UserControl.Text1.SelLength = 1 ⏎ v = Text1.SelText ¦ a
+            - With UserControl ⏎ .Print "X" ⏎ End With
+            UserControl!Image.Caption = "a" ⏎ v = UserControl.Controls("Image").Caption & TypeName(UserControl.Image) ¦ aPicture
+            - v = UserControl.Tint
+            - v = UserControl.Label2.Caption
+            - v = UserControl.Windowless
+            - UserControl.CanGetFocus = True
+            """;
+        var steps = lines.ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim()).ToList();
+        var wrong = new List<string>();
+        foreach (var step in steps)
+        {
+            var refused = step.StartsWith("- ");
+            var parts = step[(refused ? 2 : 0)..].Split(" ¦ ");
+            using var run = new Run(false, $"Public Sub S0()\nDim v As Variant, o As Object, c As Control\n{parts[0].Replace(" ⏎ ", "\n")}\nDebug.Print Trim$(v)\nEnd Sub\n",
+                "Public Sub Step0()\nu1.S0\nEnd Sub\n", inside: true);
+            var got = run.Call("Step0");
+            if (refused ? run.Errors is not [{ } error] || !error.Message.Contains("Method or data member not found") : run.Errors.Count > 0 || got != parts[1])
+                wrong.Add($"{step}  GAVE  {got} {string.Join("; ", run.Errors.Select(e => e.Message.ReplaceLineEndings(" ")))}");
+        }
+        wrong.Should().BeEmpty();
+    }
+
+    // The page's rows "Print": each line moves CurrentY down by a line of its font, whichever way it is written (#9085).
+    [AvaloniaTheory]
+    [InlineData("Print \"X\"")]
+    [InlineData("UserControl.Print \"X\"")]
+    [InlineData("Me.Print \"X\"")]
+    [InlineData("Print \"a\", \"b\"; 1")]
+    [InlineData("UserControl.Print")]
+    public void Print_draws_on_it(string own)
+    {
+        using var run = new Run(false, $"""
+            Public Sub Clear()
+            AutoRedraw = True
+            BackColor = vbWhite
+            ForeColor = vbBlack
+            CurrentX = 0
+            CurrentY = 300
+            End Sub
+            Public Sub Draw()
+            {own}
+            End Sub
+            Public Sub Say()
+            Dim x As Long, y As Long, drawn As Boolean
+            For y = 300 To 600 Step 15
+            For x = 0 To 1500 Step 15
+            If Point(x, y) <> vbWhite Then drawn = True
+            Next
+            Next
+            Debug.Print CurrentX & " " & (CurrentY > 400 And CurrentY < 600) & " " & drawn
+            End Sub
+
+            """, $"Public Sub Go()\nu1.Clear\nu1.Draw\nu1.Say\nEnd Sub\n");
+        run.Call("Go").Should().Be($"0 True {own != "UserControl.Print"}");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // One put into it lies in front of the others of its kind, one put in again too (measured, #9085).
+    [AvaloniaFact]
+    public void A_control_put_into_it_lies_in_front()
+    {
+        using var run = new Run(false, """
+            Public Sub Say()
+            Dim o As Object, v As String
+            For Each o In ContainedControls
+            v = v & o.Name & " "
+            Next
+            Debug.Print v
+            End Sub
+
+            """, "Public Sub Go()\nSet P1.Container = u1\nu1.Say\nSet Beside.Container = u1\nu1.Say\nSet Under.Container = u1\nu1.Say\nEnd Sub\n", inside: true);
+        run.Call("Go").Should().Be("P1 Inside Beside Under ⏎ Beside P1 Inside Under ⏎ Beside P1 Inside Under");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // The form reads the one it gave the control, and the property only by Object (measured, #9085).
+    [AvaloniaFact]
+    public void A_Tag_property_of_its_own_is_a_third_one()
+    {
+        using var run = new Run(false, """
+            Public Property Get Tag() As String
+            Tag = "mine"
+            End Property
+            Public Sub Say()
+            UserControl.Tag = "its"
+            Debug.Print Tag & " " & Me.Tag & " " & UserControl.Tag & " " & Extender.Tag
+            End Sub
+
+            """, "Public Sub Go()\nu1.Tag = \"form\"\nu1.Say\nDebug.Print u1.Tag & \" \" & u1.Object.Tag\nEnd Sub\n");
+        run.Call("Go").Should().Be("mine mine its form ⏎ form mine");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // It compiles, and there's no such method when it runs (measured, #9085).
+    [AvaloniaFact]
+    public void A_form_cant_print_on_it()
+    {
+        using var run = new Run(false, "", "Public Sub Go()\nOn Error Resume Next\nu1.Print \"X\"\nDebug.Print Err.Number\nEnd Sub\n");
+        run.Call("Go").Should().Be("438");
+        run.Errors.Should().BeEmpty();
+    }
+
+    // Before it's on the form there's nothing to count, and its contents come after ReadProperties (measured, #9085).
+    [AvaloniaFact]
+    public void What_is_inside_it_is_there_once_it_shows()
+    {
+        using var run = new Run(false, """
+            Private seen As String
+            Private Sub See(ByVal at As String)
+            On Error Resume Next
+            Dim n As Long
+            n = -1
+            n = UserControl.ContainedControls.Count
+            seen = seen & at & " " & Tag & " " & n & " " & Err.Number & ", "
+            End Sub
+            Private Sub UserControl_Initialize()
+            See "Initialize"
+            End Sub
+            Private Sub UserControl_ReadProperties(PropBag As PropertyBag)
+            See "ReadProperties"
+            End Sub
+            Private Sub UserControl_Show()
+            See "Show"
+            End Sub
+            Public Sub Say()
+            Debug.Print seen
+            End Sub
+
+            """, "Public Sub Go()\nu1.Say\nEnd Sub\n", inside: true);
+        run.Call("Go").Should().Be("Initialize its file -1 398, ReadProperties its file 0 0, Show its file 3 0,");
+        run.Errors.Should().BeEmpty();
     }
 
     private sealed class Run : IDisposable
@@ -321,13 +493,13 @@ public class UserControlOwnMembersTests
         private readonly VBFormRuntime window;
         public readonly List<Exception> Errors = [];
 
-        public Run(bool pixels, string steps, string formCode, byte[]? picture = null)
+        public Run(bool pixels, string steps, string formCode, byte[]? picture = null, bool inside = false)
         {
             VBDebugConsole.Output += printed.Add;
             VBWindowContext.Faulted += Faulted;
             VBWindowContext.RunTimeError += Faulted;
             VBWindowContext.CompileError += Faulted;
-            _ = VBLoader.RunForm(Build(pixels, steps, formCode, picture), cancel.Token, out window);
+            _ = VBLoader.RunForm(Build(pixels, steps, formCode, picture, inside), cancel.Token, out window);
             Pump();
         }
 
@@ -373,9 +545,16 @@ public class UserControlOwnMembersTests
         }
     }
 
+    private const string Contents = "Begin VB.Label Under\nHeight = 300\nLeft = 1800\nTabIndex = 7\nTop = 600\nWidth = 300\nEnd\n"
+        + "Begin VB.CommandButton Inside\nHeight = 300\nLeft = 0\nTabIndex = 8\nTop = 600\nWidth = 900\nEnd\n"
+        + "Begin VB.CommandButton Beside\nHeight = 300\nLeft = 900\nTabIndex = 9\nTop = 600\nWidth = 900\nEnd\n";
+
     private const string Shared = """
         Private Sub Out(ByVal s As String)
         Debug.Print s
+        End Sub
+        Private Sub Changed(s As String)
+        s = "changed"
         End Sub
         Private Function V(ByVal x As Variant) As String
         V = TypeName(x) & " " & x
@@ -436,7 +615,8 @@ public class UserControlOwnMembersTests
 
         """;
 
-    private static FormDefinition Build(bool pixels, string steps, string formCode, byte[]? picture)
+    // With inside, u1 is a ControlContainer that holds a Label and two buttons. A Label lies behind them, wherever it is in the file.
+    private static FormDefinition Build(bool pixels, string steps, string formCode, byte[]? picture, bool inside)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var registry = new Dictionary<string, ComponentBaseClass>();
@@ -452,12 +632,14 @@ public class UserControlOwnMembersTests
             project.AddModule(module);
             registry[$"P.{name}"] = UserControlComponentClass.ForModule($"P.{name}", definition, registry);
         }
-        Control("Uc", (picture is null ? "" : "Picture = \"Uc.ctx\":0000\n") + "Begin VB.TextBox Text1\nHeight = 315\nLeft = 1200\nTabIndex = 1\nTop = 120\nWidth = 900\nEnd\n"
-            + "Begin VB.Label Label1\nCaption = \"x\"\nHeight = 255\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 900\nEnd\n", (pixels ? "Option Explicit\n" : "") + Shared + steps);
+        Control("Uc", (inside ? "ControlContainer = -1  'True\nTag = \"its file\"\n" : "") + (picture is null ? "" : "Picture = \"Uc.ctx\":0000\n") + "Begin VB.TextBox Text1\nHeight = 315\nLeft = 1200\nTabIndex = 1\nTop = 120\nWidth = 900\nEnd\n"
+            + "Begin VB.Label Label1\nCaption = \"x\"\nHeight = 255\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 900\nEnd\n"
+            + (inside ? "Begin VB.Label Image\nHeight = 255\nLeft = 600\nTabIndex = 4\nTop = 900\nWidth = 300\nEnd\nBegin VB.Label Lab\nHeight = 255\nIndex = 0\nLeft = 0\nTabIndex = 2\nTop = 900\nWidth = 300\nEnd\n"
+                + "Begin VB.Label Lab\nHeight = 255\nIndex = 1\nLeft = 300\nTabIndex = 3\nTop = 900\nWidth = 300\nEnd\n" : ""), (pixels ? "Option Explicit\n" : "") + Shared + steps);
         Control("Own", "", Own);
         var scale = pixels ? "ScaleMode = 3\nScaleHeight = 400\nScaleWidth = 600\n" : "";
         var form = new FormDeserializer().Deserialize(project, ($"VERSION 5.00\nBegin VB.Form Form1\nCaption = \"Form1\"\nClientHeight = 6000\nClientWidth = 9000\n{scale}"
-            + "Begin P.Uc u1\nHeight = 1200\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 2400\nEnd\n"
+            + $"Begin P.Uc u1\nHeight = 1200\nLeft = 120\nTabIndex = 0\nTop = 120\nWidth = 2400\n{(inside ? "Tag = \"the form\"\n" + Contents : "")}End\n"
             + "Begin P.Own o1\nHeight = 1200\nLeft = 4000\nTabIndex = 1\nTop = 120\nWidth = 2400\nEnd\n"
             + "Begin VB.PictureBox P1\nBorderStyle = 0\nHeight = 1800\nLeft = 4000\nTabIndex = 2\nTop = 3000\nWidth = 2400\nEnd\n"
             + "Begin VB.PictureBox P2\nHeight = 1800\nLeft = 1200\nTabIndex = 3\nTop = 3000\nWidth = 2400\nEnd\n"

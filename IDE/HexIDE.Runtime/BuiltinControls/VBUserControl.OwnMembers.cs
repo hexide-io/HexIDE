@@ -21,7 +21,9 @@ namespace HexIDE.Runtime.BuiltinControls;
 /// </summary>
 internal sealed partial class VBUserControl
 {
-    private bool sited;
+    private bool sited, beforeContents;
+    // Its own, from its own file. The one the form gives it is another, which Extender.Tag and u1.Tag read (measured, #9085).
+    private string ownTag = "";
     // The template of an element Load is making: ReadProperties already sees its size (measured).
     private Control? loadedLike;
 
@@ -33,6 +35,7 @@ internal sealed partial class VBUserControl
         {
             case "containedcontrols": return new Vb6Value(new ContainedControls(this));
             case "accesskeys": return new Vb6Value(AccessKeys);
+            case "tag": return new Vb6Value(ownTag);
             case "ambient": return new Vb6Value(ambient);
             case "extender": return Context!.ExecutionContext.State[extenderSlot];
             case "font": return new Vb6Value(ControlFont.Get(this));
@@ -100,6 +103,7 @@ internal sealed partial class VBUserControl
                 break;
             case "width": SetOwnSize(Pixels(value, VBStandardError.InvalidPropertyValue), OwnSize.Height); break;
             case "height": SetOwnSize(OwnSize.Width, Pixels(value, VBStandardError.InvalidPropertyValue)); break;
+            case "tag": ownTag = (string)VbNumeric.CoerceOnStore(value, Vb6Value.ValueType.String, null).Value!; break;
             case "accesskeys":
                 AccessKeys = value.WithoutOddBytes("VBUserControl text use").Type == Vb6Value.ValueType.String
                     ? (string)value.Value! : throw new NotImplementedException("UserControl.AccessKeys conversion is not measured (#7123)");

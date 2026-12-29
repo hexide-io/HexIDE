@@ -34,6 +34,7 @@ public class NativeInteropTests
     [InlineData("HexIDE.Runtime", "Interpreter/WindowsDateLocale.cs", 3)]
     [InlineData("HexIDE.Runtime", "Interpreter/SharedAppendStream.cs", 3)]
     [InlineData("HexIDE.Runtime", "Interpreter/WindowsLocaleCompare.cs", 2)]
+    [InlineData("HexIDE.Runtime", "Interpreter/WindowsFileEntry.cs", 2)]
     [InlineData("HexIDE.Runtime", "Interpreter/WindowsLanguages.cs", 3)]
     [InlineData("HexIDE", "TypeLibrary/TypeLibReader.cs", 2)]
     [InlineData("HexIDE.Core", "IO/DownloadMark.cs", 4)]

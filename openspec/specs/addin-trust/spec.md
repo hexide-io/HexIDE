@@ -79,7 +79,8 @@ after it, SHALL be refused. A fingerprint SHALL be taken from the key itself, no
 ### Requirement: A verified add-in SHALL require explicit consent before its first run
 The IDE SHALL obtain explicit user consent before running a third-party add-in for the first time, SHALL
 record the decision against the exact build consented to, and SHALL ask again when that build changes.
-Add-ins the IDE itself ships SHALL be pre-consented.
+Add-ins the IDE itself ships SHALL be pre-consented where they lie with the program. A first-party build in the person's own folder
+SHALL be asked about as any other is (#8605): installing the IDE is the consent for what comes with it, and that one didn't.
 
 A valid signature answers "who wrote this", not "do I want it". Because there is no in-IDE installation
 step that could carry consent implicitly, the first launch is the only honest moment to ask. Keying the
@@ -89,6 +90,10 @@ allowed cannot silently become a different add-in.
 #### Scenario: First launch with a new third-party add-in
 - **WHEN** a verified third-party add-in is present and has no recorded decision
 - **THEN** the user is asked, and the add-in runs only if they allow it
+
+#### Scenario: A first-party add-in in the person's own folder
+- **WHEN** a package signed with the first-party key lies in the person's add-ins folder and has no recorded decision
+- **THEN** the user is asked, and it runs only if they allow it
 
 #### Scenario: Relaunching after allowing
 - **WHEN** the IDE restarts with a previously allowed add-in unchanged
@@ -122,13 +127,13 @@ saying it changed on disk after verification, and SHALL retain its id reservatio
 
 #### Scenario: An unchanged package
 - **WHEN** re-verification matches the original verdict and manifest hash and still has a manifest
-- **THEN** the package loads if it was already allowed, is first-party, or the user allows it at the prompt
+- **THEN** the package loads if it was already allowed, is first-party and with the program, or the user allows it at the prompt
 
 ### Requirement: First-party status SHALL be established by key, not by claimed identity
 An add-in SHALL be treated as first-party only when its verified signing key matches a key the IDE ships
 for that purpose.
 
-First-party status skips the consent prompt, so it is worth attacking. If it were decided by an identifier
+First-party status skips the consent prompt for an add-in that lies with the program, so it is worth attacking. If it were decided by an identifier
 string in the manifest, anyone able to obtain a valid signature — or anyone who compromised an intermediate
 signer — could claim it. Requiring the actual key means claiming first-party status requires holding the
 first-party private key.
@@ -628,7 +633,8 @@ open SHALL be named in the next. An add-in whose code never loaded SHALL be revo
 ### Requirement: What a start didn't load SHALL be said once
 After the start, and after its consent questions, HexIDE SHALL say in one message which add-ins it didn't load, why, and what to
 do about each. It covers an add-in that can't be verified, is incompatible, is revoked or failed. It SHALL be said once for each
-add-in, build and reason, and SHALL NOT offer a way to load one. A project waiting for the consent questions SHALL NOT wait for it.
+add-in, build and reason, and SHALL NOT offer a way to load one. An old copy beside the newer one that runs SHALL be left out
+(#8605). A project waiting for the consent questions SHALL NOT wait for it.
 
 #### Scenario: An add-in signed under a retired root
 - **WHEN** HexIDE starts with an add-in signed under a root it has retired

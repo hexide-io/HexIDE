@@ -419,6 +419,12 @@ public class Vb6ToolchainService : IVb6ToolchainService
                 // Gone once vb6.exe is, and before any box about the build waits: a timeout has killed it by now (#749).
                 source.Dispose();
             }
+            if (!source.IsCopy && outcome is not null)
+            {
+                // The build is over, and nothing that goes wrong here makes it a failed one.
+                try { await sources.TakeBuiltProjectFileAsync(project, source); }
+                catch (Exception ex) { Log.Warning(ex, "What the build wrote into {Path} couldn't be taken over", projectFile); }
+            }
         }
         catch (Exception ex)
         {

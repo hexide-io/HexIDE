@@ -714,7 +714,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
     }
 
     // What prepares the build, recorded: a copy is written there and nowhere else.
-    private sealed class Recorded(IVb6BuildSources inner, List<string> log) : IVb6BuildSources
+    private sealed class Recorded(IVb6BuildSources inner, List<string> log, bool failsAfterwards) : IVb6BuildSources
     {
         public async Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project, string program,
             Func<string, Task<bool>> buildSavedFiles, Action<string, bool> refused)
@@ -723,7 +723,12 @@ public sealed class Vb6BuildCopyTests : IDisposable
             log.Add(source is { IsCopy: true } ? "copy written" : "own file");
             return source;
         }
+
+        public Task TakeBuiltProjectFileAsync(ProjectDefinition project, Vb6BuildSource source) =>
+            failsAfterwards ? throw new InvalidOperationException("nothing was expected here") : inner.TakeBuiltProjectFileAsync(project, source);
     }
+
+    private bool failsAfterwards;
 
     // What the build did, in order.
     private readonly List<string> log = [];
@@ -741,7 +746,7 @@ public sealed class Vb6BuildCopyTests : IDisposable
         {
             var compiler = new Compiler(log);
             var types = TestMakers.Vb6WithMaker(Path.GetTempPath(), new Watched(this, compiler));
-            var build = new Flow(this, types, trust ?? new CodeTrust(windows, strings, _ => false), new Recorded(service, log), lsp)
+            var build = new Flow(this, types, trust ?? new CodeTrust(windows, strings, _ => false), new Recorded(service, log, failsAfterwards), lsp)
             {
                 FileExists = path =>
                 {
@@ -1139,6 +1144,135 @@ public sealed class Vb6BuildCopyTests : IDisposable
         FolderNames().Should().Equal("M.bas", "P.vbp");
         var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         outcome.WhyNot.Should().Contain("declined", "automation that started it is told, and isn't left waiting");
+    }
+
+    // #8505. VB6 wrote the next number into the file, HexIDE kept the old one, and the next save of the project asked about the
+    // file. Keep My Changes then wrote the old number again. The lines VB6 adds are measured: where-make-puts-its-output.md.
+    [Theory]
+    [InlineData("")]
+    [InlineData("HelpContextID=\"0\"\r\nCompatibleMode=\"0\"\r\nFavorPentiumPro(tm)=0\r\n")]
+    public async Task The_version_a_build_raises_is_the_projects_from_then_on(string added)
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        var (service, project) = await Opened();
+        var (build, compiler, _, _) = Toolchain(service, project);
+        compiler.Reads = path => File.WriteAllText(path, File.ReadAllText(path).Replace("RevisionVer=16", "RevisionVer=17") + added);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        project.PreSectionValue("RevisionVer").Should().Be("17");
+        service.HasUnsavedChanges(project).Should().BeFalse();
+        manager.LoadedProjects.Should().ContainSingle().Which.Should().BeSameAs(project);
+        project.Description = "neu";
+        await service.SaveProject(project, saveAs: false);
+        await windows.DidNotReceive().ShowDialog(Arg.Any<FileConflictViewModel>());
+        Lines(ProjectFile).Should().Contain(["RevisionVer=17", "Description=\"neu\"", .. added.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)]);
+    }
+
+    // The project's own change can't be built, and mustn't go for it either: only the number is taken over.
+    [Theory]
+    [InlineData("16", "17")]
+    [InlineData("40", "40")]
+    public async Task The_raised_version_joins_an_unsaved_change_and_one_typed_by_the_user_stays(string ours, string saved)
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        var (service, project) = await Opened();
+        project.Description = "neu";
+        SetRevision(project, ours);
+        var (build, compiler, _, _) = Toolchain(service, project);
+        compiler.Reads = path => File.WriteAllText(path,
+            File.ReadAllText(path).Replace("RevisionVer=16", "RevisionVer=17") + "HelpContextID=\"0\"\r\nFavorPentiumPro(tm)=0\r\n");
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        service.HasUnsavedChanges(project).Should().BeTrue("its description isn't saved");
+        await service.SaveProject(project, saveAs: false);
+        await windows.DidNotReceive().ShowDialog(Arg.Any<FileConflictViewModel>());
+        Lines(ProjectFile).Should().Contain(["Description=\"neu\"", "RevisionVer=" + saved, "HelpContextID=\"0\"",
+            "FavorPentiumPro(tm)=0"], "the save asks nothing, so it mustn't drop what VB6 added either");
+        Lines(ProjectFile).Should().OnlyHaveUniqueItems();
+    }
+
+    // Everything was saved as the build began, and VB6 can take a while.
+    [Fact]
+    public async Task The_raised_version_joins_a_change_made_while_VB6_was_building()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        var (service, project) = await Opened();
+        var (build, compiler, _, _) = Toolchain(service, project);
+        compiler.Reads = path =>
+        {
+            project.Description = "neu";
+            File.WriteAllText(path, File.ReadAllText(path).Replace("RevisionVer=16", "RevisionVer=17"));
+        };
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+        await service.SaveProject(project, saveAs: false);
+
+        await windows.DidNotReceive().ShowDialog(Arg.Any<FileConflictViewModel>());
+        Lines(ProjectFile).Should().Contain(["Description=\"neu\"", "RevisionVer=17"]);
+    }
+
+    // Whatever else changed is somebody's work, and the save asks about it as it did.
+    [Theory]
+    [InlineData("Module=Other; Other.bas\r\n")]
+    [InlineData("CondComp=\"A = 1\"\r\n")]
+    [InlineData(null)]
+    public async Task With_an_unsaved_change_nothing_is_taken_over_where_more_than_settings_changed(string? added)
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nTitle=\"T\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        var (service, project) = await Opened();
+        project.Description = "neu";
+        var (build, compiler, _, _) = Toolchain(service, project);
+        compiler.Reads = path => File.WriteAllText(path, File.ReadAllText(path).Replace("RevisionVer=16", "RevisionVer=17")
+            .Replace("Title=\"T\"", added is null ? "Title=\"U\"" : "Title=\"T\"") + added);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        project.PreSectionValue("RevisionVer").Should().Be("16");
+        project.Description.Should().Be("neu");
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(false);
+        var save = () => service.SaveProject(project, saveAs: false);
+        await save.Should().ThrowAsync<OperationCanceledException>();
+        await windows.Received(1).ShowDialog(Arg.Any<FileConflictViewModel>());
+    }
+
+    [Fact]
+    public async Task With_an_unsaved_change_nothing_is_taken_over_where_the_file_had_changed_before_the_build()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nTitle=\"T\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        var (service, project) = await Opened();
+        project.Description = "neu";
+        File.WriteAllText(ProjectFile, File.ReadAllText(ProjectFile).Replace("Title=\"T\"", "Title=\"Theirs\""));
+        var (build, compiler, _, _) = Toolchain(service, project);
+        compiler.Reads = path => File.WriteAllText(path, File.ReadAllText(path).Replace("RevisionVer=16", "RevisionVer=17"));
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(false);
+        var save = () => service.SaveProject(project, saveAs: false);
+        await save.Should().ThrowAsync<OperationCanceledException>("their title would go without a question");
+        Lines(ProjectFile).Should().Contain(["Title=\"Theirs\"", "RevisionVer=17"]);
+    }
+
+    [Fact]
+    public async Task A_program_that_was_made_stays_made_whatever_goes_wrong_with_the_new_version()
+    {
+        WriteProject("ExeName32=\"Made.exe\"\r\nAutoIncrementVer=1\r\nRevisionVer=16\r\n");
+        failsAfterwards = true;
+        var (service, project) = await Opened();
+        var (build, _, _, _) = Toolchain(service, project);
+
+        (await build.MakeWithVb6Async(project)).Should().BeTrue();
+
+        var outcome = await MakeOutcomes.Latest!.Ended.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        outcome.ProgramPath.Should().Be(Path.Join(Folder, "Made.exe"));
+    }
+
+    private static void SetRevision(ProjectDefinition project, string value)
+    {
+        var at = project.UnknownPreSectionLines.FindIndex(line => line.Item2.StartsWith("RevisionVer", StringComparison.Ordinal));
+        project.UnknownPreSectionLines[at] = (project.UnknownPreSectionLines[at].Item1, "RevisionVer=" + value);
     }
 
     [Fact]

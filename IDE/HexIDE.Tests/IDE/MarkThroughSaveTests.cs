@@ -379,9 +379,10 @@ public sealed class MarkThroughSaveTests : IDisposable
     private (ProjectService Service, Func<ProjectDefinition?> Opened) Service(CodeTrust trust)
     {
         var projects = Substitute.For<IProjectManager>();
-        projects.LoadedProjects.Returns([]);
-        ProjectDefinition? opened = null;
-        projects.When(manager => manager.AddProject(Arg.Any<ProjectDefinition>())).Do(call => opened = call.Arg<ProjectDefinition>());
+        ProjectDefinition? opened = null, loaded = null;
+        projects.LoadedProjects.Returns(_ => loaded is null ? [] : [loaded]);
+        projects.When(manager => manager.AddProject(Arg.Any<ProjectDefinition>())).Do(call => opened = loaded = call.Arg<ProjectDefinition>());
+        projects.When(manager => manager.UnloadProject(Arg.Any<ProjectDefinition>())).Do(_ => loaded = null);
         var sidecar = Substitute.For<IUserSidecarService>();
         sidecar.LoadAsync(Arg.Any<ProjectDefinition>()).Returns(Task.CompletedTask);
         var dock = Substitute.For<IDocumentDockService>();

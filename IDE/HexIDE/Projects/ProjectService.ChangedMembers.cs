@@ -34,11 +34,11 @@ public partial class ProjectService
     /// </remarks>
     /// <param name="destinations">What the save is about to write.</param>
     /// <param name="interactive">False for an automation caller, which is never asked.</param>
-    /// <param name="kept">The hash of each file's bytes that this save's Keep answers were about, by path.</param>
+    /// <param name="kept">The hash of each file's bytes that this save's Keep answers were about, by path, and what it has written.</param>
     /// <returns>Whether anything was asked.</returns>
-    /// <exception cref="OperationCanceledException">Cancel, or Reload, which writes nothing either.</exception>
+    /// <exception cref="OperationCanceledException">Cancel, or Reload, which writes none of these either.</exception>
     /// <exception cref="OutsideSaveRefusal">An automation caller's save would write over one.</exception>
-    private async Task<bool> ResolveChangedMembers(List<Destination> destinations, bool interactive, Dictionary<string, string?> kept)
+    private async Task<bool> ResolveChangedMembers(List<Destination> destinations, bool interactive, Answers kept)
     {
         for (var asked = false; ; asked = true)
         {
@@ -59,7 +59,7 @@ public partial class ProjectService
             // Asked again, so an earlier Reload that still waits for the program to stop no longer counts.
             foreach (var member in changed)
                 toReload.Remove(member.Document);
-            var conflict = new FileConflictViewModel();
+            var conflict = ConflictQuestion(kept.Saved);
             foreach (var member in changed)
                 conflict.Add(Path.GetFileName(member.Path));
             // What's there now is what is asked about, so the watcher doesn't ask about it as well. With any answer but
@@ -113,6 +113,11 @@ public partial class ProjectService
             File.Exists(path) && RegularFile.ReadAllBytes(path).AsSpan().SequenceEqual(bytes);
     }
 
+    // An answer to keep it was about an edit. Where that is undone, the member holds the version before the other program's, and nobody has chosen to write that
+    // over it (#8852). So a save judges it by what it was read from, and asks once more, and a backup of it names that version.
+    private (string? File, string? Companion)? VersionBeforeTheKept(object member) =>
+        WasKeptOver(member) && !(member is FormDefinition form ? IsEdited(form) : IsEdited((ModuleDefinition)member)) ? VersionReadFrom(member) : null;
+
     /// <summary>
     /// A member's file and its companion, those that hold other bytes than HexIDE last read or wrote, or than this save's Keep
     /// was about. One HexIDE knows nothing about counts where the save would replace what it holds (#8595). One it can't read,
@@ -122,6 +127,7 @@ public partial class ProjectService
     {
         var designer = member.Document is FormDefinition || member.Document is ModuleDefinition module && DesignerPartOf(module) is not null;
         var companion = designer ? CompanionPathOf(MemberProject(member.Document), member.Path) : null;
+        var readFrom = VersionBeforeTheKept(member.Document);
         return new[] { member.Path, companion }.OfType<string>().Where(path =>
         {
             try
@@ -129,7 +135,9 @@ public partial class ProjectService
                 if (!File.Exists(path))
                     return false;
                 var now = RegularFile.ReadAllBytes(path);
-                return (kept.TryGetValue(path, out var asked) ? asked : baselineStore.TryGet(path)?.Hash) is { } known
+                return (kept.TryGetValue(path, out var asked) ? asked
+                    : readFrom is { } version ? path == member.Path ? version.File : version.Companion
+                    : baselineStore.TryGet(path)?.Hash) is { } known
                     ? known != FileHasher.Hash(now) : Replaces(path, now);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -189,8 +197,10 @@ public partial class ProjectService
 
     private async Task ReloadAsGivenUp(KeyValuePair<object, RenderedFile>[] chosen)
     {
-        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var (member, given) in chosen)
+        {
+            // Before each: the box about one that can't be read can stay up for long, and a window can have been typed into since (#9081).
+            eventBus.Publish(new ApplyAllUnsavedChangesEvent());
             if (MemberPath(member) is { } path && projectManager.LoadedProjects.Contains(MemberProject(member))
                 && MemberDirty(member) && Rendered(new Destination(member, path)) is var now && now.Text == given.Text
                 && now.Companion.AsSpan().SequenceEqual(given.Companion))
@@ -205,6 +215,7 @@ public partial class ProjectService
                 if (problems.Errors.Count > 0)
                     await windowManager.MessageBox(path + "\n\n" + string.Join("\n", problems.Errors.Take(10)), icon: MessageBoxIcon.Warning);
             }
+        }
         await SettleNames([.. chosen.Select(pair => pair.Key).OfType<ModuleDefinition>()]);
     }
 

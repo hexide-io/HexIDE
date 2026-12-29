@@ -13,30 +13,44 @@ namespace HexIDE.Addins;
 /// this prevents.
 /// </summary>
 /// <remarks>
-/// Only the package folder's own name goes by the add-ins folder. What's above it goes by the system's usual rule, so a
-/// HexIDE started by another spelling of its path on Windows still finds its choices.
+/// Only the package folder's own name goes by the add-ins folder it lies in, since the program's and the person's can be on drives
+/// that treat case differently (#8605). What's above it goes by the system's usual rule, so a HexIDE started by another spelling of
+/// its path on Windows still finds its choices.
 /// </remarks>
 internal sealed class PackageFolderComparer : IEqualityComparer<string>
 {
     private static readonly StringComparer Usual = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
 
-    private readonly StringComparer names;
+    // How each add-ins folder compares the names in it.
+    private readonly Dictionary<string, StringComparer> names = new(Usual);
 
-    private PackageFolderComparer(StringComparer names) => this.names = names;
-
-    public static PackageFolderComparer For(string addinsDirectory) => new(TellsCaseApart(addinsDirectory) switch
+    private PackageFolderComparer()
     {
-        true => StringComparer.Ordinal,
-        false => StringComparer.OrdinalIgnoreCase,
-        null => Usual,
-    });
+    }
+
+    public static PackageFolderComparer For(params string[] addinsDirectories)
+    {
+        var comparer = new PackageFolderComparer();
+        foreach (var directory in addinsDirectories)
+            comparer.names[Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))] = TellsCaseApart(directory) switch
+            {
+                true => StringComparer.Ordinal,
+                false => StringComparer.OrdinalIgnoreCase,
+                null => Usual,
+            };
+        return comparer;
+    }
 
     public bool Equals(string? x, string? y) =>
         x is null || y is null
             ? x is null && y is null
-            : Usual.Equals(Path.GetDirectoryName(x), Path.GetDirectoryName(y)) && names.Equals(Path.GetFileName(x), Path.GetFileName(y));
+            : Path.GetDirectoryName(x) is var folder && Usual.Equals(folder, Path.GetDirectoryName(y))
+              && NamesIn(folder).Equals(Path.GetFileName(x), Path.GetFileName(y));
 
-    public int GetHashCode(string path) => names.GetHashCode(Path.GetFileName(path));
+    // The same for two names that differ only in case, whichever folder they're in.
+    public int GetHashCode(string path) => StringComparer.OrdinalIgnoreCase.GetHashCode(Path.GetFileName(path));
+
+    private StringComparer NamesIn(string? folder) => folder is not null && names.TryGetValue(folder, out var own) ? own : Usual;
 
     /// <summary>
     /// Whether <paramref name="directory"/> tells names apart by case alone, or null when nothing in it can say. It asks for a

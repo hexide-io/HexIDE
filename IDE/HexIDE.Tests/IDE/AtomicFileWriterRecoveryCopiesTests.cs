@@ -53,7 +53,7 @@ public sealed class AtomicFileWriterRecoveryCopiesTests : IDisposable
         var path = Existing("old");
         var looks = 0;
 
-        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), _ =>
+        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), null, _ =>
         {
             if (looks++ == 0) File.WriteAllText(path, "theirs");
             return true;
@@ -68,7 +68,7 @@ public sealed class AtomicFileWriterRecoveryCopiesTests : IDisposable
     {
         var path = Existing("theirs");
 
-        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), found => found.Length == 0).Should().BeFalse();
+        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), null, found => found.Length == 0).Should().BeFalse();
 
         File.ReadAllText(path).Should().Be("theirs");
         Directory.GetFiles(_directory).Should().Equal(path);
@@ -80,7 +80,7 @@ public sealed class AtomicFileWriterRecoveryCopiesTests : IDisposable
         var path = Existing("old");
         var looks = 0;
 
-        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), _ =>
+        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), null, _ =>
         {
             File.WriteAllText(path, "theirs " + looks++);
             return true;
@@ -118,7 +118,7 @@ public sealed class AtomicFileWriterRecoveryCopiesTests : IDisposable
         File.SetUnixFileMode(path, UnixFileMode.UserRead);
         UnixFileMode? atTheLook = null;
 
-        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), _ =>
+        AtomicFileWriter.WriteRecoverableBytes(path, "mine"u8.ToArray(), null, _ =>
         {
             if (!OperatingSystem.IsWindows())
                 atTheLook = File.GetUnixFileMode(Directory.GetFiles(_directory, "*.tmp").Should().ContainSingle().Subject);

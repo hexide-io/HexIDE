@@ -55,6 +55,9 @@ internal static class TestMakers
         public Task<Vb6BuildSource?> PrepareVb6BuildAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project, string program,
             Func<string, Task<bool>> buildSavedFiles, Action<string, bool> refused) =>
             Task.FromResult<Vb6BuildSource?>(Vb6BuildSource.ProjectsOwn(project.AbsolutePath!));
+
+        public Task TakeBuiltProjectFileAsync(HexIDE.Runtime.ProjectElements.ProjectDefinition project, Vb6BuildSource source) =>
+            Task.CompletedTask;
     }
 
     private static void Register(ProjectMakers makers, ProjectToolchains toolchains, string runtimeDirectory, IProjectToolchain? toolchain)

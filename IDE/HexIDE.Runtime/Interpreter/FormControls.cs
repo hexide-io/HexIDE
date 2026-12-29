@@ -115,6 +115,9 @@ public sealed class FormControls : ICSharpAsyncProxy
 
     internal Vb6Value ReadItem(IReadOnlyList<Vb6Value> args) => Item(args).AsVariant();
 
+    /// <summary>Whether a control, or a control array, on the form has this name.</summary>
+    internal bool Has(string name) => fileOrder.Exists(control => string.Equals(VBProps.GetName(control), name, StringComparison.OrdinalIgnoreCase));
+
     private Vb6Value Named(string name)
     {
         if (name.Length == 0)

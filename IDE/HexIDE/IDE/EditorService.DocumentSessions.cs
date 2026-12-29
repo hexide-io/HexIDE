@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using HexIDE.Forms.ViewModels;
@@ -14,8 +15,21 @@ public partial class EditorService
     private static readonly StringComparer SessionPathComparer = OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    // Where the caret stood in a project's code windows and its carried files, by file, as it was closed. Opening it again, as after a switch of git branch,
+    // puts each back where its text is now, or the next key would go in at the top (#8586). The texts go once that's over.
+    private readonly Dictionary<string, (string Text, int Offset)> carets = new(SessionPathComparer);
+
+    public void ForgetPlaces() => carets.Clear();
+
     public void SaveOpenDocuments(ProjectDefinition project)
     {
+        foreach (var tab in documentDockService.OpenDocuments)
+        {
+            if (tab is CodeEditorViewModel { OpenDocument: { AbsolutePath: { Length: > 0 } path } document } code && document.Project == project)
+                carets[path] = (code.Document.Text, code.CaretOffset);
+            else if (tab is RelatedDocumentEditorViewModel { RelatedDocument: { AbsolutePath: { Length: > 0 } file } related } carried && related.Owner == project)
+                carets[file] = (carried.Document.Text, carried.CaretOffset);
+        }
         var documents = documentDockService.AllTabs.OfType<BaseEditorWindowViewModel>()
             .Select(tab => StateFor(tab, project)).OfType<OpenDocumentState>().ToArray();
         DocumentSessions.Save(project.AbsolutePath, documents);
@@ -75,6 +89,15 @@ public partial class EditorService
             {
                 Log.Warning(ex, "Could not reopen {Document}", entry.Path);
             }
+        }
+        foreach (var tab in documentDockService.OpenDocuments)
+        {
+            if (tab is CodeEditorViewModel { OpenDocument: { AbsolutePath: { Length: > 0 } path } document } code && document.Project == project
+                && carets.Remove(path, out var was))
+                code.CaretOffset = CaretPlace.In(was.Text, code.Document.Text, was.Offset);
+            else if (tab is RelatedDocumentEditorViewModel { RelatedDocument: { AbsolutePath: { Length: > 0 } file } related } carried && related.Owner == project
+                && carets.Remove(file, out var stood))
+                carried.CaretOffset = CaretPlace.In(stood.Text, carried.Document.Text, stood.Offset);
         }
         if (active is not null)
             documentDockService.TryActivateAny(tab => tab is BaseEditorWindowViewModel editor

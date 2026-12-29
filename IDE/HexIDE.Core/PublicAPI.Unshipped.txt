@@ -230,8 +230,7 @@ HexIDE.IDE.IRunEngine.ErrorTrapping.get -> HexIDE.Runtime.Debugging.ErrorTrappin
 HexIDE.IDE.IRunEngine.ErrorTrapping.set -> void
 HexIDE.IDE.IRunEngine.HaltHost.get -> System.Func<HexIDE.IDE.RunFailure!, System.Threading.Tasks.Task<bool>!>?
 HexIDE.IDE.IRunEngine.HaltHost.set -> void
-HexIDE.IDE.IRunEngine.Prepare(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> HexIDE.IDE.RunStart!
-HexIDE.IDE.IRunEngine.Prepare(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, HexIDE.IDE.RunPreparation! preparation) -> HexIDE.IDE.RunStart!
+HexIDE.IDE.IRunEngine.PrepareAsync(HexIDE.IDE.RunRequest! request, System.Threading.CancellationToken cancellation) -> System.Threading.Tasks.Task<HexIDE.IDE.RunStart!>!
 HexIDE.IDE.IRunEngine.Program.get -> HexIDE.IDE.IRunningProgram!
 HexIDE.IDE.IRunEngine.RefusesBreakpoint(HexIDE.Runtime.ProjectElements.ProjectDefinition! project, string! text, int line) -> bool
 HexIDE.IDE.IRunEngine.RefusesToStart(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> string?
@@ -315,13 +314,13 @@ HexIDE.IDE.RunFailure.ParserDetail.init -> void
 HexIDE.IDE.RunFailure.RunFailure(string! Text, HexIDE.IDE.ErrorLocation? Location) -> void
 HexIDE.IDE.RunFailure.Text.get -> string!
 HexIDE.IDE.RunFailure.Text.init -> void
-HexIDE.IDE.RunPreparation
-HexIDE.IDE.RunPreparation.<Clone>$() -> HexIDE.IDE.RunPreparation!
-HexIDE.IDE.RunPreparation.CompileEverythingFirst.get -> bool
-HexIDE.IDE.RunPreparation.CompileEverythingFirst.init -> void
-HexIDE.IDE.RunPreparation.Deconstruct(out bool CompileEverythingFirst) -> void
-HexIDE.IDE.RunPreparation.Equals(HexIDE.IDE.RunPreparation? other) -> bool
-HexIDE.IDE.RunPreparation.RunPreparation(bool CompileEverythingFirst) -> void
+HexIDE.IDE.RunRequest
+HexIDE.IDE.RunRequest.CompileEverythingFirst.get -> bool
+HexIDE.IDE.RunRequest.CompileEverythingFirst.init -> void
+HexIDE.IDE.RunRequest.Project.get -> HexIDE.Runtime.ProjectElements.ProjectDefinition!
+HexIDE.IDE.RunRequest.Region.get -> System.Globalization.CultureInfo?
+HexIDE.IDE.RunRequest.Region.init -> void
+HexIDE.IDE.RunRequest.RunRequest(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> void
 HexIDE.IDE.RunStart
 HexIDE.IDE.RunStart.DeferredUntilFirstCall.get -> System.Collections.Generic.IReadOnlyList<HexIDE.IDE.DeferredProcedure!>!
 HexIDE.IDE.RunStart.Failure.get -> HexIDE.IDE.RunFailure?
@@ -486,6 +485,8 @@ HexIDE.Language.IConditionalCodeReader.InactiveLines(string! source, HexIDE.Lang
 HexIDE.Language.IConditionalCodeReader.ServerGreys(HexIDE.Runtime.ProjectElements.ProjectDefinition! project) -> bool
 HexIDE.Language.IDeclarationReader
 HexIDE.Language.IDeclarationReader.Declarations(string! source) -> System.Collections.Generic.IReadOnlyList<HexIDE.Lsp.Messages.DocumentSymbol!>!
+HexIDE.Language.INewNameReader
+HexIDE.Language.INewNameReader.IsNewName(string! source, int offset) -> bool
 HexIDE.Language.LanguageEditing
 HexIDE.Language.LanguageEditing.<Clone>$() -> HexIDE.Language.LanguageEditing!
 HexIDE.Language.LanguageEditing.Brackets.get -> HexIDE.Language.IBracketReader?
@@ -499,6 +500,8 @@ HexIDE.Language.LanguageEditing.Equals(HexIDE.Language.LanguageEditing? other) -
 HexIDE.Language.LanguageEditing.LanguageEditing(System.Collections.Generic.IReadOnlyList<string!>! LanguageIds) -> void
 HexIDE.Language.LanguageEditing.LanguageIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
 HexIDE.Language.LanguageEditing.LanguageIds.init -> void
+HexIDE.Language.LanguageEditing.NewNames.get -> HexIDE.Language.INewNameReader?
+HexIDE.Language.LanguageEditing.NewNames.init -> void
 HexIDE.Language.LineRange
 HexIDE.Language.LineRange.Contains(int line) -> bool
 HexIDE.Language.LineRange.Deconstruct(out int First, out int Last) -> void
@@ -986,9 +989,6 @@ override HexIDE.IDE.ProgramPointer.ToString() -> string!
 override HexIDE.IDE.RunFailure.Equals(object? obj) -> bool
 override HexIDE.IDE.RunFailure.GetHashCode() -> int
 override HexIDE.IDE.RunFailure.ToString() -> string!
-override HexIDE.IDE.RunPreparation.Equals(object? obj) -> bool
-override HexIDE.IDE.RunPreparation.GetHashCode() -> int
-override HexIDE.IDE.RunPreparation.ToString() -> string!
 override HexIDE.IDE.RunningForm.Equals(object? obj) -> bool
 override HexIDE.IDE.RunningForm.GetHashCode() -> int
 override HexIDE.IDE.RunningForm.ToString() -> string!
@@ -1091,8 +1091,6 @@ static HexIDE.IDE.ProgramPointer.operator !=(HexIDE.IDE.ProgramPointer? left, He
 static HexIDE.IDE.ProgramPointer.operator ==(HexIDE.IDE.ProgramPointer? left, HexIDE.IDE.ProgramPointer? right) -> bool
 static HexIDE.IDE.RunFailure.operator !=(HexIDE.IDE.RunFailure? left, HexIDE.IDE.RunFailure? right) -> bool
 static HexIDE.IDE.RunFailure.operator ==(HexIDE.IDE.RunFailure? left, HexIDE.IDE.RunFailure? right) -> bool
-static HexIDE.IDE.RunPreparation.operator !=(HexIDE.IDE.RunPreparation? left, HexIDE.IDE.RunPreparation? right) -> bool
-static HexIDE.IDE.RunPreparation.operator ==(HexIDE.IDE.RunPreparation? left, HexIDE.IDE.RunPreparation? right) -> bool
 static HexIDE.IDE.RunStart.Failed(HexIDE.IDE.RunFailure! failure) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run) -> HexIDE.IDE.RunStart!
 static HexIDE.IDE.RunStart.Started(HexIDE.IDE.IEngineRun! run, System.Collections.Generic.IEnumerable<HexIDE.IDE.DeferredProcedure!>! deferredUntilFirstCall) -> HexIDE.IDE.RunStart!

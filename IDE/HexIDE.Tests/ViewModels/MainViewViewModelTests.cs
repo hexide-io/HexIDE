@@ -1984,7 +1984,7 @@ public class MainViewViewModelTests : IDisposable
             window.KeyRelease(Key.F5, RawInputModifiers.None, PhysicalKey.F5, null);
 
             await _vb6Toolchain.Received(1).MakeAndStartAsync(project, Arg.Is<IProjectToolchain>(tool => tool.Id == compiler.Id));
-            engine.DidNotReceive().Prepare(project);
+            _ = engine.DidNotReceiveWithAnyArgs().PrepareAsync(default!, default);
         }
         finally
         {

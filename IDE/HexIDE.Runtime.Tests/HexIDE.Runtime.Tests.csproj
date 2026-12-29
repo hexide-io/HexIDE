@@ -58,6 +58,8 @@
         <Compile Include="..\HexIDE.Tests\Infrastructure\TestRunDirectory.cs" Link="Infrastructure\TestRunDirectory.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfile.cs" Link="Infrastructure\TemporaryProfile.cs" />
         <Compile Include="..\HexIDE.Integration.Tests\TemporaryProfileTests.cs" Link="Infrastructure\TemporaryProfileTests.cs" />
+        <Compile Include="..\HexIDE.Integration.Tests\NoConnections.cs" Link="Infrastructure\NoConnections.cs" />
+        <Compile Include="..\HexIDE.Integration.Tests\NoConnectionsTests.cs" Link="Infrastructure\NoConnectionsTests.cs" />
     </ItemGroup>
 
     <!-- The runner's load, for what DebuggerSignalGuard says when a debugger signal runs out (#4433). -->

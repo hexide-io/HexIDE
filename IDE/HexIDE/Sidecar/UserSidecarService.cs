@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -115,16 +113,6 @@ public partial class UserSidecarService : IUserSidecarService
     /// </summary>
     internal string? RecoveryRoot { get; init; }
 
-    // By the file's full path, as DocumentSessionStore keeps a project's open documents.
-    private string? RecoveryFolderFor(string path)
-    {
-        if (RecoveryRoot is null)
-            return null;
-        var key = Path.GetFullPath(path);
-        if (OperatingSystem.IsWindows()) key = key.ToUpperInvariant();
-        return Path.Combine(RecoveryRoot, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))));
-    }
-
     /// <summary>How a sidecar is read when its project opens.</summary>
     /// <remarks>Replaced by tests, which hold the read open to close or change projects meanwhile.</remarks>
     internal Func<string, Task<string>> ReadText { get; init; } = path => RegularFile.ReadAllTextAsync(path);
@@ -216,6 +204,9 @@ public partial class UserSidecarService : IUserSidecarService
     private sealed record Entries(Dictionary<string, List<int>> Bookmarks, Dictionary<string, List<int>> Breakpoints)
     {
         public bool IsEmpty => Bookmarks.Count == 0 && Breakpoints.Count == 0;
+
+        /// <summary>The breakpoints' conditions, where these are the entries this session wrote.</summary>
+        public Dictionary<string, Dictionary<int, string>>? Conditions { get; init; }
     }
 
     private ProjectState StateOf(ProjectDefinition project)
@@ -810,14 +801,20 @@ public partial class UserSidecarService : IUserSidecarService
             var breakpoints = Collect(project, breakpointService.GetBreakpoints, 1, header: false);
             var headerBookmarks = Collect(project, bookmarkService.GetBookmarks, 0, header: true);
             var headerBreakpoints = Collect(project, breakpointService.GetBreakpoints, 1, header: true);
-            var oursHeader = new Entries(Copy(headerBookmarks), Copy(headerBreakpoints));
-            var ours = new Entries(Copy(bookmarks), Copy(breakpoints));
+            var oursHeader = new Entries(Copy(headerBookmarks), Copy(headerBreakpoints))
+                { Conditions = CollectConditions(project, null, state, header: true) };
+            var ours = new Entries(Copy(bookmarks), Copy(breakpoints)) { Conditions = CollectConditions(project, null, state, header: false) };
             Carry(source?.CodeBookmarks, state.Owned, state.Wrote?.Bookmarks, bookmarks);
             Carry(source?.HeaderBookmarks, state.Owned, state.WroteHeader?.Bookmarks, headerBookmarks);
             Carry(source?.CodeBreakpoints, state.Owned, state.Wrote?.Breakpoints, breakpoints);
             Carry(source?.HeaderBreakpoints, state.Owned, state.WroteHeader?.Breakpoints, headerBreakpoints);
             var codeConditions = CollectConditions(project, source?.CodeBreakpointConditions, state, header: false);
             var headerConditions = CollectConditions(project, source?.HeaderBreakpointConditions, state, header: true);
+            if (source is not null && !elsewhere)
+            {
+                KeepOthersChanges(project, state, source, header: false, bookmarks, breakpoints, codeConditions);
+                KeepOthersChanges(project, state, source, header: true, headerBookmarks, headerBreakpoints, headerConditions);
+            }
             var fileBookmarks = Unconsumed(source?.FileBookmarks, state.ConsumedFile?.Bookmarks);
             var fileBreakpoints = Unconsumed(source?.FileBreakpoints, state.ConsumedFile?.Breakpoints);
             var oldBookmarks = Unconsumed(source?.Bookmarks, state.Consumed?.Bookmarks);
@@ -869,7 +866,7 @@ public partial class UserSidecarService : IUserSidecarService
             if (json != onDisk)
             {
                 ProjectLocalState.EnsureRegularPath(path);
-                AtomicFileWriter.WriteRecoverableText(path, json, RecoveryFolderFor(path));
+                AtomicFileWriter.WriteRecoverableText(path, json, RecoveryFolder.For(RecoveryRoot, path));
                 Log.Debug("UserSidecarService: Saved sidecar to {Path}", path);
             }
 

@@ -169,7 +169,8 @@ public sealed class FileSystemListBoxTests : IDisposable
     [InlineData("File1.Pattern = \"*.txt\"", "File1.Pattern = \"*.txt;*.frm\"", "FileNames", "pattern *.txt;*.frm\nA.TXT|b.txt|c.frm|Long Name File.txt|r.txt")]
     [InlineData("", "File1.FileName = \"*.frm\"", "File1.Pattern & \"|\" & File1.Path & \"|\" & File1.FileName", "pattern *.frm\n*.frm|{start}|")]
     [InlineData("", "File1.FileName = \"{other}\\*.txt\"", "File1.Path & \"|\" & File1.Pattern & \"|\" & File1.FileName", "path {other}\npattern *.txt\n{other}|*.txt|")]
-    [InlineData("File1.FileName = \"{other}\\*.txt\"", "File1.FileName = \"o1.txt\"", "File1.Pattern & \"|\" & File1.ListIndex & \"|\" & File1.FileName", "pattern o1.txt\no1.txt|0|o1.txt")]
+    // #9119 also recorded DblClick, which #164's probe didn't handle.
+    [InlineData("File1.FileName = \"{other}\\*.txt\"", "File1.FileName = \"o1.txt\"", "File1.Pattern & \"|\" & File1.ListIndex & \"|\" & File1.FileName", "pattern o1.txt\nfile double-click\no1.txt|0|o1.txt")]
     [InlineData("File1.FileName = \"{other}\\o1.txt\"", "File1.ListIndex = 0", "File1.FileName", "o1.txt")]
     [InlineData("File1.Path = \"{other}\"", "File1.Path = \"{missing}\"", "Err.Number & \"|\" & File1.Path", "76|{other}")]
     [InlineData("", "File1.ListIndex = 1", "File1.FileName", "file click 1\nb.txt")]
@@ -400,7 +401,8 @@ public sealed class FileSystemListBoxTests : IDisposable
         foreach (var raised in events.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             expected.Add(raised == "path" ? $"path {path}" : $"pattern {pattern}");
         expected.Add($"{error}|{path}|{pattern}|{index}|{listed.Length}|{(index < 0 ? "" : listed[index])}|{names}");
-        printed.Should().Equal(expected);
+        // #8002's probe didn't log a DblClick. ControlAssignmentEventTests has #9119's rows for it.
+        printed.Where(line => !Equals(line, "file double-click")).Should().Equal(expected);
     }
 
     // What each handler finds, and what's left after them. VB6's answers, native code and p-code (SP6, 2026-12-24, #8002).

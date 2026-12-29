@@ -170,6 +170,8 @@ public sealed class ControlArrayGroup : ICSharpProxy, ICSharpPropertyBag
             dialog.host = sourceDialog.host;
             dialog.Files = sourceDialog.Files;
         }
+        if (control is VBWinsock winsock && elements[templateIndex] is VBWinsock firstWinsock)
+            firstWinsock.CopyTo(winsock);
         control.IsVisible = false;
         VBProps.SetName(control, Name);
         VBProps.SetIndex(control, index);

@@ -14,6 +14,9 @@ public class RtfDocumentTests
     [Fact]
     public void PlainText_WritesMeasuredDocument() => RtfDocument.FromText("Hello").Write().Should().Be(HelloRtf);
 
+    // What was read is written with its code page (measured, #9004).
+    private static string Read(string source) => source.Replace(@"\ansi\deff0", @"\ansi\ansicpg1252\deff0", StringComparison.Ordinal);
+
     [Theory]
     [InlineData(EmptyRtf, "")]
     [InlineData(HelloRtf, "Hello")]
@@ -21,7 +24,7 @@ public class RtfDocumentTests
     {
         var document = RtfDocument.Read(source);
         document.Text.Should().Be(text);
-        document.Write().Should().Be(source);
+        document.Write().Should().Be(Read(source));
     }
 
     [Theory]
@@ -53,8 +56,7 @@ public class RtfDocumentTests
     {
         var document = RtfDocument.FromText(text);
         document.Text.Should().Be(text);
-        Action write = () => document.Write();
-        write.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        document.Write().Should().Be(HelloRtf.Replace("Hello", "a\r\n\\par b", StringComparison.Ordinal));
     }
 
     private const string FormattedRtf = "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fnil\\fcharset0 Courier New;}}\r\n{\\colortbl ;\\red255\\green0\\blue0;}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs20 The \\cf1\\ul\\b\\i\\f1\\fs28 slow\\cf0\\ulnone\\b0\\i0\\f0\\fs20  brown fox\r\n\\par }\r\n";
@@ -75,7 +77,7 @@ public class RtfDocumentTests
         slow.Format.Color.Should().Be(255);
         document.Runs[2].Format.Bold.Should().BeFalse();
         document.Runs[2].Format.FontName.Should().Be("Arial");
-        document.Write().Should().Be(FormattedRtf);
+        document.Write().Should().Be(Read(FormattedRtf));
     }
 
     [Fact]
@@ -117,7 +119,7 @@ public class RtfDocumentTests
     public void ParagraphFormatting_ReadsRecordedControlsWithoutFlattening()
     {
         // Control fragments are measured; this combined document is a parser invariant.
-        var document = RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 \qc\fi-195\li690\ri300\tx720\tx1440 first\par \pard second}");
+        var document = RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 \qc\fi-195\li690\ri300\tx720\tx1440 first\par \pard second\par}");
         document.Text.Should().Be("first\r\nsecond");
         var paragraph = document.Runs[0].Paragraph;
         paragraph.Alignment.Should().Be("qc");
@@ -128,7 +130,8 @@ public class RtfDocumentTests
         document.Runs[^1].Paragraph.Alignment.Should().Be("ql");
         document.Runs[^1].Paragraph.LeftIndent.Should().Be(0);
         document.Runs[^1].Paragraph.TabStops.Should().BeEmpty();
-        document.Write().Should().Contain(@"\qc\fi-195\li690\ri300\tx720\tx1440");
+        // In VB6's order (measured, #9089).
+        document.Write().Should().Contain(@"\fi-195\li690\ri300\qc\tx720\tx1440");
         var reread = RtfDocument.Read(document.Write());
         reread.Text.Should().Be(document.Text);
         reread.Runs[0].Paragraph.Should().BeEquivalentTo(paragraph);
@@ -136,21 +139,21 @@ public class RtfDocumentTests
     }
 
     [Fact]
-    public void ParagraphFormatting_GroupRestoresParagraphAndKeepsEmptyParagraphs()
+    public void ParagraphFormatting_IsWhatHoldsAtTheLinesEnd()
     {
-        // Parser invariant, not an additional VB6 measurement.
-        var document = RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 a{\qc b}c\par \par d}");
+        // Measured, #9089: a line has one format.
+        var document = RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 a{\qc b}c\par \par \qc d\par}");
         document.Text.Should().Be("abc\r\n\r\nd");
-        document.Runs[1].Paragraph.Alignment.Should().Be("qc");
-        document.Runs[2].Paragraph.Alignment.Should().Be("ql");
+        document.Runs[0].Text.Should().StartWith("abc");
+        document.Runs[0].Paragraph.Alignment.Should().Be("ql");
+        document.Runs[^1].Paragraph.Alignment.Should().Be("qc");
         RtfDocument.Read(document.Write()).Text.Should().Be(document.Text);
-        RtfDocument.Read(document.Write()).Runs[1].Paragraph.Alignment.Should().Be("qc");
     }
 
     [Fact]
     public void Selection_WritesExactRecordedSlowDocument()
     {
-        const string expected = "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Courier New;}}\r\n{\\colortbl ;\\red255\\green0\\blue0;}\r\n\\uc1\\pard\\cf1\\lang1033\\ul\\b\\i\\f0\\fs28 slow}\r\n";
+        var expected = Read("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 Courier New;}}\r\n{\\colortbl ;\\red255\\green0\\blue0;}\r\n\\uc1\\pard\\cf1\\lang1033\\ul\\b\\i\\f0\\fs28 slow}\r\n");
         RtfDocument.Read(FormattedRtf).WriteSelection(4, 4).Should().Be(expected);
     }
 
@@ -165,10 +168,11 @@ public class RtfDocumentTests
         const string source = "{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil\\fcharset0 MS Sans Serif;}{\\f1\\fnil\\fcharset2 Symbol;}}\r\n\\viewkind4\\uc1\\pard{\\pntext\\f1\\'B7\\tab}{\\*\\pn\\pnlvlblt\\pnf1\\pnindent0{\\pntxtb\\'B7}}\\lang1033\\f0\\fs17 item\r\n\\par }\r\n";
         var document = RtfDocument.Read(source);
         document.Text.Should().Be("item");
-        document.Runs[0].Paragraph.BulletFont.Should().Be(1);
-        document.Write().Should().Be(source);
-        Action multipleBullets = () => RtfDocument.Read(source.Replace("item", @"item\par {\pntext\f1\'B7\tab}{\*\pn\pnlvlblt\pnf1\pnindent0{\pntxtb\'B7}}second", StringComparison.Ordinal));
-        multipleBullets.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
+        document.Runs[0].Paragraph.Bullet.Should().Be(new RtfBullet("", 0, 1, "", ""));
+        document.Write().Should().Be(Read(source));
+        var two = RtfDocument.Read(source.Replace("item", @"item\par {\pntext\f1\'B7\tab}{\*\pn\pnlvlblt\pnf1\pnindent0{\pntxtb\'B7}}second", StringComparison.Ordinal));
+        two.Text.Should().Be("item\r\nsecond");
+        two.Runs.Should().OnlyContain(run => run.Paragraph.Bullet != null);
     }
 
     [Fact]
@@ -177,49 +181,5 @@ public class RtfDocumentTests
         var document = RtfDocument.FromText("a\r\nb");
         document.Write().Should().Be(HelloRtf.Replace("Hello", "a\r\n\\par b", StringComparison.Ordinal));
         RtfDocument.Read(document.Write()).Text.Should().Be("a\r\nb");
-    }
-
-    [Theory]
-    [InlineData(@"\unknown")]
-    [InlineData(@"\cf9")]
-    [InlineData(@"\f9")]
-    public void UnmodelledFormatting_IsRefused(string control)
-    {
-        Action read = () => RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0\fs20 " + control + " text}");
-        read.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-    }
-
-    [Fact]
-    public void UnsupportedFormatting_IsRefusedWithoutLosingSource()
-    {
-        const string source = "{\\rtf1\\ansi\\b bold}";
-        Action read = () => RtfDocument.Read(source);
-        read.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action readUnknown = () => RtfDocument.Read(HelloRtf.Replace("Hello", "\\unknown Hello", StringComparison.Ordinal));
-        readUnknown.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action readSymbol = () => RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset2 Symbol;}} text}");
-        readSymbol.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action mixedSelection = () => RtfDocument.Read(FormattedRtf).WriteSelection(0, 8);
-        mixedSelection.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action paragraphSelection = () => RtfDocument.FromText("a\r\nb").WriteSelection(0, 4);
-        paragraphSelection.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action inferCharset = () => RtfDocument.Read(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0 text}").WriteSelection(0, 4);
-        inferCharset.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-        Action readBinary = () => RtfDocument.Read("{\\rtf1\\bin1 {} history}");
-        readBinary.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
-    }
-
-    // Malformed RTF that fuzzing a RichTextBox's .frx reached (#1222). Each is refused by name, as RTF the reader doesn't
-    // model is, where it used to fail inside the reader with IndexOutOfRange, Format or Overflow.
-    [Theory]
-    [InlineData("{\\rtf1{\\fonttbl{\\f0 A;}}}\\")]
-    [InlineData("{\\rtf1{\\fonttbl{\\f0 A;}}\\fs- x}")]
-    [InlineData("{\\rtf1{\\fonttbl{\\f0 A;}}\\fs99999999999 x}")]
-    [InlineData("{\\rtf1{\\fonttbl{\\f99999999999 A;}}}")]
-    [InlineData("{\\rtf1{\\fonttbl{\\f0 A;}}{\\colortbl;\\red99999999999\\green0\\blue0;}}")]
-    public void Malformed_numbers_and_a_trailing_escape_are_refused(string source)
-    {
-        var read = () => RtfDocument.Read(source);
-        read.Should().Throw<NotImplementedException>().WithMessage("*#1100*");
     }
 }

@@ -9,7 +9,7 @@ namespace HexIDE.Addins;
 
 /// <summary>
 /// The editing helpers each language's owner registered (#5403): which lines an <c>#If</c> leaves out, where the parentheses
-/// are, and what a module declares. The code window, the archive view, the Object Browser and the Watch dialog ask here by
+/// are, what a module declares, and where a name is being made up. The code window, the archive view, the Object Browser and the Watch dialog ask here by
 /// language id.
 /// </summary>
 /// <remarks>
@@ -74,6 +74,8 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
 
     public IDeclarationReader DeclarationsFor(string? languageId) => new DeclarationReader(this, languageId);
 
+    public INewNameReader NewNamesFor(string? languageId) => new NewNameReader(this, languageId);
+
     internal IDisposable Register(LanguageEditing editing, AddinOrigin origin)
     {
         ArgumentNullException.ThrowIfNull(editing);
@@ -100,7 +102,8 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
                     throw new InvalidOperationException(
                         $"{origin.Title} can't register editing helpers for {language}: {held.Owner.Title} ({held.Owner.Id}) serves it already.");
                 }
-            registration = new Registration(this, origin, languages, editing.ConditionalCode, editing.Brackets, editing.Declarations);
+            registration = new Registration(this, origin, languages, editing.ConditionalCode, editing.Brackets, editing.Declarations,
+                editing.NewNames);
             foreach (var language in languages)
                 served[language] = registration;
         }
@@ -131,7 +134,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
     }
 
     private sealed class Registration(AddinLanguageEditingService service, AddinOrigin owner, string[] languages,
-        IConditionalCodeReader? conditionalCode, IBracketReader? brackets, IDeclarationReader? declarations) : IDisposable
+        IConditionalCodeReader? conditionalCode, IBracketReader? brackets, IDeclarationReader? declarations, INewNameReader? newNames) : IDisposable
     {
         private int disposed;
 
@@ -140,6 +143,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
         internal IConditionalCodeReader? ConditionalCode => conditionalCode;
         internal IBracketReader? Brackets => brackets;
         internal IDeclarationReader? Declarations => declarations;
+        internal INewNameReader? NewNames => newNames;
 
         // Kept here and not on the readers handed out, which the Watch dialog and the Object Browser take afresh each time.
         internal HelperCalls ConditionalCodeCalls { get; } = new(service, owner, "which lines an #If leaves out");
@@ -148,6 +152,7 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
         internal HelperCalls ProjectCalls { get; } = new(service, owner, "how a project's #Ifs are decided");
         internal HelperCalls BracketsCalls { get; } = new(service, owner, "where the parentheses are");
         internal HelperCalls DeclarationsCalls { get; } = new(service, owner, "what a module declares");
+        internal HelperCalls NewNamesCalls { get; } = new(service, owner, "whether a name is being made up");
 
         public void Dispose()
         {
@@ -320,6 +325,15 @@ internal sealed class AddinLanguageEditingService : ILanguageEditing
         {
             if (service.Find(languageId) is not { Declarations: { } reader } registration) return [];
             return registration.DeclarationsCalls.Ask(_ => CheckedAnswers.Declarations(reader.Declarations(source), source), []);
+        }
+    }
+
+    private sealed class NewNameReader(AddinLanguageEditingService service, string? languageId) : INewNameReader
+    {
+        public bool IsNewName(string source, int offset)
+        {
+            if (service.Find(languageId) is not { NewNames: { } reader } registration) return false;
+            return registration.NewNamesCalls.Ask(_ => reader.IsNewName(source, offset), false);
         }
     }
 }

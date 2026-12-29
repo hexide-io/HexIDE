@@ -15,7 +15,11 @@ public interface IProjectManager : INotifyPropertyChanged
     public event Action? ReloadStarted;
     public event Action? ReloadFinished;
     /// <summary>Bounds an unload/open operation, including cancellation or failure, for consumers preserving UI state.</summary>
-    IDisposable BeginReload();
+    /// <param name="inPlace">What's open is opened again from its files, which nobody asked another window for (<see cref="ReopensInPlace"/>).</param>
+    IDisposable BeginReload(bool inPlace = false);
+
+    /// <summary>Whether the reload that's going on puts back what was open, so the keyboard stays where it was (#8586).</summary>
+    bool ReopensInPlace { get; }
 
     public ProjectDefinition? StartupProject { get; set; }
     public ProjectGroupDefinition? CurrentGroup { get; set; }

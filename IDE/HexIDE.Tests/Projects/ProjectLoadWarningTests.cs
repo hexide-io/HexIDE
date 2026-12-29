@@ -43,8 +43,10 @@ public class ProjectLoadWarningTests : IDisposable
         var path = Path.Join(dir, "P.vbp");
         await File.WriteAllTextAsync(path, "Type=Exe\r\nName=\"P\"\r\nForm=Form1.frm\r\n" + extra, token);
         var manager = Substitute.For<IProjectManager>();
-        manager.LoadedProjects.Returns(new List<ProjectDefinition>());
-        manager.When(m => m.AddProject(Arg.Any<ProjectDefinition>())).Do(call => opened = call.Arg<ProjectDefinition>());
+        ProjectDefinition? loaded = null;
+        manager.LoadedProjects.Returns(_ => loaded is null ? [] : [loaded]);
+        manager.When(m => m.AddProject(Arg.Any<ProjectDefinition>())).Do(call => opened = loaded = call.Arg<ProjectDefinition>());
+        manager.When(m => m.UnloadProject(Arg.Any<ProjectDefinition>())).Do(_ => loaded = null);
         var service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), manager, Substitute.For<IRecentProjectsService>(),
             Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(),

@@ -1,0 +1,160 @@
+one_two 0,0 DEL Down46/0 SelChange0,0 Change Up46/0 > 0,0 ne_two
+one_two 0,0 BS Down8/0 Press8 Up8/0 > 0,0 one_two
+one_two 0,0 ^DEL Down46/2 SelChange0,0 Change Up46/2 > 0,0 two
+one_two 0,0 ^BS Down8/2 Press127 Up8/2 > 0,0 one_two
+one_two 0,0 LEFT Down37/0 Up37/0 > 0,0 one_two
+one_two 0,0 RIGHT Down39/0 SelChange1,0 Up39/0 > 1,0 one_two
+one_two 0,0 HOME Down36/0 Up36/0 > 0,0 one_two
+one_two 0,0 END Down35/0 SelChange7,0 Up35/0 > 7,0 one_two
+one_two 0,0 DOWN Down40/0 Up40/0 > 0,0 one_two
+one_two 0,0 +RIGHT Down39/1 SelChange0,1 Up39/1 > 0,1 one_two
+one_two 0,0 +END Down35/1 SelChange0,9 Up35/1 > 0,9 one_two
+one_two 0,0 ^RIGHT Down39/2 SelChange4,0 Up39/2 > 4,0 one_two
+one_two 0,0 ^HOME Down36/2 Up36/2 > 0,0 one_two
+one_two 0,0 ^END Down35/2 SelChange7,0 Up35/2 > 7,0 one_two
+one_two 0,0 ^UP Down38/2 Up38/2 > 0,0 one_two
+one_two 0,0 +^DOWN Down40/3 SelChange0,9 Up40/3 > 0,9 one_two
+one_two 2,0 DEL Down46/0 SelChange2,0 Change Up46/0 > 2,0 on_two
+one_two 2,0 BS Down8/0 SelChange1,0 Change Press8 Up8/0 > 1,0 oe_two
+one_two 2,0 ^DEL Down46/2 SelChange2,0 Change Up46/2 > 2,0 ontwo
+one_two 2,0 ^BS Down8/2 SelChange0,0 Change Press127 Up8/2 > 0,0 e_two
+one_two 2,0 LEFT Down37/0 SelChange1,0 Up37/0 > 1,0 one_two
+one_two 2,0 RIGHT Down39/0 SelChange3,0 Up39/0 > 3,0 one_two
+one_two 2,0 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 one_two
+one_two 2,0 END Down35/0 SelChange7,0 Up35/0 > 7,0 one_two
+one_two 2,0 DOWN Down40/0 Up40/0 > 2,0 one_two
+one_two 2,0 +RIGHT Down39/1 SelChange2,1 Up39/1 > 2,1 one_two
+one_two 2,0 +END Down35/1 SelChange2,7 Up35/1 > 2,7 one_two
+one_two 2,0 ^RIGHT Down39/2 SelChange4,0 Up39/2 > 4,0 one_two
+one_two 2,0 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 one_two
+one_two 2,0 ^END Down35/2 SelChange7,0 Up35/2 > 7,0 one_two
+one_two 2,0 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 one_two
+one_two 2,0 +^DOWN Down40/3 SelChange2,7 Up40/3 > 2,7 one_two
+one_two 7,0 DEL Down46/0 SelChange7,0 Up46/0 > 7,0 one_two
+one_two 7,0 BS Down8/0 SelChange6,0 Change Press8 Up8/0 > 6,0 one_tw
+one_two 7,0 ^DEL Down46/2 SelChange7,0 Up46/2 > 7,0 one_two
+one_two 7,0 ^BS Down8/2 SelChange4,0 Change Press127 Up8/2 > 4,0 one_
+one_two 7,0 LEFT Down37/0 SelChange6,0 Up37/0 > 6,0 one_two
+one_two 7,0 RIGHT Down39/0 Up39/0 > 7,0 one_two
+one_two 7,0 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 one_two
+one_two 7,0 END Down35/0 Up35/0 > 7,0 one_two
+one_two 7,0 DOWN Down40/0 Up40/0 > 7,0 one_two
+one_two 7,0 +RIGHT Down39/1 SelChange7,2 Up39/1 > 7,2 one_two
+one_two 7,0 +END Down35/1 SelChange7,2 Up35/1 > 7,2 one_two
+one_two 7,0 ^RIGHT Down39/2 Up39/2 > 7,0 one_two
+one_two 7,0 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 one_two
+one_two 7,0 ^END Down35/2 Up35/2 > 7,0 one_two
+one_two 7,0 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 one_two
+one_two 7,0 +^DOWN Down40/3 SelChange7,2 Up40/3 > 7,2 one_two
+one_two 1,2 DEL Down46/0 SelChange1,0 Change Up46/0 > 1,0 o_two
+one_two 1,2 BS Down8/0 SelChange1,0 Change Press8 Up8/0 > 1,0 o_two
+one_two 1,2 ^DEL Down46/2 SelChange1,0 Change Up46/2 > 1,0 otwo
+one_two 1,2 ^BS Down8/2 SelChange0,0 Change Press127 Up8/2 > 0,0 ne_two
+one_two 1,2 LEFT Down37/0 SelChange1,0 Up37/0 > 1,0 one_two
+one_two 1,2 RIGHT Down39/0 SelChange3,0 Up39/0 > 3,0 one_two
+one_two 1,2 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 one_two
+one_two 1,2 END Down35/0 SelChange7,0 Up35/0 > 7,0 one_two
+one_two 1,2 DOWN Down40/0 SelChange3,0 Up40/0 > 3,0 one_two
+one_two 1,2 +RIGHT Down39/1 SelChange1,3 Up39/1 > 1,3 one_two
+one_two 1,2 +END Down35/1 SelChange1,8 Up35/1 > 1,8 one_two
+one_two 1,2 ^RIGHT Down39/2 SelChange4,0 Up39/2 > 4,0 one_two
+one_two 1,2 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 one_two
+one_two 1,2 ^END Down35/2 SelChange7,0 Up35/2 > 7,0 one_two
+one_two 1,2 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 one_two
+one_two 1,2 +^DOWN Down40/3 SelChange1,8 Up40/3 > 1,8 one_two
+one_two 0,9 DEL Down46/0 SelChange0,0 Change Up46/0 > 0,0 
+one_two 0,9 BS Down8/0 SelChange0,0 Change Press8 Up8/0 > 0,0 
+one_two 0,9 ^DEL Down46/2 SelChange0,0 Change Up46/2 > 0,0 two
+one_two 0,9 ^BS Down8/2 Press127 Up8/2 > 0,9 one_two
+one_two 0,9 LEFT Down37/0 SelChange0,0 Up37/0 > 0,0 one_two
+one_two 0,9 RIGHT Down39/0 SelChange7,0 Up39/0 > 7,0 one_two
+one_two 0,9 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 one_two
+one_two 0,9 END Down35/0 SelChange7,0 Up35/0 > 7,0 one_two
+one_two 0,9 DOWN Down40/0 SelChange7,0 Up40/0 > 7,0 one_two
+one_two 0,9 +RIGHT Down39/1 Up39/1 > 0,9 one_two
+one_two 0,9 +END Down35/1 Up35/1 > 0,9 one_two
+one_two 0,9 ^RIGHT Down39/2 SelChange7,0 Up39/2 > 7,0 one_two
+one_two 0,9 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 one_two
+one_two 0,9 ^END Down35/2 SelChange7,0 Up35/2 > 7,0 one_two
+one_two 0,9 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 one_two
+one_two 0,9 +^DOWN Down40/3 Up40/3 > 0,9 one_two
+ab|cd 0,0 DEL Down46/0 SelChange0,0 Change Up46/0 > 0,0 b|cd
+ab|cd 0,0 BS Down8/0 Press8 Up8/0 > 0,0 ab|cd
+ab|cd 0,0 ^DEL Down46/2 SelChange0,0 Change Up46/2 > 0,0 |cd
+ab|cd 0,0 ^BS Down8/2 Press127 Up8/2 > 0,0 ab|cd
+ab|cd 0,0 LEFT Down37/0 Up37/0 > 0,0 ab|cd
+ab|cd 0,0 RIGHT Down39/0 SelChange1,0 Up39/0 > 1,0 ab|cd
+ab|cd 0,0 HOME Down36/0 Up36/0 > 0,0 ab|cd
+ab|cd 0,0 END Down35/0 SelChange2,0 Up35/0 > 2,0 ab|cd
+ab|cd 0,0 DOWN Down40/0 SelChange4,0 Up40/0 > 4,0 ab|cd
+ab|cd 0,0 +RIGHT Down39/1 SelChange0,1 Up39/1 > 0,1 ab|cd
+ab|cd 0,0 +END Down35/1 SelChange0,4 Up35/1 > 0,4 ab|cd
+ab|cd 0,0 ^RIGHT Down39/2 SelChange2,0 Up39/2 > 2,0 ab|cd
+ab|cd 0,0 ^HOME Down36/2 Up36/2 > 0,0 ab|cd
+ab|cd 0,0 ^END Down35/2 SelChange6,0 Up35/2 > 6,0 ab|cd
+ab|cd 0,0 ^UP Down38/2 Up38/2 > 0,0 ab|cd
+ab|cd 0,0 +^DOWN Down40/3 SelChange0,4 Up40/3 > 0,4 ab|cd
+ab|cd 2,0 DEL Down46/0 SelChange2,0 Change Up46/0 > 2,0 abcd
+ab|cd 2,0 BS Down8/0 SelChange1,0 Change Press8 Up8/0 > 1,0 a|cd
+ab|cd 2,0 ^DEL Down46/2 SelChange2,0 Change Up46/2 > 2,0 abcd
+ab|cd 2,0 ^BS Down8/2 SelChange0,0 Change Press127 Up8/2 > 0,0 |cd
+ab|cd 2,0 LEFT Down37/0 SelChange1,0 Up37/0 > 1,0 ab|cd
+ab|cd 2,0 RIGHT Down39/0 SelChange4,0 Up39/0 > 4,0 ab|cd
+ab|cd 2,0 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 ab|cd
+ab|cd 2,0 END Down35/0 SelChange2,0 Up35/0 > 2,0 ab|cd
+ab|cd 2,0 DOWN Down40/0 SelChange6,0 Up40/0 > 6,0 ab|cd
+ab|cd 2,0 +RIGHT Down39/1 SelChange2,2 Up39/1 > 2,2 ab|cd
+ab|cd 2,0 +END Down35/1 SelChange2,2 Up35/1 > 2,2 ab|cd
+ab|cd 2,0 ^RIGHT Down39/2 SelChange4,0 Up39/2 > 4,0 ab|cd
+ab|cd 2,0 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 ab|cd
+ab|cd 2,0 ^END Down35/2 SelChange6,0 Up35/2 > 6,0 ab|cd
+ab|cd 2,0 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 ab|cd
+ab|cd 2,0 +^DOWN Down40/3 SelChange2,2 Up40/3 > 2,2 ab|cd
+ab|cd 6,0 DEL Down46/0 SelChange6,0 Up46/0 > 6,0 ab|cd
+ab|cd 6,0 BS Down8/0 SelChange5,0 Change Press8 Up8/0 > 5,0 ab|c
+ab|cd 6,0 ^DEL Down46/2 SelChange6,0 Up46/2 > 6,0 ab|cd
+ab|cd 6,0 ^BS Down8/2 SelChange4,0 Change Press127 Up8/2 > 4,0 ab|
+ab|cd 6,0 LEFT Down37/0 SelChange5,0 Up37/0 > 5,0 ab|cd
+ab|cd 6,0 RIGHT Down39/0 Up39/0 > 6,0 ab|cd
+ab|cd 6,0 HOME Down36/0 SelChange4,0 Up36/0 > 4,0 ab|cd
+ab|cd 6,0 END Down35/0 Up35/0 > 6,0 ab|cd
+ab|cd 6,0 DOWN Down40/0 Up40/0 > 6,0 ab|cd
+ab|cd 6,0 +RIGHT Down39/1 SelChange6,2 Up39/1 > 6,2 ab|cd
+ab|cd 6,0 +END Down35/1 SelChange6,2 Up35/1 > 6,2 ab|cd
+ab|cd 6,0 ^RIGHT Down39/2 Up39/2 > 6,0 ab|cd
+ab|cd 6,0 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 ab|cd
+ab|cd 6,0 ^END Down35/2 Up35/2 > 6,0 ab|cd
+ab|cd 6,0 ^UP Down38/2 SelChange4,0 Up38/2 > 4,0 ab|cd
+ab|cd 6,0 +^DOWN Down40/3 SelChange6,2 Up40/3 > 6,2 ab|cd
+ab|cd 1,2 DEL Down46/0 SelChange1,0 Change Up46/0 > 1,0 a|cd
+ab|cd 1,2 BS Down8/0 SelChange1,0 Change Press8 Up8/0 > 1,0 a|cd
+ab|cd 1,2 ^DEL Down46/2 SelChange1,0 Change Up46/2 > 1,0 a|cd
+ab|cd 1,2 ^BS Down8/2 SelChange0,0 Change Press127 Up8/2 > 0,0 b|cd
+ab|cd 1,2 LEFT Down37/0 SelChange1,0 Up37/0 > 1,0 ab|cd
+ab|cd 1,2 RIGHT Down39/0 SelChange2,0 Up39/0 > 2,0 ab|cd
+ab|cd 1,2 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 ab|cd
+ab|cd 1,2 END Down35/0 SelChange2,0 Up35/0 > 2,0 ab|cd
+ab|cd 1,2 DOWN Down40/0 SelChange6,0 Up40/0 > 6,0 ab|cd
+ab|cd 1,2 +RIGHT Down39/1 SelChange1,3 Up39/1 > 1,3 ab|cd
+ab|cd 1,2 +END Down35/1 SelChange1,3 Up35/1 > 1,3 ab|cd
+ab|cd 1,2 ^RIGHT Down39/2 SelChange2,0 Up39/2 > 2,0 ab|cd
+ab|cd 1,2 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 ab|cd
+ab|cd 1,2 ^END Down35/2 SelChange6,0 Up35/2 > 6,0 ab|cd
+ab|cd 1,2 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 ab|cd
+ab|cd 1,2 +^DOWN Down40/3 SelChange1,3 Up40/3 > 1,3 ab|cd
+ab|cd 0,8 DEL Down46/0 SelChange0,0 Change Up46/0 > 0,0 
+ab|cd 0,8 BS Down8/0 SelChange0,0 Change Press8 Up8/0 > 0,0 
+ab|cd 0,8 ^DEL Down46/2 SelChange0,0 Change Up46/2 > 0,0 |cd
+ab|cd 0,8 ^BS Down8/2 Press127 Up8/2 > 0,8 ab|cd
+ab|cd 0,8 LEFT Down37/0 SelChange0,0 Up37/0 > 0,0 ab|cd
+ab|cd 0,8 RIGHT Down39/0 SelChange6,0 Up39/0 > 6,0 ab|cd
+ab|cd 0,8 HOME Down36/0 SelChange0,0 Up36/0 > 0,0 ab|cd
+ab|cd 0,8 END Down35/0 SelChange6,0 Up35/0 > 6,0 ab|cd
+ab|cd 0,8 DOWN Down40/0 SelChange6,0 Up40/0 > 6,0 ab|cd
+ab|cd 0,8 +RIGHT Down39/1 Up39/1 > 0,8 ab|cd
+ab|cd 0,8 +END Down35/1 Up35/1 > 0,8 ab|cd
+ab|cd 0,8 ^RIGHT Down39/2 SelChange6,0 Up39/2 > 6,0 ab|cd
+ab|cd 0,8 ^HOME Down36/2 SelChange0,0 Up36/2 > 0,0 ab|cd
+ab|cd 0,8 ^END Down35/2 SelChange6,0 Up35/2 > 6,0 ab|cd
+ab|cd 0,8 ^UP Down38/2 SelChange0,0 Up38/2 > 0,0 ab|cd
+ab|cd 0,8 +^DOWN Down40/3 Up40/3 > 0,8 ab|cd

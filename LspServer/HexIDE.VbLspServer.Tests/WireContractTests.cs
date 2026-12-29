@@ -353,6 +353,8 @@ public class WireContractTests
         list.GetProperty("isIncomplete").GetBoolean().Should().BeFalse();
         var labels = list.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("label").GetString()).ToList();
         labels.Should().Contain("Dim").And.Contain("Counter"); // keyword + declared name
+        // A statement by itself. With only End If and End Sub in the list, Down and Enter behind it made it one of those (#8317).
+        labels.Should().Contain("End");
         labels.Distinct(StringComparer.OrdinalIgnoreCase).Count().Should().Be(labels.Count);
         var items = list.GetProperty("items").EnumerateArray().ToList();
         items.Single(i => i.GetProperty("label").GetString() == "DoWork").GetProperty("kind").GetInt32().Should().Be(2);
