@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:ls="clr-namespace:HexIDE.Tools.LanguageServers"
@@ -11,7 +12,7 @@
         <!-- Machine text: ids, commands, pipe names, raw JSON. Monospace because the reason it is here is
              to be compared, character for character, against what the user wrote in their own file. -->
         <Style Selector="TextBlock.machine">
-            <Setter Property="FontFamily" Value="Courier New" />
+            <Setter Property="FontFamily" Value="{x:Static shared:CodeFont.Code}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.label">
@@ -339,7 +340,7 @@
                                                 <TextBox Text="{CompiledBinding OutputText, Mode=OneWay}"
                                                          AutomationProperties.Name="{DynamicResource Str.Tool.LanguageServers.Output}"
                                                          IsReadOnly="True" AcceptsReturn="True"
-                                                         FontFamily="Courier New" Height="160"
+                                                         FontFamily="{x:Static shared:CodeFont.Code}" Height="160"
                                                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                                          ScrollViewer.VerticalScrollBarVisibility="Auto" />
 

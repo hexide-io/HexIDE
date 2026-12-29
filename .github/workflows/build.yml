@@ -24,12 +24,12 @@ concurrency:
 # recording the new total beside it (#5919).
 # The async test-context lifetime fix is separate: https://github.com/hexide-io/HexIDE/issues/2194.
 env:
-  MIN_TESTS_RUNTIME: 14042  # 14782 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
-  MIN_TESTS_TWINBASIC: 519  # 547 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
-  MIN_TESTS_IDE: 11151  # 11738 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
-  MIN_TESTS_INTEGRATION: 4336  # 4565 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
-  MIN_TESTS_RUNTIME_INTEGRATION: 7047  # 7418 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
-  MIN_TESTS_LSP_SERVER: 894  # 942 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
+  MIN_TESTS_RUNTIME: 29659  # 31221 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
+  MIN_TESTS_TWINBASIC: 601  # 633 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
+  MIN_TESTS_IDE: 16612  # 17487 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
+  MIN_TESTS_INTEGRATION: 6340  # 6674 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
+  MIN_TESTS_RUNTIME_INTEGRATION: 17651  # 18580 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
+  MIN_TESTS_LSP_SERVER: 1785  # 1879 measured (CI Linux on #9228, 2026-12-29); raise to 95% of a new full total.
   GOPLS_GO_VERSION: '1.27.5'
   # No program that a test or a script runs here connects to anywhere: some of them were written by strangers (#6394).
   HEXIDE_NO_CONNECTIONS: '1'
@@ -392,6 +392,14 @@ jobs:
       - name: Delete the throwaway signing chain
         if: always()
         run: rm -rf "$RUNNER_TEMP/addin-trust-throwaway"
+
+      # The Debug builds above, each as the first program to read the fonts anew (#9225). Such a start ended the process, and only the first one did.
+      - name: Start the IDE and the runner with an empty font cache
+        run: |
+          needs="xvfb fontconfig fonts-dejavu-core libharfbuzz0b"
+          dpkg -s $needs >/dev/null 2>&1 || { sudo apt-get update -q && sudo apt-get install -y -q $needs; }
+          bash ../scripts/check-first-start-linux.sh --ide HexIDE.Desktop/bin/Debug/net11.0/HexIDE.Desktop \
+            --runner HexIDE.Standalone/bin/Debug/net11.0/HexIDE.Standalone
 
       - name: Self-test macOS bundle orchestration
         run: bash ../scripts/macos-bundle.selftest.sh
@@ -817,8 +825,8 @@ jobs:
         HexIDE.Runtime.Integration.Tests.Views.J*
         HexIDE.Runtime.Integration.Tests.Views.K*
         HexIDE.Runtime.Integration.Tests.Views.L*
-      # Half of MIN_TESTS_RUNTIME_INTEGRATION for each.
-      MIN_TESTS_X86_HALF: 3524
+      # 95% of the smaller half's 9199 (#9228, 2026-12-29).
+      MIN_TESTS_X86_HALF: 8739
     defaults:
       run:
         working-directory: IDE

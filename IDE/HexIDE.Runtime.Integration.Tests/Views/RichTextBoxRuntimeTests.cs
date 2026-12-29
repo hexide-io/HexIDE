@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using HexIDE.IDE;
 using HexIDE.Integration.Tests;
 using HexIDE.Runtime.BuiltinTypes;
 using System.Threading;
@@ -16,6 +17,7 @@ using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Interpreter;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.Runtime.RichText;
+using HexIDE.Runtime.Running;
 using HexIDE.Runtime.Serialization;
 
 namespace HexIDE.Runtime.Integration.Tests.Views;
@@ -90,6 +92,28 @@ public class RichTextBoxRuntimeTests
             Dispatcher.UIThread.RunJobs();
             if (context != null) System.Threading.ExecutionContext.Restore(context);
         }
+    }
+
+    /// <summary>Neither a run nor the form preview, which asks nobody, gets as far as to make such a text (#9220).</summary>
+    [AvaloniaFact]
+    public void A_form_whose_text_only_grows_neither_runs_nor_is_previewed_and_the_reason_is_named()
+    {
+        static FormDefinition Form()
+        {
+            var form = RecordedForm();
+            var box = form.Components.First(component => component.BaseClass is RichTextBoxComponentClass);
+            box.UnknownRawProperties.RemoveAll(property => property.Name == "TextRTF");
+            var rtf = @"{\rtf1\trowd\cellx1\cellx2\intbl" + string.Concat(Enumerable.Repeat(@"\row", RtfReader.MostFilledIn / 2 + 1)) + "}";
+            box.UnknownRawProperties.Add(new("TextRTF", [$"TextRTF = \"{rtf}\""]));
+            return form;
+        }
+        using var cancel = new CancellationTokenSource();
+        Action run = () => _ = VBLoader.RunForm(Form(), cancel.Token, out _);
+        run.Should().Throw<NotImplementedException>().WithMessage("*more than 100000 empty table cells*#9220*");
+
+        var services = new RunEngineServices(Substitute.For<IProgramHost>(), Substitute.For<IProgramDialogWindows>(), () => false, () => false);
+        using var engine = new InterpreterRunEngine(services);
+        engine.Preview(Form()).Should().Contain("more than 100000 empty table cells").And.Contain("#9220");
     }
 
     [AvaloniaFact]

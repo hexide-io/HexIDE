@@ -9,6 +9,12 @@ public sealed class AddinToolWindowViewModel : Tool
     internal bool KeepSavedWidth { get; set; }
     internal System.Collections.Generic.HashSet<Dock.Model.Core.IDockable> SizedDocks { get; } = [];
 
+    /// <summary>Whether its add-in asked for a place among the documents (#8918).</summary>
+    public bool ForDocuments { get; init; }
+
+    /// <summary>Whether its add-in took it back, or was switched off. No layout brings it back then.</summary>
+    internal bool IsWithdrawn { get; set; }
+
     public object? Content { get; }
 
     /// <summary>Told what the add-in's window threw while HexIDE was asking it something (#7890).</summary>

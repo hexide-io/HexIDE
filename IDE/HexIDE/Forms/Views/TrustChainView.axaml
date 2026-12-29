@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -44,7 +45,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,1,0,0"
                                     IsVisible="{CompiledBinding Fingerprint, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <TextBlock Text="{CompiledBinding Fingerprint}" TextWrapping="Wrap" MaxWidth="280"
-                                       FontFamily="Consolas,Courier New,monospace" FontSize="11"
+                                       FontFamily="{x:Static shared:CodeFont.Text}" FontSize="11"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource {x:Static commonControls:SystemColors.GrayTextBrushKey}}" />
                             <Button Content="{DynamicResource Str.Dialog.TrustChain.Copy}" FontSize="11" Padding="6,1" VerticalAlignment="Center"

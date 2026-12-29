@@ -8,6 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
 using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -74,6 +75,16 @@ public partial class VBComboBox : ComboBox
             combo.FitToFont();
         });
         WidthProperty.Changed.AddClassHandler<VBComboBox>((combo, change) => combo.TakeTextMargins(change.GetOldValue<double>()));
+        // By Tab or SetFocus the combo passes the focus on to its text while Avalonia is still giving it to the combo, and Avalonia then asks the combo for what an input method
+        // types into. Without an answer it switches the input method off, and nobody could type Korean here (measured, #9219).
+        TextInputMethodClientRequestedEvent.AddClassHandler<VBComboBox>((combo, e) =>
+        {
+            if (!ReferenceEquals(e.Source, combo) || combo is not { IsEditable: true, editBox: { } box })
+                return;
+            var asked = new TextInputMethodClientRequestedEventArgs { RoutedEvent = TextInputMethodClientRequestedEvent };
+            box.RaiseEvent(asked);
+            e.Client = asked.Client;
+        });
     }
 
     public VBComboBox() : this(VBComboStyle.DropdownCombo)

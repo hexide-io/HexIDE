@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:pi="clr-namespace:HexIDE.Tools.ProtocolInspector"
@@ -13,7 +14,7 @@
         <!-- Machine text: method names, ids, byte counts. Monospace because the reason it is here is to be
              compared character for character against what a server author sees on their own side. -->
         <Style Selector="TextBlock.machine">
-            <Setter Property="FontFamily" Value="Courier New" />
+            <Setter Property="FontFamily" Value="{x:Static shared:CodeFont.Code}" />
         </Style>
         <Style Selector="TextBlock.dim">
             <Setter Property="Opacity" Value="0.65" />
@@ -317,7 +318,7 @@
                     <avaloniaEdit:TextEditor Grid.Row="2" Margin="4" Name="Body"
                                              IsVisible="{CompiledBinding HasSelectedBody}"
                                              IsReadOnly="True" WordWrap="True"
-                                             FontFamily="Consolas,Courier New,Monospace"
+                                             FontFamily="{x:Static shared:CodeFont.Text}"
                                              HorizontalScrollBarVisibility="Disabled"
                                              VerticalScrollBarVisibility="Auto"
                                              ctl:EditorText.Value="{CompiledBinding PaneText}" />

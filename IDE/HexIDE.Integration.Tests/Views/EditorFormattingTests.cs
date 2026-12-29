@@ -30,6 +30,7 @@ using HexIDE.Keymaps;
 using HexIDE.Localization;
 using HexIDE.Looks;
 using HexIDE.Tests.Infrastructure;
+using HexIDE.Shared;
 using HexIDE.Themes;
 
 namespace HexIDE.Integration.Tests.Views;
@@ -79,6 +80,7 @@ public sealed class EditorFormattingTests
             Set(keyword, "Foreground", "#123456");
             Set(keyword, "Background", "#654321");
             Set(page, "FontFamily", "Monospace");
+            page.PreviewFontFamily.Should().Be(CodeFont.Of("Monospace"));
             Set(page, "FontSize", 19d);
             settings.EditorColorOverrides.Should().BeEquivalentTo(originalChoices);
             editor.FontSize.Should().Be(13);
@@ -88,7 +90,7 @@ public sealed class EditorFormattingTests
             if (confirm) shell.OkCommand.Execute(null);
             else shell.CancelCommand.Execute(null);
             editor.FontSize.Should().Be(confirm ? 19 : 13);
-            editor.FontFamily.Should().Be(new FontFamily(confirm ? "Monospace" : SettingsDefaults.EditorFontFamily));
+            editor.FontFamily.Should().Be(CodeFont.Of(confirm ? "Monospace" : SettingsDefaults.EditorFontFamily));
             if (confirm)
             {
                 settings.EditorColorOverrides["Classic"]["Keyword"].Should().Be(new EditorTokenColors("#123456", "#654321"));

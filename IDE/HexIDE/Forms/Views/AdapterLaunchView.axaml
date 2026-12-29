@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:looks="clr-namespace:HexIDE.Looks"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:automation="clr-namespace:HexIDE.Automation"
@@ -10,7 +11,7 @@
         <!-- What the launch file wrote, apart from HexIDE's own words, which are never in this face. Tab stops at the list, which
              Page Up and Page Down scroll, and not at each argument in it on the way from one button to the other. -->
         <Style Selector="SelectableTextBlock.written">
-            <Setter Property="FontFamily" Value="Courier New" />
+            <Setter Property="FontFamily" Value="{x:Static shared:CodeFont.Code}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="12,0,0,2" />
             <Setter Property="KeyboardNavigation.IsTabStop" Value="False" />

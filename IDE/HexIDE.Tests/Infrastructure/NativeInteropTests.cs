@@ -28,6 +28,7 @@ public class NativeInteropTests
     [InlineData("HexIDE", "Controls/MDI/MDIWindow.axaml.cs", 2)]
     [InlineData("HexIDE", "IDE/Profiles/ProfileFileReader.cs", 6)]
     [InlineData("HexIDE.Desktop", "ConsoleOutput.cs", 5)]
+    [InlineData("HexIDE.Desktop", "OwnHarfBuzz.cs", 2)]
     [InlineData("HexIDE.Desktop", "Server/ToolFailures.cs", 1)]
     [InlineData("HexIDE.Desktop", "Server/X11WindowManager.cs", 6)]
     [InlineData("HexIDE.Runtime", "Debugging/BreakKey.cs", 4)]
@@ -80,6 +81,7 @@ public class NativeInteropTests
     [InlineData("HexIDE.Pdf")]
     [InlineData("HexIDE.Runtime")]
     [InlineData("HexIDE.Runtime.Tests")]
+    [InlineData("HexIDE.Standalone")]
     [InlineData("HexIDE.Lsp")]
     [InlineData("HexIDE.LspGuard")]
     public void UnsafeCompilationIsForGeneratedCodeOnly(string project)

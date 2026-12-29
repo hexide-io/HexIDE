@@ -22,6 +22,8 @@
         <DebugType>None</DebugType>
         <ApplicationIcon>../HexIDE.Runtime/form.ico</ApplicationIcon>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <!-- For what LibraryImport generates only (#608). -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <NoWarn>$(NoWarn);CS1998</NoWarn>
         <WarningsNotAsErrors>IL2026;IL3053;IL2104;</WarningsNotAsErrors>
     </PropertyGroup>
@@ -44,6 +46,7 @@
         <Compile Include="../HexIDE.Desktop/DisplayBackend.cs" Link="DisplayBackend.cs" />
         <Compile Include="../Shared/HiddenText.cs" Link="Shared/HiddenText.cs" />
         <Compile Include="../Shared/MacAppMenu.cs" Link="Shared/MacAppMenu.cs" />
+        <Compile Include="../HexIDE.Desktop/OwnHarfBuzz.cs" Link="OwnHarfBuzz.cs" />
         <Compile Include="../HexIDE.Desktop/SkiaDefaultFont.cs" Link="SkiaDefaultFont.cs" />
         <PackageReference Include="Avalonia" />
         <PackageReference Include="Avalonia.Themes.Simple" />

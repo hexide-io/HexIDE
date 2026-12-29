@@ -84,6 +84,9 @@ public partial class ProjectService
             {
                 foreach (var file in files)
                     kept[file.Path] = FileHasher.Hash(file.Now);
+                // Until it's written: this save can still fail, and then an Undo takes the answer back, as after the watcher's question.
+                foreach (var member in changed)
+                    KeptOver(member.Document);
                 continue;   // It can have changed again meanwhile, and that's another question.
             }
             if (conflict.ReloadChosen)
@@ -116,7 +119,7 @@ public partial class ProjectService
     // An answer to keep it was about an edit. Where that is undone, the member holds the version before the other program's, and nobody has chosen to write that
     // over it (#8852). So a save judges it by what it was read from, and asks once more, and a backup of it names that version.
     private (string? File, string? Companion)? VersionBeforeTheKept(object member) =>
-        WasKeptOver(member) && !(member is FormDefinition form ? IsEdited(form) : IsEdited((ModuleDefinition)member)) ? VersionReadFrom(member) : null;
+        WasKeptOver(member) && keptOver.TryGetValue(member, out var kept) && kept.IsUndone ? VersionReadFrom(member) : null;
 
     /// <summary>
     /// A member's file and its companion, those that hold other bytes than HexIDE last read or wrote, or than this save's Keep

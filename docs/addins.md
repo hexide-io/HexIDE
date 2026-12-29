@@ -54,6 +54,24 @@ that happens after initialization. The [addin-system spec](../openspec/specs/add
 describes the contribution, editor, project, diagnostic and lifecycle surfaces. The interface and its XML
 documentation are in [IHexIdeHost.cs](../IDE/HexIDE.Core/Addins/IHexIdeHost.cs).
 
+### Where a window opens
+
+`host.ToolWindows.Register` opens your window at the right, in the column of the other tool windows. An editor or a designer needs more room, so say that
+it belongs among the documents:
+
+```csharp
+window = host.ToolWindows.Register("designer", new AddinTitle("Form Designer"), null, () => new DesignerView(), ToolWindowPlace.Documents);
+```
+
+- **Registering puts its tab behind the one in front,** so it covers nobody's code when HexIDE starts. Call `window.Show()` when there's something to
+  see. That brings it to the front, as opening a code window does, and gives it the keyboard: your content gets it if it's `Focusable`.
+- **For several files at once,** register a window for each, with an id of its own, and `Dispose` its handle when the file is closed.
+- **Whoever docks it elsewhere finds it there** at the next start, and Reset Window Layout puts it among the documents again. A window that floats is
+  back where it was docked before ([#9216](https://github.com/hexide-io/HexIDE/issues/9216)). If people had the window at the right before your
+  add-in asked, HexIDE moves it once.
+- **It needs HexIDE 0.13.0.** Pack your add-in with `--min-hexide-version 0.13.0`. An older HexIDE then says that it's too old for the add-in, which
+  would otherwise fail at that call.
+
 ### Reporting a failure after loading
 
 HexIDE catches what your commands, menu items, checks, event handlers and project templates throw, and reports it for

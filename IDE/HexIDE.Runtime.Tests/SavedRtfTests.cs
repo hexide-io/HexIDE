@@ -141,6 +141,7 @@ public class SavedRtfTests
         foreach (var saved in Saved().Values) yield return saved with { name = saved.name + ", by VB6", rtf = saved.savedByVB6 + "\0" };
         yield return new("a picture in bytes", @"{\rtf1\ansi{\pict\wmetafile8\bin256 " + all + "}x}", "", "", "");
         yield return new("every byte in the text", @"{\rtf1\ansi " + all + "}", "", "", "");
+        yield return new("a table that's refused", @"{\rtf1\trowd\cellx1\cellx2\intbl x\cell\row" + string.Concat(Enumerable.Repeat(@"\row", RtfReader.MostFilledIn / 2)) + "}", "", "", "");
         yield return new("no RTF", all, "", "", "");
         yield return new("nothing", "", "", "", "");
     }

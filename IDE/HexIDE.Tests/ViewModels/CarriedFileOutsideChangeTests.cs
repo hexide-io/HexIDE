@@ -171,6 +171,91 @@ public class CarriedFileOutsideChangeTests : IDisposable
         File.ReadAllText(At("README.md")).Should().Be(reload ? "theirs" : "typed one\r\ntwo\r\nthree\r\n");
     }
 
+    // Keep was an answer about the edit. Once that is undone, the text is the one from before the other program's version, whatever is typed after that (#8852).
+    [AvaloniaTheory]
+    [InlineData("undo", 2)]
+    [InlineData("undo, type", 2)]
+    [InlineData("undo, redo", 1)]
+    [InlineData("undo, redo, type", 1)]
+    [InlineData("type", 1)]
+    public async Task After_keep_and_an_undo_a_save_asks_once_more(string steps, int times)
+    {
+        var editor = Open("README.md");
+        var before = HexIDE.IDE.FileHasher.Hash(File.ReadAllBytes(At("README.md")));
+        editor.Document.Insert(0, "typed ");
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Keep);
+        Reported("README.md");
+
+        foreach (var step in steps.Split(", "))
+            switch (step)
+            {
+                case "undo": editor.Document.UndoStack.Undo(); break;
+                case "redo": editor.Document.UndoStack.Redo(); break;
+                default: editor.Document.Insert(editor.Document.TextLength, "later"); break;
+            }
+        editor.IsDirty.Should().BeTrue();
+        // The backup names the version that the text is from, so that restoring it says that the file has changed.
+        editor.UnsavedText()!.DiskHash.Should().Be(times == 2 ? before : HexIDE.IDE.FileHasher.Hash("theirs"u8.ToArray()));
+        Reported("README.md");
+        asked.Should().ContainSingle("only a save asks about the same version again");
+        if (times == 2) Answers(Answer.Keep);
+        await editor.SaveAsync();
+
+        asked.Should().HaveCount(times);
+        editor.IsDirty.Should().BeFalse();
+        File.ReadAllText(At("README.md")).Should().Be(editor.Document.Text);
+    }
+
+    // What was read from before a Keep counts for that answer alone. Once the text is saved, or the file read again, typing the old words is an edit like any other.
+    [AvaloniaTheory]
+    [InlineData("save")]
+    [InlineData("reload")]
+    public async Task The_old_text_typed_after_a_save_or_a_reload_asks_nothing(string settled)
+    {
+        var editor = Open("README.md");
+        var before = editor.Document.Text;
+        editor.Document.Insert(0, "typed ");
+        File.WriteAllText(At("README.md"), "theirs");
+        Answers(Answer.Keep, Answer.Reload);
+        Reported("README.md");
+        if (settled == "save") await editor.SaveAsync();
+        else
+        {
+            File.WriteAllText(At("README.md"), "theirs again");
+            Reported("README.md");
+            editor.Document.Text.Should().Be("theirs again");
+        }
+        editor.IsDirty.Should().BeFalse();
+        var times = asked.Count;
+
+        editor.Document.Text = before;
+        await editor.SaveAsync();
+
+        asked.Should().HaveCount(times);
+        File.ReadAllText(At("README.md")).Should().Be(before);
+    }
+
+    // Two versions came from outside, and both were answered with Keep. The text from before the first is still what an Undo leads back to.
+    [AvaloniaFact]
+    public async Task After_two_keeps_an_undo_is_asked_about_too()
+    {
+        var editor = Open("README.md");
+        editor.Document.Insert(0, "typed ");
+        Answers(Answer.Keep, Answer.Keep, Answer.Keep);
+        File.WriteAllText(At("README.md"), "theirs");
+        Reported("README.md");
+        File.WriteAllText(At("README.md"), "theirs again");
+        Reported("README.md");
+        asked.Should().HaveCount(2);
+
+        editor.Document.UndoStack.Undo();
+        await editor.SaveAsync();
+
+        asked.Should().HaveCount(3);
+        File.ReadAllText(At("README.md")).Should().Be(editor.Document.Text);
+    }
+
     [AvaloniaFact]
     public void Files_changed_together_are_one_question()
     {
@@ -638,8 +723,10 @@ public class CarriedFileOutsideChangeTests : IDisposable
 
         editor.Document.Text = "original";
         editor.IsDirty.Should().BeTrue("the file holds the other program's text");
+        Answers(Answer.Keep);
         await editor.SaveAsync();
 
+        asked.Should().HaveCount(2, "nobody had chosen to write the old text over it");
         File.ReadAllText(At("README.md")).Should().Be("original");
         editor.IsDirty.Should().BeFalse();
     }

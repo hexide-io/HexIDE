@@ -97,6 +97,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Views/AddInsMenuTests.cs` | split |
 | `Views/AddWatchDialogTests.cs` | split |
 | `Views/AddedPlacementTests.cs` | split |
+| `Views/AddinDocumentWindowTests.cs` | split |
 | `Views/ArchiveProjectBrowsingTests.cs` | split |
 | `Views/ArchiveProjectSavingTests.cs` | split |
 | `Views/ArchiveProjectStructureTests.cs` | split |

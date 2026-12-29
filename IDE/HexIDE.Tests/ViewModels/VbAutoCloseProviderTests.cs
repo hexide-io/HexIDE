@@ -361,4 +361,84 @@ public class VbAutoCloseProviderTests
     [InlineData("For i = f(a:=1) To 3", "Next")]
     public void A_block_closed_on_its_own_line_needs_no_closing_line(string line, string? closer) =>
         VbAutoCloseProvider.GetClosingStatement(line).Should().Be(closer);
+
+    // ── Long lines ──
+
+    public static TheoryData<string, string, string, string> LongLines => new()
+    {
+        // What the line begins with, what's repeated, how it ends, and the block it opens.
+        { "Next a", " ", "(", "" },
+        { "Next a", " ,", "(", "" },
+        { "Next", " ", "(", "" },
+        { "Loop", " ", "x", "" },
+        { "Loop While a", " ", "", "" },
+        { "End", " ", "x", "" },
+        { "Do", " ", "x", "" },
+        { "Do While a", " ", "", "Loop" },
+        { "For", " ", "(", "" },
+        { "For Each", " ", "(", "Next" },
+        { "If a Then", " ", "x", "" },
+        { "If a", " Then", " x", "" },
+        { "#If a", " Then", " x", "" },
+        { "Private", " ", "x", "" },
+        { "", "1", "x", "" },
+        { "", " ", "(", "" },
+        { "a = 1", ":", "", "" },
+        { "a = 1", ": For i = 1 To 2: Next", "", "" },
+        { "a = \"", ":", "\"", "" },
+        { "a = 1 '", "'", "", "" },
+    };
+
+    /// <summary>Enter asks about the line it's pressed in and those above it, so none may take longer than its length explains (#9221).</summary>
+    [Theory]
+    [MemberData(nameof(LongLines))]
+    public async Task A_very_long_line_is_read_at_once(string start, string repeated, string end, string opens)
+    {
+        var line = start + string.Concat(Enumerable.Repeat(repeated, 200_000)) + end;
+        string? closer = null;
+
+        // Thousands of times what it takes. With a pattern that goes back over the blanks, the first took minutes.
+        var read = Task.Run(() =>
+        {
+            closer = VbAutoCloseProvider.GetClosingStatement(line);
+            VbAutoCloseProvider.OpenersClosedBy(index => index == 0 ? "For a = 1 To 2" : line, 1);
+            VbAutoCloseProvider.OpenersClosedBy(index => index == 0 ? line : "Next", 1);
+        }, TestContext.Current.CancellationToken);
+
+        (await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken))).Should().BeSameAs(read, "it's one line");
+        await read;
+        (closer ?? "").Should().Be(opens);
+    }
+
+    // By what's allocated and not by the clock, which a fast machine would pass: a line that's copied for each of its colons takes 16 times as much for four times as many.
+    [Theory]
+    [InlineData(":")]
+    [InlineData(": For i = 1 To 2: Next")]
+    public void A_line_of_many_statements_isnt_copied_for_each(string repeated)
+    {
+        Read(100);   // what's made once
+        var (one, four) = (Read(5_000), Read(20_000));
+
+        four.Should().BeLessThan(one * 7);
+
+        long Read(int count)
+        {
+            var line = "a = 1" + string.Concat(Enumerable.Repeat(repeated, count));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            VbAutoCloseProvider.OpenersClosedBy(index => index == 0 ? line : "Next", 1);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    [Theory]
+    [InlineData("Next  ", 1)]
+    [InlineData("  Next i%  ", 1)]
+    [InlineData("Next j , i\t", 2)]
+    [InlineData("Next j, i ' both  ", 2)]
+    public void Blanks_round_a_closing_line_change_nothing(string line, int closes)
+    {
+        string[] lines = ["For i = 1 To 2", "For j = 1 To 2", line];
+
+        VbAutoCloseProvider.OpenersClosedBy(index => lines[index], 2)!.Value.Openers.Should().Equal(closes == 2 ? [1, 0] : [1]);
+    }
 }

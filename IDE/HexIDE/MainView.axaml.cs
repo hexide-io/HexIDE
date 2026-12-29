@@ -251,6 +251,7 @@ public partial class MainView : UserControl
             or PropertiesToolViewModel or ObjectBrowserToolViewModel
             || _executingViewCode && dockable is ArchiveDocumentViewModel or ProjectFileDocumentViewModel or RelatedDocumentEditorViewModel
             || reactivating && dockable is LanguageServersToolViewModel or DiagnosticsToolViewModel or ProtocolInspectorToolViewModel
+            || dockable is Addins.AddinToolWindowViewModel { ForDocuments: true, Owner: Dock.Model.Controls.IDocumentDock }
             ? dockable : null);
     }
 
@@ -343,6 +344,7 @@ public partial class MainView : UserControl
                 ?? children.OfType<ListBoxItem>().FirstOrDefault(c => c.IsEffectivelyVisible),
             ObjectBrowserToolView => children.OfType<TextBox>().FirstOrDefault(c => c.IsEffectivelyVisible),
             LanguageServersToolView or DiagnosticsToolView or ProtocolInspectorToolView => view,
+            Addins.AddinToolWindowView { DataContext: Addins.AddinToolWindowViewModel { ForDocuments: true, Content: Control { Focusable: true } content } } => content,
             _ => view,
         };
         // Reactivation focuses the content itself; fresh opens retain their existing focus policy (#3393).

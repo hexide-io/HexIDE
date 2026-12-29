@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using Avalonia.Controls;
 using Dock.Model.Core;
 
@@ -16,7 +17,17 @@ public enum DockRegion
 
 /// <summary>One tool window's persisted placement. <see cref="Proportion"/> is the tool's share within
 /// its containing dock; <c>null</c> lets Dock distribute evenly. Document tools ignore it.</summary>
-public sealed record ToolLayoutState(string Key, bool Open, DockRegion Region, int Order, double? Proportion);
+public sealed record ToolLayoutState(string Key, bool Open, DockRegion Region, int Order, double? Proportion)
+{
+    /// <summary>Whether the window has had its place since its add-in asked for one among the documents (#8918). A place at the right that was saved
+    /// before that was the only one there was, so nobody chose it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AskedForDocuments { get; init; }
+
+    /// <summary>The place among the documents of a window whose add-in asks for it: the last one.</summary>
+    internal static ToolLayoutState AmongDocuments(string key, bool open) =>
+        new(key, open, DockRegion.Document, int.MaxValue, null) { AskedForDocuments = true };
+}
 
 /// <summary>A split, tool tab group or document placeholder in the saved dock tree.</summary>
 public sealed record DockLayoutNode(

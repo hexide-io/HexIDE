@@ -7,6 +7,7 @@ using HexIDE.Events;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
 using HexIDE.IO;
+using HexIDE.Language;
 using HexIDE.Runtime.ProjectElements;
 using HexIDE.VisualDesigner;
 using Serilog;
@@ -195,15 +196,23 @@ public partial class ProjectService
             case ProjectFileDocumentViewModel tab: return tab.Document.Text;
             case RelatedDocumentEditorViewModel carried: return carried.Document.Text;
         }
+        return StateWith(unsaved, CodeOf(unsaved));
+    }
+
+    // A form's or module's with this code, as its window can be ahead of it.
+    private string StateWith(object member, string code)
+    {
         try
         {
-            var (text, companion) = Rendered(new Destination(unsaved, MemberPath(unsaved) ?? MemberName(unsaved)));
+            var (text, companion) = Rendered(new Destination(member, OwnPath(member) ?? MemberName(member)));
+            if (CodeOf(member) is var own && own != code)
+                text = CodeBufferText.DesignerHalfOf(text, own) + code;
             return FileHasher.Hash(text) + (companion is { Length: > 0 } ? FileHasher.Hash(companion) : "");
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Log.Information(e, "{Member} can't be rendered, so its code alone tells whether it was edited", MemberName(unsaved));
-            return unsaved is FormDefinition form ? form.Code : ((ModuleDefinition)unsaved).Code;
+            Log.Information(e, "{Member} can't be rendered, so its code alone tells whether it was edited", MemberName(member));
+            return code;
         }
     }
 

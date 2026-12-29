@@ -35,6 +35,7 @@ internal static class DisplayBackend
     internal static AppBuilder UseDisplayBackend(this AppBuilder builder, string? argument = null, ILogger? logger = null,
         Func<string>? readDefaultFontFamily = null)
     {
+        OwnHarfBuzz.LoadFirst(logger ?? Log.Logger);
         var selection = Select(argument, Environment.GetEnvironmentVariable("HEXIDE_PLATFORM"));
         builder.UsePlatformDetect();
         if (OperatingSystem.IsLinux())

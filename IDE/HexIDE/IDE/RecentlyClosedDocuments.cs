@@ -83,6 +83,12 @@ public sealed class RecentlyClosedDocuments : IDisposable
         entry.Open(editors, openTool);
     }
 
+    /// <summary>Leaves out a window that nobody can open any more, since its add-in took it back.</summary>
+    internal void Forget(IDockable tab)
+    {
+        foreach (var entry in entries.Where(e => ReferenceEquals(e.Identity, tab)).ToArray()) entries.Remove(entry);
+    }
+
     internal void CloseArchive(string? path)
     {
         foreach (var entry in entries.Where(e => e.Archive is { } archive &&

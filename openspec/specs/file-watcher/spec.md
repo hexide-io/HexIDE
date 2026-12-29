@@ -38,6 +38,8 @@ carried file alone SHALL have nothing else in it read.
 
 Once an edit is kept over a version of the file, nothing in the editor SHALL count as saved until the file is seen to hold it, or a
 save writes it. An edit undone to a text that was kept over is unsaved too, since the file can have changed again or gone.
+That answer was about the edit. So once an Undo has brought back the text from before it, a save SHALL ask about the file once more, whatever has been typed since,
+unless a Redo has brought back what was kept (#8852).
 
 After every answer the editor SHALL look at the file again, until the text in it was made from what the file holds, or was kept over
 that. A version SHALL be told by what the file holds, so HexIDE's own writes need no other mark. A file that can't be read just now
@@ -186,7 +188,8 @@ SHALL present the conflict and let the developer choose to take the disk version
 - **WHEN** the edit is undone
 - **THEN** it still counts as unsaved and its window shows so, until it's saved or read again, since the file holds something else (#8852)
 - **AND** nothing is read by itself, so Redo can bring the edit back
-- **AND** the next save asks about the file once more before it writes over it
+- **AND** the next save asks about the file once more before it writes over it, also when something else was typed after the undo
+- **AND** a Redo to just what was kept brings the answer back, and that save doesn't ask
 - **AND** crash recovery's backup of it names the version its text was read from, so that restoring it says that the file has changed, and the save after that asks
 
 #### Scenario: Something is typed while the file is read

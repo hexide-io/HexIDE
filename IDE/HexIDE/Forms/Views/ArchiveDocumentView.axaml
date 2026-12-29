@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:vm="clr-namespace:HexIDE.Forms.ViewModels"
              xmlns:vb="clr-namespace:HexIDE"
              xmlns:edit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit"
@@ -11,7 +12,7 @@
             <TextBlock Text="{CompiledBinding Metadata}" TextWrapping="Wrap" Opacity="0.7" />
         </StackPanel>
         <edit:TextEditor Name="Editor" Document="{CompiledBinding Document}" IsReadOnly="{CompiledBinding IsReadOnlyDocument}"
-                         FontFamily="Consolas,Courier New,Monospace" FontSize="13"
+                         FontFamily="{x:Static shared:CodeFont.Text}" FontSize="13"
                          ShowLineNumbers="True" HorizontalScrollBarVisibility="Auto"
                          VerticalScrollBarVisibility="Auto">
             <edit:TextEditor.ContextFlyout>

@@ -644,3 +644,18 @@ A TextBox with one line, one with `MultiLine` and a Dropdown Combo, each with `a
 
 **Probes:** `sw28`, `sw31`, `sw34`.
 
+## Korean typed into a ComboBox and other controls (2026-12-29, #9219, `/make`, native, SP6, real keys)
+
+Windows 10 set to Korean, with Microsoft's input method as the only keyboard. Each program types the keys of 가나 다, with a space after each word. 29 programs, one for each way into the control.
+
+**Every control takes it, however it got the focus.** A ComboBox of Style 0 and 1 ended with `가나 다 ` as the form's first control, by Tab and Shift+Tab, by an arrow key from a button, by
+`SetFocus`, by a click into its text, disabled and enabled again in one handler or in two, after a `MsgBox`, after its list was opened with F4 and closed with Esc, and once more after Tab and Shift+Tab.
+So did a TextBox, a text box that a program shows over an MSFlexGrid, a MaskEdBox without a mask, a RichTextBox and an `InputBox`.
+
+**A control without a text hears `KeyPress` for each syllable,** with its two-byte code in code page 949 as an Integer. An MSFlexGrid, a ListBox, and a form whose only control is disabled each heard
+-20319, -19542, 32, -19239 and 32. A program that adds `Chr$(KeyAscii)` to a text gets the same `가나 다 ` from that.
+
+**HexIDE until 0.12.0** switched the input method off in a ComboBox that didn't get the focus by a click or from another window, and typed `rksk ek ` there. Since then it's as in VB6.
+Still otherwise: a RichTextBox has no input method, and the grid, the list and the form hear only the spaces (#9181).
+
+**Probe:** `sw96`.

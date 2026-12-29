@@ -3603,6 +3603,15 @@ freed storage SHALL report it as out of scope without throwing into the UI.
 - **WHEN** the debugger inspects a frame after its procedure returns
 - **THEN** freed locals are absent from Locals and a watch on freed storage is out of scope
 
+### Requirement: An input method types into a ComboBox
+A ComboBox with a text SHALL take what an input method composes, as a TextBox does, however the focus came to it: by a key, by a click, by `SetFocus`, or as the form's first control
+([measured](../../../docs/vb6-fidelity-oracle/key-events-keydown-keypress-and-keyup.md#korean-typed-into-a-combobox-and-other-controls-2026-12-29-9219-make-native-sp6-real-keys), #9219).
+
+#### Scenario: Korean in a ComboBox reached by Tab
+- **GIVEN** a Korean input method that is switched on
+- **WHEN** Tab goes to a ComboBox of Style 0 or 1, and the keys of 가 are typed
+- **THEN** its `Text` is 가
+
 ### Requirement: ImageCombo collection model
 
 The interpreter SHALL support the internal ImageCombo collection model with one-based integer indices,

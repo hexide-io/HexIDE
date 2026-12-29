@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="clr-namespace:HexIDE.Shared"
              xmlns:tools="clr-namespace:HexIDE.Tools"
              x:Class="HexIDE.Tools.FindReferencesToolView"
              x:DataType="tools:FindReferencesToolViewModel">
@@ -14,9 +15,9 @@
         <ListBox.ItemTemplate>
             <DataTemplate x:DataType="tools:ReferenceRow">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="{CompiledBinding Module}" FontWeight="Bold" />
-                    <TextBlock Text="{CompiledBinding Line}" />
-                    <TextBlock FontFamily="monospace"><Run Text="{CompiledBinding Before}" /><Run Text="{CompiledBinding Highlight}" FontWeight="Bold" /><Run Text="{CompiledBinding After}" /></TextBlock>
+                    <TextBlock Text="{CompiledBinding Module}" FontWeight="Bold" VerticalAlignment="Bottom" />
+                    <TextBlock Text="{CompiledBinding Line}" VerticalAlignment="Bottom" />
+                    <TextBlock FontFamily="{x:Static shared:CodeFont.Text}" VerticalAlignment="Bottom"><Run Text="{CompiledBinding Before}" /><Run Text="{CompiledBinding Highlight}" FontWeight="Bold" /><Run Text="{CompiledBinding After}" /></TextBlock>
                 </StackPanel>
             </DataTemplate>
         </ListBox.ItemTemplate>

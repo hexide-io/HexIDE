@@ -131,6 +131,7 @@ public sealed class FileWatcherService : IFileWatcherService
         dirtyDetector = new DirtyDetector(baselineStore, projectService);
         editUnderWay = () => EditUnderWay(windowManager, dock, OpenWindows());
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
+        copyWindowsText = () => eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         isToBeReloaded = target => (target.Form ?? (object?)target.Module) is { } member && projectService.IsToBeReloaded(member);
         conflictGate = new ConflictGate(windowManager, ReloadAskedAsync, KeepAskedAsync)
         {
@@ -1049,6 +1050,8 @@ public sealed class FileWatcherService : IFileWatcherService
         TheyWereKept();
     }
 
+    private readonly Action copyWindowsText;
+
     // The forms and modules of the question that's open.
     private readonly List<WatchedFileTarget> membersAsked = [];
 
@@ -1056,6 +1059,8 @@ public sealed class FileWatcherService : IFileWatcherService
     // it, until they're saved or read again (#8852).
     private void TheyWereKept()
     {
+        // What was kept is what the windows show, which their forms and modules can be behind of.
+        copyWindowsText();
         foreach (var target in membersAsked)
         {
             projectService.KeptOver(MemberOf(target));
