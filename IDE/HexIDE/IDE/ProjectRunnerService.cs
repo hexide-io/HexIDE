@@ -393,7 +393,8 @@ public partial class ProjectRunnerService : IProjectRunnerService
 
     public void RunProject(ProjectDefinition projectDefinition, bool stepInto = false, bool fullCompile = false)
     {
-        if (externalDebugger?.IsActive == true) return;
+        // The buttons are off by then, but a question answered late still comes here.
+        if (IsRunning) return;
         if (!runEngine.Runs(projectDefinition))
         {
             Serilog.Log.Warning("{Project} was not run: {Contributor} read it, and the run engine does not run it",
@@ -446,46 +447,109 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (stepInto)
             debugController.StepInto();
 
-        // What ended the run, if anything did. Reported only once the run is torn down, so nothing reads as running while
-        // the dialog is up.
-        RunFailure? failure;
+        // What stopped the start or ended the run, if anything did. Reported only once the run is torn down, so nothing reads as
+        // running while the dialog is up.
+        RunFailure? notStarted = null, failure = null;
+        deferredUntilFirstCall = [];
+        var mine = new EngineRun();
+        current = mine;
         try
         {
-            // Only Start With Full Compile asks for the overload, so F5 reaches every engine exactly as before (#7311).
-            var start = fullCompile
-                ? runEngine.Prepare(project, new RunPreparation(CompileEverythingFirst: true))
-                : runEngine.Prepare(project);
-            if (start.Failure is { } failed)
+            try
             {
-                // The program could not be built, so the run never began, but Reset() above had already put the
-                // controller in Running and the project was claimed. Both used to stay that way, the error went only to
-                // the log, and the start was reported as having worked (#590). Torn down here, before RunHandle exists,
-                // so nothing ever reads as running. Raised before the first await, so StartFailed comes before the start
-                // call returns, as its contract says.
-                debugController.Stop();
-                RunningProject = null;
-                Report(StartFailed, failed, project);
-                return;
+                var starting = runEngine.PrepareAsync(
+                    new RunRequest(project) { CompileEverythingFirst = fullCompile, Region = UserRegion.Culture }, mine.Start);
+                // A start that takes time, as one that launches a process does. The project reads as running from here on, as
+                // VB6 says [run] while it still compiles: End ends the start, and nothing else starts meanwhile. A start that
+                // answers at once and fails never reads as running (#590).
+                if (!starting.IsCompleted && !mine.Ended)
+                    RunHandle = mine;
+                var start = await starting;
+                if (mine.Ended)
+                {
+                    // End came first, and something else may be running by now. The program this brings all the same never runs.
+                    start.Run?.End();
+                    return;
+                }
+
+                notStarted = start.Failure;
+                if (start.Run is { } run)
+                {
+                    deferredUntilFirstCall = start.DeferredUntilFirstCall;
+                    mine.Program = run;
+                    if (RunHandle is null)
+                        RunHandle = mine;
+                    var running = run.RunToEndAsync();
+                    mine.Settle();
+                    failure = await running;
+                }
+            }
+            catch (OperationCanceledException) when (mine.Ended)
+            {
+                // The start did what End asked of it.
+            }
+            finally
+            {
+                // The run ended by ANY route: it never started, it ran to completion, the user closed the running form or a
+                // fault ended it. Tear the debug session down so a walk paused at a breakpoint is unwound and the controller
+                // (and the editor's current-statement bar) return to a clean state. After End there's nothing left to do, and a
+                // start that End cancelled may answer when the next run is under way, whose session this isn't.
+                if (ReferenceEquals(current, mine))
+                {
+                    current = null;
+                    debugController.Stop();
+                    RunHandle = null;
+                    RunningProject = null;
+                }
             }
 
-            deferredUntilFirstCall = start.DeferredUntilFirstCall;
-            var run = start.Run!;
-            RunHandle = new ActionDisposable(run.End);
-            failure = await run.RunToEndAsync();
+            if (notStarted is not null)
+                Report(StartFailed, notStarted, project);
+            else if (failure is not null)
+                Report(RunFailed, failure, project);
         }
         finally
         {
-            // The run ended by ANY route: it ran to completion, the user closed the running form, End was pressed, or a
-            // fault ended it. Tear the debug session down so a walk paused at a breakpoint is unwound and the controller
-            // (and the editor's current-statement bar) return to a clean state. Idempotent with EndProject's own Stop();
-            // on the plain window-close path this is the ONLY teardown.
-            debugController.Stop();
-            RunHandle = null;
-            RunningProject = null;
+            mine.Settle();
         }
+    }
 
-        if (failure is not null)
-            Report(RunFailed, failure, project);
+    // The start or the program that's under way in the engine, until it ends or End ends it.
+    private EngineRun? current;
+
+    /// <inheritdoc />
+    public Task Starting => current?.Settled ?? Task.CompletedTask;
+
+    /// <summary>One start in the engine and the program it brings, which End ends whichever of the two it finds.</summary>
+    private sealed class EngineRun : IDisposable
+    {
+        private readonly CancellationTokenSource start = new();
+        private readonly TaskCompletionSource settled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal CancellationToken Start => start.Token;
+
+        /// <summary>The program, once the start has brought it.</summary>
+        internal IEngineRun? Program { get; set; }
+
+        /// <summary>Whether End has ended it.</summary>
+        internal bool Ended { get; private set; }
+
+        /// <summary>Completes once the program runs, the start has failed and that's been reported, or End has ended it.</summary>
+        internal Task Settled => settled.Task;
+
+        internal void Settle() => settled.TrySetResult();
+
+        public void Dispose()
+        {
+            if (Ended)
+                return;
+            Ended = true;
+            if (Program is { } program)
+                program.End();
+            else
+                start.Cancel();
+            Settle();
+        }
     }
 
     /// <summary>The files HexIDE is asking whether to run, while it asks; null otherwise. For automation to report.</summary>
@@ -906,9 +970,14 @@ public partial class ProjectRunnerService : IProjectRunnerService
         if (externalDebugger?.IsActive == true) { _ = externalDebugger.StopAsync(); return; }
         _pauseWindow = null;
         // Abort first so a paused interpreter unwinds via StopExecutionSignal, then cancel the token (closes the
-        // window). Order matters: Stop() releases the break gate that Dispose()'s cancel alone cannot.
+        // window). Order matters: Stop() releases the break gate that Dispose()'s cancel alone cannot. Let go of the run before
+        // either, since both can end it right here, and what follows its end is done below.
+        var ending = current;
+        current = null;
         debugController.Stop();
         RunHandle?.Dispose();
+        // A start that hasn't answered yet, or a program that's still being built, has no handle.
+        ending?.Dispose();
         RunHandle = null;
         RunningProject = null;
     }

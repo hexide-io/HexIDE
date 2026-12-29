@@ -18,7 +18,8 @@ namespace HexIDE.Tests.Projects;
 public sealed class FailedSaveTests : IDisposable
 {
     private const string Key = "Str.Dialog.Save.WriteFailed";
-    private const string RealRefusal = "The refusals Windows makes: elsewhere, a rename replaces a read-only or an open file";
+    private const string RealRefusal = "The refusals Windows makes: elsewhere, a rename replaces an open file, and HexIDE itself refuses a read-only one";
+    private const string OwnRefusal = "Windows refuses a read-only file by itself, and the superuser may write to any";
     private const string Source = "Option Explicit\r\nSub Work()\r\nEnd Sub\r\n";
 
     private readonly string directory = Directory.CreateTempSubdirectory("hexide-failed-save-").FullName;
@@ -28,6 +29,7 @@ public sealed class FailedSaveTests : IDisposable
     private FileStream? heldOpen;
 
     public static bool OnWindows => OperatingSystem.IsWindows();
+    public static bool HexIdeRefuses => !OperatingSystem.IsWindows() && !Environment.IsPrivilegedProcess;
 
     public FailedSaveTests()
     {
@@ -142,6 +144,62 @@ public sealed class FailedSaveTests : IDisposable
         // The system's own words don't name the file, so the path goes above them.
         Boxes().Should().ContainSingle().Which.Should().StartWith("Not saved: " + path + "\n");
         await CheckKept(service, module, before);
+    }
+
+    // There a new file takes the old one's place whenever the folder may be written to, so HexIDE asks about the file itself (#8758).
+    [AvaloniaTheory(Skip = OwnRefusal, SkipUnless = nameof(HexIdeRefuses))]
+    [InlineData("document")]
+    [InlineData("project")]
+    [InlineData("close")]
+    [InlineData("exit")]
+    public async Task A_read_only_file_is_refused_on_linux_and_mac_too(string route)
+    {
+        var (service, project) = await Open();
+        var module = Edit(project, "Module1");
+        var path = FileOf("Module1.bas");
+        var before = File.ReadAllBytes(path);
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+
+        await Save(route, service, module);
+
+        Boxes().Should().ContainSingle().Which.Should().Be($"Not saved: Access to the path '{path}' is denied.");
+        await CheckKept(service, module, before);
+    }
+
+    [AvaloniaTheory(Skip = OwnRefusal, SkipUnless = nameof(HexIdeRefuses))]
+    [InlineData("P.vbp")]
+    [InlineData("Module2.bas")]
+    public async Task A_read_only_file_with_nothing_to_write_keeps_no_other_from_being_saved(string readOnly)
+    {
+        var (service, project) = await Open();
+        var module = Edit(project, "Module1");
+        File.SetAttributes(FileOf(readOnly), FileAttributes.ReadOnly);
+
+        await service.SaveModule(module, saveAs: false);
+
+        File.ReadAllText(FileOf("Module1.bas")).Should().Contain("Debug.Print 1");
+        Boxes().Should().BeEmpty();
+    }
+
+    [AvaloniaFact(Skip = OwnRefusal, SkipUnless = nameof(HexIdeRefuses))]
+    public async Task A_read_only_carried_file_is_refused_on_linux_and_mac_too()
+    {
+        var (_, project) = await Open();
+        var path = FileOf("README.md");
+        File.WriteAllText(path, "as it was");
+        File.SetAttributes(path, FileAttributes.ReadOnly);
+        using var editor = new RelatedDocumentEditorViewModel(Substitute.For<HexIDE.Lsp.ILspClient>(), windows, localization,
+                Substitute.For<ISettingsService>(), editors: null)
+            .Initialize(new RelatedDocumentDefinition(project, "README.md", path));
+        editor.WriteGate = (_, _) => Task.FromResult(true);
+        editor.Document.Text = "typed";
+
+        editor.Save();
+
+        Boxes().Should().Equal($"README.md\n\nAccess to the path '{path}' is denied.");
+        editor.IsDirty.Should().BeTrue();
+        File.ReadAllText(path).Should().Be("as it was");
+        Directory.GetFiles(directory).Select(Path.GetFileName).Should().NotContain(name => name!.StartsWith("README.md."));
     }
 
     [AvaloniaTheory]
@@ -274,7 +332,7 @@ public sealed class FailedSaveTests : IDisposable
     /// write a corrupt file, so no repair elsewhere takes it away. Any fault there will do: the one behind #8541 was a Tag that
     /// undoing had set back to nothing.
     /// </summary>
-    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> OpenWithAFormThatCantBeWritten()
+    private async Task<(ProjectService Service, ProjectDefinition Project, FormDefinition Form)> OpenWithAFormThatCantBeWritten(bool yet = true)
     {
         File.WriteAllText(FileOf("Form1.frm"), """
             VERSION 5.00
@@ -301,9 +359,74 @@ public sealed class FailedSaveTests : IDisposable
         await service.OpenProject(FileOf("P.vbp"));
         var project = manager.LoadedProjects.Single();
         var form = project.Forms.Single();
+        if (yet) Break(form);
+        return (service, project, form);
+    }
+
+    private static void Break(FormDefinition form)
+    {
         var label = new ComponentInstance(LabelComponentClass.Instance, "Label1");
         form.UpdateComponents([.. form.Components, label, label]);
-        return (service, project, form);
+    }
+
+    // The form is written every five seconds. Then the designer does something wrong to it, and the next copy can't be made: the one from
+    // before was thrown away for that, with everything typed in the form since the last save.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_form_that_cant_be_written_any_more_keeps_its_last_backup(bool withAnotherFile)
+    {
+        var (service, project, form) = await OpenWithAFormThatCantBeWritten(yet: false);
+        var root = FileOf("recovery");
+        var recovery = new RecoveryService(service, Substitute.For<IClock>(), () => RecoveryRun.Begin(root, 4242, DateTime.UtcNow));
+        recovery.Begin().Should().BeTrue();
+        form.UpdateCode("' an hour of work\r\n");
+        await recovery.Capture();
+        service.NotCopied.Should().BeEmpty();
+
+        Break(form);
+        if (withAnotherFile) project.Modules.Single().UpdateCode("' and this\r\n");
+        await recovery.Capture();
+        await recovery.Capture();
+
+        var run = PendingRun.Find(root, null, (_, _) => false, DateTime.UtcNow).Should().ContainSingle().Which;
+        var kept = run.Read(run.Projects.Single()).Documents.Where(document => document.Content is not null).ToDictionary(document => document.Name, document => document.Content!.Text);
+        run.Dispose();
+        kept.Should().ContainKey("Form1").WhoseValue.Should().Contain("' an hour of work");
+        kept.ContainsKey("Module1").Should().Be(withAnotherFile);
+        service.NotCopied.Should().Equal([(project, "Form1.frm")], "its copy is an older one, and it's named once however often it's tried");
+    }
+
+    // Saved, or put back as it was: then there's nothing to keep, whatever becomes of the form afterwards.
+    [AvaloniaFact]
+    public async Task A_form_whose_edit_was_undone_leaves_no_backup_behind()
+    {
+        var (service, _, form) = await OpenWithAFormThatCantBeWritten(yet: false);
+        var before = form.Code;
+        form.UpdateCode("' given up\r\n");
+        service.CaptureUnsavedWork().Should().ContainSingle();
+        form.UpdateCode(before);
+        service.CaptureUnsavedWork().Should().BeEmpty();
+
+        Break(form);
+
+        service.CaptureUnsavedWork().SelectMany(project => project.Documents).Should().NotContain(document => document.Content != null);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_form_that_was_saved_leaves_no_backup_behind(bool backedUpSince)
+    {
+        var (service, _, form) = await OpenWithAFormThatCantBeWritten(yet: false);
+        form.UpdateCode("' saved\r\n");
+        service.CaptureUnsavedWork().Should().ContainSingle();
+        (await service.SaveForm(form, saveAs: false)).Should().BeTrue();
+        if (backedUpSince) service.CaptureUnsavedWork().Should().BeEmpty();
+
+        Break(form);
+
+        service.CaptureUnsavedWork().SelectMany(project => project.Documents).Should().NotContain(document => document.Content != null, "the last copy there was had been saved");
     }
 
     [AvaloniaTheory]

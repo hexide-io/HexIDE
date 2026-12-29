@@ -97,6 +97,7 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     // Walks held by a suspension WhileSuspended brackets: a time slice, a breakpoint, an awaited built-in (#1232).
     private int held;
     private int waitingOnWindow;
+    private int awaitingWindow;
     // Walks parked at DoEvents. The program counts as waiting for input there, but a reply waits for a walk its action
     // started all the same, as for one with no DoEvents (#1254).
     private readonly HashSet<Walk> atDoEvents = [];
@@ -132,6 +133,21 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
 
     /// <summary>Whether a walk is waiting for a window to be answered or closed, rather than a slice or control call.</summary>
     public bool IsWaitingOnWindow => !closed && waitingOnWindow > 0;
+
+    /// <summary>Whether a window such as a MsgBox has to be answered before any event runs. Under a modal form they do run.</summary>
+    internal bool IsAwaitingWindow => !closed && awaitingWindow > 0;
+
+    /// <summary>Whether a walk is in <c>DoEvents</c>, a Timer's included.</summary>
+    internal bool IsInDoEvents => atDoEvents.Count > 0;
+
+    /// <summary>How often <c>DoEvents</c> has begun, each time by letting input in.</summary>
+    internal int DoEventsCount { get; private set; }
+
+    /// <summary>Raised when a window such as a MsgBox or a file dialog comes up, which every event has to wait for (<see cref="IsAwaitingWindow"/>).</summary>
+    internal event Action? WindowAwaited;
+
+    /// <summary>How many wait for <see cref="WindowAwaited"/>. For tests.</summary>
+    internal int WindowListeners => WindowAwaited?.GetInvocationList().Length ?? 0;
 
     /// <summary>
     /// The walks parked at <c>DoEvents</c> now, other than a Timer's, as tokens to compare with <see cref="Loops"/>: a reply
@@ -346,6 +362,36 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
         }
     }
 
+    /// <summary>
+    /// The wait for a window that is up now: a box, a dialog or a run-time error's. No event runs until it's answered. <see cref="WhileWaitingOnWindow{T}"/>
+    /// is wider: it brackets a built-in's whole call, in which the program's own code can run.
+    /// </summary>
+    internal async Task UnderWindow(Task pending)
+    {
+        if (pending.IsCompleted)
+        {
+            await pending;
+            return;
+        }
+        awaitingWindow++;
+        try
+        {
+            WindowAwaited?.Invoke();
+            await pending;
+        }
+        finally
+        {
+            awaitingWindow--;
+        }
+    }
+
+    /// <inheritdoc cref="UnderWindow(Task)"/>
+    internal async Task<T> UnderWindow<T>(Task<T> pending)
+    {
+        await UnderWindow((Task)pending);
+        return await pending;
+    }
+
     // A suspension the walk did not choose as a place to wait for input: what IsIdle counts as the program still busy.
     private async Task Held(Walk? walk, Task pending)
     {
@@ -386,6 +432,7 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
             walk.Looped = true;
         try
         {
+            DoEventsCount++;
             await Suspended(walk, yieldToInput());
             while (Dequeue() is { } next)
             {
@@ -626,6 +673,6 @@ public sealed class EventPump : HexIDE.IDE.IProgramActivity
     }
 
     // Background, below input: so input the platform has delivered reaches its handlers, and queues, first.
-    private static async Task YieldToInput() =>
+    internal static async Task YieldToInput() =>
         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
 }

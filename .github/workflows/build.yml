@@ -31,6 +31,8 @@ env:
   MIN_TESTS_RUNTIME_INTEGRATION: 7047  # 7418 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
   MIN_TESTS_LSP_SERVER: 894  # 942 measured (CI Linux at 2c46e5662, 2026-12-01); raise to 95% of a new full total.
   GOPLS_GO_VERSION: '1.27.5'
+  # No program that a test or a script runs here connects to anywhere: some of them were written by strangers (#6394).
+  HEXIDE_NO_CONNECTIONS: '1'
 
 jobs:
   # ── May the build jobs be skipped for this pull request? ──────────────────────────────────────────
@@ -799,6 +801,24 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+    env:
+      # Avalonia 12.1 keeps the fonts of every headless test (#7023), and the whole suite no longer fits into one 32-bit process.
+      # So it runs in two: these classes, and then whatever isn't one of them.
+      X86_FIRST_HALF: >-
+        HexIDE.Runtime.Integration.Tests.Views.A*
+        HexIDE.Runtime.Integration.Tests.Views.B*
+        HexIDE.Runtime.Integration.Tests.Views.C*
+        HexIDE.Runtime.Integration.Tests.Views.D*
+        HexIDE.Runtime.Integration.Tests.Views.E*
+        HexIDE.Runtime.Integration.Tests.Views.F*
+        HexIDE.Runtime.Integration.Tests.Views.G*
+        HexIDE.Runtime.Integration.Tests.Views.H*
+        HexIDE.Runtime.Integration.Tests.Views.I*
+        HexIDE.Runtime.Integration.Tests.Views.J*
+        HexIDE.Runtime.Integration.Tests.Views.K*
+        HexIDE.Runtime.Integration.Tests.Views.L*
+      # Half of MIN_TESTS_RUNTIME_INTEGRATION for each.
+      MIN_TESTS_X86_HALF: 3524
     defaults:
       run:
         working-directory: IDE
@@ -829,19 +849,30 @@ jobs:
         run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Tests/TestResults/runtime-x86-results.xml
 
       # Run both suites once the SDK is available, so a failure in the first suite cannot hide the second's result.
-      - name: Run Runtime Integration Tests (headless Avalonia, x86)
-        id: runtime-integration
+      - name: Run Runtime Integration Tests, first half (headless Avalonia, x86)
+        id: runtime-integration-1
         if: ${{ !cancelled() && steps.setup-dotnet.outcome == 'success' }}
         timeout-minutes: 30
-        run: dotnet test --project HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_RUNTIME_INTEGRATION }} --results-directory HexIDE.Runtime.Integration.Tests/TestResults --report-xunit --report-xunit-filename runtime-integration-x86-results.xml --hangdump --hangdump-timeout 10m --hangdump-type Heap
+        run: dotnet test --project HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_X86_HALF }} --results-directory HexIDE.Runtime.Integration.Tests/TestResults --report-xunit --report-xunit-filename runtime-integration-x86-results-1.xml --hangdump --hangdump-timeout 10m --hangdump-type Heap --filter-class ${{ env.X86_FIRST_HALF }}
 
-      - name: Check the Runtime Integration report for xunit errors and 32-bit execution
+      - name: Check the first Runtime Integration report for xunit errors and 32-bit execution
         if: ${{ !cancelled() }}
         shell: bash
-        run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Integration.Tests/TestResults/runtime-integration-x86-results.xml
+        run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Integration.Tests/TestResults/runtime-integration-x86-results-1.xml
+
+      - name: Run Runtime Integration Tests, second half (headless Avalonia, x86)
+        id: runtime-integration-2
+        if: ${{ !cancelled() && steps.setup-dotnet.outcome == 'success' }}
+        timeout-minutes: 30
+        run: dotnet test --project HexIDE.Runtime.Integration.Tests/HexIDE.Runtime.Integration.Tests.csproj -- --minimum-expected-tests ${{ env.MIN_TESTS_X86_HALF }} --results-directory HexIDE.Runtime.Integration.Tests/TestResults --report-xunit --report-xunit-filename runtime-integration-x86-results-2.xml --hangdump --hangdump-timeout 10m --hangdump-type Heap --filter-not-class ${{ env.X86_FIRST_HALF }}
+
+      - name: Check the second Runtime Integration report for xunit errors and 32-bit execution
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: bash ../scripts/check-xunit-report.sh --require-32-bit HexIDE.Runtime.Integration.Tests/TestResults/runtime-integration-x86-results-2.xml
 
       - name: Name a hung Runtime Integration test
-        if: ${{ failure() && steps.runtime-integration.outcome == 'failure' }}
+        if: ${{ failure() && (steps.runtime-integration-1.outcome == 'failure' || steps.runtime-integration-2.outcome == 'failure') }}
         shell: bash
         run: |
           for log in HexIDE.Runtime.Integration.Tests/TestResults/*_hang.log; do

@@ -42,7 +42,7 @@ internal static class TextBoxKeyEvents
         Deliver(box, ev, code, shift, _ => { });
     }
 
-    private static int TextBoxKeyCode(KeyEventArgs e) => (e.KeyModifiers, e.Key) switch
+    internal static int TextBoxKeyCode(KeyEventArgs e) => (e.KeyModifiers, e.Key) switch
     {
         (KeyModifiers.Control or KeyModifiers.Shift, Key.Enter) => 13,
         (KeyModifiers.Shift, Key.Escape) => 27,
@@ -110,69 +110,84 @@ internal static class TextBoxKeyEvents
         return (nearest, false);
     }
 
+    /// <summary>The form's handler first, where it has KeyPreview, and then the control's.</summary>
     /// <param name="changed">Called when a handler gives the code back as another, even if a later one changes it back.</param>
     internal static void Deliver(Control box, EventClass ev, int code, int? shift, Action<int> completed, Action? changed = null)
     {
-        var (root, declares) = ModuleOf(box);
-        void Control(int value)
+        var module = ModuleOf(box);
+        DeliverToForm(module.Root, ev, code, shift, result =>
         {
-            if (value == 0)
-            {
-                completed(0);
-                return;
-            }
-            var handlers = ControlEvents.Handlers(box, root, ev.Name);
-            void Next(int i, int current)
-            {
-                if (i == handlers.Count)
-                {
-                    completed(current);
-                    return;
-                }
-                var handler = handlers[i];
-                if (!handler.Root.Handles(handler.Name))
-                {
-                    Next(i + 1, current);
-                    return;
-                }
-                var args = new List<Vb6Value>();
-                if (handler.Own && VBProps.GetIndex(box) is { } index)
-                    args.Add(new Vb6Value(index));
-                var writable = args.Count;
-                args.Add(new Vb6Value(current));
-                if (shift is { } mask)
-                    args.Add(new Vb6Value(mask));
-                // Which module a control made at run time belongs to isn't certain in a UserControl: its handler runs, unheeded.
-                if (!declares && handler.Root is VBUserControl)
-                {
-                    handler.Root.ExecuteSub(handler.Name, args);
-                    Next(i + 1, current);
-                    return;
-                }
-                handler.Root.ExecuteKeyboardEvent(handler.Name, args, writable, result =>
-                {
-                    if (result != current)
-                        changed?.Invoke();
-                    Next(i + 1, result);
-                });
-            }
-            Next(0, value);
-        }
+            var next = ev == ComponentBaseClass.KeyPressEvent || ev == ComponentBaseClass.KeyDownEvent && result == 0 ? result : code;
+            if (next != code)
+                changed?.Invoke();
+            DeliverToControl(box, module, ev, next, shift, completed, changed);
+        });
+    }
+
+    /// <summary>The control's own handlers alone, and those of a WithEvents variable.</summary>
+    internal static void DeliverToControl(Control box, EventClass ev, int code, int? shift, Action<int> completed) =>
+        DeliverToControl(box, ModuleOf(box), ev, code, shift, completed, null);
+
+    /// <summary>The form's handler alone, and nobody where it hasn't got KeyPreview.</summary>
+    internal static void DeliverToForm(Control box, EventClass ev, int code, int? shift, Action<int> completed) =>
+        DeliverToForm(ModuleOf(box).Root, ev, code, shift, completed);
+
+    private static void DeliverToForm(IModuleExecutionRoot? root, EventClass ev, int code, int? shift, Action<int> completed)
+    {
         if (root is AvaloniaObject previewing && AttachedProperties.GetKeyPreview(previewing))
         {
             IReadOnlyList<Vb6Value> args = shift is { } mask
                 ? [new Vb6Value(code), new Vb6Value(mask)] : [new Vb6Value(code)];
-            root.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0,
-                result =>
-                {
-                    var next = ev == ComponentBaseClass.KeyPressEvent || ev == ComponentBaseClass.KeyDownEvent && result == 0 ? result : code;
-                    if (next != code)
-                        changed?.Invoke();
-                    Control(next);
-                });
+            root.ExecuteKeyboardEvent($"Form_{ev.Name}", args, 0, completed);
         }
         else
-            Control(code);
+            completed(code);
+    }
+
+    private static void DeliverToControl(Control box, (IModuleExecutionRoot? Root, bool Declares) module, EventClass ev, int code, int? shift, Action<int> completed, Action? changed)
+    {
+        if (code == 0)
+        {
+            completed(0);
+            return;
+        }
+        var handlers = ControlEvents.Handlers(box, module.Root, ev.Name);
+        Next(0, code);
+
+        void Next(int i, int current)
+        {
+            if (i == handlers.Count)
+            {
+                completed(current);
+                return;
+            }
+            var handler = handlers[i];
+            if (!handler.Root.Handles(handler.Name))
+            {
+                Next(i + 1, current);
+                return;
+            }
+            var args = new List<Vb6Value>();
+            if (handler.Own && VBProps.GetIndex(box) is { } index)
+                args.Add(new Vb6Value(index));
+            var writable = args.Count;
+            args.Add(new Vb6Value(current));
+            if (shift is { } mask)
+                args.Add(new Vb6Value(mask));
+            // Which module a control made at run time belongs to isn't certain in a UserControl: its handler runs, unheeded.
+            if (!module.Declares && handler.Root is VBUserControl)
+            {
+                handler.Root.ExecuteSub(handler.Name, args);
+                Next(i + 1, current);
+                return;
+            }
+            handler.Root.ExecuteKeyboardEvent(handler.Name, args, writable, result =>
+            {
+                if (result != current)
+                    changed?.Invoke();
+                Next(i + 1, result);
+            });
+        }
     }
 
     internal static bool HasNonAscii(string text) => text.Any(character => character > 127);

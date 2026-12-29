@@ -198,6 +198,30 @@ public class ProjectSmokeHarnessTests : IDisposable
     }
 
     [Fact]
+    public async Task A_cleanup_error_does_not_replace_the_open_error()
+    {
+        var fault = new InvalidOperationException("open failed");
+        string? scratch = null;
+        try
+        {
+            var result = await ProjectSmokeHarness.Check(root, Project, (_, _) => throw fault,
+                delete: (copy, _) =>
+                {
+                    scratch = copy;
+                    throw new IOException("busy");
+                });
+            result.Crash.Should().BeSameAs(fault);
+            result.CleanupError.Should().Contain(scratch!).And.Contain("busy");
+            result.Opened.Should().BeFalse();
+            result.Failed.Should().BeTrue();
+        }
+        finally
+        {
+            if (scratch is not null) Directory.Delete(scratch, true);
+        }
+    }
+
+    [Fact]
     public async Task A_clean_refusal_passes_and_preserves_its_reason()
     {
         var result = await ProjectSmokeHarness.Check(root, Project, _ =>

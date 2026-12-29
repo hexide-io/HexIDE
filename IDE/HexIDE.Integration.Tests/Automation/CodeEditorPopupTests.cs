@@ -11,12 +11,14 @@ using Microsoft.Extensions.Logging;
 using Nerdbank.Streams;
 using StreamJsonRpc;
 using System.Threading;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using HexIDE.Automation;
@@ -69,7 +71,8 @@ public class CodeEditorPopupTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private (Window Window, CodeEditorView View, TextEditor Editor) Show(ILspClient? client = null, bool lettersOpenCompletion = true)
+    private (Window Window, CodeEditorView View, TextEditor Editor) Show(ILspClient? client = null, bool lettersOpenCompletion = true,
+        HexIDE.Language.ILanguageEditing? languageEditing = null)
     {
         var eventBus = Substitute.For<IEventBus>();
         eventBus.Subscribe<CreateOrNavigateToSubEvent>(Arg.Any<Action<CreateOrNavigateToSubEvent>>()).Returns(Substitute.For<IDisposable>());
@@ -84,7 +87,7 @@ public class CodeEditorPopupTests : IDisposable
         var vm = new CodeEditorViewModel(
             Substitute.For<IWindowManager>(), Substitute.For<IEditorService>(), Substitute.For<IProjectService>(),
             eventBus, client ?? lsp, settings, Substitute.For<IStatusBarService>(), new BookmarkService(), new BreakpointService(),
-            Substitute.For<IDebugController>(), new RunScope(), Substitute.For<ILocalizationService>());
+            Substitute.For<IDebugController>(), new RunScope(), Substitute.For<ILocalizationService>(), languageEditing: languageEditing);
         made.Add(vm);
         var module = new ModuleDefinition(new ProjectDefinition(VBProjectType.EXE, "P"), "Module1", ModuleKind.StandardModule);
         module.UpdateCode("Option Explicit\r\n\r\nPrivate Sub Foo()\r\n    M\r\nEnd Sub\r\n");
@@ -153,7 +156,7 @@ public class CodeEditorPopupTests : IDisposable
     [InlineData(Key.Return, "    x = Abs(zz")]
     public void A_word_the_list_does_not_know_stays_as_typed(Key key, string expected)
     {
-        var (window, _, editor) = ShowWord("zz");
+        var (window, _, editor) = ShowWord("zz", listed: false);
 
         Press(window, key);
         if (key == Key.Space) window.KeyTextInput(" ");
@@ -174,12 +177,243 @@ public class CodeEditorPopupTests : IDisposable
     {
         foreach (var word in new[] { "Mid", "zz" })
         {
-            var (window, _, editor) = ShowWord(word);
+            var (window, _, editor) = ShowWord(word, listed: false);
             if (next == " ") Press(window, Key.Space);
             window.KeyTextInput(next);
             Pump();
             LineOf(editor, word).Should().StartWith($"    x = Abs({word}{next}");
         }
+    }
+
+    // VB6 has no list open beside a bare word, so Down after Exit Sub is the caret's (#8317). Here Down and Enter made it Exit Then.
+    [AvaloniaTheory]
+    [InlineData("Mid", Key.Down)]
+    [InlineData("mid", Key.Down)]
+    [InlineData("Text1", Key.Down)]
+    [InlineData("Mid", Key.Up)]
+    public void A_finished_word_has_no_list_and_an_arrow_is_the_carets(string word, Key arrow)
+    {
+        Offer("MsgBox", "Mid", "Text1");
+        var (window, _, editor) = ShowWord(word, listed: false);
+        var line = editor.TextArea.Caret.Line;
+
+        Press(window, arrow);
+        editor.TextArea.Caret.Line.Should().Be(arrow == Key.Down ? line + 1 : line - 1);
+        Press(window, Key.Return);
+
+        LineOf(editor, word).Should().Be($"    x = Abs({word})");
+    }
+
+    [AvaloniaFact]
+    public void The_list_comes_back_when_the_word_goes_on_and_goes_when_Backspace_finishes_it()
+    {
+        Offer("Mid", "MidLeft");
+        var (window, _, editor) = ShowWord("Mid", listed: false);
+
+        window.KeyTextInput("L");
+        Pump();
+        Lists(editor).Should().ContainSingle();
+        Press(window, Key.Back);
+
+        LineOf(editor, "Mid").Should().Be("    x = Abs(Mid)");
+        Lists(editor).Should().BeEmpty();
+    }
+
+    // A list with nothing in it for the word only covered the lines below (#8707). Complete Word still opens the whole of it, as in VB6.
+    [AvaloniaFact]
+    public void A_letter_opens_no_list_that_has_nothing_for_the_word()
+    {
+        var (window, _, editor) = ShowWord("M");
+        window.KeyTextInput("x");
+        Pump();
+        Lists(editor).Should().BeEmpty();
+        Press(window, Key.Back);
+        Lists(editor).Should().BeEmpty("nobody typed a letter");
+        window.KeyTextInput("s");
+        Pump();
+        Lists(editor).Should().ContainSingle("MsgBox begins with it");
+        window.KeyTextInput("_");
+        Pump();
+        Lists(editor).Should().BeEmpty("nothing begins with Ms_");
+
+        var gesture = ApplicationCommands.CompleteWordCommand.Gestures.Single();
+        UiAutomationDriver.PressKey(editor, gesture.Key.ToString(), gesture.KeyModifiers.ToString()).Success.Should().BeTrue();
+        Pump();
+        Lists(editor).Should().ContainSingle();
+    }
+
+    // docs/vb6-fidelity-oracle/complete-word-a-bare-word-and-the-selected-item.md: alphabetical, whatever the case (#9087).
+    [AvaloniaTheory]
+    [InlineData(false, "MidB,min,MsgBox,mx,Xor")]
+    [InlineData(true, "MsgBox,MidB,min,mx,Xor")]
+    public void The_list_is_in_alphabetical_order_unless_the_server_sorts_it(bool sorted, string expected)
+    {
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(
+            new[] { "Xor", "mx", "MsgBox", "min", "MidB" }.Select(label => new CompletionItem(label, CompletionItemKind.Function, SortText: sorted ? label == "MsgBox" ? "0" : "1" + label.ToLowerInvariant() : null)).ToArray());
+        var (_, _, editor) = ShowWord("m");
+
+        string.Join(",", Lists(editor).Single().CompletionList.CompletionData.Select(item => item.Text)).Should().Be(expected);
+    }
+
+    // The same page: as a dictionary has them, an underscore before a digit before a letter, and an accent beside its letter.
+    [AvaloniaTheory]
+    [InlineData("zq_a zq1 zqa zqa_ zqa_b zqa1 zqa10 zqa2 zqAa zqaB zqaz zqB_ zqb1 zqC zqZ")]
+    [InlineData("zqa zq\u00E4 zqab zq\u00E4b zqaz zqb zqe zq\u00E9 zqea zq\u00C9a zqf zqo zq\u00F6 zqp zqs zq\u00DF zqt zqu zq\u00FC zqv zqz")]
+    public void Names_stand_as_in_a_dictionary(string expected)
+    {
+        Offer(expected.Split(' ').OrderBy(name => string.GetHashCode(name, StringComparison.Ordinal)).ToArray());
+        var (_, _, editor) = ShowWord("z");
+
+        string.Join(" ", Lists(editor).Single().CompletionList.CompletionData.Select(item => item.Text)).Should().Be(expected);
+    }
+
+    // VB6 draws a dotted line around the item that Tab and the first Down take, while none is selected (measured, #9086).
+    [AvaloniaFact]
+    public void The_item_that_Tab_takes_is_outlined_until_one_is_selected()
+    {
+        Offer("Left", "Len", "Let");
+        var (window, _, editor) = ShowWord("L");
+        Outlined().Should().Equal("Left");
+        window.KeyTextInput("e");
+        Pump();
+        Outlined().Should().Equal("Left");
+        window.KeyTextInput("t");
+        Pump();
+        Lists(editor).Should().BeEmpty("Let is whole");
+        Press(window, Key.Back);
+        window.KeyTextInput("n");
+        Pump();
+        Press(window, Key.Back);
+        window.KeyTextInput("f");
+        Pump();
+        Outlined().Should().Equal("Left");
+
+        Press(window, Key.Down);
+
+        Outlined().Should().BeEmpty();
+        Lists(editor).Single().CompletionList.SelectedItem!.Text.Should().Be("Left");
+
+        IEnumerable<string> Outlined()
+        {
+            var list = Lists(editor).Single().CompletionList.ListBox!;
+            return list.GetRealizedContainers().Where(item => Avalonia.Controls.Primitives.AdornerLayer.GetAdorner(item) is not null).Select(item => ((VbCompletionData)list.ItemFromContainer(item)!).Text);
+        }
+    }
+
+    // The language's own helper says where a name is being made up (#8707). A letter opens no list there, and Complete Word does, as in VB6.
+    [AvaloniaFact]
+    public async Task A_letter_opens_no_list_beside_a_name_being_made_up()
+    {
+        var editing = Substitute.For<HexIDE.Language.ILanguageEditing>();
+        editing.NewNamesFor(DocumentLanguage.Vb6).IsNewName(Arg.Any<string>(), Arg.Any<int>())
+            .Returns(call => call.Arg<string>()[..call.Arg<int>()].EndsWith("Dim ", StringComparison.Ordinal));
+        var (window, _, editor) = Show(languageEditing: editing);
+        var line = editor.Document.GetLineByOffset(editor.CaretOffset);
+        editor.Document.Replace(line.Offset, line.Length, "    Dim ");
+        editor.CaretOffset = line.EndOffset;
+        lsp.ClearReceivedCalls();
+
+        window.KeyTextInput("M");
+        Pump();
+        Lists(editor).Should().BeEmpty();
+        await lsp.DidNotReceive().RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>());
+
+        var gesture = ApplicationCommands.CompleteWordCommand.Gestures.Single();
+        UiAutomationDriver.PressKey(editor, gesture.Key.ToString(), gesture.KeyModifiers.ToString()).Success.Should().BeTrue();
+        Pump();
+        Lists(editor).Should().ContainSingle();
+        window.KeyTextInput("i");
+        Pump();
+        Lists(editor).Should().ContainSingle("Complete Word opened it").Which.CompletionList.SelectedItem!.Text.Should().Be("Mid");
+    }
+
+    // The list was still on its way, and opened after all, on whatever line the caret had got to (#8317).
+    [AvaloniaTheory]
+    [InlineData(Key.Escape, false)]
+    [InlineData(Key.Escape, true)]
+    [InlineData(Key.Down, false)]
+    [InlineData(Key.Up, false)]
+    public async Task A_list_on_its_way_stays_shut_after_Esc_or_an_arrow(Key key, bool overAnOpenList)
+    {
+        var (window, _, editor) = ShowWord(overAnOpenList ? "M" : "", listed: overAnOpenList);
+        var answer = new TaskCompletionSource<CompletionItem[]>();
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
+        window.KeyTextInput(overAnOpenList ? "i" : "M");
+        Pump();
+        var pending = CodeEditorView.PendingKeyRequestsOf(editor)!;
+
+        Press(window, key);
+        answer.SetResult([new CompletionItem("MsgBox", CompletionItemKind.Function), new CompletionItem("Mid", CompletionItemKind.Function)]);
+        await pending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Pump();
+
+        Lists(editor).Should().BeEmpty();
+    }
+
+    // The list asked for with the dot was still on its way, and the I took over its kind: Enter made it If (#9095).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_list_on_its_way_hands_nothing_to_the_next_word(bool byDot)
+    {
+        Offer("If", "Integer");
+        var never = new TaskCompletionSource<CompletionItem[]>();
+        lsp.CompletionTriggerCharacters(Arg.Any<string>()).Returns(new[] { "." });
+        lsp.RequestCompletionForTriggerAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(never.Task);
+        var (window, _, editor) = Show();
+        var line = editor.Document.GetLineByOffset(editor.CaretOffset);
+        editor.Document.Replace(line.Offset, line.Length, byDot ? "Te" : "");
+        editor.CaretOffset = line.EndOffset;
+        if (byDot)
+        {
+            window.KeyTextInput(".");
+            Pump();
+            Press(window, Key.Back);
+        }
+        else
+        {
+            lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(never.Task);
+            var gesture = ApplicationCommands.CompleteWordCommand.Gestures.Single();
+            UiAutomationDriver.PressKey(editor, gesture.Key.ToString(), gesture.KeyModifiers.ToString()).Success.Should().BeTrue();
+            Pump();
+            Offer("If", "Integer");
+        }
+        Press(window, Key.Enter);
+
+        window.KeyTextInput("I");
+        Pump();
+        Lists(editor).Should().ContainSingle().Which.CompletionList.SelectedItem.Should().BeNull("a letter opened it");
+        Press(window, Key.Enter);
+
+        editor.Text.Should().NotContain("If");
+        never.SetResult([]);
+    }
+
+    // After a dot VB6's list stays beside a finished word, and Down and Enter take the next item (docs/vb6-fidelity-oracle, #8317).
+    [AvaloniaTheory]
+    [InlineData(false, "    thing.Text")]
+    [InlineData(true, "    thing.ToolTipText")]
+    public void After_a_dot_Down_is_a_choice_in_the_list(bool down, string expected)
+    {
+        lsp.CompletionTriggerCharacters(Arg.Any<string>()).Returns(new[] { "." });
+        CompletionItem[] items = [new("Tag", CompletionItemKind.Property), new("Text", CompletionItemKind.Property), new("ToolTipText", CompletionItemKind.Property)];
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(items);
+        lsp.RequestCompletionForTriggerAsync(Arg.Any<string>(), Arg.Any<Position>(), ".", Arg.Any<CancellationToken>()).Returns(items);
+        var (window, _, editor) = Show();
+        var line = editor.Document.GetLineByOffset(editor.CaretOffset);
+        editor.Document.Replace(line.Offset, line.Length, "    thing");
+        editor.CaretOffset = line.EndOffset;
+        foreach (var letter in ".Text")
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+        Lists(editor).Should().ContainSingle();
+
+        if (down) Press(window, Key.Down);
+        Press(window, Key.Return);
+
+        LineOf(editor, "thing").Should().Be(expected);
     }
 
     // Choosing with the arrows still puts the item in.
@@ -195,8 +429,212 @@ public class CodeEditorPopupTests : IDisposable
         LineOf(editor, "Abs").Should().Be("    x = Abs(MsgBox)");
     }
 
-    /// <summary>A line <c>x = Abs()</c> with <paramref name="word"/> just typed between the brackets, and the list open on it.</summary>
-    private (Window Window, CodeEditorView View, TextEditor Editor) ShowWord(string word)
+    private (Window Window, CodeEditorView View, TextEditor Editor) ShowAfterDot(string typed, params string[] members)
+    {
+        lsp.CompletionTriggerCharacters(Arg.Any<string>()).Returns(new[] { "." });
+        var items = members.Select(label => new CompletionItem(label, CompletionItemKind.Property)).ToArray();
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(items);
+        lsp.RequestCompletionForTriggerAsync(Arg.Any<string>(), Arg.Any<Position>(), ".", Arg.Any<CancellationToken>()).Returns(items);
+        var shown = Show();
+        var line = shown.Editor.Document.GetLineByOffset(shown.Editor.CaretOffset);
+        shown.Editor.Document.Replace(line.Offset, line.Length, "    thing");
+        shown.Editor.CaretOffset = line.EndOffset;
+        foreach (var letter in "." + typed)
+        {
+            shown.Window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+        Lists(shown.Editor).Should().ContainSingle();
+        return shown;
+    }
+
+    private static void CompleteWord(TextEditor editor)
+    {
+        var gesture = ApplicationCommands.CompleteWordCommand.Gestures.Single();
+        UiAutomationDriver.PressKey(editor, gesture.Key.ToString(), gesture.KeyModifiers.ToString()).Success.Should().BeTrue();
+        Pump();
+    }
+
+    // The list stretched itself over all of the pasted text, whose last word was a member too, and Enter put that one in place of the whole.
+    [AvaloniaTheory]
+    [InlineData("Label1.Caption", Key.Return)]
+    [InlineData("Label1.Caption", Key.Tab)]
+    [InlineData("Caption", Key.Space)]
+    [InlineData("Cap", Key.Return)]
+    public void A_paste_beside_an_open_list_shuts_it(string pasted, Key key)
+    {
+        var (window, _, editor) = ShowAfterDot("", "Caption", "Name");
+
+        editor.TextArea.Selection.ReplaceSelectionWithText(pasted);
+        Pump();
+        Lists(editor).Should().BeEmpty();
+        Press(window, key);
+
+        LineOf(editor, "thing").Should().StartWith("    thing." + pasted);
+    }
+
+    // What an input method or a dead key makes comes as typed text, several characters at once at times, and is no paste.
+    [AvaloniaTheory]
+    [InlineData("\u00E9", "\u00E9lan")]
+    [InlineData("\u4E2D\u6587", "\u4E2D\u6587\u540D")]
+    public void Text_from_an_input_method_goes_on_with_the_list(string typed, string item)
+    {
+        var (window, _, editor) = ShowAfterDot("", "Tag", item);
+
+        window.KeyTextInput(typed);
+        Pump();
+
+        Lists(editor).Should().ContainSingle().Which.CompletionList.SelectedItem!.Text.Should().Be(item);
+        Press(window, Key.Tab);
+        LineOf(editor, "thing").Should().Be("    thing." + item);
+    }
+
+    // The word before had shut its list inside the caret's own move, and what it outlined stood on for the next one: Down and Tab did nothing there.
+    [AvaloniaTheory]
+    [InlineData(Key.Down)]
+    [InlineData(Key.Tab)]
+    public void The_list_after_a_finished_word_answers_to_Down_and_Tab(Key key)
+    {
+        var (window, _, editor) = ShowWord("Mid", listed: false);
+        window.KeyTextInput("(");
+        Offer("Left", "Right");
+        CompleteWord(editor);
+        var list = Lists(editor).Single().CompletionList;
+        list.SelectedItem.Should().BeNull();
+
+        Press(window, key);
+
+        if (key == Key.Down)
+            list.SelectedItem.Should().BeSameAs(list.CompletionData[0]);
+        else
+            LineOf(editor, "Mid").Should().Be("    x = Abs(Mid(Left)");
+    }
+
+    // One Esc for the list, and one more for the parameter info under it.
+    [AvaloniaFact]
+    public void Esc_shuts_the_list_and_leaves_the_parameter_info()
+    {
+        var (window, _, editor) = ShowWord("Mid", listed: false);
+        window.KeyTextInput("(");
+        Pump();
+        Info().Should().ContainSingle();
+        window.KeyTextInput("M");
+        Pump();
+        Lists(editor).Should().ContainSingle();
+        Info().Should().ContainSingle();
+
+        Press(window, Key.Escape);
+        Lists(editor).Should().BeEmpty();
+        Info().Should().ContainSingle();
+        Press(window, Key.Escape);
+        Info().Should().BeEmpty();
+
+        IEnumerable<OverloadInsightWindow> Info() => CodeEditorView.OpenPopupsOf(editor).OfType<OverloadInsightWindow>().Where(info => info.IsOpen);
+    }
+
+    // As in VB6, Shift+Enter does what Enter does (measured, docs/vb6-fidelity-oracle/the-completion-list-when-it-opens-and-what-each-key-does.md).
+    [AvaloniaTheory]
+    [InlineData("Te", "    thing.Text")]
+    [InlineData("Zz", "    thing.Zz")]
+    public void Shift_and_Enter_take_the_item_and_go_on_to_a_new_line(string typed, string expected)
+    {
+        var (window, _, editor) = ShowAfterDot(typed, "Tag", "Text");
+        var lines = editor.Document.LineCount;
+
+        Press(window, Key.Return, RawInputModifiers.Shift);
+
+        LineOf(editor, "thing").Should().Be(expected);
+        editor.Document.LineCount.Should().Be(lines + 1);
+    }
+
+    [AvaloniaFact]
+    public void Shift_and_Enter_beside_a_bare_word_are_a_new_line()
+    {
+        var (window, _, editor) = ShowWord("Mi");
+
+        Press(window, Key.Return, RawInputModifiers.Shift);
+
+        editor.Text.ReplaceLineEndings("\n").Should().Contain("    x = Abs(Mi\n");
+    }
+
+    // A finger selects as it's lifted, so a press alone took the item that was selected before.
+    [AvaloniaFact]
+    public void A_tap_on_an_item_takes_that_one()
+    {
+        var (_, _, editor) = ShowAfterDot("M", [.. Enumerable.Range(10, 9).Select(i => "Member" + i)]);
+        var item = Lists(editor).Single().CompletionList.ListBox!.ContainerFromIndex(2)!;
+        var top = TopLevel.GetTopLevel(item)!;
+        var at = item.TranslatePoint(new Point(3, 3), top)!.Value;
+
+        item.RaiseEvent(new PointerPressedEventArgs(item, new Pointer(7, PointerType.Touch, true), top, at, 0,
+            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None));
+        LineOf(editor, "thing").Should().Be("    thing.M");
+        item.RaiseEvent(new PointerReleasedEventArgs(item, new Pointer(7, PointerType.Touch, true), top, at, 1,
+            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+        Pump();
+
+        LineOf(editor, "thing").Should().Be("    thing.Member12");
+        Lists(editor).Should().BeEmpty();
+    }
+
+    // Any press in the list took the selected item, the scroll bar's too.
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_click_on_an_item_takes_it(bool scrollBar)
+    {
+        var (_, _, editor) = ShowAfterDot("M", [.. Enumerable.Range(10, 60).Select(i => "Member" + i)]);
+        var list = Lists(editor).Single().CompletionList;
+        list.SelectedItem.Should().NotBeNull();
+        var box = list.ListBox!;
+        box.UpdateLayout();
+        Control on = scrollBar
+            ? box.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(bar => bar.Orientation == Avalonia.Layout.Orientation.Vertical)
+            : box.ContainerFromIndex(2)!;
+        var top = TopLevel.GetTopLevel(on)!;
+        var at = on.TranslatePoint(new Avalonia.Point(3, 3), top)!.Value;
+
+        top.MouseDown(at, MouseButton.Left);
+        top.MouseUp(at, MouseButton.Left);
+        Pump();
+
+        Lists(editor).Count().Should().Be(scrollBar ? 1 : 0);
+        LineOf(editor, "thing").Should().Be(scrollBar ? "    thing.M" : "    thing.Member12");
+    }
+
+    // `Private c` can still become Const, but the item that Tab would take there is Call.
+    [AvaloniaTheory]
+    [InlineData("c", 0)]
+    [InlineData("con", 1)]
+    public void Behind_Private_a_list_opens_only_for_a_word_that_may_stand_there(string typed, int lists)
+    {
+        Offer("Call", "Case", "Const");
+        var editing = Substitute.For<HexIDE.Language.ILanguageEditing>();
+        editing.NewNamesFor(DocumentLanguage.Vb6).IsNewName(Arg.Any<string>(), Arg.Any<int>()).Returns(call =>
+        {
+            var word = new string(call.Arg<string>()[call.Arg<int>()..].TakeWhile(char.IsLetterOrDigit).ToArray());
+            return !"Const".StartsWith(word, StringComparison.OrdinalIgnoreCase);
+        });
+        var (window, _, editor) = Show(languageEditing: editing);
+        var line = editor.Document.GetLineByOffset(editor.CaretOffset);
+        editor.Document.Replace(line.Offset, line.Length, "Private ");
+        editor.CaretOffset = line.EndOffset;
+
+        foreach (var letter in typed)
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+
+        Lists(editor).Should().HaveCount(lists);
+    }
+
+    private void Offer(params string[] labels) =>
+        lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(labels.Select(label => new CompletionItem(label, CompletionItemKind.Function)).ToArray());
+
+    /// <summary>A line <c>x = Abs()</c> with <paramref name="word"/> just typed between the brackets, and the list open on it unless it's said not to be.</summary>
+    private (Window Window, CodeEditorView View, TextEditor Editor) ShowWord(string word, bool listed = true)
     {
         var shown = Show();
         var editor = shown.Editor;
@@ -208,7 +646,7 @@ public class CodeEditorPopupTests : IDisposable
             shown.Window.KeyTextInput(letter.ToString());
             Pump();
         }
-        Lists(editor).Should().ContainSingle();
+        Lists(editor).Should().HaveCount(listed ? 1 : 0);
         return shown;
     }
 
@@ -583,7 +1021,7 @@ public class CodeEditorPopupTests : IDisposable
         editor.Text.Should().Be(typed);
     }
 
-    // VB6 SP6 opens no list for a bare word. HexIDE shows the list without selecting a match, so Space preserves x.
+    // VB6 SP6 opens no list for a bare word. HexIDE shows one, without selecting a match, until the word is whole, so Space preserves x.
     // Measured: docs/vb6-fidelity-oracle/complete-word-a-bare-word-and-the-selected-item.md (#3613).
     [AvaloniaFact]
     public void Space_after_a_whole_word_match_keeps_the_typed_word()
@@ -597,8 +1035,7 @@ public class CodeEditorPopupTests : IDisposable
         editor.CaretOffset = editor.Document.TextLength - "\r\nEnd Sub".Length;
         window.KeyTextInput("x");
         Pump();
-        CodeEditorView.OpenPopupsOf(editor).OfType<CompletionWindow>().Single().CompletionList.SelectedItem
-            .Should().BeNull();
+        CodeEditorView.OpenPopupsOf(editor).Should().BeEmpty("x is whole (#8317)");
         window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
         window.KeyTextInput(" ");
         window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, null);
@@ -962,7 +1399,7 @@ public class CodeEditorPopupTests : IDisposable
     {
         var (window, editor) = AcceptSnippet("${1:one} $1$0");
         lsp.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(
-            [new CompletionItem("accepted", CompletionItemKind.Text)]);
+            [new CompletionItem("twoaccepted", CompletionItemKind.Text)]);
         window.KeyTextInput("two");
         Pump();
         editor.Document.Text.ReplaceLineEndings("\n").Should().Contain("    two two\n");

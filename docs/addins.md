@@ -5,19 +5,27 @@
 An add-in adds tools, menus and settings to HexIDE. HexIDE comes with one already installed, its own [AI Chat](ai-chat.md).
 Others you get from the people who make them: HexIDE has no list of add-ins to choose from yet.
 
-**To install one,** open **Add-Ins → Add-In Manager…**, which is the Add-Ins page in Options. It shows the folder add-ins
-live in: `addins`, beside the program. Extract the add-in into a folder of its own in there, so that its `addin.json` is
-directly in that folder, and start HexIDE again. If you
-installed HexIDE with the Windows installer, that folder is under Program Files, so Windows asks for an administrator.
+**To install one,** open **Add-Ins → Add-In Manager…**, which is the Add-Ins page in Options. It shows the folder for the
+add-ins you install: `addins`, beside your settings. Extract the add-in into a folder of its own in there, so that its `addin.json` is
+directly in that folder, and start HexIDE again. Updating HexIDE leaves that folder alone.
 
-**On a Mac,** that folder is inside `HexIDE.app`. Replacing the application with a newer one removes the add-ins you've
-installed, so keep their archives ([#8605](https://github.com/hexide-io/HexIDE/issues/8605)).
+**HexIDE still looks in the program's own `addins` folder too,** where its own add-ins are, and where you installed yours up to 0.12.
+If an add-in is in both, the newer version runs, so an update in your folder is enough. At the same version the one in the program's folder
+runs, and HexIDE's own always do. To choose the other one, press **Deactivate** on the page of the one that runs, which switches off both, and
+then **Activate** on the other's page.
+
+**On a Mac, move your add-ins out of the application before you update from 0.12 or older.** They're in
+`HexIDE.app/Contents/Resources/addins`, and replacing the application removes them. HexIDE doesn't ask again about a moved add-in that you
+had allowed, and one that you had deactivated stays so. Leave HexIDE's own where they are: the new version brings them, and HexIDE asks about one
+that lies in your folder.
+
+If your `addins` folder is a link to another computer, HexIDE doesn't read it.
 
 **HexIDE asks before an add-in runs for the first time.** The question names the add-in and who signed it. An add-in runs
 with full access to your computer: it can read and change your files, use the network and start other programs. So press
 **Allow** only for one you trust, and **Block** to keep it from running. **Trust details…** shows the signatures: compare the
 publisher's fingerprint with the one on the publisher's own website. [TRUST.md](../TRUST.md) says more. HexIDE
-doesn't ask about its own add-ins.
+doesn't ask about the add-ins it comes with.
 
 **HexIDE doesn't load an add-in without a valid signature,** which is what proves who made it and that nobody has changed it since.
 Nothing appears when that happens. The add-in's page under Options → Add-Ins has the reason.
@@ -35,7 +43,7 @@ again, because it's a different build from the one you allowed.
 - **Revoke consent** makes HexIDE forget your answer and ask again at the next start. It's also the way back if you pressed
   **Block** and have changed your mind.
 
-**To remove one,** close HexIDE and delete the add-in's folder.
+**To remove one,** close HexIDE and delete the add-in's folder. One in the program's folder may need an administrator.
 
 ## The host API
 

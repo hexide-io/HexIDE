@@ -2140,7 +2140,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 $"`{target} = …` assigns the default member of the {withDefault.ClassName} it holds, which is not implemented "
                 + "for a class yet (#174). Name the member instead."),
             VbObject or VbCollection => new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod),
-            PendingControl pending => pending.RefuseDefault(),
+            PendingControl pending => pending.Refuse(null, pending.Class.DefaultMember),
             VBUserControl.Extender => VBUserControl.Extender.Refused("Assignment to Extender's default member"),
             _ => new NotImplementedException(
                 $"`{target} = …` assigns the default member of the object it holds, which is not implemented (#790). "
@@ -4479,6 +4479,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
             if (variable.Value is VBUserControl.Extender extender)
                 variable = extender.ResolveOwnMember(assignedMember, PlacedUserControlMembers.Access.Let) ?? variable;
+            variable = VBUserControl.RootObject.Holding(variable, assignedMember);
             variable = PlacedUserControlMembers.Resolve(variable, assignedMember, PlacedUserControlMembers.Access.Let);
             // A class instance member value-assign (`obj.Member = x`, no `Set`). A Property Let accessor wins
             // over a raw field write (the value coerces to the Let parameter's declared type inside the call);
@@ -4718,6 +4719,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             var throughObject = variable.HeldAsVariant || string.Equals(variable.DeclaredAs, "Object", StringComparison.OrdinalIgnoreCase);
             if (throughObject && variable.Value is VBUserControl.RootObject && FormMembers.IsCoordinateMember(memberIdentifier))
                 throw new NotImplementedException($"UserControl.{memberIdentifier} through an Object variable is not implemented (#4693)");
+            if (throughObject && variable.Value is VbApp app && app.TrySetStandardExeProperty(memberIdentifier, value, lateBound: true))
+                return default;
 
             if (InBoxTag.TryLet(interpreter, variable.Value, memberIdentifier, value))
                 return default;
@@ -4745,7 +4748,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 if (string.Equals(UdtFieldName(members[0]), "Sort", StringComparison.OrdinalIgnoreCase))
                     await FlexGridMembers.SortAsync(grid, gridArgs, value);
                 else
-                    FlexGridMembers.Write(grid, UdtFieldName(members[0]), gridArgs, value, throughObject);
+                    await FlexGridMembers.WriteAsync(grid, UdtFieldName(members[0]), gridArgs, value, throughObject);
                 return default;
             }
 
@@ -5272,6 +5275,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var me) && me.Value is VbObject form
                 && await interpreter.Loading(form, static f => f.BuiltInMembersFor("Print")) is { } window
                 && await PrintOnSurface(window, BarePrintList(context)))
+                return ControlFlow.Nothing;
+            // And in a UserControl's code it's the control's (measured, #9085).
+            if (currentModule.HostedControl && interpreter.ExecutionContext.TryInspectVariable(currentEnv, "Me", out var self)
+                && self.Value is VbObject { UserControlHost: { } control } && await PrintOnSurface(control, BarePrintList(context)))
                 return ControlFlow.Nothing;
             if (currentModule.Kind == InterpreterModuleKind.Form)
                 throw new NotImplementedException($"The Print method is not implemented for {currentModule.Name}");
@@ -6272,6 +6279,8 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
                 }
             }
             var ownMember = setLead && chainMembers.Length == 1 && !MemberHasArgs(chainMembers[0]);
+            if (ownMember && target.Value is VbApp)
+                VbApp.RefuseWindowsMember(UdtFieldName(chainMembers[0]));
             // Every member of a removed control is 735, whatever it's given (measured, #1060).
             if (ownMember && target.Value is Control removable and not VBUserControl)
                 VBProps.RefuseIfRemoved(removable);
@@ -6798,7 +6807,9 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             var named = varOrProcCall is null ? WholeVariable(redim.implicitCallStmt_InStmt()) : null;   // `ReDim Module1.a(3)` (measured, #9007)
             var scope = named?.Scope ?? currentEnv;
             var fieldNamed = named is null ? await UdtField(redim.implicitCallStmt_InStmt()) : null;
-            var fieldTarget = HoldsArray(fieldNamed) ? fieldNamed : null;
+            // A Type's Variant is one like any other, whatever it holds (measured beside a variable in 24 ways, 2026-12-28).
+            var fieldIsVariant = fieldNamed is { IsVariant: true };
+            var fieldTarget = HoldsArray(fieldNamed) || fieldIsVariant ? fieldNamed : null;
             if (varOrProcCall is null && named is null && fieldTarget is null)
             {
                 if (fieldNamed is not null)
@@ -6867,10 +6878,10 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             // Only a slot known to be a Variant is treated as one: a slot whose declared type HexIDE does not carry,
             // such as a `b() As Long` parameter, is the typed array it holds (measured: it keeps its type).
             var located = scope.TryGetVariableLocation(variableName, out var redimLoc) && fieldTarget is null;
-            var declaredArray = fieldTarget is not null || located && interpreter.ExecutionContext.State.IsDeclaredArray(redimLoc);
+            var declaredArray = fieldTarget is not null && !fieldIsVariant || located && interpreter.ExecutionContext.State.IsDeclaredArray(redimLoc);
             // An untyped or Variant parameter takes the Variant rule below although it shares a caller's declared array,
             // whose type and fixedness stay the slot's (measured, #970).
-            var variant = located && (scope.VariantParameters.Contains(variableName)
+            var variant = fieldIsVariant || located && (scope.VariantParameters.Contains(variableName)
                 || !declaredArray && interpreter.ExecutionContext.State.IsVariant(redimLoc));
             // `ReDim x%(3)` names the array `x`, whose elements must be the character's type: an Integer array's may be
             // redimensioned so, and a Long array's is VB6's compile error (measured, #742).
@@ -6959,7 +6970,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (preserve && !changesElementType && redim.asTypeClause() is not null && value.Value is VBArray oldObjects
                 && !string.Equals(objectClass, oldObjects.DeclaredClass, StringComparison.OrdinalIgnoreCase))
                 throw new NotImplementedException("Changing an object array's declared class with ReDim Preserve is not implemented");
-            if (preserve && await TryPreserve(context, value, dimensions, changesElementType, variant, movesLowerBound: variant || fieldTarget is { IsVariant: true }))
+            if (preserve && await TryPreserve(context, value, dimensions, changesElementType, asVariant: variant))
                 continue;
 
             // An upper bound below its lower raises 9, and an array is left erased, typed as it was. Measured: ReDim
@@ -7021,13 +7032,13 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
     /// </list>
     /// </summary>
     private async Task<bool> TryPreserve(VB6Parser.RedimStmtContext context, Vb6Value value, List<(int, int)> dimensions,
-        bool changesElementType, bool variant, bool movesLowerBound)
+        bool changesElementType, bool asVariant)
     {
         if (value.Value is not VBArray kept)
             throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
         if (changesElementType)
         {
-            if (variant)
+            if (asVariant)
                 throw new VBRunTimeException(context, VBStandardError.TypeMismatch);
             throw new VBCompileErrorException("Can't change data types of array elements");
         }
@@ -7041,7 +7052,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             if (dimensions[d] != (kept.LowerBound(d + 1), kept.UpperBound(d + 1)))
                 throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
         var (lower, upper) = dimensions[^1];
-        if (lower != kept.LowerBound(rank) && !movesLowerBound || upper < lower)
+        if (lower != kept.LowerBound(rank) && !asVariant || upper < lower)
             throw new VBRunTimeException(context, VBStandardError.SubscriptOutOfRange);
 
         List<Vb6Value> dropped;
@@ -8094,6 +8105,15 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
             return ControlFlow.Nothing;
         }
 
+        // `UserControl.Print`, and `Me.Print` in its code. `.Print` in a With UserControl doesn't compile, and `u1.Print` compiles and is 438
+        // (measured, #9085).
+        if (RuntimeDrawing.IsPrint(identifier) && value.Value is VBUserControl)
+            throw new VBRunTimeException(context, VBStandardError.ObjectDoesntSupportThisPropertyOrMethod);
+        if (RuntimeDrawing.IsPrint(identifier) && context.implicitCallStmt_InStmt() is not null
+            && (value.Value is VBUserControl.RootObject root ? root.Owner : (value.Value as VbObject)?.UserControlHost) is { } printedOn
+            && await PrintOnSurface(printedOn, context.argsCall()?.children ?? context.outputList()?.children))
+            return ControlFlow.Nothing;
+
         // A user class-instance method call (`obj.Method args`) — dispatch into the interpreter on the instance
         // (Me bound, args by-ref-capable). Nothing → Error 91.
         var reference = value;
@@ -8889,7 +8909,7 @@ public partial class StatementExecutor : VB6Visitor<Task<ControlFlow>>, Debuggin
         ErrorPlace.Note(error, currentModule.Name, line, PlaceProcedure);
         var halt = interpreter.ObserveDebugGate(
             interpreter.DebugController!.HaltAsync(error, line, currentModule.Name, this)).AsTask();
-        return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(halt) : await halt;
+        return interpreter.Events is { } events ? await events.WhileWaitingOnWindow(events.UnderWindow(halt)) : await halt;
     }
 
     // Notes where an error passing out of stmt was raised (#955), and never catches: the first catch of each statement

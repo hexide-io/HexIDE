@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+using Antlr4.Runtime.Tree;
 using HexIDE.VbLspServer;
 
 namespace HexIDE.VbLspServer.Tests;
@@ -39,6 +40,39 @@ public class LineLabelTests
         // These were refused outright before the label became a line head — the statement rules for
         // `Error` and `Name` won, and the module would not open.
         VbDiagnosticsProvider.GetDiagnostics(code).Should().BeEmpty();
+    }
+
+    // Asked of VB6 word by word (#9121). The other names of the library, and any of the program's own, are labels too.
+    [Theory]
+    [InlineData("Access", true)]
+    [InlineData("Alias", true)]
+    [InlineData("Append", true)]
+    [InlineData("Binary", true)]
+    [InlineData("Class", true)]
+    [InlineData("Collection", true)]
+    [InlineData("Lib", true)]
+    [InlineData("Object", true)]
+    [InlineData("Output", true)]
+    [InlineData("Random", true)]
+    [InlineData("Read", true)]
+    [InlineData("Step", true)]
+    [InlineData("Text", true)]
+    [InlineData("Version", true)]
+    [InlineData("Now", true)]
+    [InlineData("[Foo]", true)]
+    [InlineData("[DoEvents]", true)]
+    [InlineData("[Loop]", true)]
+    [InlineData("DoEvents", false)]
+    [InlineData("doevents", false)]
+    [InlineData("Randomize", false)]
+    public void ANameIsALabelUnlessItIsAReservedWord(string name, bool isLabel)
+    {
+        foreach (var line in new[] { $"{name}: x = 1", $"{name} : x = 1", $"{name}:", $"10 {name}: x = 1" })
+        {
+            var (diagnostics, tree) = VbDiagnosticsProvider.GetDiagnosticsAndTree($"Sub S()\r\nDo\r\n{line}\r\nLoop\r\nEnd Sub\r\n");
+            diagnostics.Should().BeEmpty(line);
+            Trees.FindAllRuleNodes(tree!, VisualBasic6Parser.RULE_lineLabel).Should().HaveCount(isLabel ? 1 : 0, line);
+        }
     }
 
     [Fact]

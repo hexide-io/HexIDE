@@ -53,8 +53,9 @@ public partial class ProjectService : IVb6BuildSources
 
         var unsaved = UnsavedMembers(project);
         var projectChanged = IsDirty(project);
+        // Its bytes as they are, since the project can be changed while VB6 raises the number in its file.
         if (unsaved.Count == 0 && !projectChanged)
-            return Vb6BuildSource.ProjectsOwn(own);
+            return Vb6BuildSource.ProjectsOwn(own, KnownBytes(own));
 
         var folder = Path.GetDirectoryName(LocalPath.FullPath(own))!;
         var name = Vb6BuildSource.CopyPrefix + Guid.NewGuid().ToString("N");
@@ -85,7 +86,7 @@ public partial class ProjectService : IVb6BuildSources
         if (AutoIncrements.IsMatch(RenderProjectFile(project, copyFile, PathOf)))
         {
             if (await BuildSavedFiles(project, unsaved, projectChanged, buildSavedFiles))
-                return Vb6BuildSource.ProjectsOwn(own);
+                return Vb6BuildSource.ProjectsOwn(own, KnownBytes(own));
             refused("building the saved files, without the unsaved changes, was declined", false);
             return null;
         }
@@ -161,12 +162,13 @@ public partial class ProjectService : IVb6BuildSources
     private bool MayWriteCopy(ProjectDefinition project, string own, string copyFile, Dictionary<object, string> going,
         Action<string, bool> refused)
     {
+        // The copy has names of its own, so no link of the project is replaced by it.
         List<Destination> destinations = [.. going.Select(entry => new Destination(entry.Key, entry.Value)), new Destination(project, copyFile)];
         List<Destination> itsOwn = [new(project, own)];
         var notLocal = destinations.Where(destination => NotLocal(destination, destinations)).ToList();
         var outside = destinations.Where(destination => destination.Document is not ProjectDefinition
-                && Unapproved(destination, destinations, out _).Count > 0).ToList();
-        var projectOutside = Unapproved(itsOwn[0], itsOwn, out _).Count > 0;
+                && Unapproved(destination, destinations, (_, _) => false, out _).Count > 0).ToList();
+        var projectOutside = Unapproved(itsOwn[0], itsOwn, (_, _) => false, out _).Count > 0;
         if (notLocal.Count == 0 && outside.Count == 0 && !projectOutside)
             return true;
 

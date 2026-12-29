@@ -16,10 +16,22 @@ public interface IRecoveryService
     void Start();
 
     /// <summary>
+    /// Backs the unsaved work up now instead of a few seconds later, as a program starts: it may keep the window's thread for good (#9137).
+    /// Returns before the copy is written.
+    /// </summary>
+    void BackUp();
+
+    /// <summary>
     /// The IDE is about to close without anyone deciding about its unsaved work, as on a terminate signal. Backs the
     /// work up now, and keeps the folder through the close so the next start can offer it.
     /// </summary>
     void KeepForRecovery();
+
+    /// <summary>
+    /// Backs the unsaved work up now instead of a few seconds later, and says whether this run's folder holds all of
+    /// <paramref name="project"/>'s then. On the UI thread, which goes on while it's written.
+    /// </summary>
+    Task<bool> BackUpNowAsync(ProjectDefinition project);
 
     /// <summary>
     /// The IDE is closing. Stops backing up, and deletes this run's folder, unless <see cref="KeepForRecovery"/> was
@@ -67,6 +79,7 @@ public sealed class RecoveryService : IRecoveryService
     private IReadOnlyList<UnsavedProject>? pending;
     private Task? writer;
     private string written = RecoveryRun.Fingerprint([]);
+    private volatile bool writes = true;   // the last write went well
     private bool ended;
     private bool keep;
 
@@ -96,6 +109,15 @@ public sealed class RecoveryService : IRecoveryService
         timer.Start();
     }
 
+    public void BackUp()
+    {
+        // Reading the work needs the window's thread, and a run can be announced on another.
+        if (Dispatcher.UIThread.CheckAccess())
+            Capture();
+        else
+            Dispatcher.UIThread.Post(() => Capture());
+    }
+
     /// <summary><see cref="Start"/> without the timer: makes the run's folder, and says whether it could.</summary>
     internal bool Begin()
     {
@@ -117,6 +139,17 @@ public sealed class RecoveryService : IRecoveryService
         lock (gate)
             keep = true;
         Capture();
+    }
+
+    public async Task<bool> BackUpNowAsync(ProjectDefinition project)
+    {
+        if (run is null || CaptureWork() is not { } captured || projects.NotCopied.Any(left => left.Project == project))
+            return false;
+        lock (gate)
+            if (ended)
+                return false;
+        await Queue(captured);
+        return writes;
     }
 
     public void EndRun()
@@ -154,23 +187,36 @@ public sealed class RecoveryService : IRecoveryService
     /// Captures the unsaved work now and queues it to be written. On the UI thread. Returns the write, for a test to
     /// await.
     /// </summary>
-    internal Task Capture()
-    {
-        if (run is null)
-            return Task.CompletedTask;
+    internal Task Capture() => run is not null && CaptureWork() is { } captured ? Queue(captured) : Task.CompletedTask;
 
-        IReadOnlyList<UnsavedProject> captured;
+    /// <summary>The write under way, for a test to await. Reading <c>run.json</c> meanwhile can make it fail: Windows doesn't
+    /// replace a file somebody has open.</summary>
+    internal Task Written
+    {
+        get
+        {
+            lock (gate)
+                return writer ?? Task.CompletedTask;
+        }
+    }
+
+    // Null where the work couldn't be read.
+    private IReadOnlyList<UnsavedProject>? CaptureWork()
+    {
         try
         {
-            captured = projects.CaptureUnsavedWork();
+            return projects.CaptureUnsavedWork();
         }
         catch (Exception ex)
         {
             if (health.Report(ex))
                 Log.Warning(ex, "Crash recovery could not capture unsaved work; trying again every few seconds");
-            return Task.CompletedTask;
+            return null;
         }
+    }
 
+    private Task Queue(IReadOnlyList<UnsavedProject> captured)
+    {
         lock (gate)
         {
             // A close that is keeping the folder still takes the capture KeepForRecovery made just before it.
@@ -203,11 +249,13 @@ public sealed class RecoveryService : IRecoveryService
                 if (fingerprint != written)
                     run!.Write(next, clock.UtcNow);
                 written = fingerprint;
+                writes = true;
                 if (health.Report(null))
                     Log.Information("Crash recovery backs up unsaved work again");
             }
             catch (Exception ex)
             {
+                writes = false;
                 if (health.Report(ex))
                     Log.Warning(ex, "Crash recovery could not write its backup to {Folder}; trying again every few seconds", run!.Folder);
             }

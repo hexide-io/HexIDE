@@ -157,7 +157,7 @@ public class OptionsViewIntegrationTests
             Dispatcher.UIThread.RunJobs();
             var texts = view.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray();
             texts.Should().Contain("Add-in overview guidance");
-            texts.Should().Contain(Path.Combine(AppContext.BaseDirectory, "addins"));
+            texts.Should().Contain(Path.Combine(UserDataPath.Directory, "addins"), "that's where a person puts one (#8605)");
             if (installed)
                 texts.Count(t => t == SampleAddin.Title).Should().Be(2, "the tree and the overview both list the add-in");
             else

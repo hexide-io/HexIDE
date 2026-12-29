@@ -26,6 +26,14 @@ public interface IVb6BuildSources
     /// </param>
     Task<Vb6BuildSource?> PrepareVb6BuildAsync(ProjectDefinition project, string program, Func<string, Task<bool>> buildSavedFiles,
         Action<string, bool> refused);
+
+    /// <summary>
+    /// Called after a build of the project's own file. VB6 writes a project with <c>AutoIncrementVer=1</c> back with the next
+    /// <c>RevisionVer</c>, which the open project takes over here. It kept the old number, and its next save asked about the
+    /// file and could write that number again (#8505).
+    /// </summary>
+    /// <param name="source">What was built, from <see cref="PrepareVb6BuildAsync"/>.</param>
+    Task TakeBuiltProjectFileAsync(ProjectDefinition project, Vb6BuildSource source);
 }
 
 /// <summary>
@@ -56,7 +64,12 @@ public sealed class Vb6BuildSource : IDisposable
     }
 
     /// <summary>The project's own file, which a build reads as it is.</summary>
-    public static Vb6BuildSource ProjectsOwn(string projectFile) => new(projectFile, projectFile, null, []);
+    /// <param name="before">What it holds, where the build may write it back and the open project differs from it.</param>
+    public static Vb6BuildSource ProjectsOwn(string projectFile, byte[]? before = null) =>
+        new(projectFile, projectFile, null, []) { Before = before };
+
+    /// <summary>What the project's own file held before the build, or null where nothing needs it.</summary>
+    internal byte[]? Before { get; private init; }
 
     /// <summary>A copy at <paramref name="projectFile"/>, with its members' files in <paramref name="folder"/>.</summary>
     /// <param name="own">The project's own file, which the copy stands in for.</param>

@@ -55,7 +55,7 @@ public sealed class ToolbarComponentClass : InBoxComponentClass
         };
         var definition = new FormDeserializer().Deserialize(form.Owner,
             "VERSION 5.00\r\nBegin VB.Form Form1\r\n" + block.Text + "\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n",
-            new NullSink(), block.Records, registry, normalizeTabIndexes: false, companionEncoding: form.TextEncoding);
+            new NullSink(), block.Records, registry, normalizeTabIndexes: false, companionEncoding: FormDeserializer.CompanionPageOf(form));
         if (definition?.Components.FirstOrDefault(c => c.BaseClass is ToolbarComponentClass) is not { } toolbar)
             return null;
 

@@ -112,6 +112,26 @@ public static class ConfinedPath
     internal static bool LeavesLocal(string folder, string path) =>
         Resolve(LocalPath.FullPath(path), LocalPath.ShareOf(LocalPath.FullPath(folder))) is { Stays: false };
 
+    /// <summary>What <see cref="Behind"/> finds: the file to write, and whether the path leads off this computer and the share. Nothing there is touched.</summary>
+    internal readonly record struct Lead(string File, bool Leaves);
+
+    /// <summary>
+    /// The file that a write to <paramref name="path"/> has to go to: where <paramref name="path"/> itself is a link, the file it leads to, since a new file put
+    /// in its place would leave that one as it was and take the link away (#8756). Otherwise <paramref name="path"/>, also where only a folder on the way is a
+    /// link, for a write goes through that by itself.
+    /// </summary>
+    /// <param name="share">As for <see cref="LocalPath.Follow"/>. A link that leaves this computer for anywhere else isn't followed, nor is one
+    /// that leads nowhere or round in a circle: then it's <paramref name="path"/> too.</param>
+    internal static Lead Behind(string path, string? share)
+    {
+        var full = LocalPath.FullPath(path);
+        if (LocalPath.Follow(full, share) is not { } target)
+            return new(path, Leaves: false);
+        return target.Stays && Path.GetDirectoryName(full) is { } folder && LocalPath.Follow(folder, share) is { Stays: true } inside
+            && !HostFilePath.Equals(target.Path, Path.Join(inside.Path, Path.GetFileName(full))) && File.Exists(target.Path)
+            ? new(target.Path, Leaves: false) : new(path, !target.Stays);
+    }
+
     /// <summary>
     /// <paramref name="full"/> with each link on the way followed, as <see cref="LocalPath.Follow"/> does, staying on this
     /// computer or on <paramref name="share"/>. Null, which <see cref="Landing"/> takes as outside, when a component's

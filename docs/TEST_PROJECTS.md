@@ -155,6 +155,10 @@ A missing runtime or a save cancellation is reported as a refusal with its reaso
 Make. The packaging regression uses a fixture runner and checks the archive on Linux; it does not prove
 the published executable starts.
 
+Before deleting each scratch copy, the harness clears read-only marks in it. If cleanup fails,
+the project's `CleanupError` names the copy and gives the reason. The sweep keeps the project's results
+and continues with the next project ([#8461](https://github.com/hexide-io/HexIDE/issues/8461)).
+
 The report includes `Run` and `Make` status/detail pairs for every project, even after a save refusal or
 an execution fault. Startup reports `ran to completion`, `ran to the time limit`, `still loading`, `did not show`,
 `Sub Main did not start`, `timer did not fire` when a Timer armed and none

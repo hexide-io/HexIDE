@@ -1,9 +1,13 @@
+using System;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Rendering;
 using HexIDE.Runtime.Components;
 using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.Utils;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
@@ -17,6 +21,13 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
     private (int Row, int Col, int RowSel, int ColSel)? before;
     private (bool Rows, bool Columns) whole;
     private bool selectionChanged;
+    private DragStep? waiting;
+
+    /// <summary>Where a drag has got to. While it waits for a handler, the pointer takes it along, so that they don't pile up.</summary>
+    private sealed class DragStep
+    {
+        internal (int Row, int Col) To;
+    }
 
     /// <summary>The cell under the pointer, or the nearest one: MouseRow and MouseCol, 0 for a heading (measured, #1099).</summary>
     internal (int Row, int Col) MouseCell { get; private set; }
@@ -30,7 +41,20 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
             if (name == "RowColChange") RefreshView();
             this.ExecuteSub(new EventClass(name));
         };
+        Model.HandlersDone = () => Events?.WaitForRaised() ?? ValueTask.CompletedTask;
         InitializeDrawing();
+    }
+
+    private EventPump? Events => this.FindLogicalAncestorOfType<IModuleExecutionRoot>()?.Events;
+
+    /// <summary>
+    /// What the mouse or a key does to the grid, as a handler of its own among the program's: after the one that is running, and before whatever comes
+    /// after it, such as the MouseDown of the same press. In it the grid can wait for the handlers it raises (#9106).
+    /// </summary>
+    private void InTurn(Func<ValueTask> work)
+    {
+        if (this.FindLogicalAncestorOfType<IFormView>() is { } form) form.Context.ExecuteControlInput($"{VBProps.GetName(this)}_Input", () => work().AsTask());
+        else work().AsTask().ListenErrors();
     }
 
     static VBMSFlexGrid()
@@ -54,30 +78,50 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
         Follow(e);
         IsSizing = false;
         if (e.GetCurrentPoint(this).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed) return;
-        before = null;
-        if (TakeEdge(e)) return;
-        // A double click's second press selects nothing, and tells once more of what the first one did (measured).
-        if (e.ClickCount % 2 == 0)
-        {
-            before = Model.Selected;
-            return;
-        }
-        selectionChanged = false;
-        // Not on a scroll bar.
-        if (!new Rect(new Point(Edge, Edge), viewport).Contains(e.GetPosition(this)) || Model.Rows == 0 || Model.Cols == 0) return;
+        var onAnEdge = TakeEdge(e);
+        var second = e.ClickCount % 2 == 0;
+        var onTheCells = new Rect(new Point(Edge, Edge), viewport).Contains(e.GetPosition(this));
+        var extend = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var cell = MouseCell;
-        before = Model.Selected;
-        whole = Model.SelectMouseCell(cell.Row, cell.Col, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-        Repaint();
+        waiting = null;
+        InTurn(async () =>
+        {
+            before = null;
+            if (onAnEdge) return;
+            // A double click's second press selects nothing, and tells once more of what the first one did (measured).
+            if (second)
+            {
+                before = Model.Selected;
+                return;
+            }
+            selectionChanged = false;
+            // Not on a scroll bar.
+            if (!onTheCells || Model.Rows == 0 || Model.Cols == 0) return;
+            before = Model.Selected;
+            whole = await Model.SelectMouseCell(cell.Row, cell.Col, extend);
+            Repaint();
+        });
     }
 
     private void DragTo(PointerEventArgs e)
     {
         Follow(e);
         if (DragEdge(e)) return;
-        if (before is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || Model.Rows == 0 || Model.Cols == 0) return;
-        Model.DragSelection(MouseCell.Row, MouseCell.Col, whole);
-        Repaint();
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (waiting is { } still)
+        {
+            still.To = MouseCell;
+            return;
+        }
+        var step = waiting = new DragStep { To = MouseCell };
+        InTurn(() =>
+        {
+            if (waiting == step) waiting = null;
+            if (before is null || Model.Rows == 0 || Model.Cols == 0) return ValueTask.CompletedTask;
+            Model.DragSelection(step.To.Row, step.To.Col, whole);
+            Repaint();
+            return ValueTask.CompletedTask;
+        });
     }
 
     private void Follow(PointerEventArgs e)
@@ -91,11 +135,16 @@ public sealed partial class VBMSFlexGrid : Control, ICustomHitTest
     private void FinishPress(PointerReleasedEventArgs e)
     {
         if (LetGoOfEdge(e)) return;
-        if (e.InitialPressMouseButton != MouseButton.Left || before is not { } was) return;
-        before = null;
-        selectionChanged |= was != Model.Selected;
-        if (selectionChanged) this.ExecuteSub(SelChange);
-        Repaint();
+        if (e.InitialPressMouseButton != MouseButton.Left) return;
+        InTurn(() =>
+        {
+            if (before is not { } was) return ValueTask.CompletedTask;
+            before = null;
+            selectionChanged |= was != Model.Selected;
+            if (selectionChanged) this.ExecuteSub(SelChange);
+            Repaint();
+            return ValueTask.CompletedTask;
+        });
     }
 
     private (int Row, int Col)? CellAt(Point point)

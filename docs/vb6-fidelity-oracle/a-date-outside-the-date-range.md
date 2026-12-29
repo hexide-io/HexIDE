@@ -161,3 +161,21 @@ in the range as `#2000-01-02 00:00:00#` (#7555, D9 in `docs/debugger-vb6-diverge
 above, and not something to copy.
 
 **Not measured:** a Date with a time of day, or the zero date, in either window; a Date inside a Type or an array.
+
+## DatePart with a name that doesn't exist (2026-12-27, `/make`, p-code, SP6)
+
+`DatePart(n, v)` with both in a Variant. The error, or what comes back:
+
+| `v` | `"dd"`, `"x"`, `""`, `" yyyy "` | `"yyyy"`, `"Yyyy"`, `"YYYY"` |
+|---|---|---|
+| `2958466`, `-700000`, `1E+20` | 5 | 13 |
+| `"abc"`, `""`, `CVErr(5)` | 5 | 13 |
+| `Nothing` | 5 | 91 |
+| `Empty` | 5 | 1899 |
+| 2 January 2000 | 5 | 2000 |
+| `Null` | Null | Null |
+
+`-700000` was asked with `"dd"`, `"x"`, `""` and `"Yyyy"` only. `DatePart(Null, 2958466)` is 94, and a first day of the week that's a text, `"x"`, is 13 whatever the name.
+
+- **The name comes first, but for a Null date.** `DateAdd` and `DateDiff` do it the other way round: `DateAdd("dd", 1, 2958466)` and `DateDiff("dd", "abc", 1)` are 13.
+- **Blanks around the name make it another one.** HexIDE reads `" yyyy "` as `"yyyy"`. It also raises 91 for `Nothing` with any name, since it asks an object for its value first.

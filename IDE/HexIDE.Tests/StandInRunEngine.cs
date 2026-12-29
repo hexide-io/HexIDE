@@ -32,7 +32,7 @@ internal sealed class StandInRunEngine : IRunEngine
     /// <summary>What <see cref="RefusesToStart"/> answers. Null by default, which starts.</summary>
     public string? Refusal { get; set; }
 
-    /// <summary>The failure <see cref="Prepare"/> reports, or null for a start that becomes <see cref="Run"/>.</summary>
+    /// <summary>The failure <see cref="PrepareAsync"/> reports, or null for a start that becomes <see cref="Run"/>.</summary>
     public RunFailure? StartFailure { get; set; }
 
     public Action? OnPrepare { get; set; }
@@ -40,7 +40,7 @@ internal sealed class StandInRunEngine : IRunEngine
     /// <summary>What a start that works says it left for its first call (#7297).</summary>
     public IReadOnlyList<DeferredProcedure> Deferred { get; set; } = [];
 
-    /// <summary>The run every successful <see cref="Prepare"/> returns.</summary>
+    /// <summary>The run every successful <see cref="PrepareAsync"/> returns.</summary>
     public StandInRun Run { get; } = new();
 
     /// <summary>How many times the engine was asked to prepare a run.</summary>
@@ -52,12 +52,29 @@ internal sealed class StandInRunEngine : IRunEngine
 
     public bool RefusesBreakpoint(ProjectDefinition project, string text, int line) => false;
 
-    public RunStart Prepare(ProjectDefinition project)
+    /// <summary>Whether a start waits for the test to answer it, as one does that has to launch a process first.</summary>
+    public bool TakesTime { get; set; }
+
+    /// <summary>The starts that waited, in their order.</summary>
+    public List<StandInStart> Starts { get; } = [];
+
+    public Task<RunStart> PrepareAsync(RunRequest request, CancellationToken cancellation)
     {
         Prepared++;
         OnPrepare?.Invoke();
-        return StartFailure is { } failure ? RunStart.Failed(failure) : RunStart.Started(Run, Deferred);
+        if (TakesTime)
+        {
+            Starts.Add(new StandInStart(request, cancellation));
+            return Starts[^1].Answer.Task;
+        }
+        return Task.FromResult(StartFailure is { } failure ? RunStart.Failed(failure) : RunStart.Started(Run, Deferred));
     }
+}
+
+/// <summary>A start that takes time (<see cref="StandInRunEngine.TakesTime"/>): the test answers it.</summary>
+internal sealed record StandInStart(RunRequest Request, CancellationToken Cancellation)
+{
+    public TaskCompletionSource<RunStart> Answer { get; } = new();
 }
 
 /// <summary>The run a <see cref="StandInRunEngine"/> starts: it ends when the test says so.</summary>
@@ -68,8 +85,12 @@ internal sealed class StandInRun : IEngineRun
     public Action? OnEnd { get; set; }
     public int Ends { get; private set; }
 
+    /// <summary>How many times it was run.</summary>
+    public int Runs { get; private set; }
+
     public Task<RunFailure?> RunToEndAsync()
     {
+        Runs++;
         OnRun?.Invoke();
         return Ended.Task;
     }

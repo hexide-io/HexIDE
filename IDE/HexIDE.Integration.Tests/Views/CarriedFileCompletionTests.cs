@@ -176,9 +176,167 @@ public class CarriedFileCompletionTests : IDisposable
         List(editor).Should().BeNull();
     }
 
+    // Enter was taken by the list, which had nothing to change (#8317). A snippet still has.
+    [AvaloniaTheory]
+    [InlineData("chosen", "chosen\n")]
+    [InlineData("chose", "chosen")]
+    [InlineData("String", "String\n")]
+    [InlineData("string", "string\n")]
+    public void Enter_on_a_finished_word_is_a_new_line(string typed, string expected)
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(
+            new[] { "String", "chosen", "string" }.Select(label => new CompletionItem(label, CompletionItemKind.Text)).ToArray());
+        var (window, _, editor) = Show("");
+        foreach (var letter in typed)
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+
+        Press(window, Key.Return);
+
+        editor.Text.ReplaceLineEndings("\n").Should().Be(expected);
+        List(editor).Should().BeNull();
+    }
+
+    // The JSON server marks every item a snippet, plain ones too. Down went on from true to false, and Enter took it.
+    [AvaloniaTheory]
+    [InlineData(Key.Return, "true\n")]
+    [InlineData(Key.Down, "true")]
+    public void A_snippet_without_fields_that_is_the_word_makes_it_a_finished_one(Key key, string expected)
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(
+            new[] { "true", "false" }.Select(label => new CompletionItem(label, CompletionItemKind.Value, InsertText: label, InsertTextFormat: 2)).ToArray());
+        var (window, _, editor) = Show("");
+        foreach (var letter in "true")
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+        List(editor).Should().BeNull();
+
+        Press(window, key);
+        if (key == Key.Down) Press(window, Key.Tab);
+
+        editor.Text.ReplaceLineEndings("\n").TrimEnd('\t', ' ').Should().Be(expected);
+    }
+
+    // Tab took the first item of the list, whatever had been typed.
+    [AvaloniaTheory]
+    [InlineData("vl", "value")]
+    [InlineData("a", "append")]
+    public void Tab_takes_the_item_that_the_word_fits(string typed, string expected)
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new CompletionItem("append", CompletionItemKind.Text), new CompletionItem("value", CompletionItemKind.Text) });
+        var (window, _, editor) = Show("");
+        foreach (var letter in typed)
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+
+        Press(window, Key.Tab);
+
+        editor.Text.Should().Be(expected);
+    }
+
+    // The CSS server's names have a hyphen, and its ranges cover all of the name. Only what stood behind the hyphen was looked for, and Enter made it color.
+    [AvaloniaTheory]
+    [InlineData("background-", "c", "background-color", "color", "background-color")]
+    [InlineData("flex-", "s", "flex-start", "stretch", "flex-start")]
+    [InlineData("\"", "ver", "\"version\"", "\"name\"", "\"version\"")]
+    public void An_item_is_looked_for_by_all_that_its_range_covers(string before, string typed, string right, string wrong, string expected)
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var range = new HexIDE.Lsp.Messages.Range(new Position(0, 0), call.Arg<Position>());
+            return new[] { wrong, right }.Select(label => new CompletionItem(label, CompletionItemKind.Property, TextEdit: new CompletionTextEdit(label, range))).ToArray();
+        });
+        var (window, _, editor) = Show(before);
+        foreach (var letter in typed)
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+
+        List(editor)!.CompletionList.SelectedItem!.Text.Should().Be(right);
+        Press(window, Key.Return);
+
+        editor.Text.Should().Be(expected);
+    }
+
+    // The list takes an Esc for itself. The snippet round it had it too, and the next Tab went into the text.
+    [AvaloniaFact]
+    public void Esc_on_a_list_inside_a_snippet_leaves_the_snippet()
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new CompletionItem("foo", CompletionItemKind.Function, InsertText: "foo(${1:int a}, ${2:int b})", InsertTextFormat: 2) });
+        var (window, _, editor) = Show();
+        window.KeyTextInput("f");
+        Pump();
+        Press(window, Key.Tab);
+        editor.SelectedText.Should().Be("int a");
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new CompletionItem("xyz", CompletionItemKind.Text) });
+        window.KeyTextInput("x");
+        Pump();
+        List(editor).Should().NotBeNull();
+
+        Press(window, Key.Escape);
+        List(editor).Should().BeNull();
+        Press(window, Key.Tab);
+
+        editor.SelectedText.Should().Be("int b");
+        editor.Text.Should().Be("foo(x, int b)");
+    }
+
+    // An item may be found by some of its letters. One that has none of them only covers the text (#8707).
+    [AvaloniaTheory]
+    [InlineData("vl", true)]
+    [InlineData("VU", true)]
+    [InlineData("lv", false)]
+    [InlineData("vx", false)]
+    public void A_letter_opens_a_list_only_where_an_item_has_the_words_letters(string typed, bool opens)
+    {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new CompletionItem("value", CompletionItemKind.Text) });
+        var (window, _, editor) = Show("");
+        foreach (var letter in typed)
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+
+        (List(editor) is not null).Should().Be(opens);
+    }
+
+    // Opened by a dot the list stays beside a finished word, where Down is a choice, but Enter alone is still a new line (#8317).
+    [AvaloniaFact]
+    public void Enter_on_a_finished_word_after_a_dot_is_a_new_line()
+    {
+        var items = new[] { new CompletionItem("member", CompletionItemKind.Field), new CompletionItem("method", CompletionItemKind.Method) };
+        client.RequestCompletionForTriggerAsync(Arg.Any<string>(), Arg.Any<Position>(), ".", Arg.Any<CancellationToken>()).Returns(items);
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>()).Returns(items);
+        var (window, _, editor) = Show("object");
+        foreach (var letter in ".member")
+        {
+            window.KeyTextInput(letter.ToString());
+            Pump();
+        }
+        List(editor).Should().NotBeNull();
+
+        Press(window, Key.Return);
+
+        editor.Text.ReplaceLineEndings("\n").Should().Be("object.member\n");
+        List(editor).Should().BeNull();
+    }
+
     [AvaloniaFact]
     public void EnterWithNoSelectedCompletionClosesListAndStartsNewLine()
     {
+        client.RequestCompletionAsync(Arg.Any<string>(), Arg.Any<Position>(), Arg.Any<CancellationToken>())
+            .Returns(new[] { new CompletionItem("value", CompletionItemKind.Text) });
         var (window, _, editor) = Show("v");
         window.KeyTextInput("l");
         Pump();

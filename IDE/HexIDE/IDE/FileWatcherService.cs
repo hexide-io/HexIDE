@@ -69,6 +69,9 @@ public sealed class FileWatcherService : IFileWatcherService
     /// </summary>
     internal bool HasPendingChanges => coalescer.HasPending;
 
+    /// <summary>Whether a project file's change is being dealt with, its wait for other files included. For tests.</summary>
+    internal bool IsReopening => Volatile.Read(ref reopening) > 0;
+
     /// <summary>The folders being watched, for tests (#6906).</summary>
     internal IReadOnlyCollection<string> WatchedDirectories
     {
@@ -126,13 +129,13 @@ public sealed class FileWatcherService : IFileWatcherService
 
         coalescer = new ChangeCoalescer(clock);
         dirtyDetector = new DirtyDetector(baselineStore, projectService);
-        editUnderWay = () => windowManager.IsNativeDialogOpen || EditUnderWay(OpenWindows())
-            || dock.OpenDocuments.OfType<FormEditViewModel>().Any(designer => designer.IsDragging);
+        editUnderWay = () => EditUnderWay(windowManager, dock, OpenWindows());
         reloader = new FileReloader(projectService, eventBus, statusBar, localization, headerRefresher);
         isToBeReloaded = target => (target.Form ?? (object?)target.Module) is { } member && projectService.IsToBeReloaded(member);
-        conflictGate = new ConflictGate(windowManager, ReloadConflictsAsync, KeepConflictsAsync)
+        conflictGate = new ConflictGate(windowManager, ReloadAskedAsync, KeepAskedAsync)
         {
-            IsAnswered = target => isToBeReloaded(target) || HoldsWhatIsKnown(target),
+            IsAnswered = target => isToBeReloaded(target) || HoldsWhatIsKnown(target)
+                || IsClosed(target),
             Asking = RememberWhatIsAsked,
             LeftUndecided = LeaveUndecided,
             HasMoreToSay = () => namesWaiting.Count > 0,
@@ -174,8 +177,10 @@ public sealed class FileWatcherService : IFileWatcherService
     }
 
     /// <summary>The IDE's windows. A test has no desktop lifetime to ask.</summary>
-    internal Func<IReadOnlyList<Window>> OpenWindows { get; init; } =
-        () => (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows ?? [];
+    internal Func<IReadOnlyList<Window>> OpenWindows { get; init; } = AllWindows;
+
+    internal static IReadOnlyList<Window> AllWindows() =>
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows ?? [];
 
     /// <summary>
     /// Whether an edit can be half done, where neither the model nor the undo list has it yet: one in a dialog, such as the
@@ -184,6 +189,11 @@ public sealed class FileWatcherService : IFileWatcherService
     /// </summary>
     internal static bool EditUnderWay(IReadOnlyList<Window> windows) => OpenDialogs.Among(windows).Count > 0
         || windows.Any(window => window.FocusManager?.GetFocusedElement() is TextBox typing && PropertyBox.MayHoldTyped(typing));
+
+    /// <summary>The same, with a native dialog and a control that's being dragged in a designer.</summary>
+    internal static bool EditUnderWay(IWindowManager windowManager, IDocumentDockService? dock, IReadOnlyList<Window> windows) =>
+        windowManager.IsNativeDialogOpen || EditUnderWay(windows)
+        || dock?.OpenDocuments.OfType<FormEditViewModel>().Any(designer => designer.IsDragging) == true;
 
     // ── Watcher attach / detach ─────────────────────────────────
 
@@ -212,6 +222,19 @@ public sealed class FileWatcherService : IFileWatcherService
         foreach (var module in project.Modules)
             module.PropertyChanged += OnPathChanged;
         AttachProject(project);
+        ForgetAnswersFor(project);
+        // Its files were read before its folders were watched again. One that git has written since brings no event.
+        if (projectManager.ReopensInPlace && settings.ReloadFilesChangedOutsideIde)
+            foreach (var path in members.Keys.Append(project.AbsolutePath).OfType<string>())
+                if (baselineStore.TryGet(path) is not null)
+                    coalescer.Notify(path);
+    }
+
+    // What was said about its file is about the project as it was open then.
+    private void ForgetAnswersFor(ProjectDefinition project)
+    {
+        foreach (var path in settled.Keys.Where(path => IsAt(project, path)))
+            settled.TryRemove(path, out _);
     }
 
     private void OnProjectUnloaded(ProjectDefinition project)
@@ -226,6 +249,7 @@ public sealed class FileWatcherService : IFileWatcherService
         foreach (var module in project.Modules)
             module.PropertyChanged -= OnPathChanged;
         undecided.Clear();
+        ForgetAnswersFor(project);
         lock (watchersLock)
         {
             if (!projectDirectories.Remove(project, out var directories))
@@ -493,8 +517,12 @@ public sealed class FileWatcherService : IFileWatcherService
     private bool IsSourceFile(string path)
     {
         var ext = Path.GetExtension(path);
-        return SourceExtensions.Contains(ext) || CompanionExtensions.Contains(ext) || members.ContainsKey(path);
+        return SourceExtensions.Contains(ext) || CompanionExtensions.Contains(ext) || members.ContainsKey(path) || IsProjectFile(path);
     }
+
+    // A build's copy of one, beside it, is nobody's project.
+    private static bool IsProjectFile(string path) => Path.GetExtension(path).Equals(".vbp", StringComparison.OrdinalIgnoreCase)
+        && !Path.GetFileName(path).StartsWith(Vb6BuildSource.CopyPrefix, StringComparison.OrdinalIgnoreCase);
 
     // ── Polling / batch processing ──────────────────────────────
 
@@ -505,15 +533,15 @@ public sealed class FileWatcherService : IFileWatcherService
             if (disposed || !settings.ReloadFilesChangedOutsideIde)
                 return;
             // Don't reload code/forms underneath a running interpreter — leave the batch pending; it
-            // drains once the run ends.
-            if (projectRunner.IsRunning)
+            // drains once the run ends. Nor while a project is being opened again: what changed meanwhile comes after it.
+            if (projectRunner.IsRunning || Volatile.Read(ref reopening) > 0)
                 return;
             if (waitsForEdit)
             {
                 Dispatcher.UIThread.Post(() => waitsForEdit = editUnderWay());
                 return;
             }
-            if (coalescer.TryDrain(out var batch))
+            if (coalescer.TryDrain(out var batch) && !IsCheckingOut(batch))
                 ProcessBatch(batch);
         }
         catch (Exception ex)
@@ -530,11 +558,33 @@ public sealed class FileWatcherService : IFileWatcherService
         }
     }
 
+    // How often in a row a batch has been put back.
+    private int putBack;
+
+    /// <summary>How often it may be: for a minute, at the coalescer's longest wait. Fewer in a test.</summary>
+    internal int MostPutBack { get; set; } = 20;
+
+    // While git is switching branches, changes keep coming, and at any moment the file it's writing isn't there. A project opened again
+    // from the middle of that would lack a module, or be half of each branch, so its file waits until it's quiet (#8586).
+    private bool IsCheckingOut(IReadOnlyCollection<string> batch)
+    {
+        if (coalescer.WasQuiet || putBack == MostPutBack || !batch.Any(IsProjectFile))
+        {
+            putBack = 0;
+            return false;
+        }
+        putBack++;
+        foreach (var path in batch)
+            coalescer.Notify(path);
+        return true;
+    }
+
     internal void ProcessBatch(IReadOnlyCollection<string> batch)
     {
         var changed = new List<string>();
         var changedOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changedCarried = new HashSet<string>(HostFilePath.Comparer);
+        var projectFiles = new List<string>();
         foreach (var path in batch)
         {
             // Its editor reads it, and knows the bytes it last read or wrote. One that's locked or gone is its to judge too.
@@ -551,25 +601,226 @@ public sealed class FileWatcherService : IFileWatcherService
                 // the link, and File.Exists on one had Windows connect to the host (#7147).
                 if (undecided.ContainsKey(path) && !ExistsHere(path))
                     undecided.TryRemove(path, out _);
+                // Nothing tells when a program lets go of a file it only read. A project file is waited for, with its members.
+                if (IsProjectFile(path) && ExistsHere(path))
+                    projectFiles.Add(path);
                 continue;
             }
             if (undecided.TryGetValue(path, out var left) && left != FileHasher.Hash(bytes))
                 undecided.TryRemove(path, out _);
             if (baselineStore.Matches(path, bytes))
+            {
+                settled.TryRemove(path, out _);
                 continue; // the IDE's own write, or an mtime-only touch
+            }
+            if (IsProjectFile(path))
+            {
+                if (!settled.TryGetValue(path, out var seen) || seen != FileHasher.Hash(bytes))
+                    projectFiles.Add(path);
+                continue;
+            }
             changed.Add(path);
             changedOwners.Add(ToOwnerSourcePath(path));
         }
 
+        if (projectFiles.Count > 0)
+        {
+            Interlocked.Increment(ref reopening);
+            Dispatcher.UIThread.Post(async () =>
+            {
+                try { await ProcessChangedProjectFilesAsync(projectFiles, changedOwners, changed, changedCarried); }
+                catch (Exception ex) { Log.Warning(ex, "FileWatcher: a changed project file failed"); }
+                finally { Interlocked.Decrement(ref reopening); }
+            });
+            return;
+        }
         if (changedOwners.Count == 0 && changedCarried.Count == 0 && unfinished is null)
             return;
 
         Dispatcher.UIThread.Post(async () =>
         {
-            try { await ProcessChangedOwnersAsync(changedOwners, changed, changedCarried); }
+            try { await ProcessChangedOwnersAsync(changedOwners, changed, changedCarried, []); }
             catch (Exception ex) { Log.Warning(ex, "FileWatcher: UI batch processing failed"); }
         });
     }
+
+    // ── A project's own file (#8586) ────────────────────────────
+
+    // How many project files are being dealt with. Counted on the timer's thread, so it holds before the UI thread gets there.
+    private int reopening;
+
+    // The version of an open project's file that Keep was the answer to, though HexIDE's own record is of an earlier one. It isn't asked
+    // about again, and a save still sees that the file changed. It goes with the project: after that the file is read afresh, and the
+    // same version can be the next change (#8586).
+    private readonly ConcurrentDictionary<string, string> settled = new(StringComparer.OrdinalIgnoreCase);
+
+    // A project's designer or a dialog can hold something half done, and a save or a Make goes by the open project's paths.
+    private bool Busy() => disposed || projectRunner.IsRunning || projectService.IsWritingFiles || editUnderWay();
+
+    private async Task ProcessChangedProjectFilesAsync(List<string> projectFiles, HashSet<string> owners, List<string> changed,
+        HashSet<string> carried)
+    {
+        var toAsk = new List<WatchedFileTarget>();
+        // Judged before a project is opened again, which reads its files and so makes their new versions the known ones.
+        var keptBack = CopiesKeptBack();
+        foreach (var path in projectFiles)
+        {
+            var change = ProjectFileChange.Left;
+            try
+            {
+                // Asked before anything looks for the project: during a Make its path names a copy.
+                if (Busy())
+                    change = ProjectFileChange.Later;
+                else if (ProjectAt(path) is { } project)
+                    change = await projectService.TakeProjectFileChange(project, Busy, keptBack);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "FileWatcher: {Path} changed, and the project couldn't be opened again from it", path);
+            }
+            switch (change)
+            {
+                case ProjectFileChange.Later:
+                    if (disposed)
+                        return;
+                    // With its forms and modules, so it's still one question.
+                    coalescer.Notify(path);
+                    foreach (var owner in owners.Where(owner => ProjectsWith(owner).Any(holder => IsAt(holder, path))).ToList())
+                    {
+                        owners.Remove(owner);
+                        foreach (var file in changed.Where(file => ToOwnerSourcePath(file) == owner))
+                            coalescer.Notify(file);
+                    }
+                    waitsForEdit = editUnderWay();
+                    break;
+                // Held as the batch was read, and answered already.
+                case ProjectFileChange.Ask when settled.TryGetValue(path, out var seen) && TryReadAllBytes(path, out var now)
+                        && seen == FileHasher.Hash(now):
+                    break;
+                case ProjectFileChange.Ask:
+                    toAsk.Add(new WatchedFileTarget(path, null, null, null, null));
+                    break;
+                case ProjectFileChange.Reopened:
+                    // Its forms and modules have been read again with it, so they're passed over. Another project's copy of one hasn't.
+                    owners.UnionWith(FilesReadOnlyFor(path));
+                    break;
+            }
+        }
+        await ProcessChangedOwnersAsync(owners, changed, carried, toAsk, keptBack);
+    }
+
+    private static bool IsProjectTarget(WatchedFileTarget target) => target is { Form: null, Module: null };
+
+    private static ProjectDefinition? OwnerOf(WatchedFileTarget target) => target.Form?.Owner ?? target.Module?.Owner;
+
+    // Whether its project was closed, or opened again, while its question waited.
+    private bool IsClosed(WatchedFileTarget target) => IsProjectTarget(target) ? ProjectAt(target.SourcePath) is null
+        : OwnerOf(target) is { } owner && !projectManager.LoadedProjects.Contains(owner);
+
+    private static bool IsAt(ProjectDefinition project, string path) => PathsEqual(project.AbsolutePath, path, ShareOf(project));
+
+    private ProjectDefinition? ProjectAt(string path) => projectManager.LoadedProjects.FirstOrDefault(project => IsAt(project, path));
+
+    private IEnumerable<ProjectDefinition> ProjectsWith(string sourcePath) => projectManager.LoadedProjects.Where(project =>
+        project.Forms.Select(form => form.AbsolutePath).Concat(project.Modules.Select(module => module.AbsolutePath))
+            .Any(path => PathsEqual(path, sourcePath, ShareOf(project))));
+
+    // The files that more than one loaded project lists, each with its projects' copies. A path is made comparable once.
+    private IEnumerable<List<WatchedFileTarget>> SharedFiles()
+    {
+        if (projectManager.LoadedProjects.Count < 2)
+            return [];
+        return projectManager.LoadedProjects.SelectMany(project =>
+            {
+                var share = ShareOf(project);
+                return project.Forms.Select(form => (Path: form.AbsolutePath, Form: (FormDefinition?)form, Module: (ModuleDefinition?)null))
+                    .Concat(project.Modules.Select(module => (Path: module.AbsolutePath, Form: (FormDefinition?)null, Module: (ModuleDefinition?)module)))
+                    .Where(member => member.Path is not null)
+                    .Select(member => (Key: Comparable(member.Path!, share), Copy: new WatchedFileTarget(member.Path!, member.Form, member.Module, null, null)
+                    {
+                        SharingProject = project.Name,
+                    }));
+            })
+            .GroupBy(member => member.Key, member => member.Copy, StringComparer.OrdinalIgnoreCase)
+            .Select(copies => copies.ToList()).Where(copies => copies.Count > 1).ToList();
+
+        static string Comparable(string path, string? share)
+        {
+            try { return LocalPath.Comparable(path, share); }
+            catch { return path; }
+        }
+    }
+
+    private HashSet<object> CopiesKeptBack() =>
+        new(SharedFiles().SelectMany(copies => copies.Where(WasKeptBack)).Select(MemberOf), ReferenceEqualityComparer.Instance);
+
+    // The files of the project at this path of which another project still holds an earlier version. The change may never be reported
+    // again for that one: the file is as HexIDE knows it now.
+    private List<string> FilesReadOnlyFor(string projectFile) => [.. SharedFiles()
+        .Where(copies => copies.Find(copy => IsAt(OwnerOf(copy)!, projectFile)) is { } own
+            && copies.Exists(copy => VersionOf(copy) != VersionOf(own)))
+        .Select(copies => copies[0].SourcePath)];
+
+    // Reload. A project's forms and modules come with it, and the edits in those that were asked about go without a second question.
+    private async Task ReloadAskedAsync(IReadOnlyList<WatchedFileTarget> targets)
+    {
+        var rest = targets.Where(target => !IsProjectTarget(target)).ToList();
+        var behind = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var keptBack = CopiesKeptBack();
+        // As they are now that they're given up. Reload can wait for a checkout, and something typed meanwhile wasn't in the question.
+        var givenUp = projectService.AsTheyAre(rest.Select(MemberOf));
+        Interlocked.Increment(ref reopening);
+        try
+        {
+            foreach (var path in targets.Where(IsProjectTarget).Select(target => target.SourcePath))
+            {
+                if (ProjectAt(path) is not { } project)
+                    continue;
+                var members = rest.Where(target => ReferenceEquals(OwnerOf(target), project)).ToList();
+                rest.RemoveAll(members.Contains);
+                // Started while the question waited for the window. It's asked again once it has stopped.
+                if (projectRunner.IsRunning)
+                    foreach (var changed in members.SelectMany(FilesOf).Prepend(path))
+                        coalescer.Notify(changed);
+                else
+                {
+                    try
+                    {
+                        if (await projectService.ReloadProjectFile(project, givenUp, keptBack))
+                            behind.UnionWith(FilesReadOnlyFor(path));
+                    }
+                    catch (Exception ex) { Log.Warning(ex, "FileWatcher: {Path} couldn't be opened again", path); }
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref reopening);
+        }
+        if (rest.Count > 0)
+            await ReloadConflictsAsync(rest, givenUp);
+        if (behind.Count > 0)
+            await ProcessChangedOwnersAsync(behind, [.. behind], [], [], keptBack);
+    }
+
+    // Keep. A project file in which HexIDE has nothing of its own to write is asked about for its members' sake. It isn't recorded as
+    // known, so a save goes on leaving it as it is on disk.
+    private async Task KeepAskedAsync(IReadOnlyList<WatchedFileTarget> targets)
+    {
+        var unwritten = targets.Where(IsProjectTarget).Select(target => target.SourcePath)
+            .Where(path => ProjectAt(path) is { } project && !projectService.HasUnsavedChanges(project))
+            .Select(path => (Path: path, Known: baselineStore.TryGet(path))).ToList();
+        await KeepConflictsAsync(targets);
+        foreach (var (path, before) in unwritten)
+        {
+            if (baselineStore.TryGet(path) is { } asked)
+                settled[path] = asked.Hash;
+            if (before is null) baselineStore.Remove(path);
+            else baselineStore.Record(path, before);
+        }
+    }
+
+    // ── A form or module ────────────────────────────────────────
 
     // What a batch had found when an edit began that can be half done. Its files are judged again then, but one that a copy has been
     // read from by now is no change any more, and would never bring up the other copies' question (#8741). A module's new name
@@ -577,18 +828,30 @@ public sealed class FileWatcherService : IFileWatcherService
     private sealed record Unfinished(List<WatchedFileTarget> Conflicts, List<ModuleDefinition> ReadAgain);
     private volatile Unfinished? unfinished;
 
-    private async Task ProcessChangedOwnersAsync(HashSet<string> owners, List<string> changed, HashSet<string> carried)
+    /// <param name="changed">The files that changed, which <paramref name="owners"/> were found by.</param>
+    /// <param name="carried">The open carried files among them.</param>
+    /// <param name="conflicts">What else to ask about in the same question.</param>
+    /// <param name="keptBack">
+    /// The copies that <see cref="WasKeptBack"/> before a project was opened again, where one was. Null judges them now.
+    /// </param>
+    private async Task ProcessChangedOwnersAsync(HashSet<string> owners, List<string> changed, HashSet<string> carried,
+        List<WatchedFileTarget> conflicts, HashSet<object>? keptBack = null)
     {
         var found = unfinished ?? new Unfinished([], []);
         unfinished = null;
+        found.Conflicts.AddRange(conflicts);
         foreach (var owner in owners)
         {
             if (disposed)
                 return;
             try
             {
-                if (await TakeChange(owner, found))
+                if (await TakeChange(owner, found, keptBack))
                     continue;
+                // What a project was just opened again from is known by now, so the next batch would pass over the other copies.
+                if (keptBack is not null)
+                    found.Conflicts.AddRange(owners.SelectMany(LocateTargets).Where(copy => copy.SharingProject is not null
+                        && !HoldsWhatIsKnown(copy)));
                 // The whole batch is judged again then. What was reloaded by now holds what HexIDE knows, and is dropped.
                 unfinished = found;
                 LookAfterTheEdit(changed.Concat(carried));
@@ -642,14 +905,15 @@ public sealed class FileWatcherService : IFileWatcherService
     /// Reads a changed file again into every project's copy that has nothing unsaved, and adds the others to what's
     /// <paramref name="found"/>. False, with nothing read, where it has to wait for an edit that can be half done.
     /// </summary>
-    private async Task<bool> TakeChange(string sourcePath, Unfinished found)
+    private async Task<bool> TakeChange(string sourcePath, Unfinished found, HashSet<object>? keptBack)
     {
         // One whose reload was chosen as a save asked is left alone. If that comes to nothing, the next save asks (#8538).
-        var targets = LocateTargets(sourcePath).Where(target => !isToBeReloaded(target)).ToList();
+        var targets = LocateTargets(sourcePath).Where(target => !isToBeReloaded(target)
+            && !(keptBack is not null && HoldsWhatIsKnown(target))).ToList();   // read again with its project
         if (targets.Count > 0 && editUnderWay())
             return false;
         // Seen before any copy is read again, which makes the file's new version the known one.
-        var toAsk = targets.Where(WasKeptBack).ToHashSet();
+        var toAsk = targets.Where(target => keptBack?.Contains(MemberOf(target)) ?? WasKeptBack(target)).ToHashSet();
         foreach (var target in targets)
         {
             try
@@ -658,8 +922,13 @@ public sealed class FileWatcherService : IFileWatcherService
                 switch (toAsk.Contains(target) || target != targets[0] && editUnderWay() ? ReloadDecision.Conflict : dirtyDetector.Classify(target))
                 {
                     case ReloadDecision.CleanReload:
-                        await reloader.ReloadAsync(target);
-                        if (target.Module is { } module) found.ReadAgain.Add(module);
+                        if (await reloader.ReloadAsync(target))
+                        {
+                            if (target.Module is { } module) found.ReadAgain.Add(module);
+                        }
+                        // Typed into while its file was read, so it isn't untouched any more (#9081).
+                        else if (dirtyDetector.Classify(target) == ReloadDecision.Conflict)
+                            found.Conflicts.Add(target);
                         break;
                     case ReloadDecision.Conflict:
                         if (!HoldsWhatIsKnown(target))
@@ -717,13 +986,18 @@ public sealed class FileWatcherService : IFileWatcherService
 
     // ── Conflict resolution (invoked by the ConflictGate after the user chooses) ─────────
 
-    private async Task ReloadConflictsAsync(IReadOnlyList<WatchedFileTarget> targets)
+    private async Task ReloadConflictsAsync(IReadOnlyList<WatchedFileTarget> targets, IReadOnlyDictionary<object, string> givenUp)
     {
+        // What was typed into one since, while the others were read or its own file was, wasn't in the question. So it's asked about again.
+        bool TypedSince(WatchedFileTarget t) => projectService.AsTheyAre([MemberOf(t)])[MemberOf(t)] != givenUp[MemberOf(t)];
         foreach (var t in targets)
         {
             try
             {
-                await reloader.ReloadAsync(t); // discard edits, re-read disk, refresh views, update baseline
+                // Discards the edits, reads the disk again, refreshes the views, and updates the baseline.
+                if (TypedSince(t) || !await reloader.ReloadAsync(t) && TypedSince(t))
+                    foreach (var changed in FilesOf(t))
+                        coalescer.Notify(changed);
             }
             catch (Exception ex)
             {
@@ -742,6 +1016,8 @@ public sealed class FileWatcherService : IFileWatcherService
     {
         asked.Clear();
         askedAbout.Clear();
+        membersAsked.Clear();
+        membersAsked.AddRange(targets.Where(target => !IsProjectTarget(target)));
         askedAbout.AddRange(targets.Where(target => target.SharingProject is not null).Select(target => (target, VersionOf(target))));
         foreach (var path in targets.SelectMany(FilesOf).Distinct(StringComparer.Ordinal))
             if (TryReadAllBytes(path, out var bytes))
@@ -760,6 +1036,7 @@ public sealed class FileWatcherService : IFileWatcherService
             if (baselineStore.TryGet(path)?.Hash == before)
                 baselineStore.Record(path, bytes);
         CopiesAreAnswered();
+        TheyWereKept();
         return Task.CompletedTask;
     }
 
@@ -769,6 +1046,23 @@ public sealed class FileWatcherService : IFileWatcherService
         foreach (var (path, bytes, _) in asked)
             undecided[path] = FileHasher.Hash(bytes);
         CopiesAreAnswered();
+        TheyWereKept();
+    }
+
+    // The forms and modules of the question that's open.
+    private readonly List<WatchedFileTarget> membersAsked = [];
+
+    // Their text isn't what's in their files, and an Undo of the edit that was kept doesn't change that. So they go on counting as unsaved, and their windows show
+    // it, until they're saved or read again (#8852).
+    private void TheyWereKept()
+    {
+        foreach (var target in membersAsked)
+        {
+            projectService.KeptOver(MemberOf(target));
+            target.CodeEditor?.RefreshModelModified();
+            target.Designer?.RefreshModified();
+        }
+        membersAsked.Clear();
     }
 
     // For a shared file, what's known goes by the path, and can come from another project's copy. So there each copy has the
@@ -814,9 +1108,7 @@ public sealed class FileWatcherService : IFileWatcherService
     /// Whether a copy was left behind when another project's was saved, by No to updating it. Its text is in no file any more, so
     /// it's asked about, though it counts as saved.
     /// </summary>
-    private bool WasKeptBack(WatchedFileTarget target) => target.SharingProject is not null && VersionOf(target) is { } version
-        && version != new FileVersion(baselineStore.TryGet(target.SourcePath)?.Hash,
-            CompanionOf(target.SourcePath) is { } companion ? baselineStore.TryGet(companion)?.Hash : null);
+    private bool WasKeptBack(WatchedFileTarget target) => target.SharingProject is not null && projectService.WasKeptBack(MemberOf(target));
 
     private string? CompanionOf(string sourcePath)
     {

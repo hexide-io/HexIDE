@@ -536,3 +536,23 @@ as the active form. Rows d and e pull the active form and the owner apart, and t
 - a modeless `Show` with an owner form, `Form2.Show , Form1`;
 - the compiled program, for rows a to g;
 - whether Form1 or Form3 gets Activate or Deactivate as the modal form closes: the probes logged no events of theirs.
+
+### A click on the form behind a modal one, and what's typed next (2026-12-28, #9138, `/make`, native, SP6)
+
+**The question.** Form2 is modal over Form1. Somebody clicks Form1 by mistake and types on. Where do the keys go?
+
+**The probe.** Form1 holds a text box, a button and a text box. The button's Click runs `Form2.Show vbModal`, and Form2 holds one text box, which unloads the form on Esc.
+The key, focus and Click events of the controls and the Activate and Deactivate of both forms are written to a file. Real clicks and keys from outside, on the Win10 guest's desktop (sw63): the button, `x`, a click on Form1, `y`, `z`, Esc, `a`.
+
+| Form2 shown by | The click on Form1 | `y`, `z` and Esc | `a`, after Form2 has gone |
+|---|---|---|---|
+| a click on the button | on its client area | Form2's text box | the button |
+| a click on the button | on its text box | Form2's text box | the button |
+| a click on the button | on its title bar | Form2's text box | the button |
+| a click on the button | on its client area, twice | Form2's text box | the button |
+| Space on the button | on its client area | Form2's text box | the button |
+
+- **The click raises none of the events that were logged:** no Activate or Deactivate on either form, no LostFocus on Form2 and no Click on Form1. A MouseDown wasn't logged.
+- **For comparison:** with `Form2.Show`, the same click activates Form1, and the keys go to its button. A `MsgBox` in Form2's place takes the next keys, as Form2 does.
+
+**Not measured:** p-code, Form1's mouse events, a click on Form1's close box or its taskbar button, a second modal form over the first, and an MDI form behind a modal one.

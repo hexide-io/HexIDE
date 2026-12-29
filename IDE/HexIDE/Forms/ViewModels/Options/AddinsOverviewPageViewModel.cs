@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using HexIDE.Addins;
-using HexIDE.IDE;
 
 namespace HexIDE.Forms.ViewModels.Options;
 
@@ -11,5 +10,6 @@ public class AddinsOverviewPageViewModel(IReadOnlyList<AddinInfo> addins, string
     public string RevocationStatus { get; } = revocationStatus ?? "";
     public bool HasRevocationStatus => !string.IsNullOrEmpty(RevocationStatus);
     public bool HasAddins => Addins.Count > 0;
-    public string InstallationDirectory => BundledAddinsPath.Directory;
+    /// <summary>Where a person puts an add-in. HexIDE's own lie with the program, which an update replaces (#8605).</summary>
+    public string InstallationDirectory { get; } = OwnAddinsPath.Made();
 }

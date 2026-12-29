@@ -35,12 +35,7 @@ internal static class VB6FormMembers
     /// <summary>Every member, for a test that checks the table against what the interpreter implements.</summary>
     internal static IReadOnlyList<Member> All => members.Value.Values.ToList();
 
-    /// <summary>The UserControl member of this name. The library has a Tag too, which VB6 refuses to compile (measured, #7123).</summary>
-    internal static bool TryGetUserControl(string name, out Member member)
-    {
-        member = null!;
-        return !name.Equals("Tag", StringComparison.OrdinalIgnoreCase) && userControlMembers.Value.TryGetValue(name, out member!);
-    }
+    internal static bool TryGetUserControl(string name, out Member member) => userControlMembers.Value.TryGetValue(name, out member!);
 
     internal static bool TryGetMdiForm(string name, out Member member) => mdiFormMembers.Value.TryGetValue(name, out member!);
 

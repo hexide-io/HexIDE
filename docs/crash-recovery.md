@@ -21,18 +21,21 @@ Every form, module and project file with unsaved changes, whether or not it has 
 - a form's binary companion (`.frx`), so its pictures and icons come back too;
 - the project file's own text, so a document you added and never saved is still part of the project;
 - text typed in the tab of the project file itself (`.vbp`), kept apart from the project's settings;
+- unsaved text in a file that belongs to the project but isn't VB6 code, such as a README;
 - typing in a code window you closed without saving, and what the designer shows but hasn't put into the project yet.
 
-**Not kept yet:** unsaved text in a file that belongs to the project but isn't VB6 code, such as a README, or in a twinBASIC source
-([#8296](https://github.com/hexide-io/HexIDE/issues/8296)). Save those yourself.
+**Not kept yet:** unsaved text in a twinBASIC source ([#8354](https://github.com/hexide-io/HexIDE/issues/8354)). Save that yourself.
 
-The copy is taken every five seconds, and written only when it has changed, so an idle IDE doesn't touch the disk.
+The copy is taken every five seconds and as a program starts, and written only when it has changed, so an idle IDE doesn't touch the disk.
 It is kept as UTF-8 whatever the document's code page, since a backup must not refuse a character. The code page is
 recorded, and a restored document is saved in it as usual.
 
 **If the copy can't be written,** as when the disk is full, the status bar says "Unsaved work isn't backed up", and hovering over it
 gives the reason ([#8591](https://github.com/hexide-io/HexIDE/issues/8591)). HexIDE goes on trying, and the notice goes once it
 works. Until then, save often.
+
+**If only one form or module can't be written,** because something in HexIDE has gone wrong with it, the backup keeps it as it was
+the last time it could be.
 
 ## Where it lives
 
@@ -94,7 +97,7 @@ of. One project can be there twice, as after two HexIDEs that had it open ended 
 
 | Button | What it does |
 |---|---|
-| **Restore** | Puts the work back in the IDE, unsaved. See below. |
+| **Restore** | Puts the work back in the IDE, unsaved, and backs it up again before the old copy goes. See below. |
 | **Discard** | Deletes the copy, after asking. It can't be undone. |
 | **Decide Later** | Closes the dialog and keeps the copy, under File → Recover Unsaved Work. HexIDE offers it again as before. |
 

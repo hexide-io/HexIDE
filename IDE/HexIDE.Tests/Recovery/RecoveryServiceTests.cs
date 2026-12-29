@@ -1,4 +1,6 @@
 using System.IO;
+using System.Threading;
+using Avalonia.Headless.XUnit;
 using HexIDE.Recovery;
 
 namespace HexIDE.Tests.Recovery;
@@ -48,6 +50,30 @@ public sealed class RecoveryServiceTests : IDisposable
             .Should().Be("Public Sub Typed()\r\n");
     }
 
+    // A program can keep the window's thread for good, so its start doesn't wait for the next tick (#9137).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_was_typed_just_before_a_program_starts_is_backed_up_at_once(bool announcedOnAnotherThread)
+    {
+        Unsaved("typed just before F5");
+        var service = Begun();
+        Thread? readOn = null;
+        projects.When(p => p.CaptureUnsavedWork()).Do(_ => readOn = Thread.CurrentThread);
+
+        if (announcedOnAnotherThread)
+            await Task.Run(service.BackUp, TestContext.Current.CancellationToken);
+        else
+            service.BackUp();
+
+        for (var waited = 0; readOn is null && waited < 5000; waited += 20)
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        await service.Written;
+        File.ReadAllText(Path.Combine(service.Folder!, RecoveryRun.Read(service.Folder!)!.Projects[0].Documents[0].File!)).Should().Be("typed just before F5");
+        readOn.Should().BeSameAs(Thread.CurrentThread, "the work is read on the window's thread");
+        service.EndRun();
+    }
+
     [Fact]
     public async Task A_capture_identical_to_the_last_is_not_written_again()
     {
@@ -58,6 +84,41 @@ public sealed class RecoveryServiceTests : IDisposable
         await service.Capture();
 
         RecoveryRun.Read(service.Folder!)!.Capture.Should().Be("s1", "an idle IDE doesn't rewrite its backup every tick");
+    }
+
+    // Asked for once restored work is in place, whose old backup goes only then.
+    [Fact]
+    public async Task A_backup_asked_for_says_whether_the_folder_holds_everything()
+    {
+        var service = Begun();
+        var (restored, other) = (new ProjectDefinition(VBProjectType.EXE, "P"), new ProjectDefinition(VBProjectType.EXE, "Q"));
+        projects.NotCopied.Returns([]);
+        Unsaved("restored");
+        (await service.BackUpNowAsync(restored)).Should().BeTrue();
+        RecoveryRun.Read(service.Folder!)!.Capture.Should().Be("s1");
+        (await service.BackUpNowAsync(restored)).Should().BeTrue("it holds that already");
+
+        projects.NotCopied.Returns([(other, "Form1.frm")]);
+        (await service.BackUpNowAsync(restored)).Should().BeTrue("a form of another project is nothing to this one");
+        projects.NotCopied.Returns([(other, "Form1.frm"), (restored, "Form1.frm")]);
+        (await service.BackUpNowAsync(restored)).Should().BeFalse("Form1's copy is an older one, or there is none");
+        projects.NotCopied.Returns([]);
+
+        Unsaved("no place for it");
+        var folder = service.Folder!;
+        Directory.Delete(folder, recursive: true);
+        File.WriteAllText(folder, "");
+        (await service.BackUpNowAsync(restored)).Should().BeFalse();
+        File.Delete(folder);
+        (await service.BackUpNowAsync(restored)).Should().BeTrue();
+
+        service.EndRun();
+        Unsaved("after the end");
+        (await service.BackUpNowAsync(restored)).Should().BeFalse();
+        var second = Begun();
+        projects.CaptureUnsavedWork().Returns(_ => throw new InvalidOperationException("the model is what broke"));
+        (await second.BackUpNowAsync(restored)).Should().BeFalse();
+        (await new RecoveryService(projects, clock, () => throw new IOException()).BackUpNowAsync(restored)).Should().BeFalse("recovery is off");
     }
 
     [Fact]

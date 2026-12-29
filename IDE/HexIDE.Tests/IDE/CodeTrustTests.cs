@@ -372,6 +372,36 @@ public class CodeTrustTests : IDisposable
         }
     }
 
+    // How each language says "other computers" in the three questions below. A regional pack says it as its own language does.
+    private static readonly Dictionary<string, string> OtherComputers = new()
+    {
+        ["en"] = "other computers", ["ar"] = "أجهزة كمبيوتر أخرى", ["bg"] = "други компютри", ["ca"] = "altres ordinadors",
+        ["cs"] = "jiným počítačům", ["da"] = "andre computere", ["de"] = "anderen Computern", ["el"] = "άλλους υπολογιστές",
+        ["es"] = "otros equipos", ["et"] = "teiste arvutitega", ["eu"] = "beste ordenagailu batzuetara", ["fi"] = "muihin tietokoneisiin",
+        ["fr"] = "d'autres ordinateurs", ["gl"] = "outros ordenadores", ["he"] = "למחשבים אחרים", ["hr"] = "drugim računalima",
+        ["hu"] = "más számítógépekhez", ["id"] = "komputer lain", ["it"] = "altri computer", ["ja"] = "ほかのコンピューター", ["ko"] = "다른 컴퓨터에",
+        ["lt"] = "kitų kompiuterių", ["lv"] = "citiem datoriem", ["nb"] = "andre datamaskiner", ["nl"] = "andere computers",
+        ["pl"] = "innymi komputerami", ["pt"] = "outros computadores", ["ro"] = "alte computere", ["ru"] = "другим компьютерам",
+        ["sk"] = "iným počítačom", ["sl"] = "drugimi računalniki", ["sr-Latn"] = "drugim računarima", ["sv"] = "andra datorer",
+        ["th"] = "คอมพิวเตอร์เครื่องอื่น", ["tr"] = "başka bilgisayarlara", ["uk"] = "інших комп'ютерів", ["vi"] = "máy tính khác",
+        ["zh-Hans"] = "其他计算机", ["zh-Hant"] = "其他電腦"
+    };
+
+    // A program can connect to other computers (#6394), so every question before code that isn't the user's own says so, in every
+    // language. The first paragraph, which says where the code came from, doesn't count.
+    [AvaloniaFact]
+    public void Every_pack_says_that_a_program_can_connect_to_other_computers()
+    {
+        var strings = new LocalizationService();
+        foreach (var pack in LanguageManifest.Packs)
+        {
+            var words = OtherComputers.TryGetValue(pack.Id, out var own) ? own : OtherComputers[pack.Id.Split('-')[0]];
+            foreach (var key in new[] { "Str.CodeTrust.Prompt", "Str.CodeTrust.BuildPrompt" })
+                strings.GetStringFrom(pack.Id, key)!.Split("\n\n")[2].Should().Contain(words, "pack {0}, {1}", pack.Id, key);
+            strings.GetStringFrom(pack.Id, "Str.AdapterLaunch.Question").Should().Contain(words, "pack {0}", pack.Id);
+        }
+    }
+
     [Fact]
     public void Automation_is_told_a_file_that_leads_away_was_not_checked()
     {

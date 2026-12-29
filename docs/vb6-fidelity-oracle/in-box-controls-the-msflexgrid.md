@@ -707,10 +707,20 @@ heights 300, 900 and 100 stayed through a `RowHeightMin` of 400, 200, 1000 and 0
 
 **`TopRow` and `LeftCol`.** A row that isn't there or is fixed is 30009, a column 30010.
 
-- **Where the grid has room for all its rows, `TopRow` still goes to any of them,** so `TopRow = Rows - 1` shows the last row alone under the headings. It stays until there is another number of rows, and then it's 1 again.
-  Where the rows don't all fit, it stops at the last full page. (discriminating: 12 rows of 240 fit into 2940, and `TopRow = 11` is 11; with 13 it's 2)
-- **`LeftCol` doesn't:** where all columns fit it stays.
-- So a log that does `AddItem` and `TopRow = Rows - 1` shows one line at a time until the grid is full, and from then on the last page.
+- **Where the grid has room for all its rows, `TopRow` stays on the first one under the headings,** with 0 to 3 fixed rows, and `LeftCol` where all columns fit. Where they don't, it stops at the last full page. (discriminating: 12 rows of 240 fit into 2940, and
+  with 13 `TopRow` stops at 2)
+- **A grid that once had more rows than it has room for goes on scrolling, also when they all fit again.** The same log, `AddItem` and `TopRow = Rows - 1`, twice in one grid of 5000 by 3000, with `Rows = 1` before each:
+
+  | line | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | the first time | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 3 | 4 |
+  | the second time | **1** | **2** | **3** | **4** | **5** | **6** | **7** | **8** | **9** | **10** | **11** | 2 | 3 | 4 |
+
+  The second time only the newest line is in sight until the grid is full, with no scroll bar to reach the others. `TopRow` goes back to 1 with another number of rows or another `Height`, and the next `TopRow = 4` scrolls again.
+- **Only with `ScrollBars` 3 and no bar at the bottom.** With `ScrollBars` 2, or with 12 columns, the second time is like the first. (`Rows = 50` and then 5 does it. 23 other things don't, such as `Rows = 6` and then 5,
+  another width or height, texts, `AddItem` or `Redraw`. 90 rows, shown and only loaded, native and p-code, 2026-12-28)
+- **Overturned:** this page first gave the second row for the rule. The grid it was measured on had held 50 rows before.
+- **HexIDE stays on the first row, always:** it's what VB6 does in a new grid, and the leftover hides rows that nothing brings back.
 
 **Keys in grids with more headings.** Two and three fixed rows and columns, and a grid where every row is fixed, 273 presses:
 

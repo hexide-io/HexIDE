@@ -23,18 +23,6 @@ public class RichTextBoxPersistenceTests
         + "   Begin RichTextLib.RichTextBox r \r\n      Width = 4400\r\n      Height = 3000\r\n"
         + properties.ReplaceLineEndings("\r\n") + "\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n";
 
-    [Theory]
-    [InlineData("      TextRTF = \"{\\rtf1\\ansi\\unknown1 test}\"")]
-    [InlineData("      MultiLine = 0\n      TextRTF = \"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0\\fs20 \\par second}\"")]
-    public void Inline_RTF_that_cannot_be_written_holds_the_designer_read_only(string properties)
-    {
-        var form = Load(Source(properties));
-        form.CanSaveFaithfully.Should().BeFalse();
-        form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
-        Action save = () => new FormSerializer().Serialize(form, "Form1.frm");
-        save.Should().Throw<NotImplementedException>();
-    }
-
     [Fact]
     public void Explicit_default_own_values_are_omitted_but_ReadOnly_is_preserved_in_its_own_run()
     {
@@ -192,6 +180,19 @@ public class RichTextBoxPersistenceTests
             .. "lt\0\0"u8, .. BitConverter.GetBytes(icon.Length), .. icon];
     }
 
+    // RTF spells a font's name in the font's own character set. A Japanese font's name with Charset 0 can't be, and that's no reason to hold a form that has no text for it.
+    [Theory]
+    [InlineData("\uFF2D\uFF33 \uFF30\u30B4\u30B7\u30C3\u30AF", 0, "MS Sans Serif")]
+    [InlineData("Verdana", 0, "Verdana")]
+    public void A_box_without_a_text_saves_in_any_font(string font, int charset, string written)
+    {
+        var form = Load(Source($"      BeginProperty Font {{0BE35203-8F91-11CE-9DE3-00AA004BB851}}\n         Name = \"{font}\"\n         Size = 9\n         Charset = {charset}\n         Weight = 400\n         Underline = 0\n         Italic = 0\n         Strikethrough = 0\n      EndProperty"));
+        form.CanSaveFaithfully.Should().BeTrue();
+        var (text, companion) = new FormSerializer().Serialize(form, "Form1.frm");
+        text.Should().Contain($"\"{font}\"");
+        Encoding.Latin1.GetString(companion!).Should().Contain($" {written};");
+    }
+
     [Fact]
     public void Minimal_block_writes_empty_RTF_and_keeps_Enabled_absent()
     {
@@ -226,13 +227,33 @@ public class RichTextBoxPersistenceTests
     }
 
     [Fact]
-    public void Inline_RTF_moves_to_a_length_prefixed_companion_and_single_line_keeps_first_paragraph()
+    public void Inline_RTF_moves_to_a_length_prefixed_companion_as_it_was()
     {
-        var form = Load(Source("      MultiLine = 0\n      TextRTF = \"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0\\fs20 Hello \\b bold\\b0\\par second line}\""));
+        const string rtf = @"{\rtf1\ansi{\fonttbl{\f0 Arial;}}{\info{\title T}}\f0\fs20 Hello \unknown1 \b bold\b0\par second line}";
+        var form = Load(Source("      MultiLine = 0\n      TextRTF = \"" + rtf + "\""));
+        form.CanSaveFaithfully.Should().BeTrue();
         var (text, companion) = new FormSerializer().Serialize(form, "Other.frm");
         text.Should().Contain("TextRTF         =   $\"Other.frx\":0000");
-        var expected = System.Text.Encoding.ASCII.GetBytes("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil Arial;}}\r\n\\viewkind4\\uc1\\pard\\lang1033\\f0\\fs20 Hello \\b bold\r\n\\par }\r\n");
-        companion.Should().Equal([.. BitConverter.GetBytes(expected.Length), .. expected]);
+        companion.Should().Equal([.. BitConverter.GetBytes(rtf.Length), .. System.Text.Encoding.ASCII.GetBytes(rtf)]);
+    }
+
+    [Fact]
+    public void Inline_RTF_with_letters_that_a_record_cant_hold_holds_the_designer_read_only()
+    {
+        var form = Load(Source("      TextRTF = \"{\\rtf1\\ansi \u3042}\""));
+        form.CanSaveFaithfully.Should().BeFalse();
+        form.UnfaithfulSaveCauses.Should().HaveFlag(UnfaithfulSaveCause.UnreproducibleBinaryContent);
+    }
+
+    [Fact]
+    public void A_box_for_one_line_keeps_the_lines_that_it_doesnt_show()
+    {
+        var rtf = System.Text.Encoding.ASCII.GetBytes(@"{\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Arial;}}\f0\fs20 one\par two\par}");
+        byte[] record = [.. BitConverter.GetBytes(rtf.Length), .. rtf];
+        var form = Load(Source("      MultiLine = 0\n      TextRTF = $\"Form1.frx\":0000"), record);
+        RichTextBoxPersistence.ReadDocument(form.Components.Single(component => component.BaseClass is RichTextBoxComponentClass)).Text.Should().Be("one");
+        form.CanSaveFaithfully.Should().BeTrue();
+        new FormSerializer().Serialize(form, "Form1.frm").Item2.Should().Equal(record);
     }
 
     [Fact]

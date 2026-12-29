@@ -240,7 +240,7 @@ public class EditAndContinueTests
             engine.Program.Returns(new EmptyRunningProgram());
             engine.Runs(project).Returns(true);
             engine.RefusesToStart(project).Returns((string?)null);
-            engine.Prepare(project).Returns(RunStart.Started(run));
+            engine.PrepareAsync(default!, default).ReturnsForAnyArgs(RunStart.Started(run));
             var host = new HexIDE.Addins.AddinOwnedHost(Composition.HexIdeHost, null!, HexIDE.Desktop.BasicProviderComposition.Origin);
             registration = host.RegisterRunEngine(_ => engine);
             Debugger.IsSessionActive.Returns(true);

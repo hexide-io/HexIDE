@@ -19,6 +19,34 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 // VB6 SP6, native and p-code: https://github.com/hexide-io/HexIDE/pull/6569.
 public class MDIFormRuntimeTests
 {
+    // VB6 SP6, native and p-code (#9120).
+    [AvaloniaTheory]
+    [InlineData(true, "Forms")]
+    [InlineData(true, "fs")]
+    [InlineData(false, "Forms")]
+    [InlineData(false, "fs")]
+    public void Forms_Add_of_an_MDI_form_while_one_is_loaded_is_426(bool fromMain, string receiver)
+    {
+        var probe = $"""
+            Dim fs As Object
+            Set fs = Forms
+            On Error Resume Next
+            {receiver}.Add "MDIForm1"
+            Debug.Print Err.Number & "|" & Err.Description & "|" & Forms.Count
+            """;
+        var run = Run(fromMain ? "Load MDIForm1\n" + probe : "Load MDIForm1", $"""
+            Private Sub MDIForm_Initialize()
+                Debug.Print "initialize"
+            End Sub
+            Private Sub MDIForm_Load()
+                If Forms.Count > 1 Then Exit Sub
+                {(fromMain ? "" : probe)}
+            End Sub
+            """);
+        run.Errors.Should().BeEmpty();
+        run.Printed.Should().Equal("initialize", "426|Only one MDI Form allowed|1");
+    }
+
     [AvaloniaFact]
     public void Load_initializes_then_loads_the_form_hidden()
     {

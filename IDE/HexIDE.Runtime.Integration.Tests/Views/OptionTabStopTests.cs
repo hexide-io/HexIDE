@@ -181,11 +181,13 @@ public class OptionTabStopTests
         }
     }
 
-    internal static Run Start(string source = Form, HexIDE.Runtime.Debugging.IDebugGate? debugger = null)
+    internal static Run Start(string source = Form, HexIDE.Runtime.Debugging.IDebugGate? debugger = null, string? second = null)
     {
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         var form = new FormDeserializer().Deserialize(project, source.ReplaceLineEndings("\r\n"), new NullSink())!;
         project.AddForm(form);
+        if (second is not null)
+            project.AddForm(new FormDeserializer().Deserialize(project, second.ReplaceLineEndings("\r\n"), new NullSink())!);
         var printed = new List<string>();
         var errors = new List<Exception>();
         Action<string> print = printed.Add;

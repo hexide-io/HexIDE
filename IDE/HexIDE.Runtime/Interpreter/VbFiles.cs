@@ -157,6 +157,7 @@ internal sealed partial class VbFiles
         CheckNumber(number);
         if (open.ContainsKey(number))
             throw new VBRunTimeException(VBStandardError.FileAlreadyOpen);
+        path = VB6BuiltIns.UntilNul(path);
         if (path.Length == 0)
             throw new VBRunTimeException(VBStandardError.PathFileAccessError);
         var full = FullPath(path);
@@ -691,16 +692,28 @@ internal sealed partial class VbFiles
         }
     }
 
+    /// <summary>Has <paramref name="file"/> open as <paramref name="number"/>. For tests of a file that can't be written.</summary>
+    internal void Hold(int number, OpenFile file) => open[number] = file;
+
     /// <summary><c>Close</c> with no number, and the end of the program: every file is closed.</summary>
     public void CloseAll()
     {
+        // Each of them, though one can't be written, as on a full disk: the next one's text isn't lost with it.
+        Exception? first = null;
         foreach (var file in open.Values)
-        {
-            file.Input?.Dispose();
-            file.Output?.Dispose();
-            file.Stream?.Dispose();
-        }
+            try
+            {
+                file.Input?.Dispose();
+                file.Output?.Dispose();
+                file.Stream?.Dispose();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                first ??= e;
+            }
         open.Clear();
+        if (first is not null)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(first);
     }
 
     private OpenFile Writable(int number)

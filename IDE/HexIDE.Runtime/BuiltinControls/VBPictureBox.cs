@@ -70,6 +70,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         AvaloniaProperty.Register<VBPictureBox, IImage?>(nameof(Picture));
 
     public bool AutoSize { get; set; }
+    internal VBBorder BorderStyle { get; private set; } = VBBorder.FixedSingle;
+    internal VBAppearance Appearance { get; private set; } = VBAppearance._3D;
     /// <summary>Whether its form's file leaves it unaligned. <see cref="LoadedAlign"/> can't say for a box inside another control.</summary>
     internal bool IsSavedUnaligned { get; init; }
     internal VBAlign? LoadedAlign { get; set; }
@@ -77,8 +79,8 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
     private bool pictureClearedWithNothing;
 
     // During Load a box in a Frame isn't in its form's tree yet, so the form that declares it answers.
-    private bool IsOnMdiForm => (RuntimePaint.Form(this) ?? FormRoot.View((ControlEvents.DeclaringRoot(this) as VBWindowContext)?.Window))
-        is MdiChildFrame or { Context.IsMdiForm: true };
+    private IFormView? OwningForm => RuntimePaint.Form(this) ?? FormRoot.View((ControlEvents.DeclaringRoot(this) as VBWindowContext)?.Window);
+    private bool IsOnMdiForm => OwningForm is MdiChildFrame or { Context.IsMdiForm: true };
 
     // Where #922 measured clearing the picture: an ordinary form's box that isn't aligned, or is at its top.
     private bool IsWhereMeasured => !IsOnMdiForm && (LoadedAlign == VBAlign.vbNone || LoadedAlign is null && IsSavedUnaligned
@@ -89,11 +91,32 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
     internal byte[]? PictureForProgram => !pictureClearedWithNothing ? PictureData
         : throw new NotImplementedException("Reading PictureBox.Picture after Set Picture = Nothing is not implemented (#922)");
 
-    private bool applyingAlignedBounds;
+    private bool applyingBounds;
+
+    // VB6 raises Resize when this changes, in whole pixels, and not when the outer size does: from 1500 twips, 1493 to 1507 raise none, and
+    // neither does a flat box that goes from 15 to 30, which has no room inside either way (measured, #9117).
+    private (double Width, double Height) Inside => RuntimeScale.PictureInside(Width, Height, ClientInset);
+
+    // Move and AutoSize set both dimensions before the one Resize. Its handler can resize the box again (#9117).
+    internal IDisposable ResizeOnce()
+    {
+        applyingBounds = true;
+        return new ResizeScope(this, Inside, Width, Height);
+    }
+
+    private sealed class ResizeScope(VBPictureBox box, (double, double) inside, double width, double height) : IDisposable
+    {
+        public void Dispose()
+        {
+            box.applyingBounds = false;
+            if (box.Inside != inside)
+                box.Resized(box.Width > width || box.Height > height);
+        }
+    }
 
     internal void SetAlignedBounds(Rect bounds)
     {
-        applyingAlignedBounds = true;
+        applyingBounds = true;
         try
         {
             Canvas.SetLeft(this, bounds.X);
@@ -103,7 +126,7 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         }
         finally
         {
-            applyingAlignedBounds = false;
+            applyingBounds = false;
         }
     }
 
@@ -139,12 +162,31 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
         ApplyAutoSize(size);
     }
 
+    internal void SetBorder(VBBorder border, VBAppearance appearance)
+    {
+        var (style, inset) = PictureBoxComponentClass.ClientBorder(border, appearance);
+        var refit = AutoSize && border != BorderStyle;
+        var size = refit ? PictureBoxComponentClass.AutoSizePixels(PictureData, style) : null;
+        BorderStyle = border;
+        Appearance = appearance;
+        ClientBorderStyle = style;
+        if (ClientInset == inset)
+            return;
+        var before = Inside;
+        ClientInset = inset;
+        // The client changes first. On a fitted box the new outer size raises a second Resize (#922).
+        if (Inside != before)
+            Resized(grew: false);
+        ApplyAutoSize(size);
+    }
+
     private void ApplyAutoSize(Size? size)
     {
         if (size is not { } fitted)
             return;
         if (FormPictureBoxLayout.Of(this)?.TryFitTopBox(this, fitted.Height) == true)
             return;
+        using var resize = ResizeOnce();
         Width = fitted.Width;
         Height = fitted.Height;
     }
@@ -177,11 +219,21 @@ public class VBPictureBox : TemplatedControl, IVBContainerControl
             OnPictureDataChanged();
             return;
         }
-        if (applyingAlignedBounds || (change.Property != WidthProperty && change.Property != HeightProperty)
-            || RuntimePaint.Form(this) is not { IsShown: true })
+        if (applyingBounds || (change.Property != WidthProperty && change.Property != HeightProperty))
             return;
+        var old = change.GetOldValue<double>();
+        var before = change.Property == WidthProperty ? RuntimeScale.PictureInside(old, Height, ClientInset) : RuntimeScale.PictureInside(Width, old, ClientInset);
+        if (Inside != before)
+            Resized(change.GetNewValue<double>() > old);
+    }
+
+    private void Resized(bool grew)
+    {
+        if (OwningForm is not { } form)
+            return;
+        var shown = form.IsShown;
         this.ExecuteSub(RuntimePaint.ResizeEvent);
-        if (change.GetNewValue<double>() > change.GetOldValue<double>())
+        if (shown && grew)
             RuntimePaint.Post(this);
     }
 

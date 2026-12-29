@@ -1,0 +1,760 @@
+key Tab lines	Tabcd	S2,0	E	k9	E	q	=	ev c s2,0 	ev kd9,0 ku9,0 	abcd [2,0]
+key Tab preview	Tabcd	S2,0	*/V	E	k9	E	q	=	ev c s2,0 	ev kd9,0 ku9,0 	abcd [2,0]
+key Tab line	56	Tabcd	S2,0	E	k9	E	q	=	ev c s2,0 	ev kd9,0 ku9,0 	abcd [2,0]
+key Shift+Tab lines	Tabcd	S2,0	E	k9,s	E	q	=	ev c s2,0 	ev kd16,1 kd9,1 	abcd [2,0]
+key Shift+Tab preview	Tabcd	S2,0	*/V	E	k9,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd9,1 Fku16,0 	abcd [2,0]
+key Shift+Tab line	56	Tabcd	S2,0	E	k9,s	E	q	=	ev c s2,0 	ev kd16,1 kd9,1 	abcd [2,0]
+key Ctrl+Tab lines	Tabcd	S2,0	E	k9,c	E	q	=	ev c s2,0 	ev kd17,2 kd9,2 s3,0 c ku9,2 ku17,0 	ab<09>cd [3,0]
+key Ctrl+Tab preview	Tabcd	S2,0	*/V	E	k9,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd9,2 Fkd9,2 s3,0 c ku9,2 Fku9,2 ku17,0 Fku17,0 	ab<09>cd [3,0]
+key Ctrl+Tab line	56	Tabcd	S2,0	E	k9,c	E	q	=	ev c s2,0 	ev kd17,2 kd9,2 s3,0 c ku9,2 ku17,0 	ab<09>cd [3,0]
+key Enter lines	Tabcd	S2,0	E	k13	E	q	=	ev c s2,0 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶cd [4,0]
+key Enter preview	Tabcd	S2,0	*/V	E	k13	E	q	=	ev c s2,0 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶cd [4,0]
+key Enter line	56	Tabcd	S2,0	E	k13	E	q	=	ev c s2,0 	ev kd13,0 kp13 ku13,0 	abcd [2,0]
+key Shift+Enter lines	Tabcd	S2,0	E	k13,s	E	q	=	ev c s2,0 	ev kd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 	ab¶cd [4,0]
+key Shift+Enter preview	Tabcd	S2,0	*/V	E	k13,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 Fku16,0 	ab¶cd [4,0]
+key Shift+Enter line	56	Tabcd	S2,0	E	k13,s	E	q	=	ev c s2,0 	ev kd16,1 kd13,1 kp13 ku13,1 ku16,0 	abcd [2,0]
+key Ctrl+Enter lines	Tabcd	S2,0	E	k13,c	E	q	=	ev c s2,0 	ev kd17,2 kd13,2 kp10 s4,0 c ku13,2 ku17,0 	ab¶cd [4,0]
+key Ctrl+Enter preview	Tabcd	S2,0	*/V	E	k13,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd13,2 Fkp10 kp10 s4,0 c ku13,2 ku17,0 Fku17,0 	ab¶cd [4,0]
+key Ctrl+Enter line	56	Tabcd	S2,0	E	k13,c	E	q	=	ev c s2,0 	ev kd17,2 kd13,2 kp10 ku13,2 ku17,0 	abcd [2,0]
+key Esc lines	Tabcd	S2,0	E	k27	E	q	=	ev c s2,0 	ev kd27,0 kp27 ku27,0 	abcd [2,0]
+key Esc preview	Tabcd	S2,0	*/V	E	k27	E	q	=	ev c s2,0 	ev kd27,0 Fkd27,0 Fkp27 kp27 ku27,0 Fku27,0 	abcd [2,0]
+key Esc line	56	Tabcd	S2,0	E	k27	E	q	=	ev c s2,0 	ev kd27,0 kp27 ku27,0 	abcd [2,0]
+key Shift+Esc lines	Tabcd	S2,0	E	k27,s	E	q	=	ev c s2,0 	ev kd16,1 kd27,1 kp27 ku27,1 ku16,0 	abcd [2,0]
+key Shift+Esc preview	Tabcd	S2,0	*/V	E	k27,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd27,1 Fkd27,1 Fkp27 kp27 ku27,1 Fku27,1 ku16,0 Fku16,0 	abcd [2,0]
+key Shift+Esc line	56	Tabcd	S2,0	E	k27,s	E	q	=	ev c s2,0 	ev kd16,1 kd27,1 kp27 ku27,1 ku16,0 	abcd [2,0]
+key Space lines	Tabcd	S2,0	E	k32	E	q	=	ev c s2,0 	ev kd32,0 kp32 s3,0 c ku32,0 	ab cd [3,0]
+key Space preview	Tabcd	S2,0	*/V	E	k32	E	q	=	ev c s2,0 	ev kd32,0 Fkd32,0 Fkp32 kp32 s3,0 c ku32,0 Fku32,0 	ab cd [3,0]
+key Space line	56	Tabcd	S2,0	E	k32	E	q	=	ev c s2,0 	ev kd32,0 kp32 s3,0 c ku32,0 	ab cd [3,0]
+key Ctrl+Space lines	Tabcd	S2,0	E	k32,c	E	q	=	ev c s2,0 	ev kd17,2 kd32,2 kp32 s3,0 c ku32,2 ku17,0 	ab cd [3,0]
+key Ctrl+Space preview	Tabcd	S2,0	*/V	E	k32,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd32,2 Fkd32,2 Fkp32 kp32 s3,0 c ku32,2 Fku32,2 ku17,0 Fku17,0 	ab cd [3,0]
+key Ctrl+Space line	56	Tabcd	S2,0	E	k32,c	E	q	=	ev c s2,0 	ev kd17,2 kd32,2 kp32 s3,0 c ku32,2 ku17,0 	ab cd [3,0]
+key F1 lines	Tabcd	S2,0	E	k112	E	q	=	ev c s2,0 	ev kd112,0 ku112,0 	abcd [2,0]
+key F1 preview	Tabcd	S2,0	*/V	E	k112	E	q	=	ev c s2,0 	ev kd112,0 Fkd112,0 ku112,0 Fku112,0 	abcd [2,0]
+key F1 line	56	Tabcd	S2,0	E	k112	E	q	=	ev c s2,0 	ev kd112,0 ku112,0 	abcd [2,0]
+key F5 lines	Tabcd	S2,0	E	k116	E	q	=	ev c s2,0 	ev kd116,0 ku116,0 	abcd [2,0]
+key F5 preview	Tabcd	S2,0	*/V	E	k116	E	q	=	ev c s2,0 	ev kd116,0 Fkd116,0 ku116,0 Fku116,0 	abcd [2,0]
+key F5 line	56	Tabcd	S2,0	E	k116	E	q	=	ev c s2,0 	ev kd116,0 ku116,0 	abcd [2,0]
+key F12 lines	Tabcd	S2,0	E	k123	E	q	=	ev c s2,0 	ev kd123,0 ku123,0 	abcd [2,0]
+key F12 preview	Tabcd	S2,0	*/V	E	k123	E	q	=	ev c s2,0 	ev kd123,0 Fkd123,0 ku123,0 Fku123,0 	abcd [2,0]
+key F12 line	56	Tabcd	S2,0	E	k123	E	q	=	ev c s2,0 	ev kd123,0 ku123,0 	abcd [2,0]
+key Insert lines	Tabcd	S2,0	E	k45	E	q	=	ev c s2,0 	ev kd45,0 ku45,0 	abcd [2,0]
+key Insert preview	Tabcd	S2,0	*/V	E	k45	E	q	=	ev c s2,0 	ev kd45,0 ku45,0 	abcd [2,0]
+key Insert line	56	Tabcd	S2,0	E	k45	E	q	=	ev c s2,0 	ev kd45,0 ku45,0 	abcd [2,0]
+key Num0 lines	Tabcd	S2,0	E	k96	E	q	=	ev c s2,0 	ev kd96,0 kp48 s3,0 c ku96,0 	ab0cd [3,0]
+key Num0 preview	Tabcd	S2,0	*/V	E	k96	E	q	=	ev c s2,0 	ev kd96,0 Fkd96,0 Fkp48 kp48 s3,0 c ku96,0 Fku96,0 	ab0cd [3,0]
+key Num decimal lines	Tabcd	S2,0	E	k110	E	q	=	ev c s2,0 	ev kd110,0 kp46 s3,0 c ku110,0 	ab.cd [3,0]
+key Num decimal preview	Tabcd	S2,0	*/V	E	k110	E	q	=	ev c s2,0 	ev kd110,0 Fkd110,0 Fkp46 kp46 s3,0 c ku110,0 Fku110,0 	ab.cd [3,0]
+key Num plus lines	Tabcd	S2,0	E	k107	E	q	=	ev c s2,0 	ev kd107,0 kp43 s3,0 c ku107,0 	ab+cd [3,0]
+key Num plus preview	Tabcd	S2,0	*/V	E	k107	E	q	=	ev c s2,0 	ev kd107,0 Fkd107,0 Fkp43 kp43 s3,0 c ku107,0 Fku107,0 	ab+cd [3,0]
+key Num minus lines	Tabcd	S2,0	E	k109	E	q	=	ev c s2,0 	ev kd109,0 kp45 s3,0 c ku109,0 	ab-cd [3,0]
+key Num minus preview	Tabcd	S2,0	*/V	E	k109	E	q	=	ev c s2,0 	ev kd109,0 Fkd109,0 Fkp45 kp45 s3,0 c ku109,0 Fku109,0 	ab-cd [3,0]
+key Num times lines	Tabcd	S2,0	E	k106	E	q	=	ev c s2,0 	ev kd106,0 kp42 s3,0 c ku106,0 	ab*cd [3,0]
+key Num times preview	Tabcd	S2,0	*/V	E	k106	E	q	=	ev c s2,0 	ev kd106,0 Fkd106,0 Fkp42 kp42 s3,0 c ku106,0 Fku106,0 	ab*cd [3,0]
+key Num by lines	Tabcd	S2,0	E	k111	E	q	=	ev c s2,0 	ev kd111,0 kp47 s3,0 c ku111,0 	ab/cd [3,0]
+key Num by preview	Tabcd	S2,0	*/V	E	k111	E	q	=	ev c s2,0 	ev kd111,0 Fkd111,0 Fkp47 kp47 s3,0 c ku111,0 Fku111,0 	ab/cd [3,0]
+key Backspace lines	Tabcd	S2,0	E	k8	E	q	=	ev c s2,0 	ev kd8,0 s1,0 c kp8 ku8,0 	acd [1,0]
+key Backspace preview	Tabcd	S2,0	*/V	E	k8	E	q	=	ev c s2,0 	ev kd8,0 s1,0 c Fkp8 kp8 ku8,0 	acd [1,0]
+key Backspace line	56	Tabcd	S2,0	E	k8	E	q	=	ev c s2,0 	ev kd8,0 s1,0 c kp8 ku8,0 	acd [1,0]
+key Shift+Backspace lines	Tabcd	S2,0	E	k8,s	E	q	=	ev c s2,0 	ev kd16,1 kd8,1 s1,0 c kp8 ku8,1 ku16,0 	acd [1,0]
+key Shift+Backspace preview	Tabcd	S2,0	*/V	E	k8,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd8,1 s1,0 c Fkp8 kp8 ku8,1 ku16,0 Fku16,0 	acd [1,0]
+key Shift+Backspace line	56	Tabcd	S2,0	E	k8,s	E	q	=	ev c s2,0 	ev kd16,1 kd8,1 s1,0 c kp8 ku8,1 ku16,0 	acd [1,0]
+key Ctrl+Backspace lines	Tabcd	S2,0	E	k8,c	E	q	=	ev c s2,0 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	cd [0,0]
+key Ctrl+Backspace preview	Tabcd	S2,0	*/V	E	k8,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd8,2 s0,0 c Fkp127 kp127 ku8,2 ku17,0 Fku17,0 	cd [0,0]
+key Ctrl+Backspace line	56	Tabcd	S2,0	E	k8,c	E	q	=	ev c s2,0 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	cd [0,0]
+key Delete lines	Tabcd	S2,0	E	k46	E	q	=	ev c s2,0 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+key Delete preview	Tabcd	S2,0	*/V	E	k46	E	q	=	ev c s2,0 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+key Delete line	56	Tabcd	S2,0	E	k46	E	q	=	ev c s2,0 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+key Shift+Delete lines	Tabcd	S2,0	E	k46,s	E	q	=	ev c s2,0 	ev kd16,1 kd46,1 ku46,1 ku16,0 	abcd [2,0]
+key Shift+Delete preview	Tabcd	S2,0	*/V	E	k46,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd46,1 ku46,1 ku16,0 Fku16,0 	abcd [2,0]
+key Shift+Delete line	56	Tabcd	S2,0	E	k46,s	E	q	=	ev c s2,0 	ev kd16,1 kd46,1 ku46,1 ku16,0 	abcd [2,0]
+key Ctrl+Delete lines	Tabcd	S2,0	E	k46,c	E	q	=	ev c s2,0 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ab [2,0]
+key Ctrl+Delete preview	Tabcd	S2,0	*/V	E	k46,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+key Ctrl+Delete line	56	Tabcd	S2,0	E	k46,c	E	q	=	ev c s2,0 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ab [2,0]
+key Left lines	Tabcd	S2,0	E	k37	E	q	=	ev c s2,0 	ev kd37,0 s1,0 ku37,0 	abcd [1,0]
+key Left preview	Tabcd	S2,0	*/V	E	k37	E	q	=	ev c s2,0 	ev kd37,0 s1,0 ku37,0 	abcd [1,0]
+key Left line	56	Tabcd	S2,0	E	k37	E	q	=	ev c s2,0 	ev kd37,0 s1,0 ku37,0 	abcd [1,0]
+key Shift+Left lines	Tabcd	S2,0	E	k37,s	E	q	=	ev c s2,0 	ev kd16,1 kd37,1 s1,1 ku37,1 ku16,0 	abcd [1,1]
+key Shift+Left preview	Tabcd	S2,0	*/V	E	k37,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd37,1 s1,1 ku37,1 ku16,0 Fku16,0 	abcd [1,1]
+key Shift+Left line	56	Tabcd	S2,0	E	k37,s	E	q	=	ev c s2,0 	ev kd16,1 kd37,1 s1,1 ku37,1 ku16,0 	abcd [1,1]
+key Page Up lines	Tabcd	S2,0	E	k33	E	q	=	ev c s2,0 	ev kd33,0 s0,0 ku33,0 	abcd [0,0]
+key Page Up preview	Tabcd	S2,0	*/V	E	k33	E	q	=	ev c s2,0 	ev kd33,0 s0,0 ku33,0 	abcd [0,0]
+key Page Up line	56	Tabcd	S2,0	E	k33	E	q	=	ev c s2,0 	ev kd33,0 s0,0 ku33,0 	abcd [0,0]
+key End lines	Tabcd	S2,0	E	k35	E	q	=	ev c s2,0 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+key End preview	Tabcd	S2,0	*/V	E	k35	E	q	=	ev c s2,0 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+key End line	56	Tabcd	S2,0	E	k35	E	q	=	ev c s2,0 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+key a lines	Tabcd	S2,0	E	k65	E	q	=	ev c s2,0 	ev kd65,0 kp97 s3,0 c ku65,0 	abacd [3,0]
+key a preview	Tabcd	S2,0	*/V	E	k65	E	q	=	ev c s2,0 	ev kd65,0 Fkd65,0 Fkp97 kp97 s3,0 c ku65,0 Fku65,0 	abacd [3,0]
+key Shift+a lines	Tabcd	S2,0	E	k65,s	E	q	=	ev c s2,0 	ev kd16,1 kd65,1 kp65 s3,0 c ku65,1 ku16,0 	abAcd [3,0]
+key Shift+a preview	Tabcd	S2,0	*/V	E	k65,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd65,1 Fkd65,1 Fkp65 kp65 s3,0 c ku65,1 Fku65,1 ku16,0 Fku16,0 	abAcd [3,0]
+key Ctrl+a lines	Tabcd	S2,0	E	k65,c	E	q	=	ev c s2,0 	ev kd17,2 kd65,2 s0,6 kp1 ku65,2 ku17,0 	abcd [0,6]
+key Ctrl+a preview	Tabcd	S2,0	*/V	E	k65,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 s0,6 Fkp1 kp1 ku65,2 Fku65,2 ku17,0 Fku17,0 	abcd [0,6]
+key Ctrl+a line	56	Tabcd	S2,0	E	k65,c	E	q	=	ev c s2,0 	ev kd17,2 kd65,2 s0,6 kp1 ku65,2 ku17,0 	abcd [0,6]
+key Ctrl+b lines	Tabcd	S2,0	E	k66,c	E	q	=	ev c s2,0 	ev kd17,2 kd66,2 kp2 ku66,2 ku17,0 	abcd [2,0]
+key Ctrl+b preview	Tabcd	S2,0	*/V	E	k66,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 kp2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,0]
+key Ctrl+b line	56	Tabcd	S2,0	E	k66,c	E	q	=	ev c s2,0 	ev kd17,2 kd66,2 kp2 ku66,2 ku17,0 	abcd [2,0]
+key Ctrl+i lines	Tabcd	S2,0	E	k73,c	E	q	=	ev c s2,0 	ev kd17,2 kd73,2 kp9 s3,0 c ku73,2 ku17,0 	ab<09>cd [3,0]
+key Ctrl+i preview	Tabcd	S2,0	*/V	E	k73,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 Fkp9 kp9 s3,0 c ku73,2 Fku73,2 ku17,0 Fku17,0 	ab<09>cd [3,0]
+key Ctrl+Shift+a lines	Tabcd	S2,0	E	k65,cs	E	q	=	ev c s2,0 	ev kd16,1 kd17,3 kd65,3 kp1 ku65,3 ku17,1 ku16,0 	abcd [2,0]
+key Ctrl+Shift+a preview	Tabcd	S2,0	*/V	E	k65,cs	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd17,3 Fkd17,3 kd65,3 Fkd65,3 Fkp1 kp1 ku65,3 Fku65,3 ku17,1 Fku17,1 ku16,0 Fku16,0 	abcd [2,0]
+key Ctrl+Shift+a line	56	Tabcd	S2,0	E	k65,cs	E	q	=	ev c s2,0 	ev kd16,1 kd17,3 kd65,3 s0,6 kp1 ku65,3 ku17,1 ku16,0 	abcd [0,6]
+key 5 lines	Tabcd	S2,0	E	k53	E	q	=	ev c s2,0 	ev kd53,0 kp53 s3,0 c ku53,0 	ab5cd [3,0]
+key 5 preview	Tabcd	S2,0	*/V	E	k53	E	q	=	ev c s2,0 	ev kd53,0 Fkd53,0 Fkp53 kp53 s3,0 c ku53,0 Fku53,0 	ab5cd [3,0]
+key Shift+5 lines	Tabcd	S2,0	E	k53,s	E	q	=	ev c s2,0 	ev kd16,1 kd53,1 kp37 s3,0 c ku53,1 ku16,0 	ab%cd [3,0]
+key Shift+5 preview	Tabcd	S2,0	*/V	E	k53,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd53,1 Fkd53,1 Fkp37 kp37 s3,0 c ku53,1 Fku53,1 ku16,0 Fku16,0 	ab%cd [3,0]
+key oem 186 lines	Tabcd	S2,0	E	k186	E	q	=	ev c s2,0 	ev kd186,0 kp59 s3,0 c ku186,0 	ab;cd [3,0]
+key oem 186 preview	Tabcd	S2,0	*/V	E	k186	E	q	=	ev c s2,0 	ev kd186,0 Fkd186,0 Fkp59 kp59 s3,0 c ku186,0 Fku186,0 	ab;cd [3,0]
+key Shift+oem 186 lines	Tabcd	S2,0	E	k186,s	E	q	=	ev c s2,0 	ev kd16,1 kd186,1 kp58 s3,0 c ku186,1 ku16,0 	ab:cd [3,0]
+key Shift+oem 186 preview	Tabcd	S2,0	*/V	E	k186,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd186,1 Fkd186,1 Fkp58 kp58 s3,0 c ku186,1 Fku186,1 ku16,0 Fku16,0 	ab:cd [3,0]
+key Ctrl+oem 186 lines	Tabcd	S2,0	E	k186,c	E	q	=	ev c s2,0 	ev kd17,2 kd186,2 ku186,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 186 preview	Tabcd	S2,0	*/V	E	k186,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd186,2 Fkd186,2 ku186,2 Fku186,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 187 preview	Tabcd	S2,0	*/V	E	k187	E	q	=	ev c s2,0 	ev kd187,0 Fkd187,0 Fkp61 kp61 s3,0 c ku187,0 Fku187,0 	ab=cd [3,0]
+key Shift+oem 187 preview	Tabcd	S2,0	*/V	E	k187,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd187,1 Fkd187,1 Fkp43 kp43 s3,0 c ku187,1 Fku187,1 ku16,0 Fku16,0 	ab+cd [3,0]
+key Ctrl+oem 187 preview	Tabcd	S2,0	*/V	E	k187,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd187,2 Fkd187,2 ku187,2 Fku187,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 188 lines	Tabcd	S2,0	E	k188	E	q	=	ev c s2,0 	ev kd188,0 kp44 s3,0 c ku188,0 	ab,cd [3,0]
+key oem 188 preview	Tabcd	S2,0	*/V	E	k188	E	q	=	ev c s2,0 	ev kd188,0 Fkd188,0 Fkp44 kp44 s3,0 c ku188,0 Fku188,0 	ab,cd [3,0]
+key Shift+oem 188 lines	Tabcd	S2,0	E	k188,s	E	q	=	ev c s2,0 	ev kd16,1 kd188,1 kp60 s3,0 c ku188,1 ku16,0 	ab<cd [3,0]
+key Shift+oem 188 preview	Tabcd	S2,0	*/V	E	k188,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd188,1 Fkd188,1 Fkp60 kp60 s3,0 c ku188,1 Fku188,1 ku16,0 Fku16,0 	ab<cd [3,0]
+key Ctrl+oem 188 lines	Tabcd	S2,0	E	k188,c	E	q	=	ev c s2,0 	ev kd17,2 kd188,2 ku188,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 188 preview	Tabcd	S2,0	*/V	E	k188,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd188,2 Fkd188,2 ku188,2 Fku188,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 189 preview	Tabcd	S2,0	*/V	E	k189	E	q	=	ev c s2,0 	ev kd189,0 Fkd189,0 Fkp45 kp45 s3,0 c ku189,0 Fku189,0 	ab-cd [3,0]
+key Shift+oem 189 preview	Tabcd	S2,0	*/V	E	k189,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd189,1 Fkd189,1 Fkp95 kp95 s3,0 c ku189,1 Fku189,1 ku16,0 Fku16,0 	ab_cd [3,0]
+key Ctrl+oem 189 preview	Tabcd	S2,0	*/V	E	k189,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd189,2 Fkd189,2 ku189,2 Fku189,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 190 lines	Tabcd	S2,0	E	k190	E	q	=	ev c s2,0 	ev kd190,0 kp46 s3,0 c ku190,0 	ab.cd [3,0]
+key oem 190 preview	Tabcd	S2,0	*/V	E	k190	E	q	=	ev c s2,0 	ev kd190,0 Fkd190,0 Fkp46 kp46 s3,0 c ku190,0 Fku190,0 	ab.cd [3,0]
+key Shift+oem 190 lines	Tabcd	S2,0	E	k190,s	E	q	=	ev c s2,0 	ev kd16,1 kd190,1 kp62 s3,0 c ku190,1 ku16,0 	ab>cd [3,0]
+key Shift+oem 190 preview	Tabcd	S2,0	*/V	E	k190,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd190,1 Fkd190,1 Fkp62 kp62 s3,0 c ku190,1 Fku190,1 ku16,0 Fku16,0 	ab>cd [3,0]
+key Ctrl+oem 190 lines	Tabcd	S2,0	E	k190,c	E	q	=	ev c s2,0 	ev kd17,2 kd190,2 ku190,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 190 preview	Tabcd	S2,0	*/V	E	k190,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd190,2 Fkd190,2 ku190,2 Fku190,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 191 lines	Tabcd	S2,0	E	k191	E	q	=	ev c s2,0 	ev kd191,0 kp47 s3,0 c ku191,0 	ab/cd [3,0]
+key oem 191 preview	Tabcd	S2,0	*/V	E	k191	E	q	=	ev c s2,0 	ev kd191,0 Fkd191,0 Fkp47 kp47 s3,0 c ku191,0 Fku191,0 	ab/cd [3,0]
+key Shift+oem 191 lines	Tabcd	S2,0	E	k191,s	E	q	=	ev c s2,0 	ev kd16,1 kd191,1 kp63 s3,0 c ku191,1 ku16,0 	ab?cd [3,0]
+key Shift+oem 191 preview	Tabcd	S2,0	*/V	E	k191,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd191,1 Fkd191,1 Fkp63 kp63 s3,0 c ku191,1 Fku191,1 ku16,0 Fku16,0 	ab?cd [3,0]
+key Ctrl+oem 191 lines	Tabcd	S2,0	E	k191,c	E	q	=	ev c s2,0 	ev kd17,2 kd191,2 ku191,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 191 preview	Tabcd	S2,0	*/V	E	k191,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd191,2 Fkd191,2 ku191,2 Fku191,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 192 lines	Tabcd	S2,0	E	k192	E	q	=	ev c s2,0 	ev kd192,0 kp39 s3,0 c ku192,0 	ab'cd [3,0]
+key oem 192 preview	Tabcd	S2,0	*/V	E	k192	E	q	=	ev c s2,0 	ev kd192,0 Fkd192,0 Fkp39 kp39 s3,0 c ku192,0 Fku192,0 	ab'cd [3,0]
+key Shift+oem 192 lines	Tabcd	S2,0	E	k192,s	E	q	=	ev c s2,0 	ev kd16,1 kd192,1 kp64 s3,0 c ku192,1 ku16,0 	ab@cd [3,0]
+key Shift+oem 192 preview	Tabcd	S2,0	*/V	E	k192,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd192,1 Fkd192,1 Fkp64 kp64 s3,0 c ku192,1 Fku192,1 ku16,0 Fku16,0 	ab@cd [3,0]
+key Ctrl+oem 192 lines	Tabcd	S2,0	E	k192,c	E	q	=	ev c s2,0 	ev kd17,2 kd192,2 ku192,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 192 preview	Tabcd	S2,0	*/V	E	k192,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd192,2 Fkd192,2 ku192,2 Fku192,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 219 preview	Tabcd	S2,0	*/V	E	k219	E	q	=	ev c s2,0 	ev kd219,0 Fkd219,0 Fkp91 kp91 s3,0 c ku219,0 Fku219,0 	ab[cd [3,0]
+key Shift+oem 219 preview	Tabcd	S2,0	*/V	E	k219,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd219,1 Fkd219,1 Fkp123 kp123 s3,0 c ku219,1 Fku219,1 ku16,0 Fku16,0 	ab{cd [3,0]
+key Ctrl+oem 219 preview	Tabcd	S2,0	*/V	E	k219,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd219,2 Fkd219,2 Fkp27 kp27 ku219,2 Fku219,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 220 lines	Tabcd	S2,0	E	k220	E	q	=	ev c s2,0 	ev kd220,0 kp92 s3,0 c ku220,0 	ab\cd [3,0]
+key oem 220 preview	Tabcd	S2,0	*/V	E	k220	E	q	=	ev c s2,0 	ev kd220,0 Fkd220,0 Fkp92 kp92 s3,0 c ku220,0 Fku220,0 	ab\cd [3,0]
+key Shift+oem 220 lines	Tabcd	S2,0	E	k220,s	E	q	=	ev c s2,0 	ev kd16,1 kd220,1 kp124 s3,0 c ku220,1 ku16,0 	ab|cd [3,0]
+key Shift+oem 220 preview	Tabcd	S2,0	*/V	E	k220,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd220,1 Fkd220,1 Fkp124 kp124 s3,0 c ku220,1 Fku220,1 ku16,0 Fku16,0 	ab|cd [3,0]
+key Ctrl+oem 220 lines	Tabcd	S2,0	E	k220,c	E	q	=	ev c s2,0 	ev kd17,2 kd220,2 kp28 ku220,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 220 preview	Tabcd	S2,0	*/V	E	k220,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd220,2 Fkd220,2 Fkp28 kp28 ku220,2 Fku220,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 221 lines	Tabcd	S2,0	E	k221	E	q	=	ev c s2,0 	ev kd221,0 kp93 s3,0 c ku221,0 	ab]cd [3,0]
+key oem 221 preview	Tabcd	S2,0	*/V	E	k221	E	q	=	ev c s2,0 	ev kd221,0 Fkd221,0 Fkp93 kp93 s3,0 c ku221,0 Fku221,0 	ab]cd [3,0]
+key Shift+oem 221 lines	Tabcd	S2,0	E	k221,s	E	q	=	ev c s2,0 	ev kd16,1 kd221,1 kp125 s3,0 c ku221,1 ku16,0 	ab}cd [3,0]
+key Shift+oem 221 preview	Tabcd	S2,0	*/V	E	k221,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd221,1 Fkd221,1 Fkp125 kp125 s3,0 c ku221,1 Fku221,1 ku16,0 Fku16,0 	ab}cd [3,0]
+key Ctrl+oem 221 lines	Tabcd	S2,0	E	k221,c	E	q	=	ev c s2,0 	ev kd17,2 kd221,2 kp29 ku221,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 221 preview	Tabcd	S2,0	*/V	E	k221,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd221,2 Fkd221,2 Fkp29 kp29 ku221,2 Fku221,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 222 lines	Tabcd	S2,0	E	k222	E	q	=	ev c s2,0 	ev kd222,0 kp35 s3,0 c ku222,0 	ab#cd [3,0]
+key oem 222 preview	Tabcd	S2,0	*/V	E	k222	E	q	=	ev c s2,0 	ev kd222,0 Fkd222,0 Fkp35 kp35 s3,0 c ku222,0 Fku222,0 	ab#cd [3,0]
+key Shift+oem 222 lines	Tabcd	S2,0	E	k222,s	E	q	=	ev c s2,0 	ev kd16,1 kd222,1 kp126 s3,0 c ku222,1 ku16,0 	ab~cd [3,0]
+key Shift+oem 222 preview	Tabcd	S2,0	*/V	E	k222,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd222,1 Fkd222,1 Fkp126 kp126 s3,0 c ku222,1 Fku222,1 ku16,0 Fku16,0 	ab~cd [3,0]
+key Ctrl+oem 222 lines	Tabcd	S2,0	E	k222,c	E	q	=	ev c s2,0 	ev kd17,2 kd222,2 kp28 ku222,2 ku17,0 	abcd [2,0]
+key Ctrl+oem 222 preview	Tabcd	S2,0	*/V	E	k222,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd222,2 Fkd222,2 Fkp28 kp28 ku222,2 Fku222,2 ku17,0 Fku17,0 	abcd [2,0]
+key oem 223 preview	Tabcd	S2,0	*/V	E	k223	E	q	=	ev c s2,0 	ev kd223,0 Fkd223,0 Fkp96 kp96 s3,0 c ku223,0 Fku223,0 	ab`cd [3,0]
+key Shift+oem 223 preview	Tabcd	S2,0	*/V	E	k223,s	E	q	=	ev c s2,0 	ev kd16,1 Fkd16,1 kd223,1 Fkd223,1 Fkp172 kp172 s3,0 c ku223,1 Fku223,1 ku16,0 Fku16,0 	ab¬cd [3,0]
+key Ctrl+oem 223 preview	Tabcd	S2,0	*/V	E	k223,c	E	q	=	ev c s2,0 	ev kd17,2 Fkd17,2 kd223,2 Fkd223,2 ku223,2 Fku223,2 ku17,0 Fku17,0 	abcd [2,0]
+how /D=0 a	Cpq	Tabcd	S2,1	*/D=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+how line /D=0 a	56	Tabcd	S2,1	*/D=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+how /D=66 a	Cpq	Tabcd	S2,1	*/D=66	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp98 s3,0 c ku65,0 	abbd [3,0]
+how /P=0 a	Cpq	Tabcd	S2,1	*/P=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how line /P=0 a	56	Tabcd	S2,1	*/P=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how /P=122 a	Cpq	Tabcd	S2,1	*/P=122	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	abzd [3,0]
+how /P=13 a	Cpq	Tabcd	S2,1	*/P=13	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s4,0 c ku65,0 	ab¶d [4,0]
+how /V/FD=0 a	Cpq	Tabcd	S2,1	*/V/FD=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 ku65,0 Fku65,0 	abcd [2,1]
+how /V/FP=0 a	Cpq	Tabcd	S2,1	*/V/FP=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 Fkp97 ku65,0 Fku65,0 	abcd [2,1]
+how /V/FD=66 a	Cpq	Tabcd	S2,1	*/V/FD=66	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 Fkp98 kp98 s3,0 c ku65,0 Fku65,0 	abbd [3,0]
+how /V/FP=122 a	Cpq	Tabcd	S2,1	*/V/FP=122	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 Fkp97 kp122 s3,0 c ku65,0 Fku65,0 	abzd [3,0]
+how /V/FP=122/P=65 a	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 Fkp97 kp122 s3,0 c ku65,0 Fku65,0 	abAd [3,0]
+how /V/FD=0/P=0 a	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd65,0 ku65,0 Fku65,0 	abcd [2,1]
+how /D=0 Enter	Cpq	Tabcd	S2,1	*/D=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 ku13,0 	abcd [2,1]
+how line /D=0 Enter	56	Tabcd	S2,1	*/D=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 ku13,0 	abcd [2,1]
+how /D=66 Enter	Cpq	Tabcd	S2,1	*/D=66	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp98 s3,0 c ku13,0 	abbd [3,0]
+how /P=0 Enter	Cpq	Tabcd	S2,1	*/P=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 ku13,0 	abcd [2,1]
+how line /P=0 Enter	56	Tabcd	S2,1	*/P=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 ku13,0 	abcd [2,1]
+how /P=122 Enter	Cpq	Tabcd	S2,1	*/P=122	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s3,0 c ku13,0 	abzd [3,0]
+how /P=13 Enter	Cpq	Tabcd	S2,1	*/P=13	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶d [4,0]
+how /V/FD=0 Enter	Cpq	Tabcd	S2,1	*/V/FD=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶d [4,0]
+how /V/FP=0 Enter	Cpq	Tabcd	S2,1	*/V/FP=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶d [4,0]
+how /V/FD=66 Enter	Cpq	Tabcd	S2,1	*/V/FD=66	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶d [4,0]
+how /V/FP=122 Enter	Cpq	Tabcd	S2,1	*/V/FP=122	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s4,0 c ku13,0 	ab¶d [4,0]
+how /V/FP=122/P=65 Enter	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 s3,0 c ku13,0 	abAd [3,0]
+how /V/FD=0/P=0 Enter	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 kp13 ku13,0 	abcd [2,1]
+how /D=0 Shift+Enter	Cpq	Tabcd	S2,1	*/D=0	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd13,1 ku13,1 ku16,0 	abcd [2,1]
+how /D=66 Shift+Enter	Cpq	Tabcd	S2,1	*/D=66	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd13,1 kp66 s3,0 c ku13,1 ku16,0 	abBd [3,0]
+how /P=0 Shift+Enter	Cpq	Tabcd	S2,1	*/P=0	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd13,1 kp13 ku13,1 ku16,0 	abcd [2,1]
+how /P=122 Shift+Enter	Cpq	Tabcd	S2,1	*/P=122	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd13,1 kp13 s3,0 c ku13,1 ku16,0 	abzd [3,0]
+how /P=13 Shift+Enter	Cpq	Tabcd	S2,1	*/P=13	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 	ab¶d [4,0]
+how /V/FD=0 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FD=0	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 Fku16,0 	ab¶d [4,0]
+how /V/FP=0 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FP=0	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 Fku16,0 	ab¶d [4,0]
+how /V/FD=66 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FD=66	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 Fku16,0 	ab¶d [4,0]
+how /V/FP=122 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FP=122	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 s4,0 c ku13,1 ku16,0 Fku16,0 	ab¶d [4,0]
+how /V/FP=122/P=65 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 s3,0 c ku13,1 ku16,0 Fku16,0 	abAd [3,0]
+how /V/FD=0/P=0 Shift+Enter	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k13,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd13,1 kp13 ku13,1 ku16,0 Fku16,0 	abcd [2,1]
+how /D=0 Tab	Cpq	Tabcd	S2,1	*/D=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how line /D=0 Tab	56	Tabcd	S2,1	*/D=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /D=66 Tab	Cpq	Tabcd	S2,1	*/D=66	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 kp98 s3,0 c ku9,0 	abbd [3,0]
+how /P=0 Tab	Cpq	Tabcd	S2,1	*/P=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how line /P=0 Tab	56	Tabcd	S2,1	*/P=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /P=122 Tab	Cpq	Tabcd	S2,1	*/P=122	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /P=13 Tab	Cpq	Tabcd	S2,1	*/P=13	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FD=0 Tab	Cpq	Tabcd	S2,1	*/V/FD=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FP=0 Tab	Cpq	Tabcd	S2,1	*/V/FP=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FD=66 Tab	Cpq	Tabcd	S2,1	*/V/FD=66	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FP=122 Tab	Cpq	Tabcd	S2,1	*/V/FP=122	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FP=122/P=65 Tab	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /V/FD=0/P=0 Tab	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k9	E	q	=	ev c s2,0 s2,1 	ev kd9,0 ku9,0 	abcd [2,1]
+how /D=0 Backspace	Cpq	Tabcd	S2,1	*/D=0	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 ku8,0 	abcd [2,1]
+how /D=66 Backspace	Cpq	Tabcd	S2,1	*/D=66	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 kp98 s3,0 c ku8,0 	abbd [3,0]
+how /P=0 Backspace	Cpq	Tabcd	S2,1	*/P=0	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c kp8 ku8,0 	abd [2,0]
+how /P=122 Backspace	Cpq	Tabcd	S2,1	*/P=122	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c kp8 s3,0 c ku8,0 	abzd [3,0]
+how /P=13 Backspace	Cpq	Tabcd	S2,1	*/P=13	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c kp8 s4,0 c ku8,0 	ab¶d [4,0]
+how /V/FD=0 Backspace	Cpq	Tabcd	S2,1	*/V/FD=0	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 kp8 ku8,0 	abd [2,0]
+how /V/FP=0 Backspace	Cpq	Tabcd	S2,1	*/V/FP=0	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 ku8,0 	abd [2,0]
+how /V/FD=66 Backspace	Cpq	Tabcd	S2,1	*/V/FD=66	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 kp8 ku8,0 	abd [2,0]
+how /V/FP=122 Backspace	Cpq	Tabcd	S2,1	*/V/FP=122	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 kp122 s3,0 c ku8,0 	abzd [3,0]
+how /V/FP=122/P=65 Backspace	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 kp122 s3,0 c ku8,0 	abAd [3,0]
+how /V/FD=0/P=0 Backspace	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k8	E	q	=	ev c s2,0 s2,1 	ev kd8,0 s2,0 c Fkp8 kp8 ku8,0 	abd [2,0]
+how /D=0 Delete	Cpq	Tabcd	S2,1	*/D=0	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 ku46,0 	abcd [2,1]
+how /D=66 Delete	Cpq	Tabcd	S2,1	*/D=66	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 kp98 s3,0 c ku46,0 	abbd [3,0]
+how /P=0 Delete	Cpq	Tabcd	S2,1	*/P=0	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /P=122 Delete	Cpq	Tabcd	S2,1	*/P=122	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /P=13 Delete	Cpq	Tabcd	S2,1	*/P=13	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FD=0 Delete	Cpq	Tabcd	S2,1	*/V/FD=0	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FP=0 Delete	Cpq	Tabcd	S2,1	*/V/FP=0	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FD=66 Delete	Cpq	Tabcd	S2,1	*/V/FD=66	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FP=122 Delete	Cpq	Tabcd	S2,1	*/V/FP=122	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FP=122/P=65 Delete	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /V/FD=0/P=0 Delete	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k46	E	q	=	ev c s2,0 s2,1 	ev kd46,0 s2,0 c ku46,0 	abd [2,0]
+how /D=0 Ctrl+Delete	Cpq	Tabcd	S2,1	*/D=0	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 ku46,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+Delete	Cpq	Tabcd	S2,1	*/D=66	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 kp2 ku46,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+Delete	Cpq	Tabcd	S2,1	*/P=0	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ab [2,0]
+how /P=122 Ctrl+Delete	Cpq	Tabcd	S2,1	*/P=122	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ab [2,0]
+how /P=13 Ctrl+Delete	Cpq	Tabcd	S2,1	*/P=13	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ab [2,0]
+how /V/FD=0 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FD=0	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /V/FP=0 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FP=0	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /V/FD=66 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FD=66	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /V/FP=122 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FP=122	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /V/FP=122/P=65 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /V/FD=0/P=0 Ctrl+Delete	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd46,2 s2,0 c ku46,2 ku17,0 Fku17,0 	ab [2,0]
+how /D=0 Left	Cpq	Tabcd	S2,1	*/D=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 ku37,0 	abcd [2,1]
+how /D=66 Left	Cpq	Tabcd	S2,1	*/D=66	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 kp98 s3,0 c ku37,0 	abbd [3,0]
+how /P=0 Left	Cpq	Tabcd	S2,1	*/P=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /P=122 Left	Cpq	Tabcd	S2,1	*/P=122	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /P=13 Left	Cpq	Tabcd	S2,1	*/P=13	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FD=0 Left	Cpq	Tabcd	S2,1	*/V/FD=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FP=0 Left	Cpq	Tabcd	S2,1	*/V/FP=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FD=66 Left	Cpq	Tabcd	S2,1	*/V/FD=66	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FP=122 Left	Cpq	Tabcd	S2,1	*/V/FP=122	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FP=122/P=65 Left	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /V/FD=0/P=0 Left	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 s2,0 ku37,0 	abcd [2,0]
+how /D=0 Shift+Left	Cpq	Tabcd	S2,1	*/D=0	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd37,1 ku37,1 ku16,0 	abcd [2,1]
+how /D=66 Shift+Left	Cpq	Tabcd	S2,1	*/D=66	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd37,1 kp66 s3,0 c ku37,1 ku16,0 	abBd [3,0]
+how /P=0 Shift+Left	Cpq	Tabcd	S2,1	*/P=0	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd37,1 s2,0 ku37,1 ku16,0 	abcd [2,0]
+how /P=122 Shift+Left	Cpq	Tabcd	S2,1	*/P=122	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd37,1 s2,0 ku37,1 ku16,0 	abcd [2,0]
+how /P=13 Shift+Left	Cpq	Tabcd	S2,1	*/P=13	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd37,1 s2,0 ku37,1 ku16,0 	abcd [2,0]
+how /V/FD=0 Shift+Left	Cpq	Tabcd	S2,1	*/V/FD=0	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /V/FP=0 Shift+Left	Cpq	Tabcd	S2,1	*/V/FP=0	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /V/FD=66 Shift+Left	Cpq	Tabcd	S2,1	*/V/FD=66	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /V/FP=122 Shift+Left	Cpq	Tabcd	S2,1	*/V/FP=122	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /V/FP=122/P=65 Shift+Left	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /V/FD=0/P=0 Shift+Left	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k37,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd37,1 s2,0 ku37,1 ku16,0 Fku16,0 	abcd [2,0]
+how /D=0 End	Cpq	Tabcd	S2,1	*/D=0	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 ku35,0 	abcd [2,1]
+how /D=66 End	Cpq	Tabcd	S2,1	*/D=66	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 kp98 s3,0 c ku35,0 	abbd [3,0]
+how /P=0 End	Cpq	Tabcd	S2,1	*/P=0	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /P=122 End	Cpq	Tabcd	S2,1	*/P=122	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /P=13 End	Cpq	Tabcd	S2,1	*/P=13	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FD=0 End	Cpq	Tabcd	S2,1	*/V/FD=0	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FP=0 End	Cpq	Tabcd	S2,1	*/V/FP=0	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FD=66 End	Cpq	Tabcd	S2,1	*/V/FD=66	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FP=122 End	Cpq	Tabcd	S2,1	*/V/FP=122	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FP=122/P=65 End	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /V/FD=0/P=0 End	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k35	E	q	=	ev c s2,0 s2,1 	ev kd35,0 s4,0 ku35,0 	abcd [4,0]
+how /D=0 Page Down	Cpq	Tabcd	S2,1	*/D=0	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 ku34,0 	abcd [2,1]
+how /D=66 Page Down	Cpq	Tabcd	S2,1	*/D=66	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 kp98 s3,0 c ku34,0 	abbd [3,0]
+how /P=0 Page Down	Cpq	Tabcd	S2,1	*/P=0	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /P=122 Page Down	Cpq	Tabcd	S2,1	*/P=122	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /P=13 Page Down	Cpq	Tabcd	S2,1	*/P=13	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FD=0 Page Down	Cpq	Tabcd	S2,1	*/V/FD=0	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FP=0 Page Down	Cpq	Tabcd	S2,1	*/V/FP=0	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FD=66 Page Down	Cpq	Tabcd	S2,1	*/V/FD=66	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FP=122 Page Down	Cpq	Tabcd	S2,1	*/V/FP=122	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FP=122/P=65 Page Down	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /V/FD=0/P=0 Page Down	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k34	E	q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0]
+how /D=0 Ctrl+a	Cpq	Tabcd	S2,1	*/D=0	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd65,2 ku65,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+a	Cpq	Tabcd	S2,1	*/D=66	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd65,2 kp2 ku65,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+a	Cpq	Tabcd	S2,1	*/P=0	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd65,2 s0,6 kp1 ku65,2 ku17,0 	abcd [0,6]
+how /P=122 Ctrl+a	Cpq	Tabcd	S2,1	*/P=122	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd65,2 s0,6 kp1 s1,0 c ku65,2 ku17,0 	z [1,0]
+how /P=13 Ctrl+a	Cpq	Tabcd	S2,1	*/P=13	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd65,2 s0,6 kp1 s2,0 c ku65,2 ku17,0 	¶ [2,0]
+how /V/FD=0 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FD=0	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 ku65,2 Fku65,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=0 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FP=0	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 s0,6 Fkp1 ku65,2 Fku65,2 ku17,0 Fku17,0 	abcd [0,6]
+how /V/FD=66 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FD=66	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 Fkp2 kp2 ku65,2 Fku65,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=122 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FP=122	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 s0,6 Fkp1 kp122 s1,0 c ku65,2 Fku65,2 ku17,0 Fku17,0 	z [1,0]
+how /V/FP=122/P=65 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 s0,6 Fkp1 kp122 s1,0 c ku65,2 Fku65,2 ku17,0 Fku17,0 	A [1,0]
+how /V/FD=0/P=0 Ctrl+a	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k65,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd65,2 Fkd65,2 ku65,2 Fku65,2 ku17,0 Fku17,0 	abcd [2,1]
+how /D=0 Ctrl+v	Cpq	Tabcd	S2,1	*/D=0	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd86,2 ku86,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+v	Cpq	Tabcd	S2,1	*/D=66	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd86,2 kp2 ku86,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+v	Cpq	Tabcd	S2,1	*/P=0	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd86,2 s4,0 c kp22 ku86,2 ku17,0 	abpqd [4,0]
+how /P=122 Ctrl+v	Cpq	Tabcd	S2,1	*/P=122	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd86,2 s4,0 c kp22 s5,0 c ku86,2 ku17,0 	abpqzd [5,0]
+how /P=13 Ctrl+v	Cpq	Tabcd	S2,1	*/P=13	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd86,2 s4,0 c kp22 s6,0 c ku86,2 ku17,0 	abpq¶d [6,0]
+how /V/FD=0 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FD=0	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 kp22 ku86,2 ku17,0 Fku17,0 	abpqd [4,0]
+how /V/FP=0 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FP=0	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 ku86,2 ku17,0 Fku17,0 	abpqd [4,0]
+how /V/FD=66 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FD=66	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 kp22 ku86,2 ku17,0 Fku17,0 	abpqd [4,0]
+how /V/FP=122 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FP=122	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 kp122 s5,0 c ku86,2 ku17,0 Fku17,0 	abpqzd [5,0]
+how /V/FP=122/P=65 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 kp122 s5,0 c ku86,2 ku17,0 Fku17,0 	abpqAd [5,0]
+how /V/FD=0/P=0 Ctrl+v	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k86,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd86,2 s4,0 c Fkp22 kp22 ku86,2 ku17,0 Fku17,0 	abpqd [4,0]
+how /D=0 Ctrl+x	Cpq	Tabcd	S2,1	*/D=0	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd88,2 ku88,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+x	Cpq	Tabcd	S2,1	*/D=66	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd88,2 kp2 ku88,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+x	Cpq	Tabcd	S2,1	*/P=0	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd88,2 s2,0 c kp24 ku88,2 ku17,0 	abd [2,0]
+how /P=122 Ctrl+x	Cpq	Tabcd	S2,1	*/P=122	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd88,2 s2,0 c kp24 s3,0 c ku88,2 ku17,0 	abzd [3,0]
+how /P=13 Ctrl+x	Cpq	Tabcd	S2,1	*/P=13	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd88,2 s2,0 c kp24 s4,0 c ku88,2 ku17,0 	ab¶d [4,0]
+how /V/FD=0 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FD=0	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 kp24 ku88,2 ku17,0 Fku17,0 	abd [2,0]
+how /V/FP=0 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FP=0	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 ku88,2 ku17,0 Fku17,0 	abd [2,0]
+how /V/FD=66 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FD=66	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 kp24 ku88,2 ku17,0 Fku17,0 	abd [2,0]
+how /V/FP=122 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FP=122	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 kp122 s3,0 c ku88,2 ku17,0 Fku17,0 	abzd [3,0]
+how /V/FP=122/P=65 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 kp122 s3,0 c ku88,2 ku17,0 Fku17,0 	abAd [3,0]
+how /V/FD=0/P=0 Ctrl+x	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k88,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd88,2 s2,0 c Fkp24 kp24 ku88,2 ku17,0 Fku17,0 	abd [2,0]
+how /D=0 Ctrl+z	Cpq	Tabcd	S2,1	*/D=0	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd90,2 ku90,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+z	Cpq	Tabcd	S2,1	*/D=66	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd90,2 kp2 ku90,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+z	Cpq	Tabcd	S2,1	*/P=0	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd90,2 kp26 ku90,2 ku17,0 	abcd [2,1]
+how /P=122 Ctrl+z	Cpq	Tabcd	S2,1	*/P=122	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd90,2 kp26 s3,0 c ku90,2 ku17,0 	abzd [3,0]
+how /P=13 Ctrl+z	Cpq	Tabcd	S2,1	*/P=13	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd90,2 kp26 s4,0 c ku90,2 ku17,0 	ab¶d [4,0]
+how /V/FD=0 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FD=0	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 kp26 ku90,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=0 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FP=0	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 ku90,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FD=66 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FD=66	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 kp26 ku90,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=122 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FP=122	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 kp122 s3,0 c ku90,2 ku17,0 Fku17,0 	abzd [3,0]
+how /V/FP=122/P=65 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 kp122 s3,0 c ku90,2 ku17,0 Fku17,0 	abAd [3,0]
+how /V/FD=0/P=0 Ctrl+z	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k90,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd90,2 Fkp26 kp26 ku90,2 ku17,0 Fku17,0 	abcd [2,1]
+how /D=0 Ctrl+b	Cpq	Tabcd	S2,1	*/D=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 ku66,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+b	Cpq	Tabcd	S2,1	*/D=66	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp2 ku66,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+b	Cpq	Tabcd	S2,1	*/P=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp2 ku66,2 ku17,0 	abcd [2,1]
+how /P=122 Ctrl+b	Cpq	Tabcd	S2,1	*/P=122	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp2 s3,0 c ku66,2 ku17,0 	abzd [3,0]
+how /P=13 Ctrl+b	Cpq	Tabcd	S2,1	*/P=13	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp2 s4,0 c ku66,2 ku17,0 	ab¶d [4,0]
+how /V/FD=0 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FD=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=0 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FP=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FD=66 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FD=66	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 kp2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=122 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FP=122	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 kp122 s3,0 c ku66,2 Fku66,2 ku17,0 Fku17,0 	abzd [3,0]
+how /V/FP=122/P=65 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 kp122 s3,0 c ku66,2 Fku66,2 ku17,0 Fku17,0 	abAd [3,0]
+how /V/FD=0/P=0 Ctrl+b	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+how /D=0 Ctrl+i	Cpq	Tabcd	S2,1	*/D=0	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd73,2 ku73,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+i	Cpq	Tabcd	S2,1	*/D=66	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd73,2 kp2 ku73,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+i	Cpq	Tabcd	S2,1	*/P=0	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd73,2 kp9 ku73,2 ku17,0 	abcd [2,1]
+how /P=122 Ctrl+i	Cpq	Tabcd	S2,1	*/P=122	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd73,2 kp9 s3,0 c ku73,2 ku17,0 	abzd [3,0]
+how /P=13 Ctrl+i	Cpq	Tabcd	S2,1	*/P=13	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd73,2 kp9 s4,0 c ku73,2 ku17,0 	ab¶d [4,0]
+how /V/FD=0 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FD=0	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 ku73,2 Fku73,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=0 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FP=0	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 Fkp9 ku73,2 Fku73,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FD=66 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FD=66	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 Fkp2 kp2 ku73,2 Fku73,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=122 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FP=122	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 Fkp9 kp122 s3,0 c ku73,2 Fku73,2 ku17,0 Fku17,0 	abzd [3,0]
+how /V/FP=122/P=65 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 Fkp9 kp122 s3,0 c ku73,2 Fku73,2 ku17,0 Fku17,0 	abAd [3,0]
+how /V/FD=0/P=0 Ctrl+i	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k73,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd73,2 Fkd73,2 ku73,2 Fku73,2 ku17,0 Fku17,0 	abcd [2,1]
+how /D=0 Ctrl+e	Cpq	Tabcd	S2,1	*/D=0	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd69,2 ku69,2 ku17,0 	abcd [2,1]
+how /D=66 Ctrl+e	Cpq	Tabcd	S2,1	*/D=66	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd69,2 kp2 ku69,2 ku17,0 	abcd [2,1]
+how /P=0 Ctrl+e	Cpq	Tabcd	S2,1	*/P=0	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd69,2 c kp5 ku69,2 ku17,0 	abcd [2,1]
+how /P=122 Ctrl+e	Cpq	Tabcd	S2,1	*/P=122	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd69,2 c kp5 s3,0 c ku69,2 ku17,0 	abzd [3,0]
+how /P=13 Ctrl+e	Cpq	Tabcd	S2,1	*/P=13	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd69,2 c kp5 s4,0 c ku69,2 ku17,0 	ab¶d [4,0]
+how /V/FD=0 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FD=0	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 ku69,2 Fku69,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=0 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FP=0	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 c Fkp5 ku69,2 Fku69,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FD=66 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FD=66	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 Fkp2 kp2 ku69,2 Fku69,2 ku17,0 Fku17,0 	abcd [2,1]
+how /V/FP=122 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FP=122	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 c Fkp5 kp122 s3,0 c ku69,2 Fku69,2 ku17,0 Fku17,0 	abzd [3,0]
+how /V/FP=122/P=65 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 c Fkp5 kp122 s3,0 c ku69,2 Fku69,2 ku17,0 Fku17,0 	abAd [3,0]
+how /V/FD=0/P=0 Ctrl+e	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k69,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd69,2 Fkd69,2 ku69,2 Fku69,2 ku17,0 Fku17,0 	abcd [2,1]
+how /D=0 Shift+Insert	Cpq	Tabcd	S2,1	*/D=0	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd45,1 ku45,1 ku16,0 	abcd [2,1]
+how /D=66 Shift+Insert	Cpq	Tabcd	S2,1	*/D=66	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd45,1 kp66 s3,0 c ku45,1 ku16,0 	abBd [3,0]
+how /P=0 Shift+Insert	Cpq	Tabcd	S2,1	*/P=0	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd45,1 s4,0 c ku45,1 ku16,0 	abpqd [4,0]
+how /P=122 Shift+Insert	Cpq	Tabcd	S2,1	*/P=122	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd45,1 s4,0 c ku45,1 ku16,0 	abpqd [4,0]
+how /P=13 Shift+Insert	Cpq	Tabcd	S2,1	*/P=13	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd45,1 s4,0 c ku45,1 ku16,0 	abpqd [4,0]
+how /V/FD=0 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FD=0	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /V/FP=0 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FP=0	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /V/FD=66 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FD=66	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /V/FP=122 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FP=122	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /V/FP=122/P=65 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /V/FD=0/P=0 Shift+Insert	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k45,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0]
+how /D=0 Esc	Cpq	Tabcd	S2,1	*/D=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 ku27,0 	abcd [2,1]
+how line /D=0 Esc	56	Tabcd	S2,1	*/D=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 ku27,0 	abcd [2,1]
+how /D=66 Esc	Cpq	Tabcd	S2,1	*/D=66	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 kp98 s3,0 c ku27,0 	abbd [3,0]
+how /P=0 Esc	Cpq	Tabcd	S2,1	*/P=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 kp27 ku27,0 	abcd [2,1]
+how line /P=0 Esc	56	Tabcd	S2,1	*/P=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 kp27 ku27,0 	abcd [2,1]
+how /P=122 Esc	Cpq	Tabcd	S2,1	*/P=122	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 kp27 s3,0 c ku27,0 	abzd [3,0]
+how /P=13 Esc	Cpq	Tabcd	S2,1	*/P=13	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 kp27 s4,0 c ku27,0 	ab¶d [4,0]
+how /V/FD=0 Esc	Cpq	Tabcd	S2,1	*/V/FD=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 ku27,0 Fku27,0 	abcd [2,1]
+how /V/FP=0 Esc	Cpq	Tabcd	S2,1	*/V/FP=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 Fkp27 ku27,0 Fku27,0 	abcd [2,1]
+how /V/FD=66 Esc	Cpq	Tabcd	S2,1	*/V/FD=66	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 Fkp98 kp98 s3,0 c ku27,0 Fku27,0 	abbd [3,0]
+how /V/FP=122 Esc	Cpq	Tabcd	S2,1	*/V/FP=122	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 Fkp27 kp122 s3,0 c ku27,0 Fku27,0 	abzd [3,0]
+how /V/FP=122/P=65 Esc	Cpq	Tabcd	S2,1	*/V/FP=122/P=65	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 Fkp27 kp122 s3,0 c ku27,0 Fku27,0 	abAd [3,0]
+how /V/FD=0/P=0 Esc	Cpq	Tabcd	S2,1	*/V/FD=0/P=0	E	k27	E	q	=	ev c s2,0 s2,1 	ev kd27,0 Fkd27,0 ku27,0 Fku27,0 	abcd [2,1]
+how P=228 a	Cpq	Tabcd	S2,1	*/P=228	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	abäd [3,0]
+how P=128 a	Cpq	Tabcd	S2,1	*/P=128	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	ab€d [3,0]
+how P=256 a	Cpq	Tabcd	S2,1	*/P=256	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=-1 a	Cpq	Tabcd	S2,1	*/P=-1	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	abÿd [3,0]
+how P=9 a	Cpq	Tabcd	S2,1	*/P=9	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	ab<09>d [3,0]
+how P=8 a	Cpq	Tabcd	S2,1	*/P=8	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=10 a	Cpq	Tabcd	S2,1	*/P=10	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s4,0 c ku65,0 	ab¶d [4,0]
+how P=27 a	Cpq	Tabcd	S2,1	*/P=27	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=1 a	Cpq	Tabcd	S2,1	*/P=1	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=3 a	Cpq	Tabcd	S2,1	*/P=3	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=22 a	Cpq	Tabcd	S2,1	*/P=22	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=26 a	Cpq	Tabcd	S2,1	*/P=26	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+how P=353 a	Cpq	Tabcd	S2,1	*/P=353	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 ku65,0 	abcd [2,1]
+zero Text	Tab~00cd	N	Q	E	=	len 5 rtf 117	ab<00>cd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\'00cd¶\par }¶	ev c 
+zero Text at the end	Tab~00	N	Q	E	=	len 3 rtf 115	ab<00> [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\'00¶\par }¶	ev c 
+zero Text many	Tab~00~00~00	N	Q	E	=	len 5 rtf 123	ab<00><00><00> [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\'00\'00\'00¶\par }¶	ev c 
+zero Text first	T~00ab	N	Q	E	=	T err 7 Out of memory	len 0 rtf 124	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+zero Text only	T~00	N	Q	E	=	T err 7 Out of memory	len 0 rtf 124	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+zero Text lines	Tab|c~00d|ef	N	Q	E	=	len 11 rtf 133	ab¶c<00>d¶ef [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab¶\par c\'00d¶\par ef¶\par }¶	ev c 
+zero SelText	Tabcd	S2,0	Xx~00y	N	Q	E	=	len 5 rtf 114	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxcd¶\par }¶	ev c s2,0 s3,0 c 
+zero SelText end	Tabcd	S2,0	Xx~00	N	Q	E	=	len 5 rtf 114	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxcd¶\par }¶	ev c s2,0 s3,0 c 
+zero SelText only	Tabcd	S2,1	X~00	N	Q	E	=	len 3 rtf 112	abd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abd¶\par }¶	ev c s2,0 s2,1 s2,0 c 
+zero SelRTF plain	Tabcd	S2,0	Zx~00y	N	Q	E	=	len 7 rtf 119	abx<00>ycd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abx\'00ycd¶\par }¶	ev c s2,0 s5,0 c 
+zero TextRTF plain	Rx~00y	N	Q	E	=	len 3 rtf 115	x<00>y [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 x\'00y¶\par }¶	ev c c 
+zero TextRTF	R{\rtf1 a~00b}	N	Q	E	=	len 3 rtf 112	a b [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a b¶\par }¶	ev c 
+zero SelRTF	Tabcd	S2,0	Z{\rtf1 a~00b}	N	Q	E	=	len 7 rtf 116	aba bcd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 aba bcd¶\par }¶	ev c s2,0 s5,0 c 
+zero paste	Tabcd	S2,0	Cx~00y	k86,c	N	Q	E	=	len 5 rtf 114	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxcd¶\par }¶	ev c s2,0 kd17,2 kd86,2 s3,0 c kp22 ku86,2 ku17,0 
+before TextRTF nothing	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF nothing	Tabcd	S2,0	Z{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF line	R{\rtf1\ansi|{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF line	Tabcd	S2,0	Z{\rtf1\ansi|{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF spaces	R{\rtf1\ansi|  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	  ??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20   \f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF spaces	Tabcd	S2,0	Z{\rtf1\ansi|  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab  ??x¶cd [9,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab  \f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF one space	R{\rtf1\ansi {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF one space	Tabcd	S2,0	Z{\rtf1\ansi {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF two spaces	R{\rtf1\ansi  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	 ??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20  \f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF two spaces	Tabcd	S2,0	Z{\rtf1\ansi  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab ??x¶cd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab \f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF a letter	R{\rtf1\ansi a{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	a??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF a letter	Tabcd	S2,0	Z{\rtf1\ansi a{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	aba??x¶cd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 aba\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF par	R{\rtf1\ansi\par{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	¶??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ¶\par \f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF par	Tabcd	S2,0	Z{\rtf1\ansi\par{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab¶??x¶cd [9,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab¶\par \f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF tab	R{\rtf1\ansi\tab{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	<09>??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\tab\f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF tab	Tabcd	S2,0	Z{\rtf1\ansi\tab{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab<09>??x¶cd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\tab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF pard	R{\rtf1\ansi\pard{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF pard	Tabcd	S2,0	Z{\rtf1\ansi\pard{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF a group	R{\rtf1\ansi{a}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	a??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF a group	Tabcd	S2,0	Z{\rtf1\ansi{a}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	aba??x¶cd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 aba\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF an empty group	R{\rtf1\ansi{}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF an empty group	Tabcd	S2,0	Z{\rtf1\ansi{}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF a hidden one	R{\rtf1\ansi{\*\x a}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF a hidden one	Tabcd	S2,0	Z{\rtf1\ansi{\*\x a}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF info	R{\rtf1\ansi{\info{\title t}}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF info	Tabcd	S2,0	Z{\rtf1\ansi{\info{\title t}}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF a colour table	R{\rtf1\ansi{\colortbl;\red255\green0\blue0;}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF a colour table	Tabcd	S2,0	Z{\rtf1\ansi{\colortbl;\red255\green0\blue0;}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF spaces and colours	R{\rtf1\ansi  {\colortbl;\red255\green0\blue0;}\cf1 {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	 ??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20  \f1\fs40\'cf\'f0\b\f2 x¶\par }¶
+before SelRTF spaces and colours	Tabcd	S2,0	Z{\rtf1\ansi  {\colortbl;\red255\green0\blue0;}\cf1 {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab ??x¶cd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab \f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF bold	R{\rtf1\ansi\b{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF bold	Tabcd	S2,0	Z{\rtf1\ansi\b{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before TextRTF other fonts	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Verdana;}{\f2\fnil\fcharset0 Georgia;}}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	??x [0,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs40\'cf\'f0\b\f1 x¶\par }¶
+before SelRTF other fonts	Tabcd	S2,0	Z{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Verdana;}{\f2\fnil\fcharset0 Georgia;}}{\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}\f0\fs40 \'cf\'f0\f1\b x\par}	Q	=	ab??x¶cd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}{\f2\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\f1\fs40\'cf\'f0\b\f2 x¶\par \pard\b0\f0\fs20 cd¶\par }¶
+before deff	R{\rtf1\ansi\deff1  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}x\par}	Q	=	 x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset0 Tahoma;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20  \f1\fs24 x¶\par }¶
+before none named	R{\rtf1\ansi  {\fonttbl{\f0\fnil\fcharset204 Arial;}{\f1\fnil\fcharset0 Tahoma;}}x\par}	Q	=	 x [0,0] {\rtf1\ansi\ansicpg1251\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}{\f1\fnil\fcharset204{\*\fname Arial;}Arial CYR;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20  \f1\fs24 x¶\par }¶
+plain SelRTF centred x	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Zx	Q	E	=	ev c s0,4 c s2,0 	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abxcd¶\par }¶	ev s3,0 c 
+plain SelRTF over centred x	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Zx	Q	E	=	ev c s0,8 c s2,0 s2,2 	abx¶ef [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par ef¶\par }¶	ev s2,0 c s3,0 c 
+plain SelRTF centred x|y	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Zx|y	Q	E	=	ev c s0,4 c s2,0 	abx¶ycd [6,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par ycd¶\par }¶	ev s6,0 c 
+plain SelRTF over centred x|y	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Zx|y	Q	E	=	ev c s0,8 c s2,0 s2,2 	abx¶y¶ef [6,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par y¶\par ef¶\par }¶	ev s2,0 c s6,0 c 
+plain SelRTF centred x|	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Zx|	Q	E	=	ev c s0,4 c s2,0 	abx¶cd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par cd¶\par }¶	ev s5,0 c 
+plain SelRTF over centred x|	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Zx|	Q	E	=	ev c s0,8 c s2,0 s2,2 	abx¶¶ef [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par ¶\par ef¶\par }¶	ev s2,0 c s5,0 c 
+plain SelRTF centred |	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Z|	Q	E	=	ev c s0,4 c s2,0 	ab¶cd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab¶\par cd¶\par }¶	ev s4,0 c 
+plain SelRTF over centred |	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Z|	Q	E	=	ev c s0,8 c s2,0 s2,2 	ab¶¶ef [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab¶\par ¶\par ef¶\par }¶	ev s2,0 c s4,0 c 
+plain SelRTF centred |x	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Z|x	Q	E	=	ev c s0,4 c s2,0 	ab¶xcd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab¶\par xcd¶\par }¶	ev s5,0 c 
+plain SelRTF over centred |x	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Z|x	Q	E	=	ev c s0,8 c s2,0 s2,2 	ab¶x¶ef [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab¶\par x¶\par ef¶\par }¶	ev s2,0 c s5,0 c 
+plain SelRTF centred cr	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Zx~0Dy	Q	E	=	ev c s0,4 c s2,0 	abx<0D>ycd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par ycd¶\par }¶	ev s5,0 c 
+plain SelRTF over centred cr	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Zx~0Dy	Q	E	=	ev c s0,8 c s2,0 s2,2 	abx<0D>y¶ef [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abx¶\par y¶\par ef¶\par }¶	ev s2,0 c s5,0 c 
+plain SelRTF centred nothing	Tabcd	S0,4	PSelAlignment,i,2	S2,0	E	Z	Q	E	=	ev c s0,4 c s2,0 	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abcd¶\par }¶	ev 
+plain SelRTF over centred nothing	Tabcd|ef	S0,8	PSelAlignment,i,2	S2,3	E	Z	Q	E	=	ev c s0,8 c s2,0 s2,2 	ab¶ef [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab¶\par ef¶\par }¶	ev s2,0 c 
+plain SelRTF bold x	Tabcd	S0,4	PSelBold,b,True	S2,0	Zx	Q	=	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 abxcd\b0 ¶\par }¶
+plain SelRTF bold x|y	Tabcd	S0,4	PSelBold,b,True	S2,0	Zx|y	Q	=	abx¶ycd [6,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 abx¶\par ycd\b0 ¶\par }¶
+protected caret SelColor	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean True	ev c s2,0 	P err 32011 The operation cannot be preformed on protected text	SelColor=Long 0	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev 
+protected caret SelBold	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean True	ev c s2,0 	P err 32011 The operation cannot be preformed on protected text	SelBold=Boolean False	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev 
+protected caret SelText	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean True	ev c s2,0 	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\protect x\protect0 cd¶\par }¶	ev s3,0 c 
+protected caret type	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean True	ev c s2,0 	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev kd88,0 kp120 ku88,0 
+protected caret SelRTF	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean True	ev c s2,0 	Z err 32011 The operation cannot be preformed on protected text	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev 
+protected caret SelAlignment	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean True	ev c s2,0 	P err 32011 The operation cannot be preformed on protected text	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev 
+protected caret SelProtected	Tabcd	S2,0	PSelProtected,b,True	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean True	ev c s2,0 	SelProtected=Boolean False	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev 
+protected caret in an empty box SelColor	Tabcd	T	PSelProtected,b,True	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean True	ev c c 	P err 32011 The operation cannot be preformed on protected text	SelColor=Long 0	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+protected caret in an empty box SelBold	Tabcd	T	PSelProtected,b,True	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean True	ev c c 	P err 32011 The operation cannot be preformed on protected text	SelBold=Boolean False	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+protected caret in an empty box SelText	Tabcd	T	PSelProtected,b,True	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean True	ev c c 	x [1,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\protect\f0\fs20 x\protect0 ¶\par }¶	ev s1,0 c 
+protected caret in an empty box type	Tabcd	T	PSelProtected,b,True	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean True	ev c c 	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev kd88,0 kp120 ku88,0 
+protected caret in an empty box SelRTF	Tabcd	T	PSelProtected,b,True	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean True	ev c c 	Z err 32011 The operation cannot be preformed on protected text	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+protected caret in an empty box SelAlignment	Tabcd	T	PSelProtected,b,True	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean True	ev c c 	P err 32011 The operation cannot be preformed on protected text	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+protected caret in an empty box SelProtected	Tabcd	T	PSelProtected,b,True	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean True	ev c c 	SelProtected=Boolean False	 [0,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 ¶\par }¶	ev 
+protected selected SelColor	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	P err 32011 The operation cannot be preformed on protected text	SelColor=Long 0	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected selected SelBold	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	P err 32011 The operation cannot be preformed on protected text	SelBold=Boolean False	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected selected SelText	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	axd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect x\protect0 d¶\par }¶	ev s2,0 c 
+protected selected type	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev kd88,0 kp120 ku88,0 
+protected selected SelRTF	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	Z err 32011 The operation cannot be preformed on protected text	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected selected SelAlignment	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	P err 32011 The operation cannot be preformed on protected text	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected selected SelProtected	Tabcd	S1,2	PSelProtected,b,True	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c 	SelProtected=Boolean False	abcd [1,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶	ev c 
+protected in it SelColor	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	P err 32011 The operation cannot be preformed on protected text	SelColor=Long 0	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected in it SelBold	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	P err 32011 The operation cannot be preformed on protected text	SelBold=Boolean False	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected in it SelText	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bxc\protect0 d¶\par }¶	ev s3,0 c 
+protected in it type	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev kd88,0 kp120 ku88,0 
+protected in it SelRTF	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	Z err 32011 The operation cannot be preformed on protected text	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected in it SelAlignment	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	P err 32011 The operation cannot be preformed on protected text	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected in it SelProtected	Tabcd	S1,2	PSelProtected,b,True	S2,0	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean True	ev c s1,0 s1,2 c s2,0 	SelProtected=Boolean False	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected before it SelColor	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	SelColor=Long 255	abcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected before it SelBold	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	SelBold=Boolean True	abcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected before it SelText	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	axbcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ax\protect bc\protect0 d¶\par }¶	ev s2,0 c 
+protected before it type	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	axbcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ax\protect bc\protect0 d¶\par }¶	ev kd88,0 kp120 s2,0 c ku88,0 
+protected before it SelRTF	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	axbcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ax\protect bc\protect0 d¶\par }¶	ev s2,0 c 
+protected before it SelAlignment	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	abcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev c 
+protected before it SelProtected	Tabcd	S1,2	PSelProtected,b,True	S1,0	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s1,0 	SelProtected=Boolean False	abcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected behind it SelColor	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	PSelColor,l,255	GSelColor	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	SelColor=Long 255	abcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected behind it SelBold	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	PSelBold,b,True	GSelBold	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	SelBold=Boolean True	abcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+protected behind it SelText	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	Xx	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	abcxd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 xd¶\par }¶	ev s4,0 c 
+protected behind it type	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	k88	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	abcxd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 xd¶\par }¶	ev kd88,0 kp120 s4,0 c ku88,0 
+protected behind it SelRTF	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	Z{\rtf1 x}	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	abcxd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 xd¶\par }¶	ev s4,0 c 
+protected behind it SelAlignment	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	PSelAlignment,i,2	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	abcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev c 
+protected behind it SelProtected	Tabcd	S1,2	PSelProtected,b,True	S3,0	GSelProtected	E	PSelProtected,b,False	GSelProtected	Q	E	=	SelProtected=Boolean False	ev c s1,0 s1,2 c s3,0 	SelProtected=Boolean False	abcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\protect bc\protect0 d¶\par }¶	ev 
+copy title centred 0,5	TTitle||text	S0,0	PSelAlignment,i,2	S0,5	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\uc1\pard\qc\lang1033\f0\fs20 Title}¶	Title¶¶textTitle [18,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par text\fs20 Title\fs20 ¶\par }¶
+copy title centred 0,7	TTitle||text	S0,0	PSelAlignment,i,2	S0,7	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par }¶	Title¶¶textTitle¶ [20,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 Title¶\par \pard\fs20 ¶\par }¶
+copy title centred 0,9	TTitle||text	S0,0	PSelAlignment,i,2	S0,9	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par }¶	Title¶¶textTitle¶¶ [22,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 Title¶\par \pard ¶\par \pard\fs20 ¶\par }¶
+copy title centred 3,4	TTitle||text	S0,0	PSelAlignment,i,2	S3,4	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 le¶\par }¶	Title¶¶textle¶ [17,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 le¶\par \pard\fs20 ¶\par }¶
+copy title centred 5,2	TTitle||text	S0,0	PSelAlignment,i,2	S5,2	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ¶\par }¶	Title¶¶text¶ [15,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 ¶\par \pard\fs20 ¶\par }¶
+copy title centred 5,4	TTitle||text	S0,0	PSelAlignment,i,2	S5,4	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ¶\par \pard ¶\par }¶	Title¶¶text¶¶ [17,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 ¶\par \pard ¶\par \pard\fs20 ¶\par }¶
+copy title centred 7,2	TTitle||text	S0,0	PSelAlignment,i,2	S7,2	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ¶\par }¶	Title¶¶text¶ [15,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard text\fs20 ¶\par \pard\fs20 ¶\par }¶
+copy title centred 0,99	TTitle||text	S0,0	PSelAlignment,i,2	S0,99	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par text¶\par }¶	Title¶¶textTitle¶¶text¶ [28,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 Title¶\par \pard ¶\par \pard\qc text\fs20 Title¶\par \pard ¶\par text¶\par \pard\fs20 ¶\par }¶
+copy empty centred 0,5	Tone||text	S5,0	PSelAlignment,i,2	S0,5	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par }¶	one¶¶textone¶ [16,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 one¶\par \pard\fs20 ¶\par }¶
+copy empty centred 0,7	Tone||text	S5,0	PSelAlignment,i,2	S0,7	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par }¶	one¶¶textone¶¶ [18,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 one¶\par \pard\qc ¶\par \pard\fs20 ¶\par }¶
+copy empty centred 0,9	Tone||text	S5,0	PSelAlignment,i,2	S0,9	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard te}¶	one¶¶textone¶¶te [20,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 one¶\par \pard\qc ¶\par \pard te\fs20 ¶\par }¶
+copy empty centred 3,4	Tone||text	S5,0	PSelAlignment,i,2	S3,4	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ¶\par \pard\qc ¶\par }¶	one¶¶text¶¶ [15,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 ¶\par \pard\qc ¶\par \pard\fs20 ¶\par }¶
+copy empty centred 5,2	Tone||text	S5,0	PSelAlignment,i,2	S5,2	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ¶\par }¶	one¶¶text¶ [13,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par text\fs20 ¶\par \pard\fs20 ¶\par }¶
+copy empty centred 5,4	Tone||text	S5,0	PSelAlignment,i,2	S5,4	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ¶\par \pard te}¶	one¶¶text¶te [15,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par text\fs20 ¶\par \pard te\fs20 ¶\par }¶
+copy empty centred 7,2	Tone||text	S5,0	PSelAlignment,i,2	S7,2	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\uc1\pard\lang1033\f0\fs20 te}¶	one¶¶textte [13,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 te\fs20 ¶\par }¶
+copy empty centred 0,99	Tone||text	S5,0	PSelAlignment,i,2	S0,99	GSelRTF	k67,c	S99,0	k86,c	Q	=	SelRTF=String {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text¶\par }¶	one¶¶textone¶¶text¶ [24,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 one¶\par \pard\qc ¶\par \pard text\fs20 one¶\par \pard\qc ¶\par \pard text¶\par \pard\fs20 ¶\par }¶
+guard Up End	Tone|two|three|four	S12,0	*/G	E	k38	q	k35	q	k35	q	k40	q	E	=	ev c s12,0 	one¶two¶three¶four [10,0]	one¶two¶three¶four [15,0]	one¶two¶three¶four [15,0]	one¶two¶three¶four [21,0]	ev kd38,0 s10,0 s10,0 ku38,0 kd35,0 s15,0 ku35,0 kd35,0 s15,0 ku35,0 kd40,0 s21,0 ku40,0 
+guard Up Down	Tone|two|three|four	S12,0	*/G	E	k38	q	k40	q	E	=	ev c s12,0 	one¶two¶three¶four [10,0]	one¶two¶three¶four [17,0]	ev kd38,0 s10,0 s10,0 ku38,0 kd40,0 s17,0 ku40,0 
+guard Shift	Tone|two|three|four	S12,0	*/G	E	k38,s	q	k38,s	q	k35,s	q	E	=	ev c s12,0 	one¶two¶three¶four [10,0]	one¶two¶three¶four [10,0]	one¶two¶three¶four [10,7]	ev kd16,1 kd38,1 s10,0 s10,0 ku38,1 ku16,0 kd16,1 kd38,1 s10,0 s10,0 ku38,1 ku16,0 kd16,1 kd35,1 s10,7 ku35,1 ku16,0 
+guard Home	Tone|two|three|four	S12,0	*/G	E	k36,c	q	k36	q	k40	q	E	=	ev c s12,0 	one¶two¶three¶four [10,0]	one¶two¶three¶four [10,0]	one¶two¶three¶four [17,0]	ev kd17,2 kd36,2 s10,0 s10,0 ku36,2 ku17,0 kd36,0 ku36,0 kd40,0 s17,0 ku40,0 
+clear	T	*/C	k65	k66	k67	k68	k69	k70	k71	k72	k73	k74	q	k75	q	E	k90,c	q	E	k90,c	q	=	abcdefghij [10,0]	 [0,0]	ev kd65,0 kp97 s1,0 c ku65,0 kd66,0 kp98 s2,0 c ku66,0 kd67,0 kp99 s3,0 c ku67,0 kd68,0 kp100 s4,0 c ku68,0 kd69,0 kp101 s5,0 c ku69,0 kd70,0 kp102 s6,0 c ku70,0 kd71,0 kp103 s7,0 c ku71,0 kd72,0 kp104 s8,0 c ku72,0 kd73,0 kp105 s9,0 c ku73,0 kd74,0 kp106 s10,0 c ku74,0 kd75,0 kp107 s11,0 s0,0 c ku75,0 	 [0,0]	ev kd17,2 kd90,2 kp26 ku90,2 ku17,0 	 [0,0]
+above Backspace	Tabcdefghijkl	#10	S12,0	k8	q	E	=	abcdefghijk [11,0]	ev c s12,0 kd8,0 s11,0 c kp8 ku8,0 
+above Delete	Tabcdefghijkl	#10	S3,0	k46	q	E	=	abcefghijkl [3,0]	ev c s3,0 kd46,0 s3,0 c ku46,0 
+above Backspace selected	Tabcdefghijkl	#10	S3,2	k8	q	E	=	abcfghijkl [3,0]	ev c s3,0 s3,2 kd8,0 s3,0 c kp8 ku8,0 
+above Backspace one selected	Tabcdefghijkl	#10	S3,1	k8	q	E	=	abcefghijkl [3,0]	ev c s3,0 s3,1 kd8,0 s3,0 c kp8 ku8,0 
+above type over	Tabcdefghijkl	#10	S3,4	k88	q	E	=	abcxhijkl [4,0]	ev c s3,0 s3,4 kd88,0 kp120 s4,0 c ku88,0 
+above type	Tabcdefghijkl	#10	S3,0	k88	q	E	=	abcdefghijkl [3,0]	ev c s3,0 kd88,0 kp120 ku88,0 
+above cut	Tabcdefghijkl	#10	S3,1	k88,c	q	E	=	abcefghijkl [3,0]	ev c s3,0 s3,1 kd17,2 kd88,2 s3,0 c kp24 ku88,2 ku17,0 
+above paste over	Tabcdefghijkl	#10	Cpq	S3,4	k86,c	q	E	=	abcpqhijkl [5,0]	ev c s3,0 s3,4 kd17,2 kd86,2 s5,0 c kp22 ku86,2 ku17,0 
+above Enter over	Tabcdefghijkl	#10	S3,5	k13	q	E	=	abc¶ijkl [5,0]	ev c s3,0 s3,5 kd13,0 kp13 s5,0 c ku13,0 
+above Ctrl+Backspace	Tabcdefghijkl	#10	S12,0	k8,c	q	E	=	 [0,0]	ev c s12,0 kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 
+more /V/D=0 a	Tabcd	S2,1	*/V/D=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd0,0 ku65,0 Fku65,0 	abcd [2,1]
+more /V/D=0 Left	Tabcd	S2,1	*/V/D=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 Fkd0,0 ku37,0 	abcd [2,1]
+more /V/D=0 Enter	Tabcd	S2,1	*/V/D=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 Fkd0,0 ku13,0 	abcd [2,1]
+more /V/D=0 Ctrl+b	Tabcd	S2,1	*/V/D=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd0,2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+more /V/D=0 F5	Tabcd	S2,1	*/V/D=0	E	k116	E	q	=	ev c s2,0 s2,1 	ev kd116,0 Fkd0,0 ku116,0 Fku116,0 	abcd [2,1]
+more /V/D=66 a	Tabcd	S2,1	*/V/D=66	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd66,0 Fkp98 kp98 s3,0 c ku65,0 Fku65,0 	abbd [3,0]
+more /V/D=66 Left	Tabcd	S2,1	*/V/D=66	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 Fkd66,0 Fkp98 kp98 s3,0 c ku37,0 	abbd [3,0]
+more /V/D=66 Enter	Tabcd	S2,1	*/V/D=66	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 Fkd66,0 Fkp98 kp98 s3,0 c ku13,0 	abbd [3,0]
+more /V/D=66 Ctrl+b	Tabcd	S2,1	*/V/D=66	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 Fkp2 kp2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+more /V/D=66 F5	Tabcd	S2,1	*/V/D=66	E	k116	E	q	=	ev c s2,0 s2,1 	ev kd116,0 Fkd66,0 Fkp98 kp98 s3,0 c ku116,0 Fku116,0 	abbd [3,0]
+more /V/D=0/FP=0 a	Tabcd	S2,1	*/V/D=0/FP=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd0,0 ku65,0 Fku65,0 	abcd [2,1]
+more /V/D=0/FP=0 Left	Tabcd	S2,1	*/V/D=0/FP=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 Fkd0,0 ku37,0 	abcd [2,1]
+more /V/D=0/FP=0 Enter	Tabcd	S2,1	*/V/D=0/FP=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 Fkd0,0 ku13,0 	abcd [2,1]
+more /V/D=0/FP=0 Ctrl+b	Tabcd	S2,1	*/V/D=0/FP=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd0,2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+more /V/D=0/FP=0 F5	Tabcd	S2,1	*/V/D=0/FP=0	E	k116	E	q	=	ev c s2,0 s2,1 	ev kd116,0 Fkd0,0 ku116,0 Fku116,0 	abcd [2,1]
+more /V/D=66/FD=0 a	Tabcd	S2,1	*/V/D=66/FD=0	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 Fkd66,0 ku65,0 Fku65,0 	abcd [2,1]
+more /V/D=66/FD=0 Left	Tabcd	S2,1	*/V/D=66/FD=0	E	k37	E	q	=	ev c s2,0 s2,1 	ev kd37,0 Fkd66,0 ku37,0 	abcd [2,1]
+more /V/D=66/FD=0 Enter	Tabcd	S2,1	*/V/D=66/FD=0	E	k13	E	q	=	ev c s2,0 s2,1 	ev kd13,0 Fkd66,0 ku13,0 	abcd [2,1]
+more /V/D=66/FD=0 Ctrl+b	Tabcd	S2,1	*/V/D=66/FD=0	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd66,2 Fkd66,2 ku66,2 Fku66,2 ku17,0 Fku17,0 	abcd [2,1]
+more /V/D=66/FD=0 F5	Tabcd	S2,1	*/V/D=66/FD=0	E	k116	E	q	=	ev c s2,0 s2,1 	ev kd116,0 Fkd66,0 ku116,0 Fku116,0 	abcd [2,1]
+more preview Ctrl+c	Cpq	Tabcd	S2,1	*/V	E	k67,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd67,2 Fkp3 kp3 ku67,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Insert	Cpq	Tabcd	S2,1	*/V	E	k45,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd45,2 ku45,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Shift+Delete	Cpq	Tabcd	S2,1	*/V	E	k46,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd46,1 s2,0 c ku46,1 ku16,0 Fku16,0 	abd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abd¶\par }¶
+more preview Shift+Insert	Cpq	Tabcd	S2,1	*/V	E	k45,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd45,1 s4,0 c ku45,1 ku16,0 Fku16,0 	abpqd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abpqd¶\par }¶
+more preview Ctrl+Left	Cpq	Tabcd	S2,1	*/V	E	k37,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd37,2 s0,0 ku37,2 ku17,0 Fku17,0 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Home	Cpq	Tabcd	S2,1	*/V	E	k36,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd36,2 s0,0 ku36,2 ku17,0 Fku17,0 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Shift+Left	Cpq	Tabcd	S2,1	*/V	E	k37,cs	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd17,3 Fkd17,3 kd37,3 s0,2 ku37,3 ku17,1 Fku17,1 ku16,0 Fku16,0 	abcd [0,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Up	Cpq	Tabcd	S2,1	*/V	E	k38	E	Q	=	ev c s2,0 s2,1 	ev kd38,0 s2,0 ku38,0 	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Page Down	Cpq	Tabcd	S2,1	*/V	E	k34	E	Q	=	ev c s2,0 s2,1 	ev kd34,0 s4,0 ku34,0 	abcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Page Down	Cpq	Tabcd	S2,1	*/V	E	k34,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd34,2 s4,0 ku34,2 ku17,0 Fku17,0 	abcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Up	Cpq	Tabcd	S2,1	*/V	E	k38,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd38,2 s0,0 ku38,2 ku17,0 Fku17,0 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+r	Cpq	Tabcd	S2,1	*/V	E	k82,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd82,2 Fkd82,2 c Fkp18 kp18 ku82,2 Fku82,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qr\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+l	Cpq	Tabcd	S2,1	*/V	E	k76,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd76,2 Fkd76,2 c Fkp12 kp12 ku76,2 Fku76,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+j	Cpq	Tabcd	S2,1	*/V	E	k74,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd74,2 Fkd74,2 c Fkp10 kp10 s4,0 c ku74,2 Fku74,2 ku17,0 Fku17,0 	ab¶d [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qj\lang1033\f0\fs20 ab¶\par d¶\par }¶
+more preview Ctrl+1	Cpq	Tabcd	S2,1	*/V	E	k49,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd49,2 Fkd49,2 c ku49,2 Fku49,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\sl240\slmult1\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+2	Cpq	Tabcd	S2,1	*/V	E	k50,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd50,2 Fkd50,2 c ku50,2 Fku50,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\sl480\slmult1\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+5	Cpq	Tabcd	S2,1	*/V	E	k53,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd53,2 Fkd53,2 c ku53,2 Fku53,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\sl360\slmult1\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+d	Cpq	Tabcd	S2,1	*/V	E	k68,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd68,2 Fkd68,2 Fkp4 kp4 ku68,2 Fku68,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+m	Cpq	Tabcd	S2,1	*/V	E	k77,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd77,2 Fkd77,2 kp13 s4,0 c ku77,2 Fku77,2 ku17,0 Fku17,0 	ab¶d [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab¶\par d¶\par }¶
+more preview Ctrl+h	Cpq	Tabcd	S2,1	*/V	E	k72,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd72,2 Fkd72,2 Fkp8 kp8 ku72,2 Fku72,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+y	Cpq	Tabcd	S2,1	*/V	E	k89,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd89,2 Fkd89,2 Fkp25 kp25 ku89,2 Fku89,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+u	Cpq	Tabcd	S2,1	*/V	E	k85,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd85,2 Fkd85,2 Fkp21 kp21 ku85,2 Fku85,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+s	Cpq	Tabcd	S2,1	*/V	E	k83,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd83,2 Fkd83,2 Fkp19 kp19 ku83,2 Fku83,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+f	Cpq	Tabcd	S2,1	*/V	E	k70,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd70,2 Fkd70,2 Fkp6 kp6 ku70,2 Fku70,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Num5 off	Cpq	Tabcd	S2,1	*/V	E	k12	E	Q	=	ev c s2,0 s2,1 	ev kd12,0 Fkd12,0 ku12,0 Fku12,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Shift+Tab	Cpq	Tabcd	S2,1	*/V	E	k9,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd9,1 Fku16,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+Shift+Tab	Cpq	Tabcd	S2,1	*/V	E	k9,cs	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd17,3 Fkd17,3 kd9,3 Fkd9,3 s3,0 c ku9,3 Fku9,3 ku17,1 Fku17,1 ku16,0 Fku16,0 	ab<09>d [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\tab d¶\par }¶
+more preview Shift+Space	Cpq	Tabcd	S2,1	*/V	E	k32,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd32,1 Fkd32,1 Fkp32 kp32 s3,0 c ku32,1 Fku32,1 ku16,0 Fku16,0 	ab d [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab d¶\par }¶
+more preview Shift+F5	Cpq	Tabcd	S2,1	*/V	E	k116,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd116,1 Fkd116,1 ku116,1 Fku116,1 ku16,0 Fku16,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Ctrl+F5	Cpq	Tabcd	S2,1	*/V	E	k116,c	E	Q	=	ev c s2,0 s2,1 	ev kd17,2 Fkd17,2 kd116,2 Fkd116,2 ku116,2 Fku116,2 ku17,0 Fku17,0 	abcd [2,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more preview Shift+Page Down	Cpq	Tabcd	S2,1	*/V	E	k34,s	E	Q	=	ev c s2,0 s2,1 	ev kd16,1 Fkd16,1 kd34,1 s2,4 ku34,1 ku16,0 Fku16,0 	abcd [2,4] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcd¶\par }¶
+more D=37 a	Cpq	Tabcd	S2,1	*/D=37	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s2,0 ku65,0 	abcd [2,0]
+more D=37 Shift+a	Cpq	Tabcd	S2,1	*/D=37	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s2,0 ku65,1 ku16,0 	abcd [2,0]
+more D=39 a	Cpq	Tabcd	S2,1	*/D=39	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s3,0 ku65,0 	abcd [3,0]
+more D=39 Shift+a	Cpq	Tabcd	S2,1	*/D=39	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s2,2 ku65,1 ku16,0 	abcd [2,2]
+more D=35 a	Cpq	Tabcd	S2,1	*/D=35	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s4,0 ku65,0 	abcd [4,0]
+more D=35 Shift+a	Cpq	Tabcd	S2,1	*/D=35	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s2,4 ku65,1 ku16,0 	abcd [2,4]
+more D=13 a	Cpq	Tabcd	S2,1	*/D=13	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp13 s4,0 c ku65,0 	ab¶d [4,0]
+more D=13 Shift+a	Cpq	Tabcd	S2,1	*/D=13	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp13 s4,0 c ku65,1 ku16,0 	ab¶d [4,0]
+more D=8 a	Cpq	Tabcd	S2,1	*/D=8	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s2,0 c kp8 ku65,0 	abd [2,0]
+more D=8 Shift+a	Cpq	Tabcd	S2,1	*/D=8	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s2,0 c kp8 ku65,1 ku16,0 	abd [2,0]
+more D=46 a	Cpq	Tabcd	S2,1	*/D=46	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s2,0 c ku65,0 	abd [2,0]
+more D=46 Shift+a	Cpq	Tabcd	S2,1	*/D=46	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s2,0 c ku65,1 ku16,0 	abd [2,0]
+more D=9 a	Cpq	Tabcd	S2,1	*/D=9	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+more D=9 Shift+a	Cpq	Tabcd	S2,1	*/D=9	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 	abcd [2,1]
+more D=32 a	Cpq	Tabcd	S2,1	*/D=32	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp32 s3,0 c ku65,0 	ab d [3,0]
+more D=32 Shift+a	Cpq	Tabcd	S2,1	*/D=32	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp32 s3,0 c ku65,1 ku16,0 	ab d [3,0]
+more D=48 a	Cpq	Tabcd	S2,1	*/D=48	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp48 s3,0 c ku65,0 	ab0d [3,0]
+more D=48 Shift+a	Cpq	Tabcd	S2,1	*/D=48	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp41 s3,0 c ku65,1 ku16,0 	ab)d [3,0]
+more D=116 a	Cpq	Tabcd	S2,1	*/D=116	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+more D=116 Shift+a	Cpq	Tabcd	S2,1	*/D=116	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 ku65,1 ku16,0 	abcd [2,1]
+more D=190 a	Cpq	Tabcd	S2,1	*/D=190	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp46 s3,0 c ku65,0 	ab.d [3,0]
+more D=190 Shift+a	Cpq	Tabcd	S2,1	*/D=190	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp62 s3,0 c ku65,1 ku16,0 	ab>d [3,0]
+more D=27 a	Cpq	Tabcd	S2,1	*/D=27	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp27 ku65,0 	abcd [2,1]
+more D=27 Shift+a	Cpq	Tabcd	S2,1	*/D=27	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp27 ku65,1 ku16,0 	abcd [2,1]
+more D=33 a	Cpq	Tabcd	S2,1	*/D=33	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 s0,0 ku65,0 	abcd [0,0]
+more D=33 Shift+a	Cpq	Tabcd	S2,1	*/D=33	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s0,2 ku65,1 ku16,0 	abcd [0,2]
+more D=45 a	Cpq	Tabcd	S2,1	*/D=45	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+more D=45 Shift+a	Cpq	Tabcd	S2,1	*/D=45	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 s4,0 c ku65,1 ku16,0 	abpqd [4,0]
+more D=65 a	Cpq	Tabcd	S2,1	*/D=65	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 kp97 s3,0 c ku65,0 	abad [3,0]
+more D=65 Shift+a	Cpq	Tabcd	S2,1	*/D=65	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 kp65 s3,0 c ku65,1 ku16,0 	abAd [3,0]
+more D=16 a	Cpq	Tabcd	S2,1	*/D=16	E	k65	E	q	=	ev c s2,0 s2,1 	ev kd65,0 ku65,0 	abcd [2,1]
+more D=16 Shift+a	Cpq	Tabcd	S2,1	*/D=16	E	k65,s	E	q	=	ev c s2,0 s2,1 	ev kd16,1 kd65,1 ku65,1 ku16,0 	abcd [2,1]
+more D=90 Ctrl+b	Cpq	Tabcd	S2,1	*/D=90	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp26 ku66,2 ku17,0 	abcd [2,1]
+more D=86 Ctrl+b	Cpq	Tabcd	S2,1	*/D=86	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 s4,0 c kp22 ku66,2 ku17,0 	abpqd [4,0]
+more D=67 Ctrl+b	Cpq	Tabcd	S2,1	*/D=67	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 kp3 ku66,2 ku17,0 	abcd [2,1]
+more D=65 Ctrl+b	Cpq	Tabcd	S2,1	*/D=65	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 s0,6 kp1 ku66,2 ku17,0 	abcd [0,6]
+more D=69 Ctrl+b	Cpq	Tabcd	S2,1	*/D=69	E	k66,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd66,2 c kp5 ku66,2 ku17,0 	abcd [2,1]
+over one	Tabcd	S1,0	k45	k88	E	q	=	ev c s1,0 kd45,0 ku45,0 kd88,0 kp120 s2,0 c ku88,0 	axcd [2,0]
+over two	Tabcd	S1,0	k45	k88	k88	E	q	=	ev c s1,0 kd45,0 ku45,0 kd88,0 kp120 s2,0 c ku88,0 kd88,0 kp120 s3,0 c ku88,0 	axxd [3,0]
+over off	Tabcd	S1,0	k45	k45	k88	E	q	=	ev c s1,0 kd45,0 ku45,0 kd45,0 ku45,0 kd88,0 kp120 s2,0 c ku88,0 	axbcd [2,0]
+over at the end	Tabcd	S4,0	k45	k88	E	q	=	ev c s4,0 kd45,0 ku45,0 kd88,0 kp120 s5,0 c ku88,0 	abcdx [5,0]
+over at a line end	Tabcd	Tab|cd	S2,0	k45	k88	E	q	=	ev c c s2,0 kd45,0 ku45,0 kd88,0 kp120 s3,0 c ku88,0 	abx¶cd [3,0]
+over selected	Tabcd	S1,2	k45	k88	E	q	=	ev c s1,0 s1,2 kd45,0 ku45,0 kd88,0 kp120 s2,0 c ku88,0 	axd [2,0]
+over Enter	Tabcd	S1,0	k45	k13	E	q	=	ev c s1,0 kd45,0 ku45,0 kd13,0 kp13 s3,0 c ku13,0 	a¶bcd [3,0]
+over Tab	Tabcd	S1,0	k45	k73,c	E	q	=	ev c s1,0 kd45,0 ku45,0 kd17,2 kd73,2 kp9 s2,0 c ku73,2 ku17,0 	a<09>cd [2,0]
+over paste	Tabcd	Cpq	S1,0	k45	k86,c	E	q	=	ev c s1,0 kd45,0 ku45,0 kd17,2 kd86,2 s3,0 c kp22 ku86,2 ku17,0 	apqbcd [3,0]
+over Backspace	Tabcd	S2,0	k45	k8	E	q	=	ev c s2,0 kd45,0 ku45,0 kd8,0 s1,0 c kp8 ku8,0 	acd [1,0]
+over SelText	Tabcd	S1,0	k45	Xzz	E	q	=	ev c s1,0 kd45,0 ku45,0 s3,0 c 	azzbcd [3,0]
+over new Text	Tabcd	k45	Tefgh	S1,0	k88	E	q	=	ev c kd45,0 ku45,0 c s1,0 kd88,0 kp120 s2,0 c ku88,0 	exgh [2,0]
+picture plain Text	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	THello	Q	=	Hello [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 Hello¶\par }¶
+picture plain SelText over	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,1	XHello	Q	=	Hellox [5,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 Hellox¶\par }¶
+picture plain Text empty	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	T	XHello	Q	=	Hello [5,0] {\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\f0\fs20 Hello\fs20 ¶\par }¶
+picture plain all out	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,99	X	Q	=	 [0,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ¶\par }¶
+picture plain all out typed	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,99	X	XHello	Q	=	Hello [5,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 Hello¶\par }¶
+picture plain typed over	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,1	k72	Q	=	hx [1,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 h\fs20 x¶\par }¶
+picture plain SelRTF over	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,1	Z{\rtf1 zz}	Q	=	zzx [2,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 zzx¶\par }¶
+picture plain taken out	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S0,0	Xab	S2,1	X	Q	=	abx [2,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\fs20 x¶\par }¶
+picture plain only	R{\rtf1\ansi{\fonttbl{\f0\fnil\fcharset0 Courier New;}}\f0\fs20\cf0 {\pict\wmetafile8\picw100\pich100\picwgoal300\pichgoal300 010009000003090000000000050000000000040000002701ffff030000000000}x\par}	S1,1	X	S0,1	XHello	Q	=	Hello [5,0] {\rtf1\ansi\ansicpg1252\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 Hello¶\par }¶
+far Delete 1,1	Tone two three four	S1,1	E	k46,c	E	q	=	ev c s1,0 s1,1 	ev kd17,2 kd46,2 s1,0 c ku46,2 ku17,0 	otwo three four [1,0]
+far Backspace 1,1	Tone two three four	S1,1	E	k8,c	E	q	=	ev c s1,0 s1,1 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	ne two three four [0,0]
+far Delete 1,4	Tone two three four	S1,4	E	k46,c	E	q	=	ev c s1,0 s1,4 	ev kd17,2 kd46,2 s1,0 c ku46,2 ku17,0 	otwo three four [1,0]
+far Backspace 1,4	Tone two three four	S1,4	E	k8,c	E	q	=	ev c s1,0 s1,4 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	ne two three four [0,0]
+far Delete 4,4	Tone two three four	S4,4	E	k46,c	E	q	=	ev c s4,0 s4,4 	ev kd17,2 kd46,2 s4,0 c ku46,2 ku17,0 	one three four [4,0]
+far Backspace 4,4	Tone two three four	S4,4	E	k8,c	E	q	=	ev c s4,0 s4,4 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	two three four [0,0]
+far Delete 5,5	Tone two three four	S5,5	E	k46,c	E	q	=	ev c s5,0 s5,5 	ev kd17,2 kd46,2 s5,0 c ku46,2 ku17,0 	one tthree four [5,0]
+far Backspace 5,5	Tone two three four	S5,5	E	k8,c	E	q	=	ev c s5,0 s5,5 	ev kd17,2 kd8,2 s4,0 c kp127 ku8,2 ku17,0 	one wo three four [4,0]
+far Delete 0,3	Tone two three four	S0,3	E	k46,c	E	q	=	ev c s0,3 	ev kd17,2 kd46,2 s0,0 c ku46,2 ku17,0 	two three four [0,0]
+far Backspace 0,3	Tone two three four	S0,3	E	k8,c	E	q	=	ev c s0,3 	ev kd17,2 kd8,2 kp127 ku8,2 ku17,0 	one two three four [0,3]
+far Delete 3,1	Tone two three four	S3,1	E	k46,c	E	q	=	ev c s3,0 s3,1 	ev kd17,2 kd46,2 s3,0 c ku46,2 ku17,0 	onetwo three four [3,0]
+far Backspace 3,1	Tone two three four	S3,1	E	k8,c	E	q	=	ev c s3,0 s3,1 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	 two three four [0,0]
+far Delete 4,1	Tone two three four	S4,1	E	k46,c	E	q	=	ev c s4,0 s4,1 	ev kd17,2 kd46,2 s4,0 c ku46,2 ku17,0 	one three four [4,0]
+far Backspace 4,1	Tone two three four	S4,1	E	k8,c	E	q	=	ev c s4,0 s4,1 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	two three four [0,0]
+far Delete 2,1	Tone two three four	S2,1	E	k46,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ontwo three four [2,0]
+far Backspace 2,1	Tone two three four	S2,1	E	k8,c	E	q	=	ev c s2,0 s2,1 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	e two three four [0,0]
+far Delete 0,4	Tone two three four	S0,4	E	k46,c	E	q	=	ev c s0,4 	ev kd17,2 kd46,2 s0,0 c ku46,2 ku17,0 	two three four [0,0]
+far Backspace 0,4	Tone two three four	S0,4	E	k8,c	E	q	=	ev c s0,4 	ev kd17,2 kd8,2 kp127 ku8,2 ku17,0 	one two three four [0,4]
+far Delete 0,8	Tone two three four	S0,8	E	k46,c	E	q	=	ev c s0,8 	ev kd17,2 kd46,2 s0,0 c ku46,2 ku17,0 	two three four [0,0]
+far Backspace 0,8	Tone two three four	S0,8	E	k8,c	E	q	=	ev c s0,8 	ev kd17,2 kd8,2 kp127 ku8,2 ku17,0 	one two three four [0,8]
+far Delete 6,2	Tone two three four	S6,2	E	k46,c	E	q	=	ev c s6,0 s6,2 	ev kd17,2 kd46,2 s6,0 c ku46,2 ku17,0 	one twthree four [6,0]
+far Backspace 6,2	Tone two three four	S6,2	E	k8,c	E	q	=	ev c s6,0 s6,2 	ev kd17,2 kd8,2 s4,0 c kp127 ku8,2 ku17,0 	one o three four [4,0]
+far Delete 14,4	Tone two three four	S14,4	E	k46,c	E	q	=	ev c s14,0 s14,4 	ev kd17,2 kd46,2 s14,0 c ku46,2 ku17,0 	one two three  [14,0]
+far Backspace 14,4	Tone two three four	S14,4	E	k8,c	E	q	=	ev c s14,0 s14,4 	ev kd17,2 kd8,2 s8,0 c kp127 ku8,2 ku17,0 	one two four [8,0]
+far Delete 12,3	Tone two three four	S12,3	E	k46,c	E	q	=	ev c s12,0 s12,3 	ev kd17,2 kd46,2 s12,0 c ku46,2 ku17,0 	one two threfour [12,0]
+far Backspace 12,3	Tone two three four	S12,3	E	k8,c	E	q	=	ev c s12,0 s12,3 	ev kd17,2 kd8,2 s8,0 c kp127 ku8,2 ku17,0 	one two e four [8,0]
+far Delete 0,99	Tone two three four	S0,99	E	k46,c	E	q	=	ev c s0,20 	ev kd17,2 kd46,2 s0,0 c ku46,2 ku17,0 	two three four [0,0]
+far Backspace 0,99	Tone two three four	S0,99	E	k8,c	E	q	=	ev c s0,20 	ev kd17,2 kd8,2 kp127 ku8,2 ku17,0 	one two three four [0,20]
+far lines Delete 1,1	Tone|two three|four	S1,1	E	k46,c	E	q	=	ev c s1,0 s1,1 	ev kd17,2 kd46,2 s1,0 c ku46,2 ku17,0 	o¶two three¶four [1,0]
+far lines Backspace 1,1	Tone|two three|four	S1,1	E	k8,c	E	q	=	ev c s1,0 s1,1 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	ne¶two three¶four [0,0]
+far lines Delete 2,3	Tone|two three|four	S2,3	E	k46,c	E	q	=	ev c s2,0 s2,3 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	on¶two three¶four [2,0]
+far lines Backspace 2,3	Tone|two three|four	S2,3	E	k8,c	E	q	=	ev c s2,0 s2,3 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	e¶two three¶four [0,0]
+far lines Delete 3,2	Tone|two three|four	S3,2	E	k46,c	E	q	=	ev c s3,0 s3,2 	ev kd17,2 kd46,2 s3,0 c ku46,2 ku17,0 	onetwo three¶four [3,0]
+far lines Backspace 3,2	Tone|two three|four	S3,2	E	k8,c	E	q	=	ev c s3,0 s3,2 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	¶two three¶four [0,0]
+far lines Delete 1,5	Tone|two three|four	S1,5	E	k46,c	E	q	=	ev c s1,0 s1,5 	ev kd17,2 kd46,2 s1,0 c ku46,2 ku17,0 	o¶two three¶four [1,0]
+far lines Backspace 1,5	Tone|two three|four	S1,5	E	k8,c	E	q	=	ev c s1,0 s1,5 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	ne¶two three¶four [0,0]
+far lines Delete 5,1	Tone|two three|four	S5,1	E	k46,c	E	q	=	ev c s5,0 s5,1 	ev kd17,2 kd46,2 s5,0 c ku46,2 ku17,0 	one¶three¶four [5,0]
+far lines Backspace 5,1	Tone|two three|four	S5,1	E	k8,c	E	q	=	ev c s5,0 s5,1 	ev kd17,2 kd8,2 s3,0 c kp127 ku8,2 ku17,0 	onetwo three¶four [3,0]
+far lines Delete 0,3	Tone|two three|four	S0,3	E	k46,c	E	q	=	ev c s0,3 	ev kd17,2 kd46,2 s0,0 c ku46,2 ku17,0 	¶two three¶four [0,0]
+far lines Backspace 0,3	Tone|two three|four	S0,3	E	k8,c	E	q	=	ev c s0,3 	ev kd17,2 kd8,2 kp127 ku8,2 ku17,0 	one¶two three¶four [0,3]
+far lines Delete 4,3	Tone|two three|four	S4,3	E	k46,c	E	q	=	ev c s3,0 s3,3 	ev kd17,2 kd46,2 s3,0 c ku46,2 ku17,0 	onetwo three¶four [3,0]
+far lines Backspace 4,3	Tone|two three|four	S4,3	E	k8,c	E	q	=	ev c s3,0 s3,3 	ev kd17,2 kd8,2 s0,0 c kp127 ku8,2 ku17,0 	¶two three¶four [0,0]
+far none 4,0	Tone two three four	S4,0	E	k46,c	E	q	=	ev c s4,0 	ev kd17,2 kd46,2 s4,0 c ku46,2 ku17,0 	one three four [4,0]
+far none 2,0	Tone two three four	S2,0	E	k46,c	E	q	=	ev c s2,0 	ev kd17,2 kd46,2 s2,0 c ku46,2 ku17,0 	ontwo three four [2,0]
+End twice	Tone|two	S1,0	E	k35	k35	E	q	=	ev c s1,0 	ev kd35,0 s3,0 ku35,0 kd35,0 s3,0 ku35,0 	one¶two [3,0]
+End from code	Tone|two	S1,0	k35	S3,0	E	k35	E	q	=	ev c s1,0 kd35,0 s3,0 ku35,0 	ev kd35,0 s3,0 ku35,0 	one¶two [3,0]
+Up at the top	Tone|two	S1,0	E	k38	k38	E	q	=	ev c s1,0 	ev kd38,0 ku38,0 kd38,0 ku38,0 	one¶two [1,0]
+End after guard	Tone|two|three|four	S12,0	*/G	k38	E	k35	k35	k35	E	q	=	ev c s12,0 kd38,0 s10,0 s10,0 ku38,0 	ev kd35,0 s15,0 ku35,0 kd35,0 s15,0 ku35,0 kd35,0 s15,0 ku35,0 	one¶two¶three¶four [15,0]
+Down at the end	Tone|two	S7,0	E	k40	k40	E	q	=	ev c s7,0 	ev kd40,0 ku40,0 kd40,0 ku40,0 	one¶two [7,0]
+Left at the start	Tone|two	S0,0	E	k37	E	q	=	ev c 	ev kd37,0 ku37,0 	one¶two [0,0]
+Right at the end	Tone|two	S8,0	E	k39	E	q	=	ev c s8,0 	ev kd39,0 ku39,0 	one¶two [8,0]
+Home twice	Tone|two	S6,0	E	k36	k36	E	q	=	ev c s6,0 	ev kd36,0 s5,0 ku36,0 kd36,0 ku36,0 	one¶two [5,0]
+deep h Text	*/!h	E	Tabcd	E	Q	=	ev 	ev <s0,1 s0,0 > c 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bcd¶\par }¶
+deep h key	Tabcd	S2,0	*/!h	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 s0,1 s3,0 > c ku88,0 	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bxcd¶\par }¶
+deep h SelText	Tabcd	S2,0	*/!h	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s0,0 s0,1 s3,0 > c 	abqcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bqcd¶\par }¶
+deep h SelBold	Tabcd	S2,2	*/!h	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s0,0 s0,1 s2,0 > c 	abcd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 b\b cd\b0 ¶\par }¶
+deep h TextRTF	*/!h	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <s0,1 s0,0 > c 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bcd¶\par }¶
+deep h Backspace	Tabcd	S2,0	*/!h	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s0,0 s0,1 s1,0 > c kp8 ku8,0 	acd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 cd¶\par }¶
+deep h paste	Cpq	Tabcd	S2,0	*/!h	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s0,0 s0,1 s4,0 > c kp22 ku86,2 ku17,0 	abpqcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bpqcd¶\par }¶
+deep h twice	Tabcd	S2,0	*/!h	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 s0,1 s3,0 > c ku88,0 kd88,0 kp120 s4,0 <s0,0 s0,1 s4,0 > c ku88,0 	abxxcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶{\colortbl ;\red255\green0\blue0;}¶\viewkind4\uc1\pard\cf1\lang1033\f0\fs20 a\cf0 bxxcd¶\par }¶
+deep b Text	*/!b	E	Tabcd	E	Q	=	ev 	ev <s0,1 > c 	abcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 bcd¶\par }¶
+deep b key	Tabcd	S2,0	*/!b	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 s0,1 > c ku88,0 	abxcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 bxcd¶\par }¶
+deep b SelText	Tabcd	S2,0	*/!b	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s0,0 s0,1 > c 	abqcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 bqcd¶\par }¶
+deep b SelBold	Tabcd	S2,2	*/!b	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s0,0 s0,1 > c 	abcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 b\b cd\b0 ¶\par }¶
+deep b TextRTF	*/!b	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <s0,1 > c 	abcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 bcd¶\par }¶
+deep b Backspace	Tabcd	S2,0	*/!b	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s0,0 s0,1 > c kp8 ku8,0 	acd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 cd¶\par }¶
+deep b paste	Cpq	Tabcd	S2,0	*/!b	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s0,0 s0,1 > c kp22 ku86,2 ku17,0 	abpqcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\b\f0\fs20 a\b0 bpqcd¶\par }¶
+deep b twice	Tabcd	S2,0	*/!b	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 s0,1 > c ku88,0 kd88,0 kp120 s1,0 <s0,0 s0,1 > c ku88,0 	xbxcd [0,1] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 xbxcd¶\par }¶
+deep t Text	*/!t	E	Tabcd	E	Q	=	ev 	ev <> c 	abcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcdx¶\par }¶
+deep t key	Tabcd	S2,0	*/!t	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 > c ku88,0 	abxcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxcdx¶\par }¶
+deep t SelText	Tabcd	S2,0	*/!t	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s0,0 > c 	abqcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abqcdx¶\par }¶
+deep t SelBold	Tabcd	S2,2	*/!t	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s0,0 > c 	abcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcdx¶\par }¶
+deep t TextRTF	*/!t	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <> c 	abcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abcdx¶\par }¶
+deep t Backspace	Tabcd	S2,0	*/!t	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s0,0 > c kp8 ku8,0 	acdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 acdx¶\par }¶
+deep t paste	Cpq	Tabcd	S2,0	*/!t	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s0,0 > c kp22 ku86,2 ku17,0 	abpqcdx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abpqcdx¶\par }¶
+deep t twice	Tabcd	S2,0	*/!t	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 > c ku88,0 kd88,0 kp120 s1,0 <s0,0 > c ku88,0 	xabxcdxx [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 xabxcdxx¶\par }¶
+deep r Text	*/!r	E	Tabcd	E	Q	=	ev 	ev <> c 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r key	Tabcd	S2,0	*/!r	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 > c ku88,0 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r SelText	Tabcd	S2,0	*/!r	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s0,0 > c 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r SelBold	Tabcd	S2,2	*/!r	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s0,0 > c 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r TextRTF	*/!r	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <> c 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r Backspace	Tabcd	S2,0	*/!r	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s0,0 > c kp8 ku8,0 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r paste	Cpq	Tabcd	S2,0	*/!r	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s0,0 > c kp22 ku86,2 ku17,0 	\rtf1 new1 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new1¶\par }¶
+deep r twice	Tabcd	S2,0	*/!r	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s0,0 > c ku88,0 kd88,0 kp120 s1,0 <s0,0 > c ku88,0 	\rtf1 new2 [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 new2¶\par }¶
+deep s Text	*/!s	E	Tabcd	E	Q	=	ev 	ev <s1,0 > c 	yabcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 yabcd¶\par }¶
+deep s key	Tabcd	S2,0	*/!s	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s4,0 > c ku88,0 	abxycd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxycd¶\par }¶
+deep s SelText	Tabcd	S2,0	*/!s	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s4,0 > c 	abqycd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abqycd¶\par }¶
+deep s SelBold	Tabcd	S2,2	*/!s	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s3,0 > c 	aby [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\b y\b0 ¶\par }¶
+deep s TextRTF	*/!s	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <s1,0 > c 	yabcd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 yabcd¶\par }¶
+deep s Backspace	Tabcd	S2,0	*/!s	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s2,0 > c kp8 ku8,0 	aycd [2,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 aycd¶\par }¶
+deep s paste	Cpq	Tabcd	S2,0	*/!s	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s5,0 > c kp22 ku86,2 ku17,0 	abpqycd [5,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abpqycd¶\par }¶
+deep s twice	Tabcd	S2,0	*/!s	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s4,0 > c ku88,0 kd88,0 kp120 s5,0 <s6,0 > c ku88,0 	abxyxycd [6,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abxyxycd¶\par }¶
+deep z Text	*/!z	E	Tabcd	E	Q	=	ev 	ev <s7,0 > c 	\rtf1 zabcd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 zabcd¶\par }¶
+deep z key	Tabcd	S2,0	*/!z	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s10,0 > c ku88,0 	abx\rtf1 zcd [10,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abx\\rtf1 zcd¶\par }¶
+deep z SelText	Tabcd	S2,0	*/!z	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <s10,0 > c 	abq\rtf1 zcd [10,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abq\\rtf1 zcd¶\par }¶
+deep z SelBold	Tabcd	S2,2	*/!z	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <s9,0 > c 	ab\rtf1 z [9,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 ab\b\\rtf1 z\b0 ¶\par }¶
+deep z TextRTF	*/!z	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <s7,0 > c 	\rtf1 zabcd [7,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20\\rtf1 zabcd¶\par }¶
+deep z Backspace	Tabcd	S2,0	*/!z	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <s8,0 > c kp8 ku8,0 	a\rtf1 zcd [8,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 a\\rtf1 zcd¶\par }¶
+deep z paste	Cpq	Tabcd	S2,0	*/!z	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <s11,0 > c kp22 ku86,2 ku17,0 	abpq\rtf1 zcd [11,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abpq\\rtf1 zcd¶\par }¶
+deep z twice	Tabcd	S2,0	*/!z	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <s10,0 > c ku88,0 kd88,0 kp120 s11,0 <s18,0 > c ku88,0 	abx\rtf1 zx\rtf1 zcd [18,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\lang1033\f0\fs20 abx\\rtf1 zx\\rtf1 zcd¶\par }¶
+deep a Text	*/!a	E	Tabcd	E	Q	=	ev 	ev <> c 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abcd¶\par }¶
+deep a key	Tabcd	S2,0	*/!a	E	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <> c ku88,0 	abxcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abxcd¶\par }¶
+deep a SelText	Tabcd	S2,0	*/!a	E	Xq	E	Q	=	ev c s2,0 	ev s3,0 <> c 	abqcd [3,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abqcd¶\par }¶
+deep a SelBold	Tabcd	S2,2	*/!a	E	PSelBold,b,True	E	Q	=	ev c s2,0 s2,2 	ev <> c 	abcd [2,2] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 ab\b cd\b0 ¶\par }¶
+deep a TextRTF	*/!a	E	R{\rtf1 abcd}	E	Q	=	ev 	ev <> c 	abcd [0,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abcd¶\par }¶
+deep a Backspace	Tabcd	S2,0	*/!a	E	k8	E	Q	=	ev c s2,0 	ev kd8,0 s1,0 <> c kp8 ku8,0 	acd [1,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 acd¶\par }¶
+deep a paste	Cpq	Tabcd	S2,0	*/!a	E	k86,c	E	Q	=	ev c s2,0 	ev kd17,2 kd86,2 s4,0 <> c kp22 ku86,2 ku17,0 	abpqcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abpqcd¶\par }¶
+deep a twice	Tabcd	S2,0	*/!a	E	k88	k88	E	Q	=	ev c s2,0 	ev kd88,0 kp120 s3,0 <> c ku88,0 kd88,0 kp120 s4,0 <> c ku88,0 	abxxcd [4,0] {\rtf1\ansi\deff0{\fonttbl{\f0\fnil\fcharset0 Courier New;}}¶\viewkind4\uc1\pard\qc\lang1033\f0\fs20 abxxcd¶\par }¶

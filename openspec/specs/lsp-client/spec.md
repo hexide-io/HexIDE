@@ -2684,7 +2684,8 @@ The editor SHALL cache each numbered field’s rendered value and refuse a snipp
 The editor SHALL request completion at the start of the identifier around the caret, including for
 Complete Word, so a server filtering by the preceding word can return the full list for that context (#3340).
 
-The client SHALL sort merged completion items ordinally by `sortText ?? label` and match the whole word around the caret using
+The client SHALL sort merged completion items ordinally by `sortText ?? label`, but in a VB6 code window whose items have no
+`sortText` by label as in a dictionary, ignoring case, as VB6 does (#9087), and match the whole word around the caret using
 `filterText ?? label`, keeping the full list visible. Ignoring case, the editor SHALL prefer an item the whole word matches
 ahead of an earlier item the word only starts (#3613), otherwise the first prefix match, preferring a preselected item within each,
 and finding no match for an empty or unmatched word. When a typed letter opens the VB6 code window list, the editor

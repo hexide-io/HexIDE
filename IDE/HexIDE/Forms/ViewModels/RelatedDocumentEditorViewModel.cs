@@ -416,6 +416,12 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
     /// </summary>
     internal Func<RelatedDocumentDefinition, string, Task<bool>>? WriteGate { get; set; }
 
+    /// <summary>
+    /// The folder of HexIDE's own that keeps the versions a save replaces. The file's folder is the person's, and shows in their source
+    /// control (#9021). Null keeps them beside the file, and so does a save that finds this folder closed or its disk full.
+    /// </summary>
+    internal string? RecoveryRoot { get; set; }
+
     public async Task SaveAsync()
     {
         if (document is not { AbsolutePath: { } first } || LoadError is not null || !IsDirty) return;
@@ -438,13 +444,20 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
         // where the save would land and what's there are both judged again, until neither has anything to ask (#8288).
         string path, text;
         byte[] bytes;
+        string? share;
+        ConfinedPath.Lead lead;
         for (var refused = false; ; refused = true)
         {
             var asked = false;
             DiskAgreement agreement;
             do
             {
-                if (closed || document.AbsolutePath is not { } now || !await gate(document, now)) return;
+                if (closed || document.AbsolutePath is not { } now) return;
+                // Where it's a link, the file it leads to is written (#8756). That's noted before the gate judges it, so one that leads elsewhere by the time
+                // it's written goes to the gate again.
+                share = LocalPath.ShareOf(Path.GetDirectoryName(LocalPath.FullPath(now)));
+                lead = ConfinedPath.Behind(now, share);
+                if (!await gate(document, now)) return;
                 path = now;
                 agreement = await AgreeBeforeSavingAsync();
                 if (agreement is not (DiskAgreement.Agreed or DiskAgreement.AgreedAfterAsking)) return;
@@ -459,7 +472,10 @@ public partial class RelatedDocumentEditorViewModel(ILspClient lspClient, IWindo
 
             // Another program can still write the file before the new text is in its place. That's a change like any other, so it's
             // looked at like one (#8413).
-            if (AtomicFileWriter.WriteRecoverableBytes(path, bytes, found => HexIDE.IDE.FileHasher.Hash(found) == diskHash)) break;
+            WriteAccess.ThrowIfDenied(path);
+            if (ConfinedPath.Behind(path, share) == lead && AtomicFileWriter.WriteRecoverableBytes(lead.File, bytes, RecoveryFolder.For(RecoveryRoot, path),
+                found => HexIDE.IDE.FileHasher.Hash(found) == diskHash && ConfinedPath.Behind(path, share) == lead,
+                why => Log.Warning(why, "Kept the earlier version of {Path} beside it, as HexIDE's own folder couldn't take it", path))) break;
 
             // Refused again with nothing to ask, the look and the writer don't see the same file, and wouldn't the next time either.
             if (refused && !asked)

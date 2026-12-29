@@ -44,9 +44,14 @@ public sealed class RegisterLanguageEditingTests
 
     private static readonly LspRange Here = new(new Position(0, 0), new Position(0, 1));
 
-    private sealed class Helpers(string tag) : IConditionalCodeReader, IBracketReader, IDeclarationReader
+    private sealed class Helpers(string tag) : IConditionalCodeReader, IBracketReader, IDeclarationReader, INewNameReader
     {
         public int Calls { get; private set; }
+        public bool IsNewName(string source, int offset)
+        {
+            Calls++;
+            return true;
+        }
         public IReadOnlyList<LineRange> InactiveLines(string source, ConditionalConstants constants)
         {
             Calls++;
@@ -64,9 +69,10 @@ public sealed class RegisterLanguageEditingTests
         }
     }
 
-    private sealed class Throwing : IConditionalCodeReader, IBracketReader, IDeclarationReader
+    private sealed class Throwing : IConditionalCodeReader, IBracketReader, IDeclarationReader, INewNameReader
     {
         public bool Throws { get; set; } = true;
+        public bool IsNewName(string source, int offset) => Throws ? throw new InvalidOperationException("new names broke") : true;
         public string? DefaultTarget(ProjectDefinition project) =>
             Throws ? throw new InvalidOperationException("default target broke") : "probe";
         public bool ServerGreys(ProjectDefinition project) =>
@@ -84,6 +90,7 @@ public sealed class RegisterLanguageEditingTests
         ConditionalCode = (IConditionalCodeReader)helpers,
         Brackets = (IBracketReader)helpers,
         Declarations = (IDeclarationReader)helpers,
+        NewNames = helpers as INewNameReader,
     };
 
     private static readonly ConditionalConstants NoConstants = new(ConditionalConstants.NoArguments);
@@ -182,6 +189,8 @@ public sealed class RegisterLanguageEditingTests
         editing.ConditionalCodeFor(language).InactiveLines("#If 0 Then\nx\n#End If", NoConstants, TestContext.Current.CancellationToken).Should().BeEmpty();
         editing.BracketsFor(language).Brackets("(x)").Should().BeEmpty();
         editing.DeclarationsFor(language).Declarations("Sub A()\nEnd Sub").Should().BeEmpty();
+        editing.NewNamesFor(language).IsNewName("Dim a", 4).Should().BeFalse();
+        editing.NewNamesFor("acme").IsNewName("Dim a", 4).Should().BeTrue();
     }
 
     [Fact]
@@ -219,6 +228,7 @@ public sealed class RegisterLanguageEditingTests
         var conditional = editing.ConditionalCodeFor("acme");
         var brackets = editing.BracketsFor("acme");
         var declarations = editing.DeclarationsFor("acme");
+        var newNames = editing.NewNamesFor("acme");
         var project = new ProjectDefinition(VBProjectType.EXE, "P");
         conditional.ServerGreys(project).Should().BeFalse();
         var registration = Owned(editing, Probe).RegisterLanguageEditing(For(helpers, "acme"));
@@ -230,15 +240,16 @@ public sealed class RegisterLanguageEditingTests
             conditional.ServerGreys(project).Should().BeFalse();
             brackets.Brackets("()").Should().BeEmpty();
             declarations.Declarations("x").Should().BeEmpty();
+            newNames.IsNewName("x", 0).Should().BeFalse();
         }
 
         using var assertions = new AssertionScope();
         var thrown = log.Events.Where(e => e.Exception is InvalidOperationException).ToList();
         thrown.Where(e => e.Level == LogEventLevel.Warning).Select(e => e.Exception!.Message)
-            .Should().Equal("#If broke", "default target broke", "brackets broke", "declarations broke");
+            .Should().Equal("#If broke", "default target broke", "brackets broke", "declarations broke", "new names broke");
         thrown.Where(e => e.Level == LogEventLevel.Debug).Select(e => e.Exception!.Message)
             .Should().Equal("server greying broke", "#If broke", "default target broke",
-                "server greying broke", "brackets broke", "declarations broke");
+                "server greying broke", "brackets broke", "declarations broke", "new names broke");
         thrown.Should().OnlyContain(e => e.RenderMessage(null).Contains("\"Probe\"", StringComparison.Ordinal));
 
         helpers.Throws = false;
@@ -247,6 +258,7 @@ public sealed class RegisterLanguageEditingTests
         conditional.InactiveLines("x\ny", NoConstants, TestContext.Current.CancellationToken).Should().Equal(new LineRange(2, 2));
         brackets.Brackets("()").Should().Equal(new BracketMark(0, 0));
         declarations.Declarations("x").Select(s => s.Name).Should().Equal("Sub1");
+        newNames.IsNewName("x", 0).Should().BeTrue();
         registration.Dispose();
         conditional.ServerGreys(project).Should().BeFalse();
     }
@@ -372,9 +384,10 @@ public sealed class RegisterLanguageEditingTests
     }
 
     // A helper that waits until the test lets it go, in place of one that never returns: the test always gets its thread back.
-    private sealed class Stuck : IConditionalCodeReader, IBracketReader, IDeclarationReader, IDisposable
+    private sealed class Stuck : IConditionalCodeReader, IBracketReader, IDeclarationReader, INewNameReader, IDisposable
     {
         private readonly ManualResetEventSlim letGo = new();
+        public bool IsNewName(string source, int offset) => Answer(true);
         private int calls;
         public int Calls => Volatile.Read(ref calls);
         public CountdownEvent Returned { get; } = new(1);
@@ -447,7 +460,7 @@ public sealed class RegisterLanguageEditingTests
     private static Task<T> Bounded<T>(Func<T> call) =>
         Task.Run(call).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
-    public static TheoryData<string> Questions => ["default target", "server greys", "inactive lines", "brackets", "declarations"];
+    public static TheoryData<string> Questions => ["default target", "server greys", "inactive lines", "brackets", "declarations", "new names"];
 
     // What a question answers: null, false or empty is what a language with no helpers gets.
     private static object? Ask(AddinLanguageEditingService editing, string question)
@@ -460,6 +473,7 @@ public sealed class RegisterLanguageEditingTests
             "inactive lines" => editing.ConditionalCodeFor("acme").InactiveLines("x", NoConstants, TestContext.Current.CancellationToken).Count is > 0 and var lines ? lines : null,
             "brackets" => editing.BracketsFor("acme").Brackets("()").Count is > 0 and var marks ? marks : null,
             "declarations" => editing.DeclarationsFor("acme").Declarations("x").Count is > 0 and var symbols ? symbols : null,
+            "new names" => editing.NewNamesFor("acme").IsNewName("x", 0) ? true : null,
             _ => throw new ArgumentException(question),
         };
     }

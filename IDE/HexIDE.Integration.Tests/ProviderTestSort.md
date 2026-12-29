@@ -38,6 +38,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Automation/InspectItemCountTests.cs` | split |
 | `Automation/InspectPointerTests.cs` | split |
 | `Automation/InteractClickTests.cs` | split |
+| `Automation/KeyboardAfterReopeningTests.cs` | split |
 | `Automation/LeftoverErrorDialogTests.cs` | split |
 | `Automation/OpenDialogsTests.cs` | split |
 | `Automation/OuterLineFormAutomationTests.cs` | split |
@@ -80,6 +81,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Looks/LookPathTests.cs` | split |
 | `Looks/RetroLookTests.cs` | split |
 | `Looks/TrustSurfaceLookTests.cs` | split |
+| `NoConnections.cs` | provider |
+| `NoConnectionsTests.cs` | provider |
 | `RealComposition.cs` | split |
 | `RegionStandInFormat.cs` | provider |
 | `Running/GroupRunStaysInOneProjectTests.cs` | split |

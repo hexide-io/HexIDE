@@ -209,19 +209,17 @@ public sealed class InterpreterRunEngine : IRunEngine, IDesignerRunEngine, IDisp
         Runs(project) && (BreakpointLines.HoldsNoCode(text, line) || BreakpointLines.StartsLocalDim(text, line));
 
     /// <inheritdoc />
-    /// <remarks>F5's build: a procedure that doesn't parse waits for its first call (#7204).</remarks>
-    public RunStart Prepare(ProjectDefinition project) => Prepare(project, compileOnDemand: true);
-
-    /// <inheritdoc />
     /// <remarks>
-    /// Start With Full Compile parses every module of the project before anything runs, as a made program does, so a
-    /// syntax error anywhere fails the start (#7311). A missing Sub is still found only when it's called: telling it
-    /// before running would need binding.
+    /// The program is built in the IDE's process, so the start has ended when this returns. F5 leaves a procedure that doesn't
+    /// parse to its first call (#7204). Start With Full Compile parses every module of the project before anything runs, as a
+    /// made program does, so a syntax error anywhere fails the start (#7311). A missing Sub is still found only when it's
+    /// called: telling it before running would need binding.
     /// </remarks>
-    public RunStart Prepare(ProjectDefinition project, RunPreparation preparation) =>
-        Prepare(project, compileOnDemand: !preparation.CompileEverythingFirst);
+    public Task<RunStart> PrepareAsync(RunRequest request, CancellationToken cancellation) =>
+        Task.FromResult(Prepare(request.Project, compileOnDemand: !request.CompileEverythingFirst));
 
-    private RunStart Prepare(ProjectDefinition project, bool compileOnDemand)
+    /// <summary>The start itself, which takes no time.</summary>
+    internal RunStart Prepare(ProjectDefinition project, bool compileOnDemand = true)
     {
         // Every distribution gives the user's program the same neutral window icon (#4187).
         VBLoader.DefaultFormIcon = new WindowIcon(AssetLoader.Open(new Uri("avares://HexIDE.Runtime/form.ico")));

@@ -899,11 +899,11 @@ public class VBArray
             throw new VBRunTimeException(VBStandardError.OutOfMemory);
         // #7047: the new storage is built before the old is let go, so the limits apply here too.
         EnsureAllocatable(elementType ?? Vb6Value.ValueType.EmptyVariant, elementDefault, elements);
-        var dropped = new List<Vb6Value>();
+        var dropped = new List<(long At, Vb6Value Value)>();
         object[] resized;
         try
         {
-            resized = PreserveLevel(array, 0, last, (int)length, dropped);
+            resized = PreserveLevel(array, 0, last, (int)length, dropped, 0, 1);
         }
         catch (OutOfMemoryException)
         {
@@ -911,16 +911,18 @@ public class VBArray
         }
         array = resized;
         bounds[last] = (lowerBound, upperBound);
-        return dropped;
+        // In the order they were held in, the first subscript turning fastest, as Erase ends them (measured).
+        dropped.Sort((a, b) => a.At.CompareTo(b.At));
+        return dropped.ConvertAll(element => element.Value);
     }
 
-    private object[] PreserveLevel(object[] level, int dimension, int last, int length, List<Vb6Value> dropped)
+    private object[] PreserveLevel(object[] level, int dimension, int last, int length, List<(long At, Vb6Value Value)> dropped, long at, long stride)
     {
         if (dimension < last)
         {
             var copy = new object[level.Length];
             for (var i = 0; i < level.Length; i++)
-                copy[i] = PreserveLevel((object[])level[i], dimension + 1, last, length, dropped);
+                copy[i] = PreserveLevel((object[])level[i], dimension + 1, last, length, dropped, at + i * stride, stride * level.Length);
             return copy;
         }
         var leaf = new object[length];
@@ -929,7 +931,7 @@ public class VBArray
         for (var i = keep; i < length; i++)
             leaf[i] = NewElement();
         for (var i = keep; i < level.Length; i++)
-            dropped.Add((Vb6Value)level[i]);
+            dropped.Add((at + i * stride, (Vb6Value)level[i]));
         return leaf;
     }
 

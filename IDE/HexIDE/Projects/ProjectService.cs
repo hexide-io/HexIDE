@@ -150,15 +150,38 @@ public partial class ProjectService : IProjectService
     /// One notice for every member a load read byte for byte, shown on its own rather than among the load's
     /// errors: these members loaded, and listing them under a failure heading hid real errors past its cap.
     /// </summary>
-    private Task ReportReadByteForByte(IReadOnlyList<string> files) => files.Count switch
+    private Task ReportReadByteForByte(IReadOnlyList<string> files, Notice? say = null)
     {
-        0 => Task.CompletedTask,
-        1 => windowManager.MessageBox(ReadByteForByteMessage(files[0]), icon: MessageBoxIcon.Warning),
-        _ => windowManager.MessageBox(
-            string.Format(localization.GetString("Str.Dialog.SourceEncoding.ReadByteForByte.Many"),
-                string.Join("\n", files.Select(f => $"  • {f}")), HostAnsi.CodePage),
-            icon: MessageBoxIcon.Warning),
-    };
+        say ??= (message, icon) => windowManager.MessageBox(message, icon: icon);
+        return files.Count switch
+        {
+            0 => Task.CompletedTask,
+            1 => say(ReadByteForByteMessage(files[0])),
+            _ => say(string.Format(localization.GetString("Str.Dialog.SourceEncoding.ReadByteForByte.Many"),
+                string.Join("\n", files.Select(f => $"  • {f}")), HostAnsi.CodePage)),
+        };
+    }
+
+    // What opening a project had to say the last time, by its file. One that's opened again by itself, as at each switch of git branch,
+    // says only what's new (#8586).
+    private readonly Dictionary<string, HashSet<string>> saidOnOpening = new(HostFilePath.Comparer);
+    private bool openingAgainByItself;
+
+    private delegate Task Notice(string message, MessageBoxIcon icon = MessageBoxIcon.Warning);
+
+    private Notice NoticesFor(string projectPath)
+    {
+        var before = openingAgainByItself ? saidOnOpening.GetValueOrDefault(projectPath) : null;
+        var said = saidOnOpening[projectPath] = [];
+        return async (message, icon) =>
+        {
+            said.Add(message);
+            if (before?.Contains(message) == true)
+                Log.Information("{Path} was opened again, and there's still this to say: {Message}", projectPath, message);
+            else
+                await windowManager.MessageBox(message, icon: icon);
+        };
+    }
 
     /// <summary>
     /// A file joining the project that a kept line already names, because it failed to load, takes that
@@ -333,7 +356,10 @@ public partial class ProjectService : IProjectService
             projectManager.CurrentGroup = new ProjectGroupDefinition("Group1");
     }
 
-    public async Task UnloadAllProjects(bool closingIde = false)
+    public Task UnloadAllProjects(bool closingIde = false) => UnloadAllProjects(closingIde, null);
+
+    /// <param name="lastLook">Called once nothing more is asked, just before anything is closed. It throws where nothing may be.</param>
+    private async Task UnloadAllProjects(bool closingIde, Action? lastLook)
     {
         using var ending = closingIde ? LetProgramEnd() : await AskToEndProgram(projectManager.LoadedProjects);
         await ResolveProjectFileTabs();
@@ -344,38 +370,68 @@ public partial class ProjectService : IProjectService
             return;
         }
 
-        // Flush open editor buffers into the model before deciding what is dirty.
-        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-
-        var changedFilesVm = new SaveChangesViewModel();
-        foreach (var loadedProject in projectManager.LoadedProjects)
+        await AskAboutUnsaved(async () =>
         {
-            if (IsDirty(loadedProject))
-                changedFilesVm.Add(loadedProject);
-            foreach (var form in loadedProject.Forms)
-                if (IsDirty(form))
-                    changedFilesVm.Add(form);
-            // Modules are half a VB6 project — omitting them here discarded .bas/.cls/.ctl edits silently.
-            foreach (var module in loadedProject.Modules)
-                if (IsDirty(module))
-                    changedFilesVm.Add(module);
-            foreach (var carried in UnsavedCarried(loadedProject))
-                changedFilesVm.Add(carried);
-        }
+            await ResolveProjectFileTabs();
+            return projectManager.LoadedProjects;
+        });
 
-        // Nothing was edited — opening a project, looking at it and closing must not raise a dialog.
-        if (changedFilesVm.ChangedFiles.Count > 0)
-        {
-            changedFilesVm.SelectedFiles.AddRange(changedFilesVm.ChangedFiles);
-            if (!await windowManager.ShowDialog(changedFilesVm))
-                throw new OperationCanceledException();
-
-            if (changedFilesVm.SaveChanges)
-                await SaveSelected(changedFilesVm);
-        }
-
+        lastLook?.Invoke();
         if (archives != null) await archives.Close();
         projectManager.UnloadAllProjects();
+    }
+
+    // Asks about what's unsaved in the projects that are about to close, and looks again until nothing is left that nobody was asked about as it is now. Saving can
+    // take as long as a language server takes to start again, with no dialog up, so more can be typed meanwhile. What was to be saved and is still unsaved is asked
+    // about once more, whatever the reason: a save can leave a file out, and a form that gets a new file leaves its project's unsaved.
+    private async Task AskAboutUnsaved(Func<Task<IReadOnlyList<ProjectDefinition>>> closing)
+    {
+        // What isn't to be saved, as it was then. A project whose member got a file in that save is asked about again: nobody knew of that file when they gave it up,
+        // and it would be in no project.
+        var givenUp = new Dictionary<object, string>(ReferenceEqualityComparer.Instance);
+        while (true)
+        {
+            var projects = await closing();
+            // Flush open editor buffers into the model before deciding what is dirty.
+            eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+
+            var changed = new SaveChangesViewModel();
+            // A second Exit can have closed them while the first one asked or saved.
+            foreach (var project in projects.Where(projectManager.LoadedProjects.Contains))
+            {
+                if (IsDirty(project) && !IsGivenUp(project))
+                    changed.Add(project);
+                foreach (var form in project.Forms)
+                    if (IsDirty(form) && !IsGivenUp(form))
+                        changed.Add(form);
+                // Modules are half a VB6 project — omitting them here discarded .bas/.cls/.ctl edits silently.
+                foreach (var module in project.Modules)
+                    if (IsDirty(module) && !IsGivenUp(module))
+                        changed.Add(module);
+                foreach (var carried in UnsavedCarried(project))
+                    if (!IsGivenUp(carried))
+                        changed.Add(carried);
+            }
+
+            // Nothing was edited — opening a project, looking at it and closing must not raise a dialog.
+            if (changed.ChangedFiles.Count == 0)
+                return;
+            changed.SelectedFiles.AddRange(changed.ChangedFiles);
+            if (!await windowManager.ShowDialog(changed))
+                throw new OperationCanceledException();
+            // Nothing waits after a No, so nothing can have been typed since.
+            if (!changed.SaveChanges)
+                return;
+            foreach (var file in changed.ChangedFiles.Except(changed.SelectedFiles))
+                if ((file.Form ?? file.Module ?? file.Carried ?? (object?)file.Project) is { } unsaved)
+                    givenUp[unsaved] = AsItIs(unsaved);
+            await SaveSelected(changed);
+        }
+
+        bool IsGivenUp(object unsaved) => givenUp.TryGetValue(unsaved, out var then) && then == AsItIs(unsaved);
+
+        string AsItIs(object unsaved) => unsaved is ProjectDefinition project
+            ? string.Join('|', project.Forms.Concat<object>(project.Modules).Select(MemberPath)) : StateOf(unsaved);
     }
 
     // The files a project carries keep an unsaved edit nowhere but in their editors, which close with the project (#8285).
@@ -439,31 +495,7 @@ public partial class ProjectService : IProjectService
     public async Task UnloadProject(ProjectDefinition project)
     {
         using var ending = await AskToEndProgram([project]);
-        project = await ResolveProjectFileTab(project);
-        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-
-        var changedFilesVm = new SaveChangesViewModel();
-        if (IsDirty(project))
-            changedFilesVm.Add(project);
-        foreach (var form in project.Forms)
-            if (IsDirty(form))
-                changedFilesVm.Add(form);
-        foreach (var module in project.Modules)
-            if (IsDirty(module))
-                changedFilesVm.Add(module);
-        foreach (var carried in UnsavedCarried(project))
-            changedFilesVm.Add(carried);
-
-        if (changedFilesVm.ChangedFiles.Count > 0)
-        {
-            changedFilesVm.SelectedFiles.AddRange(changedFilesVm.ChangedFiles);
-            if (!await windowManager.ShowDialog(changedFilesVm))
-                throw new OperationCanceledException();
-
-            if (changedFilesVm.SaveChanges)
-                await SaveSelected(changedFilesVm);
-        }
-
+        await AskAboutUnsaved(async () => [project = await ResolveProjectFileTab(project)]);
         projectManager.UnloadProject(project);
     }
 
@@ -543,7 +575,7 @@ public partial class ProjectService : IProjectService
     // that claims it: VB6's for a .vbp, as for any add-in's (#3411 slice 10b). A type with a format of its own reads the
     // project whole; any other reads it through its add-in. A file no loaded type reads, such as an add-in's whose add-in is
     // not loaded, is refused: read as another type's it would open as junk, and a later save would write over it.
-    private async Task OpenProjectFile(string projectPath)
+    private async Task OpenProjectFile(string projectPath, ReadAhead? ahead = null)
     {
         if (contributed.Find(projectPath) is not { } type)
         {
@@ -556,7 +588,7 @@ public partial class ProjectService : IProjectService
         {
             try
             {
-                await LoadProjectFromDisk(projectPath, type, own);
+                await LoadProjectFromDisk(projectPath, type, own, ahead);
             }
             catch (UnreadableProjectFileException unreadable)
             {
@@ -902,7 +934,7 @@ public partial class ProjectService : IProjectService
         var groupDir = Path.GetDirectoryName(groupPath)!;
         var groupName = Path.GetFileNameWithoutExtension(groupPath);
 
-        var (groupText, _, groupEncoding, groupByteForByte) = await ReadSourceAsync(groupPath);
+        var (groupText, groupBytes, groupEncoding, groupByteForByte) = await ReadSourceAsync(groupPath);
         if (groupByteForByte)
             await windowManager.MessageBox(ReadByteForByteMessage(Path.GetFileName(groupPath)), icon: MessageBoxIcon.Warning);
         var serializedGroup = groupFormat.ReadGroup(groupText);
@@ -965,6 +997,7 @@ public partial class ProjectService : IProjectService
                 (path.Equals(serializedGroup.StartupProjectRelativePath, StringComparison.OrdinalIgnoreCase)
                     ? "StartupProject=" : "Project=") + path));
         projectManager.CurrentGroup = group;
+        RememberGroup(group, groupPath, groupBytes);
         recentProjects.Add(groupPath);
     }
 
@@ -980,7 +1013,20 @@ public partial class ProjectService : IProjectService
     internal static string ToLocalRelativePath(string relativePath) =>
         Vb6ProjectPaths.ToHostPath(relativePath);
 
-    private async Task LoadProjectFromDisk(string projectPath, ContributedProjectType type, IProjectFileFormat own)
+    // A project as it was read, before it's opened, with each file as it was then.
+    private sealed record ReadAhead(ProjectFileRead Result, DeserializeErrorSink Problems, IReadOnlyList<(string Path, byte[] Bytes)> Files);
+
+    private async Task<ReadAhead> ReadAheadAsync(IProjectFileFormat format, string path)
+    {
+        var problems = new DeserializeErrorSink(localization);
+        var files = new List<(string, byte[])>();
+        var result = await format.ReadProjectAsync(path, HostAnsi, (file, bytes) => files.Add((file, bytes)), problems);
+        return new(result, problems, files);
+    }
+
+    // Nothing is awaited before the project is in the workspace where it has been read already. Whoever closed it for that has
+    // relied on it: no key and no save finds the project missing (#8586).
+    private async Task LoadProjectFromDisk(string projectPath, ContributedProjectType type, IProjectFileFormat own, ReadAhead? ahead)
     {
         Log.Information("ProjectService: Opening project {ProjectPath}", projectPath);
         if (projectManager.LoadedProjects.Any(p => p.AbsolutePath != null && HexIDE.IO.HostFilePath.Equals(projectPath, p.AbsolutePath)))
@@ -988,11 +1034,13 @@ public partial class ProjectService : IProjectService
             await windowManager.MessageBox(string.Format(localization.GetString("Str.Project.AlreadyOpen"), Path.GetFileName(projectPath)), icon: MessageBoxIcon.Information);
             throw new OperationCanceledException();
         }
-        var errorSink = new DeserializeErrorSink(localization);
         // The load itself is shared with the Standalone host a made program runs in (#1062). What the IDE adds is its own
         // record of what it read, which the save-changes prompt and the file watcher compare against.
-        var (project, skippedDocuments, readByteForByteList, projectFileBytes) =
-            await own.ReadProjectAsync(projectPath, HostAnsi, RecordRead, errorSink);
+        ahead ??= await ReadAheadAsync(own, projectPath);
+        var errorSink = ahead.Problems;
+        foreach (var (file, bytes) in ahead.Files)
+            RecordRead(file, bytes);
+        var (project, skippedDocuments, readByteForByteList, projectFileBytes) = ahead.Result;
         // The project file too, as a save records it: crash recovery matches a moved project by it (#499).
         RecordRead(projectPath, projectFileBytes);
         var readByteForByte = readByteForByteList.ToList();
@@ -1008,22 +1056,21 @@ public partial class ProjectService : IProjectService
         // After the baselines, so that a form whose VB_Name is made to agree comes up edited: its file still disagrees.
         var conflictingNames = ReconcileDesignerNames(project);
 
+        var say = NoticesFor(projectPath);
         if (skippedDocuments.Count > 0)
         {
             var files = string.Join("\n", skippedDocuments.Select(p => $"  • {p}"));
-            await windowManager.MessageBox(
-                string.Format(localization.GetString("Str.ProjectLoad.ActiveXDocuments"), files),
-                icon: MessageBoxIcon.Warning);
+            await say(string.Format(localization.GetString("Str.ProjectLoad.ActiveXDocuments"), files));
         }
 
         if (ProjectLoadReport.Text(localization, [.. errorSink.Kept, .. errorSink.Errors], errorSink.MissingControls,
                 // A project of another type, which an add-in opened, is none VB6 can build.
                 type.AddinId == Vb6ProjectType.Id ? localization.GetString("Str.ProjectLoad.StillBuilds") : null) is { } report)
-            await windowManager.MessageBox(report, icon: ReportIcon([.. errorSink.Kept, .. errorSink.Errors]));
+            await say(report, ReportIcon([.. errorSink.Kept, .. errorSink.Errors]));
 
-        await ReportReadByteForByte(readByteForByte);
+        await ReportReadByteForByte(readByteForByte, say);
         if (conflictingNames.Count > 0)
-            await windowManager.MessageBox(string.Join("\n\n", conflictingNames), icon: MessageBoxIcon.Warning);
+            await say(string.Join("\n\n", conflictingNames));
 
         eventBus.Publish(new ProjectOpenedEvent(project));
     }
@@ -1083,6 +1130,9 @@ public partial class ProjectService : IProjectService
                 missingControls.Add(new(document, name, type));
                 return;
             }
+            if (key is "Str.ProjectLoad.MemberNotFound" or "Str.ProjectLoad.ModuleFailed" or "Str.ProjectLoad.FormFailedWithReason"
+                && arguments is [string file, ..])
+                notRead.Add(file);
             LogError(error);
         }
 
@@ -1094,6 +1144,10 @@ public partial class ProjectService : IProjectService
         }
 
         private readonly List<string> kept = new();
+        private readonly List<string> notRead = new();
+
+        /// <summary>The forms and modules, by the file the project names, that weren't there or couldn't be read. One can be back at once.</summary>
+        public IReadOnlyList<string> NotRead => notRead;
 
         /// <summary>What couldn't be read, or not as its file has it.</summary>
         public IReadOnlyList<string> Errors => errors;
@@ -1180,9 +1234,35 @@ public partial class ProjectService : IProjectService
     private async Task<T> WithSaveRefusals<T>(Func<Task<T>> operation, bool interactive = true,
         Action<string, bool>? refusing = null)
     {
+        savesUnderWay++;
         try
         {
             return await operation();
+        }
+        // The words of these say that nothing was written, which isn't so once a save has written its first files (#8945). Saving the
+        // rest again brings those words, with the reason, and then they're true.
+        catch (Exception refusal) when (refusal.Data[SavedSoFar] is string && refusal is SourceEncodingRefusal or RenderRefusal
+            or MemberOverProjectFileRefusal or MemberOverAnotherRefusal or OuterLineResizeRefusal or QuotedTextRefusal or ProjectGroupKindRefusal)
+        {
+            var what = refusal.Data[SavedSoFar] + "\n\n" + refusal switch
+            {
+                SourceEncodingRefusal encoding => encoding.Document,
+                RenderRefusal render => render.Document + (render.AddinWords is { Length: > 0 } words ? "\n" + words : ""),
+                MemberOverProjectFileRefusal member => member.Member,
+                MemberOverAnotherRefusal member => member.Member,
+                OuterLineResizeRefusal resize => resize.Forms,
+                QuotedTextRefusal quoted => quoted.Places,
+                ProjectGroupKindRefusal kind => kind.Group,
+                _ => "",
+            };
+            // Not the refusal itself, as its message quotes a line of the source.
+            Log.Warning("Not everything was saved: {Reason}", what);
+            refusing?.Invoke($"not everything was written. {what}", interactive);
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.WriteFailed"), what),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
         }
         catch (SharedFileSaveRefusal refusal)
         {
@@ -1268,6 +1348,16 @@ public partial class ProjectService : IProjectService
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
         }
+        catch (ProjectsOnOneFileRefusal refusal)
+        {
+            Log.Warning("Not saving: {First} and {Second} would both be written to {File}", refusal.First, refusal.Second, refusal.File);
+            refusing?.Invoke(refusal.Message, interactive);
+            if (interactive)
+                await windowManager.MessageBox(
+                    string.Format(localization.GetString("Str.Dialog.Save.ProjectsOnOneFile"), refusal.First, refusal.Second, refusal.File),
+                    HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
+            throw;
+        }
         catch (OuterLineResizeRefusal refusal)
         {
             Log.Warning("Not saving: {Reason}", refusal.Message);
@@ -1293,10 +1383,14 @@ public partial class ProjectService : IProjectService
             Log.Warning("Not saving {Project}: its project file would leave out {Members}, which have no file",
                 refusal.Project, refusal.Members);
             refusing?.Invoke($"{refusal.Project}'s project file would leave out {string.Join(", ", refusal.Members)}, "
-                             + "which have no file, so nothing was written", interactive);
+                             + (refusal.Data[SavedSoFar] is string written ? $"which have no file, so it wasn't written. {written}"
+                                 : "which have no file, so nothing was written"), interactive);
             if (interactive)
                 await windowManager.MessageBox(
-                    string.Format(localization.GetString("Str.Dialog.UnsavedMembers.NothingWritten"),
+                    // A shared file that's declined in a later round brings this one, so it has words of its own for that (#8945).
+                    (refusal.Data[SavedSoFar] is string saved ? saved + "\n\n" : "")
+                    + string.Format(localization.GetString(refusal.Data.Contains(SavedSoFar)
+                            ? "Str.Dialog.UnsavedMembers.ProjectFileLeft" : "Str.Dialog.UnsavedMembers.NothingWritten"),
                         refusal.Project, string.Join("\n", refusal.Members.Select(m => $"  • {m}"))),
                     HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.Ok, MessageBoxIcon.Warning);
             throw;
@@ -1323,10 +1417,15 @@ public partial class ProjectService : IProjectService
             }
             throw;
         }
+        finally
+        {
+            savesUnderWay--;
+        }
     }
 
     private const string FailedFile = "HexIDE.FailedFile";
     private const string FailureSaid = "HexIDE.FailureSaid";
+    private const string SavedSoFar = "HexIDE.SavedSoFar";
     private const string CompanionLeft = "HexIDE.CompanionLeft";
 
     /// <summary>
@@ -1404,13 +1503,15 @@ public partial class ProjectService : IProjectService
     /// <item>which documents may be written is decided again after the last picker. A picker is an await, and
     /// the file watcher reloads a document changed on disk while one is open, so a document that passed the
     /// faithful-save gate before a later picker may no longer pass it;</item>
-    /// <item>nothing awaits from that decision to the last write, so the model cannot change in between.</item>
+    /// <item>nothing awaits from that decision to the last write, so the model cannot change in between. Another program
+    /// can change a file in between, though: each is looked at again as it's replaced, and at one that changed the save
+    /// stops, and asks and decides again for the rest (#8945).</item>
     /// </list>
     /// If one stops holding, each writer's own encode still refuses, but files written before it stay written.
     /// </remarks>
     private async Task<IReadOnlyList<Destination>> SaveFiles(
         IReadOnlyList<(object Document, bool SaveAs)> files, bool announceSave = true, bool ownCommand = false, SaveRewriteReport? rewrites = null, bool userSave = true, bool interactive = true,
-        bool writeUnchangedMembers = false)
+        bool writeUnchangedMembers = false, IReadOnlyCollection<object>? evenUnchanged = null)
     {
         // A UserControl's or PropertyPage's designer half is one file with its module, and the file the project names is
         // the module's. Saved as a form, a new one has no path (#500) and asked for a .frm, and wrote the edit there
@@ -1429,9 +1530,13 @@ public partial class ProjectService : IProjectService
 
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         declinedOutside.Clear();
+        leftOnDisk.Clear();
 
         var leaveUnchangedMembers = announceSave && !ownCommand && !writeUnchangedMembers;
+        bool MayLeave(Destination member) => evenUnchanged?.Contains(member.Document) != true && CanLeaveUnchangedMember(member);
         var destinations = new List<Destination>();
+        // What each picked file held when it was picked.
+        var picked = new Dictionary<string, string?>(StringComparer.Ordinal);
         string? previousDirectory = null;
         foreach (var (document, saveAs) in files)
         {
@@ -1440,7 +1545,7 @@ public partial class ProjectService : IProjectService
             if (leaveUnchangedMembers && !saveAs && !IsWritable(document) && MemberPath(document) is { } path)
             {
                 var existing = new Destination(document, path);
-                if (CanLeaveUnchangedMember(existing))
+                if (MayLeave(existing))
                 {
                     destinations.Add(existing);
                     continue;
@@ -1450,22 +1555,27 @@ public partial class ProjectService : IProjectService
             {
                 destinations.Add(destination);
                 if (destination.Chosen)
+                {
                     previousDirectory = Path.GetDirectoryName(destination.Path);
+                    foreach (var file in FilesReplacedBy(destination, destinations))
+                        picked.TryAdd(file, Held(file));
+                }
             }
         }
 
         // Before the questions below, which take a file that two members have for one that two projects share (#8584).
         EnsureNoMemberOverAnother(destinations);
+        EnsureNoProjectOverAnother(destinations);
 
-        // What each file held when its change was asked about in this save, by path. An answer holds for that version only.
-        var kept = new Dictionary<string, string?>(StringComparer.Ordinal);
+        // What each file held when its change was asked about in this save. An answer holds for that version only.
+        var kept = new Answers();
         // A question, as a picker is, so before the decision below that nothing awaits after.
         await ResolveOutsideChanges(destinations, kept);
         // Loading an outer-line form derives its client size. A project save leaves the original pair alone
         // until the form is edited or saved by its own command (#6229, oracle PR #6712). The same rule applies
         // to other unchanged forms and modules at their existing paths (#6711).
         if (leaveUnchangedMembers)
-            destinations.RemoveAll(CanLeaveUnchangedMember);
+            destinations.RemoveAll(MayLeave);
         // After those are left, so a save reads from disk only the files it's about to write.
         if (announceSave)
             await ResolveChangedMembers(destinations, interactive, kept);
@@ -1478,66 +1588,110 @@ public partial class ProjectService : IProjectService
             destinations.RemoveAll(destination => DeclinedOutside(destination.Document));
         }
         await ResolveSharedSaves(destinations, interactive, kept);
-        // Again, since a file can have changed while one of those questions was open, until a round asks nothing. That round
-        // awaits nothing either.
-        while (await AskAgain()) { }
-
-        async Task<bool> AskAgain()
+        var created = new List<string>();
+        var open = projectManager.LoadedProjects.ToList();
+        try
         {
-            var asked = await ResolveOutsideChanges(destinations, kept);
+            for (string? stoppedAt = null; (stoppedAt = await WriteUntilOneChanged(stoppedAt)) is not null;)
+                destinations.RemoveAll(kept.Saved.Contains);
+        }
+        catch (Exception end) when (kept.Saved.Count > 0)
+        {
+            Note(end, SavedSoFar, AlreadySaved(kept.Saved));
             if (announceSave)
-                asked |= await ResolveChangedMembers(destinations, interactive, kept);
-            return asked | await ResolveSharedSaves(destinations, interactive, kept);
+                eventBus.Publish(new StatusMessageEvent(AlreadySaved(kept.Saved)));
+            // Reload of a project's file closes the project and opens it again, and then its old self isn't the one to finish. Whatever
+            // becomes of this, the person is told of what ended the save.
+            try { await FinishSaved(kept.Saved, created, IsStillOpen); }
+            catch (Exception e) { Log.Warning(e, "What follows the save of the files before it ended didn't finish"); }
+            throw;
         }
+        await FinishSaved(kept.Saved, created, IsStillOpen);
+        // Last, after what the save says of its own. Somebody who chose Keep, or watches no files, would otherwise work on without
+        // knowing that the project file lists other modules now (#8586).
+        if (announceSave && leftOnDisk.Count > 0)
+            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.ProjectFileLeft"),
+                string.Join(", ", leftOnDisk.Select(Path.GetFileName)))));
+        return kept.Saved;
 
-        // A reload during a question can also leave a member clean at its original path.
-        if (leaveUnchangedMembers)
-            destinations.RemoveAll(CanLeaveUnchangedMember);
-        // The gate in DestinationOf keeps a picker from asking about a file that will not be written; this one
-        // keeps a reload during a later picker from slipping a file past it (see the remarks).
-        destinations.RemoveAll(destination => RefusesUnfaithful(destination.Document));
-        // And no member is written outside its project's folder without consent, whether or not it was asked about.
-        if (announceSave)
-            DropUnapprovedOutside(destinations);
+        bool IsStillOpen(Destination destination) =>
+            (destination.Document as ProjectDefinition ?? (destination.Document is ProjectGroupDefinition ? null : MemberProject(destination.Document)))
+                is not { } project || !open.Contains(project) || projectManager.LoadedProjects.Contains(project);
 
-        foreach (var destination in destinations)
+        // Asks, checks and writes, up to a file that another program changed after the questions (#8945), which it gives back.
+        async Task<string?> WriteUntilOneChanged(string? stoppedAt)
         {
-            var designer = destination.Document switch
+            // A link can lead elsewhere by now, and the answer was about the file it led to then (#8756).
+            if (announceSave)
             {
-                FormDefinition form => form,
-                ModuleDefinition module => DesignerPartOf(module),
-                _ => null
-            };
-            if (designer is not null)
-                RefuseLoadedFormOverwrite(designer, destination.Path);
-        }
-
-        EnsureEveryMemberListed(destinations);
-        EnsureNoMemberOverItsProjectFile(destinations);
-        EnsureNoMemberOverAnother(destinations);
-        EnsureHeldOuterAxesUnchanged(destinations);
-        EnsureQuotedTextCanBeSaved(destinations);
-        EnsureEncodable(destinations);
-        var written = await WriteBatch(destinations, announceSave, ownCommand, rewrites);
-
-        foreach (var destination in written)
-            if (MemberPath(destination.Document) is not null)
-                await UpdateSharedCopies(destination);
-
-        foreach (var destination in written)
-        {
-            if (destination.Document is ProjectGroupDefinition)
-                recentProjects.Add(destination.Path);
-            else if (destination.Document is ProjectDefinition project)
-            {
-                recentProjects.Add(destination.Path);
-                if (lspClient is not null)
-                    await lspClient().WorkspaceChangedAsync();
-                await sidecar.SaveAsync(project);
+                await AskOutsideFolderSaves(destinations, interactive);
+                destinations.RemoveAll(destination => DeclinedOutside(destination.Document));
             }
+            // Again, since a file can have changed while one of those questions was open, until a round asks nothing. That round
+            // awaits nothing either.
+            Dictionary<string, string?> held;
+            do held = HeldNow(destinations, picked, kept);
+            while (await AskAgain());
+
+            async Task<bool> AskAgain()
+            {
+                var asked = await ResolveOutsideChanges(destinations, kept);
+                if (announceSave)
+                    asked |= await ResolveChangedMembers(destinations, interactive, kept);
+                return asked | await ResolveSharedSaves(destinations, interactive, kept);
+            }
+
+            // A reload during a question can also leave a member clean at its original path.
+            if (leaveUnchangedMembers)
+                destinations.RemoveAll(MayLeave);
+            // The gate in DestinationOf keeps a picker from asking about a file that will not be written; this one
+            // keeps a reload during a later picker from slipping a file past it (see the remarks).
+            destinations.RemoveAll(destination => RefusesUnfaithful(destination.Document));
+            // And no member is written outside its project's folder without consent, whether or not it was asked about.
+            Dictionary<string, Noted>? leads = null;
+            if (announceSave)
+            {
+                leads = LeadsOf(destinations);
+                DropUnapprovedOutside(destinations, leads);
+            }
+
+            foreach (var destination in destinations)
+            {
+                var designer = destination.Document switch
+                {
+                    FormDefinition form => form,
+                    ModuleDefinition module => DesignerPartOf(module),
+                    _ => null
+                };
+                if (designer is not null)
+                    RefuseLoadedFormOverwrite(designer, destination.Path);
+            }
+
+            EnsureEveryMemberListed(destinations);
+            EnsureNoMemberOverItsProjectFile(destinations);
+            EnsureNoMemberOverAnother(destinations);
+            EnsureHeldOuterAxesUnchanged(destinations);
+            EnsureQuotedTextCanBeSaved(destinations);
+            EnsureEncodable(destinations);
+            // No question about a change covers a picked file, unless another open project has it too. One that holds something else by
+            // now, or that wasn't there, is another program's. One that can't be read any more ends the save with that reason instead.
+            foreach (var path in destinations.Where(destination => destination.Chosen)
+                         .SelectMany(destination => FilesReplacedBy(destination, destinations)))
+                if (Held(path) is { } now and not Unreadable && now != held[path])
+                    throw RefusalOf(path);
+            // Nor any other the questions left out, though the save stopped at it. No test reaches this: by reading, each file of a save
+            // the developer starts is picked or has a question. It's here so that being wrong about that costs a message, not a file.
+            var unasked = stoppedAt is not null && held.TryGetValue(stoppedAt, out var holds) && holds is not null
+                && holds != (kept.TryGetValue(stoppedAt, out var answered) ? answered : baselineStore.TryGet(stoppedAt)?.Hash);
+            if (unasked)
+                held[stoppedAt!] = null;   // then only what it holds already may be written there
+            var changed = WriteBatch(destinations, held, leads, kept.Saved, created, announceSave, ownCommand, rewrites);
+            return unasked && changed == stoppedAt ? throw RefusalOf(changed!) : changed;
         }
-        return written;
     }
+
+    // The project files that this save found changed on disk, and left as they are.
+    private readonly HashSet<string> leftOnDisk = new(HostFilePath.Comparer);
 
     private bool CanLeaveUnchangedMember(Destination destination)
     {
@@ -1879,6 +2033,16 @@ public partial class ProjectService : IProjectService
         }
     }
 
+    // Two projects of a group can be given one new name, one picker after the other, and the second would then replace the first (#8945).
+    private static void EnsureNoProjectOverAnother(IReadOnlyList<Destination> destinations)
+    {
+        var projects = destinations.Where(destination => destination.Document is ProjectDefinition).ToList();
+        foreach (var picked in projects.Where(destination => destination.Chosen))
+            if (projects.FindAll(project => IsItsOwnFile(project.Path, picked.Path)) is { Count: > 1 } both)
+                throw new ProjectsOnOneFileRefusal(((ProjectDefinition)both[0].Document).Name, ((ProjectDefinition)both[1].Document).Name,
+                    Path.GetFileName(picked.Path));
+    }
+
     private static string MemberName(object document) => document switch
     {
         FormDefinition form => form.Name,
@@ -1897,11 +2061,16 @@ public partial class ProjectService : IProjectService
     /// </summary>
     /// <exception cref="OperationCanceledException">Cancel, or Reload, which reopens the project and saves nothing.</exception>
     /// <returns>Whether anything was asked.</returns>
-    private async Task<bool> ResolveOutsideChanges(List<Destination> destinations, Dictionary<string, string?> kept)
+    private async Task<bool> ResolveOutsideChanges(List<Destination> destinations, Answers kept)
     {
         var asked = false;
         foreach (var destination in destinations.ToArray())
         {
+            if (destination.Document is ProjectGroupDefinition group)
+            {
+                asked |= await ResolveOutsideGroupChange(group, destination, destinations, kept);
+                continue;
+            }
             // One that leads outside this computer's own drives is refused just after, and isn't read: reading it through a
             // link to another computer would contact that computer (#5983, as #5998 for members).
             if (destination.Document is not ProjectDefinition project || !ChecksOutsideChanges(project)
@@ -1913,13 +2082,14 @@ public partial class ProjectService : IProjectService
             {
                 Log.Information("{Path} changed outside HexIDE, and HexIDE has nothing to write there, so it's left as it is",
                     destination.Path);
+                leftOnDisk.Add(destination.Path);
                 destinations.Remove(destination);
                 await LeaveDeletedMembers(destinations, project, destination.Path);
                 continue;
             }
             var now = OnDisk(destination.Path);
             asked = true;
-            if (await ChooseProjectFileReload(destination.Path))
+            if (await ChooseProjectFileReload(destination.Path, kept.Saved))
             {
                 await ReopenFromDisk(project, destination.Path);
                 throw new OperationCanceledException();
@@ -1961,9 +2131,9 @@ public partial class ProjectService : IProjectService
         }
     }
 
-    private async Task<bool> ChooseProjectFileReload(string path)
+    private async Task<bool> ChooseProjectFileReload(string path, IReadOnlyList<Destination> saved)
     {
-        var conflict = new FileConflictViewModel();
+        var conflict = ConflictQuestion(saved);
         conflict.Add(Path.GetFileName(path));
         if (!await windowManager.ShowDialog(conflict))
             throw new OperationCanceledException();
@@ -1985,51 +2155,159 @@ public partial class ProjectService : IProjectService
     private const string Unreadable = "unreadable";
 
     // Reload, for a project file: its members' unsaved edits are asked about as closing asks, and the project's own changes,
-    // which the user chose to lose, aren't. Then it's opened again from the file as it now is.
-    private async Task ReopenFromDisk(ProjectDefinition project, string path, Action? beforeReopen = null)
+    // which the user chose to lose, aren't, nor are those of the members given up in the same question. Then it's opened again
+    // from the file as it now is. Gives back the files that were saved and that the project no longer has.
+    private async Task<IReadOnlyList<string>> ReopenFromDisk(ProjectDefinition project, string path, Action? beforeReopen = null,
+        IReadOnlyDictionary<object, string>? givenUp = null, IReadOnlyCollection<object>? keptBack = null, ReadAhead? ahead = null,
+        Func<bool>? mayClose = null)
     {
-        // The open project stays where the file has become one that can't be opened. Text about to be written over it has been
-        // read already.
-        if (beforeReopen is null && project.ProjectFileWriter is null)
+        // Text about to be written over the file has been read already, and an add-in reads its own.
+        var readFirst = beforeReopen is null && project.ProjectFileWriter is null;
+        // What was asked about, as it was then. Anything typed since is asked about in its turn.
+        var settled = new Dictionary<object, string>(givenUp ?? new Dictionary<object, string>(), ReferenceEqualityComparer.Instance);
+        var busy = BusySinceNow();
+        var behind = new HashSet<object>(keptBack ?? project.Forms.Cast<object>().Concat(project.Modules).Where(WasKeptBack), ReferenceEqualityComparer.Instance);
+        IDisposable? ending = null;
+        var savedOutside = new List<string>();
+        try
         {
-            try
+            // The project is closed only once it has been read again: another program can write the file while something is asked, and
+            // git's marks in it, or no file at all, would leave no project open. What was read before a question is out of date after it.
+            while (true)
             {
-                await FormatOf(project).ReadProjectAsync(path, HostAnsi, null, new DeserializeErrorSink(localization));
+                if (readFirst)
+                    ahead ??= await ReadAgain(project, path, busy);
+                if (mayClose?.Invoke() == false || !projectManager.LoadedProjects.Contains(project))
+                    throw new OperationCanceledException();
+                if (readFirst && busy())
+                {
+                    ahead = null;
+                    continue;
+                }
+                if (!await AskedAnything())
+                    break;
+                // Saving the text in the file's own tab has opened the project again from it.
+                if (!projectManager.LoadedProjects.Contains(project))
+                    return [];
+                ahead = null;
+                if (!readFirst)
+                    break;
             }
-            catch (UnreadableProjectFileException unreadable)
+            // The file's own tab stays open with the others, and shows it as it is now. One that is being saved sees to itself.
+            if (ProjectFileTab(project) is { Applying: false } fileTab)
             {
-                await SayUnreadable(unreadable);
-                throw new OperationCanceledException(unreadable.Message, unreadable);
+                var (text, version) = (fileTab.Document.Text, fileTab.BaseHash);
+                await fileTab.DuringApply(OpenAgain);
+                // Typed there while opening had something to say or a file to read: over the version that was there before.
+                if (projectManager.LoadedProjects.FirstOrDefault(p => p.AbsolutePath is { } own && HostFilePath.Equals(own, path)) is { } reopened)
+                    fileTab.Rebind(reopened, keepEdits: fileTab.Document.Text != text, typedOver: version);
             }
+            else
+                await OpenAgain();
+            return savedOutside;
         }
-        using var ending = await AskToEndProgram([project]);
-        if (ProjectFileTab(project) is { Applying: false, IsModified: true } tab
-            && !await ConfirmProjectFileClose(tab))
-            throw new OperationCanceledException();
-        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
-        var changed = new SaveChangesViewModel();
-        foreach (var form in project.Forms.Where(IsDirty))
-            changed.Add(form);
-        foreach (var module in project.Modules.Where(IsDirty))
-            changed.Add(module);
-        foreach (var carried in UnsavedCarried(project))
-            changed.Add(carried);
-        if (changed.ChangedFiles.Count > 0)
+        finally
         {
+            ending?.Dispose();
+        }
+
+        bool IsSettled(object asked) => settled.TryGetValue(asked, out var then) && then == StateOf(asked);
+
+        async Task<bool> AskedAnything()
+        {
+            var asked = false;
+            if (ending is null && await AskToEndProgram([project]) is { } ended)
+                (ending, asked) = (ended, true);
+            if (ProjectFileTab(project) is { Applying: false, IsModified: true } tab && !IsSettled(tab))
+            {
+                asked = true;
+                if (!await ConfirmProjectFileClose(tab))
+                    throw new OperationCanceledException();
+                if (!projectManager.LoadedProjects.Contains(project))
+                    return true;
+                settled[tab] = StateOf(tab);
+            }
+            eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+            var onDisk = ahead?.Result.Project;
+            var changed = new SaveChangesViewModel();
+            // One the file no longer names is offered too, and says so: its text is in no other place (#8586). The same goes for a
+            // copy that a save of another project's left behind.
+            foreach (var form in project.Forms.Where(form => (IsDirty(form) || behind.Contains(form)) && !IsSettled(form)))
+                changed.ChangedFiles.Add(new ChangedFileViewModel(form, InTheList(form.Name, form.AbsolutePath)));
+            foreach (var module in project.Modules.Where(module => (IsDirty(module) || behind.Contains(module)) && !IsSettled(module)))
+                changed.ChangedFiles.Add(new ChangedFileViewModel(module, InTheList(module.Name, module.AbsolutePath)));
+            foreach (var carried in UnsavedCarried(project).Where(carried => !IsSettled(carried)))
+                changed.Add(carried);
+            if (changed.ChangedFiles.Count == 0)
+                return asked;
             changed.SelectedFiles.AddRange(changed.ChangedFiles);
             if (!await windowManager.ShowDialog(changed))
                 throw new OperationCanceledException();
+            // The answer is about what they hold now. Saving them can take a while, as a language server is told of each.
+            var members = changed.ChangedFiles.Select(file => (object?)file.Form ?? file.Module).OfType<object>().ToList();
+            var answered = members.Concat(UnsavedCarried(project)).ToDictionary(given => given, StateOf, ReferenceEqualityComparer.Instance);
             if (changed.SaveChanges)
-                await SaveSelected(changed);
+            {
+                await SaveSelected(changed, behind);
+                behind.RemoveWhere(member => !WasKeptBack(member));
+                if (onDisk is not null)
+                    savedOutside.AddRange(changed.SelectedFiles.Select(file => (object?)file.Form ?? file.Module).OfType<object>()
+                        .Where(member => !MemberDirty(member)).Select(MemberPath).OfType<string>().Where(file => !Names(onDisk, file)));
+            }
+            // Asked about once. It's asked about again only if it's typed into while the others are saved or the project is read once more.
+            foreach (var (given, state) in answered)
+                settled[given] = state;
+            return true;
+
+            string InTheList(string name, string? file) => onDisk is null || Names(onDisk, file) ? name
+                : string.Format(localization.GetString("Str.Dialog.SaveChanges.NotInProject"), name);
         }
-        // In its place: a project in a group keeps its position, and its startup, and the group stays (#4009).
-        using (projectManager.BeginReload())
-        using (projectManager.HoldPlace(project))
+
+        async Task<bool> OpenAgain()
         {
-            beforeReopen?.Invoke();
-            projectManager.UnloadProject(project);
-            await OpenProject(path);
+            // In its place: a project in a group keeps its position, and its startup, and the group stays (#4009).
+            using (projectManager.BeginReload(inPlace: true))
+            using (projectManager.HoldPlace(project))
+            {
+                beforeReopen?.Invoke();
+                projectManager.UnloadProject(project);
+                if (ahead is null)
+                    await OpenProject(path);
+                else
+                    await OpenProjectFile(path, ahead);
+            }
+            return true;
         }
+    }
+
+    // Where it leads is judged each time: a question can have stood for hours, and its folder can have become a link to another computer.
+    private async Task<ReadAhead> ReadAgain(ProjectDefinition project, string path, Func<bool> busy)
+    {
+        var known = baselineStore.TryGet(path)?.Hash;
+        try
+        {
+            return await OnceItsFilesAreThere<ReadAhead>(() => MayStillRead(path) ? projectManager.LoadedProjects.Contains(project)
+                : throw new FileNotFoundException($"{path} leads to another computer.", path), async () =>
+            {
+                var read = await ReadAheadAsync(FormatOf(project), path);
+                // A save that this gave way to has written HexIDE's own project there, so there's nothing left to reload.
+                if (baselineStore.TryGet(path)?.Hash is var now && now != known && now == FileHasher.Hash(read.Result.ProjectFileBytes))
+                    return null;
+                return (read, StillToCome(project, path, read));
+            }, busy) ?? throw new OperationCanceledException();
+        }
+        catch (UnreadableProjectFileException unreadable)
+        {
+            await SayUnreadable(unreadable);
+            throw new OperationCanceledException(unreadable.Message, unreadable);
+        }
+    }
+
+    // Whether a file that was read before still leads nowhere but this computer, or the share its project is on.
+    private static bool MayStillRead(string path)
+    {
+        var full = LocalPath.FullPath(path);
+        return ProjectPathReach.MayRead(full, Path.GetDirectoryName(full));
     }
 
     private static void EnsureEveryMemberListed(IReadOnlyList<Destination> destinations)
@@ -2219,16 +2497,23 @@ public partial class ProjectService : IProjectService
         }
     }
 
-    private async Task<List<Destination>> WriteBatch(IEnumerable<Destination> destinations, bool announceSave,
-        bool ownCommand = false, SaveRewriteReport? rewrites = null)
+    /// <param name="held">What the files held when the questions about them were settled (<see cref="HeldNow"/>).</param>
+    /// <param name="leads">Where they led when that was judged (<see cref="LeadsOf"/>), or null where nothing judges it, as for Make's copies.</param>
+    /// <param name="written">Given each file as it is written, so a caller has those before a failure too.</param>
+    /// <param name="created">Given the address of each one that is new, for <see cref="AnnounceCreated"/>.</param>
+    /// <returns>The file it stopped at, since another program changed it meanwhile, or null when all are written.</returns>
+    private string? WriteBatch(IEnumerable<Destination> destinations, Dictionary<string, string?> held,
+        Dictionary<string, Noted>? leads, List<Destination> written, List<string> created, bool announceSave, bool ownCommand = false, SaveRewriteReport? rewrites = null)
     {
-        var written = new List<Destination>();
-        var created = new List<string>();
+        (agreed, leadsTo) = (held, leads);
         try
         {
             foreach (var destination in destinations)
             {
-                var existed = File.Exists(destination.Path);
+                // Before anything asks what's there: it can have become a link to another computer while the files before it were written.
+                var (_, isThere, stillLeadsThere) = Behind(destination.Path);
+                stillLeadsThere();
+                var existed = isThere();
                 var wrote = false;
                 NamingTheFile(destination.Path, () => wrote = Write(destination, announceSave, ownCommand, rewrites));
                 if (wrote)
@@ -2238,15 +2523,17 @@ public partial class ProjectService : IProjectService
                         created.Add(new Uri(Path.GetFullPath(destination.Path)).AbsoluteUri);
                 }
             }
+            return null;
+        }
+        catch (ChangedMeanwhile change)
+        {
+            Log.Information("{Path} changed while this save wrote the files before it, so it's asked about again", change.Path);
+            return change.Path;
         }
         finally
         {
-            // A language server can yield the UI thread. Notify it once the checked batch has stopped writing.
-            if (lspClient is not null)
-                foreach (var uri in created)
-                    await lspClient().DidCreateFilesAsync([uri]);
+            (agreed, leadsTo) = (null, null);
         }
-        return written;
     }
 
     /// <summary>
@@ -2348,7 +2635,8 @@ public partial class ProjectService : IProjectService
 
     private async Task<bool> ReloadFormFromDisk(FormDefinition form, DeserializeErrorSink errorSink)
     {
-        if (await ReadFormAgain(form, errorSink) is not { } read)
+        var before = AsItIs(form);
+        if (await ReadFormAgain(form, errorSink) is not { } read || AsItIs(form) != before)
             return false;
         read.Put();
         return true;
@@ -2412,11 +2700,19 @@ public partial class ProjectService : IProjectService
             ? contributed.ReadModule(type, path, bytes, lastReadIn, HostAnsi)
             : null;
 
+    // Asked before its file is read and once more after that: what was typed in between, nobody has given up (#9081).
+    private string AsItIs(object member)
+    {
+        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
+        return StateOf(member);
+    }
+
     public Task<bool> ReloadModuleFromDisk(ModuleDefinition module) => ReloadModuleFromDisk(module, new DeserializeErrorSink(localization));
 
     private async Task<bool> ReloadModuleFromDisk(ModuleDefinition module, DeserializeErrorSink errorSink)
     {
-        if (await ReadModuleAgain(module, errorSink) is not { } put)
+        var before = AsItIs(module);
+        if (await ReadModuleAgain(module, errorSink) is not { } put || AsItIs(module) != before)
             return false;
         put();
         return true;
@@ -3152,6 +3448,15 @@ public partial class ProjectService : IProjectService
         {
             await ReportRefusedSaves();
         }
+        await SaveCarried([project]);
+    }
+
+    // Each by itself, once the project is saved: one that can't be, such as a text that its encoding can't hold, says why and stays unsaved, and is no reason to hold
+    // up a module (#8779).
+    private async Task SaveCarried(IEnumerable<ProjectDefinition> projects)
+    {
+        foreach (var carried in projects.SelectMany(UnsavedCarried).ToList())
+            await carried.SaveBeforeClosingAsync();
     }
 
     /// <summary>A project's files in the order Save Project writes them: forms, modules, then the project file.</summary>
@@ -3206,6 +3511,9 @@ public partial class ProjectService : IProjectService
         ];
         EnsureQuotedTextCanBeSaved(files);
         EnsureEncodable(files);
+        // Before the question about replacing them, which is all that covers them.
+        var held = HeldNow([.. files.Select(file => file with { Chosen = true })], new Answers(), new Answers());
+        var leads = LeadsOf(files);
         // This HexIDE-only operation has no picker to ask about existing destinations (#2504).
         // Ask once, including companions, before any write or permanent path change.
         var outputs = new List<string>();
@@ -3226,7 +3534,7 @@ public partial class ProjectService : IProjectService
             if ((companion is { Length: > 0 } || designer.CitedCompanionBlobCount > 0) && CompanionPathOf(project, file.Path) is { } companionPath)
                 outputs.Add(companionPath);
         }
-        var existing = outputs.Where(File.Exists).Distinct().ToArray();
+        var existing = outputs.Where(path => leads[path].IsThere(path)).Select(path => Shown(leads[path].File)).Distinct().ToArray();
         if (existing.Length > 0
             && await windowManager.MessageBox(
                 string.Format(localization.GetString("Str.Tool.ProtocolInspector.ReplaceFiles"),
@@ -3234,7 +3542,7 @@ public partial class ProjectService : IProjectService
                 buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning,
                 layout: MessageBoxLayout.SecondButtonDefault) != MessageBoxResult.Yes)
             throw new OperationCanceledException();
-        var kept = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var kept = new Answers();
         while (await ResolveSharedSaves(files, interactive: true, kept)) { }
         EnsureHeldOuterAxesUnchanged(files);
         EnsureQuotedTextCanBeSaved(files);
@@ -3246,10 +3554,15 @@ public partial class ProjectService : IProjectService
         // Not each member's own Save: a member written to a file other than its own has its attribute qualifiers
         // rewritten for that reason alone, as VB6's Save As writes them, and one written back to its own file is a
         // project save's member like any other (RewrittenQualifiers, #273 task 4.4).
-        var written = await WriteBatch(files, announceSave: true);
-        foreach (var file in written)
+        var created = new List<string>();
+        string? changed;
+        try { changed = WriteBatch(files, held, leads, kept.Saved, created, announceSave: true); }
+        finally { await AnnounceCreated(created); }
+        foreach (var file in kept.Saved)
             if (MemberPath(file.Document) is not null)
                 await UpdateSharedCopies(file);
+        if (changed is not null)
+            throw RefusalOf(changed);
         if (lspClient is not null)
             await lspClient().WorkspaceChangedAsync();
         lineEndsChanged.Clear();   // --make's own route, with nobody to tell
@@ -3612,7 +3925,8 @@ public partial class ProjectService : IProjectService
     }
 
     /// <summary>Saves everything the user left ticked in the save-changes prompt.</summary>
-    private async Task SaveSelected(SaveChangesViewModel changedFilesVm)
+    /// <param name="keptBack">Copies that an earlier answer left behind the file they share. They have no edit since, and are written all the same.</param>
+    private async Task SaveSelected(SaveChangesViewModel changedFilesVm, IReadOnlyCollection<object>? keptBack = null)
     {
         // try/finally for the same reason as SaveProject: a dismissed picker anywhere in this batch used to
         // skip the drain and leave refusals banked for the next unrelated save.
@@ -3623,7 +3937,7 @@ public partial class ProjectService : IProjectService
                 .. changedFilesVm.SelectedFiles.Where(f => f.Form != null).Select(f => ((object)f.Form!, false)),
                 .. changedFilesVm.SelectedFiles.Where(f => f.Module != null).Select(f => ((object)f.Module!, false)),
                 .. changedFilesVm.SelectedFiles.Where(f => f.Project != null).Select(f => ((object)f.Project!, false))
-            ]));
+            ], evenUnchanged: keptBack));
             // A close or reload follows this save. A declined shared save must not become an implicit discard, and nor
             // must a member the developer declined to write outside its project's folder (#5920), or a project outside its
             // group's (#5983).
@@ -3631,7 +3945,7 @@ public partial class ProjectService : IProjectService
             {
                 var member = (object?)file.Form ?? file.Module;
                 if (member is not null && MemberPath(member) is { } path
-                    && SharedCopies(path).Count > 1 && MemberDirty(member))
+                    && SharedCopies(path).Count > 1 && (MemberDirty(member) || keptBack?.Contains(member) == true && WasKeptBack(member)))
                     throw new OperationCanceledException();
                 if ((member ?? file.Project) is { } saved && DeclinedOutside(saved))
                     throw new OperationCanceledException();
@@ -3713,6 +4027,7 @@ public partial class ProjectService : IProjectService
         if (projectManager.CurrentGroup is { } group)
             files.Add((group, saveAs));
         var written = await SaveAll(files);
+        await SaveCarried(projectManager.LoadedProjects);
         var savedInPlace = saveAs
             ? written.Select(destination => destination.Document).OfType<ProjectDefinition>()
                 .Where(project => !project.Offers.MovesProjectFile).ToList()
@@ -3759,7 +4074,7 @@ public partial class ProjectService : IProjectService
         var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
         return LocalPath.Follow(LocalPath.FullPath(own), share) is { Stays: true } original
             && LocalPath.Follow(LocalPath.FullPath(path), share) is { Stays: true } chosen
-            && HostFilePath.Comparer.Equals(LocalPath.ExpandedIfLocal(original.Path, share), LocalPath.ExpandedIfLocal(chosen.Path, share));
+            && HostFilePath.IsOneFile(LocalPath.ExpandedIfLocal(original.Path, share), LocalPath.ExpandedIfLocal(chosen.Path, share));
     }
 
     /// <summary>
@@ -3835,9 +4150,12 @@ public partial class ProjectService : IProjectService
         //                     refuses the form. That is outcome 0: loud, and recoverable.
         //
         // Neither is correct, but a crash should fail towards the one the developer is told about.
+        //
+        // The companion goes in once the text is on disk beside its place, so the two moves follow each other directly. Both files are
+        // looked at before the first of them: a new companion beside another program's text would be the silent outcome above (#8945).
         NotingLineEnds(form.Owner, FormFormatOf(form.Owner), form.AbsolutePath, formPath, encodedText, rewrites,
             () => AtomicWriteText(formPath, frmText, encodedText, markFrom: form.AbsolutePath, markOf: form,
-                companionFirst: () => WriteCompanionBinary(formPath, frxContent, form)));
+                companionFirst: look => WriteCompanionBinary(formPath, frxContent, form, look)));
         if (adoptHeader)
         {
             RememberCopy(form, formPath, frmText, frxContent);
@@ -3913,14 +4231,14 @@ public partial class ProjectService : IProjectService
 
     /// <summary>
     /// Whether <paramref name="path"/> is the file a document already lives at, <paramref name="own"/>, as the host's
-    /// file system compares names: without case on Windows only. Never for a document with no file yet.
+    /// file system compares names: without case on Windows, and elsewhere where the disk says that both names are one file. Never for a document with no file yet.
     /// </summary>
     internal static bool IsItsOwnFile(string? own, string path)
     {
         if (own is null)
             return false;
         var share = LocalPath.ShareOf(Path.GetDirectoryName(own));
-        return HostFilePath.Comparer.Equals(LocalPath.Comparable(own, share), LocalPath.Comparable(path, share));
+        return HostFilePath.IsOneFile(LocalPath.Comparable(own, share), LocalPath.Comparable(path, share));
     }
 
     /// <summary>
@@ -3933,9 +4251,10 @@ public partial class ProjectService : IProjectService
     ///
     /// Only a previously cited companion beside the form's own current file is ours to delete.
     /// </summary>
+    /// <param name="lookAtSource">Looks at the file it belongs to, just before the companion changes.</param>
     /// <returns>What gives the companion back what it held, or null where nothing was written or deleted. See
     /// <see cref="PuttingBack"/>.</returns>
-    private Func<string?>? WriteCompanionBinary(string sourcePath, byte[]? content, FormDefinition form)
+    private Func<string?>? WriteCompanionBinary(string sourcePath, byte[]? content, FormDefinition form, Action lookAtSource)
     {
         // Every format names one for a file whose render has one: an add-in's that doesn't has had its render refused.
         if (CompanionPathOf(form.Owner, sourcePath) is not { } companionPath)
@@ -3944,11 +4263,17 @@ public partial class ProjectService : IProjectService
         if (content is { Length: > 0 })
         {
             var putBack = PuttingBack(companionPath, Path.GetDirectoryName(sourcePath), content);
+            var moving = false;
             try
             {
-                AtomicWriteBytes(companionPath, content);
+                AtomicWriteBytes(companionPath, content, () =>
+                {
+                    lookAtSource();
+                    moving = true;
+                });
             }
-            catch
+            // Not where a look stopped it. Nothing was replaced then, and what is there is another program's (#8945).
+            catch when (moving)
             {
                 // A file server can report this as failed and have done it. What putBack returns is for a companion that was replaced.
                 putBack();
@@ -3981,9 +4306,15 @@ public partial class ProjectService : IProjectService
         }
 
         var restore = PuttingBack(companionPath, Path.GetDirectoryName(sourcePath), null);
+        Behind(companionPath).StillLeadsThere();
+        LastLook(companionPath, null);
         try
         {
-            NamingTheFile(companionPath, () => File.Delete(companionPath));
+            NamingTheFile(companionPath, () =>
+            {
+                WriteAccess.ThrowIfDenied(companionPath);
+                File.Delete(companionPath);
+            });
         }
         catch
         {
@@ -4033,8 +4364,10 @@ public partial class ProjectService : IProjectService
                     // there since, isn't the save's to undo. One that's gone is no version of anybody's.
                     if (Equal(now, before) || now is not null && !Equal(now, written))
                         break;
-                    if (before is null) File.Delete(companionPath);
-                    else AtomicFileWriter.PutBack(companionPath, before, permissions);
+                    // Deleting one that was a link has left the file it led to alone, and its bytes belong where the link was.
+                    var file = written is null ? companionPath : Behind(companionPath).File;
+                    if (before is null) File.Delete(file);
+                    else AtomicFileWriter.PutBack(file, before, permissions);
                     lspClient?.Invoke().NotifyWatchedFile(companionPath, before is null ? 3 : written is null ? 1 : 2);
                     break;
                 }
@@ -4112,20 +4445,32 @@ public partial class ProjectService : IProjectService
     // for code crash recovery put back with no file of its own (#7619).
     //
     // companionFirst writes the file beside it, once this one is complete on disk and only has to be moved into place. What it returns
-    // undoes that where the move fails, since the file is read-only or open in another program (#9013).
+    // undoes that where the move fails, since the file is read-only or open in another program (#9013). It's given the look at this
+    // file, to repeat just before the companion's own move (#8945).
     private void AtomicWriteText(string targetPath, string content, byte[] bytes, string? markFrom = null, object? markOf = null,
-        Func<Func<string?>?>? companionFirst = null)
+        Func<Action, Func<string?>?>? companionFirst = null)
     {
-        var existed = File.Exists(targetPath);
+        var (file, isThere, stillLeadsThere) = Behind(targetPath);
+        var existed = isThere();
+        void Look()
+        {
+            stillLeadsThere();
+            LastLook(targetPath, bytes);
+        }
         Func<string?>? undo = null;
         var hadIt = false;
         try
         {
-            NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, bytes, KeepMark(markFrom, markOf, targetPath), () =>
+            NamingTheFile(targetPath, () =>
             {
-                hadIt = companionFirst is not null && HasIt();
-                undo = companionFirst?.Invoke();
-            }));
+                WriteAccess.ThrowIfDenied(targetPath);
+                AtomicFileWriter.WriteAllBytes(file, bytes, KeepMark(markFrom, markOf, targetPath), () =>
+                {
+                    Look();
+                    hadIt = companionFirst is not null && HasIt();
+                    undo = companionFirst?.Invoke(Look);
+                });
+            });
         }
         catch (Exception failure)
         {
@@ -4192,10 +4537,20 @@ public partial class ProjectService : IProjectService
         public string Reason { get; } = reason;
     }
 
-    private void AtomicWriteBytes(string targetPath, byte[] content)
+    private void AtomicWriteBytes(string targetPath, byte[] content, Action lookAtSource)
     {
-        var existed = File.Exists(targetPath);
-        NamingTheFile(targetPath, () => AtomicFileWriter.WriteAllBytes(targetPath, content));
+        var (file, isThere, stillLeadsThere) = Behind(targetPath);
+        var existed = isThere();
+        NamingTheFile(targetPath, () =>
+        {
+            WriteAccess.ThrowIfDenied(targetPath);
+            AtomicFileWriter.WriteAllBytes(file, content, null, () =>
+            {
+                stillLeadsThere();
+                LastLook(targetPath, content);
+                lookAtSource();
+            });
+        });
         lspClient?.Invoke().NotifyWatchedFile(targetPath, existed ? 2 : 1);
         baselineStore.Record(targetPath, content);
         renderBaselines[targetPath] = FileHasher.Hash(content);
@@ -4286,7 +4641,7 @@ public partial class ProjectService : IProjectService
         NotingLineEnds(module.Owner, designerPart is not null ? FormFormatOf(module.Owner) : FormatOf(module.Owner, module),
             module.AbsolutePath, modulePath, encodedText, rewrites,
             () => AtomicWriteText(modulePath, text, encodedText, markFrom: module.AbsolutePath, markOf: module,
-                companionFirst: designerPart is null ? null : () => WriteCompanionBinary(modulePath, companion, designerPart)));
+                companionFirst: designerPart is null ? null : look => WriteCompanionBinary(modulePath, companion, designerPart, look)));
         if (adoptHeader)
         {
             RememberCopy(module, modulePath, text, companion);
@@ -4391,7 +4746,7 @@ public partial class ProjectService : IProjectService
     private bool CantTell(object document, string name, Exception failure)
     {
         if (!cantRender.TryGetValue(document, out var logged) || logged != failure.Message)
-            Log.Warning(failure, "{Document} can't be rendered, so it counts as changed, and crash recovery keeps no copy of it", name);
+            Log.Warning(failure, "{Document} can't be rendered, so it counts as changed, and crash recovery keeps only the copy from before, if there is one", name);
         cantRender.AddOrUpdate(document, failure.Message);
         return true;
     }
@@ -4405,8 +4760,7 @@ public partial class ProjectService : IProjectService
         // The same check UnloadAllProjects makes before its save prompt.
         eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var project in projectManager.LoadedProjects)
-            if (IsDirty(project) || project.Forms.Any(IsDirty) || project.Modules.Any(IsDirty) || UnsavedCarried(project).Any()
-                || ProjectFileTab(project) is { IsModified: true })
+            if (HasAnythingUnsaved(project))
                 return project.Name;
         // A twinBASIC source is in its container's project, which isn't among the loaded ones (#8286).
         return documents?.OpenDocuments.OfType<ArchiveDocumentViewModel>()
@@ -4437,6 +4791,7 @@ public partial class ProjectService : IProjectService
     public IReadOnlyList<HexIDE.Recovery.UnsavedProject> CaptureUnsavedWork()
     {
         eventBus.Publish(new ApplyAllUnsavedChangesEvent { OnlyWhereAhead = true });
+        notCopied.Clear();
 
         var captured = new List<HexIDE.Recovery.UnsavedProject>();
         foreach (var project in projectManager.LoadedProjects)
@@ -4445,20 +4800,23 @@ public partial class ProjectService : IProjectService
             foreach (var form in project.Forms)
             {
                 var fileName = form.AbsolutePath is { } path ? Path.GetFileName(path) : MemberFile(form);
+                // Before the copy: judging an add-in's form anew lets go of the last one.
+                var readFrom = VersionBeforeTheKept(form);
                 documents.Add(new(form.Name, "Form", form.AbsolutePath, form.TextEncoding,
                     CopyOf(form, form.Owner, fileName, () => IsDirty(form), () => RenderForm(form, fileName)),
-                    DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath),
-                    CompanionDiskBaselineOf(form, form.Owner, form.AbsolutePath), ListedAs(form, project)));
+                    readFrom?.File ?? DiskHashOf(form.AbsolutePath), form.ReadByteForByte, KeepsMark(form, form.AbsolutePath),
+                    CompanionDiskBaselineOf(form, form.Owner, form.AbsolutePath, readFrom), ListedAs(form, project)));
             }
             foreach (var module in project.Modules)
             {
                 var fileName = module.AbsolutePath is { } path
                     ? Path.GetFileName(path)
                     : MemberFile(module);
+                var readFrom = VersionBeforeTheKept(module);
                 documents.Add(new(module.Name, module.Kind.ToString(), module.AbsolutePath, module.TextEncoding,
                     CopyOf(module, module.Owner, fileName, () => IsDirty(module), () => RenderModule(module, fileName)),
-                    DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath),
-                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module, module.Owner, module.AbsolutePath) : null,
+                    readFrom?.File ?? DiskHashOf(module.AbsolutePath), module.ReadByteForByte, KeepsMark(module, module.AbsolutePath),
+                    DesignerPartOf(module) is not null ? CompanionDiskBaselineOf(module, module.Owner, module.AbsolutePath, readFrom) : null,
                     ListedAs(module, project)));
             }
 
@@ -4507,7 +4865,8 @@ public partial class ProjectService : IProjectService
 
     // An add-in's format names the companion, so once the add-in has gone the name its last capture had is used, as the
     // document's own copy is (CopyOf). Its hash is still the one recorded when the file was last read or written (#7739).
-    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(object document, ProjectDefinition project, string? path)
+    private HexIDE.Recovery.CompanionBaseline? CompanionDiskBaselineOf(object document, ProjectDefinition project, string? path,
+        (string? File, string? Companion)? readFrom)
     {
         if (path is null)
             return null;
@@ -4516,7 +4875,7 @@ public partial class ProjectService : IProjectService
             lastCompanions.AddOrUpdate(document, new LastCompanion(path, companion));
         else if (lastCompanions.TryGetValue(document, out var last) && last.Path == path)
             companion = last.Companion;
-        return companion is not null && DiskHashOf(companion) is { } hash ? new(Path.GetFileName(companion), hash) : null;
+        return companion is not null && (readFrom?.Companion ?? DiskHashOf(companion)) is { } hash ? new(Path.GetFileName(companion), hash) : null;
     }
 
     private readonly ConditionalWeakTable<object, LastCompanion> lastCompanions = new();
@@ -4547,8 +4906,9 @@ public partial class ProjectService : IProjectService
 
     /// <summary>What crash recovery keeps of a form or module: what a save would write now, or null when nothing is unsaved.</summary>
     /// <remarks>
-    /// A form whose add-in's format can't render it, because the add-in has gone or it throws, keeps the copy its last capture
-    /// took, rather than dropping out of the backup: a crash then keeps the edits up to that capture.
+    /// A document that can't be rendered, because its add-in has gone or because rendering it throws, keeps the copy its last capture
+    /// took, rather than dropping out of the backup: a crash then keeps the edits up to that capture. It's named in
+    /// <see cref="NotCopied"/>, since that copy lacks what has been changed since.
     /// </remarks>
     private HexIDE.Recovery.UnsavedFile? CopyOf(object document, ProjectDefinition project, string fileName, Func<bool> edited,
         Func<RenderedFile> render)
@@ -4558,19 +4918,42 @@ public partial class ProjectService : IProjectService
             var copy = edited() ? Unsaved(project, fileName, render()) : null;
             if (KeepsLastRender(document, project))
                 lastRenders.AddOrUpdate(document, new LastRender(copy is not null, copy));
+            // Saved, or as it was again: then there's nothing to fall back on either.
+            if (copy is null) lastCopies.Remove(document);
+            else lastCopies.AddOrUpdate(document, new LastCopy(copy, RenderBaselineOf(document)));
             return copy;
         }
         catch (RenderRefusal)
         {
+            notCopied.Add((project, fileName));
             return lastRenders.TryGetValue(document, out var last) ? last.Copy : null;
         }
         // It ended the whole capture, so no other file had a copy either (#8541).
         catch (Exception failure)
         {
             CantTell(document, fileName, failure);
-            return null;
+            notCopied.Add((project, fileName));
+            return lastCopies.TryGetValue(document, out var before) && before.Baseline == RenderBaselineOf(document) ? before.Copy : null;
         }
     }
+
+    // What the last capture that could render it took of a document, which is all there is once a fault keeps it from being rendered.
+    // It's of no use once the document has been saved or read again, which changes the baseline it was taken over.
+    private readonly ConditionalWeakTable<object, LastCopy> lastCopies = new();
+    private readonly List<(ProjectDefinition Project, string File)> notCopied = [];
+
+    private sealed record LastCopy(HexIDE.Recovery.UnsavedFile Copy, string? Baseline);
+
+    private string? RenderBaselineOf(object document) => document switch
+    {
+        FormDefinition form => form.AbsolutePath,
+        ModuleDefinition module => module.AbsolutePath,
+        ProjectDefinition project => project.AbsolutePath,
+        _ => null,
+    } is { } path && renderBaselines.TryGetValue(path, out var hash) ? hash : null;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<(ProjectDefinition Project, string File)> NotCopied => notCopied;
 
     private HexIDE.Recovery.UnsavedFile Unsaved(ProjectDefinition project, string fileName, RenderedFile rendered) =>
         rendered.Companion is { Length: > 0 } companion && CompanionPathOf(project, fileName) is { } companionPath
@@ -4741,12 +5124,16 @@ public partial class ProjectService : IProjectService
 
     private string? OwnPath(object member) => ownPaths.TryGetValue(member, out var own) ? own : MemberPath(member);
 
-    private bool IsDirty(FormDefinition form)
-    {
-        // Nothing can render it, and it opens read-only, so it can't have been edited.
-        if (!form.Owner.Offers.WritesForms)
-            return false;
+    private bool IsDirty(FormDefinition form) => !IsNeverRendered(form) && (WasKeptOver(form) || IsEdited(form));
 
+    private bool IsDirty(ModuleDefinition module) => !IsNeverRendered(DesignerPartOf(module)) && (WasKeptOver(module) || IsEdited(module));
+
+    // Nothing can render it, and it opens read-only, so it can't have been edited.
+    private static bool IsNeverRendered(FormDefinition? designer) => designer is { Owner.Offers.WritesForms: false };
+
+    // Whether a save would write something else than what the member was last read from or written as.
+    private bool IsEdited(FormDefinition form)
+    {
         var path = OwnPath(form);
         if (path is null || IsScratchFile(form.Owner, path))
             return true;
@@ -4768,12 +5155,8 @@ public partial class ProjectService : IProjectService
         }
     }
 
-    private bool IsDirty(ModuleDefinition module)
+    private bool IsEdited(ModuleDefinition module)
     {
-        // As for a form: a designer file nothing can render opens read-only.
-        if (DesignerPartOf(module) is not null && !module.Owner.Offers.WritesForms)
-            return false;
-
         var path = OwnPath(module);
         if (path is null || IsScratchFile(module.Owner, path))
             return true;
@@ -4806,7 +5189,8 @@ public partial class ProjectService : IProjectService
     /// then mark an untouched project dirty and prompt on every single close. Comparing render-to-render
     /// asks only whether the model changed, which is the question the save prompt is actually asking.
     /// </summary>
-    private readonly Dictionary<string, string> renderBaselines = new(StringComparer.OrdinalIgnoreCase);
+    /// <remarks>Two files whose names differ in capitals alone have an entry each where the disk tells them apart. With one for both, a save of either made the other count as unsaved.</remarks>
+    private readonly Dictionary<string, string> renderBaselines = new(HostFilePath.OneFile);
 
     private bool BaselineMatches(string path, string rendered) =>
         renderBaselines.TryGetValue(path, out var known) && known == FileHasher.Hash(rendered);
@@ -4879,6 +5263,7 @@ public partial class ProjectService : IProjectService
     private void RefusedAtRead(object document, FormDefinition designer, RenderRefusal refusal)
     {
         lastRenders.Remove(document);
+        keptOver.Remove(document);
         designer.MarkUnfaithfulToSave(UnfaithfulSaveCause.RefusedByFormat, refusal.AddinWords ?? "");
     }
 

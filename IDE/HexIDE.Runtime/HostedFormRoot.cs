@@ -59,8 +59,16 @@ public sealed class HostedFormRoot : Decorator, IModuleExecutionRoot, IFormView
             return (new Size(extent.Width, extent.Height), (WindowState)extent.State);
         }
     }
-    // Optional event paths retain the interface defaults used by the former MDI root.
+    public EventPump Events => Context.Events;
     public void ExecuteSub(string name, IReadOnlyList<Vb6Value>? args = null) => Context.ExecuteSub(name, args);
+    public void ExecuteSubIf(string name, IReadOnlyList<Vb6Value>? args, Func<bool> when) => Context.ExecuteSubIf(name, args, when);
+    public void ExecuteKeyboardEvent(string name, IReadOnlyList<Vb6Value> args, int writable, Action<int> completed) =>
+        Context.ExecuteKeyboardEvent(name, args, writable, completed);
+    public void ExecuteEventByRef(string name, IReadOnlyList<Vb6Value> args, int byRefIndex, Action<Vb6Value> completed) =>
+        Context.ExecuteEventByRef(name, args, byRefIndex, completed);
+    public Task ExecuteEditEventAsync(string name, IList<Vb6Value> args) => Context.ExecuteEditEventAsync(name, args);
+    public Task ExecuteControlEventAsync(string name, IReadOnlyList<CallArg> args) => Context.ExecuteControlEventAsync(name, args);
+    public Task<int> CompareRowsAsync(string name, int row1, int row2, int cmp, int? index = null) => Context.CompareRowsAsync(name, row1, row2, cmp, index);
     public bool Handles(string name) => Context.Handles(name);
     public void ExecuteEvent(string name, Func<IReadOnlyList<Vb6Value>> args, EventCoalescing coalescing = EventCoalescing.None, Func<bool>? when = null) =>
         Context.ExecuteEvent(name, args, coalescing, when);

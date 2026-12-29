@@ -156,6 +156,9 @@ Thirty-three probes, prompted by a line-label defect and by a maintainer's recol
 error. Each pair is a keyword whose statement form is complete on its own, so **no structural property
 separates them** — which is why the grammar now carries a list and not a rule.
 
+**All the words were asked later (2026-12-28, #9121).** Any name is a label unless it's a reserved word, and `DoEvents` is one:
+[a name and a colon at the start of a line](a-name-and-a-colon-at-the-start-of-a-line-label-or-statement.md).
+
 `New` and `Nothing` came from a recollection that `New` is illegal as a `Sub` name, recorded as a
 hypothesis and then measured: both refused with *Expected: identifier*. Worth pinning rather than filing as
 incidental, because the illegality is load-bearing for anyone extending the language — a dialect that wants

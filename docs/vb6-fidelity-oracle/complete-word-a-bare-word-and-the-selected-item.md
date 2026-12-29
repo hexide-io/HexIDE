@@ -64,6 +64,10 @@ The list around `x` read, in order: `WeekdayName`, `x`, `Year`, `zebra`, `zeta1`
   `FormArrangeConstants`, the first name in the list that starts with `fo`. So `x` Ctrl+Space finds one match and
   completes it at once, with no list, as #3056 saw for `zeb`.
 - **The order is alphabetical, ignoring case.** `x`, `Year`, `zebra`, `zeta1`, `zeta2`, `ZOrderConstants`.
+- **It's a dictionary's order, not that of the character codes** (2026-12-27, #9087, VB6 SP6 on an English Windows 10: `zq` Ctrl+Space, Down so many times, Tab, for each name in turn). An
+  underscore comes before a digit and a digit before a letter: `zq_a`, `zq1`, `zqa`, `zqa_`, `zqa_b`, `zqa1`, `zqa10`, `zqa2`, `zqAa`, `zqaB`, `zqaz`, `zqB_`, `zqb1`, `zqC`, `zqZ`. An accent stands
+  beside its letter: `zqa`, `zqä`, `zqab`, `zqäb`, `zqaz`, `zqb`, `zqe`, `zqé`, `zqea`, `zqÉa`, `zqf`, `zqo`, `zqö`, `zqp`, `zqs`, `zqß`, `zqt`, `zqu`, `zqü`, `zqv`, `zqz`. `zq1` and
+  `zqä` were read from their neighbours: the list's first two answers were odd in both runs.
 - **The first item that starts with the typed text, ignoring case, is selected.** Space commits it in the item's own
   case, so `ZE` gives `zebra`.
 - **With no item that starts with the typed text,** the list opens with nothing selected and the nearest item in the
@@ -83,5 +87,5 @@ nothing selected. So Space and Enter type through, as they do in VB6 when nothin
 item, and the first Down or Up selects it, following #3056's rule for an outlined item. Lists opened by `.` or by
 Complete Word select as VB6 does.
 
-The alphabetical order and the absence of keywords aren't followed: HexIDE orders by the server's `sortText`, and the
-bundled server's list includes keywords. Both are their own decisions.
+The absence of keywords isn't followed, and the alphabetical order only where the server sends no `sortText` (#9087). The
+bundled server's list includes keywords, which is a decision of its own.

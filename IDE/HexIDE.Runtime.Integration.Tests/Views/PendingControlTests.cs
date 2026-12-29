@@ -16,7 +16,7 @@ namespace HexIDE.Runtime.Integration.Tests.Views;
 
 /// <summary>
 /// A Winsock (#6394), an Internet Transfer control (#6395) and an MSComm (#9039): the form that holds one opens and runs, and a program stops where it
-/// uses one. What doesn't stop is VB6's own answer to the same lines (SP6, native, 2026-12-26). The members that VB6 gives every control, these three
+/// uses what isn't there yet: all of the last two, and of a Winsock the part that waits for others to connect. What doesn't stop is VB6's own answer to the same lines (SP6, native, 2026-12-26). The members that VB6 gives every control, these three
 /// included, are in <see cref="MembersOfEveryControlTests"/>.
 /// </summary>
 public class PendingControlTests
@@ -54,6 +54,22 @@ public class PendingControlTests
               Top             =   120
               _ExtentX        =   741
               _ExtentY        =   741
+              _Version        =   393216
+           End
+           Begin InetCtlsObjects.Inet P
+              Index           =   0
+              Left            =   720
+              Top             =   600
+              _ExtentX        =   1005
+              _ExtentY        =   1005
+              _Version        =   393216
+           End
+           Begin InetCtlsObjects.Inet P
+              Index           =   1
+              Left            =   1320
+              Top             =   600
+              _ExtentX        =   1005
+              _ExtentY        =   1005
               _Version        =   393216
            End
            Begin VB.Frame Holder
@@ -122,36 +138,27 @@ public class PendingControlTests
     /// </summary>
     [AvaloniaTheory]
     // By its name: read, set, called.
-    [InlineData("Debug.Print W.LocalIP", "W.LocalIP")]
-    [InlineData("t = W.LocalIP", "W.LocalIP")]
-    [InlineData("W.RemotePort = 80", "W.RemotePort")]
-    [InlineData("W.Connect", "W.Connect")]
-    [InlineData("W.Connect \"example\", 80", "W.Connect")]
+    [InlineData("Debug.Print N.ResponseInfo", "N.ResponseInfo")]
+    [InlineData("t = N.ResponseInfo", "N.ResponseInfo")]
     [InlineData("Call W.Listen", "W.Listen")]
-    [InlineData("W.SendData \"x\"", "W.SendData")]
-    [InlineData("W.GetData t, vbString", "W.GetData")]
-    [InlineData("W.GetData b", "W.GetData")]
-    [InlineData("If W.LocalPort = 80 Then Debug.Print \"in\"", "W.LocalPort")]
-    [InlineData("Do While W.BytesReceived = 0: DoEvents: Loop", "W.BytesReceived")]
-    [InlineData("Debug.Print W.State(1)", "W.State")]
-    [InlineData("W.State = 7", "W.State")]
+    [InlineData("Do While N.StillExecuting: DoEvents: Loop", "N.StillExecuting")]
     [InlineData("Me.W.Listen", "W.Listen")]
-    [InlineData("Debug.Print Form1.W.LocalIP", "W.LocalIP")]
+    [InlineData("Debug.Print Form1.N.ResponseInfo", "N.ResponseInfo")]
     [InlineData("Me!W.Listen", "W.Listen")]
     // Inside With.
-    [InlineData("With W: Debug.Print .LocalIP: End With", "W.LocalIP")]
-    [InlineData("With W: .LocalPort = 5: End With", "W.LocalPort")]
+    [InlineData("With N: Debug.Print .ResponseInfo: End With", "N.ResponseInfo")]
+    [InlineData("With N: .RemotePort = 5: End With", "N.RemotePort")]
     [InlineData("With W: .Listen: End With", "W.Listen")]
     [InlineData("With S(1): .Listen: End With", "S(1).Listen")]
     // Out of the form's controls.
-    [InlineData("Debug.Print Controls(\"W\").LocalIP", "W.LocalIP")]
-    [InlineData("Controls(\"W\").LocalPort = 5", "W.LocalPort")]
+    [InlineData("Debug.Print Controls(\"N\").ResponseInfo", "N.ResponseInfo")]
+    [InlineData("Controls(\"N\").RemotePort = 5", "N.RemotePort")]
     [InlineData("Controls(\"W\").Listen", "W.Listen")]
     [InlineData("Me.Controls(\"M\").PortOpen = True", "M.PortOpen")]
     [InlineData("For Each c In Controls: If TypeOf c Is Winsock Then c.Listen\n Next", "W.Listen")]
     // An element of an array, saved or loaded.
-    [InlineData("Debug.Print S(0).LocalIP", "S(0).LocalIP")]
-    [InlineData("S(1).RemotePort = 80", "S(1).RemotePort")]
+    [InlineData("Debug.Print P(0).ResponseInfo", "P(0).ResponseInfo")]
+    [InlineData("P(1).RemotePort = 80", "P(1).RemotePort")]
     [InlineData("S(1).Listen", "S(1).Listen")]
     [InlineData("Load S(2): S(2).Accept 5", "S(2).Accept")]
     [InlineData("For Each v In S: v.Listen: Next", "S(0).Listen")]
@@ -161,39 +168,39 @@ public class PendingControlTests
     [InlineData("TakeVariant W", "W.Listen")]
     [InlineData("TakeWinsock S(1)", "S(1).Listen")]
     [InlineData("Set o = W: o.Listen", "W.Listen")]
-    [InlineData("Set v = W: Debug.Print v.LocalIP", "W.LocalIP")]
-    [InlineData("Set k = W: k.LocalPort = 5", "W.LocalPort")]
+    [InlineData("Set v = N: Debug.Print v.ResponseInfo", "N.ResponseInfo")]
+    [InlineData("Dim g As Inet: Set g = N: g.RemotePort = 5", "N.RemotePort")]
     [InlineData("Set Heard = W: Heard.Listen", "W.Listen")]
-    [InlineData("Debug.Print CallByName(W, \"LocalIP\", vbGet)", "W.LocalIP")]
-    [InlineData("CallByName W, \"LocalPort\", vbLet, 5", "W.LocalPort")]
+    [InlineData("Debug.Print CallByName(N, \"ResponseInfo\", vbGet)", "N.ResponseInfo")]
+    [InlineData("CallByName N, \"RemotePort\", vbLet, 5", "N.RemotePort")]
     [InlineData("CallByName W, \"Listen\", vbMethod", "W.Listen")]
     // The control as a value is its default member.
-    [InlineData("v = W", "W.RemoteHost")]
-    [InlineData("t = W", "W.RemoteHost")]
-    [InlineData("W = \"x\"", "W.RemoteHost")]
-    [InlineData("Debug.Print W", "W.RemoteHost")]
-    [InlineData("Debug.Print \"to \" & W", "W.RemoteHost")]
-    [InlineData("If W = \"x\" Then Debug.Print \"in\"", "W.RemoteHost")]
-    [InlineData("Debug.Print Len(W)", "W.RemoteHost")]
-    [InlineData("Debug.Print VarType(W)", "W.RemoteHost")]
-    [InlineData("TakeText W", "W.RemoteHost")]
-    [InlineData("Set c = W: v = c", "W.RemoteHost")]
-    [InlineData("Me.W = \"x\"", "W.RemoteHost")]
-    [InlineData("S(1) = \"x\"", "S(1).RemoteHost")]
-    [InlineData("v = S(1)", "S(1).RemoteHost")]
-    [InlineData("Set o = Me: o.Controls(\"W\") = \"x\"", "W.RemoteHost")]
-    [InlineData("Holder.Caption = W", "W.RemoteHost")]
-    [InlineData("t = CStr(W)", "W.RemoteHost")]
-    [InlineData("t = Format$(W)", "W.RemoteHost")]
-    [InlineData("If IsEmpty(W) Then Debug.Print \"in\"", "W.RemoteHost")]
+    [InlineData("v = N", "N.URL")]
+    [InlineData("t = N", "N.URL")]
+    [InlineData("N = \"x\"", "N.URL")]
+    [InlineData("Debug.Print N", "N.URL")]
+    [InlineData("Debug.Print \"to \" & N", "N.URL")]
+    [InlineData("If N = \"x\" Then Debug.Print \"in\"", "N.URL")]
+    [InlineData("Debug.Print Len(N)", "N.URL")]
+    [InlineData("Debug.Print VarType(N)", "N.URL")]
+    [InlineData("TakeText N", "N.URL")]
+    [InlineData("Set c = N: v = c", "N.URL")]
+    [InlineData("Me.N = \"x\"", "N.URL")]
+    [InlineData("P(1) = \"x\"", "P(1).URL")]
+    [InlineData("v = P(1)", "P(1).URL")]
+    [InlineData("Set o = Me: o.Controls(\"N\") = \"x\"", "N.URL")]
+    [InlineData("Holder.Caption = N", "N.URL")]
+    [InlineData("t = CStr(N)", "N.URL")]
+    [InlineData("t = Format$(N)", "N.URL")]
+    [InlineData("If IsEmpty(N) Then Debug.Print \"in\"", "N.URL")]
     // Hidden ones, and the control without what VB6 adds.
     [InlineData("W.AboutBox", "W.AboutBox")]
     [InlineData("Debug.Print W.Object.LocalIP", "W.Object")]
+    [InlineData("Debug.Print N.Object.URL", "N.Object")]
     // The other two, inside a Frame.
     [InlineData("t = N.OpenURL(\"http://example.com\")", "N.OpenURL")]
     [InlineData("N.Execute , \"GET\"", "N.Execute")]
     [InlineData("N.URL = \"http://example.com\"", "N.URL")]
-    [InlineData("v = N", "N.URL")]
     [InlineData("M.PortOpen = True", "M.PortOpen")]
     [InlineData("M.Output = \"AT\" & vbCr", "M.Output")]
     [InlineData("t = M.Input", "M.Input")]
@@ -205,9 +212,14 @@ public class PendingControlTests
         run.Errors.Should().BeEmpty("the form opens");
         run.Call("Go");
         run.Printed.Should().Equal("before");
-        var (kind, issue) = named[0] switch { 'N' => ("Inet", 6395), 'M' => ("MSComm", 9039), _ => ("Winsock", 6394) };
-        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Be(
-            $"{named}: a form can have a {kind} on it, but a program can't use one yet (#{issue}).");
+        var why = named[0] switch
+        {
+            'N' or 'P' => "a form can have this control on it, but a program can't use it yet (#6395)",
+            'M' => "a form can have this control on it, but a program can't use it yet (#9039)",
+            _ when named.EndsWith("Listen") || named.EndsWith("Accept") => "a program can connect to another computer, but it can't wait for others to connect yet (#6394)",
+            _ => "HexIDE's Winsock doesn't have that yet (#6394)",
+        };
+        run.Errors.Should().ContainSingle().Which.Should().BeOfType<NotImplementedException>().Which.Message.Should().Be($"{named}: {why}.");
     }
 
     /// <summary>What a program can do with one that isn't a use of it. Each line is VB6's.</summary>
@@ -217,13 +229,13 @@ public class PendingControlTests
     [InlineData("Debug.Print W Is Nothing, IsObject(W), S.Count, S.LBound, S.UBound", "False|True|2|0|1")]
     [InlineData("Set c = W: Set k = c: Set o = k: Debug.Print o Is W, c.Name, c.Tag, k.Parent.Name", "True|W|tag|Form1")]
     [InlineData("Load S(5): Debug.Print Err.Number, S.Count, S(5).Index, S(5).Name: Unload S(5): Debug.Print Err.Number, S.Count", "0|3|5|S|0|2")]
-    [InlineData("For Each c In Controls: t = t & c.Name & \" \": Next: Debug.Print t", "W S S Holder N M ")]
-    [InlineData("For Each c In Controls: c.Visible = False: t = t & Err.Number & \" \": Err.Clear: Next: Debug.Print t", "438 438 438 0 438 438 ")]
+    [InlineData("For Each c In Controls: t = t & c.Name & \" \": Next: Debug.Print t", "W S S P P Holder N M ")]
+    [InlineData("For Each c In Controls: c.Visible = False: t = t & Err.Number & \" \": Err.Clear: Next: Debug.Print t", "438 438 438 438 438 0 438 438 ")]
     [InlineData("Debug.Print CallByName(W, \"Tag\", vbGet), CallByName(W, \"Name\", vbGet)", "tag|W")]
     [InlineData("Set o = W: o.Nonesuch = 1: Debug.Print Err.Number: Err.Clear: o.Nonesuch: Debug.Print Err.Number", "438|438")]
     [InlineData("Debug.Print sckConnected, icHTTP, comRTS, StateConstants.sckError, MSWinsockLib.StateConstants.sckListening", "7|4|2|9|2")]
     [InlineData("Dim e As StateConstants: e = sckClosing: Debug.Print e, TypeName(e)", "8|Long")]
-    // Nothing can open it, so it's closed, and Close does nothing.
+    // A Winsock that isn't connected. What one does that is, is in WinsockTests.
     [InlineData("Debug.Print W.State, TypeName(W.State), W.State = sckClosed", "0|Integer|True")]
     [InlineData("If W.State <> sckClosed Then W.Close: Debug.Print \"in\"", "")]
     [InlineData("W.Close: Debug.Print Err.Number, W.State", "0|0")]
@@ -292,7 +304,7 @@ public class PendingControlTests
     {
         using var run = OptionTabStopTests.Start(Form(""));
         var controls = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(run.Window).OfType<PendingControl>().ToList();
-        controls.Should().HaveCount(5);
+        controls.Should().HaveCount(7);
         controls.Should().OnlyContain(control => !control.IsVisible);
     }
 

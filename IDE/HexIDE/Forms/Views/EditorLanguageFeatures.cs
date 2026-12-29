@@ -8,6 +8,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using AvaloniaEdit;
 using AvaloniaEdit.CodeCompletion;
 using AvaloniaEdit.Document;
@@ -57,6 +58,12 @@ internal interface IEditorCompletionRules
     bool MayOpenCompletion();
     bool LettersOpenCompletion { get; }
     bool LettersSelect { get; }
+    /// <summary>Whether two spellings that differ only in case are one name.</summary>
+    bool IgnoresCase => false;
+    /// <summary>Whether the word that begins there is a name being made up, or would be with <paramref name="item"/> in its place (#8707).</summary>
+    bool IsNewName(int offset, string? item = null) => false;
+    /// <summary>Whether <paramref name="word"/> can lead to <paramref name="item"/>. A list that a letter opened goes when it leads to none (#8707).</summary>
+    bool Fits(string item, string word) => item.StartsWith(word, StringComparison.OrdinalIgnoreCase);
     bool RefusesTyping(int offset, int length);
     bool Commits(Key key);
     bool HandlesReturn { get; }
@@ -79,6 +86,10 @@ internal sealed class EditorLanguageFeatures : IDisposable
     private CompletionWindow? _completionWindow;
     private ICompletionData? _outlinedItem;
     private bool _selectCompletionMatch;
+    // A letter opened the list, or asked for the one that's on its way. Nobody asked for it, so it goes when the word is finished.
+    private bool _openedByLetter;
+    // Where the word begins that the list, open or on its way, was asked for.
+    private int _completionStart;
     private OverloadInsightWindow? _insightWindow;
     private CancellationTokenSource? _completionCts;
     private CancellationTokenSource? _signatureCts;
@@ -313,12 +324,17 @@ internal sealed class EditorLanguageFeatures : IDisposable
     {
         if (e.Text is not { Length: > 0 }) return;
         Hover?.Dismiss();
+        entering = e;
         var ch = e.Text[0];
         if (!char.IsLetterOrDigit(ch) && ch != '_') CloseCompletion();
     }
 
+    // What's being typed at the moment, for a list to tell it from a paste.
+    private TextInputEventArgs? entering;
+
     public void OnTextEntered(object? sender, TextInputEventArgs e)
     {
+        entering = null;
         if (e.Text is not { Length: > 0 }) return;
         var ch = e.Text[0];
         if (char.IsLetter(ch))
@@ -337,7 +353,11 @@ internal sealed class EditorLanguageFeatures : IDisposable
         // VB6 (#8290): Home and End close the list and move the caret, with Shift and Ctrl too. The list's own handler takes
         // them to its first and last item, which Enter then put in place of the word just typed.
         if (e.Key is Key.Home or Key.End) CloseCompletion();
-        if (e.KeyModifiers != KeyModifiers.None) return;
+        // An open list takes Esc itself, behind this, and nothing under it hears that one: a snippet goes on, and parameter info stays. Here a list is still on
+        // its way, and it would open all the same (#8317).
+        if (e.Key == Key.Escape && _completionWindow is null) CloseCompletion();
+        // Shift+Enter does what Enter does, as in VB6 (measured, #8317).
+        if (e.KeyModifiers != KeyModifiers.None && (e.Key, e.KeyModifiers) != (Key.Return, KeyModifiers.Shift)) return;
         if (e.Key == Key.Return && CompletionSnippet.OpenChoiceWindows(area).FirstOrDefault() is { } choice)
         {
             choice.CompletionList.RequestInsertion(e);
@@ -355,15 +375,21 @@ internal sealed class EditorLanguageFeatures : IDisposable
             return;
         }
         if (_completionWindow is not { } completion || !rules.Commits(e.Key)) return;
-        // Tab puts in an item that isn't chosen only where it's outlined, or in a list opened by a dot or Ctrl+Space, as VB6's is.
-        // Typing a letter opens a list VB6 doesn't, so a word that matches nothing in it is the person's own.
-        if (e.Key == Key.Tab && !_selectCompletionMatch && completion.CompletionList.SelectedItem is null && _outlinedItem is null)
+        if (e.Key == Key.Tab && completion.CompletionList.SelectedItem is null)
+        {
+            if (TakenByTab(completion) is not { } taken)
+            {
+                completion.Close();
+                return;
+            }
+            completion.CompletionList.SelectedItem = taken;
+        }
+        // Enter on a finished word is a new line, also where the editor's Enter takes an item without one (#8317).
+        if (e.Key == Key.Return && rules.HandlesReturn && IsWhole(completion.CompletionList.SelectedItem))
         {
             completion.Close();
             return;
         }
-        if (e.Key == Key.Tab && completion.CompletionList.SelectedItem is null)
-            completion.CompletionList.SelectedItem = _outlinedItem ?? completion.CompletionList.CompletionData.FirstOrDefault();
         var hasSelection = completion.CompletionList.SelectedItem is not null;
         if (hasSelection) completion.CompletionList.RequestInsertion(e);
         else completion.Close();
@@ -395,8 +421,10 @@ internal sealed class EditorLanguageFeatures : IDisposable
         CompletionSnippet.Deactivate(area);
     }
 
-    private bool RefreshesCompletion => _completionWindow is not null
-        || (!_completionShown.IsCompleted && _completionCts is { IsCancellationRequested: false });
+    // A letter of another word goes on with no list, neither with one on its way (#9095).
+    private bool RefreshesCompletion => (_completionWindow is not null
+            || (!_completionShown.IsCompleted && _completionCts is { IsCancellationRequested: false }))
+        && CompletionWord(area).Start == _completionStart;
 
     public void TriggerCompletion(string? triggerCharacter = null, bool completeWord = false, bool typedLetter = false)
     {
@@ -409,7 +437,8 @@ internal sealed class EditorLanguageFeatures : IDisposable
 
         // Letters refresh an existing list (or its pending request) without changing how it was opened.
         var refreshesCompletion = RefreshesCompletion;
-        _selectCompletionMatch = !typedLetter || rules.LettersSelect || (refreshesCompletion && _selectCompletionMatch);
+        _openedByLetter = typedLetter && (!refreshesCompletion || _openedByLetter);
+        _selectCompletionMatch = !_openedByLetter || rules.LettersSelect;
 
         _completionCts?.Cancel();
         _completionCts?.Dispose();
@@ -417,13 +446,19 @@ internal sealed class EditorLanguageFeatures : IDisposable
         var token = _completionCts.Token;
 
         var (start, _) = CompletionWord(area);
+        _completionStart = start;
+        if (_openedByLetter && rules.IsNewName(start))
+        {
+            CloseCompletion();
+            return;
+        }
         var location = area.Document.GetLocation(rules.CompletionAtWordStart ? start : area.Caret.Offset);
         var lspPos = new Position(location.Line - 1, location.Column - 1);
-        _completionShown = ShowCompletionAsync(lspPos, token, triggerCharacter, completeWord, _selectCompletionMatch);
+        _completionShown = ShowCompletionAsync(lspPos, start, token, triggerCharacter, completeWord, _selectCompletionMatch, _openedByLetter);
     }
 
-    private async Task ShowCompletionAsync(Position position, CancellationToken token,
-        string? triggerCharacter, bool completeWord, bool selectMatch)
+    private async Task ShowCompletionAsync(Position position, int wordStart, CancellationToken token,
+        string? triggerCharacter, bool completeWord, bool selectMatch, bool openedByLetter)
     {
         try
         {
@@ -439,40 +474,65 @@ internal sealed class EditorLanguageFeatures : IDisposable
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || !rules.MayOpenCompletion()) return;
+                // The caret has gone on to another word or line meanwhile, and the list was for the one it left (#8317).
+                if (CompletionWord(area).Start != wordStart) return;
+
+                // If a window is already open, close it first. It goes to make room, so the request that replaces it stands.
+                var replaced = _completionWindow;
+                _completionWindow = null;
+                replaced?.Close();
+                if (openedByLetter && !IsOfUse(Sorted(items, rules.RefusesTyping, requestPosition: position, rules: rules).ToList(), items)) return;
 
                 Hover?.Dismiss();
                 dismissHover?.Invoke();
 
-                // If a window is already open, close it first
-                _completionWindow?.Close();
-
                 if (completeWord)
                 {
                     var (start, end) = CompletionWord(area);
-                    var word = area.Document.GetText(start, end - start);
-                    var matches = items.Where(item => (item.FilterText ?? item.Label)
-                        .StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToArray();
-                    if (word.Length > 0 && matches.Length == 1)
+                    var typed = Typed(area);
+                    var matches = Sorted(items, rules.RefusesTyping, () => queries.DocumentUri, position, rules.IsCompletionBlocked, rules)
+                        .Where(data => typed(data) is var word && word.Any(char.IsLetterOrDigit) && data.Text.StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    if (matches.Length == 1)
                     {
-                        new VbCompletionData(matches[0], rules.RefusesTyping, () => queries.DocumentUri, position,
-                            rules.IsCompletionBlocked, rules).Complete(area,
-                            new TextSegment { StartOffset = start, Length = end - start }, EventArgs.Empty);
+                        matches[0].Complete(area, new TextSegment { StartOffset = start, Length = end - start }, EventArgs.Empty);
                         return;
                     }
                 }
-                _completionWindow = new CompletionWindow(area);
-                completionChanged?.Invoke(_completionWindow);
-                FillCompletionList(_completionWindow, items, rules.RefusesTyping, () => queries.DocumentUri, position,
+                var window = _completionWindow = new CompletionWindow(area);
+                TakeWhatIsClicked(window);
+                completionChanged?.Invoke(window);
+                FillCompletionList(window, items, rules.RefusesTyping, () => queries.DocumentUri, position,
                     selectMatch ? null : item => _outlinedItem = item, rules.IsCompletionBlocked, rules);
-                ResolveSelectedCompletion(_completionWindow);
+                ResolveSelectedCompletion(window);
+                OutlineWhatTabTakes(window);
+                if (openedByLetter) area.Caret.PositionChanged += CloseWhenOfNoUse;
+                var document = area.Document;
+                document.Changed += CloseWhenNotTyped;
 
-                _completionWindow.Closed += (_, _) =>
+                window.Closed += (_, _) =>
                 {
-                    _completionWindow = null;
+                    area.Caret.PositionChanged -= CloseWhenOfNoUse;
+                    document.Changed -= CloseWhenNotTyped;
                     _outlinedItem = null;
                     completionChanged?.Invoke(null);
+                    if (!ReferenceEquals(_completionWindow, window)) return;
+                    // Somebody closed it, with Esc or by going elsewhere, so the one that a letter has asked for since doesn't open either (#8317).
+                    _completionWindow = null;
+                    _completionCts?.Cancel();
                 };
-                _completionWindow.Show();
+                window.Show();
+
+                // A digit, an underscore and Backspace can finish a word too, and ask for no new list.
+                void CloseWhenOfNoUse(object? sender, EventArgs e)
+                {
+                    if (!IsOfUse(window.CompletionList.CompletionData, items)) window.Close();
+                }
+
+                // A paste, a drop or an undo beside the list. It would stretch itself over the new text, and Enter put an item in place of all of it.
+                void CloseWhenNotTyped(object? sender, DocumentChangeEventArgs e)
+                {
+                    if (e.InsertionLength > 0 && entering is not { Handled: false }) window.Close();
+                }
             });
         }
         catch (OperationCanceledException) { }
@@ -480,6 +540,107 @@ internal sealed class EditorLanguageFeatures : IDisposable
         {
             Log.Debug("[completion] {ErrorMessage}", ex.Message);
         }
+    }
+
+    /// <summary>Whether a list that a letter opened has something for the word at the caret: an item it can lead to, and not that very word (#8317, #8707).</summary>
+    private bool IsOfUse(IList<ICompletionData> list, CompletionItem[] items)
+    {
+        var typed = Typed(area);
+        if (!list.Any(data => typed(data) is { Length: > 0 } word && rules.Fits(data.Text, word)))
+            return false;
+        var match = SelectionFor(list, typed, items, rules.IgnoresCase);
+        // `Private c` can still become Const, but not Call, which Tab would take (#8707).
+        return match is null || !IsWhole(match) && !rules.IsNewName(CompletionWord(area).Start, match.Text);
+    }
+
+    /// <summary>
+    /// What has been typed is this item already, and taking the item would change nothing (#8317). A snippet with fields, and an item that writes something
+    /// elsewhere too, such as an import, still has something to give. Many servers mark every item a snippet.
+    /// </summary>
+    private bool IsWhole(ICompletionData? data) =>
+        data is VbCompletionData { Item: { AdditionalTextEdits: null or { Length: 0 } } item }
+        && string.Equals(item.TextEdit?.NewText ?? item.InsertText ?? item.Label, Typed(area)(data),
+            rules.IgnoresCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
+    /// <summary>
+    /// What has been typed of an item: the word around the caret, and what stands before it from where the item's own range begins, as the <c>background-</c> of a
+    /// CSS name. A server's text to look for is the one for that range.
+    /// </summary>
+    private static Func<ICompletionData, string> Typed(TextArea area)
+    {
+        var (start, end) = CompletionWord(area);
+        var line = area.Document.GetLineByOffset(start);
+        var texts = new Dictionary<int, string>();
+        return data =>
+        {
+            var from = data is VbCompletionData { Item.TextEdit: { } edit, AskedAt: { } asked } && (edit.Range ?? edit.Insert) is { Start: { } first }
+                && first.Line == asked.Line && first.Line == line.LineNumber - 1 && first.Character >= 0 ? Math.Min(line.Offset + first.Character, start) : start;
+            if (!texts.TryGetValue(from, out var text))
+                texts[from] = text = area.Document.GetText(from, end - from);
+            return text;
+        };
+    }
+
+    private static IEnumerable<ICompletionData> Sorted(CompletionItem[] items, Func<int, int, bool> refusesTyping, Func<string?>? documentUri = null,
+        Position? requestPosition = null, Func<bool>? isCompletionBlocked = null, IEditorCompletionRules? rules = null) =>
+        // In a language whose names have no case, VB6's order: alphabetical as in a dictionary, whatever the case (measured, #9087). A server's own sortText is taken as it is.
+        items.OrderBy(item => item.SortText ?? item.Label, rules?.IgnoresCase == true && items.All(item => item.SortText is null)
+                ? StringComparer.CurrentCultureIgnoreCase : StringComparer.Ordinal)
+            .Select(item => new VbCompletionData(item, refusesTyping, documentUri, requestPosition, isCompletionBlocked, rules));
+
+    /// <summary>
+    /// The item that Tab puts in while none is selected: the outlined one, or the first in a list opened by a dot or Ctrl+Space, as VB6's is. Typing a letter
+    /// opens a list VB6 doesn't, so a word that matches nothing in it is the person's own. Outside VB it's the first that has the word's letters.
+    /// </summary>
+    private ICompletionData? TakenByTab(CompletionWindow window)
+    {
+        if (_outlinedItem is not null || !_selectCompletionMatch)
+            return _outlinedItem;
+        var typed = Typed(area);
+        return window.CompletionList.CompletionData.FirstOrDefault(data => !rules.LettersSelect || rules.Fits(data.Text, typed(data)));
+    }
+
+    /// <summary>Has a click or a tap on an item take it. By itself the library takes the selected one at any press in the list, the scroll bar's too.</summary>
+    private static void TakeWhatIsClicked(CompletionWindow window)
+    {
+        window.CompletionList.CompletionAcceptAction = CompletionAcceptAction.DoubleTapped;
+        window.Opened += (_, _) => window.CompletionList.ListBox?.AddHandler(InputElement.TappedEvent, (sender, e) =>
+        {
+            if ((e.Source as Avalonia.Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { } clicked
+                || ((ListBox)sender!).ItemFromContainer(clicked) is not ICompletionData item) return;
+            window.CompletionList.SelectedItem = item;
+            window.CompletionList.RequestInsertion(e);
+        });
+    }
+
+    /// <summary>Draws a dotted outline around that item, as VB6 does, until one is selected (#9086).</summary>
+    private void OutlineWhatTabTakes(CompletionWindow window)
+    {
+        window.Opened += (_, _) =>
+        {
+            if (window.CompletionList.ListBox is not { } list) return;
+            void Mark(Control item)
+            {
+                var outlined = list.SelectedItem is null && list.ItemFromContainer(item) is { } data && ReferenceEquals(data, TakenByTab(window));
+                AdornerLayer.SetAdorner(item, !outlined ? null : new Avalonia.Controls.Shapes.Rectangle
+                {
+                    [!Avalonia.Controls.Shapes.Shape.StrokeProperty] = item[!TemplatedControl.ForegroundProperty],
+                    StrokeThickness = 1,
+                    StrokeDashArray = [1, 1],
+                    IsHitTestVisible = false,
+                });
+            }
+            void MarkAll()
+            {
+                foreach (var item in list.GetRealizedContainers().ToArray()) Mark(item);
+            }
+            void Moved(object? sender, EventArgs e) => MarkAll();
+            list.ContainerPrepared += (_, e) => Mark(e.Container);
+            list.SelectionChanged += (_, _) => MarkAll();
+            area.Caret.PositionChanged += Moved;
+            window.Closed += (_, _) => area.Caret.PositionChanged -= Moved;
+            MarkAll();
+        };
     }
 
     private void ResolveSelectedCompletion(CompletionWindow window)
@@ -545,21 +706,25 @@ internal sealed class EditorLanguageFeatures : IDisposable
     /// <summary>
     /// The item the word around the caret selects, ignoring case: one the whole word matches, ahead of an earlier one it
     /// only starts (#3613), and otherwise the first it starts. Within each, a preselected item comes first. An empty or
-    /// unmatched word selects nothing.
+    /// unmatched word selects nothing. Where case tells names apart, the one that's spelt like the word comes before all others (#8317).
     /// </summary>
     /// <remarks>
     /// Ordinal order lists <c>Xor</c> before <c>x</c>, so a first-prefix rule turned a typed, declared <c>x</c> into
     /// <c>Xor</c> on Space. In any case-insensitive alphabetical list a whole-word match sorts ahead of every longer
     /// item it starts, so this agrees with a sorted member list; which of several longer items wins is left as it was.
     /// </remarks>
-    internal static ICompletionData? SelectionFor(IEnumerable<ICompletionData> list, string word, CompletionItem[] items)
+    internal static ICompletionData? SelectionFor(IEnumerable<ICompletionData> list, string word, CompletionItem[] items, bool ignoresCase = true) =>
+        SelectionFor(list, _ => word, items, ignoresCase);
+
+    private static ICompletionData? SelectionFor(IEnumerable<ICompletionData> list, Func<ICompletionData, string> typed, CompletionItem[] items, bool ignoresCase)
     {
-        if (word.Length == 0) return null;
+        list = list.Where(data => typed(data).Length > 0).ToList();
+        if (!ignoresCase && list.FirstOrDefault(data => data.Text == typed(data)) is { } spelt) return spelt;
         bool Preselected(ICompletionData data) =>
             items.Any(item => item.Preselect == true && (item.FilterText ?? item.Label) == data.Text);
-        var whole = list.Where(data => string.Equals(data.Text, word, StringComparison.OrdinalIgnoreCase)).ToList();
+        var whole = list.Where(data => string.Equals(data.Text, typed(data), StringComparison.OrdinalIgnoreCase)).ToList();
         if (whole.Count > 0) return whole.FirstOrDefault(Preselected) ?? whole[0];
-        var starts = list.Where(data => data.Text.StartsWith(word, StringComparison.OrdinalIgnoreCase)).ToList();
+        var starts = list.Where(data => data.Text.StartsWith(typed(data), StringComparison.OrdinalIgnoreCase)).ToList();
         return starts.FirstOrDefault(Preselected) ?? starts.FirstOrDefault();
     }
 
@@ -574,15 +739,15 @@ internal sealed class EditorLanguageFeatures : IDisposable
         window.EndOffset = end;
         window.CloseWhenCaretAtBeginning = false;
         window.CompletionList.IsFiltering = false;
-        foreach (var item in items.OrderBy(item => item.SortText ?? item.Label, StringComparer.Ordinal))
-            window.CompletionList.CompletionData.Add(new VbCompletionData(item, refusesTyping, documentUri, requestPosition,
-                isCompletionBlocked, rules));
+        foreach (var item in Sorted(items, refusesTyping, documentUri, requestPosition, isCompletionBlocked, rules))
+            window.CompletionList.CompletionData.Add(item);
 
+        var closed = false;
         void SelectWord(object? sender, EventArgs e)
         {
-            var (wordStart, wordEnd) = CompletionWord(area);
-            var word = area.Document.GetText(wordStart, wordEnd - wordStart);
-            var match = SelectionFor(window.CompletionList.CompletionData, word, items);
+            // The caret's event that has shut the list comes here all the same, and what it outlined would stand on for the next one.
+            if (closed) return;
+            var match = SelectionFor(window.CompletionList.CompletionData, Typed(area), items, rules?.IgnoresCase ?? true);
             outlineMatch?.Invoke(match);
             window.CompletionList.SelectedItem = outlineMatch is null ? match : null;
             if (match is not null)
@@ -594,7 +759,11 @@ internal sealed class EditorLanguageFeatures : IDisposable
             area.Caret.PositionChanged += SelectWord;
             SelectWord(null, EventArgs.Empty);
         };
-        window.Closed += (_, _) => area.Caret.PositionChanged -= SelectWord;
+        window.Closed += (_, _) =>
+        {
+            closed = true;
+            area.Caret.PositionChanged -= SelectWord;
+        };
     }
 
     internal static (int Start, int End) CompletionWord(AvaloniaEdit.Editing.TextArea area)
@@ -731,6 +900,7 @@ internal sealed class VbCompletionData(CompletionItem item, Func<int, int, bool>
     private string? _resolvedDescription;
 
     internal CompletionItem Item => item;
+    internal Position? AskedAt => requestPosition;
     internal void SetResolvedDescription(CompletionItem resolved) => _resolvedDescription = FormatDescription(resolved);
 
     public object? Description => _resolvedDescription ?? FormatDescription(item);

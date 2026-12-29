@@ -1,6 +1,7 @@
 using HexIDE.Addins;
 using HexIDE.Runtime.Debugging;
 using HexIDE.Runtime.ProjectElements;
+using HexIDE.Utils;
 using static HexIDE.Addins.AddinRunEngineService;
 
 namespace HexIDE.IDE;
@@ -92,25 +93,46 @@ internal sealed class RunEngineForwarder : IRunEngine, IDesignerRunEngine
 
     /// <inheritdoc />
     /// <remarks>
-    /// A start the engine throws on ends at once and is logged, as a throw from a start was before engines registered: no
-    /// dialog, and the runner tears the start down.
+    /// A start the engine throws on ends and is logged, as a throw from a start was before engines registered: no dialog, and
+    /// the runner tears the start down. One that End or the engine's withdrawal cancelled
+    /// (<see cref="AddinRunEngineService.Registration.PendingStart"/>) ends the same way, unlogged and without waiting for the
+    /// engine, and a program it brings all the same is ended here.
     /// </remarks>
-    public RunStart Prepare(ProjectDefinition project) => PrepareWith(engine => engine.Prepare(project));
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Passed on to the engine as asked. Left to <see cref="IRunEngine"/>'s default, this forwarder would answer it with its
-    /// own <see cref="Prepare(ProjectDefinition)"/>, and the engine would never hear that a full compile was asked for
-    /// (#7311). An engine that doesn't implement it builds as F5 does.
-    /// </remarks>
-    public RunStart Prepare(ProjectDefinition project, RunPreparation preparation) =>
-        PrepareWith(engine => engine.Prepare(project, preparation));
-
-    private RunStart PrepareWith(Func<IRunEngine, RunStart> prepare)
+    public async Task<RunStart> PrepareAsync(RunRequest request, CancellationToken cancellation)
     {
         if (Starting() is not { } registered)
             return RunStart.Started(EndedRun.Instance);
-        var start = Call(registered, () => prepare(registered.Engine), null, nameof(Prepare));
+        // The engine's own handlers hang on this source and not on the caller's, so what they throw goes no further than here.
+        using var pending = new CancellationTokenSource();
+        await using var givenUp = cancellation.Register(() => Call(registered, pending.Cancel, nameof(PrepareAsync)));
+        registered.PendingStart = pending;
+        RunStart? start = null;
+        Task<RunStart>? asked = null;
+        try
+        {
+            asked = registered.Engine.PrepareAsync(request, pending.Token);
+            start = await asked.WaitAsync(pending.Token);
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested)
+        {
+            EndWhatComes(registered, asked).ListenErrors();
+        }
+        catch (Exception ex)
+        {
+            Contained(registered, ex, nameof(PrepareAsync));
+        }
+        finally
+        {
+            if (ReferenceEquals(registered.PendingStart, pending))
+                registered.PendingStart = null;
+        }
+        // It may have answered just before it was cancelled, with the withdrawal ahead of this in the UI thread's queue. The engine
+        // is gone then, and nothing would end its program any more.
+        if (start is not null && pending.IsCancellationRequested)
+        {
+            EndWhatComes(registered, asked).ListenErrors();
+            start = null;
+        }
         if (start is null)
             return RunStart.Started(EndedRun.Instance);
         if (start.Run is not { } run)
@@ -118,6 +140,24 @@ internal sealed class RunEngineForwarder : IRunEngine, IDesignerRunEngine
         var tracked = new TrackedRun(registered, run);
         registered.ActiveRun = tracked;
         return RunStart.Started(tracked, start.DeferredUntilFirstCall);
+    }
+
+    // What a start answers that nobody waits for any more. The engine may be gone by then, and its owner's throws stay its own.
+    private static async Task EndWhatComes(AddinRunEngineService.Registration registered, Task<RunStart>? asked)
+    {
+        try
+        {
+            if (asked is not null && (await asked)?.Run is { } run)
+                run.End();
+        }
+        catch (OperationCanceledException)
+        {
+            // It did as it was asked.
+        }
+        catch (Exception ex)
+        {
+            Contained(registered, ex, nameof(PrepareAsync));
+        }
     }
 
     /// <summary>

@@ -353,15 +353,21 @@ internal sealed class VBFileListBox : VBFileSystemListBox
             ReplaceNames(names);
             if (selectFile)
                 SelectName(pattern);
+            var chosen = selectFile && filters && SelectedIndex >= 0;
             this.ExecuteSub(PathChanged);
             if (filters)
                 this.ExecuteSub(FileListBoxComponentClass.PatternChangeEvent);
+            if (chosen)
+                this.ExecuteSub(ComponentBaseClass.DblClickEvent);
             return;
         }
         if (filters)
             ChangePattern(pattern, ReadNames(directory, pattern, Hidden, SystemFiles));
         if (selectFile)
             SelectName(pattern);
+        // A file that's there is chosen as with a double click, once the filter has said that it changed (measured, #9119).
+        if (filters && selectFile && SelectedIndex >= 0)
+            this.ExecuteSub(ComponentBaseClass.DblClickEvent);
     }
 
     private void SelectName(string name) =>

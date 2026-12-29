@@ -64,7 +64,17 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
         // A page open when the hourly check revokes its add-in shows that at once, rather than Loaded until reopened (#5577).
         _revocations = registry as AddinRegistry;
         if (_revocations is not null)
+        {
             _revocations.RevocationsApplied += OnRevocationsApplied;
+            _revocations.ChoicesChanged += OnChoicesChanged;
+        }
+    }
+
+    // Switching off the copy that runs switches off this one too.
+    private void OnChoicesChanged()
+    {
+        if (_registry.GetStatus(_assemblyPath) == AddinStatus.Disabled)
+            Status = AddinStatus.Disabled;
     }
 
     private void OnRevocationsApplied()
@@ -86,7 +96,10 @@ public partial class AddinOptionsPageViewModel : ObservableObject, IDisposable
     {
         _localization.LanguageChanged -= OnLanguageChanged;
         if (_revocations is not null)
+        {
             _revocations.RevocationsApplied -= OnRevocationsApplied;
+            _revocations.ChoicesChanged -= OnChoicesChanged;
+        }
         foreach (var server in Servers) server.Dispose();
     }
 

@@ -223,6 +223,106 @@ public sealed class FormAndCompanionTogetherTests : IDisposable
         Control(again, "Picture2").GetPropertyOrDefault(VBProperties.PictureProperty).Should().BeEquivalentTo(other);
     }
 
+    // Only the pictures are shared (#8756).
+    [AvaloniaTheory(Skip = "Needs a symbolic link", SkipUnless = nameof(CanLink))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_companion_thats_a_link_is_written_through_and_given_back(bool fails)
+    {
+        var (service, form, designer) = await OpenWithSharedPictures();
+        Control(designer, "Picture1").SetProperty(VBProperties.PictureProperty, Bigger);
+        if (fails) Block("gone before it's moved", "Shown.frm");
+
+        var save = () => service.SaveForm(form, saveAs: false);
+        if (fails) await save.Should().ThrowAsync<IOException>();
+        else await save();
+
+        File.ReadAllBytes(At(Path.Join("shared", "Shown.frx"))).Should().Equal(fails ? [.. First, .. Second] : [.. Bigger, .. Second]);
+        new FileInfo(At("Shown.frx")).LinkTarget.Should().Be(At(Path.Join("shared", "Shown.frx")));
+    }
+
+    // The form on disk still names its pictures, so they come back beside it. The shared file was never touched.
+    [AvaloniaTheory(Skip = "Needs a symbolic link", SkipUnless = nameof(CanLink))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_thats_no_longer_needed_goes_and_is_given_back(bool fails)
+    {
+        var (service, form, designer) = await OpenWithSharedPictures();
+        foreach (var picture in new[] { "Picture1", "Picture2" })
+            Control(designer, picture).SetProperty(VBProperties.PictureProperty, null);
+        if (fails) Block("gone before it's moved", "Shown.frm");
+
+        var save = () => service.SaveForm(form, saveAs: false);
+        if (fails) await save.Should().ThrowAsync<IOException>();
+        else await save();
+
+        File.ReadAllBytes(At(Path.Join("shared", "Shown.frx"))).Should().Equal([.. First, .. Second]);
+        File.Exists(At("Shown.frx")).Should().Be(fails);
+        if (fails) File.ReadAllBytes(At("Shown.frx")).Should().Equal([.. First, .. Second]);
+        File.ReadAllText(At("Shown.frm")).Contains("Shown.frx").Should().Be(fails);
+    }
+
+    [AvaloniaFact(Skip = "Needs a symbolic link", SkipUnless = nameof(CanLink))]
+    public async Task One_that_leads_elsewhere_by_the_time_its_written_isnt_written_where_it_led()
+    {
+        var (service, form, designer) = await OpenWithSharedPictures();
+        var other = At(Path.Join("shared", "Other.frx"));
+        File.Copy(At("Shown.frx"), other);
+        Control(designer, "Picture1").SetProperty(VBProperties.PictureProperty, Bigger);
+        var changed = false;
+        AtomicFileWriter.OpenStream.Value = temporary =>
+        {
+            if (IsFor("Shown.frx", temporary) && !changed && (changed = true))
+            {
+                File.Delete(At("Shown.frx"));
+                File.CreateSymbolicLink(At("Shown.frx"), other);
+            }
+            return null!;
+        };
+
+        (await service.SaveForm(form, saveAs: false)).Should().BeTrue();
+
+        changed.Should().BeTrue();
+        File.ReadAllBytes(At(Path.Join("shared", "Shown.frx"))).Should().Equal([.. First, .. Second]);
+        File.ReadAllBytes(other).Should().Equal([.. Bigger, .. Second]);
+        new FileInfo(At("Shown.frx")).LinkTarget.Should().Be(other);
+    }
+
+    // The name that was picked is free, and only the pictures beside it are a link. What they lead to, nobody has named.
+    [AvaloniaTheory(Skip = "Needs a symbolic link", SkipUnless = nameof(CanLink))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_link_beside_a_picked_name_is_replaced(bool fails)
+    {
+        Directory.CreateDirectory(At("shared"));
+        var theirs = At(Path.Join("shared", "Theirs.frx"));
+        File.WriteAllBytes(theirs, Second);
+        Write("Shown.frm", pictures: true);
+        var (service, member, _) = await Open("Shown.frm");
+        File.CreateSymbolicLink(At("Other.frx"), theirs);
+        windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(At("Other.frm"));
+        if (fails) Block("gone before it's moved", "Other.frm");
+
+        var save = () => service.SaveForm((FormDefinition)member, saveAs: true);
+        if (fails) await save.Should().ThrowAsync<IOException>();
+        else (await save()).Should().BeTrue();
+
+        File.ReadAllBytes(theirs).Should().Equal(Second);
+        File.ReadAllBytes(At("Other.frx")).Should().Equal(fails ? Second : [.. First, .. Second]);
+        File.Exists(At("Other.frm")).Should().Be(!fails);
+    }
+
+    private async Task<(ProjectService Service, FormDefinition Form, FormDefinition Designer)> OpenWithSharedPictures()
+    {
+        Write("Shown.frm", pictures: true);
+        Directory.CreateDirectory(At("shared"));
+        File.Move(At("Shown.frx"), At(Path.Join("shared", "Shown.frx")));
+        File.CreateSymbolicLink(At("Shown.frx"), At(Path.Join("shared", "Shown.frx")));
+        windows.MessageBox(default!).ReturnsForAnyArgs(MessageBoxResult.Yes);
+        var (service, member, designer) = await Open("Shown.frm");
+        return (service, (FormDefinition)member, designer);
+    }
+
     // It isn't open here, so no second save would bring its pictures back.
     [AvaloniaTheory]
     [InlineData("Shown.frm")]
@@ -578,7 +678,7 @@ public sealed class FormAndCompanionTogetherTests : IDisposable
     public static bool SomeAreUnreadable => OperatingSystem.IsWindows() ? IDE.WindowsRightsOnSaveTests.IsRefused : !Environment.IsPrivilegedProcess;
 
     [AvaloniaFact(Skip = "This process may read any file", SkipUnless = nameof(SomeAreUnreadable))]
-    public async Task One_that_cant_be_read_cant_be_put_back_and_the_box_says_so()
+    public async Task One_that_cant_be_read_ends_the_save_before_anything_is_written()
     {
         Write("Shown.frm", pictures: true);
         var (service, member, _) = await Open("Shown.frm");
@@ -594,11 +694,15 @@ public sealed class FormAndCompanionTogetherTests : IDisposable
         else
             File.SetUnixFileMode(At("Other.frx"), UnixFileMode.UserWrite);
         windows.SaveFilePickerAsync(Arg.Any<Avalonia.Platform.Storage.FilePickerSaveOptions>(), Arg.Any<string?>()).Returns(At("Other.frm"));
-        Block("gone before it's moved", "Other.frm");
+        var before = new FileInfo(At("Other.frx")).LastWriteTimeUtc;
 
-        await FluentActions.Awaiting(() => service.SaveForm((FormDefinition)member, saveAs: true)).Should().ThrowAsync<IOException>();
+        await FluentActions.Awaiting(() => service.SaveForm((FormDefinition)member, saveAs: true)).Should().ThrowAsync<UnauthorizedAccessException>();
 
-        LastSaid().Should().Contain($"not put back: {At("Other.frx")}");
+        LastSaid().Should().StartWith("not saved: ").And.Contain(At("Other.frx")).And.NotContain("not put back");
+        File.ReadAllText(At("Other.frm")).Should().Be("another one");
+        new FileInfo(At("Other.frx")).LastWriteTimeUtc.Should().Be(before);
+        Directory.GetFiles(directory, "*.tmp").Should().BeEmpty();
+        File.Delete(At("Other.frx"));   // tidying up can't touch it as it is
     }
 
     public static bool CanLink => !OperatingSystem.IsWindows() || SymbolicLinks.RunTests;

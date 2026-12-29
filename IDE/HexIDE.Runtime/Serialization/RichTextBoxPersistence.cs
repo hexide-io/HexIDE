@@ -41,10 +41,17 @@ public static class RichTextBoxPersistence
         instance.UnknownRawProperties.FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is
             { Name: not null } raw ? raw : null;
 
+    internal static bool HasText(ComponentInstance instance) => instance.GetPropertyOrDefault(SeedRtf) is not null || Raw(instance, "TextRTF") is not null;
+
     private static string Source(ComponentInstance instance)
     {
         if (instance.GetPropertyOrDefault(SeedRtf) is { } seed) return seed;
-        if (Raw(instance, "TextRTF") is not { } raw) return RtfDocument.Empty.Write();
+        if (Raw(instance, "TextRTF") is not { } raw)
+        {
+            // A font whose name RTF can't spell is no reason to refuse a box without a text.
+            var font = RichTextBoxComponentClass.ReadFont(instance);
+            return (RtfDocument.CanName(font.Font) ? RtfDocument.EmptyIn(font) : RtfDocument.Empty).Write();
+        }
         var line = raw.Lines.Single();
         if (FrxDeserializer.CitationInDesignerLine(line) is { } citation)
         {
@@ -61,26 +68,32 @@ public static class RichTextBoxPersistence
 
     internal static RtfDocument ReadDocument(ComponentInstance instance)
     {
-        var document = RtfDocument.Read(Source(instance));
+        var document = Read(instance, Source(instance));
         return VBLoader.RawDouble(instance, "MultiLine") is 0 ? FirstParagraph(document) : document;
     }
+
+    // A text that names no fonts is in the box's own (measured, #9004).
+    private static RtfDocument Read(ComponentInstance instance, string source) =>
+        RtfDocument.Read(source, RichTextBoxComponentClass.ReadFont(instance), saved: true);
 
     internal static RtfDocument FirstParagraph(RtfDocument document)
     {
         var end = document.Text.IndexOfAny(['\r', '\n']);
-        if (end == 0)
-            throw new NotImplementedException("RichTextBox empty first-paragraph RTF output is not measured (#1100)");
-        return end < 0 ? document : document.WithRuns(document.Slice(0, end));
+        if (end < 0) return document;
+        var first = document.WithRuns(document.Slice(0, end));
+        // An empty first line has the look of its own end.
+        return first.EndingIn((end == 0 ? document : first).Slice(Math.Max(end - 1, 0), 1).First().Format);
     }
 
+    /// <summary>
+    /// The text as it was read, whatever is in it and whatever the box shows of it. VB6 writes the text anew at every save and drops what the box doesn't hold, which nobody has
+    /// asked for (#9089). The designer has no way to change the text yet.
+    /// </summary>
     internal static string RtfToWrite(ComponentInstance instance)
     {
         var source = Source(instance);
-        var raw = Raw(instance, "TextRTF");
-        if (raw is null || FrxDeserializer.CitationInDesignerLine(raw.Value.Lines[0]) is null
-            || VBLoader.RawDouble(instance, "MultiLine") is 0 && ReadDocument(instance).Text != RtfDocument.Read(source).Text)
-            return ReadDocument(instance).Write();
-        return source;
+        // One that stands in the form itself, which VB6 never writes, can have letters that a record can't hold.
+        return Ansi.GetString(Ansi.GetBytes(source)) == source ? source : throw new NotImplementedException("RichTextBox TextRTF letters of another code page is not implemented (#9072)");
     }
 
     private static bool IsDefault(ComponentInstance.UnknownRawProperty raw)

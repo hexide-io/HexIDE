@@ -1,0 +1,901 @@
+r = 0|CBool: r = r + 1	refused: Syntax error
+r = 0|GoTo CBool|r = 9|CBool: r = r + 1	refused: Syntax error
+r = 0|CByte: r = r + 1	refused: Syntax error
+r = 0|GoTo CByte|r = 9|CByte: r = r + 1	refused: Syntax error
+r = 0|CCur: r = r + 1	refused: Syntax error
+r = 0|GoTo CCur|r = 9|CCur: r = r + 1	refused: Syntax error
+r = 0|CDate: r = r + 1	refused: Syntax error
+r = 0|GoTo CDate|r = 9|CDate: r = r + 1	refused: Syntax error
+r = 0|CDec: r = r + 1	refused: Argument not optional
+r = 0|GoTo CDec|r = 9|CDec: r = r + 1	refused: Syntax error
+r = 0|CDbl: r = r + 1	refused: Syntax error
+r = 0|GoTo CDbl|r = 9|CDbl: r = r + 1	refused: Syntax error
+r = 0|CInt: r = r + 1	refused: Syntax error
+r = 0|GoTo CInt|r = 9|CInt: r = r + 1	refused: Syntax error
+r = 0|CLng: r = r + 1	refused: Syntax error
+r = 0|GoTo CLng|r = 9|CLng: r = r + 1	refused: Syntax error
+r = 0|CSng: r = r + 1	refused: Syntax error
+r = 0|GoTo CSng|r = 9|CSng: r = r + 1	refused: Syntax error
+r = 0|CStr: r = r + 1	refused: Syntax error
+r = 0|GoTo CStr|r = 9|CStr: r = r + 1	refused: Syntax error
+r = 0|CVar: r = r + 1	refused: Syntax error
+r = 0|GoTo CVar|r = 9|CVar: r = r + 1	refused: Syntax error
+r = 0|CVErr: r = r + 1	refused: Syntax error
+r = 0|GoTo CVErr|r = 9|CVErr: r = r + 1	refused: Syntax error
+r = 0|CVDate: r = r + 1	Integer 1
+r = 0|GoTo CVDate|r = 9|CVDate: r = r + 1	Integer 1
+r = 0|Error: r = r + 1	Integer 1
+r = 0|GoTo Error|r = 9|Error: r = r + 1	Integer 1
+r = 0|Fix: r = r + 1	refused: Syntax error
+r = 0|GoTo Fix|r = 9|Fix: r = r + 1	refused: Syntax error
+r = 0|Hex: r = r + 1	Integer 1
+r = 0|GoTo Hex|r = 9|Hex: r = r + 1	Integer 1
+r = 0|Int: r = r + 1	refused: Syntax error
+r = 0|GoTo Int|r = 9|Int: r = r + 1	refused: Syntax error
+r = 0|Oct: r = r + 1	Integer 1
+r = 0|GoTo Oct|r = 9|Oct: r = r + 1	Integer 1
+r = 0|Str: r = r + 1	Integer 1
+r = 0|GoTo Str|r = 9|Str: r = r + 1	Integer 1
+r = 0|Val: r = r + 1	Integer 1
+r = 0|GoTo Val|r = 9|Val: r = r + 1	Integer 1
+r = 0|Calendar: r = r + 1	Integer 1
+r = 0|GoTo Calendar|r = 9|Calendar: r = r + 1	Integer 1
+r = 0|Date: r = r + 1	refused: Invalid use of property
+r = 0|GoTo Date|r = 9|Date: r = r + 1	refused: Syntax error
+r = 0|DateAdd: r = r + 1	Integer 1
+r = 0|GoTo DateAdd|r = 9|DateAdd: r = r + 1	Integer 1
+r = 0|DateDiff: r = r + 1	Integer 1
+r = 0|GoTo DateDiff|r = 9|DateDiff: r = r + 1	Integer 1
+r = 0|DatePart: r = r + 1	Integer 1
+r = 0|GoTo DatePart|r = 9|DatePart: r = r + 1	Integer 1
+r = 0|DateSerial: r = r + 1	Integer 1
+r = 0|GoTo DateSerial|r = 9|DateSerial: r = r + 1	Integer 1
+r = 0|DateValue: r = r + 1	Integer 1
+r = 0|GoTo DateValue|r = 9|DateValue: r = r + 1	Integer 1
+r = 0|Day: r = r + 1	Integer 1
+r = 0|GoTo Day|r = 9|Day: r = r + 1	Integer 1
+r = 0|Hour: r = r + 1	Integer 1
+r = 0|GoTo Hour|r = 9|Hour: r = r + 1	Integer 1
+r = 0|Minute: r = r + 1	Integer 1
+r = 0|GoTo Minute|r = 9|Minute: r = r + 1	Integer 1
+r = 0|Month: r = r + 1	Integer 1
+r = 0|GoTo Month|r = 9|Month: r = r + 1	Integer 1
+r = 0|Now: r = r + 1	Integer 1
+r = 0|GoTo Now|r = 9|Now: r = r + 1	Integer 1
+r = 0|Second: r = r + 1	Integer 1
+r = 0|GoTo Second|r = 9|Second: r = r + 1	Integer 1
+r = 0|Time: r = r + 1	Integer 1
+r = 0|GoTo Time|r = 9|Time: r = r + 1	Integer 1
+r = 0|Timer: r = r + 1	Integer 1
+r = 0|GoTo Timer|r = 9|Timer: r = r + 1	Integer 1
+r = 0|TimeSerial: r = r + 1	Integer 1
+r = 0|GoTo TimeSerial|r = 9|TimeSerial: r = r + 1	Integer 1
+r = 0|TimeValue: r = r + 1	Integer 1
+r = 0|GoTo TimeValue|r = 9|TimeValue: r = r + 1	Integer 1
+r = 0|Weekday: r = r + 1	Integer 1
+r = 0|GoTo Weekday|r = 9|Weekday: r = r + 1	Integer 1
+r = 0|Year: r = r + 1	Integer 1
+r = 0|GoTo Year|r = 9|Year: r = r + 1	Integer 1
+r = 0|MonthName: r = r + 1	Integer 1
+r = 0|GoTo MonthName|r = 9|MonthName: r = r + 1	Integer 1
+r = 0|WeekdayName: r = r + 1	Integer 1
+r = 0|GoTo WeekdayName|r = 9|WeekdayName: r = r + 1	Integer 1
+r = 0|ChDir: r = r + 1	Integer 1
+r = 0|GoTo ChDir|r = 9|ChDir: r = r + 1	Integer 1
+r = 0|ChDrive: r = r + 1	Integer 1
+r = 0|GoTo ChDrive|r = 9|ChDrive: r = r + 1	Integer 1
+r = 0|CurDir: r = r + 1	Integer 1
+r = 0|GoTo CurDir|r = 9|CurDir: r = r + 1	Integer 1
+r = 0|Dir: r = r + 1	Integer 1
+r = 0|GoTo Dir|r = 9|Dir: r = r + 1	Integer 1
+r = 0|EOF: r = r + 1	Integer 1
+r = 0|GoTo EOF|r = 9|EOF: r = r + 1	Integer 1
+r = 0|FileAttr: r = r + 1	Integer 1
+r = 0|GoTo FileAttr|r = 9|FileAttr: r = r + 1	Integer 1
+r = 0|FileCopy: r = r + 1	Integer 1
+r = 0|GoTo FileCopy|r = 9|FileCopy: r = r + 1	Integer 1
+r = 0|FileDateTime: r = r + 1	Integer 1
+r = 0|GoTo FileDateTime|r = 9|FileDateTime: r = r + 1	Integer 1
+r = 0|FileLen: r = r + 1	Integer 1
+r = 0|GoTo FileLen|r = 9|FileLen: r = r + 1	Integer 1
+r = 0|FreeFile: r = r + 1	Integer 1
+r = 0|GoTo FreeFile|r = 9|FreeFile: r = r + 1	Integer 1
+r = 0|GetAttr: r = r + 1	Integer 1
+r = 0|GoTo GetAttr|r = 9|GetAttr: r = r + 1	Integer 1
+r = 0|Kill: r = r + 1	Integer 1
+r = 0|GoTo Kill|r = 9|Kill: r = r + 1	Integer 1
+r = 0|Loc: r = r + 1	Integer 1
+r = 0|GoTo Loc|r = 9|Loc: r = r + 1	Integer 1
+r = 0|LOF: r = r + 1	Integer 1
+r = 0|GoTo LOF|r = 9|LOF: r = r + 1	Integer 1
+r = 0|MkDir: r = r + 1	Integer 1
+r = 0|GoTo MkDir|r = 9|MkDir: r = r + 1	Integer 1
+r = 0|Reset: r = r + 1	Integer 1
+r = 0|GoTo Reset|r = 9|Reset: r = r + 1	Integer 1
+r = 0|RmDir: r = r + 1	Integer 1
+r = 0|GoTo RmDir|r = 9|RmDir: r = r + 1	Integer 1
+r = 0|Seek: r = r + 1	refused: Syntax error
+r = 0|GoTo Seek|r = 9|Seek: r = r + 1	refused: Syntax error
+r = 0|SetAttr: r = r + 1	Integer 1
+r = 0|GoTo SetAttr|r = 9|SetAttr: r = r + 1	Integer 1
+r = 0|DDB: r = r + 1	Integer 1
+r = 0|GoTo DDB|r = 9|DDB: r = r + 1	Integer 1
+r = 0|FV: r = r + 1	Integer 1
+r = 0|GoTo FV|r = 9|FV: r = r + 1	Integer 1
+r = 0|IPmt: r = r + 1	Integer 1
+r = 0|GoTo IPmt|r = 9|IPmt: r = r + 1	Integer 1
+r = 0|IRR: r = r + 1	Integer 1
+r = 0|GoTo IRR|r = 9|IRR: r = r + 1	Integer 1
+r = 0|MIRR: r = r + 1	Integer 1
+r = 0|GoTo MIRR|r = 9|MIRR: r = r + 1	Integer 1
+r = 0|NPer: r = r + 1	Integer 1
+r = 0|GoTo NPer|r = 9|NPer: r = r + 1	Integer 1
+r = 0|NPV: r = r + 1	Integer 1
+r = 0|GoTo NPV|r = 9|NPV: r = r + 1	Integer 1
+r = 0|Pmt: r = r + 1	Integer 1
+r = 0|GoTo Pmt|r = 9|Pmt: r = r + 1	Integer 1
+r = 0|PPmt: r = r + 1	Integer 1
+r = 0|GoTo PPmt|r = 9|PPmt: r = r + 1	Integer 1
+r = 0|PV: r = r + 1	Integer 1
+r = 0|GoTo PV|r = 9|PV: r = r + 1	Integer 1
+r = 0|Rate: r = r + 1	Integer 1
+r = 0|GoTo Rate|r = 9|Rate: r = r + 1	Integer 1
+r = 0|SLN: r = r + 1	Integer 1
+r = 0|GoTo SLN|r = 9|SLN: r = r + 1	Integer 1
+r = 0|SYD: r = r + 1	Integer 1
+r = 0|GoTo SYD|r = 9|SYD: r = r + 1	Integer 1
+r = 0|Err: r = r + 1	Integer 1
+r = 0|GoTo Err|r = 9|Err: r = r + 1	Integer 1
+r = 0|Erl: r = r + 1	Integer 1
+r = 0|GoTo Erl|r = 9|Erl: r = r + 1	Integer 1
+r = 0|IMEStatus: r = r + 1	Integer 1
+r = 0|GoTo IMEStatus|r = 9|IMEStatus: r = r + 1	Integer 1
+r = 0|IsArray: r = r + 1	Integer 1
+r = 0|GoTo IsArray|r = 9|IsArray: r = r + 1	Integer 1
+r = 0|IsDate: r = r + 1	Integer 1
+r = 0|GoTo IsDate|r = 9|IsDate: r = r + 1	Integer 1
+r = 0|IsEmpty: r = r + 1	Integer 1
+r = 0|GoTo IsEmpty|r = 9|IsEmpty: r = r + 1	Integer 1
+r = 0|IsError: r = r + 1	Integer 1
+r = 0|GoTo IsError|r = 9|IsError: r = r + 1	Integer 1
+r = 0|IsMissing: r = r + 1	Integer 1
+r = 0|GoTo IsMissing|r = 9|IsMissing: r = r + 1	Integer 1
+r = 0|IsNull: r = r + 1	Integer 1
+r = 0|GoTo IsNull|r = 9|IsNull: r = r + 1	Integer 1
+r = 0|IsNumeric: r = r + 1	Integer 1
+r = 0|GoTo IsNumeric|r = 9|IsNumeric: r = r + 1	Integer 1
+r = 0|IsObject: r = r + 1	Integer 1
+r = 0|GoTo IsObject|r = 9|IsObject: r = r + 1	Integer 1
+r = 0|QBColor: r = r + 1	Integer 1
+r = 0|GoTo QBColor|r = 9|QBColor: r = r + 1	Integer 1
+r = 0|RGB: r = r + 1	Integer 1
+r = 0|GoTo RGB|r = 9|RGB: r = r + 1	Integer 1
+r = 0|TypeName: r = r + 1	Integer 1
+r = 0|GoTo TypeName|r = 9|TypeName: r = r + 1	Integer 1
+r = 0|VarType: r = r + 1	Integer 1
+r = 0|GoTo VarType|r = 9|VarType: r = r + 1	Integer 1
+r = 0|AppActivate: r = r + 1	Integer 1
+r = 0|GoTo AppActivate|r = 9|AppActivate: r = r + 1	Integer 1
+r = 0|Beep: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|Beep: r = r + 1	Integer 1
+r = 0|CallByName: r = r + 1	Integer 1
+r = 0|GoTo CallByName|r = 9|CallByName: r = r + 1	Integer 1
+r = 0|Choose: r = r + 1	Integer 1
+r = 0|GoTo Choose|r = 9|Choose: r = r + 1	Integer 1
+r = 0|Command: r = r + 1	Integer 1
+r = 0|GoTo Command|r = 9|Command: r = r + 1	Integer 1
+r = 0|CreateObject: r = r + 1	Integer 1
+r = 0|GoTo CreateObject|r = 9|CreateObject: r = r + 1	Integer 1
+r = 0|DeleteSetting: r = r + 1	Integer 1
+r = 0|GoTo DeleteSetting|r = 9|DeleteSetting: r = r + 1	Integer 1
+r = 0|DoEvents: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|DoEvents: r = r + 1	refused: Syntax error
+r = 0|Environ: r = r + 1	Integer 1
+r = 0|GoTo Environ|r = 9|Environ: r = r + 1	Integer 1
+r = 0|GetAllSettings: r = r + 1	Integer 1
+r = 0|GoTo GetAllSettings|r = 9|GetAllSettings: r = r + 1	Integer 1
+r = 0|GetObject: r = r + 1	Integer 1
+r = 0|GoTo GetObject|r = 9|GetObject: r = r + 1	Integer 1
+r = 0|GetSetting: r = r + 1	Integer 1
+r = 0|GoTo GetSetting|r = 9|GetSetting: r = r + 1	Integer 1
+r = 0|IIf: r = r + 1	Integer 1
+r = 0|GoTo IIf|r = 9|IIf: r = r + 1	Integer 1
+r = 0|InputBox: r = r + 1	Integer 1
+r = 0|GoTo InputBox|r = 9|InputBox: r = r + 1	Integer 1
+r = 0|MsgBox: r = r + 1	Integer 1
+r = 0|GoTo MsgBox|r = 9|MsgBox: r = r + 1	Integer 1
+r = 0|Partition: r = r + 1	Integer 1
+r = 0|GoTo Partition|r = 9|Partition: r = r + 1	Integer 1
+r = 0|SaveSetting: r = r + 1	Integer 1
+r = 0|GoTo SaveSetting|r = 9|SaveSetting: r = r + 1	Integer 1
+r = 0|SendKeys: r = r + 1	Integer 1
+r = 0|GoTo SendKeys|r = 9|SendKeys: r = r + 1	Integer 1
+r = 0|Shell: r = r + 1	Integer 1
+r = 0|GoTo Shell|r = 9|Shell: r = r + 1	Integer 1
+r = 0|Switch: r = r + 1	Integer 1
+r = 0|GoTo Switch|r = 9|Switch: r = r + 1	Integer 1
+r = 0|Abs: r = r + 1	refused: Syntax error
+r = 0|GoTo Abs|r = 9|Abs: r = r + 1	refused: Syntax error
+r = 0|Atn: r = r + 1	Integer 1
+r = 0|GoTo Atn|r = 9|Atn: r = r + 1	Integer 1
+r = 0|Cos: r = r + 1	Integer 1
+r = 0|GoTo Cos|r = 9|Cos: r = r + 1	Integer 1
+r = 0|Exp: r = r + 1	Integer 1
+r = 0|GoTo Exp|r = 9|Exp: r = r + 1	Integer 1
+r = 0|Log: r = r + 1	Integer 1
+r = 0|GoTo Log|r = 9|Log: r = r + 1	Integer 1
+r = 0|Randomize: r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9|Randomize: r = r + 1	refused: Label not defined
+r = 0|Rnd: r = r + 1	Integer 1
+r = 0|GoTo Rnd|r = 9|Rnd: r = r + 1	Integer 1
+r = 0|Round: r = r + 1	Integer 1
+r = 0|GoTo Round|r = 9|Round: r = r + 1	Integer 1
+r = 0|Sgn: r = r + 1	refused: Syntax error
+r = 0|GoTo Sgn|r = 9|Sgn: r = r + 1	refused: Syntax error
+r = 0|Sin: r = r + 1	Integer 1
+r = 0|GoTo Sin|r = 9|Sin: r = r + 1	Integer 1
+r = 0|Sqr: r = r + 1	Integer 1
+r = 0|GoTo Sqr|r = 9|Sqr: r = r + 1	Integer 1
+r = 0|Tan: r = r + 1	Integer 1
+r = 0|GoTo Tan|r = 9|Tan: r = r + 1	Integer 1
+r = 0|Asc: r = r + 1	Integer 1
+r = 0|GoTo Asc|r = 9|Asc: r = r + 1	Integer 1
+r = 0|AscB: r = r + 1	Integer 1
+r = 0|GoTo AscB|r = 9|AscB: r = r + 1	Integer 1
+r = 0|AscW: r = r + 1	Integer 1
+r = 0|GoTo AscW|r = 9|AscW: r = r + 1	Integer 1
+r = 0|Chr: r = r + 1	Integer 1
+r = 0|GoTo Chr|r = 9|Chr: r = r + 1	Integer 1
+r = 0|ChrB: r = r + 1	Integer 1
+r = 0|GoTo ChrB|r = 9|ChrB: r = r + 1	Integer 1
+r = 0|ChrW: r = r + 1	Integer 1
+r = 0|GoTo ChrW|r = 9|ChrW: r = r + 1	Integer 1
+r = 0|Filter: r = r + 1	Integer 1
+r = 0|GoTo Filter|r = 9|Filter: r = r + 1	Integer 1
+r = 0|Format: r = r + 1	Integer 1
+r = 0|GoTo Format|r = 9|Format: r = r + 1	Integer 1
+r = 0|FormatCurrency: r = r + 1	Integer 1
+r = 0|GoTo FormatCurrency|r = 9|FormatCurrency: r = r + 1	Integer 1
+r = 0|FormatDateTime: r = r + 1	Integer 1
+r = 0|GoTo FormatDateTime|r = 9|FormatDateTime: r = r + 1	Integer 1
+r = 0|FormatNumber: r = r + 1	Integer 1
+r = 0|GoTo FormatNumber|r = 9|FormatNumber: r = r + 1	Integer 1
+r = 0|FormatPercent: r = r + 1	Integer 1
+r = 0|GoTo FormatPercent|r = 9|FormatPercent: r = r + 1	Integer 1
+r = 0|InStr: r = r + 1	Integer 1
+r = 0|GoTo InStr|r = 9|InStr: r = r + 1	Integer 1
+r = 0|InStrB: r = r + 1	Integer 1
+r = 0|GoTo InStrB|r = 9|InStrB: r = r + 1	Integer 1
+r = 0|InStrRev: r = r + 1	Integer 1
+r = 0|GoTo InStrRev|r = 9|InStrRev: r = r + 1	Integer 1
+r = 0|Join: r = r + 1	Integer 1
+r = 0|GoTo Join|r = 9|Join: r = r + 1	Integer 1
+r = 0|LCase: r = r + 1	Integer 1
+r = 0|GoTo LCase|r = 9|LCase: r = r + 1	Integer 1
+r = 0|Left: r = r + 1	Integer 1
+r = 0|GoTo Left|r = 9|Left: r = r + 1	Integer 1
+r = 0|LeftB: r = r + 1	Integer 1
+r = 0|GoTo LeftB|r = 9|LeftB: r = r + 1	Integer 1
+r = 0|Len: r = r + 1	refused: Syntax error
+r = 0|GoTo Len|r = 9|Len: r = r + 1	refused: Syntax error
+r = 0|LenB: r = r + 1	refused: Syntax error
+r = 0|GoTo LenB|r = 9|LenB: r = r + 1	refused: Syntax error
+r = 0|LTrim: r = r + 1	Integer 1
+r = 0|GoTo LTrim|r = 9|LTrim: r = r + 1	Integer 1
+r = 0|Mid: r = r + 1	Integer 1
+r = 0|GoTo Mid|r = 9|Mid: r = r + 1	Integer 1
+r = 0|MidB: r = r + 1	Integer 1
+r = 0|GoTo MidB|r = 9|MidB: r = r + 1	Integer 1
+r = 0|Replace: r = r + 1	Integer 1
+r = 0|GoTo Replace|r = 9|Replace: r = r + 1	Integer 1
+r = 0|Right: r = r + 1	Integer 1
+r = 0|GoTo Right|r = 9|Right: r = r + 1	Integer 1
+r = 0|RightB: r = r + 1	Integer 1
+r = 0|GoTo RightB|r = 9|RightB: r = r + 1	Integer 1
+r = 0|RTrim: r = r + 1	Integer 1
+r = 0|GoTo RTrim|r = 9|RTrim: r = r + 1	Integer 1
+r = 0|Space: r = r + 1	Integer 1
+r = 0|GoTo Space|r = 9|Space: r = r + 1	Integer 1
+r = 0|Split: r = r + 1	Integer 1
+r = 0|GoTo Split|r = 9|Split: r = r + 1	Integer 1
+r = 0|StrComp: r = r + 1	Integer 1
+r = 0|GoTo StrComp|r = 9|StrComp: r = r + 1	Integer 1
+r = 0|StrConv: r = r + 1	Integer 1
+r = 0|GoTo StrConv|r = 9|StrConv: r = r + 1	Integer 1
+r = 0|String: r = r + 1	refused: Syntax error
+r = 0|GoTo String|r = 9|String: r = r + 1	refused: Syntax error
+r = 0|StrReverse: r = r + 1	Integer 1
+r = 0|GoTo StrReverse|r = 9|StrReverse: r = r + 1	Integer 1
+r = 0|Trim: r = r + 1	Integer 1
+r = 0|GoTo Trim|r = 9|Trim: r = r + 1	Integer 1
+r = 0|UCase: r = r + 1	Integer 1
+r = 0|GoTo UCase|r = 9|UCase: r = r + 1	Integer 1
+r = 0|ObjPtr: r = r + 1	Integer 1
+r = 0|GoTo ObjPtr|r = 9|ObjPtr: r = r + 1	Integer 1
+r = 0|StrPtr: r = r + 1	Integer 1
+r = 0|GoTo StrPtr|r = 9|StrPtr: r = r + 1	Integer 1
+r = 0|VarPtr: r = r + 1	Integer 1
+r = 0|GoTo VarPtr|r = 9|VarPtr: r = r + 1	Integer 1
+r = 0|Array: r = r + 1	refused: Syntax error
+r = 0|GoTo Array|r = 9|Array: r = r + 1	refused: Syntax error
+r = 0|Input: r = r + 1	refused: Syntax error
+r = 0|GoTo Input|r = 9|Input: r = r + 1	refused: Syntax error
+r = 0|InputB: r = r + 1	refused: Syntax error
+r = 0|GoTo InputB|r = 9|InputB: r = r + 1	refused: Syntax error
+r = 0|LBound: r = r + 1	refused: Syntax error
+r = 0|GoTo LBound|r = 9|LBound: r = r + 1	refused: Syntax error
+r = 0|UBound: r = r + 1	refused: Syntax error
+r = 0|GoTo UBound|r = 9|UBound: r = r + 1	refused: Syntax error
+r = 0|Tab: r = r + 1	refused: Syntax error
+r = 0|GoTo Tab|r = 9|Tab: r = r + 1	refused: Syntax error
+r = 0|Spc: r = r + 1	refused: Syntax error
+r = 0|GoTo Spc|r = 9|Spc: r = r + 1	refused: Syntax error
+r = 0|App: r = r + 1	Integer 1
+r = 0|GoTo App|r = 9|App: r = r + 1	Integer 1
+r = 0|Clipboard: r = r + 1	Integer 1
+r = 0|GoTo Clipboard|r = 9|Clipboard: r = r + 1	Integer 1
+r = 0|Forms: r = r + 1	Integer 1
+r = 0|GoTo Forms|r = 9|Forms: r = r + 1	Integer 1
+r = 0|Licenses: r = r + 1	Integer 1
+r = 0|GoTo Licenses|r = 9|Licenses: r = r + 1	Integer 1
+r = 0|Load: r = r + 1	Integer 1
+r = 0|GoTo Load|r = 9|Load: r = r + 1	Integer 1
+r = 0|LoadPicture: r = r + 1	Integer 1
+r = 0|GoTo LoadPicture|r = 9|LoadPicture: r = r + 1	Integer 1
+r = 0|LoadResData: r = r + 1	Integer 1
+r = 0|GoTo LoadResData|r = 9|LoadResData: r = r + 1	Integer 1
+r = 0|LoadResPicture: r = r + 1	Integer 1
+r = 0|GoTo LoadResPicture|r = 9|LoadResPicture: r = r + 1	Integer 1
+r = 0|LoadResString: r = r + 1	Integer 1
+r = 0|GoTo LoadResString|r = 9|LoadResString: r = r + 1	Integer 1
+r = 0|Printer: r = r + 1	Integer 1
+r = 0|GoTo Printer|r = 9|Printer: r = r + 1	Integer 1
+r = 0|Printers: r = r + 1	Integer 1
+r = 0|GoTo Printers|r = 9|Printers: r = r + 1	Integer 1
+r = 0|SavePicture: r = r + 1	Integer 1
+r = 0|GoTo SavePicture|r = 9|SavePicture: r = r + 1	Integer 1
+r = 0|Screen: r = r + 1	Integer 1
+r = 0|GoTo Screen|r = 9|Screen: r = r + 1	Integer 1
+r = 0|Unload: r = r + 1	Integer 1
+r = 0|GoTo Unload|r = 9|Unload: r = r + 1	Integer 1
+r = 0|Global: r = r + 1	refused: Syntax error
+r = 0|GoTo Global|r = 9|Global: r = r + 1	refused: Syntax error
+r = 0|vbRed: r = r + 1	Integer 1
+r = 0|GoTo vbRed|r = 9|vbRed: r = r + 1	Integer 1
+r = 0|vbCrLf: r = r + 1	Integer 1
+r = 0|GoTo vbCrLf|r = 9|vbCrLf: r = r + 1	Integer 1
+r = 0|vbYes: r = r + 1	Integer 1
+r = 0|GoTo vbYes|r = 9|vbYes: r = r + 1	Integer 1
+r = 0|VBA: r = r + 1	Integer 1
+r = 0|GoTo VBA|r = 9|VBA: r = r + 1	Integer 1
+r = 0|VB: r = r + 1	Integer 1
+r = 0|GoTo VB|r = 9|VB: r = r + 1	Integer 1
+r = 0|VBRUN: r = r + 1	Integer 1
+r = 0|GoTo VBRUN|r = 9|VBRUN: r = r + 1	Integer 1
+r = 0|Strings: r = r + 1	Integer 1
+r = 0|GoTo Strings|r = 9|Strings: r = r + 1	Integer 1
+r = 0|Interaction: r = r + 1	Integer 1
+r = 0|GoTo Interaction|r = 9|Interaction: r = r + 1	Integer 1
+r = 0|Constants: r = r + 1	Integer 1
+r = 0|GoTo Constants|r = 9|Constants: r = r + 1	Integer 1
+r = 0|Collection: r = r + 1	Integer 1
+r = 0|GoTo Collection|r = 9|Collection: r = r + 1	Integer 1
+r = 0|ErrObject: r = r + 1	Integer 1
+r = 0|GoTo ErrObject|r = 9|ErrObject: r = r + 1	Integer 1
+r = 0|TextBox: r = r + 1	Integer 1
+r = 0|GoTo TextBox|r = 9|TextBox: r = r + 1	Integer 1
+r = 0|Prog: r = r + 1	Integer 1
+r = 0|GoTo Prog|r = 9|Prog: r = r + 1	Integer 1
+r = 0|M: r = r + 1	Integer 1
+r = 0|GoTo M|r = 9|M: r = r + 1	Integer 1
+r = 0|Kl: r = r + 1	Integer 1
+r = 0|GoTo Kl|r = 9|Kl: r = r + 1	Integer 1
+r = 0|Form1: r = r + 1	Integer 1
+r = 0|GoTo Form1|r = 9|Form1: r = r + 1	Integer 1
+r = 0|Access: r = r + 1	Integer 1
+r = 0|GoTo Access|r = 9|Access: r = r + 1	Integer 1
+r = 0|AddressOf: r = r + 1	refused: Syntax error
+r = 0|GoTo AddressOf|r = 9|AddressOf: r = r + 1	refused: Syntax error
+r = 0|Alias: r = r + 1	Integer 1
+r = 0|GoTo Alias|r = 9|Alias: r = r + 1	Integer 1
+r = 0|And: r = r + 1	refused: Syntax error
+r = 0|GoTo And|r = 9|And: r = r + 1	refused: Syntax error
+r = 0|Any: r = r + 1	refused: Syntax error
+r = 0|GoTo Any|r = 9|Any: r = r + 1	refused: Syntax error
+r = 0|Append: r = r + 1	Integer 1
+r = 0|GoTo Append|r = 9|Append: r = r + 1	Integer 1
+r = 0|As: r = r + 1	refused: Syntax error
+r = 0|GoTo As|r = 9|As: r = r + 1	refused: Syntax error
+r = 0|Assert: r = r + 1	Integer 1
+r = 0|GoTo Assert|r = 9|Assert: r = r + 1	Integer 1
+r = 0|Attribute: r = r + 1	Integer 0
+r = 0|GoTo Attribute|r = 9|Attribute: r = r + 1	refused: Syntax error
+r = 0|Base: r = r + 1	Integer 1
+r = 0|GoTo Base|r = 9|Base: r = r + 1	Integer 1
+r = 0|Begin: r = r + 1	Integer 1
+r = 0|GoTo Begin|r = 9|Begin: r = r + 1	Integer 1
+r = 0|Binary: r = r + 1	Integer 1
+r = 0|GoTo Binary|r = 9|Binary: r = r + 1	Integer 1
+r = 0|Boolean: r = r + 1	refused: Syntax error
+r = 0|GoTo Boolean|r = 9|Boolean: r = r + 1	refused: Syntax error
+r = 0|ByRef: r = r + 1	refused: Syntax error
+r = 0|GoTo ByRef|r = 9|ByRef: r = r + 1	refused: Syntax error
+r = 0|Byte: r = r + 1	refused: Syntax error
+r = 0|GoTo Byte|r = 9|Byte: r = r + 1	refused: Syntax error
+r = 0|ByVal: r = r + 1	refused: Syntax error
+r = 0|GoTo ByVal|r = 9|ByVal: r = r + 1	refused: Syntax error
+r = 0|Call: r = r + 1	refused: Syntax error
+r = 0|GoTo Call|r = 9|Call: r = r + 1	refused: Syntax error
+r = 0|Case: r = r + 1	refused: Syntax error
+r = 0|GoTo Case|r = 9|Case: r = r + 1	refused: Syntax error
+r = 0|Circle: r = r + 1	refused: Syntax error
+r = 0|GoTo Circle|r = 9|Circle: r = r + 1	refused: Syntax error
+r = 0|Class: r = r + 1	Integer 1
+r = 0|GoTo Class|r = 9|Class: r = r + 1	Integer 1
+r = 0|Close: r = r + 1	Integer 1
+r = 0|GoTo Close|r = 9|Close: r = r + 1	refused: Syntax error
+r = 0|Compare: r = r + 1	Integer 1
+r = 0|GoTo Compare|r = 9|Compare: r = r + 1	Integer 1
+r = 0|Const: r = r + 1	refused: Syntax error
+r = 0|GoTo Const|r = 9|Const: r = r + 1	refused: Syntax error
+r = 0|Currency: r = r + 1	refused: Syntax error
+r = 0|GoTo Currency|r = 9|Currency: r = r + 1	refused: Syntax error
+r = 0|Debug: r = r + 1	refused: Syntax error
+r = 0|GoTo Debug|r = 9|Debug: r = r + 1	refused: Syntax error
+r = 0|Decimal: r = r + 1	refused: Syntax error
+r = 0|GoTo Decimal|r = 9|Decimal: r = r + 1	refused: Syntax error
+r = 0|Declare: r = r + 1	refused: Syntax error
+r = 0|GoTo Declare|r = 9|Declare: r = r + 1	refused: Syntax error
+r = 0|DefInt: r = r + 1	refused: Syntax error
+r = 0|GoTo DefInt|r = 9|DefInt: r = r + 1	refused: Syntax error
+r = 0|DefStr: r = r + 1	refused: Syntax error
+r = 0|GoTo DefStr|r = 9|DefStr: r = r + 1	refused: Syntax error
+r = 0|Dim: r = r + 1	refused: Syntax error
+r = 0|GoTo Dim|r = 9|Dim: r = r + 1	refused: Syntax error
+r = 0|GoTo Do|r = 9|Do: r = r + 1	refused: Syntax error
+r = 0|Double: r = r + 1	refused: Syntax error
+r = 0|GoTo Double|r = 9|Double: r = r + 1	refused: Syntax error
+r = 0|Each: r = r + 1	refused: Syntax error
+r = 0|GoTo Each|r = 9|Each: r = r + 1	refused: Syntax error
+r = 0|Else: r = r + 1	refused: Else without If
+r = 0|GoTo Else|r = 9|Else: r = r + 1	refused: Syntax error
+r = 0|ElseIf: r = r + 1	refused: Syntax error
+r = 0|GoTo ElseIf|r = 9|ElseIf: r = r + 1	refused: Syntax error
+r = 0|Empty: r = r + 1	refused: Syntax error
+r = 0|GoTo Empty|r = 9|Empty: r = r + 1	refused: Syntax error
+r = 0|EndIf: r = r + 1	refused: End If without block If
+r = 0|GoTo EndIf|r = 9|EndIf: r = r + 1	refused: Syntax error
+r = 0|Enum: r = r + 1	refused: Syntax error
+r = 0|GoTo Enum|r = 9|Enum: r = r + 1	refused: Syntax error
+r = 0|Eqv: r = r + 1	refused: Syntax error
+r = 0|GoTo Eqv|r = 9|Eqv: r = r + 1	refused: Syntax error
+r = 0|Erase: r = r + 1	refused: Syntax error
+r = 0|GoTo Erase|r = 9|Erase: r = r + 1	refused: Syntax error
+r = 0|Event: r = r + 1	refused: Syntax error
+r = 0|GoTo Event|r = 9|Event: r = r + 1	refused: Syntax error
+r = 0|Exit: r = r + 1	refused: Syntax error
+r = 0|GoTo Exit|r = 9|Exit: r = r + 1	refused: Syntax error
+r = 0|Explicit: r = r + 1	Integer 1
+r = 0|GoTo Explicit|r = 9|Explicit: r = r + 1	Integer 1
+r = 0|False: r = r + 1	refused: Syntax error
+r = 0|GoTo False|r = 9|False: r = r + 1	refused: Syntax error
+r = 0|For: r = r + 1	refused: Syntax error
+r = 0|GoTo For|r = 9|For: r = r + 1	refused: Syntax error
+r = 0|Friend: r = r + 1	refused: Syntax error
+r = 0|GoTo Friend|r = 9|Friend: r = r + 1	refused: Syntax error
+r = 0|Function: r = r + 1	refused: Syntax error
+r = 0|GoTo Function|r = 9|Function: r = r + 1	refused: Syntax error
+r = 0|Get: r = r + 1	refused: Syntax error
+r = 0|GoTo Get|r = 9|Get: r = r + 1	refused: Syntax error
+r = 0|GoSub: r = r + 1	refused: Syntax error
+r = 0|GoTo GoSub|r = 9|GoSub: r = r + 1	refused: Syntax error
+r = 0|GoTo: r = r + 1	refused: Syntax error
+r = 0|GoTo GoTo|r = 9|GoTo: r = r + 1	refused: Syntax error
+r = 0|If: r = r + 1	refused: Syntax error
+r = 0|GoTo If|r = 9|If: r = r + 1	refused: Syntax error
+r = 0|Imp: r = r + 1	refused: Syntax error
+r = 0|GoTo Imp|r = 9|Imp: r = r + 1	refused: Syntax error
+r = 0|Implements: r = r + 1	refused: Syntax error
+r = 0|GoTo Implements|r = 9|Implements: r = r + 1	refused: Syntax error
+r = 0|In: r = r + 1	refused: Syntax error
+r = 0|GoTo In|r = 9|In: r = r + 1	refused: Syntax error
+r = 0|Integer: r = r + 1	refused: Syntax error
+r = 0|GoTo Integer|r = 9|Integer: r = r + 1	refused: Syntax error
+r = 0|Is: r = r + 1	refused: Syntax error
+r = 0|GoTo Is|r = 9|Is: r = r + 1	refused: Syntax error
+r = 0|Let: r = r + 1	refused: Syntax error
+r = 0|GoTo Let|r = 9|Let: r = r + 1	refused: Syntax error
+r = 0|Lib: r = r + 1	Integer 1
+r = 0|GoTo Lib|r = 9|Lib: r = r + 1	Integer 1
+r = 0|Like: r = r + 1	refused: Syntax error
+r = 0|GoTo Like|r = 9|Like: r = r + 1	refused: Syntax error
+r = 0|Line: r = r + 1	Integer 1
+r = 0|GoTo Line|r = 9|Line: r = r + 1	Integer 1
+r = 0|Local: r = r + 1	refused: Syntax error
+r = 0|GoTo Local|r = 9|Local: r = r + 1	refused: Syntax error
+r = 0|Lock: r = r + 1	refused: Syntax error
+r = 0|GoTo Lock|r = 9|Lock: r = r + 1	refused: Syntax error
+r = 0|Long: r = r + 1	refused: Syntax error
+r = 0|GoTo Long|r = 9|Long: r = r + 1	refused: Syntax error
+r = 0|Loop: r = r + 1	refused: Loop without Do
+r = 0|GoTo Loop|r = 9|Loop: r = r + 1	refused: Syntax error
+r = 0|LSet: r = r + 1	refused: Syntax error
+r = 0|GoTo LSet|r = 9|LSet: r = r + 1	refused: Syntax error
+r = 0|Me: r = r + 1	refused: Syntax error
+r = 0|GoTo Me|r = 9|Me: r = r + 1	refused: Syntax error
+r = 0|Mod: r = r + 1	refused: Syntax error
+r = 0|GoTo Mod|r = 9|Mod: r = r + 1	refused: Syntax error
+r = 0|Module: r = r + 1	Integer 1
+r = 0|GoTo Module|r = 9|Module: r = r + 1	Integer 1
+r = 0|Name: r = r + 1	Integer 1
+r = 0|GoTo Name|r = 9|Name: r = r + 1	Integer 1
+r = 0|New: r = r + 1	refused: Syntax error
+r = 0|GoTo New|r = 9|New: r = r + 1	refused: Syntax error
+r = 0|Next: r = r + 1	refused: Next without For
+r = 0|GoTo Next|r = 9|Next: r = r + 1	refused: Syntax error
+r = 0|Not: r = r + 1	refused: Syntax error
+r = 0|GoTo Not|r = 9|Not: r = r + 1	refused: Syntax error
+r = 0|Nothing: r = r + 1	refused: Syntax error
+r = 0|GoTo Nothing|r = 9|Nothing: r = r + 1	refused: Syntax error
+r = 0|Null: r = r + 1	refused: Syntax error
+r = 0|GoTo Null|r = 9|Null: r = r + 1	refused: Syntax error
+r = 0|Object: r = r + 1	Integer 1
+r = 0|GoTo Object|r = 9|Object: r = r + 1	Integer 1
+r = 0|On: r = r + 1	refused: Syntax error
+r = 0|GoTo On|r = 9|On: r = r + 1	refused: Syntax error
+r = 0|Open: r = r + 1	refused: Syntax error
+r = 0|GoTo Open|r = 9|Open: r = r + 1	refused: Syntax error
+r = 0|Option: r = r + 1	refused: Syntax error
+r = 0|GoTo Option|r = 9|Option: r = r + 1	refused: Syntax error
+r = 0|Optional: r = r + 1	refused: Syntax error
+r = 0|GoTo Optional|r = 9|Optional: r = r + 1	refused: Syntax error
+r = 0|Or: r = r + 1	refused: Syntax error
+r = 0|GoTo Or|r = 9|Or: r = r + 1	refused: Syntax error
+r = 0|Output: r = r + 1	Integer 1
+r = 0|GoTo Output|r = 9|Output: r = r + 1	Integer 1
+r = 0|ParamArray: r = r + 1	refused: Syntax error
+r = 0|GoTo ParamArray|r = 9|ParamArray: r = r + 1	refused: Syntax error
+r = 0|Preserve: r = r + 1	refused: Syntax error
+r = 0|GoTo Preserve|r = 9|Preserve: r = r + 1	refused: Syntax error
+r = 0|Print: r = r + 1	refused: Method not valid without suitable object
+r = 0|GoTo Print|r = 9|Print: r = r + 1	refused: Syntax error
+r = 0|Private: r = r + 1	refused: Syntax error
+r = 0|GoTo Private|r = 9|Private: r = r + 1	refused: Syntax error
+r = 0|Property: r = r + 1	Integer 1
+r = 0|GoTo Property|r = 9|Property: r = r + 1	Integer 1
+r = 0|PSet: r = r + 1	refused: Syntax error
+r = 0|GoTo PSet|r = 9|PSet: r = r + 1	refused: Syntax error
+r = 0|Public: r = r + 1	refused: Syntax error
+r = 0|GoTo Public|r = 9|Public: r = r + 1	refused: Syntax error
+r = 0|Put: r = r + 1	refused: Syntax error
+r = 0|GoTo Put|r = 9|Put: r = r + 1	refused: Syntax error
+r = 0|RaiseEvent: r = r + 1	refused: Syntax error
+r = 0|GoTo RaiseEvent|r = 9|RaiseEvent: r = r + 1	refused: Syntax error
+r = 0|Random: r = r + 1	Integer 1
+r = 0|GoTo Random|r = 9|Random: r = r + 1	Integer 1
+r = 0|Read: r = r + 1	Integer 1
+r = 0|GoTo Read|r = 9|Read: r = r + 1	Integer 1
+r = 0|ReDim: r = r + 1	refused: Syntax error
+r = 0|GoTo ReDim|r = 9|ReDim: r = r + 1	refused: Syntax error
+r = 0|Rem: r = r + 1	Integer 0
+r = 0|GoTo Rem|r = 9|Rem: r = r + 1	refused: Syntax error
+r = 0|Resume: r = r + 1	err 20 Resume without error
+r = 0|GoTo Resume|r = 9|Resume: r = r + 1	refused: Syntax error
+r = 0|Return: r = r + 1	err 3 Return without GoSub
+r = 0|GoTo Return|r = 9|Return: r = r + 1	refused: Syntax error
+r = 0|RSet: r = r + 1	refused: Syntax error
+r = 0|GoTo RSet|r = 9|RSet: r = r + 1	refused: Syntax error
+r = 0|Scale: r = r + 1	refused: Method not valid without suitable object
+r = 0|GoTo Scale|r = 9|Scale: r = r + 1	refused: Syntax error
+r = 0|Select: r = r + 1	refused: Syntax error
+r = 0|GoTo Select|r = 9|Select: r = r + 1	refused: Syntax error
+r = 0|Set: r = r + 1	refused: Syntax error
+r = 0|GoTo Set|r = 9|Set: r = r + 1	refused: Syntax error
+r = 0|Shared: r = r + 1	refused: Syntax error
+r = 0|GoTo Shared|r = 9|Shared: r = r + 1	refused: Syntax error
+r = 0|Single: r = r + 1	refused: Syntax error
+r = 0|GoTo Single|r = 9|Single: r = r + 1	refused: Syntax error
+r = 0|Static: r = r + 1	refused: Syntax error
+r = 0|GoTo Static|r = 9|Static: r = r + 1	refused: Syntax error
+r = 0|Step: r = r + 1	Integer 1
+r = 0|GoTo Step|r = 9|Step: r = r + 1	Integer 1
+r = 0|Sub: r = r + 1	refused: Syntax error
+r = 0|GoTo Sub|r = 9|Sub: r = r + 1	refused: Syntax error
+r = 0|Text: r = r + 1	Integer 1
+r = 0|GoTo Text|r = 9|Text: r = r + 1	Integer 1
+r = 0|Then: r = r + 1	refused: Syntax error
+r = 0|GoTo Then|r = 9|Then: r = r + 1	refused: Syntax error
+r = 0|To: r = r + 1	refused: Syntax error
+r = 0|GoTo To|r = 9|To: r = r + 1	refused: Syntax error
+r = 0|True: r = r + 1	refused: Syntax error
+r = 0|GoTo True|r = 9|True: r = r + 1	refused: Syntax error
+r = 0|Type: r = r + 1	refused: Syntax error
+r = 0|GoTo Type|r = 9|Type: r = r + 1	refused: Syntax error
+r = 0|Unlock: r = r + 1	refused: Syntax error
+r = 0|GoTo Unlock|r = 9|Unlock: r = r + 1	refused: Syntax error
+r = 0|Until: r = r + 1	refused: Syntax error
+r = 0|GoTo Until|r = 9|Until: r = r + 1	refused: Syntax error
+r = 0|Variant: r = r + 1	refused: Syntax error
+r = 0|GoTo Variant|r = 9|Variant: r = r + 1	refused: Syntax error
+r = 0|Version: r = r + 1	Integer 1
+r = 0|GoTo Version|r = 9|Version: r = r + 1	Integer 1
+r = 0|Wend: r = r + 1	refused: Wend without While
+r = 0|GoTo Wend|r = 9|Wend: r = r + 1	refused: Syntax error
+r = 0|While: r = r + 1	refused: Syntax error
+r = 0|GoTo While|r = 9|While: r = r + 1	refused: Syntax error
+r = 0|Width: r = r + 1	Integer 1
+r = 0|GoTo Width|r = 9|Width: r = r + 1	Integer 1
+r = 0|With: r = r + 1	refused: Syntax error
+r = 0|GoTo With|r = 9|With: r = r + 1	refused: Syntax error
+r = 0|WithEvents: r = r + 1	refused: Syntax error
+r = 0|GoTo WithEvents|r = 9|WithEvents: r = r + 1	refused: Syntax error
+r = 0|Write: r = r + 1	refused: Syntax error
+r = 0|GoTo Write|r = 9|Write: r = r + 1	refused: Syntax error
+r = 0|Xor: r = r + 1	refused: Syntax error
+r = 0|GoTo Xor|r = 9|Xor: r = r + 1	refused: Syntax error
+r = 0|Foo: r = r + 1	Integer 1
+r = 0|GoTo Foo|r = 9|Foo: r = r + 1	Integer 1
+r = 0|Fpriv: r = r + 1	Integer 1
+r = 0|GoTo Fpriv|r = 9|Fpriv: r = r + 1	Integer 1
+r = 0|Fopt: r = r + 1	Integer 1
+r = 0|GoTo Fopt|r = 9|Fopt: r = r + 1	Integer 1
+r = 0|Farg: r = r + 1	Integer 1
+r = 0|GoTo Farg|r = 9|Farg: r = r + 1	Integer 1
+r = 0|Ffun: r = r + 1	Integer 1
+r = 0|GoTo Ffun|r = 9|Ffun: r = r + 1	Integer 1
+r = 0|Fprop: r = r + 1	Integer 1
+r = 0|GoTo Fprop|r = 9|Fprop: r = r + 1	Integer 1
+r = 0|Oth: r = r + 1	Integer 1
+r = 0|GoTo Oth|r = 9|Oth: r = r + 1	Integer 1
+r = 0|Othfun: r = r + 1	Integer 1
+r = 0|GoTo Othfun|r = 9|Othfun: r = r + 1	Integer 1
+r = 0|Fvar: r = r + 1	Integer 1
+r = 0|GoTo Fvar|r = 9|Fvar: r = r + 1	Integer 1
+r = 0|Fcon: r = r + 1	Integer 1
+r = 0|GoTo Fcon|r = 9|Fcon: r = r + 1	Integer 1
+r = 0|Fenu: r = r + 1	Integer 1
+r = 0|GoTo Fenu|r = 9|Fenu: r = r + 1	Integer 1
+r = 0|Ftyp: r = r + 1	Integer 1
+r = 0|GoTo Ftyp|r = 9|Ftyp: r = r + 1	Integer 1
+r = 0|Fdecl: r = r + 1	Integer 1
+r = 0|GoTo Fdecl|r = 9|Fdecl: r = r + 1	Integer 1
+r = 0|DoEvents : r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|DoEvents : r = r + 1	refused: Syntax error
+r = 0|~DoEvents: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|~DoEvents: r = r + 1	refused: Syntax error
+r = 1|DoEvents:	Integer 1
+r = 1|GoTo DoEvents|r = 9|DoEvents:	refused: Syntax error
+r = 0|DoEvents: r = r + 1|DoEvents: r = r + 1	Integer 2
+r = 0|DoEvents: DoEvents: r = r + 1	Integer 1
+r = 0|~10 DoEvents: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|~10 DoEvents: r = r + 1	refused: Syntax error
+r = 0|~10: DoEvents: r = r + 1	Integer 1
+r = 0|Lab: DoEvents: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|Lab: DoEvents: r = r + 1	refused: Syntax error
+r = 0|r = 0: DoEvents: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9: DoEvents: r = r + 1	refused: Syntax error
+r = 0|[DoEvents]: r = r + 1	Integer 1
+r = 0|GoTo [DoEvents]|r = 9|[DoEvents]: r = r + 1	Integer 1
+r = 0|GoTo DoEvents|r = 9|[DoEvents]: r = r + 1	refused: Syntax error
+r = 0|DOEVENTS: r = r + 1|doevents: r = r + 1	Integer 2
+r = 0|If r = 0 Then DoEvents: r = r + 1	Integer 1
+r = 0|If r = 0 Then|DoEvents: r = r + 1|End If	Integer 1
+r = 0|DoEvents:: r = r + 1	Integer 1
+r = 1|DoEvents: ' x	Integer 1
+r = 1|DoEvents	Integer 1
+r = 0|GoSub DoEvents|GoTo Zu|DoEvents: r = r + 1: Return|Zu:	refused: Syntax error
+r = 0|On Error GoTo DoEvents|Err.Raise 5|DoEvents: r = r + 1|On Error GoTo 0	refused: Syntax error
+r = 0|Call DoEvents: r = r + 1	refused: Syntax error
+r = 0|Foo : r = r + 1	Integer 1
+r = 0|GoTo Foo|r = 9|Foo : r = r + 1	Integer 1
+r = 0|~Foo: r = r + 1	Integer 1
+r = 0|GoTo Foo|r = 9|~Foo: r = r + 1	Integer 1
+r = 1|Foo:	Integer 1
+r = 1|GoTo Foo|r = 9|Foo:	Integer 1
+r = 0|Foo: r = r + 1|Foo: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|Foo: Foo: r = r + 1	Integer 1 <Foo>
+r = 0|~10 Foo: r = r + 1	Integer 1
+r = 0|GoTo Foo|r = 9|~10 Foo: r = r + 1	Integer 1
+r = 0|~10: Foo: r = r + 1	Integer 1 <Foo>
+r = 0|Lab: Foo: r = r + 1	Integer 1 <Foo>
+r = 0|GoTo Foo|r = 9|Lab: Foo: r = r + 1	refused: Label not defined
+r = 0|r = 0: Foo: r = r + 1	Integer 1 <Foo>
+r = 0|GoTo Foo|r = 9: Foo: r = r + 1	refused: Label not defined
+r = 0|[Foo]: r = r + 1	Integer 1
+r = 0|GoTo [Foo]|r = 9|[Foo]: r = r + 1	Integer 1
+r = 0|GoTo Foo|r = 9|[Foo]: r = r + 1	Integer 1
+r = 0|FOO: r = r + 1|foo: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|If r = 0 Then Foo: r = r + 1	Integer 1 <Foo>
+r = 0|If r = 0 Then|Foo: r = r + 1|End If	Integer 1
+r = 0|Foo:: r = r + 1	Integer 1
+r = 1|Foo: ' x	Integer 1
+r = 1|Foo	Integer 1 <Foo>
+r = 0|GoSub Foo|GoTo Zu|Foo: r = r + 1: Return|Zu:	Integer 1
+r = 0|On Error GoTo Foo|Err.Raise 5|Foo: r = r + 1|On Error GoTo 0	Integer 1
+r = 0|Call Foo: r = r + 1	Integer 1 <Foo>
+r = 0|Oth : r = r + 1	Integer 1
+r = 0|GoTo Oth|r = 9|Oth : r = r + 1	Integer 1
+r = 0|~Oth: r = r + 1	Integer 1
+r = 0|GoTo Oth|r = 9|~Oth: r = r + 1	Integer 1
+r = 1|Oth:	Integer 1
+r = 1|GoTo Oth|r = 9|Oth:	Integer 1
+r = 0|Oth: r = r + 1|Oth: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|Oth: Oth: r = r + 1	Integer 1 <Oth>
+r = 0|~10 Oth: r = r + 1	Integer 1
+r = 0|GoTo Oth|r = 9|~10 Oth: r = r + 1	Integer 1
+r = 0|~10: Oth: r = r + 1	Integer 1 <Oth>
+r = 0|Lab: Oth: r = r + 1	Integer 1 <Oth>
+r = 0|GoTo Oth|r = 9|Lab: Oth: r = r + 1	refused: Label not defined
+r = 0|r = 0: Oth: r = r + 1	Integer 1 <Oth>
+r = 0|GoTo Oth|r = 9: Oth: r = r + 1	refused: Label not defined
+r = 0|[Oth]: r = r + 1	Integer 1
+r = 0|GoTo [Oth]|r = 9|[Oth]: r = r + 1	Integer 1
+r = 0|GoTo Oth|r = 9|[Oth]: r = r + 1	Integer 1
+r = 0|OTH: r = r + 1|oth: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|If r = 0 Then Oth: r = r + 1	Integer 1 <Oth>
+r = 0|If r = 0 Then|Oth: r = r + 1|End If	Integer 1
+r = 0|Oth:: r = r + 1	Integer 1
+r = 1|Oth: ' x	Integer 1
+r = 1|Oth	Integer 1 <Oth>
+r = 0|GoSub Oth|GoTo Zu|Oth: r = r + 1: Return|Zu:	Integer 1
+r = 0|On Error GoTo Oth|Err.Raise 5|Oth: r = r + 1|On Error GoTo 0	Integer 1
+r = 0|Call Oth: r = r + 1	Integer 1 <Oth>
+r = 0|Beep : r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|Beep : r = r + 1	Integer 1
+r = 0|~Beep: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|~Beep: r = r + 1	Integer 1
+r = 1|Beep:	Integer 1
+r = 1|GoTo Beep|r = 9|Beep:	Integer 1
+r = 0|Beep: r = r + 1|Beep: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|Beep: Beep: r = r + 1	Integer 1
+r = 0|~10 Beep: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|~10 Beep: r = r + 1	Integer 1
+r = 0|~10: Beep: r = r + 1	Integer 1
+r = 0|Lab: Beep: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|Lab: Beep: r = r + 1	refused: Label not defined
+r = 0|r = 0: Beep: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9: Beep: r = r + 1	refused: Label not defined
+r = 0|[Beep]: r = r + 1	Integer 1
+r = 0|GoTo [Beep]|r = 9|[Beep]: r = r + 1	Integer 1
+r = 0|GoTo Beep|r = 9|[Beep]: r = r + 1	Integer 1
+r = 0|BEEP: r = r + 1|beep: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|If r = 0 Then Beep: r = r + 1	Integer 1
+r = 0|If r = 0 Then|Beep: r = r + 1|End If	Integer 1
+r = 0|Beep:: r = r + 1	Integer 1
+r = 1|Beep: ' x	Integer 1
+r = 1|Beep	Integer 1
+r = 0|GoSub Beep|GoTo Zu|Beep: r = r + 1: Return|Zu:	Integer 1
+r = 0|On Error GoTo Beep|Err.Raise 5|Beep: r = r + 1|On Error GoTo 0	Integer 1
+r = 0|Call Beep: r = r + 1	Integer 1
+r = 0|Now : r = r + 1	Integer 1
+r = 0|GoTo Now|r = 9|Now : r = r + 1	Integer 1
+r = 0|~Now: r = r + 1	Integer 1
+r = 0|GoTo Now|r = 9|~Now: r = r + 1	Integer 1
+r = 1|Now:	Integer 1
+r = 1|GoTo Now|r = 9|Now:	Integer 1
+r = 0|Now: r = r + 1|Now: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|Now: Now: r = r + 1	refused: Invalid use of property
+r = 0|~10 Now: r = r + 1	Integer 1
+r = 0|GoTo Now|r = 9|~10 Now: r = r + 1	Integer 1
+r = 0|~10: Now: r = r + 1	refused: Invalid use of property
+r = 0|Lab: Now: r = r + 1	refused: Invalid use of property
+r = 0|GoTo Now|r = 9|Lab: Now: r = r + 1	refused: Invalid use of property
+r = 0|r = 0: Now: r = r + 1	refused: Invalid use of property
+r = 0|GoTo Now|r = 9: Now: r = r + 1	refused: Invalid use of property
+r = 0|[Now]: r = r + 1	Integer 1
+r = 0|GoTo [Now]|r = 9|[Now]: r = r + 1	Integer 1
+r = 0|GoTo Now|r = 9|[Now]: r = r + 1	Integer 1
+r = 0|NOW: r = r + 1|now: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|If r = 0 Then Now: r = r + 1	refused: Invalid use of property
+r = 0|If r = 0 Then|Now: r = r + 1|End If	Integer 1
+r = 0|Now:: r = r + 1	Integer 1
+r = 1|Now: ' x	Integer 1
+r = 1|Now	refused: Invalid use of property
+r = 0|GoSub Now|GoTo Zu|Now: r = r + 1: Return|Zu:	Integer 1
+r = 0|On Error GoTo Now|Err.Raise 5|Now: r = r + 1|On Error GoTo 0	Integer 1
+r = 0|Call Now: r = r + 1	refused: Invalid use of property
+r = 0|Randomize : r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9|Randomize : r = r + 1	refused: Label not defined
+r = 0|~Randomize: r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9|~Randomize: r = r + 1	refused: Label not defined
+r = 1|Randomize:	Integer 1
+r = 1|GoTo Randomize|r = 9|Randomize:	refused: Label not defined
+r = 0|Randomize: r = r + 1|Randomize: r = r + 1	Integer 2
+r = 0|Randomize: Randomize: r = r + 1	Integer 1
+r = 0|~10 Randomize: r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9|~10 Randomize: r = r + 1	refused: Label not defined
+r = 0|~10: Randomize: r = r + 1	Integer 1
+r = 0|Lab: Randomize: r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9|Lab: Randomize: r = r + 1	refused: Label not defined
+r = 0|r = 0: Randomize: r = r + 1	Integer 1
+r = 0|GoTo Randomize|r = 9: Randomize: r = r + 1	refused: Label not defined
+r = 0|[Randomize]: r = r + 1	Integer 1
+r = 0|GoTo [Randomize]|r = 9|[Randomize]: r = r + 1	refused: Label not defined
+r = 0|GoTo Randomize|r = 9|[Randomize]: r = r + 1	refused: Label not defined
+r = 0|RANDOMIZE: r = r + 1|randomize: r = r + 1	Integer 2
+r = 0|If r = 0 Then Randomize: r = r + 1	Integer 1
+r = 0|If r = 0 Then|Randomize: r = r + 1|End If	Integer 1
+r = 0|Randomize:: r = r + 1	Integer 1
+r = 1|Randomize: ' x	Integer 1
+r = 1|Randomize	Integer 1
+r = 0|GoSub Randomize|GoTo Zu|Randomize: r = r + 1: Return|Zu:	refused: Label not defined
+r = 0|On Error GoTo Randomize|Err.Raise 5|Randomize: r = r + 1|On Error GoTo 0	refused: Label not defined
+r = 0|Call Randomize: r = r + 1	Integer 1
+r = 0|Zz : r = r + 1	Integer 1
+r = 0|GoTo Zz|r = 9|Zz : r = r + 1	Integer 1
+r = 0|~Zz: r = r + 1	Integer 1
+r = 0|GoTo Zz|r = 9|~Zz: r = r + 1	Integer 1
+r = 1|Zz:	Integer 1
+r = 1|GoTo Zz|r = 9|Zz:	Integer 1
+r = 0|Zz: r = r + 1|Zz: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|Zz: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|~10 Zz: r = r + 1	Integer 1
+r = 0|GoTo Zz|r = 9|~10 Zz: r = r + 1	Integer 1
+r = 0|~10: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|Lab: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|GoTo Zz|r = 9|Lab: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|r = 0: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|GoTo Zz|r = 9: Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|[Zz]: r = r + 1	Integer 1
+r = 0|GoTo [Zz]|r = 9|[Zz]: r = r + 1	Integer 1
+r = 0|GoTo Zz|r = 9|[Zz]: r = r + 1	Integer 1
+r = 0|ZZ: r = r + 1|zz: r = r + 1	refused: Duplicate declaration in current scope
+r = 0|If r = 0 Then Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|If r = 0 Then|Zz: r = r + 1|End If	Integer 1
+r = 0|Zz:: r = r + 1	Integer 1
+r = 1|Zz: ' x	Integer 1
+r = 1|Zz	refused: Sub or Function not defined
+r = 0|GoSub Zz|GoTo Zu|Zz: r = r + 1: Return|Zu:	Integer 1
+r = 0|On Error GoTo Zz|Err.Raise 5|Zz: r = r + 1|On Error GoTo 0	Integer 1
+r = 0|Call Zz: r = r + 1	refused: Sub or Function not defined
+r = 0|VBA.DoEvents: r = r + 1	Integer 1
+r = 0|VBA.Interaction.DoEvents: r = r + 1	Integer 1
+r = 0|DoEvents(): r = r + 1	refused: Syntax error
+r = 0|Module1.Foo: r = r + 1	Integer 1 <Foo>
+r = 0|M2.Oth: r = r + 1	Integer 1 <Oth>
+r = 0|Prog.M2.Oth: r = r + 1	Integer 1 <Oth>
+r = 0|Farg 1: r = r + 1	Integer 1 <Farg>
+r = 0|VBA.Beep: r = r + 1	Integer 1
+r = 0|VBA.Randomize: r = r + 1	Integer 1
+r = 0|VBA.Now: r = r + 1	refused: Invalid use of property
+r = 0|Now(): r = r + 1	refused: Syntax error
+r = 0|DoEvents;: r = r + 1	refused: Syntax error
+r = 0|Err.Clear: r = r + 1	Integer 1
+r = 0|Date$: r = r + 1	refused: Invalid use of property
+r = 0|Error$: r = r + 1	Integer 1
+r = 0|Zz%: r = r + 1	Integer 1
+Dim q As Long: r = 0|q: r = r + 1	Integer 1
+Dim q As Long: r = 0|GoTo q|r = 9|q: r = r + 1	Integer 1
+r = 0|GoTo r|r = 9|r: r = r + 1	Integer 1
+Dim i As Long, j As Long: r = 0|Do|r = r + 1|DoEvents: Loop While r < 3	3
+Dim i As Long, j As Long: r = 0|For i = 1 To 3|r = r + 1|DoEvents: Next	3
+Dim i As Long, j As Long: r = 0|For i = 1 To 3|If i = 2 Then GoTo Foo|r = r + 1|[Foo]: Next	2
+Dim i As Long, j As Long: r = 0|While r < 3|r = r + 1|DoEvents: Wend	3
+Dim i As Long, j As Long: r = 0|Do|r = r + 1|~17 DoEvents: Loop While r < 3	3
+Dim i As Long, j As Long: r = 0|For i = 1 To 3|If i = 2 Then GoTo Output|r = r + 1|Output: Next	2
+Dim i As Long, j As Long: r = 0|Do|r = r + 1|If r = 2 Then GoTo Step|j = j + 1|Step: Loop While r < 3|r = j	2
+Dim i As Long, j As Long: r = 0|Do: DoEvents: r = r + 1: Loop While r < 3	3
+Dim i As Long, j As Long: r = 0|Do While r < 3: DoEvents|r = r + 1|Loop	3
+Dim i As Long, j As Long: r = 0|If r = 0 Then DoEvents: r = 1	1
+Dim i As Long, j As Long: r = 0|For i = 1 To 2|DoEvents: DoEvents: r = r + 1: Next	2
+Dim i As Long, j As Long: r = 0|~10 [Foo]: r = 5|If j = 0 Then j = 1: GoTo Foo	5
+Dim i As Long, j As Long: r = 0|GoTo 10|r = 9|~10 DoEvents: r = r + 1	1
+Dim i As Long, j As Long: r = 0|GoSub Read|GoTo Text|Read: r = r + 1: Return|Text:	1
+Dim i As Long, j As Long: r = 0|On Error GoTo Object|Err.Raise 5|r = 9|Object: r = r + 2	2
+Dim i As Long, j As Long: r = 0|On Error GoTo H|Err.Raise 5|r = 9|Binary: r = r + 1: GoTo Z|H: Resume Binary|Z:	1
+Dim i As Long, j As Long: r = 0|i = 2: On i GoTo Lib, Random|r = 9|Lib: r = r + 1|Random: r = r + 5	5
+Dim i As Long, j As Long: r = 0|GoTo Class|r = 9|Class:|Collection: r = r + 1	1
+Dim i As Long, j As Long: r = 0|[Foo]:: r = r + 1	1
+Dim i As Long, j As Long: r = 0|[Foo] : r = r + 1	1
+Dim i As Long, j As Long: r = 0|GoTo [foo]|r = 9|FOO: r = r + 1	1
+Dim i As Long, j As Long: r = 0|GoTo [my label]|r = 9|[my label]: r = r + 1	1
+Dim i As Long, j As Long: r = 0|GoTo Foo|Foo: r = 1|[Foo]: r = 2	refused: Duplicate declaration in current scope
+Dim i As Long, j As Long: r = 0|If r = 0 Then|r = 1|DoEvents: Else: r = 2|End If	refused: Syntax error
+Dim i As Long, j As Long: r = 0|Select Case 0|Case 0|r = 1|DoEvents: Case 1|r = 2|End Select	1
+Dim i As Long, j As Long: r = 0|With Err|r = 1|DoEvents: End With	1
+Dim i As Long, j As Long: r = 0|If r = 0 Then|r = 1|DoEvents: End If	1
+Dim i As Long, j As Long: r = 0|Lab: [Foo]: r = r + 1	refused: Sub or Function not defined
+Dim i As Long, j As Long: r = 0|GoTo [End]|r = 9|[End]: r = r + 1	1
+Dim i As Long, j As Long: r = 0|GoTo [2nd one]|r = 9|[2nd one]: r = r + 1	1
+Dim i As Long, j As Long: r = 0|Do|r = r + 1|[Loop]: Loop While r < 3	3
+Dim i As Long, j As Long: r = 0|Append: Append 5|r = 1	refused: Sub or Function not defined

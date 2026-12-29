@@ -97,6 +97,15 @@ internal sealed class CodeWindowReadOnlySections : TextSegmentReadOnlySectionPro
         this.reader = reader ?? NoReader.Instance;
     }
 
+    /// <summary>
+    /// While a box selection over code is written: its lines that a member's run is made of are left alone, whether or not a
+    /// declaration still protects them (#8632). A box over nothing else than such lines may write them, as typing in them may.
+    /// </summary>
+    internal bool SparesHangingLines { get; set; }
+
+    /// <summary>Whether the line at <paramref name="offset"/> is one a run is made of, wherever it stands.</summary>
+    internal bool IsHangingLine(int offset) => reader.StartsHangingRegion(document.GetText(document.GetLineByOffset(offset)));
+
     /// <summary>A reader with no regions, whose questions are answered by the interface's defaults.</summary>
     private sealed class NoReader : IReadOnlyRegionReader
     {
@@ -112,7 +121,7 @@ internal sealed class CodeWindowReadOnlySections : TextSegmentReadOnlySectionPro
     /// </summary>
     public override bool CanInsert(int offset)
     {
-        if (wholeDocumentReadOnly())
+        if (wholeDocumentReadOnly() || SparesHangingLines && IsHangingLine(offset))
             return false;
         foreach (var region in regions())
             if (region.Touches(offset, 0))
@@ -132,7 +141,7 @@ internal sealed class CodeWindowReadOnlySections : TextSegmentReadOnlySectionPro
     /// </remarks>
     public override IEnumerable<ISegment> GetDeletableSegments(ISegment segment)
     {
-        if (wholeDocumentReadOnly())
+        if (wholeDocumentReadOnly() || SparesHangingLines && IsHangingLine(segment.Offset))
             return [];
 
         var result = new List<ISegment>();

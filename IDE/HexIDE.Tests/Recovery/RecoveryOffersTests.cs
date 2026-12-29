@@ -104,10 +104,15 @@ public sealed class RecoveryOffersTests : IDisposable
         public CodeTrust? Trust { get; }
     }
 
-    private RecoveryOffers Offers(Session session, IEventBus? bus = null, ContributedProjects? contributed = null, string? recoveryRoot = null)
+    private RecoveryOffers Offers(Session session, IEventBus? bus = null, ContributedProjects? contributed = null, string? recoveryRoot = null,
+        IRecoveryService? itsOwn = null)
     {
-        var recovery = Substitute.For<IRecoveryService>();
-        recovery.RunFolder.Returns(Path.Join(recoveryRoot ?? root, "this-run"));
+        var recovery = itsOwn ?? Substitute.For<IRecoveryService>();
+        if (itsOwn is null)
+        {
+            recovery.RunFolder.Returns(Path.Join(recoveryRoot ?? root, "this-run"));
+            recovery.BackUpNowAsync(Arg.Any<ProjectDefinition>()).Returns(true);
+        }
 
         var windows = Substitute.For<IWindowManager>();
         windows.ShowDialog(Arg.Any<IDialog>()).Returns(async ci =>
@@ -134,6 +139,71 @@ public sealed class RecoveryOffersTests : IDisposable
         return new RecoveryOffers(recovery, session.Service, session.Manager, windows, localization, dock,
             session.Store, clock, bus ?? Substitute.For<IEventBus>(), Substitute.For<IStatusBarService>(),
             Substitute.For<IHeaderRefresher>(), editors: session.Editors, contributed: contributed ?? session.Types);
+    }
+
+    // What is restored can end HexIDE again, as a form that can't be drawn does, and then as soon as it's opened.
+    [Vb6Format]
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Restored_work_is_backed_up_before_its_old_backup_goes(bool saved)
+    {
+        string? path = null;
+        Session first;
+        if (saved)
+        {
+            path = WriteProject(Path.Join(dir, "P"));
+            first = await Opened(path);
+        }
+        else
+        {
+            WriteProject(Path.Join(dir, "Q"));
+            first = (await NeverSavedWith(Path.Join(dir, "Q", "Module1.bas"))).Session;
+        }
+        Module(first.Project, "Module1").UpdateCode("' typed\r\n");
+        var old = Crash(first);
+
+        var second = new Session();
+        var recovery = new RecoveryService(second.Service, Substitute.For<IClock>(), () => RecoveryRun.Begin(root, Environment.ProcessId, DateTime.UtcNow));
+        recovery.Begin().Should().BeTrue();
+        var offers = Offers(second, itsOwn: recovery);
+        answers.Enqueue(Restore);
+        if (path is null) await offers.OfferAtStartAsync();
+        else
+        {
+            await second.Service.OpenProject(path);
+            await offers.OfferForAsync(second.Project);
+        }
+
+        // HexIDE is gone at this moment, before the next tick.
+        Directory.Exists(old).Should().BeFalse();
+        var run = PendingRun.Find(root, null, (_, _) => false, DateTime.UtcNow).Should().ContainSingle().Which;
+        run.Read(run.Projects.Single()).Documents.Single(document => document.Name == "Module1").Content!.Text.Should().Contain("' typed");
+        run.Dispose();
+    }
+
+    // The disk is full, or the restored form can't be written any more. The old backup is all there is then.
+    [Vb6Format]
+    [AvaloniaFact]
+    public async Task Work_that_cant_be_backed_up_again_keeps_its_old_backup()
+    {
+        var path = WriteProject(Path.Join(dir, "P"));
+        var first = await Opened(path);
+        Module(first.Project, "Module1").UpdateCode("' typed\r\n");
+        var old = Crash(first);
+
+        var second = new Session();
+        var recovery = Substitute.For<IRecoveryService>();
+        recovery.RunFolder.Returns(Path.Join(root, "this-run"));
+        recovery.BackUpNowAsync(Arg.Any<ProjectDefinition>()).Returns(false);
+        var offers = Offers(second, itsOwn: recovery);
+        answers.Enqueue(Restore);
+        await second.Service.OpenProject(path);
+        await offers.OfferForAsync(second.Project);
+
+        Module(second.Project, "Module1").Code.Should().Contain("' typed");
+        Directory.Exists(old).Should().BeTrue();
+        offers.WaitingCount.Should().Be(1, "it's still under Recover Unsaved Work on the File menu");
     }
 
     /// <summary>Writes a saved project of a form and two modules into <paramref name="folder"/>, and names its file.</summary>
@@ -583,6 +653,127 @@ public sealed class RecoveryOffersTests : IDisposable
         offers.WaitingCount.Should().Be(saved ? 0 : 1);
         messages.Should().HaveCount(saved ? 0 : 1);
         second.Tabs.Should().BeEmpty();
+    }
+
+    // Add File, some typing, and a crash before the project was saved: its file on disk doesn't name the added one (#9020).
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Typing_in_a_file_added_since_the_last_save_comes_back_with_the_file(bool moved)
+    {
+        var home = Path.Join(dir, "home");
+        await CrashWithAnAddedFile(WriteProject(home));
+        if (moved)
+        {
+            Directory.Move(home, Path.Join(dir, "away"));
+            home = Path.Join(dir, "away");
+        }
+        var vbp = Path.Join(home, "Test.vbp");
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        second.Project.RelatedDocuments.Should().BeEmpty();
+        answers.Enqueue(Restore);
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        messages.Should().BeEmpty();
+        offers.WaitingCount.Should().Be(0);
+        var added = second.Project.RelatedDocuments.Should().ContainSingle().Subject;
+        (added.Name, added.AbsolutePath).Should().Be(("todo.txt", Path.Join(home, "todo.txt")));
+        var tab = second.Tabs.OfType<RelatedDocumentEditorViewModel>().Single();
+        (tab.RelatedDocument, tab.Document.Text, tab.IsModified).Should().Be((added, "Draft: first\n", true));
+        File.ReadAllText(Path.Join(home, "todo.txt")).Should().Be("first\n", "only a save writes it");
+
+        await second.Service.SaveProject(second.Project, saveAs: false);
+        File.ReadAllLines(vbp).Should().ContainSingle(line => line == "RelatedDoc=todo.txt");
+        tab.Dispose();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("the project file was changed since")]
+    [InlineData("the file is gone")]
+    [InlineData("the list of files is an add-in's to change")]
+    public async Task A_file_added_since_the_last_save_stays_out_where(string because)
+    {
+        var vbp = WriteProject(dir);
+        await CrashWithAnAddedFile(vbp);
+        var added = Path.Join(dir, "todo.txt");
+        if (because == "the project file was changed since")
+            File.AppendAllText(vbp, "Title=\"Theirs\"\r\n");
+        else if (because == "the file is gone")
+            File.Delete(added);
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        if (because == "the list of files is an add-in's to change")
+            second.Project.Offers = second.Project.Offers with { ChangesMembership = false };
+        answers.Enqueue(Restore);
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        second.Project.RelatedDocuments.Should().BeEmpty();
+        second.Tabs.Should().BeEmpty();
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: todo.txt");
+        offers.WaitingCount.Should().Be(1, "the backup is the only place that has the typing");
+    }
+
+    [AvaloniaFact(Skip = "Needs symbolic links on Windows", SkipUnless = nameof(CanLinkAway))]
+    public async Task A_file_added_since_the_last_save_that_leads_off_this_computer_by_now_is_not_asked_about()
+    {
+        var vbp = WriteProject(dir);
+        await CrashWithAnAddedFile(vbp);
+        var away = LinkAway(dir, "todo.txt");
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Restore);
+        using var reads = new AskedPaths(away);
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        reads.Asked.Should().NotContain(Path.Join(dir, "todo.txt"));
+        second.Project.RelatedDocuments.Should().BeEmpty();
+        messages.Should().Equal("Str.Dialog.Recovery.Failed: todo.txt");
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    // Taken out as a module and added again as a file of its own. The project file still has the module.
+    [AvaloniaFact]
+    public async Task A_file_the_project_still_lists_as_a_module_isnt_added_beside_it()
+    {
+        var vbp = WriteProject(dir);
+        var first = await Opened(vbp);
+        var module = first.Project.Modules.First();
+        var file = module.AbsolutePath!;
+        first.Project.DeleteModule(module);
+        await first.Service.AddExistingRelatedDocument(first.Project, file);
+        var typed = Notes(first);
+        typed.Document.Insert(0, "' Draft\r\n");
+        Crash(first);
+        typed.Dispose();
+        var second = new Session();
+        await second.Service.OpenProject(vbp);
+        answers.Enqueue(Restore);
+
+        var offers = Offers(second);
+        await offers.OfferForAsync(second.Project);
+
+        second.Project.RelatedDocuments.Should().BeEmpty();
+        second.Project.Modules.Count(member => member.AbsolutePath == file).Should().Be(1);
+        offers.WaitingCount.Should().Be(1);
+    }
+
+    private async Task CrashWithAnAddedFile(string vbp)
+    {
+        var added = Path.Join(Path.GetDirectoryName(vbp), "todo.txt");
+        File.WriteAllText(added, "first\n");
+        var first = await Opened(vbp);
+        await first.Service.AddExistingRelatedDocument(first.Project, added);
+        var typed = Notes(first);
+        typed.Document.Insert(0, "Draft: ");
+        Crash(first);
+        typed.Dispose();
     }
 
     // What was typed since the project was opened has no other copy, and the backup has one (#8722).

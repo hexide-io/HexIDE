@@ -95,6 +95,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/AddProjectGroupTests.cs` | split |
 | `Projects/ArchiveProjectOpenTests.cs` | split |
 | `Projects/ChangedMemberSaveTests.cs` | split |
+| `Projects/ChangedWhileSavingTests.cs` | split |
 | `Projects/ClassModuleSaveFidelityTests.cs` | split |
 | `Projects/CompanionBinaryPreservationTests.cs` | split |
 | `Projects/CompanionTextReadTests.cs` | split |
@@ -115,6 +116,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/FormAndCompanionTogetherTests.cs` | split |
 | `Projects/FormFontSaveTests.cs` | split |
 | `Projects/FormNestingSaveTests.cs` | split |
+| `Projects/GroupFileChangedOutsideTests.cs` | split |
 | `Projects/GroupProjectReachTests.cs` | split |
 | `Projects/GroupSaveOutsideFolderTests.cs` | split |
 | `Projects/HeldOuterLineFormSaveTests.cs` | split |
@@ -122,6 +124,7 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/KeptLineTrustTests.cs` | split |
 | `Projects/KeptLinesAfterSaveAsTests.cs` | split |
 | `Projects/LanguageServerReachTests.cs` | split |
+| `Projects/LeavingWithUnsavedWorkTests.cs` | split |
 | `Projects/LineEndsAreSaidTests.cs` | split |
 | `Projects/LoneCrModuleSaveTests.cs` | split |
 | `Projects/MDIFormFileTests.cs` | split |
@@ -145,6 +148,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/PackagedProjectFileTests.cs` | split |
 | `Projects/PostLoadMemberExistsTests.cs` | split |
 | `Projects/ProgramPlaceTests.cs` | split |
+| `Projects/ProjectFileChangedOutsideTests.WhileClosed.cs` | split |
+| `Projects/ProjectFileChangedOutsideTests.cs` | split |
 | `Projects/ProjectFileEditingTests.cs` | split |
 | `Projects/ProjectFileFormatSeamTests.cs` | split |
 | `Projects/ProjectFilePickerTests.cs` | split |
@@ -155,6 +160,8 @@ A test that reaches the provider only at run time, through the application's com
 | `Projects/RefusedPathGuardTests.cs` | split |
 | `Projects/ReloadedCopiesAndNamesTests.cs` | split |
 | `Projects/RemoveDocumentTests.cs` | split |
+| `Projects/SaveOutsideFolderTests.Links.cs` | split |
+| `Projects/SaveOutsideFolderTests.TwoOnOne.cs` | split |
 | `Projects/SaveOutsideFolderTests.cs` | split |
 | `Projects/SaveRecordsTheHeaderTests.cs` | split |
 | `Projects/SaveReplacementTests.cs` | split |
@@ -193,6 +200,7 @@ A test that reaches the provider only at run time, through the application's com
 | `ViewModels/ComponentRoleTests.cs` | split |
 | `ViewModels/ComponentsViewModelTests.cs` | split |
 | `ViewModels/DesignerLibraryControlTests.cs` | split |
+| `ViewModels/DesignerUndoAcrossProjectsTests.cs` | split |
 | `ViewModels/DesignerUndoLocalizationTests.cs` | split |
 | `ViewModels/EventStubPlacementTests.cs` | split |
 | `ViewModels/EventStubTests.cs` | split |

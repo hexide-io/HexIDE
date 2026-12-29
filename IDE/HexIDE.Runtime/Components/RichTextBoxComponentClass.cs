@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using HexIDE.Runtime.BuiltinTypes;
 using HexIDE.Runtime.BuiltinControls;
 using HexIDE.Runtime.Components.InBox;
+using HexIDE.Runtime.RichText;
 using HexIDE.Runtime.Serialization;
 using static HexIDE.Runtime.Components.VBProperties;
 
@@ -38,11 +39,38 @@ public sealed class RichTextBoxComponentClass : InBoxComponentClass, IDesignerDr
             IsEnabled = VBLoader.RawDouble(instance, "Enabled") is not 0,
             Appearance = VBLoader.RawNumber(instance, "Appearance") ?? 1,
             BorderStyle = VBLoader.RawNumber(instance, "BorderStyle") ?? 1,
-            SavedBackColor = ReadBackColor(instance)
+            SavedBackColor = ReadBackColor(instance),
+            OwnFormat = ReadFont(instance)
         };
-        box.SetDocument(RichTextBoxPersistence.ReadDocument(instance), false);
+        if (RichTextBoxPersistence.HasText(instance)) box.SetRtf(RichTextBoxPersistence.ReadDocument(instance));
         box.InputMaxLength = (int)(VBLoader.RawDouble(instance, "MaxLength") ?? 0);
         return box;
+    }
+
+    // Its Font block, where the font isn't the usual one (#9004).
+    internal static RtfCharacterFormat ReadFont(ComponentInstance instance)
+    {
+        var font = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in instance.UnknownRawProperties.Where(p => p.Name.Equals("Font", StringComparison.OrdinalIgnoreCase)))
+            foreach (var line in property.Lines)
+                if (line.IndexOf('=') is > 0 and var at)
+                    font[line[..at].Trim()] = line[(at + 1)..].Trim() is ['"', ..] name ? name.Trim('"') : line[(at + 1)..].Split('\'')[0].Trim();
+        double Number(string name, double usual) =>
+            double.TryParse(font.GetValueOrDefault(name), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) ? number : usual;
+        var usual = new RtfCharacterFormat();
+        // Windows rounds it to whole pixels, so 10 is 9.75 (measured, #9004).
+        var size = Math.Round(Number("Size", usual.PointSize) * 96 / 72, MidpointRounding.AwayFromZero) * 72 / 96;
+        return usual with
+        {
+            FontName = font.GetValueOrDefault("Name", usual.FontName),
+            PointSize = (float)size,
+            HalfPoints = (int)Math.Round(size * 2, MidpointRounding.AwayFromZero),
+            Bold = Number("Weight", 400) >= 700,
+            Italic = Number("Italic", 0) != 0,
+            Underline = Number("Underline", 0) != 0,
+            StrikeThrough = Number("Strikethrough", 0) != 0,
+            Charset = (int)Number("Charset", 0),
+        };
     }
 
     private static VBColor ReadBackColor(ComponentInstance instance)

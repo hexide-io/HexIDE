@@ -1,0 +1,340 @@
+t drag 12,0 from 0+1/8 to 5+1/8 key 0 > MouseDown10(12,0) MouseUp10(0,5) Click SelChange(0,5) | 0,5
+t drag 12,0 from 5+1/8 to 0+1/8 key 0 > MouseDown10(12,0) MouseUp10(0,5) Click SelChange(0,5) | 0,5
+t drag 12,0 from 2+1/8 to 9+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7
+t drag 12,0 from 9+1/8 to 2+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7
+t drag 12,0 from 3+1/8 to 30+1/8 key 0 > MouseDown10(12,0) MouseUp10(3,27) Click SelChange(3,27) | 3,27
+t drag 12,0 from 30+1/8 to 3+1/8 key 0 > MouseDown10(12,0) MouseUp10(3,27) Click SelChange(3,27) | 3,27
+t drag 12,0 from 0+1/8 to 22+1/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 0+1/8 to 24+1/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 7+1/8 to 7+1/8 key 0 > MouseDown10(12,0) MouseUp10(7,0) Click SelChange(7,0) | 7,0
+t drag 12,0 from 26+1/8 to 55+1/8 key 0 > MouseDown10(12,0) MouseUp10(26,29) Click SelChange(26,29) | 26,29
+t drag 12,0 from 55+1/8 to 26+1/8 key 0 > MouseDown10(12,0) MouseUp10(26,29) Click SelChange(26,29) | 26,29
+t drag 12,0 from 50+1/8 to 51+1/8 key 0 > MouseDown10(12,0) MouseUp10(50,1) Click SelChange(50,1) | 50,1
+t drag 12,0 from 2+1/8 to 9+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7 then +{RIGHT} 2,8
+t drag 12,0 from 9+1/8 to 2+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7 then +{RIGHT} 3,6
+t drag 12,0 from 9+1/8 to 2+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7 then {LEFT} 2,0
+t drag 12,0 from 9+1/8 to 2+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,7) Click SelChange(2,7) | 2,7 then x 3,0
+t drag 12,0 from 2+1/8 to 2+7/8 key 0 > MouseDown10(12,0) MouseUp10(2,1) Click SelChange(2,1) | 2,1
+t drag 12,0 from 2+7/8 to 9+7/8 key 0 > MouseDown10(12,0) MouseUp10(3,7) Click SelChange(3,7) | 3,7
+t drag 12,0 from 2+1/8 to 2+3/8 key 0 > MouseDown10(12,0) MouseUp10(2,0) Click SelChange(2,0) | 2,0
+t drag 12,0 from 2+3/8 to 5+5/8 key 0 > MouseDown10(12,0) MouseUp10(2,4) Click SelChange(2,4) | 2,4
+t drag 12,0 from 2+5/8 to 5+3/8 key 0 > MouseDown10(12,0) MouseUp10(3,2) Click SelChange(3,2) | 3,2
+t drag 12,0 from 2+1/8 to 21+60/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 2+1/8 to 51+60/8 key 0 > MouseDown10(12,0) MouseUp10(2,51) Click SelChange(2,51) | 2,51
+t drag 12,0 from 2+1/8 to 51+20/60 key 0 > MouseDown10(12,0) MouseUp10(2,59) Click SelChange(2,59) | 2,59
+t drag 12,0 from 30+1/8 to 2+1/-60 key 0 > MouseDown10(12,0) MouseUp10(0,30) Click SelChange(0,30) | 0,30
+t drag 12,0 from 30+1/8 to 24+-60/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 5,0 from 9+1/8 to 15+1/8 key 16 > MouseDown11(5,0) SelChange(5,4) SelChange(5,5) SelChange(5,6) SelChange(5,8) SelChange(5,9) SelChange(5,10) MouseUp11(5,10) Click | 5,10 then +{RIGHT} 5,11
+t drag 5,4 from 14+1/8 to 2+1/8 key 16 > MouseDown11(5,4) SelChange(5,9) SelChange(5,7) SelChange(5,4) SelChange(5,2) SelChange(4,1) SelChange(2,3) MouseUp11(2,3) Click | 2,3
+t drag 5,0 from 9+1/8 to 15+1/8 key 17 > MouseDown12(5,0) MouseUp12(9,6) Click SelChange(9,6) | 9,6 then +{RIGHT} 9,7
+t drag 5,4 from 14+1/8 to 2+1/8 key 17 > MouseDown12(5,4) MouseUp12(2,12) Click SelChange(2,12) | 2,12
+t drag 5,0 from 9+1/8 to 15+1/8 key 18 > MouseDown14(5,0) MouseUp14(9,6) Click SelChange(9,6) | 9,6 then +{RIGHT} 9,7
+t drag 5,4 from 14+1/8 to 2+1/8 key 18 > MouseDown14(5,4) MouseUp14(2,12) Click SelChange(2,12) | 2,12
+t clicks 1 with 5,0 at 12+1 key 16 > MouseDown11(5,0) SelChange(5,7) MouseUp11(5,7) Click | 5,7 then +{RIGHT} 5,8
+t clicks 1 with 5,0 at 12+1 key 17 > MouseDown12(5,0) MouseUp12(12,0) Click SelChange(12,0) | 12,0
+t clicks 1 with 5,0 at 12+1 key 18 > MouseDown14(5,0) MouseUp14(12,0) Click SelChange(12,0) | 12,0
+t clicks 1 with 5,0 at 2+1 key 16 > MouseDown11(5,0) SelChange(2,3) MouseUp11(2,3) Click | 2,3 then +{RIGHT} 3,2
+t clicks 1 with 5,0 at 2+1 key 17 > MouseDown12(5,0) MouseUp12(2,0) Click SelChange(2,0) | 2,0
+t clicks 1 with 5,0 at 2+1 key 18 > MouseDown14(5,0) MouseUp14(2,0) Click SelChange(2,0) | 2,0
+t clicks 1 with 5,4 at 2+1 key 16 > MouseDown11(5,4) SelChange(2,3) MouseUp11(2,3) Click | 2,3 then +{RIGHT} 3,2
+t clicks 1 with 5,4 at 2+1 key 17 > MouseDown12(5,4) MouseUp12(2,0) Click SelChange(2,0) | 2,0
+t clicks 1 with 5,4 at 2+1 key 18 > MouseDown14(5,4) MouseUp14(2,0) Click SelChange(2,0) | 2,0
+t clicks 1 with 5,4 at 7+1 key 16 > MouseDown11(5,4) SelChange(5,2) MouseUp11(5,2) Click | 5,2 then +{RIGHT} 5,3
+t clicks 1 with 5,4 at 7+1 key 17 > MouseDown12(5,4) MouseUp12(5,4) Click SelChange(7,0) | 7,0
+t clicks 1 with 5,4 at 7+1 key 18 > MouseDown14(5,4) MouseUp14(5,4) Click SelChange(7,0) | 7,0
+t clicks 1 with 5,4 at 15+1 key 16 > MouseDown11(5,4) SelChange(5,10) MouseUp11(5,10) Click | 5,10 then +{RIGHT} 5,11
+t clicks 1 with 5,4 at 15+1 key 17 > MouseDown12(5,4) MouseUp12(15,0) Click SelChange(15,0) | 15,0
+t clicks 1 with 5,4 at 15+1 key 18 > MouseDown14(5,4) MouseUp14(15,0) Click SelChange(15,0) | 15,0
+t clicks 1 with 0,0 at 30+1 key 16 > MouseDown11(0,0) SelChange(0,30) MouseUp11(0,30) Click | 0,30 then +{RIGHT} 0,31
+t clicks 1 with 0,0 at 30+1 key 17 > MouseDown12(0,0) MouseUp12(30,0) Click SelChange(30,0) | 30,0
+t clicks 1 with 0,0 at 30+1 key 18 > MouseDown14(0,0) MouseUp14(30,0) Click SelChange(30,0) | 30,0
+t clicks 1 with 30,0 at 3+1 key 16 > MouseDown11(30,0) SelChange(3,27) MouseUp11(3,27) Click | 3,27 then +{RIGHT} 4,26
+t clicks 1 with 30,0 at 3+1 key 17 > MouseDown12(30,0) MouseUp12(3,0) Click SelChange(3,0) | 3,0
+t clicks 1 with 30,0 at 3+1 key 18 > MouseDown14(30,0) MouseUp14(3,0) Click SelChange(3,0) | 3,0
+t clicks 1 with 5,0 at 5+1 key 16 > MouseDown11(5,0) MouseUp11(5,0) Click | 5,0 then +{RIGHT} 5,1
+t clicks 1 with 5,0 at 5+1 key 17 > MouseDown12(5,0) MouseUp12(5,0) Click SelChange(5,0) | 5,0
+t clicks 1 with 5,0 at 5+1 key 18 > MouseDown14(5,0) MouseUp14(5,0) Click SelChange(5,0) | 5,0
+t clicks 2 with 0,0 at 0+3 key 0 > MouseDown10(0,0) MouseUp10(0,0) Click SelChange(0,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 1+3 key 0 > MouseDown10(0,0) MouseUp10(1,0) Click SelChange(1,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 2+3 key 0 > MouseDown10(0,0) MouseUp10(2,0) Click SelChange(2,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 3+3 key 0 > MouseDown10(0,0) MouseUp10(3,0) Click SelChange(3,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 4+3 key 0 > MouseDown10(0,0) MouseUp10(4,0) Click SelChange(4,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 5+3 key 0 > MouseDown10(0,0) MouseUp10(5,0) Click SelChange(5,0) DblClick SelChange(5,2) MouseUp10(5,2) | 5,2
+t clicks 2 with 0,0 at 6+3 key 0 > MouseDown10(0,0) MouseUp10(6,0) Click SelChange(6,0) DblClick SelChange(5,2) MouseUp10(5,2) | 5,2
+t clicks 2 with 0,0 at 7+3 key 0 > MouseDown10(0,0) MouseUp10(7,0) Click SelChange(7,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 8+3 key 0 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 9+3 key 0 > MouseDown10(0,0) MouseUp10(9,0) Click SelChange(9,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 10+3 key 0 > MouseDown10(0,0) MouseUp10(10,0) Click SelChange(10,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 11+3 key 0 > MouseDown10(0,0) MouseUp10(11,0) Click SelChange(11,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 12+3 key 0 > MouseDown10(0,0) MouseUp10(12,0) Click SelChange(12,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 2 with 0,0 at 13+3 key 0 > MouseDown10(0,0) MouseUp10(13,0) Click SelChange(13,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 2 with 0,0 at 14+3 key 0 > MouseDown10(0,0) MouseUp10(14,0) Click SelChange(14,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 2 with 0,0 at 15+3 key 0 > MouseDown10(0,0) MouseUp10(15,0) Click SelChange(15,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 2 with 0,0 at 16+3 key 0 > MouseDown10(0,0) MouseUp10(16,0) Click SelChange(16,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 2 with 0,0 at 17+3 key 0 > MouseDown10(0,0) MouseUp10(17,0) Click SelChange(17,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 18+3 key 0 > MouseDown10(0,0) MouseUp10(18,0) Click SelChange(18,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 19+3 key 0 > MouseDown10(0,0) MouseUp10(19,0) Click SelChange(19,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 20+3 key 0 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 21+3 key 0 > MouseDown10(0,0) MouseUp10(21,0) Click SelChange(21,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 22+3 key 0 > MouseDown10(0,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 2 with 0,0 at 23+3 key 0 > MouseDown10(0,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 2 with 0,0 at 24+3 key 0 > MouseDown10(0,0) MouseUp10(24,0) Click SelChange(24,0) DblClick SelChange(24,5) MouseUp10(24,5) | 24,5
+t clicks 2 with 0,0 at 25+3 key 0 > MouseDown10(0,0) MouseUp10(25,0) Click SelChange(25,0) DblClick SelChange(24,5) MouseUp10(24,5) | 24,5
+t clicks 2 with 0,0 at 26+3 key 0 > MouseDown10(0,0) MouseUp10(26,0) Click SelChange(26,0) DblClick SelChange(26,1) MouseUp10(26,1) | 26,1
+t clicks 2 with 0,0 at 27+3 key 0 > MouseDown10(0,0) MouseUp10(27,0) Click SelChange(27,0) DblClick SelChange(24,5) MouseUp10(24,5) | 24,5
+t clicks 2 with 0,0 at 28+3 key 0 > MouseDown10(0,0) MouseUp10(28,0) Click SelChange(28,0) DblClick SelChange(24,5) MouseUp10(24,5) | 24,5
+t clicks 2 with 0,0 at 29+3 key 0 > MouseDown10(0,0) MouseUp10(29,0) Click SelChange(29,0) DblClick SelChange(29,1) MouseUp10(29,1) | 29,1
+t clicks 2 with 0,0 at 30+3 key 0 > MouseDown10(0,0) MouseUp10(30,0) Click SelChange(30,0) DblClick SelChange(30,1) MouseUp10(30,1) | 30,1
+t clicks 2 with 0,0 at 31+3 key 0 > MouseDown10(0,0) MouseUp10(31,0) Click SelChange(31,0) DblClick SelChange(31,3) MouseUp10(31,3) | 31,3
+t clicks 2 with 0,0 at 32+3 key 0 > MouseDown10(0,0) MouseUp10(32,0) Click SelChange(32,0) DblClick SelChange(31,3) MouseUp10(31,3) | 31,3
+t clicks 2 with 0,0 at 33+3 key 0 > MouseDown10(0,0) MouseUp10(33,0) Click SelChange(33,0) DblClick SelChange(31,3) MouseUp10(31,3) | 31,3
+t clicks 2 with 0,0 at 34+3 key 0 > MouseDown10(0,0) MouseUp10(34,0) Click SelChange(34,0) DblClick SelChange(34,1) MouseUp10(34,1) | 34,1
+t clicks 2 with 0,0 at 35+3 key 0 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) MouseUp10(35,3) | 35,3
+t clicks 2 with 0,0 at 36+3 key 0 > MouseDown10(0,0) MouseUp10(36,0) Click SelChange(36,0) DblClick SelChange(35,3) MouseUp10(35,3) | 35,3
+t clicks 2 with 0,0 at 37+3 key 0 > MouseDown10(0,0) MouseUp10(37,0) Click SelChange(37,0) DblClick SelChange(35,3) MouseUp10(35,3) | 35,3
+t clicks 2 with 0,0 at 38+3 key 0 > MouseDown10(0,0) MouseUp10(38,0) Click SelChange(38,0) DblClick SelChange(38,1) MouseUp10(38,1) | 38,1
+t clicks 2 with 0,0 at 39+3 key 0 > MouseDown10(0,0) MouseUp10(39,0) Click SelChange(39,0) DblClick SelChange(39,3) MouseUp10(39,3) | 39,3
+t clicks 2 with 0,0 at 40+3 key 0 > MouseDown10(0,0) MouseUp10(40,0) Click SelChange(40,0) DblClick SelChange(39,3) MouseUp10(39,3) | 39,3
+t clicks 2 with 0,0 at 41+3 key 0 > MouseDown10(0,0) MouseUp10(41,0) Click SelChange(41,0) DblClick SelChange(39,3) MouseUp10(39,3) | 39,3
+t clicks 2 with 0,0 at 42+3 key 0 > MouseDown10(0,0) MouseUp10(42,0) Click SelChange(42,0) DblClick SelChange(42,2) MouseUp10(42,2) | 42,2
+t clicks 2 with 0,0 at 43+3 key 0 > MouseDown10(0,0) MouseUp10(43,0) Click SelChange(43,0) DblClick SelChange(42,2) MouseUp10(42,2) | 42,2
+t clicks 2 with 0,0 at 44+3 key 0 > MouseDown10(0,0) MouseUp10(44,0) Click SelChange(44,0) DblClick SelChange(44,1) MouseUp10(44,1) | 44,1
+t clicks 2 with 0,0 at 45+3 key 0 > MouseDown10(0,0) MouseUp10(45,0) Click SelChange(45,0) DblClick SelChange(45,1) MouseUp10(45,1) | 45,1
+t clicks 2 with 0,0 at 46+3 key 0 > MouseDown10(0,0) MouseUp10(46,0) Click SelChange(46,0) DblClick SelChange(46,2) MouseUp10(46,2) | 46,2
+t clicks 2 with 0,0 at 47+3 key 0 > MouseDown10(0,0) MouseUp10(47,0) Click SelChange(47,0) DblClick SelChange(46,2) MouseUp10(46,2) | 46,2
+t clicks 2 with 0,0 at 48+3 key 0 > MouseDown10(0,0) MouseUp10(48,0) Click SelChange(48,0) DblClick SelChange(48,3) MouseUp10(48,3) | 48,3
+t clicks 2 with 0,0 at 49+3 key 0 > MouseDown10(0,0) MouseUp10(49,0) Click SelChange(49,0) DblClick SelChange(48,3) MouseUp10(48,3) | 48,3
+t clicks 2 with 0,0 at 50+3 key 0 > MouseDown10(0,0) MouseUp10(50,0) Click SelChange(50,0) DblClick SelChange(48,3) MouseUp10(48,3) | 48,3
+t clicks 2 with 0,0 at 51+3 key 0 > MouseDown10(0,0) MouseUp10(51,0) Click SelChange(51,0) DblClick SelChange(51,2) MouseUp10(51,2) | 51,2
+t clicks 2 with 0,0 at 52+3 key 0 > MouseDown10(0,0) MouseUp10(51,0) Click SelChange(51,0) DblClick SelChange(51,2) MouseUp10(51,2) | 51,2
+t clicks 2 with 0,0 at 53+3 key 0 > MouseDown10(0,0) MouseUp10(53,0) Click SelChange(53,0) DblClick SelChange(53,2) MouseUp10(53,2) | 53,2
+t clicks 2 with 0,0 at 54+3 key 0 > MouseDown10(0,0) MouseUp10(53,0) Click SelChange(53,0) DblClick SelChange(53,2) MouseUp10(53,2) | 53,2
+t clicks 2 with 0,0 at 55+3 key 0 > MouseDown10(0,0) MouseUp10(55,0) Click SelChange(55,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 2 with 0,0 at 56+3 key 0 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 2 with 0,0 at 57+3 key 0 > MouseDown10(0,0) MouseUp10(57,0) Click SelChange(57,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 3 with 0,0 at 3+3 key 0 > MouseDown10(0,0) MouseUp10(3,0) Click SelChange(3,0) DblClick SelChange(0,5) MouseUp10(0,5) MouseDown10(0,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t clicks 4 with 0,0 at 3+3 key 0 > MouseDown10(0,0) MouseUp10(3,0) Click SelChange(3,0) DblClick SelChange(0,5) MouseUp10(0,5) MouseDown10(0,5) SelChange(0,24) MouseUp10(0,24) Click DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 2 with 0,0 at 3+3 key 17 > MouseDown12(0,0) MouseUp12(3,0) Click SelChange(3,0) DblClick MouseUp12(3,0) | 3,0
+t clicks 2 with 0,0 at 3+3 key 16 > MouseDown11(0,0) SelChange(0,3) MouseUp11(0,3) Click DblClick SelChange(0,5) MouseUp11(0,5) | 0,5
+t clicks 2 with 0,0 at 3+3 key 0 > MouseDown10(0,0) MouseUp10(3,0) Click SelChange(3,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5 then +{RIGHT} 0,6
+t clicks 3 with 0,0 at 8+3 key 0 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t clicks 4 with 0,0 at 8+3 key 0 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 8+3 key 17 > MouseDown12(0,0) MouseUp12(8,0) Click SelChange(8,0) DblClick MouseUp12(8,0) | 8,0
+t clicks 2 with 0,0 at 8+3 key 16 > MouseDown11(0,0) SelChange(0,8) MouseUp11(0,8) Click DblClick SelChange(7,5) MouseUp11(7,5) | 7,5
+t clicks 2 with 0,0 at 8+3 key 0 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5 then +{RIGHT} 7,6
+t clicks 3 with 0,0 at 10+3 key 0 > MouseDown10(0,0) MouseUp10(10,0) Click SelChange(10,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t clicks 4 with 0,0 at 10+3 key 0 > MouseDown10(0,0) MouseUp10(10,0) Click SelChange(10,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 2 with 0,0 at 10+3 key 17 > MouseDown12(0,0) MouseUp12(10,0) Click SelChange(10,0) DblClick MouseUp12(10,0) | 10,0
+t clicks 2 with 0,0 at 10+3 key 16 > MouseDown11(0,0) SelChange(0,10) MouseUp11(0,10) Click DblClick SelChange(7,5) MouseUp11(7,5) | 7,5
+t clicks 2 with 0,0 at 10+3 key 0 > MouseDown10(0,0) MouseUp10(10,0) Click SelChange(10,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5 then +{RIGHT} 7,6
+t clicks 3 with 0,0 at 20+3 key 0 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) MouseUp10(17,5) MouseDown10(17,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t clicks 4 with 0,0 at 20+3 key 0 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) MouseUp10(17,5) MouseDown10(17,5) SelChange(0,24) MouseUp10(0,24) Click DblClick SelChange(17,5) MouseUp10(17,5) | 17,5
+t clicks 2 with 0,0 at 20+3 key 17 > MouseDown12(0,0) MouseUp12(20,0) Click SelChange(20,0) DblClick MouseUp12(20,0) | 20,0
+t clicks 2 with 0,0 at 20+3 key 16 > MouseDown11(0,0) SelChange(0,20) MouseUp11(0,20) Click DblClick SelChange(17,5) MouseUp11(17,5) | 17,5
+t clicks 2 with 0,0 at 20+3 key 0 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) MouseUp10(17,5) | 17,5 then +{RIGHT} 17,7
+t clicks 3 with 0,0 at 35+3 key 0 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) MouseUp10(35,3) MouseDown10(35,3) SelChange(24,29) MouseUp10(24,29) Click | 24,29
+t clicks 4 with 0,0 at 35+3 key 0 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) MouseUp10(35,3) MouseDown10(35,3) SelChange(24,29) MouseUp10(24,29) Click DblClick SelChange(35,3) MouseUp10(35,3) | 35,3
+t clicks 2 with 0,0 at 35+3 key 17 > MouseDown12(0,0) MouseUp12(35,0) Click SelChange(35,0) DblClick MouseUp12(35,0) | 35,0
+t clicks 2 with 0,0 at 35+3 key 16 > MouseDown11(0,0) SelChange(0,35) MouseUp11(0,35) Click DblClick SelChange(35,3) MouseUp11(35,3) | 35,3
+t clicks 2 with 0,0 at 35+3 key 0 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) MouseUp10(35,3) | 35,3 then +{RIGHT} 35,4
+t clicks 3 with 0,0 at 53+3 key 0 > MouseDown10(0,0) MouseUp10(53,0) Click SelChange(53,0) DblClick SelChange(53,2) MouseUp10(53,2) MouseDown10(53,2) SelChange(53,2) MouseUp10(53,2) Click | 53,2
+t clicks 4 with 0,0 at 53+3 key 0 > MouseDown10(0,0) MouseUp10(53,0) Click SelChange(53,0) DblClick SelChange(53,2) MouseUp10(53,2) MouseDown10(53,2) SelChange(53,2) MouseUp10(53,2) Click DblClick SelChange(53,2) MouseUp10(53,2) | 53,2
+t clicks 2 with 0,0 at 53+3 key 17 > MouseDown12(0,0) MouseUp12(53,0) Click SelChange(53,0) DblClick MouseUp12(53,0) | 53,0
+t clicks 2 with 0,0 at 53+3 key 16 > MouseDown11(0,0) SelChange(0,55) MouseUp11(0,55) Click DblClick SelChange(53,2) MouseUp11(53,2) | 53,2
+t clicks 2 with 0,0 at 53+3 key 0 > MouseDown10(0,0) MouseUp10(53,0) Click SelChange(53,0) DblClick SelChange(53,2) MouseUp10(53,2) | 53,2 then +{RIGHT} 53,3
+t clicks 3 with 0,0 at 56+3 key 0 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) MouseUp10(55,4) MouseDown10(55,4) SelChange(55,6) MouseUp10(55,6) Click | 55,6
+t clicks 4 with 0,0 at 56+3 key 0 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) MouseUp10(55,4) MouseDown10(55,4) SelChange(55,6) MouseUp10(55,6) Click DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 2 with 0,0 at 56+3 key 17 > MouseDown12(0,0) MouseUp12(56,0) Click SelChange(56,0) DblClick MouseUp12(56,0) | 56,0
+t clicks 2 with 0,0 at 56+3 key 16 > MouseDown11(0,0) SelChange(0,56) MouseUp11(0,56) Click DblClick SelChange(55,4) MouseUp11(55,4) | 55,4
+t clicks 2 with 0,0 at 56+3 key 0 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4 then +{RIGHT} 55,6
+t clicks 2 with 0,0 at 21+60 key 0 > MouseDown10(0,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 2 with 0,0 at 56+60 key 0 > MouseDown10(0,0) MouseUp10(59,0) Click SelChange(59,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 1 with 0,0 at 21+60 key 0 > MouseDown10(0,0) MouseUp10(22,0) Click SelChange(22,0) | 22,0
+t clicks 1 with 0,0 at 56+60 key 0 > MouseDown10(0,0) MouseUp10(59,0) Click SelChange(59,0) | 59,0
+e clicks 2 with 0,0 at 0+30 key 0 > MouseDown10(0,0) MouseUp10(0,0) Click SelChange(0,0) DblClick MouseUp10(0,0) | 0,0
+t drag 5,6 from 7+1/8 to 15+1/8 key 16 > MouseDown11(5,6) SelChange(5,2) SelChange(5,4) SelChange(5,5) SelChange(5,7) SelChange(5,8) SelChange(5,10) MouseUp11(5,10) Click | 5,10
+t drag 12,0 from 0+1/8 to 22+-3/8 key 0 > MouseDown10(12,0) MouseUp10(0,22) Click SelChange(0,22) | 0,22
+t drag 12,0 from 0+1/8 to 22+-1/8 key 0 > MouseDown10(12,0) MouseUp10(0,22) Click SelChange(0,22) | 0,22
+t drag 12,0 from 0+1/8 to 22+3/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 0+1/8 to 22+5/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 0+1/8 to 22+7/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 0+1/8 to 22+9/8 key 0 > MouseDown10(12,0) MouseUp10(0,24) Click SelChange(0,24) | 0,24
+t drag 12,0 from 2+1/8 to 22+-3/8 key 0 > MouseDown10(12,0) MouseUp10(2,20) Click SelChange(2,20) | 2,20
+t drag 12,0 from 2+1/8 to 22+-1/8 key 0 > MouseDown10(12,0) MouseUp10(2,20) Click SelChange(2,20) | 2,20
+t drag 12,0 from 2+1/8 to 22+1/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 2+1/8 to 22+3/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 2+1/8 to 22+5/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 2+1/8 to 22+7/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 2+1/8 to 22+9/8 key 0 > MouseDown10(12,0) MouseUp10(2,22) Click SelChange(2,22) | 2,22
+t drag 12,0 from 17+1/8 to 22+-3/8 key 0 > MouseDown10(12,0) MouseUp10(17,5) Click SelChange(17,5) | 17,5
+t drag 12,0 from 17+1/8 to 22+-1/8 key 0 > MouseDown10(12,0) MouseUp10(17,5) Click SelChange(17,5) | 17,5
+t drag 12,0 from 17+1/8 to 22+1/8 key 0 > MouseDown10(12,0) MouseUp10(17,7) Click SelChange(17,7) | 17,7
+t drag 12,0 from 17+1/8 to 22+3/8 key 0 > MouseDown10(12,0) MouseUp10(17,7) Click SelChange(17,7) | 17,7
+t drag 12,0 from 17+1/8 to 22+5/8 key 0 > MouseDown10(12,0) MouseUp10(17,7) Click SelChange(17,7) | 17,7
+t drag 12,0 from 17+1/8 to 22+7/8 key 0 > MouseDown10(12,0) MouseUp10(17,7) Click SelChange(17,7) | 17,7
+t drag 12,0 from 17+1/8 to 22+9/8 key 0 > MouseDown10(12,0) MouseUp10(17,7) Click SelChange(17,7) | 17,7
+t drag 12,0 from 21+1/8 to 22+-3/8 key 0 > MouseDown10(12,0) MouseUp10(21,0) Click SelChange(21,0) | 21,0
+t drag 12,0 from 21+1/8 to 22+-1/8 key 0 > MouseDown10(12,0) MouseUp10(21,1) Click SelChange(21,1) | 21,1
+t drag 12,0 from 21+1/8 to 22+1/8 key 0 > MouseDown10(12,0) MouseUp10(21,1) Click SelChange(21,1) | 21,1
+t drag 12,0 from 21+1/8 to 22+3/8 key 0 > MouseDown10(12,0) MouseUp10(21,1) Click SelChange(21,1) | 21,1
+t drag 12,0 from 21+1/8 to 22+5/8 key 0 > MouseDown10(12,0) MouseUp10(21,3) Click SelChange(21,3) | 21,3
+t drag 12,0 from 21+1/8 to 22+7/8 key 0 > MouseDown10(12,0) MouseUp10(21,3) Click SelChange(21,3) | 21,3
+t drag 12,0 from 21+1/8 to 22+9/8 key 0 > MouseDown10(12,0) MouseUp10(21,3) Click SelChange(21,3) | 21,3
+t drag 12,0 from 30+1/8 to 22+-3/8 key 0 > MouseDown10(12,0) MouseUp10(22,8) Click SelChange(22,8) | 22,8
+t drag 12,0 from 30+1/8 to 22+-1/8 key 0 > MouseDown10(12,0) MouseUp10(22,8) Click SelChange(22,8) | 22,8
+t drag 12,0 from 30+1/8 to 22+1/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 12,0 from 30+1/8 to 22+3/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 12,0 from 30+1/8 to 22+5/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 12,0 from 30+1/8 to 22+7/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 12,0 from 30+1/8 to 22+9/8 key 0 > MouseDown10(12,0) MouseUp10(24,6) Click SelChange(24,6) | 24,6
+t drag 12,0 from 26+1/8 to 51+-3/8 key 0 > MouseDown10(12,0) MouseUp10(26,25) Click SelChange(26,25) | 26,25
+t drag 12,0 from 26+1/8 to 51+-1/8 key 0 > MouseDown10(12,0) MouseUp10(26,25) Click SelChange(26,25) | 26,25
+t drag 12,0 from 26+1/8 to 51+1/8 key 0 > MouseDown10(12,0) MouseUp10(26,27) Click SelChange(26,27) | 26,27
+t drag 12,0 from 26+1/8 to 51+3/8 key 0 > MouseDown10(12,0) MouseUp10(26,27) Click SelChange(26,27) | 26,27
+t drag 12,0 from 26+1/8 to 51+5/8 key 0 > MouseDown10(12,0) MouseUp10(26,27) Click SelChange(26,27) | 26,27
+t drag 12,0 from 26+1/8 to 51+7/8 key 0 > MouseDown10(12,0) MouseUp10(26,27) Click SelChange(26,27) | 26,27
+t drag 12,0 from 26+1/8 to 51+9/8 key 0 > MouseDown10(12,0) MouseUp10(26,27) Click SelChange(26,27) | 26,27
+t drag 12,0 from 50+1/8 to 51+-3/8 key 0 > MouseDown10(12,0) MouseUp10(50,0) Click SelChange(50,0) | 50,0
+t drag 12,0 from 50+1/8 to 51+-1/8 key 0 > MouseDown10(12,0) MouseUp10(50,1) Click SelChange(50,1) | 50,1
+t drag 12,0 from 50+1/8 to 51+3/8 key 0 > MouseDown10(12,0) MouseUp10(50,1) Click SelChange(50,1) | 50,1
+t drag 12,0 from 50+1/8 to 51+5/8 key 0 > MouseDown10(12,0) MouseUp10(50,3) Click SelChange(50,3) | 50,3
+t drag 12,0 from 50+1/8 to 51+7/8 key 0 > MouseDown10(12,0) MouseUp10(50,3) Click SelChange(50,3) | 50,3
+t drag 12,0 from 50+1/8 to 51+9/8 key 0 > MouseDown10(12,0) MouseUp10(50,3) Click SelChange(50,3) | 50,3
+t drag 12,0 from 24+1/8 to 51+-3/8 key 0 > MouseDown10(12,0) MouseUp10(24,27) Click SelChange(24,27) | 24,27
+t drag 12,0 from 24+1/8 to 51+-1/8 key 0 > MouseDown10(12,0) MouseUp10(24,27) Click SelChange(24,27) | 24,27
+t drag 12,0 from 24+1/8 to 51+1/8 key 0 > MouseDown10(12,0) MouseUp10(24,29) Click SelChange(24,29) | 24,29
+t drag 12,0 from 24+1/8 to 51+3/8 key 0 > MouseDown10(12,0) MouseUp10(24,29) Click SelChange(24,29) | 24,29
+t drag 12,0 from 24+1/8 to 51+5/8 key 0 > MouseDown10(12,0) MouseUp10(24,29) Click SelChange(24,29) | 24,29
+t drag 12,0 from 24+1/8 to 51+7/8 key 0 > MouseDown10(12,0) MouseUp10(24,29) Click SelChange(24,29) | 24,29
+t drag 12,0 from 24+1/8 to 51+9/8 key 0 > MouseDown10(12,0) MouseUp10(24,29) Click SelChange(24,29) | 24,29
+t drag 12,0 from 55+1/8 to 59+-3/8 key 0 > MouseDown10(12,0) MouseUp10(55,4) Click SelChange(55,4) | 55,4
+t drag 12,0 from 55+1/8 to 59+-1/8 key 0 > MouseDown10(12,0) MouseUp10(55,4) Click SelChange(55,4) | 55,4
+t drag 12,0 from 55+1/8 to 59+1/8 key 0 > MouseDown10(12,0) MouseUp10(55,6) Click SelChange(55,6) | 55,6
+t drag 12,0 from 55+1/8 to 59+3/8 key 0 > MouseDown10(12,0) MouseUp10(55,6) Click SelChange(55,6) | 55,6
+t drag 12,0 from 55+1/8 to 59+5/8 key 0 > MouseDown10(12,0) MouseUp10(55,6) Click SelChange(55,6) | 55,6
+t drag 12,0 from 55+1/8 to 59+7/8 key 0 > MouseDown10(12,0) MouseUp10(55,6) Click SelChange(55,6) | 55,6
+t drag 12,0 from 55+1/8 to 59+9/8 key 0 > MouseDown10(12,0) MouseUp10(55,6) Click SelChange(55,6) | 55,6
+t drag 12,0 from 57+1/8 to 59+-3/8 key 0 > MouseDown10(12,0) MouseUp10(57,1) Click SelChange(57,1) | 57,1
+t drag 12,0 from 57+1/8 to 59+-1/8 key 0 > MouseDown10(12,0) MouseUp10(57,1) Click SelChange(57,1) | 57,1
+t drag 12,0 from 57+1/8 to 59+1/8 key 0 > MouseDown10(12,0) MouseUp10(57,2) Click SelChange(57,2) | 57,2
+t drag 12,0 from 57+1/8 to 59+3/8 key 0 > MouseDown10(12,0) MouseUp10(57,2) Click SelChange(57,2) | 57,2
+t drag 12,0 from 57+1/8 to 59+5/8 key 0 > MouseDown10(12,0) MouseUp10(57,4) Click SelChange(57,4) | 57,4
+t drag 12,0 from 57+1/8 to 59+7/8 key 0 > MouseDown10(12,0) MouseUp10(57,4) Click SelChange(57,4) | 57,4
+t drag 12,0 from 57+1/8 to 59+9/8 key 0 > MouseDown10(12,0) MouseUp10(57,4) Click SelChange(57,4) | 57,4
+t drag 12,0 from 40+1/8 to 59+-3/8 key 0 > MouseDown10(12,0) MouseUp10(40,19) Click SelChange(40,19) | 40,19
+t drag 12,0 from 40+1/8 to 59+-1/8 key 0 > MouseDown10(12,0) MouseUp10(40,19) Click SelChange(40,19) | 40,19
+t drag 12,0 from 40+1/8 to 59+1/8 key 0 > MouseDown10(12,0) MouseUp10(40,21) Click SelChange(40,21) | 40,21
+t drag 12,0 from 40+1/8 to 59+3/8 key 0 > MouseDown10(12,0) MouseUp10(40,21) Click SelChange(40,21) | 40,21
+t drag 12,0 from 40+1/8 to 59+5/8 key 0 > MouseDown10(12,0) MouseUp10(40,21) Click SelChange(40,21) | 40,21
+t drag 12,0 from 40+1/8 to 59+7/8 key 0 > MouseDown10(12,0) MouseUp10(40,21) Click SelChange(40,21) | 40,21
+t drag 12,0 from 40+1/8 to 59+9/8 key 0 > MouseDown10(12,0) MouseUp10(40,21) Click SelChange(40,21) | 40,21
+t drag 12,0 from 53+1/8 to 53+-3/8 key 0 > MouseDown10(12,0) MouseUp10(53,0) Click SelChange(53,0) | 53,0
+t drag 12,0 from 53+1/8 to 53+-1/8 key 0 > MouseDown10(12,0) MouseUp10(53,0) Click SelChange(53,0) | 53,0
+t drag 12,0 from 53+1/8 to 53+1/8 key 0 > MouseDown10(12,0) MouseUp10(53,0) Click SelChange(53,0) | 53,0
+t drag 12,0 from 53+1/8 to 53+3/8 key 0 > MouseDown10(12,0) MouseUp10(53,0) Click SelChange(53,0) | 53,0
+t drag 12,0 from 53+1/8 to 53+5/8 key 0 > MouseDown10(12,0) MouseUp10(53,0) Click SelChange(53,0) | 53,0
+t drag 12,0 from 53+1/8 to 53+7/8 key 0 > MouseDown10(12,0) MouseUp10(53,2) Click SelChange(53,2) | 53,2
+t drag 12,0 from 53+1/8 to 53+9/8 key 0 > MouseDown10(12,0) MouseUp10(53,2) Click SelChange(53,2) | 53,2
+t clicks 1 with 0,0 at 22+1 key 16 > MouseDown11(0,0) SelChange(0,24) MouseUp11(0,24) Click | 0,24
+t clicks 1 with 2,0 at 22+1 key 16 > MouseDown11(2,0) SelChange(2,22) MouseUp11(2,22) Click | 2,22
+t clicks 1 with 2,0 at 22+20 key 16 > MouseDown11(2,0) SelChange(2,22) MouseUp11(2,22) Click | 2,22
+t clicks 1 with 30,0 at 22+1 key 16 > MouseDown11(30,0) SelChange(24,6) MouseUp11(24,6) Click | 24,6
+t clicks 1 with 57,0 at 59+1 key 16 > MouseDown11(57,0) SelChange(57,4) MouseUp11(57,4) Click | 57,4
+t clicks 1 with 57,0 at 59+20 key 16 > MouseDown11(57,0) SelChange(57,4) MouseUp11(57,4) Click | 57,4
+t clicks 1 with 53,0 at 53+1 key 16 > MouseDown11(53,0) SelChange(53,2) MouseUp11(53,2) Click | 53,2
+t clicks 1 with 53,0 at 53+20 key 16 > MouseDown11(53,0) SelChange(53,2) MouseUp11(53,2) Click | 53,2
+t clicks 1 with 26,0 at 51+1 key 16 > MouseDown11(26,0) SelChange(26,27) MouseUp11(26,27) Click | 26,27
+t clicks 1 with 26,0 at 51+20 key 16 > MouseDown11(26,0) SelChange(26,27) MouseUp11(26,27) Click | 26,27
+t clicks 2 with 12,0 at 0+7 key 0 > MouseDown10(12,0) MouseUp10(1,0) Click SelChange(1,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+t clicks 1 with 12,0 at 0+7 key 0 > MouseDown10(12,0) MouseUp10(1,0) Click SelChange(1,0) | 1,0
+t clicks 2 with 12,0 at 4+5 key 0 > MouseDown10(12,0) MouseUp10(5,0) Click SelChange(5,0) DblClick SelChange(5,2) MouseUp10(5,2) | 5,2
+t clicks 1 with 12,0 at 4+5 key 0 > MouseDown10(12,0) MouseUp10(5,0) Click SelChange(5,0) | 5,0
+t clicks 2 with 12,0 at 4+7 key 0 > MouseDown10(12,0) MouseUp10(5,0) Click SelChange(5,0) DblClick SelChange(5,2) MouseUp10(5,2) | 5,2
+t clicks 1 with 12,0 at 4+7 key 0 > MouseDown10(12,0) MouseUp10(5,0) Click SelChange(5,0) | 5,0
+t clicks 2 with 12,0 at 6+7 key 0 > MouseDown10(12,0) MouseUp10(7,0) Click SelChange(7,0) DblClick SelChange(7,5) MouseUp10(7,5) | 7,5
+t clicks 1 with 12,0 at 6+7 key 0 > MouseDown10(12,0) MouseUp10(7,0) Click SelChange(7,0) | 7,0
+t clicks 2 with 12,0 at 11+7 key 0 > MouseDown10(12,0) MouseUp10(12,0) Click SelChange(12,0) DblClick SelChange(12,5) MouseUp10(12,5) | 12,5
+t clicks 1 with 12,0 at 11+7 key 0 > MouseDown10(12,0) MouseUp10(12,0) Click SelChange(12,0) | 12,0
+t clicks 2 with 12,0 at 21+5 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 1 with 12,0 at 21+5 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) | 22,0
+t clicks 2 with 12,0 at 21+7 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 1 with 12,0 at 21+7 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) | 22,0
+t clicks 2 with 12,0 at 33+7 key 0 > MouseDown10(12,0) MouseUp10(34,0) Click SelChange(34,0) DblClick SelChange(34,1) MouseUp10(34,1) | 34,1
+t clicks 1 with 12,0 at 33+7 key 0 > MouseDown10(12,0) MouseUp10(34,0) Click SelChange(34,0) | 34,0
+t clicks 2 with 12,0 at 58+7 key 0 > MouseDown10(12,0) MouseUp10(59,0) Click SelChange(59,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 1 with 12,0 at 58+7 key 0 > MouseDown10(12,0) MouseUp10(59,0) Click SelChange(59,0) | 59,0
+t clicks 2 with 12,0 at 59+20 key 0 > MouseDown10(12,0) MouseUp10(59,0) Click SelChange(59,0) DblClick SelChange(55,4) MouseUp10(55,4) | 55,4
+t clicks 1 with 12,0 at 59+20 key 0 > MouseDown10(12,0) MouseUp10(59,0) Click SelChange(59,0) | 59,0
+t clicks 2 with 12,0 at 22+30 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,2) MouseUp10(22,2) | 22,2
+t clicks 1 with 12,0 at 22+30 key 0 > MouseDown10(12,0) MouseUp10(22,0) Click SelChange(22,0) | 22,0
+t clicks 2 with 12,0 at 51+40 key 0 > MouseDown10(12,0) MouseUp10(51,0) Click SelChange(51,0) DblClick SelChange(51,2) MouseUp10(51,2) | 51,2
+t clicks 1 with 12,0 at 51+40 key 0 > MouseDown10(12,0) MouseUp10(51,0) Click SelChange(51,0) | 51,0
+t press 5 90 > MouseDown10(12,0) MouseUp10(59,0) Click SelChange(59,0) | 59,0
+t shift-press 5 90 > MouseDown11(12,0) SelChange(12,49) MouseUp11(12,49) Click | 12,49
+t press 57 90 > MouseDown10(12,0) MouseUp10(57,0) Click SelChange(57,0) | 57,0
+t shift-press 57 90 > MouseDown11(12,0) SelChange(12,45) MouseUp11(12,45) Click | 12,45
+t press 2 60 > MouseDown10(12,0) MouseUp10(57,0) Click SelChange(57,0) | 57,0
+t shift-press 2 60 > MouseDown11(12,0) SelChange(12,45) MouseUp11(12,45) Click | 12,45
+t words 8 14 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) SelChange(7,10) MouseUp10(7,10) | 7,10
+t paragraphs 8 14 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t words 14 2 > MouseDown10(0,0) MouseUp10(14,0) Click SelChange(14,0) DblClick SelChange(12,5) SelChange(7,10) SelChange(5,12) SelChange(0,17) MouseUp10(0,17) | 0,17
+t paragraphs 14 2 > MouseDown10(0,0) MouseUp10(14,0) Click SelChange(14,0) DblClick SelChange(12,5) MouseUp10(12,5) MouseDown10(12,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t words 8 30 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) SelChange(7,15) SelChange(7,20) SelChange(7,24) MouseUp10(7,24) | 7,24
+t paragraphs 8 30 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) SelChange(0,53) MouseUp10(0,53) Click | 0,53
+t words 30 8 > MouseDown10(0,0) MouseUp10(30,0) Click SelChange(30,0) DblClick SelChange(30,1) SelChange(24,7) SelChange(17,14) SelChange(12,19) SelChange(7,24) MouseUp10(7,24) | 7,24
+t paragraphs 30 8 > MouseDown10(0,0) MouseUp10(30,0) Click SelChange(30,0) DblClick SelChange(30,1) MouseUp10(30,1) MouseDown10(30,1) SelChange(24,29) SelChange(0,53) MouseUp10(0,53) Click | 0,53
+t words 56 20 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) SelChange(48,11) SelChange(39,20) SelChange(31,28) SelChange(26,33) SelChange(17,42) MouseUp10(17,42) | 17,42
+t paragraphs 56 20 > MouseDown10(0,0) MouseUp10(56,0) Click SelChange(56,0) DblClick SelChange(55,4) MouseUp10(55,4) MouseDown10(55,4) SelChange(55,6) SelChange(24,37) SelChange(0,61) MouseUp10(0,61) Click | 0,61
+t words 20 56 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) SelChange(17,12) SelChange(17,18) SelChange(17,27) SelChange(17,34) SelChange(17,42) MouseUp10(17,42) | 17,42
+t paragraphs 20 56 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(17,5) MouseUp10(17,5) MouseDown10(17,5) SelChange(0,24) SelChange(0,53) SelChange(0,61) MouseUp10(0,61) Click | 0,61
+t words 8 22 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) SelChange(7,10) SelChange(7,15) SelChange(7,22) MouseUp10(7,22) | 7,22
+t paragraphs 8 22 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(7,5) MouseUp10(7,5) MouseDown10(7,5) SelChange(0,24) MouseUp10(0,24) Click | 0,24
+t words 35 40 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) SelChange(35,7) MouseUp10(35,7) | 35,7
+t paragraphs 35 40 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(35,3) MouseUp10(35,3) MouseDown10(35,3) SelChange(24,29) MouseUp10(24,29) Click | 24,29
+t words 40 35 > MouseDown10(0,0) MouseUp10(40,0) Click SelChange(40,0) DblClick SelChange(39,3) SelChange(35,7) SelChange(34,8) MouseUp10(34,8) | 34,8
+t paragraphs 40 35 > MouseDown10(0,0) MouseUp10(40,0) Click SelChange(40,0) DblClick SelChange(39,3) MouseUp10(39,3) MouseDown10(39,3) SelChange(24,29) MouseUp10(24,29) Click | 24,29
+t right  > MouseDown20(12,0) MouseUp20(12,0) Click | 12,0
+t right in the selection > MouseDown20(5,4) MouseUp20(5,4) Click | 5,4
+u clicks 2 with 0,0 at 0+3 key 0 > MouseDown10(0,0) MouseUp10(0,0) Click SelChange(0,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+u clicks 2 with 0,0 at 1+3 key 0 > MouseDown10(0,0) MouseUp10(1,0) Click SelChange(1,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+u clicks 2 with 0,0 at 2+3 key 0 > MouseDown10(0,0) MouseUp10(2,0) Click SelChange(2,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+u clicks 2 with 0,0 at 3+3 key 0 > MouseDown10(0,0) MouseUp10(3,0) Click SelChange(3,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+u clicks 2 with 0,0 at 4+3 key 0 > MouseDown10(0,0) MouseUp10(4,0) Click SelChange(4,0) DblClick SelChange(0,5) MouseUp10(0,5) | 0,5
+u clicks 2 with 0,0 at 5+3 key 0 > MouseDown10(0,0) MouseUp10(5,0) Click SelChange(5,0) DblClick SelChange(5,5) MouseUp10(5,5) | 5,5
+u clicks 2 with 0,0 at 6+3 key 0 > MouseDown10(0,0) MouseUp10(6,0) Click SelChange(6,0) DblClick SelChange(5,5) MouseUp10(5,5) | 5,5
+u clicks 2 with 0,0 at 7+3 key 0 > MouseDown10(0,0) MouseUp10(7,0) Click SelChange(7,0) DblClick SelChange(5,5) MouseUp10(5,5) | 5,5
+u clicks 2 with 0,0 at 8+3 key 0 > MouseDown10(0,0) MouseUp10(8,0) Click SelChange(8,0) DblClick SelChange(5,5) MouseUp10(5,5) | 5,5
+u clicks 2 with 0,0 at 9+3 key 0 > MouseDown10(0,0) MouseUp10(9,0) Click SelChange(9,0) DblClick SelChange(5,5) MouseUp10(5,5) | 5,5
+u clicks 2 with 0,0 at 10+3 key 0 > MouseDown10(0,0) MouseUp10(10,0) Click SelChange(10,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 11+3 key 0 > MouseDown10(0,0) MouseUp10(11,0) Click SelChange(11,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 12+3 key 0 > MouseDown10(0,0) MouseUp10(12,0) Click SelChange(12,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 13+3 key 0 > MouseDown10(0,0) MouseUp10(13,0) Click SelChange(13,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 14+3 key 0 > MouseDown10(0,0) MouseUp10(14,0) Click SelChange(14,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 15+3 key 0 > MouseDown10(0,0) MouseUp10(15,0) Click SelChange(15,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 16+3 key 0 > MouseDown10(0,0) MouseUp10(16,0) Click SelChange(16,0) DblClick SelChange(10,8) MouseUp10(10,8) | 10,8
+u clicks 2 with 0,0 at 17+3 key 0 > MouseDown10(0,0) MouseUp10(17,0) Click SelChange(17,0) DblClick SelChange(17,2) MouseUp10(17,2) | 17,2
+u clicks 2 with 0,0 at 18+3 key 0 > MouseDown10(0,0) MouseUp10(18,0) Click SelChange(18,0) DblClick SelChange(17,2) MouseUp10(17,2) | 17,2
+u clicks 2 with 0,0 at 19+3 key 0 > MouseDown10(0,0) MouseUp10(19,0) Click SelChange(19,0) DblClick SelChange(19,2) MouseUp10(19,2) | 19,2
+u clicks 2 with 0,0 at 20+3 key 0 > MouseDown10(0,0) MouseUp10(20,0) Click SelChange(20,0) DblClick SelChange(19,2) MouseUp10(19,2) | 19,2
+u clicks 2 with 0,0 at 21+3 key 0 > MouseDown10(0,0) MouseUp10(21,0) Click SelChange(21,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 22+3 key 0 > MouseDown10(0,0) MouseUp10(22,0) Click SelChange(22,0) DblClick SelChange(22,1) MouseUp10(22,1) | 22,1
+u clicks 2 with 0,0 at 23+3 key 0 > MouseDown10(0,0) MouseUp10(23,0) Click SelChange(23,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 24+3 key 0 > MouseDown10(0,0) MouseUp10(24,0) Click SelChange(24,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 25+3 key 0 > MouseDown10(0,0) MouseUp10(25,0) Click SelChange(25,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 26+3 key 0 > MouseDown10(0,0) MouseUp10(26,0) Click SelChange(26,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 27+3 key 0 > MouseDown10(0,0) MouseUp10(27,0) Click SelChange(27,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 28+3 key 0 > MouseDown10(0,0) MouseUp10(28,0) Click SelChange(28,0) DblClick SelChange(21,8) MouseUp10(21,8) | 21,8
+u clicks 2 with 0,0 at 29+3 key 0 > MouseDown10(0,0) MouseUp10(29,0) Click SelChange(29,0) DblClick SelChange(29,1) MouseUp10(29,1) | 29,1
+u clicks 2 with 0,0 at 30+3 key 0 > MouseDown10(0,0) MouseUp10(30,0) Click SelChange(30,0) DblClick SelChange(30,1) MouseUp10(30,1) | 30,1
+u clicks 2 with 0,0 at 31+3 key 0 > MouseDown10(0,0) MouseUp10(31,0) Click SelChange(31,0) DblClick SelChange(31,5) MouseUp10(31,5) | 31,5
+u clicks 2 with 0,0 at 32+3 key 0 > MouseDown10(0,0) MouseUp10(32,0) Click SelChange(32,0) DblClick SelChange(31,5) MouseUp10(31,5) | 31,5
+u clicks 2 with 0,0 at 33+3 key 0 > MouseDown10(0,0) MouseUp10(33,0) Click SelChange(33,0) DblClick SelChange(31,5) MouseUp10(31,5) | 31,5
+u clicks 2 with 0,0 at 34+3 key 0 > MouseDown10(0,0) MouseUp10(34,0) Click SelChange(34,0) DblClick SelChange(31,5) MouseUp10(31,5) | 31,5
+u clicks 2 with 0,0 at 35+3 key 0 > MouseDown10(0,0) MouseUp10(35,0) Click SelChange(35,0) DblClick SelChange(31,5) MouseUp10(31,5) | 31,5
+u clicks 2 with 0,0 at 36+3 key 0 > MouseDown10(0,0) MouseUp10(36,0) Click SelChange(36,0) DblClick SelChange(36,1) MouseUp10(36,1) | 36,1
+u clicks 2 with 0,0 at 37+3 key 0 > MouseDown10(0,0) MouseUp10(37,0) Click SelChange(37,0) DblClick SelChange(37,1) MouseUp10(37,1) | 37,1
+u clicks 2 with 0,0 at 38+3 key 0 > MouseDown10(0,0) MouseUp10(38,0) Click SelChange(38,0) DblClick SelChange(38,2) MouseUp10(38,2) | 38,2
+u clicks 2 with 0,0 at 39+3 key 0 > MouseDown10(0,0) MouseUp10(39,0) Click SelChange(39,0) DblClick SelChange(38,2) MouseUp10(38,2) | 38,2
+u clicks 2 with 0,0 at 40+3 key 0 > MouseDown10(0,0) MouseUp10(40,0) Click SelChange(40,0) DblClick SelChange(40,1) MouseUp10(40,1) | 40,1
+u clicks 2 with 0,0 at 41+3 key 0 > MouseDown10(0,0) MouseUp10(41,0) Click SelChange(41,0) DblClick SelChange(41,1) MouseUp10(41,1) | 41,1
+u clicks 2 with 0,0 at 42+3 key 0 > MouseDown10(0,0) MouseUp10(42,0) Click SelChange(42,0) DblClick SelChange(42,1) MouseUp10(42,1) | 42,1

@@ -1,8 +1,8 @@
 # Code from outside this computer
 
-HexIDE runs a project's code with your own rights. A program can read, change and delete your files and start other
-programs, and HexIDE has none of the macro security Office puts in front of a workbook's code. So HexIDE asks before
-it runs code that came from outside your computer (#1121).
+HexIDE runs a project's code with your own rights. A program can read, change and delete your files, start other
+programs and connect to other computers, and HexIDE has none of the macro security Office puts in front of a workbook's
+code. So HexIDE asks before it runs code that came from outside your computer (#1121).
 
 **In short:**
 

@@ -266,6 +266,9 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     /// </summary>
     public HexIDE.Language.IBracketReader? Brackets { get; }
 
+    /// <summary>Where a name is being made up in this window's language, or null with no editing helpers at all.</summary>
+    public HexIDE.Language.INewNameReader? NewNames { get; }
+
     /// <summary>
     /// Raised on the UI thread, in a job posted when a language's helpers are registered or withdrawn, so the view reads its
     /// brackets and greying again (#5403).
@@ -304,6 +307,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     {
         ConditionalCode = languageEditing?.ConditionalCodeFor(EditingLanguage);
         Brackets = languageEditing?.BracketsFor(EditingLanguage);
+        NewNames = languageEditing?.NewNamesFor(EditingLanguage);
         if (languageEditing is not null)
         {
             // Raised where a registration arrives or goes, on any thread, which the UI thread may be waiting on: so
@@ -537,7 +541,7 @@ public partial class CodeEditorViewModel : BaseEditorWindowViewModel, ISearchabl
     private void RefreshBufferModified() => IsModified = modelIsModified ||
         !string.Equals(BufferBody, moduleDefinition?.Code ?? formDefinition?.Code ?? "", StringComparison.Ordinal);
 
-    private void RefreshModelModified()
+    internal void RefreshModelModified()
     {
         modelIsModified = moduleDefinition is { } module ? projectService.HasUnsavedChanges(module)
             : formDefinition is { } form && projectService.HasUnsavedChanges(form);

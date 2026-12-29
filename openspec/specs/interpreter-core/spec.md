@@ -981,6 +981,32 @@ day of the month in the current year, or the first of the month in that year whe
 - **WHEN** `CDate` is given `"Jan 2"`, `"31 February"` or `"Jan 00"`
 - **THEN** it gives 2 January of this year, 1 February 2031 and 1 January 2000
 
+### Requirement: Only what VB6 reads as a date SHALL be one
+
+A String with a day of the week or a time zone in it SHALL be no date in any region, for `CDate`, `DateValue`, `TimeValue`, a store into a Date and `IsDate` alike.
+Otherwise a String SHALL be the date VB6 takes it for in the user's region, by the order, the separators and the names that region writes its own dates with
+([measured in 37 regions](../../../docs/vb6-fidelity-oracle/a-string-read-as-a-date.md)). A date that `CStr` writes SHALL read back in every region, but for a time alone where a dot separates
+the parts of both, which is a date as in VB6 (measured in Finland).
+Where the user has changed Windows' short date, the order SHALL be that of the day, the month and the year in it, and a day of the week, a word or another sign in it SHALL change nothing else.
+A date that `CStr` writes SHALL read back then too, though VB6 refuses one with a day of the week in it.
+
+#### Scenario: A weekday or a time zone
+- **WHEN** a program asks `IsDate("Monday, January 5, 2026")`, `IsDate("2026-01-05T10:30:00")` or `IsDate("5/1/2026 10:30 -07:00")`
+- **THEN** the answer is False, and `CDate` raises 13
+
+#### Scenario: A day of the week in Windows' short date
+- **GIVEN** the short date `ddd M/d/yyyy` in the United States
+- **WHEN** `CDate("1/5/2026")` runs
+- **THEN** it gives 5 January 2026
+
+#### Scenario: A year first, and an hour past 12 with AM
+- **WHEN** `CDate` is given `"99/5/2"`, `"23:05 AM"` or `"5 Sept 2026"`
+- **THEN** it gives 2 May 1999, 23:05 and 5 September 2026
+
+#### Scenario: The region decides what a dot separates
+- **WHEN** `CDate("5.1")` runs in Germany, in the United Kingdom and in Hungary
+- **THEN** it gives 5 January of this year, 05:01 and 05:01
+
 ### Requirement: An index goes to what the member holds
 
 An index given to a class's or a form's Public variable, or to a Property Get or Function without parameters, SHALL go to what that holds. Through a
@@ -1259,6 +1285,11 @@ lower bound, and the elements SHALL keep their order from the new one on. On an 
 - **GIVEN** a Variant v that holds an array from 1 to 3
 - **WHEN** execution reaches `ReDim Preserve v(5)`
 - **THEN** v goes from 0 to 5, its first three elements are the old ones in their order, and the rest are new
+
+#### Scenario: A Type's Variant
+- **GIVEN** a Type with `V As Variant`, and `u.V` holding a Long array from 1 to 3
+- **WHEN** execution reaches `ReDim Preserve u.V(1 To 4) As String` and then `ReDim u.V(1 To 4) As String`
+- **THEN** the first raises 13 and leaves the array, and the second makes a String array, as for a variable
 
 #### Scenario: A declared array from 1
 - **GIVEN** `Dim d() As Long`, dimensioned 1 to 3
@@ -2259,6 +2290,30 @@ procedure of your own named like a statement](../../../docs/vb6-fidelity-oracle/
 - **WHEN** a line begins with `MkDir:`
 - **THEN** it's a label, also beside an own `Sub MkDir`
 
+### Requirement: A name with a colon at a line's start SHALL be a label unless it's a reserved word
+At the start of a line, or after a line number that has no colon of its own, the interpreter SHALL read a name and a colon as a
+label, whatever else the name means: a function of the library, one of the program's own procedures, or a form's method.
+`DoEvents` is a reserved word, so `DoEvents:` SHALL run DoEvents. Any name in brackets SHALL be a label, and a jump SHALL find it
+with the brackets or without. All of it is measured word by word (#9121).
+
+#### Scenario: A loop that waits
+- **WHEN** a procedure has `DoEvents: Sleep 10` on two of its lines
+- **THEN** both run DoEvents, and then sleep
+- **AND** neither is a label, so nothing is declared twice
+
+#### Scenario: Before a line that closes a block
+- **WHEN** a block's only line is `DoEvents: Loop`, `DoEvents: Next` or `DoEvents: End If`
+- **THEN** DoEvents runs, and the block closes
+
+#### Scenario: A word that is a keyword elsewhere
+- **WHEN** a line begins with `Output:`, `Read:`, `Step:` or `Text:`
+- **THEN** it's a label, and `GoTo Output` reaches it
+
+#### Scenario: A name in brackets
+- **WHEN** a line begins with `[Foo]:` or `[DoEvents]:`
+- **THEN** it's a label, and `GoTo Foo` and `GoTo [DoEvents]` reach them
+- **AND** `Foo:` beside `[Foo]:` in one procedure is refused with "Duplicate declaration in current scope"
+
 ### Requirement: A bare procedure read takes precedence over a library constant
 When a bare name in an executable expression reaches procedure lookup, the interpreter SHALL call a
 visible project Function or Property Get ahead of a library constant of the same name if the procedure
@@ -3209,6 +3264,16 @@ be found. ([measured](../../../docs/vb6-fidelity-oracle/a-controls-name-and-inde
 - **WHEN** a program runs `x = o.ForeColor` or `o.ForeColor = 255`, and `o` is an Object holding a CommandButton
 - **THEN** error 438 is raised, and the button looks the same
 
+### Requirement: A control SHALL wait for the handler it has raised before it goes on
+Where an event tells of something that the control is about to do, its handler SHALL be through before the control does it, also where the handler waits at a
+`MsgBox` or gives up the thread for the debugger. A key or a click that comes meanwhile SHALL wait its turn. This holds for an MSFlexGrid (#9106,
+[measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-msflexgrid.md#keys-at-the-edges-and-clicks-in-every-selectionmode-2026-12-26-9035-make-native-and-p-code-sp6)).
+
+#### Scenario: A program saves a cell in LeaveCell
+- **WHEN** a click, a key, or `Row` or `Col` in code leaves a cell of an MSFlexGrid, and `LeaveCell` sets `Text`
+- **THEN** the text is in the cell that was left, and `Row` and `Col` are still that cell's
+- **AND** it's the same if the handler shows a `MsgBox` first
+
 ### Requirement: Turning a Timer off SHALL drop its waiting tick
 A Timer that comes due while another handler runs SHALL wait for it, and SHALL NOT raise that `Timer` event if its `Enabled` has been set
 to False meanwhile ([#8328](https://github.com/hexide-io/HexIDE/issues/8328),
@@ -3285,8 +3350,8 @@ SelRTF, the measured Sel character formatting properties and SelAlignment backed
 model. Its default member SHALL be TextRTF. Unsupported members and RTF conversions SHALL refuse with
 HexIDE's not-implemented error rather than return a guessed value. Runtime access to remaining
 RichTextBox properties remains outside this slice (#1100); the first input/drawing slice is specified below.
-Non-Null SelColor reads SHALL refuse until
-the measured Variant subtype 19 is represented; mixed colours SHALL still read Null.
+SelColor SHALL read as a Long, and as Null over
+two colours. A format set with nothing selected SHALL apply to what is written there next, SHALL raise no event and SHALL NOT appear in TextRTF.
 
 #### Scenario: Format a selection and read RTF
 - **WHEN** a program loads the oracle's Arial RTF, replaces `quick` with `slow`, selects `slow`, and applies
@@ -3296,8 +3361,18 @@ the measured Variant subtype 19 is represented; mixed colours SHALL still read N
 
 #### Scenario: First and later Text assignments raise events in order
 - **WHEN** a running form assigns a RichTextBox's Text, for the first time or a later time in the run
-- **THEN** it SHALL run SelChange (0,0) before Change, including when SelChange yields at a debugger time slice
+- **THEN** it SHALL run SelChange (0,0), if the selection was another one, before Change, including when SelChange yields at a debugger time slice
+- **AND** emptying a box that is empty SHALL raise neither ([measured](../../../docs/vb6-fidelity-oracle/a-richtextboxs-text-from-code.md#events))
 - **AND** the statement SHALL wait for both handlers before continuing (#2547; [measured order](../../../docs/vb6-fidelity-oracle/in-box-controls-the-richtextbox.md#change-and-selchange-from-code))
+
+#### Scenario: What a new Text looks like
+- **WHEN** a program assigns Text over a formatted text
+- **THEN** the new text SHALL have the format of the old text's first letter
+- **AND** after the box was emptied by Text or TextRTF it SHALL have the box's own font, in black
+
+#### Scenario: A coloured line does not colour the next
+- **WHEN** a program sets SelColor at the end of the text, writes a line and its line break with SelText, and then writes another line there
+- **THEN** the other line SHALL have the format of the end of the text, not the colour
 
 #### Scenario: Invalid paragraph alignment preserves the prior value
 - **WHEN** a program assigns SelAlignment 3, 4, 100, -1 or Null
@@ -3305,10 +3380,27 @@ the measured Variant subtype 19 is represented; mixed colours SHALL still read N
 
 ### Requirement: RichTextBox saved text
 
-RichTextBox SHALL load saved TextRTF through its RTF model and round-trip the measured form and companion
-byte for byte. Unsupported inline RTF normalization SHALL hold the designer read-only. Single-line
-loading and Text assignment SHALL keep only the first paragraph. Unmeasured empty first-paragraph
-RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
+RichTextBox SHALL load any saved TextRTF, whatever program wrote it: it SHALL pass over a word that VB6 doesn't know, drop a group marked `\*` with
+such a word, and show the source of a text that VB6 can't read ([measured](../../../docs/vb6-fidelity-oracle/how-a-richtextbox-reads-and-writes-rtf-word-by-word.md), #9089).
+TextRTF and SelRTF SHALL give VB6's answer, or refuse with the word that HexIDE can't write yet, and SHALL NOT leave anything out without saying so.
+Saving SHALL write the record back byte for byte as long as the text itself wasn't changed. That is not VB6's way, on purpose: VB6 writes the text anew at every save
+and loses what the box doesn't hold, such as a letterhead from Word. The designer SHALL NOT offer to change the text until a save can write a changed one. Single-line loading and Text assignment SHALL keep only the first paragraph.
+A box with MultiLine False SHALL take the first line
+of what code or a paste puts in, but for SelText with nothing but a line's end, which it SHALL put in.
+
+#### Scenario: Run a form with text from an older box
+- **WHEN** a form's TextRTF has fonts without `\fcharset`, `\deftab720` and `\plain`, or a header, a style sheet, a table or a picture from Word
+- **THEN** the form SHALL run and the box SHALL show the text that VB6 shows
+- **AND** where the text has something that HexIDE can't show and write yet, a line in the Immediate window SHALL name the box and what it is, once in a run
+
+#### Scenario: Read a text back that HexIDE can't write
+- **WHEN** a program reads TextRTF of a box whose text holds a table
+- **THEN** it SHALL refuse, naming `\trowd`, and SHALL NOT give a text without the table
+
+#### Scenario: Save a form whose text HexIDE can't write
+- **WHEN** a form is saved after a change that isn't one of the box's text, whether MultiLine is True or False
+- **THEN** the companion SHALL hold the same TextRTF record as before, byte for byte
+- **AND** where the text stood in the form itself, its new record SHALL hold it as it was
 
 #### Scenario: Save a RichTextBox form
 - **WHEN** the recorded RichTextBox form is saved
@@ -3332,7 +3424,8 @@ RTF output, single-line TextRTF and selection paragraph insertion SHALL refuse.
 
 #### Scenario: Load single-line text
 - **WHEN** a saved RichTextBox has MultiLine False and TextRTF containing several paragraphs
-- **THEN** only the first paragraph survives loading and saving
+- **THEN** the box holds only the first paragraph, and saving the form writes the record back byte for byte. VB6 writes the first paragraph alone; that loses text nobody
+  changed, so it isn't copied
 - **AND** assigning Text containing CR LF at runtime also keeps only its first paragraph
 
 ### Requirement: RichTextBox designer placement and editing limits
@@ -3355,9 +3448,8 @@ both characters. Typing and Enter SHALL raise KeyDown, KeyPress, SelChange, Chan
 SHALL raise its KeyPress after SelChange and Change. Saved ReadOnly/MaxLength and protected runs
 SHALL constrain real input. Character runs SHALL draw their face, size, colour, bold, italic, underline
 and strikethrough. Selection SHALL draw black with white text and hide on focus loss by default.
-Paragraph drawing, formatted clipboard transfer and unmeasured keyboard navigation/drag-selection edges
-remain outside this input/drawing slice (#1100). Non-ASCII KeyPress conversion SHALL refuse until measured;
-code-driven ANSI text remains supported.
+Paragraph drawing remains outside this input/drawing slice (#1100). A letter outside ASCII SHALL be typed as the machine's code page has it, and one that Windows-1252
+hasn't got SHALL refuse (#9072). So SHALL such a letter in a text or an RTF string that code puts in. A text longer than MaxLength, as a form's file can have it, SHALL let letters be taken out.
 
 #### Scenario: Type over formatted text
 - **WHEN** a user types a character over a bold selection
@@ -3372,23 +3464,33 @@ code-driven ANSI text remains supported.
 ### Requirement: RichTextBox measured selection and editing shortcuts
 
 RichTextBox SHALL select the clicked caret position after MouseDown, MouseUp and Click. A double-click
-SHALL select the measured ASCII word with its trailing space after DblClick. Modified clicks, drag selection
-and other word boundaries SHALL refuse until their endpoints are measured. Right-click SHALL raise Click.
-The platform command shortcuts SHALL select all, insert a tab, copy/paste plain text, align the paragraph
+SHALL select the word with its trailing space after DblClick. A drag and a Shift+click SHALL extend the selection, by words after a double-click and by paragraphs after a triple one
+([measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-richtextbox.md#selecting-with-the-mouse-letters-outside-ascii-the-clipboard-and-undo-2026-12-26-9047-make-native-and-p-code-sp6), #9047). It SHALL end when the button is up, also where a window in between took the release. Right-click SHALL raise Click.
+The platform command shortcuts SHALL select all, insert a tab, copy, cut and paste, align the paragraph
 and undo the previous input edit through the RTF model. Bold and underline shortcuts SHALL raise KeyPress
 without changing formatting. The control SHALL scroll to keep the caret visible and use the same offset
-when hit-testing the mouse. Copying formatted selections and pasting sources carrying non-text formats SHALL refuse rather than flatten text. Undo after a code edit SHALL refuse
-until that interaction is measured. A refusal met while handling the keyboard or mouse SHALL reach the running program as
+when hit-testing the mouse. Select all SHALL take the text's hidden end along, so SelLength reads two more than the text.
+A copy and a cut SHALL put the text on the clipboard, and its RTF beside it where HexIDE can write that. A paste SHALL put RTF in as SelRTF does ([measured](../../../docs/vb6-fidelity-oracle/a-richtextboxs-text-from-code.md#copying-and-pasting-with-the-looks), #9004):
+with its lines' looks and the last line's end, and what's typed behind it SHALL look as it does. Where the RTF can't be read, the text SHALL go in instead. Undo SHALL take back what code did with the selection, and SHALL do nothing after a new Text,
+also one that a Change handler has set. A refusal met while handling the keyboard or mouse SHALL reach the running program as
 its run-time error, and SHALL NOT leave the input handler, where it would end the IDE.
 
 #### Scenario: A refused key
-- **WHEN** the user presses plain Home over a selection set by code
-- **THEN** the selection is unchanged and the program stops on its run-time error
+- **WHEN** the user types a letter that HexIDE can't take on this Windows' code page
+- **THEN** the text is unchanged and the program stops on its run-time error
 - **AND** the IDE keeps running
 
 #### Scenario: Double-click a word
 - **WHEN** the user double-clicks beta in `alpha beta gamma`
 - **THEN** DblClick precedes SelChange selecting `beta `
+
+#### Scenario: Copy a line and paste it
+- **WHEN** the user copies a centred line with its end and pastes it at the start of another line
+- **THEN** it stands there as a line of its own, centred, and the other line stays where it was, below it
+
+#### Scenario: Type over everything
+- **WHEN** the text ends with a line's end, and the user presses Ctrl+A and types a letter
+- **THEN** the box holds that letter alone
 
 #### Scenario: Undo paragraph alignment
 - **WHEN** the user right-aligns, then left-aligns a paragraph, then invokes Undo
@@ -3416,22 +3518,23 @@ and character offsets remain outside this slice (#1100).
 
 ### Requirement: RichTextBox measured keyboard selection
 
-RichTextBox SHALL extend selection with Shift+arrows and Shift+Home/End using the measured
-unwrapped CRLF endpoints. Line-end extension SHALL include the break, including the hidden
-final break at Len(Text)+2. A code selection SHALL initially move its upper end; a keyboard
-selection SHALL retain its anchor. Plain Left/Right SHALL collapse an existing selection to
-the pressed side. Command+Right SHALL only collapse an existing selection. Command+arrows
-SHALL use the recorded word stops, with punctuation runs separate and the apostrophe in
-`it's` within the word. Wrapped vertical endpoints, lone-break navigation and non-ASCII word
-endpoints SHALL refuse until measured. Collapsing a selection containing the hidden final break
-and command-left collapse SHALL also refuse until measured.
-Without a selection, plain Left/Right/Home/End/Up/Down SHALL move to the corresponding recorded
-Shift endpoint. Plain Home/End/Up/Down with a selection SHALL refuse their unmeasured endpoints.
+RichTextBox SHALL move its caret with the arrows, Home and End to VB6's
+[measured places](../../../docs/vb6-fidelity-oracle/in-box-controls-the-richtextbox.md#the-keys-that-move-the-caret-2026-12-27-9077-make-native-and-p-code-sp6),
+in wrapped lines too, and SHALL never put it behind the last letter. With Shift they SHALL extend the selection and take a line's end with its line, in the last line the hidden one at
+Len(Text)+2. A code selection SHALL initially move its upper end; a keyboard selection SHALL retain its anchor. With Ctrl they SHALL go by words, paragraphs and to the text's ends, with
+punctuation runs separate and the apostrophe in `it's` within the word. A word SHALL begin at its first letter, also where that is outside ASCII. Delete and Backspace SHALL take the
+selection, or a letter or a line's end, and with Ctrl what is up to the next word's stop from where the selection starts, whatever is selected. A key SHALL go on from where the caret is,
+also after a handler has moved it or the box has another width.
 
 #### Scenario: Move without extending selection
 - **GIVEN** the caret is at position 9 in the unwrapped keyboard probe
 - **WHEN** plain End is pressed
-- **THEN** SelStart is 42 and SelLength is 0
+- **THEN** SelStart is 40 and SelLength is 0
+
+#### Scenario: Backspace after the end of the text
+- **GIVEN** the caret is behind the last letter
+- **WHEN** Right and then Backspace are pressed
+- **THEN** the caret stays there for the first, and the second deletes the last letter
 
 #### Scenario: Extend across an empty paragraph
 - **GIVEN** the unwrapped 67-character keyboard probe recorded in the RichTextBox oracle
@@ -3442,6 +3545,28 @@ Shift endpoint. Plain Home/End/Up/Down with a selection SHALL refuse their unmea
 - **GIVEN** the caret is at position 67 in that probe
 - **WHEN** Shift+Right is pressed
 - **THEN** SelStart is 67 and SelLength is 2
+
+### Requirement: RichTextBox key events and handlers
+
+RichTextBox SHALL raise KeyDown and KeyUp for every key, at the box first and then at its form with KeyPreview, and KeyPress at the form first ([measured](../../../docs/vb6-fidelity-oracle/in-box-controls-the-richtextbox.md#each-keys-events-keypreview-and-handlers-that-change-something-2026-12-28-9047-9107-make-native-and-p-code-sp6), #9047).
+Its form SHALL NOT be told of the keys that the box deals with itself: those that move the caret, delete, or are for the clipboard, Enter and Tab. What the handlers leave in KeyCode SHALL be the key
+that is pressed, and 0 none. What they leave in KeyAscii SHALL be typed, also after a key that has already done something. A KeyCode changed into a sign's types nothing, since that depends on the keyboard.
+While a box's Change handler runs, the box SHALL NOT raise Change again (#9107).
+
+#### Scenario: Figures only
+- **GIVEN** a KeyPress handler that sets KeyAscii to 0 for anything but a figure
+- **WHEN** the user types `a1`
+- **THEN** the box holds `1`
+
+#### Scenario: A key for the form
+- **GIVEN** a form with KeyPreview True and the caret in the box
+- **WHEN** the user presses F5 and then Delete
+- **THEN** the box's KeyDown and the form's run for F5, in that order, and only the box's for Delete
+
+#### Scenario: Colour the text as it changes
+- **GIVEN** a Change handler that selects the first letter and sets SelColor
+- **WHEN** the text changes, by code, a key or a paste
+- **THEN** the handler runs once, and the first letter has the colour
 
 ### Requirement: RichTextBox measured runtime editing limits
 
@@ -3816,6 +3941,18 @@ The interpreter SHALL apply the filesystem behavior measured in [#8005](https://
 `FileCopy` SHALL preserve the source file's last-write time. `Kill`, `MkDir`, `RmDir`, `ChDir`,
 `ChDrive`, `SetAttr`, `FileCopy`, `Name` and `FileDateTime` SHALL raise error 94 for Null in a path
 argument. `Kill` SHALL raise error 13 when its argument is Empty.
+A path SHALL end at its first NUL. Whatever the file system refuses SHALL be an error that `On Error` can catch, and a file's length SHALL be a Long's low 32 bits
+([measured](../../../docs/vb6-fidelity-oracle/filesystem.md)).
+
+#### Scenario: A folder that may not be listed
+
+- **WHEN** `Dir` is given a pattern or a name in such a folder
+- **THEN** it raises error 52, and the program goes on under `On Error Resume Next`
+
+#### Scenario: A path from a buffer
+
+- **WHEN** `Open`, `Kill` or `FileLen` receives `"a.txt" & String$(200, 0)`
+- **THEN** it means `a.txt`
 
 #### Scenario: A copy preserves its date
 
@@ -3886,6 +4023,12 @@ The FileListBox SHALL validate assignments before changing its path, pattern, li
 - **THEN** it raises 53, 76 or 68 respectively and preserves the previous state
 - **WHEN** Pattern contains a path separator or colon, has 260 or more characters after trimming trailing spaces, or has an empty mask after a semicolon
 - **THEN** it raises 380 and preserves the previous state
+
+#### Scenario: Assign a file in the current folder
+
+- **WHEN** code sets FileName to an existing file by name or full path
+- **THEN** PatternChange SHALL run before DblClick, with no Click
+- **AND** a wildcard SHALL raise only PatternChange, and an empty name or the current folder SHALL raise no event ([#9119](https://github.com/hexide-io/HexIDE/issues/9119))
 
 #### Scenario: The lists order their names
 
@@ -4782,6 +4925,26 @@ Measured on vb6.exe, native and p-code (`docs/vb6-fidelity-oracle/the-forms-coll
 - **WHEN** a For Each over `Forms` unloads the last form on its first pass, and loads Form4
 - **THEN** it SHALL still hand out the unloaded form when it reaches it, and SHALL NOT reach Form4
 
+### Requirement: Forms.Add loads a separate form by name
+`Forms.Add` SHALL look up the form name without regard to case and run the same creation and load steps as
+`New` followed by `Load`, including through an Object. Measured on VB6 SP6, native and p-code
+([#9120](https://github.com/hexide-io/HexIDE/issues/9120)). What it returns SHALL be late-bound, as `Forms(0)` is.
+
+#### Scenario: Two calls name the same form
+- **WHEN** a program calls `Forms.Add("Form2")` and then `Forms.Add("FORM2")`
+- **THEN** each call returns a separate instance, hidden at the end of `Forms`, leaving the default instance alone
+- **AND** a subsequent `Load` of either instance does not run `Form_Load` again
+
+#### Scenario: The argument does not name a form
+- **WHEN** the argument is a missing name, an empty String, a number, Empty, a class name or a project-qualified form name
+- **THEN** `Forms.Add` raises error 424
+- **AND** it raises 13 for Null and for an object with no default value, and 450 for any other number of arguments than one
+
+#### Scenario: MDI forms
+- **WHEN** `Forms.Add` names an MDI form while one is loaded
+- **THEN** it raises error 426
+- **AND** where it names a child and no MDI form is loaded, the MDI form loads first and stands before the child in `Forms`
+
 ### Requirement: A made program SHALL ask its forms before the system ends it
 When Windows shuts down or signs out, or on Quit on a Mac, a made program SHALL raise QueryUnload with UnloadMode 2 on every
 loaded form in `Forms` order, before any unloads. If one refuses, the program SHALL go on. Otherwise it SHALL raise Unload on each
@@ -4991,6 +5154,33 @@ loads again before the queue is drained ([#7748, measured on ordinary forms and 
 - **THEN** Form2 raises Activate, GotFocus, LostFocus and Deactivate, followed by Form1's Activate and GotFocus
 - **AND** Form1 retains the caption set after its reload
 
+### Requirement: A program's box SHALL give the keyboard back to the active form
+
+A `MsgBox` or an `InputBox` SHALL belong to the window of the program's active form, whichever form, module or class shows it and however the
+program was started. Once it is closed, that form SHALL still be the active one and SHALL have the keyboard. Enter SHALL answer an `InputBox`
+as its OK button does, and Esc as its Cancel button does.
+
+#### Scenario: A box over a second form
+- **WHEN** Form1 has shown Form2, a control on Form2 calls a module's Sub that shows a MsgBox, and the box is closed with Enter
+- **THEN** the next key goes to that control on Form2, and Form2 has raised neither Deactivate nor LostFocus
+
+#### Scenario: A box in a program that starts with Sub Main
+- **WHEN** `Sub Main` has shown a form, and the form shows an InputBox that is closed with Enter
+- **THEN** the InputBox returns its text, and the next key goes to the form
+
+#### Scenario: A box over an MDI child
+- **WHEN** a control on an MDI child shows a MsgBox and the box is closed
+- **THEN** the next key goes to that control
+
+### Requirement: A modal form SHALL keep the keyboard while it's shown
+
+A click on a form that a modal form holds SHALL neither activate it nor move the focus, and what's typed next SHALL go to the modal form's control that had the
+focus ([measured](../../../docs/vb6-fidelity-oracle/several-forms-load-show-hide-modal-and-when-the-run-ends.md#a-click-on-the-form-behind-a-modal-one-and-whats-typed-next-2026-12-28-9138-make-native-sp6), #9138).
+
+#### Scenario: The form behind is clicked
+- **WHEN** Form1 has run `Form2.Show vbModal`, and somebody clicks Form1's client area or title bar, types a letter and presses Esc
+- **THEN** both keys go to Form2's control, and no form raises Activate or Deactivate
+
 ### Requirement: An accepted file dialog SHALL move the current folder
 
 When `ShowOpen` or `ShowSave` returns a file, the interpreter SHALL make the file's folder the program's current folder, and
@@ -5075,7 +5265,14 @@ variable. Its own Width and Height SHALL be in twips whatever the form's ScaleMo
 they gave. Placed or moved, each of its edges SHALL go to a whole pixel, and given a Width or a Height alone, its size SHALL be rounded instead. A changed
 size in pixels, by `Size` or `Move` too, SHALL raise UserControl_Resize once, before the next statement, and UserControl_Paint later if the control grew
 and AutoRedraw is False. A new size of less than a pixel SHALL raise neither.
-Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207).
+Its Tag SHALL be its own, first the one in its `.ctl`, and apart from the one the form gives it, which is `Extender.Tag`. `Print` SHALL print on it, behind
+`Me.` too. `UserControl.` SHALL also reach a control or a control array placed on it by its name.
+Measured: `docs/vb6-fidelity-oracle/a-usercontrols-own-members.md` (#7123, #8207, #9085).
+
+#### Scenario: A control placed on it, behind UserControl.
+
+- **WHEN** a UserControl with a Label1 on it runs `UserControl.Label1.Caption = "a"`
+- **THEN** `Label1.Caption` reads "a"
 
 #### Scenario: A colour with nothing in front
 
@@ -5137,6 +5334,24 @@ ExitFocus of a form that is unloading, its ActiveControl SHALL be Nothing, and u
 - **WHEN** Form2 is hidden, the focus goes back to TextB in Form1's UserControl1, and UserControl_EnterFocus runs `Form1.Text2.SetFocus`
 - **THEN** Form2's LostFocus and Deactivate, Form1's Activate, UserControl1_GotFocus and TextB_GotFocus still run
 - **AND** then TextB_LostFocus, UserControl_ExitFocus, UserControl1_LostFocus and Text2_GotFocus
+
+### Requirement: A move's own focus events come before those its handlers cause
+
+The LostFocus and GotFocus of a move by Tab, an arrow, an access key or a press SHALL wait until the move has gone through, and all of them SHALL come before any that a
+handler of theirs causes. So a LostFocus that gives the focus back with SetFocus SHALL keep it, however often Tab is pressed, and SHALL run once for each. A control that the
+LostFocus unloads SHALL have no GotFocus. Measured: `docs/vb6-fidelity-oracle/a-lostfocus-that-moves-the-focus.md` (#9092).
+
+#### Scenario: A check in LostFocus
+
+- **GIVEN** `If Not IsNumeric(Text1.Text) Then Text1.SetFocus` in Text1_LostFocus, a letter in Text1 and Command1 behind it
+- **WHEN** Tab is pressed
+- **THEN** Text1_LostFocus, Command1_GotFocus, Command1_LostFocus and Text1_GotFocus run in that order, and ActiveControl is Text1 from the second on
+- **AND** the same happens at every further Tab
+
+#### Scenario: A button clicked beside such a check
+
+- **WHEN** Command1 is clicked while Text1 holds a letter
+- **THEN** Command1 has MouseDown and MouseUp and no Click, and Text1 has the focus
 
 ### Requirement: The focus moves on from a control that can't keep it
 
@@ -5231,6 +5446,23 @@ behind the last item, or at 0 in the object's own units on the next line. A colu
 - **THEN** it's refused as not implemented, since what VB6 draws there isn't measured
 
 [What VB6 does (#989)](../../../docs/vb6-fidelity-oracle/print-on-a-form-zones-columns-currentx-and-textwidth.md)
+
+### Requirement: App flags, OLE settings and Windows identifiers
+
+The seven OLE settings and three read-only flags on `App` SHALL use the Standard EXE values and
+conversions measured in [#8842](https://github.com/hexide-io/HexIDE/issues/8842). A failed assignment
+SHALL preserve the previous value. The interpreter SHALL refuse reads and writes of `App.hInstance`
+and `App.ThreadID` as not implemented (#6383) only when executed, including through Object or CallByName.
+
+#### Scenario: A program restores the default OLE message title
+- **GIVEN** either OLE message title has a custom value and App.Title is "Zed"
+- **WHEN** the program assigns "" or "Zed" to that message title and changes App.Title to "Two"
+- **THEN** the message title reads "Two"
+
+#### Scenario: Assigning a read-only App flag
+- **WHEN** the program assigns NonModalAllowed, RetainedProject or UnattendedApp directly
+- **THEN** the statement raises "Can't assign to read-only property"
+- **AND** through Object or CallByName the errors are 383, 382 and 382 respectively
 
 ### Requirement: Width controls sequential Print item wrapping
 
@@ -6732,9 +6964,9 @@ The effect of Cls or Picture assignment on the retained extent of a shrunken Pic
 - **THEN** form Paint and visible PictureBox Paint SHALL be posted, after Resize on restore
 - **WHEN** a form's client area grows by a native resize or code size assignment
 - **THEN** its Paint SHALL be posted after Resize; a pure shrink or position-only Move SHALL raise no Paint
-- **WHEN** a control is hidden, or a PictureBox is shown or grows
+- **WHEN** a control is hidden, or a PictureBox is shown or grows on a shown form
 - **THEN** form Paint, or that PictureBox's Paint respectively, SHALL be posted
-- **AND** a PictureBox size change while shown SHALL raise Resize synchronously
+- **AND** a PictureBox size change SHALL raise Resize synchronously even before Show ([#9117](https://github.com/hexide-io/HexIDE/issues/9117))
 - **AND** AutoRedraw True SHALL suppress that object's Paint on all these paths
 - **AND** drawing, Cls, Caption and BackColor SHALL raise no Paint
 - **AND** these posted Paints SHALL retain window drawing; exposure by another application SHALL neither raise Paint nor discard drawing
@@ -6742,6 +6974,15 @@ The effect of Cls or Picture assignment on the retained extent of a shrunken Pic
 These #991 scenarios use the [drawing oracle's console measurements](../../../docs/vb6-fidelity-oracle/the-drawing-methods-line-pset-circle-cls-and-point.md).
 Retaining drawing for posted Paint, and ignoring other applications' exposure, are the issue's explicit fidelity decisions.
 The conflicting AutoRedraw-toggle Paint sequences and Cls's effect on each layer remain unpinned.
+
+#### Scenario: Code changes a PictureBox or Label during Load or after Show
+- **WHEN** code changes a PictureBox's Width and Height separately
+- **THEN** each change SHALL raise Resize, while a single Move changing both SHALL raise it once
+- **WHEN** code assigns Picture, even the same picture again or Nothing on an empty box
+- **THEN** Change SHALL run after any AutoSize Resize ([#9119](https://github.com/hexide-io/HexIDE/issues/9119))
+- **WHEN** code assigns a Label's Caption, including through its default property
+- **THEN** Change SHALL run before the next statement only if the text differs ([#9118](https://github.com/hexide-io/HexIDE/issues/9118))
+- **AND** loading the saved caption or picture SHALL raise no Change
 
 #### Scenario: Drawing and readback use distinct rounding paths
 - **WHEN** a form draws PSet (7.5, 7.5) in twips
@@ -7187,6 +7428,11 @@ name in its module SHALL follow ordinary bare-name lookup. [VB6 SP6 member measu
 - **WHEN** the user closes an inactive child with its close button
 - **THEN** the runtime SHALL run that child's QueryUnload with mode 0, then its Unload
 - **AND** the current child stays active
+
+#### Scenario: Tab in an MDI child
+
+- **WHEN** somebody presses Tab in the last control of an MDI child, or Shift+Tab in its first
+- **THEN** the focus SHALL go to the first control of the same child, or its last, and to no other child ([measured](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md#tab-in-a-child-2026-12-28-9142-make-native-sp6), #9142)
 
 The measured child lifecycle, activation and frame values come from the [SP6 oracle](../../../docs/vb6-fidelity-oracle/an-mdi-form-and-its-child-at-run-time.md)
 and [oracle PR #7076](https://github.com/hexide-io/HexIDE/pull/7076). Hide, Show and Visible ordering also comes from

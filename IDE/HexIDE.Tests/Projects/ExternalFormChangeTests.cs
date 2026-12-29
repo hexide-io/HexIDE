@@ -252,6 +252,23 @@ public class ExternalFormChangeTests : IDisposable
     }
 
     [Fact]
+    public async Task ReloadFromDisk_LeavesAFormThatWasEditedWhileItsFileWasRead()
+    {
+        var (svc, form, frmPath) = await OpenNormalised();
+        File.WriteAllText(frmPath, TwoControlsPulled);
+
+        var reading = svc.ReloadFormFromDisk(form);
+        reading.IsCompleted.Should().BeFalse("it waits for the file");
+        form.UpdateCode("' typed\r\n");
+
+        (await reading).Should().BeFalse();
+        form.Code.Should().Be("' typed\r\n");
+        svc.HasUnsavedChanges(form).Should().BeTrue();
+        (await svc.ReloadFormFromDisk(form)).Should().BeTrue("nobody types this time");
+        form.Code.Should().Contain("pulled");
+    }
+
+    [Fact]
     public async Task SaveAfterReload_DoesNotRevertTheExternalChange()
     {
         var (svc, form, frmPath) = await OpenNormalised();

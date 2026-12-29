@@ -623,9 +623,55 @@ the registered factory below that package's details.
 - **WHEN** a refused duplicate has the same add-in id as a package that contributed an Options page
 - **THEN** the contributed control appears only on the winning package's row, even if the folders differ only in case
 
+### Requirement: A person's add-ins SHALL live in a folder that an update leaves alone
+The IDE SHALL look for add-ins in two folders: `addins` with the program, where its own are, and `addins` beside the person's
+settings, which Options names and makes (#8605). An update replaces the first, on a Mac with the whole application.
+
+Both SHALL get the same checks: the signature, the withdrawn list, links, and the question before a build runs for the first time. A
+folder that isn't there or can't be read SHALL NOT cost the add-ins of the other. The person's folder SHALL NOT be read where it is a
+link to another computer, or one that can't be followed.
+
+Of two packages with one id, a verified one SHALL win over one that isn't. Of two verified ones by one publisher the newer version SHALL
+win, by the version in the signed manifest, except that of HexIDE's own the one with the program SHALL win. A version that can't be read
+SHALL count as older. Otherwise the one with the program SHALL win. The other SHALL be listed with the reason, and SHALL NOT come in the
+place of one that was blocked or withdrawn. A newer one that this HexIDE is too old for SHALL NOT count, and its row SHALL say what it
+needs. Switching off the one that runs SHALL switch off that other as well, since it would come in its place at the next start.
+
+An add-in that is switched off SHALL stay off when it is moved or copied into the person's folder, until the person switches it on
+there. "Allowed" goes by the build, and it would otherwise run on an answer from before. Where the one that is off still lies with the
+program and the build in the person's folder was never allowed, HexIDE SHALL ask instead: that is a newer build beside an old one that
+takes an administrator to delete. Allowed, it SHALL run at every start from then on, for as long as it's there.
+
+#### Scenario: Updating HexIDE on a Mac
+- **GIVEN** an add-in in the person's folder that was allowed
+- **WHEN** `HexIDE.app` is replaced by a newer one
+- **THEN** the add-in loads as before, and nothing is asked
+
+#### Scenario: The same add-in in both folders
+- **WHEN** both folders hold a package with the same id and version, signed by one publisher
+- **THEN** the one with the program loads, and the other's row says which folder has the id
+
+#### Scenario: A newer version in the person's folder
+- **GIVEN** an add-in in the program's folder that was allowed
+- **WHEN** its publisher's next version is put into the person's folder, and HexIDE starts
+- **THEN** HexIDE asks about the new one, and the old one doesn't run, whatever the answer
+
+#### Scenario: A higher version by somebody else
+- **WHEN** the package in the person's folder has the same id and a higher version, and is unsigned or signed by another publisher
+- **THEN** the one with the program loads
+
+#### Scenario: An add-in was switched off, and is then moved into the person's folder
+- **GIVEN** an add-in in the program's folder that was allowed and then switched off
+- **WHEN** it is moved into the person's folder and HexIDE starts
+- **THEN** it is listed there as switched off, and doesn't run
+
+#### Scenario: AI Chat is switched off, and an older AI Chat lies in the person's folder
+- **WHEN** HexIDE starts
+- **THEN** the one with the program doesn't run, and the older one runs only if the person allows it
+
 ### Requirement: Package folders SHALL be told apart as the add-ins folder tells them apart
 The status and the enabled choice of an add-in SHALL belong to its package folder. Whether two folder names that differ only
-in case are one folder SHALL follow how the add-ins folder itself treats case, not the operating system (#6094). Finding
+in case are one folder SHALL follow how the add-ins folder they lie in treats case, not the operating system (#6094). Finding
 that out SHALL write nothing there.
 
 #### Scenario: Turning off a refused duplicate where case is told apart

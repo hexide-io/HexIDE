@@ -330,11 +330,11 @@ public sealed class QuotedFormTextSaveTests : IDisposable
     {
         var (service, manager, _) = CreateService(windows, localization, events);
         var otherFolder = Directory.CreateDirectory(Path.Join(directory, "Other")).FullName;
-        await service.OpenProject(WriteProject(directory, "P"));
-        await service.OpenProject(WriteProject(otherFolder, "Q"));
+        WriteProject(directory, "P");
+        WriteProject(otherFolder, "Q");
         var groupPath = Path.Join(directory, "Group1.vbg");
-        File.WriteAllText(groupPath, "VBGROUP 5.0\r\nProject=Other\\Q.vbp\r\nStartupProject=P.vbp\r\n");
-        manager.CurrentGroup!.AbsolutePath = groupPath;
+        File.WriteAllText(groupPath, "VBGROUP 5.0\r\nStartupProject=P.vbp\r\nProject=Other\\Q.vbp\r\n");
+        await service.OpenProject(groupPath);
         var first = manager.LoadedProjects[0].Forms.Single(form => form.Name == "Form1");
         var second = manager.LoadedProjects[1].Forms.Single(form => form.Name == "Form1");
         EditCaption(first, InvalidCaption);

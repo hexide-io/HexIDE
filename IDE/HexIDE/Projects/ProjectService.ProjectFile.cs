@@ -55,7 +55,7 @@ public partial class ProjectService
 
         // Both ways from here open the project again.
         using var ending = await AskToEndProgram([project]);
-        if (DiffersFromRead(path, baseHash) && await ChooseProjectFileReload(path))
+        if (DiffersFromRead(path, baseHash) && await ChooseProjectFileReload(path, []))
         {
             await ReopenFromDisk(project, path);
             return false;
@@ -71,10 +71,18 @@ public partial class ProjectService
         {
             // The reload question, the replace confirmation and the member questions were all awaited since the check
             // above, so where the write lands is judged again, with no question, just before it (#5983).
-            if (!StillMayWrite(project, path))
-                throw new OperationCanceledException();
-            var written = Vb6TextFile.Decode(proposed.ProjectFileBytes, proposed.Project.TextEncoding);
-            AtomicWriteText(path, written, proposed.ProjectFileBytes, markFrom: path);
+            leadsTo = LeadsOf([new Destination(project, path)]);
+            try
+            {
+                if (!StillMayWrite(project, path))
+                    throw new OperationCanceledException();
+                var written = Vb6TextFile.Decode(proposed.ProjectFileBytes, proposed.Project.TextEncoding);
+                AtomicWriteText(path, written, proposed.ProjectFileBytes, markFrom: path);
+            }
+            finally
+            {
+                leadsTo = null;
+            }
         });
         return true;
     });
@@ -123,7 +131,7 @@ public partial class ProjectService
     {
         if (tab.IsReadOnlyDocument || tab.Source.Owner is not ProjectDefinition project) return false;
         var path = tab.Source.Path;
-        var text = tab.Document.Text;
+        var (text, version) = (tab.Document.Text, tab.BaseHash);
         return await tab.DuringApply(async () =>
         {
             var applied = await ApplyProjectFileText(project, text, tab.BaseHash,
@@ -131,7 +139,7 @@ public partial class ProjectService
             // Reload also returns false. A reader refusal leaves the original project loaded and the edit intact.
             if (projectManager.LoadedProjects.FirstOrDefault(p => p.AbsolutePath == path) is { } reopened
                 && !ReferenceEquals(project, reopened))
-                tab.Rebind(reopened, keepEdits: applied && tab.Document.Text != text);
+                tab.Rebind(reopened, keepEdits: tab.Document.Text != text, typedOver: applied ? null : version);   // typed while Reload waited
             return applied;
         });
     }

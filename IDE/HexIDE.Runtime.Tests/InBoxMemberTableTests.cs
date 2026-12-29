@@ -66,7 +66,7 @@ public class InBoxMemberTableTests
             .Should().BeEquivalentTo(declared);
     }
 
-    /// <summary>The controls that a program can't use yet (#6394): each member that VB6's has stops the program, so none may be missing, a hidden one included.</summary>
+    /// <summary>The controls that a program can't use yet, or only in part (#6394): each member that VB6's has stops the program, so none may be missing, a hidden one included.</summary>
     [Theory]
     [InlineData("MSWINSCK", "Winsock")]
     [InlineData("MSINET", "Inet")]
@@ -82,8 +82,8 @@ public class InBoxMemberTableTests
             .Select(r => (r.Name, r.Event ? MemberKind.Event : r.Method ? MemberKind.Method : MemberKind.Property)).Distinct());
         rows.Where(r => !r.Event).Should().OnlyContain(r => control.DeclaresMember(r.Name));
         control.DeclaresMember("Nonesuch").Should().BeFalse();
-        control.Members.Where(m => m.Implemented).Select(m => (m.Name, m.Kind)).Should().Equal(
-            name == "Winsock" ? [("State", MemberKind.Property), ("Close", MemberKind.Method)] : Array.Empty<(string, MemberKind)>());
+        control.Members.Where(m => m.Implemented).Select(m => m.Name).Distinct().Should().BeEquivalentTo(name == "Winsock"
+            ? control.Members.Select(m => m.Name).Distinct().Except(["Listen", "Accept", "Bind", "ConnectionRequest"]) : [], "a program can only go out");
         control.Library.Controls.Keys.Should().Equal(name);
         InBoxComponentClass.Implemented.Should().NotContain(control, "the toolbox offers none that can't be used");
     }

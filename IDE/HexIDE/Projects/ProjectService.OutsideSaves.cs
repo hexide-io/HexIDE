@@ -36,26 +36,88 @@ public partial class ProjectService
     /// Where writing a member at <paramref name="path"/> would land outside its project's folder, each followed through any
     /// link: the member's file, and a designer file's existing companion. Each says whether it leads outside this
     /// computer's own drives and the share the project was opened from (<see cref="ConfinedPath.LeavesLocal"/>). Empty when
-    /// nothing would land outside, and for anything that isn't a member or belongs to a project with no file yet.
+    /// nothing would land outside. A project's own file is judged against its group's folder, and what has neither a project's
+    /// folder nor a group's against its own.
     /// </summary>
-    private List<(string Target, bool Leaves)> OutsideTargets(object document, string path,
-        IReadOnlyList<Destination> destinations, out string projectFile)
+    /// <param name="isReplaced">Which links the save replaces by a file (<see cref="ReplacedLinks"/>). Null where only whether one leads off this computer
+    /// matters, since one that does is never among them.</param>
+    private List<Outside> OutsideTargets(object document, string path,
+        IReadOnlyList<Destination> destinations, Func<string, string, bool>? isReplaced, out string projectFile)
     {
         projectFile = "";
-        var targets = new List<(string Target, bool Leaves)>();
-        if (document is ProjectDefinition listed)
-            return GroupOutsideTargets(listed, path, destinations, out projectFile);
-        if (document is not (FormDefinition or ModuleDefinition or RelatedDocumentDefinition))
-            return targets;
-        var project = MemberProject(document);
-        if (ProjectFileFor(project, destinations) is not { } file || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
-            return targets;
+        if (document is ProjectDefinition { Offers.WritesProjectFile: false })
+            return [];
+        if (document is ProjectDefinition listed && GroupFileFor(destinations, listed) is { } groupFile)
+            return GroupOutsideTargets(path, groupFile, isReplaced, out projectFile);
+        if (document is ProjectDefinition or ProjectGroupDefinition || ProjectFileFor(MemberProject(document), destinations) is not { } file)
+        {
+            // A lone project's own file, a group's, and a member of a project with no file yet: they're where the developer opened or picked them, so nothing but
+            // their own folder judges them. One that is a link out of it is somewhere else (#8756). One opened from a share is still saved there, and one that has
+            // become a link to another computer isn't, or Windows would offer that the signed-in account's credentials (#6024). The answer is kept for the file.
+            projectFile = LocalPath.FullPath(path);
+            return LedOutOf(Path.GetDirectoryName(projectFile), document, path, isReplaced);
+        }
         projectFile = Path.GetFullPath(file);
-        var designer = document is FormDefinition || document is ModuleDefinition module && DesignerPartOf(module) is not null;
-        var companion = designer ? CompanionPathOf(project, path) : null;
-        foreach (var candidate in companion is null ? [path] : new[] { path, companion })
-            if (ConfinedPath.Landing(folder, candidate) is { } target && (candidate == path || CompanionCounts(candidate, folder)))
-                targets.Add((target, ConfinedPath.LeavesLocal(folder, candidate)));
+        return LedOutOf(Path.GetDirectoryName(projectFile), document, path, isReplaced);
+    }
+
+    /// <summary>A file outside the folder a save is judged by, which it would write, or copy into the folder.</summary>
+    /// <param name="Target">Where it is, with every link followed.</param>
+    /// <param name="Leaves">Whether that's outside this computer's own drives and the share the project was opened from.</param>
+    /// <param name="Link">The link to it that the save replaces by a file with what it holds, or null where it's written itself.</param>
+    private readonly record struct Outside(string Target, bool Leaves, string? Link = null);
+
+    private List<Outside> LedOutOf(string? folder, object document, string path, Func<string, string, bool>? isReplaced)
+    {
+        // A carried file's editor always follows a link.
+        if (document is RelatedDocumentDefinition)
+            isReplaced = null;
+        var targets = new List<Outside>();
+        if (folder is not null)
+            foreach (var candidate in FilesOf(document, path))
+                if (candidate == path || CompanionCounts(candidate, folder))
+                    targets.AddRange(OutsideOf(folder, folder, candidate, isReplaced));
+        return targets;
+    }
+
+    // What a write to path has to do with files outside folder, and whether that's off this computer and the share that from is on. A link the save replaces isn't
+    // followed, so the file it leads to isn't written. But what that holds comes into the folder, where others may get to read it: a project from somewhere else can
+    // have a link to anything of the user's. So that counts as well, as what it is.
+    private static List<Outside> OutsideOf(string folder, string from, string path, Func<string, string, bool>? isReplaced)
+    {
+        var target = ConfinedPath.Landing(folder, path);
+        if (isReplaced is not null && Path.GetDirectoryName(LocalPath.FullPath(path)) is { } own)
+        {
+            var outside = HostFilePath.Comparer.Equals(own, folder) ? null : ConfinedPath.Landing(folder, own);
+            // Asked only where it makes a difference, since it looks at every open file.
+            if ((target ?? outside) is not null && isReplaced(path, from))
+            {
+                var both = new List<Outside>();
+                if (outside is not null)
+                    both.Add(new(Path.Join(outside, Path.GetFileName(path)), ConfinedPath.LeavesLocal(from, own)));
+                if (target is not null)
+                    both.Add(new(target, ConfinedPath.LeavesLocal(from, path), path));
+                return both;
+            }
+        }
+        return target is null ? [] : [new(target, ConfinedPath.LeavesLocal(from, path))];
+    }
+
+    // Whether what's judged is judged against a project group's folder, for the words that say so.
+    private bool IsJudgedByGroup(object document, IReadOnlyList<Destination> destinations) =>
+        document is ProjectGroupDefinition || document is ProjectDefinition project && GroupFileFor(destinations, project) is not null;
+
+    // Where a picked path is, outside the folder it's judged against by later saves, with an existing companion. A link there is replaced and not followed, so only
+    // the links of its folder count (#8756).
+    private List<string> PickedOutside(Destination destination, IReadOnlyList<Destination> destinations, out string projectFile)
+    {
+        OutsideTargets(destination.Document, destination.Path, destinations, isReplaced: null, out projectFile);
+        var targets = new List<string>();
+        if (Path.GetDirectoryName(projectFile) is { } folder)
+            foreach (var path in FilesOf(destination.Document, destination.Path))
+                if ((path == destination.Path || CompanionCounts(path, folder)) && Path.GetDirectoryName(LocalPath.FullPath(path)) is { } own
+                    && ConfinedPath.Landing(folder, own) is { } outside)
+                    targets.Add(Path.Join(outside, Path.GetFileName(path)));
         return targets;
     }
 
@@ -94,22 +156,18 @@ public partial class ProjectService
     /// followed through any link, as <see cref="OutsideTargets"/> judges a member against its project's folder. A group
     /// file from a download can list a project anywhere, as <c>Project=..\..\elsewhere\P.vbp</c>, and a save of the group,
     /// or of that project, rewrites it. The answer is kept for the group file, which <paramref name="groupFile"/> names.
-    /// Empty with no group file, and for a project whose file isn't written.
     /// </summary>
     /// <remarks>
     /// Whether the file leads outside this computer's own drives is judged from its own folder, so a project opened from a
     /// share keeps it, as it would with no group; one that became a link to another computer still leads outside.
     /// </remarks>
-    private List<(string Target, bool Leaves)> GroupOutsideTargets(ProjectDefinition project, string path,
-        IReadOnlyList<Destination> destinations, out string groupFile)
+    private static List<Outside> GroupOutsideTargets(string path, string file, Func<string, string, bool>? isReplaced, out string groupFile)
     {
-        groupFile = "";
-        if (!project.Offers.WritesProjectFile || GroupFileFor(destinations, project) is not { } file
-            || Path.GetDirectoryName(Path.GetFullPath(file)) is not { } folder)
-            return [];
         groupFile = Path.GetFullPath(file);
+        if (Path.GetDirectoryName(groupFile) is not { } folder)
+            return [];
         var own = Path.GetDirectoryName(LocalPath.FullPath(path)) ?? folder;
-        return ConfinedPath.Landing(folder, path) is { } target ? [(target, ConfinedPath.LeavesLocal(own, path))] : [];
+        return OutsideOf(folder, own, path, isReplaced);
     }
 
     /// <summary>Whether writing <paramref name="document"/>, on its own, to <paramref name="path"/> would leave this computer;
@@ -123,43 +181,8 @@ public partial class ProjectService
     // Whether saving this destination would write outside this computer's own drives and its project's share. A path
     // picked in this save's own picker is the developer's choice, as it is for the question.
     private bool NotLocal(Destination destination, IReadOnlyList<Destination> destinations) =>
-        !destination.Chosen && (OwnFileLeaves(destination) || PickedFileLeaves(destination, destinations)
-            || OutsideTargets(destination.Document, destination.Path, destinations, out _).Any(target => target.Leaves));
-
-    /// <summary>
-    /// Whether a project's or group's own file leads outside this computer's own drives, judged from its own folder, so one
-    /// opened from a share keeps it (#6024). A group save judges a project's file against the group's folder too
-    /// (<see cref="GroupOutsideTargets"/>), but with no group nothing did, and a lone project whose <c>.vbp</c> became a link
-    /// to <c>\\host\share\P.vbp</c> was read through it before it was written: the check for a change made outside HexIDE
-    /// and the project file tab's both followed the link, and Windows connected to that computer, offering it the signed-in
-    /// account's credentials. Nothing past the step that leaves is touched to find out.
-    /// </summary>
-    private static bool OwnFileLeaves(Destination destination) =>
-        destination.Document switch
-        {
-            ProjectDefinition project => project.Offers.WritesProjectFile,
-            ProjectGroupDefinition => true,
-            _ => false,
-        }
-        && Path.GetDirectoryName(LocalPath.FullPath(destination.Path)) is { } own
-        && ConfinedPath.LeavesLocal(own, destination.Path);
-
-    // A member of a project with no file yet has no project folder to be judged against. Add File gives it the path it was
-    // opened from, so it's judged from its own folder, and its companion with it: a folder on the way can have become a link to
-    // another computer since. One added from a share is still saved there.
-    private bool PickedFileLeaves(Destination destination, IReadOnlyList<Destination> destinations)
-    {
-        if (destination.Document is not (FormDefinition or ModuleDefinition or RelatedDocumentDefinition))
-            return false;
-        var project = MemberProject(destination.Document);
-        if (ProjectFileFor(project, destinations) is not null
-            || Path.GetDirectoryName(LocalPath.FullPath(destination.Path)) is not { } own)
-            return false;
-        var designer = destination.Document is FormDefinition
-            || destination.Document is ModuleDefinition module && DesignerPartOf(module) is not null;
-        return ConfinedPath.LeavesLocal(own, destination.Path)
-            || designer && CompanionPathOf(project, destination.Path) is { } companion && ConfinedPath.LeavesLocal(own, companion);
-    }
+        !destination.Chosen && OutsideTargets(destination.Document, destination.Path, destinations, isReplaced: null, out _)
+            .Any(target => target.Leaves);
 
     // A companion counts only when it's there. That is asked only of one that stays on this computer or the project's
     // share, since asking it through a link to another computer would contact that computer (#5998). One that leads
@@ -169,18 +192,27 @@ public partial class ProjectService
 
     // What a destination would write outside its folder with no consent yet. A path picked in this save is the picker's
     // choice, and is never in it.
-    private List<string> Unapproved(Destination destination, IReadOnlyList<Destination> destinations, out string projectFile)
+    private List<Outside> Unapproved(Destination destination, IReadOnlyList<Destination> destinations, Func<string, string, bool> isReplaced, out string projectFile)
     {
         if (destination.Chosen)
         {
             projectFile = "";
             return [];
         }
-        var targets = OutsideTargets(destination.Document, destination.Path, destinations, out projectFile)
-            .Select(target => target.Target).ToList();
+        var targets = OutsideTargets(destination.Document, destination.Path, destinations, isReplaced, out projectFile);
         var file = projectFile;
-        targets.RemoveAll(target => outsideSaves.Allows(file, target));
+        targets.RemoveAll(target => target.Link is { } link ? mayCopy.Contains((link, target.Target)) : outsideSaves.Allows(file, target.Target));
         return targets;
+    }
+
+    // What the developer said Yes to: a link that gives way to a copy of the file it leads to. For this session, and not in the profile. Consent to write that file
+    // is another matter, and covers no copy.
+    private readonly HashSet<(string Link, string Target)> mayCopy = [];
+
+    private void Grant(string projectFile, Outside target)
+    {
+        if (target.Link is { } link) mayCopy.Add((link, target.Target));
+        else outsideSaves.Grant(projectFile, target.Target);
     }
 
     /// <summary>
@@ -228,60 +260,84 @@ public partial class ProjectService
     {
         if (interactive)
             foreach (var destination in destinations.Where(destination => destination.Chosen))
-                foreach (var (target, _) in OutsideTargets(destination.Document, destination.Path, destinations, out var file))
+                foreach (var target in PickedOutside(destination, destinations, out var file))
                     outsideSaves.Grant(file, target);
 
         RefuseNotLocal(destinations, interactive);
-        var asking = new List<(Destination Destination, string ProjectFile, List<string> Targets)>();
+        var asking = new List<(Destination Destination, string ProjectFile, List<Outside> Targets)>();
+        var isReplaced = ReplacedLinks(destinations);
         foreach (var destination in destinations)
             if (!DeclinedOutside(destination.Document)
-                && Unapproved(destination, destinations, out var file) is { Count: > 0 } targets && MemberDirty(destination.Document))
+                && Unapproved(destination, destinations, isReplaced, out var file) is { Count: > 0 } targets && MemberDirty(destination.Document))
                 asking.Add((destination, file, targets));
         if (asking.Count == 0)
             return;
 
-        var files = asking.SelectMany(entry => entry.Targets).Distinct(HostFilePath.Comparer).ToList();
         if (!interactive)
-            throw new OutsideSaveRefusal(
-                $"Cannot save: {string.Join(", ", files)} would be written outside "
-                + OutsideOf(asking.Select(entry => entry.Destination.Document))
-                + ". That needs the developer's consent, given once in the IDE, so nothing was written.");
+            throw RefusalToAsk([.. asking.SelectMany(entry => entry.Targets)],
+                OutsideOf(asking.Select(entry => IsJudgedByGroup(entry.Destination.Document, destinations))));
 
-        var projects = asking.Select(entry => entry.ProjectFile).Distinct(HostFilePath.Comparer).ToList();
-        if (await AskToWriteOutside(projects, files))
+        // Two questions, since one Yes writes a file outside and the other copies one in. A member that needs both is saved after both.
+        foreach (var copies in new[] { false, true })
         {
-            foreach (var (_, projectFile, targets) in asking)
-                foreach (var target in targets)
-                    outsideSaves.Grant(projectFile, target);
-            return;
-        }
-
-        foreach (var entry in asking)
-            declinedOutside.Add(entry.Destination.Document);
-        // A project's own file is outside its group's folder, and a member outside its project's: each is said as it is.
-        foreach (var (key, kind) in new[] { ("Str.StatusBar.SaveOutside.NotSaved", false), ("Str.StatusBar.SaveOutside.GroupNotSaved", true) })
-        {
-            var names = string.Join(", ", asking.Where(entry => entry.Destination.Document is ProjectDefinition == kind)
-                .Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
-            if (names.Length == 0)
+            var these = asking.Where(entry => entry.Targets.Exists(target => target.Link is not null == copies)).ToList();
+            if (these.Count == 0)
                 continue;
-            Log.Information("ProjectService: not writing {Files} outside {Folder}, as the developer declined", names,
-                kind ? "the project group's folder" : "the project's folder");
-            eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(key), names)));
+            if (await AskOutside([.. these.Select(entry => entry.ProjectFile).Distinct(HostFilePath.Comparer)],
+                    [.. these.SelectMany(entry => entry.Targets).Where(target => target.Link is not null == copies)], copies))
+                foreach (var (_, projectFile, targets) in these)
+                    foreach (var target in targets.Where(target => target.Link is not null == copies))
+                        Grant(projectFile, target);
+            else
+            {
+                foreach (var entry in these)
+                    declinedOutside.Add(entry.Destination.Document);
+                asking.RemoveAll(these.Contains);
+                SayNotSaved(these);
+            }
         }
+
+        void SayNotSaved(List<(Destination Destination, string ProjectFile, List<Outside> Targets)> declined)
+        {
+            // A project's own file is outside its group's folder, and a member outside its project's: each is said as it is.
+            foreach (var (key, kind) in new[] { ("Str.StatusBar.SaveOutside.NotSaved", false), ("Str.StatusBar.SaveOutside.GroupNotSaved", true) })
+            {
+                var names = string.Join(", ", declined.Where(entry => IsJudgedByGroup(entry.Destination.Document, destinations) == kind)
+                    .Select(entry => Shown(Path.GetFileName(entry.Destination.Path))));
+                if (names.Length == 0)
+                    continue;
+                Log.Information("ProjectService: not writing {Files} outside {Folder}, as the developer declined", names,
+                    kind ? "the project group's folder" : "the project's folder");
+                eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(key), names)));
+            }
+        }
+    }
+
+    // An automation caller is never asked. What it's told isn't localised.
+    private static OutsideSaveRefusal RefusalToAsk(IReadOnlyList<Outside> targets, string folder)
+    {
+        var said = new List<string>();
+        var written = targets.Where(target => target.Link is null).Select(target => target.Target).Distinct(HostFilePath.Comparer).ToList();
+        if (written.Count > 0)
+            said.Add($"{string.Join(", ", written)} would be written outside {folder}. That needs the developer's consent, given once in the IDE");
+        foreach (var (target, _, link) in targets.Where(target => target.Link is not null).Distinct())
+            said.Add($"{Path.GetFileName(link)} is a link to {target}, which something else that's open has too, so the save would copy what that file holds into "
+                + $"{folder}. That needs the developer's consent, given in the IDE");
+        return new($"Cannot save: {string.Join(", and ", said)}, so nothing was written.");
     }
 
     // In an automation caller's refusal, which isn't localised: the folder each file would be written outside.
-    private static string OutsideOf(IEnumerable<object> documents)
+    private static string OutsideOf(IEnumerable<bool> judgedByGroup)
     {
-        var projects = documents.Select(document => document is ProjectDefinition).Distinct().ToList();
-        return projects.Count > 1 ? "the folder of the project or project group that lists it"
-            : projects[0] ? "the project group's folder" : "the project's folder";
+        var groups = judgedByGroup.Distinct().ToList();
+        return groups.Count > 1 ? "the folder of the project or project group that lists it"
+            : groups[0] ? "the project group's folder" : "the project's folder";
     }
 
     // The question itself, naming the project files, their folders and the files outside, and whether the answer was Yes.
-    private async Task<bool> AskToWriteOutside(IReadOnlyList<string> projects, IReadOnlyList<string> files)
+    private async Task<bool> AskOutside(IReadOnlyList<string> projects, IReadOnlyList<Outside> targets, bool copies)
     {
+        var files = targets.Select(target => target.Target).Distinct(HostFilePath.Comparer).ToList();
         const int listed = 10;
         // Each name as it reads on one line: a newline or a right-to-left override in a file name could fake a line or
         // reverse what follows it (hexide-sign's review).
@@ -289,7 +345,7 @@ public partial class ProjectService
         if (files.Count > listed)
             shown += "\n  " + string.Format(localization.GetString("Str.Dialog.SaveOutside.More"), files.Count - listed);
         var answer = await windowManager.MessageBox(
-            string.Format(localization.GetString("Str.Dialog.SaveOutside.Prompt"),
+            string.Format(localization.GetString(copies ? "Str.Dialog.SaveOutside.CopyPrompt" : "Str.Dialog.SaveOutside.Prompt"),
                 string.Join(", ", projects.Select(project => Shown(Path.GetFileName(project)))),
                 string.Join(", ", projects.Select(project => Shown(Path.GetDirectoryName(project) ?? ""))), shown),
             HexIDE.IDE.Distribution.DisplayName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
@@ -334,16 +390,15 @@ public partial class ProjectService
                     + "nothing was written.");
             return RefusedNotLocal();
         }
-        if (Unapproved(destinations[0], destinations, out var projectFile) is not { Count: > 0 } targets)
+        if (Unapproved(destinations[0], destinations, ReplacedLinks(destinations), out var projectFile) is not { Count: > 0 } targets)
             return true;
         if (!interactive)
-            throw new OutsideSaveRefusal(
-                $"Cannot save: {string.Join(", ", targets)} would be written outside {OutsideOf([document])}. That needs the "
-                + "developer's consent, given once in the IDE, so nothing was written.");
-        if (!await AskToWriteOutside([projectFile], targets))
-            return Declined();
+            throw RefusalToAsk(targets, OutsideOf([IsJudgedByGroup(document, destinations)]));
+        foreach (var asked in targets.GroupBy(target => target.Link is not null))
+            if (!await AskOutside([projectFile], [.. asked], copies: asked.Key))
+                return Declined();
         foreach (var target in targets)
-            outsideSaves.Grant(projectFile, target);
+            Grant(projectFile, target);
         // The question was awaited, so where the write would land is judged again, as DropUnapprovedOutside does for
         // members: a link changed while the question was open can't take the write off this computer, or anywhere the Yes
         // didn't cover.
@@ -364,7 +419,7 @@ public partial class ProjectService
         var name = Shown(Path.GetFileName(path));
         if (NotLocal(destinations[0], destinations))
             return RefuseOne(document, name, notLocal: true);
-        return Unapproved(destinations[0], destinations, out _) is { Count: > 0 } ? RefuseOne(document, name, notLocal: false) : true;
+        return Unapproved(destinations[0], destinations, ReplacedLinks(destinations), out _) is { Count: > 0 } ? RefuseOne(document, name, notLocal: false) : true;
     }
 
     // Says why one file wasn't written, and answers false.
@@ -376,8 +431,9 @@ public partial class ProjectService
             eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString("Str.StatusBar.SaveOutside.NotLocal"), name)));
             return false;
         }
-        Log.Information("ProjectService: not writing {File} outside {Folder} without consent", name, OutsideOf([document]));
-        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(document is ProjectDefinition
+        var byGroup = IsJudgedByGroup(document, []);
+        Log.Information("ProjectService: not writing {File} outside {Folder} without consent", name, OutsideOf([byGroup]));
+        eventBus.Publish(new StatusMessageEvent(string.Format(localization.GetString(byGroup
             ? "Str.StatusBar.SaveOutside.GroupNotSaved" : "Str.StatusBar.SaveOutside.NotSaved"), name)));
         return false;
     }
@@ -390,10 +446,109 @@ public partial class ProjectService
     /// nothing awaited between it and the writes, so a declined member, or one a later picker let a reload change, can't be
     /// written.
     /// </summary>
-    private void DropUnapprovedOutside(List<Destination> destinations)
+    private void DropUnapprovedOutside(List<Destination> destinations, Dictionary<string, Noted> leads)
     {
         var unapproved = destinations.Where(destination =>
-            NotLocal(destination, destinations) || Unapproved(destination, destinations, out _).Count > 0).ToList();
+            NotLocal(destination, destinations) || Unapproved(destination, destinations, (path, _) => leads[path].IsShared, out _).Count > 0).ToList();
         destinations.RemoveAll(unapproved.Contains);
     }
+
+    // Where each file about to be written leads, by its path. It's noted before that is judged, so a link that changes in between is judged as it is by then, or
+    // found by the last look. Set only while files are written, as agreed is.
+    private Dictionary<string, Noted>? leadsTo;
+
+    /// <summary>Where a path led when that was judged, and the file to write for it.</summary>
+    /// <param name="IsShared">It's a link to a file that another open file is or leads to, so it's replaced and not followed.</param>
+    private sealed record Noted(ConfinedPath.Lead To, string? Share, string File, bool IsShared)
+    {
+        /// <summary>Whether there's anything at <paramref name="path"/>. A link to another computer is, and isn't followed to find out.</summary>
+        public bool IsThere(string path) => To.Leaves || System.IO.File.Exists(path);
+    }
+
+    // A link is followed only for a file that a project already has, when it's saved where it is: there HexIDE has read the file behind it. At any other name, one
+    // picked in Save As above all, the save puts a file of its own in the link's place, since that name is what was asked for and nobody named the file behind it.
+    //
+    // Nor is one followed to a file that something else open is, or leads to as well. Each has its own text, and written to one file the later would replace the
+    // earlier. So the link becomes a file, and both are kept.
+    private Noted LeadOf(string path, string? folder, bool follow, Lazy<ILookup<string, string>> open)
+    {
+        var share = LocalPath.ShareOf(folder ?? Path.GetDirectoryName(LocalPath.FullPath(path)));
+        var to = ConfinedPath.Behind(path, share);
+        // The same path again isn't another file: that's one which several projects have, and a save asks about their copies.
+        var shared = follow && to.File != path && open.Value[LocalPath.ExpandedIfLocal(to.File, share)].Any(other => !IsItsOwnFile(other, path));
+        return new(to, share, follow && !shared ? to.File : path, shared);
+    }
+
+    // Which paths, each judged from a folder, are links that the save replaces, by what's open now. A file about to be written goes by what was noted.
+    private Func<string, string, bool> ReplacedLinks(IReadOnlyList<Destination> destinations)
+    {
+        var open = OpenFiles(destinations);
+        return (path, folder) => (leadsTo?.GetValueOrDefault(path) ?? LeadOf(path, folder, follow: true, open)).IsShared;
+    }
+
+    // What the projects and the group have open, and what this save writes, by the file that each is or leads to. Found once for all of a save's files, and only
+    // where one of them is a link.
+    private Lazy<ILookup<string, string>> OpenFiles(IReadOnlyList<Destination> destinations) => new(() =>
+    {
+        var files = projectManager.LoadedProjects.SelectMany(project => project.Forms.Concat<object>(project.Modules).Concat(project.RelatedDocuments)
+                .SelectMany(member => (member is RelatedDocumentDefinition carried ? carried.AbsolutePath : OwnPath(member)) is { } own ? FilesOf(member, own) : [])
+                .Append(project.AbsolutePath))
+            .Append(projectManager.CurrentGroup?.AbsolutePath)
+            .Concat(destinations.SelectMany(destination => FilesOf(destination.Document, destination.Path)));
+        return files.OfType<string>().Select(path => (Path: path, File: FileOf(path))).Where(open => open.File is not null)
+            .ToLookup(open => open.File!, open => open.Path, HostFilePath.OneFile);
+
+        static string? FileOf(string path)
+        {
+            var full = LocalPath.FullPath(path);
+            var share = LocalPath.ShareOf(Path.GetDirectoryName(full));
+            return LocalPath.Follow(full, share) is { Stays: true } real ? LocalPath.ExpandedIfLocal(real.Path, share) : null;
+        }
+    });
+
+    private Dictionary<string, Noted> LeadsOf(IReadOnlyList<Destination> destinations)
+    {
+        var leads = new Dictionary<string, Noted>(StringComparer.Ordinal);
+        var open = OpenFiles(destinations);
+        foreach (var destination in destinations)
+        {
+            var own = destination.Document switch
+            {
+                ProjectDefinition project => project.AbsolutePath,
+                ProjectGroupDefinition group => group.AbsolutePath,
+                var member => MemberPath(member)
+            };
+            var staysThere = !destination.Chosen && IsItsOwnFile(own, destination.Path);
+            var folder = staysThere && destination.Document is FormDefinition or ModuleDefinition or RelatedDocumentDefinition
+                && ProjectFileFor(MemberProject(destination.Document), destinations) is { } file ? Path.GetDirectoryName(LocalPath.FullPath(file)) : null;
+            foreach (var path in FilesOf(destination.Document, destination.Path))
+                leads[path] = LeadOf(path, folder, follow: staysThere, open);
+        }
+        return leads;
+    }
+
+    // A document's own file, and a designer's companion, whether it's there or not.
+    private string[] FilesOf(object document, string path) =>
+        (document is FormDefinition || document is ModuleDefinition module && DesignerPartOf(module) is not null)
+        && CompanionPathOf(MemberProject(document), path) is { } companion ? [path, companion] : [path];
+
+    /// <summary>
+    /// The file to write for <paramref name="path"/>, which can be the one a link there leads to (#8756), and the last look at whether it still leads there. That
+    /// was judged, and perhaps asked about, so a link that has changed since is a file that changed meanwhile (#8945).
+    /// </summary>
+    /// <returns><c>IsThere</c> is whether there's anything at <paramref name="path"/>. A link to another computer is, and isn't followed to find out.</returns>
+    private (string File, Func<bool> IsThere, Action StillLeadsThere) Behind(string path)
+    {
+        var noted = leadsTo?.GetValueOrDefault(path) ?? LeadOf(path, null, follow: false, OpenFiles([]));
+        return (noted.File, () => noted.IsThere(path), () =>
+        {
+            if (!IsStillReplaced(path) && ConfinedPath.Behind(path, noted.Share) != noted.To)
+                throw agreed is null ? RefusalOf(path) : new ChangedMeanwhile(path);
+        });
+    }
+
+    // Whether path is a link that gets a file of its own, and still a link on this computer. Replacing it loses nothing that a file holds, so it doesn't matter what
+    // that one holds by now, or whether another of this save's files took the place of a link on the way.
+    private bool IsStillReplaced(string path) =>
+        leadsTo?.GetValueOrDefault(path) is { IsShared: true } noted && ConfinedPath.Behind(path, noted.Share) is { Leaves: false } now && now.File != path;
 }

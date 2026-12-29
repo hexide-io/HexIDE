@@ -64,7 +64,9 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         windowContext.MdiWorkspace?.ActiveChild?.BlurControl();
         BlurControl();
         focusedControl = control;
-        PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
+        // Nor has one that the LostFocus before it has unloaded a GotFocus (measured, #9092).
+        var member = FormControls.TryOf(control, out _);
+        PressOrder.Raise(control, () => control.ExecuteSubIf(ComponentBaseClass.GotFocusEvent, () => !member || FormControls.TryOf(control, out _)));
     }
 
     internal void BlurControl(Control? next = null)
@@ -79,7 +81,7 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         else if (previous is not null)
         {
             var member = FormControls.TryOf(previous, out _);
-            PressOrder.Raise(() => previous.ExecuteSubIf(ComponentBaseClass.LostFocusEvent, () => !member || FormControls.TryOf(previous, out _)));
+            PressOrder.Raise(previous, () => previous.ExecuteSubIf(ComponentBaseClass.LostFocusEvent, () => !member || FormControls.TryOf(previous, out _)));
         }
     }
 
@@ -151,8 +153,10 @@ public class VBFormRuntime : Window, IModuleExecutionRoot, IRuntimeFormView
         // doesn't activate a disabled window, and activating it brings the modal form forward.
         Activated += (_, _) =>
         {
+            // Once this activation is through. Windows gives this window the keyboard at the end of it, and took it from the modal form that had come forward
+            // meanwhile (measured, #9138).
             if (heldBy is not null)
-                heldBy.ActivateForm();
+                Dispatcher.UIThread.Post(() => heldBy?.ActivateForm(), DispatcherPriority.Send);
             else
                 windowContext.Program?.Activated(windowContext);
         };

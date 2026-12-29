@@ -153,6 +153,9 @@ public partial class VB6BuiltIns
     {
         if (a.Count < 1) throw InvalidCall();
         var v = a[0];
+        // They only matter to a date, and are read and checked for a number and a text as well (measured).
+        var (firstDay, firstWeek) = (Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1);
+        if (firstWeek is < 0 or > 3) throw InvalidCall();
         if (v.Type == Vb6Value.ValueType.Error || v.Value is VBArray)   // an array under "Yes/No" too (measured, #8138)
             throw new VBRunTimeException(VBStandardError.TypeMismatch);
         if (Supplied(a, 1) && a[1].IsNull)
@@ -209,7 +212,7 @@ public partial class VB6BuiltIns
             return new Vb6Value(FormatNumericSections(v, fmt, textOnly: kind == MaskKind.None));
 
         // Under a date's mask a number is read as its OLE serial. It has one section: "Day 0;0;0" prints as "Day 0" does.
-        return new Vb6Value(FormatDate(DateOf(v).Instant, SplitSections(fmt)[0], Fdow(a, 2), Supplied(a, 3) ? AsInt(a[3]) : 1));
+        return new Vb6Value(FormatDate(DateOf(v).Instant, SplitSections(fmt)[0], firstDay, firstWeek));
     }
 
     // The date a String or a number is, as CDate reads it, or failing that the serial of a String only a mask reads as a
@@ -476,9 +479,8 @@ public partial class VB6BuiltIns
             else if (c == '<') lower = true;
             else if (c == '>') upper = true;
         }
-        // Invariant casing, as UCase and LCase have. Whether VB6 cases by the locale (tr-TR's dotted I) is unmeasured
-        // for all four, and they must agree with each other whichever it is (#797).
-        if (lower != upper) s = upper ? s.ToUpperInvariant() : s.ToLowerInvariant();
+        // As UCase and LCase have it: µ stays µ (measured).
+        if (lower != upper) s = upper ? VbCase.Upper(s) : VbCase.Lower(s);
         if (left && s.Length > places) s = s[^places..];
         int next = left ? 0 : Math.Min(0, s.Length - places);   // below 0 for each empty place in front
 

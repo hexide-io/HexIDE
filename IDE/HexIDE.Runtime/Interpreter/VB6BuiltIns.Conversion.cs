@@ -153,6 +153,9 @@ public partial class VB6BuiltIns
             if (s.Length > 1 && s[0] == '&' && (s.Length > 2 && s[1] is 'H' or 'h' or 'O' or 'o' || s[1] is >= '0' and <= '7'))
             {
                 var digits = s[(char.IsAsciiDigit(s[1]) ? 1 : 2)..];
+                // .NET takes a sign and another 0x too, and VB6 doesn't (measured).
+                if (!digits.All(char.IsAsciiHexDigit))
+                    throw new VBRunTimeException(VBStandardError.TypeMismatch);
                 try
                 {
                     return RadixNumber(Convert.ToInt64(digits, s[1] is 'H' or 'h' ? 16 : 8), target);
@@ -233,7 +236,7 @@ public partial class VB6BuiltIns
     /// The text up to its first NUL, which is all VB6 reads of one as a number, a date or a Boolean (measured, #8231). A
     /// fixed-length String that is part filled has them after its text.
     /// </summary>
-    private static string UntilNul(string text)
+    internal static string UntilNul(string text)
     {
         var end = text.IndexOf('\0');
         return end < 0 ? text : text[..end];

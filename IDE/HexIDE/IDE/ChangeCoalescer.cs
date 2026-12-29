@@ -45,6 +45,9 @@ public sealed class ChangeCoalescer
         }
     }
 
+    /// <summary>Whether the last batch came because it had been quiet, and not because the longest wait was over with changes still coming.</summary>
+    public bool WasQuiet { get; private set; } = true;
+
     /// <summary>Records a changed path and (re)starts the quiet-period window.</summary>
     public void Notify(string path)
     {
@@ -82,6 +85,7 @@ public sealed class ChangeCoalescer
                 return false;
             }
 
+            WasQuiet = quietElapsed;
             batch = _pending.ToArray();
             _pending.Clear();
             return true;

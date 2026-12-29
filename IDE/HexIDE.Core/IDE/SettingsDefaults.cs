@@ -15,7 +15,12 @@ namespace HexIDE.IDE;
 public static class SettingsDefaults
 {
     // ── Editor ──────────────────────────────────────────────────
-    public const string EditorFontFamily = "Courier New,Monospace";
+    /// <summary>
+    /// Fonts by their own names, the first one that's installed. Few Linux machines have Courier New, and "Monospace" finds a font only where it stands alone: in a list the text
+    /// is drawn in the ordinary proportional font (#8479).
+    /// </summary>
+    public static readonly string EditorFontFamily = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+        ? "Courier New,Monospace" : "Courier New,Liberation Mono,DejaVu Sans Mono,Noto Sans Mono,Ubuntu Mono";
     public const double EditorFontSize = 13;
     public const bool RequireVariableDeclaration = false;
     public const bool AutoListMembers = true;

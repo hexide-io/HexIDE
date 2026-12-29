@@ -111,6 +111,45 @@ public class SavedDesignerReloadTests : IDisposable
         return new Open(service, new WatchedFileTarget(path, form, module, null, designer), designer, new DirtyDetector(baselines, service));
     }
 
+    // The question can come for an edit that this window knows nothing of, and an add-in's form is asked about with everything saved (#8852).
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_designer_shows_that_a_form_was_kept(bool keep)
+    {
+        var open = await OpenInDesigner("Form");
+        var projects = Substitute.For<IProjectManager>();
+        projects.LoadedProjects.Returns(_ => loaded);
+        var documents = Substitute.For<IDocumentDockService>();
+        documents.OpenDocuments.Returns(_ => designers);
+        var settings = Substitute.For<ISettingsService>();
+        settings.ReloadFilesChangedOutsideIde.Returns(true);
+        var clock = Substitute.For<IClock>();
+        clock.UtcNow.Returns(_ => DateTime.UtcNow);
+        var asked = 0;
+        windows.ShowDialog(Arg.Any<FileConflictViewModel>()).Returns(call =>
+        {
+            asked++;
+            if (keep) call.Arg<FileConflictViewModel>().KeepAll();
+            else call.Arg<FileConflictViewModel>().Cancel();
+            return Task.FromResult(keep);
+        });
+        using var watcher = new FileWatcherService(projects, documents, Substitute.For<IProjectRunnerService>(), settings, baselines, open.Service, events, windows,
+            Substitute.For<IStatusBarService>(), Substitute.For<ILocalizationService>(), clock, Substitute.For<IHeaderRefresher>());
+        open.Target.Form!.UpdateCode(open.Target.Form.Code + "' mine\r\n");
+        open.Designer.IsModified.Should().BeFalse();
+
+        File.AppendAllText(open.Target.SourcePath, "' theirs\r\n");
+        for (var over = DateTime.UtcNow.AddSeconds(10); !open.Designer.IsModified && DateTime.UtcNow < over;)
+        {
+            await Task.Delay(25, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        asked.Should().Be(1);
+        open.Designer.IsModified.Should().BeTrue();
+    }
+
     private FormEditViewModel Designer(IProjectService service, FormDefinition form)
     {
         var toolbox = new ToolBoxToolViewModel(Substitute.For<IDocumentDockService>(), InBoxRegistry.Create(), Substitute.For<ILocalizationService>());

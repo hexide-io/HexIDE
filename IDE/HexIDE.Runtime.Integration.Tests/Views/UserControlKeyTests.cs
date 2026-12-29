@@ -39,7 +39,9 @@ public partial class UserControlKeyTests
         public Task<HexIDE.IDE.MessageBoxResult> MsgBox(string text, string? caption, HexIDE.IDE.MessageBoxButtons buttons, HexIDE.IDE.MessageBoxIcon icon) => throw new NotImplementedException();
         public Task<string?> InputBox(string prompt, string? title, string defaultText) => throw new NotImplementedException();
         internal HexIDE.IDE.VbFileDialogAnswer? FileAnswer;
-        public Task<HexIDE.IDE.VbFileDialogAnswer?> ShowFileDialog(HexIDE.IDE.VbFileDialogRequest request) => Task.FromResult(FileAnswer);
+        // A dialog that stays up until the test answers it.
+        internal TaskCompletionSource<HexIDE.IDE.VbFileDialogAnswer?>? FileDialog;
+        public Task<HexIDE.IDE.VbFileDialogAnswer?> ShowFileDialog(HexIDE.IDE.VbFileDialogRequest request) => FileDialog?.Task ?? Task.FromResult(FileAnswer);
     }
 
     internal sealed class RunWindow : Window, IModuleExecutionRoot, IFormView

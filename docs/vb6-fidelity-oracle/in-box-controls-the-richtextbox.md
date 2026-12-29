@@ -324,6 +324,167 @@ RichTextBox's selection to the side pressed. A TextBox moves its caret one posit
 - **Ctrl+Shift with the arrows stops at the same places,** extending from the anchor. From 0: 0+5, 0+7, 0+12. From 40
   leftwards: 39+1, 38+2, 37+3.
 
+### Selecting with the mouse, letters outside ASCII, the clipboard and Undo (2026-12-26, #9047, `/make`, native and p-code, SP6)
+
+The text was `Hello, big  wide world`, `it's 3.14 (foo-bar) a_b end`, an empty line and `last`, in Courier New 10. About 340 gestures with the real mouse, each with the events and the
+selection in them.
+
+**Clicks and drags**
+
+| Gesture | Events, in order |
+|---|---|
+| a click | MouseDown with the old selection, MouseUp with the new one, Click, then **SelChange, also where nothing changed** |
+| a click on selected text | the selection stays until after MouseUp and Click, then SelChange with the caret |
+| a drag | MouseDown, MouseUp with the new selection, Click, then **one SelChange.** None comes while the pointer moves |
+| Shift+click | MouseDown, **SelChange if it changes,** MouseUp, Click |
+| a drag with Shift held | the same, with a SelChange for every change on the way |
+| Ctrl or Alt held | as without them. A double click with Ctrl selects nothing |
+| the right button | MouseDown, MouseUp, Click. The selection stays |
+
+- Where a drag began stays the fixed end, so Shift+Right after a drag to the left makes the selection smaller.
+- **Behind a line's end a drag or a Shift+click takes the line's end as well,** and in the last line the hidden one, two letters more than there are. A click there puts the caret before it.
+- A drag starts after 4 pixels. Above the text it goes to the very beginning. Below, the last line counts, by the pointer's place along it.
+- **Resisted:** within a letter or two of where the drag began, the selection is a few pixels behind the pointer, and the line's end is only taken half a letter behind it.
+
+**A double click takes a word with the spaces behind it:** DblClick, SelChange, MouseUp.
+
+- Punctuation is a word of its own, `, ` and `) ` and `-`, and so is `_`: `a_b ` is three. A line's end is one, and behind the last letter it's the last word.
+- `it's ` is one word, but on the apostrophe itself only that is taken.
+- **Resisted: a word before one that begins with an umlaut takes that letter too.** In `drüben äh` a double click on the first gives `drüben ä`, and on the second `äh`. HexIDE takes `drüben `.
+- **Dragged on, it selects whole words,** with a SelChange for every move. Going back, the word before the pointer counts.
+
+**A third click takes the paragraph with its end:** MouseDown, SelChange, MouseUp, Click. Dragged on, it takes whole paragraphs. A fourth is a double click again.
+
+**Letters.** é, ü, ß, €, £ and – arrive, and `KeyAscii` is their number in the ANSI code page: 233, 252, 223, 128, 163, 150. A letter that isn't in it is typed as the nearest, `Ā` as `A` with 65, or as `?` with 63.
+Measured on an English Windows, with code page 1252. HexIDE refuses a letter that only another machine's code page has ([#9072](https://github.com/hexide-io/HexIDE/issues/9072)).
+
+**The clipboard**
+
+| Keys | Events | |
+|---|---|---|
+| Ctrl+C | KeyPress 3 | the text, and `Rich Text Format` beside it with its looks |
+| Ctrl+X | SelChange, Change, KeyPress 24 | |
+| Ctrl+V | SelChange, Change, KeyPress 22 | takes the RTF where there is some, with its looks, or else the text. With neither only KeyPress 22 |
+| Ctrl+Insert, Shift+Delete, Shift+Insert | the same without a KeyPress | |
+
+**Undo**
+
+- After `SelText` in code Ctrl+Z takes that out again, and after `SelBold` in code the bold. `Text = ` leaves nothing to undo: only KeyPress 26 comes.
+- All that was typed without a pause goes at once. **A second Ctrl+Z puts it back,** since VB6 has only one step. HexIDE goes on to the step before.
+
+### The keys that move the caret (2026-12-27, #9077, `/make`, native and p-code, SP6)
+
+Each key from every place of seven texts, with 26 selections in four of them, and 500 rows of two to five keys one after another: 7,744 rows. They went in as `WM_KEYDOWN` with the
+thread's keyboard state set, and 120 of them again as real keys, with the same answers. Two of the texts are wrapped, one has single `vbCr` and `vbLf`, and one has letters like ä. The keys
+by themselves were asked before, in 256 rows, and words with apostrophes and the events afterwards, in 306. HexIDE's tests have 7,000 of the answers in `TestData/RichTextBox/keys.txt` and `key-events.txt`,
+those marked `!` being the ones it doesn't follow.
+
+**By themselves**
+
+- **End, Down and Right never go past the last letter.** HexIDE had them put the caret behind the text's hidden last line end, which had been a guess, made from the Shift keys. Nobody had asked for
+  these rows, and Backspace then ended the program.
+- **Up in the first line and Down in the last do nothing.** Down from a longer line goes to the shorter one's end, and the next goes back to the column it came from.
+- **With a selection** Left goes to its start and Right to its end, Home to the start of the line it begins in, and End to the end of the line it ends in. Up and Down go from one of the two.
+- **Measured, but no rule:** End on the empty last line of `abc`, CR LF goes back to 3. HexIDE stays there.
+
+**With Shift**
+
+- **A line's end is taken with the line,** in a wrapped line too: Shift+End goes to the next line's first letter, and in the last line two past the text.
+- **The end that moves belongs to the line whose end it took.** After Shift+End, another one stays, Shift+Home goes back to the start of that line, and Shift+Down goes on from it. Shift+Right over a
+  line's end is the same.
+- **Up and Down don't remember the column,** as they do without Shift. They go on from where the end is now. (discriminating: from 30 in the wrapped text twice Shift+Down, over the short `ten`)
+- Up into an empty line stops at its start, and Down goes past its end. Up on the first line takes the rest up to 0, and Down on the last one the rest and the hidden end.
+
+**With Ctrl**
+
+| Keys | Where to |
+|---|---|
+| Left, Right | the next word, by the stops above. A single `vbCr` or `vbLf` is a stop as CR LF is |
+| Up, Down | the start of this paragraph or of the one before, and of the next. From the last one, to the end |
+| Home, End | the text's ends, with Shift the hidden one too |
+| Delete, Backspace | take what's up to the stop of Right and of Left |
+
+- **An apostrophe is part of its word, but for the caret right beside it:** in `'tis the 'quoted' word's` Ctrl+Right goes from 9, before the apostrophe, only to 10, and Ctrl+Left from within `word` first to its start, then to the
+  apostrophe behind `quoted`, and then to the one before it. A click counts it the same way.
+- **With something selected and no Shift** they go from its start or its end, and stay there if a word or a paragraph begins there. So 7+5 with Ctrl+Right gave 12 above, where a word ends.
+
+**Events**
+
+- **KeyDown, SelChange where the selection is another one afterwards, Change, KeyPress, KeyUp.** Only Backspace has a KeyPress, 8, **and 127 with Ctrl.** Delete has none.
+- **SelChange comes though nothing changes** for Delete at the end of the text, with Ctrl too, and for End at the end of a line that isn't the last. HexIDE does the same since 2026-12-28.
+
+**Measured, and not followed**
+
+- **A word that begins with ä, é or another letter outside ASCII begins one letter later for VB6.** In `eins drüben äh, éa böse Ü` Ctrl+Right from 5 goes to 13, behind the ä, and Ctrl+Left from 13 to 5. A double
+  click counts it the same way. 84 rows. HexIDE stops before the letter.
+- **Ctrl+Shift+Up from the hidden end goes to 0,** and Ctrl+Shift+Down from behind a line's end that Shift+End took goes to the end of the text, not to the next paragraph. 9 rows and 13 of the 500. HexIDE goes
+  to the paragraph.
+- **Ctrl+Left from within the text's first word goes to 1, if that begins with an apostrophe.** Any other word is left to its apostrophe, and so HexIDE goes to 0.
+
+**Ctrl+Delete and Ctrl+Backspace with something selected leave it, and take the word beside its start.** 156 rows, and 47 more on 2026-12-28. In `one two three four` with `t` of `two` selected (4+1), Ctrl+Delete leaves
+`one three four` and Ctrl+Backspace `two three four`. Whether what was selected goes too depends only on whether it's in that word. Ctrl+Z puts the word back and selects it: 1+3, not the 1+1 of before. HexIDE deleted what was selected
+until 2026-12-28, and does as VB6 since.
+
+**Page Up and Page Down** move the caret by as many lines as the box scrolls, and to the text's end or start where it can't scroll any further. With 14 lines, of which six fit, Page Down from 0 goes to 40, five lines on,
+from 48 to 89, from 65 to 99 and from 99 to 114, the end. With Ctrl they go to the first and the last line that's shown. HexIDE does nothing yet with either.
+
+### Each key's events, KeyPreview, and handlers that change something (2026-12-28, #9047, #9107, `/make`, native and p-code, SP6)
+
+**The question.** Which keys does the box hear, which does its form hear with `KeyPreview`, and in which order? What happens when a handler gives `KeyCode` or `KeyAscii` back as something else, or changes the text itself? The guess was
+that it's as in a TextBox.
+
+**The probe.** One program with a line of steps for each row, 990 rows in four runs. Each row takes a fresh box, sets its text and selection, presses a key with `keybd_event`, and logs every event of the box and the form with its
+arguments, and then the text, the selection and `TextRTF`. Native and p-code gave the same lines. HexIDE's tests have 760 of the rows in `TestData/RichTextBox/handlers.txt`, with the program beside it.
+
+**Who hears a key**
+
+- **KeyDown and KeyUp come to the box first and to the form afterwards.** In a TextBox it's the other way round. The form gets the code that the box's handler has left, 0 included.
+- **KeyPress comes to the form first,** as in a TextBox.
+- **The form isn't told of the keys that the box has done with itself:** no KeyDown and no KeyUp for the arrows, Home, End, Page Up, Page Down, Insert, Delete, Backspace, Enter and Tab, with or without Shift and Ctrl, nor for Ctrl+C, Ctrl+V,
+  Ctrl+X and Ctrl+Z. It does hear Ctrl+Tab. A KeyPress 13 doesn't reach it either, 8 and the others do. (discriminating: Delete and F5, both with KeyPreview; rules out "the form hears everything")
+- **Every key has its KeyDown,** the signs with their numbers (`.` 190, `,` 188), Tab 9, and Shift+Enter and Ctrl+Enter 13.
+
+| Key | KeyPress | What it does |
+|---|---|---|
+| Shift+Enter | 13 | a new line |
+| Ctrl+Enter | 10 | a new line |
+| Enter in a box with MultiLine False | 13 | nothing |
+| Esc | 27 | nothing |
+| Ctrl+Tab, Ctrl+Shift+Tab | none | types a tab |
+| Ctrl+Space | 32 | types a space |
+| Ctrl and a letter | 1 to 26 | what the letter does, before the KeyPress. Ctrl+J and Ctrl+M put in a line as well |
+| Ctrl+Shift+A | 1 | nothing. In a box for one line it selects everything. Asked for A alone |
+| Ctrl+`[`, Ctrl+`\`, Ctrl+`]` | 27, 28, 29 | nothing |
+| Ctrl+1, Ctrl+2, Ctrl+5 | none | the space between the paragraph's lines: single, double, one and a half (`\sl240\slmult1`, 480, 360), with a Change |
+| Insert | none | letters replace the next one from then on, until Insert again |
+
+**Overtyping** replaces the next letter, also by a tab, but not a line's end, and not where something is selected. Enter, a paste and `SelText` insert as before. It stays on when the program sets a new `Text`. At `MaxLength` a letter isn't
+taken, though it would only replace another.
+
+**What a handler gives back**
+
+- **`KeyCode = 0`:** the key does nothing, and there's no KeyPress.
+- **`KeyCode` changed into another:** it's that key, with the Shift and Ctrl of the one pressed. 66 types `b`, `B` with Shift, and is Ctrl+B with Ctrl; 35, 37, 8, 46 and 13 do as End, Left, Backspace, Delete and Enter.
+- **What `KeyAscii` ends as is typed:** 0 nothing, 13 and 10 a line, 9 a tab, 32 to 255 the letter with that number, -1 the letter ÿ. The other codes below 32, 127, and 256 and more type nothing.
+- **That's so for the keys that have already done something, too.** With `KeyAscii = 122` a Backspace deletes its letter and types `z`, and Ctrl+A selects everything and replaces it by `z`. `KeyAscii = 0` can't bring back what a Backspace has deleted.
+
+**Change and SelChange handlers**
+
+- **A box raises no Change while its own Change handler runs,** whatever that does to its text: `Text`, `TextRTF`, `SelText`, `SelRTF`, `SelBold`, `SelColor`, `SelAlignment` or `Font`. SelChange comes all the same. 72 rows, with the first Change
+  from code, from a key and from a paste. So `r.SelStart = 0: r.SelLength = 1: r.SelColor = vbRed` in a Change handler runs once. **HexIDE raised it again each time** and ended with error 28 (#9107).
+- **After a SelChange handler has put the caret somewhere else, the next key starts from there.** In `one`, `two`, `three`, `four` with a handler that keeps the caret at 10 or behind it, Up from 12 ends at 10, the start of `three`, and End then goes to 15, the end of `three`.
+- **A text that a Change handler has set can't be undone.** Ctrl+Z does nothing afterwards.
+
+**Texts longer than MaxLength,** as a form's file can have them (the limit was set by `EM_EXLIMITTEXT`): Backspace, Delete and Ctrl+X take letters out, and typing or pasting over a selection works where the text fits afterwards. A letter
+without a selection isn't taken.
+
+**Measured, and not followed**
+
+- **A `KeyCode` changed into a sign's or a figure's with Shift** types what that key has on the keyboard: 190 a full stop, 48 with Shift `)`. HexIDE types nothing there.
+- Ctrl+1, Ctrl+2, Ctrl+5 and, in a box for one line, Ctrl+Shift+A.
+- **Ctrl and a sign wait for the next letter and put an accent on it:** with a UK keyboard Ctrl+`;` then `a` types ä, and `,` `'` and `#` have others. 19 rows. HexIDE types the letter.
+- Undo has one step in VB6, and Ctrl+Z again takes the undoing back. HexIDE goes on to the step before, on purpose. In a long text it keeps fewer steps.
+
 ### Drawing
 
 Screenshots on Windows 10 at 96 dpi, one fresh form per state, native code:
@@ -408,12 +569,10 @@ The measured saved `.frm` and `.frx` now round-trip byte for byte. Saved TextRTF
 MultiLine False keeps its first paragraph, including on subsequent Text assignments. Other saved own
 properties are carried without designer editors; runtime access still refuses except Enabled, Appearance, BorderStyle, Locked, MaxLength and read-only MultiLine/ScrollBars. RichTextLib is
 available in Components/the toolbox, and placement seeds the name as RTF. A first input/drawing slice now
-accepts typing, Enter and Backspace with the recorded event order, respects saved ReadOnly/MaxLength and
+accepts typing, Enter, Backspace and Delete with the recorded event order, respects saved ReadOnly/MaxLength and
 protected text, and draws character formatting and inverse selection. Click/double-click selection, the recorded shortcuts, plain-text clipboard/Undo and caret scrolling now work.
-Undo retains the RTF model, including paragraph formatting. Shift-arrow, Shift+Home/End and command-arrow selection implement the endpoints above, including the hidden final break and punctuation stops. Modified clicks, drag selection and word
-selection outside the recorded ASCII word with its trailing space explicitly refuse. Formatted clipboard
-transfer also refuses. Saved BackColor, disabled text/background and flat/inset borders now draw. Enabled supports Boolean runtime access; Appearance and BorderStyle read saved/default values and refuse assignments with 383. Runtime BackColor access, paragraph drawing and character offsets remain deferred. Undo after a code edit explicitly refuses: that interaction is unmeasured. Non-ASCII KeyPress conversion is unmeasured
-and refuses before editing; code-driven ANSI text still works.
+Undo retains the RTF model, including paragraph formatting. The arrows, Home and End, alone and with Shift and Ctrl, go where the sections above say. Selecting with the mouse, letters outside ASCII, the clipboard with its RTF and Undo after code are as in the section above.
+Saved BackColor, disabled text/background and flat/inset borders now draw. Enabled supports Boolean runtime access; Appearance and BorderStyle read saved/default values and refuse assignments with 383. Runtime BackColor access, paragraph drawing and character offsets remain deferred.
 
 Locked and SelProtected now expose Boolean runtime access through the existing input guards; code can
 still replace protected text. MultiLine/ScrollBars read saved/default values and reject writes with 383.
@@ -433,19 +592,15 @@ It also reads the measured Arial input with a paragraph break and writes CR LF i
 breaks. Paragraph runs retain alignment, left/right/first-line indents, tab stops and the recorded Symbol
 bullet groups. Accepted paragraph words retain their order; no additional rich-edit normalisation rule is
 claimed. The recorded empty SelRTF and the `slow` selection above are emitted byte for byte, with the latter
-carrying only its used font and colour. Mixed-format or paragraph selection output and selection font
-charset normalisation remain refused.
+carrying only its used font and colour. Selections over several looks or paragraphs are
+[measured and written](a-richtextboxs-text-from-code.md#selrtf) since (#9004), and single line ends too.
 Strikethrough, protection, paragraph resets, tab stops, group restoration and combined paragraph fragments
 have parser-invariant tests; these are not new VB6 measurements. The composed bullet test pins the recorded
-groups and Symbol table entry, not a newly measured whole document. Lone CR/LF output from plain Text, multiple bullet paragraphs, other
+groups and Symbol table entry, not a newly measured whole document. Multiple bullet paragraphs, other
 bullet/table syntax and unknown words remain refused. The remaining control members and the rest of input/drawing remain separate parts. No additional VB6 measurements were made for this slice.
 
-Keyboard selection follows "Keyboard selection: where the endpoints land" above. Wrapped-line vertical endpoints, lone-break navigation and non-ASCII word endpoints remain refused. Collapsing a hidden-break selection and command-left collapse also remain refused as unmeasured.
-
-Plain Left/Right/Home/End/Up/Down without a selection now use the corresponding recorded Shift
-endpoints, as directed by the supervisor's 2026-10-28 comment on #1100; this is an implementation
-mapping, not a new VB6 measurement. Lone-break navigation and wrapped Home/End/Up/Down refuse,
-as do plain Home/End/Up/Down with a selection (their collapse endpoints are unmeasured).
+Every key raises its events, as [measured](#each-keys-events-keypreview-and-handlers-that-change-something-2026-12-28-9047-9107-make-native-and-p-code-sp6), a form with KeyPreview hears them, and what a handler makes of KeyCode and KeyAscii counts.
+The keys are measured, with and without a selection and in wrapped lines: [the keys that move the caret](#the-keys-that-move-the-caret-2026-12-27-9077-make-native-and-p-code-sp6).
 The designer uses the existing labelled, view-only placeholder even for unsupported RTF.
 Saved BackColor accepts hexadecimal and decimal OLE_COLOR spellings; the checked-in group-3
 save's RichTextBox1 uses decimal 12648447 (RGB 255, 255, 192). The runtime regression loads

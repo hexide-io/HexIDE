@@ -5,7 +5,7 @@ namespace HexIDE.Runtime.Interpreter;
 /// <summary>
 /// Tells whether what a <c>GoTo</c>, <c>GoSub</c>, <c>Resume</c> or <c>On Error</c> names is a line's own label or number. A number
 /// counts by its value, however it's written: <c>10&amp;</c>, <c>010</c> and <c>&amp;HA</c> are all line 10 (measured, native code and
-/// p-code alike, #8785). A name counts whatever its case.
+/// p-code alike, #8785). A name counts whatever its case, and with or without brackets: <c>GoTo Foo</c> finds <c>[Foo]:</c> (#9121).
 /// </summary>
 internal sealed class LineNames : IEqualityComparer<string>
 {
@@ -46,8 +46,10 @@ internal sealed class LineNames : IEqualityComparer<string>
     public bool Equals(string? x, string? y) =>
         x is null || y is null ? x is null && y is null
         : NumberOf(x) is { } first && NumberOf(y) is { } second ? first == second
-        : StringComparer.OrdinalIgnoreCase.Equals(x, y);
+        : Bare(x).Equals(Bare(y), StringComparison.OrdinalIgnoreCase);
 
     public int GetHashCode(string name) =>
-        NumberOf(name) is { } number ? number.GetHashCode() : StringComparer.OrdinalIgnoreCase.GetHashCode(name);
+        NumberOf(name) is { } number ? number.GetHashCode() : string.GetHashCode(Bare(name), StringComparison.OrdinalIgnoreCase);
+
+    private static ReadOnlySpan<char> Bare(string name) => name is ['[', .., ']'] ? name.AsSpan(1..^1) : name;
 }

@@ -471,7 +471,12 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
             if (e.Form == formDefinition)
                 RequestClose();
         }));
-        AutoDispose(this.eventBus.Subscribe<ProjectUnloadedEvent>(_ => { DesignerClipboard.Clear(); UndoStack.Clear(); }));
+        // Another project of the group can be closed, or opened again by itself (#8586), with nothing lost here.
+        AutoDispose(this.eventBus.Subscribe<ProjectUnloadedEvent>(e =>
+        {
+            if (DesignerClipboard.IsFromProject(e.Project)) DesignerClipboard.Clear();
+            if (formDefinition is null || ReferenceEquals(formDefinition.Owner, e.Project)) UndoStack.Clear();
+        }));
     }
 
     /// <summary>
@@ -761,7 +766,7 @@ public partial class FormEditViewModel : BaseEditorWindowViewModel
         formDefinition?.UpdateComponents(orderedComponents);
     }
 
-    private void RefreshModified()
+    internal void RefreshModified()
     {
         IsModified = HasComponentsNotInModel || (formDefinition is { } form &&
             (form.OwningModule is { } module ? projectService?.HasUnsavedChanges(module)

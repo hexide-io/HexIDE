@@ -496,10 +496,9 @@ public class CarriedFileCloseTests : IDisposable
         editor.IsDirty.Should().BeTrue();
     }
 
-    public static bool OnWindows => OperatingSystem.IsWindows();
+    public static bool ReadOnlyCounts => OperatingSystem.IsWindows() || HexIDE.Tests.Projects.FailedSaveTests.HexIdeRefuses;
 
-    // On Windows alone: elsewhere a read-only file in a folder that can be written is replaced.
-    [AvaloniaFact(Skip = "Off Windows a read-only file is replaced", SkipUnless = nameof(OnWindows))]
+    [AvaloniaFact(Skip = "To root no file is read-only", SkipUnless = nameof(ReadOnlyCounts))]
     public void A_read_only_file_keeps_the_tab_and_its_text()
     {
         var editor = Open("README.md");
@@ -519,5 +518,125 @@ public class CarriedFileCloseTests : IDisposable
         {
             File.SetAttributes(path, FileAttributes.Normal);
         }
+    }
+
+    // ── Save Project (#8779) ────────────────────────────────────
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Save_Project_saves_it_too(bool all)
+    {
+        await OpenCleanProject();
+        var other = AddProject("Other");
+        File.Delete(other.AbsolutePath!);   // one that HexIDE hasn't read is asked about
+        var (own, others, clean) = (Open("README.md"), Open("other.txt", owner: other), Open("clean.txt", typed: null));
+
+        if (all) await service.SaveAllProjects(saveAs: false);
+        else await service.SaveProject(project, saveAs: false);
+
+        OnDisk("README.md").Should().Be("typed");
+        own.IsDirty.Should().BeFalse();
+        OnDisk("other.txt").Should().Be(all ? "typed" : "saved");
+        others.IsDirty.Should().Be(!all);
+        clean.IsDirty.Should().BeFalse();
+        asked.Should().BeEmpty();
+        messages.Should().BeEmpty();
+    }
+
+    // The modules are saved first, and every other carried file after it.
+    [AvaloniaFact]
+    public async Task One_that_cant_be_saved_says_so_and_holds_up_nothing()
+    {
+        File.WriteAllText(Path.Combine(dir, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n");
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nModule=Module1; Module1.bas\r\nName=\"Notes\"\r\n");
+        await OpenCleanProject();
+        project.Modules.Single().UpdateCode("Attribute VB_Name = \"Module1\"\r\n' neu\r\n");
+        File.WriteAllBytes(Path.Combine(dir, "a.txt"), [0x67, 0x72, 0xFC, 0xDF]);   // "grüß" in the ANSI code page
+        var (stuck, after) = (Open("a.txt", "привет"), Open("b.txt"));
+
+        await service.SaveProject(project, saveAs: false);
+
+        OnDisk("Module1.bas").Should().Contain("neu");
+        OnDisk("b.txt").Should().Be("typed");
+        after.IsDirty.Should().BeFalse();
+        stuck.IsDirty.Should().BeTrue();
+        File.ReadAllBytes(Path.Combine(dir, "a.txt")).Should().Equal(0x67, 0x72, 0xFC, 0xDF);
+        messages.Should().ContainSingle();
+    }
+
+    [AvaloniaFact]
+    public async Task Where_a_module_cant_be_saved_neither_is_it()
+    {
+        File.WriteAllText(Path.Combine(dir, "Module1.bas"), "Attribute VB_Name = \"Module1\"\r\n");
+        File.WriteAllText(project.AbsolutePath!, "Type=Exe\r\nModule=Module1; Module1.bas\r\nName=\"Notes\"\r\n");
+        await OpenCleanProject();
+        project.Modules.Single().UpdateCode("Attribute VB_Name = \"Module1\"\r\n' привет\r\n");
+        var readme = Open("README.md");
+
+        var save = () => service.SaveProject(project, saveAs: false);
+        await save.Should().ThrowAsync<Exception>();
+
+        OnDisk("README.md").Should().Be("saved");
+        readme.IsDirty.Should().BeTrue();
+    }
+
+    // ── The versions a save replaces (#9021) ────────────────────
+
+    [AvaloniaFact]
+    public async Task They_go_in_the_profile_and_not_beside_it()
+    {
+        var root = Path.Combine(dir, "profile");
+        var editor = Open("README.md");
+        editor.RecoveryRoot = root;
+        for (var save = 1; save <= 7; save++)
+        {
+            editor.Document.Text = "version " + save;
+            (await editor.SaveBeforeClosingAsync()).Should().BeTrue();
+            await Task.Delay(32, TestContext.Current.CancellationToken);   // The five newest are kept, and two copies made within one step of the system clock have the same time.
+        }
+
+        Directory.GetFiles(dir, "*.recovery").Should().BeEmpty();
+        var kept = Directory.GetFiles(root, "*.recovery", SearchOption.AllDirectories);
+        kept.Should().HaveCount(5).And.OnlyContain(file => Path.GetFileName(file).StartsWith("README.md."));
+        kept.Select(File.ReadAllText).Should().BeEquivalentTo("version 2", "version 3", "version 4", "version 5", "version 6");
+        kept.Select(Path.GetDirectoryName).Distinct().Should().ContainSingle();
+    }
+
+    // The profile can be on a full disk, or on a home folder in the network that's away. A copy beside the file is less than an edit that can't be saved.
+    [AvaloniaFact]
+    public async Task Where_the_profile_cant_take_one_it_goes_beside_the_file_and_the_edit_is_saved()
+    {
+        var root = Path.Combine(dir, "profile");
+        File.WriteAllText(root, "a file where the folder would be");
+        var editor = Open("README.md");
+        editor.RecoveryRoot = root;
+        for (var save = 1; save <= 7; save++)
+        {
+            editor.Document.Text = "version " + save;
+            (await editor.SaveBeforeClosingAsync()).Should().BeTrue();
+            await Task.Delay(32, TestContext.Current.CancellationToken);   // The five newest are kept, and two copies made within one step of the system clock have the same time.
+        }
+
+        OnDisk("README.md").Should().Be("version 7");
+        Directory.GetFiles(dir, "README.md.*.recovery").Select(File.ReadAllText).Should().BeEquivalentTo("version 2", "version 3", "version 4", "version 5", "version 6");
+
+        File.Delete(root);
+        editor.Document.Text = "version 8";
+        (await editor.SaveBeforeClosingAsync()).Should().BeTrue();
+
+        Directory.GetFiles(root, "*.recovery", SearchOption.AllDirectories).Select(File.ReadAllText).Should().Equal("version 7");
+        Directory.GetFiles(dir, "README.md.*.recovery").Should().HaveCount(5);
+    }
+
+    // Two projects can each have a README.md, and the five copies kept are of one file.
+    [Fact]
+    public void Each_file_has_a_folder_of_its_own_there()
+    {
+        var one = RecoveryFolder.For(dir, Path.Combine(dir, "a", "README.md"));
+
+        one.Should().StartWith(dir).And.Be(RecoveryFolder.For(dir, Path.Combine(dir, "b", "..", "a", "README.md")));
+        RecoveryFolder.For(dir, Path.Combine(dir, "b", "README.md")).Should().StartWith(dir).And.NotBe(one);
+        RecoveryFolder.For(null, Path.Combine(dir, "a", "README.md")).Should().BeNull();
     }
 }

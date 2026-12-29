@@ -43,7 +43,8 @@ public partial class ProjectFileDocumentViewModel : BaseEditorWindowViewModel, I
         try { return await apply(); }
         finally { Applying = false; }
     }
-    internal void Rebind(ProjectDefinition project, bool keepEdits = false)
+    /// <param name="typedOver">For edits that are kept: the version of the file they were made in, where that isn't the one there now.</param>
+    internal void Rebind(ProjectDefinition project, bool keepEdits = false, string? typedOver = null)
     {
         var previous = (Document, CaretOffset, SelectionStart, SelectionLength);
         Source = new ProjectFileSource(project);
@@ -55,6 +56,7 @@ public partial class ProjectFileDocumentViewModel : BaseEditorWindowViewModel, I
         SelectionStart = previous.SelectionStart;
         SelectionLength = previous.SelectionLength;
         IsModified = Document.Text != savedText;
+        restoredOver = typedOver;
     }
     [Notify] private TextDocument document = new();
     [Notify] private string? loadError;

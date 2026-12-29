@@ -32,7 +32,7 @@ public static class AttachedEvents
                 if (control.GetLogicalAncestors().OfType<IRuntimeFormView>().FirstOrDefault() is { Context.Program: not null } form)
                     form.ControlFocused(control);
                 else
-                    PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
+                    PressOrder.Raise(control, () => control.ExecuteSub(ComponentBaseClass.GotFocusEvent));
             }
         }, handledEventsToo: true);
         InputElement.LostFocusEvent.AddClassHandler<T>((control, e) =>
@@ -54,7 +54,7 @@ public static class AttachedEvents
                         form.BlurControl(next);
                 }
                 else
-                    PressOrder.Raise(() => control.ExecuteSub(ComponentBaseClass.LostFocusEvent));
+                    PressOrder.Raise(control, () => control.ExecuteSub(ComponentBaseClass.LostFocusEvent));
             }
         }, handledEventsToo: true);
     }

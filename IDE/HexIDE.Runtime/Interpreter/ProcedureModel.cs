@@ -235,6 +235,9 @@ internal class CallArgumentValues(int capacity) : List<Vb6Value>(capacity)
     // The arguments these values came from, each with the variable it names, for a default member that takes one ByRef (#8357).
     private IReadOnlyList<CallArg>? named;
 
+    /// <summary>Whether <see cref="ToIndexArgs"/> gives the variables back that the values came from.</summary>
+    internal bool KeepsVariables => named is not null;
+
     internal void AddArgument(Vb6Value value, bool omitted)
     {
         if (omitted)

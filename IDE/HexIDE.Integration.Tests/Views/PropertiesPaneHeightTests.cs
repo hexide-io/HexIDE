@@ -89,6 +89,28 @@ public class PropertiesPaneHeightTests
         finally { window.Close(); }
     }
 
+    // A tab's outline and the gap behind it are taken from its padding (#8887). A narrow pane would put the second tab under the first sooner than before, and a row less in it.
+    [AvaloniaFact]
+    public void The_tabs_need_no_more_width_than_without_their_outline()
+    {
+        var vm = new PropertiesToolViewModel(Substitute.For<IDocumentDockService>(), Substitute.For<IEventBus>(), Substitute.For<IWindowManager>(), Substitute.For<ILocalizationService>());
+        var view = new PropertiesToolView { DataContext = vm };
+        var window = new Window { Content = view, Width = 260, Height = 285 };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+
+            foreach (var name in new[] { "AlphabeticPropertiesTab", "CategorizedPropertiesTab" })
+            {
+                var header = view.FindControl<TabItem>(name)!;
+                var text = header.GetVisualDescendants().OfType<TextBlock>().First();
+                (header.DesiredSize.Width - text.DesiredSize.Width).Should().BeApproximately(12, 0.5, name);
+            }
+        }
+        finally { window.Close(); }
+    }
+
     private static Rect Bounds(Control control, Control relativeTo) =>
         new(control.TranslatePoint(default, relativeTo)!.Value, control.Bounds.Size);
 }

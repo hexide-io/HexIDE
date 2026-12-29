@@ -33,6 +33,11 @@ public partial class VB6BuiltIns
 
     internal Func<IDisposable>? HoldFormsForMessageBox { get; set; }
 
+    /// <summary>The program's events, which a box that is up tells so. None in a run without forms.</summary>
+    internal EventPump? Events { get; set; }
+
+    private Task<T> Up<T>(Task<T> box) => Events is { } events ? events.UnderWindow(box) : box;
+
     /// <summary>Set by the program: an InputBox opens over its forms.</summary>
     internal Action? InputTaken { get; set; }
 
@@ -63,6 +68,23 @@ public partial class VB6BuiltIns
 
     /// <summary>The program's open files (#1145), which FreeFile and EOF read and the file statements use.</summary>
     internal VbFiles Files { get; } = new();
+
+    /// <summary>The program's connections to other computers (#6394).</summary>
+    internal Net.ProgramConnections Connections { get; } = new();
+
+    /// <summary>The run is over, however it ended: its connections and files close. <c>Close</c> and <c>Reset</c> in a program close its files only.</summary>
+    internal void CloseAtEnd(bool byError = false)
+    {
+        // What the program has printed goes to the disk first. If that fails, as on a full one, its connections still end.
+        try
+        {
+            Files.CloseAll();
+        }
+        finally
+        {
+            Connections.End(byError);
+        }
+    }
 
     // #4302 measures these LongLong inputs only. Other intrinsic uses need #1548's oracle rows.
     private static readonly HashSet<string> LongLongInputs = new(StringComparer.OrdinalIgnoreCase)
@@ -360,7 +382,8 @@ public partial class VB6BuiltIns
         d["EOF"] = (self, a, _) => new Vb6Value(self.Files.Eof(AsInt(a[0])));
         // LOF, Loc and Seek are Longs, and Input a String (measured, #1645). Input's file number may be written #n: the
         // expression executor reads it as a file number, for InputB too (#4895).
-        d["LOF"] = (self, a, _) => new Vb6Value(self.Files.Length(AsInt(a[0])));
+        d["LOF"] = (self, a, _) => new Vb6Value(self.Files.Length(AsInt(a[0])) is var length and <= uint.MaxValue ? (long)unchecked((int)length)
+            : throw new VBRunTimeException(VBStandardError.BadFileNameOrNumber));   // a Long's 32 bits, and 52 past them, where FileLen goes on (measured)
         d["Loc"] = (self, a, _) => new Vb6Value(self.Files.Loc(AsInt(a[0])));
         d["Seek"] = (self, a, _) => new Vb6Value(self.Files.SeekPosition(AsInt(a[0])));
         d["Input"] = (self, a, _) => a.Count == 2
@@ -463,7 +486,7 @@ public partial class VB6BuiltIns
         CheckHelp(args, 5);
         var runEnded = WatchRunEnd?.Invoke();
         InputTaken?.Invoke();
-        var result = await stdLib.InputBox(prompt ?? "", caption, defaultText ?? "");
+        var result = await Up(stdLib.InputBox(prompt ?? "", caption, defaultText ?? ""));
         // A box closed because its run ended answers nothing, as a MsgBox does, and the statement is abandoned with the
         // run. Cancel, which a person can press, is also null, and is "" (#1010 review: after Restart, the old run's
         // InputBox in Form_Load would otherwise hand it "" and its Load carry on beside the new run).
@@ -548,7 +571,7 @@ public partial class VB6BuiltIns
         // Every loaded form refuses input while the box waits (SP6 native and p-code, oracle #834). The hold is
         // counted across overlapping boxes and survives a form hiding and showing; the event pump is unchanged.
         using (HoldFormsForMessageBox?.Invoke())
-            result = await stdLib.MsgBox(text ?? "", title, buttons, icon, layout);
+            result = await Up(stdLib.MsgBox(text ?? "", title, buttons, icon, layout));
         // None is a box that went away without an answer. The hosts answer a person's close themselves, as Windows does
         // (measured: OK alone answers vbOK, a box with Cancel answers vbCancel, and Yes/No and Abort/Retry/Ignore
         // have no close), and keep a box waiting when its owner hides. So None means HexIDE closed the box:

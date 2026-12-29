@@ -79,6 +79,14 @@ public partial class RelatedDocumentEditorView : UserControl
         public bool MayOpenCompletion() => vm.Settings.AutoListMembers && vm.LoadError is null;
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => true;
+        // Many of these servers find an item by some of its letters in order, as push_back by pb.
+        public bool Fits(string item, string word)
+        {
+            var found = 0;
+            foreach (var letter in item)
+                if (found < word.Length && char.ToUpperInvariant(letter) == char.ToUpperInvariant(word[found])) found++;
+            return found == word.Length;
+        }
         public bool RefusesTyping(int offset, int length) => vm.LoadError is not null;
         public bool Commits(Avalonia.Input.Key key) => key is Avalonia.Input.Key.Return or Avalonia.Input.Key.Tab;
         public bool HandlesReturn => true;

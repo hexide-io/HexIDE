@@ -163,11 +163,12 @@ public class EventOrderTests
     [AvaloniaFact]
     public void RichTextBox_first_and_later_Text_assignments_raise_selection_before_change()
     {
-        // #2547; measured order: in-box-controls-the-richtextbox.md, Change and SelChange from code.
+        // #2547; measured order: a-richtextboxs-text-from-code.md, Events.
         // Extra statements make SelChange suspend longer than Change, deterministically exposing overtaking.
         var source = Form.Replace("   Begin VB.TextBox Text1", "   Begin RichTextLib.RichTextBox Text1");
         using var run = Start("""
             Private Sub Command1_Click()
+                Text1.SelStart = 2
                 Text1.Text = "abc"
             End Sub
             Private Sub Text1_SelChange()
@@ -183,10 +184,11 @@ public class EventOrderTests
 
         run.Click("Command1");
         Pump();
-        run.Printed.Should().Equal("SelChange 0,0", "Change");
+        // In an empty box the caret can't move, and SelChange comes only when the selection is another one (measured, #9004).
+        run.Printed.Should().Equal("Change");
         run.Click("Command1");
         Pump();
-        run.Printed.Should().Equal("SelChange 0,0", "Change", "SelChange 0,0", "Change");
+        run.Printed.Should().Equal("Change", "SelChange 2,0", "SelChange 0,0", "Change");
         run.Failed.Should().BeEmpty();
     }
 

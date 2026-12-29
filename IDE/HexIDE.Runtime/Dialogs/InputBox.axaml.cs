@@ -16,6 +16,7 @@ public partial class InputBox : UserControl
     {
         InitializeComponent();
         Loaded += OnLoaded;
+        new KeyUpCommit(this);
     }
 
     /// <summary>

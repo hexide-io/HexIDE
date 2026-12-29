@@ -215,11 +215,13 @@ public sealed class UserFileWriteFailureTests : IDisposable
         var manager = Substitute.For<IProjectManager>();
         manager.LoadedProjects.Returns(Array.Empty<ProjectDefinition>());
         manager.CurrentGroup.Returns(group);
+        var read = new FileBaselineStore();
         var service = new ProjectService(() => throw new InvalidOperationException(), windows,
             Substitute.For<IEventBus>(), manager, Substitute.For<IRecentProjectsService>(),
-            Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), new FileBaselineStore(),
+            Substitute.For<IReferenceLibraryService>(), Substitute.For<IUserSidecarService>(), read,
             Substitute.For<ILocalizationService>(), Substitute.For<IHeaderRefresher>(), InBoxRegistry.Create());
         Fail(target);
+        read.Record(target, File.ReadAllBytes(target));
 
         Func<Task> save = () => service.SaveAllProjects(saveAs: false);
         await save.Should().ThrowAsync<IOException>().WithMessage("Disk full");

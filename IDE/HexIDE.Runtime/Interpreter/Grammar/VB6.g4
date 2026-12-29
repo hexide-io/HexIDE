@@ -732,6 +732,17 @@ grammar VB6;
         int? Before() => TokenStream.LT(i)?.Type;
     }
 
+    // `DoEvents:` runs DoEvents, any number of times in a procedure. It's the one reserved word that the lexer gives as a name (measured, #9121).
+    private bool AtDoEvents(int i = 1) => TokenStream.LT(i) is { Type: IDENTIFIER } name && name.Text.Equals("DoEvents", StringComparison.OrdinalIgnoreCase);
+
+    // `DoEvents: Next` as the first line of a body: a statement and the closing line, and no head of that line.
+    private bool BeforeDoEvents()
+    {
+        var i = 1;
+        while (TokenStream.LA(i) is WS or COLON or NEWLINE or INTEGERLITERAL) i++;
+        return AtDoEvents(i);
+    }
+
     // Bodies are factored, so that prediction doesn't read on to a block's closing line at every nesting level (#3210). So a closing
     // line's label or number has to be kept outside the body here (#223): the body goes on only where none is ahead.
     private bool BodyGoesOn() => !ClosingHeadAhead(pastNumbers: true);
@@ -774,8 +785,10 @@ grammar VB6;
                 return ClosesBlock(TokenStream.LA(i));
             }
         }
-        if (Atn.NextTokens(Atn.ruleToStartState[RULE_labelName]).Contains(TokenStream.LA(i)))
+        if (Atn.NextTokens(Atn.ruleToStartState[RULE_labelName]).Contains(TokenStream.LA(i)) && !AtDoEvents(i))
         {
+            if (TokenStream.LA(i) == L_SQUARE_BRACKET)
+                while (TokenStream.LA(i) is not (R_SQUARE_BRACKET or NEWLINE or TokenConstants.EOF)) i++;
             i++;
             if (TokenStream.LA(i) == WS) i++;
             if (TokenStream.LA(i) != COLON)
@@ -1024,7 +1037,7 @@ lineSep
 // The separator before a closing line's head, `Skip: Next`: its last part is the line break. After a colon the name would be a call,
 // `: Skip: Next` (measured, #7969), and so a statement of the body.
 headSep
-   : ((WS? COLON WS?)* WS? NEWLINE WS?)+
+   : {!BeforeDoEvents()}? ((WS? COLON WS?)* WS? NEWLINE WS?)+
    ;
 
 // A line number with NO statement after it on the line. `10` alone is a legal jump target, and so is
@@ -1900,7 +1913,7 @@ letterrange
 // `block` starts with a lineHead, and a block can start after a colon: `Case 1: Foo: Bar`. So where a label may stand is asked here,
 // once, for every way to it. Without it each of those calls was read as a label and never made (#7969).
 lineLabel
-   : {AtLineHead()}? labelName WS? COLON (WS? COLON)*
+   : {AtLineHead() && !AtDoEvents()}? labelName WS? COLON (WS? COLON)*
    ;
 
 // WHICH NAMES MAY BE A LABEL. This list is measured, one probe per word, and it is not derivable from
@@ -1918,33 +1931,47 @@ lineLabel
 // error either way. The same mechanism silently deleted `Stop:`, `Close:`, `Return:` and every other
 // keyword that alone forms a statement.
 //
-// The residual risk is the reverse and much smaller: a label named for a keyword NOT on this list is
-// refused. That is a false rejection, so it is the direction that matters — but it costs a construct
-// nobody writes by accident, and the words are addable one measurement at a time.
+// The rule behind the list, asked of all the words (#9121): any name is a label unless it's a reserved word. In brackets every
+// name is one, `[DoEvents]:` too, and `GoTo Foo` finds `[Foo]:`.
 labelName
    : IDENTIFIER
+   | L_SQUARE_BRACKET (IDENTIFIER | ambiguousKeyword | ELSE | ELSEIF) + R_SQUARE_BRACKET
+   | ACCESS
+   | ALIAS
    | APPACTIVATE
+   | APPEND
    | BEEP
    | BEGIN
+   | BINARY
    | CHDIR
    | CHDRIVE
+   | CLASS
+   | COLLECTION
    | DELETESETTING
    | ERROR
    | FILECOPY
    | KILL
+   | LIB
    | LINE
    | LOAD
    | MID
    | MKDIR
    | NAME
+   | OBJECT
+   | OUTPUT
+   | RANDOM
+   | READ
    | RESET
    | RMDIR
    | SAVEPICTURE
    | SAVESETTING
    | SENDKEYS
    | SETATTR
+   | STEP
+   | TEXT
    | TIME
    | UNLOAD
+   | VERSION
    | WIDTH
    ;
 

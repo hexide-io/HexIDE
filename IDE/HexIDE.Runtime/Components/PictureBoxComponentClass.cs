@@ -23,7 +23,7 @@ public class PictureBoxComponentClass : ComponentBaseClass
     FontProperty, ForeColorProperty,
     MousePointerProperty, TabIndexProperty, TabStopProperty,
     ToolTipTextProperty, PictureProperty,
-    ], [ClickEvent, DblClickEvent, GotFocusEvent, LostFocusEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, KeyDownEvent, KeyPressEvent, KeyUpEvent, RuntimePaint.PaintEvent, RuntimePaint.ResizeEvent])
+    ], [ClickEvent, DblClickEvent, GotFocusEvent, LostFocusEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, KeyDownEvent, KeyPressEvent, KeyUpEvent, RuntimePaint.PaintEvent, RuntimePaint.ResizeEvent, TextBoxComponentClass.ChangeEvent])
     {
     }
 
@@ -36,15 +36,9 @@ public class PictureBoxComponentClass : ComponentBaseClass
 
     protected override Control InstantiateInternal(ComponentInstance instance)
     {
-        var (borderStyle, inset) = ClientBorder(
-            instance.GetPropertyOrDefault(BorderStyleProperty),
-            instance.GetPropertyOrDefault(AppearanceProperty));
-
         var box = new VBPictureBox()
         {
             ChildHost = CreateChildHost(),
-            ClientBorderStyle = borderStyle,
-            ClientInset = inset,
             IsSavedUnaligned = instance.GetPropertyOrDefault(AlignProperty) == VBAlign.vbNone,
             [AttachedProperties.BackColorProperty] = instance.GetPropertyOrDefault(BackColorProperty),
             [AttachedProperties.ForeColorProperty] = instance.GetPropertyOrDefault(ForeColorProperty),
@@ -52,6 +46,7 @@ public class PictureBoxComponentClass : ComponentBaseClass
             Cursor = instance.GetPropertyOrDefault(MousePointerProperty).ToCursor(),
             FlowDirection = instance.GetPropertyOrDefault(RightToLeftProperty) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
         };
+        box.SetBorder(instance.GetPropertyOrDefault(BorderStyleProperty), instance.GetPropertyOrDefault(AppearanceProperty));
         var pictureData = instance.GetPropertyOrDefault(PictureProperty);
         if (pictureData != null)
             box.PictureData = pictureData;

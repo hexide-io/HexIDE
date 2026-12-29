@@ -336,8 +336,13 @@ public class VbLocaleTests : BaseVBTestFixture
         foreach (var culture in CultureInfo.GetCultures(CultureTypes.SpecificCultures))
         {
             using var _ = VbLocale.Use(culture);
+            // Where a dot separates both, a time alone is a date, in VB6 too: "13.05.06" in Finland is 13 May 2006 (measured).
+            var format = VbLocale.Current.DateTimeFormat;
+            var timeIsDate = format.TimeSeparator == "." && format.ShortDatePattern.Contains('.');
             foreach (var date in dates)
             {
+                if (timeIsDate && date.Date == new DateTime(1899, 12, 30))
+                    continue;
                 var written = VbDisplay.ToText(new Vb6Value(VbDate.FromDateTime(date)));
                 if (!VB6BuiltIns.TryReadDate(written, out var read) || VB6BuiltIns.OnZeroDateIfTimeOnly(read) != date)
                     failures.Add($"{culture.Name}: {date:s} wrote {CodePoints(written)}");

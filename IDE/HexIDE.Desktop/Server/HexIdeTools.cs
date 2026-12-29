@@ -1459,7 +1459,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 runners.FirstOrDefault(candidate => candidate.Launch?.Key == launch.Key).Name ?? RunnerQuestion.NameOf(launch, ctx.Localization), unavailable, ct);
         }
 
-        var (refused, outcome) = await StartAndAwaitStopAsync(() =>
+        var (refused, outcome) = await StartAndAwaitStopAsync(async () =>
         {
             // The start runs in a later UI job than the choice, so the startup project may have changed in between.
             if (ctx.ProjectManager.StartupProject is { } current && !ReferenceEquals(current, project))
@@ -1470,8 +1470,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             // So get_last_runtime_error answers "did THIS run raise" rather than "has anything ever".
             // The sequence survives, so a caller holding an older one can still tell something happened.
             ctx.RootViewModel.RuntimeErrors.Clear();
-            return StartFailure(() => service.StartWithRunner(project, null)) is { } failed
-                ? failed with { Error = failed.Error + unavailable }
+            return await StartFailureAsync(() => service.StartWithRunner(project, null), ct) is { } failed
+                ? failed.Success ? failed with { Note = failed.Note + unavailable } : failed with { Error = failed.Error + unavailable }
                 : null;
         }, RunReplyWait, ct);
         if (refused is not null)
@@ -1537,7 +1537,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         external.Failed += Failed;
         try
         {
-            if (StartFailure(() => ctx.ProjectRunnerService.StartWithRunner(project, launch)) is { } refused)
+            if (await StartFailureAsync(() => ctx.ProjectRunnerService.StartWithRunner(project, launch), ct) is { } refused)
                 return refused with { Error = refused.Error + unavailable };
             Changed();
             var completed = await Task.WhenAny(stopped.Task, Task.Delay(LaunchReplyWait, ct));
@@ -1578,9 +1578,10 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// reported by the time the call returns. Every tool that can start a run from idle used to answer success
     /// regardless, while nothing ran and the error reached only the log (#590). A Sub Main project's
     /// declarations are loaded synchronously in the same way, and a failure there is reported the same way
-    /// (#754), and so is a syntax error found before the run begins (#759).
+    /// (#754), and so is a syntax error found before the run begins (#759). An engine that launches a process first answers
+    /// later, so this waits for the start to settle, up to <see cref="StartReplyWait"/>.
     /// </remarks>
-    private MutateResult? StartFailure(Action start)
+    private async Task<MutateResult?> StartFailureAsync(Action start, CancellationToken ct)
     {
         // The question before a debug launch is a modal dialog, so a person couldn't start anything over it (#1209).
         if (AskingToStartAdapter is { } waiting)
@@ -1591,6 +1592,15 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         try
         {
             start();
+            if (ctx.ProjectRunnerService.Starting is { IsCompleted: false } starting)
+            {
+                await Task.WhenAny(starting, Task.Delay(StartReplyWait, ct));
+                ct.ThrowIfCancellationRequested();
+                if (!starting.IsCompleted)
+                    return new MutateResult(true, null, "The program is still starting after "
+                        + $"{StartReplyWait.TotalSeconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture)} s. get_debug_state says "
+                        + "whether it runs, get_last_runtime_error why it didn't start, and stop_project gives the start up.");
+            }
         }
         finally
         {
@@ -2730,9 +2740,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var (refused, outcome) = await StartAndAwaitStopAsync(() =>
         {
             if (!ctx.ProjectRunnerService.CanBreakProject)
-                return new MutateResult(false, ctx.ProjectRunnerService.IsRunning ? "Already paused" : NothingRunning("No project is running"));
+                return Answered(new MutateResult(false, ctx.ProjectRunnerService.IsRunning ? "Already paused" : NothingRunning("No project is running")));
             ctx.ProjectRunnerService.BreakCurrentProject();
-            return null;
+            return Answered(null);
         }, StepReplyWait, ct, externalControl: true);
         if (refused is not null)
             return refused;
@@ -2752,9 +2762,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         var (refused, outcome) = await StartAndAwaitStopAsync(() =>
         {
             if (!ctx.ProjectRunnerService.CanContinueProject)
-                return new MutateResult(false, NoEngineNote() is { } none ? $"No project is running. {none}" : "Project is not paused");
+                return Answered(new MutateResult(false, NoEngineNote() is { } none ? $"No project is running. {none}" : "Project is not paused"));
             ctx.ProjectRunnerService.ContinueProject();
-            return null;
+            return Answered(null);
         }, RunReplyWait, ct, externalControl: true);
         if (refused is not null)
             return refused;
@@ -2771,6 +2781,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         outcome.Finished is { Count: > 0 } finished
             ? $" {string.Join(", ", finished.Take(finished.Count - 1))}{(finished.Count > 1 ? " and " : "")}{finished[^1]} finished."
             : "";
+
+    /// <summary>How long a reply waits for a start that takes time, as one that launches a process does, before saying so.</summary>
+    internal TimeSpan StartReplyWait { get; init; } = TimeSpan.FromSeconds(10);
 
     /// <summary>How long a step's reply waits for the pause it causes before saying the program is still going.</summary>
     private static readonly TimeSpan StepReplyWait = TimeSpan.FromSeconds(2);
@@ -2796,7 +2809,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     /// <paramref name="startOnUi"/> returns a refusal, or null once it has started something.
     /// </remarks>
     private async Task<(MutateResult? Refused, RunOutcome Outcome)> StartAndAwaitStopAsync(
-        Func<MutateResult?> startOnUi, TimeSpan wait, CancellationToken ct, bool externalControl = false)
+        Func<Task<MutateResult?>> startOnUi, TimeSpan wait, CancellationToken ct, bool externalControl = false)
     {
         var externalReply = await Dispatcher.UIThread.InvokeAsync<Task<MutateResult>?>(() =>
             ctx.RootViewModel.ExternalDebugger is { IsActive: true } external
@@ -2817,7 +2830,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
 
         try
         {
-            var refused = await Dispatcher.UIThread.InvokeAsync(() =>
+            var refused = await Dispatcher.UIThread.InvokeAsync(async () =>
             {
                 if (ctx.RootViewModel.ExternalDebugger?.IsActive == true)
                     return new MutateResult(false, ctx.Localization.GetString("Str.Debug.External.Unsupported"));
@@ -2827,7 +2840,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 ctx.DebugController.Stopped += OnStopped;
                 ctx.DebugController.ResumeRefused += OnResumeRefused;
                 subscribed = true;
-                return startOnUi();
+                return await startOnUi();
             });
             if (refused is not null)
                 return (refused, default);
@@ -2865,9 +2878,12 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         }
     }
 
+    /// <summary>What a call that starts nothing itself answers at once.</summary>
+    private static Task<MutateResult?> Answered(MutateResult? result) => Task.FromResult(result);
+
     // Subscribe before the menu route starts: an adapter can stop before its command reply arrives.
     private static async Task<MutateResult> AwaitExternalStopAsync(HexIDE.Debugging.ExternalDebugService external,
-        Func<MutateResult?> start, TimeSpan wait, CancellationToken ct, Func<string>? stoppedNote = null)
+        Func<Task<MutateResult?>> start, TimeSpan wait, CancellationToken ct, Func<string>? stoppedNote = null)
     {
         var before = external.Stop;
         var inspection = external.Frames;
@@ -2893,7 +2909,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         external.ResumeNotice += Notice;
         try
         {
-            if (start() is { } refused) return refused;
+            if (await start() is { } refused) return refused;
             Changed();
             await Task.WhenAny(completed.Task, Task.Delay(wait, ct));
             ct.ThrowIfCancellationRequested();
@@ -2957,9 +2973,9 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
     {
         MutateResult? refused = null;
         var began = false;
-        var reply = await AwaitExternalStopAsync(external, () =>
+        var reply = await AwaitExternalStopAsync(external, async () =>
         {
-            refused = StartFailure(start);
+            refused = await StartFailureAsync(start, ct);
             began = external.IsActive;
             return refused;
         }, LaunchReplyWait, ct);
@@ -2999,7 +3015,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return await outside;
 
         var (refused, outcome) = await StartAndAwaitStopAsync(
-            () => can() ? DialogInTheWay() is { } inTheWay ? new MutateResult(false, inTheWay) : StartFailure(start) : new MutateResult(false,
+            async () => can() ? DialogInTheWay() is { } inTheWay ? new MutateResult(false, inTheWay) : await StartFailureAsync(start, ct) : new MutateResult(false,
                 ctx.RootViewModel.ExternalDebugger?.IsActive == true
                     ? "The external session must be paused and the adapter ready before stepping."
                     : WhyNoStart("No project to step — load a project first")),
@@ -3041,16 +3057,16 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return AwaitExternalStopAsync(external, () =>
             {
                 if (!ctx.ProjectRunnerService.CanRunToCursor)
-                    return new MutateResult(false, "The external session must be paused and the adapter ready before Run To Cursor.");
+                    return Answered(new MutateResult(false, "The external session must be paused and the adapter ready before Run To Cursor."));
                 var lookup = ResolveDocument(module, project);
-                if (lookup.Document is not { } document) return new MutateResult(false, lookup.Error);
+                if (lookup.Document is not { } document) return Answered(new MutateResult(false, lookup.Error));
                 externalDocument = document;
                 if (OutsideDocument(document, [line], first: 1, "line") is { } outside)
-                    return Naming(new MutateResult(false, outside), document);
+                    return Answered(Naming(new MutateResult(false, outside), document));
                 if (document.AbsolutePath is null)
-                    return Naming(new MutateResult(false, "The target document must be saved so the adapter can address its source file."), document);
+                    return Answered(Naming(new MutateResult(false, "The target document must be saved so the adapter can address its source file."), document));
                 ctx.ProjectRunnerService.RunToCursorProject(document, line);
-                return null;
+                return Answered(null);
             }, StepReplyWait, ct, () => external.CurrentLocation is { } at &&
                 (at.Line != line || !HexIDE.Debugging.SourcePaths.SameSourcePath(at.Uri, externalDocument?.AbsolutePath))
                     ? $" Stopped before reaching the cursor target ({externalDocument?.Display} line {line}); the temporary breakpoint was removed."
@@ -3059,7 +3075,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
         if (externalReply is not null) return Naming(await externalReply, externalDocument);
         string? target = null;
         DocumentIdentity? named = null;
-        var (refused, outcome) = await StartAndAwaitStopAsync(() =>
+        var (refused, outcome) = await StartAndAwaitStopAsync(async () =>
         {
             if (!ctx.ProjectRunnerService.CanRunToCursor)
                 return Naming(new MutateResult(false, WhyNoStart("No project to run — load a project first")), named);
@@ -3079,7 +3095,7 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 return Naming(new MutateResult(false, inTheWay), document);
 
             target = $"{document.Display} line {line}";
-            return StartFailure(() => ctx.ProjectRunnerService.RunToCursorProject(document, line));
+            return await StartFailureAsync(() => ctx.ProjectRunnerService.RunToCursorProject(document, line), ct);
         }, StepReplyWait, ct);
         if (refused is not null)
             return Naming(refused, named);
@@ -3105,17 +3121,17 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
             return AwaitExternalStopAsync(external, () =>
             {
                 if (!ctx.ProjectRunnerService.CanContinueProject)
-                    return new MutateResult(false, "Project is not paused or the adapter is busy");
+                    return Answered(new MutateResult(false, "Project is not paused or the adapter is busy"));
                 var lookup = ResolveDocument(module, project);
                 if (lookup.Document is not { } document)
-                    return new MutateResult(false, lookup.Error);
+                    return Answered(new MutateResult(false, lookup.Error));
                 externalDocument = document;
                 if (OutsideDocument(document, [line], first: 1, "line") is { } outside)
-                    return Naming(new MutateResult(false, outside), document);
+                    return Answered(Naming(new MutateResult(false, outside), document));
                 if (document.AbsolutePath is not { } path)
-                    return Naming(new MutateResult(false, "The target document must be saved so the adapter can address its source file."), document);
+                    return Answered(Naming(new MutateResult(false, "The target document must be saved so the adapter can address its source file."), document));
                 _ = external.SetNextStatementAsync(new Uri(System.IO.Path.GetFullPath(path)).AbsoluteUri, line);
-                return null;
+                return Answered(null);
             }, StepReplyWait, ct);
         });
         if (externalReply is not null) return Naming(await externalReply, externalDocument);
@@ -3197,7 +3213,8 @@ internal sealed class HexIdeTools(IdeContext ctx, IHttpContextAccessor? httpCont
                 // The module is a bare name, and a group may hold two of it: the running project says which.
                 stop is null ? null : ctx.ProjectRunnerService.RunningProject?.Name,
                 // The note is written to follow another sentence; standing alone, it starts with no space.
-                Note: stop is { HasStatement: false } ? "Paused with no current statement." + ctx.ProjectRunnerService.CodeEditNote()
+                Note: !ctx.ProjectRunnerService.Starting.IsCompleted ? "The program is still starting."
+                    : stop is { HasStatement: false } ? "Paused with no current statement." + ctx.ProjectRunnerService.CodeEditNote()
                     : stop is { ConditionError: not null }
                     ? ConditionFailureNote(stop).TrimStart() + ctx.ProjectRunnerService.CodeEditNote()
                     : ctx.ProjectRunnerService.CodeEditNote()?.TrimStart() ?? NoEngineNote());

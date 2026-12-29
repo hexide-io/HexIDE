@@ -111,7 +111,12 @@ internal static class FocusMoves
         {
             if (Owner(root, e) is { Allowed: false } moves)
                 Leaving(moves, e);
+            // A move inside one control has no events, and what it does cause, as an arrow in a ComboBox's open list its Click, isn't to be held.
+            if (e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional
+                && !ReferenceEquals(ControlAt(e.OldFocusedElement), ControlAt(e.NewFocusedElement)))
+                PressOrder.HoldMove();
         }, RoutingStrategies.Bubble);
+        root.AddHandler(InputElement.GettingFocusEvent, (_, e) => TakeLeftFrame(e.NewFocusedElement as Control), RoutingStrategies.Bubble, handledEventsToo: true);
         root.AddHandler(InputElement.GotFocusEvent, (_, e) =>
         {
             // Whoever has the focus now, which is not this event's own control once a GotFocus handler has moved it on.
@@ -121,6 +126,19 @@ internal static class FocusMoves
                     if (AttachedProperties.GetCausesValidation(member))
                         Scopes.GetOrCreateValue(context).Asked = member;
         }, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    // Avalonia draws a frame around a control that Tab goes to, and takes it away as the control loses the focus. A LostFocus that gives the
+    // focus back comes in the middle of that: the control gets its frame when it has lost the focus already, and keeps it. The next Tab to it
+    // added the same frame again, which Avalonia refuses, and that ended the program, and HexIDE with it (Avalonia's #22727). A control
+    // that is only about to get the focus has no frame of its own yet, so one that's there is left over.
+    private static void TakeLeftFrame(Control? next)
+    {
+        if (next is null || AdornerLayer.GetAdornerLayer(next) is not { } layer)
+            return;
+        for (var i = layer.Children.Count - 1; i >= 0; i--)
+            if (AdornerLayer.GetAdornedElement(layer.Children[i]) is { } framed && (framed == next || framed.TemplatedParent == next))
+                layer.Children.RemoveAt(i);
     }
 
     // The form that answers for an event passing through this root, if it's this one. A UserControl's contents have a root of their
@@ -140,7 +158,7 @@ internal static class FocusMoves
         return !moves.Refused;
     }
 
-    private static IFormView? ViewOf(Control control) => control.FindLogicalAncestorOfType<IFormView>(includeSelf: true);
+    internal static IFormView? ViewOf(Control control) => control.FindLogicalAncestorOfType<IFormView>(includeSelf: true);
 
     private static void Pressed(Control root, Moves moves, PointerPressedEventArgs e)
     {
@@ -325,7 +343,7 @@ internal static class FocusMoves
                 else
                 {
                     form.LoseActiveControl();
-                    PressOrder.Raise(() => context.FocusFormWithoutControl());
+                    PressOrder.Raise(from, () => context.FocusFormWithoutControl());
                 }
             }
             return done;

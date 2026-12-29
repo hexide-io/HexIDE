@@ -63,113 +63,53 @@ public sealed partial class VBRichTextBox
             form.Context.ExecuteControlInput($"{VBProps.GetName(this)}_Input", () => Task.FromException(refusal));
     }
 
-    protected override void OnTextInput(TextInputEventArgs e)
-    {
-        base.OnTextInput(e);
-        if (e.Handled || e.Text is not { Length: > 0 } text) return;
-        Guarded(e, () => TypeInput(text));
-        e.Handled = true;
-    }
-
-    private void TypeInput(string text)
-    {
-        if (text.Any(c => c > 127))
-            throw new NotImplementedException("RichTextBox non-ASCII KeyPress conversion is not implemented (#1100)");
-        foreach (var character in text)
-        {
-            RaiseKey(ComponentBaseClass.KeyPressEvent, character);
-            InsertFromInput(character.ToString());
-        }
-    }
-
     private bool CanEdit => !InputLocked && !SelectedRuns.Any(r => r.Format.Protected);
 
-    private void InsertFromInput(string text, bool remember = true)
+    /// <summary>
+    /// How much of the selection a key takes out. Some leave the end of a line that's selected with it, so the next line doesn't move up: a letter always, and Delete, a cut
+    /// and a paste where the selection begins within a line and has more in it. Enter and Backspace take it (measured, #9004).
+    /// </summary>
+    private int TakenBy(bool letter)
+    {
+        var text = Document.Text;
+        return Start + Length <= text.Length && text.AsSpan(Start, Length).EndsWith("\r\n") && (letter || BeginsWithinALine) ? Length - 2 : TextLength;
+    }
+
+    private bool BeginsWithinALine => Length > 2 && Start > 0 && !IsBreak(Document.Text[Start - 1]);
+
+    private void InsertFromInput(string text, bool remember = true, int? taken = null)
     {
         if (!CanEdit) return;
-        if (InputMaxLength > 0 && Document.Text.Length - Math.Min(Length, Document.Text.Length - Start) + text.Length > InputMaxLength)
+        // A text can be longer than that, from its form's file. Then letters can still be taken out (measured, #9047).
+        if (text.Length > 0 && InputMaxLength > 0 && Document.Text.Length - (taken ?? TextLength) + text.Length > InputMaxLength)
             return;
         if (remember) RememberEdit();
-        ReplaceSelection(RtfDocument.FromText(text), true, fromInput: true);
-        lastInputDocument = Document;
+        ReplaceSelection(RtfDocument.FromText(text), true, fromInput: true, taken);
     }
 
-    protected override void OnKeyDown(KeyEventArgs e)
+    /// <summary>What Backspace and Delete take: the selection, or with nothing selected the next letter to one side, and with Ctrl the rest of a word from where the selection
+    /// starts, whatever is selected. Of those it's they who may be protected, not the caret (measured, #9004 and #9047).</summary>
+    private void TakeOut(bool right, bool far)
     {
-        base.OnKeyDown(e);
-        if (e.Handled) return;
-        Guarded(e, () => KeyDownInput(e));
-    }
-
-    private void KeyDownInput(KeyEventArgs e)
-    {
-        if (KeyCode(e.Key) is { } code) RaiseKey(ComponentBaseClass.KeyDownEvent, code, e.KeyModifiers);
-        if (Navigate(e) || Shortcut(e))
+        if (InputLocked) return;
+        if (Length == 0 || far)
         {
-            e.Handled = true;
-            return;
+            var last = right ? Document.Text.Length : 0;
+            var place = far ? FarPlace(right ? Key.Right : Key.Left, Start, false, last) : Step(Start, right, last);
+            var (from, to) = right ? (Start, place) : (place, Start);
+            // Delete with nothing behind the caret does nothing and raises SelChange all the same (measured, #9047).
+            if (from == to && right) Select(Start, 0, forceEvent: true, caret: insertionFormat);
+            if (from == to || Document.Slice(from, to - from).Any(run => run.Format.Protected)) return;
+            if (!far) RememberEdit();
+            // The deletion has one final SelChange, not a preliminary selection event. After Ctrl an undo selects what comes back.
+            (Start, Length) = (from, to - from);
+            if (far) RememberEdit();
         }
-        switch (e.Key)
-        {
-            case Key.Enter when MultiLine:
-                RaiseKey(ComponentBaseClass.KeyPressEvent, 13);
-                InsertFromInput("\r\n");
-                e.Handled = true;
-                break;
-            case Key.Back:
-                if (CanEdit && (Length > 0 || Start > 0))
-                {
-                    if (Length == 0)
-                    {
-                        var count = Start >= 2 && Document.Text.AsSpan(Start - 2, 2).SequenceEqual("\r\n") ? 2 : 1;
-                        if (Document.Slice(Start - count, count).Any(r => r.Format.Protected))
-                        {
-                            RaiseKey(ComponentBaseClass.KeyPressEvent, 8);
-                            e.Handled = true;
-                            return;
-                        }
-                        // The deletion has one final SelChange, not a preliminary selection event.
-                        RememberEdit();
-                        Start -= count;
-                        Length = count;
-                    }
-                    else RememberEdit();
-                    InsertFromInput("", false);
-                }
-                RaiseKey(ComponentBaseClass.KeyPressEvent, 8);
-                e.Handled = true;
-                break;
-        }
+        else if (CanEdit) RememberEdit();
+        InsertFromInput("", false, right ? TakenBy(letter: false) : null);
     }
 
-    protected override void OnKeyUp(KeyEventArgs e)
-    {
-        base.OnKeyUp(e);
-        if (KeyCode(e.Key) is { } code) RaiseKey(ComponentBaseClass.KeyUpEvent, code, e.KeyModifiers);
-    }
-
-    // Values recorded in VBRUN's KeyCodeConstants; no host enum ordinals cross into VB6.
-    private static int? KeyCode(Key key) => key switch
-    {
-        >= Key.A and <= Key.Z => 65 + key - Key.A,
-        >= Key.D0 and <= Key.D9 => 48 + key - Key.D0,
-        Key.Back => 8, Key.Tab => 9, Key.Enter => 13, Key.Space => 32,
-        _ => null
-    };
-
-    private void RaiseKey(EventClass eventClass, int code, KeyModifiers modifiers = KeyModifiers.None)
-    {
-        foreach (var handler in ControlEvents.Handlers(this, this.FindLogicalAncestorOfType<IModuleExecutionRoot>(), eventClass.Name))
-        {
-            var args = new List<Vb6Value>();
-            if (handler.Own && VBProps.GetIndex(this) is { } index) args.Add(new Vb6Value(index));
-            args.Add(new Vb6Value((short)code));
-            if (!ReferenceEquals(eventClass, ComponentBaseClass.KeyPressEvent))
-                args.Add(new Vb6Value((short)((modifiers.HasFlag(KeyModifiers.Shift) ? 1 : 0)
-                    | (modifiers.HasFlag(KeyModifiers.Control) ? 2 : 0) | (modifiers.HasFlag(KeyModifiers.Alt) ? 4 : 0))));
-            handler.Root.ExecuteSub(handler.Name, args);
-        }
-    }
+    private static SolidColorBrush BrushOf(int color) => new(Color.FromRgb((byte)color, (byte)(color >> 8), (byte)(color >> 16)));
 
     private TextLayout CreateLayout()
     {
@@ -183,12 +123,12 @@ public sealed partial class VBRichTextBox
             if (format.StrikeThrough) decorations.AddRange(TextDecorations.Strikethrough);
             var color = format.Color;
             TextRunProperties Properties(bool selected) => new GenericTextRunProperties(
-                new Typeface(new FontFamily(format.FontName), format.Italic ? FontStyle.Italic : FontStyle.Normal,
+                new Typeface(string.IsNullOrWhiteSpace(format.FontName) ? FontFamily.Default : new FontFamily(format.FontName), format.Italic ? FontStyle.Italic : FontStyle.Normal,
                     format.Bold ? FontWeight.Bold : FontWeight.Normal),
-                format.PointSize * 96 / 72, decorations,
+                Math.Max(format.PointSize, 0.5) * 96 / 72, decorations,
                 !IsEffectivelyEnabled ? VBColor.FromSystemColor(VbSystemColor.Graytext).ToBrush()
-                    : selected ? Brushes.White : new SolidColorBrush(Color.FromRgb((byte)color, (byte)(color >> 8), (byte)(color >> 16))),
-                selected && IsEffectivelyEnabled ? Brushes.Black : null);
+                    : selected ? Brushes.White : BrushOf(color),
+                selected && IsEffectivelyEnabled ? Brushes.Black : format.Highlight is { } behind ? BrushOf(behind) : null);
             var end = offset + run.Text.Length;
             var selectedFrom = Math.Clamp(Start, offset, end);
             var selectedTo = Math.Clamp(Start + Length, selectedFrom, end);
@@ -212,7 +152,7 @@ public sealed partial class VBRichTextBox
         layout.Draw(context, new Point(2, 2) - scrollOffset);
         if (IsEffectivelyEnabled && IsFocused && Length == 0)
         {
-            var caret = layout.HitTestTextPosition(Start);
+            var caret = CaretBounds(layout, Start);
             context.DrawLine(new Pen(Brushes.Black), new Point(caret.X + 2, caret.Y + 2) - scrollOffset,
                 new Point(caret.X + 2, caret.Bottom + 2) - scrollOffset);
         }

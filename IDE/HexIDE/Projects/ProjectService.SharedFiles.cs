@@ -84,18 +84,36 @@ public partial class ProjectService
         else await SaveModule((ModuleDefinition)member, false);
     }
 
+    // Those that were kept over another program's version of their file since they were last read or saved.
+    private readonly ConditionalWeakTable<object, object> keptOver = new();
+
+    /// <inheritdoc/>
+    public void KeptOver(object member) => keptOver.AddOrUpdate(member, member);
+
+    private bool WasKeptOver(object member) => keptOver.TryGetValue(member, out _);
+
     private void RememberCopy(object member, string path, string rendered, byte[]? companion)
     {
+        keptOver.Remove(member);
         var companionPath = CompanionPathOf(MemberProject(member), path);
         copyBaselines.AddOrUpdate(member, new CopyBaseline(FileHasher.Hash(rendered),
             companion is { Length: > 0 } ? FileHasher.Hash(companion) : null,
             baselineStore.TryGet(path)?.Hash,
             companionPath is null ? null : baselineStore.TryGet(companionPath)?.Hash));
+        // It has nothing in a companion now, whether or not there was one to delete, so there's nothing left for the next save to do.
+        if (companionPath is not null && companion is not { Length: > 0 })
+            renderBaselines.Remove(companionPath);
     }
 
     /// <inheritdoc/>
     public (string? File, string? Companion)? VersionReadFrom(object member) =>
         copyBaselines.TryGetValue(member, out var baseline) ? (baseline.Disk, baseline.CompanionDisk) : null;
+
+    /// <inheritdoc/>
+    public bool WasKeptBack(object member) => MemberPath(member) is { } path && VersionReadFrom(member) is var (file, companion)
+        && (file != baselineStore.TryGet(path)?.Hash
+            || companion != (CompanionPathOf(MemberProject(member), path) is { } beside ? baselineStore.TryGet(beside)?.Hash : null))
+        && SharedCopies(path).Count > 1;
 
     private bool CopyMatches(object member, string rendered, byte[]? companion) =>
         copyBaselines.TryGetValue(member, out var baseline)
@@ -125,14 +143,16 @@ public partial class ProjectService
         })];
     }
 
-    private Task<MessageBoxResult> SharedQuestion(string key, params object[] values) => windowManager.MessageBox(
-        string.Format(localization.GetString(key), values), buttons: MessageBoxButtons.YesNo,
-        icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
+    private Task<MessageBoxResult> SharedQuestion(string key, params object[] values) => SharedQuestion([], key, values);
+
+    private Task<MessageBoxResult> SharedQuestion(IReadOnlyList<Destination> saved, string key, object[] values) => windowManager.MessageBox(
+        string.Format(localization.GetString(key), values) + (saved.Count == 0 ? "" : "\n\n" + AlreadySaved(saved)),
+        buttons: MessageBoxButtons.YesNo, icon: MessageBoxIcon.Warning, layout: MessageBoxLayout.SecondButtonDefault);
 
     private sealed class SharedFileSaveRefusal(string message) : InvalidOperationException(message);
 
     // Says whether anything was asked.
-    private async Task<bool> ResolveSharedSaves(List<Destination> destinations, bool interactive, Dictionary<string, string?> kept)
+    private async Task<bool> ResolveSharedSaves(List<Destination> destinations, bool interactive, Answers kept)
     {
         var asked = false;
         foreach (var group in destinations.Where(d => d.Document is FormDefinition or ModuleDefinition)
@@ -140,7 +160,7 @@ public partial class ProjectService
                      // project's own folder is on, never a share the path names itself. GetFullPath expanded a short name
                      // through a member folder that had become a link to a share since load, and contacted that host (#6906).
                      .GroupBy(d => LocalPath.Comparable(d.Path, LocalPath.ShareOf(ChosenFilesDirectory(MemberProject(d.Document)))),
-                         HostFilePath.Comparer).ToArray())
+                         HostFilePath.OneFile).ToArray())
         {
             var candidates = group.ToList();
             if (candidates.Count < 2 && !SharedCopies(group.Key).Any(member => !ReferenceEquals(member, candidates[0].Document)))
@@ -194,10 +214,10 @@ public partial class ProjectService
                     // Expanded only where the walk keeps it on this computer or its project's share: the copy can lead through a
                     // folder that has since become a link to another computer, which GetFullPath would follow to expand a short
                     // name, and only to show the path (#6908).
-                if (await SharedQuestion("Str.Dialog.SharedFile.DiskChanged", HexIDE.IO.LocalPath.ExpandedIfLocal(
+                if (await SharedQuestion(kept.Saved, "Str.Dialog.SharedFile.DiskChanged", [HexIDE.IO.LocalPath.ExpandedIfLocal(
                             HexIDE.IO.LocalPath.FullPath(destination.Path),
                             HexIDE.IO.LocalPath.ShareOf(ChosenFilesDirectory(MemberProject(destination.Document)))),
-                        MemberProject(destination.Document).Name) != MessageBoxResult.Yes)
+                        MemberProject(destination.Document).Name]) != MessageBoxResult.Yes)
                     destinations.Remove(destination);
                 else
                     foreach (var file in now)
@@ -207,18 +227,22 @@ public partial class ProjectService
         return asked;
     }
 
-    private async Task UpdateSharedCopies(Destination written)
+    // Reload in the middle of a save closes the project that wrote the file. Opened again it holds what was written, and isn't asked
+    // about as a copy; another project's copy still has the old text (#8945). An untouched one doesn't count as changed, since it matches
+    // what it was read from. Where the project that was opened again no longer names the file, the copy is the only one, and does.
+    private async Task UpdateSharedCopies(Destination written, bool isStillOpen = true)
     {
-        var copies = SharedCopies(written.Path).Where(member => !ReferenceEquals(member, written.Document)).ToList();
+        var copies = SharedCopies(written.Path).Where(member => !ReferenceEquals(member, written.Document)
+            && (isStillOpen || WasKeptBack(member) || MemberDirty(member))).ToList();
         if (copies.Count == 0
             || await SharedQuestion("Str.Dialog.SharedFile.Update", MemberName(written.Document),
                 MemberProject(written.Document).Name) != MessageBoxResult.Yes)
             return;
 
-        // Flush once more after the save's awaits before asking whether another copy's edits may go.
-        eventBus.Publish(new ApplyAllUnsavedChangesEvent());
         foreach (var member in copies)
         {
+            // What the windows hold now, before each: a question about another copy may have been up since (#9081).
+            eventBus.Publish(new ApplyAllUnsavedChangesEvent());
             if (MemberDirty(member)
                 && await SharedQuestion("Str.Dialog.SharedFile.DiscardChanges", MemberName(written.Document),
                     MemberProject(member).Name) != MessageBoxResult.Yes)

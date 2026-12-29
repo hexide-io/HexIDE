@@ -1221,6 +1221,282 @@ public class MemberRunFollowsItsLineTests : IDisposable
             After(described: true, tabs).Should().Be(After(described: false, tabs), "as with no folded lines in between");
     }
 
+    private const string Variables = "Public First As Long\r\nPublic Second As Long\r\nPublic Third As Long\r\n";
+
+    private const string DescribedVariables =
+        "Public First As Long\r\nAttribute First.VB_VarDescription = \"One\"\r\n"
+        + "Public Second As Long\r\nAttribute Second.VB_VarDescription = \"Two\"\r\nPublic Third As Long\r\n";
+
+    // Only the first key went to the lines that show. The box left behind had the folded lines in it, and once a letter has broken
+    // the declaration, nothing folds or protects them any more (#8632). Each is held against the same keys with no such lines there.
+    [AvaloniaTheory]
+    [InlineData("a", "b")]
+    [InlineData("P", "r", "i", "v", "a", "t", "e")]
+    [InlineData("Back", "Back", "Back")]
+    [InlineData("Delete", "Delete", "Delete")]
+    [InlineData("a", "b", "Back", "Back", "c")]
+    [InlineData("Ctrl+Back", "a", "b", "Ctrl+Back")]
+    [InlineData("a", "Tab", "b")]
+    [InlineData("a", "undo", "b", "c")]
+    [InlineData("a", "paste", "b")]
+    [InlineData("a", "paste 2", "b")]
+    [InlineData("paste 9")]
+    [InlineData("cut", "a", "b")]
+    [InlineData("a", "b", "Enter")]
+    public async Task EveryKeyOverABoxLeavesTheAttributeLinesAlone(params string[] keys)
+    {
+        async Task<string> After(string code, string first, int column, int down, int right)
+        {
+            var vm = Open(code);
+            var editor = Show(vm);
+            PutCaret(editor, LineWith(editor, first).Offset + column);
+            PressBox(editor, down, right);
+            foreach (var key in keys)
+                using (Watchdog($"{key} of {string.Join(' ', keys)}, {down} down, {right} right, from column {column}"))
+                {
+                    if (key == "undo") Undo(editor);
+                    else if (key == "cut" || key.StartsWith("paste", StringComparison.Ordinal))
+                    {
+                        await SetClipboard(editor, key.Length < 6 ? "zz" : string.Join("\r\n", Enumerable.Range(1, key[^1] - '0').Select(i => "z" + i)));
+                        PressCommand(editor, key == "cut" ? HexIDE.ApplicationCommands.CutCommand : HexIDE.ApplicationCommands.PasteCommand);
+                        for (var i = 0; i < 5; i++) { await Task.Delay(1); Dispatcher.UIThread.RunJobs(); }
+                    }
+                    else if (key.Length == 1) TypeText(editor, key);
+                    else if (key == "Ctrl+Back") Press(editor, Key.Back, OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control);
+                    else Press(editor, Enum.Parse<Key>(key));
+                    Dispatcher.UIThread.RunJobs();
+                }
+            return vm.Document.Text;
+        }
+
+        var wrong = new List<string>();
+        // 19 lists of keys over 42 boxes passed on 2026-12-27. That takes four minutes, so these stand for them.
+        foreach (var (with, without, first, column, down, right) in new[]
+                 {
+                     (Procedure, Procedure.Replace(RunText, ""), "Public Sub Go", 2, 2, 3),
+                     (Procedure, Procedure.Replace(RunText, ""), "Public Sub Go", 11, 6, keys[0] == "cut" ? 2 : 0),
+                     (DescribedVariables, Variables, "Public First", 0, 2, 6),
+                 })
+        {
+            var described = await After(with, first, column, down, right);
+            var here = $"{down} down, {right} right, from column {column} of {first}: ";
+            if (!described.Split("\r\n").Where(IsAttribute).SequenceEqual(with.Split("\r\n").Where(IsAttribute)))
+                wrong.Add(here + described.Replace("\r\n", " / "));
+            var rest = string.Join("\r\n", described.Split("\r\n").Where(line => !IsAttribute(line)));
+            var plain = await After(without, first, column, down, right);
+            if (rest != plain) wrong.Add(here + rest.Replace("\r\n", " / ") + "  INSTEAD OF  " + plain.Replace("\r\n", " / "));
+        }
+        string.Join("\n", wrong).Should().BeEmpty();
+    }
+
+    private static bool IsAttribute(string line) => line.Contains("VB_", StringComparison.Ordinal) && !line.Contains("VB_Name", StringComparison.Ordinal);
+
+    // Opened by hand, the lines show and are in the box. They're protected for the first letter, and were written to by the second.
+    [AvaloniaFact]
+    public void AttributeLinesThatShowUnderABoxOverCodeAreLeftAloneToo()
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        RunFold(editor, "Public Sub Go")!.IsFolded = false;
+        Dispatcher.UIThread.RunJobs();
+        PutCaret(editor, LineWith(editor, "Public Sub Go").Offset + 2);
+        PressBox(editor, down: 3, right: 3);
+
+        using (Watchdog("Typing over the box"))
+            foreach (var letter in "abc") TypeText(editor, letter.ToString());
+
+        vm.Document.Text.Should().Contain(RunText);
+        LineWith(editor, "abc").LineNumber.Should().Be(LineWith(editor, "Attribute Go.VB_Description").LineNumber - 1);
+    }
+
+    // A box drawn over them anew, once their declaration is broken: nothing protects them then from the first key on.
+    [AvaloniaTheory]
+    [InlineData("Back")]
+    [InlineData("Delete")]
+    [InlineData("a")]
+    [InlineData("cut")]
+    [InlineData("paste")]
+    public async Task OrphanedAttributeLinesUnderABoxOverCodeAreLeftAlone(string key)
+    {
+        var vm = Open("Dim First\r\n" + RunText + "Dim Second\r\n");
+        var editor = Show(vm);
+        vm.Document.Replace(LineWith(editor, "Dim First").Offset, 3, "Pri");
+        Dispatcher.UIThread.RunJobs();
+        PutCaret(editor, LineWith(editor, "Pri First").Offset);
+        PressBox(editor, down: 3, right: 3);
+
+        await SetClipboard(editor, "zz");
+        using (Watchdog($"{key} over the box"))
+        {
+            if (key == "a") TypeText(editor, key);
+            else if (key == "cut") PressCommand(editor, HexIDE.ApplicationCommands.CutCommand);
+            else if (key == "paste") PressCommand(editor, HexIDE.ApplicationCommands.PasteCommand);
+            else Press(editor, Enum.Parse<Key>(key));
+            for (var i = 0; i < 5; i++) { await Task.Delay(1); Dispatcher.UIThread.RunJobs(); }
+        }
+
+        var written = key == "paste" ? "zz" : key == "a" ? "a" : "";
+        vm.Document.Text.Should().EndWith($"{written} First\r\n{RunText}{written} Second\r\n");
+    }
+
+    // The editor puts the lines that are left over into the box's last line, and that one isn't written to.
+    [AvaloniaTheory]
+    [InlineData(6, "one\r\ntwo\r\nthree Sub Go")]
+    [InlineData(0, "one\r\ntwo\r\nthreePublic Sub Go")]
+    public async Task APasteOfMoreLinesThanABoxThatEndsOnAnAttributeLineLosesNone(int width, string expected)
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        RunFold(editor, "Public Sub Go")!.IsFolded = false;
+        Dispatcher.UIThread.RunJobs();
+        PutCaret(editor, LineWith(editor, "Public Sub Go").Offset);
+        PressBox(editor, down: 1, right: width);
+
+        await SetClipboard(editor, "one\r\ntwo\r\nthree");
+        using (Watchdog("The paste over the box"))
+        {
+            PressCommand(editor, HexIDE.ApplicationCommands.PasteCommand);
+            for (var i = 0; i < 5; i++) { await Task.Delay(1); Dispatcher.UIThread.RunJobs(); }
+        }
+
+        vm.Document.Text.Should().Contain(expected).And.Contain(RunText);
+        Undo(editor);
+        vm.Document.Text.Should().Contain("Public Sub Go").And.NotContain("one", "it was one paste");
+    }
+
+    [AvaloniaFact]
+    public void TypeTextOverABoxAndAgainWritesOnTheSameLines()
+    {
+        var vm = Open(DescribedVariables);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Public First").Offset);
+        PressBox(editor, down: 2, right: 6);
+
+        using (Watchdog("type_text over the box"))
+            foreach (var text in new[] { "Pri", "vate" })
+                UiAutomationDriver.TypeText(editor, text).Detail.Should().Contain("over a box selection, on each of its lines");
+
+        vm.Document.Text.Should().EndWith(DescribedVariables.Replace("Public", "Private"));
+        foreach (var name in new[] { "Private First", "Private Second" })
+            RunFold(editor, name)!.IsFolded.Should().BeTrue($"{name}'s line is folded again, as after typing at the caret");
+    }
+
+    // Lines the person had opened show again, once there is a declaration again. The others don't, nor one they've shut since.
+    [AvaloniaTheory]
+    [InlineData("Public", "Private", true)]
+    [InlineData("Public", "Private", false)]
+    [InlineData("Long", "Byte", true)]
+    public void AttributeLinesOpenedByHandAreOpenAfterABoxIsTypedOver(string word, string by, bool open)
+    {
+        var vm = Open(DescribedVariables);
+        var editor = Show(vm);
+        RunFold(editor, "Public First")!.IsFolded = false;
+        vm.Document.Insert(LineWith(editor, "Public Third").EndOffset, " ");
+        RunFold(editor, "Public First")!.IsFolded = !open;
+        Dispatcher.UIThread.RunJobs();
+        var line = LineWith(editor, "Public First");
+        PutCaret(editor, line.Offset + vm.Document.GetText(line).IndexOf(word, StringComparison.Ordinal));
+        PressBox(editor, down: open ? 3 : 2, right: word.Length);
+
+        using (Watchdog("Typing over the box"))
+            foreach (var letter in by) TypeText(editor, letter.ToString());
+
+        RunFold(editor, "First As")!.IsFolded.Should().Be(!open);
+        RunFold(editor, "Second As")!.IsFolded.Should().BeTrue("nobody opened that one");
+    }
+
+    // The lines left over would come between the last declaration and its attribute line. They go past it, as from the caret (#1039).
+    [AvaloniaFact]
+    public async Task ThePastedLinesABoxHasNoRoomForGoPastTheLastDeclarationsAttributeLines()
+    {
+        var vm = Open(DescribedVariables);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Public Second").EndOffset);
+        PressBox(editor, down: -1, right: 0);
+
+        await SetClipboard(editor, "1\r\n2\r\nx\r\ny");
+        using (Watchdog("The paste over the box"))
+        {
+            PressCommand(editor, HexIDE.ApplicationCommands.PasteCommand);
+            for (var i = 0; i < 5; i++) { await Task.Delay(1); Dispatcher.UIThread.RunJobs(); }
+        }
+
+        vm.Document.Text.Should().Contain("Attribute Second.VB_VarDescription = ^Two^\r\nx\r\ny\r\nPublic Third As Long\r\n".Replace('^', '"'));
+        vm.Document.Text.Should().Contain("2\r\nAttribute Second.");
+        Undo(editor);
+        vm.Document.Text.Should().EndWith(DescribedVariables, "it was one paste");
+    }
+
+    // They're left alone for the box's sake only. At the caret an orphaned one can be written to straight afterwards.
+    [AvaloniaFact]
+    public void AfterABoxIsTypedOverAnOrphanedAttributeLineCanBeWrittenToAtTheCaret()
+    {
+        var vm = Open("Option Explicit\r\n\r\n" + RunText);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Option Explicit").Offset);
+        PressBox(editor, down: 1, right: 0);
+        using (Watchdog("Typing over the box"))
+            TypeText(editor, "x");
+        vm.Document.Text.Should().Contain("xOption Explicit").And.Contain(RunText);
+
+        editor.TextArea.ClearSelection();
+        PutCaret(editor, LineWith(editor, "Attribute Go.VB_Description").Offset);
+        TypeText(editor, "y");
+
+        vm.Document.Text.Should().Contain("yAttribute Go.VB_Description");
+    }
+
+    // What a write leaves of a box on one line is the caret: a comment pasted there is indented as at any other caret.
+    [AvaloniaFact]
+    public void AfterABoxOnOneLineIsTypedOverAPasteGoesInAsAtTheCaret()
+    {
+        var vm = Open(Procedure);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Debug.Print 1").Offset + 4);
+        PressBox(editor, down: 0, right: "Debug".Length);
+
+        using (Watchdog("Typing over the box"))
+            TypeText(editor, "x");
+        Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<CodeEditorView>(editor)!.InsertAsComment("one\r\ntwo");
+
+        vm.Document.Text.Should().Contain("    x'one\r\n    'two\r\n    .Print 1\r\n");
+    }
+
+    [AvaloniaFact]
+    public async Task AfterABoxOnOneLineIsTypedOverAPasteOfSeveralLinesGoesPastTheAttributeLines()
+    {
+        var vm = Open(DescribedVariables);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Public First").EndOffset - "Long".Length);
+        PressBox(editor, down: 0, right: "Long".Length);
+        await SetClipboard(editor, "yte\r\nx");
+
+        using (Watchdog("Typing and pasting over the box"))
+        {
+            TypeText(editor, "B");
+            PressCommand(editor, HexIDE.ApplicationCommands.PasteCommand);
+            for (var i = 0; i < 5; i++) { await Task.Delay(1); Dispatcher.UIThread.RunJobs(); }
+        }
+
+        vm.Document.Text.Should().Contain("Public First As Byte\r\nAttribute First.VB_VarDescription = ^One^\r\nx\r\nPublic Second".Replace('^', '"'));
+    }
+
+    // Left behind without a declaration, such lines are a person's to tidy up, with a box as well.
+    [AvaloniaFact]
+    public void ABoxOverNothingButOrphanedAttributeLinesWritesToThem()
+    {
+        var vm = Open("Option Explicit\r\n\r\n" + RunText);
+        var editor = Show(vm);
+        PutCaret(editor, LineWith(editor, "Attribute Go.VB_Description").Offset);
+        PressBox(editor, down: 1, right: 3);
+
+        using (Watchdog("Typing over the box"))
+            foreach (var letter in "xy") TypeText(editor, letter.ToString());
+
+        vm.Document.Text.Should().NotContain("Attribute Go");
+        vm.Document.Text.Split("\r\n").Count(line => line.StartsWith("xy", StringComparison.Ordinal)).Should().Be(2);
+    }
+
     // Edits HexIDE makes itself: a formatting pass writes several at once, and an event's procedure goes in at the end.
     [AvaloniaTheory]
     [MemberData(nameof(Boxes))]

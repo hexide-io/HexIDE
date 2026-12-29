@@ -360,7 +360,7 @@ public partial class MainViewViewModel : ObservableObject
     internal event Action<IDockable, bool>? KeyboardFocusRequested;
 
     /// <summary>
-    /// A run has ended and its hidden tools are back (#8308), or Immediate was shown unasked (#8925). Either lays the panes out
+    /// A run has ended and its hidden tools are back (#8308), Immediate was shown unasked (#8925), or a project was opened again (#8586). Each lays the panes out
     /// again, so the tab in front gets the keyboard if nothing has it.
     /// </summary>
     internal event Action? RunFocusReturning;
@@ -373,7 +373,7 @@ public partial class MainViewViewModel : ObservableObject
 
         /// <summary>
         /// While tools are shown that nobody asked for: those a run hid are put back (#8308), or Immediate has a line that would go
-        /// unseen (#8925). None of them asks for the keyboard.
+        /// unseen (#8925), or a project's tabs open again with it (#8586). None of them asks for the keyboard.
         /// </summary>
         internal bool ShowingUnasked { get; set; }
 
@@ -2351,6 +2351,14 @@ public partial class MainViewViewModel : ObservableObject
             () => RemovableDocument != null);
         ProjectExplorer.ObservePropertyChanged(x => x.SelectedItem).Subscribe(_ => UpdateRemoveDocumentMenu());
         SaveProjectCommand = new DelegateCommand(SaveProject, () => projectManager.LoadedProjects.Count > 0);
+        // A project opened again in its place, as after a switch of git branch, opens its tabs without anybody having asked (#8586).
+        projectManager.ReloadStarted += () => dockFactory.ShowingUnasked |= projectManager.ReopensInPlace;
+        projectManager.ReloadFinished += () =>
+        {
+            if (!projectManager.ReopensInPlace) return;
+            dockFactory.ShowingUnasked = false;
+            RunFocusReturning?.Invoke();
+        };
         projectManager.ProjectLoaded += _ => SaveProjectCommand.RaiseCanExecutedChanged();
         projectManager.ProjectUnloaded += _ => SaveProjectCommand.RaiseCanExecutedChanged();
         SaveProjectAsCommand = new DelegateCommand(SaveProjectAs,

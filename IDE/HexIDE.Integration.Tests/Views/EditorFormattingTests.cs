@@ -88,7 +88,7 @@ public sealed class EditorFormattingTests
             if (confirm) shell.OkCommand.Execute(null);
             else shell.CancelCommand.Execute(null);
             editor.FontSize.Should().Be(confirm ? 19 : 13);
-            editor.FontFamily.Should().Be(new FontFamily(confirm ? "Monospace" : "Courier New,Monospace"));
+            editor.FontFamily.Should().Be(new FontFamily(confirm ? "Monospace" : SettingsDefaults.EditorFontFamily));
             if (confirm)
             {
                 settings.EditorColorOverrides["Classic"]["Keyword"].Should().Be(new EditorTokenColors("#123456", "#654321"));

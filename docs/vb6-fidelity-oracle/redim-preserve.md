@@ -148,6 +148,31 @@ its objects. The class logs its name in `Class_Terminate`, and the Sub logs befo
 bounds the array already has releases everything too. The kept elements of a `ReDim Preserve` terminate at `End Sub`, in
 index order.
 
-**Not measured:** a fixed array's `Erase`; an array of a Type with an object field; two dimensions; a module-level array;
+**Not measured here:** a fixed array's `Erase`; an array of a Type with an object field; two dimensions, which are [below](#a-types-variant-and-the-order-in-two-dimensions-2026-12-28-make-p-code-sp6); a module-level array;
 a `Class_Terminate` that reads or changes the array; and whether the array has its new bounds yet while a `ReDim` is
 releasing the old objects.
+
+### A Type's Variant, and the order in two dimensions (2026-12-28, `/make`, p-code, SP6)
+
+**A Type's Variant is redimensioned as a variable is.** `u.V` and a Variant `v` with the same value in it were given the same statement, for `Empty`, 5, a text and a `Long()` `(1 To 3)`, and answered alike in all 24:
+
+| Statement | `Empty` | 5, `"text"` | `Long()` |
+|---|---|---|---|
+| `ReDim u.V(1 To 4)` | `Variant()` | `Variant()` | `Long()` |
+| `ReDim u.V(1 To 4) As String`, `As Long` | `String()`, `Long()` | the same | the same |
+| `ReDim Preserve u.V(1 To 4)` | 13 | 13 | kept |
+| `ReDim Preserve u.V(1 To 4) As String` | 13 | 13 | **13**, and the array is as it was |
+| `ReDim u.V(5 To 4)` | 9, and as it was | the same | the same |
+| `ReDim u.V(5 To 2)` | 7, and `Empty` | the same | the same |
+
+**Objects that fall out end in the order the array holds them in,** the first subscript turning fastest:
+
+| Array | Statement | Ends |
+|---|---|---|
+| `a(1 To 2, 1 To 3)`, each named by its subscripts | `ReDim Preserve a(1 To 2, 1 To 1)` | 12, 22, 13, 23 |
+| `a(1 To 2, 1 To 2, 1 To 3)` | `ReDim Preserve a(1 To 2, 1 To 2, 1 To 1)` | 112, 212, 122, 222, 113, 213, 123, 223 |
+| the first one in a Variant | the same | 12, 22, 13, 23 |
+
+A `Class_Terminate` that asks for `UBound(a, 2)` gets the new bound, 1, each time. A plain `ReDim` shows the old one there.
+
+**In HexIDE:** every row, in `RedimPreserveTests`. It refused the statement as a compile error or as not implemented where `u.V` held another type or no array, and ended the objects row by row.

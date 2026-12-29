@@ -311,7 +311,8 @@ public sealed class AddProjectGroupTests : IDisposable
             conflict.ReloadAll();
             return Task.FromResult(true);
         });
-        // Gone after it was read once more, and just before it's opened. One that goes earlier leaves the project open, as below.
+        // Reload opens the project from what it has read by then. Text from the file's own tab is written first, and read only once
+        // the project is closed, so there the file can still be gone.
         if (failReopen) manager.ProjectUnloaded += _ => File.Delete(path);
         var workspace = new ProjectLspWorkspace(() => manager);
         var rootedAt = workspace.Directory;
@@ -329,8 +330,9 @@ public sealed class AddProjectGroupTests : IDisposable
         });
 
         var save = () => service.SaveProject(project, saveAs: false);
+        var apply = () => service.ApplyProjectFileText(project, File.ReadAllText(path), File.ReadAllBytes(path), () => Task.FromResult(true));
         if (failReopen)
-            await save.Should().ThrowAsync<IOException>();
+            await apply.Should().ThrowAsync<IOException>();
         else
             await save.Should().ThrowAsync<OperationCanceledException>();
 

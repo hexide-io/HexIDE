@@ -257,6 +257,23 @@ public partial class UserControlKeyTests
         run.Lib.Printed.Select(v => v.Value).Should().Equal(438L);
     }
 
+    // VB6 SP6, native and p-code alike, 2026-12-28: 380 however the control is named, and Move's own error is 5 (#9104).
+    [AvaloniaTheory]
+    [InlineData("Uc.Width = -5", 380)]
+    [InlineData("Uc.Height = -5", 380)]
+    [InlineData("o.Width = -5", 380)]
+    [InlineData("o.Height = -5", 380)]
+    [InlineData("Uc.Move 1, 2, -5", 5)]
+    public void A_size_below_zero_is_refused_and_leaves_the_control_as_it_was(string code, int error)
+    {
+        const string at = "Uc.Left & \",\" & Uc.Top & \",\" & Uc.Width & \",\" & Uc.Height";
+        using var run = new Run("", blocks: Block("P.Dial", "Uc", 0),
+            formCode: $"Private Sub Form_Load()\n    Dim o As Object, was As String\n    Set o = Uc\n    was = {at}\n    On Error Resume Next\n    {code}\n    Debug.Print Err.Number\n    Debug.Print was = {at}\nEnd Sub\n");
+
+        run.Faults.Should().BeEmpty();
+        run.Lib.Printed.Select(v => v.Value).Should().Equal((long)error, true);
+    }
+
     [AvaloniaFact]
     public void Instance_extender_DragIcon_is_a_Picture()
     {

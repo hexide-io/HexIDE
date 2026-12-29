@@ -360,6 +360,53 @@ public class SourceEncodingPersistenceTests : IDisposable
         utf8.GetString(bytes.AsSpan(3)).Should().Contain("café");
     }
 
+    // Only a made program's project file has such a line, for the program to read its .frx with (#9127). In a project the IDE opens it says nothing about the form's own file.
+    [Theory]
+    [InlineData(1252, ".frm", "VB.Form", "Form")]
+    [InlineData(65001, ".frm", "VB.Form", "Form")]
+    [InlineData(1252, ".ctl", "VB.UserControl", "UserControl")]
+    [InlineData(65001, ".ctl", "VB.UserControl", "UserControl")]
+    [InlineData(1252, ".pag", "VB.PropertyPage", "PropertyPage")]
+    [InlineData(65001, ".pag", "VB.PropertyPage", "PropertyPage")]
+    public async Task A_line_about_a_companion_changes_no_files_encoding(int codePage, string extension, string rootType, string itemKey)
+    {
+        var encoding = new Vb6TextEncoding(codePage, codePage == 65001);
+        var file = Path.Join(dir, "Member" + extension);
+        File.WriteAllBytes(file, Vb6TextFile.Encode($"VERSION 5.00\r\nBegin {rootType} Member \r\n   ClientHeight    =   3000\r\nEnd\r\nAttribute VB_Name = \"Member\"\r\n' ö\r\n", encoding));
+        var projectPath = Path.Join(dir, "P.vbp");
+        File.WriteAllText(projectPath, $"Type=Exe\r\n{itemKey}=Member{extension}\r\nStartup=\"(None)\"\r\nName=\"P\"\r\n\r\n[HexIDE]\r\nCompanion Member{extension}=1251\r\n");
+        var service = MakeService();
+        await service.OpenProject(projectPath);
+        var project = loaded.Single();
+        Vb6TextEncoding Encoding() => project.Forms.SingleOrDefault()?.TextEncoding ?? project.Modules.Single().TextEncoding;
+        Encoding().Should().Be(encoding);
+
+        if (project.Forms.SingleOrDefault() is { } form)
+            form.UpdateCode(form.Code + "' ö again\r\n");
+        else
+            project.Modules.Single().UpdateCode(project.Modules.Single().Code + "' ö again\r\n");
+        await service.SaveProject(project, false);
+
+        Encoding().Should().Be(encoding);
+        Vb6TextFile.Decode(File.ReadAllBytes(file), encoding).Should().EndWith("' ö\r\n' ö again\r\n");
+        File.ReadAllBytes(file).AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }).Should().Be(codePage == 65001);
+    }
+
+    [Fact]
+    public async Task Nor_the_letters_in_its_companion()
+    {
+        var western = new Vb6TextEncoding(1252);
+        var caption = string.Concat(Enumerable.Repeat("Größe ", 30));
+        File.WriteAllBytes(Path.Join(dir, "Form1.frm"), Vb6TextFile.Encode("VERSION 5.00\r\nBegin VB.Form Form1 \r\n   Begin VB.Label Label1 \r\n      Caption         =   $\"Form1.frx\":0000\r\n   End\r\nEnd\r\nAttribute VB_Name = \"Form1\"\r\n' ö\r\n", western));
+        File.WriteAllBytes(Path.Join(dir, "Form1.frx"), [.. BitConverter.GetBytes(caption.Length), .. western.GetEncoding().GetBytes(caption)]);
+        var projectPath = Path.Join(dir, "P.vbp");
+        File.WriteAllText(projectPath, "Type=Exe\r\nForm=Form1.frm\r\nStartup=\"Form1\"\r\nName=\"P\"\r\n\r\n[HexIDE]\r\nCompanion Form1.frm=1251\r\n");
+
+        await MakeService().OpenProject(projectPath);
+
+        loaded.Single().Forms.Single().Components[1].GetPropertyOrDefault(VBProperties.CaptionProperty).Should().Be(caption);
+    }
+
     [Fact]
     public async Task An_encoding_failure_leaves_both_halves_of_a_form_untouched()
     {

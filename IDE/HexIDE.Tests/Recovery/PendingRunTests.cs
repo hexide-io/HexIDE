@@ -129,6 +129,100 @@ public sealed class PendingRunTests : IDisposable
         Directory.Exists(folder).Should().BeFalse("it ended before anything was edited, so there is nothing to offer");
     }
 
+    // A virus scanner or an indexer has the list open as the last work is restored: the texts go, and the list stays (#8960).
+    [WindowsOnlyFact]
+    public async Task A_backup_dealt_with_is_not_offered_again_though_its_list_was_held()
+    {
+        var folder = Crashed(101, Project("Alpha"));
+        var run = Find().Single();
+        using (Hold(folder, "run.json"))
+        {
+            run.Resolve(run.Projects[0]);
+
+            Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).Should().Equal("run.json");
+            Find().Should().BeEmpty();
+        }
+
+        await GoneSoon(folder);
+    }
+
+    [WindowsOnlyFact]
+    public async Task A_backup_dealt_with_is_deleted_once_a_held_text_is_free()
+    {
+        var folder = Crashed(101, Project("Alpha"));
+        var run = Find().Single();
+        using (Hold(folder, Path.Join("s1", "p1", "d1", "Module1.bas")))
+        {
+            run.Resolve(run.Projects[0]);
+
+            Find().Should().BeEmpty();
+            Directory.Exists(folder).Should().BeTrue();
+        }
+
+        await GoneSoon(folder);
+    }
+
+    // With the list and a text held, the next IDE can't tell it from a backup. While that one has it, this one leaves it alone.
+    [WindowsOnlyFact]
+    public async Task The_later_tries_leave_a_run_that_another_IDE_has_claimed()
+    {
+        var folder = Crashed(101, Project("Alpha"));
+        var run = Find().Single();
+        using (Hold(folder, "run.json"))
+        using (Hold(folder, Path.Join("s1", "p1", "d1", "Module1.bas")))
+        {
+            run.Resolve(run.Projects[0]);
+            Find().Should().ContainSingle();
+        }
+
+        await Task.Delay(TimeSpan.FromMilliseconds(1200), TestContext.Current.CancellationToken);   // past the first try
+
+        File.Exists(Path.Join(folder, "s1", "p1", "d1", "Module1.bas")).Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_run_of_which_only_the_list_is_left_is_deleted_without_asking()
+    {
+        var folder = Crashed(101, Project("Alpha"));
+        Directory.Delete(Path.Join(folder, "s1"), recursive: true);
+
+        Find().Should().BeEmpty();
+
+        Directory.Exists(folder).Should().BeFalse();
+    }
+
+    // Its texts are gone, but not by a deletion of the whole. Somebody should hear of that.
+    [Fact]
+    public void A_backup_that_has_lost_one_text_is_still_offered()
+    {
+        var folder = Crashed(101, Project("Alpha"));
+        File.Delete(Path.Join(folder, "s1", "p1", "d1", "Module1.bas"));
+
+        Find().Should().ContainSingle();
+    }
+
+    // A project whose one unsaved change is a module taken out, or another startup form. It has no text, and so no folder for one.
+    [Fact]
+    public void A_backup_that_never_had_a_text_is_offered()
+    {
+        var folder = Crashed(101, new UnsavedProject("Alpha", Path.Join(root, "Alpha.vbp"), "hash", new Vb6TextEncoding(1252), null,
+            [new("Module1", "StandardModule", Path.Join(root, "Module1.bas"), new Vb6TextEncoding(1252), null)]));
+        Directory.Exists(Path.Join(folder, "s1")).Should().BeFalse();
+
+        Find().Should().ContainSingle();
+    }
+
+    // Reads and writes are shared, and deleting isn't.
+    private static FileStream Hold(string folder, string file) =>
+        new(Path.Join(folder, file), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+
+    private static async Task GoneSoon(string folder)
+    {
+        for (var i = 0; i < 200 && Directory.Exists(folder); i++)
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        Directory.Exists(folder).Should().BeFalse();
+    }
+
     [Fact]
     public void A_folder_with_no_record_yet_is_left_for_its_run_to_finish_making()
     {

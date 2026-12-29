@@ -1,114 +1,171 @@
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 
 namespace HexIDE.Runtime.BuiltinControls;
 
+/// <summary>The keys that move the caret, alone and with Shift and Ctrl (measured from every place of short and of wrapped texts, #9077).</summary>
 public sealed partial class VBRichTextBox
 {
+    // Where a selection made with Shift or the mouse began, and its end that moves.
     private int? selectionAnchor;
     private int selectionEnd;
+    // The line that the caret or the moving end belongs to where that isn't the next letter's: at the end of a wrapped line, or behind a line's end that's selected.
     private int? navigationLine;
+    // How far to the right Up and Down keep to, past lines that are shorter.
+    private double? navigationX;
 
-    private bool Navigate(KeyEventArgs e)
+    private static KeyModifiers Command => Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
+
+    private bool Navigate(Key key, KeyModifiers modifiers)
     {
-        if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)) return false;
-        var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var word = (e.KeyModifiers & command) == command;
-        if ((e.KeyModifiers & ~(command | KeyModifiers.Shift)) != 0) return false;
-        if (!shift && !word && Length > 0 && e.Key is not (Key.Left or Key.Right))
-            throw new NotImplementedException("RichTextBox plain navigation selection endpoints are not implemented (#1100)");
-        if (word && e.Key is not (Key.Left or Key.Right)) return false;
-        var anchor = selectionAnchor ?? Start;
-        var end = selectionAnchor.HasValue ? selectionEnd : Start + Length;
-        if (!shift && Length > 0)
-        {
-            if (Start + Length > Document.Text.Length)
-                throw new NotImplementedException("RichTextBox hidden-break collapse endpoints are not implemented (#1100)");
-            if (word && e.Key == Key.Left)
-                throw new NotImplementedException("RichTextBox command-left selection collapse endpoints are not implemented (#1100)");
-            Select(e.Key == Key.Left ? Start : Math.Min(Start + Length, Document.Text.Length), 0);
-            return true;
-        }
-        var text = Document.Text;
-        if (text.Replace("\r\n", "").IndexOfAny(['\r', '\n']) >= 0)
-            throw new NotImplementedException("RichTextBox lone-break keyboard endpoints are not implemented (#1100)");
-        int next;
-        int? nextLine = null;
-        if (word) next = WordPosition(Math.Min(end, text.Length), e.Key == Key.Right);
-        else if (e.Key == Key.Left)
-            next = end > text.Length ? text.Length : end >= 2 && text.AsSpan(end - 2, 2).SequenceEqual("\r\n") ? end - 2 : Math.Max(0, end - 1);
-        else if (e.Key == Key.Right)
-            next = end >= text.Length ? text.Length + 2 : text.AsSpan(end).StartsWith("\r\n") ? end + 2 : end + 1;
-        else
-        {
-            var starts = new List<int> { 0 };
-            for (var i = 0; i < text.Length; i++)
-                if (text[i] == '\n') starts.Add(i + 1);
-            using var layout = CreateLayout();
-            if (layout.TextLines.Count != starts.Count)
-                throw new NotImplementedException("RichTextBox wrapped or lone-break keyboard endpoints are not implemented (#1100)");
-            // Included breaks retain their line for End and upward reversal; Down uses the reported endpoint.
-            var positionLine = starts.FindLastIndex(start => start <= Math.Min(end, text.Length));
-            var line = e.Key == Key.Down ? positionLine : navigationLine ?? positionLine;
-            int ContentEnd(int index) => index + 1 < starts.Count ? starts[index + 1] - 2 : text.Length;
-            int BreakEnd(int index) => index + 1 < starts.Count ? starts[index + 1] : text.Length + 2;
-            if (e.Key == Key.Home)
-            {
-                next = starts[line];
-                nextLine = line;
-            }
-            else if (e.Key == Key.End)
-            {
-                next = BreakEnd(line);
-                nextLine = line;
-            }
-            else
-            {
-                var target = line + (e.Key == Key.Down ? 1 : -1);
-                nextLine = Math.Clamp(target, 0, starts.Count - 1);
-                if (target < 0) next = 0;
-                else if (target >= starts.Count) next = text.Length + 2;
-                else
-                {
-                    var column = Math.Min(end, ContentEnd(line)) - starts[line];
-                    next = column >= ContentEnd(target) - starts[target] ? BreakEnd(target) : starts[target] + column;
-                }
-            }
-        }
-        if (shift)
-        {
-            Select(Math.Min(anchor, next), Math.Abs(next - anchor));
-            selectionAnchor = anchor;
-            selectionEnd = next;
-            navigationLine = nextLine;
-            KeepCaretVisible();
-        }
-        else Select(next, 0);
+        if (key is not (Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)) return false;
+        if ((modifiers & ~(Command | KeyModifiers.Shift)) != 0) return false;
+        var far = modifiers.HasFlag(Command);
+        var length = Document.Text.Length;
+        if (modifiers.HasFlag(KeyModifiers.Shift)) Extend(key, far);
+        else if (far) Select(FarPlace(key, key is Key.Left or Key.Up ? Start : Math.Min(Start + Length, length), Length > 0, length), 0);
+        else MoveCaret(key);
         return true;
     }
 
-    private int WordPosition(int position, bool right)
+    /// <summary>
+    /// The arrows, Home and End by themselves. They never go past the last letter. Up and Down stay on the first and the last line. With text selected, Left and Up
+    /// leave from where it starts, Right and Down from where it ends, and Home and End go to the start of its first line and the end of its last. A line's end that's
+    /// selected belongs to its line.
+    /// </summary>
+    private void MoveCaret(Key key)
     {
-        var text = Document.Text;
-        if (text.Any(c => c > 127) || text.Replace("\r\n", "").IndexOfAny(['\r', '\n']) >= 0)
-            throw new NotImplementedException("RichTextBox non-ASCII or lone-break word endpoints are not implemented (#1100)");
-        var stops = new List<int> { 0 };
-        var i = 0;
-        bool Word(char c) => char.IsAsciiLetterOrDigit(c) || c == '\'';
-        while (i < text.Length)
+        var length = Document.Text.Length;
+        var from = Start;
+        var to = Math.Min(Start + Length, length);
+        if (key is Key.Left or Key.Right)
         {
-            if (text.AsSpan(i).StartsWith("\r\n")) i += 2;
+            Select(Length > 0 ? key == Key.Left ? from : to : Step(from, key == Key.Right, length), 0);
+            return;
+        }
+        using var layout = CreateLayout();
+        var lines = layout.TextLines;
+        var caretLine = Length == 0 ? LineKept(lines, from) : null;
+        var firstLine = caretLine ?? LineOf(lines, from);
+        var lastLine = caretLine ?? LineOf(lines, to);
+        var across = navigationX ?? CaretX(lines[lastLine], to);
+        if (caretLine is null && to > from && lastLine > 0 && lines[lastLine].FirstTextSourceIndex == to) lastLine--;
+        var line = key switch { Key.Up => firstLine - 1, Key.Down => lastLine + 1, Key.Home => firstLine, _ => lastLine };
+        var next = line < 0 ? from : line == lines.Count ? to
+            : key == Key.Home ? lines[line].FirstTextSourceIndex
+            : key == Key.End ? EndOf(lines[line])
+            : PositionAt(lines[line], across);
+        // End raises SelChange each time, also where the caret is before the line's end already, but not at the text's (measured, #9047).
+        Select(next, 0, forceEvent: key == Key.End && next < Document.Text.Length && IsBreak(Document.Text[next]));
+        // A SelChange handler can have put it somewhere else, which counts then.
+        if ((Start, Length) != (Math.Min(next, Document.Text.Length), 0)) return;
+        navigationLine = Math.Clamp(line, 0, lines.Count - 1);
+        navigationX = key is Key.Up or Key.Down ? across : null;
+        KeepCaretVisible();
+    }
+
+    /// <summary>
+    /// With Shift the selection's end moves, and takes a line's end with it, in the last line the hidden one. It goes on from the line whose end it has taken. Up on the
+    /// first line and Down on the last take the rest of the text.
+    /// </summary>
+    private void Extend(Key key, bool far)
+    {
+        var length = Document.Text.Length;
+        var anchor = selectionAnchor ?? Start;
+        var end = selectionAnchor.HasValue ? selectionEnd : Start + Length;
+        using var layout = CreateLayout();
+        var lines = layout.TextLines;
+        var line = LineKept(lines, Math.Min(end, length)) ?? LineOf(lines, Math.Min(end, length));
+        int Behind(int index) => index == lines.Count - 1 ? length + 2 : lines[index].FirstTextSourceIndex + lines[index].Length;
+        int next;
+        int? nextLine = null;
+        if (far) next = FarPlace(key, end, false, length + 2);
+        else if (key is Key.Left or Key.Right) next = Step(end, key == Key.Right, length + 2);
+        else if (key is Key.Home or Key.End) (next, nextLine) = (key == Key.Home ? lines[line].FirstTextSourceIndex : Behind(line), line);
+        else
+        {
+            var to = line + (key == Key.Down ? 1 : -1);
+            nextLine = Math.Clamp(to, 0, lines.Count - 1);
+            if (to < 0) next = 0;
+            else if (to == lines.Count) next = length + 2;
             else
             {
-                var isWord = Word(text[i]);
-                i++;
-                while (i < text.Length && text[i] is not ('\r' or '\n' or ' ' or '\t') && Word(text[i]) == isWord) i++;
-                while (i < text.Length && text[i] is ' ' or '\t') i++;
+                next = PositionAt(lines[to], CaretX(lines[line], Math.Min(end, EndOf(lines[line]))));
+                if (next == EndOf(lines[to])) next = Behind(to);
+                if (next == end) next = key == Key.Up ? EndOf(lines[to]) : Behind(to);
             }
-            stops.Add(i);
         }
-        return right ? stops.FirstOrDefault(stop => stop > position, text.Length)
-            : stops.LastOrDefault(stop => stop < position, 0);
+        if (key == Key.Right && next <= length) nextLine = LineOf(lines, next - 1);
+        var (start, count) = SelectionOf(anchor, next);
+        Select(start, count);
+        if ((Start, Length) != (start, count)) return;
+        (selectionAnchor, selectionEnd, navigationLine) = (anchor, next, nextLine);
+        KeepCaretVisible();
+    }
+
+    // A letter on, or a line's end, which is one step. Behind the text there's only its hidden end.
+    private int Step(int position, bool right, int last)
+    {
+        var text = Document.Text;
+        if (right) return position >= text.Length ? last : position + (text.AsSpan(position).StartsWith("\r\n") ? 2 : 1);
+        return position > text.Length ? text.Length : position - (position >= 2 && text.AsSpan(position - 2, 2).SequenceEqual("\r\n") ? 2 : Math.Min(position, 1));
+    }
+
+    /// <summary>
+    /// Where Ctrl goes: with Left and Right to the next word, with Up and Down to the next paragraph, and with Home and End to the text's ends. With something
+    /// selected and no Shift, first to the selection's own edge if a word or paragraph starts there.
+    /// VB6 stops one letter late where a word starts with a letter like ä, and that isn't copied.
+    /// </summary>
+    private int FarPlace(Key key, int from, bool selected, int last)
+    {
+        var text = Document.Text;
+        switch (key)
+        {
+            case Key.Home: return 0;
+            case Key.End: return last;
+            case Key.Right: return from >= text.Length ? last : WordAt(from) is var word && selected && word.From == from ? from : word.To;
+            case Key.Left:
+                if (from == 0 || from > text.Length || selected && (from == text.Length || WordAt(from).From == from)) return Math.Min(from, text.Length);
+                var at = from - 1;
+                while (at > 0 && IsSpace(text[at])) at--;
+                return WordAt(at).From;
+        }
+        var paragraphs = new List<int> { 0 };
+        for (var i = 0; i < text.Length; i++)
+            if (IsBreak(text[i])) paragraphs.Add(1 + (i = WordAt(i).To - 1));
+        return key == Key.Up ? paragraphs.LastOrDefault(start => start < from || selected && start == from)
+            : paragraphs.FirstOrDefault(start => start > from || selected && start == from, last);
+    }
+
+    // The line kept from the last key, as long as the place is still in it. In a box of another width it's in another line.
+    private int? LineKept(IReadOnlyList<TextLine> lines, int position) =>
+        navigationLine is { } kept && kept < lines.Count && position >= lines[kept].FirstTextSourceIndex && position <= lines[kept].FirstTextSourceIndex + lines[kept].Length ? kept : null;
+
+    private static int LineOf(IReadOnlyList<TextLine> lines, int position)
+    {
+        var line = lines.Count - 1;
+        while (line > 0 && lines[line].FirstTextSourceIndex > position) line--;
+        return line;
+    }
+
+    private static int EndOf(TextLine line) => line.FirstTextSourceIndex + line.Length - line.NewLineLength;
+
+    private static double CaretX(TextLine line, int position) => line.GetDistanceFromCharacterHit(new CharacterHit(position));
+
+    private static int PositionAt(TextLine line, double across)
+    {
+        var hit = line.GetCharacterHitFromDistance(across);
+        return Math.Clamp(hit.FirstCharacterIndex + hit.TrailingLength, line.FirstTextSourceIndex, EndOf(line));
+    }
+
+    /// <summary>Where the caret is drawn: at the end of a wrapped line where a key has put it there.</summary>
+    private Rect CaretBounds(TextLayout layout, int position)
+    {
+        var caret = layout.HitTestTextPosition(position);
+        var lines = layout.TextLines;
+        if (navigationLine is not { } kept || kept >= lines.Count - 1 || EndOf(lines[kept]) != position || lines[kept + 1].FirstTextSourceIndex != position) return caret;
+        return new Rect(CaretX(lines[kept], position), lines.Take(kept).Sum(line => line.Height), caret.Width, lines[kept].Height);
     }
 }

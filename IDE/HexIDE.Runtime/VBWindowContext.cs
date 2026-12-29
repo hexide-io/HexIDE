@@ -22,8 +22,8 @@ public class VBWindowContext : IModuleExecutionRoot
     private readonly IBasicStandardLibrary standardLibrary;
     private BasicInterpreter? interpreter;
 
-    /// <summary>Closes every file the program has open: its end, however it ends (#1145).</summary>
-    internal void CloseFiles() => interpreter?.BuiltIns.Files.CloseAll();
+    /// <summary>Closes every file (#1145) and connection (#6394) the program has open: its end, however it ends.</summary>
+    internal void CloseAtEnd() => interpreter?.BuiltIns.CloseAtEnd();
     private VbObject? instance;
     private bool formDeclarationsRun;
     internal ProjectElements.FormDefinition? FormDefinition { get; set; }
@@ -361,7 +361,7 @@ public class VBWindowContext : IModuleExecutionRoot
             context.controlStopped = false;
             await control.InitializeInstance(context);
             await context.StartControls();
-            await context.ControlEvent("UserControl_ReadProperties", [new Vb6Value(new UserControlPropertyBag(control.SavedProperties))]);
+            await control.ReadProperties(context, new UserControlPropertyBag(control.SavedProperties));
             if (!AvaloniaInterop.UserControlMembers.Invisible(control))
                 await control.ResizeAtCreation(context);
             control.ConnectContainerEvents();
@@ -724,6 +724,8 @@ public class VBWindowContext : IModuleExecutionRoot
         form.FormLoaded = false;
         Unloaded = true;
         FormLoadChanged();
+        if (Window is { } unloaded)
+            VBWinsock.FormUnloaded(unloaded);
         // Any Hide or Terminate handler can pump events before the next control reaches its own unload.
         BeginControlTeardown();
         await StopControls();

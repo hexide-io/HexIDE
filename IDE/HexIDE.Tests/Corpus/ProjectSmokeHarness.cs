@@ -14,6 +14,7 @@ internal sealed record ProjectSmokeResult(string Project, bool Opened, string Sa
     public string[] Normalisations { get; init; } = [];
     public SmokeStage Run { get; init; } = new("not completed");
     public SmokeStage Make { get; init; } = new("not completed");
+    public string? CleanupError { get; init; }
     public bool Failed => Crash is not null || Differences.Length != 0 || Run.Failed || Make.Failed;
 }
 
@@ -66,11 +67,12 @@ internal static class ProjectSmokeHarness
     /// </summary>
     public static async Task<ProjectSmokeResult> Check(string root, string project,
         Func<string, string, Task<Func<Task<string?>>>> open, string? evidenceDirectory = null, bool? caseInsensitivePaths = null, string? referenceDirectory = null,
-        Func<string, Task<SmokeStage>>? run = null, Func<string, Task<SmokeStage>>? make = null)
+        Func<string, Task<SmokeStage>>? run = null, Func<string, Task<SmokeStage>>? make = null, Action<string, bool>? delete = null)
     {
         var comparer = caseInsensitivePaths is null ? HostPathComparer : PathComparer(caseInsensitivePaths.Value);
         var opened = false;
         var scratch = Directory.CreateTempSubdirectory("hexide-project-smoke-").FullName;
+        ProjectSmokeResult result;
         try
         {
             root = Path.GetFullPath(root);
@@ -120,19 +122,37 @@ internal static class ProjectSmokeHarness
             }
             var runResult = await Stage(run);
             var makeResult = await Stage(make);
-            return new(project, true, refusal ?? (differences.Length == 0 ? "identical" : "different"), differences, null)
+            result = new(project, true, refusal ?? (differences.Length == 0 ? "identical" : "different"), differences, null)
             {
                 Normalisations = normalisations, Run = runResult, Make = makeResult
             };
         }
         catch (Exception exception)
         {
-            return new(project, opened, "not completed", [], exception);
+            result = new(project, opened, "not completed", [], exception);
         }
-        finally
+
+        try
         {
-            Directory.Delete(scratch, true);
+            ClearReadOnly(new DirectoryInfo(scratch));
+            (delete ?? Directory.Delete)(scratch, true);
         }
+        catch (Exception exception)
+        {
+            return result with { CleanupError = $"Could not delete {scratch}. {exception.Message}" };
+        }
+        return result;
+    }
+
+    // The program can have set read-only marks anywhere in the copy or left links leading out of it (#8461).
+    private static void ClearReadOnly(FileSystemInfo entry)
+    {
+        if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) return;
+        if ((entry.Attributes & FileAttributes.ReadOnly) != 0)
+            entry.Attributes &= ~FileAttributes.ReadOnly;
+        if (entry is DirectoryInfo directory)
+            foreach (var child in directory.EnumerateFileSystemInfos())
+                ClearReadOnly(child);
     }
 
     private static IEnumerable<string> Files(string root)

@@ -27,6 +27,7 @@ internal static class LabelAutoSize
         if (label.Text == caption) return;
         label.Text = caption;
         Resize(label);
+        label.ExecuteSub(TextBoxComponentClass.ChangeEvent);
     }
 
     internal static void SetBorderStyle(VBLabel label, VBBorder borderStyle)

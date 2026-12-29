@@ -89,5 +89,11 @@ public class ChangeCoalescerTests
         c.Notify("a.bas");
         c.TryDrain(out var batch).Should().BeTrue();
         batch.Should().Contain("a.bas");
+        c.WasQuiet.Should().BeFalse();
+
+        c.Notify("b.bas");
+        clock.Advance(400);
+        c.TryDrain(out _).Should().BeTrue();
+        c.WasQuiet.Should().BeTrue();
     }
 }

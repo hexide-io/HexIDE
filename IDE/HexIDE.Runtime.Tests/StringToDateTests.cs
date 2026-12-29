@@ -184,6 +184,13 @@ public class StringToDateTests : BaseVBTestFixture
     {
         var printed = await RowOf(text);
 
+        // With a 29 February in the year it's read it's that day, as VB6 says with its clock in 2028 (#9069). In any other year it's the first of the month in 2029.
+        if (text is "29,2" or "2,29" && DateTime.IsLeapYear(DateTime.Now.Year))
+        {
+            var leapDay = new DateTime(DateTime.Now.Year, 2, 29);
+            vb6 = vb6.Replace("01/02/2029 (47150)", $"29/02/{leapDay.Year} ({leapDay.ToOADate().ToString(CultureInfo.InvariantCulture)})", StringComparison.Ordinal);
+        }
+
         // A date in the year it is read is compared in the measured year, and without the serials, which follow the year.
         if (vb6.Contains("/" + MeasuredIn, StringComparison.Ordinal))
         {

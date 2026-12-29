@@ -7,6 +7,9 @@ public interface IEditorService
     void SaveOpenDocuments(ProjectDefinition project);
     void RestoreOpenDocuments(ProjectDefinition project);
 
+    /// <summary>Forgets where the carets stood in the projects closed last, which are kept to open one again (#8586).</summary>
+    void ForgetPlaces();
+
     void EditForm(FormDefinition? form);
     void EditForm(FormDefinition? form, HexIDE.Runtime.Components.ComponentInstance component);
     void EditCode(FormDefinition? form);

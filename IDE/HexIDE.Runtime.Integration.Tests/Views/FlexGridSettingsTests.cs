@@ -31,7 +31,7 @@ public class FlexGridSettingsTests
         if (!OperatingSystem.IsWindows()) program = program.Replace(" .Font.Name = \"MS Sans Serif\": .Font.Size = 8.25:", "");
         var programs = Regex.Matches(program, @"Public Sub (P\d+)\(\).*?End Sub", RegexOptions.Singleline);
         // What each program wrote in VB6, with an empty line between them.
-        var expected = Data(name + ".txt").TrimEnd('\n').Split("\n\n").Select(rows => rows.Split('\n')).ToArray();
+        var expected = Data(name + ".txt").TrimEnd('\n').Split("\n\n").Select(rows => FlexGridRowsTests.AShortListStays(rows.Split('\n'))).ToArray();
         programs.Should().HaveCount(expected.Length);
         using var run = Start($"Private Sub Form_Load()\n    {load}\nEnd Sub\n{program}");
         var wrong = new List<string>();

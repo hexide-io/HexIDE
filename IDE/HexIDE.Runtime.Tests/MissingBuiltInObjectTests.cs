@@ -52,6 +52,23 @@ public class MissingBuiltInObjectTests : BaseVBTestFixture
         AssertDebugLog([new Vb6Value("Object"), new Vb6Value(0)]);
     }
 
+    // #9120: with no forms the name is missing. With a form but no host, Add has the same limit as Count (#2496).
+    [Fact]
+    public async Task Forms_Add_in_a_program_with_no_form_has_no_such_name()
+    {
+        await Run("On Error Resume Next\nForms.Add \"Form2\"\nDebug.Print CStr(Err.Number)\n");
+        AssertDebugLog([new Vb6Value("424")]);
+    }
+
+    [Fact]
+    public async Task Forms_Add_with_a_form_module_but_no_forms_program_refuses()
+    {
+        var interpreter = new BasicInterpreter(new MockStdLib(debug), context, rootEnv,
+            "Forms.Add \"Form2\"\n", formModules: [("Form2", "")]);
+        var run = () => interpreter.Execute();
+        await run.Should().ThrowAsync<NotImplementedException>().WithMessage("*Forms*#2496*");
+    }
+
     [Fact]
     public async Task Ordinary_undeclared_names_and_implemented_objects_are_unchanged()
     {

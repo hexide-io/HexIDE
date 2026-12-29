@@ -118,10 +118,21 @@ internal sealed class RuntimeScale
     }) * VBScaleModeExtensions.PixelToTwips;
 
     // #5162: whole twips (half to even), then whole pixels, then the measured border.
-    internal static double PictureClientPixels(VBPictureBox box, bool vertical) =>
-        PictureClientPixels(vertical ? box.Height : box.Width, vertical
-            ? box.ClientInset.Top + box.ClientInset.Bottom
-            : box.ClientInset.Left + box.ClientInset.Right);
+    internal static double PictureClientPixels(VBPictureBox box, bool vertical)
+    {
+        var (width, height) = PictureInside(box.Width, box.Height, box.ClientInset);
+        return vertical ? height : width;
+    }
+
+    // Never below 0, and a box that's under 4 pixels either way has no 3-D border inside, on any side (measured in 1,694 rows, #9117).
+    internal static (double Width, double Height) PictureInside(double width, double height, Avalonia.Thickness inset)
+    {
+        var (wide, high) = (PictureClientPixels(width, 0), PictureClientPixels(height, 0));
+        var border = inset.Left + inset.Right;
+        if (border == 4 && Math.Min(wide, high) < 4)
+            border = 0;
+        return (Math.Max(0, wide - border), Math.Max(0, high - border));
+    }
 
     internal static double PictureClientPixels(double pixels, double inset) =>
         Math.Round(Math.Round(pixels * VBScaleModeExtensions.PixelToTwips, MidpointRounding.ToEven)

@@ -301,3 +301,60 @@ or no error for the Nulls ([#8005](https://github.com/hexide-io/HexIDE/issues/80
 | `Open emp For Input` | 75 |
 
 A copy of a read-only file has the source's date, and `GetAttr` of it is 32: it isn't read-only.
+
+### At the edges: closed folders, a NUL in the path, files of 2 GB, empty names (2026-12-28, `/make`, p-code, SP6)
+
+**The question.** What do the file functions say where a program can't do much about it, and can `On Error` catch it? Until now HexIDE ended the program in three of these.
+
+**The probe.** Each statement alone under `On Error Resume Next`, on Windows 10 as an administrator. Three folders that may not be listed: `C:\System Volume Information`, the old
+link `C:\Documents and Settings`, and one of the probe's own, closed with `icacls /deny Everyone:(RD)` and with `a.txt` in it. Files made with `fsutil file createnew`.
+
+| In a folder that may not be listed | |
+|---|---|
+| `Dir` of `*`, of the folder with a backslash, of a name in it, with 55 as well | **52** |
+| `Dir$` without arguments after that | `""` |
+| `Dir` of the folder itself with 55 | its name |
+| `FileLen`, `FileDateTime` of a name in it, also of a file that can be opened | 5 |
+| `Kill` of `*` or a name in it, also of a file that's there | 53 |
+| `GetAttr` of the file that's there; `Open`, `FileCopy`, `Name`, `MkDir`, `RmDir`, `ChDir` | as anywhere |
+| `Dir("a.txt\x")`, where `a.txt` is a file | 52. In a folder that isn't there it's `""` |
+
+**A path ends at its first NUL,** in `Dir`, `FileLen`, `FileDateTime`, `GetAttr`, `SetAttr`, `Open`, `FileCopy`, `Name`, `MkDir`, `RmDir`, `ChDir` and `Kill` alike. `"a.txt" & Chr$(0) & "xyz"`,
+two NULs and 200 of them are all `a.txt`. One that begins with a NUL is an empty name.
+
+**An empty name:**
+
+| Statement | |
+|---|---|
+| `FileCopy "", x` and `Name "" As x`, whatever `x` is | 75 |
+| `FileCopy "a.txt", ""` | 75 |
+| `Name "a.txt" As ""` | 58 |
+| from a file that isn't there, to `""` or to a missing folder | 53 |
+
+**A file's length is a Long's 32 bits:**
+
+| Length | `FileLen` | `LOF` |
+|---|---|---|
+| 2,147,483,647 | 2147483647 | 2147483647 |
+| 2,147,483,648 | -2147483648 | -2147483648 |
+| 3,000,000,000 | -1294967296 | -1294967296 |
+| 4,294,967,301 | **5** | **52** |
+
+**`FileCopy` onto the source by another name is 70, and the file stays whole.** Measured in both directions for other capitals, a short name (`ALONGN~1.TXT`), a hard link, a
+symbolic link, and a folder's junction with the file behind it. Onto a link to some other file it's a copy like any other: that file has the text then, and the link is still one.
+
+**The same 70 for a file that somebody has open,** measured with `CreateFile` for reading and for writing, and each of the eight ways to share:
+
+| Held | |
+|---|---|
+| the target, in any of the 16 ways, `FILE_SHARE_READ` and `WRITE` and `DELETE` together included | 70, and it's as it was |
+| the source, for writing, in any way | 70 |
+| the source, for reading, with `FILE_SHARE_READ` or without | copied; 70 |
+
+`FileCopy` copies one of 2 GB. That `LOF` gives up past 4 GB and `FileLen` doesn't is no slip of the probe's: both were asked of the same file.
+
+**Short names count.** `Dir`, `FileLen` and `Kill` find `a long name.txt` by `ALONGN~1.TXT`, and `Dir` answers with the long one. `Dir("ALONGN~*")` finds it too.
+
+**`GetAttr` gives every attribute,** not only the seven that VB6 has names for: 9238 for `C:\Documents and Settings`, a link that isn't indexed.
+
+**In HexIDE,** in `FileFunctionEdgeTests`: all of this, but for `FileLen` and `FileDateTime` in a closed folder, which say what they know of a file there; `Dir("ALONGN~*")`; and `GetAttr`, which gives the named seven.

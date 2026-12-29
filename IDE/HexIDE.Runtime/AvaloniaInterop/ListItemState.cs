@@ -79,12 +79,17 @@ internal sealed class ListItemState
         list.SelectedIndex = -1;
     }
 
+    // The code page of a List's record, where it isn't this machine's: a made program can run anywhere.
+    internal static readonly PropertyClass<Vb6TextEncoding?> CodePageProperty =
+        new("(ListCodePage)", "The code page of the List's record.", PropertyCategory.Internal);
+
     internal static (string[]? Items, long[] Values) ReadSavedItems(ComponentInstance instance)
     {
         // Form deserialization has already repaired the measured end-of-file cuts (#5147).
-        var items = Decode(instance.GetPropertyOrDefault(VBProperties.ListProperty),
+        var encoding = (instance.GetPropertyOrDefault(CodePageProperty) ?? Vb6TextEncoding.Source).GetEncoding();
+        var items = Decode(instance.GetPropertyOrDefault(VBProperties.ListProperty), encoding,
             () => new InvalidOperationException($"Property List in {instance.GetPropertyOrDefault(VBProperties.NameProperty)} could not be set"));
-        var data = Decode(instance.GetPropertyOrDefault(VBProperties.ItemDataProperty), Refused);
+        var data = Decode(instance.GetPropertyOrDefault(VBProperties.ItemDataProperty), encoding, Refused);
         var values = new long[items?.Length ?? 0];
         if (data is not null)
             for (var i = 0; i < Math.Min(data.Length, values.Length); i++)
@@ -182,12 +187,11 @@ internal sealed class ListItemState
         return remaining.Length - 2 >= length;
     }
 
-    private static string[]? Decode(byte[]? record, Func<Exception> truncated)
+    private static string[]? Decode(byte[]? record, System.Text.Encoding encoding, Func<Exception> truncated)
     {
         if (record is null) return null;
         if (!TryReadHeader(record, out var count, out var at)) throw truncated();
         var items = new string[count];
-        var encoding = Vb6TextEncoding.Source.GetEncoding();
         for (var i = 0; i < count; i++)
         {
             if (!TryReadEntry(record, at, out var length)) throw truncated();

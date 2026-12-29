@@ -29,6 +29,14 @@ public sealed partial class ProjectLoader
     /// <summary>The code page a file without a byte-order mark is read in.</summary>
     public Vb6TextEncoding HostAnsi { get; init; } = Vb6TextEncoding.Source;
 
+    /// <summary>
+    /// For a program that runs, and never saves what it has read: the package's project file says which code page each form's companion is in (#9127). The IDE doesn't look at that, since it's nothing
+    /// a project it opens should say.
+    /// </summary>
+    public bool IsForRun { get; init; }
+
+    private Vb6TextEncoding? CompanionPage(SerializedProject project, string member) => IsForRun ? ProjectEncodingRecords.ReadCompanion(project.ExtensionTail, member) : null;
+
     /// <summary>Each member file read, and each companion binary, with its bytes as they were on disk. Not the project file.</summary>
     public Action<string, byte[]>? FileRead { get; init; }
 
@@ -126,7 +134,7 @@ public sealed partial class ProjectLoader
 
                 var frxBlobs = await LoadCompanionBlobs(formAbsolutePath, projectDir, errorSink, formSource);
                 var form = formDeserializer.Deserialize(project, formSource, errorSink, frxBlobs, userControlRegistry,
-                    normalizeTabIndexes: true, companionEncoding: FormDeserializer.CompanionTextEncoding(formEncoding, formByteForByte));
+                    normalizeTabIndexes: true, companionEncoding: CompanionPage(serializedProject, formPath) ?? FormDeserializer.CompanionTextEncoding(formEncoding, formByteForByte));
                 if (form != null)
                 {
                     form.AbsolutePath = formAbsolutePath;
@@ -240,7 +248,7 @@ public sealed partial class ProjectLoader
                 {
                     var pgxBlobs = await LoadCompanionBlobs(moduleAbsolutePath, projectDir, errorSink, moduleSource);
                     var formPart = formDeserializer.Deserialize(project, moduleSource, errorSink, pgxBlobs, extraComponents: null,
-                        normalizeTabIndexes: true, companionEncoding: FormDeserializer.CompanionTextEncoding(moduleEncoding, moduleByteForByte));
+                        normalizeTabIndexes: true, companionEncoding: CompanionPage(serializedProject, modulePath) ?? FormDeserializer.CompanionTextEncoding(moduleEncoding, moduleByteForByte));
                     if (formPart != null)
                     {
                         formPart.AbsolutePath = moduleAbsolutePath;
@@ -441,7 +449,8 @@ public sealed partial class ProjectLoader
                 var formPart = file.Parsed is { } parsed
                     ? formDeserializer.Deserialize(project, parsed, file.Source, errorSink, file.Companion,
                         parsed.RootType == "VB.UserControl" ? registry : null,
-                        companionEncoding: FormDeserializer.CompanionTextEncoding(module.TextEncoding, file.ByteForByte))
+                        companionEncoding: CompanionPage(serializedProject, serializedProject.RelativeModulePaths[file.Index].Path)
+                            ?? FormDeserializer.CompanionTextEncoding(module.TextEncoding, file.ByteForByte))
                     : null;
                 if (formPart != null)
                 {

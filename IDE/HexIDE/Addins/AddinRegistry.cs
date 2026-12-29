@@ -12,6 +12,7 @@ using HexIDE.Addins;
 using Avalonia.Threading;
 using HexIDE.Forms.ViewModels;
 using HexIDE.IDE;
+using HexIDE.IO;
 using HexIDE.Localization;
 using HexIDE.Packages;
 using Serilog;
@@ -29,9 +30,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     private readonly RevocationStore _revocations;
     private readonly List<AddinContext> _contexts = [];
     private readonly string _stateFilePath;
-    private readonly string _addinsDirectory;
+    // HexIDE's own folder first, then the person's, if there is one to read (#8605).
+    private readonly string[] _addinsDirectories;
     private readonly PackageFolderComparer _packageFolders;
+    private readonly string? _ownAddinsDirectory;
+    // The packages that are switched off, by their folder, and those of the person's folder that they switched on, or allowed, though
+    // one by that name is off elsewhere.
     private readonly HashSet<string> _disabled;
+    private readonly HashSet<string> _switchedOn;
+    // Those of the first that are there, with the program.
+    private readonly HashSet<string> _offWithTheProgram;
     private IHexIdeHost? _host;
     private bool _disposed;
     private bool _hasPackages;
@@ -74,7 +82,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                            RevocationStore revocations, PackageStore? dataPackages)
         : this(verifier, settings, devMode, windowManager, localization,
                new ConsentStore(), revocations, DefaultStateFilePath(),
-               BundledAddinsPath.Directory, dataPackages)
+               BundledAddinsPath.Directory, dataPackages, OwnAddinsPath.Directory)
     {
     }
 
@@ -86,7 +94,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     internal AddinRegistry(IPackageVerifier verifier, ISettingsService settings, IDeveloperModeService devMode,
                            IWindowManager windowManager, ILocalizationService localization,
                            ConsentStore consent, RevocationStore revocations, string stateFilePath,
-                           string addinsDirectory, PackageStore? dataPackages = null)
+                           string addinsDirectory, PackageStore? dataPackages = null, string? ownAddinsDirectory = null)
     {
         _dataPackages = dataPackages;
         _verifier = verifier;
@@ -97,9 +105,12 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         _consent = consent;
         _revocations = revocations;
         _stateFilePath = stateFilePath;
-        _addinsDirectory = addinsDirectory;
-        _packageFolders = PackageFolderComparer.For(addinsDirectory);
-        _disabled = _recoveryMode ? new HashSet<string>(_packageFolders) : LoadDisabledSet();
+        if (ownAddinsDirectory is not null && OwnAddinsPath.IsHere(ownAddinsDirectory) && !SamePlace(ownAddinsDirectory, addinsDirectory))
+            _ownAddinsDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ownAddinsDirectory));
+        _addinsDirectories = _ownAddinsDirectory is null ? [addinsDirectory] : [addinsDirectory, _ownAddinsDirectory];
+        _packageFolders = PackageFolderComparer.For(_addinsDirectories);
+        (_disabled, _switchedOn) = LoadChoices();
+        _offWithTheProgram = new HashSet<string>(_packageFolders);
     }
 
     // ── IAddinLoader ─────────────────────────────────────────────
@@ -110,21 +121,90 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         _host = host;   // retained for the post-window consent pass (late-loading consented add-ins)
 
-        var dir = _addinsDirectory;
-        if (!Directory.Exists(dir))
-        {
-            Log.Debug("AddinRegistry: addins/ folder not found at {Dir} — skipping", dir);
-            RefreshRevocations();
-            return;
-        }
-
         // Unsigned packages load only when BOTH the session is in developer mode AND the persisted
         // capability is on — neither alone is sufficient (the gate the developer-mode spec defines).
         var allowUnsigned = _devMode.IsEnabled && _settings.LoadUnsignedAddins;
         if (allowUnsigned)
             Log.Warning("AddinRegistry: developer mode + load-unsigned-add-ins is ON — unsigned add-ins will load");
 
-        // Each immediate subdirectory is a package (addins/<id>/ with an addin.json manifest).
+        // Verify every folder before loading any code, so a verified package wins over an unsigned copy, and HexIDE's own folder over the
+        // person's.
+        var packages = new List<(string Directory, PackageVerificationResult Result)>();
+        foreach (var dir in _addinsDirectories)
+            Discover(dir, packages);
+        // Refresh before loading code or offering consent, with a short timeout and fail-open. First-party packages
+        // count too: a build revocation applies to them, and a default install has nothing else (#5572).
+        _hasPackages = packages.Any(package => package.Result.Manifest is not null);
+        RefreshRevocations();
+
+        var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        // Guard EACH package: a third-party package that can't be read/verified/loaded (a locked .sig held by AV on
+        // first launch, an inaccessible subdir, a MAX_PATH path, a malformed load) must be skipped — never abort the
+        // rest of the add-ins nor unwind through IDE startup. Startup robustness beats loading one broken add-in.
+        foreach (var (packageDir, result) in NewestFirst(packages.OrderByDescending(package => package.Result.IsVerified)))
+        {
+            try
+            {
+                LoadPackage(packageDir, result, allowUnsigned, host, owners);
+            }
+            catch (Exception ex)
+            {
+                RefuseUnchecked(packageDir, BuildInfo(packageDir, result), ex);
+            }
+        }
+    }
+
+    // Of the copies of one add-in by one publisher the newest comes first, and so runs: an update in the person's folder mustn't wait for
+    // an administrator to delete the old one. HexIDE's own keep their order, the one with the program first (#8605).
+    private static IEnumerable<(string Directory, PackageVerificationResult Result)> NewestFirst(
+        IEnumerable<(string Directory, PackageVerificationResult Result)> packages) => packages
+        .GroupBy(package => package.Result is { IsVerified: true, IsFirstParty: false, PublisherId: { } publisher, Manifest: { } manifest }
+            ? (manifest.Id.ToUpperInvariant(), publisher) : (package.Directory, ""))
+        .SelectMany(copies => copies.OrderByDescending(package => package.Result.Manifest?.Version, AddinVersionComparer.Instance));
+
+    // A profile can be kept in the program's folder, or the person's folder be a link to the program's. Each package would be there twice.
+    private static bool SamePlace(string a, string b) => HostFilePath.Comparer.Equals(LeadsTo(a), LeadsTo(b));
+
+    private static string LeadsTo(string folder)
+    {
+        folder = LocalPath.FullPath(folder);
+        return Path.TrimEndingDirectorySeparator(LocalPath.Follow(folder, LocalPath.ShareOf(folder))?.Path ?? folder);
+    }
+
+    private bool IsOwn(string packageDir) => _ownAddinsDirectory is not null
+        && HostFilePath.Comparer.Equals(Path.GetDirectoryName(packageDir), _ownAddinsDirectory);
+
+    // Installing HexIDE is the consent for the add-ins that come with it. A first-party build in the person's folder didn't.
+    private bool ComesWithHexIDE(string packageDir, bool isFirstParty) => isFirstParty && !IsOwn(packageDir);
+
+    // The answer to the question goes by the build, and "off" by the folder. So an add-in that was allowed, switched off and then moved
+    // into the person's folder, or copied there, would run on that answer. It's off there too, until the person says otherwise (#8605).
+    // A build that nobody has allowed is asked about instead, where the one that's off is still with the program: it's the newer one
+    // beside an old one that takes an administrator to delete.
+    private bool IsOffElsewhere(string packageDir, string id, string? manifestHash)
+    {
+        if (!IsOwn(packageDir) || _switchedOn.Contains(packageDir))
+            return false;
+        var off = OffElsewhere(packageDir, id);
+        return off.Count > 0 && (!off.TrueForAll(_offWithTheProgram.Contains)
+                                 || _consent.GetDecision(manifestHash ?? "") == ConsentDecisions.Allow);
+    }
+
+    private List<string> OffElsewhere(string packageDir, string id) => [.. _disabled.Where(off => !IsOwn(off)
+        && Path.GetFileName(off) is { Length: > 0 } name
+        && (string.Equals(name, id, StringComparison.OrdinalIgnoreCase)
+            || _packageFolders.Equals(Path.Join(Path.GetDirectoryName(packageDir), name), packageDir)))];
+
+    // Each immediate subdirectory is a package (addins/<id>/ with an addin.json manifest). One folder that can't be read doesn't cost the
+    // add-ins in the other.
+    private void Discover(string dir, List<(string Directory, PackageVerificationResult Result)> packages)
+    {
+        if (!Directory.Exists(dir))
+        {
+            Log.Debug("AddinRegistry: addins/ folder not found at {Dir} — skipping", dir);
+            ForgetSwitchedOn(dir, []);
+            return;
+        }
         string[] packageDirs;
         try
         {
@@ -132,13 +212,11 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "AddinRegistry: cannot enumerate {Dir} — no add-ins loaded", dir);
-            RefreshRevocations();
+            Log.Error(ex, "AddinRegistry: cannot enumerate {Dir} — none of its add-ins loaded", dir);
             return;
         }
-        // Verify every folder before loading any code, so a verified package wins over an unsigned copy.
+        ForgetSwitchedOn(dir, packageDirs);
         Array.Sort(packageDirs, StringComparer.Ordinal);
-        var packages = new List<(string Directory, PackageVerificationResult Result)>();
         foreach (var packageDir in packageDirs)
         {
             try
@@ -146,6 +224,8 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 var fullPath = Path.GetFullPath(packageDir);
                 if (_disabled.Contains(fullPath))
                 {
+                    if (!IsOwn(fullPath))
+                        _offWithTheProgram.Add(fullPath);
                     _contexts.Add(new AddinContext(ShallowInfo(fullPath)) { Status = AddinStatus.Disabled, PackageDirectory = fullPath });
                     Log.Debug("AddinRegistry: {Dir} is disabled — skipped", fullPath);
                     continue;
@@ -162,26 +242,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
                 RefuseUnchecked(packageDir, ShallowInfo(packageDir), ex);
             }
         }
-        // Refresh before loading code or offering consent, with a short timeout and fail-open. First-party packages
-        // count too: a build revocation applies to them, and a default install has nothing else (#5572).
-        _hasPackages = packages.Any(package => package.Result.Manifest is not null);
-        RefreshRevocations();
+    }
 
-        var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        // Guard EACH package: a third-party package that can't be read/verified/loaded (a locked .sig held by AV on
-        // first launch, an inaccessible subdir, a MAX_PATH path, a malformed load) must be skipped — never abort the
-        // rest of the add-ins nor unwind through IDE startup. Startup robustness beats loading one broken add-in.
-        foreach (var (packageDir, result) in packages.OrderByDescending(package => package.Result.IsVerified))
-        {
-            try
-            {
-                LoadPackage(packageDir, result, allowUnsigned, host, owners);
-            }
-            catch (Exception ex)
-            {
-                RefuseUnchecked(packageDir, BuildInfo(packageDir, result), ex);
-            }
-        }
+    // "On" is said of a package that is there. Kept once that one is gone, it would let in another by its name that has been switched
+    // off since (#8605). A folder that can't be read says nothing about what is in it.
+    private void ForgetSwitchedOn(string dir, string[] packageDirs)
+    {
+        if (dir == _ownAddinsDirectory && _switchedOn.RemoveWhere(on => !packageDirs.Contains(on, _packageFolders)) > 0)
+            SaveChoices();
     }
 
     // Data packages were read against the list already held, so a newer one is asked about them again.
@@ -293,6 +361,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
+        if (IsOffElsewhere(packageDir, manifest.Id, result.ManifestHash))
+        {
+            _contexts.Add(new AddinContext(info) { Status = AddinStatus.Disabled, PackageDirectory = packageDir, Manifest = manifest });
+            Log.Information("AddinRegistry: {Dir} stays off, as {Id} was switched off in another folder", packageDir, manifest.Id);
+            return;
+        }
+
         owners.Add(manifest.Id, packageDir);
 
         var status = result.IsVerified ? AddinStatus.Loaded : AddinStatus.DeveloperUnsigned;
@@ -309,14 +384,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             return;
         }
 
-        // Consent gate: first-party packages are pre-consented (installing HexIDE is consent for its
+        // Consent gate: first-party packages that lie with the program are pre-consented (installing HexIDE is consent for its
         // own features); everything else needs the user's recorded first-load decision, keyed by the
         // manifest hash. With no decision the add-in is AwaitingConsent and is NOT loaded here — the
         // prompt is deferred to the post-window pass, because LoadAll runs before the window (and thus
         // before any modal can have an owner) exists.
         // First-party is pinned to the first-party publisher KEY (PackageVerification.IsFirstParty),
         // not the publisherId string — a mis-issued id or a compromised intermediate cannot masquerade.
-        if (!result.IsFirstParty)
+        if (!ComesWithHexIDE(packageDir, result.IsFirstParty))
         {
             var decision = _consent.GetDecision(result.ManifestHash ?? "");
             if (decision == ConsentDecisions.Block)
@@ -576,8 +651,14 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             }
 
             lock (_serverTrustGate)
+            {
                 _consent.Record(ctx.Info.Id, result.PublisherId ?? "", result.ManifestHash ?? "",
                     allowed ? ConsentDecisions.Allow : ConsentDecisions.Block);
+                // Asked about beside an old one that's off. Allowed now, it would be off with that one at the next start.
+                if (allowed && IsOwn(ctx.PackageDirectory) && OffElsewhere(ctx.PackageDirectory, ctx.Info.Id).Count > 0
+                    && _switchedOn.Add(ctx.PackageDirectory))
+                    SaveChoices();
+            }
 
             if (!allowed)
             {
@@ -633,11 +714,13 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             OpenAddinOptions(untold[0].Info.AssemblyPath);
     }
 
-    // An old package, no longer verified, left beside the one that runs under its id: whoever has the new one misses nothing.
-    // A verified one is said, since it may be the newer of the two.
-    private bool IsBesideItsOwnReplacement(AddinContext refused) => refused.Info.Chain is null && refused.Info.Id.Length > 0
+    // An old package, no longer verified, or an older one by the same publisher, left beside the one that runs under its id: whoever has
+    // the new one misses nothing. Any other verified one is said.
+    private bool IsBesideItsOwnReplacement(AddinContext refused) => refused.Info.Id.Length > 0
         && _contexts.Any(ctx => ctx.Status is AddinStatus.Loaded or AddinStatus.DeveloperUnsigned
-            && string.Equals(ctx.Info.Id, refused.Info.Id, StringComparison.OrdinalIgnoreCase));
+            && string.Equals(ctx.Info.Id, refused.Info.Id, StringComparison.OrdinalIgnoreCase)
+            && (refused.Info.Chain is not { } chain || chain.Publisher.Id == ctx.Info.Chain?.Publisher.Id
+                && AddinVersionComparer.Instance.Compare(refused.Info.Version, ctx.Info.Version) < 0));
 
     /// <summary>How long the message has to be open to count as read; for tests, which close it at once.</summary>
     internal TimeSpan TimeToRead { get; set; } = TimeSpan.FromSeconds(2);
@@ -934,16 +1017,29 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         {
             var norm = Path.GetFullPath(assemblyPath);
             if (enabled)
+            {
                 _disabled.Remove(norm);
+                if (IsOwn(norm))
+                    _switchedOn.Add(norm);
+            }
             else
-                _disabled.Add(norm);
+            {
+                TurnOff(norm);
+                // Another copy stood back for this one, and would come in its place at the next start (#8605).
+                if (_contexts.FirstOrDefault(c => _packageFolders.Equals(c.PackageDirectory, norm)) is { RefusedAtLoad: false, Info.Id.Length: > 0 } turned)
+                    foreach (var copy in _contexts.Where(c => c.RefusedAtLoad && string.Equals(c.Info.Id, turned.Info.Id, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        TurnOff(copy.PackageDirectory);
+                        copy.Status = AddinStatus.Disabled;
+                    }
+            }
 
             if (!enabled)
                 foreach (var addin in _contexts.Where(c => _packageFolders.Equals(c.Info.AssemblyPath, norm)))
                     if (RemoveContributions(addin) is { } contributions)
                         withdrawn.Add((addin, contributions));
 
-            SaveDisabledSet();
+            SaveChoices();
 
             var ctx = _contexts.FirstOrDefault(c =>
                 _packageFolders.Equals(c.Info.AssemblyPath, norm));
@@ -956,6 +1052,16 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         }
         foreach (var (addin, contributions) in withdrawn)
             DisposeContributions(addin, contributions);
+        ChoicesChanged?.Invoke();
+    }
+
+    /// <summary>Raised when the person has switched an add-in on or off, which can switch off another copy of it as well.</summary>
+    internal event Action? ChoicesChanged;
+
+    private void TurnOff(string packageDir)
+    {
+        _disabled.Add(packageDir);
+        _switchedOn.Remove(packageDir);
     }
 
     public void RevokeConsent(string manifestHash)
@@ -1033,7 +1139,7 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
             var chain = info?.Chain;
             if (ctx is not null && info is not null && !_disposed && !_disabled.Contains(ctx.PackageDirectory)
                 && !_revokedConsent.Contains(info.ManifestHash)
-                && (chain?.IsFirstParty == true || _consent.GetDecision(info.ManifestHash) == ConsentDecisions.Allow)
+                && (ComesWithHexIDE(ctx.PackageDirectory, chain?.IsFirstParty == true) || _consent.GetDecision(info.ManifestHash) == ConsentDecisions.Allow)
                 && _revocations.IsRevoked(info.ManifestHash, chain?.Publisher.Id, chain?.Intermediate.Id,
                     chain?.IsFirstParty == true, chain?.Publisher.KeyFingerprint, chain?.Intermediate.KeyFingerprint) is null)
                 return;
@@ -1123,30 +1229,30 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
         return Path.Combine(dir, "addins.json");
     }
 
-    private HashSet<string> LoadDisabledSet()
+    private (HashSet<string> Off, HashSet<string> On) LoadChoices()
     {
         try
         {
-            if (!File.Exists(_stateFilePath))
-                return new HashSet<string>(_packageFolders);
-
-            var json = File.ReadAllText(_stateFilePath);
-            var data = JsonSerializer.Deserialize<AddinStateData>(json);
-            return new HashSet<string>(data?.Disabled ?? [], _packageFolders);
+            if (!_recoveryMode && File.Exists(_stateFilePath))
+            {
+                var json = File.ReadAllText(_stateFilePath);
+                var data = JsonSerializer.Deserialize<AddinStateData>(json);
+                return (new HashSet<string>(data?.Disabled ?? [], _packageFolders), new HashSet<string>(data?.Enabled ?? [], _packageFolders));
+            }
         }
         catch (Exception ex)
         {
             Log.Warning(ex, "AddinRegistry: Failed to read {Path}, using defaults", _stateFilePath);
-            return new HashSet<string>(_packageFolders);
         }
+        return (new HashSet<string>(_packageFolders), new HashSet<string>(_packageFolders));
     }
 
-    private void SaveDisabledSet()
+    private void SaveChoices()
     {
         if (_recoveryMode) return;
         try
         {
-            var data = new AddinStateData { Disabled = [.. _disabled] };
+            var data = new AddinStateData { Disabled = [.. _disabled], Enabled = [.. _switchedOn] };
             var json = JsonSerializer.Serialize(data, s_jsonOptions);
             AtomicFileWriter.WriteRecoverableText(_stateFilePath, json);
         }
@@ -1160,5 +1266,10 @@ internal sealed class AddinRegistry : IAddinRegistry, IAddinLoader
     {
         [JsonPropertyName("disabled")]
         public List<string> Disabled { get; set; } = [];
+
+        // In the person's folder, and on whatever is said of one by that name elsewhere. A HexIDE before #8605 drops them as it saves,
+        // and such an add-in is then off until it's switched on again.
+        [JsonPropertyName("enabled")]
+        public List<string> Enabled { get; set; } = [];
     }
 }

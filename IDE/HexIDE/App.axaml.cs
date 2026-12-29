@@ -144,6 +144,8 @@ public partial class App : Application
             // Unsaved work is backed up from here on, so an exit nobody chose doesn't lose it (#499). Desktop only, as
             // the file watcher is.
             _diSetup.Recovery.Start();
+            // What was typed last is often what the program then hangs on.
+            _diSetup.ProjectRunnerService.RunStarting += _diSetup.Recovery.BackUp;
 
             var windowStateService = _diSetup.WindowStateService;
             // Subscribed below, after App's own handler; made here so the Windows session-end hook can use it too.

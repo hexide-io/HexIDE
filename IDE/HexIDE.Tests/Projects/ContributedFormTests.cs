@@ -329,6 +329,7 @@ public sealed class ContributedFormTests : IDisposable
         var form = await OpenedForm();
 
         form.UpdateCode("changed");
+        _service.KeptOver(form);
 
         _service.HasUnsavedChanges(form).Should().BeFalse();
     }
@@ -627,6 +628,7 @@ public sealed class ContributedFormTests : IDisposable
         var before = File.ReadAllBytes(FormFile);
 
         module.UpdateCode("changed");
+        _service.KeptOver(module);
         var saved = await _service.SaveModule(module, saveAs: false);
 
         module.FormPart!.CanSaveFaithfully.Should().BeFalse();
@@ -1005,8 +1007,24 @@ public sealed class ContributedFormTests : IDisposable
         _service.HasUnsavedChanges(changed).Should().BeTrue("its last capture carried an edit");
         _service.HasUnsavedChanges(untouched).Should().BeTrue("the format rendered it when it opened, so it has changed since");
         var documents = _service.CaptureUnsavedWork().Single().Documents;
+        _service.NotCopied.Should().Equal([(project, "Main.sform"), (project, "Edited.sform")], "neither could be written as it is now");
         documents.Single(d => d.Name == "Edited").Content!.Text.Should().Be("Edited\nchanged", "the copy from the last capture that could render it");
         documents.Single(d => d.Name == "Main").Content.Should().BeNull();
+    }
+
+    // One that was kept over another program's version, and undone, is judged anew by each capture. Its last copy outlives that too (#8852).
+    [AvaloniaFact]
+    public async Task A_form_that_was_kept_and_undone_keeps_its_last_copy_when_its_render_fails()
+    {
+        using var type = Contribute(_format, new AddinProjectMember(FormFile, AddinMemberKind.Form));
+        var form = (await Opened()).Forms.Single();
+        _service.KeptOver(form);
+        var copy = _service.CaptureUnsavedWork().Single().Documents.Single().Content;
+        copy.Should().NotBeNull();
+
+        _format.Throws = new InvalidOperationException("the gauge is broken");
+
+        _service.CaptureUnsavedWork().Single().Documents.Single().Content.Should().Be(copy);
     }
 
     // #8920: a control the format can't write was the form's only change, and HexIDE quit without asking.

@@ -164,6 +164,28 @@ public sealed class PackageFolderCaseTests : IDisposable
         comparer.GetHashCode(Path.Combine(root, "A")).Should().Be(comparer.GetHashCode(Path.Combine(root, "a")));
     }
 
+    public static bool CanDoBoth => CanTellCaseApart && CanIgnoreCase;
+
+    // HexIDE's own folder and the person's, one on a drive that tells case apart and one on a drive that doesn't (#8605).
+    [Theory(Skip = "All folders treat case alike here", SkipUnless = nameof(CanDoBoth))]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Of_two_add_ins_folders_each_goes_by_its_own_rule(bool firstTellsApart)
+    {
+        var (first, second) = (Path.Combine(root, "first"), Path.Combine(root, "second"));
+        Make(first, firstTellsApart);
+        Make(second, !firstTellsApart);
+        foreach (var folder in new[] { first, second })
+            Directory.CreateDirectory(Path.Combine(folder, "com.example.a"));
+
+        var comparer = PackageFolderComparer.For(first, second);
+
+        comparer.Equals(Path.Combine(first, "A"), Path.Combine(first, "a")).Should().Be(!firstTellsApart);
+        comparer.Equals(Path.Combine(second, "A"), Path.Combine(second, "a")).Should().Be(firstTellsApart);
+        comparer.Equals(Path.Combine(first, "A"), Path.Combine(second, "A")).Should().BeFalse("they are two packages");
+        comparer.GetHashCode(Path.Combine(first, "A")).Should().Be(comparer.GetHashCode(Path.Combine(first, "a")));
+    }
+
     // Nothing there has a letter to ask about, or nothing is there: the system's usual rule stands.
     [Theory]
     [InlineData]

@@ -71,7 +71,6 @@ internal static class FlexGridMembers
             "font" => new Vb6Value(ControlFont.Get(grid)),
             // Also where the form's file says True (measured, #1099).
             "righttoleft" => new Vb6Value(false),
-            "cellleft" or "celltop" or "cellwidth" or "cellheight" => new Vb6Value((long)grid.CellPlace(name.ToLowerInvariant())),
             "mergerow" when args.Count == 1 => new Vb6Value(model.GetMergeRow(Index(args[0]))),
             "mergecol" when args.Count == 1 => new Vb6Value(model.GetMergeCol(Index(args[0]))),
             "rowpos" when args.Count == 1 => new Vb6Value((long)grid.RowPlace(Index(args[0]))),
@@ -81,6 +80,33 @@ internal static class FlexGridMembers
             _ => throw Refused(name),
         };
     }
+
+    /// <summary>A read by a program: CellLeft and its like scroll to the current cell, and the Scroll that this raises is through before they answer (#9106).</summary>
+    internal static async ValueTask<Vb6Value> ReadAsync(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, bool throughObject = false) =>
+        args.Count == 0 && name.ToLowerInvariant() is "cellleft" or "celltop" or "cellwidth" or "cellheight"
+            ? new Vb6Value((long)await grid.CellPlace(name.ToLowerInvariant())) : Read(grid, name, args, throughObject);
+
+    /// <summary>An assignment by a program. What raises LeaveCell or Scroll goes on only once their handlers are through (#9106).</summary>
+    internal static async ValueTask WriteAsync(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, Vb6Value value, bool throughObject = false)
+    {
+        if (args.Count != 0 || !Moves(name))
+        {
+            Write(grid, name, args, value, throughObject);
+            return;
+        }
+        try { await Move(grid, name, value, throughObject); }
+        finally { grid.RefreshView(); }
+    }
+
+    private static bool Moves(string name) => name.ToLowerInvariant() is "row" or "col" or "toprow" or "leftcol";
+
+    private static ValueTask Move(VBMSFlexGrid grid, string name, Vb6Value value, bool throughObject) => name.ToLowerInvariant() switch
+    {
+        "row" => grid.Model.SetRow(CellIndex(value, throughObject)),
+        "col" => grid.Model.SetCol(Index(value)),
+        "toprow" => grid.SetTopRow(Index(value)),
+        _ => grid.SetLeftCol(Index(value)),
+    };
 
     internal static void Write(VBMSFlexGrid grid, string name, IReadOnlyList<Vb6Value> args, Vb6Value value, bool throughObject = false)
     {
@@ -134,14 +160,16 @@ internal static class FlexGridMembers
                 model.SetCellFormat(member, format);
                 return;
             }
+            // From a form's file, where no program runs yet.
+            if (args.Count == 0 && Moves(name))
+            {
+                FlexGridModel.AtOnce(Move(grid, name, value, throughObject));
+                return;
+            }
             switch (name.ToLowerInvariant())
             {
-                case "toprow": grid.SetTopRow(Index(value)); break;
-                case "leftcol": grid.SetLeftCol(Index(value)); break;
                 case "rows": model.Rows = Index(value); break;
                 case "cols": model.Cols = Index(value); break;
-                case "row": model.Row = CellIndex(value, throughObject); break;
-                case "col": model.Col = Index(value); break;
                 case "fixedrows": model.FixedRows = Index(value); break;
                 case "fixedcols": model.FixedCols = Index(value); break;
                 case "rowsel": model.RowSel = Index(value); break;

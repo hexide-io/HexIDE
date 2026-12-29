@@ -420,7 +420,7 @@ public partial class VB6BuiltIns
     private static char CharArg(Vb6Value v) =>
         v.Type == Vb6Value.ValueType.String
             ? (AsStr(v).Length > 0 ? AsStr(v)[0] : throw InvalidCall())
-            : (char)((int)NumericArgument(v, Vb6Value.ValueType.Integer).Value! & 0xFF);      // String(2, 300) is ",," (measured, #7874)
+            : ChrInCodePage((int)NumericArgument(v, Vb6Value.ValueType.Integer).Value! & 0xFF, AnsiText())[0];   // String(2, 300) is ",," (measured, #7874), and String(3, 149) three bullets, as Chr gives them
 
     private static Encoding? ansiText;
 
@@ -432,6 +432,27 @@ public partial class VB6BuiltIns
             ansiText = CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? Encoding.GetEncoding(codePage);
         return ansiText;
     }
+
+    /// <summary>A text's bytes in the ANSI code page, "?" for a character it hasn't (measured on a Winsock, #6394).</summary>
+    internal static byte[] BytesInCodePage(string text, string function)
+    {
+        var ansi = AnsiText();
+        if (!Ascii.IsValid(text))
+            RefuseDoubleByte(ansi, function);
+        return ansi.GetBytes(text);
+    }
+
+    /// <summary>The text that bytes are in the ANSI code page (measured on a Winsock, #6394).</summary>
+    internal static string TextInCodePage(byte[] bytes, string function)
+    {
+        var ansi = AnsiText();
+        if (!Ascii.IsValid(bytes))
+            RefuseDoubleByte(ansi, function);
+        return ansi.GetString(bytes);
+    }
+
+    /// <summary>What a String property is given. Null is 94.</summary>
+    internal static string TextOf(Vb6Value value) => TextArgument(RefuseError(value));
 
     // A character code, as Chr and ChrW take it: rounded half to even (65.5 and 66.5 are both 66), True is -1, Empty 0, a
     // numeric string is read as a number, Null is 94, and past a Long is 6 (all measured, #1134).
@@ -532,21 +553,21 @@ public partial class VB6BuiltIns
 
     private static double Val(string s)
     {
-        // Leading-numeric parse: ignores embedded whitespace, honours &H/&O, stops at the first non-numeric char.
+        // Leading-numeric parse: ignores embedded whitespace, honours &H/&O, stops at the first non-numeric char, another script's digit among them (measured).
         s = s.Replace(" ", "").Replace("\t", "").Replace("\n", "").Replace("\r", "");
         if (s.Length == 0) return 0;
         if (s[0] == '&')
             return RadixVal(s);
         int i = 0;
         if (i < s.Length && (s[i] == '+' || s[i] == '-')) i++;
-        while (i < s.Length && char.IsDigit(s[i])) i++;
-        if (i < s.Length && s[i] == '.') { i++; while (i < s.Length && char.IsDigit(s[i])) i++; }
+        while (i < s.Length && char.IsAsciiDigit(s[i])) i++;
+        if (i < s.Length && s[i] == '.') { i++; while (i < s.Length && char.IsAsciiDigit(s[i])) i++; }
         // D is an exponent too, as older programs wrote a Double (measured, #8766).
         if (i < s.Length && s[i] is 'e' or 'E' or 'd' or 'D')
         {
             int e = i + 1;
             if (e < s.Length && (s[e] == '+' || s[e] == '-')) e++;
-            if (e < s.Length && char.IsDigit(s[e])) { i = e; while (i < s.Length && char.IsDigit(s[i])) i++; }
+            if (e < s.Length && char.IsAsciiDigit(s[e])) { i = e; while (i < s.Length && char.IsAsciiDigit(s[i])) i++; }
         }
         if (!double.TryParse(s.Substring(0, i).Replace('d', 'e').Replace('D', 'E'), NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
             return 0;

@@ -16,7 +16,7 @@
             AutomationProperties.Name="{DynamicResource Str.Tool.Immediate.Title}"
             IsReadOnly="False"
             Document="{CompiledBinding Document}"
-            FontFamily="Courier New,Monospace"
+            FontFamily="Courier New,Liberation Mono,DejaVu Sans Mono,Noto Sans Mono,Ubuntu Mono"
             FontSize="13"
             Background="{DynamicResource {x:Static commonControls:SystemColors.WindowBrushKey}}"
             HorizontalScrollBarVisibility="Visible"

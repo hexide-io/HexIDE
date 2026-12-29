@@ -23,7 +23,9 @@ public sealed class FileReloader(
     ILocalizationService localization,
     IHeaderRefresher headerRefresher)
 {
-    public Task ReloadAsync(WatchedFileTarget t) => ReplaceAsync(t,
+    /// <summary>Takes what's on disk now, and says so. Whether it did: a file that can't be read as what it is, or an edit made while it was read, leaves
+    /// everything as it was.</summary>
+    public Task<bool> ReloadAsync(WatchedFileTarget t) => ReplaceAsync(t,
         () => t.Form is not null ? projectService.ReloadFormFromDisk(t.Form) : projectService.ReloadModuleFromDisk(t.Module!),
         announce: true);
 
@@ -32,10 +34,10 @@ public sealed class FileReloader(
     /// its open views from the result, as a reload does. Crash recovery's restore comes through here with its own
     /// replacement (hexide-io/HexIDE#499), and without the reload's announcement, since nothing was read from disk.
     /// </summary>
-    public async Task ReplaceAsync(WatchedFileTarget t, Func<Task<bool>> replace, bool announce)
+    public async Task<bool> ReplaceAsync(WatchedFileTarget t, Func<Task<bool>> replace, bool announce)
     {
         if (t.Form is null && t.Module is null)
-            return;
+            return false;
 
         // Read BEFORE the model is replaced: a reload adopts the file's header along with the rest of the
         // fidelity state, so by the time the reload returns the old one is gone. Read off the model rather
@@ -48,7 +50,7 @@ public sealed class FileReloader(
             : "";
 
         if (!await replace())
-            return;
+            return false;
 
         // The third refresh trigger (#273 task 3.3a), and the one that was left broken by 3.2: this used to
         // push the bare code section into a buffer whose prefix was still the header read when the document
@@ -65,9 +67,10 @@ public sealed class FileReloader(
         t.Designer?.ReloadFromModel();
 
         if (!announce)
-            return;
+            return true;
         eventBus.Publish(new FileReloadedFromDiskEvent(t.SourcePath));
         Announce(t.SourcePath, t.Form?.Name ?? t.Module?.Name ?? Path.GetFileName(t.SourcePath));
+        return true;
     }
 
     /// <summary>Says in the status bar that a file was read again.</summary>

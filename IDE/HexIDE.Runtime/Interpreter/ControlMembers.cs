@@ -24,6 +24,7 @@ internal static class ControlMembers
         VBCommandButton or VBCheckBox or VBOptionButton or VBScrollBar => "Value",
         VBShape => "Shape",
         VBTimer => "Enabled",
+        VBWinsock => "RemoteHost",
         VBLine => "Visible",
         _ => null,
     };
@@ -49,7 +50,7 @@ internal static class ControlMembers
     /// </summary>
     internal static Vb6Value Default(Vb6Value value) =>
         DefaultIfKnown(value) is { Value: not Control } read ? read
-            : value.Value is PendingControl pending ? throw pending.RefuseDefault()
+            : value.Value is PendingControl pending ? pending.ReadDefault()
             : throw new NotImplementedException($"Using a {VB6BuiltIns.ControlTypeName((Control)value.Value!)} as a value reads its default "
                 + "member, which is not implemented for it yet (#790). Name the property, or use Set to keep the control.");
 
@@ -115,7 +116,7 @@ internal static class ControlMembers
         if (variable.Value is VBMSFlexGrid grid)
         {
             VBProps.RefuseIfRemoved(grid);
-            return FlexGridMembers.Read(grid, memberIdentifier, await Arguments(), RuntimeScale.IsLateBound(variable));
+            return await FlexGridMembers.ReadAsync(grid, memberIdentifier, await Arguments(), RuntimeScale.IsLateBound(variable));
         }
 
         if (variable.Value is VBTreeView capacityTree && memberIdentifier.Equals("GetVisibleCount", StringComparison.OrdinalIgnoreCase))
@@ -186,6 +187,8 @@ internal static class ControlMembers
                 return root.Owner.CallOwn(memberName, evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments());
             if (hasArgs && FormMembers.IsControls(memberName))
                 return FormMembers.ReadControlsItem(root.Owner.Context!.FormInstance!, await Arguments());
+            if (hasArgs && memberName.Equals("ContainedControls", StringComparison.OrdinalIgnoreCase))
+                return ((VBUserControl.ContainedControls)root.Owner.ReadOwn(memberName).Value!).Item(await Arguments());
         }
 
         // A CSharp property bag (e.g. Err.Number) resolves its own properties by name.
@@ -241,6 +244,9 @@ internal static class ControlMembers
         if (AvaloniaInterop.UserControlContainers.TryGet(control, memberIdentifier, out var containerValue))
             return containerValue;
 
+        if (AvaloniaInterop.RichTextBoxMembers.IsMethod(control, memberName)
+            && AvaloniaInterop.RichTextBoxMembers.TryCall(control, memberName, evaluateMemberArgs is not null ? await evaluateMemberArgs() : await Arguments(), out var found))
+            return found;
         if (AvaloniaInterop.RichTextBoxMembers.TryGet(control, memberIdentifier, out var richTextValue))
             return richTextValue;
 
@@ -357,7 +363,7 @@ internal static class ControlMembers
         if (control is PendingControl pending)
         {
             VBProps.RefuseIfRemoved(pending);
-            throw pending.Refuse(variable, memberIdentifier);
+            return args is null && pending.TryWrite(memberIdentifier, value) ? true : throw pending.Refuse(variable, memberIdentifier);
         }
         // Here, so that a grid with the focus passes it on once it's disabled.
         if (control is VBMSFlexGrid grid && args is null && memberIdentifier.Equals("Enabled", StringComparison.OrdinalIgnoreCase))

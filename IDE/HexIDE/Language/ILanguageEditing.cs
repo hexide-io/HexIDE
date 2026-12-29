@@ -23,6 +23,9 @@ public interface ILanguageEditing
     /// <summary>What a module declares, for <paramref name="languageId"/>'s documents. None for a null id.</summary>
     IDeclarationReader DeclarationsFor(string? languageId);
 
+    /// <summary>Where a name is being made up, for <paramref name="languageId"/>'s documents. Nowhere for a null id.</summary>
+    INewNameReader NewNamesFor(string? languageId);
+
     /// <summary>
     /// Raised when a registration arrives or is withdrawn, on whatever thread that happens. The UI thread may be waiting on
     /// that thread, so a handler only posts to the UI thread: it never invokes it or waits on it, and it

@@ -188,17 +188,23 @@ public partial class CodeEditorView : UserControl
             using var input = TrackTypedEdits();
             WidenSelectionForDeletion(wholeLineWhenEmpty: TextEditor.Options.CutCopyWholeLine);
             AskBeforeClipboardEdit(paste: false);
-            if (!CutAroundReadOnlyText()) TextEditor.Cut();
+            WithTheFoldsUnderItsBoxOpen(TextEditor.TextArea, () =>
+            {
+                if (!CutAroundReadOnlyText()) TextEditor.Cut();
+            });
         }, () => true);
         Delete = new DelegateCommand(() =>
         {
             using var input = TrackTypedEdits();
             ArmResetPrompt();
             WidenSelectionForDeletion(wholeLineWhenEmpty: false);
-            if (TextEditor.TextArea.Selection.IsEmpty)
-                EditingCommands.Delete.Execute(null, TextEditor.TextArea);
-            else
-                TextEditor.Delete();
+            WithTheFoldsUnderItsBoxOpen(TextEditor.TextArea, () =>
+            {
+                if (TextEditor.TextArea.Selection.IsEmpty)
+                    EditingCommands.Delete.Execute(null, TextEditor.TextArea);
+                else
+                    TextEditor.Delete();
+            });
         }, () => true);
         // A paste at the end of a described line is the window's own, so a line break in it can go past the run
         // (task 4.5); the library's paste puts the text wherever the caret is, and only the text says whether it may.
@@ -206,7 +212,7 @@ public partial class CodeEditorView : UserControl
         Paste = new DelegateCommand(() =>
         {
             AskBeforeClipboardEdit(paste: true);
-            if (TextEditor.TextArea.Selection is RectangleSelection { IsEmpty: false })
+            if (BoxToWriteOver(TextEditor.TextArea) is not null)
                 _ = PasteOverBoxAsync();
             else
                 _ = PasteAtTheEndOfADescribedLineAsync();
@@ -1976,7 +1982,7 @@ public partial class CodeEditorView : UserControl
         if (e.Text is { Length: > 0 })
             ArmResetPrompt();
         // Over a box selection the editor writes on each of its lines; written here so a fold on them cannot hang it.
-        if (e.Text is { } boxed && TextEditor.TextArea.Selection is RectangleSelection { IsEmpty: false } box)
+        if (e.Text is { } boxed && BoxToWriteOver(TextEditor.TextArea) is { } box)
         {
             WriteOverBox(TextEditor.TextArea, box, boxed);
             e.Handled = true;
@@ -2004,30 +2010,49 @@ public partial class CodeEditorView : UserControl
         _languageFeatures?.OnTextEntering(sender, e);
     }
 
+    // The box a letter or a paste goes over: one with text in it, or what a write left of one, which is as wide as nothing and stands on
+    // several lines still.
+    internal static RectangleSelection? BoxToWriteOver(TextArea area) =>
+        area.Selection is RectangleSelection box && (!box.IsEmpty || box.Segments.Skip(1).Any()) ? box : null;
+
     /// <summary>
-    /// Writes <paramref name="text"/> over a box selection as the editor's own typing does, on each of its lines, with
-    /// any folded section on those lines or below opened for the write and folded again after it. AvaloniaEdit's box replacement
-    /// rebuilds the box as each line changes, which loops for ever in the text view's height tree when a folded section
-    /// starts on the box's lines, as a member's Attribute run folded under its declaration does (#1040 review).
+    /// Writes <paramref name="text"/> over a box selection as the editor's own typing does, on each of its lines, or each line of a text
+    /// of several on one of them.
     /// </summary>
-    internal static void WriteOverBox(TextArea area, RectangleSelection box, string text)
+    internal static void WriteOverBox(TextArea area, RectangleSelection box, string text) => WithTheFoldsUnderItsBoxOpen(area, () =>
     {
-        var folds = area.TextView.GetService(typeof(FoldingManager)) as FoldingManager;
-        var opened = ClosedFoldsFrom(area, box).ToList();
-        foreach (var fold in opened)
-            fold.IsFolded = false;
-        try
+        // None of the text's lines is meant for a line of the box that isn't written to, or it would be lost there (#8632).
+        if (area.ReadOnlySectionProvider is not CodeWindowReadOnlySections { SparesHangingLines: true } sections
+            || text.AsSpan().IndexOfAny('\r', '\n') < 0)
         {
             box.ReplaceSelectionWithText(text);
+            return;
         }
-        finally
+        var newLine = TextUtilities.GetNewLineFromDocument(area.Document, area.Caret.Line);
+        var lines = new Queue<string>(text.ReplaceLineEndings("\n").Split('\n'));
+        var placed = new List<string>();
+        TextAnchor? lastWritten = null;
+        foreach (var line in box.Segments)
         {
-            // A fold the write took away is no longer the manager's to fold.
-            var kept = folds?.AllFoldings.ToHashSet();
-            foreach (var fold in opened.Where(f => kept?.Contains(f) == true))
-                fold.IsFolded = true;
+            var spared = sections.IsHangingLine(line.StartOffset);
+            if (!spared)
+            {
+                lastWritten = area.Document.CreateAnchor(line.EndOffset);
+                lastWritten.MovementType = AnchorMovementType.AfterInsertion;
+            }
+            if (lines.Count > 0)
+                placed.Add(spared ? "" : lines.Dequeue());
         }
-    }
+        using (area.Document.RunUpdate())
+        {
+            box.ReplaceSelectionWithText(string.Join(newLine, placed));
+            // The lines that are left over go behind the last one, as the editor puts them. It would take the box's last line, which may
+            // be one that isn't written to. At the end of a described declaration they go past its attribute lines, as from the caret.
+            if (lines.Count > 0 && newLine + string.Join(newLine, lines) is var rest
+                && (area.DataContext as CodeEditorViewModel)?.InsertLineBreakPastRun(lastWritten!.Offset, 0, rest) is null)
+                area.Document.Insert(lastWritten!.Offset, rest);
+        }
+    });
 
     private static IEnumerable<FoldingSection> ClosedFolds(TextArea area) =>
         (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.Where(f => f.IsFolded) ?? [];
@@ -2072,22 +2097,47 @@ public partial class CodeEditorView : UserControl
     }
 
     /// <summary>
-    /// Runs an indent of the lines under a box selection with the closed folds there open, and closes them after it. The box
-    /// stays, for the next Tab, over the lines that show: AvaloniaEdit rebuilt it with the folded ones in it.
+    /// Runs a write to the lines under a box selection with the closed folds there and below open, and closes them after it. AvaloniaEdit
+    /// rebuilds the box as each line changes, which loops for ever in the text view's height tree when a folded section starts on the
+    /// box's lines, as a member's Attribute run folded under its declaration does (#1040 review). The box stays, for the next key, over
+    /// the lines that show: AvaloniaEdit rebuilt it with the folded ones in it. Without a box it runs the write and nothing else.
     /// </summary>
-    internal static void WithTheFoldsUnderItsBoxOpen(TextArea area, Action indent)
+    /// <remarks>
+    /// <b>A box over code leaves a member's Attribute lines alone, those that show too</b> (#8632). The first letter over a column of
+    /// <c>Public</c> leaves no declaration, so nothing folds or protects the lines under it, and "Private" would go into them from its
+    /// second letter on.
+    /// </remarks>
+    internal static void WithTheFoldsUnderItsBoxOpen(TextArea area, Action write)
     {
-        var opened = area.Selection is RectangleSelection box ? ClosedFoldsFrom(area, box).ToList() : [];
+        if (area.Selection is not RectangleSelection box)
+        {
+            write();
+            return;
+        }
+        var opened = ClosedFoldsFrom(area, box).ToList();
+        // Which runs the person has open is written down as a change begins, and by then these are open too.
+        var asWished = (area.DataContext as CodeEditorViewModel)?.ExpandedHangingRegions;
+        if (area.DataContext is CodeEditorViewModel vm)
+            area.FindAncestorOfType<CodeEditorView>()?.ObserveOwnFolds(vm);
+        var wished = asWished?.ToHashSet();
         foreach (var fold in opened)
             fold.IsFolded = false;
+        var sections = area.ReadOnlySectionProvider as CodeWindowReadOnlySections;
+        if (sections is not null)
+            sections.SparesHangingLines = box.Segments.Any(line => !sections.IsHangingLine(line.StartOffset));
         try
         {
-            indent();
+            write();
         }
         finally
         {
+            if (sections is not null)
+                sections.SparesHangingLines = false;
+            // Nobody but this opened them. One whose declaration the write broke is folded again once there is one.
+            asWished?.RemoveWhere(run => !wished!.Contains(run));
             if (opened.Count > 0)
             {
+                // A fold the write took away is no longer the manager's to fold.
                 var kept = (area.TextView.GetService(typeof(FoldingManager)) as FoldingManager)?.AllFoldings.ToHashSet();
                 foreach (var fold in opened.Where(f => kept?.Contains(f) == true))
                     fold.IsFolded = true;
@@ -2463,6 +2513,13 @@ public partial class CodeEditorView : UserControl
         }
         _languageFeatures?.OnKeyDown(sender, e);
         if (e.Handled) return;
+        // Backspace and the like delete on each line of a box, also of one that a write has left without width (#8632).
+        if (TextEditor.TextArea.Selection is RectangleSelection && DeletionOf(e) is { } deletion)
+        {
+            WithTheFoldsUnderItsBoxOpen(TextEditor.TextArea, () => deletion.Execute(null, TextEditor.TextArea));
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None)
             StepPastASelectedHeader();
         if (e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None
@@ -2935,12 +2992,13 @@ public partial class CodeEditorView : UserControl
 
     /// <summary>
     /// The selection, or the caret as an empty one: where an edit made with the keyboard starts and how much it
-    /// replaces. Null for a rectangular selection, which the library writes line by line and these rules leave to it.
+    /// replaces. Null for a rectangular selection, which the library writes line by line and these rules leave to it, but
+    /// what a write leaves of one on a single line is the caret.
     /// </summary>
     private (int Offset, int Length)? EditedSpan()
     {
         var area = TextEditor.TextArea;
-        if (area.Selection is RectangleSelection)
+        if (BoxToWriteOver(area) is not null)
             return null;
         if (area.Selection.IsEmpty)
             return (area.Caret.Offset, 0);
@@ -3019,16 +3077,16 @@ public partial class CodeEditorView : UserControl
     /// True when <paramref name="e"/> is a key the text area deletes the selection for, by the first of its editing
     /// bindings the key matches, as <see cref="StepsRight"/> tells a step; false with nothing selected.
     /// </summary>
-    private bool DeletesTheSelection(KeyEventArgs e)
+    private bool DeletesTheSelection(KeyEventArgs e) => !TextEditor.TextArea.Selection.IsEmpty && DeletionOf(e) is not null;
+
+    private AvaloniaEdit.RoutedCommand? DeletionOf(KeyEventArgs e)
     {
-        if (TextEditor.TextArea.Selection.IsEmpty)
-            return false;
         foreach (var binding in TextEditor.TextArea.DefaultInputHandler.Editing.KeyBindings)
         {
             if (binding.Gesture?.Matches(e) == true)
-                return binding.Command is { } command && SelectionDeletes.Contains(command);
+                return binding.Command is AvaloniaEdit.RoutedCommand command && SelectionDeletes.Contains(command) ? command : null;
         }
-        return false;
+        return null;
     }
 
     // Refuse before AvaloniaEdit starts an update: even its optional caret undo action clears Redo (#3880).
@@ -3156,7 +3214,7 @@ public partial class CodeEditorView : UserControl
         text = TextUtilities.NormalizeNewLines(text, TextUtilities.GetNewLineFromDocument(area.Document, area.Caret.Line));
         if (area.Options.ConvertTabsToSpaces)
             text = text.Replace("\t", new string(' ', area.Options.IndentationSize));
-        if (area.Selection is RectangleSelection { IsEmpty: false } box)
+        if (BoxToWriteOver(area) is { } box)
             WriteOverBox(area, box, text);
         else
             area.Selection.ReplaceSelectionWithText(text);
@@ -3182,14 +3240,14 @@ public partial class CodeEditorView : UserControl
         var indentation = new string(prefix.TakeWhile(c => c is ' ' or '\t').ToArray());
         var newline = TextUtilities.GetNewLineFromDocument(area.Document, line.LineNumber);
         var lines = text.ReplaceLineEndings("\n").Split('\n');
-        var continuationIndent = area.Selection is RectangleSelection { IsEmpty: false } ? "" : indentation;
+        var continuationIndent = BoxToWriteOver(area) is not null ? "" : indentation;
         var commented = "'" + string.Join(newline + continuationIndent + "'", lines);
         if (EditedSpan() is var (selectionOffset, selectionLength)
             && selectionOffset + selectionLength < area.Document.GetLineByOffset(selectionOffset + selectionLength).EndOffset)
             commented += newline + indentation;
         using (area.Document.RunUpdate())
         {
-            if (area.Selection is RectangleSelection { IsEmpty: false } box)
+            if (BoxToWriteOver(area) is { } box)
                 WriteOverBox(area, box, commented);
             else if (DataContext is CodeEditorViewModel vm
                 && EditedSpan() is var (offset, length)
@@ -3265,6 +3323,15 @@ public partial class CodeEditorView : UserControl
         public bool MayOpenCompletion() => !IsCompletionBlocked() && vm.Settings.AutoListMembers && !view.CaretIsInFreeText();
         public bool LettersOpenCompletion => vm.Settings.ListMembersAsYouType;
         public bool LettersSelect => false;
+        public bool IgnoresCase => true;
+        public bool IsNewName(int offset, string? item)
+        {
+            if (vm.NewNames is not { } names) return false;
+            var source = view.TextEditor.Document.Text;
+            var end = offset;
+            while (end < source.Length && (char.IsLetterOrDigit(source[end]) || source[end] == '_')) end++;
+            return names.IsNewName(item is null ? source : string.Concat(source.AsSpan(0, offset), item, source.AsSpan(end)), offset);
+        }
         public bool RefusesTyping(int offset, int length) => vm.RefusesTyping(offset, length);
         public bool Commits(Key key) => key is Key.Return or Key.Tab or Key.Space;
         public bool HandlesReturn => false;

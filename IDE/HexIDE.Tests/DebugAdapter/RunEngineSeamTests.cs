@@ -1,4 +1,5 @@
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using HexIDE.Debugging;
 using HexIDE.IDE;
 using HexIDE.Localization;
@@ -168,6 +169,208 @@ public class RunEngineSeamTests
         runningInHandler.Should().BeFalse();
         _runner.FailureLocation.Should().BeNull("it is read only while the failure is reported");
         _runner.IsRunning.Should().BeFalse();
+    }
+
+    // A start that has to launch a process first (#6805, the run-engine delta's scenarios).
+    [AvaloniaFact]
+    public void A_start_that_takes_time_reads_as_running_and_the_program_runs_once_it_answers()
+    {
+        _engine.TakesTime = true;
+
+        _runner.RunStartupProject();
+
+        _runner.Starting.IsCompleted.Should().BeFalse("the call returned, and the IDE goes on meanwhile");
+        _runner.IsRunning.Should().BeTrue();
+        _runner.CanEndProject.Should().BeTrue();
+        _runner.CanStartDefaultProject.Should().BeFalse();
+        _runner.CanRunStartupProject.Should().BeFalse();
+        _runner.RunningProject.Should().BeSameAs(_project);
+        _engine.Run.Runs.Should().Be(0);
+
+        _engine.Starts.Single().Answer.SetResult(RunStart.Started(_engine.Run));
+        Dispatcher.UIThread.RunJobs();
+
+        _runner.Starting.IsCompleted.Should().BeTrue();
+        _engine.Run.Runs.Should().Be(1);
+        _runner.IsRunning.Should().BeTrue();
+        _runStarts.Should().Be(1);
+        _runner.EndProject();
+        _engine.Run.Ends.Should().Be(1);
+        _runner.IsRunning.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void A_start_that_fails_after_it_took_time_is_told_before_the_start_settles_and_nothing_reads_as_running()
+    {
+        _engine.TakesTime = true;
+        bool? settled = null, running = null;
+        _runner.StartFailed += _ => (settled, running) = (_starting!.IsCompleted, _runner.IsRunning || _runner.RunningProject is not null);
+        _runner.RunStartupProject();
+        _starting = _runner.Starting;
+        _startFailures.Should().BeEmpty();
+
+        _engine.Starts.Single().Answer.SetResult(RunStart.Failed(new RunFailure("Syntax error", null)));
+        Dispatcher.UIThread.RunJobs();
+
+        _startFailures.Should().Equal("Syntax error");
+        settled.Should().BeFalse("whoever awaits the start has been told by the time it settles");
+        running.Should().BeFalse();
+        _starting.IsCompleted.Should().BeTrue();
+        _runner.CanStartDefaultProject.Should().BeTrue();
+    }
+
+    private Task? _starting;
+
+    [AvaloniaFact]
+    public void What_the_last_program_left_for_a_first_call_is_not_said_of_one_that_is_starting()
+    {
+        IProjectRunnerService service = _runner;
+        _engine.Deferred = [new("Bad", "Syntax error", new ErrorLocation("Module1", 4))];
+        _runner.RunStartupProject();
+        service.DeferredUntilFirstCall.Should().ContainSingle();
+        _runner.EndProject();
+
+        _engine.TakesTime = true;
+        _runner.RunStartupProject();
+
+        _runner.IsRunning.Should().BeTrue();
+        service.DeferredUntilFirstCall.Should().BeEmpty();
+    }
+
+    // End, and the project closing, come to the same.
+    [AvaloniaTheory]
+    [InlineData("brings the program")]
+    [InlineData("fails")]
+    [InlineData("is cancelled")]
+    public void End_gives_up_a_start_that_has_not_answered_whatever_it_answers_later(string later)
+    {
+        _engine.TakesTime = true;
+        _runner.RunStartupProject();
+        var start = _engine.Starts.Single();
+        var starting = _runner.Starting;
+
+        _runner.EndProject();
+
+        start.Cancellation.IsCancellationRequested.Should().BeTrue();
+        starting.IsCompleted.Should().BeTrue("whoever waits for it isn't kept waiting for the engine");
+        _runner.IsRunning.Should().BeFalse();
+        _runner.RunningProject.Should().BeNull();
+
+        // Another one begins at once, as Restart does, and the first's answer is none of its business.
+        _runner.RunStartupProject();
+        _debugger.ClearReceivedCalls();
+        switch (later)
+        {
+            case "brings the program": start.Answer.SetResult(RunStart.Started(_engine.Run)); break;
+            case "fails": start.Answer.SetResult(RunStart.Failed(new RunFailure("Too late", null))); break;
+            default: start.Answer.SetCanceled(start.Cancellation); break;
+        }
+        Dispatcher.UIThread.RunJobs();
+
+        _engine.Run.Runs.Should().Be(0);
+        _engine.Run.Ends.Should().Be(later == "brings the program" ? 1 : 0);
+        _startFailures.Should().BeEmpty();
+        _runFailures.Should().BeEmpty();
+        _debugger.DidNotReceive().Stop();
+        _runner.IsRunning.Should().BeTrue();
+        _runner.RunningProject.Should().BeSameAs(_project);
+        _engine.Starts.Should().HaveCount(2);
+        _engine.Starts[1].Cancellation.IsCancellationRequested.Should().BeFalse();
+    }
+
+    // The engine's first step runs inside the start, before there's anything that End could dispose of but the start itself.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void End_from_inside_the_engines_first_step_leaves_nothing_running(bool takesTime)
+    {
+        _engine.TakesTime = takesTime;
+        _engine.OnPrepare = () => _runner.EndProject();
+
+        _runner.RunStartupProject();
+
+        _runner.IsRunning.Should().BeFalse();
+        _runner.RunningProject.Should().BeNull();
+        _runner.Starting.IsCompleted.Should().BeTrue();
+        if (takesTime)
+        {
+            _engine.Starts.Single().Cancellation.IsCancellationRequested.Should().BeTrue();
+            _engine.Starts.Single().Answer.SetResult(RunStart.Started(_engine.Run));
+        }
+        Dispatcher.UIThread.RunJobs();
+        _engine.Run.Runs.Should().Be(0);
+        _engine.Run.Ends.Should().Be(1);
+        _runner.IsRunning.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
+    public void Nothing_else_starts_while_a_start_takes_its_time()
+    {
+        _engine.TakesTime = true;
+        _runner.RunStartupProject();
+
+        _runner.RunStartupProject();
+        _runner.StartDefaultProject();
+        _runner.StartWithRunner(_project, null);
+        _runner.RunProject(_project);
+
+        _engine.Prepared.Should().Be(1);
+        _runStarts.Should().Be(1);
+    }
+
+    [AvaloniaFact]
+    public void A_step_while_it_starts_breaks_at_the_first_statement_and_starts_nothing()
+    {
+        _engine.TakesTime = true;
+        _runner.RunStartupProject();
+        _debugger.State.Returns(DebugState.Running);
+
+        _runner.StepIntoProject();
+
+        _engine.Prepared.Should().Be(1);
+        _debugger.Received(1).Pause();
+    }
+
+    [AvaloniaFact]
+    public void The_request_carries_the_project_how_to_compile_it_and_the_users_region()
+    {
+        _engine.TakesTime = true;
+        var (before, recorded) = (UserRegion.Culture, new System.Globalization.CultureInfo("de-DE"));
+        try
+        {
+            UserRegion.Culture = recorded;
+            _runner.RunStartupProject(fullCompile: true);
+        }
+        finally
+        {
+            UserRegion.Culture = before;
+        }
+
+        var request = _engine.Starts.Single().Request;
+        request.Project.Should().BeSameAs(_project);
+        request.CompileEverythingFirst.Should().BeTrue();
+        request.Region.Should().BeSameAs(recorded);
+        _runner.EndProject();
+        _runner.RunStartupProject();
+        _engine.Starts[1].Request.CompileEverythingFirst.Should().BeFalse();
+    }
+
+    // The End of a run whose program answers later, as one in another process does: a new run is under way by then.
+    [AvaloniaFact]
+    public void The_end_of_a_run_that_End_ended_leaves_the_next_one_alone()
+    {
+        _runner.RunStartupProject();
+        _runner.EndProject();
+        _engine.TakesTime = true;
+        _runner.RunStartupProject();
+        _debugger.ClearReceivedCalls();
+
+        _engine.Run.Ended.SetResult(null);
+        Dispatcher.UIThread.RunJobs();
+
+        _runner.IsRunning.Should().BeTrue();
+        _runner.RunningProject.Should().BeSameAs(_project);
+        _debugger.DidNotReceive().Stop();
     }
 
     [AvaloniaFact]

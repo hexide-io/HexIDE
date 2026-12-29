@@ -181,6 +181,18 @@ makes the feature invisible in the common case, which is what a good version of 
 Where the IDE holds unsaved edits for a changed file, it SHALL NOT discard either version on its own; it
 SHALL present the conflict and let the developer choose to take the disk version or keep their edits.
 
+#### Scenario: What was kept is undone
+- **GIVEN** a form or module that was kept over another program's version, or whose question was closed without an answer
+- **WHEN** the edit is undone
+- **THEN** it still counts as unsaved and its window shows so, until it's saved or read again, since the file holds something else (#8852)
+- **AND** nothing is read by itself, so Redo can bring the edit back
+- **AND** the next save asks about the file once more before it writes over it
+- **AND** crash recovery's backup of it names the version its text was read from, so that restoring it says that the file has changed, and the save after that asks
+
+#### Scenario: Something is typed while the file is read
+- **WHEN** a form or module is edited after its reload began and before its file has been read, whether it was untouched or Reload was chosen for it
+- **THEN** the edit stays, nothing is taken from the file, and the change is asked about like any other conflict (#9081)
+
 #### Scenario: A conflict
 - **WHEN** a file with unsaved edits changes on disk
 - **THEN** the developer is asked whether to take the disk version or keep their edits, and neither is discarded until they choose
@@ -358,6 +370,127 @@ new contents makes the file look correct while the verdict silently still descri
 in both directions and both are bad: a file whose problem was fixed elsewhere stays locked with a banner
 explaining a reason that no longer applies, and — worse — a file that has just acquired one is presented as
 editable and saveable, so the developer is invited to make changes that the save must then refuse.
+
+### Requirement: A project SHALL follow a change to its own project file
+When a loaded project's own `.vbp` changes on disk, as when git switches branches, and nothing in the project is unsaved, the IDE
+SHALL open the project again from it, with the same checks and questions as File > Open, and SHALL say so in the status bar.
+Unsaved counts whatever closing the project would ask about, and a copy of a shared form or module that was kept as it is when another
+project's was saved: its text is in no file any more. The project SHALL be closed only once it has been read again.
+
+#### Scenario: Another branch
+- **GIVEN** an open project with nothing unsaved
+- **WHEN** git switches to a branch whose `.vbp` lists other modules, and whose files differ
+- **THEN** the project is opened again once, with that branch's modules and text, in its place in the group
+- **AND** its tabs, breakpoints and bookmarks stay, the `.vbp`'s own tab included, and each caret stays with its text
+- **AND** what closing a project forgets is lost: undo, its recent edits, and the places that Last Position goes back to
+- **AND** the group's other projects lose nothing: their designers keep their undo steps, and a control cut there can be pasted
+
+#### Scenario: Back again
+- **GIVEN** a project that has followed a switch to another branch, or that wasn't open at the time
+- **WHEN** git switches back, and forth again
+- **THEN** it follows each time, whatever was answered about the same version of the file before it was opened
+
+#### Scenario: Where the keyboard is
+- **GIVEN** the keyboard in a code window, in a carried file's tab, or in a tool window such as Immediate
+- **WHEN** the project, or its group, is opened again in its place, whether HexIDE is the active window or not
+- **THEN** the keyboard is there afterwards too, and none of the tabs that open again takes it
+
+#### Scenario: A carried file with the project file
+- **GIVEN** an open tab of a file the project carries, with unsaved text in it, typed before the checkout or while it's still running
+- **WHEN** the checkout changes that file and the `.vbp`
+- **THEN** one question names both. Reload takes both from disk, and doesn't offer the text that was given up to be saved; Keep leaves both
+
+#### Scenario: What opening it has to say
+- **GIVEN** a project that names a module which isn't there, and which was said as it was opened
+- **WHEN** it's opened again by itself
+- **THEN** that isn't said again, and what's new is
+
+#### Scenario: A module another project shares
+- **GIVEN** a group whose projects A and B both list `Module1.bas`
+- **WHEN** a checkout changes `A.vbp` and `Module1.bas`
+- **THEN** A is opened again, and B stays open with its own copy of the module read again
+- **AND** B's copy is asked about instead where it has unsaved edits, or was kept as it is when A's was saved
+
+#### Scenario: Files that come after the project file
+- **WHEN** the new `.vbp` names a file that isn't there yet
+- **THEN** the IDE waits for it for up to 3 seconds before it opens the project again, and for as long as such files keep coming
+- **AND** it looks only for files that opening the project may read, so none on another computer
+- **AND** the project is opened from the files as they are after the wait
+
+#### Scenario: Reload during a checkout
+- **WHEN** Reload is chosen, in this question or in a save's, while git is still writing files that the new `.vbp` names
+- **THEN** the IDE waits for them in the same way before it opens the project, and before it opens a group
+- **AND** what's typed meanwhile is asked about, also in a form or module that the question named
+- **AND** a save, a build, a run or a dialog that begins meanwhile goes first. After a save that wrote the `.vbp` nothing is opened again
+
+#### Scenario: Yes to saving a copy that was kept back
+- **GIVEN** a copy of a shared module that was kept as it is when another project's was saved, and that nobody has typed into since
+- **WHEN** its project is reloaded, and the developer answers Yes to saving it
+- **THEN** the copy is written, once the question about the file on disk is answered Yes too
+- **AND** a No there leaves the project open with the copy in it
+
+#### Scenario: A checkout that takes its time
+- **GIVEN** a checkout that writes files for longer than that, one after another, each deleted before it's written anew
+- **THEN** the project is opened again once, when the folder has been quiet for a moment, or after a minute if it never is
+- **AND** until then the open project stays as it is
+
+#### Scenario: Files that are written while it's opened again
+- **WHEN** git writes a form, a module or the `.vbp` once more after the IDE has read it for this, in a folder that's new to the project too
+- **THEN** that change is followed as any other is
+
+#### Scenario: What's typed while it's opened again
+- **WHEN** something is typed into the project before it's closed, or into the `.vbp`'s own tab before that shows the new file
+- **THEN** the project's is asked about as other unsaved work is, and the tab's stays there as an unsaved edit of the file as it was,
+  so saving it asks
+
+#### Scenario: Not the moment
+- **WHEN** the `.vbp` changes while a program runs, a build or a save is under way, a dialog is open, or a control is being dragged
+- **THEN** nothing happens until that's over
+
+#### Scenario: A project file that can't be read
+- **WHEN** the changed `.vbp` is empty, damaged, or holds git's marks of an unfinished merge
+- **THEN** the open project stays as it is, and the status bar says that the file can't be read
+- **AND** a save that would write the `.vbp` still asks first
+- **AND** one that another program holds, such as git or a virus scanner, is tried again for up to 3 seconds before that
+- **AND** all this holds too where the file becomes one while the IDE waits for another file or for an answer
+
+Not followed: a project file an add-in reads and writes, a group file, and a `.vbp` that's gone altogether (#8850).
+
+### Requirement: A changed project file with unsaved work SHALL be one question
+Where something in the project is unsaved, the IDE SHALL ask once, Reload or Keep My Changes, naming the `.vbp` and every form and
+module that changed with it and has unsaved edits. Projects of a group that change together SHALL share the question.
+
+#### Scenario: Reload
+- **WHEN** the developer chooses Reload
+- **THEN** the edits in the files the question named are discarded, and the other unsaved files are listed to be saved, as closing
+  lists them, before the project is opened again
+- **AND** Cancel in that list leaves the project and every edit as they were
+
+#### Scenario: An edited module the branch has deleted
+- **GIVEN** unsaved text in Module2, which the new `.vbp` no longer names
+- **WHEN** the developer chooses Reload
+- **THEN** the list shows it as "Module2 (no longer in the project)"
+- **AND** Yes writes its file but adds nothing to the project, which the status bar says, and No discards the text
+- **AND** where its file is still there with other contents, writing it asks first, as for any changed file
+
+#### Scenario: Keep My Changes
+- **WHEN** the developer chooses Keep My Changes
+- **THEN** the project stays as it is, and while it stays open the same version of the `.vbp` isn't asked about again
+- **AND** the next save writes the `.vbp` only if the project itself has unsaved changes; otherwise it leaves the branch's there, and
+  the status bar says so
+
+### Requirement: Settings the IDE passes through SHALL be taken over without opening the project again
+Where a changed `.vbp` differs from the open project only in settings that the IDE keeps as they are written, the IDE SHALL take
+those lines over, and everything in the project SHALL stay as it is, unsaved edits included. A line the IDE acts on as it opens a
+project, `Object=`, `Reference=` or `CondComp=`, isn't such a setting.
+
+#### Scenario: VB6 makes the program
+- **GIVEN** a project with `AutoIncrementVer=1`, whose `.vbp` VB6 writes itself at each Make with the next `RevisionVer`
+- **WHEN** its program is made while a module has unsaved text
+- **THEN** the project stays open with that text, without a question, and its next save keeps the new `RevisionVer`
+- **AND** for a build that HexIDE started, this holds with watching turned off as well (#8505)
+- **AND** where the project itself has an unsaved change, such as its description, made before the build or during it, the new `RevisionVer` joins it, unless
+  the developer has typed another, or something besides settings has changed in the file
 
 ### Requirement: Watching SHALL be optional and SHALL be quiet when the developer is elsewhere
 The developer SHALL be able to turn external-change watching off, and a conflict SHALL NOT be raised while

@@ -228,7 +228,7 @@ public partial class VBComboBox : ComboBox
             return;
         if (!givenBack)
         {
-            AvaloniaInterop.PressOrder.Raise(box.SelectAll);
+            AvaloniaInterop.PressOrder.Raise(this, box.SelectAll);
             return;
         }
         box.CaretIndex = start;
@@ -380,7 +380,7 @@ public partial class VBComboBox : ComboBox
             this.ExecuteSub(ComponentBaseClass.ClickEvent);
         else
             // Behind the focus events the press is still holding (#7948).
-            AvaloniaInterop.PressOrder.Raise(() => this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
+            AvaloniaInterop.PressOrder.Raise(this, () => this.ExecuteSubIf(ComponentBaseClass.ClickEvent, () =>
             {
                 textBeforePick = null;
                 return true;

@@ -89,14 +89,16 @@ internal static class PackagedProjectFile
             for (var i = 1; packed.Contains(resourceFile = i == 1 ? "Resources.res" : $"Resources{i}.res"); i++) { }
             AtomicFileWriter.WriteAllBytes(Path.Join(sources, resourceFile), resources);
         }
-        Rewrite(projectFile, written => Of(written, project, packed, resourceFile));
+        (string File, Vb6TextEncoding Companion)[] designers = [.. project.Forms.Select(form => (form.AbsolutePath!, form.TextEncoding)),
+            .. project.Modules.Where(module => module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage).Select(module => (module.AbsolutePath!, module.TextEncoding))];
+        // One that was read byte for byte has no code page, and one that was UTF-8 can't have such a text at all.
+        var companions = designers.Where(designer => designer.Companion.CodePage != Vb6TextEncoding.Latin1.CodePage && designer.Companion.CodePage != 65001)
+            .Select(designer => ProjectEncodingRecords.CompanionLine(Path.GetRelativePath(sources, designer.File), designer.Companion));
+        Rewrite(projectFile, written => Of(written, project, packed, resourceFile, string.Concat(companions)));
 
         // A designer's header lists control libraries as the project file does, and is read the same way.
-        foreach (var form in project.Forms)
-            Rewrite(form.AbsolutePath!, WithLibrariesAlone);
-        foreach (var module in project.Modules)
-            if (module.Kind is ModuleKind.UserControl or ModuleKind.PropertyPage)
-                Rewrite(module.AbsolutePath!, WithLibrariesAlone);
+        foreach (var designer in designers)
+            Rewrite(designer.File, WithLibrariesAlone);
 
         static void Rewrite(string path, Func<string, string> change)
         {
@@ -109,7 +111,8 @@ internal static class PackagedProjectFile
     /// <summary>The package's project file, from <paramref name="written"/>, the one the IDE wrote.</summary>
     /// <param name="packed">The files in the package, by name.</param>
     /// <param name="resourceFile">The package's resource file, by name, or null when it has none.</param>
-    internal static string Of(string written, ProjectDefinition project, IReadOnlySet<string> packed, string? resourceFile)
+    /// <param name="companions">The lines that say which code page the companions' texts are in.</param>
+    internal static string Of(string written, ProjectDefinition project, IReadOnlySet<string> packed, string? resourceFile, string companions = "")
     {
         var text = new StringBuilder();
         using var reader = new StringReader(written);
@@ -129,6 +132,8 @@ internal static class PackagedProjectFile
         var recorded = packed.Where(file => ProjectEncodingRecords.Read(section, file) is not null)
             .Order(StringComparer.OrdinalIgnoreCase).ToList();
         section = ProjectEncodingRecords.Write(null, recorded, project.VbaBitness, ProjectTargets.Of(project));
+        if (companions.Length > 0)
+            section = (section.Length == 0 ? "[HexIDE]\r\n" : section) + companions;
         return section.Length == 0 ? text.ToString() : text.Append("\r\n").Append(section).ToString();
     }
 
