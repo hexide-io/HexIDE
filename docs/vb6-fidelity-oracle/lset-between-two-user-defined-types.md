@@ -116,3 +116,34 @@ Each error lands on the `LSet` line itself. Fixed-length Strings and fixed array
 - **Every case that compiles is plain data:** numbers, Booleans, Dates, fixed-length Strings, fixed arrays and nested types of those.
 - **VB6 itself refuses the cases with pointers.** So HexIDE can give such UDTs a byte layout by these rules, with no case where copying would mean faking a pointer. A UDT with a pointer gets VB6's error, raised when the statement runs, rather than a wrong copy.
 - **A Boolean that isn't 0 or -1 needs keeping,** or `CInt` and `= True` come out wrong after a copy.
+
+### `LSet` within one Type that holds an object, and a control as the target (2026-12-25, #8404, `/make`, native and p-code, SP6)
+
+**The question.** `LSet` between two different Types doesn't compile when one holds a String, a Variant or an object. What about two variables of the same Type? And may a control stand where the target goes? PR #8419 raised both.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. In the first table `a` and `b` are locals of one Type with the field shown and an Integer, both
+filled, and each object's `Class_Terminate` logs its name. Native and p-code logged the same lines.
+
+| The Type's field | `LSet a = b` | `a = b` |
+|---|---|---|
+| `o As K1`, a class; `o As Object` | compiles; `a`'s own object goes at once, and then `a.o` is `b`'s, which goes once, when the Sub ends | the same |
+| `s As String`; `v As Variant`; `d() As Integer` | compiles; `a` has `b`'s value | the same |
+
+- **Between two variables of one Type, `LSet` is a plain assignment.** The object it replaces is let go, before the next line. (discriminating: `o As K1`; rules out a copy of the bytes, which would let the wrong object go)
+
+**A control as the target.** `Text1` is a TextBox holding abcd:
+
+| Statement | VB6 |
+|---|---|
+| `LSet Text1 = "xy"`; `RSet Text1 = "xy"`; `LSet Text1.Text = "xy"` | compile error, "Variable required - can't assign to this expression" |
+| `Mid(Text1, 1, 1) = "x"`; `Mid(Text1.Text, 1, 1) = "x"` | the same |
+| `Input #1, Text1`; `Line Input #1, Text1`; `Get #1, , Text1` | the same |
+| `LSet o = "xy"` with `o As Object`, and `LSet t = "xy"` with `t As TextBox`, each set to `Text1` | compile error, "LSet allowed only on strings and user-defined types" |
+| `Set v = Text1`, `v` a Variant, then `LSet v = "xy"` | runs: `v` is now a String, and `Text1` still holds abcd |
+| the same with `Mid(v, 1, 1) = "x"` | the same |
+
+- **No statement that writes into a variable takes a control,** or its property.
+- **A Variant holding one is read as its text, and then holds a String.** The control doesn't change.
+
+**Not measured:** `RSet` on such a Variant; a control with no default property.

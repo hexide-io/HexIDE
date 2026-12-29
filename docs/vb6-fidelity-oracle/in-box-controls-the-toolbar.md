@@ -872,6 +872,47 @@ The normal list bound without an error in every row.
 **Not measured:** a populated alternate list of a size other than 16 px with no normal list, and an empty list given
 16 × 16 as an alternate to a 16 px list.
 
+### Saved lists of different sizes, a reference by index, and a disabled caption (2026-12-25, #4407, `/make`, native and p-code, SP6)
+
+**The questions.** What the sections above left: lists of two sizes in one saved bar, which a program can't bind; a saved name that fits two lists; alternate lists with no normal one; typed variables and an `As Control` receiver; and a disabled button's caption.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Each form was saved with
+ImageLists of one image each: a red square on 16 by 16 pixels, a blue one on 16 by 16, and a green one on 32 by 32. Button 1 is enabled and button 2 disabled. The pixels were copied from the screen, at rest and with the cursor on a button. Native and p-code logged the same lines.
+
+**Lists of different sizes, saved together, load with no error and are drawn at their own sizes:**
+
+| Saved lists | Button size | What is drawn |
+|---|---|---|
+| normal 16, disabled 32 | 23 × 22 | the enabled button's as usual. The disabled button's green image starts at the usual corner and **runs on past the button's right and bottom edges**, down to the end of the bar |
+| normal 32, disabled 16 | 39 × 38 | the disabled image at the button's usual corner, 3 pixels in and 3 down. It isn't centred |
+| normal 16, hot 32, a flat bar | 23 × 22 | at rest as usual. Hot, the green image from the usual corner, cut off at the button's edge |
+| no normal list, disabled 32 | 23 × 22 | **nothing on the enabled button.** The disabled one as in the first row |
+| no normal list, hot 32, a flat bar | 23 × 22 | nothing at rest, and the hot image under the cursor, cut off the same way |
+
+- **The normal list alone sets the button size.** With none it's 23 × 22, whatever size the others have. (discriminating: disabled 32 with normal 16; rules out the largest list)
+
+**A saved name that fits two lists.** With `LA(0)` and `LA(1)` on the form, `ImageList = "LA(1)"` binds that element, and its image is drawn. `ImageList = "LA"` loads, reads as error 430 and draws nothing, as a missing name does. So a name with no index doesn't pick one.
+
+**Binding at run time:**
+
+| Assignment | Err |
+|---|---|
+| `Set tb.ImageList = il` and `tb.ImageList = il`, with `il As ImageList`: `tb` typed, `As Control`, or `As Object` | 0: bound |
+| `Set c.ImageList = c`, with `c As Control` holding the Toolbar; `c.ImageList = 5` | 35610; 13 |
+| `DisabledImageList` or `HotImageList` set to a filled list of 24 or 32 pixels, with no normal list | 0: bound |
+| then `ImageList` set to one of 16 pixels; or `HotImageList` to one of another size than the disabled list | **380** |
+| `ImageList` set to one of 32, with a 16 normal and a 16 hot list bound | **380**, and both stay |
+| an empty list, 16 by 16, as the alternate of a filled 16 | 35613 |
+
+- **All the lists that are bound must be of one size,** whichever came first, and the normal one is no exception. (discriminating: a 24 alternate, then a normal 16; rules out checking the alternates alone)
+
+**A disabled button's caption is embossed,** as its image is, on a standard and on a flat bar: the text in the 3-D shadow colour, and the same one pixel right and one down in the highlight colour under it. It has no ClearType edges, though the enabled caption beside it has. With an image and a caption, both are embossed.
+
+**A `ButtonHeight` too small for its captions, in a file written by hand:** a flat bar saved with 22 pixels read `ButtonHeight` 38, but drew its buttons 22 high, with no captions. Saved with 38, as VB6 saves it, it drew them. A standard bar drew them either way.
+
+**Not measured:** a pressed or a checked button; an image list with `UseMaskColor` False; other system colours and high contrast.
+
 ### A Buttons bag in another order (2026-11-21, #21, design-time, IDE, SP6)
 
 **The question.** #21's findings list asks, as Q15, whether the order of the lines inside an OCX's `BeginProperty` bag
@@ -1391,6 +1432,54 @@ agreed, and every `Err.Number` was 0.**
 **Not measured:** button heights between 22 and 26 pixels, a `Style = 1` bar with buttons, an MDI form for these three
 heights, and any scaling but 96 dpi.
 
+### An empty flat bar's height by `ButtonHeight`, from 16 to 39 pixels, and on an MDI form (2026-12-25, #7824, `/make`, native and p-code, SP6)
+
+**The question.** Buttons of 26, 32, 38 and 48 pixels gave a bar 2 pixels taller than they are, and 22 pixels gave 38. Where does it change, and does an MDI form do the same?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Each form holds one button-less
+Toolbar saved with `Style = 1`, `Align = 1` and `Height = 420`. `Height` and `ButtonHeight` were read after `Load` and again after `Show`, and agreed. Each `ButtonHeight` was tried on an ordinary form and on
+an MDI form of its own project, and **the two gave the same in every row.** Native and p-code logged the same lines.
+
+| Saved `ButtonHeight` | `ButtonHeight` read | `Height` |
+|---|---|---|
+| 423 (16 px) | 329.9533 (22 px) | 570 (38 px) |
+| 529 (20 px) | 329.9533 (22 px) | 570 (38 px) |
+| 556 (21 px) | 329.9533 (22 px) | 570 (38 px) |
+| 582 (22 px) | 329.9533 (22 px) | 570 (38 px) |
+| 609 (23 px) | 345.2604 (23 px) | 375 (25 px) |
+| 635 (24 px) | 360.0005 (24 px) | 390 (26 px) |
+| 661 (25 px) | 374.7407 (25 px) | 405 (27 px) |
+| 688 (26 px) | 390.0478 (26 px) | 420 (28 px) |
+| 794 (30 px) | 450.1423 (30 px) | 480 (32 px) |
+| 952 (36 px) | 540.2841 (36 px) | 570 (38 px) |
+| 979 (37 px) | 555.0242 (37 px) | 585 (39 px) |
+| 1005 (38 px) | 569.7643 (38 px) | 600 (40 px) |
+| 1032 (39 px) | 585.0715 (39 px) | 615 (41 px) |
+| no line | 329.9533 (22 px) | 570 (38 px) |
+
+- **22 pixels is the least a button can be** on these bars, which have no image list and the default font. A smaller saved `ButtonHeight`, or none, reads 22 pixels.
+- **At that least height the bar is 38 pixels, and above it the button's height plus 2.** So a 23-pixel button gives a *shorter* bar than a 22-pixel one, 25 pixels.
+  (discriminating: 609 (23 px); rules out a floor of 38 pixels for the bar)
+- That settles "what resisted explanation" in the section above, as far as where it changes. Why 22 gives 38 isn't known.
+
+**Other shapes:**
+
+| The bar | 16 px | 22 px | 24 px | 25 px | 32 px |
+|---|---|---|---|---|---|
+| alone, from the table above | 570 | 570 | 390 | 405 | 510, measured before |
+| above a 38-pixel one on the same edge | 570, the other 600 at 570 | | 390, the other 600 at 390 | 405, the other 600 at 405 | |
+| on the bottom edge | 570 | 570, measured before | 390 | 405 | |
+| on a form in pixels, read in pixels | 38 | 38 | 26 | | 34 |
+| `Style = 0`, not flat | 420 | 420 | 450 | | |
+
+- **Neither another bar, nor the edge, nor the form's scale changes it.**
+- **A bar that isn't flat has no jump** in the three heights tried: it's the button's height plus 6 pixels, 28, 28 and 30. (scope: the rows above)
+
+**Not measured:** a bar with buttons, an image list or another font; a button over 48 pixels; any scaling but 96 dpi.
+
+**In HexIDE,** by #7824, read on main `c0ee1f7b4`: an empty flat bar's `Height` and `ButtonHeight` are refused for any saved `ButtonHeight` but five.
+
 ### A wrapping bar whose separator or placeholder comes after a break (2026-12-22, #7399, `/make`, native and p-code, SP6)
 
 **The question.** In [where a wrapping bar breaks its rows](#where-a-wrapping-bar-breaks-its-rows-and-its-height-2026-12-18-7356-make-native-and-p-code-sp6),
@@ -1438,6 +1527,35 @@ Every first row is at `Top` 30.04725, and a button is 569.7638 high. The `Left`s
 
 **Not measured:** a separator after two breaks, a dropdown after a break, wider clients with more rows, a flat bar, and
 any scaling but 96 dpi.
+
+### The wrap rule at more widths, and each button's place (2026-12-25, #7863, `/make`, native and p-code, SP6)
+
+**The question.** [One rule for a wrapped bar's rows](#one-rule-for-a-wrapped-bars-rows-at-more-widths-2026-12-22-7863-make-native-and-p-code-sp6),
+below, was fitted to bars at some widths. Does it hold at the ones #7863 also named, and what are the buttons' own `Left`, `Width` and `Height`?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, as in that section: the buttons added by the program, the form
+widened to 8000 twips and then narrowed. Native and p-code logged the same lines.
+
+**The rule gave the rows and the bar's `Height` in all 20,** checked by a script: AAAAs at 120, 121 and 200 pixels, AAAAsA at 120 and 200, AAAs at 120, 121, 140, 160 and 200, AAAAp at 120 and 160, AsAAAsA at 120 and 121, and at 120 the five others below and AAAAAAAAAsA.
+
+Each button as `Left`, `Top`, width × height, in twips:
+
+| Buttons | Client, pixels | The buttons, in order | Height |
+|---|---|---|---|
+| A A A A s | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A A s A | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 120.189 × 569.7638; 2399.811, 30.04725, 569.7638 × 569.7638 | 660 |
+| A A A s | 160 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A s | 200 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638 | 660 |
+| A A A A p | 160 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 569.7638 × 569.7638; 2280.189, 30.04725, 600 × 569.7638 | 660 |
+| A A A s p A | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 120.189 × 569.7638; 0, 599.811, 600 × 390.0473; 0, 989.8583, 569.7638 × 569.7638 | 1800 |
+| A A A A s d | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 0, 599.811, 569.7638 × 569.7638; 0, 1170.142, 120.189 × 74.83465; 0, 1244.976, 794.8347 × 569.7638 | 2370 |
+| A A A A A A A s | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 0, 599.811, 569.7638 × 569.7638; 569.7638, 599.811, 569.7638 × 569.7638; 1140.095, 599.811, 569.7638 × 569.7638; 0, 1170.142, 569.7638 × 569.7638; 0, 1739.906, 120.189 × 74.83465 | 2940 |
+| A A A p | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 569.7638 × 569.7638; 1709.858, 30.04725, 600 × 569.7638 | 660 |
+| A A s | 120 | 0, 30.04725, 569.7638 × 569.7638; 569.7638, 30.04725, 569.7638 × 569.7638; 1140.095, 30.04725, 120.189 × 569.7638 | 660 |
+
+- **A dropdown after a break is a button's height,** 569.7638, and 794.8347 wide.
+- **A separator that stays in a row has the row's height,** and 74.83465 on a row of its own. Its width is 120.189 in both.
 
 ### Separate bars sharing an edge of an ordinary form (2026-12-22, #7402, `/make`, native and p-code, SP6)
 
@@ -1510,6 +1628,58 @@ saved `Top` differs from a computed one.
 
 **Not measured:** `Load` on an MDI form.
 
+### `Load` of a Toolbar element on an MDI form, at each `Align`, and from a template that has been changed (2026-12-25, #8371, `/make`, native and p-code, SP6)
+
+**The question.** `Load` of a new element was measured on an ordinary form's top and bottom edges, from a bar with plain buttons that nothing had touched. What about an MDI form, the other three `Align`s, and a template that holds
+a control, has pictures, wraps, was moved, was hidden or was changed by the program?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Twelve projects. Each form is 6000 by 4000
+inside, with a Toolbar array saved on it, each bar with two captioned buttons unless the row says so. The form was shown, the next element was loaded, and then its `Visible` was set to True. Native and p-code logged the same lines.
+
+Each cell gives `Top`, or `Left` for the left and right edges:
+
+| The template | Shown | after `Load` | after `Visible = True` |
+|---|---|---|---|
+| an MDI form, `(0)` on top | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| an MDI form, `(0)` at the bottom | (0) 3345 | (0) 3345, (1) 3345 hidden | (0) 2685, (1) 3345 |
+| an MDI form, `(0)` and `(1)` on top | (0) 0, (1) 660 | (0) 0, (1) 660, (2) 0 hidden | (0) 660, (1) 1320, (2) 0 |
+| `Align` 0 | (0) 0 | (0) 0, (1) 0 hidden | (0) 0, (1) 0 |
+| `Align` 3, the left edge | (0) 0 | (0) 0, (1) 0 hidden | (0) 6000, (1) 0 |
+| `Align` 4, the right edge | (0) 0 | (0) 0, (1) 0 hidden | (0) -6000, (1) 0 |
+| `(0)` holds a TextBox | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| an ImageList, and pictures on the buttons | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| 12 buttons in two rows | (0) 0 | (0) 0, (1) 0 hidden | (0) 1230, (1) 0 |
+| `(0)` changed in `Form_Load`, see below | (0) 0 | (0) 0, (1) 0 hidden | (0) 660, (1) 0 |
+| `(0).Top = 1200` before the `Load` | (0) 660, (1) 0 | (0) 660, (1) 0, (2) 660 hidden | (0) 1320, (1) 0, (2) 660 |
+| `(0)` hidden before the `Load` | (0) 0 hidden, (1) 0 | (0) 0 hidden, (1) 0, (2) 0 hidden | (0) 660 hidden, (1) 660, (2) 0 |
+
+- **`Load` raised nothing in any of them, and the new element is hidden and stands where the template stands,** at its `Align`, size and place.
+- **It copies the template as it is at that moment,** not as it was saved. In the row with changes, `Form_Load` had added a third button, given the first one the caption "Changed", and set `Enabled` False, `Wrappable` False, a `ToolTipText` and a
+  `Tag`. The new element had all of them. (discriminating: that row; rules out a copy of what the file saved)
+- **The buttons' pictures and the `ImageList` come too,** and so do the two rows of a bar that wraps.
+- **A control that the template holds isn't copied.** The form had one control more after the `Load`, the bar.
+- **An MDI form does the same as an ordinary one.**
+- **Its place once shown follows [the rule for several bars on one edge](several-toolbars-on-one-edge-their-order-and-where-a-hidden-one-is.md):** it's sorted by the place it took from the template, and goes outside a bar it's level
+  with. So it isn't always outermost. (discriminating: the row with `(0).Top = 1200`, where `(1)` stays outside it; rules out a new bar always going to the edge)
+- **At `Align` 0** it lands on the template exactly.
+- **A left or right bar** pushes the others inwards by its whole width, 6000 here, which puts them off the form.
+
+**Four more shapes,** measured later the same day by the same probe:
+
+| The template | After `Load` | Once shown |
+|---|---|---|
+| `T(0)` on top, 660 high. `T(1)` and `T(2)` loaded together | both hidden at 0 | whichever is shown last is outermost, at 0. Then comes the one shown before it, and then the template |
+| the same at the bottom | both hidden at 3340 | the same, from the bottom edge up |
+| inside a Frame or a PictureBox | hidden, **in the same container,** at the template's place, `Align` 0 | on top of the template exactly |
+| with an `ImageList`, a `DisabledImageList` and a `HotImageList` | all three are bound, and the buttons have their `Image`, `Key` and `Enabled` | |
+
+- **A loaded element can leave the container.** `Set T(1).Container = Form1` put it on the form at the same place, still at `Align` 0. `Align = 1` then worked, and put it on the top edge.
+
+**Not measured:** `Load` in the IDE.
+
+**In HexIDE,** by #8371, read on main `de6e35740`: each of these shapes is refused, naming #7400.
+
 ### Left and right bars: buttons that wrap, captions, a flat bar, and a top bar beside them (2026-12-22, #7432, `/make`, native and p-code, SP6)
 
 **The probe.** Ten projects, VB6 SP6 `/make`, as native code and as p-code, each EXE run unelevated on the Win10 guest's console on 2026-12-22 (hexide-int). The two builds logged the same lines. Each bar is saved at `Align` 3 or 4 on a form with a 6000 by 4005 client. A
@@ -1540,6 +1710,91 @@ bar gave it `Top` 0 and the client's full height, and showing it put both back. 
 `the same, Wrappable = 0`; rules out its buttons always staying in one row, as the wide bar measured on 12-18 did).
 
 **Not measured:** `Align` 0, 3 or 4 on an MDI form, and two bars on one side.
+
+### Side bars again: two on one side, no buttons, buttons changed at run time, and `Align` 0 (2026-12-25, #7432, `/make`, native and p-code, SP6)
+
+**The question.** What the section above left: two bars on one side, and `Align` 0 on an MDI form. And the shapes left by [the bar at `Align` 0, 3 or 4](#a-bar-at-align-0-3-or-4-on-an-ordinary-form-2026-12-18-7378-make-native-and-p-code-sp6): no buttons, buttons added and removed at run time, and one saved lower than its buttons.
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Forms 6000 by 4000 inside. Buttons are captioned
+"Alpha", 569.7638 by 569.7638. Native and p-code logged the same lines. The one exception is named below.
+
+**Two bars on one side.** A is saved 1000 wide at the edge, and B 700 wide inside it. Each cell is the bar's Left, Top and its width by height:
+
+| | A | B |
+|---|---|---|
+| `Align` 3, shown | 0,0 1000 x 4000 | 1000,0 700 x 4000 |
+| `Align` 3, A hidden | 0,0 1000 x 4000 | 0,0 705 x 4005 |
+| `Align` 3, A shown again | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 3, B hidden and shown | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 3, the form 900 wider | 0,0 1000 x 4000 | 1005,0 705 x 4005 |
+| `Align` 4, shown | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, A hidden | 5000,0 1000 x 4000 | 5295,0 705 x 4005 |
+| `Align` 4, A shown again | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, B hidden and shown | 5000,0 1000 x 4000 | 4290,0 705 x 4005 |
+| `Align` 4, the form 900 wider | 5895,0 1005 x 4005 | 5190,0 705 x 4005 |
+
+- **They stand side by side,** and B closes up when A hides. Each keeps its own width to the pixel: 700 becomes 705 once the bar is moved.
+
+**Buttons changed at run time, at `Align` 3 and 4,** on a bar 1000 wide:
+
+| Step | What it does |
+|---|---|
+| no buttons | the bar is shown at its saved width and the form's height |
+| three added by `Buttons.Add` | they wrap at the bar's width: `Top` 30.04725, 599.811 and 1170.142. The bar's size doesn't change |
+| `Buttons.Remove 1`; `Buttons.Clear` | the others move up; the bar's size doesn't change |
+| `Width = 2000`; `Width = 300` | no error, and the width stays the bar's own, 1005 |
+| `Height = 1500` | error 387, "'Height' property can't be set on this control" |
+| `Buttons.Remove 9`, with three buttons | error 35600, "Index out of bounds" |
+| `Wrappable = True` on a bar saved False with three in a row | they wrap at once; False puts them back in one row |
+| A s A p A, one of each kind | each on a row of its own: the separator 74.83465 high and the placeholder 390.0473. On a flat bar the separator is 120.189 high and the placeholder 599.811 |
+| A d A, the middle one a dropdown | the dropdown is 794.8347 wide, on a row of its own |
+| `Buttons(1).Visible = False` | the others move up. **The hidden button's `Left` and `Top` read numbers in the millions,** and native code and p-code gave different ones |
+
+**A side bar saved hidden, beside a second one.** A was saved with `Visible = 0`, and B, 705 wide, was visible. Both named the same edge.
+
+| | A, hidden | B |
+|---|---|---|
+| `Align` 3, loaded | 705,0 1005 x 4005 | 0,0 705 x 4000 |
+| `Align` 4, loaded | 4290,0 1005 x 4005 | 5295,0 705 x 4000 |
+
+- **The visible bar has the edge, and the hidden one already reads a place inside it.** Showing A left both where they read, and so did hiding it again. A bar hidden at run time, in the table above, went back to the edge when it was shown. (no rule fits)
+- **Buttons added to a hidden bar wrap as they do on a visible one.**
+
+**When a bar at `Align` 0 keeps its saved `Height`.** Each bar on an ordinary form, 4560 wide, read once shown:
+
+| `ButtonHeight` in the file | Buttons in the file | Saved 200 high | Saved 900 high |
+|---|---|---|---|
+| 400, or 582 | none | 200 | 900 |
+| 400, or 582 | two, no captions | 200 | 900 |
+| 582 | a placeholder and a button | 200 | 900 |
+| 609 | none | 405 | 405 |
+| 609, or 1005 | two, no captions | 390 | 390 |
+| 1005 | none | 630 | 630 |
+| 1005 | a placeholder and a button | 390 | 390 |
+| 582, 794, or 1005 | two captioned "Alpha" | **630** | **630** |
+
+`ButtonHeight` is in HIMETRIC: 582 is 22 pixels, 609 is 23 and 1005 is 38. A button with no caption came out 22 pixels high whatever the file said, and a captioned one 38.
+
+- **The saved `Height` is kept only while the button height is 22 pixels,** which is also what the bars saved at 400 read. A larger one in the file, or a button that needs more, and the bar takes 4 pixels plus its rows instead, up or down. This fits all 58 bars tried. (discriminating: the captioned bar saved at 1005, the very height its buttons need; rules out "sized again only if the file's `ButtonHeight` is wrong")
+- **It explains the 420 kept on 12-18:** that bar was saved with `ButtonHeight = 582`, and its buttons have no captions.
+- **The `Appearance` line and the saved `ButtonWidth` made no difference.**
+- **`Buttons.Add` at run time ends it.** A bar kept at 900 went to 390 when a third plain button was added, and stayed there after `Buttons.Remove 1`.
+
+**After that the height follows the buttons.** On a bar 1500 wide, saved 200, 420, 645, 900 or 1800 high with `ButtonHeight = 1005`:
+
+| Step | The bar's height, whatever was saved |
+|---|---|
+| no buttons | 630 |
+| two captioned buttons added; a third, which wraps | 630; 1200 |
+| one removed; all removed | 630; 630 |
+
+- **`Width` can be set at `Align` 0,** to whole pixels: 2000 gave 1995. At 300, three buttons stood on three rows and the bar was 1770 high.
+- **`Height = 1500` raised nothing and changed nothing** on a bar that follows its buttons.
+
+**On an MDI form there is no `Align` 0.** A Toolbar saved with it read `Align` 1 and took the top edge. `Align = 0` at run time raised nothing and left it at 1. `Align = 3` worked.
+
+**Not measured:** an image list on a side bar; two bars on one side of an MDI form; `Height` set at run time on a bar that still has its saved height; a flat bar at `Align` 0.
 
 ### What sits below, or above, a bar whose buttons have wrapped (2026-12-22, #7817, `/make`, native and p-code, SP6)
 
@@ -1721,6 +1976,25 @@ times, in pixels, in a user scale of 100 by 50, and in twips, and read after Sho
 
 **Not measured:** a bar inside a PictureBox with its own scale; a bar on an MDI form.
 
+### An empty bar on a form with a scale (2026-12-25, #7717, `/make`, native and p-code, SP6)
+
+**The question.** A bar's sizes read in the form's unit, as measured above for one with buttons. Do an empty bar's `Left`, `Top`, `ButtonWidth` and `ButtonHeight`?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi. Two empty bars on top, `ButtonHeight` saved as 38 pixels, on a form
+6000 by 3000 twips inside. These are the second bar's reads. Native and p-code logged the same lines.
+
+| The form's scale | `Left`, `Top`, `Width`, `Height` | `ButtonWidth`, `ButtonHeight` |
+|---|---|---|
+| twips, `Style` 0 | 0, 660, 6000, 660 | 345.2604, 569.7643 |
+| twips, `Style` 1 | 0, 600, 6000, 600 | 345.2604, 569.7643 |
+| pixels, `Style` 0 | 0, 44, 400, 44 | 23.01783, 37.98476 |
+| pixels, `Style` 1 | 0, 40, 400, 40 | 23.01783, 37.98476 |
+| 100 by 50, `Style` 0 | 0, 11, 100, 11 | 5.754831, 9.496564 |
+| 100 by 50, `Style` 1 | 0, 10, 100, 10 | 5.754831, 9.496564 |
+
+- **All six are in the form's unit,** as for a bar with buttons. After `ScaleMode = 1` at run time they read the twips rows.
+
 ### After a placeholder, and on a scale with an origin or a negative size (2026-12-22, #7717, `/make`, native and p-code, and IDE, SP6)
 
 **The question.** The section above left the place of a Button that comes after a placeholder, a placeholder's saved
@@ -1808,3 +2082,44 @@ its bar's extra row is rule 4. w13's last separator stayed because of rule 1.
 **Not measured:** a placeholder of another width; a break row's height with buttons of another height; a flat bar, and
 captions to the right; a wrap at load; two separators together after a break past the second row; any scaling but 96
 dpi.
+
+### A Toolbar inside a Frame or a PictureBox (2026-12-25, #7859, `/make`, native and p-code, SP6)
+
+**The question.** Where does a Toolbar saved inside a Frame or a PictureBox stand, for each `Align`? Does it follow its container's size, and does it work while the container is disabled?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 dpi, MSCOMCTL.OCX 6.01.9782. Five Frames and five PictureBoxes, each
+2200 by 1500 twips and each holding one Toolbar saved 1500 by 420, with `Align` 0 to 4 in the file: at 300, 200 for `Align` 0, and at 0, 0 for the rest. `Form_Load` added two captioned buttons to each. The clicks
+were real. Native and p-code logged the same lines.
+
+| Saved `Align` | `Align` read | Left, Top | Width × Height | After the container was made 300 narrower and 200 shorter |
+|---|---|---|---|---|
+| 0 | 0 | 300, 195 | 1500 × 630 | the same |
+| 1, 2, 3 or 4 | **0** | 0, 0 | 1500 × 630 | the same |
+
+- **A Toolbar in a container has no alignment.** `Align` reads 0 whatever the file says, and the bar keeps its saved place and width. Setting it to 0, 1, 2, 3 or 4 at run time raised no error,
+  left it 0 and moved nothing.
+- **A Frame and a PictureBox do the same,** in every row.
+- **Its height still comes from its buttons:** 630 with captions, not the saved 420.
+- **It loads and works.** A click on button 1 raised `ButtonClick` in both containers.
+- **With the container disabled, a click raises nothing, and the bar's own `Enabled` reads False.**
+- **A MonthView (2700 by 2370) and an ImageCombo (1200 by 330) load in a Frame and in a PictureBox too,** at their saved place and size. Both kept them when the
+  container was made 1000 narrower, and read `Enabled` False while it was disabled.
+
+**More containers, more buttons and the keyboard,** measured later the same day by the same probe. Each bar was 1500 twips wide, the UserControl's 1200, with six buttons 345 wide added at run time:
+
+| Container | Six buttons | The bar then made two thirds as wide |
+|---|---|---|
+| a Frame | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+| a Frame, `Wrappable` False | one row, 1500 × 390, the last ones cut off | one row, 1000 × 390 |
+| a PictureBox in pixels | two rows, 100 × 48, and `Left`, `Top` in pixels | three rows, 67 × 70 |
+| a UserControl with `ControlContainer` | two rows, 1200 × 720 | three rows, 795 × 1050 |
+| an SSTab's page | two rows, 1500 × 720 | three rows, 1005 × 1050 |
+
+- **It wraps to its own width, and its height follows its rows,** in all of them. `Align` read 0 in each, and `Align = 2` changed nothing.
+- **On an SSTab,** a bar on the page that isn't showing has 75000 taken off its `Left`, as any control there does.
+- **A Toolbar takes no focus and has no keys,** in a Frame or on the form: `SetFocus` is 438, Tab passes it by, and Alt with the letter after `&` in a button's caption raised no `ButtonClick`. So a disabled container has nothing to stop there.
+
+**Not measured:** the keys of a MonthView and an ImageCombo in a disabled container.
+
+**In HexIDE,** by #7859, run on main at `d45c44734` on 2026-12-22: a Toolbar in either container stops the form from loading.

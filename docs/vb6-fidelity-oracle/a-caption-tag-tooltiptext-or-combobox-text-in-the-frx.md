@@ -360,3 +360,20 @@ One bad record is enough: a good one beside it didn't help.
 
 **Not measured:** what the IDE saves for a MaskEdBox and an MSFlexGrid. The guest's IDE didn't take the keys for the
 first, and couldn't load the second. Other code pages, and a NUL.
+
+## A FileListBox's Pattern in the `.frx` (2026-12-27, #6731, IDE, SP6)
+
+**The probe.** An add-in in VB6's IDE put FileListBoxes on a form, gave each a `Pattern` of another length, and saved it. Labels beside them got a `Caption`, `Tag` and `ToolTipText` of the same lengths.
+
+| Pattern | Saved |
+|---|---|
+| up to 130 characters | in its line, `Pattern = "*.a;*.a"` |
+| **131 to 259** | `Pattern = $"Form1.frx":05FF`, and there four bytes with the length, low byte first, and the text, with nothing behind it: `C8 00 00 00 2A 2E 61 3B …` for 200 |
+| `*.a`, CR LF, `*.b` | the same record, 8 characters |
+| `a"b` | in its line, `"a""b"` |
+| `*.*`, or none given | no line |
+| **260 or more** | the property doesn't take it: error 380, Invalid property value, and it reads as before |
+
+- **So `Pattern` follows the rule of the other texts** (131 characters, or a line break), and ends at 259. The Labels' three texts went to the `.frx` at the same length.
+
+**Not measured:** a Pattern with accents in a record, one written by hand with 260 or more characters, and `Pattern` at run time.

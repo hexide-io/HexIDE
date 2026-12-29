@@ -139,3 +139,70 @@ border took the pointer, and the control beneath raised MouseMove for the rest. 
 background Image put out its hover light whenever the pointer moved inside a cell, because the Image's MouseMove
 put it out. **Since #4966** a Label is hit-tested across its whole rectangle, as an Image has been since #974.
 `LabelHitTestTests` pins every row above, at a scaling of 1 and of 1.5.
+
+### A press on a control's border raises nothing (2026-12-25, #8069, `/make`, native and p-code, SP6)
+
+**The question.** The section above read where each control's client area starts, and #8069 reasoned from it that a press on the border raises no event.
+Does it, and does the control take the focus from it?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, 96 DPI. Real presses, with `mouse_event`, at pixels counted from the
+corner of each control's window. Before each one the focus was put on another TextBox. Every control is 1500 by 1200 twips, 100 by 80 pixels.
+Native and p-code logged the same lines.
+
+A left press and release in one place. The numbers are X and Y in twips; "nothing" means no MouseDown, MouseUp, Click or GotFocus:
+
+| Control | 0, 0 | 1, 1 | 2, 2 | 3, 3 | 10, 10 | the last pixel across; and down |
+|---|---|---|---|---|---|---|
+| TextBox, 3-D | nothing | nothing | 0, 0 | 15, 15 | 120, 120 | nothing; nothing |
+| TextBox, 3-D, multi-line with a scroll bar | nothing | nothing | 0, 0 | 15, 15 | 120, 120 | nothing; nothing |
+| TextBox, flat | **0, 0** | 15, 15 | 30, 30 | 45, 45 | 150, 150 | **1485, 150; 150, 1185** |
+| ListBox, 3-D | nothing | nothing | 0, 0 | 15, 15 | 120, 120 | nothing; nothing |
+| ListBox, flat | nothing | 0, 0 | 15, 15 | 30, 30 | 135, 135 | nothing; nothing |
+| PictureBox, 3-D | nothing | nothing | 0, 0 | 15, 15 | 120, 120 | nothing; nothing |
+| PictureBox, flat | nothing | 0, 0 | 15, 15 | 30, 30 | 135, 135 | nothing; nothing |
+| DirListBox, 3-D | nothing | nothing | 0, 0 | 15, 15 | 120, 120 | nothing; nothing |
+| FileListBox, 3-D | nothing | nothing | **nothing** | 0, 0 | 105, 105 | nothing; nothing |
+| UserControl, `BorderStyle = 1` | nothing | nothing | 0, 0 | not asked | 120, 120 | not asked |
+
+- **A press on the border raises nothing, and the control doesn't take the focus.** Where a cell above has numbers, the control took it.
+- **The border is what lies outside the client area:** 2 pixels in 3-D, 1 for a flat ListBox or PictureBox, 3 for a 3-D FileListBox.
+  `WM_NCHITTEST` answered 18, a border, at every "nothing" and 1, the client area, everywhere else (not read for
+  the UserControl).
+- **A flat TextBox has no border to press.** Its line is drawn inside its client area, so 0, 0 counts.
+  (discriminating: TextBox, flat; rules out one pixel for every flat control)
+
+**A press that starts or ends on the border:**
+
+| Pressed at 1, 1 and let go at 20, 20 | Pressed at 20, 20 and let go at 1, 1 |
+|---|---|
+| each 3-D control but the FileListBox: **MouseUp alone,** 270, 270, and the focus stays | MouseDown 270, 270 and GotFocus, then MouseUp **-15, -15**. Click came too, except from the empty ListBox |
+| FileListBox, 3-D: MouseUp alone, 255, 255 | MouseDown 255, 255, GotFocus, Click, MouseUp **-30, -30** |
+| flat ListBox and PictureBox: a press at 0, 0 of the client area | MouseUp 0, 0 |
+
+- **A negative X or Y is right for a press that began inside.** The mouse is captured then, so the release counts from the client area
+  wherever it is. What VB6 never gives is a MouseDown with one. (scope: the rows above)
+- **A press on the border isn't captured,** so a release inside comes as a MouseUp with no MouseDown before it.
+
+**Also:**
+
+| | VB6 |
+|---|---|
+| the right button at 1, 1, on a ListBox, PictureBox, DirListBox, FileListBox or UserControl | nothing |
+| the right button at 10, 10, on a ListBox, DirListBox or FileListBox | MouseDown and MouseUp with Button 2, no Click, and the focus stays where it was |
+| the right button at 10, 10, on a PictureBox | MouseDown 2, GotFocus, MouseUp 2, Click |
+| the right button at 10, 10, on a UserControl | MouseDown 2, MouseUp 2, Click, and the focus stays |
+| the pointer moved to 1, 1 from outside, on the five 3-D controls | no MouseMove |
+| the pointer moved to 10, 10 | MouseMove 120, 120, or 105, 105 for the FileListBox |
+| a click on a TextBox's vertical scroll bar | nothing, and the focus stays |
+| a click on a ListBox's vertical scroll bar | Scroll, no mouse event, and the focus stays |
+
+**What went wrong on the way.** In the first run a press at 2, 2 on the UserControl came right after one at 1, 1 and raised only MouseUp. Windows
+had taken the two for a double click, though the first was on the border. Presses 700 ms apart gave the row above. The run's click on the
+ListBox's scroll bar let the button go only after `DoEvents`, and gave the ListBox a MouseDown and the focus in p-code, and hung in native code.
+The row above had the release already queued. So what a held press on a scroll bar raises isn't settled here.
+
+**Not measured:** a double click on the border; a press on a ComboBox's or DriveListBox's border; a press held on a scroll bar; a RichTextBox.
+
+**In HexIDE,** by #8069, run on main on 2026-12-23: a press 1 pixel in from the corner of a 3-D TextBox, ListBox or PictureBox raises MouseDown and
+MouseUp at -15, -15.

@@ -117,10 +117,60 @@
 |  | `UserControl.Extender.Name` | String Uc1 |
 |  | `Colour1` | Empty |
 
-**These don't compile,** "Method or data member not found": `UserControl.Tag`, `UserControl.CanGetFocus`, `UserControl.Windowless`. The type library lists a `Tag` all the same. A bare `Tag = "a"` compiles, and is a new variable.
+**These don't compile,** "Method or data member not found": `UserControl.CanGetFocus`, `UserControl.Windowless`.
+
+**Overturned on 2026-12-27: `UserControl.Tag` compiles, and a bare `Tag` is the control's own, not a new variable.** This page said the opposite of both. [The section on `Tag`](#tag-print-containedcontrols-and-a-control-placed-on-it-2026-12-27-7123-make-native-and-p-code-sp6) has the measurement, and how the first one went wrong.
 
 - **A bare name that is one of the control's own members is that member.** It compiles under `Option Explicit` with no declaration: the third probe's control had it.
 - **`UserControl.PaintPicture` with an empty picture** raises 481.
+
+### Tag, Print, ContainedControls, and a control placed on it (2026-12-27, #7123, `/make`, native and p-code, SP6)
+
+**What was wrong here before.** The first probe asked each statement in a Sub of its own, in one file. Where VB6 refused one, a script replaced it by the line number in VB6's message, and built again. **VB6 doesn't count the head of a `.ctl`** (`VERSION` to the last `Attribute`, 22 lines there). The script's first version didn't know that. VB6 refused `UserControl.CanGetFocus` in line 530 of the code, line 552 of the file. Line 530 of the file was the Sub with `UserControl.Tag`, so that one was marked as refused, and it stayed so when the script was mended. With `Tag` put back, the same program builds, and in its whole log only that row is another: `String a`.
+
+**So this time each statement was a project of its own.** 508 builds: 42 statements and three checks (a wrong name in the control and from the form, and a right one), as p-code and native, in an EXE and an ActiveX control project, with `ControlContainer` True and False, with and without `Option Explicit`. The answer never depended on any of these. A second probe, written by somebody else, found the same for `Tag`.
+
+| | It compiles | "Method or data member not found" |
+|---|---|---|
+| `Tag` | `UserControl.Tag`, read and set, `.Tag` in a `With UserControl`, bare `Tag`, `Extender.Tag`, `u1.Tag` on the form | `Me.Tag` |
+| `Print` | `UserControl.Print "X"`, `Print "X"`, `Me.Print "X"`, `u1.Print "X"` | `.Print "X"` in a `With UserControl` |
+| `ContainedControls` | `UserControl.ContainedControls(0)`, `.Item(0)`, `.Count`, `For Each`, bare | `Me.ContainedControls(0)`, `u1.ContainedControls(0)` |
+| a Label1 placed on it | `UserControl.Label1.Caption`, `.Label1` in a `With UserControl`, `UserControl!Label1`, `UserControl.Controls("Label1")`, bare | `Me.Label1`, `u1.Label1` |
+
+**All names at once.** 159 names, read and assigned, behind `UserControl.`, bare, behind `Me.` and from the form, 1,590 builds. **All 85 the type library lists for a UserControl are known behind `UserControl.` and bare,** and behind `UserControl.` only `Print` besides. The other 73 were members of a Form that a UserControl lacks, members of the Extender, settings of the designer such as `ControlContainer` and `Public`, its events, and misspellings. Behind `Me.` only `Print` is known: `Me.Cls`, `Me.Line`, `Me.Circle`, `Me.PSet`, `Me.Scale` and `Me.Refresh` don't compile either.
+
+**In a `With UserControl`,** `.Cls`, `.Refresh`, `.Point(1, 1)` and `.PaintPicture` compile. `.Line`, `.Circle`, `.PSet` and `.Scale` with their coordinates are a syntax error.
+
+**What they do.** A control `u1` with a Label1, two Labels as an array, and a CheckBox and a CommandButton put into it on the form. Native and p-code logged the same.
+
+- **`UserControl.Tag` and `Extender.Tag` are two Tags.** `Tag = "set"` in the `.ctl` is the first, from Initialize on, and a `Tag` for `u1` in the form's file is the second, which is `u1.Tag` too. Neither changes the other. A bare `Tag` is `UserControl.Tag`: set in one Sub, it reads the same in another.
+- `UserControl.Tag` is a String: 5 reads `5`, True `True`, Empty an empty text, and Null is error 94. Handed to a ByRef parameter it stays as it was.
+- **`UserControl.Print`, `Print` and `Me.Print` print on the control.** A line moves CurrentY from 0 to 195 and CurrentX to 0, and one that ends with `;` leaves CurrentY. **`u1.Print "X"` compiles, and is error 438 when it runs.**
+- **`ContainedControls` holds what the form put into the control,** and not what's placed on it in the `.ctl`. Each one is the form's control itself: `Is Form1.Check1` is True, and its `Container` is `u1`. `Count` is a Long.
+- **An index outside is error 381,** Invalid property array index: 5 with two in it, -1, and 0 with nothing in it, or with `ControlContainer = False`. **A name is error 13.** `"0"` is 0, and 0.6 is 1.
+- **The order is what lies in front, not the file's.** A Label `L1` and two CommandButtons `B1` and `B2`, in this order in the file, are `B1 B2 L1`, by number and in `For Each`: a Label always lies behind. After `B1.ZOrder 1` it's `B2 B1 L1`. A control put in while it runs is the first.
+- **When it's filled** (a control with two in it, one with one, one with none, and one added at run time):
+
+  | Event | `Count` | `ContainedControls(0)` |
+  |---|---|---|
+  | Initialize, Terminate | error 398, Client Site not available | error 398 |
+  | InitProperties, ReadProperties, the first Resize | 0 | error 381 |
+  | from Form_Load on: a later Resize, Show, Paint, EnterFocus | right | right |
+  | Hide, as the form unloads | 0 | error 381 |
+
+  It made no difference whether Resize came before ReadProperties or after it. `For Each` in Initialize is error 92. A control added at run time counts what's put into it at once.
+- **`UserControl.Label1` is `Label1` itself:** its properties, its methods, its default property, and a control array with its number, `UserControl.Lab(1).Caption`.
+
+**Members the control declares itself, and controls named like VB6's members.** 118 more builds, each a project of its own, and one program for what runs, native and p-code alike.
+
+- **What the control declares isn't known behind `UserControl.`,** nor with a dot in a `With UserControl`: a Property, a Sub, a Function, a Public variable are "Method or data member not found". Behind `Me.` they compile, unless they're Private.
+- **With a `Property Tag` of its own,** bare `Tag` and `Me.Tag` are the control's, `UserControl.Tag` is VB6's, and `u1.Tag` on the form is the Extender's. The control's own is `u1.Object.Tag` there.
+- **A control placed on it may have the name of a member.** VB6's IDE took `Tag`, `Image`, `Picture`, `Width`, `Refresh`, `Print`, `Name`, `Extender`, `Controls`, `Line` and `Sub` for a Label. `UserControl` and `Form` were error 380.
+- **VB6's own member wins, bare and behind `UserControl.`,** for all 14 names tried: `Image` is the picture and `Tag` the text. The Label is `UserControl!Image` or `UserControl.Controls("Image")`. So `Tag.Caption = "a"` doesn't compile, "Invalid qualifier", and `Image.Caption = "a"` compiles and is error 438 when it runs.
+
+**The 262 of the first statements that compile** were run in one program, too. `u1.DragMode`, `u1.DragIcon`, `u1.WhatsThisHelpID` and `u1.HelpContextID` read 0, and `u1.CausesValidation` True. `v = UserControl.ContainedControls`, `.ParentControls` and `u1.Container` without more are error 450, `v = UserControl.ActiveControl` with none is error 91, and `v = UserControl.Ambient` gives Empty.
+
+**Not measured:** the IDE's own run instead of `/make`, and what a `Tag` in the `.ctl` does in the designer.
 
 ### When things run, and what each member takes
 
@@ -371,3 +421,36 @@ Placed at 128, 127, 1507 by 708:
 **A trap in a form written by hand.** VB6 saves `_ExtentX` and `_ExtentY` for each UserControl on a form. Without them the control's own Width and Height start at 0, so `UserControl.Width = 3000` gave a control 3000 by 0. The first run of this probe did that.
 
 **In HexIDE before #7123** most of the bare names became new variables, and nearly all of those behind `UserControl.` were refused.
+
+## `UserControl` as a value, and `Me` beside it (2026-12-25, #7589, `/make`, native and p-code, SP6)
+
+**The question.** Inside a UserControl's own code, `UserControl.ScaleWidth` reads a member. Can `UserControl` itself be stored, passed or tested, and what does `Me` give instead?
+
+**The probe.** VB6 SP6 (6.00.9782), `/make` as native code and as p-code, each EXE run unelevated on a Windows 10 guest's console on
+2026-12-25 (hexide-vb6), en-GB, one project for each row. The statement is in a Public Sub of the
+UserControl `U1`, 1500 by 1000 twips, which holds a TextBox `Tx`. Native and p-code logged the same lines.
+
+| Statement | VB6 |
+|---|---|
+| `Set o = UserControl`, `o As Object`; `Set v = UserControl`, `v` a Variant | compile error, "Invalid use of base class name" |
+| `TypeName(UserControl)`; `Array(UserControl)`; `Tk UserControl`, a Sub taking an Object | the same |
+| `CallByName(UserControl, "ScaleWidth", VbGet)` | the same |
+| `UserControl Is Nothing` | False |
+| `With UserControl`, `.ScaleWidth` | 1500 |
+| `UserControl.Name`; `UserControl.Controls.Count` | U1; 1 |
+| `UserControl.UserControl` | compile error, "Method or data member not found" |
+| `Set o = Me` | the control: `TypeName(o)` is U1 |
+| `Me.ScaleWidth`, early-bound | compile error, "Method or data member not found" |
+| `o.ScaleWidth`, with `o` set to `Me` | 438 |
+| `Me.Pub`, a Public variable of the control's | works |
+| `Tx.Container`; `Tx.Parent` | the control itself: `Is Me` is True for both |
+
+- **`UserControl` isn't a value.** It goes before a dot, after `With`, and beside `Is`, and nothing keeps a reference to it. (scope: the rows above)
+- **`Me` is the control's own class,** with the members its code declares and none of the base class's, early-bound or late.
+
+**`RightToLeft` on this guest,** which has no right-to-left language installed: a form saved with `RightToLeft = -1` read False, and `Ambient.RightToLeft` False with it. Setting it True at run time raised nothing and left both
+False. So these rows can't say what `Ambient.RightToLeft` gives on a right-to-left form.
+
+**Not measured:** `Ambient.RightToLeft` on a system with a right-to-left language; the same statements in a PropertyPage.
+
+**In HexIDE,** by #7589, read on main `66f87bf26`: these uses of `UserControl` are refused at run time, naming #4693.

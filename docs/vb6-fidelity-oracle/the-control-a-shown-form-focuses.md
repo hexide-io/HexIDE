@@ -27,3 +27,15 @@ So:
 - **Its `GotFocus` comes after `Form_Activate`,** for a modal form too.
 - **`SetFocus` before the form is visible is error 5.** After `Me.Show` in the same `Form_Load` it works at once, and the events, the first
   control's `GotFocus` included, come once Load has ended (#8066).
+
+### Containers, and a form without a tab stop (2026-12-28, `/make`, native and p-code, SP6)
+
+**The probe.** 60 forms with one to several controls each, random in kind, `TabIndex`, `Enabled`, `Visible` and `TabStop`, some inside a Frame or a PictureBox, 20 of the forms MDI children. Shown one after the other on the VM's desktop, two `DoEvents`, then `ActiveControl`. Native and p-code gave the same, and **one rule gives all 60 answers:**
+
+1. The controls in the order of `TabIndex` over the whole form, **those inside a Frame or a PictureBox among them.** A Frame and a Label never count, a PictureBox does.
+2. Without those that are disabled or hidden, or whose container is.
+3. The first with `TabStop` True.
+4. **If none has `TabStop` True, the first of them all the same.** Four forms showed it, with a PictureBox and with a ListBox as the first.
+5. `ActiveControl` is Nothing only where step 2 leaves nothing: nine forms.
+
+In seven forms the control was inside a Frame, in one inside a PictureBox.

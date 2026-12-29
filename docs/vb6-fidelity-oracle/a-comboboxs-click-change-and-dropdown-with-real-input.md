@@ -73,3 +73,27 @@ What resisted explanation:
 - **Not measured:** a Simple Combo's list, always shown in VB6, which HexIDE draws as a dropdown (#1428), and whether
   arrow keys, like the mouse, leave the chosen item's text selected in the edit box.
 
+## Picking from the open list, and what the ComboBox is on (2026-12-25, #8472, `/make`, native code, SP6)
+
+**Neither the form nor a container hears anything of a pick.** The open list is a window of its own, which belongs to the
+ComboBox. Its events are the only ones.
+
+**The probe:** four ComboBoxes of six items each. `C1` has Style 0 and `C2` Style 2, both on the form. `C3` is in a Frame and
+`C4` in a PictureBox, both Style 2. The form, the Frame and the PictureBox each log `MouseDown`, `MouseUp` and `Click`. The
+clicks were real ones, through the console of a Windows 10 machine: each arrow, and then the third item. A click on the bare
+form came before and after.
+
+| Clicked | Logged |
+|---|---|
+| the bare form | `Form_MouseDown 1 3450,5850`, `Form_MouseUp 1 3450,5850`, `Form_Click` |
+| `C1`'s arrow, its third item | `C1_DropDown`, `C1_Click 2` |
+| `C2`'s arrow, its third item | `C2_DropDown`, `C2_Click 2` |
+| `C3`'s arrow, its third item | `C3_DropDown`, `C3_Click 2` |
+| `C4`'s arrow, its third item | `C4_DropDown`, `C4_Click 2` |
+| the bare form again | the same three as before |
+
+**What HexIDE did:** the pick raised the form's `MouseDown` at 0,0, its `MouseUp` and its `Click` as well. A program that
+swaps two colours when its form is clicked did it at every pick. The Frame and the PictureBox were right.
+
+**Not measured:** p-code, since nothing here is worked out by the program's own code. Also a pick with the keyboard, and a
+click beside the open list, which only closes it.

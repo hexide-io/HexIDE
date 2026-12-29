@@ -71,3 +71,42 @@ its own ReadProperties on, which is earlier than a form's `Form_Load`.
   inner Terminate doesn't reach it. See [A UserControl's Extender read from inside it](a-usercontrols-extender-read-from-inside-it.md#a-usercontrols-extender-read-from-inside-it-and-the-order-of-its-first-events-2026-12-12-6701-6685-make-native-and-p-code-sp6).
 - An MDI form's own controls (#5313).
 - Three levels of nesting.
+
+## How deep project UserControls can nest across files, and how many controls they can make (2026-12-25, #7570, `/make` and IDE, SP6)
+
+**The question.** Within one file VB6 allows 24 levels of controls below the form. Is there a limit on UserControls nested across `.ctl` files, each holding the next, or on the controls that one form expands into? HexIDE stops at 24 levels and at 10,000 controls.
+
+**The probe.** VB6 SP6 (6.00.9782) in a Windows 10 guest, 2026-12-25 (hexide-vb6). For depth, `Form1` holds `U1`, `U1` holds `U2` and so on, one `.ctl` each. Every `UserControl_Initialize` counts itself. For numbers, `Form1` holds a control array of one
+UserControl, which holds an array of 255 Labels or 255 TextBoxes. `Sub Main` loads the form, shows it and logs the counts.
+
+**Depth:**
+
+| Levels | Built and ran |
+|---|---|
+| 10, 24, 25, 26, 32, 48, 64, 100 | yes, native and p-code: every level's `Initialize` ran |
+| 128 | yes, native and p-code; `/make` took 80 seconds as p-code |
+| 200 | yes, p-code; native wasn't tried. `/make` took 290 seconds |
+| 32, opened in the IDE and run with F5 | yes, with no message |
+
+**Numbers:**
+
+| On one form | Controls made | Result |
+|---|---|---|
+| 50 UserControls of 255 Labels | 12,750 | built and ran, native and p-code |
+| 200 of 255 Labels | 51,000 | the same |
+| 10, 20 and 30 of 255 TextBoxes, p-code | 2,550, 5,100 and 7,650 | built and ran, in 11, 27 and 47 seconds |
+| 50 of 255 TextBoxes, p-code | 12,750 | **`/make` failed:** "The current process has used all of its system allowance of handles for Window Manager objects", then "Not enough memory to run; quitting" |
+
+- **No limit of VB6's own was met,** at 200 levels or 51,000 controls. (scope: the rows above)
+- **The number that stops it is Windows':** 10,000 window handles for one process, by default. A Label has no window, so Labels don't count. The run with 7,650 TextBoxes held 7,709 of them at its highest.
+- **Building gets slow, not refused:** 200 levels took more than three times as long as 128.
+
+**Failures that were the rig's.** Started over PowerShell Direct, in a session with no desktop, two things went wrong that look like a limit:
+- The first native build of 64 levels stopped with "Cannot load control x" at level 37, and for every level above it up to 20. Two other `/make`s hung beside it at the time. On the guest's console, alone, the same project built twice out of two, and ran.
+- `/make` of the TextBox projects stopped using the processor and never ended. On the console the one of 2,550 built in 8 seconds.
+
+Why wasn't looked into. The rows above are from builds that ran to the end, and those of 128 levels and more, and the TextBoxes, were all built on the console.
+
+**Not measured:** opening more than 32 levels in the IDE; a cycle; a UserControl from another project.
+
+**In HexIDE,** by #7570, read on main `66f87bf26`: 24 levels and 10,000 controls, its own limits, past which a placement is carried and refused at run time.
