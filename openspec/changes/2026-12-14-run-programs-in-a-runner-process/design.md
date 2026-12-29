@@ -3,7 +3,8 @@
 ## Context
 
 Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `295762776` on 2026-12-26. A paragraph marked
-**(12-26)** is what that second reading changed, and one marked **(12-28)** is what building the first part did. Line numbers are the first reading's, and names are given beside them.
+**(12-26)** is what that second reading changed, and one marked **(12-28)** is what building the first part did; that code follows in a pull request of its own, so a name in
+those may not be on main yet. **(12-29)** is what main has since. Line numbers are the first reading's, and names are given beside them.
 
 **How a program runs today.**
 - F5 reaches `ProjectRunnerService`, which claims the run and sets the debugger up. A run engine then builds the program
@@ -18,11 +19,11 @@ Read at `01e6fc9a1` (v0.10.0) unless a line says otherwise, and read again at `2
   register one, and one engine serves every project: while one registration holds, another is refused. The engine is
   given `RunEngineServices`: the IDE's side of a program's forms and dialogs, and two settings to read.
 - **(12-26) A start does more than it did:**
-  - `RunPreparation` asks for Start With Full Compile (#7311);
+  - `RunRequest.CompileEverythingFirst` asks for Start With Full Compile (#7311);
   - `RunStart.DeferredUntilFirstCall` names the procedures that don't compile and wait for their first call (#7297);
   - the engine may refuse a breakpoint on a line (`RefusesBreakpoint`).
 - **(12-26) The IDE asks about code from outside the computer before it claims a run** (`ProjectRunnerService.RunProject`,
-  its call to `AskFirst`), so before `RefusesToStart` or `Prepare` reaches any engine.
+  its call to `AskFirst`), so before `RefusesToStart` or `PrepareAsync` reaches any engine.
 - **An add-in's launch** is the other way a project runs: an External Debug Session over DAP.
   - It goes through `HexIDE.Dap`, whose `DapProcess` starts an adapter with its standard input and output redirected
     (`IDE/HexIDE.Dap/DapProcess.cs:27`, `:48-50`), and through `ExternalDebugService`
@@ -450,15 +451,16 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
   - **Rejected:** a registration per process kind, since a second one would have to be allowed first, and nothing else
     needs that.
 - **The change:** `Prepare(ProjectDefinition)` becomes `Task<RunStart> PrepareAsync(RunRequest request, CancellationToken)`.
-  - Today the start is synchronous on the UI thread and hands back a live program. A runner's start is a process launch
+  - **(12-29) It's on main,** with the in-process engine behind it. `RunRequest` has the project, the full compile and the
+    region. #6812's program to start isn't in it yet (task 1.4). What follows is why it was needed.
+  - The start was synchronous on the UI thread and handed back a live program. A runner's start is a process launch
     and a message.
   - `RunRequest` carries the project, the start options, the user's region, and #6812's "program to start when debugging
-    a library". **(12-26)** The start options include `RunPreparation`'s full compile, whose overload goes.
+    a library". **(12-26)** The start options include the full compile, which had an overload of its own.
   - **(12-26)** `RunStart` keeps `DeferredUntilFirstCall`.
-  - **(12-26) A failed start is reported later than it is today.** `ProjectRunnerService` raises `StartFailed` before the
-    start call returns, and says so in its contract; `run_project` relies on that to answer. With a start that takes time,
-    whoever starts a run awaits it. That's the change with the most callers, so it goes in first and alone, with the
-    in-process engine behind it.
+  - **(12-26) A failed start is reported later than it was.** `ProjectRunnerService` raised `StartFailed` before the
+    start call returned, and said so in its contract; `run_project` relied on that to answer. With a start that takes time,
+    whoever starts a run awaits it. That's the change with the most callers, so it went in first and alone.
 - **`IEngineRun` and `RunFailure` stay.** `IEngineRun`'s two members, `RunToEndAsync` and `End`, already suit a run in
   another process, and `RunFailure` is a record (`IRunEngine.cs:82`). `RunStart` (`:92`) keeps carrying one or the other.
 - **`IRunEngine.Debugger` becomes the IDE's DAP-backed controller.** `IRunEngine.Program` stays the observing
@@ -509,7 +511,7 @@ parent's `hexide/` requests: it can't serve automation itself, and never loads t
 ## Migration
 
 Slices, in order, each leaving `main` releasable; `tasks.md` lists them.
-0. **(12-26)** The asynchronous start (decision 9), with the in-process engine behind it. Nothing changes for the user.
+0. **(12-26)** The asynchronous start (decision 9), with the in-process engine behind it. Nothing changes for the user. **(12-29) Done.**
 1. The runner's hosted mode and its start by the IDE: F5 runs a project in its own process, shows its `Debug.Print` and
    its errors, and End works. Behind a setting off by default. With no debugger yet, a run with a breakpoint set, a
    step-in start or a watch that breaks runs in the IDE's process as today, and the Immediate window says why.
