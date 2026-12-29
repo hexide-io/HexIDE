@@ -85,6 +85,17 @@ they make the security boundary.
 
 ## 5. Native calls (security review before merge)
 
+The first two come before a program's DLL calls run in the runner, and before the setting is on by default (7.1). A program that
+can call a DLL can write to the channel itself, or give its end of it away. Both were found by the security reading of
+2026-12-29.
+
+- [ ] 5.4 A runner's errors are shown one at a time: the next box waits until the last one is answered, and the rest are
+      counted. Today each `hexide/errorMet` opens a modal box of its own, up to 1,000 before the window has its turn, and End
+      is behind them.
+- [ ] 5.5 The IDE lets go of a runner whose process has ended, also where another process still holds the channel, so that the
+      next F5 starts. Today the run never ends then, each later F5 waits for it without End reaching the wait, and closing
+      the IDE takes its whole seven seconds. What's still in the pipe has a moment to be read first. With a test where a child
+      process keeps the pipe and goes on printing.
 - [ ] 5.1 #6383's design, as a linked OpenSpec change with hWnd in the same pass, reviewed for security. It's written:
       `2026-12-14-native-declare-calls`, whose own tasks have the marshalling. Its pilot needs a 32-bit `HexIDE.Standalone`
       only, not section 2.
